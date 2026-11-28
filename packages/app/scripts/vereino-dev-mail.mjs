@@ -108,7 +108,10 @@ export function signInCode(subject) {
  * @returns {string[]}
  */
 export function formatEmail(email) {
-  const lines = [`${String(email.capturedAt ?? '(no time)')}  to ${String(email.to)}`, `Subject: ${String(email.subject)}`]
+  const lines = [
+    `${String(email.capturedAt ?? '(no time)')}  to ${String(email.to)}`,
+    `Subject: ${String(email.subject)}`,
+  ]
   const code = signInCode(email.subject)
   if (code) lines.push(`Sign-in code: ${code}`)
   if (typeof email.text === 'string' && email.text) lines.push(email.text)

@@ -284,13 +284,18 @@ test('the env step turns the local e-mail capture on and prints where the codes 
   )
   assert.ok(
     lines.some((line) =>
-      line.includes('local e-mails (sign-in codes) go to C:/repo/packages/app/.mercato/email-capture.jsonl, read them with: yarn dev:mail'),
+      line.includes(
+        'local e-mails (sign-in codes) go to C:/repo/packages/app/.mercato/email-capture.jsonl, read them with: yarn dev:mail',
+      ),
     ),
   )
 })
 
 test('localEnvText replaces the placeholder or appends the capture path', () => {
-  assert.equal(localEnvText('A=1\n#  OM_TEST_EMAIL_CAPTURE_PATH=/old\nB=2\n', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\nB=2\n')
+  assert.equal(
+    localEnvText('A=1\n#  OM_TEST_EMAIL_CAPTURE_PATH=/old\nB=2\n', '/c'),
+    'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\nB=2\n',
+  )
   assert.equal(localEnvText('A=1\n', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
   assert.equal(localEnvText('A=1', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
   assert.equal(localEnvText('', '/c'), 'OM_TEST_EMAIL_CAPTURE_PATH=/c\n')

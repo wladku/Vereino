@@ -91,14 +91,23 @@ test('formatEmail shows the code, the text and the links that are there', () => 
 /** @param {Record<string, string>} files */
 function runWith(argv, files, env = {}) {
   const lines = []
-  const code = run({ argv, env, readFile: (file) => files[file] ?? null, log: (line) => lines.push(line), appRoot: APP })
+  const code = run({
+    argv,
+    env,
+    readFile: (file) => files[file] ?? null,
+    log: (line) => lines.push(line),
+    appRoot: APP,
+  })
   return { code, lines }
 }
 
 test('run prints the newest captured e-mail with its sign-in code', () => {
   const file = path.join(APP, '.mercato', 'email-capture.jsonl')
   const env = `OM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=${file}\n`
-  const { code, lines } = runWith(['--to', 'superadmin@example.com'], { [path.join(APP, '.env')]: env, [file]: capture })
+  const { code, lines } = runWith(['--to', 'superadmin@example.com'], {
+    [path.join(APP, '.env')]: env,
+    [file]: capture,
+  })
   assert.equal(code, 0)
   assert.equal(lines[0], `E-mail capture: ${file}`)
   assert.match(lines[1], /Sign-in code: 123456/)

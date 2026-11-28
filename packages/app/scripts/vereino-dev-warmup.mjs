@@ -16,7 +16,8 @@
 export function secondFactorWarmup(status, payload) {
   if (!payload || typeof payload !== 'object') return null
   const body = /** @type {{ ok?: unknown, secondFactor?: unknown, code?: unknown }} */ (payload)
-  if (status === 200 && body.ok === true && body.secondFactor && typeof body.secondFactor === 'object') return 'challenge'
+  if (status === 200 && body.ok === true && body.secondFactor && typeof body.secondFactor === 'object')
+    return 'challenge'
   if (body.code === 'second_factor_unavailable') return 'unavailable'
   return null
 }

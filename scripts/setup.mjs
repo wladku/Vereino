@@ -184,7 +184,9 @@ export const STEPS = [
       if (io.exists(ENV_FILE)) return skipped(`keeping existing ${ENV_FILE}`)
       const capturePath = toPosixPath(io.absolute(EMAIL_CAPTURE_FILE))
       io.writeFile(ENV_FILE, localEnvText(io.readFile(ENV_EXAMPLE), capturePath))
-      return done(`copied ${ENV_EXAMPLE} to ${ENV_FILE}; local e-mails (sign-in codes) go to ${capturePath}, read them with: yarn dev:mail`)
+      return done(
+        `copied ${ENV_EXAMPLE} to ${ENV_FILE}; local e-mails (sign-in codes) go to ${capturePath}, read them with: yarn dev:mail`,
+      )
     },
   },
   {
