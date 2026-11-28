@@ -12,11 +12,13 @@ import {
   hashFiles,
   inspectDatabase,
   isLocalDatabaseUrl,
+  localEnvText,
   parseArgs,
   readEnvValue,
   readRequirements,
   setup,
   sslConfig,
+  toPosixPath,
 } from '../../../../scripts/setup.mjs'
 
 const requirements = { nodeMajor: 24, yarnVersion: '4.17.1' }
@@ -43,6 +45,7 @@ function fakeIo({
     store,
     inspected: [],
     sslSeen: [],
+    absolute: (file) => `C:\\repo\\${file.split('/').join('\\')}`,
     exists: (file) => file in store,
     listDir: () => ['app', 'core', 'notes.md'],
     readFile: (file) => store[file],
@@ -249,7 +252,10 @@ test('a clean clone runs every step and starts the dev runtime', async () => {
     'yarn initialize',
     'yarn dev',
   ])
-  assert.equal(io.store['packages/app/.env'], io.store['packages/app/.env.example'])
+  assert.equal(
+    io.store['packages/app/.env'],
+    `${io.store['packages/app/.env.example']}OM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\n`,
+  )
   assert.equal(io.store['node_modules/.vereino-setup-install'], hashFiles(dependencyInputs(io), io.readFile))
   assert.deepEqual(
     summary.map((line) => line.trim().split(/\s+/).slice(0, 2).join(' ')),
@@ -265,6 +271,36 @@ test('a clean clone runs every step and starts the dev runtime', async () => {
       '[setup] ready;',
     ],
   )
+})
+
+test('the env step turns the local e-mail capture on and prints where the codes land (#912)', async () => {
+  const example = 'DATABASE_URL=x\nOM_TEST_MODE=1\n# OM_TEST_EMAIL_CAPTURE_PATH=\nAPP_URL=http://localhost:3000\n'
+  const io = installedIo({ files: { 'packages/app/.env.example': example } })
+  delete io.store['packages/app/.env']
+  const { lines } = await runSetup(io, ['--no-dev'])
+  assert.equal(
+    io.store['packages/app/.env'],
+    'DATABASE_URL=x\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\nAPP_URL=http://localhost:3000\n',
+  )
+  assert.ok(
+    lines.some((line) =>
+      line.includes(
+        'local e-mails (sign-in codes) go to C:/repo/packages/app/.mercato/email-capture.jsonl, read them with: yarn dev:mail',
+      ),
+    ),
+  )
+})
+
+test('localEnvText replaces the placeholder or appends the capture path', () => {
+  assert.equal(
+    localEnvText('A=1\n#  OM_TEST_EMAIL_CAPTURE_PATH=/old\nB=2\n', '/c'),
+    'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\nB=2\n',
+  )
+  assert.equal(localEnvText('A=1\n', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(localEnvText('A=1', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(localEnvText('', '/c'), 'OM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(toPosixPath('C:\\repo\\a.jsonl'), 'C:/repo/a.jsonl')
+  assert.equal(toPosixPath('/repo/a.jsonl'), '/repo/a.jsonl')
 })
 
 test('a re-run skips completed steps and never initializes a database with users', async () => {
@@ -501,6 +537,7 @@ test('createIo runs commands in the repository root with the shared child enviro
     })
     assert.equal(spawned[2].options.encoding, 'utf8')
 
+    assert.equal(io.absolute('packages/app/.env'), path.join(root, 'packages', 'app', '.env'))
     assert.equal(io.exists('packages/app/.env'), false)
     io.copyFile('packages/app/.env.example', 'packages/app/.env')
     io.writeFile('marker', 'hash')

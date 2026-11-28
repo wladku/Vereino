@@ -8,7 +8,8 @@ ENG-AC-05; issue #578). The target is **at most 30 minutes** on Linux or WSL2 an
 | Platform | Date | Commit | Result | Time to a running app |
 |---|---|---|---|---|
 | Linux (cezar-ws, agent run) | 2026-11-26 | `main` @ `1e45a949` | **Failed as documented**, passes with the inotify step now in `CONTRIBUTING.md` | about 2.5 min (setup steps 97 s; see below) |
-| Windows 11 | — | — | not run yet: needs a person on a Windows 11 machine (owner, #578) | — |
+| Linux (cezar-ws, agent run) | 2026-11-28 | `fix/issue-912-clean-clone-sign-in-email` @ `927eec1a` | **Passes**: the superadmin signs in with the e-mailed code read by `yarn dev:mail` (#912) | setup steps 37 s with a warm Yarn cache (see below) |
+| Windows 11 | — | — | not run yet: needs a person on a Windows 11 machine (owner, #578). The Windows run of 2026-11-27 (#578) found #912 | — |
 
 ## Linux run, 2026-11-26
 
@@ -83,3 +84,36 @@ both runs.
 
 Logs, the screenshot after sign-in and the raw webpack output are in the run's cockpit artifacts (cezar task
 374c9a71); the run log is [`.ai/runs/2026-11-26-issue-578-clean-clone-setup-timing.md`](../../.ai/runs/2026-11-26-issue-578-clean-clone-setup-timing.md).
+
+## Linux re-run after the staff second factor, 2026-11-28 (#912)
+
+**Why.** Since the staff second factor (#736, PR #831) the superadmin needs a code sent by e-mail. A fresh
+`packages/app/.env` had no e-mail transport, so sign-in answered 503 (`second_factor_unavailable`) and the dev warmup
+reported "Warmup failed". The Windows run of 2026-11-27 found it (#578). The fix turns on the local e-mail capture
+(`OM_TEST_MODE=1`) in the `.env` that `yarn setup` creates, and adds `yarn dev:mail` to read the code.
+
+**Method.** `git clone` of the fix branch into an empty private directory, then `yarn setup --no-dev`. The Yarn cache
+was warm, so this run does not measure the download. PostgreSQL ran on port 55912 under its own compose project, and
+the app on port 3912, so that no other environment on the host was touched. The host's inotify limits are still below
+what `yarn dev` requires, and this run may not raise them, so the dev runtime (`packages/app/scripts/dev-runtime.mjs`,
+which owns the warmup) was started directly, as in the run of 2026-11-26.
+
+| Step | Duration | Result |
+|---|---|---|
+| `yarn setup` → dependencies (warm cache) | 10 s | ok |
+| → env | < 1 s | ok, prints `local e-mails (sign-in codes) go to …/packages/app/.mercato/email-capture.jsonl, read them with: yarn dev:mail` |
+| → database, generate, migrate, initialize | 25 s | ok (PostgreSQL started by hand, see below) |
+| dev runtime: warmup of `/login` and the login POST | 17 s | ok: `🔑 Skipped authenticated /backend: the warmup account needs a second-factor code`, then `🚪 Login flow warmed` |
+| sign in as the superadmin: password → `yarn dev:mail` code → verify → `GET /backend` | seconds | **200** |
+
+- `.env` after the env step: `OM_TEST_MODE=1` and `OM_TEST_EMAIL_CAPTURE_PATH=<clone>/packages/app/.mercato/email-capture.jsonl`.
+- `yarn dev:mail --to <superadmin e-mail>` printed the code e-mail and `Sign-in code: ……`. The login answered
+  `secondFactor.method=email_code`, the verify call answered a full token, and `/backend` answered 200.
+- Negative check: the same runtime with `OM_TEST_MODE=0` (an `.env` from before the fix) warmed `/login`, then stopped
+  at once without retries: `⚠️ Warmup incomplete: login warmup failed: the sign-in code e-mail could not be sent: set
+  OM_TEST_MODE=1 in packages/app/.env (local runs only), restart yarn dev and read the code with: yarn dev:mail`.
+- **Not a product finding:** the clone sat in a private (`0700`) temp directory, so the Redis container could not read
+  its bind-mounted `docker/redis/redis.conf` and the database step failed. PostgreSQL was then started alone with
+  `docker compose up -d --wait postgres`, and `yarn setup` went on. A clone in an ordinary directory does not hit this.
+
+The run log is [`.ai/runs/2026-11-28-issue-912-clean-clone-sign-in-email.md`](../../.ai/runs/2026-11-28-issue-912-clean-clone-sign-in-email.md).
