@@ -4,6 +4,7 @@
 // dependency is involved. Nothing here logs a connection string, a credential or a row of data.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
 export const REPO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -22,8 +23,14 @@ export const DAILY_DIR = 'daily'
 export const MONTHLY_DIR = 'monthly'
 export const DAILY_KEEP = 30
 export const MONTHLY_KEEP = 12
+// Vault snapshots (key store spec DD-K10, #740): daily only, 30 days, so a deleted club's key survives in snapshots
+// for at most 30 days while every daily dump still has the snapshot of its night.
+export const VAULT_DIR = 'vault'
+export const VAULT_KEEP = 30
 const DAILY_NAME = /^vereino-\d{4}-\d{2}-\d{2}\.dump\.age$/
 const MONTHLY_NAME = /^vereino-\d{4}-\d{2}\.dump\.age$/
+const VAULT_NAME = /^vereino-vault-(\d{4}-\d{2}-\d{2})\.snap\.age$/
+const DUMP_DATE = /(?:^|\/)vereino-(\d{4}-\d{2})(-\d{2})?\.dump\.age$/
 const STDERR_LIMIT = 4096
 
 // Names of the required variables that are unset or blank, in the given order.
@@ -49,6 +56,11 @@ export function rcloneEnv(env) {
   }
 }
 
+// A Vault API URL: the address (`http://vault.railway.internal:8200`, a trailing slash allowed) plus `apiPath`.
+export function vaultUrl(addr, apiPath) {
+  return `${addr.trim().replace(/\/+$/, '')}${apiPath}`
+}
+
 // `prefix` is an optional folder inside the bucket (`BACKUP_S3_PREFIX`), with or without slashes.
 export function objectKey(prefix, ...parts) {
   const cleaned = (prefix ?? '').split('/').filter(Boolean)
@@ -59,16 +71,21 @@ export function remotePath(bucket, key) {
   return `:s3:${bucket}/${key}`
 }
 
-// File names of the copies written on `now` (UTC): one daily copy per day, one monthly copy per month.
+// File names of the copies written on `now` (UTC): one daily copy per day, one monthly copy per month and one
+// Vault snapshot per day.
 export function backupNames(now) {
   const iso = now.toISOString()
-  return { daily: `vereino-${iso.slice(0, 10)}.dump.age`, monthly: `vereino-${iso.slice(0, 7)}.dump.age` }
+  return {
+    daily: `vereino-${iso.slice(0, 10)}.dump.age`,
+    monthly: `vereino-${iso.slice(0, 7)}.dump.age`,
+    vault: `vereino-vault-${iso.slice(0, 10)}.snap.age`,
+  }
 }
 
 // The copies beyond the newest `keep` ones. Only files named by `backupNames` are ever considered, so anything
-// else in the bucket is left alone. Dated names sort chronologically.
-export function expiredBackups(names, { monthly, keep }) {
-  const pattern = monthly ? MONTHLY_NAME : DAILY_NAME
+// else in the bucket is left alone. Dated names sort chronologically. `kind` is `daily`, `monthly` or `vault`.
+export function expiredBackups(names, { kind, keep }) {
+  const pattern = { daily: DAILY_NAME, monthly: MONTHLY_NAME, vault: VAULT_NAME }[kind]
   const ours = names.filter((name) => pattern.test(name)).sort()
   return ours.slice(0, Math.max(0, ours.length - keep))
 }
@@ -77,6 +94,22 @@ export function expiredBackups(names, { monthly, keep }) {
 export function latestDaily(names) {
   const ours = names.filter((name) => DAILY_NAME.test(name)).sort()
   return ours.length > 0 ? ours[ours.length - 1] : null
+}
+
+// The Vault snapshot that holds every key of the dump `dumpKey`: the first snapshot taken on or after the dump's day
+// (a monthly copy counts from the first of its month), because a club deleted later has no key in later snapshots.
+// Without one — a monthly dump older than the 30 kept snapshots, or a dump name that carries no date — the newest
+// snapshot. Null when there is no snapshot at all.
+export function snapshotForDump(names, dumpKey) {
+  const snapshots = names
+    .map((name) => VAULT_NAME.exec(name))
+    .filter(Boolean)
+    .sort((a, b) => a[1].localeCompare(b[1]))
+  if (snapshots.length === 0) return null
+  const dated = DUMP_DATE.exec(dumpKey)
+  const day = dated ? `${dated[1]}${dated[2] ?? '-01'}` : null
+  const match = day ? snapshots.find((snapshot) => snapshot[1] >= day) : undefined
+  return (match ?? snapshots[snapshots.length - 1])[0]
 }
 
 // Tool output may echo the connection target and, in `DETAIL`/`CONTEXT` lines, values of a row; keep only the
@@ -132,6 +165,38 @@ export function runPipeline(steps, { spawnImpl = spawn, capture = false } = {}) 
       }
       previous = child
     })
+  })
+}
+
+// Streams `body` (a web ReadableStream, such as a fetch response body) into the stdin of one process, so the bytes
+// never touch the disk before the process has handled them. Resolves `{ code, stderr, interrupted }`: `interrupted`
+// when the body broke off mid-stream (the process is then stopped and counts as failed). A missing binary is 127.
+export function streamInto(body, step, { spawnImpl = spawn } = {}) {
+  return new Promise((resolve) => {
+    let stderr = ''
+    let interrupted = false
+    let settled = false
+    const settle = (code) => {
+      if (settled) return
+      settled = true
+      resolve({ code: interrupted ? 1 : code, stderr, interrupted })
+    }
+    const child = spawnImpl(step.command, step.args, { env: step.env, stdio: ['pipe', 'ignore', 'pipe'] })
+    child.on('error', () => {
+      stderr += `${step.command}: command not found or not executable`
+      settle(127)
+    })
+    child.on('close', (code) => settle(code ?? 1))
+    child.stderr.on('data', (chunk) => {
+      stderr = (stderr + String(chunk)).slice(-STDERR_LIMIT)
+    })
+    child.stdin.on('error', () => {})
+    const source = Readable.fromWeb(body)
+    source.on('error', () => {
+      interrupted = true
+      child.kill()
+    })
+    source.pipe(child.stdin)
   })
 }
 

@@ -117,21 +117,22 @@ test('backupNames uses the UTC date', () => {
   assert.deepEqual(backupNames(new Date('2026-11-20T23:59:00Z')), {
     daily: 'vereino-2026-11-20.dump.age',
     monthly: 'vereino-2026-11.dump.age',
+    vault: 'vereino-vault-2026-11-20.snap.age',
   })
 })
 
 test('expiredBackups keeps the newest copies and ignores foreign files', () => {
   const daily = Array.from({ length: 32 }, (_, index) => `vereino-2026-10-${String(index).padStart(2, '0')}.dump.age`)
   const expired = expiredBackups([...daily.slice().reverse(), 'notes.txt', 'vereino-2026-10.dump.age'], {
-    monthly: false,
+    kind: 'daily',
     keep: 30,
   })
   assert.deepEqual(expired, ['vereino-2026-10-00.dump.age', 'vereino-2026-10-01.dump.age'])
   assert.deepEqual(
-    expiredBackups(['vereino-2026-10.dump.age', 'vereino-2026-11.dump.age'], { monthly: true, keep: 1 }),
+    expiredBackups(['vereino-2026-10.dump.age', 'vereino-2026-11.dump.age'], { kind: 'monthly', keep: 1 }),
     ['vereino-2026-10.dump.age'],
   )
-  assert.deepEqual(expiredBackups(['vereino-2026-10.dump.age'], { monthly: true, keep: 12 }), [])
+  assert.deepEqual(expiredBackups(['vereino-2026-10.dump.age'], { kind: 'monthly', keep: 12 }), [])
 })
 
 test('latestDaily picks the newest daily copy or null', () => {
@@ -355,8 +356,14 @@ test('dump: streams pg_dump into age, uploads daily and first monthly copy, prun
   ])
   assert.deepEqual(
     out.lines.map((line) => line.msg),
-    ['backup.dump.started', 'Backup started', 'backup.dump.succeeded', 'Backup succeeded'],
+    ['backup.dump.started', 'Backup started', 'backup.dump.succeeded', 'backup.vault.skipped', 'Backup succeeded'],
   )
+  assert.deepEqual(out.lines[3], {
+    level: 'info',
+    job: 'backup:dump',
+    msg: 'backup.vault.skipped',
+    variables: ['BACKUP_VAULT_ADDR', 'BACKUP_VAULT_TOKEN'],
+  })
   assert.deepEqual(
     { ...out.lines[2], durationMs: undefined },
     {
@@ -381,7 +388,7 @@ test('dump: streams pg_dump into age, uploads daily and first monthly copy, prun
     msg: 'Backup started',
   })
   assert.deepEqual(
-    { ...out.lines[3], time: undefined },
+    { ...out.lines[4], time: undefined },
     {
       level: 'info',
       time: undefined,
@@ -565,6 +572,8 @@ test('restore parseArgs validates the options', () => {
     identity: 'k',
     target: 't',
     object: 'o',
+    vaultTarget: null,
+    vaultObject: null,
     countsOnly: false,
   })
   assert.equal(parseArgs(['--counts-only', '--target', 't']).countsOnly, true)

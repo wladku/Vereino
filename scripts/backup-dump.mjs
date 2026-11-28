@@ -8,6 +8,11 @@
 // in: one `vereino.ops.backup.*` line per run phase and, when `VEREINO_OPS_BACKUP_HEARTBEAT_URL` is set, a heartbeat
 // ping (`<url>` on success, `<url>/fail` on failure). A run that never starts sends no ping, so the heartbeat's
 // missing-ping alert catches it.
+// After the dump is uploaded and pruned, and only when BACKUP_VAULT_ADDR and BACKUP_VAULT_TOKEN are both set, the
+// job takes a Raft snapshot of the key store (key store spec DD-K10, BR-K3, #740): the snapshot body streams from
+// Vault straight into age (no plaintext on disk), is uploaded as `vault/vereino-vault-YYYY-MM-DD.snap.age` and the
+// newest 30 are kept. A failed snapshot leaves the dump uploaded and fails the run (`backup.vault.failed`).
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -19,6 +24,8 @@ import {
   DEFAULT_RECIPIENTS_FILE,
   MONTHLY_DIR,
   MONTHLY_KEEP,
+  VAULT_DIR,
+  VAULT_KEEP,
   backupNames,
   expiredBackups,
   failures,
@@ -28,6 +35,8 @@ import {
   rcloneEnv,
   remotePath,
   runPipeline,
+  streamInto,
+  vaultUrl,
 } from './backup-common.mjs'
 import {
   HEARTBEAT_URL_VARIABLES,
@@ -38,6 +47,12 @@ import {
 
 export const JOB = 'backup:dump'
 export const REQUIRED_VARIABLES = ['DATABASE_URL', ...BUCKET_VARIABLES]
+// Both set: the key store is snapshotted after the dump. Neither: skipped (an environment still in `derived` mode).
+// Only one: a configuration error, refused like any missing variable.
+export const VAULT_VARIABLES = ['BACKUP_VAULT_ADDR', 'BACKUP_VAULT_TOKEN']
+export const SNAPSHOT_PATH = '/v1/sys/storage/raft/snapshot'
+// Covers the whole download, body included: the abort also breaks off a stalled stream.
+export const VAULT_TIMEOUT_MS = 10 * 60 * 1000
 
 // One JSON log line; constant message, values in fields (S15.1).
 export function logLine(write, level, msg, fields = {}) {
@@ -73,9 +88,12 @@ class StepError extends Error {
 }
 
 async function listFolder(run, env, bucket, folder) {
-  const listing = await run([{ command: 'rclone', args: ['lsjson', '--files-only', remotePath(bucket, folder)], env }], {
-    capture: true,
-  })
+  const listing = await run(
+    [{ command: 'rclone', args: ['lsjson', '--files-only', remotePath(bucket, folder)], env }],
+    {
+      capture: true,
+    },
+  )
   // rclone exits 3 ("directory not found") for a folder that holds no object yet.
   if (listing.results[0].code === 3) return []
   if (!listing.ok) throw new StepError('list-failed', { folder, failed: failures(listing) })
@@ -87,14 +105,65 @@ async function upload(run, env, file, bucket, key) {
   if (!result.ok) throw new StepError('upload-failed', { key, failed: failures(result) })
 }
 
-async function prune(run, env, bucket, folder, { monthly, keep }) {
-  const expired = expiredBackups(await listFolder(run, env, bucket, folder), { monthly, keep })
+async function prune(run, env, bucket, folder, { kind, keep }) {
+  const expired = expiredBackups(await listFolder(run, env, bucket, folder), { kind, keep })
   for (const name of expired) {
     const key = `${folder}/${name}`
     const result = await run([{ command: 'rclone', args: ['deletefile', remotePath(bucket, key)], env }])
     if (!result.ok) throw new StepError('prune-failed', { key, failed: failures(result) })
   }
   return expired.length
+}
+
+function stepFields(error) {
+  return error instanceof StepError ? { reason: error.message, ...error.fields } : { reason: 'unexpected' }
+}
+
+// GET the Raft snapshot (the token travels in a header only, never on a command line or in a log line), stream it
+// into age, upload the ciphertext and prune `vault/` to the newest VAULT_KEEP copies.
+async function snapshotVault({
+  env,
+  run,
+  s3,
+  bucket,
+  folder,
+  key,
+  file,
+  recipientsFile,
+  fetchImpl,
+  spawnImpl,
+  timeoutMs,
+}) {
+  let response
+  try {
+    response = await fetchImpl(vaultUrl(env.BACKUP_VAULT_ADDR, SNAPSHOT_PATH), {
+      headers: { 'X-Vault-Token': env.BACKUP_VAULT_TOKEN },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch (error) {
+    // The error name only (`TimeoutError`, `TypeError`): a message may carry the address.
+    throw new StepError('vault-unreachable', { error: error.name })
+  }
+  if (!response.ok || !response.body) throw new StepError('vault-refused', { status: response.status })
+  const encrypt = await streamInto(
+    response.body,
+    {
+      command: 'age',
+      args: ['--encrypt', '--recipients-file', recipientsFile, '--output', file],
+      env: { PATH: s3.PATH },
+    },
+    { spawnImpl },
+  )
+  if (encrypt.interrupted) throw new StepError('vault-interrupted', {})
+  if (encrypt.code !== 0) {
+    throw new StepError('vault-encrypt-failed', {
+      failed: failures({ results: [{ command: 'age', code: encrypt.code, stderr: encrypt.stderr }] }),
+    })
+  }
+  const bytes = fs.statSync(file).size
+  await upload(run, s3, file, bucket, key)
+  const pruned = await prune(run, s3, bucket, folder, { kind: 'vault', keep: VAULT_KEEP })
+  return { key, bytes, pruned }
 }
 
 export async function main({
@@ -105,9 +174,16 @@ export async function main({
   run = runPipeline,
   tmpDir = os.tmpdir(),
   fetchImpl = fetch,
+  spawnImpl = spawn,
+  vaultTimeoutMs = VAULT_TIMEOUT_MS,
 } = {}) {
   const ops = (event, fields = {}) => reportOps(event, fields, { env, now, stdout, stderr, fetchImpl })
-  const missing = missingVariables(env, REQUIRED_VARIABLES)
+  const vaultMissing = missingVariables(env, VAULT_VARIABLES)
+  const vaultEnabled = vaultMissing.length === 0
+  const missing = [
+    ...missingVariables(env, REQUIRED_VARIABLES),
+    ...(vaultMissing.length < VAULT_VARIABLES.length ? vaultMissing : []),
+  ]
   if (missing.length > 0) {
     logLine(stderr, 'error', 'backup.dump.failed', { reason: 'missing-variable', variables: missing })
     await ops('backup.failed', { step: 'missing-variable' })
@@ -141,7 +217,11 @@ export async function main({
         args: ['--format=custom', '--no-owner', '--no-privileges', `--dbname=${env.DATABASE_URL}`],
         env: { PATH: s3.PATH, HOME: s3.HOME },
       },
-      { command: 'age', args: ['--encrypt', '--recipients-file', recipientsFile, '--output', encrypted], env: { PATH: s3.PATH } },
+      {
+        command: 'age',
+        args: ['--encrypt', '--recipients-file', recipientsFile, '--output', encrypted],
+        env: { PATH: s3.PATH },
+      },
     ])
     if (!dump.ok) throw new StepError('dump-failed', { failed: failures(dump) })
     const bytes = fs.statSync(encrypted).size
@@ -153,8 +233,8 @@ export async function main({
       monthlyKey = `${monthlyFolder}/${names.monthly}`
       await upload(run, s3, encrypted, bucket, monthlyKey)
     }
-    const prunedDaily = await prune(run, s3, bucket, dailyFolder, { monthly: false, keep: DAILY_KEEP })
-    const prunedMonthly = await prune(run, s3, bucket, monthlyFolder, { monthly: true, keep: MONTHLY_KEEP })
+    const prunedDaily = await prune(run, s3, bucket, dailyFolder, { kind: 'daily', keep: DAILY_KEEP })
+    const prunedMonthly = await prune(run, s3, bucket, monthlyFolder, { kind: 'monthly', keep: MONTHLY_KEEP })
     const durationMs = now().getTime() - startedAt.getTime()
     logLine(stdout, 'info', 'backup.dump.succeeded', {
       key: dailyKey,
@@ -166,9 +246,36 @@ export async function main({
     })
     outcome = { event: 'backup.succeeded', fields: { bytes, durationMs } }
   } catch (error) {
-    const fields = error instanceof StepError ? { reason: error.message, ...error.fields } : { reason: 'unexpected' }
+    const fields = stepFields(error)
     logLine(stderr, 'error', 'backup.dump.failed', { key: dailyKey, ...fields })
     outcome.fields.step = fields.reason
+  }
+  if (outcome.event === 'backup.succeeded' && !vaultEnabled) {
+    logLine(stdout, 'info', 'backup.vault.skipped', { variables: VAULT_VARIABLES })
+  } else if (outcome.event === 'backup.succeeded') {
+    const vaultFolder = objectKey(env.BACKUP_S3_PREFIX, VAULT_DIR)
+    const vaultKey = `${vaultFolder}/${names.vault}`
+    try {
+      const snapshot = await snapshotVault({
+        env,
+        run,
+        s3,
+        bucket,
+        folder: vaultFolder,
+        key: vaultKey,
+        file: path.join(workDir, names.vault),
+        recipientsFile,
+        fetchImpl,
+        spawnImpl,
+        timeoutMs: vaultTimeoutMs,
+      })
+      logLine(stdout, 'info', 'backup.vault.succeeded', snapshot)
+    } catch (error) {
+      // The dump is already uploaded and stays; the run still fails, so the heartbeat alerts like a failed dump.
+      const fields = stepFields(error)
+      logLine(stderr, 'error', 'backup.vault.failed', { key: vaultKey, ...fields })
+      outcome = { event: 'backup.failed', fields: { step: 'vault-snapshot', reason: fields.reason } }
+    }
   }
   // The ciphertext is only a staging copy; it never outlives the run.
   fs.rmSync(workDir, { recursive: true, force: true })

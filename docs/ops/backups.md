@@ -14,6 +14,7 @@ back after data loss, and the RPO and RTO in this file stand.
 | RPO | ≤ 24 hours (no PITR): everything written after the last successful dump can be lost |
 | RTO target | ≤ 60 minutes from the decision to restore to the app serving again |
 | Key | public key in `docker/backup/age-recipients.txt`; private key only in the password managers of the owner and a second person, never in Railway, the bucket or the repository |
+| Key store | once the environment runs `VEREINO_KEY_STORE=vault`: a Raft snapshot of the Vault key store after every dump, encrypted with the same key, 30 daily copies (`vault/vereino-vault-YYYY-MM-DD.snap.age`), see [*Key-store snapshot*](#key-store-snapshot) |
 
 ## How it works
 
@@ -25,6 +26,8 @@ back after data loss, and the RPO and RTO in this file stand.
   disk; the ciphertext is uploaded with `rclone`, the first copy of a month is uploaded a second time as the monthly
   copy, and copies beyond 30 daily and 12 monthly are deleted. Only files named `vereino-…dump.age` in `daily/` and
   `monthly/` are ever deleted. A second run on the same day replaces that day's copy.
+- **Key-store snapshot** (same script, after the dump is uploaded and pruned): see
+  [*Key-store snapshot*](#key-store-snapshot).
 - **Where it runs: a Railway cron service** in the same project as the database (chosen over a scheduled GitHub
   workflow): `DATABASE_URL` is a Railway reference variable and never leaves Railway, the dump travels over Railway's
   private network, and GitHub never holds a production credential. Railway starts the service on schedule, it runs
@@ -42,6 +45,8 @@ back after data loss, and the RPO and RTO in this file stand.
 | `BACKUP_S3_PREFIX` | optional folder inside the bucket, for example `production` |
 | `BACKUP_AGE_RECIPIENTS_FILE` | optional; defaults to `docker/backup/age-recipients.txt` in the image |
 | `VEREINO_OPS_BACKUP_HEARTBEAT_URL` | optional; the ping URL of the backup heartbeat check (`docs/ops/monitoring.md` → *Heartbeat checks*). Unset, the job pings nothing |
+| `BACKUP_VAULT_ADDR` | the Vault service's private URL, `http://vault.railway.internal:8200` (service `vault`, [`key-store.md`](key-store.md)). Set it, with the token, only once the environment runs `VEREINO_KEY_STORE=vault` |
+| `BACKUP_VAULT_TOKEN` | the `vereino-snapshot` token (policy `docker/vault/policies/vereino-snapshot.hcl`: `read` on `sys/storage/raft/snapshot` only, created in step 5 of the key-store setup), as a **sealed** variable. Set both Vault variables or neither: one without the other stops the job as a missing variable |
 
 The job refuses to start when a variable is missing (it logs the variable names, never their values) or when the
 recipients file holds no `age1…` key, so it can never upload an unencrypted or unreadable dump.
@@ -51,7 +56,12 @@ recipients file holds no `age1…` key, so it can never upload an unencrypted or
 Every line the job prints is one JSON object. Its own lines carry `"job":"backup:dump"`: a successful run ends with
 `"msg":"backup.dump.succeeded"` (object key, size in bytes, copies pruned, duration); any failure prints one line at
 level `error` with `"msg":"backup.dump.failed"` and a `reason` (`missing-variable`, `no-recipient`, `dump-failed`,
-`upload-failed`, `list-failed`, `prune-failed`, `unexpected`) and exits 1.
+`upload-failed`, `list-failed`, `prune-failed`, `unexpected`) and exits 1. The key-store snapshot adds
+`"msg":"backup.vault.succeeded"` (object key, size, copies pruned), `"msg":"backup.vault.skipped"` (both Vault
+variables unset) or, at level `error`, `"msg":"backup.vault.failed"` with a `reason` (`vault-unreachable` with the
+error name, `vault-refused` with the HTTP status, `vault-interrupted`, `vault-encrypt-failed`, `upload-failed`,
+`list-failed`, `prune-failed`, `unexpected`); the run then exits 1 and its operations line names the step
+`vault-snapshot`.
 
 Railway Hobby has no log-match alerts (`docs/ops/monitoring.md`), so the alert is the **backup heartbeat check** of
 E18-S04 (#465, #519). At the end of every run the job writes one operations line (`"signal":"vereino.ops.backup.succeeded"`
@@ -61,6 +71,29 @@ The check alerts at once on a `/fail` ping and after 26 hours without a success 
 S15.5), which also catches a run that never started. A refused ping is logged as `"msg":"backup.heartbeat.failed"`
 and does not change the exit code. Logs never hold a connection string, a credential, the heartbeat URL or row data;
 tool messages are cut to their headline with URLs and passwords redacted.
+
+## Key-store snapshot
+
+Key store spec DD-K10 and BR-K3 (#740). Once an environment keeps the clubs' data-encryption keys in Vault
+(`VEREINO_KEY_STORE=vault`, [`key-store.md`](key-store.md)), a dump is readable only with the keys of the same moment,
+so the job saves the key store with it:
+
+- **When:** in the same run, after the dump is uploaded and the dump folders are pruned, and only when both
+  `BACKUP_VAULT_ADDR` and `BACKUP_VAULT_TOKEN` are set. Neither set (an environment still in `derived` mode): one line
+  `backup.vault.skipped` and the run succeeds.
+- **How:** `GET <BACKUP_VAULT_ADDR>/v1/sys/storage/raft/snapshot` with the token in the `X-Vault-Token` header (never on
+  a command line or in a log line), streamed straight into `age --encrypt` with the dump's recipients file, so the
+  unencrypted snapshot never touches a disk. The download times out after 10 minutes. The ciphertext is uploaded as
+  `vault/vereino-vault-YYYY-MM-DD.snap.age` (UTC date of the run, the same as the dump's).
+- **Kept: 30 daily copies, no monthly ones.** A snapshot holds every key that exists when it is taken. Keys of live
+  clubs are never deleted, only versioned (a rotation keeps the old KV versions), so a snapshot taken after a dump
+  opens it. A deleted club's key, however, is gone only once the last snapshot that holds it expires: 30 days bounds
+  that (crypto-shredding, REQ-K03) while still covering the 30 daily dumps. Only files named
+  `vereino-vault-YYYY-MM-DD.snap.age` in `vault/` are ever deleted.
+- **When it fails:** the dump stays uploaded, the job logs `backup.vault.failed`, exits 1 and pings `<url>/fail`, so
+  the heartbeat alerts like a failed dump (BR-K3). Fix the cause and run the job again by hand: a dump without the key
+  store's snapshot of the same night or later cannot be read after a Vault loss.
+- **Railway volume backups of the Vault volume stay off** (DD-K10): they would keep deleted keys longer than 30 days.
 
 ## Owner setup (once)
 
@@ -76,6 +109,8 @@ tool messages are cut to their headline with URLs and passwords redacted.
    and the variables above, including `VEREINO_OPS_BACKUP_HEARTBEAT_URL` once the heartbeat check exists
    (`docs/ops/monitoring.md` → *Owner setup*). Run it once by hand ("Run now") and check the log for
    `backup.dump.succeeded` and the check for its first success ping.
+5. When the environment switches to `VEREINO_KEY_STORE=vault`, add `BACKUP_VAULT_ADDR` and the sealed
+   `BACKUP_VAULT_TOKEN` to the backup service, run it once by hand and check for `backup.vault.succeeded`.
 
 ## Restore drill (ENG-TEST-10)
 
@@ -102,6 +137,40 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
    ```
 
    It prints the object it restored and the row count of every table.
+
+   Once the environment runs `VEREINO_KEY_STORE=vault`, restore the key store too, into a scratch Vault (never the
+   production one), initialised with one throw-away share:
+
+   ```bash
+   docker build -t vereino-vault -f docker/vault/Dockerfile .
+   docker run -d --name drill-vault --network backup-drill -e VAULT_API_ADDR=http://drill-vault:8200 vereino-vault
+   docker exec drill-vault vault operator init -key-shares=1 -key-threshold=1   # prints the share and a root token
+   docker exec -it drill-vault vault operator unseal                            # paste the share at the prompt
+   ```
+
+   Add the scratch root token to `~/drill/bucket.env` as `BACKUP_RESTORE_VAULT_TOKEN=…` (a token is never an argument)
+   and add `--vault-target`:
+
+   ```bash
+   docker run --rm --network backup-drill --env-file ~/drill/bucket.env -v ~/drill:/keys:ro vereino-backup \
+     node scripts/backup-restore.mjs --identity /keys/identity.txt --target postgres://postgres:drill@drill-db:5432/postgres \
+     --vault-target http://drill-vault:8200
+   ```
+
+   It downloads and decrypts the snapshot with the same identity **before** it contacts the database or the scratch
+   Vault, restores the dump, then sends the snapshot to `sys/storage/raft/snapshot-force` and prints one JSON line
+   (`"msg":"backup.vault.restored"` with the object, or `"msg":"backup.vault.restore.failed"` with a `reason`); the
+   decrypted snapshot lives only in the private temporary folder and is deleted after. By default it takes the
+   snapshot of the dump's night or, when that one is missing, the first later one (a monthly copy counts from the
+   first of its month); a dump older than every kept snapshot (a monthly dump older than 30 days) gets the newest
+   snapshot, and after a key rotation since that dump `vault kv rollback` brings back the key version of the dump's
+   date in the scratch Vault. `--vault-object vault/vereino-vault-YYYY-MM-DD.snap.age` names another one.
+
+   After the restore the scratch Vault holds the production keyring and tokens: its own root token no longer works,
+   and once it seals (it may do so right after the restore, and does on every restart) only two production shares
+   unseal it. Read with a production token (the key-admin token from the password manager), point a scratch app at
+   the scratch database and Vault and run `yarn mercato foundation encryption-keys verify --all` (J-K03). Remove the
+   scratch Vault with the rest of the drill in step 6 (`docker rm -f -v drill-vault`).
 5. Compare with production without taking its URL out of Railway: in a shell of the backup service
    (`railway ssh`, or a one-off run with this start command) run
    `node scripts/backup-restore.mjs --counts-only --target "$DATABASE_URL"`. Counts may only differ by what was
@@ -124,6 +193,7 @@ e-mails from the restore point); `docs/ops/restore.md` is written with the runbo
 |---|---|
 | Run by | <name> (with <agent>, if any) |
 | Backup restored | <object key> (dump time <YYYY-MM-DD HH:MM> UTC) |
+| Key-store snapshot | <vault/… object key, or "not in vault mode"> — `encryption-keys verify --all`: <result> |
 | Started / restored / verified (UTC) | <HH:MM> / <HH:MM> / <HH:MM> |
 | RTO measured | <minutes> (target ≤ 60) |
 | RPO at restore time | <hours since the dump> (target ≤ 24) |
