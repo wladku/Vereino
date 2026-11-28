@@ -63,9 +63,10 @@ accepts either setup.
 |---|---|
 | `SYSTEM_EMAIL_PROVIDER` | `resend` |
 | `RESEND_API_KEY` | the key from step 1.4, sealed |
-| `NOTIFICATIONS_EMAIL_FROM` | `Vereino <noreply@mail.vereino.org>` — an address on the sending subdomain |
+| `NOTIFICATIONS_EMAIL_FROM` | `noreply@mail.vereino.org` — the bare address on the sending subdomain, **without a display name** |
 | `EMAIL_FROM` | the same address |
 
+- **Only the bare address.** The Resend adapter validates the sender as an e-mail address and refuses `Vereino <noreply@…>`; every message then fails, and staff sign-in answers "temporarily unavailable" because the second-factor code cannot be sent (`foundation.second_factor.unavailable`, ZodError on `fromAddress`; seen on staging 2026-11-28). The display name is added by the app.
 - The app picks `NOTIFICATIONS_EMAIL_FROM`, then `EMAIL_FROM`, then `ADMIN_EMAIL` ([`packages/app/.env.example`](../../packages/app/.env.example)).
   Every one that is set must be on `mail.vereino.org`, or the provider refuses the message or DMARC fails.
 - With a club domain set, the sender's display name becomes "<club> via Vereino" in front of this address
@@ -75,7 +76,7 @@ accepts either setup.
 ## 4. Check the records
 
 ```bash
-yarn ops:mail-dns mail.vereino.org --from "Vereino <noreply@mail.vereino.org>"
+yarn ops:mail-dns mail.vereino.org --from noreply@mail.vereino.org
 ```
 
 Without `--from` the command checks `NOTIFICATIONS_EMAIL_FROM` and `EMAIL_FROM` of the current environment. It reads
