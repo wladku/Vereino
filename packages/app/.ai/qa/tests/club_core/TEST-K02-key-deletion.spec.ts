@@ -40,7 +40,7 @@ async function personCount(tenantId: string): Promise<number> {
 }
 
 test('TEST-K02 delete-club destroys the club key and its copied ciphertext stops decrypting', async () => {
-  test.skip(!HAS_VAULT, 'the run has no key store (VEREINO_IT_KEY_STORE=derived)')
+  expect(HAS_VAULT, 'needs the key store of the runner: unset VEREINO_IT_KEY_STORE').toBe(true)
   const suffix = uniqueSuffix()
   const clubA = createClubCli(`k02-a-${suffix}`)
   const clubB = createClubCli(`k02-b-${suffix}`)

@@ -51,7 +51,7 @@ async function personNames(tenantId: string): Promise<Array<{ first_name: string
 }
 
 test('TEST-K05 writes of encrypted fields fail closed while no key is reachable', async ({ request }) => {
-  test.skip(!HAS_VAULT, 'the run has no key store (VEREINO_IT_KEY_STORE=derived)')
+  expect(HAS_VAULT, 'needs the key store of the runner: unset VEREINO_IT_KEY_STORE').toBe(true)
   const lastName = `Awaria${uniqueSuffix().replace(/[^a-z0-9]/gi, '')}`
   const tenant = await createIsolatedTenant(request, 'test-k05')
   const club = await createClub(request, 'test-k05-app')

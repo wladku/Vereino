@@ -22,7 +22,7 @@ async function rawPesel(id: string): Promise<string> {
 }
 
 test('TEST-K01 two clubs have different keys in Vault and cannot read each other', async ({ request }) => {
-  test.skip(!HAS_VAULT, 'the run has no key store (VEREINO_IT_KEY_STORE=derived)')
+  expect(HAS_VAULT, 'needs the key store of the runner: unset VEREINO_IT_KEY_STORE').toBe(true)
   const clubA = await createClub(request, 'test-k01-a')
   const clubB = await createClub(request, 'test-k01-b')
   try {

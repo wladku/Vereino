@@ -11,7 +11,7 @@ import { HAS_VAULT, cliEnv, encryptionKeys, fingerprint, storedKey, vault } from
 test.describe.configure({ timeout: 900_000 })
 
 test('TEST-K03 barrier rotation and a token swap run without a failed request', async ({ request }) => {
-  test.skip(!HAS_VAULT, 'the run has no key store (VEREINO_IT_KEY_STORE=derived)')
+  expect(HAS_VAULT, 'needs the key store of the runner: unset VEREINO_IT_KEY_STORE').toBe(true)
   const clubs = [await createClub(request, 'test-k03-a'), await createClub(request, 'test-k03-b')]
   try {
     const people = []

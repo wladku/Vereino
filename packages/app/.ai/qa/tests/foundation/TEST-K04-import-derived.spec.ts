@@ -25,7 +25,7 @@ const importEnv = (extra: Record<string, string | null> = {}) =>
   derivedEnv({ VEREINO_KEY_IMPORT_VAULT_ADDR: VAULT_ADDR, VEREINO_KEY_IMPORT_VAULT_TOKEN: VAULT_ADMIN_TOKEN, ...extra })
 
 test('TEST-K04 import-derived moves a derived key into Vault without rewriting data', async () => {
-  test.skip(!HAS_VAULT, 'the run has no key store (VEREINO_IT_KEY_STORE=derived)')
+  expect(HAS_VAULT, 'needs the key store of the runner: unset VEREINO_IT_KEY_STORE').toBe(true)
   const suffix = uniqueSuffix()
   // Created before the cutover: every encrypted column is sealed under the key derived from the fallback secret.
   const club = createClubCli(`k04-a-${suffix}`, derivedEnv())

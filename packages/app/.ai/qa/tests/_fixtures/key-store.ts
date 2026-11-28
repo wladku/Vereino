@@ -14,7 +14,7 @@ const UNSEAL_KEY = process.env.VEREINO_QA_VAULT_UNSEAL_KEY ?? ''
 /** The fallback secret production derived keys from before the cutover; equals the pinned pepper (DD-K04). */
 export const DERIVED_SECRET = process.env.VEREINO_QA_DERIVED_SECRET ?? ''
 
-/** Whether this run has the key store (the runner's default); the key-store specs skip without it. */
+/** Whether this run has the key store (the runner's default); the key-store specs fail without it. */
 export const HAS_VAULT = process.env.VEREINO_KEY_STORE === 'vault' && VAULT_ADDR !== '' && VAULT_ROOT_TOKEN !== ''
 
 export type VaultAnswer = { status: number; body: Record<string, unknown> | null }
