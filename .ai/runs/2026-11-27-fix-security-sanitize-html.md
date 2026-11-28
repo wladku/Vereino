@@ -43,3 +43,12 @@ Full gate, integration suite and browser smoke in CI on the pull request. No loc
 - **Base:** `origin/main` (`06ab4160`) is already in the branch (0 commits behind); no merge needed.
 - **Local gate:** `yarn verify` on this head: all 24 steps passed. `yarn guard --base origin/main` reports the same single blocking finding.
 - **Outcome:** no code change; this run-log commit starts a fresh CI run. The owner adds `guard-approved` for `gate` to pass. The run did not touch the label and did not merge.
+
+## Follow-up run: conflicts with `main` after the Open Mercato 0.10.1 upgrade (om-auto-fix-pr, 2026-11-28)
+
+- **Trigger:** the PR carries `merge-train-conflict`; `gate` of CI run 46169435477 failed on the same guard finding (`package.json:85` [new-dependency] `sanitize-html` added to `resolutions`).
+- **Conflicts:** `package.json`, `yarn.lock` and `CONTRIBUTING.md`, against the Open Mercato 0.10.1 upgrade (#887, issue #498) and its follow-ups.
+- **Finding:** `@open-mercato/core` and `@open-mercato/shared` 0.10.1 pin `sanitize-html` exactly at `2.18.1`. That meets the removal condition this PR wrote for its own override ("the platform pins ≥ 2.18.0, #498"). On `main` the lockfile already holds a single `sanitize-html@npm:2.18.1` copy for the platform and the app, so the four Dependabot advisories of #741 are closed by `main` itself.
+- **Decision:** resolve every conflict in favour of `main`: no `sanitize-html` entry in root `resolutions`, no `CONTRIBUTING.md` row, `main`'s lockfile. A second override would force a version the platform already pins and would stay a guard finding with nothing to protect. Taking `main`'s side removes a dependency entry and adds none, so no Ask First approval is needed. It also clears the guard's only blocking finding, and the owner does not need to add `guard-approved`.
+- **Result:** the PR's diff against `main` is now only this run log and the lesson `rerun-of-a-superseded-ci-run-cancels-the-current-one`. `yarn why sanitize-html` lists one copy, 2.18.1, for `@open-mercato/core`, `@open-mercato/shared` and the app.
+- **History:** a merge commit on a detached HEAD at `origin/fix/security-sanitize-html`, pushed with `git push origin HEAD:fix/security-sanitize-html`; no force-push, no rewrite. The run did not merge the PR and did not touch any label.
