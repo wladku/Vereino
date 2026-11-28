@@ -107,7 +107,7 @@ which owns the warmup) was started directly, as in the run of 2026-11-26.
 | sign in as the superadmin: password → `yarn dev:mail` code → verify → `GET /backend` | seconds | **200** |
 
 - `.env` after the env step: `OM_TEST_MODE=1` and `OM_TEST_EMAIL_CAPTURE_PATH=<clone>/packages/app/.mercato/email-capture.jsonl`.
-- `yarn dev:mail --to superadmin@acme.com` printed the code e-mail and `Sign-in code: ……`. The login answered
+- `yarn dev:mail --to <superadmin e-mail>` printed the code e-mail and `Sign-in code: ……`. The login answered
   `secondFactor.method=email_code`, the verify call answered a full token, and `/backend` answered 200.
 - Negative check: the same runtime with `OM_TEST_MODE=0` (an `.env` from before the fix) warmed `/login`, then stopped
   at once without retries: `⚠️ Warmup incomplete: login warmup failed: the sign-in code e-mail could not be sent: set

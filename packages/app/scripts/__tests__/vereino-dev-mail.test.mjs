@@ -18,7 +18,7 @@ import {
 
 const APP = path.resolve('/repo/packages/app')
 const codeMail = {
-  to: 'superadmin@acme.com',
+  to: 'superadmin@example.com',
   subject: 'Your Vereino sign-in code: 123 456',
   text: 'Enter this code to finish signing in.',
   links: [],
@@ -75,7 +75,7 @@ test('signInCode reads the code at the end of a sign-in subject', () => {
 
 test('formatEmail shows the code, the text and the links that are there', () => {
   assert.deepEqual(formatEmail(codeMail), [
-    '2026-11-28T17:00:00.000Z  to superadmin@acme.com',
+    '2026-11-28T17:00:00.000Z  to superadmin@example.com',
     'Subject: Your Vereino sign-in code: 123 456',
     'Sign-in code: 123456',
     'Enter this code to finish signing in.',
@@ -98,7 +98,7 @@ function runWith(argv, files, env = {}) {
 test('run prints the newest captured e-mail with its sign-in code', () => {
   const file = path.join(APP, '.mercato', 'email-capture.jsonl')
   const env = `OM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=${file}\n`
-  const { code, lines } = runWith(['--to', 'superadmin@acme.com'], { [path.join(APP, '.env')]: env, [file]: capture })
+  const { code, lines } = runWith(['--to', 'superadmin@example.com'], { [path.join(APP, '.env')]: env, [file]: capture })
   assert.equal(code, 0)
   assert.equal(lines[0], `E-mail capture: ${file}`)
   assert.match(lines[1], /Sign-in code: 123456/)
