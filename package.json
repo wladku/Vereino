@@ -20,6 +20,7 @@
     "dev:verbose": "yarn workspace @vereino/app dev:verbose",
     "dev:fix-wsl-watchers": "yarn workspace @vereino/app dev:fix-wsl-watchers",
     "dev:reset": "yarn workspace @vereino/app dev:reset",
+    "dev:mail": "yarn workspace @vereino/app dev:mail",
     "storybook": "yarn workspace @vereino/ui storybook",
     "build-storybook": "yarn workspace @vereino/ui build-storybook",
     "build": "yarn workspace @vereino/app build",
@@ -79,9 +80,7 @@
     "lodash-es": "4.18.1",
     "zod": "4.6.7",
     "handlebars": "4.7.10",
-    "happy-dom": "21.0.4",
-    "node-forge": "1.4.3",
-    "re2js": "2.8.8"
+    "node-forge": "1.4.3"
   },
   "engines": {
     "node": ">=24.0.0"
