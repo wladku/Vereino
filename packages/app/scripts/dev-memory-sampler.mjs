@@ -691,7 +691,7 @@ export function inferDevMemoryMarkerFromLine(line) {
   if (/Warmed authenticated \/backend/.test(plain)) {
     return createMemoryMarker('warmup:route', 'Warmed /backend', { line: plain })
   }
-  if (/Login flow and backend warmed/.test(plain)) {
+  if (/Login flow (?:and backend )?warmed/.test(plain)) {
     return createMemoryMarker('warmup:end', 'Warmup completed', { line: plain })
   }
   if (/Warmup failed|Warmup incomplete/.test(plain)) {

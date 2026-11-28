@@ -13,6 +13,11 @@ import {
   resolveUnexpectedExitCode,
 } from './dev-runtime-log-policy.mjs'
 import { getProcessTreeMemorySample } from './dev-memory-monitor.mjs'
+import {
+  SECOND_FACTOR_SKIP_MESSAGE,
+  SECOND_FACTOR_UNAVAILABLE_MESSAGE,
+  secondFactorWarmup,
+} from './vereino-dev-warmup.mjs'
 
 function resolveSplashHelpersImport() {
   const candidates = [
@@ -1045,6 +1050,11 @@ async function runTargetedRouteWarmup() {
     )
     if (generation !== runtimeWarmupState.generation) return
     const loginPayload = await readResponsePayload(loginResponse)
+    // Vereino (#912): the super-admin's second factor (#736) gives no full session, so /backend cannot be warmed.
+    const secondFactor = secondFactorWarmup(loginResponse.status, loginPayload)
+    if (secondFactor === 'unavailable') {
+      throw new LoginError(`login warmup failed: ${SECOND_FACTOR_UNAVAILABLE_MESSAGE}`, loginResponse.status)
+    }
     if (!loginResponse.ok || !loginPayload || typeof loginPayload !== 'object' || loginPayload.ok !== true) {
       const failure = extractWarmupErrorMessage(loginPayload, `HTTP ${loginResponse.status}`)
       if (shouldRetryWarmupStatus(loginResponse.status)) {
@@ -1074,51 +1084,56 @@ async function runTargetedRouteWarmup() {
       durationMs: Date.now() - loginPostStartedAt,
     })
 
-    const backendStartedAt = Date.now()
-    markMemoryTrace('warmup:route-start', 'GET /backend')
-    const backendResponse = await fetchWarmupWithRetry(
-      joinBaseUrl(runtimeWarmupState.baseUrl, '/backend'),
-      {
-        method: 'GET',
-        headers: {
-          cookie: cookieHeader,
+    if (secondFactor === 'challenge') {
+      reportWarmupStep(SECOND_FACTOR_SKIP_MESSAGE, progressLabel)
+    } else {
+      const backendStartedAt = Date.now()
+      markMemoryTrace('warmup:route-start', 'GET /backend')
+      const backendResponse = await fetchWarmupWithRetry(
+        joinBaseUrl(runtimeWarmupState.baseUrl, '/backend'),
+        {
+          method: 'GET',
+          headers: {
+            cookie: cookieHeader,
+          },
+          redirect: 'manual',
         },
-        redirect: 'manual',
-      },
-      '/backend',
-      progressLabel,
-      abortController.signal,
-    )
-    if (generation !== runtimeWarmupState.generation) return
-    if (backendResponse.status >= 300 && backendResponse.status < 400) {
-      const location = backendResponse.headers.get('location') || 'redirect'
-      if (isWarmupRetryableRedirect(location)) {
-        throw createWarmupTransientError(`authenticated backend warmup redirected to ${location}`)
+        '/backend',
+        progressLabel,
+        abortController.signal,
+      )
+      if (generation !== runtimeWarmupState.generation) return
+      if (backendResponse.status >= 300 && backendResponse.status < 400) {
+        const location = backendResponse.headers.get('location') || 'redirect'
+        if (isWarmupRetryableRedirect(location)) {
+          throw createWarmupTransientError(`authenticated backend warmup redirected to ${location}`)
+        }
+        throw new Error(`authenticated backend warmup redirected to ${location}`)
       }
-      throw new Error(`authenticated backend warmup redirected to ${location}`)
-    }
-    if (!backendResponse.ok) {
-      if (shouldRetryWarmupStatus(backendResponse.status)) {
-        throw createWarmupTransientError(`authenticated backend warmup returned HTTP ${backendResponse.status}`)
+      if (!backendResponse.ok) {
+        if (shouldRetryWarmupStatus(backendResponse.status)) {
+          throw createWarmupTransientError(`authenticated backend warmup returned HTTP ${backendResponse.status}`)
+        }
+        throw new Error(`authenticated backend warmup returned HTTP ${backendResponse.status}`)
       }
-      throw new Error(`authenticated backend warmup returned HTTP ${backendResponse.status}`)
-    }
 
-    reportWarmupStep(
-      `📂 Warmed authenticated /backend in ${formatDuration(Date.now() - backendStartedAt)} (${backendResponse.status})`,
-      progressLabel,
-    )
-    markMemoryTrace('warmup:route-end', 'GET /backend', {
-      status: backendResponse.status,
-      durationMs: Date.now() - backendStartedAt,
-    })
+      reportWarmupStep(
+        `📂 Warmed authenticated /backend in ${formatDuration(Date.now() - backendStartedAt)} (${backendResponse.status})`,
+        progressLabel,
+      )
+      markMemoryTrace('warmup:route-end', 'GET /backend', {
+        status: backendResponse.status,
+        durationMs: Date.now() - backendStartedAt,
+      })
+    }
 
     runtimeWarmupState.retryAttempts = 0
     runtimeWarmupState.completed = true
     runtimeWarmupState.failed = false
     runtimeWarmupState.promise = null
     runtimeWarmupState.abortController = null
-    const completedMessage = `🚪 Login flow and backend warmed in ${formatDuration(Date.now() - startedAt)}`
+    const warmedScope = secondFactor === 'challenge' ? 'Login flow' : 'Login flow and backend'
+    const completedMessage = `🚪 ${warmedScope} warmed in ${formatDuration(Date.now() - startedAt)}`
     updateSplashState({
       phase: 'App is ready',
       detail: completedMessage,
