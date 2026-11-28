@@ -1,0 +1,1 @@
+| 2026-11-28 | #919: recommended defaults applied for Q-LF01…Q-LF03 and Q-LF05…Q-LF12 (`## Default applied`, owner's rule of 2026-11-26; override with `## Owner decision` before #920 merges); Q-LF04 (notice text and legal basis) stays open for the lawyer and blocks only switching lifts on; status Ready for implementation |
