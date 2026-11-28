@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
-import { authorizeScoped } from '@/modules/foundation'
+import { authorizeScoped, keyStoreModeOf } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
 import { ClubSettings } from '../data/entities'
 import {
@@ -312,7 +312,8 @@ const deleteClubCommand: CommandHandler<Record<string, unknown>, DeleteClubResul
         schedulesFailed: result.summary.schedulesFailed,
         filesDeleted: result.summary.filesDeleted,
         filesFailed: result.summary.filesFailed,
-        encryptionKey: 'derived',
+        // Key-store spec DD-K05: in `vault` mode the CLI destroys the club's key right after this commit (step 5).
+        encryptionKey: keyStoreModeOf() === 'vault' ? 'key store' : 'derived',
       },
     }
   },

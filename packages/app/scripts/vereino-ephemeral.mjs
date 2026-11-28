@@ -1,7 +1,8 @@
 // Ephemeral app for integration and agent-browser tests (engineering standards S2.2, S13.1, ADR-003).
 // The platform runner (`yarn test:integration:ephemeral`) only reports ready when the `customers` module
 // answers, which this app does not enable, so Vereino runs its own thin runner on the same pieces:
-// a Testcontainers PostgreSQL, `yarn initialize`, a production build and `yarn start`.
+// a Testcontainers PostgreSQL, a Testcontainers Vault (the key store, `vereino-ephemeral-vault.mjs`), `yarn initialize`,
+// a production build and `yarn start`.
 // Usage: node scripts/vereino-ephemeral.mjs test [--filter <text>] [--shard <i>/<n>] [--no-build] [--port <n>]
 //        node scripts/vereino-ephemeral.mjs start [--no-build] [--port <n>]   (runs until Ctrl+C)
 // Without --port, `test` takes a free port from 5001–5999 (never Next's reserved 5060/5061), so several worktrees can
@@ -14,6 +15,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { startKeyStore } from './vereino-ephemeral-vault.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
 
 export const DEFAULT_POSTGRES_IMAGE = 'pgvector/pgvector:pg17-trixie'
@@ -117,7 +119,16 @@ export function oauthFakeEnv(port) {
   }
 }
 
-// Environment of the ephemeral app: test-only values, never real secrets.
+/**
+ * The key store of a run (key-store spec #740): Vault, like production, unless `VEREINO_IT_KEY_STORE=derived` asks
+ * for the old derived keys (a local fallback when Docker cannot run the Vault image; CI never sets it).
+ */
+export function wantsVault(env = process.env) {
+  return (env.VEREINO_IT_KEY_STORE ?? '').trim() !== 'derived'
+}
+
+// Environment of the ephemeral app: test-only values, never real secrets. With `keyStoreEnv` (the Vault variables of
+// `vereino-ephemeral-vault.mjs`) the app runs in `vault` mode without a derived-key fallback, as production does.
 export function buildAppEnv({
   databaseUrl,
   port,
@@ -126,6 +137,7 @@ export function buildAppEnv({
   secret = randomBytes(32).toString('hex'),
   superadminPassword = `qa-superadmin-${randomBytes(16).toString('hex')}`,
   oauthFakePort = null,
+  keyStoreEnv = null,
   library = {
     tenantId: randomUUID(),
     organizationId: randomUUID(),
@@ -133,7 +145,7 @@ export function buildAppEnv({
   },
 }) {
   const baseUrl = `http://127.0.0.1:${String(port)}`
-  return {
+  const env = {
     ...baseEnv,
     ...(oauthFakePort === null ? {} : oauthFakeEnv(oauthFakePort)),
     NODE_ENV: 'production',
@@ -183,6 +195,17 @@ export function buildAppEnv({
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',
     CI: 'true',
+  }
+  if (keyStoreEnv === null) return env
+  // The boot check refuses a derived-key fallback next to Vault (DD-K03); the pepper keeps the fallback's value. Set
+  // empty rather than removed: `yarn initialize` writes a `.env` from `.env.example`, and dotenv fills in a variable
+  // that is missing but never one that is set, even to an empty string (which the platform and the check read as unset).
+  return {
+    ...env,
+    TENANT_DATA_ENCRYPTION_FALLBACK_KEY: '',
+    TENANT_DATA_ENCRYPTION_KEY: '',
+    ALLOW_DERIVED_KMS_FALLBACK: '',
+    ...keyStoreEnv,
   }
 }
 
@@ -291,18 +314,31 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     waitForSignalImpl = waitForSignal,
     findFreePortImpl = findFreePort,
     findEphemeralPortImpl = findEphemeralPort,
+    startKeyStoreImpl = startKeyStore,
+    useVault = wantsVault(),
     image = process.env.VEREINO_IT_POSTGRES_IMAGE,
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-ephemeral-')),
   } = deps
   log(`[ephemeral] starting PostgreSQL (${image ?? DEFAULT_POSTGRES_IMAGE})`)
   const database = await startDatabaseImpl({ image })
   let app = null
+  let keyStore = null
   try {
+    if (useVault) {
+      log('[ephemeral] starting the key store (Vault)')
+      keyStore = await startKeyStoreImpl()
+    }
     // `start` keeps DEFAULT_PORT, which CI and the docs rely on (BACKWARD_COMPATIBILITY.md); `test` takes a free port.
     const port = options.port ?? (options.mode === 'start' ? DEFAULT_PORT : await findFreePortImpl())
     // Only `test` runs the specs that start the Google fake; `start` keeps social sign-in disabled.
     const oauthFakePort = options.mode === 'test' ? await findEphemeralPortImpl() : null
-    const env = buildAppEnv({ databaseUrl: database.databaseUrl, port, stateDir, oauthFakePort })
+    const env = buildAppEnv({
+      databaseUrl: database.databaseUrl,
+      port,
+      stateDir,
+      oauthFakePort,
+      keyStoreEnv: keyStore ? keyStore.env : null,
+    })
     for (const step of options.build ? ['initialize', 'build'] : ['initialize']) {
       log(`[ephemeral] yarn ${step}`)
       if (runYarnImpl([step], { env }) !== 0) throw new Error(`[internal] yarn ${step} failed`)
@@ -330,6 +366,7 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     return runYarnImpl(args, { env })
   } finally {
     if (app) stopImpl(app.child)
+    if (keyStore) await keyStore.stop()
     await database.stop()
     fs.rmSync(stateDir, { recursive: true, force: true })
     log('[ephemeral] stopped')

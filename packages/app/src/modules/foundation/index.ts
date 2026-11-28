@@ -208,6 +208,15 @@ export {
   type EmailTemplate,
 } from './services/email-templates'
 export { registerAppendOnlyGuard } from './services/append-only-guard'
+// Key-store spec #740 (DD-K05, J-K02): `club_core delete-club` step 5 destroys the club's key in the key store.
+export {
+  destroyClubKey,
+  keyStoreModeOf,
+  prepareClubKeyDeletion,
+  type ClubKeyDeletion,
+  type ClubKeyOutcome,
+} from './services/key-store'
+export { keyFingerprint } from './lib/key-store'
 export {
   createTokenLinkService,
   type IssueOptions,

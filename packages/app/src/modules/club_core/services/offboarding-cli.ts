@@ -14,7 +14,13 @@ import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { jobCommandContext } from '@/modules/foundation'
+import {
+  destroyClubKey,
+  jobCommandContext,
+  keyFingerprint,
+  prepareClubKeyDeletion,
+  type ClubKeyDeletion,
+} from '@/modules/foundation'
 import { lookupClubForOffboarding, type OffboardingClub } from '../data/queries'
 import { eventsConfig } from '../events'
 import {
@@ -191,13 +197,17 @@ async function deleteCommand(argv: string[]): Promise<void> {
       print({ status: 'slug_released', slug: club.slug, ...scopeOf(club) })
       return
     }
+    // A run whose step 5 failed is repeated here: the key of a deleted club is destroyed once the key store answers.
+    const key = opts.dryRun ? null : await retryKeyDeletion(club.tenantId)
     print({
       status: 'already_deleted',
       slug: club.slug,
       ...scopeOf(club),
       deletedAt: club.deletedAt.toISOString(),
       slugReleaseAt: releaseAt.toISOString(),
+      ...(key ?? {}),
     })
+    if (key?.encryptionKey === 'failed') throw new Error('[internal] delete-club: the club key was not destroyed')
     return
   }
   const state = offboardingState(club.deleteAfter, now)
@@ -210,6 +220,10 @@ async function deleteCommand(argv: string[]): Promise<void> {
     })
   }
   const identity = { ...scopeOf(club), slug: club.slug, settingsId: club.settingsId }
+  // Step 5 is checked before step 1 (key-store spec J-K02): in `vault` mode without the operator token or a reachable
+  // key store nothing is deleted, so a club never ends half-deleted with a surviving key.
+  const keyDeletion = await prepareClubKeyDeletion(club.tenantId)
+  if ('refusal' in keyDeletion) return refuse('delete-club', { status: 'refused', reason: keyDeletion.refusal })
   if (opts.dryRun) {
     let summary: ClubDeletionSummary
     try {
@@ -223,7 +237,13 @@ async function deleteCommand(argv: string[]): Promise<void> {
         missing: error.missing,
       })
     }
-    print({ status: 'dry-run', slug: club.slug, ...scopeOf(club), tables: summary.tables })
+    print({
+      status: 'dry-run',
+      slug: club.slug,
+      ...scopeOf(club),
+      tables: summary.tables,
+      ...(await keyPreview(keyDeletion)),
+    })
     return
   }
   const result = await execute<{ deletedAt: string; summary: ClubDeletionSummary }>(
@@ -234,6 +254,7 @@ async function deleteCommand(argv: string[]): Promise<void> {
     { settingsId: club.settingsId, slug: club.slug },
   )
   await eventsConfig.emit('club_core.club.deleted', { id: club.organizationId, ...scopeOf(club) }, { persistent: true })
+  const key = await destroyClubKey(keyDeletion, keyFingerprint)
   print({
     status: 'deleted',
     slug: club.slug,
@@ -246,9 +267,29 @@ async function deleteCommand(argv: string[]): Promise<void> {
     schedulesFailed: result.summary.schedulesFailed,
     filesDeleted: result.summary.filesDeleted,
     filesFailed: result.summary.filesFailed,
-    // Derived from the master secret and the tenant id (Q-M07): nothing to destroy until a key store holds the keys.
-    encryptionKey: 'derived',
+    // Step 5 (key-store spec DD-K05, REQ-K03): the club's key leaves the key store, so its ciphertext in every backup
+    // stops being readable; a derived key (no key store) has nothing to destroy.
+    ...key,
   })
+  if (key.encryptionKey === 'failed') throw new Error('[internal] delete-club: the club key was not destroyed')
+}
+
+/** What a real run would do with the club's key (a dry run deletes nothing). */
+async function keyPreview(
+  keyDeletion: Exclude<ClubKeyDeletion, { refusal: string }>,
+): Promise<Record<string, unknown>> {
+  if (keyDeletion.mode === 'derived') return { encryptionKey: 'not stored (derived)' }
+  const read = await keyDeletion.store.readKey(keyDeletion.tenantId).catch(() => null)
+  if (!read) return { encryptionKey: 'unknown', reason: 'key_store_unreachable' }
+  if (read.state === 'stored') return { encryptionKey: 'would delete', fingerprint: keyFingerprint(read.key) }
+  return { encryptionKey: read.state === 'missing' ? 'absent' : 'would delete' }
+}
+
+/** Step 5 again for a club deleted earlier; `null` when this environment cannot reach the key (nothing to report). */
+async function retryKeyDeletion(tenantId: string): Promise<Record<string, unknown> | null> {
+  const keyDeletion = await prepareClubKeyDeletion(tenantId)
+  if ('refusal' in keyDeletion) return { encryptionKey: 'not checked', reason: keyDeletion.refusal }
+  return destroyClubKey(keyDeletion, keyFingerprint)
 }
 
 function restoreOutput(outcome: ClubRestoreSummary | ClubRestoreRefusal, dryRun: boolean): Output {

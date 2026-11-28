@@ -82,6 +82,7 @@
   "foundation.identity.unlink": "Unlink {provider}",
   "foundation.errors.enterprise_feature_disabled": "This page is not available.",
   "foundation.errors.enterprise_feature_read_only": "The licence for this feature has expired. You can still view and export its data, but not change it. Ask your club administrator to renew the licence.",
+  "foundation.errors.key_store_unavailable": "Saving is temporarily unavailable because the data protection service does not answer. Nothing was saved. Try again in a moment.",
   "foundation.errors.second_factor_use_google": "Your account signs in with Google. Use Sign in with Google.",
   "foundation.errors.second_factor_unavailable": "Sign-in is temporarily unavailable. Try again in a moment.",
   "foundation.errors.second_factor_challenges_limited": "Too many sign-in codes were requested for this account. Try again in an hour.",

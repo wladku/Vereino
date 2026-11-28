@@ -11,6 +11,8 @@ import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/co
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { APP_ROOT, call, createPerson, uniqueSuffix } from '../_fixtures/club'
 import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publication'
+import { decryptWithAesGcm } from '@open-mercato/shared/lib/encryption/aes'
+import { encryptionKeys, storedKey } from '../_fixtures/key-store'
 
 // TEST-M07 (many clubs spec phase 4, REQ-M06, AC-M06, BR-M4, J-M03; E22-S06, #632): two clubs on one instance. Club A
 // gets data in several modules (a person with encrypted columns, a logo file, a published page), and both clubs a
@@ -29,6 +31,7 @@ import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publi
 // the super-admin flag and instance-wide features is restored without them. A cache entry of each club in the shared
 // cache store survives the dry run; `delete-club` clears club A's and leaves club B's (#850: a deleted club's pending
 // one-off BullMQ jobs are not deleted, they find no rows and end).
+const VAULT_MODE = process.env.VEREINO_KEY_STORE === 'vault'
 test.describe.configure({ timeout: 900_000 })
 
 type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
@@ -37,7 +40,12 @@ type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
 function clubCli(args: string[], databaseUrl?: string): Cli {
   const run = spawnSync('yarn', ['mercato', 'club_core', ...args], {
     cwd: APP_ROOT,
-    env: databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env,
+    // The operator token of step 5 (key-store spec DD-K05, #740): in `vault` mode `delete-club` refuses without it.
+    env: {
+      ...process.env,
+      VAULT_ADMIN_TOKEN: process.env.VEREINO_QA_VAULT_ADMIN_TOKEN ?? '',
+      ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}),
+    },
     encoding: 'utf8',
     shell: process.platform === 'win32',
     timeout: 300_000,
@@ -345,7 +353,8 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
       schedulesFailed: 0,
       filesDeleted: 1,
       filesFailed: 0,
-      encryptionKey: 'derived',
+      // Step 5 (#740): the club's key leaves the key store; without one (derived keys) there is nothing to destroy.
+      encryptionKey: process.env.VEREINO_KEY_STORE === 'vault' ? 'deleted' : 'not stored (derived)',
     })
     // The club's cache entries are cleared after the commit; another club's stay (Deletion targets item 4).
     expect(await clubCacheEntry(clubA.tenantId)).toBe(false)
@@ -475,18 +484,40 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     // The deletion ended the administrator's sessions; the helper's token cache would hand back the dead token. The
     // archive carries no password hash, so the administrator sets a password again (here through the superadmin).
     clearAuthTokenCache()
-    const again = await signIn(request, superToken, clubA, emailA, `${password}2`)
-    const persons = await call<{ items: { id: string; firstName?: string; lastName?: string }[] }>(
-      request,
-      'GET',
-      '/api/people/persons',
-      again,
-    )
-    expect(persons.status, JSON.stringify(persons.body)).toBe(200)
-    expect(persons.body?.items.find((item) => item.id === personId)).toMatchObject({
-      firstName: 'Zofia',
-      lastName: 'Wiśniewska',
-    })
+    if (VAULT_MODE) {
+      // Step 5 destroyed the club's key, so the restore sealed the club under a new key in Vault. The app process still
+      // holds the destroyed key in the platform's 15-minute key cache and refuses the club's writes until it expires
+      // (`docs/ops/backups.md` → restart the app after such a restore; #740), so the restore is checked through the key
+      // store instead of a sign-in: every restored value opens under the new key, Zofia's name among them.
+      const verify = encryptionKeys(['verify', '--club', slugA])
+      expect(verify.exitCode, JSON.stringify(verify.output)).toBe(0)
+      const checked = (verify.output?.tenants as Record<string, number | string>[])[0]
+      expect(checked).toMatchObject({ key: 'stored', fails: 0 })
+      expect(Number(checked.decrypts)).toBeGreaterThanOrEqual(2)
+      const key = String(await storedKey(clubA.tenantId))
+      const names = await withClient(async (client) => {
+        const result = await client.query<{ first_name: string; last_name: string }>(
+          'select first_name, last_name from people_persons where id = $1',
+          [personId],
+        )
+        return result.rows[0]
+      })
+      expect(decryptWithAesGcm(names.first_name, key)).toBe('Zofia')
+      expect(decryptWithAesGcm(names.last_name, key)).toBe('Wiśniewska')
+    } else {
+      const again = await signIn(request, superToken, clubA, emailA, `${password}2`)
+      const persons = await call<{ items: { id: string; firstName?: string; lastName?: string }[] }>(
+        request,
+        'GET',
+        '/api/people/persons',
+        again,
+      )
+      expect(persons.status, JSON.stringify(persons.body)).toBe(200)
+      expect(persons.body?.items.find((item) => item.id === personId)).toMatchObject({
+        firstName: 'Zofia',
+        lastName: 'Wiśniewska',
+      })
+    }
     const logoAfter = await publicGet(request, `/api/club_core/public/${slugA}/logo`)
     expect(logoAfter.status).toBe(200)
     expect(logoAfter.bytes.equals(logoBefore.bytes)).toBe(true)

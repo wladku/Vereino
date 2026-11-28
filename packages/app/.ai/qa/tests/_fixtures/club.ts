@@ -50,11 +50,14 @@ function lastJsonLine(stdout: string): unknown {
   return line ? (JSON.parse(line) as unknown) : null
 }
 
-/** Runs `yarn mercato <args>` in the app (the module CLI) and returns the last JSON line it printed. */
-export function mercato(args: string[]): unknown {
+/**
+ * Runs `yarn mercato <args>` in the app (the module CLI) and returns the last JSON line it printed; `env` adds variables
+ * to the command's environment.
+ */
+export function mercato(args: string[], env: Record<string, string> = {}): unknown {
   const result = spawnSync('yarn', ['mercato', ...args], {
     cwd: APP_ROOT,
-    env: CLI_ENV,
+    env: { ...CLI_ENV, ...env },
     encoding: 'utf8',
     shell: process.platform === 'win32',
     timeout: 180_000,

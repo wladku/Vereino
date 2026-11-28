@@ -1,4 +1,5 @@
-# Job image of the nightly off-site backup (engineering standards S15.7, issue #464) and of the restore drill.
+# Job image of the nightly off-site backup (engineering standards S15.7, issue #464) and of the restore drill,
+# including the key-store (Vault) snapshot after the dump and its restore (#740, DD-K10; Node's fetch, no Vault CLI).
 # It holds only the two scripts, their shared helper, the operations-signal helper of the E18-S04 alerts (#465, #519;
 # dependency-free, kept at its repository path so the documented `node packages/app/scripts/vereino-ops-signal.mjs …`
 # also runs in the job's shell), the age recipients file and the binaries they call: pg_dump/pg_restore/psql 17

@@ -83,6 +83,9 @@ the e-mail) into the club's onboarding issue.
       `facilities:rental-lifecycle`. With the sweep jobs of phase 1 (#629) this check moves to
       `yarn mercato foundation club-jobs status`.
 - [ ] `roles` contains `admin`, `employee` and the `vereino_*` roles, and **not** `superadmin`.
+- [ ] In `VEREINO_KEY_STORE=vault` mode (key-store spec DD-K10, #740): `yarn mercato foundation encryption-keys status
+      --club <slug>` prints `status: "ok"` with the club's key `stored`; then run the backup job once by hand ("Run
+      now", `backups.md` → *Key-store snapshot*), so a snapshot holds the new club's key before the next night.
 - [ ] Sign in as the maintainers' superadmin, open **Settings → Organizations**: the club is a new tenant with exactly
       one organization.
 - [ ] The administrator received the invitation (ask them). If not, or after 48 hours, see the end of
@@ -218,10 +221,25 @@ line with a `status`, and a refusal exits 1 before anything is written.
    a table with a `tenant_id` column that no list names (a new module table or a platform upgrade): add the table to
    its module's `lib/club-tables.ts` or to `PLATFORM_CLUB_TABLES` in a pull request first. Two rows stay: the club's
    one audit entry of the deletion (counts only) and the settings row as the slug's **tombstone** (`deleted_at` set,
-   contact data cleared), so the club's old links reach no new club for 90 days (BR-M4). The data-encryption key is
-   derived from the master secret and the tenant id (Q-M07), so there is no key to destroy until a key store holds
-   the keys; the club's rows stay in the backups until those copies expire (`docs/ops/backups.md`, at most about 13
-   months).
+   contact data cleared), so the club's old links reach no new club for 90 days (BR-M4).
+
+   **Step 5, the club's key** (key-store spec DD-K05, #740). In `VEREINO_KEY_STORE=vault` mode give the run the
+   operator token from the password manager, for this one run only (never a Railway variable):
+
+   ```bash
+   VAULT_ADMIN_TOKEN=<vereino-key-admin token> railway run yarn mercato club_core delete-club --slug orlik-zielonka --confirm orlik-zielonka
+   ```
+
+   Before step 1 it checks that Vault answers and that the token may delete the club's key; otherwise it refuses
+   `key_store_token_missing` or `key_store_unreachable` and deletes nothing. After the commit it deletes every
+   version of the club's key and prints `encryptionKey: "deleted"` with the key's fingerprint (the dry run prints
+   `would delete` and the fingerprint). From then on the club's encrypted columns in every database backup are
+   unreadable; the key itself survives in the Vault snapshots until they expire (30 days, `backups.md`). A run whose
+   key step failed prints `encryptionKey: "failed"` and exits 1: run the same command again — on the deleted club it
+   prints `already_deleted` and retries the key (`absent` once it is gone). In `derived` mode (before the cutover)
+   it prints `encryptionKey: "not stored (derived)"`: the key is derived from the master secret and cannot be
+   destroyed, so the club's rows stay readable in the backups until those copies expire (at most about 13 months).
+   The first club keeps its imported derived key after the cutover and is not crypto-shreddable (A-K02).
 4. **Release the slug** after 90 days: the same `delete-club` command prints `already_deleted` with `slugReleaseAt`
    until then, and `slug_released` once it removed the tombstone.
 
