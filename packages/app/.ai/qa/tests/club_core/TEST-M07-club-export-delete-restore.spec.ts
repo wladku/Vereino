@@ -11,6 +11,8 @@ import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/co
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { APP_ROOT, call, createPerson, uniqueSuffix } from '../_fixtures/club'
 import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publication'
+import { decryptWithAesGcm } from '@open-mercato/shared/lib/encryption/aes'
+import { encryptionKeys, storedKey } from '../_fixtures/key-store'
 
 // TEST-M07 (many clubs spec phase 4, REQ-M06, AC-M06, BR-M4, J-M03; E22-S06, #632): two clubs on one instance. Club A
 // gets data in several modules (a person with encrypted columns, a logo file, a published page), and both clubs a
@@ -29,9 +31,8 @@ import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publi
 // the super-admin flag and instance-wide features is restored without them. A cache entry of each club in the shared
 // cache store survives the dry run; `delete-club` clears club A's and leaves club B's (#850: a deleted club's pending
 // one-off BullMQ jobs are not deleted, they find no rows and end).
-// In `vault` mode the restore waits out the app's key cache (below), up to 16 more minutes (#740).
 const VAULT_MODE = process.env.VEREINO_KEY_STORE === 'vault'
-test.describe.configure({ timeout: VAULT_MODE ? 1_920_000 : 900_000 })
+test.describe.configure({ timeout: 900_000 })
 
 type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
 
@@ -484,33 +485,39 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     // archive carries no password hash, so the administrator sets a password again (here through the superadmin).
     clearAuthTokenCache()
     if (VAULT_MODE) {
-      // Step 5 destroyed the club's key, so the restore sealed the club under a new one; the app process still holds
-      // the destroyed key in the platform's 15-minute key cache and refuses writes of the club until it expires (no
-      // data is damaged; `docs/ops/clubs.md` → restart the app after such a restore). Wait for it here.
-      await expect
-        .poll(
-          async () =>
-            (
-              await call(request, 'PUT', '/api/auth/users', superToken, {
-                data: { id: clubA.adminUserId, password: `${password}2` },
-              })
-            ).status,
-          { timeout: 1_000_000, intervals: [15_000] },
+      // Step 5 destroyed the club's key, so the restore sealed the club under a new key in Vault. The app process still
+      // holds the destroyed key in the platform's 15-minute key cache and refuses the club's writes until it expires
+      // (`docs/ops/backups.md` → restart the app after such a restore; #740), so the restore is checked through the key
+      // store instead of a sign-in: every restored value opens under the new key, Zofia's name among them.
+      const verify = encryptionKeys(['verify', '--club', slugA])
+      expect(verify.exitCode, JSON.stringify(verify.output)).toBe(0)
+      const checked = (verify.output?.tenants as Record<string, number | string>[])[0]
+      expect(checked).toMatchObject({ key: 'stored', fails: 0 })
+      expect(Number(checked.decrypts)).toBeGreaterThanOrEqual(2)
+      const key = String(await storedKey(clubA.tenantId))
+      const names = await withClient(async (client) => {
+        const result = await client.query<{ first_name: string; last_name: string }>(
+          'select first_name, last_name from people_persons where id = $1',
+          [personId],
         )
-        .toBe(200)
+        return result.rows[0]
+      })
+      expect(decryptWithAesGcm(names.first_name, key)).toBe('Zofia')
+      expect(decryptWithAesGcm(names.last_name, key)).toBe('Wiśniewska')
+    } else {
+      const again = await signIn(request, superToken, clubA, emailA, `${password}2`)
+      const persons = await call<{ items: { id: string; firstName?: string; lastName?: string }[] }>(
+        request,
+        'GET',
+        '/api/people/persons',
+        again,
+      )
+      expect(persons.status, JSON.stringify(persons.body)).toBe(200)
+      expect(persons.body?.items.find((item) => item.id === personId)).toMatchObject({
+        firstName: 'Zofia',
+        lastName: 'Wiśniewska',
+      })
     }
-    const again = await signIn(request, superToken, clubA, emailA, `${password}2`)
-    const persons = await call<{ items: { id: string; firstName?: string; lastName?: string }[] }>(
-      request,
-      'GET',
-      '/api/people/persons',
-      again,
-    )
-    expect(persons.status, JSON.stringify(persons.body)).toBe(200)
-    expect(persons.body?.items.find((item) => item.id === personId)).toMatchObject({
-      firstName: 'Zofia',
-      lastName: 'Wiśniewska',
-    })
     const logoAfter = await publicGet(request, `/api/club_core/public/${slugA}/logo`)
     expect(logoAfter.status).toBe(200)
     expect(logoAfter.bytes.equals(logoBefore.bytes)).toBe(true)
