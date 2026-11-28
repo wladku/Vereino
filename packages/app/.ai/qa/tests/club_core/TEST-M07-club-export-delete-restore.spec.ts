@@ -29,7 +29,9 @@ import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publi
 // the super-admin flag and instance-wide features is restored without them. A cache entry of each club in the shared
 // cache store survives the dry run; `delete-club` clears club A's and leaves club B's (#850: a deleted club's pending
 // one-off BullMQ jobs are not deleted, they find no rows and end).
-test.describe.configure({ timeout: 900_000 })
+// In `vault` mode the restore waits out the app's key cache (below), up to 16 more minutes (#740).
+const VAULT_MODE = process.env.VEREINO_KEY_STORE === 'vault'
+test.describe.configure({ timeout: VAULT_MODE ? 1_920_000 : 900_000 })
 
 type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
 
@@ -37,7 +39,12 @@ type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
 function clubCli(args: string[], databaseUrl?: string): Cli {
   const run = spawnSync('yarn', ['mercato', 'club_core', ...args], {
     cwd: APP_ROOT,
-    env: databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env,
+    // The operator token of step 5 (key-store spec DD-K05, #740): in `vault` mode `delete-club` refuses without it.
+    env: {
+      ...process.env,
+      VAULT_ADMIN_TOKEN: process.env.VEREINO_QA_VAULT_ADMIN_TOKEN ?? '',
+      ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}),
+    },
     encoding: 'utf8',
     shell: process.platform === 'win32',
     timeout: 300_000,
@@ -345,7 +352,8 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
       schedulesFailed: 0,
       filesDeleted: 1,
       filesFailed: 0,
-      encryptionKey: 'derived',
+      // Step 5 (#740): the club's key leaves the key store; without one (derived keys) there is nothing to destroy.
+      encryptionKey: process.env.VEREINO_KEY_STORE === 'vault' ? 'deleted' : 'not stored (derived)',
     })
     // The club's cache entries are cleared after the commit; another club's stay (Deletion targets item 4).
     expect(await clubCacheEntry(clubA.tenantId)).toBe(false)
@@ -475,6 +483,22 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     // The deletion ended the administrator's sessions; the helper's token cache would hand back the dead token. The
     // archive carries no password hash, so the administrator sets a password again (here through the superadmin).
     clearAuthTokenCache()
+    if (VAULT_MODE) {
+      // Step 5 destroyed the club's key, so the restore sealed the club under a new one; the app process still holds
+      // the destroyed key in the platform's 15-minute key cache and refuses writes of the club until it expires (no
+      // data is damaged; `docs/ops/clubs.md` → restart the app after such a restore). Wait for it here.
+      await expect
+        .poll(
+          async () =>
+            (
+              await call(request, 'PUT', '/api/auth/users', superToken, {
+                data: { id: clubA.adminUserId, password: `${password}2` },
+              })
+            ).status,
+          { timeout: 1_000_000, intervals: [15_000] },
+        )
+        .toBe(200)
+    }
     const again = await signIn(request, superToken, clubA, emailA, `${password}2`)
     const persons = await call<{ items: { id: string; firstName?: string; lastName?: string }[] }>(
       request,

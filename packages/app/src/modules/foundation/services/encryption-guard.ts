@@ -56,10 +56,10 @@ function guardSubscriber(encryptionService: EncryptionServiceOf): EventSubscribe
   const check = async (args: EventArgs<object>): Promise<void> => {
     const payload = (args.changeSet?.payload ?? null) as Record<string, unknown> | null
     if (!payload) return
-    const { tenantId, organizationId } = scopeOf(args.entity as Scoped)
+    const { tenantId, organizationId } = scopeOf(args.entity)
     // The platform seals tenant data under the tenant's key; a row without a tenant has none in either mode.
     if (!tenantId) return
-    const entityId = resolveEntityIdFromMetadata(args.meta as never)
+    const entityId = resolveEntityIdFromMetadata(args.meta)
     if (!entityId) return
     const service = encryptionService()
     if (!service) return
@@ -68,7 +68,12 @@ function guardSubscriber(encryptionService: EncryptionServiceOf): EventSubscribe
       em: args.em as never,
     })
     if (names.length === 0) return
-    const fields = unencryptedWrites(payload, guardedFields(args.meta, names), isEncryptedPayloadShape, service.isEnabled())
+    const fields = unencryptedWrites(
+      payload,
+      guardedFields(args.meta, names),
+      isEncryptedPayloadShape,
+      service.isEnabled(),
+    )
     if (fields.length === 0) return
     logger.error('Refused a write of encrypted fields while no data-encryption key is reachable', {
       entityId,

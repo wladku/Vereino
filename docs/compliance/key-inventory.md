@@ -44,8 +44,12 @@ platform features Vereino does not run in production; one gets a row here before
 
 | Environment | Vault service set up | Auto-unseal checked after a restart | Key store mode | Cutover |
 |---|---|---|---|---|
-| staging | _(date, phase 1 exit gate)_ | _(date)_ | `derived` | _(phase 2)_ |
-| production | _(date, phase 1 exit gate)_ | _(date)_ | `derived` | _(phase 2)_ |
+| staging | _(date, owner: phase 1 exit gate)_ | _(date)_ | `derived` | _(owner: `key-store.md` → *Cutover*)_ |
+| production | _(date, owner: phase 1 exit gate)_ | _(date)_ | `derived` | _(owner: after the staging cutover and restore drill)_ |
+
+The code of phases 2 and 3 (#740) is in place: `encryption-keys status|import-derived|verify`, the fail-closed write
+guard, `delete-club` step 5 and the Vault snapshot of the backup job. The platform gaps of DD-K07 are listed in
+[`key-store.md`](../ops/key-store.md) → *Upstream*; link each upstream issue there once filed.
 
 ## Decisions to revisit
 

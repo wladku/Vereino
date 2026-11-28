@@ -610,19 +610,26 @@ export async function listKeyStoreTenants(em: EntityManager): Promise<KeyStoreTe
                     where s.tenant_id = t.id and s.deleted_at is null order by s.created_at limit 1) as slug
        from tenants t order by t.id`,
   )
-  return rows.map((row) => ({ tenantId: String(row.id).toLowerCase(), slug: row.slug ?? null }))
+  return rows.map((row) => ({ tenantId: row.id.toLowerCase(), slug: row.slug ?? null }))
 }
 
-/** The live encryption maps that apply to a tenant: its own and the instance-wide ones (`encryption-keys verify`). */
+/**
+ * The live encryption maps that apply to a tenant (`encryption-keys verify`): its own and the instance-wide ones. A
+ * tenant without maps of its own (a deleted club whose rows came back from a backup copy) is checked against every
+ * live map of the instance — the modules declare the same maps for every tenant.
+ */
 export async function encryptionMapsOfTenant(
   em: EntityManager,
   tenantId: string,
 ): Promise<Array<{ entityId: string; fields: unknown }>> {
   const rows = await em.execute<Array<{ entity_id: string; fields_json: unknown }>>(
     `select entity_id, fields_json from encryption_maps
-      where (tenant_id = ? or tenant_id is null) and is_active = true and deleted_at is null
+      where is_active = true and deleted_at is null
+        and (tenant_id = ? or tenant_id is null
+             or not exists (select 1 from encryption_maps own
+                             where own.tenant_id = ? and own.is_active = true and own.deleted_at is null))
       order by entity_id`,
-    [tenantId],
+    [tenantId, tenantId],
   )
   return rows.map((row) => ({ entityId: row.entity_id, fields: row.fields_json }))
 }

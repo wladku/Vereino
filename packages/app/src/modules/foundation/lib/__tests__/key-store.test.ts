@@ -169,7 +169,9 @@ describe('parseEncryptionKeysArgs', () => {
     expect(parseEncryptionKeysArgs(['rotate'])).toEqual({ error: 'Unknown action rotate' })
     expect(parseEncryptionKeysArgs(['status', '--club'])).toEqual({ error: '--club needs a value' })
     expect(parseEncryptionKeysArgs(['status', '--tenant', '--all'])).toEqual({ error: '--tenant needs a value' })
-    expect(parseEncryptionKeysArgs(['status', '--tenant', 'x'])).toEqual({ error: '--tenant must be a tenant id (UUID)' })
+    expect(parseEncryptionKeysArgs(['status', '--tenant', 'x'])).toEqual({
+      error: '--tenant must be a tenant id (UUID)',
+    })
     expect(parseEncryptionKeysArgs(['status', '--force'])).toEqual({ error: 'Unknown option --force' })
     expect(parseEncryptionKeysArgs(['status'])).toEqual({
       error: 'Give exactly one of --all, --club <slug>, --tenant <id>',
@@ -206,7 +208,9 @@ describe('importEnvProblem', () => {
   }
   it('refuses a Vault source, a missing target and a missing secret', () => {
     expect(importEnvProblem(ok)).toBeNull()
-    expect(importEnvProblem({ ...ok, TENANT_DATA_ENCRYPTION_FALLBACK_KEY: '', TENANT_DATA_ENCRYPTION_KEY: 'k' })).toBeNull()
+    expect(
+      importEnvProblem({ ...ok, TENANT_DATA_ENCRYPTION_FALLBACK_KEY: '', TENANT_DATA_ENCRYPTION_KEY: 'k' }),
+    ).toBeNull()
     expect(importEnvProblem({ ...ok, VAULT_ADDR: 'http://vault:8200' })).toBe('vault_variables_set')
     expect(importEnvProblem({ ...ok, VAULT_TOKEN: 't' })).toBe('vault_variables_set')
     expect(importEnvProblem({ ...ok, VEREINO_KEY_IMPORT_VAULT_TOKEN: ' ' })).toBe('import_target_missing')
@@ -251,9 +255,9 @@ describe('unencryptedWrites (DD-K12)', () => {
   })
 
   it('finds set fields that are no ciphertext', () => {
-    expect(unencryptedWrites({ pesel: 'a:b:c:v1', firstName: 'Ada', note_text: null }, fields, isCiphertext, true)).toEqual([
-      'first_name',
-    ])
+    expect(
+      unencryptedWrites({ pesel: 'a:b:c:v1', firstName: 'Ada', note_text: null }, fields, isCiphertext, true),
+    ).toEqual(['first_name'])
     expect(unencryptedWrites({ pesel: 'a:b:c:v1', other: 'x' }, fields, isCiphertext, true)).toEqual([])
   })
 

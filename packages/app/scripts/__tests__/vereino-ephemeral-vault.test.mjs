@@ -16,7 +16,10 @@ import {
 } from '../vereino-ephemeral-vault.mjs'
 
 test('vaultImageFromDockerfile reads the pinned image of docker/vault/Dockerfile', () => {
-  assert.equal(vaultImageFromDockerfile('# c\nFROM hashicorp/vault:1.21@sha256:abc\nCOPY x y\n'), 'hashicorp/vault:1.21@sha256:abc')
+  assert.equal(
+    vaultImageFromDockerfile('# c\nFROM hashicorp/vault:1.21@sha256:abc\nCOPY x y\n'),
+    'hashicorp/vault:1.21@sha256:abc',
+  )
   assert.throws(() => vaultImageFromDockerfile('# none'), /no FROM line/)
 })
 
@@ -86,7 +89,11 @@ test('startVault reads the repository Dockerfile and loads testcontainers by def
 })
 
 function response(status, body) {
-  return { ok: status >= 200 && status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => (body === undefined ? '' : JSON.stringify(body)),
+  }
 }
 
 test('vaultCall sends the token and body and never puts a body in its error', async () => {
@@ -158,7 +165,12 @@ test('setupVault initialises, unseals, mounts KV v2, writes the policies and cre
     snapshotToken: 'token-vereino-snapshot',
     adminToken: 'token-vereino-key-admin',
   })
-  assert.deepEqual(seen.slice(0, 4), [['PUT', 'sys/init', null], ['PUT', 'sys/unseal', null], ['wait'], ['POST', 'sys/mounts/secret', 'root']])
+  assert.deepEqual(seen.slice(0, 4), [
+    ['PUT', 'sys/init', null],
+    ['PUT', 'sys/unseal', null],
+    ['wait'],
+    ['POST', 'sys/mounts/secret', 'root'],
+  ])
   assert.deepEqual(
     seen.filter(([, apiPath]) => String(apiPath).startsWith('sys/policies/acl/')).map(([, apiPath]) => apiPath),
     VAULT_POLICIES.map((name) => `sys/policies/acl/${name}`),
@@ -196,7 +208,10 @@ test('startKeyStore returns the environment and removes the container when the s
   const calls = []
   const started = await startKeyStore({
     startVaultImpl: async () => ({ addr: 'http://v', stop: async () => calls.push('stop') }),
-    setupVaultImpl: async ({ addr }) => (calls.push(addr), { appToken: 'a', rootToken: 'r', unsealKey: 'u', adminToken: 'k', snapshotToken: 's' }),
+    setupVaultImpl: async ({ addr }) => (
+      calls.push(addr),
+      { appToken: 'a', rootToken: 'r', unsealKey: 'u', adminToken: 'k', snapshotToken: 's' }
+    ),
   })
   assert.equal(started.env.VAULT_ADDR, 'http://v')
   await started.stop()

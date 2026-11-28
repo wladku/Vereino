@@ -17,7 +17,10 @@ import {
 } from '../lib/key-store'
 
 export class KeyStoreUnreachableError extends Error {
-  constructor(readonly path: string, readonly status: number | null) {
+  constructor(
+    readonly path: string,
+    readonly status: number | null,
+  ) {
     super(`[internal] key store unreachable (${path}${status === null ? '' : `, HTTP ${String(status)}`})`)
   }
 }
@@ -58,16 +61,15 @@ export function vaultKeyStore(options: VaultKeyStoreOptions): VaultKeyStore {
   const fetchImpl = options.fetchImpl ?? fetch
   const kvPath = options.kvPath
 
-  async function call(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; json: unknown }> {
+  async function call(method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
     let response: Response
     try {
       response = await fetchImpl(`${addr}/v1/${path}`, {
         method,
-        headers: { 'X-Vault-Token': options.token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: {
+          'X-Vault-Token': options.token,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       })

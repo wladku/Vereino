@@ -193,11 +193,16 @@ export function buildAppEnv({
     CI: 'true',
   }
   if (keyStoreEnv === null) return env
-  // The boot check refuses a derived-key fallback next to Vault (DD-K03); the pepper keeps the fallback's value.
-  delete env.TENANT_DATA_ENCRYPTION_FALLBACK_KEY
-  delete env.TENANT_DATA_ENCRYPTION_KEY
-  delete env.ALLOW_DERIVED_KMS_FALLBACK
-  return { ...env, ...keyStoreEnv }
+  // The boot check refuses a derived-key fallback next to Vault (DD-K03); the pepper keeps the fallback's value. Set
+  // empty rather than removed: `yarn initialize` writes a `.env` from `.env.example`, and dotenv fills in a variable
+  // that is missing but never one that is set, even to an empty string (which the platform and the check read as unset).
+  return {
+    ...env,
+    TENANT_DATA_ENCRYPTION_FALLBACK_KEY: '',
+    TENANT_DATA_ENCRYPTION_KEY: '',
+    ALLOW_DERIVED_KMS_FALLBACK: '',
+    ...keyStoreEnv,
+  }
 }
 
 export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontainers }) {

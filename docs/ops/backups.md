@@ -234,6 +234,13 @@ through the storage driver; `status: "restored"` prints the rows per module. The
 and are set up again by the club. The archive carries no password hashes: every user sets a password again (send the
 administrator a reset link; the members reset theirs from the sign-in page). The audit log records the restore.
 
+**Key store (`VEREINO_KEY_STORE=vault`, #740).** A club deleted in vault mode lost its key (step 5), so the restore
+seals it under a **new** key, which the command creates in Vault. Every app, worker and scheduler process that used the
+club in the last 15 minutes still holds the destroyed key in the platform's key cache and refuses the club's writes
+(500, "a value sealed under a different key"; nothing is damaged) until the cache expires. After `restore-club` of a
+club deleted less than 15 minutes earlier — or whenever in doubt — restart app, worker and scheduler before the club
+signs in. Then `yarn mercato foundation encryption-keys verify --club <slug>` must report `fails: 0`.
+
 ### Single-club restore drill
 
 Run it once before the second real club is onboarded, then with the quarterly drill above. The integration test

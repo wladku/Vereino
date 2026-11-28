@@ -55,8 +55,7 @@ import {
 } from './services/club-jobs'
 import { parseClubJobRound, serializeClubJobRound } from './lib/club-job-round'
 import { parseEncryptionKeysArgs } from './lib/key-store'
-import { runEncryptionKeys } from './services/encryption-keys'
-import type { EntityManager } from '@mikro-orm/postgresql'
+import { runEncryptionKeysIn } from './services/encryption-keys'
 
 function readOptions(argv: string[]) {
   const { values, positionals } = parseArgs({
@@ -339,7 +338,7 @@ const encryptionKeys: ModuleCli = {
       throw new Error('[internal] foundation encryption-keys: invalid options')
     }
     const container = await createRequestContainer()
-    const result = await runEncryptionKeys(container.resolve<EntityManager>('em'), args)
+    const result = await runEncryptionKeysIn(container, args)
     process.stdout.write(`${JSON.stringify(result.output)}\n`)
     if (!result.ok) throw new Error(`[internal] foundation encryption-keys ${args.action}: ${result.output.status}`)
   },

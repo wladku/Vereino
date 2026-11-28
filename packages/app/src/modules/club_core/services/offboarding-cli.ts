@@ -275,7 +275,9 @@ async function deleteCommand(argv: string[]): Promise<void> {
 }
 
 /** What a real run would do with the club's key (a dry run deletes nothing). */
-async function keyPreview(keyDeletion: Exclude<ClubKeyDeletion, { refusal: string }>): Promise<Record<string, unknown>> {
+async function keyPreview(
+  keyDeletion: Exclude<ClubKeyDeletion, { refusal: string }>,
+): Promise<Record<string, unknown>> {
   if (keyDeletion.mode === 'derived') return { encryptionKey: 'not stored (derived)' }
   const read = await keyDeletion.store.readKey(keyDeletion.tenantId).catch(() => null)
   if (!read) return { encryptionKey: 'unknown', reason: 'key_store_unreachable' }

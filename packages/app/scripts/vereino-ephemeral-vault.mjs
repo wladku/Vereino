@@ -27,7 +27,11 @@ export async function startVault({ testcontainers, readFile = fs.readFileSync, v
     .withCopyFilesToContainer([
       // Explicit modes: a checkout with umask 077 would copy files the image's `vault` user cannot read.
       { source: path.join(vaultDir, 'vault.hcl'), target: '/vault/config/vault.hcl', mode: 0o644 },
-      { source: path.join(vaultDir, 'vereino-vault-entry.sh'), target: '/usr/local/bin/vereino-vault-entry.sh', mode: 0o755 },
+      {
+        source: path.join(vaultDir, 'vereino-vault-entry.sh'),
+        target: '/usr/local/bin/vereino-vault-entry.sh',
+        mode: 0o755,
+      },
     ])
     .withEnvironment({
       VAULT_ADDR: 'http://127.0.0.1:8200',
@@ -74,7 +78,13 @@ export async function waitForVaultActive({
  * Initialises a fresh Vault like the runbook does (docs/ops/key-store.md steps 3–5) with one share: unseal, KV v2 at
  * `secret/`, the policies of `docker/vault/policies/`, `max_lease_ttl` 9600 h, and an orphan token per policy.
  */
-export async function setupVault({ addr, fetchImpl = fetch, readFile = fs.readFileSync, vaultDir = VAULT_DIR, wait = waitForVaultActive }) {
+export async function setupVault({
+  addr,
+  fetchImpl = fetch,
+  readFile = fs.readFileSync,
+  vaultDir = VAULT_DIR,
+  wait = waitForVaultActive,
+}) {
   const call = (method, apiPath, options) => vaultCall(fetchImpl, addr, method, apiPath, options)
   const init = await call('PUT', 'sys/init', { body: { secret_shares: 1, secret_threshold: 1 } })
   const unsealKey = init.keys_base64[0]

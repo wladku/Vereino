@@ -76,7 +76,9 @@ export type KeyRead =
   | { state: 'invalid' }
 
 function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
 }
 
 /**
@@ -157,7 +159,8 @@ export function orphanKeys(keyNames: readonly string[], tenantIds: ReadonlySet<s
 }
 
 export type EncryptionKeysAction = 'status' | 'import-derived' | 'verify'
-export type EncryptionKeysTarget = { kind: 'all' } | { kind: 'club'; slug: string } | { kind: 'tenant'; tenantId: string }
+export type EncryptionKeysTarget =
+  { kind: 'all' } | { kind: 'club'; slug: string } | { kind: 'tenant'; tenantId: string }
 export type EncryptionKeysArgs = { action: EncryptionKeysAction; target: EncryptionKeysTarget; dryRun: boolean }
 
 const ACTIONS: readonly EncryptionKeysAction[] = ['status', 'import-derived', 'verify']
@@ -212,7 +215,8 @@ export function importEnvProblem(env: Readonly<Record<string, string | undefined
   const set = (name: string) => (env[name] ?? '').trim() !== ''
   if (set('VAULT_ADDR') || set('VAULT_TOKEN')) return 'vault_variables_set'
   if (!set('VEREINO_KEY_IMPORT_VAULT_ADDR') || !set('VEREINO_KEY_IMPORT_VAULT_TOKEN')) return 'import_target_missing'
-  if (!set('TENANT_DATA_ENCRYPTION_FALLBACK_KEY') && !set('TENANT_DATA_ENCRYPTION_KEY')) return 'fallback_secret_missing'
+  if (!set('TENANT_DATA_ENCRYPTION_FALLBACK_KEY') && !set('TENANT_DATA_ENCRYPTION_KEY'))
+    return 'fallback_secret_missing'
   return null
 }
 

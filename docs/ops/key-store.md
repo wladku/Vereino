@@ -11,7 +11,7 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | Holds | one data-encryption key (DEK) per tenant at `secret/data/tenant_key_<tenantId>` (KV v2, field `key`) |
 | Reached by | app, worker and scheduler on the private network (`http://<vault private domain>:8200`), token policy `vereino-app` |
 | Unseal | automatic after every restart from two of three Shamir shares (DD-K09) |
-| State of the rollout | **phase 1**: the service runs in staging and production, the app does not use it yet (`VEREINO_KEY_STORE` unset = `derived`). The cutover (phase 2) waits for the fail-closed write guard (DD-K12) and the `encryption-keys` commands; do **not** set `VEREINO_KEY_STORE=vault` before phase 2 lands |
+| State of the rollout | **code of phases 2 and 3 landed** (#740): the fail-closed write guard (DD-K12), the `encryption-keys` commands, `delete-club` step 5, the Vault snapshot in the backup job; the integration tests run the app in `vault` mode against a Vault container. **Owner step left:** stand up Vault on staging and production (*Setup* below, phase 1 exit gate), then the cutover (*Cutover* below). No environment runs `VEREINO_KEY_STORE=vault` before its cutover |
 
 ## Files
 
@@ -65,8 +65,9 @@ terminal history: run the commands in the service shell, which keeps no history 
    ```
    9600 h = 400 days, non-periodic: the platform does not renew tokens, and the inventory rotates them every 12 months.
    Store the app token and the snapshot token as **sealed** Railway variables later (the app token on app, worker and
-   scheduler at the cutover; the snapshot token on the backup job in phase 2). The key-admin token stays in the password
-   managers only and is given to a single shell run when needed (`VAULT_ADMIN_TOKEN`, phase 3).
+   scheduler at the cutover; the snapshot token on the backup job as `BACKUP_VAULT_TOKEN`). The key-admin token stays in the password
+   managers only and is given to a single shell run when needed (`VAULT_ADMIN_TOKEN` for `delete-club`,
+   `VEREINO_KEY_IMPORT_VAULT_TOKEN` for the import).
 6. **Auto-unseal.** Set `VAULT_UNSEAL_KEY_1` and `VAULT_UNSEAL_KEY_2` (shares 1 and 2) on the **Vault service only**
    and seal both (*Seal* in the variable's menu). Share 3 stays in the password managers only.
 7. **Revoke the root token:** `vault token revoke -self`. A root token is generated again from the shares only for an
@@ -98,7 +99,7 @@ vault token revoke -self
 | What | When | How | Downtime |
 |---|---|---|---|
 | Barrier key (encrypts everything Vault stores) | every 12 months | root token for a task, then `vault operator rotate` | none: old terms stay readable by Vault, no DEK changes |
-| App token `vereino-app` | every 12 months, or at once when `encryption-keys status` (phase 2) warns 30 days before expiry | create a new token (step 5), set it on app, worker and scheduler, deploy (rolling), check, then `vault token revoke <old token accessor>` | none |
+| App token `vereino-app` | every 12 months, or at once when `encryption-keys status` warns 30 days before expiry | create a new token (step 5), set it on app, worker and scheduler, deploy (rolling), check, then `vault token revoke <old token accessor>` | none |
 | Snapshot and key-admin tokens | every 12 months | as the app token | none |
 | Unseal shares | when a share holder leaves or a share may have leaked | root token for a task, `vault operator rekey -init -key-shares=3 -key-threshold=2`, two shares; replace the two service variables and the password-manager entries | none (Vault stays unsealed) |
 | Tenant DEKs | only on suspected compromise of a DEK | platform `mercato entities rotate-encryption-key`, club in maintenance (spec DD-K06c; integration credentials need re-entry) | the club's data, while it runs |
@@ -116,7 +117,7 @@ Record every rotation in [`key-inventory.md`](../compliance/key-inventory.md) (*
   run, can delete one (DD-K05).
 - **Fail-open writes.** In the installed platform a Vault fault makes writes of encrypted fields go out in plaintext
   (lesson `vault-kms-fault-writes-plaintext-and-fallback-key-is-the-pepper`). This is why the cutover waits for the
-  fail-closed guard of phase 2 (DD-K12) and why `VAULT_REQUEST_TIMEOUT_MS` is 3000 in `vault` mode (the boot check
+  fail-closed guard (DD-K12, *Fail-closed writes* below) and why `VAULT_REQUEST_TIMEOUT_MS` is 3000 in `vault` mode (the boot check
   warns below it).
 
 ## Boot check
@@ -127,9 +128,77 @@ Record every rotation in [`key-inventory.md`](../compliance/key-inventory.md) (*
 `TENANT_DATA_ENCRYPTION_KEY`, `ALLOW_DERIVED_KMS_FALLBACK` and `TENANT_DATA_ENCRYPTION` off. In `derived` mode (the
 default) it refuses `VAULT_ADDR` and `VAULT_TOKEN`, so no environment can run Vault with a derived-key fallback behind it.
 
-## Still to come
+## Fail-closed writes (DD-K12)
 
-- **Phase 2:** the fail-closed write guard (DD-K12), `yarn mercato foundation encryption-keys status|import-derived|verify`,
-  the Vault container in the integration harness, the Vault snapshot in the nightly backup and its restore, the cutover
-  of staging and then production, the restore drill.
-- **Phase 3:** `club_core delete-club` step 5 deletes a club's key; the rotation drill (TEST-K03); ASVS A-3 closed.
+In the installed platform (0.9.0) a Vault fault switches encryption off for writes (lesson
+`vault-kms-fault-writes-plaintext-and-fallback-key-is-the-pepper`). With `VEREINO_KEY_STORE=vault` Vereino's guard
+(`foundation/services/encryption-guard.ts`) refuses such a write instead: a create or update through the unit of
+work whose encrypted fields would be stored unencrypted answers **503 `key_store_unavailable`** ("Saving is
+temporarily unavailable …") and nothing is written. Reads during an outage show what the platform shows (values it
+cannot decrypt stay ciphertext); every process keeps each key it read for 15 minutes, so a short outage is mostly
+invisible. Not guarded (no ORM event): native inserts/updates, raw SQL, upserts, custom-field values and query-index
+documents — Vereino writes its encrypted columns through the unit of work; the platform gap is in *Upstream* below.
+
+## Commands (`yarn mercato foundation encryption-keys …`)
+
+Shell only (`railway run`). Each prints one JSON line; fingerprints (12 hex characters of SHA-256 over the key), never
+a key. `attention`, `conflict` and `refused` exit 1. Target: `--all`, `--club <slug>` or `--tenant <id>`; `--all`
+walks every tenant of the instance (clubs by slug, other tenants — the training library, any tenant with audit rows —
+by id, DD-K11).
+
+| Command | What it does |
+|---|---|
+| `status` | mode; in `vault` mode Vault's health and the app token's expiry (`tokenExpiringSoon` 30 days ahead, DD-K13); per tenant `stored` / `missing` (Vault) or `derived`, with the fingerprint; with `--all` and `VAULT_ADMIN_TOKEN` given to the run, `orphans`: keys whose tenant is gone (a stale job of a deleted club may create one; delete it like a club key) |
+| `import-derived [--dry-run]` | the cutover's import (DD-K02): per tenant the key derived from `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` is written into the Vault named by `VEREINO_KEY_IMPORT_VAULT_ADDR` / `VEREINO_KEY_IMPORT_VAULT_TOKEN` (the key-admin token) with check-and-set 0, read back and compared: `imported`, `present` (same bytes already there), or `conflict` (another key is stored; the run stops, nothing is overwritten). Refuses `vault_variables_set` when `VAULT_ADDR` or `VAULT_TOKEN` is set (its source must be the derived key), `import_target_missing`, `fallback_secret_missing` |
+| `verify` | reads every encrypted column of every encryption map of the tenant and counts per entity the rows that `decrypts`, `fails` (no key opens it) and `plaintext`; `attention` when anything fails |
+
+## Cutover of an environment (J-K01; staging first, drill, then production)
+
+Precondition: the environment's Vault is set up (*Setup*), the backup job has `BACKUP_VAULT_ADDR` and
+`BACKUP_VAULT_TOKEN` ([`backups.md`](backups.md) → *Key-store snapshot*).
+
+1. **Pin the pepper.** Set `LOOKUP_HASH_PEPPER` on app, worker and scheduler to the current value of
+   `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (DD-K04) and deploy. Nothing changes: the platform used that value already.
+2. **Import the keys** from a shell of the app service, with the key-admin token for this run only:
+   ```sh
+   VAULT_ADDR= VAULT_TOKEN= VEREINO_KEY_IMPORT_VAULT_ADDR=http://vault.railway.internal:8200 \
+     VEREINO_KEY_IMPORT_VAULT_TOKEN=<key-admin token> yarn mercato foundation encryption-keys import-derived --all --dry-run
+   # the same without --dry-run: every tenant `imported` (or `present` on a second run)
+   ```
+   A `conflict` stops the cutover: find out where the other key came from before anything else.
+3. **Check with the cutover's variables**, exactly as the deploy will set them (no fallback key):
+   ```sh
+   TENANT_DATA_ENCRYPTION_FALLBACK_KEY= VEREINO_KEY_STORE=vault VAULT_ADDR=http://vault.railway.internal:8200 \
+     VAULT_TOKEN=<app token> VAULT_KV_PATH=secret/data yarn mercato foundation encryption-keys status --all
+   # … and the same with `verify --all`: every tenant `stored`, `fails: 0`
+   ```
+4. **Switch** app, worker and scheduler in one change: `VEREINO_KEY_STORE=vault`, `VAULT_ADDR`, the sealed
+   `VAULT_TOKEN`, `VAULT_KV_PATH=secret/data`, `VAULT_REQUEST_TIMEOUT_MS=3000`; **remove**
+   `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (its copy stays in the password managers). Deploy. The boot check names any
+   missing or forbidden variable and the previous deployment keeps serving.
+5. **After the deploy:** `encryption-keys status --all` from the app shell is `ok`; run the backup job by hand and
+   check `backup.vault.succeeded`; on staging run the restore drill with the snapshot ([`backups.md`](backups.md)) and
+   record it. Record the cutover in [`key-inventory.md`](../compliance/key-inventory.md) (*Environments*).
+6. **Rollback** (only while the environment has no club created after the cutover — a new club's random key cannot
+   be derived): restore the previous variables (fallback key back, `VEREINO_KEY_STORE=derived`, no `VAULT_*`) and
+   redeploy; the keys are the same bytes, nothing in the data to undo.
+
+## Deleting a club's key
+
+`club_core delete-club` destroys the key as its step 5 with `VAULT_ADMIN_TOKEN` given to the run
+([`clubs.md`](clubs.md) → *A club leaves*). An orphan key listed by `status` is deleted with the same token:
+`vault kv metadata delete secret/tenant_key_<tenantId>` in the Vault service shell.
+
+## Upstream (DD-K07)
+
+Platform gaps to report to Open Mercato (the owner files them; link each issue here when filed):
+
+- fail-closed writes while no DEK is reachable (encryption mode `unavailable` should refuse the write — Vereino's
+  guard covers the unit of work only);
+- versioned DEKs with a key id in the envelope, so a DEK can rotate online;
+- rotation of DEK-sealed data outside the encryption maps (integration credentials);
+- Vault token renewal and AppRole login in `HashicorpVaultKmsService`;
+- invalidating a tenant's cached DEK in every process (the 15-minute cache keeps a destroyed key alive after a club
+  deletion, so a restore within that window needs a restart, `backups.md` → *Restoring one club*);
+- a check-and-set conflict answered with 403 by a policy without `update` (the `vereino-app` policy) is treated as a
+  Vault fault, not a lost race.

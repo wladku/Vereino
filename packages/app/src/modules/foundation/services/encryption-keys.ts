@@ -37,7 +37,8 @@ export type CommandResult = { output: CommandOutput; ok: boolean }
 
 type Env = NodeJS.ProcessEnv
 
-const label = (tenant: KeyStoreTenant) => (tenant.slug ? { slug: tenant.slug, tenantId: tenant.tenantId } : { tenantId: tenant.tenantId })
+const label = (tenant: KeyStoreTenant) =>
+  tenant.slug ? { slug: tenant.slug, tenantId: tenant.tenantId } : { tenantId: tenant.tenantId }
 
 function refused(reason: string, extra: Record<string, unknown> = {}): CommandResult {
   return { output: { status: 'refused', reason, ...extra }, ok: false }
@@ -90,11 +91,18 @@ export async function encryptionKeysStatus(
     const health = await source.store.health()
     if (health !== 'ready') return refused('key_store_unreachable', { vault: { health } })
     const expiry = tokenExpiry(await source.store.lookupSelf(), now)
-    vault = { health, tokenExpiresAt: expiry.expiresAt, tokenDaysLeft: expiry.daysLeft, tokenExpiringSoon: expiry.expiringSoon }
+    vault = {
+      health,
+      tokenExpiresAt: expiry.expiresAt,
+      tokenDaysLeft: expiry.daysLeft,
+      tokenExpiringSoon: expiry.expiringSoon,
+    }
     if (expiry.expiringSoon) healthy = false
     // The app token may not list keys; the operator token, when given to this run, may (orphans of deleted clubs).
     const adminToken = (env.VAULT_ADMIN_TOKEN ?? '').trim()
-    const lister = adminToken ? vaultKeyStore({ addr: String(env.VAULT_ADDR), token: adminToken, kvPath: env.VAULT_KV_PATH }) : source.store
+    const lister = adminToken
+      ? vaultKeyStore({ addr: String(env.VAULT_ADDR), token: adminToken, kvPath: env.VAULT_KV_PATH })
+      : source.store
     const names = await lister.listKeyNames()
     if (names && args.target.kind === 'all') {
       orphans = orphanKeys(names, new Set((await listKeyStoreTenants(em)).map((tenant) => tenant.tenantId)))
@@ -201,7 +209,7 @@ export async function encryptionKeysVerify(
   const metaById = new Map<string, Meta>()
   for (const meta of listEntityMetadata(em)) {
     const id = resolveEntityIdFromMetadata(meta)
-    if (id) metaById.set(id, meta as unknown as Meta)
+    if (id) metaById.set(id, meta)
   }
   let ok = true
   const rows = []
@@ -221,7 +229,9 @@ export async function encryptionKeysVerify(
       const meta = metaById.get(entityId)
       const hasTenant = Object.values(meta?.properties ?? {}).some((prop) => prop?.fieldNames?.[0] === 'tenant_id')
       if (!meta?.tableName || !hasTenant) continue
-      const columns = [...fields].map((field) => columnOf(meta, field)).filter((column): column is string => column !== null)
+      const columns = [...fields]
+        .map((field) => columnOf(meta, field))
+        .filter((column): column is string => column !== null)
       if (columns.length === 0) continue
       let tally: RowTally = { rows: 0, decrypts: 0, fails: 0, plaintext: 0 }
       for (const row of await encryptedColumnValues(em, meta.tableName, columns, tenant.tenantId)) {
@@ -249,13 +259,26 @@ export async function encryptionKeysVerify(
 }
 
 /** Runs one action; a key store that does not answer is a refusal, never a crash with a stack trace. */
-export async function runEncryptionKeys(em: EntityManager, args: EncryptionKeysArgs, env: Env = process.env): Promise<CommandResult> {
+export async function runEncryptionKeys(
+  em: EntityManager,
+  args: EncryptionKeysArgs,
+  env: Env = process.env,
+): Promise<CommandResult> {
   try {
     if (args.action === 'status') return await encryptionKeysStatus(em, args, env)
     if (args.action === 'import-derived') return await encryptionKeysImport(em, args, env)
     return await encryptionKeysVerify(em, args, env)
   } catch (error: unknown) {
-    if (error instanceof KeyStoreUnreachableError) return refused('key_store_unreachable', { path: error.path, httpStatus: error.status })
+    if (error instanceof KeyStoreUnreachableError)
+      return refused('key_store_unreachable', { path: error.path, httpStatus: error.status })
     throw error
   }
+}
+
+/** The command's entry from the CLI: runs on the request container's `em`. */
+export async function runEncryptionKeysIn(
+  container: { resolve: (name: string) => unknown },
+  args: EncryptionKeysArgs,
+): Promise<CommandResult> {
+  return runEncryptionKeys(container.resolve('em') as EntityManager, args)
 }

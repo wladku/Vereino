@@ -454,9 +454,9 @@ test('buildAppEnv in vault mode drops every derived-key fallback and adds the ke
     baseEnv: { TENANT_DATA_ENCRYPTION_KEY: 'k', ALLOW_DERIVED_KMS_FALLBACK: 'true', VAULT_TOKEN: 'stale' },
     keyStoreEnv: { VEREINO_KEY_STORE: 'vault', VAULT_TOKEN: 'app' },
   })
-  assert.equal(env.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, undefined)
-  assert.equal(env.TENANT_DATA_ENCRYPTION_KEY, undefined)
-  assert.equal(env.ALLOW_DERIVED_KMS_FALLBACK, undefined)
+  assert.equal(env.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, '')
+  assert.equal(env.TENANT_DATA_ENCRYPTION_KEY, '')
+  assert.equal(env.ALLOW_DERIVED_KMS_FALLBACK, '')
   assert.equal(env.VEREINO_KEY_STORE, 'vault')
   assert.equal(env.VAULT_TOKEN, 'app')
 })
@@ -470,7 +470,7 @@ test('runEphemeral starts the key store after the database and stops it before t
   }
   assert.equal(await runEphemeral({ argv: ['start', '--no-build'], deps, log: () => undefined }), 0)
   assert.equal(seen.VEREINO_KEY_STORE, 'vault')
-  assert.equal(seen.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, undefined)
+  assert.equal(seen.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, '')
   assert.deepEqual(
     deps.calls.map(([kind]) => kind),
     ['db', 'vault', 'app', 'ready', 'signal', 'app-stop', 'vault-stop', 'db-stop'],
