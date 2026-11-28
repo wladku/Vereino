@@ -82,6 +82,7 @@
   "foundation.identity.unlink": "Odłącz {provider}",
   "foundation.errors.enterprise_feature_disabled": "Ta strona nie jest dostępna.",
   "foundation.errors.enterprise_feature_read_only": "Licencja na tę funkcję wygasła. Nadal możesz przeglądać i eksportować jej dane, ale nie możesz ich zmieniać. Poproś administratora klubu o odnowienie licencji.",
+  "foundation.errors.key_store_unavailable": "Zapisywanie jest chwilowo niedostępne, bo usługa ochrony danych nie odpowiada. Nic nie zapisano. Spróbuj za chwilę.",
   "foundation.errors.second_factor_use_google": "Twoje konto loguje się przez Google. Użyj przycisku „Zaloguj przez Google”.",
   "foundation.errors.second_factor_unavailable": "Logowanie jest chwilowo niedostępne. Spróbuj ponownie za chwilę.",
   "foundation.errors.second_factor_challenges_limited": "Dla tego konta wysłano zbyt wiele kodów logowania. Spróbuj ponownie za godzinę.",

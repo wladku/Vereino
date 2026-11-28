@@ -41,6 +41,9 @@ export const errorCodes = [
   // expired past its grace period (409; reads keep working).
   { code: 'enterprise_feature_disabled', status: 404, messageKey: 'foundation.errors.enterprise_feature_disabled' },
   { code: 'enterprise_feature_read_only', status: 409, messageKey: 'foundation.errors.enterprise_feature_read_only' },
+  // Key-store spec DD-K12 (#740): with `VEREINO_KEY_STORE=vault`, a write of encrypted fields while no data-encryption
+  // key is reachable (Vault down, sealed, or the app token refused) is refused instead of stored in plaintext.
+  { code: 'key_store_unavailable', status: 503, messageKey: 'foundation.errors.key_store_unavailable' },
   // Many-clubs spec DD-M10 (#633): one running import per club; a second one answers at once instead of waiting.
   { code: 'import_running', status: 409, messageKey: 'foundation.errors.import_running' },
   // The Vereino password check (#779, spec 2026-11-26-vereino-password-check): a new password that breaks one of its

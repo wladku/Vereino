@@ -26,6 +26,7 @@ import {
   stopProcessTree,
   waitForReady,
   waitForSignal,
+  wantsVault,
 } from '../vereino-ephemeral.mjs'
 
 test('parseArgs reads the mode and options', () => {
@@ -360,6 +361,11 @@ function fakeDeps(overrides = {}) {
     waitForSignalImpl: async () => calls.push(['signal']),
     findFreePortImpl: async () => (calls.push(['port']), DEFAULT_PORT),
     findEphemeralPortImpl: async () => (calls.push(['oauth-port']), 40123),
+    startKeyStoreImpl: async () => (
+      calls.push(['vault']),
+      { env: { VEREINO_KEY_STORE: 'vault', VAULT_ADDR: 'http://vault' }, stop: async () => calls.push(['vault-stop']) }
+    ),
+    useVault: false,
     image: 'pg:test',
     stateDir: fs.mkdtempSync(`${process.env.TEMP ?? '/tmp'}/vereino-ephemeral-test-`),
     ...overrides,
@@ -433,10 +439,60 @@ test('runEphemeral stops the database when a setup step fails', async () => {
   assert.deepEqual(deps.calls, [['db', 'pg:test'], ['port'], ['oauth-port'], ['db-stop']])
 })
 
+test('wantsVault is on unless VEREINO_IT_KEY_STORE=derived', () => {
+  assert.equal(wantsVault({}), true)
+  assert.equal(wantsVault({ VEREINO_IT_KEY_STORE: 'vault' }), true)
+  assert.equal(wantsVault({ VEREINO_IT_KEY_STORE: ' derived ' }), false)
+  assert.equal(typeof wantsVault(), 'boolean')
+})
+
+test('buildAppEnv in vault mode drops every derived-key fallback and adds the key-store variables', () => {
+  const env = buildAppEnv({
+    databaseUrl: 'postgres://db',
+    port: 6001,
+    stateDir: '/tmp/state',
+    baseEnv: { TENANT_DATA_ENCRYPTION_KEY: 'k', ALLOW_DERIVED_KMS_FALLBACK: 'true', VAULT_TOKEN: 'stale' },
+    keyStoreEnv: { VEREINO_KEY_STORE: 'vault', VAULT_TOKEN: 'app' },
+  })
+  assert.equal(env.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, undefined)
+  assert.equal(env.TENANT_DATA_ENCRYPTION_KEY, undefined)
+  assert.equal(env.ALLOW_DERIVED_KMS_FALLBACK, undefined)
+  assert.equal(env.VEREINO_KEY_STORE, 'vault')
+  assert.equal(env.VAULT_TOKEN, 'app')
+})
+
+test('runEphemeral starts the key store after the database and stops it before the database', async () => {
+  const deps = fakeDeps({ useVault: true })
+  let seen = null
+  deps.runYarnImpl = (args, { env }) => {
+    if (args[0] === 'initialize') seen = env
+    return 0
+  }
+  assert.equal(await runEphemeral({ argv: ['start', '--no-build'], deps, log: () => undefined }), 0)
+  assert.equal(seen.VEREINO_KEY_STORE, 'vault')
+  assert.equal(seen.TENANT_DATA_ENCRYPTION_FALLBACK_KEY, undefined)
+  assert.deepEqual(
+    deps.calls.map(([kind]) => kind),
+    ['db', 'vault', 'app', 'ready', 'signal', 'app-stop', 'vault-stop', 'db-stop'],
+  )
+})
+
+test('runEphemeral stops the database when the key store fails to start', async () => {
+  const deps = fakeDeps({
+    useVault: true,
+    startKeyStoreImpl: async () => {
+      throw new Error('vault failed')
+    },
+  })
+  await assert.rejects(runEphemeral({ argv: ['test'], deps, log: () => undefined }), /vault failed/)
+  assert.deepEqual(deps.calls, [['db', 'pg:test'], ['db-stop']])
+})
+
 test('runEphemeral uses the default image, state directory and console', async () => {
   const deps = fakeDeps()
   delete deps.image
   delete deps.stateDir
+  delete deps.useVault
   const original = console.log
   const lines = []
   console.log = (line) => lines.push(line)

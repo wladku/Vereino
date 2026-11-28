@@ -5,6 +5,7 @@ import { foundationErrors } from './api/errors'
 import { createAccount } from './services/accounts'
 import { declareClubJobs, initClub, removeClub, wake } from './services/club-jobs'
 import { registerAppendOnlyGuard } from './services/append-only-guard'
+import { registerEncryptionGuard } from './services/encryption-guard'
 import { auditedRead } from './services/audited-read'
 import { resolveAudience } from './services/audience'
 import { assertInScope, authorizeScoped, jobCommandContext } from './services/authorize-scoped'
@@ -123,4 +124,7 @@ export function register(container: AppContainer) {
   }
   // P-28: every request `em` (fresh event manager per container) refuses updates and deletes of append-only rows.
   registerAppendOnlyGuard(containerEm(container))
+  // Key-store spec DD-K12 (#740): with `VEREINO_KEY_STORE=vault`, a flush that would write encrypted fields in plaintext
+  // (no data-encryption key reachable) is refused with 503.
+  registerEncryptionGuard(container, containerEm(container))
 }

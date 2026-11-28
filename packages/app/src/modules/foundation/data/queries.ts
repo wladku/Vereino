@@ -594,3 +594,52 @@ export async function readInstanceModuleConfigValue(
   )
   return rows[0]?.value_json ?? null
 }
+
+/** A tenant of the instance with its club's public slug, when it has a live club (key-store spec DD-K11). */
+export type KeyStoreTenantRow = { tenantId: string; slug: string | null }
+
+/**
+ * Every tenant id of the instance with its club's public slug — the read-only system-scope listing of the key-store
+ * spec (DD-K11, A-K07, approved 2026-11-26 on #740; AGENTS.md). Shell only: the `foundation encryption-keys`
+ * commands walk every tenant, clubs and others (the training library tenant, any tenant with audit rows), because a
+ * tenant left out of the key import would get a second key. Ids and slugs only, never from a request.
+ */
+export async function listKeyStoreTenants(em: EntityManager): Promise<KeyStoreTenantRow[]> {
+  const rows = await em.execute<Array<{ id: string; slug: string | null }>>(
+    `select t.id, (select s.public_slug from club_core_club_settings s
+                    where s.tenant_id = t.id and s.deleted_at is null order by s.created_at limit 1) as slug
+       from tenants t order by t.id`,
+  )
+  return rows.map((row) => ({ tenantId: String(row.id).toLowerCase(), slug: row.slug ?? null }))
+}
+
+/** The live encryption maps that apply to a tenant: its own and the instance-wide ones (`encryption-keys verify`). */
+export async function encryptionMapsOfTenant(
+  em: EntityManager,
+  tenantId: string,
+): Promise<Array<{ entityId: string; fields: unknown }>> {
+  const rows = await em.execute<Array<{ entity_id: string; fields_json: unknown }>>(
+    `select entity_id, fields_json from encryption_maps
+      where (tenant_id = ? or tenant_id is null) and is_active = true and deleted_at is null
+      order by entity_id`,
+    [tenantId],
+  )
+  return rows.map((row) => ({ entityId: row.entity_id, fields: row.fields_json }))
+}
+
+/**
+ * The stored values of a tenant's encrypted columns of one table, for `encryption-keys verify`. `table` and
+ * `columns` come from the ORM metadata of an encryption map's entity, never from input; the tenant id is bound.
+ */
+export async function encryptedColumnValues(
+  em: EntityManager,
+  table: string,
+  columns: readonly string[],
+  tenantId: string,
+): Promise<Array<Record<string, unknown>>> {
+  const quote = (name: string) => `"${name.replace(/"/g, '""')}"`
+  return em.execute<Array<Record<string, unknown>>>(
+    `select ${columns.map(quote).join(', ')} from ${quote(table)} where tenant_id = ?`,
+    [tenantId],
+  )
+}
