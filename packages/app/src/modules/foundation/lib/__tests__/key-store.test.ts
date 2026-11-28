@@ -9,6 +9,7 @@ import {
   importDecision,
   importEnvProblem,
   isDek,
+  isSealedEmptyString,
   isTenantId,
   keyFingerprint,
   keyMetadataDir,
@@ -20,6 +21,7 @@ import {
   parseKeyRead,
   readKeyStoreMode,
   selectTenants,
+  strayAliasKeys,
   tallyRow,
   tenantIdOfKeyName,
   tenantKeyPaths,
@@ -231,6 +233,8 @@ describe('verify tallies', () => {
     expect(checkStoredValue('good:x:y:v1', isCiphertext, decrypt)).toBe('decrypts')
     expect(checkStoredValue('bad:x:y:v1', isCiphertext, decrypt)).toBe('fails')
     expect(checkStoredValue('good:x:y:v1', isCiphertext, null)).toBe('fails')
+    // A cleared name: the sealed empty string is ciphertext the shape check alone rejects.
+    expect(checkStoredValue('good::y:v1', () => false, decrypt)).toBe('decrypts')
   })
 
   it('counts a row once by its worst value', () => {
@@ -261,9 +265,46 @@ describe('unencryptedWrites (DD-K12)', () => {
     expect(unencryptedWrites({ pesel: 'a:b:c:v1', other: 'x' }, fields, isCiphertext, true)).toEqual([])
   })
 
+  it('accepts empty strings and the sealed empty string (a cleared name)', () => {
+    expect(
+      unencryptedWrites({ pesel: 'iv::tag:v1', firstName: '', note_text: 'iv:ct:tag:v1' }, fields, () => false, true),
+    ).toEqual(['note'])
+    expect(unencryptedWrites({ firstName: '' }, fields, isCiphertext, false)).toEqual([])
+    expect(unencryptedWrites({ pesel: 'iv::tag:v1' }, fields, isCiphertext, false)).toEqual(['pesel'])
+  })
+
+  it('recognises only the four-part empty envelope as a sealed empty string', () => {
+    expect(isSealedEmptyString('0GiA2ax1lA+JgLvJ::2dKGi6U0lfySJGDM26grHw==:v1')).toBe(true)
+    expect(isSealedEmptyString(42)).toBe(false)
+    expect(isSealedEmptyString('iv:ct:tag:v1')).toBe(false)
+    expect(isSealedEmptyString('::tag:v1')).toBe(false)
+    expect(isSealedEmptyString('iv:::v1')).toBe(false)
+    expect(isSealedEmptyString('iv::tag:v2')).toBe(false)
+    expect(isSealedEmptyString('iv::tag')).toBe(false)
+  })
+
   it('counts every set field while encryption is unavailable', () => {
     expect(unencryptedWrites({ pesel: 'a:b:c:v1', firstName: undefined }, fields, isCiphertext, false)).toEqual([
       'pesel',
     ])
+  })
+})
+
+describe('strayAliasKeys (#740, PR #916)', () => {
+  const properties = new Set(['id', 'commandPayload', 'snapshotBefore', 'tenant_id'])
+
+  it('names the snake_case aliases of camelCase properties', () => {
+    expect(strayAliasKeys(['id', 'commandPayload', 'command_payload', 'snapshot_before'], properties)).toEqual([
+      'command_payload',
+      'snapshot_before',
+    ])
+  })
+
+  it('names the camelCase alias of a snake_case property', () => {
+    expect(strayAliasKeys(['tenant_id', 'tenantId'], properties)).toEqual(['tenantId'])
+  })
+
+  it('keeps properties and keys that alias nothing', () => {
+    expect(strayAliasKeys(['id', 'commandPayload', 'extra', 'other_field', '__helper'], properties)).toEqual([])
   })
 })

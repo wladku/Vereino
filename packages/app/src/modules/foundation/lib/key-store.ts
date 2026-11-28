@@ -234,7 +234,7 @@ export function checkStoredValue(
 ): FieldCheck | null {
   if (value === null || value === undefined || value === '') return null
   const text = typeof value === 'string' ? value : JSON.stringify(value)
-  if (!isCiphertext(text)) return 'plaintext'
+  if (!isCiphertext(text) && !isSealedEmptyString(text)) return 'plaintext'
   return decrypt !== null && decrypt(text) !== null ? 'decrypts' : 'fails'
 }
 
@@ -261,6 +261,31 @@ export function guardedKeys(field: string, column: string | undefined): string[]
 }
 
 /**
+ * The own keys of an entity that are no mapped property but a snake_case or camelCase alias of one. Open Mercato 0.10.1
+ * `ActionLogService.decryptEntries` copies `command_payload`, `snapshot_before`, … next to the decrypted properties of
+ * a managed action log; the platform's encryption subscriber then finds the alias first, seals it and leaves the real
+ * property plaintext, so the next flush of that entity would write the column unencrypted (#740, PR #916).
+ */
+export function strayAliasKeys(ownKeys: readonly string[], propertyNames: ReadonlySet<string>): string[] {
+  return ownKeys.filter((key) => {
+    if (propertyNames.has(key)) return false
+    const camel = toCamel(key)
+    const snake = toSnake(key)
+    return (camel !== key && propertyNames.has(camel)) || (snake !== key && propertyNames.has(snake))
+  })
+}
+
+/**
+ * The platform's ciphertext of an empty string, `<iv>::<tag>:v1`: AES-GCM of no bytes has an empty ciphertext segment,
+ * which `isEncryptedPayloadShape` (Open Mercato 0.10.1) does not accept as an envelope (#740, PR #916).
+ */
+export function isSealedEmptyString(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const parts = value.split(':')
+  return parts.length === 4 && parts[0] !== '' && parts[1] === '' && parts[2] !== '' && parts[3] === 'v1'
+}
+
+/**
  * The encrypted fields a flush is about to write unencrypted (DD-K12): every field of the entity's encryption map
  * whose value in the change set is set and is no ciphertext envelope. While the KMS is unavailable
  * (`encryptionActive` false) every set field counts, because the platform skipped encryption.
@@ -276,8 +301,9 @@ export function unencryptedWrites(
     const key = keys.find((name) => Object.prototype.hasOwnProperty.call(payload, name))
     if (key === undefined) continue
     const value = payload[key]
-    if (value === null || value === undefined) continue
-    if (!encryptionActive || !isCiphertext(value)) found.push(field)
+    // An empty string holds no personal data (erasure clears names to ''), sealed or not.
+    if (value === null || value === undefined || value === '') continue
+    if (!encryptionActive || !(isCiphertext(value) || isSealedEmptyString(value))) found.push(field)
   }
   return found
 }

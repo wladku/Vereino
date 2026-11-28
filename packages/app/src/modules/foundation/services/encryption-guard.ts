@@ -21,7 +21,7 @@ import { resolveEntityIdFromMetadata } from '@open-mercato/shared/lib/encryption
 import type { TenantDataEncryptionService } from '@open-mercato/shared/lib/encryption/tenantDataEncryptionService'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { foundationErrors } from '../api/errors'
-import { guardedKeys, unencryptedWrites, type GuardedField } from '../lib/key-store'
+import { guardedKeys, strayAliasKeys, unencryptedWrites, type GuardedField } from '../lib/key-store'
 import { keyStoreModeOf } from './key-store'
 
 const logger = createLogger('foundation').child({ component: 'key-store-guard' })
@@ -99,6 +99,29 @@ function installer(encryptionService: EncryptionServiceOf): EventSubscriber {
       eventManager.registerSubscriber(guardSubscriber(encryptionService))
     },
   }
+}
+
+const aliasCleaners = new WeakSet<object>()
+
+/**
+ * Drops the snake_case/camelCase alias keys Open Mercato 0.10.1 copies onto a managed action log when it decrypts it in
+ * place (`ActionLogService.decryptEntries`), before the platform's encryption subscriber runs. With the aliases there,
+ * that subscriber seals the alias and leaves the mapped JSON property plaintext, so the next flush of the decrypted log
+ * — an atomic-replay undo flushes it with its own changes — would write `command_payload`, `snapshot_before`,
+ * `context_json`, … unencrypted, in either key-store mode (the guard above refuses it in `vault` mode). Registered
+ * from `di.ts`, so it runs before the encryption subscriber (lesson `module-di-subscribers-run-before-platform-encryption`);
+ * forks and transactions share or clone the event manager and keep it. Registering twice is a no-op.
+ */
+export function registerEncryptionAliasCleanup(em: Pick<EntityManager, 'getEventManager'> | null): void {
+  const eventManager = em?.getEventManager()
+  if (!eventManager || aliasCleaners.has(eventManager)) return
+  const clean = (args: EventArgs<object>): void => {
+    const entity = args.entity as Record<string, unknown>
+    const properties = new Set(Object.keys(args.meta?.properties ?? {}))
+    for (const key of strayAliasKeys(Object.keys(entity), properties)) Reflect.deleteProperty(entity, key)
+  }
+  eventManager.registerSubscriber({ beforeCreate: clean, beforeUpdate: clean })
+  aliasCleaners.add(eventManager)
 }
 
 /**

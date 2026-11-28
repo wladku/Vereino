@@ -108,7 +108,10 @@ test('TEST-O14 the library tenant is no club and a deleted club leaves no row in
         [clubB.tenant.tenantId],
       ),
     )
-    const dry = mercato(['club_core', 'delete-club', '--slug', slug, '--confirm', slug, '--dry-run']) as {
+    // The operator token of the key deletion (key-store spec DD-K05, #740): in `vault` mode `delete-club` refuses
+    // without it, as TEST-M07 passes it.
+    const operator = { VAULT_ADMIN_TOKEN: process.env.VEREINO_QA_VAULT_ADMIN_TOKEN ?? '' }
+    const dry = mercato(['club_core', 'delete-club', '--slug', slug, '--confirm', slug, '--dry-run'], operator) as {
       tables?: { module: string; table: string; rows: number }[]
     }
     expect(dry.tables).toEqual(
@@ -117,7 +120,7 @@ test('TEST-O14 the library tenant is no club and a deleted club leaves no row in
         { module: 'training', table: 'training_library_reports', rows: 1 },
       ]),
     )
-    expect(mercato(['club_core', 'delete-club', '--slug', slug, '--confirm', slug])).toMatchObject({
+    expect(mercato(['club_core', 'delete-club', '--slug', slug, '--confirm', slug], operator)).toMatchObject({
       status: 'deleted',
     })
     deleted = true
