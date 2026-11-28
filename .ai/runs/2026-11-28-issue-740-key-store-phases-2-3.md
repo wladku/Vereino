@@ -57,12 +57,51 @@
 
 ## Files changed
 
-(filled at the end)
+- `packages/app/src/modules/foundation/`: `lib/key-store.ts` (+ test), `services/key-store.ts`,
+  `services/encryption-guard.ts`, `services/encryption-keys.ts`, `cli.ts`, `data/queries.ts`, `di.ts`, `index.ts`,
+  `lib/error-codes.ts` (+ test), `i18n/en.json`, `i18n/pl.json`.
+- `packages/app/src/modules/club_core/`: `services/offboarding-cli.ts`, `commands/offboarding.ts`.
+- `packages/app/scripts/vereino-ephemeral-vault.mjs` (new), `vereino-ephemeral.mjs`, their tests.
+- `scripts/backup-common.mjs`, `backup-dump.mjs`, `backup-restore.mjs`, `packages/app/scripts/__tests__/backup*.test.mjs`,
+  `docker/backup/Dockerfile` (child task).
+- `packages/app/.ai/qa/tests/`: `_fixtures/key-store.ts`, `foundation/TEST-K01/K03/K04/K05-*.spec.ts`,
+  `club_core/TEST-K02-key-deletion.spec.ts`, `club_core/TEST-M07-…` (updated).
+- Docs: `docs/ops/key-store.md`, `clubs.md`, `backups.md`, `deploy.md`, `docs/compliance/key-inventory.md`,
+  `asvs-checklist.md`, `AGENTS.md`, `BACKWARD_COMPATIBILITY.md`, `packages/app/.env.example`.
+- Spec status line, two changelog files, lessons `module-di-subscribers-run-before-platform-encryption`,
+  `testcontainers-copy-keeps-checkout-file-mode`, update of `next-start-fills-unset-env-from-dotenv`.
 
 ## Commands and results
 
-(filled at the end)
+- `yarn workspace @vereino/app jest src/modules/foundation/lib/__tests__/key-store.test.ts --coverage` → 100 %.
+- `yarn test:scripts` → 771/771, all files 100/100/100.
+- `yarn test` → 2446/2446 (first run failed: `error-codes.test.ts` lists every code; added `key_store_unavailable`).
+- `yarn test:integration:vereino --filter <id>`, one id per run:
+  - TEST-K01-two-club-keys: first run failed — `Refusing to start: TENANT_DATA_ENCRYPTION_FALLBACK_KEY must not be set
+    when VEREINO_KEY_STORE=vault` (`.env` refilled the deleted variable; fixed by setting it empty) → passed.
+  - First Vault smoke failed: `Log stream ended and message "/\[vereino-vault\] Vault is not initialised/" was not
+    received` (files copied with mode 0600 under umask 077; fixed with explicit modes).
+  - TEST-K05 failed once: the CLI prints the translated message, not the code (assert via `uiText`) → passed.
+  - TEST-K02 failed once: `status: "refused"` on the dry run (`tables_not_covered`: the test's copy table had a
+    `tenant_id` column; copy kept in memory) → passed.
+  - TEST-M07 failed once: `500 … Refusing to re-encrypt a value sealed under a different key` after the restore (app
+    key cache, see Decisions) → passed waiting out the cache (15.3 min) → reworked → passed (41 s).
+  - TEST-K01, K02, K03, K04, K05, M07: all passed on the final code.
+- `yarn guard` → first run blocked on five `test.skip(!HAS_VAULT…)`; replaced by a failing expectation → "No blocking
+  findings" (warning: `AGENTS.md` changed).
+- `yarn verify` → `all 24 step(s) passed`.
+- Platform check: `@open-mercato/shared` 0.10.1 (on `main` since #887) has the same `kms.ts`, `container.ts` and the
+  same encrypt path (`TenantEncryptionSubscriber.encrypt`, `encryptEntityPayload`); `git merge-tree` with `origin/main`
+  is clean.
 
 ## Open problems
 
-(filled at the end)
+- **Owner:** stand up Vault on staging and production (phase 1 exit gate), then the cutover, the backup variables and
+  the restore drill (`docs/ops/key-store.md` → *Cutover*). The second club's real data waits for that.
+- Upstream issues of DD-K07 are listed in `key-store.md` → *Upstream*, not filed (outward action, owner).
+- The guard covers unit-of-work writes only (no native writes, upserts, custom fields, query-index documents).
+- `backup-drill.e2e.mjs` (`yarn test:backup`) does not cover the Vault snapshot yet (child's suggestion).
+
+## Next steps
+
+PR review; after merge the owner's environment work above; then AC-K02/AC-K04/AC-K05 production evidence.
