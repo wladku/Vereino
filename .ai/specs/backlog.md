@@ -53,6 +53,8 @@ Last filed: 2026-11-26
 | E30-S03 | [#872](https://github.com/wladku/Vereino/issues/872) | Staff add photos and graphics to a club event, and a photo of a child appears publicly only with consent | #866 | E30-S01, E30-S02 | no |
 | E31 | [#867](https://github.com/wladku/Vereino/issues/867) | E31 — Installable web app with the club's name and logo | — | — | no |
 | E31-S01 | [#873](https://github.com/wladku/Vereino/issues/873) | A guardian installs the club's Vereino from the browser and opens it from the home screen with the club's name and logo | #867 | — | no |
+| E32 | [#918](https://github.com/wladku/Vereino/issues/918) | E32 — Parent lifts to sessions: offers, requests and the coach's transport view (D-046) | — | — | no |
+| E32-S01 | [#919](https://github.com/wladku/Vereino/issues/919) | Spec: parent lifts to sessions (D-046) | #918 | — | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md
