@@ -19,6 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENV_FILE = 'packages/app/.env'
 const ENV_EXAMPLE = 'packages/app/.env.example'
 const INSTALL_MARKER = 'node_modules/.vereino-setup-install'
+// The `OM_TEST_MODE` e-mail capture of a local setup (#912): inside the ignored .mercato directory, not the shared
+// OS temp directory, so other users of the machine cannot read the sign-in codes.
+const EMAIL_CAPTURE_FILE = 'packages/app/.mercato/email-capture.jsonl'
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]']
 const CONNECT_TIMEOUT_MS = 5000
 // Connection errors meaning no server answers at the address; any other error is a server that answered and refused.
@@ -69,6 +72,20 @@ export function isLocalDatabaseUrl(url) {
 export function readEnvValue(source, key) {
   const match = new RegExp(`^\\s*${key}\\s*=\\s*(.*)$`, 'm').exec(source)
   return match ? match[1].trim().replace(/^(['"])(.*)\1$/, '$2') : undefined
+}
+
+// Forward slashes work in every Node.js path on Windows too, and an unquoted .env value keeps them as written.
+export function toPosixPath(file) {
+  return file.split('\\').join('/')
+}
+
+// The env file of a local setup (#912): the example with OM_TEST_EMAIL_CAPTURE_PATH set to `capturePath`, replacing
+// the example's commented placeholder line, or appended when the example has none.
+export function localEnvText(example, capturePath) {
+  const line = `OM_TEST_EMAIL_CAPTURE_PATH=${capturePath}`
+  const placeholder = /^#\s*OM_TEST_EMAIL_CAPTURE_PATH=.*$/m
+  if (placeholder.test(example)) return example.replace(placeholder, line)
+  return `${example}${example === '' || example.endsWith('\n') ? '' : '\n'}${line}\n`
 }
 
 // The same rule as `getSslConfig` in @open-mercato/shared/lib/db/ssl, which `mercato init` connects with,
@@ -165,8 +182,9 @@ export const STEPS = [
     name: 'env',
     async run({ io }) {
       if (io.exists(ENV_FILE)) return skipped(`keeping existing ${ENV_FILE}`)
-      io.copyFile(ENV_EXAMPLE, ENV_FILE)
-      return done(`copied ${ENV_EXAMPLE} to ${ENV_FILE}`)
+      const capturePath = toPosixPath(io.absolute(EMAIL_CAPTURE_FILE))
+      io.writeFile(ENV_FILE, localEnvText(io.readFile(ENV_EXAMPLE), capturePath))
+      return done(`copied ${ENV_EXAMPLE} to ${ENV_FILE}; local e-mails (sign-in codes) go to ${capturePath}, read them with: yarn dev:mail`)
     },
   },
   {
@@ -275,6 +293,7 @@ export function createIo({ root = ROOT, spawn = spawnSync, env = process.env, re
   return {
     env,
     nodeVersion: process.versions.node,
+    absolute: resolve,
     exists: (file) => fs.existsSync(resolve(file)),
     listDir: (dir) => fs.readdirSync(resolve(dir)),
     readFile: (file) => fs.readFileSync(resolve(file), 'utf8'),
