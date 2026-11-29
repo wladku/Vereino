@@ -53,7 +53,24 @@
 
 ## Commands and results
 
-RESULTS
+- `yarn generate`, `yarn typecheck`, `yarn typecheck:qa`: clean; `eslint` on the changed files: 0 errors (the remaining
+  warnings are in phase 1 widgets).
+- Unit: `jest src/modules/lifts/lib src/modules/activities/lib/__tests__/policy.test.ts` (45 passed), `@vereino/core`
+  roles test (13 passed), `@vereino/ui` calendar-list test (19 passed).
+- Integration, local, one id per run: TEST-LF14 passed (first run); TEST-LF15 failed first —
+  `expect(locator).toBeVisible() failed … element(s) not found` for the third card: at 375 px `/club/calendar` opens
+  the day view, not the upcoming list — fixed by opening `/club/calendar?range=upcoming`, then passed;
+  `VEREINO_ISOLATION_MODULES=lifts … --filter ISSUE-628` passed.
+- `yarn verify`: the first run failed at `test` — `Jest: Coverage for branches (97.61%) does not meet
+  "./src/modules/lifts/lib/" threshold (100%)` (`transport.ts` lines 75, 101: an agreed request without passenger rows);
+  a unit case added, `yarn verify --from test` passed, then one full run: all 24 steps passed. `yarn guard`: no
+  blocking findings.
+- The first screenshots showed the "en" pass in Polish: the member shell speaks the club's default locale, and the
+  `uiText` checks (without `exact`) accept either language, so the test passed in Polish twice. TEST-LF14 now sets the
+  club's `defaultLocale` per pass, checks `html[lang]` and a text of that locale (`uiTextIn`), as TEST-C13 does; rerun
+  passed. The English car summary became "Cars: 1 · seats: 4" (no plural form).
+- Screenshots (Transport section as coach and coordinator in en/pl, the calendar badges) captured from TEST-LF14 /
+  TEST-LF15 runs with a temporary, uncommitted screenshot line, attached to the PR.
 
 ## Open problems / next steps
 

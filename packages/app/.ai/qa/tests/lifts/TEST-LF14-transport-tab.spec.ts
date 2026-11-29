@@ -14,14 +14,15 @@ import {
   sessionTransport,
   setPhone,
 } from '../_fixtures/lifts'
-import { uiText } from '../_fixtures/ui-text'
+import { updateClubSettings } from '../_fixtures/members'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-LF14 (parent lifts spec REQ-LF14, M-P5, J-LF05; #923): on an away match the families declared Ola, Ida, Leo,
 // Max and Adam present (Tola did not answer). Jan Nowak drives Ola and Ida to the match (agreed), the coach offers two
 // seats back home and Ewa Mazur asks everyone for a seat back home for Leo. The coach and the section coordinator read
 // the Transport tab: cars with "Ola K."-style passengers, the present children without a lift per direction, the open
 // request — and no phone number anywhere. A guardian is refused (403). The coach's and the coordinator's session pages
-// show the Transport section at 375 px in en and pl, light and dark, axe-clean, without overflow.
+// show the Transport section at 375 px in en and pl (the club default locale), light and dark, axe-clean, without overflow.
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian is refused', async ({
@@ -113,12 +114,16 @@ test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian 
       await page.context().clearCookies()
       await signInBrowser(page, request, club, staff.member.userId, staff.member.email)
       for (const locale of ['en', 'pl'] as const) {
+        // The member shell speaks the club's default locale (the staff here have no preferred one).
+        expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
         await page
           .context()
           .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
         await page.goto(staff.path)
+        await expect(page.locator('html')).toHaveAttribute('lang', locale)
         const section = page.getByTestId('lifts-transport')
         await expect(section).toBeVisible()
+        await expect(section).toContainText(uiTextIn(locale, 'lifts.transport.help'))
         await expect(section.getByRole('heading', { level: 2 })).toHaveText(
           uiText('lifts.transport.title', { exact: true }),
         )
