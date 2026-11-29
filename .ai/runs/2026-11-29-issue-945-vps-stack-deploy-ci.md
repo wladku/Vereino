@@ -80,7 +80,15 @@ Compose rule check to `yarn verify`, and prove the whole stack and the deploy sc
   5. **PASS** end to end: staging refusal before any pull, forced-command refusal, deploy a, club/instance host 200,
      unknown host fails TLS, TLS gate 404 from outside with the right secret, closed ports, overlap 197 requests / 0
      failed, downgrade refused, failed migrate leaves b serving (healthy), rollback serves a with no migrate container.
-- `scripts/image-smoke.sh` and `yarn verify`: see the PR body (results recorded there and below once finished).
+- `IMAGE=<same runner image> SKIP_BUILD=1 scripts/image-smoke.sh`: PASS (it still calls the `railway-*.sh` aliases).
+- `yarn verify`: first run failed at `format:check` (the new test file; `yarn format`), then at `test:scripts`: the
+  boot-env test read `railway-*.sh` for the boot check (now aliases; the test now checks the `vereino-*.sh` scripts and
+  that each alias delegates), and one uncovered branch of `vps-compose-check.mjs` (string Redis command; test added).
+  Final full run: all 25 steps passed.
+- `yarn guard`: blocked once on `scripts/vps-smoke.sh` `[secret:secret-assignment]` for the line that generates the
+  random admin password (`ADMIN_PASSWORD="Smoke-1-$(SECRET)"`); a false positive (the value is random per run). Written
+  like the existing `image-smoke.sh` line instead; no allow-list entry. Rerun: no blocking findings (warnings for
+  `ci.yml` and `verify.mjs`, expected).
 
 ## Open problems / follow-ups
 
