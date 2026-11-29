@@ -11,7 +11,7 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | Holds | one data-encryption key (DEK) per tenant at `secret/data/tenant_key_<tenantId>` (KV v2, field `key`) |
 | Reached by | app, worker and scheduler on the private network (`http://<vault private domain>:8200`), token policy `vereino-app` |
 | Unseal | automatic after every restart from two of three Shamir shares (DD-K09) |
-| State of the rollout | **code of phases 2 and 3 landed** (#740): the fail-closed write guard (DD-K12), the `encryption-keys` commands, `delete-club` step 5, the Vault snapshot in the backup job; the integration tests run the app in `vault` mode against a Vault container. **Owner step left:** stand up Vault on staging and production (*Setup* below, phase 1 exit gate), then the cutover (*Cutover* below). No environment runs `VEREINO_KEY_STORE=vault` before its cutover |
+| State of the rollout | **code of phases 2 and 3 landed** (#740): the fail-closed write guard (DD-K12), the `encryption-keys` commands, `delete-club` step 5, the Vault snapshot in the backup job, restored and decrypted by the automated backup drill `yarn test:backup` (#924); the integration tests run the app in `vault` mode against a Vault container. **Owner step left:** stand up Vault on staging and production (*Setup* below, phase 1 exit gate), then the cutover (*Cutover* below). No environment runs `VEREINO_KEY_STORE=vault` before its cutover |
 
 ## Files
 

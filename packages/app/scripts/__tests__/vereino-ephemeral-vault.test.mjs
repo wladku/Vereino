@@ -48,6 +48,14 @@ function fakeTestcontainers(calls) {
       calls.push(['wait', strategy])
       return this
     }
+    withNetwork(network) {
+      calls.push(['network', network])
+      return this
+    }
+    withNetworkAliases(alias) {
+      calls.push(['alias', alias])
+      return this
+    }
     async start() {
       return { getHost: () => 'localhost', getMappedPort: () => 58200, stop: async () => calls.push(['stop']) }
     }
@@ -72,8 +80,26 @@ test('startVault runs the production image, config and entry script and returns 
   assert.equal(copies[1].mode, 0o755)
   assert.deepEqual(calls.find(([kind]) => kind === 'entrypoint')[1], ['/usr/local/bin/vereino-vault-entry.sh'])
   assert.match('[vereino-vault] Vault is not initialised: run', calls.find(([kind]) => kind === 'wait')[1].pattern)
+  assert.equal(
+    calls.some(([kind]) => kind === 'network' || kind === 'alias'),
+    false,
+  )
   await vault.stop()
   assert.deepEqual(calls.at(-1), ['stop'])
+})
+
+test('startVault joins a given network under a given alias (the backup drill, #924)', async () => {
+  const calls = []
+  const network = { name: 'drill' }
+  await startVault({
+    testcontainers: fakeTestcontainers(calls),
+    readFile: () => 'FROM hashicorp/vault:9@sha256:def\n',
+    vaultDir: '/v',
+    network,
+    alias: 'vault',
+  })
+  assert.deepEqual(calls.find(([kind]) => kind === 'network')[1], network)
+  assert.deepEqual(calls.find(([kind]) => kind === 'alias')[1], 'vault')
 })
 
 test('startVault reads the repository Dockerfile and loads testcontainers by default', async (context) => {

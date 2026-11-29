@@ -12,6 +12,8 @@ WORKDIR /backup
 COPY scripts/backup-common.mjs scripts/backup-dump.mjs scripts/backup-restore.mjs ./scripts/
 COPY packages/app/scripts/vereino-ops-signal.mjs ./packages/app/scripts/vereino-ops-signal.mjs
 COPY docker/backup/age-recipients.txt ./docker/backup/age-recipients.txt
+# COPY keeps the checkout's file modes: a checkout made with umask 077 would leave the files unreadable for `node` (#924).
+RUN chmod -R a+rX /backup
 
 USER node
 CMD ["node", "scripts/backup-dump.mjs"]
