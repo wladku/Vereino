@@ -25,7 +25,7 @@ import { Charge, Checkout, Payment } from '../data/entities'
 import { checkoutSchema, paymentRefundSchema } from '../data/validators'
 import { checkoutProviderKey } from '../di'
 import { amountDueOf, paidTotal, settledStatus } from '../lib/charge-ledger'
-import { refundRefusal, toGatewayAmount, type CheckoutTotals } from '../lib/checkout-rules'
+import { refundRefusal, toGatewayAmount, toGatewayAmountExact, type CheckoutTotals } from '../lib/checkout-rules'
 import { offeredOnlineMethods } from '../lib/online-payment'
 import {
   callGateway,
@@ -119,6 +119,7 @@ const createCheckoutCommand: CommandHandler<Record<string, unknown>, CheckoutCre
           paymentId: checkout.id,
           idempotencyKey: checkout.idempotencyKey,
           amount: toGatewayAmount(totals.total),
+          amountExact: toGatewayAmountExact(totals.total),
           currencyCode: 'PLN',
           captureMethod: 'automatic',
           paymentTypes: offeredOnlineMethods(settings?.onlineMethods),
