@@ -209,6 +209,11 @@ COPY packages/app/scripts/dev-encryption-preflight.mjs /app/docker/scripts/encry
 COPY docker/scripts/mcp-entrypoint.sh /app/docker/scripts/mcp-entrypoint.sh
 RUN chmod +x /app/docker/scripts/init-or-migrate.sh
 RUN chmod +x /app/docker/scripts/mcp-entrypoint.sh
+# The stack of a host of Vereino's own (VPS spec DD-H02): `vereino-deploy` extracts `/app/deploy/vps` from the image it
+# deploys, so the Compose file and the Caddyfile always match the release. The attachments volume is mounted at
+# `packages/app/storage`; the directory exists in the image so a new named volume takes the owner `omuser` below.
+COPY deploy/vps /app/deploy/vps
+RUN mkdir -p /app/packages/app/storage
 
 RUN adduser -D -u 1001 omuser \
  && chown -R omuser:omuser /app

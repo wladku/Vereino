@@ -1,0 +1,10 @@
+# 02:30 UTC every night (VPS spec DD-H15); `Persistent=true` runs a night missed while the host was down after boot.
+[Unit]
+Description=Vereino nightly encrypted backup at 02:30 UTC
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
