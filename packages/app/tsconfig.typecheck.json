@@ -1,0 +1,22 @@
+// The program `yarn typecheck` checks (#941). Next.js keeps reading tsconfig.json.
+// nmHoistingLimits gives packages/ui its own @types/react, and this program checks packages/ui sources through
+// @vereino/ui, so two unrelated copies of the React types met and failed depending only on import order (lesson
+// app-typecheck-maps-react-types-to-one-copy). These paths send every `react` and `react-dom` import
+// in the program, including those inside packages/ui/node_modules, to the app's copy. Never move them into
+// tsconfig.json: Next.js applies its paths when bundling. `paths` replaces the inherited map, so the app aliases
+// are repeated here; keep them in step with tsconfig.json.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@/.mercato/generated/entities/*": ["./.mercato/generated/entities/*/index.ts"],
+      "@/.mercato/*": ["./.mercato/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"]
+    },
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  }
+}
