@@ -80,6 +80,15 @@ export function toGatewayAmount(grosz: number): number {
   return grosz / 100
 }
 
+/**
+ * Grosz as the gateway's exact decimal amount in złoty (`amountExact` of the 0.10 gateway contract, which prefers it to
+ * the float `amount`; #927). Refuses anything but a non-negative whole number of grosz.
+ */
+export function toGatewayAmountExact(grosz: number): string {
+  if (!Number.isSafeInteger(grosz) || grosz < 0) throw new Error(`[internal] not a grosz amount: ${String(grosz)}`)
+  return `${String(Math.floor(grosz / 100))}.${String(grosz % 100).padStart(2, '0')}`
+}
+
 /** The gateway's amount in złoty as grosz. */
 export function fromGatewayAmount(zloty: number): number {
   return Math.round(zloty * 100)

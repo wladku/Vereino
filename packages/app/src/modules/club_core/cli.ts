@@ -97,7 +97,7 @@ const createClubCommand: ModuleCli = {
       throw new Error(`[internal] create-club: ${error.message}: ${String(error.failure)}`)
     }
     process.stdout.write(`${JSON.stringify(outcome)}\n`)
-    // The platform CLI exits 1 only on a thrown error (`process.exitCode` is not passed on).
+    // A thrown error makes the platform CLI print `Failed` and exit 1 (it passes on `process.exitCode` since 0.10, #927).
     if (outcome.status === 'refused') {
       throw new Error(`[internal] create-club refused, nothing was written: ${outcome.reason}`)
     }

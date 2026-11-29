@@ -52,13 +52,15 @@ const PAYMENTS_GATE = 'people.paymentsGate'
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const PAYMENT_GATEWAY_SERVICE = 'paymentGatewayService'
 
-/** The subset of the installed 0.9.0 `paymentGatewayService` the checkout uses (DD-42). */
+/** The subset of the installed 0.10.1 `paymentGatewayService` the checkout uses (DD-42). */
 export type GatewayService = {
   createPaymentSession(input: {
     providerKey: string
     paymentId: string
     idempotencyKey?: string
+    /** Float copy of `amountExact`, still required by the platform. */
     amount: number
+    amountExact: string
     currencyCode: string
     captureMethod?: 'automatic' | 'manual'
     paymentTypes?: string[]

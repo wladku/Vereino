@@ -19,6 +19,7 @@ import {
   returnState,
   shouldAutoRefresh,
   toGatewayAmount,
+  toGatewayAmountExact,
   type FulfilmentCharge,
   type OnlineFeeSettings,
 } from '../checkout-rules'
@@ -104,6 +105,18 @@ describe('gateway amounts', () => {
     expect(toGatewayAmount(25_983)).toBe(259.83)
     expect(fromGatewayAmount(259.83)).toBe(25_983)
     expect(fromGatewayAmount(0.29)).toBe(29)
+  })
+
+  it('writes grosz as the exact decimal złoty string the gateway prefers (#927)', () => {
+    expect(toGatewayAmountExact(25_983)).toBe('259.83')
+    expect(toGatewayAmountExact(1_000)).toBe('10.00')
+    expect(toGatewayAmountExact(5)).toBe('0.05')
+    expect(toGatewayAmountExact(0)).toBe('0.00')
+  })
+
+  it('refuses a fraction of a grosz or a negative amount', () => {
+    expect(() => toGatewayAmountExact(10.5)).toThrow('not a grosz amount')
+    expect(() => toGatewayAmountExact(-1)).toThrow('not a grosz amount')
   })
 })
 
