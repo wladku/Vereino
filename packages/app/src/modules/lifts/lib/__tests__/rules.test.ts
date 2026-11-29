@@ -106,7 +106,7 @@ describe('lifts declarations', () => {
   it('declares every error code with a lifts message key', () => {
     for (const entry of errorCodes) {
       expect(entry.messageKey).toBe(`lifts.errors.${entry.code}`)
-      expect([403, 404, 409, 422]).toContain(entry.status)
+      expect([403, 404, 409, 422, 429]).toContain(entry.status)
     }
   })
 

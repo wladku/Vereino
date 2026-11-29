@@ -5,7 +5,7 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
 import { assertLiftsOn } from '../../services/session'
-import { UNAUTHORIZED, errorSchema } from '../shared'
+import { RATE_LIMITED_ERROR, UNAUTHORIZED, errorSchema, limitLiftsWrite } from '../shared'
 
 export const metadata = {
   POST: { requireAuth: true, requireFeatures: ['lifts.use'] },
@@ -17,6 +17,8 @@ export async function POST(request: Request): Promise<Response> {
     if (!ctx?.auth?.sub) return UNAUTHORIZED()
     const scope = trustedScopeOf(ctx)
     if (!scope) return UNAUTHORIZED()
+    const limited = await limitLiftsWrite(request, ctx.auth)
+    if (limited) return limited
     await assertLiftsOn(ctx.container, scope)
     const body: unknown = await request.json().catch(() => ({}))
     const { result } = await ctx.container
@@ -44,6 +46,7 @@ export const openApi: OpenApiRouteDoc = {
         { status: 401, description: 'Unauthorized', schema: errorSchema },
         { status: 404, description: '`lifts_disabled`', schema: errorSchema },
         { status: 409, description: '`lifts_notice_outdated`', schema: errorSchema },
+        RATE_LIMITED_ERROR,
       ],
     },
   },
