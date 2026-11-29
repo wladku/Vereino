@@ -11,6 +11,7 @@ import { seedGroups } from './seed-groups'
 import { seedPayments } from './seed-payments'
 import { seedPaymentsOrders } from './seed-payments-orders'
 import { seedEnrolment } from './seed-enrolment'
+import { seedLifts } from './seed-lifts'
 import { seedPeople } from './seed-people'
 import { seedTraining, seedTrainingLibrary } from './seed-training'
 
@@ -27,6 +28,7 @@ export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   training: seedTraining,
   'training-library': seedTrainingLibrary,
   enrolment: seedEnrolment,
+  lifts: seedLifts,
 }
 
 /** The seeds of the given modules (all when `modules` is null; `payments` includes `payments-orders`), in order. */

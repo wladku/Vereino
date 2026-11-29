@@ -17,6 +17,8 @@ const bodySchema = z.object({
   pickupPlace: z.string().max(80),
   pickupTime: z.string(),
   note: z.string().max(200).nullable().optional(),
+  returnPickupPlace: z.string().max(80).optional(),
+  returnPickupTime: z.string().optional(),
 })
 
 export const openApi = commandDoc(

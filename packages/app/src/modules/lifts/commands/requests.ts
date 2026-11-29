@@ -3,6 +3,7 @@
 // lift exists only when the driver accepts a request to their offer or the guardian accepts a driver's proposal. The
 // offer row is locked before seats are counted; the check constraint and the partial unique index are the backstop.
 // Only the requester or a consenting guardian of a passenger places a child in a car. Not undoable (they notify).
+import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -143,6 +144,7 @@ const createRequestCommand: CommandHandler<Record<string, unknown>, LiftsCommand
       }
       await assertPassengersFree(em, write, context.session.id, parsed.direction, passengerIds)
       const request = em.create(LiftRequest, {
+        id: randomUUID(),
         ...write.scope,
         occurrenceId: context.session.id,
         groupId: context.session.groupId,

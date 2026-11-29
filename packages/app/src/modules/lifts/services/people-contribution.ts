@@ -128,9 +128,17 @@ export async function eraseLiftsOf(em: EntityManager, scope: Scope, personId: st
   )
   const passengersOfOwn =
     ownRequests.length > 0 ? await em.nativeDelete(LiftPassenger, { ...scope, requestId: { $in: ownRequests } }) : 0
+  const riding = (
+    await em.find(LiftPassenger, { ...scope, passengerPersonId: personId }, { fields: ['requestId'] })
+  ).map((row) => row.requestId)
   const passengerRows = await em.nativeDelete(LiftPassenger, { ...scope, passengerPersonId: personId })
-  const requests =
-    ownRequests.length > 0 ? await em.nativeDelete(LiftRequest, { ...scope, id: { $in: ownRequests } }) : 0
+  // A request left without passengers goes too (an erased child was its only passenger).
+  const orphans: string[] = []
+  for (const requestId of [...new Set(riding)].filter((id) => !ownRequests.includes(id))) {
+    if ((await em.count(LiftPassenger, { ...scope, requestId })) === 0) orphans.push(requestId)
+  }
+  const doomed = [...ownRequests, ...orphans]
+  const requests = doomed.length > 0 ? await em.nativeDelete(LiftRequest, { ...scope, id: { $in: doomed } }) : 0
   const offers = offerIds.length > 0 ? await em.nativeDelete(LiftOffer, { ...scope, id: { $in: offerIds } }) : 0
   const acks = await em.nativeDelete(LiftNoticeAck, { ...scope, personId })
   return [

@@ -136,7 +136,7 @@
   "club_core.settings.fields.coachMayCancel": "Trenerzy mogą odwoływać terminy",
   "club_core.settings.fields.coachMayCancel.description": "Gdy wyłączone, trener może tylko zgłosić nieobecność; koordynatorzy i administrator nadal odwołują terminy.",
   "club_core.settings.fields.liftsEnabled": "Przewozy rodziców",
-  "club_core.settings.fields.liftsEnabled.description": "Opiekunowie oferują i proszą o miejsca w autach na zajęcia; każda rodzina dołącza w swoim profilu. Włącz dopiero po zatwierdzeniu informacji o prywatnym charakterze przewozów.",
+  "club_core.settings.fields.liftsEnabled.description": "Opiekunowie oferują i proszą o miejsca w autach na treningi i mecze; każda rodzina dołącza w swoim profilu. Włącz dopiero po zatwierdzeniu informacji o prywatnym charakterze przewozów.",
   "club_core.settings.liftsOff.title": "Zamknąć przewozy?",
   "club_core.settings.liftsOff.text": "{open} ofert i próśb zostanie zamkniętych, {agreed} uzgodnionych przewozów ({families} rodzin) zostanie odwołanych. Obie strony dostaną powiadomienie.",
   "club_core.settings.liftsOff.textUnknown": "Wszystkie otwarte oferty i prośby zostaną zamknięte, a przyszłe uzgodnione przewozy odwołane. Obie strony dostaną powiadomienie.",

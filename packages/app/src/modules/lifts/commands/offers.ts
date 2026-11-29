@@ -45,7 +45,15 @@ const createOfferCommand: CommandHandler<Record<string, unknown>, LiftsCommandRe
       const pairId = directions.length > 1 ? randomUUID() : null
       const offers: LiftOffer[] = []
       for (const direction of directions) {
-        offers.push(await createOfferRow(em, write, context, view, direction, parsed, pairId))
+        const back = pairId !== null && direction === 'from'
+        const fields = back
+          ? {
+              ...parsed,
+              pickupPlace: parsed.returnPickupPlace ?? parsed.pickupPlace,
+              pickupTime: parsed.returnPickupTime ?? parsed.pickupTime,
+            }
+          : parsed
+        offers.push(await createOfferRow(em, write, context, view, direction, fields, pairId))
       }
       await em.flush()
       const first = offers[0]

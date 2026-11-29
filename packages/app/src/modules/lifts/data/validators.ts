@@ -18,6 +18,9 @@ export const createOfferSchema = z
     pickupPlace,
     pickupTime,
     note,
+    /** "Both": the pickup of the way back (the time must fit the session's end); the place defaults to the first. */
+    returnPickupPlace: pickupPlace.optional(),
+    returnPickupTime: pickupTime.optional(),
   })
   .strict()
 
