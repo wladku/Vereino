@@ -16,7 +16,8 @@
 // read allows; a session of another section is "This is not your session". E24-S03 (#683, training outlines spec
 // DD-O07a, M-O6): a staff reader (coach or coordinator) gets the spot `vereino:club:occurrence:sections` below the
 // coach block, which `training` fills with the session's outline; without a provider the spot renders nothing. #922
-// (parent lifts spec M-P1): every reader gets the spot `vereino:club:occurrence:member-sections` above it (`lifts`).
+// (parent lifts spec M-P1): every reader gets the spot `vereino:club:occurrence:member-sections` above it (`lifts`);
+// #923 (M-P5): the staff spot also hosts the `lifts` Transport tab.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -69,7 +70,9 @@ type Perspective = 'self' | 'guardian'
 
 /**
  * The spot below the coach block of a session read by its staff (training outlines spec DD-O07a, #683). Context:
- * `{ occurrence: { id, activityId, activityType, status, occurrenceDate, startAt, endAt }, as: 'coach' | 'coordinator' }`.
+ * `{ occurrence: { id, activityId, activityType, status, occurrenceDate, startAt, endAt }, as: 'coach' | 'coordinator',
+ * liftsEnabled }` — `liftsEnabled` (the club switch from the profile; parent lifts spec M-P5, #923) lets the `lifts`
+ * Transport tab make no call that answers 404 while lifts are off.
  */
 const OCCURRENCE_SECTIONS_SPOT = 'vereino:club:occurrence:sections'
 /**
@@ -476,6 +479,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
               endAt: occurrence.endAt,
             },
             as: staffAs,
+            liftsEnabled: profile.club.liftsEnabled === true,
           }}
         />
       ) : null}

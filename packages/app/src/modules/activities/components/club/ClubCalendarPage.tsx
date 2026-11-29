@@ -20,11 +20,13 @@
 // when they do — with a section filter (more than one section) and the view chips All / Needing a coach / Needs a new
 // time / Unsettled / Cancelled as a tablist that scrolls at 375 px; "All" is the section's week or month, every other
 // view the list of the panel's sessions view, with an empty state that leads back to All. The cards open the session
-// as the coordinator.
+// as the coordinator. #923 (parent lifts spec REQ-LF15, Q-LF12): every staff card (coach or coordinator) carries the
+// spot `vereino:club:sessions:row-badges`, which `lifts` fills with "Without a lift: N".
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
+import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -39,6 +41,7 @@ import {
   calendarDateInZone,
   groupCalendarItemsByDay,
   type CalendarDate,
+  type CalendarItem,
   type DateWindow,
 } from '@vereino/core'
 import {
@@ -91,6 +94,38 @@ import {
   type ClubProfile,
   type SectionOption,
 } from './club-client'
+
+/**
+ * The badge spot of a staff card on the calendar (parent lifts spec REQ-LF15, Q-LF12; #923). Context:
+ * `{ occurrenceId, occurrenceIds, liftsEnabled }` — `occurrenceIds` are every staff card of the list, so a widget reads
+ * one batch per list (one query key) and `liftsEnabled` is the club switch from the member profile, so a widget whose
+ * API answers 404 while it is off makes no call.
+ */
+const SESSION_ROW_BADGES_SPOT = 'vereino:club:sessions:row-badges'
+
+/** The row badge spot of one staff card. */
+function StaffRowBadges({
+  occurrenceId,
+  occurrenceIds,
+  liftsEnabled,
+}: {
+  occurrenceId: string
+  occurrenceIds: readonly string[]
+  liftsEnabled: boolean
+}) {
+  return <InjectionSpot spotId={SESSION_ROW_BADGES_SPOT} context={{ occurrenceId, occurrenceIds, liftsEnabled }} />
+}
+
+/** The extra content of the staff cards among the list: the row badge spot. */
+function staffRowExtra(profile: ClubProfile, staffIds: readonly string[]) {
+  const occurrenceIds = [...staffIds].sort()
+  const liftsEnabled = profile.club.liftsEnabled === true
+  function renderStaffRowExtra(item: CalendarItem): React.ReactNode {
+    if (!staffIds.includes(item.id)) return null
+    return <StaffRowBadges occurrenceId={item.id} occurrenceIds={occurrenceIds} liftsEnabled={liftsEnabled} />
+  }
+  return renderStaffRowExtra
+}
 
 /** The empty-state text of each view. */
 const EMPTY_LABELS = {
@@ -309,6 +344,10 @@ function SectionViewList({
         timeZone={timeZone}
         labels={{ ...labels, empty: t(`activities.club.section.empty.${view}`) }}
         Link={MemberLink}
+        renderItemExtra={staffRowExtra(
+          profile,
+          query.data.items.map((row) => row.id),
+        )}
         emptyAction={
           <Button asChild variant="outline" className="min-h-11">
             <Link href={sectionCalendarHref('all', sectionId)} data-testid="club-calendar-section-all">
@@ -385,11 +424,17 @@ function Calendar({
   }
   const memberAs = memberScope?.as ?? null
   // The React Compiler memoizes these (#784: a manual memo here could not be preserved).
-  const items = mergeCalendarEntries([
+  const merged = mergeCalendarEntries([
     memberAs ? (memberQuery.data?.items ?? []).map((entry) => ({ entry, as: memberAs })) : [],
     coaching ? (coachQuery.data?.items ?? []).map((entry) => ({ entry, as: 'coach' as const })) : [],
     inSection ? (sectionQuery.data?.items ?? []).map((entry) => ({ entry, as: 'coordinator' as const })) : [],
-  ]).map(({ entry, as }) => toCalendarItem(entry, as, t, (at) => formatDeadline(at, locale, timeZone)))
+  ])
+  const items = merged.map(({ entry, as }) =>
+    toCalendarItem(entry, as, t, (at) => formatDeadline(at, locale, timeZone)),
+  )
+  const staffIds = merged
+    .filter(({ as }) => as === 'coach' || as === 'coordinator')
+    .map(({ entry }) => entry.occurrence.id)
   const days = groupCalendarItemsByDay(items, timeZone)
 
   const onAction = async (itemId: string, id: string) => {
@@ -450,6 +495,7 @@ function Calendar({
         Link={MemberLink}
         onAction={(itemId, actionId) => void onAction(itemId, actionId)}
         busyItemId={busyItemId}
+        renderItemExtra={staffRowExtra(profile, staffIds)}
         emptyAction={
           view === 'day' && !linkRange ? (
             <Button asChild variant="outline" className="min-h-11">

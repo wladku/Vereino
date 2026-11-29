@@ -1,0 +1,154 @@
+import { expect, test } from '@playwright/test'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
+import { ensureDefaultPolicies } from '../_fixtures/attendance'
+import { createClub } from '../_fixtures/club'
+import { signInBrowser } from '../_fixtures/club-structure'
+import {
+  askForSeat,
+  declareYes,
+  liftsClubFor,
+  offerSeats,
+  readyToLift,
+  requestAction,
+  requestVersion,
+  sessionTransport,
+  setPhone,
+} from '../_fixtures/lifts'
+import { updateClubSettings } from '../_fixtures/members'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
+
+// TEST-LF14 (parent lifts spec REQ-LF14, M-P5, J-LF05; #923): on an away match the families declared Ola, Ida, Leo,
+// Max and Adam present (Tola did not answer). Jan Nowak drives Ola and Ida to the match (agreed), the coach offers two
+// seats back home and Ewa Mazur asks everyone for a seat back home for Leo. The coach and the section coordinator read
+// the Transport tab: cars with "Ola K."-style passengers, the present children without a lift per direction, the open
+// request — and no phone number anywhere. A guardian is refused (403). The coach's and the coordinator's session pages
+// show the Transport section at 375 px in en and pl (the club default locale), light and dark, axe-clean, without overflow.
+test.describe.configure({ timeout: 600_000 })
+
+test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian is refused', async ({
+  page,
+  request,
+}, testInfo) => {
+  const club = await createClub(request, 'test-lf14-transport')
+  try {
+    await ensureDefaultPolicies(request, club)
+    const lifts = await liftsClubFor(request, club)
+    const { occurrence } = lifts
+    for (const [token, personId] of [
+      [lifts.g1.token, lifts.c1],
+      [lifts.g1.token, lifts.c2],
+      [lifts.g2.token, lifts.c3],
+      [lifts.g3.token, lifts.c4],
+      [lifts.adult.token, lifts.adult.personId],
+    ] as const) {
+      await declareYes(request, token, occurrence, personId)
+    }
+    await readyToLift(request, lifts.g3.token, occurrence)
+    await readyToLift(request, lifts.g1.token, occurrence)
+    await readyToLift(request, lifts.g2.token, occurrence)
+    await readyToLift(request, lifts.coach.token, occurrence, false)
+    await setPhone(request, lifts.g3.token, '+48 600 300 400')
+    await setPhone(request, lifts.g1.token, '+48 600 100 200')
+
+    const toOffer = await offerSeats(request, lifts.g3.token, { occurrenceId: occurrence, direction: 'to', seats: 4 })
+    expect(toOffer.status, JSON.stringify(toOffer.body)).toBe(201)
+    const asked = await askForSeat(request, lifts.g1.token, {
+      occurrenceId: occurrence,
+      direction: 'to',
+      passengerPersonIds: [lifts.c1, lifts.c2],
+      targetOfferId: String(toOffer.body?.ids?.[0] ?? toOffer.body?.id),
+    })
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201)
+    const accepted = await requestAction(request, lifts.g3.token, String(asked.body?.id), 'accept', {
+      updatedAt: await requestVersion(request, lifts.g3.token, occurrence, String(asked.body?.id)),
+    })
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200)
+    const fromOffer = await offerSeats(request, lifts.coach.token, {
+      occurrenceId: occurrence,
+      direction: 'from',
+      seats: 2,
+    })
+    expect(fromOffer.status, JSON.stringify(fromOffer.body)).toBe(201)
+    const open = await askForSeat(request, lifts.g2.token, {
+      occurrenceId: occurrence,
+      direction: 'from',
+      passengerPersonIds: [lifts.c3],
+    })
+    expect(open.status, JSON.stringify(open.body)).toBe(201)
+
+    // The coach and the coordinator read the same transport; no phone number in it.
+    for (const token of [lifts.coach.token, lifts.coordinator.token]) {
+      const transport = await sessionTransport(request, token, occurrence)
+      expect(transport.status, JSON.stringify(transport.body)).toBe(200)
+      const to = transport.body?.directions.to
+      const from = transport.body?.directions.from
+      expect(to?.cars).toHaveLength(1)
+      expect(to?.cars[0]).toMatchObject({ driverName: 'Jan Nowak', driverKind: 'family', seats: 4, freeSeats: 2 })
+      expect(to?.cars[0]?.passengers.map((passenger) => passenger.name).sort()).toEqual(['Ida K.', 'Ola K.'])
+      expect(to?.withoutLift).toEqual(['Adam D.', 'Leo M.', 'Max N.'])
+      expect(to?.openRequests).toEqual([])
+      expect(from?.cars).toHaveLength(1)
+      expect(from?.cars[0]).toMatchObject({ driverName: 'Tomasz Trener', driverKind: 'staff', seats: 2, freeSeats: 2 })
+      expect(from?.withoutLift).toEqual(['Adam D.', 'Ida K.', 'Leo M.', 'Max N.', 'Ola K.'])
+      expect(from?.openRequests).toEqual([
+        { requestId: expect.any(String), requesterName: 'Ewa Mazur', passengers: ['Leo M.'], status: 'open' },
+      ])
+      // Tola (no answer) is not present; nothing carries a phone, a pickup place or a message.
+      expect(JSON.stringify(transport.body)).not.toMatch(/Tola|600|Parking|Brama/)
+    }
+    // A guardian has no `lifts.transport.view`.
+    const refused = await sessionTransport(request, lifts.g1.token, occurrence)
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403)
+    // A guardian's session page has no Transport section.
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInBrowser(page, request, club, lifts.g2.userId, lifts.g2.email)
+    await page.goto(`/club/occurrences/${occurrence}`)
+    await expect(page.getByTestId('lifts-section')).toBeVisible()
+    await expect(page.getByTestId('lifts-transport')).toHaveCount(0)
+
+    // M-P5 on the phone, as the coach and as the coordinator, in en and pl, light and dark.
+    for (const staff of [
+      { member: lifts.coach, path: `/club/occurrences/${occurrence}` },
+      { member: lifts.coordinator, path: `/club/occurrences/${occurrence}?as=coordinator` },
+    ]) {
+      await page.context().clearCookies()
+      await signInBrowser(page, request, club, staff.member.userId, staff.member.email)
+      for (const locale of ['en', 'pl'] as const) {
+        // The member shell speaks the club's default locale (the staff here have no preferred one).
+        expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
+        await page
+          .context()
+          .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
+        await page.goto(staff.path)
+        await expect(page.locator('html')).toHaveAttribute('lang', locale)
+        const section = page.getByTestId('lifts-transport')
+        await expect(section).toBeVisible()
+        await expect(section).toContainText(uiTextIn(locale, 'lifts.transport.help'))
+        await expect(section.getByRole('heading', { level: 2 })).toHaveText(
+          uiText('lifts.transport.title', { exact: true }),
+        )
+        const to = section.locator('[data-testid="lifts-transport-direction"][data-direction="to"]')
+        const from = section.locator('[data-testid="lifts-transport-direction"][data-direction="from"]')
+        await expect(to.getByTestId('lifts-transport-car')).toHaveCount(1)
+        await expect(to.getByTestId('lifts-transport-passengers')).toContainText('Ola K.')
+        await expect(to.getByTestId('lifts-transport-without')).toContainText(
+          uiText('lifts.transport.withoutLift', { params: { count: 3 } }),
+        )
+        await expect(to.getByTestId('lifts-transport-without')).toContainText('Leo M.')
+        await expect(from.getByTestId('lifts-transport-car')).toContainText(
+          uiText('lifts.transport.staffDriver', { params: { name: 'Tomasz Trener' } }),
+        )
+        await expect(from.getByTestId('lifts-transport-requests')).toContainText('Ewa Mazur')
+        await expect(section).not.toContainText('600')
+        await expectNoPageOverflow(page, 375)
+        await prepareForAccessibilityScan(page)
+        const violations = await scanInColorSchemes(page, testInfo, `transport ${locale}`, async () => {
+          await expect(page.getByTestId('lifts-transport')).toBeVisible()
+        })
+        expect(violations).toEqual({})
+      }
+    }
+  } finally {
+    await club.cleanup()
+  }
+})
