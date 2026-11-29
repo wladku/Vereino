@@ -13,4 +13,6 @@ topics: ["lookup-select", "platform-upgrade", "accessibility", "integration-test
 
 **Rule**: `PlatformA11yRepairs` drops the button's `aria-label` (`nameSelectionByContent` in `@vereino/ui`), so the name comes from the content and the `title` stays as the description. A `LookupSelect` fetcher returns `[]` below its API's minimum query length, as `searchRenters` does, or leaves an empty `search` out of the request, as every other Vereino fetcher already did. A new fetcher must handle `''`.
 
-**Applies to**: every `LookupSelect` `fetchItems` in Vereino modules, `packages/ui/src/admin/platform-a11y.ts`, `@open-mercato/ui` upgrades.
+In a browser test, never assert a pick through the option's `aria-selected` alone: once the host adopts the value, the list collapses into the `lookup-select-selected` row and the option leaves the DOM, so the check passes only when it wins that race (J-001 failed on #887, #930, #940 and a merge-train batch; PR #940). Assert the selected option `.or()` the `lookup-select-selected` row holding the item's name.
+
+**Applies to**: integration tests that pick in a `LookupSelect` (`packages/app/.ai/qa/tests`), every `LookupSelect` `fetchItems` in Vereino modules, `packages/ui/src/admin/platform-a11y.ts`, `@open-mercato/ui` upgrades.

@@ -87,7 +87,14 @@ async function chooseCrudOption(page: Page, field: string, option: RegExp): Prom
 async function lookupPerson(scope: Locator, search: RegExp, lastName: string, fullName: string): Promise<void> {
   await scope.getByPlaceholder(search).fill(lastName)
   await scope.getByRole('option', { name: new RegExp(fullName) }).click()
-  await expect(scope.getByRole('option', { name: new RegExp(fullName) })).toHaveAttribute('aria-selected', 'true')
+  // Since Open Mercato 0.10.1 a pick collapses the list into a summary row (`lookup-select-selected`), so the
+  // selected option exists only for a moment: accept either, or the check races the collapse (#940).
+  await expect(
+    scope
+      .getByRole('option', { name: new RegExp(fullName), selected: true })
+      .or(scope.getByTestId('lookup-select-selected').filter({ hasText: fullName }))
+      .first(),
+  ).toBeVisible()
 }
 
 async function createPersonThroughForm(
