@@ -41,8 +41,28 @@ async function refusalsWhile(page: Page, run: () => Promise<void>): Promise<stri
   return refusals
 }
 
-function toast(page: Page) {
-  return page.locator('.z-toast [role="alert"]')
+/**
+ * Every toast the page shows from now on, across navigations. A platform toast disappears after 3 seconds
+ * (`FlashMessages`), so a locator checked after the reads settle can miss it; a MutationObserver reports each one.
+ */
+async function recordToasts(page: Page): Promise<string[]> {
+  const toasts: string[] = []
+  await page.exposeFunction('__issue938Toast', (text: string) => {
+    toasts.push(text)
+  })
+  await page.addInitScript(() => {
+    const report = (window as unknown as { __issue938Toast: (text: string) => void }).__issue938Toast
+    const seen = new WeakSet<Element>()
+    new MutationObserver(() => {
+      for (const element of Array.from(document.querySelectorAll('.z-toast'))) {
+        const text = (element as HTMLElement).innerText.trim()
+        if (!text || seen.has(element)) continue
+        seen.add(element)
+        report(text)
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  return toasts
 }
 
 async function signInAsSuperadmin(page: Page) {
@@ -64,6 +84,7 @@ async function signInAsSuperadmin(page: Page) {
 
 test('ISSUE-938 the superadmin dashboard shows no-access states and no Access denied toast', async ({ page }) => {
   page.setDefaultTimeout(30_000)
+  const toasts = await recordToasts(page)
   const landing = await refusalsWhile(page, () => signInAsSuperadmin(page))
   await expect(page.getByTestId('departure-requests-widget-forbidden')).toBeVisible()
   // `/login` asks the platform whether a session is already active; the 401 is its expected answer for a visitor
@@ -73,7 +94,7 @@ test('ISSUE-938 the superadmin dashboard shows no-access states and no Access de
     landing.filter((line) => !loginProbe.test(line) && !GRANT_REFUSALS.some((pattern) => pattern.test(line))),
     'unexpected 4xx while signing in and landing',
   ).toEqual([])
-  await expect(toast(page), 'no toast after the landing').toHaveCount(0)
+  expect(toasts, 'no toast while signing in and landing').toEqual([])
 
   for (const [locale, width] of [
     ['pl', 375],
@@ -98,6 +119,8 @@ test('ISSUE-938 the superadmin dashboard shows no-access states and no Access de
     // The error boxes with "Try again" are gone; so is the toast.
     await expect(page.getByText(uiTextIn(locale, 'people.dashboard.widgets.departureRequests.error'))).toHaveCount(0)
     await expect(page.getByText(uiTextIn(locale, 'facilities.dashboard.requests.error'))).toHaveCount(0)
-    await expect(toast(page), `no toast on /backend (${locale})`).toHaveCount(0)
+    // The menu counts read again on every navigation: wait past their reads before the last look.
+    await page.waitForTimeout(1_000)
+    expect(toasts, `no toast on /backend (${locale})`).toEqual([])
   }
 })
