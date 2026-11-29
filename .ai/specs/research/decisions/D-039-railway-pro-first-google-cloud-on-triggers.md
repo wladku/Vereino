@@ -3,9 +3,13 @@ number: D-039
 date: 2026-11-25
 owner: Władek Kuć
 source: the owner's choice of 2026-11-25 in a Claude Code session ("Tak, zapisz"), after a comparison of Railway and Google Cloud for personal data of clubs, prompted by a note claiming Railway has no security features; Railway facts read by Claude from Railway's security, compliance, backup and pricing pages and its DPA the same day, then checked again the same day for the PITR window, the DPA's Exhibit A (read in full: end users' data are covered) and the reach of workspace roles
-status: confirmed (direction) / open (plan upgrade, DPA signature and backup settings, done by the owner)
+status: superseded in part by D-047 (2026-11-29): points 1, 2 and 5; points 3 and 4 stay
 ---
 # D-039 Production starts on Railway Pro in EU West; Google Cloud in Warsaw on named triggers
+
+> **Superseded in part by [D-047](D-047-own-vps-at-cyber-folks-instead-of-railway.md) (2026-11-29).** Production starts on
+> Vereino's own VPS at cyber_Folks, not on Railway Pro; the Railway staging is deleted once the VPS staging works.
+> The nightly off-site dump (point 3) and the portable application (point 4) stay.
 
 D34 puts many clubs on one shared instance, and ENG-Q-03 runs that instance on Railway Hobby without point-in-time recovery. Clubs will store data of children and parents there, so the owner asked whether to start on Railway or on Google Cloud, which a note presented as the only one with ready security features. The owner chose:
 
