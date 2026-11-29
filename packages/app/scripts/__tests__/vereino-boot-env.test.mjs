@@ -6,9 +6,11 @@ import {
   findBootEnvWarnings,
   formatBootEnvProblems,
   KEY_STORE_RULES,
+  onDeployedHost,
   RATE_LIMIT_RULES,
   REQUIRED_VARIABLES,
   runCli,
+  VEREINO_ENVIRONMENTS,
 } from '../vereino-boot-env.mjs'
 
 const SECRET_VALUE = 'postgres://owner:very-secret-password@db.internal:5432/vereino'
@@ -164,40 +166,70 @@ test('an unknown strategy and a malformed proxy depth are invalid anywhere', () 
   assert.deepEqual(findBootEnvProblems({ ...PRODUCTION, RATE_LIMIT_TRUST_PROXY_DEPTH: ' 2 ' }), [])
 })
 
-test('Railway refuses the memory strategy, disabled limits and the integration-test switch', () => {
-  assert.deepEqual(
-    findBootEnvProblems({
-      ...RAILWAY,
-      RATE_LIMIT_STRATEGY: undefined,
-      RATE_LIMIT_ENABLED: 'false',
-      OM_INTEGRATION_TEST: 'true',
-      OM_TEST_MODE: '1',
-    }),
-    [
-      'RATE_LIMIT_STRATEGY must be redis on Railway (shared counters that survive a deploy)',
-      'RATE_LIMIT_ENABLED must not be false on Railway',
-      'OM_INTEGRATION_TEST must not be set on Railway (it switches rate limits off)',
-      'OM_TEST_MODE must not be set on Railway (it captures e-mail and lets a request pick the test limiter)',
-    ],
-  )
-  assert.deepEqual(findBootEnvProblems({ ...RAILWAY, RATE_LIMIT_ENABLED: 'true', OM_INTEGRATION_TEST: 'false' }), [])
+// DD-H08 of the VPS spec (#944): a host of its own sets VEREINO_ENVIRONMENT instead of RAILWAY_ENVIRONMENT_NAME.
+const { RAILWAY_ENVIRONMENT_NAME: _railway, ...VPS_BASE } = RAILWAY
+const VPS = { ...VPS_BASE, VEREINO_ENVIRONMENT: 'production' }
+const DEPLOYED_HOSTS = [
+  ['Railway', RAILWAY],
+  ['a VPS (VEREINO_ENVIRONMENT)', VPS],
+]
+
+test('a complete VPS environment has no rate-limit problems or warnings', () => {
+  assert.deepEqual(findBootEnvProblems(VPS), [])
+  assert.deepEqual(findBootEnvWarnings(VPS), [])
+  assert.deepEqual(findBootEnvProblems({ ...VPS, VEREINO_ENVIRONMENT: ' staging ' }), [])
 })
 
-test('outside Railway the rate-limit settings stay free (local runs, the integration runner)', () => {
+for (const [name, host] of DEPLOYED_HOSTS) {
+  test(`${name} refuses the memory strategy, disabled limits and the integration-test switch`, () => {
+    assert.deepEqual(
+      findBootEnvProblems({
+        ...host,
+        RATE_LIMIT_STRATEGY: undefined,
+        RATE_LIMIT_ENABLED: 'false',
+        OM_INTEGRATION_TEST: 'true',
+        OM_TEST_MODE: '1',
+      }),
+      [
+        'RATE_LIMIT_STRATEGY must be redis on a deployed host (shared counters that survive a deploy)',
+        'RATE_LIMIT_ENABLED must not be false on a deployed host',
+        'OM_INTEGRATION_TEST must not be set on a deployed host (it switches rate limits off)',
+        'OM_TEST_MODE must not be set on a deployed host (it captures e-mail and lets a request pick the test limiter)',
+      ],
+    )
+    assert.deepEqual(findBootEnvProblems({ ...host, RATE_LIMIT_ENABLED: 'true', OM_INTEGRATION_TEST: 'false' }), [])
+  })
+
+  test(`an unset or zero proxy depth on ${name} is a warning, not a stop`, () => {
+    for (const depth of [undefined, '', '0']) {
+      const env = { ...host, RATE_LIMIT_TRUST_PROXY_DEPTH: depth }
+      assert.deepEqual(findBootEnvProblems(env), [])
+      assert.equal(findBootEnvWarnings(env).length, 1)
+      assert.match(findBootEnvWarnings(env)[0], /RATE_LIMIT_TRUST_PROXY_DEPTH is unset or 0/)
+    }
+  })
+}
+
+test('VEREINO_ENVIRONMENT accepts only staging or production', () => {
+  assert.deepEqual(VEREINO_ENVIRONMENTS, ['staging', 'production'])
+  assert.deepEqual(findBootEnvProblems({ ...VPS, VEREINO_ENVIRONMENT: 'prod' }), [
+    'VEREINO_ENVIRONMENT is invalid (expected staging or production)',
+  ])
+})
+
+test('onDeployedHost: Railway or VEREINO_ENVIRONMENT, blank values count as unset', () => {
+  assert.equal(onDeployedHost({}), false)
+  assert.equal(onDeployedHost({ RAILWAY_ENVIRONMENT_NAME: ' ', VEREINO_ENVIRONMENT: '' }), false)
+  assert.equal(onDeployedHost({ RAILWAY_ENVIRONMENT_NAME: 'staging' }), true)
+  assert.equal(onDeployedHost({ VEREINO_ENVIRONMENT: 'staging' }), true)
+})
+
+test('with neither variable set the rate-limit settings stay free (local runs, the integration runner)', () => {
   assert.deepEqual(
     findBootEnvProblems({ ...PRODUCTION, RATE_LIMIT_ENABLED: 'false', OM_INTEGRATION_TEST: 'true', OM_TEST_MODE: '1' }),
     [],
   )
   assert.deepEqual(findBootEnvWarnings(PRODUCTION), [])
-})
-
-test('an unset or zero proxy depth on Railway is a warning, not a stop', () => {
-  for (const depth of [undefined, '', '0']) {
-    const env = { ...RAILWAY, RATE_LIMIT_TRUST_PROXY_DEPTH: depth }
-    assert.deepEqual(findBootEnvProblems(env), [])
-    assert.equal(findBootEnvWarnings(env).length, 1)
-    assert.match(findBootEnvWarnings(env)[0], /RATE_LIMIT_TRUST_PROXY_DEPTH is unset or 0/)
-  }
 })
 
 test('every rate-limit rule names its problem', () => {

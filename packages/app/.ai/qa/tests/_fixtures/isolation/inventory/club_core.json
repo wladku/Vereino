@@ -139,6 +139,12 @@
         { "probe": "foreign-id", "params": { "id": "$A:publicPlace", "fileId": "$B:placeFile" } }
       ]
     },
+    "/api/club_core/tls-ask": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Sessionless TLS gate for Caddy (VPS spec DD-H04, #944): it answers only a request carrying the VEREINO_TLS_ASK_SECRET header, with an empty body, yes or no for a host name. It reads no record of any club and returns none, so no club B record can be addressed; TEST-H01 covers it."
+      }
+    },
     "/api/club_core/public/[clubSlug]": {
       "GET": { "probe": "read", "roles": ["anonymous"], "params": { "clubSlug": "$A:clubSlug" } }
     },

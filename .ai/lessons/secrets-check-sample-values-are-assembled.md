@@ -7,7 +7,7 @@ topics: ["secrets", "gate", "test-fixtures", "personal-data"]
 
 # Assemble sample secrets and e-mails from parts so secrets:check does not flag them
 
-**Context**: `yarn verify` step `secrets:check` (`scripts/check-secrets.mjs`, #511) scans every tracked text file — tests, run logs, specs and the checker's own comments included. Its first gate run failed on the PR that added it: the test file, the run log and a code comment quoted a password literal and a Stripe live-key prefix as examples.
+**Context**: `yarn verify` step `secrets:check` (`scripts/check-secrets.mjs`, #511) scans every tracked text file — tests, run logs, specs and the checker's own comments included. Its first gate run failed on the PR that added it: the test file, the run log and a code comment quoted a password literal and a Stripe live-key prefix as examples. It happened again on #948 (2026-11-29): the run log, explaining an earlier `secrets:check` failure, quoted the very test literal that had failed, so the gate failed on the run log after the test was fixed.
 
 **Problem**: A test or doc that describes a secret pattern usually writes one out literally, and the scanner cannot tell an example from a leak. Allow-listing every such file grows `scripts/secrets-allowlist.json` with entries nobody re-checks.
 
