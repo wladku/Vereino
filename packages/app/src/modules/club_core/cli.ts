@@ -97,7 +97,8 @@ const createClubCommand: ModuleCli = {
       throw new Error(`[internal] create-club: ${error.message}: ${String(error.failure)}`)
     }
     process.stdout.write(`${JSON.stringify(outcome)}\n`)
-    // The platform CLI exits 1 only on a thrown error (`process.exitCode` is not passed on).
+    // A refused or incomplete club fails the command by throwing, so `mercato` exits 1 (Vereino's module commands never
+    // set `process.exitCode`, which Open Mercato 0.10 would also pass on; lesson `mercato-module-cli-exit-code`).
     if (outcome.status === 'refused') {
       throw new Error(`[internal] create-club refused, nothing was written: ${outcome.reason}`)
     }

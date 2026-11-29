@@ -23,7 +23,9 @@ async function presenter(record: Record<string, unknown>): Promise<SearchResultP
   const name = record.anonymized_at
     ? t('people.person.formerMember', 'Former member')
     : [text(record.first_name), text(record.last_name)].filter(Boolean).join(' ')
-  return { title: name || text(record.id), icon: 'user', badge: t('people.search.person.badge', 'Person') }
+  // The "Person" label beside the title comes from the catalog key `search.entityType.people.person`; the presenter's
+  // `badge` is deprecated in Open Mercato 0.10 and removed in 0.11.0 (#927).
+  return { title: name || text(record.id), icon: 'user' }
 }
 
 /**

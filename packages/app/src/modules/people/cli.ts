@@ -189,8 +189,8 @@ const retentionSweep: ModuleCli = {
     const today = typeof values.today === 'string' ? values.today : undefined
     const dryRun = values['dry-run'] === true
     const register = values['register-schedule'] === true
-    // A thrown error is what makes `mercato` exit 1: it ends with `process.exit(0)` after a command that returns, so a
-    // `process.exitCode` set here is lost (lesson `mercato-module-cli-exit-code`, #564).
+    // Invalid options fail the command by throwing, so `mercato` exits 1 (Vereino's module commands never set
+    // `process.exitCode`, which Open Mercato 0.10 would also pass on; lesson `mercato-module-cli-exit-code`, #564).
     if (!tenant || !org || (dryRun && register) || (today && !dryRun)) {
       process.stderr.write(
         'Usage: mercato people retention-sweep --tenant <tenantId> --org <organizationId> [--dry-run [--today YYYY-MM-DD] | --register-schedule]\n',

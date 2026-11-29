@@ -14,3 +14,5 @@ topics: ["exit-code", "mercato-cli"]
 **Rule**: In a `ModuleCli.run`, report a usage error or a failed step by throwing an `Error`. Do not set `process.exitCode`. Write the usage text to stderr and give the thrown message an `[internal] ` prefix: `i18n:check-hardcoded --strict` flags any other `throw new Error('…')` text. A test that asserts a refusal checks for the non-zero exit (`mercato()` throws `exited 1`).
 
 **Applies to**: `packages/app/src/modules/*/cli.ts`, integration tests that call the `mercato` fixture.
+
+**Update (Open Mercato 0.10.1, #927)**: the runner now returns the `process.exitCode` a module command sets (`runWithCapturedExitCode` in `@open-mercato/cli` `dist/mercato.js`), so the exit 0 above no longer happens. The rule stays as Vereino's one convention, enforced by the `vereino/module-cli-exit-code` lint rule in `eslint.vereino.mjs`: a thrown error also prints `Failed: <reason>`, and tests and runbooks check for it.

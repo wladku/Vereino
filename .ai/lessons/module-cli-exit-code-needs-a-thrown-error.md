@@ -14,3 +14,5 @@ topics: ["mercato-cli", "exit-code", "integration-tests"]
 **Rule**: In a module `cli.ts`, print the machine-readable result first (the last JSON line on stdout), then `throw new Error(…)` for every outcome that must exit non-zero. Never rely on `process.exitCode`. A test that asserts a failure checks the exit status, not only the printed JSON.
 
 **Applies to**: `packages/app/src/modules/*/cli.ts`, operator runbooks in `docs/ops/` that branch on exit codes, integration tests that spawn `yarn mercato`.
+
+**Update (Open Mercato 0.10.1, #927)**: the runner now returns the `process.exitCode` a module command sets (`runWithCapturedExitCode` in `@open-mercato/cli` `dist/mercato.js`), so the exit 0 above no longer happens. The rule stays as Vereino's one convention, enforced by the `vereino/module-cli-exit-code` lint rule in `eslint.vereino.mjs`: a thrown error also prints `Failed: <reason>`, and tests and runbooks check for it.

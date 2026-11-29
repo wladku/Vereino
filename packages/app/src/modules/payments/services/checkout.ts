@@ -52,7 +52,11 @@ const PAYMENTS_GATE = 'people.paymentsGate'
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const PAYMENT_GATEWAY_SERVICE = 'paymentGatewayService'
 
-/** The subset of the installed 0.9.0 `paymentGatewayService` the checkout uses (DD-42). */
+/**
+ * The subset of the installed `paymentGatewayService` the checkout uses (DD-42), checked against Open Mercato 0.10.1:
+ * `amount` is still required and `amountExact` optional. The checkout sends whole grosz as złoty (`toGatewayAmount`),
+ * at most two decimals, and the platform derives `amountExact` from it, so the optional field is not passed (#927).
+ */
 export type GatewayService = {
   createPaymentSession(input: {
     providerKey: string
