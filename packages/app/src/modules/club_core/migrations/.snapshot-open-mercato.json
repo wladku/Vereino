@@ -278,6 +278,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "lifts_enabled": {
+          "name": "lifts_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "logo_attachment_id": {
           "name": "logo_attachment_id",
           "type": "uuid",

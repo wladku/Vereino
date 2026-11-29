@@ -5,7 +5,7 @@
 
 /**
  * The consents whose wording the club may change: the four of a guardianship or of an adult participant (`medical`:
- * the sports medical certificate date, #682), and the three a member gives in their profile (REQ-037, REQ-006, DD-29).
+ * the sports medical certificate date, #682), and the four a member gives in their profile (REQ-037, REQ-006, DD-29, parent lifts REQ-LF02).
  */
 export const CONSENT_TEXT_KEYS = [
   'regulations',
@@ -15,6 +15,7 @@ export const CONSENT_TEXT_KEYS = [
   'share_contact_with_coaches',
   'share_presence_with_guardians',
   'publish_name_consent',
+  'join_lifts',
 ] as const
 export type ConsentTextKey = (typeof CONSENT_TEXT_KEYS)[number]
 

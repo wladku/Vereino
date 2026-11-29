@@ -95,6 +95,10 @@ enabledModules.push({ id: 'training', from: '@app' })
 // `enrolment` requires `club_core`, `people` and `groups` (section sign-up form spec phase 2, DD-J01, #799; the module
 // and its migration approved by the product owner on 2026-11-26, Q-J01 on #788).
 enabledModules.push({ id: 'enrolment', from: '@app' })
+// `lifts` requires `club_core`, `people` and `groups` and reads `activities` through `activities.occurrenceFacts`
+// (parent lifts spec phase 1, LF-D01, #922; the module and its migrations approved by default on #919, 2026-11-28,
+// Q-LF01, Q-LF02).
+enabledModules.push({ id: 'lifts', from: '@app' })
 
 // Vereino: the commercially licensed `@open-mercato/enterprise` package is not installed (ADR-023, ENG-Q-10, #466),
 // so its modules (`record_locks`, `system_status_overlays`, `sso`, `security`, `agent_orchestrator`) and the scaffold

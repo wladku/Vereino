@@ -52,6 +52,8 @@ export const DATA_EXPORT_CONTRIBUTOR_MODULES = [
   'club_core',
   // The applications that became this person (sign-up form spec phase 3, Ask First approved on #788; #800).
   'enrolment',
+  // The person's own lifts (parent lifts spec REQ-LF13, Q-LF12; #922).
+  'lifts',
 ] as const
 export type DataExportContributorModule = (typeof DATA_EXPORT_CONTRIBUTOR_MODULES)[number]
 
@@ -144,6 +146,7 @@ export async function subjectRecord(
     shareContactWithCoachesAt: iso(person.shareContactWithCoachesAt),
     sharePresenceWithGuardiansAt: iso(person.sharePresenceWithGuardiansAt),
     publishNameConsentAt: iso(person.publishNameConsentAt),
+    joinLiftsAt: iso(person.joinLiftsAt),
     // The sports medical certificate's expiry date (REQ-O04, ropa A15; #682).
     medicalValidUntil: person.medicalValidUntil ?? null,
     photo: person.photoAttachmentId ? { attachmentId: person.photoAttachmentId } : null,

@@ -20,6 +20,7 @@ describe('consent text keys (DD-39, REQ-L10)', () => {
       'share_contact_with_coaches',
       'share_presence_with_guardians',
       'publish_name_consent',
+      'join_lifts',
     ])
     expect(CONSENT_TEXT_MAX_LENGTH).toBe(1000)
   })

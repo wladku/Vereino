@@ -64,6 +64,7 @@ export class Person extends ScopedEntityBase {
     | 'shareContactWithCoachesAt'
     | 'sharePresenceWithGuardiansAt'
     | 'publishNameConsentAt'
+    | 'joinLiftsAt'
     | 'externalId'
     | 'externalIdHash'
     | 'leftOn'
@@ -121,6 +122,13 @@ export class Person extends ScopedEntityBase {
    */
   @Property(consentColumn('publish_name_consent'))
   publishNameConsentAt?: Date | null
+
+  /**
+   * A guardian's or adult participant's consent to take part in parent lifts (parent lifts spec REQ-LF02, Q-LF03;
+   * #922): set = joined at that instant, null = never joined or withdrawn. Per person, not per child.
+   */
+  @Property(consentColumn('join_lifts'))
+  joinLiftsAt?: Date | null
 
   /** An identifier from an import file for a person without a PESEL (REQ-036, #28); encrypted. */
   @Property({ name: 'external_id', type: 'text', nullable: true })

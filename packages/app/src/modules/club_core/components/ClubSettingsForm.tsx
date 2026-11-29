@@ -11,13 +11,17 @@
 // hero and the fallback logo. Since #471 (club spec REQ-041) the group "Data retention" holds the months after which a
 // former participant is anonymised. Since #798 (sign-up form spec REQ-J02, B-J2) the group "Online applications" holds
 // the age reference day (day and month) and the answer time, and the group "Consent texts" ends with the "Information
-// for applicants" (not a consent text: up to 6000 characters, no "earlier wording"; empty uses the built-in text).
+// for applicants" (not a consent text: up to 6000 characters, no "earlier wording"; empty uses the built-in text). Since
+// #922 (parent lifts spec B-P1, REQ-LF01) the group "Parent lifts" holds the club switch; switching it off first reads
+// `GET /api/lifts/impact` and asks for a confirmation naming what it closes (the route is read by URL only, so
+// `club_core` imports nothing of `lifts`; without the module the confirmation shows no numbers).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
+import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrudFormError, normalizeCrudServerError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatBankAccount } from '@vereino/core'
@@ -49,6 +53,20 @@ import { enumOptions, errorMessage, numberOrNull, textOrNull } from './client-he
 import { LogoPanel } from './LogoPanel'
 
 const SETTINGS_API = '/api/club_core/settings'
+/** What switching parent lifts off closes (`lifts` module, B-P1); read by URL only. */
+const LIFTS_IMPACT_API = '/api/lifts/impact'
+
+type LiftsImpact = { openOffers: number; openRequests: number; agreedFutureLifts: number; families: number }
+
+/** The impact of switching lifts off, or null when it cannot be read (the module absent, an error). */
+async function readLiftsImpact(): Promise<LiftsImpact | null> {
+  try {
+    const call = await apiCall<LiftsImpact>(LIFTS_IMPACT_API)
+    return call.ok && call.result ? call.result : null
+  } catch {
+    return null
+  }
+}
 const LOCALES = ['pl', 'en'] as const
 
 type SettingsResponse = ClubSettingsValues & {
@@ -111,6 +129,7 @@ function toFormValues(settings: SettingsResponse): FormValues {
     showCalledUpChildren: settings.showCalledUpChildren,
     outlineLibraryMaxVisibility: settings.outlineLibraryMaxVisibility,
     coachMayCancel: settings.coachMayCancel,
+    liftsEnabled: settings.liftsEnabled,
     orderSalesDocument: settings.orderSalesDocument,
     formerParticipantRetentionMonths: settings.formerParticipantRetentionMonths,
     [REFERENCE_DAY_FIELD]: String(referenceDay.day),
@@ -153,6 +172,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string) 
     showCalledUpChildren: values.showCalledUpChildren,
     outlineLibraryMaxVisibility: values.outlineLibraryMaxVisibility,
     coachMayCancel: values.coachMayCancel === true,
+    liftsEnabled: values.liftsEnabled === true,
     orderSalesDocument: values.orderSalesDocument,
     formerParticipantRetentionMonths: numberOrNull(values.formerParticipantRetentionMonths) ?? undefined,
     applicationAgeReferenceDay: referenceDayOf(values, t),
@@ -175,6 +195,7 @@ export function ClubSettingsForm() {
   const t = useT()
   const locale = useLocale()
   const queryClient = useQueryClient()
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const { data: settings, error } = useQuery({
     queryKey: ['club_core-settings'],
     queryFn: () => readApiResultOrThrow<SettingsResponse>(SETTINGS_API),
@@ -341,6 +362,12 @@ export function ClubSettingsForm() {
         type: 'checkbox',
         description: t('club_core.settings.fields.coachMayCancel.description'),
       },
+      {
+        id: 'liftsEnabled',
+        label: t('club_core.settings.fields.liftsEnabled'),
+        type: 'checkbox',
+        description: t('club_core.settings.fields.liftsEnabled.description'),
+      },
       ...CONSENT_TEXT_KEYS.map<CrudField>((key) => {
         const changedAt = consentTexts?.[key]?.changedAt
         const date = changedAt
@@ -399,6 +426,12 @@ export function ClubSettingsForm() {
         fields: ['coachSettlementModel', 'showCalledUpChildren', 'coachMayCancel', 'outlineLibraryMaxVisibility'],
       },
       {
+        id: 'lifts',
+        title: t('club_core.settings.groups.lifts'),
+        column: 2,
+        fields: ['liftsEnabled'],
+      },
+      {
         id: 'retention',
         title: t('club_core.settings.groups.retention'),
         description: t('club_core.settings.groups.retention.description'),
@@ -437,6 +470,23 @@ export function ClubSettingsForm() {
         initialValues={toFormValues(settings)}
         submitLabel={t('club_core.settings.save')}
         onSubmit={async (values) => {
+          if (settings.liftsEnabled && values.liftsEnabled !== true) {
+            const impact = await readLiftsImpact()
+            const confirmed = await confirm({
+              title: t('club_core.settings.liftsOff.title'),
+              text: impact
+                ? t('club_core.settings.liftsOff.text', {
+                    open: impact.openOffers + impact.openRequests,
+                    agreed: impact.agreedFutureLifts,
+                    families: impact.families,
+                  })
+                : t('club_core.settings.liftsOff.textUnknown'),
+              confirmText: t('club_core.settings.liftsOff.confirm'),
+              cancelText: t('club_core.settings.liftsOff.cancel'),
+              variant: 'destructive',
+            })
+            if (!confirmed) return
+          }
           try {
             await apiCallOrThrow(
               SETTINGS_API,
@@ -454,6 +504,7 @@ export function ClubSettingsForm() {
           await queryClient.invalidateQueries({ queryKey: ['club_core-settings'] })
         }}
       />
+      {ConfirmDialogElement}
       <LogoPanel
         title={t('club_core.logo.club.title')}
         description={t('club_core.logo.club.description')}

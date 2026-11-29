@@ -89,6 +89,7 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'foundation.identity.self',
     'activities.attendance.declare',
     'communication.view',
+    'lifts.use',
   ])
   // Social sign-in (#566): own identities follow `people.self`; the club administrator manages anyone's.
   assert.ok(features.vereino_coach.includes('foundation.identity.self'))
