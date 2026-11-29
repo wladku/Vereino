@@ -20,10 +20,22 @@ export function vaultImageFromDockerfile(text) {
   return match[1]
 }
 
-export async function startVault({ testcontainers, readFile = fs.readFileSync, vaultDir = VAULT_DIR } = {}) {
+/**
+ * Starts a Vault container. `network` (a started Testcontainers network) with `alias` also puts it on that network
+ * under that name, so other containers reach it at `http://<alias>:8200` (the backup drill, #924).
+ */
+export async function startVault({
+  testcontainers,
+  readFile = fs.readFileSync,
+  vaultDir = VAULT_DIR,
+  network = null,
+  alias = null,
+} = {}) {
   const { GenericContainer, Wait } = testcontainers ?? (await import('testcontainers'))
   const image = vaultImageFromDockerfile(readFile(path.join(vaultDir, 'Dockerfile'), 'utf8'))
-  const container = await new GenericContainer(image)
+  let definition = new GenericContainer(image)
+  if (network) definition = definition.withNetwork(network).withNetworkAliases(alias)
+  const container = await definition
     .withCopyFilesToContainer([
       // Explicit modes: a checkout with umask 077 would copy files the image's `vault` user cannot read.
       { source: path.join(vaultDir, 'vault.hcl'), target: '/vault/config/vault.hcl', mode: 0o644 },

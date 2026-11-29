@@ -10,14 +10,17 @@ topics: ["docker", "testcontainers", "vault", "worktrees", "file-mode"]
 **Context**: The integration runner starts Vault with the production `docker/vault/vault.hcl` and entry script copied
 into the official image (`scripts/vereino-ephemeral-vault.mjs`, #740). In a cezar worktree (checked out with umask 077)
 the container exited at once: `Log stream ended and message "[vereino-vault] Vault is not initialised" was not received`.
-A `docker build` of `docker/vault/Dockerfile` from such a checkout had the same fault (the child task of #740).
+A `docker build` of `docker/vault/Dockerfile` from such a checkout had the same fault (the child task of #740), and
+again the backup job image `docker/backup/Dockerfile` (#924): its `USER node` got `EACCES` on
+`/backup/scripts/backup-restore.mjs`, so `yarn test:backup` failed before any assertion.
 
 **Problem**: Testcontainers' `withCopyFilesToContainer` and Docker's `COPY` keep the file mode of the checkout. With
 umask 077 the files are `0600`/`0700`, owned by root in the container, and the image drops to its own user (`vault`),
 which cannot read its configuration. CI checkouts (umask 022) never show it.
 
 **Rule**: Give every file copied into a container an explicit mode (`mode: 0o644` / `0o755` in
-`withCopyFilesToContainer`, `COPY --chmod=` in a Dockerfile) when the image runs as a non-root user. When a container
+`withCopyFilesToContainer`; in a Dockerfile `COPY --chmod=` or, builder-independent, `RUN chmod -R a+rX <dir>` before
+`USER`) when the image runs as a non-root user. Promoted to an `AGENTS.md` rule after the third occurrence (#924). When a container
 exits during its wait strategy, check the file modes before the configuration.
 
 **Applies to**: `packages/app/scripts/vereino-ephemeral-vault.mjs`, `docker/*/Dockerfile`, any Testcontainers setup.
