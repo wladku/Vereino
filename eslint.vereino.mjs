@@ -228,16 +228,16 @@ export function vereinoStatusPillConfigs({ files, ignores = [] }) {
   return [{ name: 'vereino/status-pill', files, ignores, rules: STATUS_PILL_RESTRICTIONS }]
 }
 
-// A module CLI command fails by throwing (#642, lesson `mercato-module-cli-exit-code`): `mercato` ends with
-// `process.exit(code ?? 0)` after a command that returns, so a `process.exitCode` set in `ModuleCli.run` is lost and
-// the run exits 0 after a usage error or a failed step.
+// A module CLI command fails by throwing (#642, lesson `mercato-module-cli-exit-code`): `mercato` then prints
+// "Failed: <reason>" and exits 1. Up to Open Mercato 0.9 the runner dropped a `process.exitCode` set in `ModuleCli.run`
+// and exited 0; 0.10 passes it on, but Vereino keeps one convention, which its tests and runbooks rely on (#927).
 export const MODULE_CLI_EXIT_CODE_RESTRICTIONS = {
   'no-restricted-syntax': [
     'error',
     {
       selector: "AssignmentExpression > MemberExpression.left[object.name='process'][property.name='exitCode']",
       message:
-        "`mercato` drops `process.exitCode` and exits 0: write the usage to stderr and `throw new Error('[internal] …')` (lesson `mercato-module-cli-exit-code`, #642).",
+        "A Vereino module command fails by throwing, not by setting `process.exitCode`: write the usage to stderr and `throw new Error('[internal] …')` (lesson `mercato-module-cli-exit-code`, #642).",
     },
   ],
 }

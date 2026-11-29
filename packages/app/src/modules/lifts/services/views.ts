@@ -139,7 +139,15 @@ async function decrypted(em: EntityManager, scope: LiftsScope, rows: Rows): Prom
   }
 }
 
-type Names = { full: (id: string) => string; short: (id: string) => string }
+type Names = {
+  full: (id: string) => string
+  short: (id: string) => string
+  /**
+   * The short names of a request's passengers, sorted: the rows of one request share `createdAt`, so their stored
+   * order is the random id order and would change between reads.
+   */
+  passengers: (ids: readonly string[]) => string[]
+}
 
 async function namesOf(
   container: AwilixContainer,
@@ -148,15 +156,17 @@ async function namesOf(
   em: EntityManager,
 ): Promise<Names> {
   const persons = await findPersons(container, scope, [...new Set(ids)], em)
+  const short = (id: string): string => {
+    const person = persons.get(id)
+    return person ? shortName(person.firstName, person.lastName) : '—'
+  }
   return {
     full: (id) => {
       const person = persons.get(id)
       return person ? displayName(person.firstName, person.lastName) : '—'
     },
-    short: (id) => {
-      const person = persons.get(id)
-      return person ? shortName(person.firstName, person.lastName) : '—'
-    },
+    short,
+    passengers: (ids) => ids.map(short).sort((a, b) => a.localeCompare(b)),
   }
 }
 
@@ -202,7 +212,7 @@ function liftViews(
       direction: request.direction,
       role,
       driverName: names.full(offer.driverPersonId),
-      passengers: passengers.map((id) => names.short(id)),
+      passengers: names.passengers(passengers),
       pickupPlace: offer.pickupPlace,
       pickupTime: offer.pickupTime,
       counterpartName: counterpart ? names.full(counterpart) : null,
@@ -348,7 +358,7 @@ export async function occurrenceLiftsView(
       id: row.id,
       direction: row.direction,
       requesterName: names.full(row.requesterPersonId),
-      passengers: (rows.passengers.get(row.id) ?? []).map((id) => names.short(id)),
+      passengers: names.passengers(rows.passengers.get(row.id) ?? []),
       pickupPlace: row.pickupPlace,
       message: row.message ?? null,
       status: row.status,
