@@ -17,12 +17,14 @@ import { CONSENT_KINDS, type ConsentKind, type ConsentView, type ConsentsView } 
 
 /**
  * The consents a member gives in their own profile (`GET/PUT /api/people/me`, club spec `people_persons`): the
- * guardian's two (REQ-006, REQ-037) and the instructor's consent to publish their name (DD-29, #91).
+ * guardian's two (REQ-006, REQ-037), the instructor's consent to publish their name (DD-29, #91) and the consent to
+ * take part in parent lifts (parent lifts spec REQ-LF02, #922).
  */
 export const SELF_CONSENT_KINDS = [
   'shareContactWithCoaches',
   'sharePresenceWithGuardians',
   'publishNameConsent',
+  'joinLifts',
 ] as const
 export type SelfConsentKind = (typeof SELF_CONSENT_KINDS)[number]
 

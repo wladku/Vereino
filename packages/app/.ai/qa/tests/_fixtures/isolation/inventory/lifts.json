@@ -1,0 +1,176 @@
+{
+  "$comment": "Cross-club isolation probes of the lifts routes (#628, #922). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "routes": {
+    "/api/lifts/occurrences/[id]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftOccurrence"
+        }
+      }
+    },
+    "/api/lifts/offers": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "occurrenceId": "$B:liftOccurrence",
+          "direction": "to",
+          "seats": 2,
+          "pickupPlace": "Probe",
+          "pickupTime": "15:00"
+        }
+      }
+    },
+    "/api/lifts/offers/[id]": {
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftOffer"
+        },
+        "body": {
+          "seats": 4,
+          "updatedAt": "$B:liftOfferUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/offers/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftOffer"
+        },
+        "body": {
+          "updatedAt": "$B:liftOfferUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "occurrenceId": "$B:liftOccurrence",
+          "direction": "from",
+          "passengerPersonIds": ["$B:childPerson"],
+          "pickupPlace": "Probe"
+        }
+      }
+    },
+    "/api/lifts/my": {
+      "GET": {
+        "probe": "read"
+      }
+    },
+    "/api/lifts/notice": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Acknowledges the caller's own notice version: no id, no other club's record."
+      }
+    },
+    "/api/lifts/impact": {
+      "GET": {
+        "probe": "read"
+      }
+    },
+    "/api/lifts/requests/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/accept": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/decline": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/propose": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "offerId": "$B:liftOffer",
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/accept-proposal": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/decline-proposal": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/end": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/confirm": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    },
+    "/api/lifts/requests/[id]/send": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:liftRequest"
+        },
+        "body": {
+          "targetOfferId": null,
+          "updatedAt": "$B:liftRequestUpdatedAt"
+        }
+      }
+    }
+  }
+}

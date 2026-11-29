@@ -99,6 +99,7 @@ const memberPersonSchema = z.object({
     publishNameConsent: selfConsentSchema.describe(
       'The consent of an instructor to show "First L." on the public club pages (DD-29)',
     ),
+    joinLifts: selfConsentSchema.describe('The consent to take part in parent lifts (REQ-LF02, #922)'),
   }),
   updatedAt: z.string().nullable().describe('Lock token of PUT /api/people/me'),
 })
@@ -211,7 +212,7 @@ export const openApi: OpenApiRouteDoc = {
     PUT: {
       summary: 'Change own language, contact details and consents',
       description:
-        '`preferredLocale` (null = the club default; an unknown locale → 422 `locale_unsupported`), `phone` (a changed number must be Polish or E.164, else 422 `phone_invalid`), `email`, and the consents `shareContactWithCoaches`, `sharePresenceWithGuardians` and `publishNameConsent` (`true` gives with the date, `false` withdraws, absent keeps). Send the person lock token (`person.updatedAt`) in the platform optimistic-lock header (400 `lock_token_required` without it).',
+        '`preferredLocale` (null = the club default; an unknown locale → 422 `locale_unsupported`), `phone` (a changed number must be Polish or E.164, else 422 `phone_invalid`), `email`, and the consents `shareContactWithCoaches`, `sharePresenceWithGuardians`, `publishNameConsent` and `joinLifts` (`true` gives with the date, `false` withdraws, absent keeps). Send the person lock token (`person.updatedAt`) in the platform optimistic-lock header (400 `lock_token_required` without it).',
       requestBody: { contentType: 'application/json', schema: selfUpdateSchema },
       responses: [
         {

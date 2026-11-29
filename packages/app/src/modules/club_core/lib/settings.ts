@@ -192,6 +192,8 @@ export const clubSettingFieldSchemas = {
   showCalledUpChildren: z.enum(CALLED_UP_CHILDREN_VISIBILITY),
   /** Whether a coach may cancel a session; `false` leaves the coach only reporting an absence (#199, DD-37). */
   coachMayCancel: z.boolean(),
+  /** Whether parent lifts are on for the whole club (parent lifts spec REQ-LF01, #922); off by default. */
+  liftsEnabled: z.boolean(),
   orderSalesDocument: z
     .enum(ORDER_SALES_DOCUMENTS)
     .refine(isAvailableSalesDocument, { message: 'This sales document is not available in this version' }),
@@ -248,6 +250,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   coachSettlementModel: 'units_per_contract',
   showCalledUpChildren: 'none',
   coachMayCancel: true,
+  liftsEnabled: false,
   orderSalesDocument: 'none',
   formerParticipantRetentionMonths: 12,
   outlineLibraryMaxVisibility: 'clubs',

@@ -25,7 +25,12 @@ const now = new Date('2026-10-29T10:15:00.000Z')
 
 describe('SELF_CONSENT_KINDS', () => {
   it('lists the three consents of the member profile', () => {
-    expect(SELF_CONSENT_KINDS).toEqual(['shareContactWithCoaches', 'sharePresenceWithGuardians', 'publishNameConsent'])
+    expect(SELF_CONSENT_KINDS).toEqual([
+      'shareContactWithCoaches',
+      'sharePresenceWithGuardians',
+      'publishNameConsent',
+      'joinLifts',
+    ])
   })
 })
 

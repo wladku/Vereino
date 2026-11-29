@@ -171,6 +171,7 @@ export async function erasePersonData(
   person.shareContactWithCoachesAt = null
   person.sharePresenceWithGuardiansAt = null
   person.publishNameConsentAt = null
+  person.joinLiftsAt = null
   // The medical certificate date (health data, #682): cleared with the consents that held it.
   person.medicalValidUntil = null
   person.consents = {}

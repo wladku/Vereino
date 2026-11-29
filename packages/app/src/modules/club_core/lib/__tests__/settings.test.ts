@@ -42,6 +42,7 @@ describe('club settings', () => {
       coachSettlementModel: 'units_per_contract',
       showCalledUpChildren: 'none',
       coachMayCancel: true,
+      liftsEnabled: false,
       orderSalesDocument: 'none',
       formerParticipantRetentionMonths: 12,
       outlineLibraryMaxVisibility: 'clubs',
@@ -90,6 +91,7 @@ describe('club settings', () => {
         declarationKinds: { match: 'absence_only' },
         onlineFeePercent: 1.5,
         coachMayCancel: false,
+        liftsEnabled: true,
       }),
     ).toEqual({
       values: {
@@ -97,6 +99,7 @@ describe('club settings', () => {
         ownAccountMinAge: 13,
         shortName: 'Dev Academy',
         coachMayCancel: false,
+        liftsEnabled: true,
         declarationKinds: { ...DEFAULT_DECLARATION_KINDS, match: 'absence_only' },
         onlineFeePercent: 1.5,
       },

@@ -83,6 +83,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     coachSettlementModel: row.coachSettlementModel,
     showCalledUpChildren: row.showCalledUpChildren,
     coachMayCancel: row.coachMayCancel,
+    liftsEnabled: row.liftsEnabled,
     orderSalesDocument: row.orderSalesDocument,
     formerParticipantRetentionMonths: row.formerParticipantRetentionMonths,
     outlineLibraryMaxVisibility: row.outlineLibraryMaxVisibility,

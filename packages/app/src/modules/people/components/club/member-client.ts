@@ -54,6 +54,8 @@ export type MemberPerson = {
     shareContactWithCoaches: SelfConsent
     sharePresenceWithGuardians: SelfConsent
     publishNameConsent: SelfConsent
+    /** Absent in older answers = not given (#922). */
+    joinLifts?: SelfConsent
   }
   updatedAt: string | null
 }
@@ -111,6 +113,8 @@ export type MemberProfile = {
     logoUrl: string | null
     /** The club's colour and the text colour on it (#486); null uses the default. */
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
+    /** Whether parent lifts are on in the club (#922); absent in older answers = off. */
+    liftsEnabled?: boolean
   }
   paymentsVisible: boolean
   /** An active participant membership today: with the wards, the member side of the acting context (spec N). */
@@ -134,6 +138,7 @@ export type ConsentTextKey =
   | 'share_contact_with_coaches'
   | 'share_presence_with_guardians'
   | 'publish_name_consent'
+  | 'join_lifts'
 export type ConsentTexts = Partial<Record<ConsentTextKey, { text: string; changedAt: string }>>
 
 /** The own consents of an adult participant on `PUT /api/people/me/consents` (#309). */

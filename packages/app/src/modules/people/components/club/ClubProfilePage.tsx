@@ -23,6 +23,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
+import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -73,6 +74,7 @@ type FormState = {
   shareContactWithCoaches: boolean
   sharePresenceWithGuardians: boolean
   publishNameConsent: boolean
+  joinLifts: boolean
 }
 
 function initialState(profile: MemberProfile): FormState {
@@ -83,6 +85,7 @@ function initialState(profile: MemberProfile): FormState {
     shareContactWithCoaches: profile.person.consents.shareContactWithCoaches.granted,
     sharePresenceWithGuardians: profile.person.consents.sharePresenceWithGuardians.granted,
     publishNameConsent: profile.person.consents.publishNameConsent.granted,
+    joinLifts: profile.person.consents.joinLifts?.granted === true,
   }
 }
 
@@ -110,6 +113,12 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
   const [phoneError, setPhoneError] = React.useState<string | null>(null)
   const isGuardian = profile.wards.length > 0
   const isCoach = profile.contexts.includes('coach')
+  // Parent lifts (REQ-LF02, #922): a guardian, or an adult participant for themselves, while the club has lifts on.
+  const mayJoinLifts =
+    profile.club.liftsEnabled === true &&
+    (isGuardian || (profile.isParticipant === true && Boolean(profile.ownConsents)))
+  const liftsGranted = profile.person.consents.joinLifts?.granted === true
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const label = useConsentLabel(profile.consentTexts)
   const refresh = () => queryClient.invalidateQueries({ queryKey: MEMBER_PROFILE_QUERY_KEY })
 
@@ -121,6 +130,16 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
   }
 
   const save = async () => {
+    if (mayJoinLifts && liftsGranted && !state.joinLifts) {
+      const confirmed = await confirm({
+        title: t('people.club.profile.consents.joinLifts.withdrawTitle'),
+        text: t('people.club.profile.consents.joinLifts.withdrawText'),
+        confirmText: t('people.club.profile.consents.joinLifts.withdrawConfirm'),
+        cancelText: t('people.club.profile.consents.joinLifts.withdrawCancel'),
+        variant: 'destructive',
+      })
+      if (!confirmed) return
+    }
     setBusy(true)
     setPhoneError(null)
     try {
@@ -135,6 +154,7 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
             }
           : {}),
         ...(isCoach ? { publishNameConsent: state.publishNameConsent } : {}),
+        ...(mayJoinLifts ? { joinLifts: state.joinLifts } : {}),
       }
       await withScopedApiRequestHeaders(buildOptimisticLockHeader(profile.person.updatedAt), () =>
         apiCallOrThrow(
@@ -329,6 +349,41 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
           <p className="text-muted-foreground max-w-prose text-xs">{t('people.club.profile.publicName.help')}</p>
         </section>
       ) : null}
+
+      {mayJoinLifts ? (
+        <section
+          aria-labelledby="club-profile-lifts"
+          className="bg-card flex flex-col gap-4 rounded-lg border p-4"
+          data-testid="club-profile-lifts"
+        >
+          <h2 id="club-profile-lifts" className="text-lg font-semibold">
+            {t('people.club.profile.lifts.title')}
+          </h2>
+          <MemberSwitchField
+            id="club-consent-join-lifts"
+            label={label('join_lifts', 'people.club.profile.consents.joinLifts')}
+            description={consentDescription(profile.person.consents.joinLifts ?? { granted: false, at: null })}
+            badge={
+              profile.person.consents.joinLifts ? (
+                <EarlierWording
+                  consent={profile.person.consents.joinLifts}
+                  textKey="join_lifts"
+                  texts={profile.consentTexts}
+                />
+              ) : null
+            }
+            checked={state.joinLifts}
+            disabled={busy}
+            onCheckedChange={(checked) => {
+              setState((current) => ({ ...current, joinLifts: checked }))
+            }}
+          />
+          <p className="text-muted-foreground max-w-prose text-xs">
+            {t('people.club.profile.consents.joinLifts.hint')}
+          </p>
+        </section>
+      ) : null}
+      {ConfirmDialogElement}
 
       <div>
         <Button type="submit" disabled={busy} className="min-h-11 w-full sm:w-auto">
