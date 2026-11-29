@@ -95,6 +95,8 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
   assert.ok(features.vereino_coach.includes('lifts.transport.view'))
   assert.ok(features.vereino_coordinator.includes('lifts.transport.view'))
   assert.ok(!features.vereino_member.includes('lifts.transport.view'))
+  // The administrator holds it too, so it may grant the coach and coordinator roles (TEST-005).
+  assert.ok(features.vereino_club_admin.includes('lifts.transport.view'))
   // Social sign-in (#566): own identities follow `people.self`; the club administrator manages anyone's.
   assert.ok(features.vereino_coach.includes('foundation.identity.self'))
   assert.ok(features.vereino_club_admin.includes('foundation.identity.manage'))

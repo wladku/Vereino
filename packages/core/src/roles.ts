@@ -63,6 +63,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.*',
       // Section sign-ups (sign-up form spec, #799): every application of the club.
       'enrolment.*',
+      // Parent lifts (#923): the administrator holds the coach's and coordinator's `lifts.transport.view`, else the
+      // platform refuses to grant those roles ("Cannot grant feature"); the transport route admits the admin's scope.
+      'lifts.transport.view',
       'dictionaries.*',
       // Social sign-in (#566): the administrator lists and unlinks any person's sign-in identities.
       'foundation.identity.manage',

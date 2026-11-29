@@ -78,3 +78,27 @@
 - With lifts on, every upcoming training whose families arrange nothing in Vereino shows its whole present roster as
   "Without a lift" (the spec's rule); the owner may want the badge only for matches and tournaments, or only once a
   session has an offer or request — a product decision, not built.
+
+## CI fix run (2026-11-29, om-auto-fix-pr on #930)
+
+- Trigger: required check `integration (shard 7/8)` failed on run 46234298516 — `TEST-005 role assignments grant and
+  revoke auth roles with the section scope`, both attempts: `Error: {"error":"Cannot grant feature
+  lifts.transport.view."}` / `Expected: 201 Received: 403` at `createAccount` (TEST-005-staff-roles.spec.ts:56).
+- Cause (real bug, not a flake): phase 2 gave `lifts.transport.view` to `coach` and `coordinator`, but not to
+  `club_admin`; the platform refuses a grantor who lacks a feature of the role being granted, so a club administrator
+  could no longer create an account for a coordinator or coach. Every other coach/coordinator feature is covered by a
+  `<module>.*` wildcard on the administrator.
+- Fix: `lifts.transport.view` added to `club_admin` in `packages/core/src/roles.ts` (the transport service already
+  admits the `club_admin` grant, and the spec's route table names "coach/coordinator/admin scope"); a roles unit
+  assertion added. `main` merged in: already up to date.
+- Checks: `yarn workspace @vereino/core test` 191/191 passed, coverage 100 %; TEST-005, TEST-LF14, TEST-LF15 run
+  locally (results below).
+- Other failed shards of the same run: shard 5 — `TEST-PW02` flaky (passed on retry) and `J-001` failed twice at
+  `lookupPerson` (`getByRole('option', { name: /Marek Lis/ })` / `/Ola Nowak/` not found, at two different steps); J-001
+  passed locally on this branch and is green on `main`, so it is treated as a CI flake, no change. Shard 6 —
+  `TEST-LF03` (phase 1 test): `passengers` came back `['Ida K.', 'Ola K.']` instead of `['Ola K.', 'Ida K.']`; both
+  passenger rows of one request are inserted in one transaction with the same `createdAt`, so the
+  `orderBy: { createdAt, id }` order follows the random ids. Test bug: TEST-LF03 now compares the names sorted, as
+  TEST-LF14 already does (same assertion: both children, circle audience).
+- Local results on this branch: TEST-005 2 passed; J-001 1 passed; TEST-LF03 1 passed; TEST-LF14 1 passed; TEST-LF15
+  1 passed; `yarn typecheck:qa` exit 0; `qa-texts:check` 0 problems; `yarn guard` no blocking findings.
