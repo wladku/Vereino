@@ -315,3 +315,12 @@ test('renders what an item is a part of under its title, linked only when it has
   )
   assert.doesNotMatch(render({ days: days(item()) }), /calendar-item-part-of/)
 })
+
+test('renders the extra content of a card under its badges, and nothing when it returns null (#923)', () => {
+  const html = render({
+    days: days(item({ badges: [{ id: 'b', label: 'Badge', tone: 'neutral' }] }), item({ id: 'occ-2' })),
+    renderItemExtra: (shown) => (shown.id === 'occ-1' ? h('span', { 'data-testid': 'extra' }, 'Extra') : null),
+  })
+  assert.match(html, /Badge<\/div><\/div><span data-testid="extra">Extra<\/span><\/li>/)
+  assert.equal(html.match(/data-testid="extra"/g).length, 1)
+})

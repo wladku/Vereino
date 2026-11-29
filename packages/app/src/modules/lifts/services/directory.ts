@@ -48,6 +48,20 @@ export function clubDate(now: Date, timeZone: string): CalendarDate {
   return calendarDateInZone(now, timeZone)
 }
 
+/**
+ * Who counts as present on each session among its participants (`activities.occurrenceFacts.declaredPresent`; parent
+ * lifts spec REQ-LF14, #923); empty when `activities` is not enabled.
+ */
+export async function declaredPresent(
+  container: AwilixContainer,
+  scope: LiftsScope,
+  sessions: readonly { occurrenceId: string; participantIds: readonly string[] }[],
+  em?: EntityManager,
+): Promise<Map<string, Set<string>>> {
+  if (sessions.length === 0 || !container.hasRegistration(OCCURRENCE_FACTS)) return new Map()
+  return container.resolve<OccurrenceFactsContract>(OCCURRENCE_FACTS).declaredPresent(scope, sessions, em)
+}
+
 /** The sessions among `ids` in the organization; empty when `activities` is not enabled. */
 export async function sessionFacts(
   container: AwilixContainer,

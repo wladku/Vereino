@@ -63,6 +63,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.*',
       // Section sign-ups (sign-up form spec, #799): every application of the club.
       'enrolment.*',
+      // Parent lifts (#923): the administrator holds the coach's and coordinator's `lifts.transport.view`, else the
+      // platform refuses to grant those roles ("Cannot grant feature"); the transport route admits the admin's scope.
+      'lifts.transport.view',
       'dictionaries.*',
       // Social sign-in (#566): the administrator lists and unlinks any person's sign-in identities.
       'foundation.identity.manage',
@@ -115,6 +118,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',
+      // The Transport tab and the "Without a lift" counts of the own sections' sessions (parent lifts spec REQ-LF14,
+      // REQ-LF15; #923).
+      'lifts.transport.view',
       // The panel dashboard with the widgets of the coordinator's other features: "Sessions needing a coach" and
       // "Unsettled sessions" for the own sections (navigation spec REQ-N04, Q-N03 approved 2026-11-15; #260).
       'dashboards.view',
@@ -150,6 +156,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.library.publish',
       // Trial participants of the coach's sessions (sign-up form spec phase 4, #799).
       'enrolment.trials.mark',
+      // The Transport tab and the "Without a lift" counts of the coach's sessions (parent lifts spec REQ-LF14,
+      // REQ-LF15; #923).
+      'lifts.transport.view',
     ],
     implies: ['member'],
     requiresScope: null,

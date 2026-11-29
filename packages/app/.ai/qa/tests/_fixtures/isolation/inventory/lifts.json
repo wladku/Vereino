@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the lifts routes (#628, #922). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the lifts routes (#628, #922, #923). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/lifts/occurrences/[id]": {
       "GET": {
@@ -171,6 +171,33 @@
           "updatedAt": "$B:liftRequestUpdatedAt"
         }
       }
+    },
+    "/api/lifts/occurrences/[id]/transport": {
+      "GET": {
+        "probe": "foreign-id",
+        "roles": ["coach", "coordinator", "guardian"],
+        "params": {
+          "id": "$B:liftOccurrence"
+        }
+      }
+    },
+    "/api/lifts/transport/counts": {
+      "GET": [
+        {
+          "probe": "read",
+          "roles": ["coach", "coordinator"],
+          "query": {
+            "occurrenceIds": "$A:liftOccurrence"
+          }
+        },
+        {
+          "probe": "read",
+          "roles": ["coach", "coordinator"],
+          "query": {
+            "occurrenceIds": "$B:liftOccurrence"
+          }
+        }
+      ]
     }
   }
 }

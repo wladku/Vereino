@@ -45,15 +45,33 @@ export type CalendarListProps = {
   busyItemId?: string | null
   /** Shown under the empty message (for example "Next week"). */
   emptyAction?: React.ReactNode
+  /**
+   * Extra content of one card under its badges, e.g. an injection spot of another module (parent lifts spec, the row
+   * badge "Without a lift: N"; #923); nothing renders when it returns null.
+   */
+  renderItemExtra?: (item: CalendarItem) => React.ReactNode
   className?: string
 }
 
-type ItemProps = Pick<CalendarListProps, 'locale' | 'timeZone' | 'labels' | 'Link' | 'onAction' | 'busyItemId'> & {
+type ItemProps = Pick<
+  CalendarListProps,
+  'locale' | 'timeZone' | 'labels' | 'Link' | 'onAction' | 'busyItemId' | 'renderItemExtra'
+> & {
   item: CalendarItem
   sectionColor?: ChartLegendColor
 }
 
-function CalendarListItem({ item, locale, timeZone, labels, Link, onAction, busyItemId, sectionColor }: ItemProps) {
+function CalendarListItem({
+  item,
+  locale,
+  timeZone,
+  labels,
+  Link,
+  onAction,
+  busyItemId,
+  renderItemExtra,
+  sectionColor,
+}: ItemProps) {
   const tone = calendarItemTone(item.status)
   const statusLabel = calendarStatusLabel(item.status, labels)
   const titleClassName = calendarTitleClassName(tone)
@@ -157,6 +175,7 @@ function CalendarListItem({ item, locale, timeZone, labels, Link, onAction, busy
           ))}
         </div>
       ) : null}
+      {renderItemExtra?.(item)}
       {actions.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {actions.map((action) => (
@@ -201,6 +220,7 @@ export function CalendarList({
   onAction,
   busyItemId,
   emptyAction,
+  renderItemExtra,
   className,
 }: CalendarListProps) {
   if (days.length === 0) {
@@ -246,6 +266,7 @@ export function CalendarList({
                 Link={Link}
                 onAction={onAction}
                 busyItemId={busyItemId}
+                renderItemExtra={renderItemExtra}
                 sectionColor={item.section ? colors.get(item.section.id) : undefined}
               />
             ))}
