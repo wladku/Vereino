@@ -1,7 +1,7 @@
 'use client'
 // The member client of `lifts` (parent lifts spec M-P1…M-P4; #922; the staff reads of M-P5 and the counts, #923): the
-// session view, my lifts, and the writes. Every write answers `{ ok, code, message }` so a sheet can show the coded refusal (409 seats full, passenger taken, closed,
-// notice required, version conflict) next to its fields.
+// session view, my lifts, and the writes. Every write answers `{ ok, code, message }` so a sheet can show the coded
+// refusal (409 seats full, passenger taken, closed, notice required, version conflict) next to its fields.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { grantsFeature } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
