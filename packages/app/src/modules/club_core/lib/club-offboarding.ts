@@ -79,6 +79,8 @@ export const PLATFORM_CLUB_TABLES: readonly ClubTable[] = [
     'custom_field_values',
   ]),
   ...platform('dictionaries', 'data', ['dictionaries', 'dictionary_entries']),
+  // Enabled for `query_index` (#911); a row with no `tenant_id` is instance-wide, not a club's.
+  ...platform('translations', 'data', ['entity_translations']),
   ...platform('dashboards', 'data', ['dashboard_layouts', 'dashboard_role_widgets', 'dashboard_user_widgets']),
   ...platform('configs', 'data', ['module_configs', 'upgrade_action_runs']),
   ...platform('notifications', 'data', [
