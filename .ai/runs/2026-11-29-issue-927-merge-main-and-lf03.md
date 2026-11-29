@@ -25,6 +25,8 @@
 
 - `yarn typecheck`: 0 errors.
 - `yarn test:integration:vereino --filter TEST-LF03`: 1 passed (1.2m).
+- `yarn test:integration:vereino --filter J-001`: 1 passed (1.7m); `--filter J-002`: 1 passed (1.5m), on the merged tree.
+- `yarn guard`: no blocking findings. `yarn lint`, `format:check`, `typecheck:qa`, `qa-texts:check`, `i18n:check-hardcoded --strict`, `lessons:check`, `test:scripts` (100 %), lifts jest suites: passed.
 
 ## Open problems / next steps
 
