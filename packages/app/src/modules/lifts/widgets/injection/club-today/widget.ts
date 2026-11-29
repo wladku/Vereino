@@ -1,11 +1,11 @@
 import type { InjectionWidgetModule } from '@open-mercato/shared/modules/widgets/injection'
-import ClubTodayLiftsWidget from './widget.client'
+import ClubTodayLiftsWidget, { type ClubTodayLiftsContext } from './widget.client'
 
 /**
  * The "Lifts" tile of `/club` (parent lifts spec M-P4, REQ-LF09; #922) on the spot `vereino:club:today:sections`: the
  * next agreed lift and the decisions waiting; hidden while lifts are off or nothing is upcoming.
  */
-const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unknown>> = {
+const widget: InjectionWidgetModule<ClubTodayLiftsContext, Record<string, unknown>> = {
   metadata: {
     id: 'lifts.injection.club-today',
     title: 'Today: lifts',

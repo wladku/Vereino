@@ -74,8 +74,9 @@ type Perspective = 'self' | 'guardian'
 const OCCURRENCE_SECTIONS_SPOT = 'vereino:club:occurrence:sections'
 /**
  * The member spot of the session page (parent lifts spec M-P1, Q-LF12; #922): rendered for every reader (member and
- * staff views), above the staff spot, with the session and the reader's perspectives. A widget renders nothing when its
- * feature does not apply.
+ * staff views), above the staff spot, with the session, the reader's perspectives and `liftsEnabled` (the club switch
+ * from the profile, so the lifts widget makes no call that answers 404 while lifts are off). A widget renders nothing
+ * when its feature does not apply.
  */
 const OCCURRENCE_MEMBER_SECTIONS_SPOT = 'vereino:club:occurrence:member-sections'
 
@@ -458,6 +459,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           },
           as: memberRead ? as : null,
           staffAs: coachEntry ? staffAs : null,
+          liftsEnabled: profile.club.liftsEnabled === true,
         }}
       />
       {coachEntry ? (
