@@ -139,14 +139,16 @@ Also set per environment (not checked at boot, but the feature they serve fails 
 | `VEREINO_CLUB_DOMAIN` | optional; the club domain of an instance with many clubs (see *Club addresses* below). Unset: one club per instance |
 | `RATE_LIMIT_STRATEGY=redis` | the app's request limits (per route, per club) count in Redis, so every app replica shares them; with the default `memory` each process counts alone (many-clubs spec DD-M10, #633) |
 | `VEREINO_CLUB_RATE_LIMIT_POINTS`, `VEREINO_CLUB_RATE_LIMIT_DURATION` | optional; each club's budget of authenticated API requests, default 600 per 60 s; `0` points switch it off. Tune from the capacity report ([`capacity.md`](capacity.md)) |
+| `VEREINO_TLS_ASK_SECRET` | optional, sealed; only on a host of Vereino's own (VPS spec DD-H04, #944): the secret Caddy's internal site sends in `X-Vereino-Tls-Ask` when it asks `GET /api/club_core/tls-ask?domain=<host>` before it obtains a certificate on demand. The same value in the app's and Caddy's secrets files. Unset: the route answers 404 for every host, so Caddy issues no certificate. The route approves the host of `APP_URL`, the bare club domain, `www.` and every live club's address, at most 10 new hosts per hour and 40 per rolling 7 days (429 and the log line `vereino.ops.tls.limited` over it) |
+| `VEREINO_ENVIRONMENT` | optional; `staging` or `production` on a host of Vereino's own, set by its Compose file (VPS spec DD-H08, #944). Set, the boot check applies the rules it applies on Railway (`RAILWAY_ENVIRONMENT_NAME`): `RATE_LIMIT_STRATEGY` must be `redis`, `RATE_LIMIT_ENABLED=false`, `OM_INTEGRATION_TEST` and `OM_TEST_MODE` refuse to start, an unset proxy depth warns. Any other value refuses to start. Never set it locally |
 | `VEREINO_HOME_CLUB_SLUG` | **deprecated**; the public slug of the one club of an instance without `VEREINO_CLUB_DOMAIN`, which `/` leads a guest to. Ignored once `VEREINO_CLUB_DOMAIN` is set; kept as the single-club fallback |
 | `VEREINO_INSTANCE_ID` | optional; the id of this deployment that Vereino Enterprise licence keys are bound to (one for the shared cloud, its own for each dedicated instance). See *Enterprise licence keys* below |
 | `VEREINO_LICENCE_KEYS`, `VEREINO_LICENCE_KEYS_FILE` | optional, sealed; the installed Enterprise licence keys. Unset: every Enterprise feature is off |
 
 | `RATE_LIMIT_TRUST_PROXY_DEPTH` | the number of proxies in front of the app, **measured** per environment (see *Rate limits* below). Unset or `0` behind Railway's proxy, every client shares one counter: one client can block sign-in for everyone. The app starts but warns at boot |
-| `RATE_LIMIT_ENABLED` | leave unset (on). On Railway `false` refuses to start |
+| `RATE_LIMIT_ENABLED` | leave unset (on). On Railway or with `VEREINO_ENVIRONMENT` set, `false` refuses to start |
 
-Never set in staging or production: `OM_TEST_MODE` (on Railway the boot check refuses it), `OM_INTEGRATION_TEST` (it switches rate limits off; on Railway the boot check refuses it), `OM_AUTOLOGIN_*`, `OM_ALLOW_DEV_AUTH_SECRET`.
+Never set in staging or production: `OM_TEST_MODE` (on Railway or with `VEREINO_ENVIRONMENT` the boot check refuses it), `OM_INTEGRATION_TEST` (it switches rate limits off; on Railway or with `VEREINO_ENVIRONMENT` the boot check refuses it), `OM_AUTOLOGIN_*`, `OM_ALLOW_DEV_AUTH_SECRET`.
 No `VEREINO_*` variable is required at boot yet; a new one is added to the boot check, to `.env.example` and to this
 table in the same pull request.
 

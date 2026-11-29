@@ -263,6 +263,14 @@ export type ClubCorePublicSite = {
    */
   clubForHost(clubSlug: string): Promise<{ tenantId: string; organizationId: string; published: boolean } | null>
   /**
+   * Whether `clubSlug` names a live club, for the TLS gate (VPS spec DD-H04, BR-H1; #944): Caddy obtains a certificate
+   * for `<slug>.<club domain>` only when this is true. The same slug lookup as every public read (D-024/D-026; its
+   * caller approved as Q-H05 on 2026-11-29), answered for an unpublished club too, because its sign-in page lives at
+   * its address. Only a yes or no leaves here: no tenant, no further query. A failing lookup throws (the route answers
+   * 503, which Caddy treats as no).
+   */
+  isKnownHost(clubSlug: string): Promise<boolean>
+  /**
    * The header of the public pages of a club whose tenant and organization are already trusted — a sessionless page
    * whose token record named the club (the request confirmation of `facilities`, #261). No slug lookup: the settings
    * row is read inside that scope; `not_found` without a public slug, `disabled` while the page is off.
@@ -890,6 +898,11 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
         organizationId: found.organizationId,
         published: resolvePublication(settings.publication).enabled,
       }
+    },
+
+    async isKnownHost(clubSlug) {
+      if (!isPublicSlug(clubSlug)) return false
+      return (await lookupClubByPublicSlug(em(), clubSlug)) !== null
     },
 
     async clubFrameForScope(scope) {
