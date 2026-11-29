@@ -273,6 +273,20 @@ export function expectationOf(kind: DeclarationKind, row: DeclarationRow | undef
   return declared === 'no' ? 'declined' : 'unanswered'
 }
 
+/**
+ * Whether a participant counts as present for the session (parent lifts spec REQ-LF14, "Without a lift"; #923): the
+ * coach's mark wins (`present` or `late` is present, `absent` is not); before it, the expectation of the kind — under
+ * `absence_only` everyone without a final "no" (a "yes" cannot be declared there), under `confirm` a final "yes".
+ */
+export function countsAsPresent(
+  kind: DeclarationKind,
+  row: (DeclarationRow & { readonly actual?: ActualAttendance | null }) | undefined,
+): boolean {
+  if (row?.actual) return row.actual !== 'absent'
+  const expectation = expectationOf(kind, row)
+  return expectation === 'expected' || expectation === 'confirmed'
+}
+
 // --- Actual attendance (#33) ---
 
 export type CheckOffWindow = 'open' | 'not_started' | 'not_planned'

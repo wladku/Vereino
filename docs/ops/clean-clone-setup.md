@@ -9,6 +9,7 @@ ENG-AC-05; issue #578). The target is **at most 30 minutes** on Linux or WSL2 an
 |---|---|---|---|---|
 | Linux (cezar-ws, agent run) | 2026-11-26 | `main` @ `1e45a949` | **Failed as documented**, passes with the inotify step now in `CONTRIBUTING.md` | about 2.5 min (setup steps 97 s; see below) |
 | Linux (cezar-ws, agent run) | 2026-11-28 | `fix/issue-912-clean-clone-sign-in-email` @ `927eec1a` | **Passes**: the superadmin signs in with the e-mailed code read by `yarn dev:mail` (#912) | setup steps 37 s with a warm Yarn cache (see below) |
+| Linux (cezar-ws, agent run) | 2026-11-29 | `main` @ `2221065a` | **Passes** through a completed superadmin sign-in in the browser (e-mailed code read with `yarn dev:mail`); `yarn dev` stops at the inotify preflight on this host, as documented | about 2.5 min with an empty Yarn cache and Docker images pulled (see below) |
 | Windows 11 | — | — | not run yet: needs a person on a Windows 11 machine (owner, #578). The Windows run of 2026-11-27 (#578) found #912 | — |
 
 ## Linux run, 2026-11-26
@@ -117,3 +118,68 @@ which owns the warmup) was started directly, as in the run of 2026-11-26.
   `docker compose up -d --wait postgres`, and `yarn setup` went on. A clone in an ordinary directory does not hit this.
 
 The run log is [`.ai/runs/2026-11-28-issue-912-clean-clone-sign-in-email.md`](../../.ai/runs/2026-11-28-issue-912-clean-clone-sign-in-email.md).
+
+## Linux re-run on `main` after #914, 2026-11-29
+
+**Why.** PR #914 (#912) merged on 2026-11-28; the owner asked for the Linux timing to be repeated on current `main`
+through a completed superadmin sign-in (#578, comment of 2026-11-29). The run of 2026-11-28 had used the fix branch
+and a warm Yarn cache.
+
+**Host.** cezar-ws as on 2026-11-26: Node.js 24.22.3, Docker, inotify limits at the distribution default
+(`max_user_watches=1003690`, `max_user_instances=128`, `max_queued_events=16384`), no password-less `sudo`.
+
+**Method.** `git clone` (GitHub, SSH) into an empty directory with `umask 022` (an ordinary contributor's file modes;
+see the Redis note of 2026-11-28), then `corepack enable` and `yarn setup` exactly as *Local setup* says. Corepack and
+Yarn had new, empty `COREPACK_HOME` and `YARN_CACHE_FOLDER` with the global cache off. Other environments run on this
+host, so the ports were moved through the process environment, which `yarn setup` and Docker Compose prefer over the
+`.env` file: `POSTGRES_PORT=55578`, `REDIS_PORT=56578`, `DATABASE_URL` on 55578, `PORT=3578`. No file of the clone was
+edited. Every output line was timestamped.
+
+| Step | Duration | Result |
+|---|---|---|
+| `git clone` (SSH, 58 MB `.git`) | 13 s | ok |
+| `corepack enable` | < 1 s | ok (Yarn 4.17.1) |
+| `yarn setup` → dependencies | 8 s | ok, but served from the user's Yarn mirror (fetch 1 s); re-timed cold below |
+| → env | < 1 s | ok, prints the capture path and `yarn dev:mail` |
+| → database (pulls `pgvector/pgvector:pg17-trixie` and `redis:7-alpine` by digest, 21 s, then waits for health, 10 s) | 32 s | ok |
+| → generate | 6 s | ok |
+| → migrate | 2 s | ok |
+| → initialize (prints the *Users created* box) | 10 s | ok |
+| → `yarn dev` | < 1 s | **stops as documented**: `❌ Linux file-watch limits are too low for Turbopack`, the three values and the `sudo sysctl` commands; `yarn setup` exits 1 |
+| **`yarn setup` in total** | **58 s** | |
+| cold `yarn install` again (mirror off, new empty cache: fetch 1.57 GiB 39 s, link 7 s) | 46 s | ok |
+
+The limits could not be raised (a host setting this agent may not change), so the dev runtime was started directly
+(`node scripts/dev-runtime.mjs` in `packages/app`, which `yarn dev` starts after the preflight), as in the earlier
+runs:
+
+| Step | Duration | Result |
+|---|---|---|
+| app artifacts, Next.js 16.4.6 (Turbopack) ready | 8 s | ok |
+| warmup: `/login` | 10.7 s | **200** |
+| warmup: `POST /api/auth/login` | 3.6 s | 200, then `🔑 Skipped authenticated /backend: the warmup account needs a second-factor code (read it with: yarn dev:mail)` and `🚪 Login flow warmed in 14.3s` |
+| browser sign-in (Playwright, Chromium): `/login` form → password → `/login/second-factor` | 5.6 s | ok |
+| `yarn dev:mail --to <superadmin e-mail>` | < 1 s | printed `Sign-in code: ……` |
+| code typed → `/backend` | 7 s | **landed on `/backend`, no page errors** |
+
+### Result
+
+- **Time to a signed-in superadmin on Linux: about 2.5 minutes** with an empty Yarn cache and the Docker images
+  pulled (clone 13 s + setup 58 s with the dependencies step at its cold 46 s instead of 8 s, so 96 s + runtime and
+  warmup 21 s + sign-in 13 s), well inside 30 minutes. It assumes raised inotify limits; raising them takes one
+  `sudo` command and is not timed.
+- **The sign-in now works from a clean clone** (#912 fixed): the `.env` from `yarn setup` captures the code e-mail
+  and `yarn dev:mail` prints the code.
+- **Deviation, fixed in `CONTRIBUTING.md`:** the guide said that with low limits `yarn dev` "warns continuing with
+  Next.js Webpack". Since #808 (PR #815) there is no webpack fallback: `yarn dev`, and so the end of `yarn setup`, stops
+  with the limits message. The paragraph now says so.
+- **Seen, not part of setup:** the dashboard after sign-in shows an *Access denied* toast; *Departure requests* says
+  *Could not load the requests*, and *Bank statements and cash* fails the same way. The browser recorded `403` from
+  `/api/people/departure-requests`, `/api/payments/dashboard` and `/api/facilities/rentals/requests`, plus `401` from
+  `/api/auth/feature-check` and `404` from `/api/people/me` (the superadmin is linked to no person, as its banner says).
+  The 2026-11-26 run saw the same toast; it is filed as #938.
+- On Linux the first `yarn dev` left the clone clean (`git status` empty); the `tsconfig.json` rewrite seen on Windows
+  did not happen here.
+
+The redacted logs and the two screenshots are in the run's cockpit artifacts (cezar task 3473e856); the run log is
+[`.ai/runs/2026-11-29-issue-578-clean-clone-setup-timing.md`](../../.ai/runs/2026-11-29-issue-578-clean-clone-setup-timing.md).

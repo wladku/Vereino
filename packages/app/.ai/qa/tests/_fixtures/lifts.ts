@@ -344,3 +344,41 @@ export async function setPhone(request: APIRequestContext, token: string, phone:
   })
   expect(result.status, `PUT /api/people/me ${JSON.stringify(result.body)}`).toBe(200)
 }
+
+// --- The staff reads (parent lifts spec phase 2, TEST-LF14, TEST-LF15; #923) ---
+
+export type TransportBody = {
+  session: { id: string; closed: boolean; cancelled: boolean }
+  directions: Record<
+    'to' | 'from',
+    {
+      cars: Array<{
+        driverName: string
+        driverKind: string
+        seats: number
+        freeSeats: number
+        passengers: Array<{ name: string; needsConfirmation: boolean }>
+      }>
+      withoutLift: string[]
+      openRequests: Array<{ requesterName: string; passengers: string[]; status: string }>
+    }
+  >
+}
+
+export function sessionTransport(request: APIRequestContext, token: string, occurrenceId: string) {
+  return call<TransportBody & LiftsBody>(request, 'GET', `/api/lifts/occurrences/${occurrenceId}/transport`, token)
+}
+
+export function transportCounts(request: APIRequestContext, token: string, occurrenceIds: readonly string[]) {
+  return call<
+    LiftsBody & { items: Array<{ occurrenceId: string; withoutLift: { to: number; from: number; children: number } }> }
+  >(request, 'GET', `/api/lifts/transport/counts?occurrenceIds=${occurrenceIds.join(',')}`, token)
+}
+
+/** Declares a final "yes" for a participant (as their guardian or the adult themselves). */
+export async function declareYes(request: APIRequestContext, token: string, occurrenceId: string, personId: string) {
+  const result = await call(request, 'POST', '/api/activities/attendance/declare', token, {
+    data: { occurrenceId, personId, declared: 'yes' },
+  })
+  expect([200, 201], `POST /api/activities/attendance/declare ${JSON.stringify(result.body)}`).toContain(result.status)
+}

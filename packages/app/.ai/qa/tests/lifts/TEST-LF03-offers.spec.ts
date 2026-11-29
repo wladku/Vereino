@@ -123,10 +123,10 @@ test('TEST-LF03 drivers offer, edit and withdraw seats', async ({ request }) => 
     })
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
     const g2After = await sessionLifts(request, lifts.g2.token, occurrence)
-    expect(g2After.body?.openRequests.find((row) => row.id === asked.body?.id)).toMatchObject({
-      passengers: ['Ola K.', 'Ida K.'],
-      audience: 'circle',
-    })
+    // Both passenger rows share one `createdAt`, so their order follows the random ids: compare them sorted.
+    const sentRow = g2After.body?.openRequests.find((row) => row.id === asked.body?.id)
+    expect(sentRow?.audience).toBe('circle')
+    expect([...(sentRow?.passengers ?? [])].sort()).toEqual(['Ida K.', 'Ola K.'])
   } finally {
     await club.cleanup()
   }
