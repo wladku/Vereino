@@ -46,6 +46,11 @@ enabledModules.push(
 // Vereino: the club-editable dictionaries, first the PZPN age categories of `team` groups (club spec REQ-019, phase 2
 // step 1; enabling approved by the product owner on 2026-11-04, D-030, for #92). `groups` requires it.
 enabledModules.push({ id: 'dictionaries', from: '@open-mercato/core' })
+// Vereino: the platform owner of `entity_translations`. Since Open Mercato 0.10.1 `query_index` reads that table for every
+// record it indexes and logs an error plus an indexer error row when it is missing (#911). No Vereino module uses the
+// translation routes, page or widget; the module and its one migration were approved by the product owner on 2026-11-29
+// (option 1 on #911).
+enabledModules.push({ id: 'translations', from: '@open-mercato/core' })
 // Vereino-owned modules (listed in vereino-modules.json).
 enabledModules.push({ id: 'foundation', from: '@app' })
 // The sidebar groups in the mockup's order (D-031 §1; navigation spec REQ-N01, V-N02, #494): the platform puts these

@@ -55,6 +55,12 @@ describe('clubTables', () => {
     expect(byName.get('sessions')).toMatchObject({ key: 'user', kind: 'secret' })
     expect(byName.get('integration_credentials')).toMatchObject({ key: 'tenant', kind: 'secret' })
     expect(byName.get('search_tokens')).toMatchObject({ key: 'tenant', kind: 'derived' })
+    expect(byName.get('entity_translations')).toEqual({
+      module: 'translations',
+      table: 'entity_translations',
+      key: 'tenant',
+      kind: 'data',
+    })
   })
 
   it('keys the user-owned rows with a nullable tenant by tenant or user (#681)', () => {
