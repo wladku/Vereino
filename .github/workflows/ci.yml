@@ -6,7 +6,7 @@
 # Renovate updates them from phase E2.
 # Docs-only PRs (#777, SDLC.md "Validation gate"): on `pull_request` events the `changes` job classifies the PR with
 # `scripts/ci-changes.mjs`; when it changes documentation only, the integration shards, the browser-smoke work,
-# image-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
+# image-smoke, vps-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
 # `push` events (to `main` and `merge-train/**`) always run everything.
 # Self-hosted runners (#834, `docs/ops/ci-runners.md`): gate, the integration shards, browser-smoke, image-smoke and
 # perf run on the factory server's `vereino-ci` runners only when the repository variable `CI_SELF_HOSTED` is `true`
@@ -257,6 +257,24 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: scripts/image-smoke.sh
+
+  # The stack of a host of Vereino's own and `vereino-deploy` end to end (VPS spec phase 2, `vps-smoke` of *Integration
+  # Coverage*; #945): the runner image as three releases in a throwaway registry, Caddy with its internal issuer, an
+  # unattested digest refused on `staging`, an `overlap` deploy without a failed request, a refused downgrade, a failed
+  # migration and a rollback. Skipped for docs-only PRs like image-smoke. GitHub-hosted on purpose: it checks that
+  # 5432, 6379 and 8200 are closed on the runner, which a shared self-hosted runner cannot promise.
+  vps-smoke:
+    name: vps-smoke
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: scripts/vps-smoke.sh
 
   # The Enterprise overlay shape (enterprise package spec DD-E11, ENT-TEST-03..05; #713): the public fixture package
   # `@vereino/enterprise` (`packages/app/.ai/qa/fixtures/enterprise-overlay/`) is overlaid the way the cloud build
