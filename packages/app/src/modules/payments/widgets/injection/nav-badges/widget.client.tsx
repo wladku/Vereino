@@ -8,15 +8,20 @@ import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { setNavBadge } from '@open-mercato/ui/backend/nav/navBadges'
-import { navBadgeEffect } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, navBadgeEffect } from '@vereino/ui'
 import { BANK_HREF } from '../../../components/client-helpers'
 import { ORDERS_HREF } from '../../../components/orders/orders-client'
 
 const HREFS = [BANK_HREF, ORDERS_HREF] as const
 
+// The route also needs the `club_admin` or `treasurer` grant, which the mount's feature check cannot show: a caller
+// without it (the platform superadmin, #938) gets no count and no "Access denied" toast on every navigation.
+const OWN_FORBIDDEN_STATE: RequestInit = { headers: OWN_FORBIDDEN_HEADERS }
+
 async function readCounts(): Promise<Record<string, unknown>> {
   const body = await readApiResultOrThrow<{ bank?: { toDecide?: unknown }; campaignsRunning?: unknown }>(
     '/api/payments/dashboard?only=counts',
+    OWN_FORBIDDEN_STATE,
   )
   return { [BANK_HREF]: body.bank?.toDecide, [ORDERS_HREF]: body.campaignsRunning }
 }

@@ -15,7 +15,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
+import { AccessDeniedMessage, ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { chargesPerspectiveHref, formatZloty } from '../lib/charge-ledger'
@@ -23,7 +23,14 @@ import type { CampaignStatus } from '../lib/order-campaigns'
 import { AcceptCashButton } from './AcceptCashButton'
 import { BANK_HREF, CHARGES_HREF, chargeHref, type Translate } from './client-helpers'
 import { ORDERS_HREF, STAGE_VARIANTS, campaignHref, pluralKey } from './orders/orders-client'
-import { StatusTag } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, StatusTag, nullWhenForbidden } from '@vereino/ui'
+
+/**
+ * The dashboard read opts out of the platform's "Access denied" toast: the route also needs the `club_admin` or
+ * `treasurer` grant, which a feature check cannot show, so a caller with `payments.view` but without the grant (the
+ * platform superadmin, #938) gets `null` and each widget's no-access state instead of a toast on every visit.
+ */
+const OWN_FORBIDDEN_STATE: RequestInit = { headers: OWN_FORBIDDEN_HEADERS }
 
 export type PaymentsWidgetKind = 'overdue' | 'withoutPayer' | 'bank' | 'orderCampaigns'
 
@@ -235,7 +242,10 @@ export function PaymentsDashboardWidget({
   const prefix = `payments.dashboard.widgets.${kind}`
   const query = useQuery({
     queryKey: ['payments', 'dashboard', refreshToken],
-    queryFn: () => readApiResultOrThrow<PaymentsDashboardResponse>('/api/payments/dashboard'),
+    queryFn: () =>
+      nullWhenForbidden(() =>
+        readApiResultOrThrow<PaymentsDashboardResponse>('/api/payments/dashboard', OWN_FORBIDDEN_STATE),
+      ),
     enabled: mode === 'view',
     // The widget shows its own error with "Try again" at once instead of retrying in the background.
     retry: false,
@@ -264,7 +274,15 @@ export function PaymentsDashboardWidget({
   }
 
   // Only before the first answer of this refresh: a refetch after "Accept cash" keeps the open dialog mounted.
-  if (!query.data) return <LoadingMessage label={t('payments.dashboard.widgets.loading')} />
+  if (query.data === undefined) return <LoadingMessage label={t('payments.dashboard.widgets.loading')} />
+
+  if (query.data === null) {
+    return (
+      <div data-testid={`payments-widget-${kind}-forbidden`}>
+        <AccessDeniedMessage label={t('payments.dashboard.widgets.forbidden')} />
+      </div>
+    )
+  }
 
   const data = query.data
   return (

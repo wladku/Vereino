@@ -7,9 +7,10 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
+import { AccessDeniedMessage, ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
+import { nullWhenForbidden } from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE, personRecordHref } from '../../../components/client-helpers'
 
 type RequestRow = {
@@ -37,8 +38,12 @@ const DepartureRequestsWidget: React.FC<DashboardWidgetComponentProps<Record<str
   const locale = useLocale()
   const query = useQuery({
     queryKey: ['people', 'dashboard', 'departureRequests', refreshToken],
+    // The route also needs the club administrator's grant, which a feature check cannot show: a caller with the
+    // features but without the grant (the platform superadmin, #938) gets `null` and the no-access state — no toast.
     queryFn: () =>
-      readApiResultOrThrow<RequestPage>('/api/people/departure-requests?status=open&pageSize=5', OWN_FORBIDDEN_STATE),
+      nullWhenForbidden(() =>
+        readApiResultOrThrow<RequestPage>('/api/people/departure-requests?status=open&pageSize=5', OWN_FORBIDDEN_STATE),
+      ),
     enabled: mode === 'view',
     retry: false,
   })
@@ -63,8 +68,15 @@ const DepartureRequestsWidget: React.FC<DashboardWidgetComponentProps<Record<str
       />
     )
   }
-  if (query.isFetching || !query.data) {
+  if (query.isFetching || query.data === undefined) {
     return <LoadingMessage label={t('people.dashboard.widgets.departureRequests.loading')} />
+  }
+  if (query.data === null) {
+    return (
+      <div data-testid="departure-requests-widget-forbidden">
+        <AccessDeniedMessage label={t('people.dashboard.widgets.departureRequests.forbidden')} />
+      </div>
+    )
   }
 
   const { total, items } = query.data

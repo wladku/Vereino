@@ -9,6 +9,7 @@ import {
   withScopedApiRequestHeaders,
 } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
+import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 import { timeToExpiry } from '../lib/request-form'
 import type { Translate } from './facilities-client'
 import { RENTALS_KEY, RENTALS_URL } from './rentals-client'
@@ -56,14 +57,25 @@ export type RequestQueuePage = {
   currency: string
 }
 
+/**
+ * The dashboard reads of the queue (widget and menu count) opt out of the platform's "Access denied" toast: the route
+ * also needs a club grant, which the mount's feature check cannot show, so a caller with the features but without the
+ * grant (the platform superadmin, #938) gets the no-access state or no count instead of a toast on every visit.
+ */
+export const OWN_FORBIDDEN_STATE: RequestInit = { headers: OWN_FORBIDDEN_HEADERS }
+
+/** One page of the queue for the dashboard widget; `null` when the caller may not read it (#938). */
 export function useRequestQueue(page: number, pageSize: number, extraKey: unknown[] = [], enabled = true) {
   return useQuery({
     queryKey: [...REQUESTS_KEY, page, pageSize, ...extraKey],
     enabled,
     retry: false,
     queryFn: () =>
-      readApiResultOrThrow<RequestQueuePage>(
-        `${REQUESTS_URL}?${new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString()}`,
+      nullWhenForbidden(() =>
+        readApiResultOrThrow<RequestQueuePage>(
+          `${REQUESTS_URL}?${new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString()}`,
+          OWN_FORBIDDEN_STATE,
+        ),
       ),
   })
 }

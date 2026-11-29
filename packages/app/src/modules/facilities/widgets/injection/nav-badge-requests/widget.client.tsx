@@ -7,10 +7,10 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { setNavBadge } from '@open-mercato/ui/backend/nav/navBadges'
 import { navBadgeEffect } from '@vereino/ui'
-import { REQUESTS_HREF, REQUESTS_URL } from '../../../components/requests-client'
+import { OWN_FORBIDDEN_STATE, REQUESTS_HREF, REQUESTS_URL } from '../../../components/requests-client'
 
 async function readCount(): Promise<Record<string, unknown>> {
-  const body = await readApiResultOrThrow<{ total?: unknown }>(`${REQUESTS_URL}?page=1&pageSize=1`)
+  const body = await readApiResultOrThrow<{ total?: unknown }>(`${REQUESTS_URL}?page=1&pageSize=1`, OWN_FORBIDDEN_STATE)
   return { [REQUESTS_HREF]: body.total }
 }
 
