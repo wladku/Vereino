@@ -1,0 +1,1 @@
+| 2026-11-29 | Initial draft (#935, D-047): Compose stack on a cyber_Folks VPS, Caddy on-demand TLS gated by `tls-ask`, GHCR deploys with owner approval, host hardening, backups incl. files, host checks, staging move, Railway removal; Q-H01…Q-H08 open |
