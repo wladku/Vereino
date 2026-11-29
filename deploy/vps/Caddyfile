@@ -1,0 +1,68 @@
+# Caddy of a host of Vereino's own (VPS spec DD-H03, DD-H04, *Architecture and Data Flow* → Caddy routing).
+#
+# `vereino-deploy` copies this file to `<state>/caddy/Caddyfile` and writes the serving app slot to
+# `<state>/caddy/upstreams.caddy` (one line: `to app-blue:3000` or `to app-green:3000`); the Caddy container mounts
+# that directory read-only at `/etc/caddy`. A deploy switches traffic by rewriting the slot file and running
+# `caddy reload`, which is graceful: requests in flight finish on the old slot, new ones go to the new slot.
+#
+# Variables (from `/etc/vereino/caddy.env`, read when the file is loaded):
+#   VEREINO_ACME_EMAIL               ACME account e-mail (required; Let's Encrypt notices).
+#   VEREINO_TLS_ASK_SECRET           the TLS gate's secret, also in `app.env` (DD-H04).
+#   VEREINO_CADDY_ISSUER_OVERRIDE    empty on every host; `local_certs` only in `scripts/vps-smoke.sh`, which uses
+#                                    Caddy's internal issuer instead of a public CA.
+{
+	email {$VEREINO_ACME_EMAIL}
+	{$VEREINO_CADDY_ISSUER_OVERRIDE}
+	# HTTP/1.1 and HTTP/2 only: the host publishes TCP 80 and 443, no UDP.
+	servers {
+		protocols h1 h2
+	}
+	# A certificate is obtained on a host's first visit only after the app approves the host (BR-H1); Caddy appends
+	# `?domain=<host>`. Any other host gets no certificate and fails at the TLS handshake.
+	on_demand_tls {
+		ask http://localhost:8081/api/club_core/tls-ask
+	}
+}
+
+# Internal site, never published: the only place that adds the TLS gate's secret header, so the ask answers whichever
+# slot serves.
+http://localhost:8081 {
+	bind 127.0.0.1
+	@ask path /api/club_core/tls-ask
+	handle @ask {
+		reverse_proxy {
+			import /etc/caddy/upstreams.caddy
+			header_up X-Vereino-Tls-Ask {env.VEREINO_TLS_ASK_SECRET}
+			lb_try_duration 10s
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Every plain-HTTP request goes to HTTPS (ACME HTTP-01 challenges are answered before this).
+http:// {
+	redir https://{host}{uri} permanent
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	# A client never reaches the TLS gate and never sends its header on to the app.
+	request_header -X-Vereino-Tls-Ask
+	@tlsask path /api/club_core/tls-ask*
+	respond @tlsask 404
+	reverse_proxy {
+		import /etc/caddy/upstreams.caddy
+		lb_policy first
+		# A request whose upstream just went away is retried (on the other slot during an overlap).
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		health_uri /api/healthz
+		health_interval 2s
+		health_timeout 2s
+		fail_duration 10s
+	}
+}

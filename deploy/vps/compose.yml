@@ -1,0 +1,270 @@
+# The stack of one host of Vereino's own (VPS spec `.ai/specs/2026-11-29-vereino-own-vps.md`, DD-H01, *Services, volumes
+# and where the data lives*, *Memory and plan sizing*). It ships inside the app image (`/app/deploy/vps`, DD-H02) and
+# is run only by `bin/vereino-deploy`, which sets every variable below from the release it deploys and from
+# `/etc/vereino/deploy.conf`; never start it by hand with other values.
+#
+# Rules `yarn vps-compose:check` (`scripts/vps-compose-check.mjs`, in `yarn verify`) enforces on this file:
+#   - only `caddy` publishes ports (BR-H4: Docker's own iptables rules bypass a host firewall);
+#   - every service has a `mem_limit` and the `local` log driver with `max-size` and `max-file` (DD-H17);
+#   - every image is pinned by digest (`@sha256:…`) or by a required digest variable (`@${…_DIGEST:?…}`), never a tag;
+#   - Redis runs with `--requirepass`, `--appendonly yes` and `--maxmemory-policy noeviction`;
+#   - every service of the app image requires `VEREINO_ENVIRONMENT` (`${VEREINO_ENVIRONMENT:?…}`, DD-H08).
+#
+# Variables (all set by `vereino-deploy`): VEREINO_ENVIRONMENT (`staging` | `production`), VEREINO_REGISTRY
+# (`ghcr.io/wladku`), VEREINO_APP_DIGEST (worker, migrate), VEREINO_APP_BLUE_DIGEST / VEREINO_APP_GREEN_DIGEST (each
+# slot runs its own release during an `overlap` deploy), VEREINO_VAULT_DIGEST and VEREINO_BACKUP_DIGEST (labels of the
+# app image, DD-H09), VEREINO_ETC_DIR (`/etc/vereino`, the secrets files of DD-H14), VEREINO_STATE_DIR
+# (`/var/lib/vereino`; Caddy reads its Caddyfile and the serving slot from `<state>/caddy`), VEREINO_HTTP_PUBLISH and
+# VEREINO_HTTPS_PUBLISH (`80`, `443`; `vps-smoke` publishes on a random loopback port instead).
+name: vereino
+
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/caddy.env
+    ports:
+      - ${VEREINO_HTTP_PUBLISH:-80}:80
+      - ${VEREINO_HTTPS_PUBLISH:-443}:443
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - ${VEREINO_STATE_DIR:-/var/lib/vereino}/caddy:/etc/caddy:ro
+    networks:
+      - edge
+      - internal
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  app-blue:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-app@${VEREINO_APP_BLUE_DIGEST:?set by vereino-deploy}
+    restart: unless-stopped
+    mem_limit: 1792m
+    command:
+      - sh
+      - ./scripts/vereino-start.sh
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/app.env
+    environment:
+      VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:?set by vereino-deploy}
+      NODE_OPTIONS: --max-old-space-size=1280
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 4s
+      retries: 3
+      start_period: 120s
+    volumes:
+      - attachments:/app/packages/app/storage
+    networks:
+      - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  app-green:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-app@${VEREINO_APP_GREEN_DIGEST:?set by vereino-deploy}
+    restart: unless-stopped
+    mem_limit: 1792m
+    command:
+      - sh
+      - ./scripts/vereino-start.sh
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/app.env
+    environment:
+      VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:?set by vereino-deploy}
+      NODE_OPTIONS: --max-old-space-size=1280
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 4s
+      retries: 3
+      start_period: 120s
+    volumes:
+      - attachments:/app/packages/app/storage
+    networks:
+      - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  worker:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-app@${VEREINO_APP_DIGEST:?set by vereino-deploy}
+    restart: unless-stopped
+    mem_limit: 768m
+    command:
+      - sh
+      - ./scripts/vereino-worker.sh
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/app.env
+    environment:
+      VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:?set by vereino-deploy}
+      NODE_OPTIONS: --max-old-space-size=512
+    volumes:
+      - attachments:/app/packages/app/storage
+    networks:
+      - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  # One-shot: the pre-deploy step (boot check, `yarn db:migrate`, role-ACL sync), run by `vereino-deploy` before the new
+  # slot starts; never by `rollback` (DD-H13).
+  migrate:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-app@${VEREINO_APP_DIGEST:?set by vereino-deploy}
+    profiles:
+      - jobs
+    restart: "no"
+    mem_limit: 1g
+    command:
+      - sh
+      - ./scripts/vereino-predeploy.sh
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/app.env
+    environment:
+      VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:?set by vereino-deploy}
+      NODE_OPTIONS: --max-old-space-size=768
+    networks:
+      - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  postgres:
+    image: pgvector/pgvector:pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+    restart: unless-stopped
+    mem_limit: 1g
+    shm_size: 256m
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/postgres.env
+    environment:
+      PGDATA: /var/lib/postgresql/data/pg17-data
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - max_connections=100
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -h 127.0.0.1
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks:
+      - internal
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  # The same flags as Railway's Redis (`docs/ops/deploy.md` → Redis). The password comes from `redis.env` inside the
+  # container (`$$` keeps Compose from interpolating it), so it is never part of this file or the deploy log.
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    mem_limit: 256m
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/redis.env
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save 60 1 --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction --dir /data
+    volumes:
+      - redis:/data
+    networks:
+      - internal
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  vault:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-vault@${VEREINO_VAULT_DIGEST:?set by vereino-deploy}
+    restart: unless-stopped
+    mem_limit: 256m
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/vault.env
+    environment:
+      VAULT_API_ADDR: http://vault:8200
+    volumes:
+      - vault:/vault/data
+    networks:
+      - internal
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  # One-shot: the nightly encrypted off-site backup (DD-H15), started by `vereino-backup.timer`.
+  backup:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-backup@${VEREINO_BACKUP_DIGEST:?set by vereino-deploy}
+    profiles:
+      - jobs
+    restart: "no"
+    mem_limit: 512m
+    env_file:
+      - ${VEREINO_ETC_DIR:-/etc/vereino}/backup.env
+    environment:
+      BACKUP_VAULT_ADDR: http://vault:8200
+    volumes:
+      - attachments:/attachments:ro
+    networks:
+      - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+# Every piece of state is a named volume: `vereino_<name>` under `/var/lib/docker/volumes/` (DD-H06).
+volumes:
+  postgres:
+  redis:
+  vault:
+  caddy_data:
+  caddy_config:
+  attachments:
+
+networks:
+  # No route out: PostgreSQL, Redis and Vault are only here.
+  internal:
+    internal: true
+  # Outbound only (e-mail, Stripe, sign-in providers, the backup bucket); no published port but Caddy's.
+  egress:
+  # Caddy's published 80/443.
+  edge:

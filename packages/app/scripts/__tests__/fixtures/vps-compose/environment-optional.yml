@@ -1,0 +1,41 @@
+# A minimal stack that keeps every rule of scripts/vps-compose-check.mjs.
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    mem_limit: 128m
+    ports:
+      - "80:80"
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+  app-blue:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-app@${VEREINO_APP_BLUE_DIGEST:?set by vereino-deploy}
+    mem_limit: 1792m
+    environment:
+      VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:-staging}
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+  worker:
+    image: ghcr.io/wladku/vereino-app@${VEREINO_APP_DIGEST:?}
+    mem_limit: 768m
+    environment:
+      - VEREINO_ENVIRONMENT=${VEREINO_ENVIRONMENT:?required}
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+  redis:
+    image: redis:7-alpine@sha256:1111111111111111111111111111111111111111111111111111111111111111
+    mem_limit: 256m
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory-policy noeviction']
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"

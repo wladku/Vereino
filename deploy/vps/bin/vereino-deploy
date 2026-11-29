@@ -1,0 +1,459 @@
+#!/bin/sh
+# vereino-deploy — deploys, rolls back and reports a release on a host of Vereino's own (VPS spec
+# `.ai/specs/2026-11-29-vereino-own-vps.md`, DD-H11, DD-H12, DD-H13; `docs/ops/vps.md`). Installed by host-setup.sh as
+# /usr/local/sbin/vereino-deploy (root). POSIX sh: the host has no Node.
+#
+#   vereino-deploy deploy <sha256:digest> [--allow-older]   deploy that digest of <registry>/vereino-app
+#   vereino-deploy rollback                                  serve `previous` again, without migrating (BR-H3)
+#   vereino-deploy status                                    current, previous, serving slot and its health
+#   vereino-deploy backup                                    the nightly backup job (vereino-backup.service)
+#   vereino-deploy --from-ci                                 CI's forced SSH command: reads $SSH_ORIGINAL_COMMAND and
+#                                                            accepts only `deploy <digest>`, `rollback` and `status`
+#
+# stdout carries exactly one line, a JSON object (the operator contract of BACKWARD_COMPATIBILITY.md §7):
+#   {"status":"deployed","digest":…,"previous":…,"seconds":…}     {"status":"rolled_back","digest":…}
+#   {"current":…,"previous":…,"slot":…,"healthy":true|false}     {"status":"backed_up"}
+#   {"status":"failed","step":"usage|config|lock|verify|pull|extract|migrate|health|switch|rollback|backup","reason":…}
+# Progress goes to stderr. Exit 0 on success, 1 on any failure; after a failure the previous release keeps serving.
+#
+# Deploy order (DD-H12): verify (build attestation of the app, Vault and backup digests, unless `environment=ci`; from
+# CI or without --allow-older a digest built before `current` is refused) → pull → extract `/app/deploy/vps` from the
+# image → migrate (the `migrate` job) → start the idle slot → wait for /api/healthz (`health_timeout`) → warm
+# `warm_paths` → switch Caddy to the new slot (graceful `caddy reload`) → stop the old slot after a drain → recreate the
+# worker (and Vault when its digest changed) → record `current`/`previous` → keep the last three releases.
+# Strategy `overlap` keeps the old slot serving until the switch; `restart` stops it before the new one starts.
+#
+# Files: /etc/vereino/deploy.conf (settings, `env/deploy.conf.example`), /etc/vereino/*.env (secrets, DD-H14),
+# /var/lib/vereino (state, lock, Caddy's Caddyfile and slot file), /opt/vereino/releases/<digest> (extracted stacks).
+# VEREINO_PREFIX prefixes all three (only `scripts/vps-smoke.sh` sets it; sudo's env_reset drops it for CI).
+set -eu
+umask 022
+
+PREFIX="${VEREINO_PREFIX:-}"
+ETC_DIR="$PREFIX/etc/vereino"
+STATE_DIR="$PREFIX/var/lib/vereino"
+RELEASES_DIR="$PREFIX/opt/vereino/releases"
+CONF="$ETC_DIR/deploy.conf"
+ATTESTATION_OWNER=wladku
+ATTESTATION_WORKFLOW=wladku/Vereino/.github/workflows/deploy.yml
+DRAIN_SECONDS=5
+STARTED_AT=$(date +%s)
+STEP=usage
+EMITTED=0
+
+log() { printf '[vereino-deploy] %s\n' "$*" >&2; }
+
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+json_or_null() { if [ -n "$1" ]; then json_str "$1"; else printf 'null'; fi; }
+
+emit() {
+  printf '%s\n' "$1"
+  EMITTED=1
+}
+
+fail() {
+  log "FAILED at $1: $2"
+  emit "{\"status\":\"failed\",\"step\":$(json_str "$1"),\"reason\":$(json_str "$2")}"
+  exit 1
+}
+
+on_exit() {
+  code=$?
+  if [ "$code" -ne 0 ] && [ "$EMITTED" = 0 ]; then
+    printf '{"status":"failed","step":%s,"reason":"unexpected-error"}\n' "$(json_str "$STEP")"
+  fi
+}
+trap on_exit EXIT
+
+is_digest() { printf '%s' "$1" | grep -Eq '^sha256:[0-9a-f]{64}$'; }
+hex_of() { printf '%s' "${1#sha256:}"; }
+
+# ---- settings -------------------------------------------------------------------------------------------------------
+
+conf_get() {
+  value=""
+  if [ -f "$CONF" ]; then
+    value=$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$CONF" | tail -n 1 | sed 's/[[:space:]]*$//')
+  fi
+  if [ -n "$value" ]; then printf '%s' "$value"; else printf '%s' "$2"; fi
+}
+
+load_config() {
+  STEP=config
+  [ -f "$CONF" ] || fail config "missing $CONF"
+  ENVIRONMENT=$(conf_get environment "")
+  case "$ENVIRONMENT" in
+    staging | production) APP_ENVIRONMENT=$ENVIRONMENT ;;
+    ci) APP_ENVIRONMENT=staging ;;
+    *) fail config "environment must be staging, production or ci" ;;
+  esac
+  STRATEGY=$(conf_get strategy restart)
+  case "$STRATEGY" in overlap | restart) ;; *) fail config "strategy must be overlap or restart" ;; esac
+  PROJECT=$(conf_get project vereino)
+  printf '%s' "$PROJECT" | grep -Eq '^[a-z0-9][a-z0-9_-]*$' || fail config "invalid project"
+  REGISTRY=$(conf_get registry ghcr.io/wladku)
+  printf '%s' "$REGISTRY" | grep -Eq '^[a-z0-9][a-z0-9.:/_-]*$' || fail config "invalid registry"
+  HEALTH_TIMEOUT=$(conf_get health_timeout 120)
+  printf '%s' "$HEALTH_TIMEOUT" | grep -Eq '^[0-9]+$' || fail config "invalid health_timeout"
+  WARM_PATHS=$(conf_get warm_paths /login)
+  for path in $WARM_PATHS; do
+    printf '%s' "$path" | grep -Eq '^/[A-Za-z0-9/_.-]*$' || fail config "invalid warm path"
+  done
+  HTTP_PUBLISH=$(conf_get http_publish 80)
+  HTTPS_PUBLISH=$(conf_get https_publish 443)
+  for publish in "$HTTP_PUBLISH" "$HTTPS_PUBLISH"; do
+    printf '%s' "$publish" | grep -Eq '^[0-9.:]+$' || fail config "invalid publish address"
+  done
+  mkdir -p "$STATE_DIR/state" "$STATE_DIR/releases" "$STATE_DIR/caddy" "$RELEASES_DIR"
+}
+
+# ---- state ------------------------------------------------------------------------------------------------------------
+
+state_get() { if [ -f "$STATE_DIR/state/$1" ]; then cat "$STATE_DIR/state/$1"; fi; }
+
+state_set() {
+  printf '%s\n' "$2" >"$STATE_DIR/state/$1.tmp"
+  mv "$STATE_DIR/state/$1.tmp" "$STATE_DIR/state/$1"
+}
+
+meta_get() {
+  if [ -f "$STATE_DIR/releases/$1" ]; then sed -n "s/^$2=//p" "$STATE_DIR/releases/$1" | tail -n 1; fi
+}
+
+other_slot() { if [ "$1" = app-blue ]; then printf 'app-green'; else printf 'app-blue'; fi; }
+
+take_lock() {
+  STEP=lock
+  exec 9>"$STATE_DIR/deploy.lock"
+  log "waiting for the deploy lock"
+  flock -w 900 9 || fail lock "another deploy held the lock for 15 minutes"
+}
+
+# ---- Docker -------------------------------------------------------------------------------------------------------------
+
+app_ref() { printf '%s/vereino-app@%s' "$REGISTRY" "$1"; }
+
+image_label() {
+  label=$(docker buildx imagetools inspect "$1" --format "{{ index .Image.Config.Labels \"$2\" }}" 2>/dev/null) || return 1
+  if [ "$label" = "<no value>" ]; then label=""; fi
+  printf '%s' "$label"
+}
+
+attested() {
+  command -v gh >/dev/null 2>&1 || return 1
+  gh attestation verify "oci://$1" --owner "$ATTESTATION_OWNER" --signer-workflow "$ATTESTATION_WORKFLOW" >&2
+}
+
+# Compose with the stack of release directory C_DIR and the digests C_APP, C_BLUE, C_GREEN, C_VAULT, C_BACKUP.
+compose() {
+  env VEREINO_ENVIRONMENT="$APP_ENVIRONMENT" VEREINO_REGISTRY="$REGISTRY" \
+    VEREINO_APP_DIGEST="$C_APP" VEREINO_APP_BLUE_DIGEST="$C_BLUE" VEREINO_APP_GREEN_DIGEST="$C_GREEN" \
+    VEREINO_VAULT_DIGEST="$C_VAULT" VEREINO_BACKUP_DIGEST="$C_BACKUP" \
+    VEREINO_ETC_DIR="$ETC_DIR" VEREINO_STATE_DIR="$STATE_DIR" \
+    VEREINO_HTTP_PUBLISH="$HTTP_PUBLISH" VEREINO_HTTPS_PUBLISH="$HTTPS_PUBLISH" \
+    docker compose --project-name "$PROJECT" --project-directory "$C_DIR" -f "$C_DIR/compose.yml" "$@"
+}
+
+# Sets C_* for serving `digest` from slot `slot` while the other slot keeps its recorded digest.
+use_release() {
+  digest=$1
+  slot=$2
+  hex=$(hex_of "$digest")
+  C_DIR="$RELEASES_DIR/$hex"
+  C_APP=$digest
+  C_VAULT=$(meta_get "$hex" vault)
+  C_BACKUP=$(meta_get "$hex" backup)
+  C_BLUE=$(state_get app-blue)
+  C_GREEN=$(state_get app-green)
+  if [ "$slot" = app-blue ]; then C_BLUE=$digest; else C_GREEN=$digest; fi
+  [ -n "$C_BLUE" ] || C_BLUE=$digest
+  [ -n "$C_GREEN" ] || C_GREEN=$digest
+}
+
+slot_container() { compose ps -a -q "$1" 2>/dev/null | head -n 1; }
+
+slot_running() {
+  cid=$(slot_container "$1")
+  [ -n "$cid" ] && [ "$(docker inspect -f '{{.State.Running}}' "$cid" 2>/dev/null)" = true ]
+}
+
+wait_healthy() {
+  cid=$(slot_container "$1")
+  [ -n "$cid" ] || return 1
+  deadline=$(($(date +%s) + HEALTH_TIMEOUT))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || printf 'gone')
+    case "$health" in
+      healthy) return 0 ;;
+      unhealthy | gone | none) return 1 ;;
+    esac
+    [ "$(docker inspect -f '{{.State.Running}}' "$cid" 2>/dev/null)" = true ] || return 1
+    sleep 2
+  done
+  return 1
+}
+
+warm() {
+  for path in $WARM_PATHS; do
+    log "warming $path on $1"
+    compose exec -T "$1" node -e "fetch('http://127.0.0.1:3000$path').then((r) => r.text(), () => '')" >&2 || true
+  done
+}
+
+caddy_reload() {
+  compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >&2
+}
+
+write_upstream() {
+  printf 'to %s:3000\n' "$1" >"$STATE_DIR/caddy/upstreams.caddy.tmp"
+  mv "$STATE_DIR/caddy/upstreams.caddy.tmp" "$STATE_DIR/caddy/upstreams.caddy"
+}
+
+# Caddy, PostgreSQL, Redis and Vault: started when missing, never recreated here (that happens after the switch).
+start_base() {
+  if [ ! -f "$STATE_DIR/caddy/Caddyfile" ]; then cp "$C_DIR/Caddyfile" "$STATE_DIR/caddy/Caddyfile"; fi
+  if [ ! -f "$STATE_DIR/caddy/upstreams.caddy" ]; then write_upstream "$1"; fi
+  compose up -d --no-recreate --wait --wait-timeout 120 postgres redis vault caddy >&2
+}
+
+# Starts `new` (stopping `old` first under `restart`) and waits for its health; on failure the old slot serves again.
+start_slot() {
+  new=$1
+  old=$2
+  failed_step=$3
+  if [ "$STRATEGY" = restart ] && [ -n "$old" ] && slot_running "$old"; then
+    log "restart: stopping $old"
+    compose stop -t 30 "$old" >&2
+  fi
+  log "starting $new"
+  if ! compose up -d --no-deps --force-recreate "$new" >&2 || ! wait_healthy "$new"; then
+    log "$new is not healthy within ${HEALTH_TIMEOUT} s; stopping it"
+    compose logs --tail 80 "$new" >&2 || true
+    compose stop -t 10 "$new" >&2 || true
+    if [ "$STRATEGY" = restart ] && [ -n "$old" ]; then compose start "$old" >&2 || true; fi
+    fail "$failed_step" "the new slot did not answer /api/healthz within ${HEALTH_TIMEOUT} s"
+  fi
+  warm "$new"
+}
+
+# Sends traffic to `new` with the release's Caddyfile, then stops `old` after the drain.
+switch_slot() {
+  new=$1
+  old=$2
+  STEP=switch
+  cp "$STATE_DIR/caddy/Caddyfile" "$STATE_DIR/caddy/Caddyfile.prev"
+  cp "$STATE_DIR/caddy/upstreams.caddy" "$STATE_DIR/caddy/upstreams.caddy.prev"
+  cp "$C_DIR/Caddyfile" "$STATE_DIR/caddy/Caddyfile"
+  write_upstream "$new"
+  log "switching Caddy to $new"
+  if ! caddy_reload; then
+    mv "$STATE_DIR/caddy/Caddyfile.prev" "$STATE_DIR/caddy/Caddyfile"
+    mv "$STATE_DIR/caddy/upstreams.caddy.prev" "$STATE_DIR/caddy/upstreams.caddy"
+    caddy_reload || true
+    compose stop -t 10 "$new" >&2 || true
+    if [ "$STRATEGY" = restart ] && [ -n "$old" ]; then compose start "$old" >&2 || true; fi
+    fail switch "caddy reload refused the new configuration"
+  fi
+  if [ -n "$old" ] && slot_running "$old"; then
+    log "draining $old for ${DRAIN_SECONDS} s, then stopping it"
+    sleep "$DRAIN_SECONDS"
+    compose stop -t 30 "$old" >&2
+  fi
+  log "recreating the worker; Vault and Caddy only when their definition changed"
+  compose up -d --no-deps worker vault caddy >&2
+}
+
+extract_release() {
+  digest=$1
+  ref=$(app_ref "$digest")
+  hex=$(hex_of "$digest")
+  if [ -f "$RELEASES_DIR/$hex/compose.yml" ] && [ -f "$RELEASES_DIR/$hex/Caddyfile" ]; then return 0; fi
+  STEP=extract
+  log "extracting /app/deploy/vps from $ref"
+  rm -rf "$RELEASES_DIR/$hex.tmp"
+  mkdir -p "$RELEASES_DIR/$hex.tmp"
+  cid=$(docker create "$ref") || fail extract "docker create failed"
+  if ! docker cp "$cid:/app/deploy/vps/." "$RELEASES_DIR/$hex.tmp/" >&2; then
+    docker rm "$cid" >/dev/null 2>&1 || true
+    fail extract "the image has no /app/deploy/vps"
+  fi
+  docker rm "$cid" >/dev/null 2>&1 || true
+  [ -f "$RELEASES_DIR/$hex.tmp/compose.yml" ] && [ -f "$RELEASES_DIR/$hex.tmp/Caddyfile" ] \
+    || fail extract "the image's deploy/vps has no compose.yml or Caddyfile"
+  rm -rf "$RELEASES_DIR/$hex"
+  mv "$RELEASES_DIR/$hex.tmp" "$RELEASES_DIR/$hex"
+}
+
+prune_releases() {
+  keep_current=$(hex_of "$(state_get current)")
+  keep_previous=$(hex_of "$(state_get previous)")
+  kept=0
+  for dir in $(ls -1t "$RELEASES_DIR"); do
+    case "$dir" in *.tmp) continue ;; esac
+    if [ "$dir" = "$keep_current" ] || [ "$dir" = "$keep_previous" ] || [ "$kept" -lt 3 ]; then
+      kept=$((kept + 1))
+      continue
+    fi
+    log "pruning release $dir"
+    rm -rf "${RELEASES_DIR:?}/$dir" "$STATE_DIR/releases/$dir"
+    docker image rm "$(app_ref "sha256:$dir")" >/dev/null 2>&1 || true
+  done
+}
+
+# ---- commands -------------------------------------------------------------------------------------------------------
+
+cmd_deploy() {
+  digest=$1
+  allow_older=$2
+  from_ci=$3
+  load_config
+  take_lock
+  ref=$(app_ref "$digest")
+  hex=$(hex_of "$digest")
+  current=$(state_get current)
+
+  STEP=verify
+  log "verifying $ref (environment $ENVIRONMENT)"
+  if [ "$ENVIRONMENT" != ci ]; then
+    attested "$ref" || fail verify "no valid build attestation of $ATTESTATION_WORKFLOW for the app digest"
+  fi
+  created=$(image_label "$ref" org.opencontainers.image.created) || fail verify "the registry has no such digest"
+  vault=$(image_label "$ref" org.vereino.vault-image) || fail verify "the registry has no such digest"
+  backup=$(image_label "$ref" org.vereino.backup-image) || fail verify "the registry has no such digest"
+  is_digest "$vault" || fail verify "the image has no org.vereino.vault-image digest label"
+  is_digest "$backup" || fail verify "the image has no org.vereino.backup-image digest label"
+  if [ "$ENVIRONMENT" != ci ]; then
+    attested "$REGISTRY/vereino-vault@$vault" || fail verify "no valid build attestation for the Vault digest"
+    attested "$REGISTRY/vereino-backup@$backup" || fail verify "no valid build attestation for the backup digest"
+  fi
+  if [ -n "$current" ] && [ "$current" != "$digest" ]; then
+    current_created=$(meta_get "$(hex_of "$current")" created)
+    if [ "$allow_older" != 1 ]; then
+      printf '%s' "$created" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' \
+        || fail verify "the image has no org.opencontainers.image.created label"
+      if [ -n "$current_created" ] \
+        && [ "$(expr "x$(printf '%.19s' "$created")" \< "x$(printf '%.19s' "$current_created")")" = 1 ]; then
+        if [ "$from_ci" = 1 ]; then
+          fail verify "older than current; a downgrade from CI is refused (use rollback)"
+        fi
+        fail verify "older than current; use rollback or --allow-older"
+      fi
+    fi
+  fi
+
+  STEP=pull
+  log "pulling the release"
+  docker pull -q "$ref" >&2 || fail pull "docker pull of the app image failed"
+  docker pull -q "$REGISTRY/vereino-vault@$vault" >&2 || fail pull "docker pull of the Vault image failed"
+  docker pull -q "$REGISTRY/vereino-backup@$backup" >&2 || fail pull "docker pull of the backup image failed"
+
+  extract_release "$digest"
+  printf 'created=%s\nvault=%s\nbackup=%s\n' "$created" "$vault" "$backup" >"$STATE_DIR/releases/$hex"
+
+  old=""
+  if [ -n "$current" ]; then old=$(state_get slot); fi
+  if [ -n "$old" ]; then new=$(other_slot "$old"); else new=app-blue; fi
+  use_release "$digest" "$new"
+
+  STEP=migrate
+  start_base "$new" || fail migrate "PostgreSQL, Redis, Vault or Caddy did not start"
+  log "migrate: extensions, then the pre-deploy step of the new release"
+  compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE EXTENSION IF NOT EXISTS vector" -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"' >&2 \
+    || fail migrate "could not create the database extensions"
+  compose run --rm --no-deps -T migrate >&2 || fail migrate "the migrate job failed; the old release keeps serving"
+
+  STEP=health
+  start_slot "$new" "$old" health
+  switch_slot "$new" "$old"
+
+  if [ "$current" != "$digest" ]; then state_set previous "$current"; fi
+  state_set current "$digest"
+  state_set "$new" "$digest"
+  state_set slot "$new"
+  prune_releases
+  previous=$(state_get previous)
+  log "deployed $digest on $new"
+  emit "{\"status\":\"deployed\",\"digest\":$(json_str "$digest"),\"previous\":$(json_or_null "$previous"),\"seconds\":$(($(date +%s) - STARTED_AT))}"
+}
+
+cmd_rollback() {
+  load_config
+  take_lock
+  STEP=rollback
+  current=$(state_get current)
+  previous=$(state_get previous)
+  [ -n "$previous" ] || fail rollback "no-previous"
+  if [ ! -f "$STATE_DIR/releases/$(hex_of "$previous")" ]; then fail rollback "no record of the previous release"; fi
+  if ! docker image inspect "$(app_ref "$previous")" >/dev/null 2>&1; then
+    docker pull -q "$(app_ref "$previous")" >&2 || fail rollback "docker pull of the previous release failed"
+  fi
+  extract_release "$previous"
+  old=$(state_get slot)
+  new=$(other_slot "$old")
+  use_release "$previous" "$new"
+  log "rollback to $previous on $new (no migration, no role-ACL sync)"
+  start_slot "$new" "$old" rollback
+  switch_slot "$new" "$old"
+  state_set previous "$current"
+  state_set current "$previous"
+  state_set "$new" "$previous"
+  state_set slot "$new"
+  emit "{\"status\":\"rolled_back\",\"digest\":$(json_str "$previous")}"
+}
+
+cmd_status() {
+  load_config
+  current=$(state_get current)
+  previous=$(state_get previous)
+  slot=$(state_get slot)
+  healthy=false
+  if [ -n "$current" ] && [ -n "$slot" ]; then
+    use_release "$current" "$slot"
+    cid=$(slot_container "$slot")
+    if [ -n "$cid" ] && [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null)" = healthy ]; then
+      healthy=true
+    fi
+  fi
+  emit "{\"current\":$(json_or_null "$current"),\"previous\":$(json_or_null "$previous"),\"slot\":$(json_or_null "$slot"),\"healthy\":$healthy}"
+}
+
+cmd_backup() {
+  load_config
+  STEP=backup
+  current=$(state_get current)
+  [ -n "$current" ] || fail backup "nothing deployed"
+  use_release "$current" "$(state_get slot)"
+  compose run --rm --no-deps -T backup >&2 || fail backup "the backup job failed (it has alerted by itself)"
+  emit '{"status":"backed_up"}'
+}
+
+usage() { fail usage "$1"; }
+
+if [ "${1:-}" = "--from-ci" ]; then
+  [ "$#" -eq 1 ] || usage "--from-ci takes no arguments"
+  set -f
+  # Word splitting of the forced command's original command is intended; globbing is off.
+  # shellcheck disable=SC2086
+  set -- ${SSH_ORIGINAL_COMMAND:-}
+  set +f
+  case "${1:-}:$#" in
+    deploy:2) is_digest "$2" || usage "refused command"; cmd_deploy "$2" 0 1 ;;
+    rollback:1) cmd_rollback ;;
+    status:1) cmd_status ;;
+    *) usage "refused command" ;;
+  esac
+  exit 0
+fi
+
+case "${1:-}" in
+  deploy)
+    [ "$#" -ge 2 ] && is_digest "$2" || usage "deploy needs a sha256: digest"
+    allow=0
+    if [ "$#" -eq 3 ] && [ "$3" = --allow-older ]; then allow=1; elif [ "$#" -ne 2 ]; then usage "unknown option"; fi
+    cmd_deploy "$2" "$allow" 0
+    ;;
+  rollback) [ "$#" -eq 1 ] || usage "rollback takes no arguments"; cmd_rollback ;;
+  status) [ "$#" -eq 1 ] || usage "status takes no arguments"; cmd_status ;;
+  backup) [ "$#" -eq 1 ] || usage "backup takes no arguments"; cmd_backup ;;
+  *) usage "usage: vereino-deploy deploy <sha256:digest> [--allow-older] | rollback | status | backup | --from-ci" ;;
+esac

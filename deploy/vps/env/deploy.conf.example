@@ -1,0 +1,16 @@
+# /etc/vereino/deploy.conf (root, mode 0644; written by host-setup.sh). Settings of `vereino-deploy`, no secrets.
+# One `key=value` per line; `#` starts a comment.
+#
+# environment   staging | production. The value `ci` exists only for `scripts/vps-smoke.sh`: it skips the build
+#               attestation check and runs the app as `staging`.
+environment=staging
+# strategy      restart (one slot: stop, then start; about a minute down) | overlap (two slots, no downtime; needs the
+#               production plan, Q-H03).
+strategy=restart
+# Optional, with their defaults:
+# project=vereino                  Compose project; volumes are `<project>_<name>`.
+# registry=ghcr.io/wladku          where vereino-app, vereino-vault and vereino-backup live.
+# health_timeout=120               seconds the new slot has to answer /api/healthz (BR-H2).
+# warm_paths=/login                paths requested on the new slot before it takes traffic (space-separated).
+# http_publish=80                  host side of Caddy's ports (`vps-smoke` uses `127.0.0.1:`, a random port).
+# https_publish=443

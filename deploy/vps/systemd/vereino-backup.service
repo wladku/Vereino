@@ -1,0 +1,14 @@
+# Nightly encrypted off-site backup of a host of Vereino's own (VPS spec DD-H15, `docs/ops/backups.md`): the database
+# dump, the Vault snapshot and (spec phase 4) the uploaded files and Caddy's certificates, with the `vereino-backup`
+# image of the serving release. Installed into /etc/systemd/system by host-setup.sh (spec phase 3); started by
+# vereino-backup.timer. `vereino-deploy backup` runs `docker compose run --rm backup` with the serving release's stack.
+[Unit]
+Description=Vereino nightly encrypted backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vereino-deploy backup
+# The job alerts by itself (heartbeat `/fail`, `vereino.ops.backup.failed`); no retry here.
+TimeoutStartSec=2h

@@ -236,10 +236,14 @@ test('every rate-limit rule names its problem', () => {
   for (const rule of RATE_LIMIT_RULES) assert.ok(rule.problem.length > 0)
 })
 
-test('every Railway script that runs the boot check sets the rate-limit store default first', async () => {
+test('every start script that runs the boot check sets the rate-limit store default first', async () => {
   const { readFile } = await import('node:fs/promises')
   const root = new URL('../../../../scripts/', import.meta.url)
-  for (const name of ['railway-start.sh', 'railway-worker.sh', 'railway-predeploy.sh']) {
+  for (const kind of ['start', 'worker', 'predeploy']) {
+    // The Railway names are aliases of the `vereino-*.sh` scripts until the Railway project is deleted (#945).
+    const alias = await readFile(new URL(`railway-${kind}.sh`, root), 'utf8')
+    assert.match(alias, new RegExp(`^exec sh "\\$\\(dirname "\\$0"\\)/vereino-${kind}\\.sh" "\\$@"$`, 'm'))
+    const name = `vereino-${kind}.sh`
     const script = await readFile(new URL(name, root), 'utf8')
     const defaultAt = script.indexOf('export RATE_LIMIT_STRATEGY="${RATE_LIMIT_STRATEGY:-redis}"')
     const checkAt = script.indexOf('node ./packages/app/scripts/vereino-boot-env.mjs')
