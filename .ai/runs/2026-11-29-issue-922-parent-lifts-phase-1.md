@@ -67,7 +67,8 @@ person directory, data export, departure, erasure, club clock, profile page, i18
   500 `ValidationError: Value for LiftPassenger.requestId is required` (database-generated id, lesson added); test-side:
   a guardian's full name taken for a child's, a token ended by `signInBrowser`, a departure blocked by
   `ward_without_guardian`, an anonymisation blocked by `account_open` / `active_guardianship`.
-- `yarn verify`: see the PR.
+- `yarn verify`: one full run, all 24 steps passed (after a lint fix in TEST-LF07). `yarn guard`: no blocking
+  findings. The older E02-S03 (exact consents object, now with `joinLifts`) re-run locally: 7 passed.
 
 ## Open problems / next steps
 
