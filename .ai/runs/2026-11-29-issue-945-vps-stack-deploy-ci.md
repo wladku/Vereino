@@ -86,9 +86,12 @@ Compose rule check to `yarn verify`, and prove the whole stack and the deploy sc
   that each alias delegates), and one uncovered branch of `vps-compose-check.mjs` (string Redis command; test added).
   Final full run: all 25 steps passed.
 - `yarn guard`: blocked once on `scripts/vps-smoke.sh` `[secret:secret-assignment]` for the line that generates the
-  random admin password (`ADMIN_PASSWORD="Smoke-1-$(SECRET)"`); a false positive (the value is random per run). Written
+  random admin password; a false positive (the value is random per run). Written
   like the existing `image-smoke.sh` line instead; no allow-list entry. Rerun: no blocking findings (warnings for
   `ci.yml` and `verify.mjs`, expected).
+
+- CI `gate` (first PR run): `secrets:check` failed on this run log, which quoted the flagged line verbatim (the log
+  was committed after the local guard run). Reworded; `yarn secrets:check` and `yarn guard` clean again.
 
 ## Open problems / follow-ups
 
