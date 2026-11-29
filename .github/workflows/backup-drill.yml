@@ -1,6 +1,7 @@
 # Restore drill of the nightly off-site backup (ENG-TEST-10, issue #464, docs/ops/backups.md): builds the job image
-# and runs dump and restore end to end against Testcontainers PostgreSQL 17 and an S3-compatible server. It runs
-# only when the backup job, its image or the drill change, plus once a week so a moved base image or package is
+# and runs dump and restore end to end against Testcontainers PostgreSQL 17, an S3-compatible server and two Vault
+# containers (the key-store snapshot, #924). It runs only when the backup job, its image, the Vault image or the drill
+# change, plus once a week so a moved base image or package is
 # noticed before the next real drill. Not a required check: the unit tests in `yarn verify` hold the coverage.
 name: Backup drill
 
@@ -12,6 +13,8 @@ on:
       - docker/backup/**
       - railway.backup.toml
       - packages/app/scripts/__tests__/backup-drill.e2e.mjs
+      - packages/app/scripts/vereino-ephemeral-vault.mjs
+      - docker/vault/**
       - .github/workflows/backup-drill.yml
   push:
     branches: [main]
@@ -21,6 +24,8 @@ on:
       - docker/backup/**
       - railway.backup.toml
       - packages/app/scripts/__tests__/backup-drill.e2e.mjs
+      - packages/app/scripts/vereino-ephemeral-vault.mjs
+      - docker/vault/**
       - .github/workflows/backup-drill.yml
   schedule:
     - cron: '0 5 * * 1'

@@ -203,7 +203,13 @@ e-mails from the restore point); `docs/ops/restore.md` is written with the runbo
 ```
 
 The automated version of this drill, against a Testcontainers database and an S3-compatible server instead of
-production, runs with `yarn test:backup` and in the `Backup drill` workflow whenever the job changes and weekly.
+production, runs with `yarn test:backup` and in the `Backup drill` workflow whenever the job, the Vault image or the
+drill changes and weekly. It covers the key-store snapshot of step 4 too (#924): a club's key is created in a Vault
+container built from `docker/vault/Dockerfile` through the platform's Vault KMS, a club row is encrypted with it, the
+dump uploads the snapshot, and the restore with `--vault-target` brings the database and the key back into a second,
+fresh Vault, which seals right after the restore and is unsealed with the first one's share; the restored row then
+decrypts with the restored key. A dump without a snapshot (`backup.vault.skipped`) makes the same restore fail with
+`no-snapshot` before any database or Vault is touched.
 
 ## Restoring one club
 

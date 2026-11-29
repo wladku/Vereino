@@ -63,6 +63,7 @@ Route first; never probe unmatched context.
 - Never import `@open-mercato/ui/backend/*` (`apiCall`, `CrudForm`, queries) in `packages/ui`: it typechecks the platform sources there; take the client as an argument (lesson `vereino-ui-imports-no-platform-client-sources`).
 - Never pass `assignments` to `attachmentService.createScoped` for a file the module must delete later: the upload already adds the owner as an assignment and `releaseScoped` refuses (409) a file with a second one; release the owner assignment (lesson `attachment-owner-assignment-and-release`).
 - Never write repository files from a Python or Node script in Windows text mode (it writes CRLF into this LF repository): prefer the Edit tool, else write bytes or `newline='\n'`, and check `git diff --stat` for CRLF warnings (lesson `scripted-edits-keep-lf-on-windows`, repeated in #93 and #285).
+- Never copy files into an image or container that runs as a non-root user without an explicit mode (`mode:` in `withCopyFilesToContainer`, `COPY --chmod=` or `RUN chmod -R a+rX` before `USER`): a checkout made with umask 077 (cezar worktrees) leaves them unreadable, and CI never shows it (lesson `testcontainers-copy-keeps-checkout-file-mode`; #740, #924).
 - Never filter or text-search the encrypted `action_logs` columns (`command_id`, `context_json`, `command_payload`, snapshots) in SQL; match unencrypted columns or read through the audit API (lesson `action-log-columns-encrypted-at-rest`).
 
 ## Project memory (`.ai/`)
