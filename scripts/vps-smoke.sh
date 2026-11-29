@@ -43,7 +43,7 @@ SECRET() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
 TLS_SECRET="$(SECRET)"
 POSTGRES_PASSWORD="$(SECRET)"
 REDIS_PASSWORD="$(SECRET)"
-ADMIN_PASSWORD="Smoke-1-$(SECRET)"
+ADMIN_PASSWORD="Smoke-1-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 LOOP_PID=""
 REGISTRY=""
 FREE_PORTS=""
