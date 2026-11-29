@@ -401,6 +401,7 @@
   "payments.club.tile.otherPays": "{child}: płaci {name}",
   "payments.dashboard.widgets.loading": "Ładowanie…",
   "payments.dashboard.widgets.retry": "Spróbuj ponownie",
+  "payments.dashboard.widgets.forbidden": "Płatności klubu widzą tylko administrator klubu i skarbnik.",
   "payments.dashboard.widgets.openList": "Otwórz listę",
   "payments.dashboard.widgets.noSettings": "Ten widżet nie ma ustawień.",
   "payments.dashboard.widgets.overdue.title": "Zaległe",

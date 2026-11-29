@@ -6,7 +6,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
+import { AccessDeniedMessage, ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { REQUESTS_HREF, expiryLabel, queueSlotLabel, useRequestQueue } from '../../../components/requests-client'
 
@@ -43,7 +43,17 @@ const RequestsAwaitingApprovalWidget: React.FC<DashboardWidgetComponentProps<Rec
     )
   }
 
-  if (query.isFetching || !query.data) return <LoadingMessage label={t('facilities.common.loading')} />
+  if (query.isFetching || query.data === undefined) return <LoadingMessage label={t('facilities.common.loading')} />
+
+  // The queue also needs a club grant, which the mount's feature check cannot show: a caller with the features but
+  // without the grant (the platform superadmin, #938) gets the no-access state, never "Try again" or a toast.
+  if (query.data === null) {
+    return (
+      <div data-testid="facilities-widget-requests-forbidden">
+        <AccessDeniedMessage label={t('facilities.requests.errors.forbidden')} />
+      </div>
+    )
+  }
 
   const { total, items, timeZone } = query.data
   const now = new Date(query.dataUpdatedAt)

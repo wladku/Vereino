@@ -401,6 +401,7 @@
   "payments.club.tile.otherPays": "{child}: paid by {name}",
   "payments.dashboard.widgets.loading": "Loading…",
   "payments.dashboard.widgets.retry": "Try again",
+  "payments.dashboard.widgets.forbidden": "Only the club administrator and the treasurer see the club's payments.",
   "payments.dashboard.widgets.openList": "Open list",
   "payments.dashboard.widgets.noSettings": "This widget has no settings.",
   "payments.dashboard.widgets.overdue.title": "Overdue",

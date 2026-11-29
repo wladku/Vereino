@@ -732,6 +732,7 @@
   "people.dashboard.widgets.departureRequests.countLabel": "otwarte prośby o odejście",
   "people.dashboard.widgets.departureRequests.empty": "Brak próśb o odejście",
   "people.dashboard.widgets.departureRequests.error": "Nie udało się wczytać próśb.",
+  "people.dashboard.widgets.departureRequests.forbidden": "Prośby o odejście widzi tylko administrator klubu.",
   "people.dashboard.widgets.departureRequests.loading": "Wczytywanie próśb…",
   "people.dashboard.widgets.departureRequests.noSettings": "Ten widżet nie ma ustawień.",
   "people.dashboard.widgets.departureRequests.retry": "Spróbuj ponownie",

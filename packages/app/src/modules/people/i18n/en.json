@@ -732,6 +732,7 @@
   "people.dashboard.widgets.departureRequests.countLabel": "open requests to leave",
   "people.dashboard.widgets.departureRequests.empty": "No departure requests",
   "people.dashboard.widgets.departureRequests.error": "Could not load the requests.",
+  "people.dashboard.widgets.departureRequests.forbidden": "Only the club administrator sees the departure requests.",
   "people.dashboard.widgets.departureRequests.loading": "Loading requests…",
   "people.dashboard.widgets.departureRequests.noSettings": "This widget has no settings.",
   "people.dashboard.widgets.departureRequests.retry": "Try again",
