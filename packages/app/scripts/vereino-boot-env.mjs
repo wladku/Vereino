@@ -45,8 +45,23 @@ export const REQUIRED_VARIABLES = [
   },
 ]
 
-/** @param {Record<string, string | undefined>} env */
-const onRailway = (env) => (env.RAILWAY_ENVIRONMENT_NAME ?? '').trim() !== ''
+/**
+ * @param {Record<string, string | undefined>} env
+ * @param {string} name
+ */
+const isSet = (env, name) => (env[name] ?? '').trim() !== ''
+
+/** The values of `VEREINO_ENVIRONMENT` (DD-H08 of the VPS spec): set by the Compose file of a deployed host. */
+export const VEREINO_ENVIRONMENTS = ['staging', 'production']
+
+/**
+ * A deployed host: Railway (`RAILWAY_ENVIRONMENT_NAME`, set by the platform) or a host of its own, whose Compose file
+ * sets `VEREINO_ENVIRONMENT` (DD-H08, A-H08 of `.ai/specs/2026-11-29-vereino-own-vps.md`; #944). The production guards
+ * below apply on either; a local run and the integration runner set neither.
+ * @param {Record<string, string | undefined>} env
+ */
+export const onDeployedHost = (env) =>
+  (env.RAILWAY_ENVIRONMENT_NAME ?? '').trim() !== '' || (env.VEREINO_ENVIRONMENT ?? '').trim() !== ''
 /** @param {string | undefined} value */
 const isFalse = (value) => ['false', '0', 'no', 'off'].includes((value ?? '').trim().toLowerCase())
 /** @param {string | undefined} value */
@@ -55,8 +70,8 @@ const isTrue = (value) => ['true', '1', 'yes', 'on'].includes((value ?? '').trim
 /**
  * Rate-limit settings a deployment must not run with (#738). The platform limiter reads only `REDIS_URL`, falls back
  * to per-process counters without a word when the strategy has no URL, and is switched off by `RATE_LIMIT_ENABLED`
- * false or `OM_INTEGRATION_TEST`. On Railway (`RAILWAY_ENVIRONMENT_NAME`, set by the platform) the counters must live in
- * Redis so they are shared by instances and survive a deploy.
+ * false or `OM_INTEGRATION_TEST`. On a deployed host (`onDeployedHost`: Railway or `VEREINO_ENVIRONMENT`) the counters
+ * must live in Redis so they are shared by instances and survive a deploy.
  * @type {ReadonlyArray<{ problem: string, when: (env: Record<string, string | undefined>) => boolean }>}
  */
 export const RATE_LIMIT_RULES = [
@@ -76,28 +91,29 @@ export const RATE_LIMIT_RULES = [
     },
   },
   {
-    problem: 'RATE_LIMIT_STRATEGY must be redis on Railway (shared counters that survive a deploy)',
-    when: (env) => onRailway(env) && env.RATE_LIMIT_STRATEGY !== 'redis',
+    problem: `VEREINO_ENVIRONMENT is invalid (expected ${VEREINO_ENVIRONMENTS.join(' or ')})`,
+    when: (env) =>
+      isSet(env, 'VEREINO_ENVIRONMENT') && !VEREINO_ENVIRONMENTS.includes(String(env.VEREINO_ENVIRONMENT).trim()),
   },
   {
-    problem: 'RATE_LIMIT_ENABLED must not be false on Railway',
-    when: (env) => onRailway(env) && isFalse(env.RATE_LIMIT_ENABLED),
+    problem: 'RATE_LIMIT_STRATEGY must be redis on a deployed host (shared counters that survive a deploy)',
+    when: (env) => onDeployedHost(env) && env.RATE_LIMIT_STRATEGY !== 'redis',
   },
   {
-    problem: 'OM_INTEGRATION_TEST must not be set on Railway (it switches rate limits off)',
-    when: (env) => onRailway(env) && isTrue(env.OM_INTEGRATION_TEST),
+    problem: 'RATE_LIMIT_ENABLED must not be false on a deployed host',
+    when: (env) => onDeployedHost(env) && isFalse(env.RATE_LIMIT_ENABLED),
   },
   {
-    problem: 'OM_TEST_MODE must not be set on Railway (it captures e-mail and lets a request pick the test limiter)',
-    when: (env) => onRailway(env) && (env.OM_TEST_MODE ?? '').trim() !== '',
+    problem: 'OM_INTEGRATION_TEST must not be set on a deployed host (it switches rate limits off)',
+    when: (env) => onDeployedHost(env) && isTrue(env.OM_INTEGRATION_TEST),
+  },
+  {
+    problem:
+      'OM_TEST_MODE must not be set on a deployed host (it captures e-mail and lets a request pick the test limiter)',
+    when: (env) => onDeployedHost(env) && (env.OM_TEST_MODE ?? '').trim() !== '',
   },
 ]
 
-/**
- * @param {Record<string, string | undefined>} env
- * @param {string} name
- */
-const isSet = (env, name) => (env[name] ?? '').trim() !== ''
 /** @param {Record<string, string | undefined>} env */
 const keyStoreMode = (env) => (env.VEREINO_KEY_STORE ?? '').trim() || 'derived'
 /** @param {Record<string, string | undefined>} env */
@@ -177,9 +193,9 @@ export const KEY_STORE_RULES = [
 export function findBootEnvWarnings(env) {
   const warnings = []
   const depth = (env.RATE_LIMIT_TRUST_PROXY_DEPTH ?? '').trim()
-  if (onRailway(env) && (depth === '' || depth === '0')) {
+  if (onDeployedHost(env) && (depth === '' || depth === '0')) {
     warnings.push(
-      'RATE_LIMIT_TRUST_PROXY_DEPTH is unset or 0 behind the Railway proxy: every client shares one rate-limit counter (docs/ops/deploy.md, Rate limits)',
+      'RATE_LIMIT_TRUST_PROXY_DEPTH is unset or 0 behind the proxy of a deployed host: every client shares one rate-limit counter (docs/ops/deploy.md, Rate limits)',
     )
   }
   const timeout = Number.parseInt((env.VAULT_REQUEST_TIMEOUT_MS ?? '').trim(), 10)
