@@ -1,11 +1,18 @@
 // Shared pieces of the `lifts` routes (parent lifts spec *API, Command, and Error Contracts*; #922): the member
-// context, the command route body, the phone reveal's audit entries and the schemas.
+// context, the command route body, the per-user write limit (#942), the phone reveal's audit entries and the schemas.
 import { z } from 'zod'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
-import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
+import {
+  commandContextForRequest,
+  enforceSessionlessLimits,
+  errorResponse,
+  scopeContract,
+  trustedScopeOf,
+} from '@/modules/foundation'
 import type { Scope } from '@vereino/core'
 import type { LiftsCommandResult } from '../commands/shared'
+import { liftsWriteLimit, retryAfterFromHeader } from '../lib/write-limits'
 import { logPhoneReveals as logReveals } from '../services/phone-reveals'
 import type { LiftsScope } from '../services/directory'
 import { liftsErrors } from './errors'
@@ -54,6 +61,25 @@ export async function memberContext(request: Request): Promise<MemberContext | n
 
 export const UNAUTHORIZED = () => Response.json({ error: 'Unauthorized' }, { status: 401 })
 
+/**
+ * Counts one lifts write of the signed-in user (spec *Abuse and failure modes*, #942): null while the user is within
+ * the limit, else 429 `lifts_rate_limited` with `Retry-After` and `retryAfterSeconds`. Fails open like the platform
+ * limiter; integration runs count only with `x-om-test-rate-limit: on`.
+ */
+export async function limitLiftsWrite(
+  request: Request,
+  auth: { sub?: string | null; tenantId?: string | null } | null | undefined,
+): Promise<Response | null> {
+  if (!auth?.sub || !auth.tenantId) return null
+  const limited = await enforceSessionlessLimits(request, [
+    liftsWriteLimit({ tenantId: auth.tenantId, userId: auth.sub }),
+  ])
+  if (!limited || limited.status !== 429) return limited
+  const retryAfterSeconds = retryAfterFromHeader(limited.headers.get('Retry-After'))
+  const error = await liftsErrors.create('lifts_rate_limited', { retryAfterSeconds })
+  return Response.json(error.body, { status: error.status, headers: limited.headers })
+}
+
 /** REQ-LF06: logs the caller's first sight of each counterpart's phone. */
 export function logPhoneReveals(member: MemberContext, requestIds: readonly string[]): Promise<void> {
   return logReveals(member.ctx, member.scope, member.ctx.auth.sub, requestIds)
@@ -78,6 +104,8 @@ export async function runCommand(
   try {
     const ctx = await commandContextForRequest(request)
     if (!ctx) return UNAUTHORIZED()
+    const limited = await limitLiftsWrite(request, ctx.auth)
+    if (limited) return limited
     if (id !== null && !isUuid(id)) return await liftsErrors.throw('lifts_request_not_found')
     const body: unknown = await request.json().catch(() => ({}))
     const input = { ...(body && typeof body === 'object' ? body : {}), ...(id !== null ? { id } : {}) }
@@ -99,6 +127,13 @@ export async function runCommand(
   }
 }
 
+/** 429 of the per-user write limit (#942). */
+export const RATE_LIMITED_ERROR = {
+  status: 429,
+  description: '`lifts_rate_limited` (with `Retry-After`)',
+  schema: z.object({ error: z.string(), code: z.literal('lifts_rate_limited'), retryAfterSeconds: z.number() }),
+}
+
 const COMMON_ERRORS = [
   { status: 400, description: 'Invalid input, `lock_token_required`', schema: errorSchema },
   { status: 401, description: 'Unauthorized', schema: errorSchema },
@@ -114,6 +149,7 @@ const COMMON_ERRORS = [
       '`lifts_session_closed`, `lifts_notice_required`, `lifts_invalid_transition`, `lifts_seats_full`, `lifts_passenger_taken`, `optimistic_lock_conflict`',
     schema: errorSchema,
   },
+  RATE_LIMITED_ERROR,
 ]
 
 /** The OpenAPI document of a command route. */

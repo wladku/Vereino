@@ -83,6 +83,7 @@
   "lifts.errors.lifts_passenger_not_found": "Możesz prosić tylko dla swoich dzieci z listy tego terminu.",
   "lifts.errors.lifts_passenger_taken": "To dziecko ma już prośbę albo przewóz w tym kierunku.",
   "lifts.errors.lifts_pickup_time_invalid": "Godzina zbiórki nie pasuje do terminu.",
+  "lifts.errors.lifts_rate_limited": "Zbyt wiele zmian w krótkim czasie. Spróbuj ponownie za minutę.",
   "lifts.errors.lifts_request_not_found": "Ta prośba nie jest już dostępna.",
   "lifts.errors.lifts_seats_below_taken": "Liczba miejsc nie może być mniejsza niż zajęte miejsca.",
   "lifts.errors.lifts_seats_full": "Brakuje wolnych miejsc.",

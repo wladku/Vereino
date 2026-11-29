@@ -28,6 +28,8 @@ export const errorCodes = [
   { code: 'lifts_passenger_taken', status: 409, messageKey: 'lifts.errors.lifts_passenger_taken' },
   { code: 'lifts_invalid_transition', status: 409, messageKey: 'lifts.errors.lifts_invalid_transition' },
   { code: 'lifts_pickup_time_invalid', status: 422, messageKey: 'lifts.errors.lifts_pickup_time_invalid' },
+  // Spec *Abuse and failure modes* (#942): one account's writes over the per-user limit (`lib/write-limits.ts`).
+  { code: 'lifts_rate_limited', status: 429, messageKey: 'lifts.errors.lifts_rate_limited' },
 ] as const satisfies ErrorCodeTable
 
 export type LiftsErrorCode = (typeof errorCodes)[number]['code']
