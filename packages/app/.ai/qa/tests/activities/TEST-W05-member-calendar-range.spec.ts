@@ -64,8 +64,12 @@ test('TEST-W05 M-03 Upcoming / Day / Week / Month: phone Day, desktop Week, addr
     )
     await page.getByTestId('club-calendar-next-day').click()
     await expect(switcher).toHaveAttribute('data-date', addDays(tuesday, 2))
+    // Each arrow is a link to the day before the one shown: wait for the day to change before the next click, or a
+    // second click on the not yet replaced link opens the same day again.
     await page.getByTestId('club-calendar-previous').click()
+    await expect(switcher).toHaveAttribute('data-date', addDays(tuesday, 1))
     await page.getByTestId('club-calendar-previous').click()
+    await expect(switcher).toHaveAttribute('data-date', tuesday)
     await expect(page.getByTestId('calendar-item').filter({ hasText: TRAINING })).toHaveCount(1)
     const dayViolations = await scanBlockingViolations(page, testInfo, { platformBaseline: true })
     expect(dayViolations).toEqual([])
