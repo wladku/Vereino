@@ -90,9 +90,9 @@ const USAGE = {
 } as const
 
 /**
- * A usage error: prints the message and throws, so `mercato` prints "Failed" and exits 1. Since Open Mercato 0.10 the
- * runner also passes on a `process.exitCode` the command sets, but Vereino's module commands fail by throwing (lint
- * rule of #642, lesson `module-cli-exit-code-needs-a-thrown-error`).
+ * A usage error: prints the message and throws, so `mercato` prints `Failed` and exits 1. Since 0.10 it also passes on a
+ * `process.exitCode` the command sets, but a thrown error stays the one way out (#642, #927, lesson
+ * `module-cli-exit-code-needs-a-thrown-error`).
  */
 function fail(command: keyof typeof USAGE, message: string): never {
   process.stderr.write(`${message}\n${USAGE[command]}\n`)

@@ -124,7 +124,8 @@ test('TEST-LF03 drivers offer, edit and withdraw seats', async ({ request }) => 
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
     const g2After = await sessionLifts(request, lifts.g2.token, occurrence)
     expect(g2After.body?.openRequests.find((row) => row.id === asked.body?.id)).toMatchObject({
-      passengers: ['Ola K.', 'Ida K.'],
+      // Sorted by name: both rows of one request share `createdAt`.
+      passengers: ['Ida K.', 'Ola K.'],
       audience: 'circle',
     })
   } finally {
