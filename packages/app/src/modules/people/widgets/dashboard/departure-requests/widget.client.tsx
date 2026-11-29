@@ -10,8 +10,11 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { AccessDeniedMessage, ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { nullWhenForbidden } from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE, personRecordHref } from '../../../components/client-helpers'
+// Keep `@vereino/ui` after `client-helpers` (#940): the app's typecheck must load the app's own copy of the platform
+// table primitive (via `DataTable` there) before the `packages/ui` copy, or it fails with duplicate `@types/react`
+// types in `primitives/table.tsx` (lesson `app-typecheck-duplicate-react-types-depend-on-load-order`).
+import { nullWhenForbidden } from '@vereino/ui'
 
 type RequestRow = {
   id: string
