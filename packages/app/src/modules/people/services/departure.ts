@@ -22,6 +22,8 @@ export const DEPARTURE_CONTRIBUTOR_MODULES = [
   'training',
   // Erasure only: the applications that became this person are anonymised (sign-up form spec phase 3, #800).
   'enrolment',
+  // Parent lifts (parent lifts spec REQ-LF13, Q-LF12; #922): a departure ends the person's future lifts; erasure deletes them.
+  'lifts',
 ] as const
 export type DepartureContributorModule = (typeof DEPARTURE_CONTRIBUTOR_MODULES)[number]
 

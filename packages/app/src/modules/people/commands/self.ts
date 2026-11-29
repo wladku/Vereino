@@ -1,7 +1,8 @@
 // `people.persons.update_self` (club spec API table → `PUT /api/people/me`; DD-34, DD-39, REQ-006, REQ-037; #27): a
 // member changes their own interface language, contact details and the consents of their profile — the guardian's
 // `share_contact_with_coaches_at` and `share_presence_with_guardians_at` and the instructor's `publish_name_consent_at`
-// (DD-29, #91) — given with the instant (P-08) and withdrawable at any time. The target is the person linked to the session's user, authorized with the `self` grant
+// (DD-29, #91) and the lifts consent `join_lifts_at` (parent lifts spec REQ-LF02, #922) — given with the instant (P-08)
+// and withdrawable at any time; a withdrawal emits `people.persons.self_consent_withdrawn` after the commit. The target is the person linked to the session's user, authorized with the `self` grant
 // only; the audit log keeps the consent dates before and after. Undoable like `people.persons.update`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
@@ -19,6 +20,7 @@ import {
   type TargetLock,
 } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
+import { emitPeopleEvent } from '../events'
 import { Person } from '../data/entities'
 import { selfUpdateSchema } from '../data/validators'
 import { applySelfConsent, type SelfConsentKind } from '../lib/member-rules'
@@ -48,6 +50,8 @@ export type SelfProfileSnapshot = {
   sharePresenceWithGuardiansAt: string | null
   /** Absent in snapshots written before #91; an undo then leaves the consent as it is. */
   publishNameConsentAt?: string | null
+  /** Absent in snapshots written before #922; an undo then leaves the consent as it is. */
+  joinLiftsAt?: string | null
 }
 
 export type UpdateSelfResult = {
@@ -77,6 +81,7 @@ export function selfProfileSnapshot(person: Person): SelfProfileSnapshot {
     shareContactWithCoachesAt: isoOrNull(person.shareContactWithCoachesAt),
     sharePresenceWithGuardiansAt: isoOrNull(person.sharePresenceWithGuardiansAt),
     publishNameConsentAt: isoOrNull(person.publishNameConsentAt),
+    joinLiftsAt: isoOrNull(person.joinLiftsAt),
   }
 }
 
@@ -136,6 +141,16 @@ function emitPersonUpdated(ctx: CommandRuntimeContext, person: Person, undo: boo
   return undo ? emitCrudUndoSideEffects(args) : emitCrudSideEffects(args)
 }
 
+/** After the commit: the person withdrew a self consent (ids and the kind only). */
+function emitSelfConsentWithdrawn(person: Person, kind: SelfConsentKind): Promise<void> {
+  const scope = { tenantId: person.tenantId, organizationId: person.organizationId }
+  return emitPeopleEvent(
+    'people.persons.self_consent_withdrawn',
+    { ...scope, personId: person.id, kind },
+    { persistent: true, ...scope },
+  )
+}
+
 const updateSelfCommand: CommandHandler<Record<string, unknown>, UpdateSelfResult> = {
   id: 'people.persons.update_self',
   isUndoable: true,
@@ -172,10 +187,16 @@ const updateSelfCommand: CommandHandler<Record<string, unknown>, UpdateSelfResul
       const publishName = applySelfConsent(person.publishNameConsentAt ?? null, patch.publishNameConsent, now)
       if (publishName.changed) consentsChanged.push('publishNameConsent')
       person.publishNameConsentAt = publishName.at
+      const lifts = applySelfConsent(person.joinLiftsAt ?? null, patch.joinLifts, now)
+      if (lifts.changed) consentsChanged.push('joinLifts')
+      person.joinLiftsAt = lifts.at
       person.updatedAt = now
       return { person, actingRole: authorized.actingRole, before, consentsChanged }
     })
     await emitPersonUpdated(ctx, result.person, false)
+    if (result.consentsChanged.includes('joinLifts') && !result.person.joinLiftsAt) {
+      await emitSelfConsentWithdrawn(result.person, 'joinLifts')
+    }
     return result
   },
   async buildLog({ result }) {
@@ -204,9 +225,13 @@ const updateSelfCommand: CommandHandler<Record<string, unknown>, UpdateSelfResul
     person.shareContactWithCoachesAt = dateOrNull(before.shareContactWithCoachesAt)
     person.sharePresenceWithGuardiansAt = dateOrNull(before.sharePresenceWithGuardiansAt)
     if (before.publishNameConsentAt !== undefined) person.publishNameConsentAt = dateOrNull(before.publishNameConsentAt)
+    const liftsWithdrawn = before.joinLiftsAt === null && Boolean(person.joinLiftsAt)
+    if (before.joinLiftsAt !== undefined) person.joinLiftsAt = dateOrNull(before.joinLiftsAt)
     person.updatedAt = new Date()
     await ctx.transactionalEm?.flush()
     await emitPersonUpdated(ctx, person, true)
+    // An undo of a grant withdraws the consent again, with the same post-commit reaction.
+    if (liftsWithdrawn) await emitSelfConsentWithdrawn(person, 'joinLifts')
   },
 }
 

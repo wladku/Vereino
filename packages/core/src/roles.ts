@@ -193,7 +193,15 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
   member: {
     authRole: 'vereino_member',
     // `foundation.identity.self` (#566): own social sign-in identities follow `people.self`.
-    features: ['people.self', 'foundation.identity.self', 'activities.attendance.declare', 'communication.view'],
+    // `lifts.use` (parent lifts spec, #922): every member may offer and ask for lifts; the club switch, the circle
+    // and the family's consent decide whether they see any.
+    features: [
+      'people.self',
+      'foundation.identity.self',
+      'activities.attendance.declare',
+      'communication.view',
+      'lifts.use',
+    ],
     requiresScope: null,
     memberSession: true,
   },

@@ -73,6 +73,7 @@ export type MemberPersonView = {
     sharePresenceWithGuardians: SelfConsentView
     /** The instructor's consent to show "First L." on the public pages (DD-29, #91). */
     publishNameConsent: SelfConsentView
+    joinLifts: SelfConsentView
   }
   /** The lock token of `PUT /api/people/me`. */
   updatedAt: string | null
@@ -137,6 +138,8 @@ export type MemberProfile = {
     logoUrl: string | null
     /** The club's colour and the text colour on it (#486); null uses the default. */
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
+    /** Whether parent lifts are on in the club (REQ-LF01, #922): the lifts consent shows only then. */
+    liftsEnabled: boolean
   }
   /** R10: false for a minor, a user without `payments.view_own` or without a person. */
   paymentsVisible: boolean
@@ -173,6 +176,7 @@ export function memberPersonView(person: Person): MemberPersonView {
       shareContactWithCoaches: selfConsentView(person.shareContactWithCoachesAt),
       sharePresenceWithGuardians: selfConsentView(person.sharePresenceWithGuardiansAt),
       publishNameConsent: selfConsentView(person.publishNameConsentAt),
+      joinLifts: selfConsentView(person.joinLiftsAt),
     },
     updatedAt: iso(person.updatedAt),
   }
@@ -404,6 +408,7 @@ export async function loadMemberProfile(ctx: CommandRuntimeContext, scope: ClubS
       timezone: settings.timezone,
       logoUrl: await clubLogoUrl(ctx.container, scope),
       accent: await clubAccentOf(ctx.container, scope),
+      liftsEnabled: settings.liftsEnabled,
     },
     paymentsVisible: payments.access === 'allowed',
     isParticipant,

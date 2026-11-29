@@ -177,6 +177,7 @@ export const selfUpdateSchema = z
     shareContactWithCoaches: z.boolean().optional(),
     sharePresenceWithGuardians: z.boolean().optional(),
     publishNameConsent: z.boolean().optional(),
+    joinLifts: z.boolean().optional(),
   })
   .strict()
 

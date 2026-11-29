@@ -15,7 +15,7 @@ const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings'
  */
 export type PeopleClubSettings = Pick<
   ClubSettingsSnapshot['values'],
-  'ownAccountMinAge' | 'defaultLocale' | 'timezone' | 'shortName' | 'formerParticipantRetentionMonths'
+  'ownAccountMinAge' | 'defaultLocale' | 'timezone' | 'shortName' | 'formerParticipantRetentionMonths' | 'liftsEnabled'
 >
 
 /** The default club zone and age threshold when `club_core` is not enabled (club spec DD-37 defaults). */
@@ -25,6 +25,7 @@ const FALLBACK_SETTINGS: PeopleClubSettings = {
   timezone: 'Europe/Warsaw',
   shortName: null,
   formerParticipantRetentionMonths: 12,
+  liftsEnabled: false,
 }
 
 export type ClubScope = { tenantId: string; organizationId: string }

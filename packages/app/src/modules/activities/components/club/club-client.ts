@@ -95,6 +95,8 @@ export type ClubProfile = {
     logoUrl: string | null
     /** The club's colour and the text colour on it (#486); null uses the default. */
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
+    /** Whether parent lifts are on in the club (#922); absent in older answers = off. */
+    liftsEnabled?: boolean
   }
   /** Whether the person holds `payments.view_own` and is an adult (payments R10): the Payments tab (#258). */
   paymentsVisible: boolean

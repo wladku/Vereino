@@ -15,7 +15,8 @@
 // from a section list or count, or by default when they do not coach) and gets the same block with the actions the
 // read allows; a session of another section is "This is not your session". E24-S03 (#683, training outlines spec
 // DD-O07a, M-O6): a staff reader (coach or coordinator) gets the spot `vereino:club:occurrence:sections` below the
-// coach block, which `training` fills with the session's outline; without a provider the spot renders nothing.
+// coach block, which `training` fills with the session's outline; without a provider the spot renders nothing. #922
+// (parent lifts spec M-P1): every reader gets the spot `vereino:club:occurrence:member-sections` above it (`lifts`).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -71,6 +72,13 @@ type Perspective = 'self' | 'guardian'
  * `{ occurrence: { id, activityId, activityType, status, occurrenceDate, startAt, endAt }, as: 'coach' | 'coordinator' }`.
  */
 const OCCURRENCE_SECTIONS_SPOT = 'vereino:club:occurrence:sections'
+/**
+ * The member spot of the session page (parent lifts spec M-P1, Q-LF12; #922): rendered for every reader (member and
+ * staff views), above the staff spot, with the session, the reader's perspectives and `liftsEnabled` (the club switch
+ * from the profile, so the lifts widget makes no call that answers 404 while lifts are off). A widget renders nothing
+ * when its feature does not apply.
+ */
+const OCCURRENCE_MEMBER_SECTIONS_SPOT = 'vereino:club:occurrence:member-sections'
 
 function readState(enabled: boolean, query: { data?: SessionLoad; isError: boolean }): SessionReadState {
   if (!enabled) return 'off'
@@ -437,6 +445,23 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           }}
         />
       ) : null}
+      <InjectionSpot
+        spotId={OCCURRENCE_MEMBER_SECTIONS_SPOT}
+        context={{
+          occurrence: {
+            id: occurrence.id,
+            activityId: occurrence.activityId,
+            activityType: occurrence.activityType,
+            status: occurrence.status,
+            occurrenceDate: occurrence.occurrenceDate,
+            startAt: occurrence.startAt,
+            endAt: occurrence.endAt,
+          },
+          as: memberRead ? as : null,
+          staffAs: coachEntry ? staffAs : null,
+          liftsEnabled: profile.club.liftsEnabled === true,
+        }}
+      />
       {coachEntry ? (
         <InjectionSpot
           spotId={OCCURRENCE_SECTIONS_SPOT}

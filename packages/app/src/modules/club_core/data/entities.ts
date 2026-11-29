@@ -49,6 +49,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'coachSettlementModel'
     | 'showCalledUpChildren'
     | 'coachMayCancel'
+    | 'liftsEnabled'
     | 'orderSalesDocument'
     | 'publicSlug'
     | 'contactPhone'
@@ -122,6 +123,10 @@ export class ClubSettings extends ScopedEntityBase {
   /** Whether a coach may cancel a session (#199); `false` leaves only reporting an absence. */
   @Property({ name: 'coach_may_cancel', type: 'boolean', default: true })
   coachMayCancel: boolean = true
+
+  /** Whether parent lifts are on for the whole club (parent lifts spec REQ-LF01, #922); off by default. */
+  @Property({ name: 'lifts_enabled', type: 'boolean', default: false })
+  liftsEnabled: boolean = false
 
   /** `none` | `receipt` | `invoice`; only `none` is accepted in 1.0. */
   @Property({ name: 'order_sales_document', type: 'text', default: 'none' })

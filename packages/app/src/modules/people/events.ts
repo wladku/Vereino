@@ -81,6 +81,15 @@ const events = [
     entity: 'consent_event',
     category: 'lifecycle',
   },
+  // Parent lifts spec (REQ-LF02, Q-LF12; #922): a self consent of the profile went from given to withdrawn, after the
+  // commit. Payload `{ personId, kind, tenantId, organizationId }` (ids and the consent kind only); `lifts` ends the
+  // person's participation when `kind = joinLifts`.
+  {
+    id: 'people.persons.self_consent_withdrawn',
+    label: 'Self consent withdrawn',
+    entity: 'person',
+    category: 'lifecycle',
+  },
   // A bulk import was committed (#28, club spec *Events*): ids only; the audit entry carries the counts and the ids.
   { id: 'people.import.committed', label: 'People import committed', entity: 'import', category: 'lifecycle' },
 ] as const

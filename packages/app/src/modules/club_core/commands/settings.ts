@@ -157,6 +157,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.coachSettlementModel = values.coachSettlementModel
   row.showCalledUpChildren = values.showCalledUpChildren
   row.coachMayCancel = values.coachMayCancel
+  row.liftsEnabled = values.liftsEnabled
   row.orderSalesDocument = values.orderSalesDocument
   row.formerParticipantRetentionMonths = values.formerParticipantRetentionMonths
   row.outlineLibraryMaxVisibility = values.outlineLibraryMaxVisibility
@@ -185,6 +186,7 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
   row.coachSettlementModel = text(before.coachSettlementModel, row.coachSettlementModel)
   row.showCalledUpChildren = text(before.showCalledUpChildren, row.showCalledUpChildren)
   if (typeof before.coachMayCancel === 'boolean') row.coachMayCancel = before.coachMayCancel
+  if (typeof before.liftsEnabled === 'boolean') row.liftsEnabled = before.liftsEnabled
   row.orderSalesDocument = text(before.orderSalesDocument, row.orderSalesDocument)
   row.formerParticipantRetentionMonths = integer(
     before.formerParticipantRetentionMonths,
