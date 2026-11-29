@@ -109,3 +109,16 @@ describe('withoutLiftCount', () => {
     ).toEqual({ to: 0, from: 0, children: 0 })
   })
 })
+
+describe('an agreed request without passenger rows', () => {
+  it('carries nobody and leaves every present child without a lift', () => {
+    const view = transportOf({
+      offers: [offer('o', 'to')],
+      requests: [request('x', 'to', 'agreed', { offerId: 'o' })],
+      passengers: new Map(),
+      present: new Set(['c1']),
+    })
+    expect(view.to.cars[0]?.lifts).toEqual([{ requestId: 'x', passengerIds: [], needsConfirmation: false }])
+    expect(view.to.withoutLift).toEqual(['c1'])
+  })
+})
