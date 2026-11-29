@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { addDays, cancelOccurrence, getOccurrence, moveOccurrence, safeDay, zoneInstant } from '../_fixtures/activities'
+import { cancelOccurrence, getOccurrence, moveOccurrence, safeDay, zoneInstant } from '../_fixtures/activities'
 import { createClub, mercato } from '../_fixtures/club'
 import {
   askForSeat,
@@ -59,7 +59,7 @@ test('TEST-LF07 lifts close at the start, follow a cancel or a move, and are pur
     const s3 = (await createMatch(request, club, { ...base, day: s3Day, name: 'Mecz 3' })).occurrence
     await readyToLift(request, lifts.g1.token, s1)
     await readyToLift(request, lifts.g3.token, s1)
-    const lift1 = await agreedLift(request, lifts, s1)
+    await agreedLift(request, lifts, s1)
     const lift2 = await agreedLift(request, lifts, s2)
     const lift3 = await agreedLift(request, lifts, s3)
 
@@ -137,8 +137,6 @@ test('TEST-LF07 lifts close at the start, follow a cancel or a move, and are pur
     mercato(['foundation', 'club-jobs', 'sweep', '--job', 'lifts:daily'])
     await expect.poll(() => rowsOf(s1), { timeout: 60_000 }).toBe(0)
     expect(await rowsOf(s3)).toBeGreaterThan(0)
-    void lift1
-    void addDays
   } finally {
     await club.cleanup()
   }
