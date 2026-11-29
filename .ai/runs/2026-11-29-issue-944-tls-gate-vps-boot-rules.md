@@ -28,9 +28,10 @@
 - `yarn generate`, `yarn typecheck`, `yarn typecheck:qa`, `yarn route-isolation:check` (303 routes, 0 problems), `format:check`, `secrets:check`, `contracts:check`, `spec-changelogs:check`, `qa-texts:check`, `i18n:check-hardcoded`: pass.
 - `yarn test:integration:vereino --filter TEST-H01`, first run: failed at the last block — the test itself asked for club A's previous slug after the club had moved to the eleventh one (`Expected: 200, Received: 404`); every assertion before it (secret, refusals, BR-H1 approvals, the 429) passed. Fixed the assertion.
 - Second run: `1 passed (1.3m)`.
-- `yarn verify` first full run: failed at `lint` — `'clubB' is assigned a value but never used` in TEST-H01 (removed); then `secrets:check` — `tls-ask.test.ts:21 [secret-assignment]` for the literal `VEREINO_TLS_ASK_SECRET: 's3cret-value'` (the test env now comes from a `secretEnv(value)` helper). Final full `yarn verify`: `all 24 step(s) passed`.
+- `yarn verify` first full run: failed at `lint` — `'clubB' is assigned a value but never used` in TEST-H01 (removed); then `secrets:check` — `tls-ask.test.ts:21 [secret-assignment]` for a literal secret value assigned to the TLS ask secret variable (the test env now comes from a `secretEnv(value)` helper). Final full `yarn verify`: `all 24 step(s) passed`.
 - TEST-H01 rerun after the lint fix: see the PR body.
 - `yarn guard`: no blocking findings; one warning (`AGENTS.md` changed: the Q-H05 exception line, owner-approved).
+- Follow-up run `vereino-pr` `0f778344-b387-4aac-91fa-474f1c2b0f29` (PR #948, `merge-train-failed`): CI gate run 46282568518 failed at `secrets:check` on this log itself — line 31 quoted the test literal that had failed earlier (the log was written after the last local `yarn verify`). Reworded the line to describe the value; `main` was already merged at `92955d0e`. Lesson `secrets-check-sample-values-are-assembled` gained the repeat as evidence.
 
 ## Files changed
 
