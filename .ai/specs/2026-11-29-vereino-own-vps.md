@@ -1,7 +1,7 @@
 # Vereino on its own VPS
 
 **Date**: 2026-11-29
-**Status**: Draft — written autonomously for #935 (E33-S01, epic #934) from the owner's decision D-047 (PR #936). The owner's choices are Open Questions Q-H01…Q-H08 with recommended defaults; nothing is bought, no DNS record changes and no production step runs before the owner answers them.
+**Status**: Ready for implementation — the owner answered Q-H01, Q-H02, Q-H03, Q-H05, Q-H07 and Q-H08 in chat with Claude Code on 2026-11-29, all as recommended; Q-H04 and Q-H06 keep the defaults Cezar applied that morning (the owner may override them). Purchases, DNS changes and production steps stay owner actions in the order the phases give.
 
 Issue: #935. Epic: #934. Decision: `.ai/specs/research/decisions/D-047-own-vps-at-cyber-folks-instead-of-railway.md`
 (on the branch `docs/d047-vps-cyberfolks` of PR #936 until it merges). It supersedes D-039 points 1, 2 and 5; D-039
@@ -572,20 +572,20 @@ Verdict: `Blocked — Q-H01…Q-H08 await the owner (Q-H05 extends an approved s
 | A-H12 | How the ask route knows the request comes from Caddy | new optional secret `VEREINO_TLS_ASK_SECRET` in a header set only by Caddy's internal site; unset → the route always answers 404 | Caddy always adds `X-Forwarded-For`, so a header's absence proves nothing; fail closed | reversible |
 | A-H09 | The KS Victoria seed | written as a runbook section of the steps used on 2026-11-28 (no seed script exists in the repository); a script only if it is repeated a third time (AGENTS.md *Automate repetition*) | smallest scope | reversible |
 | A-H10 | `railway*.toml` and `railway-*.sh` | kept (toml as reference, sh as aliases) until O-8, removed in phase 5 | §7 alias rule; Railway staging runs until then | reversible |
-| A-H11 | TLS gate as a new caller of the D-024 slug lookup | yes, internal-only, yes/no answer | the only way to know a club host without a DNS API | ⚠ NEEDS HUMAN CONFIRMATION (Q-H05) |
+| A-H11 | TLS gate as a new caller of the D-024 slug lookup | yes, internal-only, yes/no answer | the only way to know a club host without a DNS API | confirmed by the owner 2026-11-29 (Q-H05) |
 
 ## Open Questions
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-H01 | Plans: staging vroot_RUN! (4 GB); production at least 8 GB — vroot_JUMP! if cyber_Folks confirms ≥ 8 GB, else vadmin_JUMP! (16 GB)? Recommended: yes | Władek Kuć | phases 3, 6 | pending |
-| Q-H02 | How maintainers and the deploy job reach SSH: (a) only through Tailscale, SSH closed to the internet, CI joins with an ephemeral key (recommended: least to run, no address list to keep); (b) WireGuard run on the host; (c) SSH open to chosen addresses, deploy from the self-hosted runner on cezar-ws | Władek Kuć | phase 3 | pending |
-| Q-H03 | Production deploys with `overlap` (two app slots, no downtime, needs the ≥ 8 GB plan) — recommended — or `restart` (about a minute down plus cold start, inside the release window)? | Władek Kuć | phase 6 | pending |
-| Q-H04 | Archive the write-ahead log off site for point-in-time recovery (WAL-G, encrypted, to the P-4 bucket)? Recommended: not now; revisit before the fifth paying club or when an RPO under 24 h is promised to a club | Władek Kuć | no | pending |
-| Q-H05 | ⚠ Approve `GET /api/club_core/tls-ask` as a new caller of the D-024/D-026 public-slug lookup (internal only, yes/no answer, recorded in `AGENTS.md`)? Recommended: yes | Władek Kuć | phase 1 | pending |
-| Q-H06 | Add the uploaded files (attachments volume) to the nightly encrypted backup, 30 daily copies? Recommended: yes — today a lost host loses every file | Władek Kuć | phase 4 | pending |
-| Q-H07 | Production deploy trigger: a release tag `v*` plus the owner's approval in the GitHub environment (recommended), or a manual run on any `main` commit with approval? | Władek Kuć | phase 3 | pending |
-| Q-H08 | D-047 point 8 recorded (data centre in Poland, processing agreement, certifications) — confirm it gates the production purchase rather than the first real data only? Recommended: gate the purchase, so a refusal costs nothing | Władek Kuć | phase 6 | pending |
+| Q-H01 | Plans: staging vroot_RUN! (4 GB); production at least 8 GB — vroot_JUMP! if cyber_Folks confirms ≥ 8 GB, else vadmin_JUMP! (16 GB)? Recommended: yes | Władek Kuć | phases 3, 6 | answered 2026-11-29 (owner): **yes** — staging vroot_RUN! (4 GB); production ≥ 8 GB (vroot_JUMP! if confirmed, else vadmin_JUMP!), bought only after the phase 2 measurement and Q-H08 |
+| Q-H02 | How maintainers and the deploy job reach SSH: (a) only through Tailscale, SSH closed to the internet, CI joins with an ephemeral key (recommended: least to run, no address list to keep); (b) WireGuard run on the host; (c) SSH open to chosen addresses, deploy from the self-hosted runner on cezar-ws | Władek Kuć | phase 3 | answered 2026-11-29 (owner): **(a) Tailscale only** — SSH closed to the internet; CI joins with an ephemeral, tagged auth key |
+| Q-H03 | Production deploys with `overlap` (two app slots, no downtime, needs the ≥ 8 GB plan) — recommended — or `restart` (about a minute down plus cold start, inside the release window)? | Władek Kuć | phase 6 | answered 2026-11-29 (owner): **`overlap`** on production (needs the ≥ 8 GB plan); staging `restart` |
+| Q-H04 | Archive the write-ahead log off site for point-in-time recovery (WAL-G, encrypted, to the P-4 bucket)? Recommended: not now; revisit before the fifth paying club or when an RPO under 24 h is promised to a club | Władek Kuć | no | default applied 2026-11-29 11:10 (Cezar) (owner may override): **not now**; revisit before the fifth paying club or an RPO under 24 h |
+| Q-H05 | ⚠ Approve `GET /api/club_core/tls-ask` as a new caller of the D-024/D-026 public-slug lookup (internal only, yes/no answer, recorded in `AGENTS.md`)? Recommended: yes | Władek Kuć | phase 1 | answered 2026-11-29 (owner): **approved** — `GET /api/club_core/tls-ask` as an internal-only caller of the D-024/D-026 slug lookup; record it in `AGENTS.md` in phase 1 |
+| Q-H06 | Add the uploaded files (attachments volume) to the nightly encrypted backup, 30 daily copies? Recommended: yes — today a lost host loses every file | Władek Kuć | phase 4 | default applied 2026-11-29 11:10 (Cezar) (owner may override): **yes**, 30 daily copies |
+| Q-H07 | Production deploy trigger: a release tag `v*` plus the owner's approval in the GitHub environment (recommended), or a manual run on any `main` commit with approval? | Władek Kuć | phase 3 | answered 2026-11-29 (owner): **release tag `v*` plus the owner's approval** in the GitHub `production` environment |
+| Q-H08 | D-047 point 8 recorded (data centre in Poland, processing agreement, certifications) — confirm it gates the production purchase rather than the first real data only? Recommended: gate the purchase, so a refusal costs nothing | Władek Kuć | phase 6 | answered 2026-11-29 (owner): **gates the production purchase** — cyber_Folks confirms the Polish data centre, the processing agreement and certifications first |
 
 ## Changelog
 
