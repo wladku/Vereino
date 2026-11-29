@@ -1,8 +1,9 @@
 'use client'
-// The member client of `lifts` (parent lifts spec M-P1…M-P4; #922): the session view, my lifts, and the writes. Every
-// write answers `{ ok, code, message }` so a sheet can show the coded refusal (409 seats full, passenger taken, closed,
+// The member client of `lifts` (parent lifts spec M-P1…M-P4; #922; the staff reads of M-P5 and the counts, #923): the
+// session view, my lifts, and the writes. Every write answers `{ ok, code, message }` so a sheet can show the coded refusal (409 seats full, passenger taken, closed,
 // notice required, version conflict) next to its fields.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { grantsFeature } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
 
 export const LIFTS_QUERY_KEY = 'lifts-session'
@@ -187,4 +188,65 @@ export const PROFILE_HREF = '/club/profile'
 
 export function sessionHref(occurrenceId: string): string {
   return `/club/occurrences/${encodeURIComponent(occurrenceId)}`
+}
+
+// --- The staff reads (parent lifts spec M-P5, REQ-LF14, REQ-LF15; #923) ---
+
+export const TRANSPORT_QUERY_KEY = 'lifts-transport'
+export const TRANSPORT_COUNTS_QUERY_KEY = 'lifts-transport-counts'
+export const TRANSPORT_FEATURE_QUERY_KEY = 'lifts-transport-feature'
+export const TRANSPORT_FEATURE = 'lifts.transport.view'
+
+export type TransportDirection = {
+  cars: Array<{
+    offerId: string
+    driverName: string
+    driverKind: string
+    seats: number
+    freeSeats: number
+    pickupTime: string
+    passengers: Array<{ name: string; needsConfirmation: boolean }>
+  }>
+  withoutLift: string[]
+  openRequests: Array<{ requestId: string; requesterName: string; passengers: string[]; status: string }>
+}
+
+export type Transport = {
+  session: { id: string; startAt: string; closed: boolean; cancelled: boolean }
+  directions: Record<Direction, TransportDirection>
+}
+
+export type TransportCount = { occurrenceId: string; withoutLift: { to: number; from: number; children: number } }
+
+/**
+ * Whether the caller has `lifts.transport.view`: the platform feature check runs before any staff read, so a caller
+ * without it makes no call the route refuses (lesson `club-spot-widgets-hide-themselves-when-refused`).
+ */
+export async function canViewTransport(): Promise<boolean> {
+  const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ features: [TRANSPORT_FEATURE] }),
+  })
+  const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
+  return grantsFeature(granted, TRANSPORT_FEATURE)
+}
+
+export async function fetchTransport(occurrenceId: string): Promise<Load<Transport>> {
+  const call = await apiCall<Transport>(`/api/lifts/occurrences/${encodeURIComponent(occurrenceId)}/transport`, {
+    headers: { 'x-om-forbidden-redirect': '0' },
+  })
+  if (call.status === 401 || call.status === 403 || call.status === 404) return { status: 'hidden' }
+  if (!call.ok || !call.result) throw new Error(String(call.status))
+  return { status: 'ok', data: call.result }
+}
+
+/** One batch for every staff card of a list (the ids sorted, so every card shares the query). */
+export async function fetchTransportCounts(occurrenceIds: readonly string[]): Promise<TransportCount[]> {
+  const call = await apiCall<{ items: TransportCount[] }>(
+    `/api/lifts/transport/counts?occurrenceIds=${encodeURIComponent(occurrenceIds.join(','))}`,
+    { headers: { 'x-om-forbidden-redirect': '0' } },
+  )
+  if (!call.ok || !call.result) return []
+  return call.result.items
 }

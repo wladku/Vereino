@@ -14,6 +14,7 @@ import {
   declarationWindow,
   declaredAllowedForKind,
   effectiveDeclared,
+  countsAsPresent,
   expectationOf,
   isMinorOn,
   policyKey,
@@ -232,6 +233,32 @@ describe('expectationOf', () => {
     expect(expectationOf('confirm', row('no'))).toBe('declined')
     expect(expectationOf('confirm', row('unknown'))).toBe('unanswered')
     expect(expectationOf('confirm', undefined)).toBe('unanswered')
+  })
+})
+
+describe('countsAsPresent (#923)', () => {
+  const row = (
+    declared: 'yes' | 'no' | 'unknown',
+    actual: 'present' | 'absent' | 'late' | null = null,
+    status: 'final' | 'pending_guardian' = 'final',
+  ) => ({ personId: 'p', declared, declarationStatus: status, actual })
+
+  it("lets the coach's mark win over the declaration", () => {
+    expect(countsAsPresent('confirm', row('no', 'present'))).toBe(true)
+    expect(countsAsPresent('confirm', row('unknown', 'late'))).toBe(true)
+    expect(countsAsPresent('absence_only', row('unknown', 'absent'))).toBe(false)
+  })
+
+  it('under absence_only counts everyone without a final no', () => {
+    expect(countsAsPresent('absence_only', undefined)).toBe(true)
+    expect(countsAsPresent('absence_only', row('no'))).toBe(false)
+  })
+
+  it('under confirm counts a final yes only', () => {
+    expect(countsAsPresent('confirm', row('yes'))).toBe(true)
+    expect(countsAsPresent('confirm', row('yes', null, 'pending_guardian'))).toBe(false)
+    expect(countsAsPresent('confirm', row('no'))).toBe(false)
+    expect(countsAsPresent('confirm', undefined)).toBe(false)
   })
 })
 

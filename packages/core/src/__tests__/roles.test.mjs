@@ -91,6 +91,10 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'communication.view',
     'lifts.use',
   ])
+  // Parent lifts (#923): the coach and the coordinator see the Transport tab and the counts; a member does not.
+  assert.ok(features.vereino_coach.includes('lifts.transport.view'))
+  assert.ok(features.vereino_coordinator.includes('lifts.transport.view'))
+  assert.ok(!features.vereino_member.includes('lifts.transport.view'))
   // Social sign-in (#566): own identities follow `people.self`; the club administrator manages anyone's.
   assert.ok(features.vereino_coach.includes('foundation.identity.self'))
   assert.ok(features.vereino_club_admin.includes('foundation.identity.manage'))

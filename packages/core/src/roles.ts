@@ -115,6 +115,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',
+      // The Transport tab and the "Without a lift" counts of the own sections' sessions (parent lifts spec REQ-LF14,
+      // REQ-LF15; #923).
+      'lifts.transport.view',
       // The panel dashboard with the widgets of the coordinator's other features: "Sessions needing a coach" and
       // "Unsettled sessions" for the own sections (navigation spec REQ-N04, Q-N03 approved 2026-11-15; #260).
       'dashboards.view',
@@ -150,6 +153,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.library.publish',
       // Trial participants of the coach's sessions (sign-up form spec phase 4, #799).
       'enrolment.trials.mark',
+      // The Transport tab and the "Without a lift" counts of the coach's sessions (parent lifts spec REQ-LF14,
+      // REQ-LF15; #923).
+      'lifts.transport.view',
     ],
     implies: ['member'],
     requiresScope: null,
