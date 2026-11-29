@@ -87,7 +87,9 @@ async function chooseCrudOption(page: Page, field: string, option: RegExp): Prom
 async function lookupPerson(scope: Locator, search: RegExp, lastName: string, fullName: string): Promise<void> {
   await scope.getByPlaceholder(search).fill(lastName)
   await scope.getByRole('option', { name: new RegExp(fullName) }).click()
-  await expect(scope.getByRole('option', { name: new RegExp(fullName) })).toHaveAttribute('aria-selected', 'true')
+  // Open Mercato 0.10 collapses the list into one summary row once the host adopts the pick, so the chosen option
+  // leaves the DOM right after the click: its `aria-selected` lasts one render. The summary is the lasting proof.
+  await expect(scope.getByTestId('lookup-select-selected')).toContainText(fullName)
 }
 
 async function createPersonThroughForm(

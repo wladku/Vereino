@@ -161,7 +161,7 @@ test('the module CLI exit-code rule is empty without modules and scoped to each 
   assert.equal(config.rules, MODULE_CLI_EXIT_CODE_RESTRICTIONS)
 })
 
-// #642: `mercato` exits 0 after a command that set `process.exitCode`, so a module CLI fails by throwing.
+// #642: a module CLI fails by throwing, never by setting `process.exitCode` (dropped by `mercato` before 0.10).
 test('the module CLI exit-code rule rejects process.exitCode assignments and allows reads and throws', () => {
   const messages = new Linter({ configType: 'flat' }).verify(
     [
