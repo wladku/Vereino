@@ -10,13 +10,17 @@
 //     container built like production through the platform's own Vault KMS, a club row is encrypted with it, the job
 //     uploads the Raft snapshot with the dump, and a restore with `--vault-target` brings back the database and the
 //     key into a scratch Vault that never held it, so the restored row decrypts; without a snapshot in the bucket the
-//     restore fails with `no-snapshot` and touches no database and no Vault.
+//     restore fails with `no-snapshot` and touches no database and no Vault;
+//   - the uploaded files (#956, VPS spec DD-H15, J-H04): the job archives an attachments directory mounted read-only,
+//     a restore with `--files-target` brings the files back byte for byte into an empty directory, and a missing
+//     volume is `backup.files.failed` with exit 1.
 // Not part of `test:scripts` (it needs Docker); the unit tests in `backup.test.mjs` hold the coverage.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { HashicorpVaultKmsService } from '@open-mercato/shared/lib/encryption/kms'
 import { decryptWithAesGcmStrict, encryptWithAesGcm } from '@open-mercato/shared/lib/encryption/aes'
@@ -56,7 +60,9 @@ const SOURCE_VAULT = 'http://vault:8200'
 const SCRATCH_VAULT = 'http://scratch-vault:8200'
 const NO_VAULT_PREFIX = 'drill-novault'
 
-const state = { keysDir: '', network: null, containers: [] }
+const FILES_PREFIX = 'drill-files'
+
+const state = { keysDir: '', dirs: [], network: null, containers: [] }
 
 // A recording heartbeat monitor: every request path is kept, `GET /seen` returns them as JSON.
 const HEARTBEAT_SERVER = `
@@ -82,7 +88,8 @@ function docker(args, { input } = {}) {
 }
 
 // Runs the job image on the drill network with the given environment; keys are mounted read-only at /keys.
-function job(env, command = []) {
+// `options.flags` adds `docker run` flags (more volumes, a user).
+function job(env, command = [], { flags: extra = [] } = {}) {
   const flags = Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`])
   return docker([
     'run',
@@ -91,14 +98,23 @@ function job(env, command = []) {
     state.network.getName(),
     '-v',
     `${state.keysDir}:/keys:ro`,
+    ...extra,
     ...flags,
     IMAGE,
     ...command,
   ])
 }
 
-function restore(args, env = {}) {
-  return job({ ...BUCKET, ...env }, ['node', 'scripts/backup-restore.mjs', ...args])
+function restore(args, env = {}, options = {}) {
+  return job({ ...BUCKET, ...env }, ['node', 'scripts/backup-restore.mjs', ...args], options)
+}
+
+// A directory on the host the job container can read (the checkout may run with umask 077), removed after the run.
+function sharedDir(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `backup-drill-${name}-`))
+  fs.chmodSync(dir, 0o755)
+  state.dirs.push(dir)
+  return dir
 }
 
 function jsonLines(text) {
@@ -192,7 +208,7 @@ before(async () => {
 
   const seeded = await db.exec(['psql', '-v', 'ON_ERROR_STOP=1', '-U', 'vereino', '-d', 'vereino_test', '-c', SEED_SQL])
   assert.equal(seeded.exitCode, 0, seeded.output)
-  for (const database of ['restored', 'restored_keys', 'untouched']) {
+  for (const database of ['restored', 'restored_keys', 'restored_files', 'untouched']) {
     const created = await db.exec(['createdb', '-U', 'vereino', database])
     assert.equal(created.exitCode, 0, created.output)
   }
@@ -259,6 +275,7 @@ after(async () => {
   for (const container of state.containers.reverse()) await container.stop()
   await state.network?.stop()
   if (state.keysDir) fs.rmSync(state.keysDir, { recursive: true, force: true })
+  for (const dir of state.dirs) fs.rmSync(dir, { recursive: true, force: true })
 })
 
 // After `snapshot-force` the scratch node seals within seconds (the restored keyring is not the one it was unsealed
@@ -434,4 +451,55 @@ test('without bucket credentials the job exits non-zero, logs only the missing v
     reason: 'missing-variable',
     variables: ['BACKUP_S3_ENDPOINT', 'BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY'],
   })
+})
+
+test('#956 the uploaded files are archived and come back byte for byte; a missing volume fails the run', () => {
+  const attachments = sharedDir('attachments')
+  const nested = path.join(attachments, 'tenant', 'org')
+  fs.mkdirSync(nested, { recursive: true, mode: 0o755 })
+  fs.chmodSync(path.join(attachments, 'tenant'), 0o755)
+  fs.chmodSync(nested, 0o755)
+  const files = { 'tenant/org/photo.bin': randomBytes(256 * 1024), 'consent.pdf': Buffer.from('%PDF-1.7 drill\n') }
+  for (const [name, bytes] of Object.entries(files)) {
+    fs.writeFileSync(path.join(attachments, name), bytes, { mode: 0o644 })
+  }
+  const env = {
+    ...BUCKET,
+    BACKUP_S3_PREFIX: FILES_PREFIX,
+    DATABASE_URL: SOURCE_URL,
+    BACKUP_AGE_RECIPIENTS_FILE: '/keys/recipients.txt',
+    BACKUP_FILES_DIR: '/attachments',
+  }
+
+  const dump = job(env, [], { flags: ['-v', `${attachments}:/attachments:ro`] })
+  assert.equal(dump.code, 0, dump.stderr)
+  const archived = jsonLines(dump.stdout).find((line) => line.msg === 'backup.files.succeeded')
+  assert.ok(archived, dump.stdout)
+  assert.match(archived.key, /^drill-files\/files\/vereino-files-\d{4}-\d{2}-\d{2}\.tar\.age$/)
+  assert.equal(archived.files, 2)
+  assert.ok(archived.bytes > files['tenant/org/photo.bin'].length)
+
+  // The restore runs as the host user, as a host restore runs as the app's user, so the files belong to it.
+  const restoreRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-drill-restore-'))
+  state.dirs.push(restoreRoot)
+  const user = `${String(process.getuid())}:${String(process.getgid())}`
+  const restored = restore(
+    ['--identity', '/keys/identity.txt', '--target', urlOf('restored_files'), '--files-target', '/restore/files'],
+    { BACKUP_S3_PREFIX: FILES_PREFIX, HOME: '/tmp' },
+    { flags: ['--user', user, '-v', `${restoreRoot}:/restore`] },
+  )
+  assert.equal(restored.code, 0, restored.stderr)
+  const line = jsonLines(restored.stdout).find((entry) => entry.msg === 'backup.files.restored')
+  assert.deepEqual(line, { msg: 'backup.files.restored', object: archived.key, files: 2 })
+  for (const [name, bytes] of Object.entries(files)) {
+    assert.ok(fs.readFileSync(path.join(restoreRoot, 'files', name)).equals(bytes), `${name} differs`)
+  }
+
+  // The volume is not mounted: the night fails and says which step.
+  const missing = job(env)
+  assert.equal(missing.code, 1)
+  const failed = jsonLines(missing.stderr).find((entry) => entry.msg === 'backup.files.failed')
+  assert.equal(failed?.reason, 'files-missing', missing.stderr)
+  const signal = jsonLines(missing.stderr).find((entry) => entry.signal === 'vereino.ops.backup.failed')
+  assert.equal(signal.step, 'files-archive')
 })

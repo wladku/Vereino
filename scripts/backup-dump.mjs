@@ -1,7 +1,8 @@
 // Nightly off-site backup (engineering standards S15.7, ENG-10, issue #464): `pg_dump -Fc` of the database,
 // encrypted with age to the public key(s) in `docker/backup/age-recipients.txt`, uploaded to an S3-compatible EU
 // bucket as `daily/vereino-YYYY-MM-DD.dump.age` (plus `monthly/vereino-YYYY-MM.dump.age` for the first copy of a
-// month), keeping 30 daily and 12 monthly copies. Runs as the Railway cron service `railway.backup.toml`.
+// month), keeping 30 daily and 12 monthly copies. Runs as the Railway cron service `railway.backup.toml` and, on a host
+// of Vereino's own, as the Compose job `backup` started by the `vereino-backup` systemd timer (VPS spec DD-H15).
 // The plaintext dump never touches the disk: pg_dump streams into age, and only the ciphertext is written.
 // Every line on stdout/stderr is one JSON object; a failure is `"msg":"backup.dump.failed"`. The outcome also goes to
 // the E18-S04 alert path (#465, #519) through `packages/app/scripts/vereino-ops-signal.mjs`, which the job image copies
@@ -12,6 +13,11 @@
 // job takes a Raft snapshot of the key store (key store spec DD-K10, BR-K3, #740): the snapshot body streams from
 // Vault straight into age (no plaintext on disk), is uploaded as `vault/vereino-vault-YYYY-MM-DD.snap.age` and the
 // newest 30 are kept. A failed snapshot leaves the dump uploaded and fails the run (`backup.vault.failed`).
+// When BACKUP_FILES_DIR is set (a host of Vereino's own mounts the attachments volume read-only at `/attachments`;
+// VPS spec DD-H15, Q-H06, #956), the job then archives that directory: `tar` streams into age (no plaintext on disk),
+// the ciphertext is uploaded as `files/vereino-files-YYYY-MM-DD.tar.age` and the newest 30 are kept. It runs even after
+// a failed dump or snapshot, so one broken step does not cost the night's files. A missing or unreadable directory
+// fails the run (`backup.files.failed`); unset, the step is skipped (`backup.files.skipped`, Railway has no volume).
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -22,6 +28,8 @@ import {
   DAILY_DIR,
   DAILY_KEEP,
   DEFAULT_RECIPIENTS_FILE,
+  FILES_DIR,
+  FILES_KEEP,
   MONTHLY_DIR,
   MONTHLY_KEEP,
   VAULT_DIR,
@@ -53,6 +61,8 @@ export const VAULT_VARIABLES = ['BACKUP_VAULT_ADDR', 'BACKUP_VAULT_TOKEN']
 export const SNAPSHOT_PATH = '/v1/sys/storage/raft/snapshot'
 // Covers the whole download, body included: the abort also breaks off a stalled stream.
 export const VAULT_TIMEOUT_MS = 10 * 60 * 1000
+// The directory of the uploaded files; unset, the files archive is skipped.
+export const FILES_DIR_VARIABLE = 'BACKUP_FILES_DIR'
 
 // One JSON log line; constant message, values in fields (S15.1).
 export function logLine(write, level, msg, fields = {}) {
@@ -166,6 +176,36 @@ async function snapshotVault({
   return { key, bytes, pruned }
 }
 
+// The number of regular files below `dir` (for the log line), or null when `dir` is not a readable directory.
+export function countFiles(dir) {
+  try {
+    if (!fs.statSync(dir).isDirectory()) return null
+    return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length
+  } catch {
+    return null
+  }
+}
+
+// Archives `dir` (`tar` of its contents, relative paths) straight into age, uploads the ciphertext and prunes
+// `files/` to the newest FILES_KEEP copies.
+async function archiveFiles({ run, s3, bucket, folder, key, file, dir, recipientsFile }) {
+  const files = countFiles(dir)
+  if (files === null) throw new StepError('files-missing', { variable: FILES_DIR_VARIABLE })
+  const archive = await run([
+    { command: 'tar', args: ['-C', dir, '-cf', '-', '.'], env: { PATH: s3.PATH } },
+    {
+      command: 'age',
+      args: ['--encrypt', '--recipients-file', recipientsFile, '--output', file],
+      env: { PATH: s3.PATH },
+    },
+  ])
+  if (!archive.ok) throw new StepError('files-archive-failed', { failed: failures(archive) })
+  const bytes = fs.statSync(file).size
+  await upload(run, s3, file, bucket, key)
+  const pruned = await prune(run, s3, bucket, folder, { kind: 'files', keep: FILES_KEEP })
+  return { key, files, bytes, pruned }
+}
+
 export async function main({
   env = process.env,
   now = () => new Date(),
@@ -275,6 +315,33 @@ export async function main({
       const fields = stepFields(error)
       logLine(stderr, 'error', 'backup.vault.failed', { key: vaultKey, ...fields })
       outcome = { event: 'backup.failed', fields: { step: 'vault-snapshot', reason: fields.reason } }
+    }
+  }
+  const filesDir = env[FILES_DIR_VARIABLE]?.trim()
+  if (!filesDir) {
+    logLine(stdout, 'info', 'backup.files.skipped', { variable: FILES_DIR_VARIABLE })
+  } else {
+    const filesFolder = objectKey(env.BACKUP_S3_PREFIX, FILES_DIR)
+    const filesKey = `${filesFolder}/${names.files}`
+    try {
+      const archive = await archiveFiles({
+        run,
+        s3,
+        bucket,
+        folder: filesFolder,
+        key: filesKey,
+        file: path.join(workDir, names.files),
+        dir: filesDir,
+        recipientsFile,
+      })
+      logLine(stdout, 'info', 'backup.files.succeeded', archive)
+    } catch (error) {
+      const fields = stepFields(error)
+      logLine(stderr, 'error', 'backup.files.failed', { key: filesKey, ...fields })
+      // An earlier failure keeps its step: it is the first thing to look at.
+      if (outcome.event === 'backup.succeeded') {
+        outcome = { event: 'backup.failed', fields: { step: 'files-archive', reason: fields.reason } }
+      }
     }
   }
   // The ciphertext is only a staging copy; it never outlives the run.

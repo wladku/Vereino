@@ -1,0 +1,16 @@
+# Host check of a host of Vereino's own every 5 minutes (VPS spec DD-H16, REQ-H10, `docs/ops/monitoring.md` → Host
+# check): disk of the Docker data root above 70 % / 85 %, a 7-day memory average above 75 %, out-of-memory kills, swap
+# in use and a pending reboot, reported by `scripts/vps-host-check.mjs` in the serving release's backup image. Installed
+# into /etc/systemd/system next to vereino-backup.service (host-setup.sh, spec phase 3); started by
+# vereino-host-check.timer.
+[Unit]
+Description=Vereino host check (disk, memory, out-of-memory kills)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vereino-deploy host-check
+# The check alerts by itself (heartbeat `/fail`); a run that never starts sends no ping, so the heartbeat's
+# missed-ping alert catches it.
+TimeoutStartSec=4min

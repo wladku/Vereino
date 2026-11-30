@@ -240,7 +240,14 @@ test('dump: with both Vault variables the snapshot streams into age, is uploaded
   assert.ok(rclone.indexOf('copyto :s3:vereino-backups/prod/daily/vereino-2026-11-20.dump.age') < rclone.length - 3)
   assert.deepEqual(
     out.lines.map((line) => line.msg),
-    ['backup.dump.started', 'Backup started', 'backup.dump.succeeded', 'backup.vault.succeeded', 'Backup succeeded'],
+    [
+      'backup.dump.started',
+      'Backup started',
+      'backup.dump.succeeded',
+      'backup.vault.succeeded',
+      'backup.files.skipped',
+      'Backup succeeded',
+    ],
   )
   assert.deepEqual(out.lines[3], {
     level: 'info',
@@ -352,7 +359,8 @@ for (const [reason, fields, setup] of vaultFailures) {
       calls.some((call) => call.steps[0].args.at(-1) === ':s3:vereino-backups/daily/vereino-2026-11-20.dump.age'),
     )
     assert.ok(!calls.some((call) => call.steps[0].args[0] === 'deletefile'))
-    assert.equal(out.lines.at(-1).msg, 'backup.dump.succeeded')
+    assert.equal(out.lines.at(-2).msg, 'backup.dump.succeeded')
+    assert.equal(out.lines.at(-1).msg, 'backup.files.skipped')
     const { level, job, msg, key, reason: logged, ...rest } = err.lines[0]
     assert.deepEqual(
       { level, job, msg, key, reason: logged },
