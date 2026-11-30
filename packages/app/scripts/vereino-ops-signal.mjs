@@ -26,6 +26,7 @@ export const OPS_EVENTS = {
   'host.disk.critical': { level: 'error', msg: 'Disk above 85 percent', outcome: 'failure' },
   'host.memory.high': { level: 'warn', msg: 'Memory above 75 percent for a week', outcome: 'failure' },
   'host.oom': { level: 'error', msg: 'Out-of-memory kill', outcome: 'failure' },
+  'host.tls.limited': { level: 'warn', msg: 'TLS gate refused new hosts over its limit', outcome: 'failure' },
   'host.check.failed': { level: 'error', msg: 'Host check failed', outcome: 'failure' },
   'host.swap.used': { level: 'warn', msg: 'Swap in use', outcome: null },
   'host.reboot.required': { level: 'warn', msg: 'Reboot required', outcome: null },
@@ -46,6 +47,7 @@ export const ALERT_FILTERS = {
   hostDisk: `${OPS_SIGNAL_PREFIX}host.disk.`,
   hostMemory: `${OPS_SIGNAL_PREFIX}host.memory.high`,
   hostOom: `${OPS_SIGNAL_PREFIX}host.oom`,
+  hostTlsLimited: `${OPS_SIGNAL_PREFIX}host.tls.limited`,
   hostCheckFailed: `${OPS_SIGNAL_PREFIX}host.check.failed`,
 }
 
