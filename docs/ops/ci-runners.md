@@ -14,6 +14,10 @@ The switch is off until the owner turns it on, and it can be turned off at any t
 | any other event (`pull_request_target`, `workflow_run`, `schedule`, …) and every other workflow | `ubuntu-latest` | `ubuntu-latest` |
 | `CI_SELF_HOSTED` unset or anything but `true` | `ubuntu-latest` | `ubuntu-latest` |
 
+The deploy workflow (`.github/workflows/deploy.yml`, VPS spec phase 3, #955) runs on `ubuntu-latest` only: its jobs
+reach the hosts through Tailscale with an ephemeral auth key ([`vps.md`](vps.md)), so no runner needs to sit on the
+tailnet or on an address list, and the factory server never holds a host's deploy key.
+
 Each of the five jobs in `.github/workflows/ci.yml` uses the same `runs-on` expression, an allow-list of trusted events:
 
 ```yaml

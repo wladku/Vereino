@@ -190,7 +190,7 @@ jobs:
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
-          hostname: vereino-ci-${{ github.run_id }}
+          hostname: vereino-deploy-run-${{ github.run_id }}
       - name: vereino-deploy deploy
         env:
           VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
@@ -292,7 +292,7 @@ jobs:
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
-          hostname: vereino-ci-${{ github.run_id }}
+          hostname: vereino-deploy-run-${{ github.run_id }}
       - name: vereino-deploy deploy
         env:
           DIGEST: ${{ steps.staging.outputs.digest }}
@@ -323,7 +323,7 @@ jobs:
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
-          hostname: vereino-ci-${{ github.run_id }}
+          hostname: vereino-deploy-run-${{ github.run_id }}
       - name: vereino-deploy rollback
         env:
           VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
