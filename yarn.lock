@@ -116,7 +116,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/openai@npm:4.0.123":
+"@ai-sdk/openai@npm:4.0.123, @ai-sdk/openai@npm:^4.0.50":
   version: 4.0.123
   resolution: "@ai-sdk/openai@npm:4.0.123"
   dependencies:
@@ -128,7 +128,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/openai@npm:4.0.95, @ai-sdk/openai@npm:^4.0.50":
+"@ai-sdk/openai@npm:4.0.95":
   version: 4.0.95
   resolution: "@ai-sdk/openai@npm:4.0.95"
   dependencies:
