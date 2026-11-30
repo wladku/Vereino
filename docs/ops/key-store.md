@@ -81,6 +81,39 @@ wrong share leaves it sealed, the `vereino-app` token can create and read but no
 with the snapshot token, `vault operator rotate`, root token revoked) — the staging and production runs are the
 owner's (phase 1 exit gate).
 
+### On a host of Vereino's own (Compose instead of Railway)
+
+On a cyber_Folks host (VPS spec, DD-H14; [`vps.md`](vps.md)) Vault is the Compose service `vault` of
+`deploy/vps/compose.yml`: the image `vereino-vault` of the serving release, the volume `vereino_vault` at
+`/vault/data`, only on the internal network (never published), `VAULT_API_ADDR=http://vault:8200`. `vereino-deploy`
+starts it with the first deploy; until it is initialised its log says so and the app runs without it. The steps above
+change as follows (a maintainer on the host, over the tailnet):
+
+1. **Service** — nothing to add; the volume needs no setting (the nightly snapshot is the backup, DD-K10, and the
+   host takes no volume backups).
+2. **Deploy** — `sudo docker logs vereino-vault-1` shows `[vereino-vault] Vault is not initialised …`.
+3. **Initialise** — `sudo docker exec -it vereino-vault-1 vault operator init -key-shares=3 -key-threshold=2`.
+4. **Unseal once by hand and configure** — `sudo docker exec -it vereino-vault-1 sh` opens the shell; then
+   `vault operator unseal` twice and the commands of step 4 as above. Exit the shell afterwards (`docker exec` keeps no
+   history in the container).
+5. **Tokens** — the same commands in that shell. The app token goes into `/etc/vereino/app.env` as `VAULT_TOKEN`
+   (with `VEREINO_KEY_STORE=vault` and `VAULT_ADDR=http://vault:8200`) at the cutover; the snapshot token into
+   `/etc/vereino/backup.env` as `BACKUP_VAULT_TOKEN`.
+6. **Auto-unseal** — shares 1 and 2 into `/etc/vereino/vault.env` (`VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2`; root,
+   0600, read by the Vault container only), then `sudo sh host-setup.sh` (it checks the mode). A container reads its
+   `env_file` only when it is created, and `docker restart` does not create it again: redeploy the serving release,
+   which recreates every service whose configuration changed, Vault included —
+   `sudo vereino-deploy deploy "$(sudo cat /var/lib/vereino/state/current)"` (on staging about a minute down).
+7. **Revoke the root token** — as above.
+8. **Exit check** — `sudo docker restart vereino-vault-1`; the log shows `[vereino-vault] Vault is unsealed` and
+   `sudo docker exec vereino-vault-1 vault status` shows `Sealed false`, `Storage Type raft`. Record the date in
+   [`key-inventory.md`](../compliance/key-inventory.md).
+
+Wherever this page says `railway ssh --service vault`, use `sudo docker exec -it vereino-vault-1 sh` on the host; for
+the app service (the `encryption-keys` commands), `sudo docker exec -it vereino-app-blue-1 sh` (or `-green-`, the slot
+`sudo vereino-deploy status` names). "Sealed Railway variable" means the secrets file of DD-H14 named above, and a
+change to one takes effect with the redeploy of step 6.
+
 ## Root token for a task
 
 Barrier rotation, a policy change or a rekey needs a root token, which does not exist between tasks:

@@ -108,6 +108,45 @@ Record the result in a run log. Last recorded 2026-11-24 in `.ai/runs/2026-11-24
 
 Secret scanning only knows provider token formats (Stripe, GitHub, AWS …). Its generic patterns (passwords, private keys, connection strings) are not available for a user-owned repository, so the `yarn verify` step `secrets:check` (`scripts/check-secrets.mjs`) covers them, plus e-mail addresses outside reserved example/test domains. Known false positives go into `scripts/secrets-allowlist.json` with a reason.
 
+## 10. Deploy to the hosts of Vereino's own (VPS spec phase 3)
+
+`.github/workflows/deploy.yml` (#955, runbook [`vps.md`](vps.md)). Owner action O-4; nothing deploys until the last
+step. Secrets are **environment** secrets, so a job reaches a host's credentials only through that environment and
+its protection rules.
+
+*Settings → Environments → New environment*
+
+- [ ] **`staging`** — no reviewer; *Deployment branches and tags*: **Selected**, branch `main`.
+  - Variable `VPS_URL` = `https://vps.staging.vereino.org` (later `https://app.staging.vereino.org`).
+  - Secrets: `VPS_SSH_HOST` (the host's tailnet name, `vereino-staging`), `VPS_SSH_KNOWN_HOSTS` (the line of
+    `ssh-keyscan -t ed25519 vereino-staging`), `VPS_SSH_KEY` (the private CI deploy key of staging),
+    `TAILSCALE_AUTHKEY` (the ephemeral, tagged CI auth key; renew every 90 days).
+- [ ] **`production`** (phase 6, before the first production deploy) — *Required reviewers*: the owner; *Prevent
+  self-review* off (the owner approves their own release); *Deployment branches and tags*: **Selected**, tag `v*` (the
+  production deploy) and branch `main` (the production rollback). The same four secrets with the production host's
+  values (its own deploy key and host key); variable `VPS_URL` = `https://app.vereino.org`.
+
+*Settings → Secrets and variables → Actions → Variables*
+
+- [ ] **`VPS_DEPLOY_ENABLED`** = `true` — only once the staging environment and host are ready (`vps.md` → *Host
+  setup*). Unset or anything else: `deploy.yml` builds and deploys nothing, and `release.yml` dispatches no production
+  deploy. Delete it to stop all deploys at once.
+
+GHCR (`ghcr.io/wladku/vereino-app`, `vereino-vault`, `vereino-backup`; DD-H09)
+
+- [ ] After the first `image` run: each package → *Package settings* → visibility **Private**, *Manage Actions
+  access* → `wladku/Vereino` with role **Write** (the workflow pushes with its `GITHUB_TOKEN`).
+- [ ] **The hosts' read-only token:** a classic personal access token of a maintainer with only **`read:packages`**
+  (GHCR accepts no fine-grained token), no expiry shorter than the release cadence, named `vereino-<environment>-vps`.
+  It goes into `/etc/vereino/ghcr.token` on the host (`vps.md` → *Host setup* step 4) and nowhere else; the same login
+  goes into `ghcr_user=` of `host.conf`. It pulls images and reads the build attestations.
+
+Workflow permissions stay read-only by default (section 5): `image` asks for `packages`, `id-token` and `attestations`
+write, `deploy-staging` for `statuses` write (the `vereino/deploy-staging` status the production deploy reads), and
+`release.yml` for `actions` write (it dispatches the production deploy). Check after setup: a merge to `main` shows a
+`Deploy` run with green `image` and `deploy-staging`, and the merge commit carries the status
+`vereino/deploy-staging` with its digest.
+
 ## Phase E2 settings (later)
 
 The Renovate app is configured in phase E2 and will be added to this page then. The release workflow is section 7.

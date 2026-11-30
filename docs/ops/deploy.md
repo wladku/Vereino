@@ -285,6 +285,10 @@ step after the deploy.
 
 ## Deploy
 
+The hosts of Vereino's own (cyber_Folks VPS, D-047) deploy through `.github/workflows/deploy.yml` and
+`vereino-deploy` in the same order and with the same guarantees: [`vps.md`](vps.md). This section describes Railway,
+which serves staging until spec phase 5.
+
 Every deploy of the **app** service runs, in this order (ADR-013, S14.5):
 
 1. **Build** the `Dockerfile` (`runner` stage; production build of the app).

@@ -135,6 +135,7 @@ jobs:
           WITH_DEPS: ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }}
         run: |
           if [ -n "$WITH_DEPS" ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*; fi
+          # shellcheck disable=SC2086 # empty on a self-hosted runner: no argument at all
           npx playwright install $WITH_DEPS chromium
       # Vereino runner: Testcontainers PostgreSQL 17 (pgvector), yarn initialize, production build, Playwright.
       - run: yarn test:integration:vereino --shard ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -221,7 +222,7 @@ jobs:
           PORT="$(node --input-type=module -e "const m = await import('./packages/app/scripts/vereino-ephemeral.mjs'); console.log(await m.findFreePort())")"
           echo "APP_BASE_URL=http://127.0.0.1:$PORT" >> "$GITHUB_ENV"
           nohup yarn test:integration:vereino:start --port "$PORT" > ephemeral-app.log 2>&1 &
-          for attempt in $(seq 1 120); do
+          for _ in $(seq 1 120); do
             if curl --silent --fail --output /dev/null "http://127.0.0.1:$PORT/login"; then exit 0; fi
             sleep 10
           done
@@ -275,6 +276,32 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: scripts/vps-smoke.sh
+
+  # Shell scripts and workflows of the deploy path (VPS spec phase 3, #955): shellcheck on the host's scripts
+  # (`deploy/vps/host-setup.sh`, `vereino-deploy`) and the CI scripts that drive them, actionlint (with shellcheck of
+  # every `run:` block) on every workflow. Cheap, so it runs for docs-only PRs too.
+  ops-lint:
+    name: ops-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # actionlint release binary, pinned and verified by checksum (S14.2).
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck deploy/vps/host-setup.sh deploy/vps/bin/vereino-deploy scripts/vps-deploy-ssh.sh scripts/vps-smoke.sh
+      - name: actionlint
+        run: |
+          ARCHIVE="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$ARCHIVE" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $ARCHIVE" | sha256sum --check
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
 
   # The Enterprise overlay shape (enterprise package spec DD-E11, ENT-TEST-03..05; #713): the public fixture package
   # `@vereino/enterprise` (`packages/app/.ai/qa/fixtures/enterprise-overlay/`) is overlaid the way the cloud build
@@ -354,7 +381,7 @@ jobs:
           PORT="$(node --input-type=module -e "const m = await import('./packages/app/scripts/vereino-ephemeral.mjs'); console.log(await m.findFreePort())")"
           echo "APP_BASE_URL=http://127.0.0.1:$PORT" >> "$GITHUB_ENV"
           nohup yarn test:integration:vereino:start --port "$PORT" > ephemeral-app.log 2>&1 &
-          for attempt in $(seq 1 120); do
+          for _ in $(seq 1 120); do
             if curl --silent --fail --output /dev/null "http://127.0.0.1:$PORT/login"; then exit 0; fi
             sleep 10
           done
