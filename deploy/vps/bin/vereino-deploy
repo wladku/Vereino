@@ -439,6 +439,24 @@ cmd_backup() {
   emit '{"status":"backed_up"}'
 }
 
+# The TLS gate's refusals (DD-H05, #972): the check's container has no Docker socket, so the lines of the app slots'
+# logs of the last 70 minutes that carry `vereino.ops.tls.limited` go to `<dir>/tls-limited.log` (the check counts only
+# those after its last run), or `#unreadable` when the logs cannot be read. Written to a temporary file and renamed.
+collect_tls_limited() {
+  logs="$1/app-logs.tmp"
+  out="$1/tls-limited.log.tmp"
+  if compose logs --no-color --no-log-prefix --timestamps --since 70m app-blue app-green >"$logs" 2>/dev/null; then
+    grep -F 'vereino.ops.tls.limited' "$logs" >"$out" || true
+  else
+    log "the app slots' logs could not be read for the TLS gate count"
+    printf '#unreadable\n' >"$out"
+  fi
+  rm -f "$logs"
+  chown 1000:1000 "$out"
+  chmod 0600 "$out"
+  mv -f "$out" "$1/tls-limited.log"
+}
+
 # The host check (VPS spec DD-H16, `docs/ops/monitoring.md`): `scripts/vps-host-check.mjs` in the serving release's
 # backup image. The heartbeat URL is read from `/etc/vereino/host-check.env` (one `VEREINO_OPS_HOST_HEARTBEAT_URL=` line;
 # the file is optional) and handed over through the environment, never on a command line.
@@ -457,6 +475,7 @@ cmd_host_check() {
   if [ -e "$PREFIX/run/reboot-required" ]; then reboot=1; fi
   # The state directory belongs to the image's `node` user (uid 1000), which runs the check.
   install -d -o 1000 -g 1000 -m 0700 "$STATE_DIR/host-check"
+  collect_tls_limited "$STATE_DIR/host-check"
   compose run --rm --no-deps -T -e VEREINO_OPS_HOST_HEARTBEAT_URL -e HOST_CHECK_REBOOT_REQUIRED="$reboot" host-check >&2 ||
     fail host-check "the host check could not run (it has alerted by itself when it started)"
   emit '{"status":"host_checked"}'

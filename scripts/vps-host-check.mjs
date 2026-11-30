@@ -5,12 +5,17 @@
 //   - the disk of the Docker data root (where every volume lives, DD-H06), mounted read-only at HOST_CHECK_DISK_PATH;
 //   - `/proc/meminfo` and `/proc/vmstat` (host-wide even inside a container: neither is namespaced);
 //   - HOST_CHECK_REBOOT_REQUIRED=1, set by `vereino-deploy` when the host has `/run/reboot-required`;
-//   - its state file `<HOST_CHECK_STATE_DIR>/state.json`: hourly memory averages of the last 7 days and the last
-//     out-of-memory kill counter.
+//   - its state file `<HOST_CHECK_STATE_DIR>/state.json`: hourly memory averages of the last 7 days, the last
+//     out-of-memory kill counter and the time of the last run whose app logs were counted;
+//   - `<HOST_CHECK_STATE_DIR>/tls-limited.log`, written by `vereino-deploy` just before the run: the lines of the app
+//     slots' logs of the last 70 minutes (`docker compose logs --timestamps`) that carry the TLS gate's token
+//     `vereino.ops.tls.limited` (DD-H05, #972), or the single line `#unreadable` when the logs could not be read. A
+//     missing file (a host script one release older) counts nothing.
 // It writes one `vereino.ops.host.*` JSON line per signal (or one `vereino.ops.host.ok`) and pings
 // VEREINO_OPS_HOST_HEARTBEAT_URL once per run: `<url>/fail` when an alert holds, `<url>` otherwise. Alerts (ping
 // `/fail`): disk above 70 % (`host.disk.high`) or 85 % (`host.disk.critical`), a 7-day memory average above 75 %
-// (`host.memory.high`, only once 7 days of readings exist), a new out-of-memory kill (`host.oom`), and a check that
+// (`host.memory.high`, only once 7 days of readings exist), a new out-of-memory kill (`host.oom`), TLS_LIMITED_ALERT_COUNT
+// or more refusals of the TLS gate since the last run (`host.tls.limited`), and a check that
 // cannot read its inputs or keep its state (`host.check.failed`). Digest only (a log line, never `/fail`): swap in use
 // (`host.swap.used`) and a pending reboot (`host.reboot.required`).
 // Exit 0 when the check ran (alerts travel by the ping), 1 when it could not (`host.check.failed`).
@@ -25,6 +30,13 @@ export const DISK_CRITICAL_PERCENT = 85
 export const MEMORY_WEEK_PERCENT = 75
 export const SWAP_DIGEST_MB = 64
 export const WINDOW_HOURS = 7 * 24
+/** Refusals of the TLS gate since the last run that alert; fewer travel as the `tlsLimited` field only (digest). */
+export const TLS_LIMITED_ALERT_COUNT = 3
+/** The app log token of a refused new host (`club_core/lib/tls-ask.ts` TLS_LIMITED_SIGNAL). */
+export const TLS_LIMITED_TOKEN = 'vereino.ops.tls.limited'
+/** The first line of `tls-limited.log` when `vereino-deploy` could not read the app logs. */
+export const TLS_LOG_UNREADABLE = '#unreadable'
+export const TLS_LOG_FILE = 'tls-limited.log'
 const HOUR_MS = 60 * 60 * 1000
 export const DEFAULTS = { procDir: '/proc', diskPath: '/host/docker', stateDir: '/state' }
 
@@ -72,10 +84,15 @@ export function emptyState() {
   return { version: 1, hours: [], oomKills: null }
 }
 
-/** A state object read from disk, or null when its shape is not the one this file writes. */
+/**
+ * A state object read from disk, or null when its shape is not the one this file writes. `tlsCountedUntil` is optional
+ * (a state of a release before #972 has none, and that release drops it again when it writes).
+ */
 export function validState(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.hours)) return null
   if (value.oomKills !== null && !Number.isInteger(value.oomKills)) return null
+  const counted = value.tlsCountedUntil
+  if (counted !== undefined && (typeof counted !== 'string' || Number.isNaN(Date.parse(counted)))) return null
   const hours = value.hours.every(
     (hour) => Array.isArray(hour) && typeof hour[0] === 'string' && Number.isFinite(hour[1]) && Number.isInteger(hour[2]),
   )
@@ -114,13 +131,32 @@ export function addReading(state, { now, memory, oomKills }) {
   }
 }
 
+/**
+ * Counts the TLS gate's refusals in `tls-limited.log` after `since` (ISO time of the last counted run; null counts the
+ * whole file, which `vereino-deploy` bounds to 70 minutes) and up to `until`. Each line starts with the RFC 3339 time
+ * Docker adds (`--timestamps`); a line without the token or without a readable time is skipped.
+ */
+export function countTlsLimited(text, { since, until }) {
+  const lines = text.split('\n')
+  const after = since === null ? -Infinity : Date.parse(since)
+  const end = until.getTime()
+  let count = 0
+  for (const line of lines) {
+    if (!line.includes(TLS_LIMITED_TOKEN)) continue
+    const at = Date.parse(line.slice(0, line.indexOf(' ')))
+    if (at > after && at <= end) count += 1
+  }
+  return count
+}
+
 /** The signals of one set of readings, alerts first; an empty list means healthy. */
-export function evaluate({ disk, memoryWeek, newOomKills, swapMb, rebootRequired }) {
+export function evaluate({ disk, memoryWeek, newOomKills, tlsLimited = 0, swapMb, rebootRequired }) {
   const signals = []
   if (disk > DISK_CRITICAL_PERCENT) signals.push('host.disk.critical')
   else if (disk > DISK_HIGH_PERCENT) signals.push('host.disk.high')
   if (memoryWeek !== null && memoryWeek > MEMORY_WEEK_PERCENT) signals.push('host.memory.high')
   if (newOomKills > 0) signals.push('host.oom')
+  if (tlsLimited >= TLS_LIMITED_ALERT_COUNT) signals.push('host.tls.limited')
   if (swapMb >= SWAP_DIGEST_MB) signals.push('host.swap.used')
   if (rebootRequired) signals.push('host.reboot.required')
   return signals
@@ -177,7 +213,14 @@ function readInputs(config, { readFile, statfs }) {
   } catch {
     return { reason: 'disk-unreadable' }
   }
-  return { meminfo, oomKills: vmstat, disk }
+  let tlsLog = null
+  try {
+    tlsLog = readFile(path.join(config.stateDir, TLS_LOG_FILE), 'utf8')
+  } catch (error) {
+    if (error.code !== 'ENOENT') return { reason: 'app-logs-unreadable' }
+  }
+  if (tlsLog !== null && tlsLog.split('\n')[0].trim() === TLS_LOG_UNREADABLE) return { reason: 'app-logs-unreadable' }
+  return { meminfo, oomKills: vmstat, disk, tlsLog }
 }
 
 export async function main({
@@ -214,18 +257,28 @@ export async function main({
   const previous = readState(stateFile, { readFile })
   const memory = memoryPercent(inputs.meminfo)
   const next = addReading(previous.state, { now: at, memory, oomKills: inputs.oomKills })
+  // Without the log file (a host script one release older) nothing is counted and the last counted time stays.
+  let tlsLimited
+  if (inputs.tlsLog === null) {
+    if (previous.state.tlsCountedUntil !== undefined) next.state.tlsCountedUntil = previous.state.tlsCountedUntil
+  } else {
+    tlsLimited = countTlsLimited(inputs.tlsLog, { since: previous.state.tlsCountedUntil ?? null, until: at })
+    next.state.tlsCountedUntil = at.toISOString()
+  }
   const fields = {
     diskPercent: inputs.disk,
     memoryPercent: memory,
     memoryWeekPercent: next.memoryWeekPercent ?? undefined,
     swapUsedMb: swapUsedMb(inputs.meminfo),
     oomKills: next.newOomKills,
+    tlsLimited,
     stateReset: previous.reset || undefined,
   }
   const signals = evaluate({
     disk: inputs.disk,
     memoryWeek: next.memoryWeekPercent,
     newOomKills: next.newOomKills,
+    tlsLimited,
     swapMb: fields.swapUsedMb,
     rebootRequired: config.rebootRequired,
   })
