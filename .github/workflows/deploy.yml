@@ -1,0 +1,332 @@
+# Release images and deploys to the hosts of Vereino's own (VPS spec `.ai/specs/2026-11-29-vereino-own-vps.md`,
+# phase 3: DD-H09, DD-H10, DD-H11; REQ-H04, REQ-H05, REQ-H07; runbook `docs/ops/vps.md`, settings
+# `docs/ops/github-settings.md` section 10).
+#
+#   image              after `CI` succeeds on a push to `main`: builds the `runner` stage, the Vault and the backup image
+#                      once, pushes them to GHCR as `sha-<commit>`, attests each with a build provenance signed by this
+#                      workflow, and names the Vault and backup digests in labels of the app image (one app digest = one
+#                      release). `org.opencontainers.image.created` is the commit's time, so `vereino-deploy` refuses a
+#                      release older than the one serving even when an older commit is built again later.
+#   deploy-staging     the digest `image` built, to the staging host (environment `staging`), then the commit status
+#                      `vereino/deploy-staging` (success: its description is the digest; failure).
+#   deploy-production  a release tag `v<major>.<minor>.<patch>` (pushed by a maintainer, or dispatched by `release.yml` with
+#                      `--ref <tag>`, because a tag pushed with the workflow token starts no workflow), after the owner
+#                      approves the environment `production`: waits until the tag's commit is on `main` and has a
+#                      successful `vereino/deploy-staging` status, checks that its digest is GHCR's `sha-<commit>`, and
+#                      deploys exactly that digest. No other ref deploys production.
+#   rollback           manual (`action=rollback`, `target=staging|production`): `vereino-deploy rollback` on that host,
+#                      which serves `previous` again without migrating (DD-H13); production needs the owner's approval.
+#
+# CI reaches a host only through Tailscale (Q-H02 (a): SSH is closed to the internet), with an ephemeral tagged auth key,
+# and only as the user `deploy`, whose SSH forced command accepts `deploy <digest>`, `rollback` and `status`
+# (`scripts/vps-deploy-ssh.sh`, `deploy/vps/host-setup.sh`). Secrets live in the environments (`VPS_SSH_HOST`,
+# `VPS_SSH_KNOWN_HOSTS`, `VPS_SSH_KEY`, `TAILSCALE_AUTHKEY`); no host secret is in this repository or a log. Nothing runs
+# until the owner sets the repository variable `VPS_DEPLOY_ENABLED` to `true` (owner action O-4).
+# Third-party actions are pinned by commit SHA with the release tag in a comment (S14.2); Renovate updates them.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'deploy-production (run it on a release tag: --ref vX.Y.Z) or rollback'
+        type: choice
+        options: [deploy-production, rollback]
+        required: true
+      target:
+        description: 'Host to roll back (rollback only)'
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io/wladku
+
+jobs:
+  image:
+    name: image
+    if: >-
+      vars.VPS_DEPLOY_ENABLED == 'true' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      commit: ${{ github.event.workflow_run.head_sha }}
+      digest: ${{ steps.app.outputs.digest }}
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Release metadata
+        id: meta
+        run: |
+          echo "created=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # `provenance: false` and `sbom: false`: a plain image manifest, whose labels `vereino-deploy` reads with
+      # `docker buildx imagetools inspect`; the provenance is the GitHub attestation of the next step instead.
+      - name: Build and push vereino-vault
+        id: vault
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/vault/Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.REGISTRY }}/vereino-vault:sha-${{ env.COMMIT }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.revision=${{ env.COMMIT }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/vereino-vault
+          subject-digest: ${{ steps.vault.outputs.digest }}
+          push-to-registry: true
+      - name: Build and push vereino-backup
+        id: backup
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/backup/Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.REGISTRY }}/vereino-backup:sha-${{ env.COMMIT }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.revision=${{ env.COMMIT }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/vereino-backup
+          subject-digest: ${{ steps.backup.outputs.digest }}
+          push-to-registry: true
+      # The public shape of the image (no Enterprise overlay): its build arguments would end up in the build record.
+      - name: Build and push vereino-app (runner stage)
+        id: app
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          target: runner
+          push: true
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=vereino-app
+          cache-to: type=gha,mode=max,scope=vereino-app
+          tags: ${{ env.REGISTRY }}/vereino-app:sha-${{ env.COMMIT }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.revision=${{ env.COMMIT }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.vereino.vault-image=${{ steps.vault.outputs.digest }}
+            org.vereino.backup-image=${{ steps.backup.outputs.digest }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/vereino-app
+          subject-digest: ${{ steps.app.outputs.digest }}
+          push-to-registry: true
+      - name: Summary
+        env:
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          VAULT_DIGEST: ${{ steps.vault.outputs.digest }}
+          BACKUP_DIGEST: ${{ steps.backup.outputs.digest }}
+        run: |
+          {
+            echo "Release of \`$COMMIT\`:"
+            echo "- app \`$REGISTRY/vereino-app@$APP_DIGEST\`"
+            echo "- vault \`$REGISTRY/vereino-vault@$VAULT_DIGEST\`"
+            echo "- backup \`$REGISTRY/vereino-backup@$BACKUP_DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    name: deploy-staging
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ vars.VPS_URL }}
+    # One staging deploy at a time; a newer commit replaces a waiting one (and `vereino-deploy` refuses an older one).
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      statuses: write
+    env:
+      COMMIT: ${{ needs.image.outputs.commit }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.image.outputs.commit }}
+          persist-credentials: false
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: vereino-ci-${{ github.run_id }}
+      - name: vereino-deploy deploy
+        env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: scripts/vps-deploy-ssh.sh deploy "$DIGEST"
+      - name: Record the staging deployment on the commit
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = success ]; then state=success; description="$DIGEST"; else state=failure; description="staging deploy failed"; fi
+          gh api --silent -X POST "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" \
+            -f state="$state" -f context=vereino/deploy-staging -f description="$description" -f target_url="$RUN_URL"
+
+  deploy-production:
+    name: deploy-production
+    if: >-
+      vars.VPS_DEPLOY_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: production
+      url: ${{ vars.VPS_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+      statuses: read
+    steps:
+      - name: Only a release tag deploys production
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if ! printf '%s' "$REF" | grep -Eq '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::$REF is not a release tag vX.Y.Z"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag's commit is on main
+        id: commit
+        run: |
+          commit="$(git rev-parse 'HEAD^{commit}')"
+          git merge-base --is-ancestor "$commit" origin/main || { echo "::error::$commit is not on main"; exit 1; }
+          echo "sha=$commit" >> "$GITHUB_OUTPUT"
+      # The release commit's own CI, image and staging deploy usually finish after the tag exists: wait up to 75 min.
+      - name: Wait for a successful staging deployment of that commit
+        id: staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+        run: |
+          for attempt in $(seq 1 75); do
+            status="$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "vereino/deploy-staging")][0] // {} | "\(.state // "none") \(.description // "")"')"
+            state="${status%% *}"
+            digest="${status#* }"
+            case "$state" in
+              success)
+                printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::malformed staging digest"; exit 1; }
+                echo "Staging ran $digest for $COMMIT"
+                echo "digest=$digest" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+              failure | error)
+                echo "::error::the staging deploy of $COMMIT failed; rerun deploy-staging, then this job"
+                exit 1
+                ;;
+            esac
+            echo "attempt $attempt: no successful staging deployment of $COMMIT yet ($state)"
+            sleep 60
+          done
+          echo "::error::no successful staging deployment of $COMMIT within 75 minutes"
+          exit 1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: The staging digest is the release image of that commit
+        env:
+          COMMIT: ${{ steps.commit.outputs.sha }}
+          DIGEST: ${{ steps.staging.outputs.digest }}
+        run: |
+          built="$(docker buildx imagetools inspect "$REGISTRY/vereino-app:sha-$COMMIT" | awk '/^Digest:/ { print $2; exit }')"
+          if [ "$built" != "$DIGEST" ]; then
+            echo "::error::GHCR's sha-$COMMIT is ${built:-missing}, staging ran $DIGEST"
+            exit 1
+          fi
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: vereino-ci-${{ github.run_id }}
+      - name: vereino-deploy deploy
+        env:
+          DIGEST: ${{ steps.staging.outputs.digest }}
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: scripts/vps-deploy-ssh.sh deploy "$DIGEST"
+
+  rollback:
+    name: rollback
+    if: vars.VPS_DEPLOY_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ vars.VPS_URL }}
+    # The same group as that host's deploy job: a rollback never runs during a deploy.
+    concurrency:
+      group: deploy-${{ inputs.target }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: vereino-ci-${{ github.run_id }}
+      - name: vereino-deploy rollback
+        env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: scripts/vps-deploy-ssh.sh rollback
