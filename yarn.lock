@@ -56,14 +56,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.62
-  resolution: "@ai-sdk/cohere@npm:4.0.62"
+  version: 4.0.86
+  resolution: "@ai-sdk/cohere@npm:4.0.86"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.28"
-    "@ai-sdk/provider-utils": "npm:5.0.61"
+    "@ai-sdk/provider": "npm:4.0.39"
+    "@ai-sdk/provider-utils": "npm:5.0.83"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/601aae3c16f99cea7350008307a888532627873f08ead048de444cc8449845c6a99d27fbe2014322fc5953d752455a6d87135f4c08c5c9268c051ddbe3c1464e
+  checksum: 10c0/5cbd2ff50cedbd11103266720192b74b89810a4910f1e1336e2ca4562a7b616d724485fd3e773de4f643d8abec7f73bc6bb0d4ce972c396d10549597634ce0d1
   languageName: node
   linkType: hard
 
@@ -93,14 +93,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/google@npm:^4.0.2, @ai-sdk/google@npm:^4.0.56":
-  version: 4.0.97
-  resolution: "@ai-sdk/google@npm:4.0.97"
+  version: 4.0.126
+  resolution: "@ai-sdk/google@npm:4.0.126"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.28"
-    "@ai-sdk/provider-utils": "npm:5.0.61"
+    "@ai-sdk/provider": "npm:4.0.39"
+    "@ai-sdk/provider-utils": "npm:5.0.83"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/3bc2d31271477fb0b27029aacca84015135d84dc40c07331e3fbf2679f75f63f97fc4e1f434b9276bc674f62e65441587956360d4539ec3d5de0ef62487a2456
+  checksum: 10c0/bca1e2670952449d01746b1c36f67ca663ab0de05ffb9c2394246256616bd4172698678c61d357db20f84603ff52d1f735f1f02763f8649df7b3f100c5932209
   languageName: node
   linkType: hard
 
