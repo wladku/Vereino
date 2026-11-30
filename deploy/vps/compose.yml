@@ -240,10 +240,38 @@ services:
       - ${VEREINO_ETC_DIR:-/etc/vereino}/backup.env
     environment:
       BACKUP_VAULT_ADDR: http://vault:8200
+      # The uploaded files archive (DD-H15, Q-H06): `files/vereino-files-YYYY-MM-DD.tar.age`, 30 copies.
+      BACKUP_FILES_DIR: /attachments
     volumes:
       - attachments:/attachments:ro
     networks:
       - internal
+      - egress
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  # One-shot: the host check every 5 minutes (DD-H16), started by `vereino-host-check.timer` through
+  # `vereino-deploy host-check`. The backup image has Node; the host has none. It reads `/proc` (host-wide inside a
+  # container) and the disk of the Docker data root, mounted read-only; its 7-day state lives on the host. No secrets
+  # file: `vereino-deploy` passes VEREINO_OPS_HOST_HEARTBEAT_URL (from `/etc/vereino/host-check.env`, when present) and
+  # HOST_CHECK_REBOOT_REQUIRED with `run -e`, so a host without the file still loads this project.
+  host-check:
+    image: ${VEREINO_REGISTRY:-ghcr.io/wladku}/vereino-backup@${VEREINO_BACKUP_DIGEST:?set by vereino-deploy}
+    profiles:
+      - jobs
+    restart: "no"
+    mem_limit: 128m
+    command: ["node", "scripts/vps-host-check.mjs"]
+    environment:
+      HOST_CHECK_DISK_PATH: /host/docker
+      HOST_CHECK_STATE_DIR: /state
+    volumes:
+      - /var/lib/docker:/host/docker:ro
+      - ${VEREINO_STATE_DIR:-/var/lib/vereino}/host-check:/state
+    networks:
       - egress
     logging:
       driver: local

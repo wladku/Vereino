@@ -1,9 +1,11 @@
 // Operations signals (engineering standards S15.5, E18-S04 #465): the log lines and heartbeat pings that the alerts in
-// `docs/ops/monitoring.md` watch. A job that is not a platform worker — today the nightly backup (E18-S03, #464) —
-// writes its outcome through this file, so the line always carries the documented alert token:
+// `docs/ops/monitoring.md` watch. A job that is not a platform worker — the nightly backup (E18-S03, #464) and the host
+// check of a host of Vereino's own (`scripts/vps-host-check.mjs`, #956) — writes its outcome through this file, so the
+// line always carries the documented alert token:
 //   node packages/app/scripts/vereino-ops-signal.mjs backup.failed step=upload exitCode=1
 // prints one JSON line (Railway parses single-line JSON; `level` is a string because Railway documents only string
-// levels) and, when `VEREINO_OPS_BACKUP_HEARTBEAT_URL` is set, pings the heartbeat monitor (`<url>` on success, `<url>/fail`
+// levels) and, when the event family's heartbeat variable (`VEREINO_OPS_BACKUP_HEARTBEAT_URL`,
+// `VEREINO_OPS_HOST_HEARTBEAT_URL`) is set, pings the heartbeat monitor (`<url>` on success, `<url>/fail`
 // on failure). Fields carry ids, counts and step names only (S15.1): a value that looks like a URL or connection string
 // is replaced, because it may hold credentials.
 import path from 'node:path'
@@ -17,16 +19,35 @@ export const OPS_EVENTS = {
   'backup.started': { level: 'info', msg: 'Backup started', outcome: null },
   'backup.succeeded': { level: 'info', msg: 'Backup succeeded', outcome: 'success' },
   'backup.failed': { level: 'error', msg: 'Backup failed', outcome: 'failure' },
+  // The host check of a host of Vereino's own (`scripts/vps-host-check.mjs`, VPS spec DD-H16, #956). An event with
+  // outcome `failure` pings `<url>/fail`; `null` is a digest line only.
+  'host.ok': { level: 'info', msg: 'Host check passed', outcome: 'success' },
+  'host.disk.high': { level: 'warn', msg: 'Disk above 70 percent', outcome: 'failure' },
+  'host.disk.critical': { level: 'error', msg: 'Disk above 85 percent', outcome: 'failure' },
+  'host.memory.high': { level: 'warn', msg: 'Memory above 75 percent for a week', outcome: 'failure' },
+  'host.oom': { level: 'error', msg: 'Out-of-memory kill', outcome: 'failure' },
+  'host.check.failed': { level: 'error', msg: 'Host check failed', outcome: 'failure' },
+  'host.swap.used': { level: 'warn', msg: 'Swap in use', outcome: null },
+  'host.reboot.required': { level: 'warn', msg: 'Reboot required', outcome: null },
 }
 
 /** The heartbeat URL variable of each event family; the family is the part of the event before the first dot. */
-export const HEARTBEAT_URL_VARIABLES = { backup: 'VEREINO_OPS_BACKUP_HEARTBEAT_URL' }
+export const HEARTBEAT_URL_VARIABLES = {
+  backup: 'VEREINO_OPS_BACKUP_HEARTBEAT_URL',
+  host: 'VEREINO_OPS_HOST_HEARTBEAT_URL',
+}
 
 /**
  * The documented alert filters (`docs/ops/monitoring.md` → *Log filters*). A test checks that the runbook names each
  * one, so the code and the document cannot drift apart.
  */
-export const ALERT_FILTERS = { backupFailed: `${OPS_SIGNAL_PREFIX}backup.failed` }
+export const ALERT_FILTERS = {
+  backupFailed: `${OPS_SIGNAL_PREFIX}backup.failed`,
+  hostDisk: `${OPS_SIGNAL_PREFIX}host.disk.`,
+  hostMemory: `${OPS_SIGNAL_PREFIX}host.memory.high`,
+  hostOom: `${OPS_SIGNAL_PREFIX}host.oom`,
+  hostCheckFailed: `${OPS_SIGNAL_PREFIX}host.check.failed`,
+}
 
 const RESERVED_KEYS = new Set(['level', 'time', 'name', 'msg', 'signal'])
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/

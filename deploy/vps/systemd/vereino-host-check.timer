@@ -1,0 +1,12 @@
+# Every 5 minutes (VPS spec DD-H16); the first run 2 minutes after boot. The heartbeat check at the uptime monitor (P-5)
+# expects a ping every 5 minutes with a grace of 15 (`docs/ops/monitoring.md`).
+[Unit]
+Description=Vereino host check every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
