@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub } from '../_fixtures/club'
-import { signInBrowser } from '../_fixtures/club-structure'
+import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
 import { liftsClubFor, offerSeats, readyToLift, requestAction, sessionLifts, setPhone } from '../_fixtures/lifts'
 import { uiText } from '../_fixtures/ui-text'
 
@@ -9,6 +9,9 @@ import { uiText } from '../_fixtures/ui-text'
 // sees free seats and the offers, asks a driver for a seat through the request sheet, sees the agreed lift with the
 // driver's phone and a real `tel:` **Call** link, offers seats back home through the offer sheet and copies the summary
 // for the group chat — which names no child and no phone. The page is axe-clean in en and pl, light and dark.
+// #976: the request sheet starts the pickup place from the chosen offer and keeps it editable; the request row names
+// the children first, without declension; with every ward asked for, the offer shows "Request sent" instead of
+// "Ask this driver"; the driver, whose counterpart has no phone, sees the no-phone notice and no Call.
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on the phone', async ({
@@ -45,10 +48,24 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     const requestSheet = page.getByTestId('lifts-request-sheet')
     await expect(requestSheet).toBeVisible()
     await expect(requestSheet.getByTestId('lifts-field-child')).toHaveCount(3)
-    await requestSheet.getByTestId('lifts-field-place').fill('Brama szkoły')
+    const place = requestSheet.getByTestId('lifts-field-place')
+    await expect(place).toHaveValue('Parking przy szkole')
+    await requestSheet.getByTestId('lifts-field-target').selectOption('')
+    await expect(place).toHaveValue('')
+    await requestSheet.getByTestId('lifts-field-target').selectOption(String(offer.body?.id))
+    await expect(place).toHaveValue('Parking przy szkole')
+    await place.fill('Brama szkoły')
     await page.getByTestId('lifts-sheet-submit').click()
     await expect(requestSheet).toBeHidden()
     await expect(page.getByTestId('lifts-announcement')).toHaveText(uiText('lifts.flash.requested', { exact: true }))
+    const ownRequest = page.locator('[data-testid="lifts-request"][data-mine="true"]')
+    await expect(ownRequest.getByTestId('lifts-request-who')).toHaveText(
+      /^(Ola|Ida|Tola) K\., (Ola|Ida|Tola) K\., (Ola|Ida|Tola) K\. · .*Anna Kowalska$/,
+    )
+    await expect(page.getByTestId('lifts-ask-offer')).toHaveCount(0)
+    await expect(page.getByTestId('lifts-ask-offer-done')).toHaveText(
+      uiText('lifts.section.wardsAsked', { exact: true }),
+    )
 
     // The driver accepts; M-P3 shows the lift with the phone and a tel: link.
     const view = await sessionLifts(request, lifts.g3.token, occurrence)
@@ -101,6 +118,15 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
       })
       expect(violations).toEqual({})
     }
+
+    // #976 M-P3: the driver's counterpart (G1) has no phone in the profile — a notice, no phone, no Call.
+    await switchBrowserUser(page, request, club, lifts.g3.userId, lifts.g3.email)
+    await page.goto(`/club/occurrences/${occurrence}`)
+    const driverLift = page.getByTestId('lifts-my-lift')
+    await expect(driverLift).toBeVisible()
+    await expect(driverLift.getByTestId('lifts-no-phone')).toHaveText(uiText('lifts.section.noPhone', { exact: true }))
+    await expect(driverLift.getByTestId('lifts-counterpart')).toHaveText('Anna Kowalska')
+    await expect(driverLift.getByTestId('lifts-call')).toHaveCount(0)
   } finally {
     await club.cleanup()
   }

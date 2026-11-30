@@ -17,7 +17,15 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
 import { DialogContent, SheetContent } from '@/components/ui/dialog'
 import { chatSummary } from '../lib/summary'
-import { NOTE_MAX, PICKUP_PLACE_MAX, SEATS_MAX, SEATS_MIN, type Direction } from '../lib/rules'
+import {
+  NOTE_MAX,
+  PICKUP_PLACE_MAX,
+  SEATS_MAX,
+  SEATS_MIN,
+  defaultPickupPlace,
+  wardsCanAsk,
+  type Direction,
+} from '../lib/rules'
 import {
   LIFTS_QUERY_KEY,
   MY_LIFTS_QUERY_KEY,
@@ -405,6 +413,10 @@ function SectionBody({
                       >
                         {t('lifts.actions.withdrawOffer')}
                       </ActionButton>
+                    ) : data.myWardsOnRoster.length > 0 && !wardsCanAsk(data.myWardsOnRoster, offer.direction) ? (
+                      <p className="text-muted-foreground text-sm" data-testid="lifts-ask-offer-done">
+                        {t('lifts.section.wardsAsked')}
+                      </p>
                     ) : data.myWardsOnRoster.length > 0 && offer.freeSeats > 0 ? (
                       <ActionButton
                         testId="lifts-ask-offer"
@@ -550,7 +562,7 @@ function RequestSummary({ request }: { request: RequestView }) {
   return (
     <>
       <p className="text-sm">
-        <span className="font-medium">
+        <span className="font-medium" data-testid="lifts-request-who">
           {t('lifts.section.requestFor', { name: request.requesterName, children: request.passengers.join(', ') })}
         </span>
         {' · '}
@@ -597,6 +609,11 @@ function MyLiftCard({
         <p className="text-sm" data-testid="lifts-counterpart">
           {lift.counterpartName}
           {lift.counterpartPhone ? ` · ${lift.counterpartPhone}` : ''}
+        </p>
+      ) : null}
+      {!readOnly && lift.counterpartName && !lift.counterpartPhone ? (
+        <p className="text-muted-foreground text-sm" data-testid="lifts-no-phone">
+          {t('lifts.section.noPhone')}
         </p>
       ) : null}
       {!readOnly ? (
@@ -783,16 +800,27 @@ function LiftSheet({
   const sheetDirection: Direction = direction === 'both' ? 'to' : direction
   const myOffer = data.offers.find((offer) => offer.mine && offer.direction === (fixedDirection ?? sheetDirection))
   const [seats, setSeats] = React.useState(3)
-  const [place, setPlace] = React.useState(direction === 'from' && data.session.place ? data.session.place : '')
+  const initialTarget = state.kind === 'request' && state.targetOfferId ? state.targetOfferId : ''
+  // #976: the place starts from the chosen offer (else the session's place for "from") and follows the direction and
+  // the offer chosen under "Send to" until the member edits it.
+  const placeFor = (dir: Direction, offerId: string) =>
+    defaultPickupPlace(
+      dir,
+      offerId ? data.offers.find((offer) => offer.id === offerId)?.pickupPlace : null,
+      data.session.place,
+    )
+  const [place, setPlace] = React.useState(() => placeFor(sheetDirection, initialTarget))
   const [time, setTime] = React.useState('')
   const [returnTime, setReturnTime] = React.useState('')
   const [note, setNote] = React.useState('')
   const [children, setChildren] = React.useState<string[]>(() =>
     data.myWardsOnRoster.filter((ward) => !ward.busy.includes(sheetDirection)).map((ward) => ward.personId),
   )
-  const [target, setTarget] = React.useState<string>(
-    state.kind === 'request' && state.targetOfferId ? state.targetOfferId : '',
-  )
+  const [target, setTarget] = React.useState<string>(initialTarget)
+  const followPlace = (dir: Direction, offerId: string) => {
+    const previous = placeFor(sheetDirection, target)
+    setPlace((current) => (current.trim() === '' || current === previous ? placeFor(dir, offerId) : current))
+  }
   const [problem, setProblem] = React.useState<string | null>(null)
   const offersFor = (dir: Direction, passengers: number) =>
     data.offers.filter((offer) => !offer.mine && offer.direction === dir && offer.freeSeats >= Math.max(1, passengers))
@@ -898,8 +926,10 @@ function LiftSheet({
                 value={direction}
                 data-testid="lifts-field-direction"
                 onChange={(event) => {
-                  setDirection(event.target.value as Direction | 'both')
+                  const next = event.target.value as Direction | 'both'
+                  setDirection(next)
                   setTarget('')
+                  followPlace(next === 'both' ? 'to' : next, '')
                 }}
               >
                 <option value="to">{directionLabel('to')}</option>
@@ -942,6 +972,7 @@ function LiftSheet({
                 data-testid="lifts-field-target"
                 onChange={(event) => {
                   setTarget(event.target.value)
+                  followPlace(sheetDirection, event.target.value)
                 }}
               >
                 <option value="">{t('lifts.sheet.targetAll')}</option>
