@@ -87,7 +87,16 @@ only if the deploy job needs a runner on the tailnet (it does not).
 
 ## Gate
 
-(filled in below after the run)
+- `yarn verify` (first run) failed at `ci-runners:check`: `.github/workflows/deploy.yml:193/295/326: names a self-hosted
+  runner outside runs-on` — the Tailscale hostname `vereino-ci-<run id>` matched the runner label pattern. Renamed it
+  `vereino-deploy-run-<run id>` (and the docs' tag to `tag:vereino-deployer`); `yarn verify --from ci-runners:check`
+  passed; then one full run: **all 25 steps passed**.
+- `scripts/vps-smoke.sh` locally (the changed `vereino-deploy`): exit 0 — unattested digest refused on `staging`,
+  refused forced command, deploy `a`, club and instance host 200 over HTTPS with unknown host failing TLS and the TLS
+  gate closed from outside, 5432/6379/8200 closed, `overlap` deploy of `b` with 195 requests and 0 failed, downgrade
+  refused, failed migration of `c` left `b` serving, rollback to `a` without migration.
+- `yarn guard --base origin/main`: no blocking findings (warnings: the three workflow files changed, reviewed).
+- No integration test (`packages/app/.ai/qa/tests`) is added or changed; no app code changed.
 
 ## Open problems / next steps
 
