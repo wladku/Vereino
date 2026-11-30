@@ -145,7 +145,7 @@ only once `backup.env` is filled; the host-check timer is enabled by hand, [`mon
 | On the host | What |
 |---|---|
 | Maintainers | one account per `/etc/vereino/ssh/maintainers/<login>.pub`, keys only, no password, passwordless `sudo` (group `vereino-maint`), so root-equivalent (also through Docker) |
-| `deploy` | CI only: `restrict,command="sudo /usr/local/sbin/vereino-deploy --from-ci"`; no shell, no forwarding, no PTY, not in `docker`; its home and key file belong to root |
+| `deploy` | CI only: `restrict,command="sudo /usr/local/sbin/vereino-deploy --from-ci"`; no interactive shell (forced command), no forwarding, no PTY, not in `docker`; its home and key file belong to root |
 | sshd | `/etc/ssh/sshd_config.d/10-vereino.conf`: `PermitRootLogin no`, `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `AuthenticationMethods publickey`, `AllowGroups vereino-ssh`, no forwarding |
 | Firewall | `vereino-firewall.service` loads `/etc/vereino/firewall.nft`, table `inet vereino_filter`: inbound 80 and 443, ICMP, DHCP replies, SSH (22) only on `tailscale0`; everything else dropped. Docker's published ports (Caddy only, BR-H4) bypass it by design |
 | Files | `/etc/vereino` (settings, secrets 0600), `/var/lib/vereino` (deploy state, 0700), `/opt/vereino/releases/<digest>` (extracted stacks, last three) |

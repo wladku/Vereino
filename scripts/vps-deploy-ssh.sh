@@ -2,7 +2,8 @@
 # CI's only way into a host of Vereino's own (VPS spec DD-H11; `.github/workflows/deploy.yml`, `docs/ops/vps.md`): one
 # SSH call as the user `deploy`, whose forced command (`vereino-deploy --from-ci`, written by `deploy/vps/host-setup.sh`)
 # accepts only `deploy <sha256 digest>`, `rollback` and `status`. The host's progress (stderr) streams into the job log;
-# its one JSON line (stdout) goes to the log and the job summary. Exits with the remote exit code (0 deployed).
+# the last line of its stdout (the JSON result) goes to the log and the job summary. Exits with the remote exit code
+# (0 deployed).
 #
 #   scripts/vps-deploy-ssh.sh deploy sha256:<64 hex> | rollback | status
 #

@@ -11,7 +11,7 @@
 #                      `vereino/deploy-staging` (success: its description is the digest; failure).
 #   deploy-production  a release tag `v<major>.<minor>.<patch>` (pushed by a maintainer, or dispatched by `release.yml` with
 #                      `--ref <tag>`, because a tag pushed with the workflow token starts no workflow), after the owner
-#                      approves the environment `production`: waits until the tag's commit is on `main` and has a
+#                      approves the environment `production`: checks that the tag's commit is on `main`, waits for a
 #                      successful `vereino/deploy-staging` status, checks that its digest is GHCR's `sha-<commit>`, and
 #                      deploys exactly that digest. No other ref deploys production.
 #   rollback           manual (`action=rollback`, `target=staging|production`): `vereino-deploy rollback` on that host,
