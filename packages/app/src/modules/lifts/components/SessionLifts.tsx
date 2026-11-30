@@ -30,6 +30,8 @@ import {
   requestAction,
   sendRequest,
   sessionHref,
+  TRANSPORT_COUNTS_QUERY_KEY,
+  TRANSPORT_QUERY_KEY,
   withdrawOffer,
   type LiftView,
   type OfferView,
@@ -71,6 +73,9 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: [LIFTS_QUERY_KEY] })
     await queryClient.invalidateQueries({ queryKey: [MY_LIFTS_QUERY_KEY] })
+    // The staff's Transport tab (M-P5) and the session-list badge read the same lifts with their own keys (#978).
+    await queryClient.invalidateQueries({ queryKey: [TRANSPORT_QUERY_KEY] })
+    await queryClient.invalidateQueries({ queryKey: [TRANSPORT_COUNTS_QUERY_KEY] })
   }
 
   if (query.isLoading) return <MemberSkeleton shape="rows" label={t('lifts.section.loading')} />

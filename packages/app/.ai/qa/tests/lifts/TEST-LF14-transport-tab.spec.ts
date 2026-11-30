@@ -23,6 +23,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // the Transport tab: cars with "Ola K."-style passengers, the present children without a lift per direction, the open
 // request — and no phone number anywhere. A guardian is refused (403). The coach's and the coordinator's session pages
 // show the Transport section at 375 px in en and pl (the club default locale), light and dark, axe-clean, without overflow.
+// A lifts write on the coach's session page (accepting a request, withdrawing an offer) refreshes the Transport section
+// without a reload (#978).
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian is refused', async ({
@@ -148,6 +150,41 @@ test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian 
         expect(violations).toEqual({})
       }
     }
+
+    // #978: a lifts write on the session page refreshes the Transport tab without a reload. Jan Nowak asks the
+    // coach's car for a seat back home for Max; the coach accepts it in "To decide" and Max moves into the car, out
+    // of "without a lift" and out of the open requests. The coach then withdraws the offer and Max returns.
+    const maxAsks = await askForSeat(request, lifts.g3.token, {
+      occurrenceId: occurrence,
+      direction: 'from',
+      passengerPersonIds: [lifts.c4],
+      targetOfferId: String(fromOffer.body?.ids?.[0] ?? fromOffer.body?.id),
+    })
+    expect(maxAsks.status, JSON.stringify(maxAsks.body)).toBe(201)
+    await page.context().clearCookies()
+    await signInBrowser(page, request, club, lifts.coach.userId, lifts.coach.email)
+    await page.goto(`/club/occurrences/${occurrence}`)
+    const transport = page.getByTestId('lifts-transport')
+    const back = transport.locator('[data-testid="lifts-transport-direction"][data-direction="from"]')
+    await expect(back.getByTestId('lifts-transport-without')).toContainText('Max N.')
+    await expect(back.getByTestId('lifts-transport-requests')).toContainText('Jan Nowak')
+    await page.getByTestId('lifts-decision').getByTestId('lifts-accept').click()
+    await expect(page.getByTestId('lifts-announcement')).toHaveText(uiText('lifts.flash.accepted', { exact: true }))
+    await expect(back.getByTestId('lifts-transport-passengers')).toContainText('Max N.')
+    await expect(back.getByTestId('lifts-transport-without')).not.toContainText('Max N.')
+    await expect(back.getByTestId('lifts-transport-without')).toContainText(
+      uiText('lifts.transport.withoutLift', { params: { count: 4 } }),
+    )
+    await expect(back.getByTestId('lifts-transport-requests')).not.toContainText('Jan Nowak')
+    await page.locator('[data-testid="lifts-offer"][data-mine="true"]').getByTestId('lifts-offer-withdraw').click()
+    await expect(page.getByTestId('lifts-announcement')).toHaveText(
+      uiText('lifts.flash.offerWithdrawn', { exact: true }),
+    )
+    await expect(back.getByTestId('lifts-transport-car')).toHaveCount(0)
+    await expect(back.getByTestId('lifts-transport-without')).toContainText('Max N.')
+    await expect(back.getByTestId('lifts-transport-without')).toContainText(
+      uiText('lifts.transport.withoutLift', { params: { count: 5 } }),
+    )
   } finally {
     await club.cleanup()
   }
