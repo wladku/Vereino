@@ -1,76 +1,92 @@
 # Off-site backups and the restore drill
 
-Engineering standards S15.7 (ADR-012), ENG-10, ENG-TEST-10; issue #464. The Railway project moves to the Pro
-plan (D-039, superseding the Hobby plan of ENG-Q-03), where volume backups and point-in-time recovery are turned on if
-the plan offers them. Until a PITR restore has been drilled, the nightly off-site dump below stays the documented way
-back after data loss, and the RPO and RTO in this file stand.
+Engineering standards S15.7 (ADR-012), ENG-10, ENG-TEST-10; issue #464. On a host of Vereino's own (D-047, VPS spec
+`.ai/specs/2026-11-29-vereino-own-vps.md` DD-H15, #956) the nightly job runs from a systemd timer on the host, next to
+the volumes it saves. The nightly off-site copies below are the documented way back after data loss (point-in-time
+recovery from archived WAL is not built: Q-H04), and the RPO and RTO in this file stand.
 
 | | |
 |---|---|
-| What | `pg_dump --format=custom` of the production database, encrypted with [age](https://age-encryption.org) |
-| Where to | an S3-compatible bucket at a second EU provider (ENG-Q-04) |
-| When | every night at 02:30 UTC (cron of the backup service; values in `railway.backup.toml`) |
+| What | `pg_dump --format=custom` of the database, the Vault key store and the uploaded files, each encrypted with [age](https://age-encryption.org) |
+| Where to | an S3-compatible bucket at a second EU provider (ENG-Q-04; P-4 of the VPS spec, owner action O-5) |
+| When | every night at 02:30 UTC: `vereino-backup.timer` on the host (`deploy/vps/systemd/`) |
 | Kept | 30 daily copies (`daily/vereino-YYYY-MM-DD.dump.age`) and 12 monthly copies (`monthly/vereino-YYYY-MM.dump.age`, the first dump of each month) |
-| RPO | ≤ 24 hours (no PITR): everything written after the last successful dump can be lost |
-| RTO target | ≤ 60 minutes from the decision to restore to the app serving again |
-| Key | public key in `docker/backup/age-recipients.txt`; private key only in the password managers of the owner and a second person, never in Railway, the bucket or the repository |
+| RPO | ≤ 24 hours (no PITR): everything written after the last successful run can be lost |
+| RTO target | ≤ 60 minutes from the decision to restore to the app serving again on the same host; ≤ 4 hours onto a fresh VPS (J-H04, measured by DRILL-H01) |
+| Key | public key in `docker/backup/age-recipients.txt`; private key only in the password managers of the owner and a second person, never on a host, in the bucket or in the repository |
 | Key store | once the environment runs `VEREINO_KEY_STORE=vault`: a Raft snapshot of the Vault key store after every dump, encrypted with the same key, 30 daily copies (`vault/vereino-vault-YYYY-MM-DD.snap.age`), see [*Key-store snapshot*](#key-store-snapshot) |
+| Uploaded files | a `tar` of the attachments volume after the dump, encrypted with the same key, 30 daily copies (`files/vereino-files-YYYY-MM-DD.tar.age`), see [*Uploaded files*](#uploaded-files) |
 
 ## How it works
 
-- **Job image** `docker/backup/Dockerfile`: Node 24 Alpine with the PostgreSQL 17 client, `age` and `rclone`, plus
-  `scripts/backup-dump.mjs`, `scripts/backup-restore.mjs`, `scripts/backup-common.mjs` and the dependency-free
-  operations-signal helper `packages/app/scripts/vereino-ops-signal.mjs` of the E18-S04 alerts. No application code,
-  no npm dependency.
+- **Job image** `docker/backup/Dockerfile` (`ghcr.io/wladku/vereino-backup`, one digest per release, DD-H09): Node 24
+  Alpine with the PostgreSQL 17 client, `age`, `rclone` and BusyBox `tar`, plus `scripts/backup-dump.mjs`,
+  `scripts/backup-restore.mjs`, `scripts/backup-common.mjs`, the host check `scripts/vps-host-check.mjs`
+  ([`monitoring.md`](monitoring.md#host-check)) and the dependency-free operations-signal helper
+  `packages/app/scripts/vereino-ops-signal.mjs` of the E18-S04 alerts. No application code, no npm dependency.
 - **Dump** (`scripts/backup-dump.mjs`): `pg_dump` streams straight into `age`, so the unencrypted dump never touches a
   disk; the ciphertext is uploaded with `rclone`, the first copy of a month is uploaded a second time as the monthly
   copy, and copies beyond 30 daily and 12 monthly are deleted. Only files named `vereino-…dump.age` in `daily/` and
   `monthly/` are ever deleted. A second run on the same day replaces that day's copy.
 - **Key-store snapshot** (same script, after the dump is uploaded and pruned): see
   [*Key-store snapshot*](#key-store-snapshot).
-- **Where it runs: a Railway cron service** in the same project as the database (chosen over a scheduled GitHub
-  workflow): `DATABASE_URL` is a Railway reference variable and never leaves Railway, the dump travels over Railway's
-  private network, and GitHub never holds a production credential. Railway starts the service on schedule, it runs
-  once and exits; a failed run is not retried (the alert fires, the next night tries again).
+- **Uploaded files** (same script, last): see [*Uploaded files*](#uploaded-files).
+- **Where it runs: a systemd timer on the host.** `vereino-backup.timer` (`OnCalendar=*-*-* 02:30:00 UTC`,
+  `Persistent=true`, so a night missed while the host was down runs after boot) starts `vereino-backup.service`, which
+  runs `vereino-deploy backup`: `docker compose run --rm backup` with the serving release's stack and its backup image
+  digest. The `backup` service of `deploy/vps/compose.yml` reads `/etc/vereino/backup.env` (root, 0600, DD-H14), talks
+  to PostgreSQL and Vault over the internal Compose network, reaches the bucket and the heartbeat over `egress`, and
+  mounts the attachments volume read-only at `/attachments`. The database credential never leaves the host, and
+  GitHub never holds it. The job runs once and exits; a failed run is not retried (the alert fires, the next night
+  tries again). By hand: `sudo systemctl start vereino-backup.service`, then `journalctl -u vereino-backup -n 50`.
 
-### Variables of the backup service
+### Variables of the backup job
+
+On a host they live in `/etc/vereino/backup.env` (template `deploy/vps/env/backup.env.example`), except
+`BACKUP_VAULT_ADDR` and `BACKUP_FILES_DIR`, which `deploy/vps/compose.yml` sets.
 
 | Variable | Value |
 |---|---|
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (Railway reference to the production database) |
+| `DATABASE_URL` | the read-only backup role on the host's database: `postgres://vereino_backup:<password>@postgres:5432/vereino` |
 | `BACKUP_S3_BUCKET` | bucket name |
 | `BACKUP_S3_ENDPOINT` | the provider's S3 endpoint URL, for example `https://s3.<region>.<provider>` |
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | an access key limited to this bucket (read, write, list, delete) |
 | `BACKUP_S3_REGION` | optional; the provider's region when its endpoint needs one |
-| `BACKUP_S3_PREFIX` | optional folder inside the bucket, for example `production` |
+| `BACKUP_S3_PREFIX` | optional folder inside the bucket, for example `production` or `staging` |
 | `BACKUP_AGE_RECIPIENTS_FILE` | optional; defaults to `docker/backup/age-recipients.txt` in the image |
 | `VEREINO_OPS_BACKUP_HEARTBEAT_URL` | optional; the ping URL of the backup heartbeat check (`docs/ops/monitoring.md` → *Heartbeat checks*). Unset, the job pings nothing |
-| `BACKUP_VAULT_ADDR` | the Vault service's private URL, `http://vault.railway.internal:8200` (service `vault`, [`key-store.md`](key-store.md)). Set it, with the token, only once the environment runs `VEREINO_KEY_STORE=vault` |
-| `BACKUP_VAULT_TOKEN` | the `vereino-snapshot` token (policy `docker/vault/policies/vereino-snapshot.hcl`: `read` on `sys/storage/raft/snapshot` only, created in step 5 of the key-store setup), as a **sealed** variable. Set both Vault variables or neither: one without the other stops the job as a missing variable |
+| `BACKUP_VAULT_ADDR` | `http://vault:8200` on a host (set by `compose.yml`; [`key-store.md`](key-store.md)). Effective, with the token, only once the environment runs `VEREINO_KEY_STORE=vault` |
+| `BACKUP_VAULT_TOKEN` | the `vereino-snapshot` token (policy `docker/vault/policies/vereino-snapshot.hcl`: `read` on `sys/storage/raft/snapshot` only, created in step 5 of the key-store setup). Set both Vault variables or neither: one without the other stops the job as a missing variable |
+| `BACKUP_FILES_DIR` | `/attachments` on a host (set by `compose.yml`): the attachments volume, mounted read-only. Unset, the files archive is skipped (`backup.files.skipped`) |
 
 The job refuses to start when a variable is missing (it logs the variable names, never their values) or when the
 recipients file holds no `age1…` key, so it can never upload an unencrypted or unreadable dump.
 
 ### Logs and the alert
 
-Every line the job prints is one JSON object. Its own lines carry `"job":"backup:dump"`: a successful run ends with
-`"msg":"backup.dump.succeeded"` (object key, size in bytes, copies pruned, duration); any failure prints one line at
-level `error` with `"msg":"backup.dump.failed"` and a `reason` (`missing-variable`, `no-recipient`, `dump-failed`,
-`upload-failed`, `list-failed`, `prune-failed`, `unexpected`) and exits 1. The key-store snapshot adds
-`"msg":"backup.vault.succeeded"` (object key, size, copies pruned), `"msg":"backup.vault.skipped"` (both Vault
-variables unset) or, at level `error`, `"msg":"backup.vault.failed"` with a `reason` (`vault-unreachable` with the
-error name, `vault-refused` with the HTTP status, `vault-interrupted`, `vault-encrypt-failed`, `upload-failed`,
-`list-failed`, `prune-failed`, `unexpected`); the run then exits 1 and its operations line names the step
-`vault-snapshot`.
+Every line the job prints is one JSON object; on a host it lands in the journal of `vereino-backup.service`. Its own
+lines carry `"job":"backup:dump"`: a successful dump logs `"msg":"backup.dump.succeeded"` (object key, size in bytes,
+copies pruned, duration); a failed one prints one line at level `error` with `"msg":"backup.dump.failed"` and a
+`reason` (`missing-variable`, `no-recipient`, `dump-failed`, `upload-failed`, `list-failed`, `prune-failed`,
+`unexpected`). The key-store snapshot adds `"msg":"backup.vault.succeeded"` (object key, size, copies pruned),
+`"msg":"backup.vault.skipped"` (both Vault variables unset) or, at level `error`, `"msg":"backup.vault.failed"` with a
+`reason` (`vault-unreachable` with the error name, `vault-refused` with the HTTP status, `vault-interrupted`,
+`vault-encrypt-failed`, `upload-failed`, `list-failed`, `prune-failed`, `unexpected`); its operations line names the
+step `vault-snapshot`. The files archive adds `"msg":"backup.files.succeeded"` (object key, number of files, size,
+copies pruned), `"msg":"backup.files.skipped"` or, at level `error`, `"msg":"backup.files.failed"` with a `reason`
+(`files-missing` — the volume is not mounted or not readable —, `files-archive-failed`, `upload-failed`, `list-failed`,
+`prune-failed`); its operations line names the step `files-archive` unless an earlier step already failed. Any
+failure exits 1. A healthy night therefore shows `backup.dump.succeeded`, `backup.vault.succeeded` and
+`backup.files.succeeded` (VPS spec phase 4 exit gate): `journalctl -u vereino-backup --since today | grep succeeded`.
 
-Railway Hobby has no log-match alerts (`docs/ops/monitoring.md`), so the alert is the **backup heartbeat check** of
-E18-S04 (#465, #519). At the end of every run the job writes one operations line (`"signal":"vereino.ops.backup.succeeded"`
-or `"signal":"vereino.ops.backup.failed"` with the failed `step`, the documented log filter) and, when
-`VEREINO_OPS_BACKUP_HEARTBEAT_URL` is set, pings `<url>` after a successful dump or `<url>/fail` after a failed one.
-The check alerts at once on a `/fail` ping and after 26 hours without a success ping (period 1 day + grace 2 h,
-S15.5), which also catches a run that never started. A refused ping is logged as `"msg":"backup.heartbeat.failed"`
-and does not change the exit code. Logs never hold a connection string, a credential, the heartbeat URL or row data;
-tool messages are cut to their headline with URLs and passwords redacted.
+The alert is the **backup heartbeat check** of E18-S04 (#465, #519). At the end of every run the job writes one
+operations line (`"signal":"vereino.ops.backup.succeeded"` or `"signal":"vereino.ops.backup.failed"` with the failed
+`step`, the documented log filter) and, when `VEREINO_OPS_BACKUP_HEARTBEAT_URL` is set, pings `<url>` after a
+successful run or `<url>/fail` after a failed one. The check alerts at once on a `/fail` ping and after 26 hours
+without a success ping (period 1 day + grace 2 h, S15.5), which also catches a run that never started (a stopped
+timer, a host that is down). A refused ping is logged as `"msg":"backup.heartbeat.failed"` and does not change the
+exit code. Logs never hold a connection string, a credential, the heartbeat URL, a file path or row data; tool
+messages are cut to their headline with URLs and passwords redacted.
 
 ## Key-store snapshot
 
@@ -93,24 +109,63 @@ so the job saves the key store with it:
 - **When it fails:** the dump stays uploaded, the job logs `backup.vault.failed`, exits 1 and pings `<url>/fail`, so
   the heartbeat alerts like a failed dump (BR-K3). Fix the cause and run the job again by hand: a dump without the key
   store's snapshot of the same night or later cannot be read after a Vault loss.
-- **Railway volume backups of the Vault volume stay off** (DD-K10): they would keep deleted keys longer than 30 days.
+- **No other copy of the Vault volume** (DD-K10): a volume or disk snapshot would keep deleted keys longer than 30
+  days.
 
-## Owner setup (once)
+## Uploaded files
 
-1. Create the bucket at the second EU provider and an access key limited to it. Optionally add a lifecycle rule that
-   deletes objects older than 400 days as a safety net; the job keeps the 30 + 12 copies itself.
+VPS spec DD-H15 and Q-H06 (#956). Without this step a lost host loses every uploaded file (photos, consents,
+documents); the attachments volume `vereino_attachments` is saved every night with the database:
+
+- **When:** in the same run, after the dump and the key-store snapshot, and only when `BACKUP_FILES_DIR` is set (on a
+  host always: `/attachments`). It also runs when the dump or the snapshot failed, so one broken step does not cost the
+  night's files.
+- **How:** `tar -C /attachments -cf - .` streams straight into `age --encrypt` with the dump's recipients file (no
+  unencrypted archive on a disk); the ciphertext is uploaded as `files/vereino-files-YYYY-MM-DD.tar.age` (UTC date of
+  the run). The volume is mounted read-only into the job: the backup can never change a file.
+- **Kept: 30 daily copies.** Only files named `vereino-files-YYYY-MM-DD.tar.age` in `files/` are ever deleted. A file
+  erased in the app (a departure, a deleted club) survives in the archives for at most 30 days, like a deleted club's
+  key in the snapshots.
+- **When it fails:** `backup.files.failed`, exit 1, `<url>/fail`: the heartbeat alerts. `files-missing` means the
+  directory is not there or not readable by the job's user (`node`, uid 1000): a Compose file without the mount.
+  `files-archive-failed` with `tar` in `failed` means a file inside could not be read; the app writes its files with
+  the default mode 0644, so look for a file someone copied in by hand.
+
+## Owner setup (once per host)
+
+1. Create the bucket at the second EU provider (P-4, owner action O-5) and an access key limited to it. Optionally add
+   a lifecycle rule that deletes objects older than 400 days as a safety net; the job keeps its copies itself. Give
+   each host its own `BACKUP_S3_PREFIX` (`staging`, `production`).
 2. Create the key pair on a trusted machine: `age-keygen -o vereino-backup.key`. Store the whole file (it starts
    with `AGE-SECRET-KEY-1`) in the password managers of the owner and the second person, then delete the file.
 3. Put the printed public key (`age1…`) on its own line in `docker/backup/age-recipients.txt` through a pull request.
    To rotate the key, add the new public key, keep the old private key until the last copy encrypted to it has
    expired (12 months), then remove the old public key.
-4. In the Railway project add a service from this repository with the settings of `railway.backup.toml` set on the
-   service itself (Railway no longer reads the file: [`deploy.md` -> *Railway service settings*](deploy.md#railway-service-settings))
-   and the variables above, including `VEREINO_OPS_BACKUP_HEARTBEAT_URL` once the heartbeat check exists
-   (`docs/ops/monitoring.md` → *Owner setup*). Run it once by hand ("Run now") and check the log for
-   `backup.dump.succeeded` and the check for its first success ping.
-5. When the environment switches to `VEREINO_KEY_STORE=vault`, add `BACKUP_VAULT_ADDR` and the sealed
-   `BACKUP_VAULT_TOKEN` to the backup service, run it once by hand and check for `backup.vault.succeeded`.
+4. On the host (after `host-setup.sh` and a first deploy, [`vps.md`](vps.md)): create the read-only database role
+   `vereino_backup` (PostgreSQL's built-in `pg_read_all_data` is all `pg_dump` needs) and give it a password from the
+   password manager at the `\password` prompt:
+
+   ```bash
+   sudo docker exec -it vereino-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+   #   CREATE ROLE vereino_backup LOGIN IN ROLE pg_read_all_data;
+   #   \password vereino_backup
+   ```
+
+   Write `/etc/vereino/backup.env` from `deploy/vps/env/backup.env.example` (root, mode 0600) with the variables
+   above, including `VEREINO_OPS_BACKUP_HEARTBEAT_URL` once the heartbeat check exists
+   ([`monitoring.md`](monitoring.md) → *Owner checklist*), then:
+
+   ```bash
+   sudo systemctl enable --now vereino-backup.timer
+   sudo systemctl start vereino-backup.service          # one run now
+   journalctl -u vereino-backup -n 50 | grep -E 'succeeded|failed'
+   systemctl list-timers vereino-backup.timer           # the next 02:30 UTC run
+   ```
+
+   Expect `backup.dump.succeeded`, `backup.files.succeeded` and (in vault mode) `backup.vault.succeeded`, and the
+   heartbeat check's first success ping.
+5. When the environment switches to `VEREINO_KEY_STORE=vault`, add `BACKUP_VAULT_TOKEN` to `/etc/vereino/backup.env`,
+   run the job once by hand and check for `backup.vault.succeeded`.
 
 ## Restore drill (ENG-TEST-10)
 
@@ -128,7 +183,8 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
 
 3. Put the private key from the password manager into a file readable only by you, for example
    `~/drill/identity.txt` (`chmod 600`), and the bucket variables into `~/drill/bucket.env`
-   (`BACKUP_S3_BUCKET=…` one per line, the same values as the Railway service).
+   (`BACKUP_S3_BUCKET=…` one per line, the same values as in the host's `/etc/vereino/backup.env`; never copy the
+   file itself off the host, it holds the database credential).
 4. Restore the newest daily copy (or a named one with `--object monthly/vereino-YYYY-MM.dump.age`):
 
    ```bash
@@ -166,23 +222,101 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
    snapshot, and after a key rotation since that dump `vault kv rollback` brings back the key version of the dump's
    date in the scratch Vault. `--vault-object vault/vereino-vault-YYYY-MM-DD.snap.age` names another one.
 
+   Restore the uploaded files too with `--files-target`, into an empty or missing directory of a writable mount
+   (here `~/drill-files`), as your own user so the files belong to you:
+
+   ```bash
+   mkdir ~/drill-files
+   docker run --rm --network backup-drill --env-file ~/drill/bucket.env -v ~/drill:/keys:ro \
+     -v ~/drill-files:/restore --user "$(id -u):$(id -g)" -e HOME=/tmp vereino-backup \
+     node scripts/backup-restore.mjs --identity /keys/identity.txt --target postgres://postgres:drill@drill-db:5432/postgres \
+     --files-target /restore/files
+   ```
+
+   The archive of the dump's night (or the first later one; `--files-object files/vereino-files-YYYY-MM-DD.tar.age`
+   names another) is downloaded and decrypted **before** the database is contacted and unpacked after the database
+   restore; one JSON line reports it (`"msg":"backup.files.restored"` with the object and the number of files, or
+   `"msg":"backup.files.restore.failed"` with a `reason`: `target-not-empty`, `target-not-a-directory`, `no-archive`,
+   `download-failed`, `decrypt-failed`, `unpack-failed`). A target that is not empty is refused before anything is
+   downloaded, so a restore never mixes with or overwrites files. Compare the number of files with the host:
+   `sudo find /var/lib/docker/volumes/vereino_attachments/_data -type f | wc -l`.
+
    After the restore the scratch Vault holds the production keyring and tokens: its own root token no longer works,
    and once it seals (it may do so right after the restore, and does on every restart) only two production shares
    unseal it. Read with a production token (the key-admin token from the password manager), point a scratch app at
    the scratch database and Vault and run `yarn mercato foundation encryption-keys verify --all` (J-K03). Remove the
    scratch Vault with the rest of the drill in step 6 (`docker rm -f -v drill-vault`).
-5. Compare with production without taking its URL out of Railway: in a shell of the backup service
-   (`railway ssh`, or a one-off run with this start command) run
-   `node scripts/backup-restore.mjs --counts-only --target "$DATABASE_URL"`. Counts may only differ by what was
-   written since the dump (its date is in the object name); a table missing or far off is a failed drill.
+5. Compare with the host without taking its database URL off the host: on the host, run the counts in the serving
+   release's backup image, on the internal network, with the backup role of `backup.env`:
+
+   ```bash
+   hex=$(sudo cat /var/lib/vereino/state/current | sed 's/^sha256://')
+   backup=$(sudo sed -n 's/^backup=//p' /var/lib/vereino/releases/"$hex")
+   sudo docker run --rm --network vereino_internal --env-file /etc/vereino/backup.env ghcr.io/wladku/vereino-backup@"$backup" \
+     sh -c 'node scripts/backup-restore.mjs --counts-only --target "$DATABASE_URL"'
+   ```
+
+   Counts may only differ by what was written since the dump (its date is in the object name); a table missing or far
+   off is a failed drill.
 6. Note the end time, then remove the drill: `docker rm -f drill-db && docker network rm backup-drill`, and delete
-   `~/drill`.
+   `~/drill` and `~/drill-files`.
 7. Append a record to `docs/ops/restore-drills.md` (create it with the template below on the first drill). A drill
    over the RTO target, or a failed one, also opens an action item with an owner and a date.
 
-For a real restore after data loss follow the production restore of S15.7 (maintenance on, restore into a sibling
-Railway service with the same command, switch the production database variable, reconcile Stripe, webhooks and
-e-mails from the restore point); `docs/ops/restore.md` is written with the runbooks of E18-S04.
+For a real restore after data loss on a host that still runs, follow the production restore of S15.7: maintenance
+on, restore into a new, empty database on the same PostgreSQL with the same command, point `DATABASE_URL` of
+`/etc/vereino/app.env` at it, redeploy the serving release, then reconcile Stripe, webhooks and e-mails from the
+restore point. When the host itself is gone, rebuild it: [*Rebuilding a lost host*](#rebuilding-a-lost-host-j-h04-drill-h01).
+
+## Rebuilding a lost host (J-H04, DRILL-H01)
+
+VPS spec J-H04 and DRILL-H01: the host does not come back (uptime and heartbeat alerts, [`incident.md`](incident.md)
+→ *Host lost*). RTO target ≤ 4 hours, RPO up to 24 hours. The drill runs this on a second, temporary VPS from the
+staging host's backups (spec phase 4 exit gate), and again for production before its first real club data (phase 6).
+
+1. Note the start time (UTC). The owner orders a new VPS of the same plan; a maintainer runs `host-setup.sh` and puts
+   the secrets from the password manager into `/etc/vereino/` ([`vps.md`](vps.md); `deploy.conf`, `app.env`,
+   `vault.env`, `backup.env`, `postgres.env`, `redis.env`, `caddy.env`, `host-check.env`).
+2. Deploy the release that served before the loss (its digest is the last successful `deploy-*` run of
+   `.github/workflows/deploy.yml`): `sudo vereino-deploy deploy <digest>`. The stack starts with an empty database,
+   an empty Vault and an empty attachments volume.
+3. Stop what writes and empty the database the first deploy migrated, so the dump restores into a clean one:
+
+   ```bash
+   sudo docker stop vereino-app-blue-1 vereino-app-green-1 vereino-worker-1
+   sudo docker exec vereino-postgres-1 sh -c \
+     'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+   ```
+
+4. Put the age identity from the password manager into `/root/restore/identity.txt` and the restore's two values
+   into `/root/restore/restore.env` (both root, mode 0600; `sudo` drops your shell's environment, so nothing is
+   passed with `-e`): `RESTORE_DATABASE_URL=` the app's `DATABASE_URL` from `/etc/vereino/app.env` (the database owner;
+   the read-only backup role cannot restore), and `BACKUP_RESTORE_VAULT_TOKEN=` a token of the new, freshly initialised
+   Vault ([`key-store.md`](key-store.md)). Then restore database, key store and files in one run, as the app's user
+   (uid 1001) so the app can write into the attachments volume again (`hex` and `backup` as in step 5 of the drill):
+
+   ```bash
+   c=$(sudo docker create --network vereino_internal --env-file /etc/vereino/backup.env \
+     --env-file /root/restore/restore.env -v /root/restore:/keys:ro -v vereino_attachments:/restore/files \
+     --user 1001:1001 -e HOME=/tmp ghcr.io/wladku/vereino-backup@"$backup" \
+     sh -c 'node scripts/backup-restore.mjs --identity /keys/identity.txt --target "$RESTORE_DATABASE_URL" \
+       --vault-target http://vault:8200 --files-target /restore/files')
+   sudo docker network connect vereino_egress "$c"   # `internal` has no route out; the bucket is outside
+   sudo docker start -a "$c"; sudo docker rm "$c"
+   ```
+
+   The files target is the empty attachments volume itself; a volume that is not empty is refused before anything is
+   downloaded. Create the backup role again (it is a role, not part of the dump: *Owner setup* step 4), then delete
+   `/root/restore`.
+5. Redeploy the same digest (`sudo vereino-deploy deploy <digest> --allow-older`, from a local `sudo` shell) so the app
+   and the worker start against the restored data; unseal Vault with the production shares if it sealed after the
+   restore; run `yarn mercato foundation encryption-keys verify --all` in the app container and
+   `node scripts/smoke.mjs https://<host>` from a workstation.
+6. Move the A records of the instance host and `*.` of the club domain (TTL 300 s) to the new address. Caddy obtains
+   certificates again on first visit, within the TLS gate's limit (DD-H05); restoring Caddy's certificate volume is
+   not built yet (follow-up of #956), so a large club count spreads its first visits over the week.
+7. Note the end time and append the record to `docs/ops/restore-drills.md` (template below) with the measured RTO; a
+   drill over 4 hours opens an action item.
 
 ### Drill record template
 
@@ -194,8 +328,10 @@ e-mails from the restore point); `docs/ops/restore.md` is written with the runbo
 | Run by | <name> (with <agent>, if any) |
 | Backup restored | <object key> (dump time <YYYY-MM-DD HH:MM> UTC) |
 | Key-store snapshot | <vault/… object key, or "not in vault mode"> — `encryption-keys verify --all`: <result> |
+| Uploaded files | <files/… object key> — <n files restored>, host count <n> |
+| Where | <scratch containers on a workstation / fresh VPS (DRILL-H01)> |
 | Started / restored / verified (UTC) | <HH:MM> / <HH:MM> / <HH:MM> |
-| RTO measured | <minutes> (target ≤ 60) |
+| RTO measured | <minutes> (target ≤ 60; ≤ 240 onto a fresh VPS) |
 | RPO at restore time | <hours since the dump> (target ≤ 24) |
 | Tables / rows compared | <n tables>, differences: <none / list with reason> |
 | Result | passed / failed |

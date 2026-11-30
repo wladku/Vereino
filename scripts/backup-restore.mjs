@@ -6,6 +6,7 @@
 //
 //   node scripts/backup-restore.mjs --identity <age key file> --target <database url> [--object <key>]
 //       [--vault-target <scratch Vault address> [--vault-object <key>]]
+//       [--files-target <empty directory> [--files-object <key>]]
 //   node scripts/backup-restore.mjs --counts-only --target <database url>
 //
 // `--object` is relative to BACKUP_S3_PREFIX (for example `monthly/vereino-2026-11.dump.age`); without it the
@@ -14,6 +15,10 @@
 // the token in BACKUP_RESTORE_VAULT_TOKEN (never an argument): by default the first `vault/` snapshot dated on or
 // after the dump's day, else the newest. It is downloaded and decrypted with the same identity before the database
 // or the scratch Vault is contacted, then sent to `sys/storage/raft/snapshot-force`; its outcome is one JSON line.
+// `--files-target` also restores the uploaded files (VPS spec DD-H15, J-H04, #956) into an empty or missing directory
+// (on a host: the attachments volume, mounted read-write; run as the app's user so the app can write there again): by
+// default the first `files/` archive dated on or after the dump's day, else the newest. It is downloaded and decrypted
+// before the database is contacted and unpacked after the database restore; its outcome is one JSON line.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -21,8 +26,10 @@ import { fileURLToPath } from 'node:url'
 import {
   BUCKET_VARIABLES,
   DAILY_DIR,
+  FILES_DIR,
   VAULT_DIR,
   failures,
+  filesArchiveForDump,
   latestDaily,
   missingVariables,
   objectKey,
@@ -37,6 +44,7 @@ import {
 export const USAGE =
   'Usage: node scripts/backup-restore.mjs --identity <age key file> --target <database url> [--object <key>]\n' +
   '           [--vault-target <scratch Vault address> [--vault-object <key>]]\n' +
+  '           [--files-target <empty directory> [--files-object <key>]]\n' +
   '       node scripts/backup-restore.mjs --counts-only --target <database url>'
 
 export const VAULT_TOKEN_VARIABLE = 'BACKUP_RESTORE_VAULT_TOKEN'
@@ -49,6 +57,8 @@ const VALUE_OPTIONS = {
   '--object': 'object',
   '--vault-target': 'vaultTarget',
   '--vault-object': 'vaultObject',
+  '--files-target': 'filesTarget',
+  '--files-object': 'filesObject',
 }
 
 // Row count of every table outside the system schemas, as `schema.table<TAB>count` lines in name order.
@@ -65,6 +75,8 @@ export function parseArgs(args) {
     object: null,
     vaultTarget: null,
     vaultObject: null,
+    filesTarget: null,
+    filesObject: null,
     countsOnly: false,
   }
   for (let index = 0; index < args.length; index += 1) {
@@ -81,6 +93,8 @@ export function parseArgs(args) {
   if (options.countsOnly && options.vaultTarget) return { error: '--vault-target cannot be used with --counts-only' }
   if (!options.countsOnly && !options.identity) return { error: '--identity is required' }
   if (options.vaultObject && !options.vaultTarget) return { error: '--vault-object needs --vault-target' }
+  if (options.countsOnly && options.filesTarget) return { error: '--files-target cannot be used with --counts-only' }
+  if (options.filesObject && !options.filesTarget) return { error: '--files-object needs --files-target' }
   return options
 }
 
@@ -128,11 +142,12 @@ function describe(failed) {
     .join('; ')
 }
 
-// Picks, downloads and decrypts the Vault snapshot for the dump `dumpKey` into `workDir`. Contacts only the bucket.
-async function prepareSnapshot({ run, s3, bucket, prefix, vaultObject, dumpKey, identity, workDir, toolEnv }) {
-  let key = vaultObject ? objectKey(prefix, vaultObject) : null
+// Picks, downloads and decrypts the dated copy for the dump `dumpKey` from `folderName` (or the given `object`) into
+// `workDir/<base>`. Contacts only the bucket. `pick(names, dumpKey)` chooses the copy; none is `missing`.
+async function prepareArchive({ run, s3, bucket, prefix, object, folderName, pick, missing, base, dumpKey, identity, workDir, toolEnv }) {
+  let key = object ? objectKey(prefix, object) : null
   if (!key) {
-    const folder = objectKey(prefix, VAULT_DIR)
+    const folder = objectKey(prefix, folderName)
     const listing = await run(
       [{ command: 'rclone', args: ['lsjson', '--files-only', remotePath(bucket, folder)], env: s3 }],
       { capture: true },
@@ -140,19 +155,39 @@ async function prepareSnapshot({ run, s3, bucket, prefix, vaultObject, dumpKey, 
     // rclone exits 3 for a folder that holds no object yet.
     if (!listing.ok && listing.results[0].code !== 3)
       return { object: folder, reason: 'list-failed', detail: describe(failures(listing)) }
-    const name = listing.ok ? snapshotForDump(parseListing(listing.stdout), dumpKey) : null
-    if (!name) return { object: folder, reason: 'no-snapshot' }
+    const name = listing.ok ? pick(parseListing(listing.stdout), dumpKey) : null
+    if (!name) return { object: folder, reason: missing }
     key = `${folder}/${name}`
   }
-  const encrypted = path.join(workDir, 'vault.snap.age')
+  const encrypted = path.join(workDir, `${base}.age`)
   const download = await run([{ command: 'rclone', args: ['copyto', remotePath(bucket, key), encrypted], env: s3 }])
   if (!download.ok) return { object: key, reason: 'download-failed', detail: describe(failures(download)) }
-  const file = path.join(workDir, 'vault.snap')
+  const file = path.join(workDir, base)
   const decrypt = await run([
     { command: 'age', args: ['--decrypt', '--identity', identity, '--output', file, encrypted], env: toolEnv },
   ])
   if (!decrypt.ok) return { object: key, reason: 'decrypt-failed', detail: describe(failures(decrypt)) }
   return { object: key, file }
+}
+
+// A files target must be a missing path or an empty directory, so a restore never mixes with or overwrites files.
+export function filesTargetProblem(target) {
+  if (!fs.existsSync(target)) return null
+  if (!fs.statSync(target).isDirectory()) return 'target-not-a-directory'
+  return fs.readdirSync(target).length > 0 ? 'target-not-empty' : null
+}
+
+// Unpacks the decrypted files archive into the target (created when missing) and counts the regular files restored.
+async function unpackFiles({ run, target, file, toolEnv }) {
+  fs.mkdirSync(target, { recursive: true })
+  const unpack = await run([{ command: 'tar', args: ['-x', '-f', file, '-C', target], env: toolEnv }])
+  if (!unpack.ok) return { reason: 'unpack-failed', detail: describe(failures(unpack)) }
+  const files = fs.readdirSync(target, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+  return { files: files.length }
+}
+
+function filesLine(fields) {
+  return JSON.stringify({ msg: fields.reason ? 'backup.files.restore.failed' : 'backup.files.restored', ...fields })
 }
 
 // Sends the decrypted snapshot to the scratch Vault. Only the response status is reported, never a body or the token.
@@ -217,6 +252,12 @@ export async function main({
     return 1
   }
 
+  const targetProblem = options.filesTarget ? filesTargetProblem(options.filesTarget) : null
+  if (targetProblem) {
+    logError(filesLine({ object: options.filesTarget, reason: targetProblem, note: 'nothing was downloaded' }))
+    return 1
+  }
+
   const s3 = rcloneEnv(env)
   const bucket = env.BACKUP_S3_BUCKET
   const workDir = fs.mkdtempSync(path.join(tmpDir, 'vereino-restore-'))
@@ -265,12 +306,16 @@ export async function main({
 
     let snapshot = null
     if (options.vaultTarget) {
-      snapshot = await prepareSnapshot({
+      snapshot = await prepareArchive({
         run,
         s3,
         bucket,
         prefix: env.BACKUP_S3_PREFIX,
-        vaultObject: options.vaultObject,
+        object: options.vaultObject,
+        folderName: VAULT_DIR,
+        pick: snapshotForDump,
+        missing: 'no-snapshot',
+        base: 'vault.snap',
         dumpKey: key,
         identity: options.identity,
         workDir,
@@ -281,6 +326,30 @@ export async function main({
         return 1
       }
       log(`Vault snapshot ${snapshot.object} decrypted`)
+    }
+
+    let filesArchive = null
+    if (options.filesTarget) {
+      filesArchive = await prepareArchive({
+        run,
+        s3,
+        bucket,
+        prefix: env.BACKUP_S3_PREFIX,
+        object: options.filesObject,
+        folderName: FILES_DIR,
+        pick: filesArchiveForDump,
+        missing: 'no-archive',
+        base: 'files.tar',
+        dumpKey: key,
+        identity: options.identity,
+        workDir,
+        toolEnv,
+      })
+      if (filesArchive.reason) {
+        logError(filesLine({ ...filesArchive, note: 'no database, no Vault and no file was touched' }))
+        return 1
+      }
+      log(`Files archive ${filesArchive.object} decrypted`)
     }
 
     const restore = await run([
@@ -301,6 +370,14 @@ export async function main({
     }
     log(`Restored ${key}. Row counts:`)
     printCounts(log, counted.counts)
+    if (filesArchive) {
+      const unpacked = await unpackFiles({ run, target: options.filesTarget, file: filesArchive.file, toolEnv })
+      if (unpacked.reason) {
+        logError(filesLine({ object: filesArchive.object, ...unpacked }))
+        return 1
+      }
+      log(filesLine({ object: filesArchive.object, ...unpacked }))
+    }
     if (!snapshot) return 0
     const forced = await forceSnapshot({
       target: options.vaultTarget,
