@@ -116,7 +116,8 @@ its protection rules.
 
 *Settings → Environments → New environment*
 
-- [ ] **`staging`** — no reviewer; *Deployment branches and tags*: **Selected**, branch `main`.
+- [ ] **`staging`** — no reviewer; *Deployment branches and tags*: **Selected**, branch `main` and tag `v*` (the
+  owner's restage of a release commit, `restage-staging`, #967; the job itself refuses anyone but the owner).
   - Variable `VPS_URL` = `https://vps.staging.vereino.org` (later `https://app.staging.vereino.org`).
   - Secrets: `VPS_SSH_HOST` (the host's tailnet name, `vereino-staging`), `VPS_SSH_KNOWN_HOSTS` (the line of
     `ssh-keyscan -t ed25519 vereino-staging`), `VPS_SSH_KEY` (the private CI deploy key of staging),
@@ -142,7 +143,8 @@ GHCR (`ghcr.io/wladku/vereino-app`, `vereino-vault`, `vereino-backup`; DD-H09)
   goes into `ghcr_user=` of `host.conf`. It pulls images and reads the build attestations.
 
 Workflow permissions stay read-only by default (section 5): `image` asks for `packages`, `id-token` and `attestations`
-write, `deploy-staging` for `statuses` write (the `vereino/deploy-staging` status the production deploy reads), and
+write, `deploy-staging` and `restage-staging` for `statuses` write (the `vereino/deploy-staging` status the production
+deploy reads), and
 `release.yml` for `actions` write (it dispatches the production deploy). Check after setup: a merge to `main` shows a
 `Deploy` run with green `image` and `deploy-staging`, and the merge commit carries the status
 `vereino/deploy-staging` with its digest.

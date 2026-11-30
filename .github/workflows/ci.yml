@@ -26,9 +26,13 @@ on:
 permissions:
   contents: read
 
+# On `main` every commit runs to the end in a group of its own (#967, owner decision; VPS spec DD-H10): `deploy.yml`
+# builds the release image and the staging status of a commit only after its `CI` succeeded, so a cancelled or a
+# replaced pending run (GitHub keeps one pending run per group) would leave a release commit without either. Every other
+# ref keeps one run, and a newer push cancels the older one.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.ref == 'refs/heads/main' && format('ci-main-{0}', github.sha) || format('ci-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # `code=true|false`: whether the PR changes anything but documentation. Pushes always give `true`. The PR merge
