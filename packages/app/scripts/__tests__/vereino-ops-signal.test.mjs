@@ -161,7 +161,7 @@ test('runCli exits 2 on a usage error or an unsafe field', async () => {
   assert.equal(await runCli({ argv: [], env: {}, ...usage }), 2)
   assert.match(
     usage.lines.error[0],
-    /^usage: vereino-ops-signal\.mjs <backup\.started\|backup\.succeeded\|backup\.failed>/,
+    /^usage: vereino-ops-signal\.mjs <backup\.started\|backup\.succeeded\|backup\.failed\|host\.ok\|/,
   )
   const unsafe = capture()
   assert.equal(await runCli({ argv: ['backup.failed', 'msg=x'], env: {}, ...unsafe }), 2)

@@ -244,7 +244,7 @@ services:
     # everything else is bind-mounted, so a scaffolded app needs no Docker build
     # for the agent runtime. To bake a production image instead, swap this for
     # `build: { context: ./docker/opencode }` (see docker/opencode/Dockerfile).
-    image: ${OPENCODE_BASE_IMAGE:-docker.io/openmercatocom/open-mercato-opencode:1.18.3}
+    image: ${OPENCODE_BASE_IMAGE:-docker.io/openmercatocom/open-mercato-opencode:1.18.3@sha256:1ccc9d47dd46234dd6a4ad914662a226c96a21413c0d286e61bcc248745917f7}
     # Invoked through `sh` so the mount does not depend on a preserved exec bit.
     entrypoint: ["/bin/sh", "/home/opencode/entrypoint.sh"]
     restart: unless-stopped
@@ -383,7 +383,7 @@ services:
       - mercato-network-fullapp
 
   postgres:
-    image: pgvector/pgvector:pg17-trixie
+    image: pgvector/pgvector:pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -400,7 +400,7 @@ services:
       - mercato-network-fullapp
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     volumes:
       - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf
       - redis_data:/data
@@ -414,7 +414,7 @@ services:
       - mercato-network-fullapp
 
   meilisearch:
-    image: getmeili/meilisearch:v1.11
+    image: getmeili/meilisearch:v1.11@sha256:6f8f1fc29d1ff67b4d8d503bb4e0a69b55c8d42600decafde951344218193a27
     restart: unless-stopped
     environment:
       MEILI_ENV: development
@@ -432,7 +432,7 @@ services:
 
   otel-collector:
     profiles: [telemetry]
-    image: otel/opentelemetry-collector:0.159.0
+    image: otel/opentelemetry-collector:0.159.0@sha256:7725a7a10c87d8853208bdd4bb3439ad3c0d7b32b4292b9300ac07c8daba14a2
     restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
@@ -441,7 +441,7 @@ services:
       - mercato-network-fullapp
 
   localstack:
-    image: localstack/localstack:latest
+    image: localstack/localstack:latest@sha256:731df9eb676c93f8f03e3dc14bb0f1b96ba6e77e0b0f5c46f730189686a80f56
     restart: unless-stopped
     profiles:
       - storage-s3

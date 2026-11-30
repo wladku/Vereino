@@ -7,13 +7,15 @@
 #   vereino-deploy rollback                                  serve `previous` again, without migrating (BR-H3)
 #   vereino-deploy status                                    current, previous, serving slot and its health
 #   vereino-deploy backup                                    the nightly backup job (vereino-backup.service)
+#   vereino-deploy host-check                                the 5-minute host check (vereino-host-check.service)
 #   vereino-deploy --from-ci                                 CI's forced SSH command: reads $SSH_ORIGINAL_COMMAND and
 #                                                            accepts only `deploy <digest>`, `rollback` and `status`
 #
 # stdout carries exactly one line, a JSON object (the operator contract of BACKWARD_COMPATIBILITY.md §7):
 #   {"status":"deployed","digest":…,"previous":…,"seconds":…}     {"status":"rolled_back","digest":…}
-#   {"current":…,"previous":…,"slot":…,"healthy":true|false}     {"status":"backed_up"}
-#   {"status":"failed","step":"usage|config|lock|verify|pull|extract|migrate|health|switch|rollback|backup","reason":…}
+#   {"current":…,"previous":…,"slot":…,"healthy":true|false}     {"status":"backed_up"}     {"status":"host_checked"}
+#   {"status":"failed","step":"usage|config|lock|verify|pull|extract|migrate|health|switch|rollback|backup|host-check",
+#    "reason":…}
 # Progress goes to stderr. Exit 0 on success, 1 on any failure; after a failure the previous release keeps serving.
 #
 # Deploy order (DD-H12): verify (build attestation of the app, Vault and backup digests, unless `environment=ci`; from
@@ -437,6 +439,29 @@ cmd_backup() {
   emit '{"status":"backed_up"}'
 }
 
+# The host check (VPS spec DD-H16, `docs/ops/monitoring.md`): `scripts/vps-host-check.mjs` in the serving release's
+# backup image. The heartbeat URL is read from `/etc/vereino/host-check.env` (one `VEREINO_OPS_HOST_HEARTBEAT_URL=` line;
+# the file is optional) and handed over through the environment, never on a command line.
+cmd_host_check() {
+  load_config
+  STEP=host-check
+  current=$(state_get current)
+  [ -n "$current" ] || fail host-check "nothing deployed"
+  use_release "$current" "$(state_get slot)"
+  VEREINO_OPS_HOST_HEARTBEAT_URL=
+  if [ -f "$ETC_DIR/host-check.env" ]; then
+    VEREINO_OPS_HOST_HEARTBEAT_URL=$(sed -n 's/^VEREINO_OPS_HOST_HEARTBEAT_URL=//p' "$ETC_DIR/host-check.env" | tail -n 1)
+  fi
+  export VEREINO_OPS_HOST_HEARTBEAT_URL
+  reboot=0
+  if [ -e "$PREFIX/run/reboot-required" ]; then reboot=1; fi
+  # The state directory belongs to the image's `node` user (uid 1000), which runs the check.
+  install -d -o 1000 -g 1000 -m 0700 "$STATE_DIR/host-check"
+  compose run --rm --no-deps -T -e VEREINO_OPS_HOST_HEARTBEAT_URL -e HOST_CHECK_REBOOT_REQUIRED="$reboot" host-check >&2 ||
+    fail host-check "the host check could not run (it has alerted by itself when it started)"
+  emit '{"status":"host_checked"}'
+}
+
 usage() { fail usage "$1"; }
 
 if [ "${1:-}" = "--from-ci" ]; then
@@ -465,5 +490,6 @@ case "${1:-}" in
   rollback) [ "$#" -eq 1 ] || usage "rollback takes no arguments"; cmd_rollback ;;
   status) [ "$#" -eq 1 ] || usage "status takes no arguments"; cmd_status ;;
   backup) [ "$#" -eq 1 ] || usage "backup takes no arguments"; cmd_backup ;;
-  *) usage "usage: vereino-deploy deploy <sha256:digest> [--allow-older] | rollback | status | backup | --from-ci" ;;
+  host-check) [ "$#" -eq 1 ] || usage "host-check takes no arguments"; cmd_host_check ;;
+  *) usage "usage: vereino-deploy deploy <sha256:digest> [--allow-older] | rollback | status | backup | host-check | --from-ci" ;;
 esac

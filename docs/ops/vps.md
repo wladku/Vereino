@@ -139,7 +139,8 @@ a 2 GB swap file (`vm.swappiness=10`), unattended security updates without autom
 Engine from Docker's apt repository (key fingerprint checked, packages held) with the `local` log driver
 (20 MB × 5 per container), the GitHub CLI (attestations), Tailscale, the accounts, sudo rules, `vereino-deploy` and
 `/etc/vereino/deploy.conf`, the modes of the secrets files, the GHCR login, the systemd units (the nightly backup timer
-only once `backup.env` is filled), sshd, the firewall.
+only once `backup.env` is filled; the host-check timer is enabled by hand, [`monitoring.md`](monitoring.md) →
+*Owner checklist*), sshd, the firewall.
 
 | On the host | What |
 |---|---|
@@ -162,6 +163,7 @@ random values with `openssl rand -hex 32`; never paste a value into a chat, an i
 | `caddy.env` | Caddy | `VEREINO_ACME_EMAIL`, `VEREINO_TLS_ASK_SECRET` (the same as in `app.env`), `VEREINO_CADDY_ISSUER_OVERRIDE=` (empty) |
 | `vault.env` | Vault | `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` — empty until the Vault setup |
 | `backup.env` | nightly backup | phase 4; while empty the backup timer stays off |
+| `host-check.env` | host check | optional: `VEREINO_OPS_HOST_HEARTBEAT_URL` ([`monitoring.md`](monitoring.md)) |
 | `ghcr.token` | Docker, `gh` | the read-only GHCR token |
 
 On staging (phase 3) set `APP_URL=https://vps.staging.vereino.org`, `NEXT_PUBLIC_APP_URL` the same, and
