@@ -27,9 +27,13 @@ export const MONTHLY_KEEP = 12
 // for at most 30 days while every daily dump still has the snapshot of its night.
 export const VAULT_DIR = 'vault'
 export const VAULT_KEEP = 30
+// Uploaded files (VPS spec DD-H15, Q-H06, #956): one tar of the attachments volume per day, 30 days.
+export const FILES_DIR = 'files'
+export const FILES_KEEP = 30
 const DAILY_NAME = /^vereino-\d{4}-\d{2}-\d{2}\.dump\.age$/
 const MONTHLY_NAME = /^vereino-\d{4}-\d{2}\.dump\.age$/
 const VAULT_NAME = /^vereino-vault-(\d{4}-\d{2}-\d{2})\.snap\.age$/
+const FILES_NAME = /^vereino-files-(\d{4}-\d{2}-\d{2})\.tar\.age$/
 const DUMP_DATE = /(?:^|\/)vereino-(\d{4}-\d{2})(-\d{2})?\.dump\.age$/
 const STDERR_LIMIT = 4096
 
@@ -71,21 +75,22 @@ export function remotePath(bucket, key) {
   return `:s3:${bucket}/${key}`
 }
 
-// File names of the copies written on `now` (UTC): one daily copy per day, one monthly copy per month and one
-// Vault snapshot per day.
+// File names of the copies written on `now` (UTC): one daily copy per day, one monthly copy per month, one Vault
+// snapshot and one files archive per day.
 export function backupNames(now) {
   const iso = now.toISOString()
   return {
     daily: `vereino-${iso.slice(0, 10)}.dump.age`,
     monthly: `vereino-${iso.slice(0, 7)}.dump.age`,
     vault: `vereino-vault-${iso.slice(0, 10)}.snap.age`,
+    files: `vereino-files-${iso.slice(0, 10)}.tar.age`,
   }
 }
 
 // The copies beyond the newest `keep` ones. Only files named by `backupNames` are ever considered, so anything
-// else in the bucket is left alone. Dated names sort chronologically. `kind` is `daily`, `monthly` or `vault`.
+// else in the bucket is left alone. Dated names sort chronologically. `kind` is `daily`, `monthly`, `vault` or `files`.
 export function expiredBackups(names, { kind, keep }) {
-  const pattern = { daily: DAILY_NAME, monthly: MONTHLY_NAME, vault: VAULT_NAME }[kind]
+  const pattern = { daily: DAILY_NAME, monthly: MONTHLY_NAME, vault: VAULT_NAME, files: FILES_NAME }[kind]
   const ours = names.filter((name) => pattern.test(name)).sort()
   return ours.slice(0, Math.max(0, ours.length - keep))
 }
@@ -96,20 +101,30 @@ export function latestDaily(names) {
   return ours.length > 0 ? ours[ours.length - 1] : null
 }
 
-// The Vault snapshot that holds every key of the dump `dumpKey`: the first snapshot taken on or after the dump's day
-// (a monthly copy counts from the first of its month), because a club deleted later has no key in later snapshots.
-// Without one — a monthly dump older than the 30 kept snapshots, or a dump name that carries no date — the newest
-// snapshot. Null when there is no snapshot at all.
-export function snapshotForDump(names, dumpKey) {
-  const snapshots = names
-    .map((name) => VAULT_NAME.exec(name))
+// The dated copy (`pattern` captures its day) that belongs to the dump `dumpKey`: the first one taken on or after the
+// dump's day (a monthly copy counts from the first of its month), because the job writes it after the dump of the
+// same night. Without one — a monthly dump older than the kept copies, or a dump name that carries no date — the
+// newest. Null when there is no copy at all.
+function archiveForDump(names, dumpKey, pattern) {
+  const archives = names
+    .map((name) => pattern.exec(name))
     .filter(Boolean)
     .sort((a, b) => a[1].localeCompare(b[1]))
-  if (snapshots.length === 0) return null
+  if (archives.length === 0) return null
   const dated = DUMP_DATE.exec(dumpKey)
   const day = dated ? `${dated[1]}${dated[2] ?? '-01'}` : null
-  const match = day ? snapshots.find((snapshot) => snapshot[1] >= day) : undefined
-  return (match ?? snapshots[snapshots.length - 1])[0]
+  const match = day ? archives.find((archive) => archive[1] >= day) : undefined
+  return (match ?? archives[archives.length - 1])[0]
+}
+
+// The Vault snapshot that holds every key of the dump `dumpKey` (a club deleted later has no key in later snapshots).
+export function snapshotForDump(names, dumpKey) {
+  return archiveForDump(names, dumpKey, VAULT_NAME)
+}
+
+// The files archive of the night of the dump `dumpKey`, so the restored records and files match.
+export function filesArchiveForDump(names, dumpKey) {
+  return archiveForDump(names, dumpKey, FILES_NAME)
 }
 
 // Tool output may echo the connection target and, in `DETAIL`/`CONTEXT` lines, values of a row; keep only the

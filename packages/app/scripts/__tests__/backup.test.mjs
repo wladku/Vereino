@@ -118,6 +118,7 @@ test('backupNames uses the UTC date', () => {
     daily: 'vereino-2026-11-20.dump.age',
     monthly: 'vereino-2026-11.dump.age',
     vault: 'vereino-vault-2026-11-20.snap.age',
+    files: 'vereino-files-2026-11-20.tar.age',
   })
 })
 
@@ -356,7 +357,14 @@ test('dump: streams pg_dump into age, uploads daily and first monthly copy, prun
   ])
   assert.deepEqual(
     out.lines.map((line) => line.msg),
-    ['backup.dump.started', 'Backup started', 'backup.dump.succeeded', 'backup.vault.skipped', 'Backup succeeded'],
+    [
+      'backup.dump.started',
+      'Backup started',
+      'backup.dump.succeeded',
+      'backup.vault.skipped',
+      'backup.files.skipped',
+      'Backup succeeded',
+    ],
   )
   assert.deepEqual(out.lines[3], {
     level: 'info',
@@ -388,7 +396,7 @@ test('dump: streams pg_dump into age, uploads daily and first monthly copy, prun
     msg: 'Backup started',
   })
   assert.deepEqual(
-    { ...out.lines[4], time: undefined },
+    { ...out.lines[5], time: undefined },
     {
       level: 'info',
       time: undefined,
@@ -574,6 +582,8 @@ test('restore parseArgs validates the options', () => {
     object: 'o',
     vaultTarget: null,
     vaultObject: null,
+    filesTarget: null,
+    filesObject: null,
     countsOnly: false,
   })
   assert.equal(parseArgs(['--counts-only', '--target', 't']).countsOnly, true)
