@@ -20,7 +20,8 @@ import { uiText } from '../_fixtures/ui-text'
 // TEST-LF15 (parent lifts spec REQ-LF15, J-LF05; #923): three upcoming matches of Żaki. S1: Ola, Ida and Leo are
 // present, Ola and Ida ride both ways with Jan Nowak → 1 child without a lift. S2: Max and Adam are present, nobody
 // rides → 2. S3: nobody answered → 0. The coach's calendar shows "Without a lift: 1" and "Without a lift: 2" on the
-// first two cards and no badge on the third; the counts route answers the same for the coordinator, leaves out
+// first two cards and no such badge on the third, which counts its six children without an attendance answer instead
+// (#974); the counts route answers the same for the coordinator, leaves out
 // another club's or an unknown id and refuses a guardian (403). With lifts switched off no badge shows.
 test.describe.configure({ timeout: 600_000 })
 
@@ -79,9 +80,9 @@ test('TEST-LF15 the staff calendar shows "Without a lift: N" per upcoming sessio
       const counts = await transportCounts(request, token, [s1, s2, s3, unknown])
       expect(counts.status, JSON.stringify(counts.body)).toBe(200)
       expect(counts.body?.items).toEqual([
-        { occurrenceId: s1, withoutLift: { to: 1, from: 1, children: 1 } },
-        { occurrenceId: s2, withoutLift: { to: 2, from: 2, children: 2 } },
-        { occurrenceId: s3, withoutLift: { to: 0, from: 0, children: 0 } },
+        { occurrenceId: s1, withoutLift: { to: 1, from: 1, children: 1 }, unanswered: 3 },
+        { occurrenceId: s2, withoutLift: { to: 2, from: 2, children: 2 }, unanswered: 4 },
+        { occurrenceId: s3, withoutLift: { to: 0, from: 0, children: 0 }, unanswered: 6 },
       ])
     }
     expect((await transportCounts(request, lifts.g1.token, [s1])).status).toBe(403)
@@ -100,6 +101,13 @@ test('TEST-LF15 the staff calendar shows "Without a lift: N" per upcoming sessio
       uiText('lifts.transport.badge', { exact: true, params: { count: 2 } }),
     )
     await expect(card(s3).getByTestId('lifts-row-badge')).toHaveCount(0)
+    // #974: a session nobody confirmed does not read as sorted: it counts the children without an answer.
+    await expect(card(s1).getByTestId('lifts-row-unanswered')).toHaveText(
+      uiText('lifts.transport.badgeUnanswered', { exact: true, params: { count: 3 } }),
+    )
+    await expect(card(s3).getByTestId('lifts-row-unanswered')).toHaveText(
+      uiText('lifts.transport.badgeUnanswered', { exact: true, params: { count: 6 } }),
+    )
 
     // Lifts off: no badge and no lifts call.
     await setLifts(request, club, false)
@@ -110,6 +118,7 @@ test('TEST-LF15 the staff calendar shows "Without a lift: N" per upcoming sessio
     await page.goto('/club/calendar?range=upcoming')
     await expect(card(s1)).toBeVisible()
     await expect(page.getByTestId('lifts-row-badge')).toHaveCount(0)
+    await expect(page.getByTestId('lifts-row-unanswered')).toHaveCount(0)
     expect(liftsCalls).toEqual([])
   } finally {
     await club.cleanup()

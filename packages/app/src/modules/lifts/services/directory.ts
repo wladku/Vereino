@@ -5,7 +5,11 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
-import type { OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
+import type {
+  AttendanceAnswers,
+  OccurrenceFact,
+  OccurrenceFactsContract,
+} from '../../activities/services/occurrence-facts'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type { GroupDirectory, RosterEntry } from '../../groups/services/group-directory'
 import type { PersonDirectory, PersonDirectoryEntry } from '../../people/services/person-directory'
@@ -49,17 +53,18 @@ export function clubDate(now: Date, timeZone: string): CalendarDate {
 }
 
 /**
- * Who counts as present on each session among its participants (`activities.occurrenceFacts.declaredPresent`; parent
- * lifts spec REQ-LF14, #923); empty when `activities` is not enabled.
+ * Who counts as present on each session among its participants and who has not answered yet
+ * (`activities.occurrenceFacts.attendanceAnswers`; parent lifts spec REQ-LF14, #923, #974); empty when `activities` is
+ * not enabled.
  */
-export async function declaredPresent(
+export async function attendanceAnswers(
   container: AwilixContainer,
   scope: LiftsScope,
   sessions: readonly { occurrenceId: string; participantIds: readonly string[] }[],
   em?: EntityManager,
-): Promise<Map<string, Set<string>>> {
+): Promise<Map<string, AttendanceAnswers>> {
   if (sessions.length === 0 || !container.hasRegistration(OCCURRENCE_FACTS)) return new Map()
-  return container.resolve<OccurrenceFactsContract>(OCCURRENCE_FACTS).declaredPresent(scope, sessions, em)
+  return container.resolve<OccurrenceFactsContract>(OCCURRENCE_FACTS).attendanceAnswers(scope, sessions, em)
 }
 
 /** The sessions among `ids` in the organization; empty when `activities` is not enabled. */
@@ -106,4 +111,4 @@ export function findPersons(
   return personDirectory(container).findPersons(scope, ids, em)
 }
 
-export type { OccurrenceFact }
+export type { AttendanceAnswers, OccurrenceFact }

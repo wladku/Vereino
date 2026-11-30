@@ -478,7 +478,7 @@ function SectionBody({
       </div>
       {nothing && !closed ? (
         <p className="text-muted-foreground text-sm" data-testid="lifts-empty">
-          {t('lifts.section.empty')}
+          {t(data.myWardsOnRoster.length > 0 ? 'lifts.section.empty' : 'lifts.section.emptyOfferOnly')}
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

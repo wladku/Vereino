@@ -1,6 +1,6 @@
 // `GET /api/lifts/occurrences/{id}/transport` (parent lifts spec M-P5, REQ-LF14; #923): the session's transport for
 // its staff — per direction the cars with their passengers, the present children without a lift and the open
-// requests. No phone, pickup place, note or message. 404 while lifts are off, for an unknown session and for one the
+// requests, and how many children are present and who has not answered yet (#974). No phone, pickup place, note or message. 404 while lifts are off, for an unknown session and for one the
 // caller's grants do not cover (coach or assistant of its group or the session, coordinator of its section, the club
 // administrator); 403 without `lifts.transport.view` (a guardian).
 import { z } from 'zod'
@@ -49,6 +49,14 @@ const directionSchema = z.object({
 
 const transportSchema = z.object({
   session: z.object({ id: z.uuid(), startAt: z.string(), closed: z.boolean(), cancelled: z.boolean() }),
+  attendance: z
+    .object({
+      present: z.number().int().describe('Children who count as present'),
+      unanswered: z
+        .array(z.string())
+        .describe('Children who have not answered a session that needs a confirmation, as "Anna K."'),
+    })
+    .describe('Who is present and who has not answered yet (#974)'),
   directions: z.object({ to: directionSchema, from: directionSchema }),
 })
 

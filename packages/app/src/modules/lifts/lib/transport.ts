@@ -3,7 +3,9 @@
 // and the open requests. "Without a lift" for a direction = the participants who count as present (`activities`
 // `declaredPresent`) without an agreed request in that direction. A request returned to its family (audience
 // `returned`, LF-D09) is not listed as open: nothing of it is published until the guardian chooses; its children
-// still count as without a lift.
+// still count as without a lift. The participants who still owe an attendance answer (`unanswered`, #974) are not
+// present, so they are never "without a lift"; the tab and the row badge show them instead of the all-clear
+// (`withoutLiftState`).
 import { DIRECTIONS, freeSeats, type Direction } from './rules'
 
 export type TransportOffer = {
@@ -125,4 +127,18 @@ export function withoutLiftCount(facts: TransportFacts): WithoutLiftCount {
   const to = withoutLiftOf(facts, 'to')
   const from = withoutLiftOf(facts, 'from')
   return { to: to.length, from: from.length, children: new Set([...to, ...from]).size }
+}
+
+/**
+ * What the "Without a lift" block of a direction says (#974): the names when someone present has no lift; else the
+ * all-clear only when at least one child is present and nobody still owes an attendance answer; "covered so far" when
+ * the present children ride but some have not answered; "nobody confirmed" when nobody is present and some have not
+ * answered; "nobody present" otherwise.
+ */
+export type WithoutLiftState = 'missing' | 'all_covered' | 'covered_so_far' | 'nobody_confirmed' | 'nobody_present'
+
+export function withoutLiftState(withoutLift: number, present: number, unanswered: number): WithoutLiftState {
+  if (withoutLift > 0) return 'missing'
+  if (present === 0) return unanswered > 0 ? 'nobody_confirmed' : 'nobody_present'
+  return unanswered > 0 ? 'covered_so_far' : 'all_covered'
 }
