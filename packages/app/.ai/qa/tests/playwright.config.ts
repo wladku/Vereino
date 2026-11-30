@@ -20,6 +20,15 @@ const STATIC_TEST_IGNORES = [
 ]
 const discoveredSpecs = discoverIntegrationSpecFiles(projectRoot, path.join(projectRoot, '.ai', 'qa', 'tests'))
 const discoveredSpecPaths = discoveredSpecs.map((entry) => entry.path)
+// Wall-clock cap of one Playwright run (#970): the longest CI shard ran 39.8 min on 2026-11-30, so 50 min fails a
+// hung run with Playwright's own message before the build server's 60 min watchdog. An unsharded run of the whole
+// suite takes hours: set PW_GLOBAL_TIMEOUT_MINUTES=0 (no cap) or a larger number for it.
+const DEFAULT_GLOBAL_TIMEOUT_MINUTES = 50
+const globalTimeoutMinutes = Number(process.env.PW_GLOBAL_TIMEOUT_MINUTES || DEFAULT_GLOBAL_TIMEOUT_MINUTES)
+const globalTimeout =
+  (Number.isFinite(globalTimeoutMinutes) && globalTimeoutMinutes >= 0
+    ? globalTimeoutMinutes
+    : DEFAULT_GLOBAL_TIMEOUT_MINUTES) * 60_000
 
 export default defineConfig({
   testDir: projectRoot,
@@ -28,6 +37,7 @@ export default defineConfig({
     ...STATIC_TEST_IGNORES,
   ],
   timeout: 20_000,
+  globalTimeout,
   expect: {
     timeout: 20_000,
   },
