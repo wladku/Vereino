@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { createClub } from '../_fixtures/club'
 import {
   askForSeat,
+  liftNotices,
   liftsClubFor,
   offerSeats,
   readyToLift,
@@ -133,6 +134,20 @@ test('TEST-LF05 a lift needs two-sided acceptance and never overbooks', async ({
     })
     expect(tooMany.status).toBe(409)
     expect(tooMany.body?.code).toBe('lifts_seats_full')
+
+    // Every notice of these transitions links to the session page of its lift (#980).
+    const noticeTypes = async () => {
+      const types = new Set<string>()
+      for (const member of [lifts.g1, lifts.g2, lifts.g3, d, e]) {
+        for (const notice of await liftNotices(request, member, [occurrence])) types.add(notice.type)
+      }
+      return [...types]
+    }
+    await expect
+      .poll(noticeTypes, { timeout: 30_000 })
+      .toEqual(
+        expect.arrayContaining(['lifts.declined', 'lifts.proposed', 'lifts.proposal_declined', 'lifts.returned']),
+      )
   } finally {
     await club.cleanup()
   }

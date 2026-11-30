@@ -126,6 +126,22 @@ export function notificationKey(event: string, id: string, version: Date | strin
   return `lifts:${event}:${id}:${String(stamp)}:${recipientPersonId}`
 }
 
+/** The anchor of the session page's lifts section (`components/SessionLifts.tsx`). */
+export const SESSION_LIFTS_ANCHOR = 'lifts-title'
+
+/** The session page at its lifts section, where a notice's e-mail button ("Open the session") leads (#980). */
+export function sessionLiftsPath(occurrenceId: string): string {
+  return `/club/occurrences/${occurrenceId}#${SESSION_LIFTS_ANCHOR}`
+}
+
+/**
+ * Where an in-app notice opens (#980): the session page at its lifts section; the lifts-disabled notice opens Today, as
+ * the session page shows no lifts once the club switched them off.
+ */
+export function noticePath(kind: string, occurrenceId: string): string {
+  return kind === 'disabled' ? '/club' : sessionLiftsPath(occurrenceId)
+}
+
 /** A trimmed free text, or null when blank. */
 export function blankToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? ''

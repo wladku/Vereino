@@ -4,12 +4,14 @@ import {
   displayName,
   freeSeats,
   isActiveStatus,
+  noticePath,
   notificationKey,
   offerDirections,
   pickupTimeValid,
   purgeCutoff,
   seatsFit,
   seatsProblem,
+  sessionLiftsPath,
   sessionOpen,
   shortName,
   transitionAllowed,
@@ -92,6 +94,13 @@ describe('lifts rules', () => {
   it('keys notifications by event, record, version and recipient', () => {
     expect(notificationKey('agreed', 'r1', new Date(1000), 'p1')).toBe('lifts:agreed:r1:1000:p1')
     expect(notificationKey('agreed', 'r1', '1970-01-01T00:00:02.000Z', 'p2')).toBe('lifts:agreed:r1:2000:p2')
+  })
+
+  it('links a notice to its session, the lifts-disabled notice to Today', () => {
+    expect(noticePath('agreed', 'o1')).toBe('/club/occurrences/o1#lifts-title')
+    expect(noticePath('session_moved', 'o1')).toBe('/club/occurrences/o1#lifts-title')
+    expect(noticePath('disabled', 'o1')).toBe('/club')
+    expect(sessionLiftsPath('o2')).toBe('/club/occurrences/o2#lifts-title')
   })
 
   it('trims free text to null', () => {

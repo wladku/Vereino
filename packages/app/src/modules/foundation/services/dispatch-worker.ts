@@ -42,12 +42,12 @@ import {
   createClubSendRateLimiter,
   createSendRateLimiter,
 } from '../lib/dispatch-rules'
-import { isOptOutAvailable } from '../lib/email-templates'
+import { inAppLinkHref, isOptOutAvailable } from '../lib/email-templates'
 import { contactResolver } from './audience'
 import { enqueuePacedEmails, getDispatchQueue, loadDelivery, loadDispatch, type DispatchJob } from './dispatch'
 import { emailSender, isEmailDeliveryDisabled } from './email-sender'
 import { renderEmail } from './email-render'
-import { resolveEmailTemplate } from './email-templates'
+import { resolveEmailTemplate, type EmailTemplate } from './email-templates'
 
 const logger = createLogger('foundation').child({ component: 'dispatch-worker' })
 
@@ -212,6 +212,20 @@ async function deliverEmail(
   return done({ status: 'sent' })
 }
 
+/**
+ * The in-app link of a dispatch (#980): the template's `inAppLink` of its validated params when it is a path inside the
+ * app; undefined (the type's own `linkHref`) without one, for params the template refuses or a link it cannot build.
+ */
+function inAppLinkOf(template: EmailTemplate, params: string): string | undefined {
+  if (!template.inAppLink) return undefined
+  try {
+    const parsed = template.params.safeParse(JSON.parse(params) as unknown)
+    return (parsed.success ? inAppLinkHref(template.inAppLink(parsed.data)) : null) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function deliverInApp(
   container: AwilixContainer,
   scope: DispatchScope,
@@ -234,11 +248,12 @@ async function deliverInApp(
   const dispatch = await loadDispatch(em, scope, dispatchId)
   const template = dispatch ? resolveEmailTemplate(container, dispatch.templateId) : null
   const type = template ? getNotificationType(template.notificationType) : undefined
-  if (!dispatch || !type) {
+  if (!dispatch || !template || !type) {
     await finalize(em, scope, dispatchId, ids, lease.owner, { status: 'failed', failureCode: 'render_failed' })
     return 'failed'
   }
   const userIds = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))]
+  const linkHref = inAppLinkOf(template, dispatch.params)
   try {
     for (const batch of chunk(userIds, IN_APP_BATCH_SIZE)) {
       // DD-M07: ids and generic keys only (the notifications tables are not encrypted); `channels: ['in_app']` on
@@ -250,6 +265,7 @@ async function deliverInApp(
             recipientUserIds: batch,
             sourceEntityType: dispatch.sourceType,
             sourceEntityId: dispatch.sourceId,
+            linkHref,
             groupKey: dispatchId,
           }),
           channels: ['in_app'],
