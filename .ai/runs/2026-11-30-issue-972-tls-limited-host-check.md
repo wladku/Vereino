@@ -62,7 +62,8 @@ and alerts above a threshold through the same heartbeat `/fail` path as the othe
 - `sh -n deploy/vps/bin/vereino-deploy` — ok (shellcheck not installed on this host).
 - `yarn guard` — no blocking findings.
 - `yarn verify` — first run failed at `format:check` (`packages/app/scripts/__tests__/vps-host-check.test.mjs is not
-  formatted`); after `prettier --write`, resumed with `yarn verify --from format:check` (result in the PR).
+  formatted`); after `prettier --write`, `yarn verify --from format:check` passed, then one full `yarn verify` on the
+  commit: all 25 steps passed (`test:scripts` 100 % lines, branches and functions).
 - `collect_tls_limited` with a stub `compose`: a matching line is kept, other lines dropped, an empty file when none
   match, `#unreadable` when `compose logs` fails; mode 0600, no temporary file left; arguments
   `logs --no-color --no-log-prefix --timestamps --since 70m app-blue app-green`.
