@@ -141,6 +141,12 @@ image_label() {
 
 attested() {
   command -v gh >/dev/null 2>&1 || return 1
+  # The host's read-only GHCR token (host-setup.sh) also reads the attestations; through GH_TOKEN, because
+  # `gh auth login` would demand scopes the read-only token does not have.
+  if [ -z "${GH_TOKEN:-}" ] && [ -r "$ETC_DIR/ghcr.token" ]; then
+    GH_TOKEN=$(cat "$ETC_DIR/ghcr.token")
+    export GH_TOKEN
+  fi
   gh attestation verify "oci://$1" --owner "$ATTESTATION_OWNER" --signer-workflow "$ATTESTATION_WORKFLOW" >&2
 }
 
@@ -280,7 +286,7 @@ extract_release() {
   docker rm "$cid" >/dev/null 2>&1 || true
   [ -f "$RELEASES_DIR/$hex.tmp/compose.yml" ] && [ -f "$RELEASES_DIR/$hex.tmp/Caddyfile" ] \
     || fail extract "the image's deploy/vps has no compose.yml or Caddyfile"
-  rm -rf "$RELEASES_DIR/$hex"
+  rm -rf "${RELEASES_DIR:?}/$hex"
   mv "$RELEASES_DIR/$hex.tmp" "$RELEASES_DIR/$hex"
 }
 
@@ -288,6 +294,8 @@ prune_releases() {
   keep_current=$(hex_of "$(state_get current)")
   keep_previous=$(hex_of "$(state_get previous)")
   kept=0
+  # Newest first; the entries are this script's own hex digests, so splitting `ls` is safe.
+  # shellcheck disable=SC2045
   for dir in $(ls -1t "$RELEASES_DIR"); do
     case "$dir" in *.tmp) continue ;; esac
     if [ "$dir" = "$keep_current" ] || [ "$dir" = "$keep_previous" ] || [ "$kept" -lt 3 ]; then
@@ -358,6 +366,8 @@ cmd_deploy() {
   STEP=migrate
   start_base "$new" || fail migrate "PostgreSQL, Redis, Vault or Caddy did not start"
   log "migrate: extensions, then the pre-deploy step of the new release"
+  # The variables expand inside the postgres container.
+  # shellcheck disable=SC2016
   compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE EXTENSION IF NOT EXISTS vector" -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"' >&2 \
     || fail migrate "could not create the database extensions"
   compose run --rm --no-deps -T migrate >&2 || fail migrate "the migrate job failed; the old release keeps serving"
@@ -447,7 +457,7 @@ fi
 
 case "${1:-}" in
   deploy)
-    [ "$#" -ge 2 ] && is_digest "$2" || usage "deploy needs a sha256: digest"
+    if [ "$#" -lt 2 ] || ! is_digest "$2"; then usage "deploy needs a sha256: digest"; fi
     allow=0
     if [ "$#" -eq 3 ] && [ "$3" = --allow-older ]; then allow=1; elif [ "$#" -ne 2 ]; then usage "unknown option"; fi
     cmd_deploy "$2" "$allow" 0
