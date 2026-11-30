@@ -29,7 +29,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/anthropic@npm:4.0.108":
+"@ai-sdk/anthropic@npm:4.0.108, @ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
   version: 4.0.108
   resolution: "@ai-sdk/anthropic@npm:4.0.108"
   dependencies:
@@ -38,18 +38,6 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/b962c5a054c4c18f315700b52337126c9326edd7a158a1d2e0b78ea776fc685c83ab5cd3be209b027af6cce855d791242e3ea3a97b69ee87782961c60c8deabc
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
-  version: 4.0.81
-  resolution: "@ai-sdk/anthropic@npm:4.0.81"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.28"
-    "@ai-sdk/provider-utils": "npm:5.0.61"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/fc72b2466f2a433ae70c3407a8aa21ce51a3cca50b1fbfebe34d06051e315bfecac22848b45cf780438faa2f4adc54ea46c08540b801061487b8e175138293b4
   languageName: node
   linkType: hard
 
