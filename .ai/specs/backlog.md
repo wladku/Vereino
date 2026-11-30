@@ -57,6 +57,8 @@ Last filed: 2026-11-26
 | E32-S01 | [#919](https://github.com/wladku/Vereino/issues/919) | Spec: parent lifts to sessions (D-046) | #918 | — | no |
 | E33 | [#934](https://github.com/wladku/Vereino/issues/934) | E33 — Vereino on its own VPS at cyber_Folks instead of Railway (D-047) | — | — | no |
 | E33-S01 | [#935](https://github.com/wladku/Vereino/issues/935) | Spec: Vereino on its own VPS (D-047) | #934 | — | no |
+| E34 | [#983](https://github.com/wladku/Vereino/issues/983) | E34 — Pilot register for the operator: start, end, decision and first paid month per club (D-048) | — | — | no |
+| E34-S01 | [#984](https://github.com/wladku/Vereino/issues/984) | Spec: pilot register for the operator (D-048) | #983 | — | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md
