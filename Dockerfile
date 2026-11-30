@@ -152,9 +152,17 @@ RUN if [ "$INSTALL_CHROMIUM" = "1" ]; then \
     else \
       apk add --no-cache ca-certificates openssl; \
     fi
+# Yarn is prepared at build time into a Corepack home every user reads (#961): the image runs as `omuser`, and with
+# Corepack's default home (root's `~/.cache`) each start of the app, the worker and the pre-deploy step downloaded Yarn
+# from `repo.yarnpkg.com` again. `COREPACK_ENABLE_NETWORK=0` (set after the install) makes a missing Yarn fail at once
+# instead of reaching the registry, so no start depends on egress (proved by `scripts/image-smoke.sh`).
+ENV COREPACK_HOME=/usr/local/share/corepack
 RUN corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
+RUN corepack install \
+ && chmod -R a+rX "$COREPACK_HOME"
+ENV COREPACK_ENABLE_NETWORK=0
 # Workspace manifests first, so dependency installation stays cached until they change
 COPY packages/app/package.json packages/app/package.json
 COPY packages/core/package.json packages/core/package.json

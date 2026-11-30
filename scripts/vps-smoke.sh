@@ -211,12 +211,11 @@ set_conf ci
 run_deploy deploy-a deploy "$A" || fail "deploy a failed"
 [ "$(json_field "$RESULT" status)" = deployed ] || fail "deploy a did not report deployed"
 
-# A one-off container of the app image on both networks of the app services: `internal` (PostgreSQL, Redis) and
-# `egress` (the image's Corepack fetches Yarn for the non-root user on first use).
+# A one-off container of the app image on the `internal` network alone (PostgreSQL, Redis; no route out): the image
+# prepares Yarn at build time, so `yarn` runs without egress (#961).
 in_app() {
   local cid code=0
   cid="$(docker create --network "${PROJECT}_internal" --env-file "$ETC/app.env" -e VEREINO_ENVIRONMENT=staging "$@")"
-  docker network connect "${PROJECT}_egress" "$cid"
   docker start -a "$cid" || code=$?
   docker rm -f "$cid" >/dev/null 2>&1 || true
   return "$code"
