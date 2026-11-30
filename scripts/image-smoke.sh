@@ -5,7 +5,10 @@
 #   2. first setup `yarn initialize --no-examples` (the one-time runbook step);
 #   3. app         `sh ./scripts/railway-start.sh` with its default `CACHE_STRATEGY=redis`;
 #   4. worker      `sh ./scripts/railway-worker.sh`;
-#   5. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
+#   5. offline     the pre-deploy, first setup and worker run on a network with no route out, and one more app start
+#                  there must answer `/api/healthz`: the image prepares Yarn at build time, so no start downloads it
+#                  (#961);
+#   6. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
 #                  call), one more authenticated call behind an RBAC feature check, and the worker still running.
 # The smoke account is the super-admin, who signs in with an e-mailed code (staff second factor, #736). The app alone
 # runs with `OM_TEST_MODE=1`, which only writes every e-mail to a capture file (a directory of this run, mounted into
@@ -26,10 +29,14 @@ IMAGE="${IMAGE:-$RUN_ID:runner}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-pgvector/pgvector:pg17-trixie}"
 REDIS_IMAGE="${REDIS_IMAGE:-redis:7.4-alpine}"
 NETWORK="$RUN_ID-net"
+# No route out (`--internal`): the containers that must start without egress (#961). It cannot publish a port, so the
+# app that `smoke.mjs` checks runs on `$NETWORK` and its offline start is checked from inside the container.
+INTERNAL="$RUN_ID-internal"
 DB="$RUN_ID-db"
 REDIS="$RUN_ID-redis"
 APP="$RUN_ID-app"
 WORKER="$RUN_ID-worker"
+APP_OFFLINE="$RUN_ID-app-offline"
 SMOKE_EMAIL="smoke@vereino.test"
 SMOKE_PASSWORD="Smoke-1-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 STARTED=()
@@ -47,7 +54,7 @@ cleanup() {
     done
   fi
   for name in "${STARTED[@]}"; do docker rm -f "$name" >/dev/null 2>&1 || true; done
-  docker network rm "$NETWORK" >/dev/null 2>&1 || true
+  docker network rm "$NETWORK" "$INTERNAL" >/dev/null 2>&1 || true
   if [ "${SKIP_BUILD:-0}" != "1" ]; then docker image rm "$IMAGE" >/dev/null 2>&1 || true; fi
   rm -rf "$CAPTURE_DIR" 2>/dev/null || true
   exit "$code"
@@ -62,11 +69,20 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
 fi
 
 docker network create "$NETWORK" >/dev/null
+docker network create --internal "$INTERNAL" >/dev/null
 docker run -d --name "$DB" --network "$NETWORK" \
   -e POSTGRES_DB=vereino -e POSTGRES_USER=vereino -e POSTGRES_PASSWORD=smoke "$POSTGRES_IMAGE" >/dev/null
 STARTED+=("$DB")
 docker run -d --name "$REDIS" --network "$NETWORK" "$REDIS_IMAGE" >/dev/null
 STARTED+=("$REDIS")
+docker network connect "$INTERNAL" "$DB"
+docker network connect "$INTERNAL" "$REDIS"
+
+log "offline: the internal network has no route to the Yarn registry"
+if docker run --rm --network "$INTERNAL" "$IMAGE" \
+  node -e "fetch('https://repo.yarnpkg.com/').then(() => process.exit(0), () => process.exit(1))"; then
+  fail "a container on $INTERNAL reached repo.yarnpkg.com, so the offline steps prove nothing"
+fi
 
 log "waiting for PostgreSQL"
 for _ in $(seq 1 60); do
@@ -91,13 +107,30 @@ ENV_ARGS=(
 )
 
 log "pre-deploy: railway-predeploy.sh on the empty database"
-docker run --rm --network "$NETWORK" "${ENV_ARGS[@]}" "$IMAGE" sh ./scripts/railway-predeploy.sh \
-  || fail "the pre-deploy script failed"
+docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" "$IMAGE" sh ./scripts/railway-predeploy.sh \
+  || fail "the pre-deploy script failed (without egress)"
 
 log "first setup: yarn initialize --no-examples"
-docker run --rm --network "$NETWORK" "${ENV_ARGS[@]}" \
+docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" \
   -e "OM_INIT_SUPERADMIN_EMAIL=$SMOKE_EMAIL" -e "OM_INIT_SUPERADMIN_PASSWORD=$SMOKE_PASSWORD" \
-  "$IMAGE" yarn initialize --no-examples || fail "yarn initialize failed"
+  "$IMAGE" yarn initialize --no-examples || fail "yarn initialize failed (without egress)"
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = "true" ]; }
+
+log "offline: railway-start.sh without egress answers /api/healthz"
+docker run -d --name "$APP_OFFLINE" --network "$INTERNAL" "${ENV_ARGS[@]}" \
+  "$IMAGE" sh ./scripts/railway-start.sh >/dev/null
+STARTED+=("$APP_OFFLINE")
+healthy=0
+for _ in $(seq 1 90); do
+  running "$APP_OFFLINE" || fail "the app exited without egress"
+  if docker exec "$APP_OFFLINE" node -e \
+    "fetch('http://127.0.0.1:3000/api/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" \
+    >/dev/null 2>&1; then healthy=1; break; fi
+  sleep 2
+done
+[ "$healthy" = "1" ] || fail "the app without egress did not answer /api/healthz within 180 s"
+docker rm -f "$APP_OFFLINE" >/dev/null
 
 log "app: railway-start.sh (CACHE_STRATEGY defaults to redis)"
 # The container user (uid 1001) writes the capture into this run's directory.
@@ -107,15 +140,13 @@ docker run -d --name "$APP" --network "$NETWORK" "${ENV_ARGS[@]}" -p 127.0.0.1::
   "$IMAGE" sh ./scripts/railway-start.sh >/dev/null
 STARTED+=("$APP")
 
-log "worker: railway-worker.sh"
-docker run -d --name "$WORKER" --network "$NETWORK" "${ENV_ARGS[@]}" \
+log "worker: railway-worker.sh (without egress)"
+docker run -d --name "$WORKER" --network "$INTERNAL" "${ENV_ARGS[@]}" \
   "$IMAGE" sh ./scripts/railway-worker.sh >/dev/null
 STARTED+=("$WORKER")
 
 PORT="$(docker port "$APP" 3000/tcp | head -n1 | sed 's/.*://')"
 BASE_URL="http://127.0.0.1:$PORT"
-
-running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = "true" ]; }
 
 log "waiting for $BASE_URL/api/healthz"
 healthy=0
@@ -151,4 +182,4 @@ fi
 running "$WORKER" || fail "the worker container exited"
 if docker logs "$WORKER" 2>&1 | grep -q "Cannot find package"; then fail "the worker could not resolve a package"; fi
 
-log "PASS: pre-deploy, initialize, app (Redis cache) and worker run from the runner image"
+log "PASS: pre-deploy, initialize, app (Redis cache) and worker run from the runner image, without egress but the checked app"

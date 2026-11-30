@@ -1,0 +1,1 @@
+| 2026-11-30 | #961: the runner image prepares Yarn at build time in a shared `COREPACK_HOME` (`COREPACK_ENABLE_NETWORK=0`), so the app, the worker and the pre-deploy step start without egress; `image-smoke` and `vps-smoke` run them on a network with no route out |
