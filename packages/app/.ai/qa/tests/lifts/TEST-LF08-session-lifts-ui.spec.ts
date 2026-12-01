@@ -8,7 +8,8 @@ import { uiText } from '../_fixtures/ui-text'
 // TEST-LF08 (parent lifts spec REQ-LF08, M-P1, M-P2, M-P3; #922): a guardian on the phone (375 px) opens the session,
 // sees free seats and the offers, asks a driver for a seat through the request sheet, sees the agreed lift with the
 // driver's phone and a real `tel:` **Call** link, offers seats back home through the offer sheet and copies the summary
-// for the group chat — which names no child and no phone. The page is axe-clean in en and pl, light and dark.
+// for the group chat — which names no child and no phone. Before any offer the coach is invited only to offer seats and
+// the guardian to offer or ask, with "nobody offers seats" shown once (#974). The page is axe-clean in en and pl, light and dark.
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on the phone', async ({
@@ -22,6 +23,29 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     await readyToLift(request, lifts.g3.token, occurrence)
     await readyToLift(request, lifts.g1.token, occurrence)
     await setPhone(request, lifts.g3.token, '+48 600 300 400')
+    await readyToLift(request, lifts.coach.token, occurrence)
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.setViewportSize({ width: 375, height: 812 })
+
+    // #974: with no offers the coach (no child on the roster) is invited only to offer seats, and the "nobody offers"
+    // text shows once.
+    await signInBrowser(page, request, club, lifts.coach.userId, lifts.coach.email)
+    await page.goto(`/club/occurrences/${occurrence}`)
+    const coachSection = page.getByTestId('lifts-section')
+    await expect(coachSection.getByTestId('lifts-empty')).toHaveText(
+      uiText('lifts.section.emptyOfferOnly', { exact: true }),
+    )
+    await expect(coachSection.getByText(uiText('lifts.section.noOffers'))).toHaveCount(1)
+    await expect(coachSection.getByTestId('lifts-offer-open')).toBeVisible()
+    await page.context().clearCookies()
+
+    // A guardian with children on the roster keeps both actions; the "nobody offers" text shows once.
+    await signInBrowser(page, request, club, lifts.g1.userId, lifts.g1.email)
+    await page.goto(`/club/occurrences/${occurrence}`)
+    const emptySection = page.getByTestId('lifts-section')
+    await expect(emptySection.getByTestId('lifts-empty')).toHaveText(uiText('lifts.section.empty', { exact: true }))
+    await expect(emptySection.getByText(uiText('lifts.section.noOffers'))).toHaveCount(1)
+
     const offer = await offerSeats(request, lifts.g3.token, {
       occurrenceId: occurrence,
       direction: 'to',
@@ -31,10 +55,7 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     })
     expect(offer.status, JSON.stringify(offer.body)).toBe(201)
 
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.setViewportSize({ width: 375, height: 812 })
-    await signInBrowser(page, request, club, lifts.g1.userId, lifts.g1.email)
-    await page.goto(`/club/occurrences/${occurrence}`)
+    await page.reload()
     const section = page.getByTestId('lifts-section')
     await expect(section).toBeVisible()
     await expect(page.getByTestId('lifts-free-to')).toContainText('4')
