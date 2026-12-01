@@ -6,6 +6,7 @@
 // reads "given to an earlier wording" and stays valid (DD-L11), and `ConsentEffect` states what withdrawing changes.
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { imageGrantNotCounting } from '../../lib/image-consent'
 import { givenToEarlierWording } from '../../lib/people-rules'
 import {
   WARD_CONSENT_KINDS,
@@ -79,10 +80,13 @@ export function ConsentList({
   consents,
   timeZone,
   texts,
+  imageOwner,
 }: {
   consents: WardConsents
   timeZone: string
   texts?: ConsentTexts
+  /** The person whose own grant of `image` counts (the guardian of the row); a grant by anyone else is qualified (#1005). */
+  imageOwner?: string
 }) {
   const t = useT()
   const status = useConsentStatus(timeZone)
@@ -91,6 +95,7 @@ export function ConsentList({
     <ul className="flex flex-col gap-2" data-testid="club-consent-list">
       {WARD_CONSENT_KINDS.map((kind) => {
         const consent = consents[kind]
+        const clubGrant = kind === 'image' && imageOwner !== undefined && imageGrantNotCounting(consent, imageOwner)
         return (
           <li
             key={kind}
@@ -98,9 +103,15 @@ export function ConsentList({
             data-testid={`club-consent-${kind}`}
           >
             <span className="font-medium">{label(kind, `people.guardianships.consents.${kind}`)}</span>
-            <StatusTag status={consent.granted ? 'success' : 'neutral'}>
-              {t(consent.granted ? 'people.club.consents.granted' : 'people.club.consents.notGranted')}
-            </StatusTag>
+            {clubGrant ? (
+              <span data-testid="club-consent-image-club-grant">
+                <StatusTag status="warning">{t('people.consents.image.clubGrant.tag')}</StatusTag>
+              </span>
+            ) : (
+              <StatusTag status={consent.granted ? 'success' : 'neutral'}>
+                {t(consent.granted ? 'people.club.consents.granted' : 'people.club.consents.notGranted')}
+              </StatusTag>
+            )}
             {consent.at ? <span className="text-muted-foreground text-xs">{status(consent)}</span> : null}
             <EarlierWording consent={consent} textKey={kind} texts={texts} />
           </li>
