@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects, emitCrudUndoSideEffects } from '@open-mercato/shared/lib/commands/helpers'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
+import { hashForLookup } from '@open-mercato/shared/lib/encryption/aes'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { assertSupportedLocale, authorizeScoped, type AuthorizeScopedSpec } from '@/modules/foundation'
@@ -167,6 +168,11 @@ const createPersonCommand: CommandHandler<Record<string, unknown>, PersonCommand
           notes: parsed.notes ?? null,
           pesel,
           externalId,
+          // The platform fills the lookup hashes when a row is updated, but not on this insert in every context (a
+          // person created by a job command had none, #968), so the duplicate checks above and the unique indexes
+          // would miss it. The value is the one the platform writes (`hashForLookup` of the plain text).
+          peselHash: pesel ? hashForLookup(pesel) : null,
+          externalIdHash: externalId ? hashForLookup(externalId) : null,
         })
         em.persist(person)
         return { person, actingRole: authorized.actingRole, before: null }

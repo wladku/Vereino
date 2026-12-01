@@ -32,6 +32,17 @@ test('TEST-PL07 a run that lost ledger rows adopts the records instead of creati
     expect(first.exitCode, JSON.stringify(first.output) + first.stderr.slice(-3000)).toBe(0)
     expect(first.output?.status).toBe('seeded')
     const seeded = await seededCounts(club.organizationId)
+    // Each seeded person's external id has its lookup hash, which the adoption below reads (#968: a person created by a
+    // job command used to get none, so the duplicate check by external id never matched it).
+    const hashes = await withClient(async (client) => {
+      const { rows } = await client.query<{ ids: string; hashes: string }>(
+        `select count(external_id)::text as ids, count(external_id_hash)::text as hashes
+           from people_persons where organization_id = $1 and deleted_at is null`,
+        [club.organizationId],
+      )
+      return rows[0]
+    })
+    expect(hashes).toEqual({ ids: '37', hashes: '37' })
 
     const lost = await withClient(async (client) => {
       const { rowCount } = await client.query(
@@ -44,7 +55,7 @@ test('TEST-PL07 a run that lost ledger rows adopts the records instead of creati
 
     const again = seedPilot(club.slug, profile.path)
     expect(again.exitCode, JSON.stringify(again.output) + again.stderr.slice(-3000)).toBe(0)
-    expect(again.output?.status).toBe('unchanged')
+    expect(again.output?.status, JSON.stringify(again.output?.counts)).toBe('unchanged')
     const counts = again.output?.counts as Record<string, { created: number; existing: number }>
     expect(counts.Person).toEqual({ created: 0, existing: 37 })
     expect(counts.Guardianship).toEqual({ created: 0, existing: 18 })

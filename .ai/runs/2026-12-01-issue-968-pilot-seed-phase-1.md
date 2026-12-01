@@ -43,6 +43,9 @@ their own PRs.
 - E-mails are unique per tenant on the platform, so a test e-mail used by another pilot club is no conflict (spec text
   corrected).
 - Refusal reasons are CLI statuses, not HTTP error codes, as for `create-club`.
+- `people.persons.create` sets `pesel_hash` and `external_id_hash` itself: TEST-PL07 showed persons created by the
+  job command had no lookup hash (only rows updated later had one), so adoption and the command's own duplicate check
+  missed them (lesson `lookup-hash-missing-on-job-context-insert`).
 - The D-024/D-026 decision records are frozen ("a superseding record approved by the owner"); the new caller is recorded
   in the `AGENTS.md` exception line and the lookup's docstring, as for the offboarding commands.
 
@@ -59,6 +62,17 @@ commands/accounts, di), tests, docs, `AGENTS.md`, `BACKWARD_COMPATIBILITY.md`, s
 - `npx jest src/modules/club_core/lib/__tests__/pilot-seed` — 23 passed, 100 % lines/branches/functions on `lib/pilot-seed`.
 - `npx jest src/modules/foundation/lib/__tests__/pilot-seed` — 3 passed, 100 %.
 - `yarn db:generate` (offline) — `club_core: generated …`; after the snapshot fix `club_core: no changes`.
+
+- `yarn test:integration:vereino --filter TEST-PL01` — first run failed (`expect(received).toEqual(expected)`: the
+  test compared `people_persons.email`, which is stored encrypted); assertion changed to count non-null e-mails; then
+  1 passed.
+- `--filter TEST-PL02` — 1 passed.
+- `--filter TEST-PL07` — failed: `Expected: "unchanged" Received: "seeded"`, counts `Person {created: 2}`,
+  `Guardianship {created: 1}`; probe showed `external_id_hash` null on job-created persons; fixed in
+  `people.persons.create`; then 1 passed (fresh build).
+- On the fixed build: TEST-PL01, TEST-PL02 passed again; TEST-L13 (2 passed), TEST-F06, TEST-004 (persons create
+  duplicate checks) passed.
+- `yarn lint` — clean after moving the ORM-bound types out of `foundation/lib` and the `node:fs` reads out of lib tests.
 
 ## Open problems
 
