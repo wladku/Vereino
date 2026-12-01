@@ -9,4 +9,6 @@ export const CLUB_CORE_CLUB_TABLES: readonly string[] = [
   'club_core_place_files',
   'club_core_institutions',
   'club_core_contracts',
+  // The pilot seed ledger (pilot club seed spec Q-PL02, #968).
+  'club_core_pilot_seed_items',
 ]

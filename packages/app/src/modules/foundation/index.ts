@@ -53,6 +53,29 @@ export {
   type ClubDeleteBeyondTenant,
 } from './services/club-data'
 export {
+  PILOT_SEED_STEPS,
+  checkPilotSeedSteps,
+  pilotSeedContributorToken,
+  pilotSeedModules,
+  type PilotPersonRole,
+  type PilotPlan,
+  type PilotPlanAccount,
+  type PilotPlanGroup,
+  type PilotPlanGuardianship,
+  type PilotPlanMembership,
+  type PilotPlanPerson,
+  type PilotSeedScope,
+  type PilotSeedStepName,
+  type PilotWeekday,
+} from './lib/pilot-seed'
+export {
+  registerPilotSeedContributor,
+  type PilotSeedContext,
+  type PilotSeedContributor,
+  type PilotSeedLedger,
+  type PilotSeedStep,
+} from './services/pilot-seed'
+export {
   assertInScope,
   authorizeScoped,
   jobCommandContext,

@@ -1,0 +1,42 @@
+{
+  "club": {
+    "shortName": "Orły Testowo",
+    "description": "Fikcyjny klub piłkarski dla dzieci, przygotowany do testów Vereino.",
+    "accentColor": "#1d4ed8",
+    "mainPlace": { "name": "Boisko Orlik Testowo", "address": "ul. Przykładowa 1, 00-001 Testowo" }
+  },
+  "section": {
+    "name": "Piłka nożna",
+    "publicDescription": "Treningi piłki nożnej dla dzieci w wieku 6–10 lat.",
+    "publicConditions": "Zapisy przez cały rok. Pierwszy trening próbny jest bezpłatny."
+  },
+  "groups": [
+    {
+      "name": "Żaki",
+      "kind": "team",
+      "ageCategory": "zak",
+      "birthYears": [2018, 2019],
+      "weekdays": ["mon", "wed"],
+      "start": "17:00",
+      "end": "18:00",
+      "monthlyFee": 120
+    },
+    {
+      "name": "Orliki",
+      "kind": "team",
+      "ageCategory": "orlik",
+      "birthYears": [2016, 2017],
+      "weekdays": ["tue", "thu"],
+      "start": "17:30",
+      "end": "19:00",
+      "monthlyFee": 150
+    }
+  ],
+  "opponentName": "Sokoły Przykładowo",
+  "accounts": {
+    "coachFirstName": "Marek",
+    "coachEmail": "trener@pilot.example",
+    "parentEmail": "rodzic@pilot.example"
+  },
+  "childrenPerGroup": 9
+}
