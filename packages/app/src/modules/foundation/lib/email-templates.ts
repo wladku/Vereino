@@ -53,6 +53,18 @@ export function textParagraphs(text: string): string[][] {
     .filter((lines) => lines.some((line) => line.trim().length > 0))
 }
 
+/** The longest in-app link kept (the platform's `linkHref` column is free text; a route path is far shorter). */
+export const IN_APP_LINK_MAX = 500
+
+/**
+ * A template's in-app link (`inAppLink`) as the notification's `linkHref`: a path inside the app only (one leading
+ * slash, no scheme, no host, no whitespace or backslash), or null so the notification type's own link stays (#980).
+ */
+export function inAppLinkHref(link: unknown): string | null {
+  if (typeof link !== 'string' || link.length > IN_APP_LINK_MAX) return null
+  return /^\/(?![/\\])[^\s\\]*$/.test(link) ? link : null
+}
+
 /** A template's link made absolute against the app's public URL (`APP_URL`); an absolute link is kept. */
 export function absoluteLink(baseUrl: string, link: string): string {
   if (/^https?:\/\//i.test(link)) return link

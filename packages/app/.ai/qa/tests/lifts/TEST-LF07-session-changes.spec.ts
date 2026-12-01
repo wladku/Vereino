@@ -5,6 +5,8 @@ import { createClub, mercato } from '../_fixtures/club'
 import {
   askForSeat,
   createMatch,
+  liftNoticeHref,
+  liftNotices,
   liftsClubFor,
   offerSeats,
   readyToLift,
@@ -115,6 +117,23 @@ test('TEST-LF07 lifts close at the start, follow a cancel or a move, and are pur
       expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200)
     }
     expect((await sessionLifts(request, lifts.g1.token, s3)).body?.myLifts[0]?.needsConfirmation).toBe(false)
+
+    // The cancel and the move notices link to the session they are about (#980).
+    for (const member of [lifts.g1, lifts.g3]) {
+      await expect
+        .poll(
+          async () => (await liftNotices(request, member, [s1, s2, s3])).map((n) => `${n.type} ${String(n.linkHref)}`),
+          {
+            timeout: 30_000,
+          },
+        )
+        .toEqual(
+          expect.arrayContaining([
+            `lifts.session_cancelled ${liftNoticeHref(s2)}`,
+            `lifts.session_moved ${liftNoticeHref(s3)}`,
+          ]),
+        )
+    }
 
     // The purge: S1 ended 31 days ago → its rows are deleted by the daily job; S3's stay.
     await withClient(async (client) => {

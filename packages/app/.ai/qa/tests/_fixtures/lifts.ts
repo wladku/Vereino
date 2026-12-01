@@ -3,7 +3,7 @@
 // another group (O with D1 in Orliki) and a teenager T (15) with an account; one away match of Żaki in a few days.
 // Helpers call the lifts routes as a member and return `{ status, body }`.
 import { expect, type APIRequestContext } from '@playwright/test'
-import { addDays, safeDay, weekdayOf } from './activities'
+import { addDays, readNotifications, safeDay, weekdayOf } from './activities'
 import { memberAccount, type Member } from './attendance'
 import { create } from './club-structure'
 import { OPTIMISTIC_LOCK_HEADER, birthDateTurning, calendarDate, call, createPerson, type Club } from './club'
@@ -381,4 +381,27 @@ export async function declareYes(request: APIRequestContext, token: string, occu
     data: { occurrenceId, personId, declared: 'yes' },
   })
   expect([200, 201], `POST /api/activities/attendance/declare ${JSON.stringify(result.body)}`).toContain(result.status)
+}
+
+/** Where a lift notice links (#980): the session page at its lifts section. */
+export function liftNoticeHref(occurrenceId: string): string {
+  return `/club/occurrences/${occurrenceId}#lifts-title`
+}
+
+/**
+ * The in-app lift notices of `member` (#980): every one but the lifts-disabled notice links to the session page of one
+ * of `occurrenceIds`; returns them by type and link so a test can assert the session of each.
+ */
+export async function liftNotices(
+  request: APIRequestContext,
+  member: { token: string },
+  occurrenceIds: readonly string[],
+): Promise<Array<{ type: string; linkHref: string | null }>> {
+  const notices = (await readNotifications(request, member.token))
+    .filter((item) => item.type.startsWith('lifts.') && item.type !== 'lifts.disabled')
+    .map((item) => ({ type: item.type, linkHref: item.linkHref ?? null }))
+  const allowed = occurrenceIds.map(liftNoticeHref)
+  for (const notice of notices)
+    expect(allowed, `${notice.type} links to ${String(notice.linkHref)}`).toContain(notice.linkHref)
+  return notices
 }

@@ -15,8 +15,9 @@ const SEVERITY: Partial<Record<LiftsNoticeKind, 'info' | 'warning' | 'success'>>
 
 /**
  * The in-app types of `lifts` (parent lifts spec REQ-LF10; #922), one per e-mail template (DD-M07: the dispatch sends
- * both). The stored title and body are generic keys: they name no child, place or phone. The link opens Today, where
- * the lifts tile lists the next lift and the decisions waiting.
+ * both). The stored title and body are generic keys: they name no child, place or phone. `linkHref` is only the
+ * fallback: each notice links to the session page of its lift (the templates' `inAppLink`, #980), the lifts-disabled
+ * notice to Today.
  */
 export const notificationTypes: NotificationTypeDefinition[] = LIFTS_NOTICE_KINDS.map((kind) => ({
   type: liftsTemplateId(kind),

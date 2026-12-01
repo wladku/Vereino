@@ -39,6 +39,11 @@ export type EmailTemplate<TParams = Record<string, unknown>> = {
   text(t: TranslateWithFallbackFn, params: TParams, ctx: EmailRenderContext): string
   preheader?(t: TranslateWithFallbackFn, params: TParams, ctx: EmailRenderContext): string
   link?(params: TParams, ctx: EmailRenderContext): string | null
+  /**
+   * The link of the in-app twin (#980), from the params alone (the in-app row has no recipient, locale or secret): a
+   * path inside the app, or null. Without it, or when it gives no valid path, the notification type's `linkHref` stays.
+   */
+  inAppLink?(params: TParams): string | null
   actionLabel?(t: TranslateWithFallbackFn, params: TParams, ctx: EmailRenderContext): string
 }
 

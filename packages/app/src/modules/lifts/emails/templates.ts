@@ -6,6 +6,7 @@ import * as React from 'react'
 import { z } from 'zod'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { defineEmailTemplate, type EmailRenderContext } from '@/modules/foundation'
+import { noticePath, sessionLiftsPath } from '../lib/rules'
 
 const h = React.createElement
 
@@ -74,7 +75,8 @@ function liftsTemplate(kind: LiftsNoticeKind) {
       ),
     text: (t, params, ctx) => [subject(t, params, ctx), '', lead(t)].join('\n'),
     actionLabel: (t) => t('lifts.email.action', 'Open the session'),
-    link: (params) => `/club/occurrences/${params.occurrenceId}`,
+    link: (params) => sessionLiftsPath(params.occurrenceId),
+    inAppLink: (params) => noticePath(kind, params.occurrenceId),
   })
 }
 

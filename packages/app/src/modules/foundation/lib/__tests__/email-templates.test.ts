@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals'
 import {
   EMAIL_OPT_OUT_CLASSES,
   absoluteLink,
+  IN_APP_LINK_MAX,
+  inAppLinkHref,
   EMAIL_TEMPLATE_TOKEN_PREFIX,
   emailTemplateProblem,
   emailTemplateToken,
@@ -45,5 +47,19 @@ describe('e-mail template rules', () => {
     )
     expect(absoluteLink('https://app.example.test', 'p/club')).toBe('https://app.example.test/p/club')
     expect(absoluteLink('https://app.example.test', 'HTTPS://other.test/x')).toBe('HTTPS://other.test/x')
+  })
+
+  it('keeps an in-app link only when it is a path inside the app', () => {
+    expect(inAppLinkHref('/club/occurrences/o1#lifts-title')).toBe('/club/occurrences/o1#lifts-title')
+    expect(inAppLinkHref('/club')).toBe('/club')
+    expect(inAppLinkHref('//evil.test/x')).toBeNull()
+    expect(inAppLinkHref('/\\evil.test')).toBeNull()
+    expect(inAppLinkHref('https://evil.test/club')).toBeNull()
+    expect(inAppLinkHref('club/x')).toBeNull()
+    expect(inAppLinkHref('/club x')).toBeNull()
+    expect(inAppLinkHref('/a\\b')).toBeNull()
+    expect(inAppLinkHref(null)).toBeNull()
+    expect(inAppLinkHref(42)).toBeNull()
+    expect(inAppLinkHref(`/${'a'.repeat(IN_APP_LINK_MAX)}`)).toBeNull()
   })
 })
