@@ -8,6 +8,7 @@ import {
   declareClubJobs,
   registerEmailTemplate,
   registerClubDataContributor,
+  registerPilotSeedContributor,
 } from '@/modules/foundation'
 import { DeclarationToken } from './data/entities'
 import { declarationLinkTemplate } from './emails/templates'
@@ -20,6 +21,7 @@ import { ACTIVITIES_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from '.
 import { publicPhotosOf } from './services/club-event-pictures'
 import { ACTIVITIES_GROUP_USAGE, groupUsage } from './services/group-usage'
 import { ACTIVITIES_OCCURRENCE_FACTS, createOccurrenceFacts } from './services/occurrence-facts'
+import { activitiesPilotSeedContributor } from './services/pilot-seed-contributor'
 import { ACTIVITIES_PLACE_SESSIONS, createPlaceSessions } from './services/place-sessions'
 import { ACTIVITIES_PLACE_USAGE, placeUsage } from './services/place-usage'
 import { ACTIVITIES_PUBLIC_EVENTS, createPublicEvents } from './services/public-events'
@@ -81,6 +83,8 @@ export function register(container: AppContainer) {
   // The module's per-club jobs, run by the foundation's club job sweep (many-clubs spec DD-M04, #629).
   declareClubJobs(ACTIVITIES_CLUB_JOBS)
   registerClubDataContributor(container, 'activities', ACTIVITIES_CLUB_TABLES)
+  // `club_core.pilotSeed.activities` (pilot club seed spec PL-D04, #968): series, history, matches, absences.
+  registerPilotSeedContributor(container, activitiesPilotSeedContributor)
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, declarationLinkTemplate)
   container.register({

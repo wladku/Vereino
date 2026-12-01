@@ -273,8 +273,26 @@ season holding today; the groups and the opponent; per group the children born i
 without e-mail or phone (regulations and trips consents given, image not, no medical dates); "Rodzic Testowy" (the test
 parent e-mail) as guardian and main payer of the first child of each of the first two groups; "<first name> Trener
 (test)" (the test coach e-mail) coaching every group and one more coach without an account; the test coach and test
-parent accounts, **invited, with no e-mail sent**. The training calendar, fees and messages follow with phases 2 and 3.
-All names are fictional and the same for the same slug.
+parent accounts, **invited, with no e-mail sent**. All names are fictional and the same for the same slug.
+
+**The training calendar** (phase 2), dated relative to the first run (the anchor day):
+
+- a weekly training series per group on its weekdays and times, at the main place, with the test coach; the session
+  generator fills it from the anchor day as the daily job does;
+- the 28 days before the anchor day: every session closed with each child's attendance (about 80 % present, 8 % late,
+  12 % absent), marked by the test coach; about half of the absences were declared by the guardian by link the evening
+  before;
+- group 1's latest session two days or more back stays open and unmarked: the coach's **Obecność** reminder;
+- a past match of group 1 against the opponent, 3:1, with attendance; an upcoming match of each group about 12 days
+  ahead, with the declaration deadline two days before;
+- two absences declared by guardians on each group's next session; one session of group 1 in the second week cancelled
+  with a reason;
+- a session today or tomorrow for the test coach: a one-off training of group 1 tomorrow when no group trains on either
+  day;
+- outlines by the test coach: a series outline on group 1's series, copied into its upcoming sessions, and a session
+  outline on group 2's next session.
+
+Nothing is announced: the seed writes no notification, e-mail or push. Fees and messages follow with phase 3.
 
 **Guards**, each before anything is written (exit 1, one JSON line):
 
@@ -292,7 +310,9 @@ history is anchored at the first run's date, so a second run (any day) prints `u
 `--dry-run` prints the planned counts (and how many keys are already seeded) and writes nothing.
 
 **Output**: `seeded` with `counts` (`created` / `existing` per kind), the ids of the place, section and groups, the test
-coach and test parent (person and user ids) and the test children with their groups — fill the pilot guide from it.
+coach and test parent (person and user ids), the test children with their groups, and the calendar: `pastMatch`,
+`unsettledSession`, `upcomingMatches`, `cancelledSession`, `nextSessions` (with the children declared absent),
+`oneOffSession` and `outlineTopics` — fill the pilot guide from it.
 
 **The test accounts**: nobody gets an e-mail from the seed. The pilot club's administrator (added by hand, step 4 of
 the onboarding above) opens the test coach and the test parent in the panel, takes "Link z zaproszeniem" or shows the QR
