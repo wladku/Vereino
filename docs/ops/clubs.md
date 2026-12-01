@@ -321,6 +321,36 @@ the scheduled jobs; use addresses the pilot's coach controls, never a third part
 
 A pilot club that must go is offboarded and deleted like any club (the ledger is in its table list).
 
+## The pilot register (start, end, first paid month)
+
+Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
+the start, length, end, status and first paid month in an operator tenant outside every club
+(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phase 1, #993).
+
+**Once per instance:**
+
+1. `yarn mercato pilot_register init-operator-scope --email <operator e-mail> [--name "<name>"] [--locale pl|en]`
+   creates the tenant "Vereino operator", the role `operator` (only `pilot_register.view` and `.manage`) and the
+   operator's user, and e-mails the invitation to set a password. It prints `tenantId` and `organizationId`.
+2. Put them into the environment as `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` and restart.
+   Running the command again with the ids set changes nothing (`status: exists`) and only sends a new invitation
+   while the user has no password.
+3. `yarn mercato pilot_register backfill` adds the clubs that existed before the register (idempotent).
+4. Sign in as the operator: **Operator › Pilots**. Set the start date of each existing club and the 6-month length of
+   the clubs promised it, each with a reason.
+
+**Afterwards it runs by itself:** `create-club` adds the club as *Awaiting activation*; on production
+(`VEREINO_ENVIRONMENT=production`) the club administrator's first sign-in sets the start date (club time zone) and the
+status *Pilot*. On staging rows are *Not counted* and nothing starts. The operator corrects any date with a reason
+(Edit), marks a club *paid* from a month with its agreed tier, *extends* the pilot or marks it *ended*; every change is
+in the club's history. `delete-club` marks the club's row *ended* and keeps it.
+
+`yarn mercato pilot_register status` prints the rows by status, the clubs ending in the next 30 days and a warning when
+no row is counted on a production instance.
+
+The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
+club's data.
+
 ## Related
 
 - `deploy.md` — releases, the per-club setup commands after a release, the first deploy of an environment.

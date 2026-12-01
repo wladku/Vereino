@@ -1,0 +1,68 @@
+// Input schemas of the `pilot_register` routes and commands (pilot register spec *API, Command, and Error
+// Contracts*; #993). Scope never comes from input: the operator scope is the environment's, a club scope the event's.
+import { z } from 'zod'
+import { calendarDateSchema } from '@/modules/foundation'
+import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
+import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
+
+const reasonSchema = z.string().trim().min(1).max(500)
+const versionSchema = z.string().min(1).describe("The row's `updatedAt` as read (optimistic lock)")
+const tierLabelSchema = z.string().trim().min(1).max(40)
+
+export const pilotListQuerySchema = z.object({
+  status: z.enum(PILOT_STATUSES).optional(),
+  endingWithinDays: z.coerce.number().int().min(0).max(366).optional(),
+  counted: z.enum(['true', 'false', 'all']).default('true'),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
+
+export const pilotHistoryQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
+
+export const pilotUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: versionSchema,
+    reason: reasonSchema,
+    startDate: calendarDateSchema.optional(),
+    // Above 36 answers `length_too_long` (the command checks it).
+    lengthMonths: z.number().int().min(1).max(120).optional(),
+    firstPaidMonth: calendarDateSchema.nullable().optional(),
+    agreedTierLabel: tierLabelSchema.nullable().optional(),
+    counted: z.boolean().optional(),
+    status: z.enum(CORRECTABLE_STATUSES).optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine((input) => !isEmptyPatch(patchOf(input)), {
+    message: 'Nothing to change',
+  })
+
+export const pilotMarkPaidSchema = z.object({
+  id: z.uuid(),
+  updatedAt: versionSchema,
+  firstPaidMonth: calendarDateSchema,
+  agreedTierLabel: tierLabelSchema,
+  reason: z.string().trim().max(500).optional(),
+})
+
+export const pilotExtendSchema = z.object({
+  id: z.uuid(),
+  updatedAt: versionSchema,
+  months: z.number().int().min(1).max(12),
+  reason: reasonSchema,
+})
+
+export const pilotEndSchema = z.object({ id: z.uuid(), updatedAt: versionSchema, reason: reasonSchema })
+
+// The system commands take the club from their job context only; the input carries no scope.
+export const createForClubSchema = z.object({})
+
+export const captureStartSchema = z.object({ userId: z.uuid() })
+
+export const clubDeletedSchema = z.object({})
+
+export type PilotUpdateInput = z.infer<typeof pilotUpdateSchema>
