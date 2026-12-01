@@ -55,6 +55,17 @@ export function isSystemMessage(row: { kind: MessageKind; authorPersonId: string
   return row.authorPersonId === null || NOTICE_MESSAGE_KINDS.includes(row.kind)
 }
 
+/**
+ * The heading of a system message in a thread: a moved, restored or re-planned session (`reschedule`, REQ-A09, #271)
+ * gets a neutral "schedule change" heading; a cancellation (`cancellation`, #139) and the author-less cancellation of
+ * before #139 keep "The session was cancelled." A move must never read as a cancellation to a family.
+ */
+export function systemMessageHeadingKey(
+  kind: string,
+): 'communication.message.system' | 'communication.message.systemReschedule' {
+  return kind === 'reschedule' ? 'communication.message.systemReschedule' : 'communication.message.system'
+}
+
 /** Who a message is for: everyone in the thread, or the staff only (a member's reply, DD-M12). */
 export const MESSAGE_AUDIENCES = ['all', 'staff'] as const
 export type MessageAudience = (typeof MESSAGE_AUDIENCES)[number]
