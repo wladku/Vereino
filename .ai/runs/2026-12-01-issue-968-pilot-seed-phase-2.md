@@ -4,7 +4,7 @@
 - **Agent / tool:** Claude Code (Opus 5.5), `om-auto-fix-issue` → `om-auto-implement-spec`, cezar task `c9c9e312-f2b6-494a-8a5d-7fc8721cb9f0`
 - **Trigger:** cezar queue (`cezar` label on #968), after phase 1 (PR #991) merged
 - **Spec / issue / branch:** `.ai/specs/2026-11-30-vereino-pilot-club-seed.md`, #968, `feat/issue-968-pilot-seed-calendar`
-- **Status:** in progress
+- **Status:** completed (phase 2; PR opened)
 
 ## Goal
 
@@ -63,8 +63,20 @@ tests), `activities` (services/pilot-seed-contributor, di), `training` (services
   `club_core/lib/pilot-seed/**` and `foundation/lib/pilot-seed.ts` (first run: one uncovered statement, the loop that
   moves the past match off a training day; test added).
 - `npx eslint` on the changed files — clean after removing unnecessary assertions.
+- `yarn test:integration:vereino --filter TEST-PL04` — run 1 failed: `Error: {"error":"Forbidden","requiredFeatures":["activities.view"]}`
+  (the coach role holds `activities.coach`, not `activities.view`); reads moved to `GET /api/activities/calendar?as=coach`.
+  Run 2 failed at the outline-copy check (`Expected: true Received: false`): group 1's upcoming match was counted as
+  a series session; check narrowed to series sessions. Run 3: 1 passed (1.3m). The seed itself was `seeded` in all runs.
+- `--filter TEST-PL01` — 1 passed; `--filter TEST-PL07` (with lost ledger rows of `session:next:1/2`, `cancellation:1`)
+  — 1 passed; `--filter TEST-PL02` — 1 passed.
+- `yarn verify` (full) — all 25 steps passed.
+- `yarn guard` — no blocking findings.
+- Lesson `job-command-in-a-transaction-sees-only-committed-rows` added; `yarn lessons:check` — valid.
 
 ## Open problems
+
+- None known. The seeded upcoming matches and next sessions reach the test accounts' reminders once those accounts are
+  active (spec *Risks*, as in phase 1).
 
 ## Next steps
 
