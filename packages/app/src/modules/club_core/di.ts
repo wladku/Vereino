@@ -9,6 +9,8 @@ import { createClubCorePlacesService } from './services/places'
 import { createClubCorePublicSite } from './services/public-site'
 import { createClubCoreSettingsService } from './services/settings'
 import { registerClubDataContributor } from '@/modules/foundation'
+import { registerPilotSeedContributor } from '@/modules/foundation'
+import { clubCorePilotSeedContributor } from './services/pilot-seed-contributor'
 import { CLUB_CORE_CLUB_TABLES } from './lib/club-tables'
 
 /** DI token of the club settings service (foundation spec DD-F16): `get({ tenantId, organizationId })`. */
@@ -47,6 +49,8 @@ export { PUBLIC_BLOCK_PROVIDER_TOKENS } from './services/public-blocks'
 
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'club_core', CLUB_CORE_CLUB_TABLES)
+  // `club_core.pilotSeed.club_core` (pilot club seed spec PL-D04, #968): the club's display data, place and section.
+  registerPilotSeedContributor(container, clubCorePilotSeedContributor)
   container.register({
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.
     [CLUB_CORE_SETTINGS_SERVICE]: asFunction((cradle: { em: EntityManager }) =>

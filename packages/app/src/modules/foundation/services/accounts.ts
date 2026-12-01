@@ -1,5 +1,6 @@
-// P-07 createAccount (V-2): the platform owns users and invitations, so an account is created only through the
-// command `auth.users.create` with `sendInviteEmail: true`. The calling `people` command applies
+// P-07 createAccount (V-2): the platform owns users and invitations, so an account is created through the
+// command `auth.users.create` with `sendInviteEmail: true` (the pilot club seed's invited user without the e-mail is the
+// one exception, `createInvitedUser`). The calling `people` command applies
 // `accountAgePolicy` first, throws its own codes and stores the returned `userId` on the person. `accountEmail` reads
 // the login e-mail of such an account for the person record's "Account" tab (#84).
 // People life-cycle spec phase L1 (REQ-L01, REQ-L02, DD-L02; #303): `accountView` reads the account state from the
@@ -9,7 +10,8 @@
 // and `auth.users.delete`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import { PasswordReset, User } from '@open-mercato/core/modules/auth/data/entities'
+import { PasswordReset, Role, User, UserRole } from '@open-mercato/core/modules/auth/data/entities'
+import { computeEmailHash, emailHashLookupValues } from '@open-mercato/core/modules/auth/lib/emailHash'
 import InviteUserEmail from '@open-mercato/core/modules/auth/emails/InviteUserEmail'
 import ResetPasswordEmail from '@open-mercato/core/modules/auth/emails/ResetPasswordEmail'
 import { INVITE_TOKEN_TTL_MS } from '@open-mercato/core/modules/auth/lib/inviteToken'
@@ -34,6 +36,12 @@ export type CreateAccountInput = {
   roles: readonly string[]
   /** Display name of the user. */
   name?: string | null
+  /**
+   * `false`: the user is created in the invited state (no password) and no invitation is sent; the club hands over the
+   * personal invitation link (#888) instead. Only the pilot club seed (`club_core seed-pilot`, Q-PL05; #968) passes it;
+   * no route or command input exposes it. Default `true`.
+   */
+  sendInviteEmail?: boolean
 }
 
 export type CreateAccountResult = {
@@ -68,6 +76,7 @@ export async function createAccount(
 ): Promise<CreateAccountResult> {
   const organizationId = ctx.selectedOrganizationId ?? ctx.auth?.orgId
   if (!organizationId || ctx.organizationScope?.selectionRejected) return foundationErrors.throw('scope_denied')
+  if (input.sendInviteEmail === false) return createInvitedUser(input, organizationId, ctx)
   const commandBus = ctx.container.resolve<CommandBus>('commandBus')
   try {
     const { result } = await commandBus.execute<Record<string, unknown>, CreateUserCommandResult>('auth.users.create', {
@@ -85,6 +94,48 @@ export async function createAccount(
     if (isDuplicateEmailError(error)) return foundationErrors.throw('email_taken')
     throw error
   }
+}
+
+/**
+ * The user of `createAccount` with `sendInviteEmail: false`. The platform command `auth.users.create` needs a password
+ * or the invitation e-mail, so this writes the user the way the platform's own tenant setup (`setupInitialTenant`)
+ * writes a first administrator: confirmed, no password (the invited state of `accountState`), the roles linked, no
+ * reset token and no e-mail. The duplicate check is the command's: the e-mail anywhere in the tenant is `email_taken`.
+ */
+async function createInvitedUser(
+  input: CreateAccountInput,
+  organizationId: string,
+  ctx: CommandRuntimeContext,
+): Promise<CreateAccountResult> {
+  const tenantId = ctx.organizationScope?.tenantId ?? ctx.auth?.tenantId
+  if (!tenantId) return foundationErrors.throw('scope_denied')
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  return em.transactional(async (tem) => {
+    const duplicate = await findOneWithDecryption(
+      tem,
+      User,
+      { emailHash: { $in: emailHashLookupValues(input.email) }, tenantId, deletedAt: null },
+      {},
+      { tenantId: null, organizationId: null },
+    )
+    if (duplicate) return foundationErrors.throw('email_taken')
+    const roles = await tem.find(Role, { tenantId, name: { $in: [...input.roles] }, deletedAt: null })
+    if (roles.length !== new Set(input.roles).size) throw new Error('[internal] createAccount: unknown role')
+    const user = tem.create(User, {
+      email: input.email,
+      emailHash: computeEmailHash(input.email),
+      passwordHash: null,
+      organizationId,
+      tenantId,
+      ...(input.name ? { name: input.name } : {}),
+      isConfirmed: true,
+      createdAt: new Date(),
+    })
+    tem.persist(user)
+    for (const role of roles) tem.persist(tem.create(UserRole, { user, role, createdAt: new Date() }))
+    await tem.flush()
+    return { userId: user.id }
+  })
 }
 
 /**
