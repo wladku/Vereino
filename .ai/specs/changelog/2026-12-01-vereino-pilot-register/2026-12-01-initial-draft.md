@@ -1,0 +1,1 @@
+| 2026-12-01 | Initial draft (#984, E34-S01, D-048): operator-scoped pilot register (module `pilot_register`), start capture at the club administrator's first production sign-in, monthly active-player snapshot and tiers, 30/7-day reminders, banner and settings view; Q-PR01…Q-PR11 open, lapse rule (Q-PR09) left to the owner and the lawyer |
