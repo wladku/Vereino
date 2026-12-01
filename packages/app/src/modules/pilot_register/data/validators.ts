@@ -2,7 +2,7 @@
 // Contracts*; #993). Scope never comes from input: the operator scope is the environment's, a club scope the event's.
 import { z } from 'zod'
 import { calendarDateSchema } from '@/modules/foundation'
-import { isEmptyPatch } from '../lib/pilot-changes'
+import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
 
 const reasonSchema = z.string().trim().min(1).max(500)
@@ -37,7 +37,7 @@ export const pilotUpdateSchema = z
     status: z.enum(CORRECTABLE_STATUSES).optional(),
     note: z.string().trim().max(2000).nullable().optional(),
   })
-  .refine(({ id: _id, updatedAt: _version, reason: _reason, ...patch }) => !isEmptyPatch(patch), {
+  .refine((input) => !isEmptyPatch(patchOf(input)), {
     message: 'Nothing to change',
   })
 

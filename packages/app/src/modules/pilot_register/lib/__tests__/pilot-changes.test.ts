@@ -5,6 +5,7 @@ import {
   applyMarkPaid,
   applyUpdate,
   isEmptyPatch,
+  patchOf,
   validFirstPaidMonth,
   type PilotChange,
   type PilotFields,
@@ -165,5 +166,15 @@ describe('applyEnd and helpers', () => {
     expect(validFirstPaidMonth('2027-01-01', '2027-01-15')).toBe(false)
     expect(isEmptyPatch({})).toBe(true)
     expect(isEmptyPatch({ note: null })).toBe(false)
+    expect(patchOf({ id: 'x', updatedAt: 'v', reason: 'r', lengthMonths: 6 })).toEqual({
+      startDate: undefined,
+      lengthMonths: 6,
+      firstPaidMonth: undefined,
+      agreedTierLabel: undefined,
+      counted: undefined,
+      status: undefined,
+      note: undefined,
+    })
+    expect(isEmptyPatch(patchOf({ id: 'x', updatedAt: 'v', reason: 'r' }))).toBe(true)
   })
 })

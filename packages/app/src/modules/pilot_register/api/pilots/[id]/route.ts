@@ -30,7 +30,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   try {
     const id = await pilotIdOf(context)
     const detail = id ? await readPilot(operator.ctx.container, operator.scope, id) : null
-    if (!detail) return pilotRegisterErrors.throw('pilot_not_found')
+    if (!detail) return await pilotRegisterErrors.throw('pilot_not_found')
     return Response.json(detail, { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'pilot_register.pilots.read')

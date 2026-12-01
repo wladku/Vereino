@@ -20,7 +20,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     const id = await pilotIdOf(context)
     const paging = pilotHistoryQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams))
     const history = id ? await pilotHistory(operator.ctx.container, operator.scope, id, paging) : null
-    if (!history) return pilotRegisterErrors.throw('pilot_not_found')
+    if (!history) return await pilotRegisterErrors.throw('pilot_not_found')
     return Response.json(history, { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'pilot_register.pilots.history')

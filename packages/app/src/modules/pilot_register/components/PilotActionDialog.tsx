@@ -87,6 +87,7 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   const [values, setValues] = React.useState<Values>(() => initialValues(pilot))
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const reasonRef = React.useRef<HTMLInputElement>(null)
   const [openedFor, setOpenedFor] = React.useState<PilotAction | null>(null)
   if (openedFor !== action) {
     setOpenedFor(action)
@@ -96,8 +97,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   if (!action) return null
   const prefix = `pilot_register.actions.${action}`
   const reasonRequired = action !== 'mark-paid'
-  const set = <K extends keyof Values>(key: K, value: Values[K]) =>
+  const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     setValues((current) => ({ ...current, [key]: value }))
+  }
 
   const submit = async () => {
     if (reasonRequired && values.reason.trim() === '') {
@@ -142,11 +144,21 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   )
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <DialogContent
         closeAriaLabel={t('pilot_register.dialog.close')}
         data-testid={`pilot-dialog-${action}`}
         onKeyDown={onEnter}
+        onOpenAutoFocus={(event) => {
+          // The reason field takes the focus (spec *Detail actions*): every action is recorded with it.
+          event.preventDefault()
+          reasonRef.current?.focus()
+        }}
       >
         <DialogHeader>
           <DialogTitle>{t(`${prefix}.title`)}</DialogTitle>
@@ -161,7 +173,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   id="pilot-first-paid-month"
                   type="month"
                   value={values.firstPaidMonth}
-                  onChange={(event) => set('firstPaidMonth', event.target.value)}
+                  onChange={(event) => {
+                    set('firstPaidMonth', event.target.value)
+                  }}
                 />,
               )
             : null}
@@ -173,7 +187,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   id="pilot-agreed-tier"
                   maxLength={40}
                   value={values.agreedTierLabel}
-                  onChange={(event) => set('agreedTierLabel', event.target.value)}
+                  onChange={(event) => {
+                    set('agreedTierLabel', event.target.value)
+                  }}
                 />,
               )
             : null}
@@ -187,7 +203,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   min={1}
                   max={12}
                   value={values.months}
-                  onChange={(event) => set('months', event.target.value)}
+                  onChange={(event) => {
+                    set('months', event.target.value)
+                  }}
                 />,
               )
             : null}
@@ -200,7 +218,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   id="pilot-start-date"
                   type="date"
                   value={values.startDate}
-                  onChange={(event) => set('startDate', event.target.value)}
+                  onChange={(event) => {
+                    set('startDate', event.target.value)
+                  }}
                 />,
               )}
               {field(
@@ -212,7 +232,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   min={1}
                   max={36}
                   value={values.lengthMonths}
-                  onChange={(event) => set('lengthMonths', event.target.value)}
+                  onChange={(event) => {
+                    set('lengthMonths', event.target.value)
+                  }}
                 />,
               )}
               {field(
@@ -222,7 +244,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   id="pilot-status"
                   className="border-input bg-background h-9 rounded-md border px-3 text-sm"
                   value={values.status}
-                  onChange={(event) => set('status', event.target.value)}
+                  onChange={(event) => {
+                    set('status', event.target.value)
+                  }}
                 >
                   <option value="">{t('pilot_register.fields.statusUnchanged')}</option>
                   {CORRECTABLE_STATUSES.map((status) => (
@@ -238,7 +262,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   type="checkbox"
                   className="size-4"
                   checked={values.counted}
-                  onChange={(event) => set('counted', event.target.checked)}
+                  onChange={(event) => {
+                    set('counted', event.target.checked)
+                  }}
                 />
                 {t('pilot_register.fields.counted')}
               </label>
@@ -250,7 +276,9 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                   maxLength={2000}
                   rows={3}
                   value={values.note}
-                  onChange={(event) => set('note', event.target.value)}
+                  onChange={(event) => {
+                    set('note', event.target.value)
+                  }}
                 />,
               )}
             </>
@@ -260,12 +288,14 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
             t(reasonRequired ? 'pilot_register.fields.reason' : 'pilot_register.fields.reasonOptional'),
             <Input
               id="pilot-reason"
-              autoFocus
+              ref={reasonRef}
               maxLength={500}
               required={reasonRequired}
               aria-invalid={problem !== null && reasonRequired && values.reason.trim() === ''}
               value={values.reason}
-              onChange={(event) => set('reason', event.target.value)}
+              onChange={(event) => {
+                set('reason', event.target.value)
+              }}
             />,
           )}
           {problem ? (

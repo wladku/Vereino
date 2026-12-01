@@ -51,7 +51,7 @@ function changeValue(field: string, value: unknown, t: Translate, locale: string
   if (field === 'firstPaidMonth' && typeof value === 'string') return formatMonth(value, locale)
   if ((field === 'startDate' || field === 'endDate') && typeof value === 'string') return formatDay(value, locale)
   if (field === 'clubDeletedAt' && typeof value === 'string') return new Date(value).toLocaleString(locale)
-  return String(value)
+  return typeof value === 'number' ? String(value) : JSON.stringify(value)
 }
 
 function HistoryList({ history, t, locale }: { history: PilotHistory; t: Translate; locale: string }) {
@@ -178,7 +178,9 @@ export function PilotDetailView({ id }: { id: string }) {
               type="button"
               variant={entry.variant}
               data-testid={`pilot-action-${entry.action}`}
-              onClick={() => setAction(entry.action)}
+              onClick={() => {
+                setAction(entry.action)
+              }}
             >
               {t(`pilot_register.actions.${entry.action}.open`)}
             </Button>
@@ -237,7 +239,14 @@ export function PilotDetailView({ id }: { id: string }) {
           </p>
         )}
       </section>
-      <PilotActionDialog action={action} pilot={row} onClose={() => setAction(null)} onChanged={reload} />
+      <PilotActionDialog
+        action={action}
+        pilot={row}
+        onClose={() => {
+          setAction(null)
+        }}
+        onChanged={reload}
+      />
     </div>
   )
 }

@@ -51,5 +51,5 @@ export async function clubOfUser(
     { fields: ['id', 'tenantId', 'organizationId'] },
   )
   if (!user?.tenantId || !user.organizationId) return null
-  return { tenantId: String(user.tenantId), organizationId: String(user.organizationId) }
+  return { tenantId: user.tenantId, organizationId: user.organizationId }
 }

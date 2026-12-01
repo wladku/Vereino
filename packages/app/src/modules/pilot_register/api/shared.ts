@@ -30,8 +30,8 @@ export async function operatorContext(request: Request): Promise<OperatorContext
   if (!ctx?.auth?.sub) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const scope = await operatorScopeOf(ctx.container)
-    if (!scope) return pilotRegisterErrors.throw('configuration_missing')
-    if (ctx.auth.tenantId !== scope.tenantId) return pilotRegisterErrors.throw('operator_only')
+    if (!scope) return await pilotRegisterErrors.throw('configuration_missing')
+    if (ctx.auth.tenantId !== scope.tenantId) return await pilotRegisterErrors.throw('operator_only')
     return { ctx, scope }
   } catch (error: unknown) {
     return errorResponse(error, 'pilot_register.operator')
@@ -51,7 +51,7 @@ export async function runPilotCommand(
   if (operator instanceof Response) return operator
   try {
     const id = await pilotIdOf(context)
-    if (!id) return pilotRegisterErrors.throw('pilot_not_found')
+    if (!id) return await pilotRegisterErrors.throw('pilot_not_found')
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
     await operator.ctx.container
       .resolve<CommandBus>('commandBus')

@@ -31,6 +31,7 @@ import {
   applyExtend,
   applyMarkPaid,
   applyUpdate,
+  patchOf,
   type PilotChange,
   type PilotFields,
 } from '../lib/pilot-changes'
@@ -237,7 +238,7 @@ const createForClubCommand: CommandHandler<Record<string, unknown>, PilotCommand
 async function holdsClubAdmin(ctx: CommandRuntimeContext, club: ClubScope, userId: string): Promise<boolean> {
   const grants = await scopeContract.resolve({
     container: ctx.container,
-    auth: { sub: userId, tenantId: club.tenantId, orgId: club.organizationId } as CommandRuntimeContext['auth'],
+    auth: { sub: userId, tenantId: club.tenantId, orgId: club.organizationId },
     selectedOrganizationId: club.organizationId,
   })
   return grants.some((grant) => grant.kind === 'club_admin')
@@ -374,8 +375,8 @@ const updateCommand = operatorCommand({
   event: 'pilot_register.pilot.updated',
   parse: (raw) => pilotUpdateSchema.parse(raw),
   async run(row, raw, now) {
-    const { id: _id, updatedAt: _version, reason, ...patch } = pilotUpdateSchema.parse(raw)
-    return { fields: await applied(applyUpdate(fieldsOf(row), patch, now)), reason }
+    const input = pilotUpdateSchema.parse(raw)
+    return { fields: await applied(applyUpdate(fieldsOf(row), patchOf(input), now)), reason: input.reason }
   },
 })
 

@@ -151,7 +151,22 @@ export function applyEnd(before: PilotFields, now: Date): PilotChange {
   return { ok: true, fields: { ...before, status: statusAfter('end'), decidedAt: now } }
 }
 
+/** The fields of an update request that change the row (without the id, version and reason). */
+export function patchOf(
+  input: PilotUpdatePatch & { id?: string; updatedAt?: string; reason?: string },
+): PilotUpdatePatch {
+  return {
+    startDate: input.startDate,
+    lengthMonths: input.lengthMonths,
+    firstPaidMonth: input.firstPaidMonth,
+    agreedTierLabel: input.agreedTierLabel,
+    counted: input.counted,
+    status: input.status,
+    note: input.note,
+  }
+}
+
 /** True when `patch` changes nothing it names (an empty update is refused as a validation error). */
 export function isEmptyPatch(patch: PilotUpdatePatch): boolean {
-  return Object.values(patch).every((value) => value === undefined)
+  return Object.values(patch as Record<string, unknown>).every((value) => value === undefined)
 }

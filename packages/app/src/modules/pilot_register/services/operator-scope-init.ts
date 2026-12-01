@@ -167,7 +167,7 @@ async function ensureOperatorUser(
     })
   const user = await findOperatorUser(em.fork(), scope, options.email)
   if (!user) throw new Error('[internal] the operator user was not created')
-  return { user, created: true, ...(result?.warning ? { warning: result.warning } : {}) }
+  return { user, created: true, ...(result.warning ? { warning: result.warning } : {}) }
 }
 
 export async function initOperatorScope(
