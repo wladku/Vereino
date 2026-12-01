@@ -3,7 +3,8 @@
 // Mark as paid (first paid month, agreed tier, optional reason), Extend (months, reason), Mark as ended (reason) and Edit
 // (start, length, first paid month, agreed tier, counted, status, note, reason). Every write sends the row's
 // `updatedAt`; a 409 `version_conflict` closes the dialog and reloads the row. The reason field takes the focus, Esc
-// closes, Enter in a single-line field confirms.
+// closes, Enter in a single-line field confirms. Mark as paid requires the agreed tier: an empty tier, or a 400 whose
+// validation details name it, shows a message on the field (#999).
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
@@ -14,6 +15,7 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { DialogContent } from '@/components/ui/dialog'
 import { CORRECTABLE_STATUSES } from '../lib/status'
+import { invalidFields, missingFields } from '../lib/dialog-fields'
 import { errorCode, sendPilotAction, type PilotAction, type PilotDetail } from './pilot-client'
 
 type Values = {
@@ -87,12 +89,14 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   const [values, setValues] = React.useState<Values>(() => initialValues(pilot))
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const [tierError, setTierError] = React.useState<string | null>(null)
   const reasonRef = React.useRef<HTMLInputElement>(null)
   const [openedFor, setOpenedFor] = React.useState<PilotAction | null>(null)
   if (openedFor !== action) {
     setOpenedFor(action)
     setValues(initialValues(pilot))
     setProblem(null)
+    setTierError(null)
   }
   if (!action) return null
   const prefix = `pilot_register.actions.${action}`
@@ -102,12 +106,11 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   }
 
   const submit = async () => {
-    if (reasonRequired && values.reason.trim() === '') {
-      setProblem(t('pilot_register.dialog.reasonRequired'))
-      return
-    }
+    const missing = missingFields(action, values)
+    setTierError(missing.includes('agreedTierLabel') ? t('pilot_register.dialog.tierRequired') : null)
+    setProblem(missing.includes('reason') ? t('pilot_register.dialog.reasonRequired') : null)
+    if (missing.length > 0) return
     setPending(true)
-    setProblem(null)
     try {
       await sendPilotAction(pilot.id, action, actionBody(action, values, pilot))
       flash(t(`${prefix}.done`), 'success')
@@ -119,6 +122,8 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
         flash(t('pilot_register.errors.version_conflict'), 'error')
         onClose()
         await onChanged()
+      } else if (invalidFields(error).includes('agreedTierLabel')) {
+        setTierError(t('pilot_register.dialog.tierRequired'))
       } else {
         setProblem(
           code
@@ -183,14 +188,31 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
             ? field(
                 'pilot-agreed-tier',
                 t('pilot_register.fields.agreedTier'),
-                <Input
-                  id="pilot-agreed-tier"
-                  maxLength={40}
-                  value={values.agreedTierLabel}
-                  onChange={(event) => {
-                    set('agreedTierLabel', event.target.value)
-                  }}
-                />,
+                <>
+                  <Input
+                    id="pilot-agreed-tier"
+                    maxLength={40}
+                    required={action === 'mark-paid'}
+                    aria-required={action === 'mark-paid'}
+                    aria-invalid={tierError !== null}
+                    aria-describedby={tierError ? 'pilot-agreed-tier-error' : undefined}
+                    value={values.agreedTierLabel}
+                    onChange={(event) => {
+                      set('agreedTierLabel', event.target.value)
+                      setTierError(null)
+                    }}
+                  />
+                  {tierError ? (
+                    <p
+                      id="pilot-agreed-tier-error"
+                      role="alert"
+                      className="text-status-error-text text-sm"
+                      data-testid="pilot-dialog-tier-error"
+                    >
+                      {tierError}
+                    </p>
+                  ) : null}
+                </>,
               )
             : null}
           {action === 'extend'

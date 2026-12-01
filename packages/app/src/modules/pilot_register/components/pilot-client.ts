@@ -7,10 +7,11 @@ import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 import type { PilotHistory, PilotDetail } from '../services/register'
 import type { PilotList, PilotView } from '../lib/pilot-view'
 import type { PilotStatus } from '../lib/status'
+import { PILOTS_HREF } from '../lib/operator-landing'
 
 export type { PilotDetail, PilotHistory, PilotList, PilotView, PilotStatus }
 
-export const PILOTS_HREF = '/backend/operator/pilots'
+export { PILOTS_HREF }
 const API = '/api/pilot_register/pilots'
 const OWN_FORBIDDEN: RequestInit = { headers: OWN_FORBIDDEN_HEADERS }
 

@@ -36,6 +36,7 @@
   "pilot_register.dialog.close": "Zamknij",
   "pilot_register.dialog.reasonRequired": "Podaj powód.",
   "pilot_register.dialog.saving": "Zapisywanie…",
+  "pilot_register.dialog.tierRequired": "Podaj uzgodniony próg.",
   "pilot_register.empty": "W rejestrze nie ma jeszcze klubów. Klub pojawia się tu, gdy zostanie utworzony; kluby utworzone przed rejestrem dodaje `yarn mercato pilot_register backfill`.",
   "pilot_register.errors.configuration_missing": "Rejestr pilotaży nie jest skonfigurowany na tej instancji (VEREINO_OPERATOR_TENANT_ID, VEREINO_OPERATOR_ORGANIZATION_ID).",
   "pilot_register.errors.invalid_first_paid_month": "Pierwszy płatny miesiąc musi być pełnym miesiącem od startu lub później.",

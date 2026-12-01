@@ -36,6 +36,7 @@
   "pilot_register.dialog.close": "Close",
   "pilot_register.dialog.reasonRequired": "Give a reason.",
   "pilot_register.dialog.saving": "Saving…",
+  "pilot_register.dialog.tierRequired": "Enter the agreed tier.",
   "pilot_register.empty": "No clubs in the register yet. A club appears here when it is created; clubs created before the register are added with `yarn mercato pilot_register backfill`.",
   "pilot_register.errors.configuration_missing": "The pilot register is not configured on this instance (VEREINO_OPERATOR_TENANT_ID, VEREINO_OPERATOR_ORGANIZATION_ID).",
   "pilot_register.errors.invalid_first_paid_month": "The first paid month must be a whole month on or after the start.",

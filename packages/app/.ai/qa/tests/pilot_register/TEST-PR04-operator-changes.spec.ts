@@ -1,25 +1,30 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { signInBrowserContext } from '../_fixtures/auth'
-import { call } from '../_fixtures/club'
+import { call, uniqueSuffix } from '../_fixtures/club'
+import { capturedEmails, signInThroughForm } from '../_fixtures/members'
 import {
   OPERATOR_EMAIL,
   createCliClub,
   historyOf,
+  initOperator,
   markCounted,
   operatorSession,
   pilotOf,
   removeCliClub,
+  removeOperatorUser,
   type CliClub,
   type PilotRow,
 } from '../_fixtures/pilot-register'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-PR04 (pilot register spec REQ-PR04, REQ-PR05, J-PR01 step 3, J-PR02 steps 4–5, PR-AC-05; #993): the operator sets
 // a start, changes the length with a reason, extends, marks the club paid from a month with the agreed tier and marks
 // it ended: the dates recompute, a stale `updatedAt` answers 409 `version_conflict`, invalid values 400 and invalid
 // transitions 409 `pilot_invalid_transition`, and the history lists every change with the operator and the reason. In the
 // browser the operator finds the club in the list, opens it and changes the length through the Edit dialog (desktop
-// and 375 px, en and pl, light and dark; screenshots attached as evidence).
+// and 375 px, en and pl, light and dark; screenshots attached as evidence). #999: the operator's sign-in through the
+// form lands on Operator › Pilots (no club dashboard, no "not linked to a person" notice), Mark as paid with an empty
+// agreed tier shows a message on that field and sends nothing, and `init-operator-scope --locale pl` e-mails a Polish
+// invitation.
 test.describe.configure({ timeout: 600_000 })
 
 type Answer = { status: number; body: (PilotRow & { code?: string }) | null }
@@ -156,7 +161,6 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
       reason: 'agreement signed',
     })
     expect(uiStarted.status).toBe(200)
-    await signInBrowserContext(page.request, OPERATOR_EMAIL, password)
     // The operator's account holds only the register's features: no read its pages make may be refused unless the
     // caller handles the refusal itself (`x-om-forbidden-redirect: 0`); any other 403 raises the platform's "Access
     // denied" toast (lesson `query-error-with-403-status-raises-platform-toast`).
@@ -169,7 +173,12 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
     })
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/backend/operator/pilots')
+    // #999: the operator's sign-in lands on the register, not on the club dashboard.
+    await signInThroughForm(page, OPERATOR_EMAIL, password)
+    await expect(page).toHaveURL(/\/backend\/operator\/pilots$/)
+    await expect(page.getByPlaceholder(uiText('pilot_register.search'))).toBeVisible()
+    await expect(page.getByTestId('people-not-linked-notice')).toHaveCount(0)
+    await expect(page.getByText(uiText('dashboard.unavailable'))).toHaveCount(0)
     await page.getByPlaceholder(uiText('pilot_register.search')).fill(uiClub.slug)
     const listRow = page.getByRole('row').filter({ hasText: uiClub.name })
     await expect(listRow).toBeVisible()
@@ -189,6 +198,26 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
     await expect(page.getByTestId('pilot-length')).toContainText('6')
     await expect(page.getByTestId('pilot-history-reason').first()).toContainText('promised in October 2026')
     expect((await pilotOf(request, operator, uiClub.slug)).endDate).toBe('2027-07-14')
+    // #999: Mark as paid with an empty agreed tier says so on the field and sends nothing.
+    const markPaidRequests: string[] = []
+    page.on('request', (sent) => {
+      if (sent.method() === 'POST' && sent.url().includes('/mark-paid')) markPaidRequests.push(sent.url())
+    })
+    await page.getByTestId('pilot-action-mark-paid').click()
+    const markPaid = page.getByTestId('pilot-dialog-mark-paid')
+    await expect(markPaid).toBeVisible()
+    await expect(markPaid.locator('#pilot-agreed-tier')).toHaveAttribute('required', '')
+    await markPaid.locator('#pilot-first-paid-month').fill('2027-03')
+    await markPaid.locator('#pilot-agreed-tier').fill('')
+    await page.getByTestId('pilot-dialog-submit').click()
+    await expect(page.getByTestId('pilot-dialog-tier-error')).toContainText(
+      uiText('pilot_register.dialog.tierRequired'),
+    )
+    await expect(markPaid.locator('#pilot-agreed-tier')).toHaveAttribute('aria-invalid', 'true')
+    await expect(markPaid).toBeVisible()
+    expect(markPaidRequests).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(markPaid).toBeHidden()
     // Esc closes a dialog without a change.
     await page.getByTestId('pilot-action-extend').click()
     await expect(page.getByTestId('pilot-dialog-extend')).toBeVisible()
@@ -230,5 +259,20 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
     }
   } finally {
     for (const club of clubs) await removeCliClub(request, club)
+  }
+})
+
+test('TEST-PR04 init-operator-scope e-mails the invitation in the given locale (#999)', async ({ request }) => {
+  const email = `pilot-operator-pl-${uniqueSuffix()}@example.org`.toLowerCase()
+  const init = initOperator(email, 'pl')
+  expect(init.user?.created).toBe(true)
+  try {
+    await expect.poll(() => capturedEmails(email).length, { timeout: 20_000 }).toBeGreaterThan(0)
+    const [invitation] = capturedEmails(email)
+    expect(invitation.subject).toBe(uiTextIn('pl', 'foundation.account.operatorInvitation.subject'))
+    expect(invitation.text).toContain(uiTextIn('pl', 'foundation.account.operatorInvitation.title'))
+    expect(invitation.links.some((link) => link.includes('/reset/'))).toBe(true)
+  } finally {
+    if (init.user) await removeOperatorUser(request, init.user.id)
   }
 })
