@@ -3,14 +3,15 @@
 // the section), the 72-hour lock after a session's end (BR-O3), copies a series outline into the activity's future
 // sessions (DD-O07) and prints the header of an outline (M-O7); `enrolment` lists a group's next sessions for the
 // trial-session picker and reads the session of a trial participant (sign-up form spec DD-J12, #801); `lifts` reads who
-// counts as present on a session for the coach's Transport tab (parent lifts spec REQ-LF14, #923). Read only, for ids in the caller's tenant and
+// counts as present on a session, and who has not answered yet, for the coach's Transport tab (parent lifts spec REQ-LF14,
+// #923, #974). Read only, for ids in the caller's tenant and
 // organization: an id of another club, a removed session or an unknown id is simply missing from the answer. The
 // consumer resolves the token with `hasRegistration`, so `activities` stays optional for it.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
-import { countsAsPresent } from '../lib/policy'
+import { awaitsAnswer, countsAsPresent } from '../lib/policy'
 import { attendanceSettings, findPlaces, type ActivitiesScope } from './directory'
 
 /** The DI token `training` resolves (`training/services/session-facts.ts`). */
@@ -77,7 +78,20 @@ export type OccurrenceFactsContract = {
     sessions: readonly { occurrenceId: string; participantIds: readonly string[] }[],
     em?: EntityManager,
   ): Promise<Map<string, Set<string>>>
+  /**
+   * `declaredPresent` plus who still owes an answer on each session (#974): under `confirm` the participants without a
+   * coach's mark and without a final "yes" or "no" (`awaitsAnswer`); under `absence_only` nobody. A session of another
+   * club or a removed one is missing from the answer.
+   */
+  attendanceAnswers(
+    scope: ActivitiesScope,
+    sessions: readonly { occurrenceId: string; participantIds: readonly string[] }[],
+    em?: EntityManager,
+  ): Promise<Map<string, AttendanceAnswers>>
 }
+
+/** Who counts as present on a session and who has not answered yet (#974). */
+export type AttendanceAnswers = { present: Set<string>; unanswered: Set<string> }
 
 /** The most sessions `upcomingSessionsOfGroup` returns. */
 export const UPCOMING_SESSIONS_MAX = 50
@@ -117,7 +131,7 @@ async function toFacts(
 
 export function createOccurrenceFacts(container: AwilixContainer): OccurrenceFactsContract {
   const emOf = (em?: EntityManager) => em ?? container.resolve<EntityManager>('em').fork()
-  return {
+  const contract: OccurrenceFactsContract = {
     async occurrences(scope, ids, em) {
       const unique = [...new Set(ids)]
       if (unique.length === 0) return new Map()
@@ -165,7 +179,7 @@ export function createOccurrenceFacts(container: AwilixContainer): OccurrenceFac
       )
       return toFacts(container, scope, reader, rows)
     },
-    async declaredPresent(scope, sessions, em) {
+    async attendanceAnswers(scope, sessions, em) {
       const ids = [...new Set(sessions.map((session) => session.occurrenceId))]
       if (ids.length === 0) return new Map()
       const reader = emOf(em)
@@ -187,19 +201,27 @@ export function createOccurrenceFacts(container: AwilixContainer): OccurrenceFac
       ])
       const typeOf = new Map(activities.map((row) => [row.id, row.type]))
       const rows = new Map(attendances.map((row) => [`${row.occurrenceId}:${row.personId}`, row]))
-      const result = new Map<string, Set<string>>()
+      const result = new Map<string, AttendanceAnswers>()
       for (const occurrence of occurrences) {
         const kind = settings.declarationKinds[typeOf.get(occurrence.activityId) ?? 'other'] ?? 'confirm'
         const present = new Set<string>()
+        const unanswered = new Set<string>()
         for (const session of sessions) {
           if (session.occurrenceId !== occurrence.id) continue
           for (const personId of session.participantIds) {
-            if (countsAsPresent(kind, rows.get(`${occurrence.id}:${personId}`))) present.add(personId)
+            const row = rows.get(`${occurrence.id}:${personId}`)
+            if (countsAsPresent(kind, row)) present.add(personId)
+            else if (awaitsAnswer(kind, row)) unanswered.add(personId)
           }
         }
-        result.set(occurrence.id, present)
+        result.set(occurrence.id, { present, unanswered })
       }
       return result
     },
+    async declaredPresent(scope, sessions, em) {
+      const answers = await contract.attendanceAnswers(scope, sessions, em)
+      return new Map([...answers].map(([id, answer]) => [id, answer.present]))
+    },
   }
+  return contract
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { listedAsOpen, transportOf, withoutLiftCount, type TransportFacts } from '../transport'
+import { listedAsOpen, transportOf, withoutLiftCount, withoutLiftState, type TransportFacts } from '../transport'
 
 const offer = (id: string, direction: 'to' | 'from', overrides: Record<string, unknown> = {}) => ({
   id,
@@ -120,5 +120,24 @@ describe('an agreed request without passenger rows', () => {
     })
     expect(view.to.cars[0]?.lifts).toEqual([{ requestId: 'x', passengerIds: [], needsConfirmation: false }])
     expect(view.to.withoutLift).toEqual(['c1'])
+  })
+})
+
+describe('withoutLiftState (#974)', () => {
+  it('lists the children without a lift first', () => {
+    expect(withoutLiftState(2, 3, 4)).toBe('missing')
+  })
+
+  it('says nobody confirmed when nobody is present and some have not answered', () => {
+    expect(withoutLiftState(0, 0, 5)).toBe('nobody_confirmed')
+  })
+
+  it('says nobody is present when nobody is present and nobody owes an answer', () => {
+    expect(withoutLiftState(0, 0, 0)).toBe('nobody_present')
+  })
+
+  it('gives the all-clear only when someone is present and nobody owes an answer', () => {
+    expect(withoutLiftState(0, 2, 0)).toBe('all_covered')
+    expect(withoutLiftState(0, 2, 1)).toBe('covered_so_far')
   })
 })

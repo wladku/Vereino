@@ -1,27 +1,48 @@
 'use client'
 // The "Transport" section of `/club/occurrences/[id]` for the session's staff (parent lifts spec M-P5, REQ-LF14,
 // J-LF05; #923): per direction the cars (driver, seats, pickup time, passengers as "Anna K.", a lift flagged after a
-// move, Q-LF09), the present children without a lift and the open requests. No phones. States: hidden (no
-// `lifts.transport.view`, not the caller's session, lifts off), loading, empty ("No offers or requests"), all covered,
-// cancelled, error with retry. Directions stack at 375 px.
+// move, Q-LF09), the present children without a lift and the open requests, and the children who have not answered a
+// session that needs a confirmation (#974). No phones. States: hidden (no `lifts.transport.view`, not the caller's
+// session, lifts off), loading, empty ("No offers or requests"), all covered (only when someone is present and nobody
+// owes an answer), covered so far, nobody confirmed, nobody present, cancelled, error with retry. Directions stack at
+// 375 px.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
+import { withoutLiftState, type WithoutLiftState } from '../lib/transport'
 import {
   TRANSPORT_FEATURE_QUERY_KEY,
   TRANSPORT_QUERY_KEY,
   canViewTransport,
   fetchTransport,
+  type Transport,
   type TransportDirection,
 } from './lifts-client'
 
 const CARD_CLASS = 'bg-card flex flex-col gap-2 rounded-lg border p-3'
 
-function DirectionBlock({ direction, data }: { direction: Direction; data: TransportDirection }) {
+/** The text of the "Without a lift" block when nobody is listed in it (#974). */
+const COVERED_TEXT: Record<Exclude<WithoutLiftState, 'missing'>, string> = {
+  all_covered: 'lifts.transport.allCovered',
+  covered_so_far: 'lifts.transport.coveredSoFar',
+  nobody_confirmed: 'lifts.transport.nobodyConfirmed',
+  nobody_present: 'lifts.transport.nobodyPresent',
+}
+
+function DirectionBlock({
+  direction,
+  data,
+  attendance,
+}: {
+  direction: Direction
+  data: TransportDirection
+  attendance: Transport['attendance']
+}) {
   const t = useT()
+  const state = withoutLiftState(data.withoutLift.length, attendance.present, attendance.unanswered.length)
   const seats = data.cars.reduce((sum, car) => sum + car.seats, 0)
   const headingId = `lifts-transport-${direction}`
   return (
@@ -74,10 +95,12 @@ function DirectionBlock({ direction, data }: { direction: Direction; data: Trans
         <h4 className="text-sm font-semibold">
           {t('lifts.transport.withoutLift', { count: data.withoutLift.length })}
         </h4>
-        {data.withoutLift.length > 0 ? (
+        {state === 'missing' ? (
           <p className="text-sm">{data.withoutLift.join(', ')}</p>
         ) : (
-          <p className="text-muted-foreground text-sm">{t('lifts.transport.allCovered')}</p>
+          <p className="text-muted-foreground text-sm" data-testid="lifts-transport-covered" data-state={state}>
+            {t(COVERED_TEXT[state])}
+          </p>
         )}
       </div>
       {data.openRequests.length > 0 ? (
@@ -145,9 +168,17 @@ export function SessionTransport({ occurrenceId }: { occurrenceId: string }) {
           {t('lifts.transport.empty')}
         </p>
       ) : null}
+      {data.attendance.unanswered.length > 0 ? (
+        <div className="flex flex-col gap-1" data-testid="lifts-transport-unanswered">
+          <h3 className="text-sm font-semibold">
+            {t('lifts.transport.unanswered', { count: data.attendance.unanswered.length })}
+          </h3>
+          <p className="text-sm">{data.attendance.unanswered.join(', ')}</p>
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <DirectionBlock direction="to" data={data.directions.to} />
-        <DirectionBlock direction="from" data={data.directions.from} />
+        <DirectionBlock direction="to" data={data.directions.to} attendance={data.attendance} />
+        <DirectionBlock direction="from" data={data.directions.from} attendance={data.attendance} />
       </div>
     </section>
   )

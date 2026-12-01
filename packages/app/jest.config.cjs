@@ -46,6 +46,8 @@ module.exports = {
   // strips those usages before delegating to ts-jest; without it every command,
   // entity, or data-engine test fails to load.
   transform: {
+    // The RSS guard (#977), an ES module script that jest.setup.ts loads; see the transformer for why.
+    '/scripts/test-rss-guard\\.mjs$': '<rootDir>/scripts/jest-esm-transformer.cjs',
     '^.+\\.(t|j)sx?$': [
       '<rootDir>/scripts/jest-mikroorm-transformer.cjs',
       {
