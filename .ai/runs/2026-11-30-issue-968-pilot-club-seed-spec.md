@@ -3,7 +3,7 @@
 - **Date:** 2026-11-30
 - **Agent / tool:** Claude Code (Opus 5.5), om-auto-fix-issue → feature route → om-auto-write-spec → om-spec-writing `--autonomous`, Cezar run d462d5c9
 - **Trigger:** `cezar` label on issue #968, filed by the owner
-- **Spec / issue / branch:** `.ai/specs/2026-11-30-vereino-pilot-club-seed.md`, #968, `docs/issue-968-pilot-club-seed-spec`
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md`, #968, `docs/issue-968-pilot-club-seed-spec`
 - **Status:** completed (design-only spec PR; owner answers Q-PL01…Q-PL09)
 
 ## Goal
@@ -49,7 +49,7 @@ phase 1 has Ask First items (migration, a new caller of a system-scope lookup, w
 
 ## Files changed
 
-- `.ai/specs/2026-11-30-vereino-pilot-club-seed.md` (new)
+- `.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md` (new)
 - `.ai/specs/changelog/2026-11-30-vereino-pilot-club-seed/2026-11-30-initial-draft.md` (new)
 - this run log
 

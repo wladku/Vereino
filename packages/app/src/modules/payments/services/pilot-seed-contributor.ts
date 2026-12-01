@@ -130,7 +130,8 @@ export const paymentsPilotSeedContributor: PilotSeedContributor = {
                 period: generation.period,
                 clock: { today: plan.anchorDate, timeZone },
               })
-              if (!written.generation) throw new Error(`[internal] pilot seed: ${generation.key} wrote nothing`)
+              if (!written.generation)
+                throw new Error(`[internal] pilot seed: the generation wrote nothing for ${generation.key}`)
               return written.generation.id
             },
             // The month already generated (the daily job, or a run that stopped before this ledger row) is kept.

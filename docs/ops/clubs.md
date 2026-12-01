@@ -249,7 +249,7 @@ A deleted club can be brought back from its archive with `restore-club` (`backup
 
 A coach who tests Vereino signs in to a club that already lives: a section, groups, fictional children with their
 guardians, a test coach and a test parent. One command prepares it after `create-club`
-(pilot club seed spec [`2026-11-30-vereino-pilot-club-seed.md`](../../.ai/specs/2026-11-30-vereino-pilot-club-seed.md),
+(pilot club seed spec [`2026-11-30-vereino-pilot-club-seed.md`](../../.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md),
 #968); no administrator cookie, no SQL.
 
 ```bash
@@ -292,7 +292,30 @@ parent accounts, **invited, with no e-mail sent**. All names are fictional and t
 - outlines by the test coach: a series outline on group 1's series, copied into its upcoming sessions, and a session
   outline on group 2's next session.
 
-Nothing is announced: the seed writes no notification, e-mail or push. Fees and messages follow with phase 3.
+**Fees** (phase 3):
+
+- a monthly fee per group (the profile's `monthlyFee`; a group with 0 has none), due on the 10th, valid from the first
+  day of the month before the anchor's;
+- the charges of the previous and of the current month, each month generated once as the panel's "Generate period"
+  does, so the daily automatic generation finds the current month done;
+- the previous month paid in its first ten days, by transfer (with a title) or in cash (a `KP/YYYY/MM/NNN` receipt, the
+  cash with the club), except **three children** (never the test parent's); the current month open. The nightly
+  payment invariants stay clean.
+
+**Messages** (phase 3): two threads per group written by the test coach in the days before the anchor (the first with
+one follow-up, the second, about the upcoming match, with two) and one club-wide announcement by the test coach, each
+addressed to the group's (or every) children, guardians and coaches.
+
+Nothing is announced: the seed writes no notification, e-mail or push, and no message is delivered.
+
+**What the coach sees** after activating the test accounts (below):
+
+- as the test coach: Today with a session today or tomorrow, the **Obecność** reminder of group 1's open session, the
+  calendar with four weeks of history, the declared absences, the cancelled session and the upcoming matches, the
+  outlines on the next sessions, the group threads (read: the coach wrote them) and the groups' payments with last
+  month's three unpaid children;
+- as the test parent: two children in two groups, last month paid, this month open, and five unread threads (the four
+  group threads and the announcement).
 
 **Guards**, each before anything is written (exit 1, one JSON line):
 
@@ -312,7 +335,9 @@ history is anchored at the first run's date, so a second run (any day) prints `u
 **Output**: `seeded` with `counts` (`created` / `existing` per kind), the ids of the place, section and groups, the test
 coach and test parent (person and user ids), the test children with their groups, and the calendar: `pastMatch`,
 `unsettledSession`, `upcomingMatches`, `cancelledSession`, `nextSessions` (with the children declared absent),
-`oneOffSession` and `outlineTopics` — fill the pilot guide from it.
+`oneOffSession` and `outlineTopics`, and the money and messages: `fees` (the two months, the fee per group, paid,
+unpaid and open counts), `unpaidChildren`, `threads` (subject, group, follow-ups) and `announcement` — fill the pilot
+guide from it.
 
 **The test accounts**: nobody gets an e-mail from the seed. The pilot club's administrator (added by hand, step 4 of
 the onboarding above) opens the test coach and the test parent in the panel, takes "Link z zaproszeniem" or shows the QR
