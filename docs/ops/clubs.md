@@ -273,8 +273,26 @@ season holding today; the groups and the opponent; per group the children born i
 without e-mail or phone (regulations and trips consents given, image not, no medical dates); "Rodzic Testowy" (the test
 parent e-mail) as guardian and main payer of the first child of each of the first two groups; "<first name> Trener
 (test)" (the test coach e-mail) coaching every group and one more coach without an account; the test coach and test
-parent accounts, **invited, with no e-mail sent**. The training calendar, fees and messages follow with phases 2 and 3.
-All names are fictional and the same for the same slug.
+parent accounts, **invited, with no e-mail sent**. All names are fictional and the same for the same slug.
+
+**The training calendar** (phase 2), dated relative to the first run (the anchor day):
+
+- a weekly training series per group on its weekdays and times, at the main place, with the test coach; the session
+  generator fills it from the anchor day as the daily job does;
+- the 28 days before the anchor day: every session closed with each child's attendance (about 80 % present, 8 % late,
+  12 % absent), marked by the test coach; about half of the absences were declared by the guardian by link the evening
+  before;
+- group 1's latest session two days or more back stays open and unmarked: the coach's **Obecność** reminder;
+- a past match of group 1 against the opponent, 3:1, with attendance; an upcoming match of each group about 12 days
+  ahead, with the declaration deadline two days before;
+- two absences declared by guardians on each group's next session; one session of group 1 in the second week cancelled
+  with a reason;
+- a session today or tomorrow for the test coach: a one-off training of group 1 tomorrow when no group trains on either
+  day;
+- outlines by the test coach: a series outline on group 1's series, copied into its upcoming sessions, and a session
+  outline on group 2's next session.
+
+Nothing is announced: the seed writes no notification, e-mail or push. Fees and messages follow with phase 3.
 
 **Guards**, each before anything is written (exit 1, one JSON line):
 
@@ -292,7 +310,9 @@ history is anchored at the first run's date, so a second run (any day) prints `u
 `--dry-run` prints the planned counts (and how many keys are already seeded) and writes nothing.
 
 **Output**: `seeded` with `counts` (`created` / `existing` per kind), the ids of the place, section and groups, the test
-coach and test parent (person and user ids) and the test children with their groups — fill the pilot guide from it.
+coach and test parent (person and user ids), the test children with their groups, and the calendar: `pastMatch`,
+`unsettledSession`, `upcomingMatches`, `cancelledSession`, `nextSessions` (with the children declared absent),
+`oneOffSession` and `outlineTopics` — fill the pilot guide from it.
 
 **The test accounts**: nobody gets an e-mail from the seed. The pilot club's administrator (added by hand, step 4 of
 the onboarding above) opens the test coach and the test parent in the panel, takes "Link z zaproszeniem" or shows the QR
@@ -300,6 +320,36 @@ code (#888), and activates both on a phone. Once active, the accounts receive wh
 the scheduled jobs; use addresses the pilot's coach controls, never a third party's.
 
 A pilot club that must go is offboarded and deleted like any club (the ledger is in its table list).
+
+## The pilot register (start, end, first paid month)
+
+Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
+the start, length, end, status and first paid month in an operator tenant outside every club
+(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phase 1, #993).
+
+**Once per instance:**
+
+1. `yarn mercato pilot_register init-operator-scope --email <operator e-mail> [--name "<name>"] [--locale pl|en]`
+   creates the tenant "Vereino operator", the role `operator` (only `pilot_register.view` and `.manage`) and the
+   operator's user, and e-mails the invitation to set a password. It prints `tenantId` and `organizationId`.
+2. Put them into the environment as `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` and restart.
+   Running the command again with the ids set changes nothing (`status: exists`) and only sends a new invitation
+   while the user has no password.
+3. `yarn mercato pilot_register backfill` adds the clubs that existed before the register (idempotent).
+4. Sign in as the operator: **Operator › Pilots**. Set the start date of each existing club and the 6-month length of
+   the clubs promised it, each with a reason.
+
+**Afterwards it runs by itself:** `create-club` adds the club as *Awaiting activation*; on production
+(`VEREINO_ENVIRONMENT=production`) the club administrator's first sign-in sets the start date (club time zone) and the
+status *Pilot*. On staging rows are *Not counted* and nothing starts. The operator corrects any date with a reason
+(Edit), marks a club *paid* from a month with its agreed tier, *extends* the pilot or marks it *ended*; every change is
+in the club's history. `delete-club` marks the club's row *ended* and keeps it.
+
+`yarn mercato pilot_register status` prints the rows by status, the clubs ending in the next 30 days and a warning when
+no row is counted on a production instance.
+
+The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
+club's data.
 
 ## Related
 

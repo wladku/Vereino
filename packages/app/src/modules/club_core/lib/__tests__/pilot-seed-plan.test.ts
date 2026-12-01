@@ -108,6 +108,15 @@ describe('buildPilotPlan (pilot club seed spec PL-REQ-04, PL-REQ-05)', () => {
       coachRoles: 2,
       memberships: 21,
       accounts: 2,
+      series: 2,
+      pastSessions: 16,
+      pastAttendances: 135,
+      unsettledSessions: 1,
+      matches: 3,
+      declaredAbsences: 4,
+      cancelledSessions: 1,
+      oneOffSessions: 0,
+      outlines: 2,
     })
   })
 
@@ -152,5 +161,60 @@ describe('pilotSummary (PL-REQ-12)', () => {
       ['Żaki', 'c1'],
       ['Orliki', null],
     ])
+  })
+
+  it('names the calendar: the past match, the unsettled and cancelled sessions, the matches and the outlines', () => {
+    const plan = buildPilotPlan('orly-testowo', profile(), '2026-12-01')
+    const ids = new Map([
+      ['match:past:1:session', 'm-past'],
+      ['occurrence:1:2026-11-25', 'o-unsettled'],
+      ['cancellation:1', 'o-cancelled'],
+    ])
+    const summary = pilotSummary(plan, { tenantId: 't', organizationId: 'o' }, (key) => ids.get(key) ?? null)
+    expect(summary.pastMatch).toEqual({
+      group: 'Żaki',
+      date: '2026-11-28',
+      start: '10:00',
+      end: '11:30',
+      occurrenceId: 'm-past',
+      name: 'Mecz: Żaki – Sokoły Przykładowo',
+      score: '3:1',
+    })
+    expect(summary.unsettledSession).toMatchObject({ group: 'Żaki', date: '2026-11-25', occurrenceId: 'o-unsettled' })
+    expect(summary.cancelledSession).toMatchObject({ date: '2026-12-09', occurrenceId: 'o-cancelled' })
+    expect(summary.cancelledSession.reason.length).toBeGreaterThan(3)
+    expect(
+      summary.upcomingMatches.map((match) => [match.group, match.date, match.start, match.confirmByHoursBefore]),
+    ).toEqual([
+      ['Żaki', '2026-12-13', '10:00', 48],
+      ['Orliki', '2026-12-13', '12:00', 48],
+    ])
+    expect(summary.nextSessions.map((session) => [session.date, session.absent.length])).toEqual([
+      ['2026-12-02', 2],
+      ['2026-12-03', 2],
+    ])
+    expect(summary.oneOffSession).toBeNull()
+    expect(summary.outlineTopics.series).toBe(plan.calendar.seriesOutline.topic)
+    expect(summary.outlineTopics.session).toBe(plan.calendar.sessionOutline?.topic)
+  })
+
+  it('names the one-off session and no session outline for one group without training soon', () => {
+    const plan = buildPilotPlan(
+      'solo',
+      profile((raw) => {
+        raw.groups = (raw.groups as unknown[]).slice(0, 1)
+      }),
+      // A Friday: the group trains on Monday and Wednesday.
+      '2026-12-04',
+    )
+    const summary = pilotSummary(plan, { tenantId: 't', organizationId: 'o' }, () => 'id')
+    expect(summary.oneOffSession).toEqual({
+      group: 'Żaki',
+      date: '2026-12-05',
+      start: '17:00',
+      end: '18:00',
+      occurrenceId: 'id',
+    })
+    expect(summary.outlineTopics.session).toBeNull()
   })
 })

@@ -4,7 +4,7 @@ import { PILOT_SEED_STEPS, checkPilotSeedSteps, pilotSeedContributorToken, pilot
 describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
   it('names the token and the modules in first-step order', () => {
     expect(pilotSeedContributorToken('people')).toBe('club_core.pilotSeed.people')
-    expect(pilotSeedModules()).toEqual(['club_core', 'groups', 'people'])
+    expect(pilotSeedModules()).toEqual(['club_core', 'groups', 'people', 'activities', 'training'])
     expect(PILOT_SEED_STEPS[0]).toBe('club_core.club')
   })
 

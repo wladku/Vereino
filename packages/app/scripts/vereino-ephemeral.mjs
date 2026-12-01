@@ -143,6 +143,7 @@ export function buildAppEnv({
     organizationId: randomUUID(),
     raterSecret: randomBytes(32).toString('hex'),
   },
+  operator = { tenantId: randomUUID(), organizationId: randomUUID() },
 }) {
   const baseUrl = `http://127.0.0.1:${String(port)}`
   const env = {
@@ -191,6 +192,11 @@ export function buildAppEnv({
     VEREINO_LIBRARY_TENANT_ID: library.tenantId,
     VEREINO_LIBRARY_ORGANIZATION_ID: library.organizationId,
     VEREINO_LIBRARY_RATER_SECRET: library.raterSecret,
+    // The pilot register's operator scope (pilot register spec DD-PR01, #993): ids the tests create the operator tenant
+    // under with `pilot_register init-operator-scope`; the switch lets counted rows act on this non-production run.
+    VEREINO_OPERATOR_TENANT_ID: operator.tenantId,
+    VEREINO_OPERATOR_ORGANIZATION_ID: operator.organizationId,
+    VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

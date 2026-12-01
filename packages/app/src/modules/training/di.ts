@@ -1,9 +1,14 @@
 import { asFunction } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { registerClubDataContributor, registerClubDeleteBeyondTenant } from '@/modules/foundation'
+import {
+  registerClubDataContributor,
+  registerClubDeleteBeyondTenant,
+  registerPilotSeedContributor,
+} from '@/modules/foundation'
 import { TRAINING_CLUB_TABLES } from './lib/club-tables'
 import { TRAINING_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
 import { TRAINING_LIBRARY, createTrainingLibrary, type TrainingLibrary } from './services/library'
+import { trainingPilotSeedContributor } from './services/pilot-seed-contributor'
 import { TRAINING_OUTLINE_TOPICS, createOutlineTopics } from './services/outline-topics'
 
 /**
@@ -16,6 +21,8 @@ import { TRAINING_OUTLINE_TOPICS, createOutlineTopics } from './services/outline
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'training', TRAINING_CLUB_TABLES)
+  // `club_core.pilotSeed.training` (pilot club seed spec PL-D04, #968): the two outlines and the series copies.
+  registerPilotSeedContributor(container, trainingPilotSeedContributor)
   container.register({
     [TRAINING_OUTLINE_TOPICS]: asFunction(() => createOutlineTopics(container)).scoped(),
     [TRAINING_LIBRARY]: asFunction(() => createTrainingLibrary(container)).scoped(),
