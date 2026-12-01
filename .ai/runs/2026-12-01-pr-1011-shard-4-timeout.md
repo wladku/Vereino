@@ -25,3 +25,12 @@
 ## Open problems / next steps
 
 - #1009: add a ninth shard or rebalance shard 4 so it is not cancelled again.
+
+## Second run (2026-12-01, 21:0x UTC)
+
+- Trigger: cezar `vereino-pr` run, PR #1011 again `merge-train-failed`. Duplicate guard: no other run for #1011.
+- CI run 46734289492 on head `09f2a199` (the commit of the first run): every job green except `integration (shard 4/8)`, **cancelled at its 45 min timeout** (20:08:41–20:53:54 UTC) with 65 tests scheduled, all of them facilities and foundation specs; no test failed. The aggregate `integration` failed only for that reason.
+- None of this PR's tests (`ISSUE-1003-coach-moves-series-session`, `TEST-489`, `TEST-A11`) run in shard 4; they passed in their shards on this head.
+- `origin/main` has no commit beyond the PR head: no merge needed.
+- #1010 (nine measured shards, fixes #1009) is open and green but not merged; once it lands, a merge of `main` gives this PR the new shard layout.
+- Decision: infra again, no code change. This log addition is the only commit; pushing it starts a fresh CI run (a green run clears `merge-train-failed`). No local integration run: no code or test changed.
