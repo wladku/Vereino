@@ -2,8 +2,8 @@
 number: D-050
 date: 2026-12-01
 owner: Władek Kuć
-source: research of the PZPN Certification Programme documents for 2026 in a Claude session on 2026-12-01 (sources below), after the owner asked whether a certified school could avoid entering its sessions twice; drafted at the owner's request ("Tak, przygotuj")
-status: proposed
+source: research of the PZPN Certification Programme documents for 2026 in a Claude session on 2026-12-01 (sources below), after the owner asked whether a certified school could avoid entering its sessions twice; drafted at the owner's request ("Tak, przygotuj") and approved by the owner the same day ("Tak, zatwierdzam")
+status: confirmed
 relates: D-023 (N13 integration with PZPN / Łączy nas piłka, Should), D-038 (training outlines as PDF for PZPN's system)
 ---
 # D-050 Help certified schools copy sessions and attendance into PZPN's system, and remind them of its deadlines
@@ -29,7 +29,7 @@ relates: D-023 (N13 integration with PZPN / Łączy nas piłka, Should), D-038 (
 - **Players come from PZPN.** A parent confirms the child in SZSP with the child's PESEL. Vereino does not need PESEL for this and must not try to feed SZSP's player list.
 - So a certified school that uses Vereino enters every session twice. The double entry cannot be removed today; it can be made short and safe for the grant.
 
-## Decision (proposed)
+## Decision
 
 1. **A club marks itself as a PZPN-certified school and picks its level** (green, bronze, silver, gold) in the club settings. Only then do the PZPN fields, the copy view and the reminders appear. Clubs without the certificate see nothing new.
 2. **PZPN event type and subtype on the sessions of football groups.**
