@@ -109,7 +109,7 @@ export function seedPilot(
   )
 }
 
-/** The tables `seed-pilot` writes (phases 1 and 2), each keyed by `organization_id`. */
+/** The tables `seed-pilot` writes (phases 1–3), each keyed by `organization_id`. */
 export const SEEDED_TABLES = [
   'club_core_pilot_seed_items',
   'club_core_places',
@@ -127,14 +127,29 @@ export const SEEDED_TABLES = [
   'activities_occurrences',
   'activities_attendances',
   'training_outlines',
+  'payments_fees',
+  'payments_charge_generations',
+  'payments_charges',
+  'payments_payments',
+  'communication_threads',
+  'communication_thread_messages',
+  'communication_thread_participants',
+  'communication_thread_reads',
 ] as const
+
+/** Append-only tables: no `deleted_at`, every row counts. */
+const APPEND_ONLY_TABLES: readonly string[] = [
+  'people_consent_events',
+  'communication_thread_messages',
+  'communication_thread_participants',
+]
 
 /** Live rows per seeded table of one organization. */
 export async function seededCounts(organizationId: string): Promise<Record<string, number>> {
   return withClient(async (client) => {
     const counts: Record<string, number> = {}
     for (const table of SEEDED_TABLES) {
-      const live = table === 'people_consent_events' ? '' : ' and deleted_at is null'
+      const live = APPEND_ONLY_TABLES.includes(table) ? '' : ' and deleted_at is null'
       const { rows } = await client.query<{ count: string }>(
         `select count(*)::text as count from ${table} where organization_id = $1${live}`,
         [organizationId],

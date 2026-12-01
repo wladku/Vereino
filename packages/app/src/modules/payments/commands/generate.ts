@@ -20,16 +20,9 @@ import { paymentsErrors } from '../api/errors'
 import { Charge, ChargeGeneration } from '../data/entities'
 import { automaticGenerationSince, tryLockGeneration } from '../data/queries'
 import { chargeGenerateSchema, chargeGenerationUndoSchema } from '../data/validators'
-import { planCharges } from '../lib/charge-plan'
-import {
-  automaticGenerationRecorded,
-  generationDue,
-  periodInGenerationRange,
-  periodOfDate,
-  type GenerationDecision,
-} from '../lib/payments-rules'
+import { generationDue, periodInGenerationRange, periodOfDate, type GenerationDecision } from '../lib/payments-rules'
 import { clubClock, type PaymentsScope } from '../services/directory'
-import { loadGenerationInputs } from '../services/generation'
+import { writeGeneration } from '../services/generation'
 import { storedPaymentsSettings } from '../services/read'
 import {
   PAYMENTS_WRITE_KINDS,
@@ -102,8 +95,6 @@ async function authorizeGenerationReplay(
   return entity as ChargeGeneration
 }
 
-type GenerationClock = Awaited<ReturnType<typeof clubClock>>
-
 function scopeOf(generation: ChargeGeneration): { tenantId: string; organizationId: string } {
   return { tenantId: generation.tenantId, organizationId: generation.organizationId }
 }
@@ -140,61 +131,6 @@ async function undoGeneration(em: EntityManager, generation: ChargeGeneration): 
   return open.map((charge) => charge.id)
 }
 
-/**
- * Plans and writes one generation of `period` — the run row and its charges — with the caller's transactional `em`,
- * under the club's advisory lock the caller already holds. A plan with a fee over the per-session limit writes nothing
- * and returns those fees. Shared by the manual `payments.charges.generate` and the daily `payments.charges.generate_due`;
- * the daily one passes `automatic`, and its plan with nothing to create or skip writes nothing either (#666).
- */
-async function writeGeneration(
-  ctx: CommandRuntimeContext,
-  em: EntityManager,
-  input: {
-    id: string
-    scope: { tenantId: string; organizationId: string }
-    period: string
-    clock: GenerationClock
-    automatic?: boolean
-  },
-): Promise<{ generation: ChargeGeneration | null; charges: Charge[]; overLimitFees: string[] }> {
-  const { id, scope, period, clock } = input
-  const plan = planCharges(await loadGenerationInputs(ctx.container, em, scope, period, clock))
-  if (plan.overLimitFees.length > 0) return { generation: null, charges: [], overLimitFees: plan.overLimitFees }
-  if (input.automatic && !automaticGenerationRecorded({ created: plan.charges.length, skipped: plan.skipped })) {
-    return { generation: null, charges: [], overLimitFees: [] }
-  }
-  const generation = em.create(ChargeGeneration, {
-    id,
-    ...scope,
-    period,
-    createdCount: plan.charges.length,
-    skippedCount: plan.skipped,
-    payerMissingCount: plan.payerMissing,
-  })
-  em.persist(generation)
-  const charges = plan.charges.map((planned) =>
-    em.create(Charge, {
-      id: randomUUID(),
-      ...scope,
-      sourceType: 'fee',
-      sourceId: planned.feeId,
-      personId: planned.personId,
-      payerPersonId: planned.payerPersonId,
-      payerMissing: planned.payerMissing,
-      periodLabel: planned.periodLabel,
-      description: planned.description,
-      amount: planned.amount,
-      discountAmount: planned.discountAmount,
-      discountRuleId: planned.discountRuleId,
-      dueDate: planned.dueDate,
-      generationId: id,
-    }),
-  )
-  em.persist(charges)
-  await em.flush()
-  return { generation, charges, overLimitFees: [] }
-}
-
 const generateChargesCommand: CommandHandler<Record<string, unknown>, ChargeGenerationResult> = {
   id: 'payments.charges.generate',
   isUndoable: true,
@@ -219,7 +155,7 @@ const generateChargesCommand: CommandHandler<Record<string, unknown>, ChargeGene
       if (!periodInGenerationRange(parsed.period, clock.today)) await paymentsErrors.throw('period_out_of_range')
       if (!(await tryLockGeneration(em, organizationId))) await paymentsErrors.throw('generation_in_progress')
 
-      const { generation, charges, overLimitFees } = await writeGeneration(ctx, em, {
+      const { generation, charges, overLimitFees } = await writeGeneration(ctx.container, em, {
         id,
         scope,
         period: parsed.period,
@@ -405,7 +341,7 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
       if (!(await tryLockGeneration(em, scope.organizationId))) return { generation: null, reason: 'in_progress' }
       // Re-read under the lock: a manual run may have generated the month since the decision.
       if (await monthGenerated(em, decision.period)) return { generation: null, reason: 'generated' }
-      const { generation, charges, overLimitFees } = await writeGeneration(ctx, em, {
+      const { generation, charges, overLimitFees } = await writeGeneration(ctx.container, em, {
         id,
         scope,
         period: decision.period,

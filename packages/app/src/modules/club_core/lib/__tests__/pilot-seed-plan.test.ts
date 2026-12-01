@@ -117,6 +117,15 @@ describe('buildPilotPlan (pilot club seed spec PL-REQ-04, PL-REQ-05)', () => {
       cancelledSessions: 1,
       oneOffSessions: 0,
       outlines: 2,
+      fees: 2,
+      chargeGenerations: 2,
+      charges: 36,
+      payments: 15,
+      cashPayments: pilotPlanCounts(plan).cashPayments,
+      unpaidCharges: 3,
+      threads: 4,
+      announcements: 1,
+      threadMessages: 11,
     })
   })
 
@@ -196,6 +205,39 @@ describe('pilotSummary (PL-REQ-12)', () => {
     expect(summary.oneOffSession).toBeNull()
     expect(summary.outlineTopics.series).toBe(plan.calendar.seriesOutline.topic)
     expect(summary.outlineTopics.session).toBe(plan.calendar.sessionOutline?.topic)
+  })
+
+  it('names the fees, the three unpaid children and the threads (phase 3)', () => {
+    const plan = buildPilotPlan('orly-testowo', profile(), '2026-12-01')
+    const unpaidKey = `charge:${plan.money.unpaidChildKeys[0].slice('child:'.length)}:2026-11`
+    const ids = new Map([
+      ['fee:1', 'f1'],
+      [unpaidKey, 'ch-unpaid'],
+      ['thread:1:1', 't1'],
+      ['announcement:club', 'ann'],
+    ])
+    const summary = pilotSummary(plan, { tenantId: 't', organizationId: 'o' }, (key) => ids.get(key) ?? null)
+    expect(summary.fees).toEqual({
+      previousPeriod: '2026-11',
+      currentPeriod: '2026-12',
+      groups: [
+        { group: 'Żaki', monthlyFee: 120, feeId: 'f1' },
+        { group: 'Orliki', monthlyFee: 150, feeId: null },
+      ],
+      previousPaid: 15,
+      previousUnpaid: 3,
+      currentOpen: 18,
+    })
+    expect(summary.unpaidChildren).toHaveLength(3)
+    expect(summary.unpaidChildren[0].chargeId).toBe('ch-unpaid')
+    expect(summary.unpaidChildren.map((child) => child.name)).not.toContain(summary.testChildren[0].name)
+    expect(summary.threads.map((thread) => [thread.group, thread.followUps, thread.threadId])).toEqual([
+      ['Żaki', 1, 't1'],
+      ['Żaki', 2, null],
+      ['Orliki', 1, null],
+      ['Orliki', 2, null],
+    ])
+    expect(summary.announcement).toEqual({ subject: 'Orły Testowo: ważne informacje dla rodziców', threadId: 'ann' })
   })
 
   it('names the one-off session and no session outline for one group without training soon', () => {
