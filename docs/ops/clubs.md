@@ -325,7 +325,7 @@ A pilot club that must go is offboarded and deleted like any club (the ledger is
 
 Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
 the start, length, end, status and first paid month in an operator tenant outside every club
-(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phase 1, #993).
+(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phases 1–2, #993, #994).
 
 **Once per instance:**
 
@@ -335,15 +335,26 @@ the start, length, end, status and first paid month in an operator tenant outsid
 2. Put them into the environment as `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` and restart.
    Running the command again with the ids set changes nothing (`status: exists`) and only sends a new invitation
    while the user has no password.
-3. `yarn mercato pilot_register backfill` adds the clubs that existed before the register (idempotent).
+3. `yarn mercato pilot_register backfill` adds the clubs that existed before the register and gives each the daily
+   job `pilot_register:daily` (idempotent).
 4. Sign in as the operator: **Operator › Pilots**. Set the start date of each existing club and the 6-month length of
    the clubs promised it, each with a reason.
+5. **Operator › Size tiers**: add the tiers (a name and the number of active players it starts at, e.g. S from 0, M
+   from 30). Without tiers the monthly counts store the number only.
 
 **Afterwards it runs by itself:** `create-club` adds the club as *Awaiting activation*; on production
 (`VEREINO_ENVIRONMENT=production`) the club administrator's first sign-in sets the start date (club time zone) and the
 status *Pilot*. On staging rows are *Not counted* and nothing starts. The operator corrects any date with a reason
 (Edit), marks a club *paid* from a month with its agreed tier, *extends* the pilot or marks it *ended*; every change is
 in the club's history. `delete-club` marks the club's row *ended* and keeps it.
+
+**Monthly count (phase 2):** the daily job `pilot_register:daily` (02:30 club time) stores, for each counted club, the
+previous month's active players — people with at least one participant membership in a live group during that month,
+counted once, coaches not counted — with the tier the thresholds give at that moment. It catches up on the next day
+after a missed run and never stores a month twice; changing a threshold later does not rewrite stored counts. The
+list shows the latest count and tier; the club's page shows every month. A failed count shows as the job's problem in
+`yarn mercato foundation club-jobs status`. Once the job type should run on the shared sweep, retire its per-club
+schedules like the other jobs (`foundation retire-club-schedules --job pilot_register:daily`).
 
 `yarn mercato pilot_register status` prints the rows by status, the clubs ending in the next 30 days and a warning when
 no row is counted on a production instance.

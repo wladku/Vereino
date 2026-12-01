@@ -1,10 +1,12 @@
 // Fixtures of the pilot register tests (pilot register spec *Integration Coverage*, phase 1; #993): the operator scope
 // the runner configures (`VEREINO_OPERATOR_*`, created here with `pilot_register init-operator-scope`), the operator's
 // token, clubs created the way production creates them (`club_core create-club`, whose `club_core.club.created`
-// subscriber runs in the CLI process), the club administrator's sign-in and the register row of a club.
+// subscriber runs in the CLI process), the club administrator's sign-in and the register row of a club; phase 2 (#994):
+// the size tiers, a club's monthly snapshots and one run of its daily job.
 import { spawnSync } from 'node:child_process'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { getAuthToken } from './auth'
 import { APP_ROOT, call, mercato, uniqueSuffix } from './club'
 
@@ -194,4 +196,95 @@ export async function markCounted(request: APIRequestContext, token: string, row
   })
   expect(result.status, JSON.stringify(result.body)).toBe(200)
   return result.body as PilotRow
+}
+
+export type PilotSnapshot = { month: string; activePlayers: number; tierLabel: string | null; takenAt: string }
+
+export type PilotDetail = PilotRow & {
+  latestCount: number | null
+  latestTier: string | null
+  snapshots: PilotSnapshot[]
+}
+
+/** `GET /api/pilot_register/pilots/{id}`: the row with its monthly snapshots. */
+export async function pilotDetail(request: APIRequestContext, token: string, id: string): Promise<PilotDetail> {
+  const detail = await call<PilotDetail>(request, 'GET', `/api/pilot_register/pilots/${id}`, token)
+  expect(detail.status, JSON.stringify(detail.body)).toBe(200)
+  return detail.body as PilotDetail
+}
+
+export type Tier = { id: string; label: string; minActivePlayers: number; updatedAt: string }
+
+export async function listTiers(request: APIRequestContext, token: string): Promise<Tier[]> {
+  const list = await call<{ items: Tier[] }>(request, 'GET', '/api/pilot_register/tiers', token)
+  expect(list.status, JSON.stringify(list.body)).toBe(200)
+  return list.body?.items ?? []
+}
+
+export async function createTier(
+  request: APIRequestContext,
+  token: string,
+  label: string,
+  minActivePlayers: number,
+): Promise<Tier> {
+  const created = await call<Tier>(request, 'POST', '/api/pilot_register/tiers', token, {
+    data: { label, minActivePlayers },
+  })
+  expect(created.status, JSON.stringify(created.body)).toBe(201)
+  return created.body as Tier
+}
+
+/** Deletes every tier of the operator scope (the tiers are shared by every test of the run). */
+export async function clearTiers(request: APIRequestContext, token: string): Promise<void> {
+  for (const tier of await listTiers(request, token)) {
+    const deleted = await call(request, 'DELETE', '/api/pilot_register/tiers', token, {
+      data: { id: tier.id, updatedAt: tier.updatedAt },
+    })
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200)
+  }
+}
+
+export const DAILY_JOB = 'pilot_register:daily'
+
+/** The club's `pilot_register:daily` job-state row, or null. */
+export async function dailyJobRow(
+  club: Pick<CliClub, 'tenantId' | 'organizationId'>,
+): Promise<{ last_finished_at: Date | null; last_error: string | null } | null> {
+  return withClient(async (client) => {
+    const result = await client.query<{ last_finished_at: Date | null; last_error: string | null }>(
+      `select last_finished_at, last_error from foundation_club_jobs
+        where tenant_id = $1 and organization_id = $2 and job_key = $3`,
+      [club.tenantId, club.organizationId, DAILY_JOB],
+    )
+    return result.rows[0] ?? null
+  })
+}
+
+/**
+ * One run of the club's daily job, as the sweep starts it: the job is made due now, `foundation club-jobs sweep`
+ * enqueues it and the app's worker runs it; resolves when the run finished, with its recorded error (null on success).
+ */
+export async function runDailyJob(club: Pick<CliClub, 'tenantId' | 'organizationId'>): Promise<string | null> {
+  const before = await withClient(async (client) => {
+    const result = await client.query<{ now: Date }>(
+      `insert into foundation_club_jobs (tenant_id, organization_id, job_key, next_due_at, created_at, updated_at)
+         values ($1, $2, $3, now() - interval '1 minute', now(), now())
+         on conflict (tenant_id, organization_id, job_key)
+         do update set next_due_at = now() - interval '1 minute', lease_until = null
+       returning now() as now`,
+      [club.tenantId, club.organizationId, DAILY_JOB],
+    )
+    return result.rows[0].now
+  })
+  mercato(['foundation', 'club-jobs', 'sweep', '--job', DAILY_JOB])
+  await expect
+    .poll(
+      async () => {
+        const row = await dailyJobRow(club)
+        return row?.last_finished_at ? new Date(row.last_finished_at).getTime() >= before.getTime() : false
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(true)
+  return (await dailyJobRow(club))?.last_error ?? null
 }

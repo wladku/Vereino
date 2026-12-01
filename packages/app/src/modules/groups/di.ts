@@ -2,6 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { audienceProviderToken } from '@vereino/core'
+import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { groupAudienceProvider, sectionAudienceProvider } from './services/audience'
 import { GROUPS_APPLICATION_TARGETS, createApplicationTargets } from './services/application-targets'
 import { GROUPS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
@@ -65,6 +66,10 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * of places and places taken on a date, for the section sign-up form (`enrolment`), which reads it with
  * `hasRegistration` (`services/application-targets.ts`). With `lockGroupId` and the caller's `em` it row-locks that
  * group first, inside the caller's transaction (DD-J10a).
+ *
+ * `groupsActiveParticipantCount` (pilot register spec DD-PR06, #994): the number of distinct participants of a club in a
+ * window of dates, the one integer `pilot_register`'s monthly snapshot reads with `hasRegistration`. Stateless: it reads
+ * with the caller's EntityManager in the caller's club scope.
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'groups', GROUPS_CLUB_TABLES)
@@ -75,6 +80,7 @@ export function register(container: AppContainer) {
     [GROUPS_MEMBERSHIP_IMPORTER]: asValue(membershipImporter),
     [GROUPS_SECTION_USAGE]: asValue(sectionUsage),
     [GROUPS_PERSON_FILTER]: asValue(personFilter),
+    [GROUPS_ACTIVE_PARTICIPANT_COUNT]: asValue(activeParticipantCount),
     [GROUPS_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
     [GROUPS_PUBLIC_CATALOG]: asFunction(() => createPublicCatalog(container)).scoped(),
     [GROUPS_APPLICATION_TARGETS]: asFunction(() => createApplicationTargets(container)).scoped(),
