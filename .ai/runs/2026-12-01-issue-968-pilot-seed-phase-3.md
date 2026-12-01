@@ -64,7 +64,14 @@ clubs.md`, `AGENTS.md` and four run logs (spec path), spec (moved, status, accep
 - `yarn generate` — ok; `yarn typecheck` — exit 0; `yarn typecheck:qa` — exit 0.
 - `npx jest --coverage …/pilot-seed` (club_core + foundation) — 8 suites, 51 passed, 100 % statements, branches,
   functions and lines on `club_core/lib/pilot-seed/**` and `foundation/lib/pilot-seed.ts`.
-- Integration and gate results: see below.
+- `yarn i18n:check-hardcoded --strict` — first run failed: `src/modules/payments/services/pilot-seed-contributor.ts:133:97 [throw-error] "wrote nothing"`
+  (text after an interpolation); message reworded, then ok.
+- `npx eslint` on the touched files — no findings.
+- `yarn test:integration:vereino --filter TEST-PL05` — 1 passed (1.4m), first run.
+- `--filter TEST-PL01` — 1 passed (1.4m); `--filter TEST-PL04` — 1 passed (1.3m); `--filter TEST-PL07` — 1 passed
+  (1.2m) (all three read the extended `SEEDED_TABLES`).
+- `yarn verify` (full) — all 25 steps passed.
+- `yarn guard` — no blocking findings (one warning: `AGENTS.md` changed — only the moved spec's path).
 
 ## Open problems
 
