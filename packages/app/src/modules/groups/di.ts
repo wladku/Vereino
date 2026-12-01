@@ -14,6 +14,8 @@ import { GROUPS_PERSON_FILTER, personFilter } from './services/person-filter'
 import { GROUPS_PUBLIC_CATALOG, createPublicCatalog } from './services/public-catalog'
 import { GROUPS_SECTION_USAGE, sectionUsage } from './services/section-usage'
 import { registerClubDataContributor } from '@/modules/foundation'
+import { registerPilotSeedContributor } from '@/modules/foundation'
+import { groupsPilotSeedContributor } from './services/pilot-seed-contributor'
 import { GROUPS_CLUB_TABLES } from './lib/club-tables'
 
 /**
@@ -71,6 +73,8 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'groups', GROUPS_CLUB_TABLES)
+  // `club_core.pilotSeed.groups` (pilot club seed spec PL-D04, #968): season, groups, opponent and memberships.
+  registerPilotSeedContributor(container, groupsPilotSeedContributor)
   container.register({
     [GROUPS_MEMBERSHIP_CONTRIBUTION]: asValue(membershipContribution),
     [GROUPS_MEMBERSHIP_IMPORTER]: asValue(membershipImporter),
