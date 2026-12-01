@@ -233,7 +233,7 @@ export type SessionLiftsBody = {
     myConfirmationNeeded: boolean
     updatedAt: string
   }>
-  myWardsOnRoster: Array<{ personId: string; name: string }>
+  myWardsOnRoster: Array<{ personId: string; name: string; busy: ('to' | 'from')[] }>
 }
 
 export function sessionLifts(request: APIRequestContext, token: string, occurrenceId: string) {

@@ -147,3 +147,24 @@ export function blankToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? ''
   return trimmed.length > 0 ? trimmed : null
 }
+
+/**
+ * The pickup place a request or offer sheet starts with (M-P2; #976): the chosen offer's place, else the session's
+ * place for a lift back home ("from"), else empty. The member can still edit it.
+ */
+export function defaultPickupPlace(
+  direction: Direction,
+  offerPlace: string | null | undefined,
+  sessionPlace: string | null | undefined,
+): string {
+  if (offerPlace) return offerPlace
+  return direction === 'from' && sessionPlace ? sessionPlace : ''
+}
+
+/**
+ * Whether one of the caller's wards on the roster can still be asked for in a direction (#976): a ward with an active
+ * request or lift there is busy, and a second request for them answers 409 `lifts_passenger_taken`.
+ */
+export function wardsCanAsk(wards: readonly { busy: readonly Direction[] }[], direction: Direction): boolean {
+  return wards.some((ward) => !ward.busy.includes(direction))
+}

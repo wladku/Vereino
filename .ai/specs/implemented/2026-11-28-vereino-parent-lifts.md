@@ -221,7 +221,7 @@ Closest references: `activities/components/club/ClubSessionPage.tsx` (session pa
 |---|---|---|---|
 | M-P1 | "Nikt jeszcze nie oferuje miejsc. Zaoferuj miejsca albo poproś o miejsce." with both buttons | single column at 375 px; directions as two stacked blocks | buttons in reading order; copy announces "Skopiowano" in a live region |
 | M-P2 | — | full-height sheet at 375 px | focus to the first field; Escape closes; errors linked to fields with `aria-describedby` |
-| M-P3 | — | card | **Zadzwoń** is a real `tel:` link |
+| M-P3 | a counterpart without a phone in their profile (a guardian or a coach): "Brak numeru telefonu — skontaktuj się przez wiadomości klubu", no phone and no **Zadzwoń** (#976) | card | **Zadzwoń** is a real `tel:` link |
 | M-P5 | "Brak ofert i próśb na te zajęcia." | lists stack per direction | tab chosen by role (lesson `tabs-primitives-drop-data-testid`) |
 
 ```text

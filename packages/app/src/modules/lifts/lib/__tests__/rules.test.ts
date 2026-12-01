@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   blankToNull,
+  defaultPickupPlace,
   displayName,
   freeSeats,
   isActiveStatus,
@@ -15,6 +16,7 @@ import {
   sessionOpen,
   shortName,
   transitionAllowed,
+  wardsCanAsk,
 } from '../rules'
 import { errorCodes } from '../error-codes'
 import { LIFTS_CLUB_TABLES } from '../club-tables'
@@ -108,6 +110,21 @@ describe('lifts rules', () => {
     expect(blankToNull('   ')).toBeNull()
     expect(blankToNull(null)).toBeNull()
     expect(blankToNull(undefined)).toBeNull()
+  })
+
+  it('starts a sheet with the offer place, else the session place for a lift back home (#976)', () => {
+    expect(defaultPickupPlace('to', 'Parking przy szkole', 'Boisko A')).toBe('Parking przy szkole')
+    expect(defaultPickupPlace('from', 'Parking przy szkole', 'Boisko A')).toBe('Parking przy szkole')
+    expect(defaultPickupPlace('from', null, 'Boisko A')).toBe('Boisko A')
+    expect(defaultPickupPlace('from', '', null)).toBe('')
+    expect(defaultPickupPlace('to', undefined, 'Boisko A')).toBe('')
+  })
+
+  it('lets a guardian ask only while a ward is free in that direction (#976)', () => {
+    const wards = [{ busy: ['to' as const] }, { busy: ['to' as const, 'from' as const] }]
+    expect(wardsCanAsk(wards, 'to')).toBe(false)
+    expect(wardsCanAsk(wards, 'from')).toBe(true)
+    expect(wardsCanAsk([], 'to')).toBe(false)
   })
 })
 

@@ -5,7 +5,7 @@ import { askForSeat, liftsClubFor, offerSeats, readyToLift, requestAction, sessi
 // TEST-LF04 (parent lifts spec REQ-LF04; #922): guardian G1 asks for both children to D's offer; a second request for
 // C1 in the same direction is refused (409 `lifts_passenger_taken`); adult participant A asks for themselves to the
 // circle and the circle sees it; a child who is not G1's ward on the roster answers 404; after G1 withdraws, C1 can be
-// asked for again.
+// asked for again. The session view marks each ward busy in a direction with an active request (#976).
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-LF04 guardians and adult participants ask for seats', async ({ request }) => {
@@ -41,6 +41,17 @@ test('TEST-LF04 guardians and adult participants ask for seats', async ({ reques
       passengerPersonIds: [lifts.c1],
     })
     expect(back.status, JSON.stringify(back.body)).toBe(201)
+    // #976: the session view marks each ward busy where they already have an active request, so the page hides
+    // "Ask this driver" in a direction where no ward can still be asked for; the teenager T is still free both ways.
+    const wards = new Map(
+      ((await sessionLifts(request, lifts.g1.token, occurrence)).body?.myWardsOnRoster ?? []).map((ward) => [
+        ward.personId,
+        [...ward.busy].sort(),
+      ]),
+    )
+    expect(wards.get(lifts.c1)).toEqual(['from', 'to'])
+    expect(wards.get(lifts.c2)).toEqual(['to'])
+    expect(wards.get(lifts.teen.personId)).toEqual([])
 
     const own = await askForSeat(request, lifts.adult.token, {
       occurrenceId: occurrence,
