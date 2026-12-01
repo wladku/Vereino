@@ -1,7 +1,7 @@
 ---
 title: "Set a hashed field's lookup hash on insert yourself: the platform may fill it only on update"
 modules: ["people", "foundation"]
-areas: ["data", "debugging"]
+areas: ["module-data", "debugging"]
 topics: ["encryption", "lookup-hash", "external-id", "pesel", "job-context"]
 ---
 
