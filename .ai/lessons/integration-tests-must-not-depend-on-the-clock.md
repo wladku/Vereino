@@ -1,6 +1,6 @@
 ---
 title: "Integration tests that move sessions to now must survive any weekday and hour, including the fixture's own series"
-modules: ["activities"]
+modules: ["activities", "payments", "foundation"]
 areas: ["testing"]
 topics: ["integration-tests", "time", "fixtures", "conflicts", "flaky"]
 ---
@@ -15,6 +15,8 @@ A second shape (#248, E06-S12 on Saturday 2026-11-14 at 23:10): "30 minutes ago 
 
 A third shape (TEST-L03, merge train of #387 on Wednesday 2026-11-18 at 17:22 club time): the test declared on "a session between today and the last day" of a Wednesday 17:00 series, and `>= today` picked today's session, which had already started, so the declaration answered 409 `declaration_closed`. A test that picks a session for a declaration, a move or any change that closes at the start must pick from tomorrow (`> today`), never today.
 
-**Rule**: A fixture that places sessions relative to "now" must handle a conflict with the test's own data: retry with another window that keeps the test's meaning (`startNow` tries earlier, already-started windows; the check-off opens at the start and has no end). A test that reads the session back by day or week (calendar grids, "today" lists) passes `startNow(…, { sameDay: true })`, which cuts every window to today's club-zone date. Prove such a fix by forcing the collision or the bad hour once (a temporary first attempt in the colliding slot, or a fixed `now` passed to `startNowWindows`), not by waiting for the bad hour. Report a time-of-day failure with its window and rerun outside it before calling it unrelated.
+A fourth shape (#989, merge-train batch run of #969 that started 2026-11-30 at 23:32 club time, the last day of a month): two tests compared moments that each read the clock. TEST-C14 expected "this month" (`periodFromNow(0)` at assertion time) to be the month migration B was applied in, but the database was migrated on 30 November and the assertion ran in December. ISSUE-628 read club A's lists before seeding club B and again after it; across midnight `/api/facilities/today`, `/api/payments/cash` and others answered differently because "today" changed, not because of club B.
+
+**Rule**: A fixture that places sessions relative to "now" must handle a conflict with the test's own data: retry with another window that keeps the test's meaning (`startNow` tries earlier, already-started windows; the check-off opens at the start and has no end). A test that reads the session back by day or week (calendar grids, "today" lists) passes `startNow(…, { sameDay: true })`, which cuts every window to today's club-zone date. Prove such a fix by forcing the collision or the bad hour once (a temporary first attempt in the colliding slot, or a fixed `now` passed to `startNowWindows`), not by waiting for the bad hour. Report a time-of-day failure with its window and rerun outside it before calling it unrelated. A test that relates two moments never reads the clock twice: take a fact the server also uses from the database (TEST-C14 reads migration B's month from `mikro_orm_migrations_payments` and runs the job with `--now` in that month), or pass one fixed `now`; a before/after comparison of answers that may depend on "today" records the club-zone day of each read and compares only reads of the same day (`sameClubDay` in `_fixtures/isolation/probe.ts`).
 
 **Applies to**: `packages/app/.ai/qa/tests/_fixtures/attendance.ts` (`startNow`, `START_NOW_WINDOWS`) and any fixture that schedules relative to the current time.
