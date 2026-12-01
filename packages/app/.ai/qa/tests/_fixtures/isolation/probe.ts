@@ -4,7 +4,9 @@
 // - `read`: each listed role of club A calls the route (its `$A:` refs and any `$B:` filter values substituted). The
 //   answer must hold none of club B's markers (ids, e-mail addresses, slugs), must not be a 5xx, and — when the read
 //   could already run before club B was seeded — must be the same before and after: the same ids and the same
-//   totals/counts, so club B's records change no count club A sees.
+//   totals/counts, so club B's records change no count club A sees. The two reads are compared only when both ran on
+//   the same club-zone calendar day: many answers depend on "today" (a month's charges, today's rentals, active
+//   memberships), so a run that crosses the club's midnight between them proves nothing about club B (#989).
 // - `foreign-id` / `foreign-ref`: each role of club A addresses a record of club B (in the path, the query or the
 //   body). The status must equal the status of the same call with a random id that exists nowhere, so the answer does
 //   not tell whether club B's record exists; club A's administrator must get the probe's `expect` (default 404; for a
@@ -20,7 +22,7 @@ import { request as playwrightRequest, type APIRequestContext, type APIResponse 
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { APP_ROOT } from '../club'
+import { APP_ROOT, calendarDate } from '../club'
 import { CLUB_ROLES, type ProbeRole, type Refs, type SeededClub } from './seed'
 
 export type ProbeKind = 'read' | 'foreign-id' | 'foreign-ref' | 'public' | 'exempt' | 'library'
@@ -164,6 +166,28 @@ function multipartOf(fields: Record<string, unknown>): Record<string, string | U
 
 export type Answer = { status: number; text: string }
 
+/** The club-zone calendar day (`YYYY-MM-DD`) a test reads "today" from; injectable so a test can force midnight. */
+export type ClubDay = () => string
+
+/** An answer with the club-zone day it was read on, or `null` when the club's midnight passed during the call. */
+export type DatedAnswer = Answer & { day: string | null }
+
+async function sendDated(
+  request: APIRequestContext,
+  method: string,
+  built: BuiltRequest,
+  token: string | null,
+  clubDay: ClubDay,
+): Promise<DatedAnswer> {
+  const dayBefore = clubDay()
+  const answer = await send(request, method, built, token)
+  return { ...answer, day: clubDay() === dayBefore ? dayBefore : null }
+}
+
+/** Whether two reads ran on the same known club-zone day, so their answers may be compared (#989). */
+export const sameClubDay = (before: DatedAnswer, after: DatedAnswer): boolean =>
+  before.day !== null && before.day === after.day
+
 let guest: APIRequestContext | null = null
 
 async function send(
@@ -258,7 +282,7 @@ export function libraryRefsOf(club: SeededClub): string[] {
   return Object.entries(club.refs).flatMap(([key, value]) => (key.startsWith('library') ? [value] : []))
 }
 
-export type ReadSnapshot = Map<string, Answer>
+export type ReadSnapshot = Map<string, DatedAnswer>
 
 const snapshotKey = (entry: InventoryEntry, role: ProbeRole) => `${entryLabel(entry)} as ${role}`
 
@@ -271,6 +295,7 @@ export async function snapshotReads(
   request: APIRequestContext,
   entries: readonly InventoryEntry[],
   A: SeededClub,
+  clubDay: ClubDay = calendarDate,
 ): Promise<ReadSnapshot> {
   const snapshot: ReadSnapshot = new Map()
   const clubs: Clubs = { A, B: A }
@@ -278,7 +303,7 @@ export async function snapshotReads(
     if (entry.probe.probe !== 'read' || needsClubB(entry)) continue
     for (const role of rolesOf(entry.probe)) {
       const built = buildRequest(entry, clubs, new Set())
-      snapshot.set(snapshotKey(entry, role), await send(request, entry.method, built, tokenOf(A, role)))
+      snapshot.set(snapshotKey(entry, role), await sendDated(request, entry.method, built, tokenOf(A, role), clubDay))
     }
   }
   return snapshot
@@ -286,14 +311,19 @@ export async function snapshotReads(
 
 const truncate = (text: string) => (text.length > 300 ? `${text.slice(0, 300)}…` : text)
 
-/** Runs every probe after both clubs are seeded; returns one line per problem. */
+/**
+ * Runs every probe after both clubs are seeded; returns one line per problem, the number of calls and the reads whose
+ * before/after comparison was skipped because the club's midnight passed between them (#989).
+ */
 export async function runProbes(
   request: APIRequestContext,
   entries: readonly InventoryEntry[],
   clubs: Clubs,
   snapshot: ReadSnapshot,
-): Promise<{ problems: string[]; calls: number }> {
+  clubDay: ClubDay = calendarDate,
+): Promise<{ problems: string[]; calls: number; acrossMidnight: string[] }> {
   const problems: string[] = []
+  const acrossMidnight: string[] = []
   const markers = leakMarkers(
     clubs,
     [...snapshot.values()].map((answer) => answer.text),
@@ -317,7 +347,7 @@ export async function runProbes(
         problems.push(`${label}: ${error instanceof Error ? error.message : String(error)}`)
         break
       }
-      const answer = await send(request, entry.method, built, token)
+      const answer = await sendDated(request, entry.method, built, token, clubDay)
       calls += 1
       const where = `${label} as ${role} (${built.url})`
       if (answer.status >= 500) problems.push(`${where}: ${String(answer.status)} ${truncate(answer.text)}`)
@@ -344,7 +374,8 @@ export async function runProbes(
       if (probe.probe === 'read') {
         const before = snapshot.get(snapshotKey(entry, role))
         if (before && probe.stable !== false && before.status === answer.status && answer.status < 300) {
-          if (fingerprint(before.text) !== fingerprint(answer.text)) {
+          if (!sameClubDay(before, answer)) acrossMidnight.push(where)
+          else if (fingerprint(before.text) !== fingerprint(answer.text)) {
             problems.push(
               `${where}: the answer changed after club B was seeded (before ${fingerprint(before.text)}, after ${fingerprint(answer.text)})`,
             )
@@ -373,7 +404,7 @@ export async function runProbes(
       }
     }
   }
-  return { problems, calls }
+  return { problems, calls, acrossMidnight }
 }
 
 export type { Refs }

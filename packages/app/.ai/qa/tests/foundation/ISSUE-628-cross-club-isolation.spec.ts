@@ -8,7 +8,9 @@ import { moduleSeedsFor } from '../_fixtures/isolation/seeds'
 // only fails too). Every route of every Vereino module is in the route inventory (`_fixtures/isolation/inventory`,
 // kept complete by `yarn route-isolation:check`); each probe runs as each role of club A: no record, count or file of
 // club B comes back, and a club B id answers like an id that exists nowhere (404 for the administrator), so its
-// existence does not leak. `VEREINO_ISOLATION_MODULES=people,groups` narrows a local run to some modules.
+// existence does not leak. `VEREINO_ISOLATION_MODULES=people,groups` narrows a local run to some modules. A read
+// whose before/after pair straddles the club's midnight is not compared (its answer may depend on "today", #989); the
+// report lists those reads.
 test.describe.configure({ timeout: 3_600_000, retries: 0 })
 
 test('ISSUE-628 no Vereino route shows one club the data of another club', async ({ request }) => {
@@ -21,9 +23,15 @@ test('ISSUE-628 no Vereino route shows one club the data of another club', async
     const A = await seedClub(request, first, 'A', seeds)
     const snapshot = await snapshotReads(request, entries, A)
     const B = await seedClub(request, await createSecondClub(request, first), 'B', seeds)
-    const { problems, calls } = await runProbes(request, entries, { A, B }, snapshot)
+    const { problems, calls, acrossMidnight } = await runProbes(request, entries, { A, B }, snapshot)
+    if (acrossMidnight.length > 0) {
+      test.info().annotations.push({
+        type: 'across-midnight',
+        description: `${String(acrossMidnight.length)} read(s) not compared: the club's midnight passed between them`,
+      })
+    }
     await test.info().attach('isolation-report.json', {
-      body: JSON.stringify({ probes: entries.length, calls, problems }, null, 2),
+      body: JSON.stringify({ probes: entries.length, calls, problems, acrossMidnight }, null, 2),
       contentType: 'application/json',
     })
     expect(problems, `${String(problems.length)} isolation problem(s) in ${String(calls)} calls`).toEqual([])
