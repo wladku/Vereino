@@ -90,7 +90,7 @@ const detailSchema = occurrenceListItemSchema.extend({
   mayEdit: z
     .boolean()
     .describe(
-      'The caller may edit the planned session: its coordinator or the club administrator, a coach only a one-off event’s session (DD-A05).',
+      'The caller may edit the planned session: its coordinator, the club administrator or a coach of its group, a single session of a series too (DD-A05, D-049).',
     ),
   mayTakeOver: z
     .boolean()
@@ -211,7 +211,6 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         grants,
         row,
         { status: row.status, coachPersonId: row.coachPersonId ?? null, endAt: row.endAt },
-        activity?.recurring ?? false,
         new Date(),
         part,
       ),
@@ -271,13 +270,13 @@ export const openApi: OpenApiRouteDoc = {
     PATCH: {
       summary: 'Move or re-staff one session',
       description:
-        'Changes the instants, place or typed venue, coach, gathering time or deadline of one planned session and detaches it from its series, so a later series change leaves it as it is. A `placeId` replaces a typed venue and a `venue` a club place (REQ-A08); a venue only for the session of a one-off event. A coordinator or the club administrator edits any session in scope; a coach of the group only the session of a one-off event (DD-A05). A change of the time, the place or venue or the gathering time of a future session is announced in the app, in the session thread and by e-mail (REQ-A09); `notified` counts the people it tells, without the mover. Send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it).',
+        'Changes the instants, place or typed venue, coach, gathering time or deadline of one planned session and detaches it from its series, so a later series change leaves it as it is. A `placeId` replaces a typed venue and a `venue` a club place (REQ-A08); a venue only for the session of a one-off event. A coordinator, the club administrator or a coach of the group edits any session in scope, a single session of a series too; the series itself stays with the coordinator (DD-A05, D-049). A change of the time, the place or venue or the gathering time of a future session is announced in the app, in the session thread and by e-mail (REQ-A09); `notified` counts the people it tells, without the mover. Send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it).',
       requestBody: { contentType: 'application/json', schema: occurrenceUpdateSchema.omit({ id: true }) },
       responses: [{ status: 200, description: 'The moved session', schema: moveResponseSchema }],
       errors: [
         {
           status: 403,
-          description: '`scope_denied`; `coach_edit_series_session` for a coach on a session of a series',
+          description: '`scope_denied`; `club_event_part_managed_by_event` for a part session of a club event',
           schema: errorSchema,
         },
         { status: 404, description: 'Not found', schema: errorSchema },

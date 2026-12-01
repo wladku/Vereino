@@ -2,9 +2,9 @@
 // cancellation*, *Session conflict*; DD-10; foundation II DD-G03, DD-G04; #31):
 // - moving or re-staffing one planned session detaches it from its series (`is_detached`), so a later series change
 //   never touches it; the move is refused when it overbooks the place tree or the coach (409 with the list) — by the
-//   coordinator of the session's section or the club administrator, and by a coach of the group for the session of a
-//   one-off event (REQ-A08, DD-A05; a session of a series answers 403 `coach_edit_series_session`). The session of a
-//   one-off event may move to a typed venue and back (422 `venue_requires_one_off` for a series session);
+//   coordinator of the session's section or the club administrator, and by a coach of the group, also for a single
+//   session of a series (REQ-A08, DD-A05 as amended by D-049; the series itself stays with the coordinator). The session
+//   of a one-off event may move to a typed venue and back (422 `venue_requires_one_off` for a series session);
 // - cancelling a planned session with a reason (`planned → cancelled`; a cancelled or done session answers 409
 //   `invalid_transition`) — also by a coach of the session's group; `activities.occurrence.cancelled` after commit
 //   sends the in-app notice (`subscribers/notify-occurrence-cancelled.ts`). Where the club setting `coach_may_cancel`
@@ -34,7 +34,14 @@ import { gatheringOffset } from '../lib/gathering'
 import { chooseLocation, storedVenue } from '../lib/venue'
 import { sessionChangeOf, type SessionChange, type SessionFacts } from '../lib/session-change'
 import { assertNoConflicts, findConflicts } from '../services/schedule'
-import { clubEventManagerRole, partEventOf, partEventsOf, type PartEvent } from '../services/club-event-scope'
+import {
+  clubEventManagerRole,
+  clubEventTarget,
+  partEventOf,
+  partEventsOf,
+  type PartEvent,
+} from '../services/club-event-scope'
+import { maySessionBeEdited } from '../lib/session-edit'
 import { findPlaces } from '../services/directory'
 import {
   COACH_KINDS,
@@ -193,44 +200,28 @@ async function confirmKind(
 }
 
 /**
- * DD-A05: a caller who edits a session only as a coach of its group (no coordinator or administrator grant on it) edits
- * the session of a one-off event, never one of a series — 403 `coach_edit_series_session`.
+ * DD-T06: the session of a club event's part is moved only by who manages the event — 403
+ * `club_event_part_managed_by_event`. Any other session the caller reached through `COACH_KINDS` (a coach of its group,
+ * a coordinator of its section, the club administrator) is theirs to move (DD-A05, D-049).
  */
-async function assertCoachMayEdit(
-  grants: Scope,
-  row: Occurrence,
-  activity: SessionActivity,
-  part: PartEvent | null,
-): Promise<void> {
-  if (part) {
-    // DD-T06: a part session is moved only by who manages its club event.
-    if (!clubEventManagerRole(grants, part)) await activitiesErrors.throw('club_event_part_managed_by_event')
-    return
-  }
-  if (!mayEditSession(grants, row, Boolean(activity.recurrenceRule))) {
-    await activitiesErrors.throw('coach_edit_series_session')
-  }
+async function assertMayEditPart(grants: Scope, part: PartEvent | null): Promise<void> {
+  if (part && !clubEventManagerRole(grants, part)) await activitiesErrors.throw('club_event_part_managed_by_event')
 }
 
 /**
- * Whether `grants` may edit the session (DD-A05), as the update command decides it: a coordinator or the club
- * administrator any session in scope, a coach of its group only the session of a one-off event. For the reads that
- * offer "Edit" (M-04).
+ * Whether `grants` may edit the session (`maySessionBeEdited`: a coordinator, the club administrator or a coach of its
+ * group, a single session of a series too — D-049; a part session only its club event's managers — DD-T06), as the
+ * update command decides it. For the reads that offer "Edit" (M-04).
  */
 export function mayEditSession(
   grants: Scope,
   row: Pick<Occurrence, 'id' | 'tenantId' | 'organizationId' | 'sectionId' | 'groupId'>,
-  recurring: boolean,
   part: PartEvent | null = null,
 ): boolean {
-  // DD-T06: the session of a club event's part is edited only by who manages the event.
-  if (part) return clubEventManagerRole(grants, part) !== null
-  const target = scheduleTarget(row, row.id)
-  if (findActingRole(grants, PLAN_KINDS, target)) return true
-  return !recurring && findActingRole(grants, COACH_KINDS, target) !== null
+  return maySessionBeEdited(grants, scheduleTarget(row, row.id), part ? clubEventTarget(part) : null)
 }
 
-/** The undo of a session edit is authorized like the edit: a coach only for the session of a one-off event. */
+/** The undo of a session edit is authorized like the edit: a coach of the group, a part session by its managers. */
 async function authorizeSessionEditReplay(
   ctx: CommandRuntimeContext,
   id: string | null | undefined,
@@ -246,7 +237,7 @@ async function authorizeSessionEditReplay(
   )
   const row = authorized.entity as Occurrence
   const part = await partEventOf(em, { tenantId: row.tenantId, organizationId: row.organizationId }, row.activityId)
-  await assertCoachMayEdit(authorized.scope, row, await sessionActivity(em, row), part)
+  await assertMayEditPart(authorized.scope, part)
   return {
     row,
     scope: authorized.scope,
@@ -353,7 +344,7 @@ const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
       const activity = await sessionActivity(em, row)
       const part = await partEventOf(em, scope, row.activityId)
-      await assertCoachMayEdit(authorized.scope, row, activity, part)
+      await assertMayEditPart(authorized.scope, part)
       // DD-T05: a part takes place at its club event's place; only the event's place change moves it.
       if (part && (patch.venue !== undefined || (patch.placeId !== undefined && patch.placeId !== row.placeId))) {
         await activitiesErrors.throw('club_event_part_place_fixed')
