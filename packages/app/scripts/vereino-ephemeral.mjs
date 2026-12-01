@@ -197,6 +197,9 @@ export function buildAppEnv({
     VEREINO_OPERATOR_TENANT_ID: operator.tenantId,
     VEREINO_OPERATOR_ORGANIZATION_ID: operator.organizationId,
     VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1',
+    // The pilot reminders' operator copy and the contact clubs see (#995); TEST-PR06 checks both.
+    VEREINO_OPERATOR_EMAIL: 'pilot-operator-copy@example.org',
+    VEREINO_OPERATOR_CONTACT_EMAIL: 'pilot-contact@example.org',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

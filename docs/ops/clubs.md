@@ -272,6 +272,17 @@ in the club's history. `delete-club` marks the club's row *ended* and keeps it.
 `yarn mercato pilot_register status` prints the rows by status, the clubs ending in the next 30 days and a warning when
 no row is counted on a production instance.
 
+**Reminders and the club's view (phase 3, #995).** Put `VEREINO_OPERATOR_EMAIL` (where the operator's reminder copies go)
+and `VEREINO_OPERATOR_CONTACT_EMAIL` (the contact clubs see) into the environment. The daily club job
+`pilot_register:daily` (02:30 club time) moves a counted club to *Deciding* 30 days before its end and to *No decision*
+from the day after it, and sends each reminder once: 30 and 7 days before the end, to every club administrator in-app
+and by e-mail in the club's language, and to `VEREINO_OPERATOR_EMAIL` (unset: the operator copy is skipped and logged;
+the clubs' reminders still go). An extension or any change of the end date resets the reminders; a club marked paid or
+ended gets none. While deciding or without a decision the club administrator sees a banner on every panel page; the
+club settings show the end date, the first paid month and the contact read-only. *No decision* restricts nothing.
+`yarn mercato pilot_register daily --tenant <id> --org <id>` runs the same steps for one club at once (its JSON line
+shows the status move and the reminder sent or skipped); `foundation club-jobs status` shows the job's problems.
+
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
 club's data.
 

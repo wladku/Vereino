@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { getAuthToken } from './auth'
 import { APP_ROOT, call, mercato, uniqueSuffix } from './club'
 
@@ -194,4 +195,115 @@ export async function markCounted(request: APIRequestContext, token: string, row
   })
   expect(result.status, JSON.stringify(result.body)).toBe(200)
   return result.body as PilotRow
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 3 (#995): the daily job, the reminders and the club administrator's view
+
+/** The end of a pilot of `months` from `start`, the way the register computes it (the day before, clamped). */
+export function pilotEnd(start: string, months: number): string {
+  const [year, month, day] = start.split('-').map(Number)
+  const index = year * 12 + (month - 1) + months
+  const targetYear = Math.floor(index / 12)
+  const targetMonth = (index % 12) + 1
+  const last = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate()
+  const endDay = day > last ? last : day - 1
+  return new Date(Date.UTC(targetYear, targetMonth - 1, endDay)).toISOString().slice(0, 10)
+}
+
+/** Whole days from `from` to `to`. */
+export function daysFrom(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+function shift(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * A start date (1-month pilot) whose end lies `min`–`max` days after `today`, other than the ends in `avoid` (a
+ * changed end resets the reminders).
+ */
+export function startEndingIn(today: string, min: number, max: number, avoid: readonly string[] = []): string {
+  for (let back = 0; back < 62; back += 1) {
+    const start = shift(today, -back)
+    const end = pilotEnd(start, 1)
+    const left = daysFrom(today, end)
+    if (left >= min && left <= max && !avoid.includes(end)) return start
+  }
+  throw new Error(`[internal] no 1-month start ends ${String(min)}–${String(max)} days after ${today}`)
+}
+
+/** An operator write on `…/pilots/{id}[/action]`; the answer's status and body. */
+export async function pilotWrite(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  action: '' | 'mark-paid' | 'extend' | 'end',
+  data: Record<string, unknown>,
+): Promise<{ status: number; body: PilotRow | null }> {
+  const path = action === '' ? `/api/pilot_register/pilots/${id}` : `/api/pilot_register/pilots/${id}/${action}`
+  const answer = await call<PilotRow>(request, action === '' ? 'PUT' : 'POST', path, token, { data })
+  return { status: answer.status, body: answer.body ?? null }
+}
+
+export type DailyRun = {
+  status: string
+  advance: { done: boolean; skipped: string | null; to: string | null }
+  reminder: { done: boolean; skipped: string | null; days: number | null; recipients: number; operator: string | null }
+}
+
+/** `pilot_register daily` for one club, in the CLI process (`env` adds variables, e.g. an unset operator address). */
+export function runPilotDaily(club: CliClub, env: Record<string, string> = {}): DailyRun {
+  return mercato(['pilot_register', 'daily', '--tenant', club.tenantId, '--org', club.organizationId], env) as DailyRun
+}
+
+export type ReminderDelivery = {
+  template_id: string
+  idempotency_key: string
+  channel: string
+  locale: string
+  person_id: string | null
+}
+
+/** The deliveries of every dispatch the register enqueued for the row `pilotId` (in the club's scope). */
+export async function reminderDeliveries(pilotId: string): Promise<ReminderDelivery[]> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<ReminderDelivery>(
+      `select d.template_id, d.idempotency_key, r.channel, r.locale, r.person_id
+         from foundation_dispatches d join foundation_deliveries r on r.dispatch_id = d.id
+        where d.source_id = $1 and d.source_module = 'pilot_register'
+        order by d.idempotency_key, r.channel`,
+      [pilotId],
+    )
+    return rows
+  })
+}
+
+/** The sent-reminder timestamps of a row (the API does not show them). */
+export async function reminderStamps(pilotId: string): Promise<{ r30: Date | null; r7: Date | null }> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{ r30: Date | null; r7: Date | null }>(
+      `select reminder_30_sent_at as r30, reminder_7_sent_at as r7 from pilot_register_pilots where id = $1`,
+      [pilotId],
+    )
+    return rows[0]
+  })
+}
+
+export type ClubPilot = {
+  status: string
+  endDate: string | null
+  daysLeft: number | null
+  firstPaidMonth: string | null
+  priceGuaranteedUntil: string | null
+  contactEmail: string | null
+  banner: 'ending' | 'ended' | null
+}
+
+/** `GET /api/pilot_register/club-status` as a club administrator. */
+export async function clubPilotOf(request: APIRequestContext, token: string): Promise<ClubPilot | null> {
+  const answer = await call<{ pilot: ClubPilot | null }>(request, 'GET', '/api/pilot_register/club-status', token)
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+  return answer.body?.pilot ?? null
 }

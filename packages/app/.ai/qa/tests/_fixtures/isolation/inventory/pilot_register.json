@@ -1,5 +1,10 @@
 {
   "routes": {
+    "/api/pilot_register/club-status": {
+      "GET": {
+        "probe": "read"
+      }
+    },
     "/api/pilot_register/pilots": {
       "GET": {
         "probe": "exempt",

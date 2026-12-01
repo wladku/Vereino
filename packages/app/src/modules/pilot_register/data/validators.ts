@@ -65,4 +65,7 @@ export const captureStartSchema = z.object({ userId: z.uuid() })
 
 export const clubDeletedSchema = z.object({})
 
+// The daily job's steps (status move, reminder; #995): the club and the day come from the job context and the clock.
+export const dailyStepSchema = z.object({})
+
 export type PilotUpdateInput = z.infer<typeof pilotUpdateSchema>

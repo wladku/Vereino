@@ -44,3 +44,18 @@ export function correctionNeedsStart(status: CorrectableStatus): boolean {
 export function statusOnStart(status: PilotStatus): PilotStatus {
   return status === 'awaiting_activation' ? 'pilot' : status
 }
+
+/** Days before the end from which a running pilot is `deciding` (Q-PR07: automatically, with the first reminder). */
+export const DECIDING_DAYS = 30
+
+/**
+ * The status the daily job moves a counted row to on `today` (spec *Domain Vocabulary* → Deciding, REQ-PR11; #995):
+ * `pilot` → `deciding` from `end − 30 days`; `pilot` or `deciding` → the placeholder `no_decision` from the day after
+ * the end. Every other status, and a row without an end, stays as it is. `daysLeft` is `end − today` in days.
+ */
+export function dailyStatus(status: PilotStatus, daysLeft: number | null): PilotStatus {
+  if (daysLeft === null || (status !== 'pilot' && status !== 'deciding')) return status
+  if (daysLeft < 0) return 'no_decision'
+  if (daysLeft <= DECIDING_DAYS) return 'deciding'
+  return status
+}
