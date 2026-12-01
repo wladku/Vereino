@@ -2,13 +2,7 @@
 // REQ-PR02, REQ-PR03, REQ-PR05; #993). Each takes the row's current fields and returns the new ones or the error code
 // the command throws. The commands load, lock, check the version, apply and log.
 import type { CalendarDate } from '@vereino/core'
-import {
-  MAX_LENGTH_MONTHS,
-  effectiveFirstPaidMonth,
-  extendedDates,
-  isFirstOfMonth,
-  storedEndDate,
-} from './pilot-dates'
+import { MAX_LENGTH_MONTHS, effectiveFirstPaidMonth, extendedDates, isFirstOfMonth, storedEndDate } from './pilot-dates'
 import {
   actionAllowed,
   correctionNeedsStart,
@@ -34,10 +28,7 @@ export type PilotFields = {
 }
 
 export type PilotChangeError =
-  | 'invalid_transition'
-  | 'invalid_first_paid_month'
-  | 'length_too_long'
-  | 'start_date_required'
+  'pilot_invalid_transition' | 'invalid_first_paid_month' | 'length_too_long' | 'start_date_required'
 
 export type PilotChange = { ok: true; fields: PilotFields } | { ok: false; error: PilotChangeError }
 
@@ -121,7 +112,7 @@ export function applyMarkPaid(
   input: { firstPaidMonth: CalendarDate; agreedTierLabel: string },
   now: Date,
 ): PilotChange {
-  if (!actionAllowed('mark_paid', before.status)) return fail('invalid_transition')
+  if (!actionAllowed('mark_paid', before.status)) return fail('pilot_invalid_transition')
   if (!validFirstPaidMonth(input.firstPaidMonth, before.startDate)) return fail('invalid_first_paid_month')
   const computed = effectiveFirstPaidMonth(before.endDate, null, false)
   return {
@@ -139,9 +130,9 @@ export function applyMarkPaid(
 
 /** `POST …/extend`: adds months (from today when the end has passed); back to `pilot`; the first paid month is recomputed. */
 export function applyExtend(before: PilotFields, months: number, today: CalendarDate): PilotChange {
-  if (!actionAllowed('extend', before.status)) return fail('invalid_transition')
+  if (!actionAllowed('extend', before.status)) return fail('pilot_invalid_transition')
   const dates = extendedDates(before, months, today)
-  if (!dates) return fail('invalid_transition')
+  if (!dates) return fail('pilot_invalid_transition')
   if (dates.lengthMonths > MAX_LENGTH_MONTHS) return fail('length_too_long')
   const next: PilotFields = {
     ...before,
@@ -156,7 +147,7 @@ export function applyExtend(before: PilotFields, months: number, today: Calendar
 
 /** `POST …/end`: the club has left (offboarding is a separate shell step). */
 export function applyEnd(before: PilotFields, now: Date): PilotChange {
-  if (!actionAllowed('end', before.status)) return fail('invalid_transition')
+  if (!actionAllowed('end', before.status)) return fail('pilot_invalid_transition')
   return { ok: true, fields: { ...before, status: statusAfter('end'), decidedAt: now } }
 }
 

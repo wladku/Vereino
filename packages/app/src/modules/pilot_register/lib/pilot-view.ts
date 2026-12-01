@@ -140,7 +140,13 @@ export function filterPilots(views: readonly PilotView[], filter: PilotListFilte
   const total = kept.length
   const totalPages = Math.max(1, Math.ceil(total / filter.pageSize))
   const start = (filter.page - 1) * filter.pageSize
-  return { items: kept.slice(start, start + filter.pageSize), total, page: filter.page, pageSize: filter.pageSize, totalPages }
+  return {
+    items: kept.slice(start, start + filter.pageSize),
+    total,
+    page: filter.page,
+    pageSize: filter.pageSize,
+    totalPages,
+  }
 }
 
 /** The fields a history entry compares (the action log's before/after snapshots of a row). */

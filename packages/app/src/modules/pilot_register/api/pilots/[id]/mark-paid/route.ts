@@ -20,7 +20,8 @@ export const openApi: OpenApiRouteDoc = {
   methods: {
     POST: {
       summary: 'Mark a club as paid',
-      description: 'Records that the club pays from a first day of a month (on or after the start) by the agreed tier; refused (409 `invalid_transition`) for a club awaiting activation or ended.',
+      description:
+        'Records that the club pays from a first day of a month (on or after the start) by the agreed tier; refused (409 `pilot_invalid_transition`) for a club awaiting activation or ended.',
       requestBody: { schema: pilotMarkPaidSchema.omit({ id: true }) },
       responses: [{ status: 200, description: 'The changed row', schema: pilotDetailSchema }],
       errors: writeErrors,

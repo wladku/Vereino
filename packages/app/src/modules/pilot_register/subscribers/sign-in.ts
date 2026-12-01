@@ -24,5 +24,5 @@ export default async function handle(payload: unknown): Promise<void> {
     organizationId: parsed.data.organizationId,
   })
   if (!club) return
-  await runForClub(container, club, 'pilot_register.pilots.capture_start', { userId: parsed.data.id })
+  await runForClub(container, club, 'pilot_register.pilots.capture_start', { userId: parsed.data.id }, { quiet: true })
 }

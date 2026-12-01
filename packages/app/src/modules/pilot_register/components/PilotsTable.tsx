@@ -59,7 +59,9 @@ function columnsFor(t: Translate, locale: string) {
       cell: ({ row }: { row: { original: PilotView } }) => (
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{row.original.clubName}</span>
-          {row.original.clubSlug ? <span className="text-muted-foreground text-xs">{row.original.clubSlug}</span> : null}
+          {row.original.clubSlug ? (
+            <span className="text-muted-foreground text-xs">{row.original.clubSlug}</span>
+          ) : null}
           {row.original.counted ? null : (
             <StatusTag status="neutral" data-testid="pilot-not-counted">
               {t('pilot_register.notCounted')}

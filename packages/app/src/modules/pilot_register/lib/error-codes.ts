@@ -8,7 +8,7 @@ export const errorCodes = [
   // A session of any tenant other than the operator tenant (a club role, a platform superadmin).
   { code: 'operator_only', status: 403, messageKey: 'pilot_register.errors.operator_only' },
   { code: 'pilot_not_found', status: 404, messageKey: 'pilot_register.errors.pilot_not_found' },
-  { code: 'invalid_transition', status: 409, messageKey: 'pilot_register.errors.invalid_transition' },
+  { code: 'pilot_invalid_transition', status: 409, messageKey: 'pilot_register.errors.pilot_invalid_transition' },
   { code: 'version_conflict', status: 409, messageKey: 'pilot_register.errors.version_conflict' },
   { code: 'invalid_first_paid_month', status: 400, messageKey: 'pilot_register.errors.invalid_first_paid_month' },
   { code: 'length_too_long', status: 400, messageKey: 'pilot_register.errors.length_too_long' },

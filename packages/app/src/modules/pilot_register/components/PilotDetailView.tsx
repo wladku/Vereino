@@ -61,7 +61,11 @@ function HistoryList({ history, t, locale }: { history: PilotHistory; t: Transla
   return (
     <ol className="grid gap-3" data-testid="pilot-history">
       {history.items.map((entry) => (
-        <li key={entry.id} className="border-border grid gap-1 border-b pb-3 text-sm last:border-b-0" data-testid="pilot-history-entry">
+        <li
+          key={entry.id}
+          className="border-border grid gap-1 border-b pb-3 text-sm last:border-b-0"
+          data-testid="pilot-history-entry"
+        >
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium">{t(`pilot_register.history.actions.${entry.action}`, entry.action)}</span>
             <span className="text-muted-foreground text-xs">
@@ -96,7 +100,11 @@ export function PilotDetailView({ id }: { id: string }) {
   const locale = useLocale()
   const [action, setAction] = React.useState<PilotAction | null>(null)
   const pilot = useQuery({ queryKey: ['pilot_register-pilot', id], queryFn: () => readPilot(id), retry: false })
-  const history = useQuery({ queryKey: ['pilot_register-history', id], queryFn: () => readHistory(id, 1), retry: false })
+  const history = useQuery({
+    queryKey: ['pilot_register-history', id],
+    queryFn: () => readHistory(id, 1),
+    retry: false,
+  })
   const reload = async () => {
     await Promise.all([pilot.refetch(), history.refetch()])
   }
@@ -152,11 +160,15 @@ export function PilotDetailView({ id }: { id: string }) {
           </Link>
           <h1 className="text-xl font-semibold">
             {row.clubName}
-            {row.clubSlug ? <span className="text-muted-foreground ml-2 text-base font-normal">({row.clubSlug})</span> : null}
+            {row.clubSlug ? (
+              <span className="text-muted-foreground ml-2 text-base font-normal">({row.clubSlug})</span>
+            ) : null}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <PilotStatusTag status={row.status} t={t} />
-            {row.counted ? null : <span className="text-muted-foreground text-sm">{t('pilot_register.notCounted')}</span>}
+            {row.counted ? null : (
+              <span className="text-muted-foreground text-sm">{t('pilot_register.notCounted')}</span>
+            )}
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="pilot-actions">
@@ -174,7 +186,11 @@ export function PilotDetailView({ id }: { id: string }) {
         </div>
       </div>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label={t('pilot_register.fields.startDate')} value={formatDay(row.startDate, locale)} testId="pilot-start" />
+        <Fact
+          label={t('pilot_register.fields.startDate')}
+          value={formatDay(row.startDate, locale)}
+          testId="pilot-start"
+        />
         <Fact
           label={t('pilot_register.fields.lengthMonths')}
           value={t('pilot_register.monthsCount', { count: row.lengthMonths })}
@@ -189,7 +205,11 @@ export function PilotDetailView({ id }: { id: string }) {
           }
           testId="pilot-end"
         />
-        <Fact label={t('pilot_register.fields.firstPaidMonth')} value={formatMonth(row.firstPaidMonth, locale)} testId="pilot-first-paid-month" />
+        <Fact
+          label={t('pilot_register.fields.firstPaidMonth')}
+          value={formatMonth(row.firstPaidMonth, locale)}
+          testId="pilot-first-paid-month"
+        />
         <Fact
           label={t('pilot_register.fields.priceGuaranteedUntil')}
           value={formatDay(row.priceGuaranteedUntil, locale)}

@@ -39,7 +39,7 @@
   "pilot_register.empty": "No clubs in the register yet. A club appears here when it is created; clubs created before the register are added with `yarn mercato pilot_register backfill`.",
   "pilot_register.errors.configuration_missing": "The pilot register is not configured on this instance (VEREINO_OPERATOR_TENANT_ID, VEREINO_OPERATOR_ORGANIZATION_ID).",
   "pilot_register.errors.invalid_first_paid_month": "The first paid month must be a whole month on or after the start.",
-  "pilot_register.errors.invalid_transition": "This change is not possible in the club's current status.",
+  "pilot_register.errors.pilot_invalid_transition": "This change is not possible in the club's current status.",
   "pilot_register.errors.length_too_long": "A pilot lasts at most 36 months.",
   "pilot_register.errors.load": "The pilot register could not be loaded.",
   "pilot_register.errors.operator_only": "Only the operator's account may use the pilot register.",

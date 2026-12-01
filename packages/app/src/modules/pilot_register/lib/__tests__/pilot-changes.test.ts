@@ -93,8 +93,15 @@ describe('applyUpdate', () => {
 
 describe('applyMarkPaid', () => {
   it('records the decision, the tier and whether the month was moved', () => {
-    const next = ok(applyMarkPaid(fields({ status: 'deciding' }), { firstPaidMonth: '2027-05-01', agreedTierLabel: 'M' }, NOW))
-    expect(next).toMatchObject({ status: 'paid', decidedAt: NOW, agreedTierLabel: 'M', firstPaidMonthOverridden: false })
+    const next = ok(
+      applyMarkPaid(fields({ status: 'deciding' }), { firstPaidMonth: '2027-05-01', agreedTierLabel: 'M' }, NOW),
+    )
+    expect(next).toMatchObject({
+      status: 'paid',
+      decidedAt: NOW,
+      agreedTierLabel: 'M',
+      firstPaidMonthOverridden: false,
+    })
     const moved = ok(applyMarkPaid(fields(), { firstPaidMonth: '2027-06-01', agreedTierLabel: 'S' }, NOW))
     expect(moved.firstPaidMonthOverridden).toBe(true)
   })
@@ -102,7 +109,7 @@ describe('applyMarkPaid', () => {
   it('refuses a club that has not started or has left, and an invalid month', () => {
     expect(
       applyMarkPaid(fields({ status: 'ended' }), { firstPaidMonth: '2027-05-01', agreedTierLabel: 'M' }, NOW),
-    ).toEqual({ ok: false, error: 'invalid_transition' })
+    ).toEqual({ ok: false, error: 'pilot_invalid_transition' })
     expect(applyMarkPaid(fields(), { firstPaidMonth: '2027-05-03', agreedTierLabel: 'M' }, NOW)).toEqual({
       ok: false,
       error: 'invalid_first_paid_month',
@@ -113,7 +120,11 @@ describe('applyMarkPaid', () => {
 describe('applyExtend', () => {
   it('adds months, returns to pilot and recomputes the first paid month', () => {
     const next = ok(
-      applyExtend(fields({ status: 'deciding', firstPaidMonth: '2027-07-01', firstPaidMonthOverridden: true }), 1, '2027-03-25'),
+      applyExtend(
+        fields({ status: 'deciding', firstPaidMonth: '2027-07-01', firstPaidMonthOverridden: true }),
+        1,
+        '2027-03-25',
+      ),
     )
     expect(next).toMatchObject({
       status: 'pilot',
@@ -131,10 +142,13 @@ describe('applyExtend', () => {
   })
 
   it('refuses closed rows, rows without a start and lengths above the maximum', () => {
-    expect(applyExtend(fields({ status: 'paid' }), 1, '2027-03-25')).toEqual({ ok: false, error: 'invalid_transition' })
+    expect(applyExtend(fields({ status: 'paid' }), 1, '2027-03-25')).toEqual({
+      ok: false,
+      error: 'pilot_invalid_transition',
+    })
     expect(applyExtend(fields({ startDate: null, status: 'no_decision' }), 1, '2027-03-25')).toEqual({
       ok: false,
-      error: 'invalid_transition',
+      error: 'pilot_invalid_transition',
     })
     expect(applyExtend(fields({ lengthMonths: 30 }), 12, '2027-03-25')).toEqual({ ok: false, error: 'length_too_long' })
   })
@@ -143,7 +157,7 @@ describe('applyExtend', () => {
 describe('applyEnd and helpers', () => {
   it('ends once', () => {
     expect(ok(applyEnd(fields(), NOW))).toMatchObject({ status: 'ended', decidedAt: NOW })
-    expect(applyEnd(fields({ status: 'ended' }), NOW)).toEqual({ ok: false, error: 'invalid_transition' })
+    expect(applyEnd(fields({ status: 'ended' }), NOW)).toEqual({ ok: false, error: 'pilot_invalid_transition' })
   })
 
   it('checks first paid months and empty patches', () => {

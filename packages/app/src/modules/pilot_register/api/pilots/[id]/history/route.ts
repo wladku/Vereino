@@ -43,7 +43,7 @@ export const openApi: OpenApiRouteDoc = {
   methods: {
     GET: {
       summary: 'Read the history of a club of the pilot register',
-      description: "Every change of the row with who made it, when and why; a changed note shows without its text.",
+      description: 'Every change of the row with who made it, when and why; a changed note shows without its text.',
       query: pilotHistoryQuerySchema,
       responses: [
         {

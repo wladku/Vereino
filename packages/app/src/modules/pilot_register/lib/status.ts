@@ -23,7 +23,7 @@ export function isPilotStatus(value: unknown): value is PilotStatus {
   return typeof value === 'string' && (PILOT_STATUSES as readonly string[]).includes(value)
 }
 
-/** True when `action` may run on a row in `status` (otherwise 409 `invalid_transition`). */
+/** True when `action` may run on a row in `status` (otherwise 409 `pilot_invalid_transition`). */
 export function actionAllowed(action: PilotAction, status: PilotStatus): boolean {
   return !REFUSED_FROM[action].includes(status)
 }

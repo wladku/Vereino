@@ -6,7 +6,7 @@ import { isEmptyPatch } from '../lib/pilot-changes'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
 
 const reasonSchema = z.string().trim().min(1).max(500)
-const versionSchema = z.string().min(1).describe('The row\'s `updatedAt` as read (optimistic lock)')
+const versionSchema = z.string().min(1).describe("The row's `updatedAt` as read (optimistic lock)")
 const tierLabelSchema = z.string().trim().min(1).max(40)
 
 export const pilotListQuerySchema = z.object({
@@ -23,21 +23,23 @@ export const pilotHistoryQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 })
 
-export const pilotUpdateSchema = z.object({
-  id: z.uuid(),
-  updatedAt: versionSchema,
-  reason: reasonSchema,
-  startDate: calendarDateSchema.optional(),
-  // Above 36 answers `length_too_long` (the command checks it).
-  lengthMonths: z.number().int().min(1).max(120).optional(),
-  firstPaidMonth: calendarDateSchema.nullable().optional(),
-  agreedTierLabel: tierLabelSchema.nullable().optional(),
-  counted: z.boolean().optional(),
-  status: z.enum(CORRECTABLE_STATUSES).optional(),
-  note: z.string().trim().max(2000).nullable().optional(),
-}).refine(({ id: _id, updatedAt: _version, reason: _reason, ...patch }) => !isEmptyPatch(patch), {
-  message: 'Nothing to change',
-})
+export const pilotUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: versionSchema,
+    reason: reasonSchema,
+    startDate: calendarDateSchema.optional(),
+    // Above 36 answers `length_too_long` (the command checks it).
+    lengthMonths: z.number().int().min(1).max(120).optional(),
+    firstPaidMonth: calendarDateSchema.nullable().optional(),
+    agreedTierLabel: tierLabelSchema.nullable().optional(),
+    counted: z.boolean().optional(),
+    status: z.enum(CORRECTABLE_STATUSES).optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine(({ id: _id, updatedAt: _version, reason: _reason, ...patch }) => !isEmptyPatch(patch), {
+    message: 'Nothing to change',
+  })
 
 export const pilotMarkPaidSchema = z.object({
   id: z.uuid(),

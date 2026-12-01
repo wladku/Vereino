@@ -10,8 +10,7 @@ import { runForClub } from './club-events'
 import { listPilots, operatorScopeOf } from './register'
 
 export type BackfillResult =
-  | { status: 'configuration_missing' }
-  | { status: 'done'; clubs: number; created: number; existing: number }
+  { status: 'configuration_missing' } | { status: 'done'; clubs: number; created: number; existing: number }
 
 export async function backfillRegister(container: AwilixContainer): Promise<BackfillResult> {
   const scope = await operatorScopeOf(container)
@@ -46,11 +45,18 @@ export async function registerStatus(container: AwilixContainer, now: Date = new
   const byStatus = Object.fromEntries(PILOT_STATUSES.map((status) => [status, 0])) as Record<PilotStatus, number>
   for (const view of all.items) byStatus[view.status] += 1
   const counted = all.items.filter((view) => view.counted).length
-  const ending = await listPilots(container, scope, { counted: 'true', endingWithinDays: 30, page: 1, pageSize: 100_000 }, now)
+  const ending = await listPilots(
+    container,
+    scope,
+    { counted: 'true', endingWithinDays: 30, page: 1, pageSize: 100_000 },
+    now,
+  )
   const production = isProductionInstance(process.env)
   const warnings: string[] = []
   if (production && all.total > 0 && counted === 0) {
-    warnings.push('every row is not counted on a production instance: check VEREINO_ENVIRONMENT when the rows were created')
+    warnings.push(
+      'every row is not counted on a production instance: check VEREINO_ENVIRONMENT when the rows were created',
+    )
   }
   return {
     status: 'ok',

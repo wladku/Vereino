@@ -1,6 +1,6 @@
 ---
 title: "A new table with a tenant_id column joins its module's club tables list, also after merging main"
-modules: ["club_core", "foundation"]
+modules: ["club_core", "foundation", "pilot_register", "training"]
 areas: ["module-data", "testing"]
 topics: ["club-export", "offboarding", "migrations", "long-lived-branches"]
 ---
@@ -22,5 +22,10 @@ a table compiles and passes its own tests. The export job also reports every thr
 `PLATFORM_CLUB_TABLES` with the right kind (`derived`, `secret`) when it is not a club record. When `main` brings in a
 catalogue-driven check, re-check every table the branch adds. A failing club export in an integration test is first
 checked with `club_core export-club` from the shell, which prints the uncovered table.
+
+**Repeated** (#993, pilot register): `pilot_register_pilots` lives in the operator tenant, never a club's, yet
+`delete-club` refused (`club tables not covered: pilot_register_pilots`) in TEST-PR10. A table that holds only rows of a
+configured non-club tenant (the training library, the operator register) is listed too: the export and deletion read
+`tenant_id = <club tenant>`, so they touch none of its rows. Promoted to a rule in `AGENTS.md` (Always).
 
 **Applies to**: every Vereino module's `lib/club-tables.ts`, `club_core/lib/club-offboarding.ts`, TEST-M07, TEST-M11.

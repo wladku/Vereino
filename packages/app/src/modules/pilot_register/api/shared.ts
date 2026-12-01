@@ -94,13 +94,25 @@ export const pilotDetailSchema = pilotViewSchema.extend({ note: z.string().nulla
 
 export const operatorErrors = [
   { status: 401, description: 'Unauthorized', schema: errorSchema },
-  { status: 403, description: 'Missing the feature, or a session outside the operator tenant (`operator_only`)', schema: errorSchema },
+  {
+    status: 403,
+    description: 'Missing the feature, or a session outside the operator tenant (`operator_only`)',
+    schema: errorSchema,
+  },
   { status: 503, description: 'The operator scope is not configured (`configuration_missing`)', schema: errorSchema },
 ]
 
 export const writeErrors = [
   ...operatorErrors,
-  { status: 400, description: 'Invalid input (`invalid_first_paid_month`, `length_too_long`, `start_date_required`)', schema: errorSchema },
+  {
+    status: 400,
+    description: 'Invalid input (`invalid_first_paid_month`, `length_too_long`, `start_date_required`)',
+    schema: errorSchema,
+  },
   { status: 404, description: 'Unknown row (`pilot_not_found`)', schema: errorSchema },
-  { status: 409, description: 'Stale `updatedAt` (`version_conflict`) or a refused transition (`invalid_transition`)', schema: errorSchema },
+  {
+    status: 409,
+    description: 'Stale `updatedAt` (`version_conflict`) or a refused transition (`pilot_invalid_transition`)',
+    schema: errorSchema,
+  },
 ]

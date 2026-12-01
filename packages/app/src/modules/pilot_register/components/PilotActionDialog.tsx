@@ -96,7 +96,8 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   if (!action) return null
   const prefix = `pilot_register.actions.${action}`
   const reasonRequired = action !== 'mark-paid'
-  const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((current) => ({ ...current, [key]: value }))
+  const set = <K extends keyof Values>(key: K, value: Values[K]) =>
+    setValues((current) => ({ ...current, [key]: value }))
 
   const submit = async () => {
     if (reasonRequired && values.reason.trim() === '') {
@@ -117,7 +118,11 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
         onClose()
         await onChanged()
       } else {
-        setProblem(code ? t(`pilot_register.errors.${code}`, error instanceof Error ? error.message : code) : t('pilot_register.errors.save'))
+        setProblem(
+          code
+            ? t(`pilot_register.errors.${code}`, error instanceof Error ? error.message : code)
+            : t('pilot_register.errors.save'),
+        )
       }
     } finally {
       setPending(false)
@@ -138,7 +143,11 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent closeAriaLabel={t('pilot_register.dialog.close')} data-testid={`pilot-dialog-${action}`} onKeyDown={onEnter}>
+      <DialogContent
+        closeAriaLabel={t('pilot_register.dialog.close')}
+        data-testid={`pilot-dialog-${action}`}
+        onKeyDown={onEnter}
+      >
         <DialogHeader>
           <DialogTitle>{t(`${prefix}.title`)}</DialogTitle>
           <DialogDescription>{t(`${prefix}.description`, { club: pilot.clubName })}</DialogDescription>

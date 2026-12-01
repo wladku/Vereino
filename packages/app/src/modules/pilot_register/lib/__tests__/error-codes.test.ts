@@ -7,7 +7,7 @@ describe('pilot_register error codes', () => {
       ['configuration_missing', 503],
       ['operator_only', 403],
       ['pilot_not_found', 404],
-      ['invalid_transition', 409],
+      ['pilot_invalid_transition', 409],
       ['version_conflict', 409],
       ['invalid_first_paid_month', 400],
       ['length_too_long', 400],

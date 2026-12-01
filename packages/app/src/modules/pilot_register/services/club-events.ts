@@ -12,19 +12,22 @@ import { operatorScopeOf, type ClubScope } from './register'
 const logger = createLogger('pilot_register').child({ component: 'club-events' })
 
 export type ClubEventCommand =
-  | 'pilot_register.pilots.create_for_club'
-  | 'pilot_register.pilots.capture_start'
-  | 'pilot_register.pilots.club_deleted'
+  'pilot_register.pilots.create_for_club' | 'pilot_register.pilots.capture_start' | 'pilot_register.pilots.club_deleted'
 
-/** Runs `command` for `club`; null (and a logged problem) when the operator scope is not configured. */
+/**
+ * Runs `command` for `club`; null (and a logged problem) when the operator scope is not configured. The sign-in
+ * subscriber logs that at debug level only (`quiet`): every sign-in of an unconfigured instance would repeat it.
+ */
 export async function runForClub(
   container: AwilixContainer,
   club: ClubScope,
   command: ClubEventCommand,
   input: Record<string, unknown> = {},
+  options: { quiet?: boolean } = {},
 ): Promise<{ skipped?: string } | null> {
   if (!(await operatorScopeOf(container))) {
-    logger.warn('Pilot register skipped: configuration_missing (VEREINO_OPERATOR_*)', { command })
+    const log = options.quiet ? logger.debug.bind(logger) : logger.warn.bind(logger)
+    log('Pilot register skipped: configuration_missing (VEREINO_OPERATOR_*)', { command })
     return null
   }
   const { result } = await container

@@ -43,7 +43,10 @@ describe('operator scope', () => {
       organizationId: ORG,
     })
     expect(
-      readOperatorScope({ VEREINO_OPERATOR_TENANT_ID: TENANT.toUpperCase(), VEREINO_OPERATOR_ORGANIZATION_ID: ` ${ORG} ` }),
+      readOperatorScope({
+        VEREINO_OPERATOR_TENANT_ID: TENANT.toUpperCase(),
+        VEREINO_OPERATOR_ORGANIZATION_ID: ` ${ORG} `,
+      }),
     ).toEqual({ tenantId: TENANT, organizationId: ORG })
     expect(readOperatorScope({ VEREINO_OPERATOR_TENANT_ID: TENANT })).toBeNull()
     expect(readOperatorScope({ VEREINO_OPERATOR_TENANT_ID: 'x', VEREINO_OPERATOR_ORGANIZATION_ID: ORG })).toBeNull()

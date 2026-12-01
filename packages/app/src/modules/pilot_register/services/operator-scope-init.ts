@@ -7,7 +7,7 @@
 // Idempotent: with `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` configured it creates the
 // tenant and organization under exactly those ids (or finds them); without them it creates new ids for the operator
 // to put into the configuration. The role and its features are ensured on every run; the user is created once per
-// e-mail (`--email`), and a user without a password gets a fresh invitation.
+// e-mail (`--email`) with the platform's invitation, and a user who still has no password gets a fresh one.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Role, RoleAcl, User, UserRole } from '@open-mercato/core/modules/auth/data/entities'
@@ -20,7 +20,7 @@ import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createKmsService } from '@open-mercato/shared/lib/encryption/kms'
 import { isTenantDataEncryptionEnabled } from '@open-mercato/shared/lib/encryption/toggles'
 import { getCliModules, getDefaultEncryptionMaps } from '@open-mercato/shared/modules/registry'
-import { jobCommandContext, sendAccountInvitation, type AccountInvitationResult } from '@/modules/foundation'
+import { jobCommandContext, sendAccountInvitation } from '@/modules/foundation'
 import { configuredOperatorIds } from '../lib/operator-scope'
 
 export const OPERATOR_TENANT_NAME = 'Vereino operator'
@@ -38,7 +38,11 @@ export type OperatorInitResult = {
   role: string
   /** The operator user named by `--email`, or null without one. */
   user: { id: string; created: boolean } | null
-  invitation: AccountInvitationResult | null
+  /**
+   * The invitation e-mailed to set the password: the platform's for a new user (`new_user`), a fresh one for a user
+   * who still has no password (`again`); null when the user has a password or no `--email` was given.
+   */
+  invitation: { sent: 'new_user' | 'again'; warning?: string } | null
 }
 
 type Scope = { tenantId: string; organizationId: string }
@@ -56,7 +60,9 @@ async function ensureTenant(em: EntityManager, env: Readonly<Record<string, stri
       return { status: 'exists' as const, scope: { tenantId: tenant.id, organizationId: organization.id }, configured }
     }
     if (tenant || organization) {
-      throw new Error('[internal] only one of the configured operator tenant and organization exists; fix the configuration')
+      throw new Error(
+        '[internal] only one of the configured operator tenant and organization exists; fix the configuration',
+      )
     }
   }
   const now = new Date()
@@ -107,7 +113,15 @@ async function ensureOperatorRole(em: EntityManager, tenantId: string): Promise<
     acl.featuresJson = [...OPERATOR_FEATURES]
     acl.isSuperAdmin = false
   } else {
-    em.persist(em.create(RoleAcl, { role, tenantId, featuresJson: [...OPERATOR_FEATURES], isSuperAdmin: false, createdAt: new Date() }))
+    em.persist(
+      em.create(RoleAcl, {
+        role,
+        tenantId,
+        featuresJson: [...OPERATOR_FEATURES],
+        isSuperAdmin: false,
+        createdAt: new Date(),
+      }),
+    )
   }
   await em.flush()
   return role
@@ -129,7 +143,7 @@ async function ensureOperatorUser(
   scope: Scope,
   role: Role,
   options: OperatorInitOptions & { email: string },
-): Promise<{ user: User; created: boolean }> {
+): Promise<{ user: User; created: boolean; warning?: string }> {
   const existing = await findOperatorUser(em, scope, options.email)
   if (existing) {
     if ((await em.count(UserRole, { user: existing, role, deletedAt: null })) === 0) {
@@ -138,19 +152,22 @@ async function ensureOperatorUser(
     }
     return { user: existing, created: false }
   }
-  await container.resolve<CommandBus>('commandBus').execute('auth.users.create', {
-    input: {
-      email: options.email,
-      ...(options.name ? { name: options.name } : {}),
-      organizationId: scope.organizationId,
-      roles: [OPERATOR_ROLE],
-      sendInviteEmail: false,
-    },
-    ctx: jobCommandContext(container, scope),
-  })
+  // The platform's own user creation with its invitation e-mail (the platform requires a password or an invitation).
+  const { result } = await container
+    .resolve<CommandBus>('commandBus')
+    .execute<Record<string, unknown>, { warning?: string }>('auth.users.create', {
+      input: {
+        email: options.email,
+        ...(options.name ? { name: options.name } : {}),
+        organizationId: scope.organizationId,
+        roles: [OPERATOR_ROLE],
+        sendInviteEmail: true,
+      },
+      ctx: jobCommandContext(container, scope),
+    })
   const user = await findOperatorUser(em.fork(), scope, options.email)
   if (!user) throw new Error('[internal] the operator user was not created')
-  return { user, created: true }
+  return { user, created: true, ...(result?.warning ? { warning: result.warning } : {}) }
 }
 
 export async function initOperatorScope(
@@ -162,12 +179,15 @@ export async function initOperatorScope(
   const { status, scope, configured } = await ensureTenant(em, env)
   const role = await ensureOperatorRole(em, scope.tenantId)
   let user: OperatorInitResult['user'] = null
-  let invitation: AccountInvitationResult | null = null
+  let invitation: OperatorInitResult['invitation'] = null
   if (options.email) {
     const ensured = await ensureOperatorUser(container, em, scope, role, { ...options, email: options.email })
     user = { id: ensured.user.id, created: ensured.created }
-    if (!ensured.user.passwordHash) {
-      invitation = await sendAccountInvitation(container, scope, ensured.user.id, OPERATOR_TENANT_NAME, options.locale)
+    if (ensured.created) {
+      invitation = { sent: 'new_user', ...(ensured.warning ? { warning: ensured.warning } : {}) }
+    } else if (!ensured.user.passwordHash) {
+      const again = await sendAccountInvitation(container, scope, ensured.user.id, OPERATOR_TENANT_NAME, options.locale)
+      invitation = { sent: 'again', ...(again.warning ? { warning: again.warning } : {}) }
     }
   }
   return { status, ...scope, configured, role: OPERATOR_ROLE, user, invitation }

@@ -30,7 +30,7 @@ export function errorStatus(error: unknown): number | null {
   return typeof status === 'number' ? status : null
 }
 
-/** The coded error of a failed API call (`version_conflict`, `invalid_transition` …), when the body carried one. */
+/** The coded error of a failed API call (`version_conflict`, `pilot_invalid_transition` …), when the body carried one. */
 export function errorCode(error: unknown): string | null {
   const record = error as { code?: unknown; body?: { code?: unknown } } | null
   const code = record?.code ?? record?.body?.code
@@ -48,7 +48,8 @@ export type PilotListParams = {
 
 function queryString(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key, String(value))
+  for (const [key, value] of Object.entries(params))
+    if (value !== undefined && value !== '') search.set(key, String(value))
   return search.toString()
 }
 
@@ -62,7 +63,10 @@ export function readPilot(id: string): Promise<PilotDetail | null> {
 
 export function readHistory(id: string, page: number): Promise<PilotHistory | null> {
   return nullWhenForbidden(() =>
-    readApiResultOrThrow<PilotHistory>(`${API}/${encodeURIComponent(id)}/history?page=${String(page)}&pageSize=20`, OWN_FORBIDDEN),
+    readApiResultOrThrow<PilotHistory>(
+      `${API}/${encodeURIComponent(id)}/history?page=${String(page)}&pageSize=20`,
+      OWN_FORBIDDEN,
+    ),
   )
 }
 
@@ -89,5 +93,9 @@ export function formatDay(value: string | null, locale: string): string {
 export function formatMonth(value: string | null, locale: string): string {
   if (!value) return '—'
   const [year, month] = value.slice(0, 7).split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale, { timeZone: 'UTC', month: 'long', year: 'numeric' })
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale, {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  })
 }

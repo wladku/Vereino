@@ -76,9 +76,9 @@ describe('filterPilots', () => {
     expect(filterPilots(views, { ...base, counted: 'all' }).total).toBe(5)
     expect(filterPilots(views, { ...base, status: 'deciding' }).items.map((view) => view.id)).toEqual(['b'])
     expect(filterPilots(views, { ...base, endingWithinDays: 30 }).items.map((view) => view.id)).toEqual(['b', 'a'])
-    expect(
-      filterPilots(views, { ...base, counted: 'all', endingWithinDays: 30 }).items.map((view) => view.id),
-    ).toEqual(['b', 'a'])
+    expect(filterPilots(views, { ...base, counted: 'all', endingWithinDays: 30 }).items.map((view) => view.id)).toEqual(
+      ['b', 'a'],
+    )
     expect(filterPilots(views, { ...base, q: 'ORLIK' }).items.map((view) => view.id)).toEqual(['b', 'd', 'c'])
     expect(filterPilots(views, { ...base, q: 'gam' }).items.map((view) => view.id)).toEqual(['c'])
     expect(filterPilots(views, { ...base, q: '   ' }).total).toBe(4)

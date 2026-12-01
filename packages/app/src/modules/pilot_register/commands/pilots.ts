@@ -7,7 +7,7 @@
 //   row of that club. Idempotent.
 // - `pilot_register.pilots.update`, `.mark_paid`, `.extend`, `.end`: the operator's, from the operator routes; each
 //   checks the session is of the operator tenant, the row's version (`updatedAt`, 409 `version_conflict`) and the
-//   transition (409 `invalid_transition`), records the reason in the log and is undoable.
+//   transition (409 `pilot_invalid_transition`), records the reason in the log and is undoable.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
@@ -221,7 +221,8 @@ const createForClubCommand: CommandHandler<Record<string, unknown>, PilotCommand
     const identity = await clubIdentity(ctx.container, club)
     const result = await inTransaction(ctx, 'pilot_register.pilots.create_for_club', async (em) => {
       const existing = await findClubPilot(em, scope, club.organizationId, { lock: true })
-      if (existing) return { row: null, before: null, action: 'create' as const, reason: null, scope, skipped: 'exists' }
+      if (existing)
+        return { row: null, before: null, action: 'create' as const, reason: null, scope, skipped: 'exists' }
       const row = em.create(PilotRecord, newPilotRow(scope, club, identity, isProductionInstance(process.env)))
       em.persist(row)
       return { row, before: null, action: 'create' as const, reason: null, scope }
@@ -268,7 +269,11 @@ const captureStartCommand: CommandHandler<Record<string, unknown>, PilotCommandR
       row.startDate = clubToday(new Date(), row.clubTimeZone)
       row.status = statusOnStart(row.status)
       row.endDate = storedEndDate(row.startDate, row.lengthMonths)
-      row.firstPaidMonth = effectiveFirstPaidMonth(row.endDate, row.firstPaidMonth ?? null, row.firstPaidMonthOverridden)
+      row.firstPaidMonth = effectiveFirstPaidMonth(
+        row.endDate,
+        row.firstPaidMonth ?? null,
+        row.firstPaidMonthOverridden,
+      )
       row.updatedAt = new Date()
       return { row, before, action: 'start' as const, reason: null, scope }
     })
@@ -312,7 +317,11 @@ type OperatorWrite = {
   id: string
   action: Exclude<PilotLogAction, 'create' | 'start' | 'club_deleted'>
   event: PilotRegisterEventId
-  run(row: PilotRecord, input: Record<string, unknown>, now: Date): Promise<{ fields: PilotFields; reason: string | null }>
+  run(
+    row: PilotRecord,
+    input: Record<string, unknown>,
+    now: Date,
+  ): Promise<{ fields: PilotFields; reason: string | null }>
   parse(rawInput: Record<string, unknown>): { id: string; updatedAt: string } & Record<string, unknown>
 }
 

@@ -10,7 +10,8 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { initOperatorScope } from './services/operator-scope-init'
 import { backfillRegister, registerStatus } from './services/operator-cli'
 
-const INIT_USAGE = 'Usage: mercato pilot_register init-operator-scope [--email <e-mail>] [--name <name>] [--locale pl|en]'
+const INIT_USAGE =
+  'Usage: mercato pilot_register init-operator-scope [--email <e-mail>] [--name <name>] [--locale pl|en]'
 
 /** A usage error: the `mercato` runner exits 1 only on a thrown error (lesson `module-cli-exit-code-needs-a-thrown-error`). */
 function fail(message: string): never {

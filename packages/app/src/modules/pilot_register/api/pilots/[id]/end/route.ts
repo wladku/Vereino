@@ -20,7 +20,8 @@ export const openApi: OpenApiRouteDoc = {
   methods: {
     POST: {
       summary: 'Mark a pilot as ended',
-      description: 'Records with a reason that the club has left (offboarding is a separate shell step); refused for an ended club.',
+      description:
+        'Records with a reason that the club has left (offboarding is a separate shell step); refused for an ended club.',
       requestBody: { schema: pilotEndSchema.omit({ id: true }) },
       responses: [{ status: 200, description: 'The changed row', schema: pilotDetailSchema }],
       errors: writeErrors,

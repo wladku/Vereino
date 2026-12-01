@@ -14,7 +14,16 @@ import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
 import { readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
-import { filterPilots, pilotView, snapshotChanges, type HistoryChange, type PilotList, type PilotListFilter, type PilotRowData, type PilotView } from '../lib/pilot-view'
+import {
+  filterPilots,
+  pilotView,
+  snapshotChanges,
+  type HistoryChange,
+  type PilotList,
+  type PilotListFilter,
+  type PilotRowData,
+  type PilotView,
+} from '../lib/pilot-view'
 
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const ACTION_LOG_SERVICE = 'actionLogService'
@@ -76,7 +85,11 @@ export async function operatorScopeOf(
 }
 
 /** The club's name, public slug, time zone and default locale, read in the club's own scope. */
-export async function clubIdentity(container: AwilixContainer, club: ClubScope, em?: EntityManager): Promise<ClubIdentity> {
+export async function clubIdentity(
+  container: AwilixContainer,
+  club: ClubScope,
+  em?: EntityManager,
+): Promise<ClubIdentity> {
   const settings = container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS)
   const snapshot = await settings.get(club, em)
   const name = (await settings.organizationName(club, em)) ?? snapshot.publicSettings.publicSlug ?? club.organizationId
@@ -151,7 +164,13 @@ export function findPilot(
   id: string,
   options: { lock?: boolean } = {},
 ): Promise<PilotRecord | null> {
-  return findOneWithDecryption(em, PilotRecord, { ...scope, id, deletedAt: null }, options.lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {}, scope)
+  return findOneWithDecryption(
+    em,
+    PilotRecord,
+    { ...scope, id, deletedAt: null },
+    options.lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
+    scope,
+  )
 }
 
 /** `GET /api/pilot_register/pilots`: every row of the register, filtered and paged in memory (one row per club). */
@@ -189,7 +208,9 @@ type LogEntry = {
 }
 
 type ActionLogReader = {
-  list(query: Record<string, unknown>): Promise<{ items: LogEntry[]; total: number; page: number; pageSize: number; totalPages: number }>
+  list(
+    query: Record<string, unknown>,
+  ): Promise<{ items: LogEntry[]; total: number; page: number; pageSize: number; totalPages: number }>
 }
 
 function contextText(context: unknown, key: 'reason' | 'action'): string | null {
@@ -201,7 +222,13 @@ function contextText(context: unknown, key: 'reason' | 'action'): string | null 
 /** Display names of the operator-tenant users who acted (no user of a club is ever read). */
 async function actorNames(em: EntityManager, scope: OperatorScope, ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map()
-  const users = await findWithDecryption(em, User, { id: { $in: ids }, tenantId: scope.tenantId, deletedAt: null }, {}, scope)
+  const users = await findWithDecryption(
+    em,
+    User,
+    { id: { $in: ids }, tenantId: scope.tenantId, deletedAt: null },
+    {},
+    scope,
+  )
   return new Map(users.map((user) => [user.id, user.name?.trim() || user.email]))
 }
 
@@ -227,7 +254,9 @@ export async function pilotHistory(
     page: paging.page,
     pageSize: paging.pageSize,
   })
-  const actorIds = [...new Set(result.items.map((entry) => entry.actorUserId).filter((value): value is string => !!value))]
+  const actorIds = [
+    ...new Set(result.items.map((entry) => entry.actorUserId).filter((value): value is string => !!value)),
+  ]
   const names = await actorNames(em, scope, actorIds)
   return {
     items: result.items.map((entry) => ({

@@ -20,7 +20,8 @@ export const openApi: OpenApiRouteDoc = {
   methods: {
     POST: {
       summary: 'Extend a pilot',
-      description: 'Adds 1–12 months with a reason; after the end the extension counts from today. The status returns to `pilot`; refused for a club awaiting activation, paid or ended; 400 `length_too_long` above 36 months.',
+      description:
+        'Adds 1–12 months with a reason; after the end the extension counts from today. The status returns to `pilot`; refused for a club awaiting activation, paid or ended; 400 `length_too_long` above 36 months.',
       requestBody: { schema: pilotExtendSchema.omit({ id: true }) },
       responses: [{ status: 200, description: 'The changed row', schema: pilotDetailSchema }],
       errors: writeErrors,
