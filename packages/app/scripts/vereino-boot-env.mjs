@@ -115,7 +115,8 @@ export const RATE_LIMIT_RULES = [
   {
     // The pilot register acts outside production only in the integration runner (pilot register spec, #993): a staging
     // copy of the production database must not start pilots or remind anybody.
-    problem: 'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
+    problem:
+      'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
     when: (env) => onDeployedHost(env) && (env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION ?? '').trim() !== '',
   },
 ]
