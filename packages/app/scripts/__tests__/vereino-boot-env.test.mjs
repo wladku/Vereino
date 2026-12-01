@@ -200,6 +200,13 @@ for (const [name, host] of DEPLOYED_HOSTS) {
     assert.deepEqual(findBootEnvProblems({ ...host, RATE_LIMIT_ENABLED: 'true', OM_INTEGRATION_TEST: 'false' }), [])
   })
 
+  test(`${name} refuses the pilot register's non-production switch (#993)`, () => {
+    assert.deepEqual(findBootEnvProblems({ ...host, VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1' }), [
+      'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
+    ])
+    assert.deepEqual(findBootEnvProblems({ ...host, VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: ' ' }), [])
+  })
+
   test(`an unset or zero proxy depth on ${name} is a warning, not a stop`, () => {
     for (const depth of [undefined, '', '0']) {
       const env = { ...host, RATE_LIMIT_TRUST_PROXY_DEPTH: depth }

@@ -69,7 +69,11 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
     baseEnv: { KEEP: '1', NODE_ENV: 'development' },
     secret: 'test-secret',
     library: { tenantId: 't-1', organizationId: 'o-1', raterSecret: 'r-1' },
+    operator: { tenantId: 'ot-1', organizationId: 'oo-1' },
   })
+  assert.equal(env.VEREINO_OPERATOR_TENANT_ID, 'ot-1')
+  assert.equal(env.VEREINO_OPERATOR_ORGANIZATION_ID, 'oo-1')
+  assert.equal(env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION, '1')
   assert.equal(env.KEEP, '1')
   assert.equal(env.VEREINO_LIBRARY_TENANT_ID, 't-1')
   assert.equal(env.VEREINO_LIBRARY_ORGANIZATION_ID, 'o-1')
@@ -96,6 +100,8 @@ test('buildAppEnv defaults to the process environment and a random secret', () =
   assert.match(env.OM_INIT_SUPERADMIN_PASSWORD, /^qa-superadmin-[0-9a-f]{32}$/)
   assert.match(env.VEREINO_LIBRARY_TENANT_ID, /^[0-9a-f-]{36}$/)
   assert.equal(env.VEREINO_LIBRARY_RATER_SECRET.length, 64)
+  assert.match(env.VEREINO_OPERATOR_TENANT_ID, /^[0-9a-f-]{36}$/)
+  assert.match(env.VEREINO_OPERATOR_ORGANIZATION_ID, /^[0-9a-f-]{36}$/)
   assert.equal(env.PATH ?? env.Path, process.env.PATH ?? process.env.Path)
   assert.equal(env.VEREINO_OAUTH_GOOGLE_CLIENT_ID, process.env.VEREINO_OAUTH_GOOGLE_CLIENT_ID)
 })

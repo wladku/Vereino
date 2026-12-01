@@ -1,0 +1,44 @@
+{
+  "routes": {
+    "/api/pilot_register/pilots": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    },
+    "/api/pilot_register/pilots/[id]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route changes one row of the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    },
+    "/api/pilot_register/pilots/[id]/history": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    },
+    "/api/pilot_register/pilots/[id]/mark-paid": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route changes one row of the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    },
+    "/api/pilot_register/pilots/[id]/extend": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route changes one row of the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    },
+    "/api/pilot_register/pilots/[id]/end": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route changes one row of the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; TEST-PR02 proves 403 for club administrators and a platform superadmin (#993)."
+      }
+    }
+  }
+}
