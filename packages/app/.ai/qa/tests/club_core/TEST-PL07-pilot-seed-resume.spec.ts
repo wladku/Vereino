@@ -15,10 +15,20 @@ import {
 // and test accounts are written by commands that commit on their own, so a run can stop between a record and its
 // ledger row. Simulated by deleting the ledger rows of two persons, a guardianship and the test coach's account after a
 // run: the next run adopts the existing records by their natural keys (the person's external id, the guardian and ward
-// pair, the user with the test e-mail) — no duplicate person, no `email_taken` — and restores the ledger.
+// pair, the user with the test e-mail) — no duplicate person, no `email_taken` — and restores the ledger. Phase 2: the
+// session generator commits on its own too, so the lost ledger rows of the next sessions and of the cancelled session
+// are adopted by their slot (series and date), and a lost absence by its one row per session and person.
 test.describe.configure({ timeout: 900_000 })
 
-const LOST_KEYS = ['child:1:2', 'guardian:1:2', 'guardianship:1:2', 'account:test_coach']
+const LOST_KEYS = [
+  'child:1:2',
+  'guardian:1:2',
+  'guardianship:1:2',
+  'account:test_coach',
+  'session:next:1',
+  'session:next:2',
+  'cancellation:1',
+]
 
 test('TEST-PL07 a run that lost ledger rows adopts the records instead of creating them again', async ({ request }) => {
   const superToken = await getAuthToken(request, 'superadmin')
@@ -60,6 +70,7 @@ test('TEST-PL07 a run that lost ledger rows adopts the records instead of creati
     expect(counts.Person).toEqual({ created: 0, existing: 37 })
     expect(counts.Guardianship).toEqual({ created: 0, existing: 18 })
     expect(counts.User).toEqual({ created: 0, existing: 2 })
+    expect(Object.values(counts).every((count) => count.created === 0)).toBe(true)
     // Every table, the ledger included, is back where the first run left it.
     expect(await seededCounts(club.organizationId)).toEqual(seeded)
   } finally {
