@@ -1,4 +1,5 @@
 // Operator commands of `club_core` (`yarn mercato club_core <command>`).
+import { readFile, stat } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
@@ -8,6 +9,9 @@ import { CLUB_CORE_PLACES_SERVICE } from './di'
 import { parseCreateClubOptions } from './lib/club-onboarding'
 import { createClub, CreateClubIncompleteError } from './services/club-onboarding'
 import { runOffboardingCli, OFFBOARDING_COMMANDS } from './services/offboarding-cli'
+import { pilotSeedEnvironment } from './lib/pilot-seed/environment'
+import { parsePilotProfile, PILOT_PROFILE_MAX_BYTES } from './lib/pilot-seed/profile'
+import { runPilotSeed } from './services/pilot-seed'
 
 function readOptions(argv: string[], names: readonly string[]): Record<string, string | undefined> {
   const options = Object.fromEntries(names.map((name) => [name, { type: 'string' as const }]))
@@ -107,11 +111,77 @@ const createClubCommand: ModuleCli = {
   },
 }
 
+const SEED_PILOT_USAGE = 'Usage: mercato club_core seed-pilot --slug <slug> --profile <profile.json> [--dry-run]\n'
+
+/** Prints the JSON line and fails the command (the platform CLI exits 1 only on a thrown error). */
+function failWith(output: Record<string, unknown> & { status: string }): never {
+  process.stdout.write(`${JSON.stringify(output)}\n`)
+  const reason = typeof output.reason === 'string' ? output.reason : output.status
+  throw new Error(`[internal] seed-pilot: ${reason}`)
+}
+
+/** The profile file's text; `unreadable` or `too_large` (checked before reading) otherwise. */
+async function readProfile(path: string): Promise<{ text: string } | { problem: 'unreadable' | 'too_large' }> {
+  try {
+    if ((await stat(path)).size > PILOT_PROFILE_MAX_BYTES) return { problem: 'too_large' }
+    return { text: await readFile(path, 'utf8') }
+  } catch {
+    return { problem: 'unreadable' }
+  }
+}
+
+/**
+ * `club_core seed-pilot --slug <slug> --profile <path> [--dry-run]` (pilot club seed spec, #968): seeds a club that
+ * `create-club` made with a fictional section, groups, children, guardians, coaches and two invited test accounts (no
+ * e-mail is sent). Runs only on staging or on a machine without a deployed-host variable; refuses before reading the
+ * profile anywhere else. Prints one JSON line: `seeded`, `unchanged` (a re-run, nothing written) or `dry-run` (the plan's
+ * counts) exit 0; `invalid`, `refused` and `incomplete` (a step failed; a re-run continues) exit 1 (`docs/ops/clubs.md`).
+ */
+const seedPilotCommand: ModuleCli = {
+  command: 'seed-pilot',
+  async run(argv) {
+    const { values } = parseArgs({
+      args: argv,
+      options: { slug: { type: 'string' }, profile: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    const environment = pilotSeedEnvironment(process.env)
+    if (!environment.allowed) {
+      return failWith({
+        status: 'refused',
+        reason: 'environment_refused',
+        variable: environment.variable,
+        value: environment.value,
+      })
+    }
+    const slug = typeof values.slug === 'string' ? values.slug.trim().toLowerCase() : ''
+    const profilePath = typeof values.profile === 'string' ? values.profile : ''
+    const problems = [
+      ...(slug ? [] : [{ option: 'slug', problem: 'required' }]),
+      ...(profilePath ? [] : [{ option: 'profile', problem: 'required' }]),
+    ]
+    if (problems.length > 0) {
+      process.stderr.write(SEED_PILOT_USAGE)
+      return failWith({ status: 'invalid', problems })
+    }
+    const source = await readProfile(profilePath)
+    if ('problem' in source)
+      return failWith({ status: 'invalid', problems: [{ option: 'profile', problem: source.problem }] })
+    const parsed = parsePilotProfile(source.text)
+    if (!parsed.ok) return failWith({ status: 'invalid', problems: parsed.problems })
+    const container = await createRequestContainer()
+    const outcome = await runPilotSeed(container, { slug, profile: parsed.profile, dryRun: values['dry-run'] === true })
+    if (outcome.status === 'refused' || outcome.status === 'incomplete') return failWith(outcome)
+    process.stdout.write(`${JSON.stringify(outcome)}\n`)
+  },
+}
+
 const offboardingCommands: ModuleCli[] = OFFBOARDING_COMMANDS.map((command) => ({
   command,
   run: (argv: string[]) => runOffboardingCli(command, argv),
 }))
 
-const commands: ModuleCli[] = [checkBookablePlace, createClubCommand, ...offboardingCommands]
+const commands: ModuleCli[] = [checkBookablePlace, createClubCommand, seedPilotCommand, ...offboardingCommands]
 
 export default commands

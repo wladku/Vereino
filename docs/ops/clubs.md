@@ -245,6 +245,62 @@ line with a `status`, and a refusal exits 1 before anything is written.
 
 A deleted club can be brought back from its archive with `restore-club` (`backups.md` → *Restoring one club*).
 
+## Pilot club on staging
+
+A coach who tests Vereino signs in to a club that already lives: a section, groups, fictional children with their
+guardians, a test coach and a test parent. One command prepares it after `create-club`
+(pilot club seed spec [`2026-11-30-vereino-pilot-club-seed.md`](../../.ai/specs/2026-11-30-vereino-pilot-club-seed.md),
+#968); no administrator cookie, no SQL.
+
+```bash
+yarn mercato club_core create-club --slug orly-testowo --name "Orły Testowo" --admin-email <the pilot coach's e-mail> \
+  --admin-first-name <name> --admin-last-name <name>
+cp docs/ops/pilot-club.example.json pilot.json      # edit names, groups, times and the two test e-mails
+yarn mercato club_core seed-pilot --slug orly-testowo --profile pilot.json --dry-run
+yarn mercato club_core seed-pilot --slug orly-testowo --profile pilot.json
+```
+
+**The profile** ([`pilot-club.example.json`](pilot-club.example.json), a fictional club): the club's short name,
+description, colour and main place; one section with its public description and sign-up conditions; 1–6 groups (name,
+kind `team`, age category as the value or label of the club's dictionary, e.g. `zak`, birth years, weekdays, start and
+end time, monthly fee); the opponent's name; the test coach's first name and the two test e-mails; `childrenPerGroup`
+(default 9). Unknown keys are refused. Public contact data stay fictional (`kontakt@<slug>.example`, `600 000 001`)
+unless `club.contact` names the club's real ones; replace or remove the placeholder phone before a coach shows the
+public page to anyone.
+
+**What it writes** (phase 1): the club's short name, description, colour and phone; the main place; the section; the
+season holding today; the groups and the opponent; per group the children born in its years, each with one guardian
+without e-mail or phone (regulations and trips consents given, image not, no medical dates); "Rodzic Testowy" (the test
+parent e-mail) as guardian and main payer of the first child of each of the first two groups; "<first name> Trener
+(test)" (the test coach e-mail) coaching every group and one more coach without an account; the test coach and test
+parent accounts, **invited, with no e-mail sent**. The training calendar, fees and messages follow with phases 2 and 3.
+All names are fictional and the same for the same slug.
+
+**Guards**, each before anything is written (exit 1, one JSON line):
+
+| Status / reason | Meaning |
+|---|---|
+| `refused` `environment_refused` | Not staging: it runs only when `VEREINO_ENVIRONMENT` or `RAILWAY_ENVIRONMENT_NAME` is `staging`, or neither is set (a developer machine, the tests). Production never; there is no override. |
+| `invalid` | A missing option, an unreadable or too large file (64 KB), or a profile problem; every problem is listed. |
+| `refused` `club_not_found` / `club_deleted` | No live club holds the slug. |
+| `refused` `seed_running` | Another run of the same club holds its 30-minute lease. |
+| `refused` `club_not_fresh` | The first run needs a club without sections and groups (`tables` names what it found). |
+| `incomplete` | A step failed (`step`, `code`); what earlier steps wrote stays. Fix the cause and run the same command again: it continues where it stopped. |
+
+**Again and again**: every seeded record is kept in the ledger (`club_core_pilot_seed_items`) by a natural key, and the
+history is anchored at the first run's date, so a second run (any day) prints `unchanged` and writes nothing.
+`--dry-run` prints the planned counts (and how many keys are already seeded) and writes nothing.
+
+**Output**: `seeded` with `counts` (`created` / `existing` per kind), the ids of the place, section and groups, the test
+coach and test parent (person and user ids) and the test children with their groups — fill the pilot guide from it.
+
+**The test accounts**: nobody gets an e-mail from the seed. The pilot club's administrator (added by hand, step 4 of
+the onboarding above) opens the test coach and the test parent in the panel, takes "Link z zaproszeniem" or shows the QR
+code (#888), and activates both on a phone. Once active, the accounts receive what any coach or parent receives from
+the scheduled jobs; use addresses the pilot's coach controls, never a third party's.
+
+A pilot club that must go is offboarded and deleted like any club (the ledger is in its table list).
+
 ## Related
 
 - `deploy.md` — releases, the per-club setup commands after a release, the first deploy of an environment.

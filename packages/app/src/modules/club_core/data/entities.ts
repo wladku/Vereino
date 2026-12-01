@@ -594,3 +594,35 @@ export class Contract extends ScopedEntityBase {
   @Property({ name: 'attachment_id', type: 'uuid', nullable: true })
   attachmentId?: string | null
 }
+
+/**
+ * The ledger of `club_core seed-pilot` (pilot club seed spec PL-D06, Q-PL02 approved on #968, 2026-11-30): one row per
+ * seeded record, keyed by its natural key (`group:1`, `child:1:3`, …), so a re-run skips what it seeded and every seeded
+ * row of a pilot club is findable without a marker column on each module's tables. Two keys are bookkeeping: `anchor`
+ * (`value` = the first run's date, every date of the plan is relative to it) and `lease` (`value` = the expiry of the
+ * running seed, deleted when the run ends). No personal data: keys hold indexes and dates, never names. Insert-only,
+ * except the lease row.
+ */
+@Entity({ tableName: 'club_core_pilot_seed_items' })
+@Unique({ name: 'club_core_pilot_seed_items_org_key_unique', properties: ['organizationId', 'itemKey'] })
+@Index({ name: 'club_core_pilot_seed_items_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class PilotSeedItem extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'recordId' | 'value'
+
+  @Property({ name: 'item_key', type: 'text' })
+  itemKey!: string
+
+  /** The contributor's module id, e.g. `people`. */
+  @Property({ name: 'module', type: 'text' })
+  module!: string
+
+  /** The seeded entity's class name, e.g. `Person`; `PilotSeedItem` for `anchor` and `lease`. */
+  @Property({ name: 'entity', type: 'text' })
+  entity!: string
+
+  @Property({ name: 'record_id', type: 'uuid', nullable: true })
+  recordId?: string | null
+
+  @Property({ name: 'value', type: 'text', nullable: true })
+  value?: string | null
+}
