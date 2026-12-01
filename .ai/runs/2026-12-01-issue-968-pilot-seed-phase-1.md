@@ -4,7 +4,7 @@
 - **Agent / tool:** Claude Code (Opus 5.5), `om-auto-fix-issue` → `om-auto-implement-spec`, cezar task `c53f770b-a286-45a0-9692-c93365c6feb7`
 - **Trigger:** cezar queue (`cezar` label on #968), after the owner's decision of 2026-11-30 on #968 and the merge of the spec PR #969
 - **Spec / issue / branch:** `.ai/specs/2026-11-30-vereino-pilot-club-seed.md`, #968, `feat/issue-968-pilot-club-seed`
-- **Status:** in progress
+- **Status:** completed (phase 1; PR opened)
 
 ## Goal
 
@@ -74,7 +74,13 @@ commands/accounts, di), tests, docs, `AGENTS.md`, `BACKWARD_COMPATIBILITY.md`, s
   duplicate checks) passed.
 - `yarn lint` — clean after moving the ORM-bound types out of `foundation/lib` and the `node:fs` reads out of lib tests.
 
+- `yarn verify` (full) — all 25 steps passed (after fixing `secrets:check`: a non-reserved e-mail domain in a unit test;
+  `format:check`; `i18n:check-hardcoded --strict`: two internal error texts).
+- `yarn guard` — no blocking findings; warning: `AGENTS.md` changed (the approved Q-PL03 exception line).
+
 ## Open problems
+
+- None known. The test e-mails of a seeded pilot receive scheduled-job mail once the accounts are active (spec *Risks*).
 
 ## Next steps
 
