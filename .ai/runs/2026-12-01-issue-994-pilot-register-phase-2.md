@@ -69,6 +69,11 @@
   page's `grid` wrapper let the table widen the page); fixed with a `flex min-w-0 flex-col` wrapper → 1 passed.
 - `--filter TEST-PR03` → 1 passed; `--filter TEST-PR10` → 1 passed; `--filter ISSUE-629` → 2 passed.
 
+- `yarn verify` → `all 25 step(s) passed`; `yarn guard` → no blocking findings (warning: `AGENTS.md` changed).
+- Merged the updated `feat/issue-993-pilot-register-start-capture` (it had merged `main`): one conflict in `AGENTS.md`
+  (docs; the pilot seed sentence from `main` kept, the phase 2 wording re-applied); `yarn verify` again → all 25 passed.
+- PR #1001 opened against the #996 branch; issue claim released.
+
 ## Open problems / next steps
 
 - Phase 3 (status moves, reminders, banner, settings section) is the next story; phase 4 waits for Q-PR09.
