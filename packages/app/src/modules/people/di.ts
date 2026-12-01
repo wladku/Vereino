@@ -9,6 +9,7 @@ import {
   declareClubJobs,
   registerEmailTemplate,
   registerClubDataContributor,
+  registerPilotSeedContributor,
 } from '@/modules/foundation'
 import {
   departureConfirmedTemplate,
@@ -32,6 +33,7 @@ import { InvitationLink } from './data/entities'
 import { INVITATION_LINK_TTL_MS } from './lib/invitation-links'
 import { PEOPLE_INVITATION_LINKS } from './services/invitation-links'
 import { PEOPLE_CLUB_TABLES } from './lib/club-tables'
+import { peoplePilotSeedContributor } from './services/pilot-seed-contributor'
 
 /** `people.scopeService` (club spec DD-06): the record-scope provider, also registered as `vereino.scopeProvider`. */
 export const PEOPLE_SCOPE_SERVICE = 'people.scopeService' as const
@@ -80,6 +82,8 @@ export function register(container: AppContainer) {
   // The module's per-club jobs, run by the foundation's club job sweep (many-clubs spec DD-M04, #629).
   declareClubJobs(PEOPLE_CLUB_JOBS)
   registerClubDataContributor(container, 'people', PEOPLE_CLUB_TABLES)
+  // `club_core.pilotSeed.people` (pilot club seed spec PL-D04, #968): persons, guardianships, roles, test accounts.
+  registerPilotSeedContributor(container, peoplePilotSeedContributor)
   // People life-cycle spec phase L4 (#306): the departure notices — in-app types and the e-mail templates (P-31).
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, departureRequestReceivedTemplate)
