@@ -3,7 +3,7 @@
 // who may change the consent (BR-I05), the carry-over at the 18th birthday (BR-I03), the role a consent event records
 // and the built-in wording a decision is given to (DD-I07). Pure: the callers read the stored consents and pass them in.
 import type { ActingRole } from '@vereino/core'
-import type { ConsentKind, StoredConsentEntry, StoredConsents } from './people-rules'
+import type { ConsentChanges, ConsentKind, StoredConsentEntry, StoredConsents } from './people-rules'
 
 /** One guardianship of a ward as the image rule reads it: its guardian and its stored consents. */
 export type ImageConsentGuardianship = {
@@ -72,6 +72,47 @@ export function carriedOverImage(ending: readonly ImageConsentGuardianship[]): S
   const withdrawal = latest(decisions.filter((entry) => !entry.granted))
   const decision = withdrawal ?? latest(decisions)
   return decision ? { granted: decision.granted, at: decision.at, by_person_id: decision.by_person_id } : null
+}
+
+/**
+ * BR-I04 for one stored `image` entry: whether it is a grant that counts for publishing — given by `owner` (the guardian
+ * of the row, or the adult themself) or carried over at 18. False for a withdrawal, for nothing recorded, and for a
+ * grant recorded by staff or anyone else (#1005).
+ */
+export function imageGrantCounts(entry: StoredConsentEntry | undefined, owner: string): boolean {
+  if (!entry?.granted) return false
+  return entry.by_person_id === owner || entry.via === 'carry_over'
+}
+
+/**
+ * A grant that is on record but does not count for publishing (BR-I04): the state the member pages and B-10 qualify
+ * as "recorded by the club, not enough for photos" (#1005). Reads the API view (`byPersonId`), so the client uses it
+ * too; `carriedOver` is the adult's grant carried over at 18, which counts.
+ */
+export function imageGrantNotCounting(
+  view: { readonly granted: boolean; readonly byPersonId: string | null },
+  owner: string,
+  carriedOver = false,
+): boolean {
+  return view.granted && view.byPersonId !== owner && !carriedOver
+}
+
+/**
+ * The stored consents `applyConsentChanges` starts from when the `actor` grants `image` (#1005): when the actor is the
+ * owner and the current grant does not count (recorded by staff, BR-I04), the grant is read as not given, so the
+ * owner's grant is recorded as a new decision with their name instead of being kept as "already granted". Anything
+ * else is returned as it is.
+ */
+export function ownerImageGrantBase(
+  current: StoredConsents,
+  changes: ConsentChanges | undefined,
+  actor: string | null,
+  owner: string,
+): StoredConsents {
+  const entry = current.image
+  if (changes?.image !== true || actor === null || actor !== owner) return current
+  if (!entry?.granted || imageGrantCounts(entry, owner)) return current
+  return { ...current, image: { ...entry, granted: false } }
 }
 
 /** Why a change of the `image` consent is refused (BR-I05), or null when it is allowed. */

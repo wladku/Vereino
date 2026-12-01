@@ -1,0 +1,194 @@
+// `pilot_register init-operator-scope` (pilot register spec *Proposed Solution* 1, DD-PR01, DD-PR10, Q-PR02, Q-PR03;
+// #993): the instance's one operator tenant — a `directory` tenant "Vereino operator" with one organization, its own
+// data-encryption key and encryption maps — with one role, `operator`, that holds only `pilot_register.view` and
+// `pilot_register.manage`, and the operator's user (no password; an invitation to set it). Nothing else: no club
+// settings row, no club job state, no club role, so no club loop of Vereino meets this tenant.
+//
+// Idempotent: with `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` configured it creates the
+// tenant and organization under exactly those ids (or finds them); without them it creates new ids for the operator
+// to put into the configuration. The role and its features are ensured on every run; the user is created once per
+// e-mail (`--email`) with the platform's invitation, and a user who still has no password gets a fresh one.
+import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
+import { Role, RoleAcl, User, UserRole } from '@open-mercato/core/modules/auth/data/entities'
+import { emailHashLookupValues } from '@open-mercato/core/modules/auth/lib/emailHash'
+import { ensureRoles, upsertSetupEncryptionMaps } from '@open-mercato/core/modules/auth/lib/setup-app'
+import { Organization, Tenant } from '@open-mercato/core/modules/directory/data/entities'
+import { rebuildHierarchyForTenant } from '@open-mercato/core/modules/directory/lib/hierarchy'
+import type { CommandBus } from '@open-mercato/shared/lib/commands'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { createKmsService } from '@open-mercato/shared/lib/encryption/kms'
+import { isTenantDataEncryptionEnabled } from '@open-mercato/shared/lib/encryption/toggles'
+import { getCliModules, getDefaultEncryptionMaps } from '@open-mercato/shared/modules/registry'
+import { jobCommandContext, sendAccountInvitation } from '@/modules/foundation'
+import { configuredOperatorIds } from '../lib/operator-scope'
+
+export const OPERATOR_TENANT_NAME = 'Vereino operator'
+export const OPERATOR_ROLE = 'operator'
+export const OPERATOR_FEATURES = ['pilot_register.view', 'pilot_register.manage'] as const
+
+export type OperatorInitOptions = { email: string | null; name: string | null; locale: string }
+
+export type OperatorInitResult = {
+  status: 'created' | 'exists'
+  tenantId: string
+  organizationId: string
+  /** Whether the ids came from the configuration; otherwise the operator puts them there. */
+  configured: boolean
+  role: string
+  /** The operator user named by `--email`, or null without one. */
+  user: { id: string; created: boolean } | null
+  /**
+   * The invitation e-mailed to set the password: the platform's for a new user (`new_user`), a fresh one for a user
+   * who still has no password (`again`); null when the user has a password or no `--email` was given.
+   */
+  invitation: { sent: 'new_user' | 'again'; warning?: string } | null
+}
+
+type Scope = { tenantId: string; organizationId: string }
+
+async function ensureTenant(em: EntityManager, env: Readonly<Record<string, string | undefined>>) {
+  const ids = configuredOperatorIds(env)
+  const configured = Boolean(ids.tenantId && ids.organizationId)
+  if (ids.tenantId) {
+    const tenant = await em.findOne(Tenant, { id: ids.tenantId })
+    const organization = ids.organizationId ? await em.findOne(Organization, { id: ids.organizationId }) : null
+    if (tenant && organization) {
+      if (organization.tenant.id !== tenant.id) {
+        throw new Error('[internal] the configured operator organization belongs to another tenant')
+      }
+      return { status: 'exists' as const, scope: { tenantId: tenant.id, organizationId: organization.id }, configured }
+    }
+    if (tenant || organization) {
+      throw new Error(
+        '[internal] only one of the configured operator tenant and organization exists; fix the configuration',
+      )
+    }
+  }
+  const now = new Date()
+  const scope = await em.transactional(async (tx): Promise<Scope> => {
+    const tenant = tx.create(Tenant, {
+      ...(configured && ids.tenantId ? { id: ids.tenantId } : {}),
+      name: OPERATOR_TENANT_NAME,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    tx.persist(tenant)
+    await tx.flush()
+    const organization = tx.create(Organization, {
+      ...(configured && ids.organizationId ? { id: ids.organizationId } : {}),
+      name: OPERATOR_TENANT_NAME,
+      slug: null,
+      tenant,
+      isActive: true,
+      depth: 0,
+      ancestorIds: [],
+      childIds: [],
+      descendantIds: [],
+      logoPreserveAspectRatio: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+    tx.persist(organization)
+    await tx.flush()
+    return { tenantId: tenant.id, organizationId: organization.id }
+  })
+  // The operator tenant's own key and encryption maps, as the platform gives every tenant (the note, user e-mails).
+  if (isTenantDataEncryptionEnabled()) {
+    const kms = createKmsService()
+    if (kms.isHealthy()) await kms.createTenantDek(scope.tenantId)
+    await upsertSetupEncryptionMaps(em, scope.tenantId, scope.organizationId, getDefaultEncryptionMaps(getCliModules()))
+  }
+  await rebuildHierarchyForTenant(em, scope.tenantId)
+  return { status: 'created' as const, scope, configured }
+}
+
+/** The `operator` role with exactly the register's features (never a superadmin ACL). */
+async function ensureOperatorRole(em: EntityManager, tenantId: string): Promise<Role> {
+  await ensureRoles(em, { roleNames: [OPERATOR_ROLE], tenantId })
+  const role = await em.findOneOrFail(Role, { tenantId, name: OPERATOR_ROLE, deletedAt: null })
+  const acl = await em.findOne(RoleAcl, { role, tenantId, deletedAt: null })
+  if (acl) {
+    acl.featuresJson = [...OPERATOR_FEATURES]
+    acl.isSuperAdmin = false
+  } else {
+    em.persist(
+      em.create(RoleAcl, {
+        role,
+        tenantId,
+        featuresJson: [...OPERATOR_FEATURES],
+        isSuperAdmin: false,
+        createdAt: new Date(),
+      }),
+    )
+  }
+  await em.flush()
+  return role
+}
+
+async function findOperatorUser(em: EntityManager, scope: Scope, email: string): Promise<User | null> {
+  return findOneWithDecryption(
+    em,
+    User,
+    { tenantId: scope.tenantId, emailHash: { $in: emailHashLookupValues(email) }, deletedAt: null },
+    {},
+    scope,
+  )
+}
+
+async function ensureOperatorUser(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: Scope,
+  role: Role,
+  options: OperatorInitOptions & { email: string },
+): Promise<{ user: User; created: boolean; warning?: string }> {
+  const existing = await findOperatorUser(em, scope, options.email)
+  if (existing) {
+    if ((await em.count(UserRole, { user: existing, role, deletedAt: null })) === 0) {
+      em.persist(em.create(UserRole, { user: existing, role, createdAt: new Date() }))
+      await em.flush()
+    }
+    return { user: existing, created: false }
+  }
+  // The platform's own user creation with its invitation e-mail (the platform requires a password or an invitation).
+  const { result } = await container
+    .resolve<CommandBus>('commandBus')
+    .execute<Record<string, unknown>, { warning?: string }>('auth.users.create', {
+      input: {
+        email: options.email,
+        ...(options.name ? { name: options.name } : {}),
+        organizationId: scope.organizationId,
+        roles: [OPERATOR_ROLE],
+        sendInviteEmail: true,
+      },
+      ctx: jobCommandContext(container, scope),
+    })
+  const user = await findOperatorUser(em.fork(), scope, options.email)
+  if (!user) throw new Error('[internal] the operator user was not created')
+  return { user, created: true, ...(result.warning ? { warning: result.warning } : {}) }
+}
+
+export async function initOperatorScope(
+  container: AwilixContainer,
+  options: OperatorInitOptions,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<OperatorInitResult> {
+  const em = container.resolve<EntityManager>('em').fork()
+  const { status, scope, configured } = await ensureTenant(em, env)
+  const role = await ensureOperatorRole(em, scope.tenantId)
+  let user: OperatorInitResult['user'] = null
+  let invitation: OperatorInitResult['invitation'] = null
+  if (options.email) {
+    const ensured = await ensureOperatorUser(container, em, scope, role, { ...options, email: options.email })
+    user = { id: ensured.user.id, created: ensured.created }
+    if (ensured.created) {
+      invitation = { sent: 'new_user', ...(ensured.warning ? { warning: ensured.warning } : {}) }
+    } else if (!ensured.user.passwordHash) {
+      const again = await sendAccountInvitation(container, scope, ensured.user.id, OPERATOR_TENANT_NAME, options.locale)
+      invitation = { sent: 'again', ...(again.warning ? { warning: again.warning } : {}) }
+    }
+  }
+  return { status, ...scope, configured, role: OPERATOR_ROLE, user, invitation }
+}
