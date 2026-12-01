@@ -75,7 +75,7 @@ export function createPilotLedger(
     idOf,
     requireId(key) {
       const id = idOf(key)
-      if (!id) throw new Error(`[internal] pilot seed: ${key} was not seeded by an earlier step`)
+      if (!id) throw new Error(`[internal] pilot seed, a key no earlier step seeded: ${key}`)
       return id
     },
     async ensure(em, item, create, adopt) {

@@ -28,7 +28,7 @@ async function ageCategoryEntryId(
   const entry = entries.find((candidate) =>
     [candidate.value, candidate.label].some((text) => text.toLowerCase() === wanted),
   )
-  if (!entry) throw new Error(`[internal] pilot seed: no age category "${group.ageCategory}" in the club's dictionary`)
+  if (!entry) throw new Error(`[internal] pilot seed, age category not in the club's dictionary: ${group.ageCategory}`)
   return entry.id
 }
 
