@@ -571,6 +571,12 @@ export const calendarEntrySchema = z.object({
     .boolean()
     .optional()
     .describe('GET /calendar/{id}?as=coach|coordinator: the caller may edit the planned session'),
+  seriesSession: z
+    .boolean()
+    .optional()
+    .describe(
+      'GET /calendar/{id}?as=coach|coordinator: the session belongs to a series, so a move keeps it at a club place and leaves the series as it is (D-049)',
+    ),
   mayTakeOver: z
     .boolean()
     .optional()

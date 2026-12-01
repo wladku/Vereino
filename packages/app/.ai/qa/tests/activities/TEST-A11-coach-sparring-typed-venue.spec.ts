@@ -22,8 +22,8 @@ import { publicGet, publish } from '../_fixtures/publication'
 // (201: `venue`, `placeId` null, `isAway` true), a match for A at a club place, and a typed-venue sparring with
 // `isAway: false`; a sparring for C answers 422 `activity_type_requires_team`, an event for team B of another coach
 // 403, a place and a venue together or neither 422 `venue_or_place_required`; a series with a venue (the coordinator)
-// 422 `venue_requires_one_off`. The coach edits and cancels the own event, but editing a session of a series answers
-// 403 `coach_edit_series_session`. A typed-venue session is in no place's schedule: the facility calendar of the pitch
+// 422 `venue_requires_one_off`. The coach edits and cancels the own event, and may edit a single session of a series
+// of the group too (D-049, #1003) — but never to a typed venue (422 `venue_requires_one_off`). A typed-venue session is in no place's schedule: the facility calendar of the pitch
 // omits it, while the calendar, the sessions list and the public session page read it without failing.
 test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
@@ -232,7 +232,7 @@ test('TEST-A11 a coach creates a typed-venue sparring and a club-place match for
     )
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
 
-    // --- A session of a series of team A: the coach may not edit it ---
+    // --- A session of a series of team A: the coach may edit it (D-049), never to a typed venue ---
     const series = await postActivity(request, coordinator.token, {
       groupId: teamA,
       name: 'Trening Orlików',
@@ -249,7 +249,7 @@ test('TEST-A11 a coach creates a typed-venue sparring and a club-place match for
     const seriesSession = seriesSessions.items[0]
     expect(seriesSession).toBeDefined()
     const seriesItem = await readCalendarItem(request, coach.token, seriesSession.id, 'as=coach')
-    expect((seriesItem.body as unknown as { mayEdit?: boolean }).mayEdit).toBe(false)
+    expect((seriesItem.body as unknown as { mayEdit?: boolean }).mayEdit).toBe(true)
     const refused = await moveOccurrence(
       request,
       coach.token,
@@ -257,9 +257,9 @@ test('TEST-A11 a coach creates a typed-venue sparring and a club-place match for
       { startAt: seriesSession.startAt, endAt: seriesSession.endAt, venue: VENUE },
       seriesSession.updatedAt,
     )
-    expect(refused.status, JSON.stringify(refused.body)).toBe(403)
-    expect(refused.body?.code).toBe('coach_edit_series_session')
-    // The coordinator may move it, but never to a typed venue.
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422)
+    expect(refused.body?.code).toBe('venue_requires_one_off')
+    // Nor the coordinator.
     const seriesVenue = await moveOccurrence(
       request,
       coordinator.token,

@@ -218,8 +218,10 @@ export type CalendarEntry = {
   calledUpChildren?: { personId: string; firstName: string; lastName: string }[]
   /** `as=coach` (#199): false when the club setting `coach_may_cancel` keeps this coach from cancelling. */
   mayCancel?: boolean
-  /** `as=coach` (#270, DD-A05): the caller may edit the planned session (a coach: only a one-off event's session). */
+  /** `as=coach` (#270, DD-A05, D-049): the caller may edit the planned session (a coach of its group too). */
   mayEdit?: boolean
+  /** `as=coach|coordinator` (D-049): a session of a series, moved to a club place only. */
+  seriesSession?: boolean
   /** `as=coach` (REQ-A14, #272): a coach or assistant of the group may take over the session without a coach. */
   mayTakeOver?: boolean
   /** `as=coach` (REQ-A15): a started match or sparring takes a score. */

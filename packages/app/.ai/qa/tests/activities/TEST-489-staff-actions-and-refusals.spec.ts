@@ -11,8 +11,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-489 (E20-S10, #489; epic #479): staff on the phone are never offered an action they cannot take, and every
 // refusal reached by URL names the way forward, per role, in en and pl, light and dark, at 375 px:
-// - the coach of Żaki sees "Edit" on the session of his one-off event and none on a session of the series; the series
-//   session's edit form opened by URL says the section coordinator moves it;
+// - the coach of Żaki sees "Edit" on the session of his one-off event and on a session of the series (D-049, #1003);
+//   the series session's edit form offers club places only and says the change leaves the series as it is;
 // - the academy coordinator, who coaches no group, sees "Edit" on the series session as the coordinator and none on the
 //   pool's; the pool session's edit form says it is not theirs and links the calendar; the calendar and Today offer no
 //   coach's "New event", `/club/events/new` sends them to a new club event, and `/club/messages/new` names the
@@ -68,7 +68,7 @@ test('TEST-489 staff are offered only the actions they may take, and every refus
   try {
     const family = await familyFor(request, club)
     const today = calendarDate()
-    // A weekly training series of Żaki (the coach may not move its sessions) and a one-off event (he may).
+    // A weekly training series of Żaki and a one-off event: the coach moves a session of either (D-049).
     const series = await createActivity(request, club.adminToken, {
       groupId: family.zaki,
       name: 'Trening Żaków',
@@ -113,7 +113,7 @@ test('TEST-489 staff are offered only the actions they may take, and every refus
     // --- The reads the pages follow (before the browser sign-ins end the API tokens) ---
     const coachSeries = await readCalendarItem(request, family.coach.token, seriesSession, 'as=coach')
     expect(coachSeries.status, JSON.stringify(coachSeries.body)).toBe(200)
-    expect(coachSeries.body).toMatchObject({ mayEdit: false })
+    expect(coachSeries.body).toMatchObject({ mayEdit: true, seriesSession: true })
     const coachOneOff = await readCalendarItem(request, family.coach.token, oneOffSession, 'as=coach')
     expect(coachOneOff.body).toMatchObject({ mayEdit: true })
     const coordinatorSeries = await readCalendarItem(
@@ -140,15 +140,17 @@ test('TEST-489 staff are offered only the actions they may take, and every refus
       await expect(page.getByTestId('club-session-edit')).toBeVisible()
       await page.goto(`/club/occurrences/${seriesSession}?as=coach`)
       await expect(page.getByTestId('club-session-coach')).toBeVisible()
-      await expect(page.getByTestId('club-session-edit')).toHaveCount(0)
+      await expect(page.getByTestId('club-session-edit')).toBeVisible()
       await page.goto(`/club/occurrences/${seriesSession}/edit`)
-      const denied = page.getByTestId('club-edit-denied')
-      await expect(denied).toHaveAttribute('data-reason', 'coach_series')
-      await expect(denied).toContainText(uiTextIn(locale, 'activities.club.edit.refusal.coach_series'))
-      await expect(page.getByTestId('club-edit-form')).toHaveCount(0)
+      await expect(page.getByTestId('club-edit-form')).toBeVisible()
+      await expect(page.getByTestId('club-edit-denied')).toHaveCount(0)
+      await expect(page.getByTestId('club-edit-series-note')).toHaveText(
+        uiTextIn(locale, 'activities.club.edit.seriesNote'),
+      )
+      await expect(page.getByTestId('club-edit-venue-mode-venue')).toHaveCount(0)
       await evidence(page, `edit-coach-series-${locale}`)
-      await scan(`/club/occurrences/[id]/edit coach_series (${locale})`, async () => {
-        await expect(page.getByTestId('club-edit-denied')).toBeVisible()
+      await scan(`/club/occurrences/[id]/edit coach series (${locale})`, async () => {
+        await expect(page.getByTestId('club-edit-form')).toBeVisible()
       })
     }
 
