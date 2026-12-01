@@ -40,7 +40,7 @@ export const openApi: OpenApiRouteDoc = {
     PUT: {
       summary: 'Give or withdraw own consents',
       description:
-        '`changes` names any of `regulations`, `image` and `trips`: `true` gives, `false` withdraws, an absent key keeps the consent. Each change records the instant and the acting person. Only a person aged 18 or more with a known birth date holds own consents (422 `consents_minor`). Nothing blocks taking part when a consent is not given. Send the person lock token (`person.updatedAt`) in the platform optimistic-lock header.',
+        '`changes` names any of `regulations`, `image` and `trips`: `true` gives, `false` withdraws, an absent key keeps the consent. Each change records the instant and the acting person. Only a person aged 18 or more with a known birth date holds own consents (422 `consents_minor`). Nothing blocks taking part when a consent is not given. Giving `image` over a grant staff recorded for the person (which never counted, BR-I04) records the own grant of the person (#1005). Send the person lock token (`person.updatedAt`) in the platform optimistic-lock header.',
       requestBody: { contentType: 'application/json', schema: bodySchema },
       responses: [{ status: 200, description: 'The consents after the change', schema: ownConsentsResponseSchema }],
       errors: [

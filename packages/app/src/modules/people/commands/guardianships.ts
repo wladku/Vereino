@@ -30,7 +30,7 @@ import {
   guardianshipEndSchema,
   guardianshipUpdateSchema,
 } from '../data/validators'
-import { consentDecisionRole, imageChangeProblem } from '../lib/image-consent'
+import { consentDecisionRole, imageChangeProblem, ownerImageGrantBase } from '../lib/image-consent'
 import {
   applyConsentChanges,
   changedConsents,
@@ -212,7 +212,9 @@ async function changeConsents(
 ): Promise<ConsentChangeResult> {
   if (!changes) return { consents: current, decisions: [] }
   const actor = actorPersonId(context.actorScope)
-  const result = applyConsentChanges(current, changes, new Date(), actor)
+  // #1005: the guardian's grant replaces a grant staff recorded on the row (it never counted, BR-I04).
+  const base = ownerImageGrantBase(current, changes, actor, context.guardianPersonId)
+  const result = applyConsentChanges(base, changes, new Date(), actor)
   if (result.changed.length === 0) return { consents: current, decisions: [] }
   if (context.actingRole !== 'guardian' && subjectOnlyChanges(result.changed).length > 0) {
     await peopleErrors.throw('medical_consent_subject_only')

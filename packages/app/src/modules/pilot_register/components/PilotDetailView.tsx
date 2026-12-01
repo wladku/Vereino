@@ -1,6 +1,6 @@
 'use client'
 // `/backend/operator/pilots/[id]` (pilot register spec *UI* → Club pilot, REQ-PR04, REQ-PR05; #993): one club's dates,
-// status, first paid month, price guarantee and note; the actions Mark as paid, Extend, Mark as ended and Edit (each in
+// status, first paid month, price guarantee and note; the monthly counts with their tier (#994); the actions Mark as paid, Extend, Mark as ended and Edit (each in
 // a dialog with a reason); and the history of changes (who, when, what, why). States: loading, not found, error with
 // retry, no access, configuration missing. At 375 px the actions stack under the summary.
 import * as React from 'react'
@@ -22,6 +22,7 @@ import {
   type PilotAction,
   type PilotDetail,
   type PilotHistory,
+  type SnapshotView,
 } from './pilot-client'
 
 type Translate = ReturnType<typeof useT>
@@ -52,6 +53,42 @@ function changeValue(field: string, value: unknown, t: Translate, locale: string
   if ((field === 'startDate' || field === 'endDate') && typeof value === 'string') return formatDay(value, locale)
   if (field === 'clubDeletedAt' && typeof value === 'string') return new Date(value).toLocaleString(locale)
   return typeof value === 'number' ? String(value) : JSON.stringify(value)
+}
+
+function SnapshotList({ snapshots, t, locale }: { snapshots: SnapshotView[]; t: Translate; locale: string }) {
+  if (snapshots.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm" data-testid="pilot-snapshots-empty">
+        {t('pilot_register.snapshots.empty')}
+      </p>
+    )
+  }
+  return (
+    <table className="w-full max-w-xl text-sm" data-testid="pilot-snapshots">
+      <thead>
+        <tr className="text-muted-foreground border-border border-b text-left text-xs">
+          <th scope="col" className="py-2 pr-4 font-medium">
+            {t('pilot_register.snapshots.month')}
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-medium">
+            {t('pilot_register.snapshots.activePlayers')}
+          </th>
+          <th scope="col" className="py-2 font-medium">
+            {t('pilot_register.snapshots.tier')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {snapshots.map((snapshot) => (
+          <tr key={snapshot.month} className="border-border border-b last:border-b-0" data-testid="pilot-snapshot">
+            <td className="py-2 pr-4">{formatMonth(snapshot.month, locale)}</td>
+            <td className="py-2 pr-4 text-right tabular-nums">{snapshot.activePlayers}</td>
+            <td className="py-2">{snapshot.tierLabel ?? '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
 }
 
 function HistoryList({ history, t, locale }: { history: PilotHistory; t: Translate; locale: string }) {
@@ -218,9 +255,20 @@ export function PilotDetailView({ id }: { id: string }) {
           testId="pilot-price-guaranteed"
         />
         <Fact label={t('pilot_register.fields.agreedTier')} value={row.agreedTierLabel ?? '—'} />
-        <Fact label={t('pilot_register.fields.latestCount')} value={row.latestCount ?? '—'} />
+        <Fact
+          label={t('pilot_register.fields.latestCount')}
+          value={row.latestCount === null ? '—' : `${String(row.latestCount)} (${row.latestTier ?? '—'})`}
+          testId="pilot-latest-count"
+        />
         <Fact label={t('pilot_register.fields.note')} value={row.note ?? '—'} testId="pilot-note" />
       </dl>
+      <section className="grid gap-3" aria-labelledby="pilot-snapshots-title">
+        <h2 id="pilot-snapshots-title" className="text-base font-semibold">
+          {t('pilot_register.snapshots.title')}
+        </h2>
+        <p className="text-muted-foreground text-xs">{t('pilot_register.snapshots.definition')}</p>
+        <SnapshotList snapshots={row.snapshots} t={t} locale={locale} />
+      </section>
       <section className="grid gap-3" aria-labelledby="pilot-history-title">
         <h2 id="pilot-history-title" className="text-base font-semibold">
           {t('pilot_register.history.title')}

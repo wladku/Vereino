@@ -90,7 +90,17 @@ export const pilotViewSchema = z.object({
   updatedAt: z.string().describe('The optimistic-lock token every write sends back'),
 })
 
-export const pilotDetailSchema = pilotViewSchema.extend({ note: z.string().nullable() })
+export const snapshotSchema = z.object({
+  month: z.string().describe('The first day of the counted month'),
+  activePlayers: z.number().int(),
+  tierLabel: z.string().nullable().describe('The tier the thresholds gave when the snapshot was taken'),
+  takenAt: z.string(),
+})
+
+export const pilotDetailSchema = pilotViewSchema.extend({
+  note: z.string().nullable(),
+  snapshots: z.array(snapshotSchema).describe('The monthly counts, newest month first (phase 2)'),
+})
 
 export const operatorErrors = [
   { status: 401, description: 'Unauthorized', schema: errorSchema },

@@ -20,7 +20,7 @@ import { authorizeScoped, trustedScopeOf, type AuthorizeScopedSpec, type TargetL
 import { peopleErrors } from '../api/errors'
 import { Person, type ConsentEvent } from '../data/entities'
 import { ownConsentsSchema } from '../data/validators'
-import { consentDecisionRole, imageChangeProblem } from '../lib/image-consent'
+import { consentDecisionRole, imageChangeProblem, ownerImageGrantBase } from '../lib/image-consent'
 import {
   applyConsentChanges,
   changedConsents,
@@ -173,7 +173,9 @@ const setOwnConsentsCommand: CommandHandler<Record<string, unknown>, OwnConsents
       }
       const now = new Date()
       const actor = actorPersonId(authorized.scope)
-      const applied = applyConsentChanges(before.consents, authorized.parsed.changes, now, actor)
+      // #1005: the person's grant replaces a grant staff recorded for them (it never counted, BR-I04).
+      const base = ownerImageGrantBase(before.consents, authorized.parsed.changes, actor, person.id)
+      const applied = applyConsentChanges(base, authorized.parsed.changes, now, actor)
       // BR-O1 (#682): only the person gives or withdraws the `medical` consent, never the club's staff.
       if (authorized.actingRole !== 'self' && subjectOnlyChanges(applied.changed).length > 0) {
         await peopleErrors.throw('medical_consent_subject_only')

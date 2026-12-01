@@ -12,6 +12,8 @@ describe('pilot_register error codes', () => {
       ['invalid_first_paid_month', 400],
       ['length_too_long', 400],
       ['start_date_required', 400],
+      ['tier_duplicate', 409],
+      ['tier_not_found', 404],
     ])
     for (const entry of errorCodes) expect(entry.messageKey).toBe(`pilot_register.errors.${entry.code}`)
   })
