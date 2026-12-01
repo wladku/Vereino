@@ -45,7 +45,17 @@ function verify(club: Club): { run: VerifyRun; alerts: string[] } {
       '--org',
       club.tenant.organizationId,
     ],
-    { cwd: APP_ROOT, env: process.env, encoding: 'utf8', shell: process.platform === 'win32', timeout: 180_000 },
+    // The platform logger writes to stdout through an asynchronous stream, so its "Payments invariants verified" record
+    // can land after the command's synchronous result line (batch #996 read it as the run). `OM_LOG_DESTINATION=stderr`
+    // leaves stdout to the command; the alert lines are still read from stderr below (lesson
+    // `cli-json-result-line-is-not-the-last-json-line`).
+    {
+      cwd: APP_ROOT,
+      env: { ...process.env, OM_LOG_DESTINATION: 'stderr' },
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+      timeout: 180_000,
+    },
   )
   if (result.status !== 0)
     throw new Error(`[internal] run-job verify-invariants exited ${String(result.status)}: ${result.stderr}`)

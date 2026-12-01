@@ -30,5 +30,11 @@ shared `mercato()` / `mercatoAsync()` helpers in `_fixtures/club.ts` now run the
 (the platform logger's own switch), so stdout carries only the command's output. A new helper that spawns
 `yarn mercato` and parses stdout sets the same variable.
 
+**Update (PR #996, 2026-12-01)**: TEST-088 spawned `payments run-job --job verify-invariants` with its own
+`spawnSync` (not the shared helper), kept `env: process.env` and read the last `{` line. Merge-train batch #996 failed
+it twice in a row: the parser read `{"msg":"Payments invariants verified",…}` instead of the run. It now sets
+`OM_LOG_DESTINATION=stderr` too. A test that spawns `yarn mercato` itself (search for a `spawnSync(` whose next line is
+`'yarn'`, which a one-line grep misses) needs the same variable.
+
 **Applies to**: `packages/app/src/modules/*/cli.ts`, `club_core/services/offboarding-cli.ts`, the `mercato()` /
 `clubCli()` helpers of `packages/app/.ai/qa/tests`.
