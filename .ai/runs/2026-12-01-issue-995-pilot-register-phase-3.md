@@ -70,3 +70,14 @@ See the PR diff: `pilot_register` (`lib/status.ts`, `lib/reminders.ts`, `lib/clu
 
 - Phase 2 (#994) adds the snapshot step to `pilot_register:daily` and fills the operator e-mail's count and tier.
 - Phase 4 stays blocked on Q-PR09.
+
+## Rebase onto main after #996 squash-merge (2026-12-01, om-auto-fix-pr run)
+
+- Trigger: #996 (phase 1) was squash-merged into `main` (b9daa20d) and PR #1002 was retargeted to `main`; it showed `CONFLICTING`.
+- Merged `origin/main` into the PR head (no rebase, no force-push). 16 conflicts, 15 of them add/add on files that came from
+  the #996 branch: the #996 head (240eac67, already merged into this branch) equals `main` for each of them, so the
+  branch's version is the correct result. `docs/ops/clubs.md` merged three-way against the #996 head without conflict.
+  The diff against `main` now holds only this PR's own changes.
+- `yarn verify` → `all 25 step(s) passed`.
+- Integration, local, one id per run: `TEST-PR06` → `1 passed`; `TEST-PR07` → `1 passed`; `TEST-PR02` (conflicted file)
+  → `1 passed`; `ISSUE-629` → `2 passed`; `ISSUE-628` → `1 passed`.
