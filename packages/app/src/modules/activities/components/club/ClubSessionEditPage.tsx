@@ -1,9 +1,10 @@
 'use client'
-// `/club/occurrences/[id]/edit` — the coach edits a session of their own one-off event from the phone (parity spec
-// REQ-A08, DD-A05, J-A02 step 6; #270): the date, the start and the end in the club's time zone, a club place or
-// another address typed in, the gathering time and the declaration deadline (for a `confirm` kind, or when the session
-// has one). The session comes from `GET /api/activities/calendar/{id}?as=coach`, whose `mayEdit` says whether the
-// caller may edit it (a coordinator or the administrator any session; a coach only a one-off event's); the places from
+// `/club/occurrences/[id]/edit` — the coach edits a session of their group from the phone (parity spec REQ-A08, DD-A05,
+// J-A02 step 6; #270): the date, the start and the end in the club's time zone, a club place or another address typed
+// in, the gathering time and the declaration deadline (for a `confirm` kind, or when the session has one). The session
+// comes from `GET /api/activities/calendar/{id}?as=coach`, whose `mayEdit` says whether the caller may edit it (a
+// coordinator, the administrator or a coach of the group; D-049, #1003: a single session of a series too, which
+// `seriesSession` marks — it moves to a club place only, and the move leaves the series as it is); the places from
 // `GET /api/activities/events/options`. `PATCH /api/activities/occurrences/{id}` saves only what changed against the
 // session's lock token: a collision (409) lists the colliding sessions and saves nothing, a change made meanwhile shows
 // the shared conflict bar, and a coded 422 points at its field. The submit bar stays above the bottom navigation.
@@ -98,7 +99,7 @@ const FIELD_ORDER: readonly SessionEditField[] = [
 /**
  * Why the session cannot be edited, worded for the reader's case, with the way forward (E20-S10, #489): a session
  * outside the caller's groups and sections points at the calendar; a part session at its club event's organisers; a
- * coach's series session at the section coordinator; a cancelled or settled one back to the session.
+ * cancelled or settled one back to the session.
  */
 function EditRefusal({ reason, clubEventName }: { reason: SessionEditRefusal; clubEventName: string | null }) {
   const t = useT()
@@ -145,6 +146,8 @@ function EditForm({
   const { occurrence } = entry
   // A part session's place belongs to its club event (DD-T05): shown read-only, never sent.
   const partOf = occurrence.clubEvent ?? null
+  // D-049: a session of a series moves to a club place only (`venue_requires_one_off`), so no venue is offered.
+  const seriesSession = entry.seriesSession === true
   const session = React.useMemo(
     () => ({
       startAt: occurrence.startAt,
@@ -329,37 +332,43 @@ function EditForm({
         </div>
       ) : (
         <>
-          <fieldset className="flex flex-col gap-2">
-            <legend id={`${id}-mode`} className="mb-1 text-sm font-medium">
-              {t('activities.venue.mode.label')}
-            </legend>
-            <RadioGroup
-              aria-labelledby={`${id}-mode`}
-              className="flex flex-col gap-2 sm:flex-row"
-              value={draft.venueMode}
-              onValueChange={(value) => {
-                update('venueMode', (value === 'venue' ? 'venue' : 'place') satisfies VenueMode)
-                setProblems((current) => ({
-                  ...current,
-                  placeId: undefined,
-                  venueName: undefined,
-                  venueAddress: undefined,
-                }))
-              }}
-            >
-              {(['place', 'venue'] as const).map((mode) => (
-                <label
-                  key={mode}
-                  htmlFor={`${id}-mode-${mode}`}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
-                  data-testid={`club-edit-venue-mode-${mode}`}
-                >
-                  <Radio id={`${id}-mode-${mode}`} value={mode} />
-                  <span className="text-sm font-medium">{t(`activities.venue.mode.${mode}`)}</span>
-                </label>
-              ))}
-            </RadioGroup>
-          </fieldset>
+          {seriesSession ? (
+            <p className="text-muted-foreground text-sm" data-testid="club-edit-series-note">
+              {t('activities.club.edit.seriesNote')}
+            </p>
+          ) : (
+            <fieldset className="flex flex-col gap-2">
+              <legend id={`${id}-mode`} className="mb-1 text-sm font-medium">
+                {t('activities.venue.mode.label')}
+              </legend>
+              <RadioGroup
+                aria-labelledby={`${id}-mode`}
+                className="flex flex-col gap-2 sm:flex-row"
+                value={draft.venueMode}
+                onValueChange={(value) => {
+                  update('venueMode', (value === 'venue' ? 'venue' : 'place') satisfies VenueMode)
+                  setProblems((current) => ({
+                    ...current,
+                    placeId: undefined,
+                    venueName: undefined,
+                    venueAddress: undefined,
+                  }))
+                }}
+              >
+                {(['place', 'venue'] as const).map((mode) => (
+                  <label
+                    key={mode}
+                    htmlFor={`${id}-mode-${mode}`}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
+                    data-testid={`club-edit-venue-mode-${mode}`}
+                  >
+                    <Radio id={`${id}-mode-${mode}`} value={mode} />
+                    <span className="text-sm font-medium">{t(`activities.venue.mode.${mode}`)}</span>
+                  </label>
+                ))}
+              </RadioGroup>
+            </fieldset>
+          )}
           {venueShown ? (
             <>
               <div className="flex flex-col gap-1">
@@ -511,7 +520,6 @@ function EditSession({ id, t, profile }: { id: string; t: Translate; profile: Cl
             mayEdit: load.entry.mayEdit === true,
             planned: load.entry.occurrence.status === 'planned',
             partOfClubEvent: Boolean(load.entry.occurrence.clubEvent),
-            as,
           })
         : null
   if ((!load && session.isFetching) || (!options.data && options.isFetching)) {

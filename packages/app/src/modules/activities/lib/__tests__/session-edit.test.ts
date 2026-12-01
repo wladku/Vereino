@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   sessionEditBody,
   sessionEditDraft,
+  maySessionBeEdited,
   sessionEditFieldOfError,
   sessionEditProblems,
   sessionEditRefusal,
@@ -199,7 +200,7 @@ describe('sessionEditFieldOfError', () => {
 })
 
 describe('sessionEditRefusal (E20-S10, #489)', () => {
-  const ok = { status: 'ok' as const, mayEdit: true, planned: true, partOfClubEvent: false, as: 'coach' as const }
+  const ok = { status: 'ok' as const, mayEdit: true, planned: true, partOfClubEvent: false }
 
   it('shows the form for a planned session the caller may edit', () => {
     expect(sessionEditRefusal(ok)).toBeNull()
@@ -207,7 +208,7 @@ describe('sessionEditRefusal (E20-S10, #489)', () => {
 
   it('names a session outside the caller’s groups and sections', () => {
     expect(sessionEditRefusal({ status: 'forbidden' })).toBe('not_yours')
-    expect(sessionEditRefusal({ ...ok, mayEdit: false, as: 'coordinator' })).toBe('not_yours')
+    expect(sessionEditRefusal({ ...ok, mayEdit: false })).toBe('not_yours')
   })
 
   it('names a session that is no longer planned before anything else', () => {
@@ -215,15 +216,42 @@ describe('sessionEditRefusal (E20-S10, #489)', () => {
     expect(sessionEditRefusal({ ...ok, planned: false, mayEdit: false, partOfClubEvent: true })).toBe('not_planned')
   })
 
-  it('sends a part session to the club event and a coach’s series session to the coordinator', () => {
+  it('sends a part session to the club event', () => {
     expect(sessionEditRefusal({ ...ok, mayEdit: false, partOfClubEvent: true })).toBe('club_event_part')
-    expect(sessionEditRefusal({ ...ok, mayEdit: false })).toBe('coach_series')
   })
 
-  it('maps the coded 403 of a save to the same reasons', () => {
-    expect(sessionEditRefusalOfCode('coach_edit_series_session')).toBe('coach_series')
+  it('maps the coded 403 of a save to the same reasons (D-049: no series refusal of its own)', () => {
+    expect(sessionEditRefusalOfCode('coach_edit_series_session')).toBe('not_yours')
     expect(sessionEditRefusalOfCode('club_event_part_managed_by_event')).toBe('club_event_part')
     expect(sessionEditRefusalOfCode('scope_denied')).toBe('not_yours')
     expect(sessionEditRefusalOfCode(null)).toBe('not_yours')
+  })
+})
+
+describe('maySessionBeEdited (DD-A05 as amended by D-049, DD-T06; #1003)', () => {
+  const scope = { tenantId: 't1', organizationId: 'o1' }
+  const session = { id: 's1', ...scope, sectionId: 'sec1', groupId: 'g1', occurrenceId: 's1' }
+  const event = { id: 'e1', ...scope, sectionId: 'sec1', groupId: null }
+
+  it('lets a coach of the group edit the session — a single session of a series too', () => {
+    expect(maySessionBeEdited([{ kind: 'coach', ids: ['g1'] }], session, null)).toBe(true)
+  })
+
+  it('lets the section coordinator and the club administrator edit it', () => {
+    expect(maySessionBeEdited([{ kind: 'coordinator', ids: ['sec1'] }], session, null)).toBe(true)
+    expect(maySessionBeEdited([{ kind: 'club_admin' }], session, null)).toBe(true)
+  })
+
+  it('refuses a coach of another group, and a substitute who only coaches this one session (D-049 Q1)', () => {
+    expect(maySessionBeEdited([{ kind: 'coach', ids: ['g2'] }], session, null)).toBe(false)
+    expect(maySessionBeEdited([{ kind: 'self', ids: ['p1'] }], session, null)).toBe(false)
+    expect(maySessionBeEdited([{ kind: 'coordinator', ids: ['sec2'] }], session, null)).toBe(false)
+    expect(maySessionBeEdited([], session, null)).toBe(false)
+  })
+
+  it('leaves a part session of a club event to who manages the event, never to a coach of the group', () => {
+    expect(maySessionBeEdited([{ kind: 'coach', ids: ['g1'] }], session, event)).toBe(false)
+    expect(maySessionBeEdited([{ kind: 'coordinator', ids: ['sec1'] }], session, event)).toBe(true)
+    expect(maySessionBeEdited([{ kind: 'club_admin' }], session, event)).toBe(true)
   })
 })

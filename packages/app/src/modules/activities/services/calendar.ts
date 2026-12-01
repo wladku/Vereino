@@ -147,10 +147,15 @@ export type CalendarEntry = {
   /** `GET /calendar/{id}?as=coach` (#199): false when `coach_may_cancel` is off and the caller only coaches the session. */
   mayCancel?: boolean
   /**
-   * `GET /calendar/{id}?as=coach` (#270, DD-A05): the caller may edit the planned session — as its coordinator or the
-   * club administrator, or as a coach of its group when it is the session of a one-off event.
+   * `GET /calendar/{id}?as=coach` (#270, DD-A05, D-049): the caller may edit the planned session — as its coordinator,
+   * the club administrator or a coach of its group, a single session of a series too.
    */
   mayEdit?: boolean
+  /**
+   * `GET /calendar/{id}?as=coach|coordinator` (D-049, #1003): the session belongs to a series (its activity has a
+   * recurrence rule), so a move keeps it at a club place (`venue_requires_one_off`) and leaves the series as it is.
+   */
+  seriesSession?: boolean
   /**
    * `GET /calendar/{id}?as=coach` (REQ-A14, #272): the caller — a coach or assistant of the group — may take over the
    * planned session, which has no coach.
@@ -579,14 +584,13 @@ export type SessionActionFlags = { mayAssign: boolean; mayEdit: boolean; mayTake
 /**
  * The commands' own checks, so a read never offers more than the server accepts: `mayAssign` — a planned session and a
  * coordinator or administrator grant on it (`activities.occurrences.assign_coach`); `mayEdit` — a planned session the
- * caller may edit (`mayEditSession`, DD-A05); `mayTakeOver` — a planned session without a coach that has not ended, and
+ * caller may edit (`mayEditSession`, DD-A05, D-049); `mayTakeOver` — a planned session without a coach that has not ended, and
  * a coach grant on its group (REQ-A14).
  */
 export function sessionActionFlags(
   grants: Scope,
   row: Pick<Occurrence, 'id' | 'tenantId' | 'organizationId' | 'sectionId' | 'groupId'>,
   state: { status: OccurrenceStatus; coachPersonId: string | null; endAt: Date },
-  recurring: boolean,
   now: Date,
   part: PartEvent | null = null,
 ): SessionActionFlags {
@@ -595,7 +599,7 @@ export function sessionActionFlags(
   return {
     mayAssign: planned && findActingRole(grants, PLAN_KINDS, target) !== null,
     // DD-T06: on the session of a club event's part only the event's managers edit (club events spec, #376).
-    mayEdit: planned && mayEditSession(grants, row, recurring, part),
+    mayEdit: planned && mayEditSession(grants, row, part),
     mayTakeOver: takeOverProblem(state, now) === null && findActingRole(grants, TAKE_OVER_KINDS, target) !== null,
   }
 }
@@ -666,10 +670,10 @@ export async function readCalendarItem(
         grants,
         row,
         { status: occurrence.status, coachPersonId: occurrence.coachPersonId, endAt: new Date(occurrence.endAt) },
-        recurring,
         now,
         part,
       ),
+      seriesSession: recurring,
       mayScore: showsScore(occurrence.activityType, occurrence, now),
       substitutions: await substitutionHistory(ctx.container, scope, row.id),
     }
