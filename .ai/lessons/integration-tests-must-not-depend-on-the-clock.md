@@ -1,6 +1,6 @@
 ---
 title: "Integration tests that move sessions to now must survive any weekday and hour, including the fixture's own series"
-modules: ["activities"]
+modules: ["activities", "payments"]
 areas: ["testing"]
 topics: ["integration-tests", "time", "fixtures", "conflicts", "flaky"]
 ---
@@ -14,6 +14,8 @@ topics: ["integration-tests", "time", "fixtures", "conflicts", "flaky"]
 A second shape (#248, E06-S12 on Saturday 2026-11-14 at 23:10): "30 minutes ago … in an hour" crossed midnight, so the coordinator calendar drew the session in its all-day row, the week had no timed session, and the axe scan of the grid failed. Near midnight on a Saturday the same window can also land in another week.
 
 A third shape (TEST-L03, merge train of #387 on Wednesday 2026-11-18 at 17:22 club time): the test declared on "a session between today and the last day" of a Wednesday 17:00 series, and `>= today` picked today's session, which had already started, so the declaration answered 409 `declaration_closed`. A test that picks a session for a declaration, a move or any change that closes at the start must pick from tomorrow (`> today`), never today.
+
+A fourth shape (TEST-C14, PR #975 on 2026-11-30 at 23:13 UTC, 00:13 club time on 1 December): the test assumed the month migration B was applied in is the wall clock's month. The shard migrated at 23:46 club time in November and reached the step after midnight, so December was already the first automatic month and the job generated. A test that compares "now" with a boundary recorded at setup (a migration's `executed_at`, a creation time) runs the step at that boundary (`--now <executed_at>`), never at the clock.
 
 **Rule**: A fixture that places sessions relative to "now" must handle a conflict with the test's own data: retry with another window that keeps the test's meaning (`startNow` tries earlier, already-started windows; the check-off opens at the start and has no end). A test that reads the session back by day or week (calendar grids, "today" lists) passes `startNow(…, { sameDay: true })`, which cuts every window to today's club-zone date. Prove such a fix by forcing the collision or the bad hour once (a temporary first attempt in the colliding slot, or a fixed `now` passed to `startNowWindows`), not by waiting for the bad hour. Report a time-of-day failure with its window and rerun outside it before calling it unrelated.
 
