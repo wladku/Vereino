@@ -15,6 +15,12 @@ export const PILOT_SEED_STEPS = [
   'people.persons',
   'groups.memberships',
   'people.accounts',
+  // Two steps each: a job command (the session generator, the outline copy) runs in its own transaction and sees only
+  // what an earlier step committed.
+  'activities.calendar',
+  'activities.sessions',
+  'training.outlines',
+  'training.outline_copies',
 ] as const
 export type PilotSeedStepName = (typeof PILOT_SEED_STEPS)[number]
 
@@ -82,6 +88,97 @@ export type PilotPlanAccount = {
   role: 'coach' | 'guardian'
 }
 
+/** A slot of a group's calendar: a club-zone date with wall times (`HH:MM`); the writer turns it into instants. */
+export type PilotPlanSlot = {
+  key: string
+  groupKey: string
+  /** `YYYY-MM-DD`. */
+  date: string
+  start: string
+  end: string
+}
+
+/** The actual attendance of one child at a past session; `declaredByKey` is the guardian who declared the absence. */
+export type PilotPlanAttendance = {
+  childKey: string
+  actual: 'present' | 'late' | 'absent'
+  /** Set only for an absence the guardian declared (`no`, by link) before the start. */
+  declaredByKey: string | null
+}
+
+/** The weekly training series of a group (`series:<group>`), open-ended, from the first day of the history. */
+export type PilotPlanSeries = {
+  key: string
+  groupKey: string
+  name: string
+  weekdays: PilotWeekday[]
+  startsOn: string
+  start: string
+  end: string
+}
+
+/**
+ * A past session of a series (`occurrence:<group>:<date>`): checked off and closed (`done`) with every child's
+ * attendance, or — the unsettled one — still planned with nothing marked.
+ */
+export type PilotPlanPastSession = PilotPlanSlot & { settled: boolean; attendance: PilotPlanAttendance[] }
+
+/** A one-off match of a group (`match:past:<group>`, `match:next:<group>`) and its one session (`<key>:session`). */
+export type PilotPlanMatch = PilotPlanSlot & {
+  sessionKey: string
+  name: string
+  /** The final score of a past match (the club's team first); null for an upcoming one. */
+  score: { home: number; away: number } | null
+  /** The declaration deadline in minutes before the start; null for a past match. */
+  confirmByMinutesBefore: number | null
+  attendance: PilotPlanAttendance[]
+}
+
+/** An absence a guardian declared on a group's next session (`absence:<group>:<n>`). */
+export type PilotPlanAbsence = { key: string; childKey: string; guardianKey: string }
+
+export type PilotPlanOutlineExercise = {
+  part: 'warm_up' | 'main' | 'cool_down'
+  name: string
+  minutes: number
+  organisation: string
+  coachingPoints: string
+}
+
+/** A training outline: the series outline of group 1 or the session outline of group 2's next session. */
+export type PilotPlanOutline = {
+  key: string
+  groupKey: string
+  topic: string
+  goal: string
+  specificGoals: string
+  ageCategory: string
+  durationMinutes: number
+  equipment: string
+  exercises: PilotPlanOutlineExercise[]
+}
+
+/** The training calendar of a pilot club (phase 2): history before the anchor day, the series and what comes next. */
+export type PilotPlanCalendar = {
+  series: PilotPlanSeries[]
+  /** The 28 days before the anchor day, oldest first. */
+  pastSessions: PilotPlanPastSession[]
+  /** The key of group 1's unsettled past session: its latest one two days or more before the anchor day. */
+  unsettledKey: string
+  pastMatch: PilotPlanMatch
+  /** Each group's first series session after the anchor day (`session:next:<group>`) with its declared absences. */
+  nextSessions: (PilotPlanSlot & { absences: PilotPlanAbsence[] })[]
+  /** Group 1's first series session in the second week (`cancellation:1`), cancelled with `reason`. */
+  cancelled: PilotPlanSlot & { reason: string }
+  upcomingMatches: PilotPlanMatch[]
+  /** A one-off training tomorrow (`oneoff:tomorrow`) when no group trains on the anchor day or the day after. */
+  oneOff: (PilotPlanSlot & { sessionKey: string; name: string }) | null
+  /** The series outline of group 1 (`outline:series:1`), copied into its upcoming sessions (`outline:copies:1`). */
+  seriesOutline: PilotPlanOutline
+  /** The session outline of group 2's next session (`outline:session:2`); null with one group. */
+  sessionOutline: PilotPlanOutline | null
+}
+
 /** The whole fictional club, built from the slug, the profile and the anchor date; it carries no ids. */
 export type PilotPlan = {
   slug: string
@@ -112,6 +209,7 @@ export type PilotPlan = {
   coachRoles: { key: string; personKey: string }[]
   memberships: PilotPlanMembership[]
   accounts: PilotPlanAccount[]
+  calendar: PilotPlanCalendar
 }
 
 /** DI token of a module's pilot seed contributor, e.g. `club_core.pilotSeed.people`. */

@@ -109,7 +109,7 @@ export function seedPilot(
   )
 }
 
-/** The tables `seed-pilot` writes (phase 1), each keyed by `organization_id`. */
+/** The tables `seed-pilot` writes (phases 1 and 2), each keyed by `organization_id`. */
 export const SEEDED_TABLES = [
   'club_core_pilot_seed_items',
   'club_core_places',
@@ -123,6 +123,10 @@ export const SEEDED_TABLES = [
   'people_role_assignments',
   'people_consent_events',
   'users',
+  'activities_activities',
+  'activities_occurrences',
+  'activities_attendances',
+  'training_outlines',
 ] as const
 
 /** Live rows per seeded table of one organization. */

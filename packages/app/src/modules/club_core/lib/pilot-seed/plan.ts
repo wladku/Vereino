@@ -5,6 +5,7 @@
 // e-mail or phone; only the two test persons carry the profile's test e-mails. Pure.
 import { addDays, type CalendarDate } from '@vereino/core'
 import type { PilotPlan, PilotPlanGuardianship, PilotPlanMembership, PilotPlanPerson } from '@/modules/foundation'
+import { buildPilotCalendar, pilotCalendarCounts, pilotCalendarKeys } from './calendar'
 import { childNames, guardianName, pick, pickIndex, seededRng, ADULT_MALE_NAMES, SURNAMES, type Rng } from './names'
 import { pilotContact, type PilotProfile } from './profile'
 
@@ -189,6 +190,15 @@ export function buildPilotPlan(slug: string, profile: PilotProfile, anchorDate: 
       { key: 'account:test_coach', personKey: testCoach.key, email: profile.accounts.coachEmail, role: 'coach' },
       { key: 'account:test_parent', personKey: testParent.key, email: profile.accounts.parentEmail, role: 'guardian' },
     ],
+    calendar: buildPilotCalendar({
+      slug,
+      anchorDate,
+      groups,
+      persons,
+      guardianships,
+      opponentName: profile.opponentName,
+      testParentKey: testParent.key,
+    }),
   }
   return plan
 }
@@ -207,6 +217,7 @@ export function pilotPlanKeys(plan: PilotPlan): string[] {
     ...plan.coachRoles.map((role) => role.key),
     ...plan.memberships.map((membership) => membership.key),
     ...plan.accounts.map((account) => account.key),
+    ...pilotCalendarKeys(plan.calendar),
   ]
 }
 
@@ -226,5 +237,6 @@ export function pilotPlanCounts(plan: PilotPlan): Record<string, number> {
     coachRoles: plan.coachRoles.length,
     memberships: plan.memberships.length,
     accounts: plan.accounts.length,
+    ...pilotCalendarCounts(plan.calendar),
   }
 }
