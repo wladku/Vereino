@@ -50,6 +50,10 @@ const countsSchema = z.object({
         from: z.number().int(),
         children: z.number().int().describe('Present children without a lift in at least one direction'),
       }),
+      unanswered: z
+        .number()
+        .int()
+        .describe('Children who have not answered a session that needs a confirmation (#974)'),
     }),
   ),
 })

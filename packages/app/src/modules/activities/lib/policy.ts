@@ -287,6 +287,18 @@ export function countsAsPresent(
   return expectation === 'expected' || expectation === 'confirmed'
 }
 
+/**
+ * Whether a participant still owes the answer the session waits for (#974): under `confirm`, no coach's mark and no
+ * final "yes" or "no". Under `absence_only` nobody owes one (silence means present).
+ */
+export function awaitsAnswer(
+  kind: DeclarationKind,
+  row: (DeclarationRow & { readonly actual?: ActualAttendance | null }) | undefined,
+): boolean {
+  if (row?.actual) return false
+  return expectationOf(kind, row) === 'unanswered'
+}
+
 // --- Actual attendance (#33) ---
 
 export type CheckOffWindow = 'open' | 'not_started' | 'not_planned'

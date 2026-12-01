@@ -12,7 +12,8 @@
 #      host fails the TLS handshake, the TLS gate is 404 from outside even with the right secret header;
 #   5. TCP to 5432, 6379 and 8200 from the runner is refused (only Caddy publishes ports);
 #   6. `deploy b` with strategy `overlap` while a loop requests /api/healthz: zero failed requests;
-#   7. `deploy a` again from CI is refused (older than current);
+#   7. `deploy a` again from CI is refused (older than current), and so is an unknown option; the owner's restage
+#      `deploy a --allow-older` (#967) is refused on `environment=production` and deploys a on `ci`; `deploy b` again;
 #   8. `deploy c` fails at `migrate` and the old slot keeps serving;
 #   9. `rollback` serves `previous` (a) without a migration.
 # Exits 0 when every check passes; otherwise prints the containers' logs and exits 1. Every container, volume, network,
@@ -298,6 +299,20 @@ log "PASS: zero failed requests during the overlap deploy"
 
 if run_deploy deploy-a-again deploy "$A"; then fail "CI redeployed the older a"; fi
 [ "$(json_field "$RESULT" step)" = verify ] || fail "the downgrade was not refused at the verify step"
+if run_deploy deploy-a-unknown-option deploy "$A" --force; then fail "the forced command accepted an unknown option"; fi
+[ "$(json_field "$RESULT" step)" = usage ] || fail "the unknown option was not refused as usage"
+
+# The owner's restage of a release commit (#967): `--allow-older` from CI, refused on production, accepted on staging.
+set_conf production
+if run_deploy restage-a-production deploy "$A" --allow-older; then fail "production accepted a downgrade from CI"; fi
+[ "$(json_field "$RESULT" step)" = verify ] || fail "the downgrade on production was not refused at the verify step"
+set_conf ci
+run_deploy restage-a deploy "$A" --allow-older || fail "the restage of a failed"
+[ "$(json_field "$RESULT" status)" = deployed ] && [ "$(json_field "$RESULT" previous)" = "$B" ] \
+  || fail "the restage of a did not report a deployed over b"
+run_deploy deploy-b-again deploy "$B" || fail "deploy b after the restage failed"
+[ "$(json_field "$RESULT" previous)" = "$A" ] || fail "deploy b after the restage did not record a as previous"
+log "PASS: CI's --allow-older restages an older release on staging only"
 
 # ---- 8. a failing migration leaves the old slot serving ----------------------------------------------------------------
 

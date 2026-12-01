@@ -19,7 +19,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" node --import ./scripts/register-tsx.mjs --enable-source-maps --test --test-timeout=60000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-include=\"src/**\" --test-coverage-exclude=\"src/**/__tests__/**\" \"src/**/__tests__/*.test.{ts,mjs}\"",
+    "test": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" node --import ../../scripts/test-rss-guard-preload.mjs --import ./scripts/register-tsx.mjs --enable-source-maps --test --test-timeout=60000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-include=\"src/**\" --test-coverage-exclude=\"src/**/__tests__/**\" \"src/**/__tests__/*.test.{ts,mjs}\"",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build -o storybook-static"
   },

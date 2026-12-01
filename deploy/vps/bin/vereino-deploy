@@ -9,7 +9,9 @@
 #   vereino-deploy backup                                    the nightly backup job (vereino-backup.service)
 #   vereino-deploy host-check                                the 5-minute host check (vereino-host-check.service)
 #   vereino-deploy --from-ci                                 CI's forced SSH command: reads $SSH_ORIGINAL_COMMAND and
-#                                                            accepts only `deploy <digest>`, `rollback` and `status`
+#                                                            accepts only `deploy <digest> [--allow-older]`, `rollback`
+#                                                            and `status`; `--allow-older` only on a staging (or `ci`)
+#                                                            host: the owner's restage of a release commit (#967)
 #
 # stdout carries exactly one line, a JSON object (the operator contract of BACKWARD_COMPATIBILITY.md §7):
 #   {"status":"deployed","digest":…,"previous":…,"seconds":…}     {"status":"rolled_back","digest":…}
@@ -19,7 +21,7 @@
 # Progress goes to stderr. Exit 0 on success, 1 on any failure; after a failure the previous release keeps serving.
 #
 # Deploy order (DD-H12): verify (build attestation of the app, Vault and backup digests, unless `environment=ci`; from
-# CI or without --allow-older a digest built before `current` is refused) → pull → extract `/app/deploy/vps` from the
+# without --allow-older a digest built before `current` is refused) → pull → extract `/app/deploy/vps` from the
 # image → migrate (the `migrate` job) → start the idle slot → wait for /api/healthz (`health_timeout`) → warm
 # `warm_paths` → switch Caddy to the new slot (graceful `caddy reload`) → stop the old slot after a drain → recreate the
 # worker (and Vault when its digest changed) → record `current`/`previous` → keep the last three releases.
@@ -317,6 +319,9 @@ cmd_deploy() {
   allow_older=$2
   from_ci=$3
   load_config
+  if [ "$from_ci" = 1 ] && [ "$allow_older" = 1 ] && [ "$ENVIRONMENT" = production ]; then
+    fail verify "a downgrade from CI is refused on production (use rollback)"
+  fi
   take_lock
   ref=$(app_ref "$digest")
   hex=$(hex_of "$digest")
@@ -492,6 +497,8 @@ if [ "${1:-}" = "--from-ci" ]; then
   set +f
   case "${1:-}:$#" in
     deploy:2) is_digest "$2" || usage "refused command"; cmd_deploy "$2" 0 1 ;;
+    # The owner's restage of a release commit (deploy.yml `allow_older`, #967); cmd_deploy refuses it on production.
+    deploy:3) { is_digest "$2" && [ "$3" = --allow-older ]; } || usage "refused command"; cmd_deploy "$2" 1 1 ;;
     rollback:1) cmd_rollback ;;
     status:1) cmd_status ;;
     *) usage "refused command" ;;

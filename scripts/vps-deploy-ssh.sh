@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # CI's only way into a host of Vereino's own (VPS spec DD-H11; `.github/workflows/deploy.yml`, `docs/ops/vps.md`): one
 # SSH call as the user `deploy`, whose forced command (`vereino-deploy --from-ci`, written by `deploy/vps/host-setup.sh`)
-# accepts only `deploy <sha256 digest>`, `rollback` and `status`. The host's progress (stderr) streams into the job log;
-# the last line of its stdout (the JSON result) goes to the log and the job summary. Exits with the remote exit code
-# (0 deployed).
+# accepts only `deploy <sha256 digest> [--allow-older]`, `rollback` and `status` (`--allow-older` only on a staging host:
+# the owner's restage of a release commit, #967). The host's progress (stderr) streams into the job log; the last line
+# of its stdout (the JSON result) goes to the log and the job summary. Exits with the remote exit code (0 deployed).
 #
-#   scripts/vps-deploy-ssh.sh deploy sha256:<64 hex> | rollback | status
+#   scripts/vps-deploy-ssh.sh deploy sha256:<64 hex> [--allow-older] | rollback | status
 #
 # Environment (environment secrets of the job, never echoed): VPS_SSH_HOST (the host's tailnet name or address),
 # VPS_SSH_KNOWN_HOSTS (its host key line(s), so the first connection is verified too), VPS_SSH_KEY (the private deploy
@@ -14,8 +14,12 @@ set -euo pipefail
 
 case "${1:-}:$#" in
   deploy:2) printf '%s' "$2" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "not a sha256 digest" >&2; exit 2; } ;;
+  deploy:3)
+    printf '%s' "$2" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "not a sha256 digest" >&2; exit 2; }
+    [ "$3" = --allow-older ] || { echo "the only deploy option is --allow-older" >&2; exit 2; }
+    ;;
   rollback:1 | status:1) ;;
-  *) echo "usage: vps-deploy-ssh.sh deploy <sha256:digest> | rollback | status" >&2; exit 2 ;;
+  *) echo "usage: vps-deploy-ssh.sh deploy <sha256:digest> [--allow-older] | rollback | status" >&2; exit 2 ;;
 esac
 for name in VPS_SSH_HOST VPS_SSH_KNOWN_HOSTS VPS_SSH_KEY; do
   if [ -z "${!name:-}" ]; then

@@ -14,6 +14,7 @@ import {
   declarationWindow,
   declaredAllowedForKind,
   effectiveDeclared,
+  awaitsAnswer,
   countsAsPresent,
   expectationOf,
   isMinorOn,
@@ -259,6 +260,31 @@ describe('countsAsPresent (#923)', () => {
     expect(countsAsPresent('confirm', row('yes', null, 'pending_guardian'))).toBe(false)
     expect(countsAsPresent('confirm', row('no'))).toBe(false)
     expect(countsAsPresent('confirm', undefined)).toBe(false)
+  })
+})
+
+describe('awaitsAnswer (#974)', () => {
+  const row = (
+    declared: 'yes' | 'no' | 'unknown',
+    actual: 'present' | 'absent' | 'late' | null = null,
+    status: 'final' | 'pending_guardian' = 'final',
+  ) => ({ personId: 'p', declared, declarationStatus: status, actual })
+
+  it('under confirm waits for a participant without a final answer or a mark', () => {
+    expect(awaitsAnswer('confirm', undefined)).toBe(true)
+    expect(awaitsAnswer('confirm', row('unknown'))).toBe(true)
+    expect(awaitsAnswer('confirm', row('yes', null, 'pending_guardian'))).toBe(true)
+    expect(awaitsAnswer('confirm', row('yes'))).toBe(false)
+    expect(awaitsAnswer('confirm', row('no'))).toBe(false)
+  })
+
+  it('does not wait once the coach marked the participant', () => {
+    expect(awaitsAnswer('confirm', row('unknown', 'absent'))).toBe(false)
+  })
+
+  it('never waits under absence_only', () => {
+    expect(awaitsAnswer('absence_only', undefined)).toBe(false)
+    expect(awaitsAnswer('absence_only', row('no'))).toBe(false)
   })
 })
 

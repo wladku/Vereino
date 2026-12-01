@@ -26,6 +26,8 @@ merge to main ─> CI green ─> deploy.yml image: build app (runner stage), vau
                  └> commit status vereino/deploy-staging = <digest>
 release tag vX.Y.Z ─> deploy-production: owner approves ─> wait for vereino/deploy-staging on the tag's commit
                  ─> same digest ─ ssh deploy@production "deploy <digest>"
+recovery (owner): deploy-production on the tag with allow_older ─> restage-staging: ssh deploy@staging
+                 "deploy <sha-<commit> digest> --allow-older" ─> vereino/deploy-staging ─> deploy-production as above
 ```
 
 - `vereino-deploy` (on the host, root) verifies the build attestation of the app, Vault and backup digests, refuses a
@@ -201,6 +203,19 @@ modes); a changed `app.env` takes effect with the next deploy.
 - **Production:** cut the release (`github-settings.md` section 7). The `Release` run dispatches `deploy-production`
   on the new tag; the owner approves it in the release window (*Actions → the run → Review deployments*). It waits up
   to 75 minutes for the tag's commit to be deployed to staging and refuses a digest staging did not run.
+- **A release commit without a staging status** (#967): `CI` on `main` is never cancelled and runs every commit in a
+  group of its own, so every green commit gets its `sha-<commit>` image. Its staging deploy can still be lost: a newer
+  commit replaces its waiting `deploy-staging` job (GitHub keeps one pending job per group), or the newer image
+  deploys first and the host refuses the release commit as older (`failure`, and a rerun fails the same way).
+  `deploy-production` then fails or times out. Recovery, by the owner only: *Actions → Deploy → Run workflow*, branch
+  **the tag** `vX.Y.Z`, `action=deploy-production`, tick `allow_older`. The job `restage-staging` checks that the tag
+  is a release tag on `main` and that the owner started the run, deploys the tag commit's own `sha-<commit>` digest to
+  staging with `--allow-older` and records `vereino/deploy-staging` on that commit; only after it succeeds does
+  `deploy-production` run, unchanged (owner approval, same digest). The `staging` environment must allow tags `v*`
+  ([`github-settings.md`](github-settings.md) section 10). Staging serves the older release until the next
+  commit on `main` deploys. A staging host accepts `--allow-older` from CI; a production host refuses it from CI, so
+  a production downgrade stays `rollback`. A tag commit with no image (its `CI` failed) cannot be restaged: release a
+  newer commit.
 
 ## Rollback
 

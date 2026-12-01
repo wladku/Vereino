@@ -213,10 +213,15 @@ export type TransportDirection = {
 
 export type Transport = {
   session: { id: string; startAt: string; closed: boolean; cancelled: boolean }
+  attendance: { present: number; unanswered: string[] }
   directions: Record<Direction, TransportDirection>
 }
 
-export type TransportCount = { occurrenceId: string; withoutLift: { to: number; from: number; children: number } }
+export type TransportCount = {
+  occurrenceId: string
+  withoutLift: { to: number; from: number; children: number }
+  unanswered: number
+}
 
 /**
  * Whether the caller has `lifts.transport.view`: the platform feature check runs before any staff read, so a caller
