@@ -28,7 +28,8 @@
 
 ## Commands and results
 
-- `yarn test:integration:vereino --filter TEST-C14` — see the PR comment / result below.
+- `yarn test:integration:vereino --filter TEST-C14` — `1 passed (2.1m)` (local, Testcontainers).
+- `yarn typecheck:qa` — exit 0; `prettier --check` on the spec — clean; `yarn lessons:check` — valid; `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
