@@ -1,12 +1,13 @@
 // `pilot_register backfill` and `status` (pilot register spec *Proposed Solution* 2, *Rollout*; REQ-PR01, REQ-PR04;
 // #993). Shell only. `backfill` lists the clubs through the DD-M07 key (`foundation_club_jobs`, exception 2 of the
-// spec) and creates each missing row in that club's own scope (idempotent); `status` counts the register's rows.
+// spec) and creates each missing row and the club's daily job (`pilot_register:daily`, #994) in that club's own scope
+// (idempotent); `status` counts the register's rows.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { clubsWithJobState } from '../data/queries'
 import { isProductionInstance } from '../lib/operator-scope'
 import { PILOT_STATUSES, type PilotStatus } from '../lib/status'
-import { runForClub } from './club-events'
+import { addClub } from './club-events'
 import { listPilots, operatorScopeOf } from './register'
 
 export type BackfillResult =
@@ -20,8 +21,8 @@ export async function backfillRegister(container: AwilixContainer): Promise<Back
   )
   let created = 0
   for (const club of clubs) {
-    const result = await runForClub(container, club, 'pilot_register.pilots.create_for_club')
-    if (result && !result.skipped) created += 1
+    const result = await addClub(container, club)
+    if (result?.created) created += 1
   }
   return { status: 'done', clubs: clubs.length, created, existing: clubs.length - created }
 }

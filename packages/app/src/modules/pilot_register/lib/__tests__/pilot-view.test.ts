@@ -38,6 +38,11 @@ describe('pilotView', () => {
     expect(view.updatedAt).toBe('2027-01-02T00:00:00.000Z')
   })
 
+  it('shows the latest snapshot count and tier', () => {
+    expect(pilotView(row(), NOW, { count: 47, tier: 'M' })).toMatchObject({ latestCount: 47, latestTier: 'M' })
+    expect(pilotView(row(), NOW, { count: 3, tier: null })).toMatchObject({ latestCount: 3, latestTier: null })
+  })
+
   it('shows decisions and deletions, and nothing to compute without a start', () => {
     const decided = pilotView(
       row({ decidedAt: new Date('2027-03-01T00:00:00Z'), clubDeletedAt: new Date('2027-03-02T00:00:00Z') }),

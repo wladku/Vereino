@@ -38,10 +38,10 @@ const CLUB_JOBS = [
 
 /**
  * Declared job types (the 17 above, `people:life-cycle`, `people:retention-sweep` and `people:medical-reminders` of
- * #682, `enrolment:expire-unconfirmed` and `enrolment:daily` of #799, `lifts:daily` of #922) plus the dispatch sweep: one
- * sweep schedule each.
+ * #682, `enrolment:expire-unconfirmed` and `enrolment:daily` of #799, `lifts:daily` of #922, `pilot_register:daily` of
+ * #994) plus the dispatch sweep: one sweep schedule each.
  */
-const SWEEP_SCHEDULES = 24
+const SWEEP_SCHEDULES = 25
 
 type RetireRun = { dryRun: boolean; jobs: Array<{ job: string; clubs: number; retired: number; rowsCreated: number }> }
 

@@ -45,7 +45,7 @@ export type PilotView = {
   agreedTierLabel: string | null
   decidedAt: string | null
   clubDeletedAt: string | null
-  /** The latest monthly count and its tier (phase 2); null until a snapshot exists. */
+  /** The latest monthly count and its tier (phase 2, #994); null until a snapshot exists. */
   latestCount: number | null
   latestTier: string | null
   createdAt: string
@@ -61,7 +61,10 @@ export function clubToday(now: Date, timeZone: string): CalendarDate {
   }
 }
 
-export function pilotView(row: PilotRowData, now: Date): PilotView {
+/** The latest snapshot of a row: its count and the tier stored with it. */
+export type LatestCount = { count: number; tier: string | null }
+
+export function pilotView(row: PilotRowData, now: Date, latest: LatestCount | null = null): PilotView {
   const today = clubToday(now, row.clubTimeZone)
   const firstPaidMonth = effectiveFirstPaidMonth(row.endDate, row.firstPaidMonth, row.firstPaidMonthOverridden)
   return {
@@ -83,8 +86,8 @@ export function pilotView(row: PilotRowData, now: Date): PilotView {
     agreedTierLabel: row.agreedTierLabel,
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     clubDeletedAt: row.clubDeletedAt ? row.clubDeletedAt.toISOString() : null,
-    latestCount: null,
-    latestTier: null,
+    latestCount: latest ? latest.count : null,
+    latestTier: latest ? latest.tier : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

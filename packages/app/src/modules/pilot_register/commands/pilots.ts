@@ -2,7 +2,7 @@
 // #993). Every command writes only rows of the operator scope (`VEREINO_OPERATOR_*`) and logs there, so a club's own
 // audit log never shows a register entry and the operator's history is complete.
 //
-// - `pilot_register.pilots.create_for_club`, `.capture_start`, `.club_deleted`: system commands, run with a job context
+// - `pilot_register.pilots.create_for_club`, `.capture_start`, `.club_deleted`, `.record_snapshot` (#994): system commands, run with a job context
 //   in one club's scope (the subscribers, `backfill`); the club comes from that context only and they touch only the
 //   row of that club. Idempotent.
 // - `pilot_register.pilots.update`, `.mark_paid`, `.extend`, `.end`: the operator's, from the operator routes; each
@@ -14,7 +14,7 @@ import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { pilotRegisterErrors } from '../api/errors'
-import { PilotRecord } from '../data/entities'
+import { PilotRecord, PilotSnapshotRecord } from '../data/entities'
 import {
   captureStartSchema,
   clubDeletedSchema,
@@ -23,6 +23,7 @@ import {
   pilotExtendSchema,
   pilotMarkPaidSchema,
   pilotUpdateSchema,
+  recordSnapshotSchema,
 } from '../data/validators'
 import { emitPilotRegisterEvent, type PilotRegisterEventId } from '../events'
 import { isProductionInstance, registerMayAct, type OperatorScope } from '../lib/operator-scope'
@@ -38,6 +39,7 @@ import {
 import { effectiveFirstPaidMonth, storedEndDate } from '../lib/pilot-dates'
 import { clubToday } from '../lib/pilot-view'
 import { statusOnStart } from '../lib/status'
+import { previousMonth, tierFor } from '../lib/tiers'
 import {
   PILOT_RESOURCE_KIND,
   clubIdentity,
@@ -47,9 +49,11 @@ import {
   operatorScopeOf,
   type ClubScope,
 } from '../services/register'
+import { activePlayersOf, hasSnapshot, liveTiers } from '../services/snapshots'
 
 /** What the history shows for each command (`context.action`). */
-export type PilotLogAction = 'create' | 'start' | 'club_deleted' | 'update' | 'mark_paid' | 'extend' | 'end'
+export type PilotLogAction =
+  'create' | 'start' | 'club_deleted' | 'snapshot' | 'update' | 'mark_paid' | 'extend' | 'end'
 
 export type PilotSnapshot = PilotFields & { id: string; clubDeletedAt: string | null }
 
@@ -61,6 +65,8 @@ export type PilotCommandResult = {
   reason: string | null
   scope: OperatorScope
   skipped?: string
+  /** `record_snapshot`: the stored month, count and tier (the log's context and the event's payload). */
+  snapshot?: { month: string; activePlayers: number; tierLabel: string | null }
 }
 
 function fieldsOf(row: PilotRecord): PilotFields {
@@ -112,7 +118,11 @@ function restore(row: PilotRecord, before: PilotSnapshot): void {
   row.updatedAt = new Date()
 }
 
-async function inTransaction<T>(ctx: CommandRuntimeContext, label: string, phase: (em: EntityManager) => Promise<T>) {
+export async function inTransaction<T>(
+  ctx: CommandRuntimeContext,
+  label: string,
+  phase: (em: EntityManager) => Promise<T>,
+) {
   const em = ctx.transactionalEm ?? ctx.container.resolve<EntityManager>('em').fork()
   const box: { value?: T } = {}
   await withAtomicFlush(
@@ -135,7 +145,7 @@ async function requireOperatorScope(ctx: CommandRuntimeContext): Promise<Operato
 }
 
 /** The operator scope for an operator command: the session must belong to the operator tenant (403 otherwise). */
-async function operatorSession(ctx: CommandRuntimeContext): Promise<OperatorScope> {
+export async function operatorSession(ctx: CommandRuntimeContext): Promise<OperatorScope> {
   const scope = await requireOperatorScope(ctx)
   if (!ctx.auth?.sub || ctx.auth.tenantId !== scope.tenantId) return pilotRegisterErrors.throw('operator_only')
   return scope
@@ -188,6 +198,7 @@ const ACTION_LABELS: Record<PilotLogAction, string> = {
   create: 'Club added to the pilot register',
   start: 'Pilot started at the first sign-in',
   club_deleted: 'Club deleted',
+  snapshot: 'Monthly count recorded',
   update: 'Pilot changed',
   mark_paid: 'Marked as paid',
   extend: 'Pilot extended',
@@ -206,7 +217,11 @@ async function pilotLog({ result }: { result: PilotCommandResult }) {
     organizationId: result.scope.organizationId,
     snapshotBefore: result.before,
     snapshotAfter: pilotSnapshot(result.row),
-    context: { action: result.action, ...(result.reason ? { reason: result.reason } : {}) },
+    context: {
+      action: result.action,
+      ...(result.reason ? { reason: result.reason } : {}),
+      ...(result.snapshot ? { snapshot: result.snapshot } : {}),
+    },
   }
 }
 
@@ -311,12 +326,80 @@ const clubDeletedCommand: CommandHandler<Record<string, unknown>, PilotCommandRe
   buildLog: pilotLog,
 }
 
+/**
+ * The monthly snapshot (phase 2, REQ-PR06, J-PR03; #994), run by the daily job in one club's scope: when the counted
+ * row of that club has no snapshot of the previous calendar month (the club's time zone), it reads the club's active
+ * players of that month from `groups` (in the club's scope, outside the operator transaction) and stores the count with
+ * the tier the current thresholds give. Idempotent: the row lock and the unique (pilot, month) keep it to one. Nothing
+ * acts outside production. Without `groups` it throws, so the job records a problem and retries.
+ */
+const recordSnapshotCommand: CommandHandler<Record<string, unknown>, PilotCommandResult> = {
+  id: 'pilot_register.pilots.record_snapshot',
+  async execute(rawInput, ctx) {
+    recordSnapshotSchema.parse(rawInput)
+    const scope = await requireOperatorScope(ctx)
+    const club = jobClub(ctx)
+    const skip = (skipped: string): PilotCommandResult => ({
+      row: null,
+      before: null,
+      action: 'snapshot',
+      reason: null,
+      scope,
+      skipped,
+    })
+    if (!registerMayAct(process.env)) return skip('not_production')
+    const peekEm = ctx.container.resolve<EntityManager>('em').fork()
+    const peek = await findClubPilot(peekEm, scope, club.organizationId)
+    if (!peek || !peek.counted || peek.clubDeletedAt) return skip('not_counted')
+    const month = previousMonth(clubToday(new Date(), peek.clubTimeZone))
+    if (await hasSnapshot(peekEm, scope, peek.id, month.month)) return skip('exists')
+    const activePlayers = await activePlayersOf(ctx.container, club, month)
+    if (activePlayers === null) {
+      throw new Error('[internal] groupsActiveParticipantCount is not registered: no snapshot today')
+    }
+    const result = await inTransaction(ctx, 'pilot_register.pilots.record_snapshot', async (em) => {
+      const row = await findClubPilot(em, scope, club.organizationId, { lock: true })
+      if (!row || !row.counted || row.clubDeletedAt) return skip('not_counted')
+      if (await hasSnapshot(em, scope, row.id, month.month)) return skip('exists')
+      const tierLabel = tierFor(activePlayers, await liveTiers(em, scope))
+      em.persist(
+        em.create(PilotSnapshotRecord, {
+          tenantId: scope.tenantId,
+          organizationId: scope.organizationId,
+          pilotId: row.id,
+          month: month.month,
+          activePlayers,
+          tierLabel,
+          takenAt: new Date(),
+        }),
+      )
+      const snapshot = { month: month.month, activePlayers, tierLabel }
+      return { row, before: pilotSnapshot(row), action: 'snapshot' as const, reason: null, scope, snapshot }
+    })
+    if (result.row && result.snapshot) {
+      await emitPilotRegisterEvent(
+        'pilot_register.pilot.snapshot_recorded',
+        {
+          id: result.row.id,
+          tenantId: result.row.tenantId,
+          organizationId: result.row.organizationId,
+          clubOrganizationId: result.row.clubOrganizationId,
+          ...result.snapshot,
+        },
+        { persistent: true },
+      )
+    }
+    return result
+  },
+  buildLog: pilotLog,
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Operator commands
 
 type OperatorWrite = {
   id: string
-  action: Exclude<PilotLogAction, 'create' | 'start' | 'club_deleted'>
+  action: Exclude<PilotLogAction, 'create' | 'start' | 'club_deleted' | 'snapshot'>
   event: PilotRegisterEventId
   run(
     row: PilotRecord,
@@ -418,6 +501,7 @@ const endCommand = operatorCommand({
 registerCommand(createForClubCommand)
 registerCommand(captureStartCommand)
 registerCommand(clubDeletedCommand)
+registerCommand(recordSnapshotCommand)
 registerCommand(updateCommand)
 registerCommand(markPaidCommand)
 registerCommand(extendCommand)
