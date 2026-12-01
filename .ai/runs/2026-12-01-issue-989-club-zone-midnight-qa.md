@@ -62,3 +62,10 @@ end in the club zone (Europe/Warsaw).
 ## Next steps
 
 - Merge train validates the PR.
+
+## Follow-up: merge of `main` (2026-12-01, PR #990 fix run)
+
+- `main` gained its own TEST-C14 fix in #975 (`migrationBAppliedAt()`: the first-month step runs with `--now` at
+  migration B's `executed_at`). The merge keeps main's TEST-C14 unchanged and drops this branch's `migrationBMonth()`;
+  the PR now changes only ISSUE-628 (`probe.ts`, the spec) and the lesson, which records both shapes (TEST-C14 as the
+  fourth, ISSUE-628 as the fifth). Run log of that merge: `.ai/runs/2026-12-01-pr-990-merge-main.md`.
