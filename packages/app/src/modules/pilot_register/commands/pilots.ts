@@ -64,16 +64,7 @@ import { activePlayersOf, hasSnapshot, liveTiers } from '../services/snapshots'
 
 /** What the history shows for each command (`context.action`). */
 export type PilotLogAction =
-  | 'create'
-  | 'start'
-  | 'club_deleted'
-  | 'snapshot'
-  | 'update'
-  | 'mark_paid'
-  | 'extend'
-  | 'end'
-  | 'advance'
-  | 'reminder'
+  'create' | 'start' | 'club_deleted' | 'snapshot' | 'update' | 'mark_paid' | 'extend' | 'end' | 'advance' | 'reminder'
 
 export type PilotSnapshot = PilotFields & { id: string; clubDeletedAt: string | null }
 
