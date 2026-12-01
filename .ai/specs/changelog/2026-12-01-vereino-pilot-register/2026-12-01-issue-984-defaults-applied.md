@@ -1,0 +1,1 @@
+| 2026-12-01 | #984: recommended defaults applied for Q-PR01…Q-PR08, Q-PR10 and Q-PR11 (`## Default applied`, owner's rule of 2026-11-26; override with `## Owner decision`); Q-PR09 (lapse rule, register retention) stays open for the owner and the lawyer and blocks only phase 4; status Ready for implementation (phases 1–3) |
