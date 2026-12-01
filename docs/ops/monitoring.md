@@ -52,7 +52,7 @@ marked *digest* goes into the weekly review instead.
 | Webhook signature or processing failures | log search (see *Log filters*) | *digest only* | — |
 | Queue backlog older than 15 minutes | none; the worker heartbeat catches a stopped worker, not a slow one | *gap* | — |
 | Errors with a `reportError` fingerprint | log search `"Application error reported"` | *digest only* | — |
-| TLS gate over its issuance limit (DD-H05) | app log line `vereino.ops.tls.limited` | *digest only* | — |
+| TLS gate over its issuance limit (DD-H05) | host check: `vereino.ops.host.tls.limited` (3 or more app log lines `vereino.ops.tls.limited` since its last run), `/fail` ping; fewer: the `tlsLimited` count on the host check's line | a `/fail` ping alerts at once; fewer refusals are *digest only* | 5 min |
 
 A failed scheduled job other than the backup shows up as `"Job failed"` in the worker log (digest); a job that stops
 running at all stops the worker heartbeat only when it is `foundation:dispatch-sweep`, so the digest also checks the
@@ -115,14 +115,15 @@ mounted read-only and its state in `/var/lib/vereino/host-check/state.json`. It 
 | the same | the same | above 85 % | `vereino.ops.host.disk.critical` | `/fail` |
 | Memory | `/proc/meminfo` (`MemTotal` − `MemAvailable`), averaged per hour, kept 7 days | 7-day average above 75 %, once 167 hours of readings exist | `vereino.ops.host.memory.high` | `/fail` |
 | Out-of-memory kills | `/proc/vmstat` `oom_kill` (host-wide; a reboot resets it) | grew since the last run | `vereino.ops.host.oom` | `/fail` |
+| Refusals of the TLS gate (DD-H05, #972) | app log lines `vereino.ops.tls.limited` of the slots `app-blue` and `app-green` since the last run | 3 or more | `vereino.ops.host.tls.limited` | `/fail` |
 | Swap | `/proc/meminfo` (`SwapTotal` − `SwapFree`) | 64 MB or more in use | `vereino.ops.host.swap.used` | none (digest) |
 | Pending reboot | `/run/reboot-required` on the host (unattended-upgrades installed a kernel or libc) | present | `vereino.ops.host.reboot.required` | none (digest) |
-| — | an input cannot be read or the state cannot be saved | — | `vereino.ops.host.check.failed` with a `reason` (`proc-unreadable`, `meminfo-unparsed`, `vmstat-unparsed`, `disk-unreadable`, `state-unwritable`), exit 1 | `/fail` |
+| — | an input cannot be read or the state cannot be saved | — | `vereino.ops.host.check.failed` with a `reason` (`proc-unreadable`, `meminfo-unparsed`, `vmstat-unparsed`, `disk-unreadable`, `app-logs-unreadable`, `state-unwritable`), exit 1 | `/fail` |
 | — | none of the above | — | `vereino.ops.host.ok` | `<url>` |
 
 Each run writes one JSON line per signal (or one `vereino.ops.host.ok`), each with the readings `diskPercent`,
-`memoryPercent`, `memoryWeekPercent` (once the week is covered), `swapUsedMb` and `oomKills` (new kills), into the
-journal of `vereino-host-check.service`:
+`memoryPercent`, `memoryWeekPercent` (once the week is covered), `swapUsedMb`, `oomKills` (new kills) and
+`tlsLimited` (refusals of the TLS gate since the last run), into the journal of `vereino-host-check.service`:
 
 ```json
 {"level":"warn","time":1796000000000,"name":"ops","signal":"vereino.ops.host.disk.high","msg":"Disk above 70 percent","diskPercent":72.4,"memoryPercent":48.1,"swapUsedMb":0,"oomKills":0}
@@ -135,6 +136,16 @@ upgrade triggers of D-047 point 7 (BR-H5): plan the next plan ([`capacity.md`](c
 above 85 % (`docker image prune`, old releases, logs). An out-of-memory kill names no container; find it with
 `journalctl -k --since -1h | grep -i 'killed process'` and `docker ps -a --filter status=exited`. Read the history:
 `journalctl -u vereino-host-check --since -7d -o cat | grep vereino.ops.host`.
+
+The TLS gate's refusals come from the app slots' logs, which the check's container cannot read (it has no Docker
+socket): before each run `vereino-deploy host-check` writes the lines of `docker compose logs --timestamps --since 70m
+app-blue app-green` that carry `vereino.ops.tls.limited` into `/var/lib/vereino/host-check/tls-limited.log` (or
+`#unreadable` when the logs cannot be read, which fails the check with `app-logs-unreadable`). The check counts the
+lines after its last counted run (`tlsCountedUntil` in its state), so a refusal is counted once. Three or more in one
+run alert (`vereino.ops.host.tls.limited`): new clubs or a burst of new hosts used up 10 new hosts per hour or 40 per 7
+days. A guest's address then waits for its certificate until the window frees (`Retry-After`); nothing has to be
+done unless the refusals continue; then check in `docker logs vereino-caddy-1 --since 1h` which hosts Caddy asked for
+and that each is a real club.
 
 The `/fail` suffix is the convention of Healthchecks.io and Better Stack heartbeats; with another vendor, check that
 it accepts a failure ping at `<url>/fail` before relying on it.
@@ -153,6 +164,7 @@ platform logger writes pino JSON with a numeric `level` (50 = error), so the fil
 | Disk over a threshold | `vereino.ops.host.disk.` (`vereino.ops.host.disk.high`, `vereino.ops.host.disk.critical`) | `scripts/vps-host-check.mjs` (`vereino-host-check` journal) |
 | Memory high for a week | `vereino.ops.host.memory.high` | the same |
 | Out-of-memory kill | `vereino.ops.host.oom` | the same |
+| TLS gate refused new hosts in a run | `vereino.ops.host.tls.limited` | the same |
 | Host check could not run | `vereino.ops.host.check.failed` | the same |
 | Host healthy / digest items | `vereino.ops.host.ok`, `vereino.ops.host.swap.used`, `vereino.ops.host.reboot.required` | the same |
 | Health probe failed | `"[healthz] Infrastructure probe failed"` | `/api/healthz` (app slots) |

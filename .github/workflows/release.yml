@@ -9,6 +9,10 @@
 # workflow's own GITHUB_TOKEN, and GitHub starts no workflow for a push made with that token: the release pull request
 # has no CI run until the owner closes and reopens it. The step after release-please therefore turns an updated release
 # pull request back into a draft, so the train never waits on a head that has no checks.
+# A new tag starts the production deploy (`deploy.yml` job `deploy-production`, VPS spec DD-H10; #955): a tag pushed with
+# the workflow token starts no workflow, so the step after release-please dispatches `deploy.yml` on the tag
+# (`workflow_dispatch` is the one event the workflow token may start), only while `VPS_DEPLOY_ENABLED` is `true`. The
+# deploy still waits for the owner's approval of the environment `production`.
 # Third-party actions pinned by commit SHA with the release tag in a comment (S14.2), updated by Renovate.
 name: Release
 
@@ -31,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
       issues: write
       pull-requests: write
@@ -51,6 +56,13 @@ jobs:
             gh pr ready "$PR_NUMBER" --undo
             echo "::notice::#$PR_NUMBER changed without a CI run, so it is a draft again; close and reopen it to start CI."
           fi
+      - name: Start the production deploy of the new tag
+        if: steps.release.outputs.release_created == 'true' && vars.VPS_DEPLOY_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run deploy.yml --ref "$TAG_NAME" -f action=deploy-production
       - name: Summary
         env:
           RELEASE_CREATED: ${{ steps.release.outputs.release_created }}

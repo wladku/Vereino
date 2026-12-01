@@ -1,0 +1,19 @@
+# Host firewall of a host of Vereino's own (VPS spec REQ-H08; `docs/ops/vps.md` → Firewall). Loads the nftables table
+# `inet vereino_filter` that host-setup.sh writes to /etc/vereino/firewall.nft: inbound only 80 and 443 from the
+# internet, SSH only on the tailnet interface `tailscale0` (Q-H02 (a)). Its own table, never `flush ruleset`, so Docker's
+# and Tailscale's rules stay. Docker's published ports (Caddy only, BR-H4) bypass this table; the Compose check guards
+# them. Stopping this unit does not open the host; `nft delete table inet vereino_filter` does.
+[Unit]
+Description=Vereino host firewall (nftables table inet vereino_filter)
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target docker.service tailscaled.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/vereino/firewall.nft
+
+[Install]
+WantedBy=multi-user.target

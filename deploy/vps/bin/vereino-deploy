@@ -143,6 +143,12 @@ image_label() {
 
 attested() {
   command -v gh >/dev/null 2>&1 || return 1
+  # The host's read-only GHCR token (host-setup.sh) also reads the attestations; through GH_TOKEN, because
+  # `gh auth login` would demand scopes the read-only token does not have.
+  if [ -z "${GH_TOKEN:-}" ] && [ -r "$ETC_DIR/ghcr.token" ]; then
+    GH_TOKEN=$(cat "$ETC_DIR/ghcr.token")
+    export GH_TOKEN
+  fi
   gh attestation verify "oci://$1" --owner "$ATTESTATION_OWNER" --signer-workflow "$ATTESTATION_WORKFLOW" >&2
 }
 
@@ -282,7 +288,7 @@ extract_release() {
   docker rm "$cid" >/dev/null 2>&1 || true
   [ -f "$RELEASES_DIR/$hex.tmp/compose.yml" ] && [ -f "$RELEASES_DIR/$hex.tmp/Caddyfile" ] \
     || fail extract "the image's deploy/vps has no compose.yml or Caddyfile"
-  rm -rf "$RELEASES_DIR/$hex"
+  rm -rf "${RELEASES_DIR:?}/$hex"
   mv "$RELEASES_DIR/$hex.tmp" "$RELEASES_DIR/$hex"
 }
 
@@ -290,6 +296,8 @@ prune_releases() {
   keep_current=$(hex_of "$(state_get current)")
   keep_previous=$(hex_of "$(state_get previous)")
   kept=0
+  # Newest first; the entries are this script's own hex digests, so splitting `ls` is safe.
+  # shellcheck disable=SC2045
   for dir in $(ls -1t "$RELEASES_DIR"); do
     case "$dir" in *.tmp) continue ;; esac
     if [ "$dir" = "$keep_current" ] || [ "$dir" = "$keep_previous" ] || [ "$kept" -lt 3 ]; then
@@ -360,6 +368,8 @@ cmd_deploy() {
   STEP=migrate
   start_base "$new" || fail migrate "PostgreSQL, Redis, Vault or Caddy did not start"
   log "migrate: extensions, then the pre-deploy step of the new release"
+  # The variables expand inside the postgres container.
+  # shellcheck disable=SC2016
   compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE EXTENSION IF NOT EXISTS vector" -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"' >&2 \
     || fail migrate "could not create the database extensions"
   compose run --rm --no-deps -T migrate >&2 || fail migrate "the migrate job failed; the old release keeps serving"
@@ -429,6 +439,24 @@ cmd_backup() {
   emit '{"status":"backed_up"}'
 }
 
+# The TLS gate's refusals (DD-H05, #972): the check's container has no Docker socket, so the lines of the app slots'
+# logs of the last 70 minutes that carry `vereino.ops.tls.limited` go to `<dir>/tls-limited.log` (the check counts only
+# those after its last run), or `#unreadable` when the logs cannot be read. Written to a temporary file and renamed.
+collect_tls_limited() {
+  logs="$1/app-logs.tmp"
+  out="$1/tls-limited.log.tmp"
+  if compose logs --no-color --no-log-prefix --timestamps --since 70m app-blue app-green >"$logs" 2>/dev/null; then
+    grep -F 'vereino.ops.tls.limited' "$logs" >"$out" || true
+  else
+    log "the app slots' logs could not be read for the TLS gate count"
+    printf '#unreadable\n' >"$out"
+  fi
+  rm -f "$logs"
+  chown 1000:1000 "$out"
+  chmod 0600 "$out"
+  mv -f "$out" "$1/tls-limited.log"
+}
+
 # The host check (VPS spec DD-H16, `docs/ops/monitoring.md`): `scripts/vps-host-check.mjs` in the serving release's
 # backup image. The heartbeat URL is read from `/etc/vereino/host-check.env` (one `VEREINO_OPS_HOST_HEARTBEAT_URL=` line;
 # the file is optional) and handed over through the environment, never on a command line.
@@ -447,6 +475,7 @@ cmd_host_check() {
   if [ -e "$PREFIX/run/reboot-required" ]; then reboot=1; fi
   # The state directory belongs to the image's `node` user (uid 1000), which runs the check.
   install -d -o 1000 -g 1000 -m 0700 "$STATE_DIR/host-check"
+  collect_tls_limited "$STATE_DIR/host-check"
   compose run --rm --no-deps -T -e VEREINO_OPS_HOST_HEARTBEAT_URL -e HOST_CHECK_REBOOT_REQUIRED="$reboot" host-check >&2 ||
     fail host-check "the host check could not run (it has alerted by itself when it started)"
   emit '{"status":"host_checked"}'
@@ -472,7 +501,7 @@ fi
 
 case "${1:-}" in
   deploy)
-    [ "$#" -ge 2 ] && is_digest "$2" || usage "deploy needs a sha256: digest"
+    if [ "$#" -lt 2 ] || ! is_digest "$2"; then usage "deploy needs a sha256: digest"; fi
     allow=0
     if [ "$#" -eq 3 ] && [ "$3" = --allow-older ]; then allow=1; elif [ "$#" -ne 2 ]; then usage "unknown option"; fi
     cmd_deploy "$2" "$allow" 0

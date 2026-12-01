@@ -9,8 +9,13 @@ import { test } from 'node:test'
 import {
   DEFAULTS,
   HEARTBEAT_VARIABLE,
+  TLS_LIMITED_ALERT_COUNT,
+  TLS_LIMITED_TOKEN,
+  TLS_LOG_FILE,
+  TLS_LOG_UNREADABLE,
   WINDOW_HOURS,
   addReading,
+  countTlsLimited,
   diskPercent,
   emptyState,
   evaluate,
@@ -55,12 +60,21 @@ function fullWeek(percent) {
   ]).slice(0, -1)
 }
 
+// A fake `tls-limited.log` as `vereino-deploy` writes it: one line per refusal of the TLS gate, `minutesAgo` before NOW,
+// with Docker's RFC 3339 nanosecond time and the app's pino JSON line.
+const tlsLine = (minutesAgo) =>
+  `${new Date(NOW.getTime() - minutesAgo * 60 * 1000).toISOString().replace('Z', '123456Z')} {"level":40,"time":1,` +
+  `"module":"club_core","component":"tls-ask","signal":"${TLS_LIMITED_TOKEN}","window":"hour","msg":"A new host was ` +
+  `refused a certificate over the issuance limit"}`
+const tlsLog = (...minutesAgo) => `${minutesAgo.map(tlsLine).join('\n')}\n`
+
 // Runs `main` against fixtures; returns the exit code, the JSON lines, the pings and the written state.
 async function run({
   mem = meminfo(),
   vm = vmstat(),
   stat = disk(40),
   state,
+  tls,
   env = {},
   ping = () => new Response('OK'),
   writeFile,
@@ -72,6 +86,7 @@ async function run({
     [path.join(DEFAULTS.procDir, 'vmstat')]: vm,
   }
   if (state !== undefined) files[path.join(DEFAULTS.stateDir, 'state.json')] = state
+  if (tls !== undefined) files[path.join(DEFAULTS.stateDir, TLS_LOG_FILE)] = tls
   const written = {}
   const lines = []
   const pings = []
@@ -146,6 +161,7 @@ test('diskPercent, memoryPercent and swapUsedMb compute what df and free show', 
 test('validState accepts only the shape the check writes', () => {
   assert.ok(validState(emptyState()))
   assert.ok(validState({ version: 1, hours: [['2026-11-30T11', 40, 1]], oomKills: 2 }))
+  assert.ok(validState({ version: 1, hours: [], oomKills: null, tlsCountedUntil: NOW.toISOString() }))
   for (const bad of [
     null,
     { version: 2, hours: [], oomKills: null },
@@ -155,6 +171,8 @@ test('validState accepts only the shape the check writes', () => {
     { version: 1, hours: [[1, 40, 1]], oomKills: null },
     { version: 1, hours: [['2026-11-30T11', 40, 1.5]], oomKills: null },
     { version: 1, hours: ['x'], oomKills: null },
+    { version: 1, hours: [], oomKills: null, tlsCountedUntil: 'yesterday' },
+    { version: 1, hours: [], oomKills: null, tlsCountedUntil: 1 },
   ]) {
     assert.equal(validState(bad), null, JSON.stringify(bad))
   }
@@ -223,8 +241,80 @@ test('evaluate raises each threshold of D-047 point 7 and nothing for a healthy 
   assert.deepEqual(evaluate({ ...healthy, memoryWeek: 75.1 }), ['host.memory.high'])
   assert.deepEqual(evaluate({ ...healthy, memoryWeek: null }), [])
   assert.deepEqual(evaluate({ ...healthy, newOomKills: 1 }), ['host.oom'])
+  assert.deepEqual(evaluate({ ...healthy, tlsLimited: TLS_LIMITED_ALERT_COUNT - 1 }), [])
+  assert.deepEqual(evaluate({ ...healthy, tlsLimited: TLS_LIMITED_ALERT_COUNT }), ['host.tls.limited'])
   assert.deepEqual(evaluate({ ...healthy, swapMb: 64 }), ['host.swap.used'])
   assert.deepEqual(evaluate({ ...healthy, rebootRequired: true }), ['host.reboot.required'])
+})
+
+// --- TLS gate refusals (#972) ----------------------------------------------------------------------------------
+
+test('countTlsLimited counts token lines after the last run and up to now, skipping other and timeless lines', () => {
+  const since = new Date(NOW.getTime() - 5 * 60 * 1000).toISOString()
+  const text = [
+    tlsLine(7),
+    tlsLine(5),
+    tlsLine(4),
+    tlsLine(0),
+    tlsLine(-1),
+    `${new Date(NOW.getTime() - 60 * 1000).toISOString()} {"msg":"Dispatch sweep finished"}`,
+    `not-a-time ${TLS_LIMITED_TOKEN}`,
+    TLS_LIMITED_TOKEN,
+    '',
+  ].join('\n')
+  assert.equal(countTlsLimited(text, { since, until: NOW }), 2, 'after the last run (exclusive), up to now (inclusive)')
+  assert.equal(countTlsLimited(text, { since: null, until: NOW }), 4, 'a first run counts the whole file')
+  assert.equal(countTlsLimited('', { since: null, until: NOW }), 0)
+})
+
+test('refusals of the TLS gate below the threshold are a field only; at the threshold they alert', async () => {
+  const state = JSON.stringify({
+    version: 1,
+    hours: [],
+    oomKills: 0,
+    tlsCountedUntil: new Date(NOW.getTime() - 5 * 60 * 1000).toISOString(),
+  })
+  const few = await run({ state, tls: tlsLog(30, 3, 1) })
+  assert.deepEqual(signals(few.lines), ['vereino.ops.host.ok'])
+  assert.equal(few.lines[0].tlsLimited, 2, 'the refusal before the last run is not counted again')
+  assert.deepEqual(few.pings, [URL])
+  assert.equal(few.state.tlsCountedUntil, NOW.toISOString())
+
+  const many = await run({
+    state,
+    tls: tlsLog(...Array.from({ length: TLS_LIMITED_ALERT_COUNT }, (_, index) => index)),
+  })
+  assert.deepEqual(signals(many.lines), ['vereino.ops.host.tls.limited'])
+  assert.equal(many.lines[0].level, 'warn')
+  assert.equal(many.lines[0].tlsLimited, TLS_LIMITED_ALERT_COUNT)
+  assert.deepEqual(many.pings, [`${URL}/fail`])
+
+  const first = await run({ tls: tlsLog(60, 1) })
+  assert.equal(first.lines[0].tlsLimited, 2, 'a first run counts the whole file vereino-deploy wrote')
+  assert.equal(first.state.tlsCountedUntil, NOW.toISOString())
+
+  const next = await run({ state: JSON.stringify(many.state), tls: tlsLog(2, 1, 0) })
+  assert.deepEqual(signals(next.lines), ['vereino.ops.host.ok'], 'the next run does not count them twice')
+  assert.equal(next.lines[0].tlsLimited, 0)
+})
+
+test('without a log file nothing is counted and the last counted time is kept', async () => {
+  const until = new Date(NOW.getTime() - 5 * 60 * 1000).toISOString()
+  const kept = await run({ state: JSON.stringify({ version: 1, hours: [], oomKills: 0, tlsCountedUntil: until }) })
+  assert.equal(kept.lines[0].tlsLimited, undefined)
+  assert.equal(kept.state.tlsCountedUntil, until)
+  const fresh = await run()
+  assert.equal('tlsCountedUntil' in fresh.state, false)
+})
+
+test('a log file that says the app logs were unreadable, or cannot be read, fails the check', async () => {
+  for (const tls of [`${TLS_LOG_UNREADABLE}\n`, new Error('EACCES')]) {
+    const result = await run({ tls })
+    assert.equal(result.code, 1)
+    assert.deepEqual(signals(result.lines), ['vereino.ops.host.check.failed'])
+    assert.equal(result.lines[0].reason, 'app-logs-unreadable')
+    assert.deepEqual(result.pings, [`${URL}/fail`])
+  }
 })
 
 // --- main -----------------------------------------------------------------------------------------------------
@@ -359,6 +449,7 @@ test('the settings come from the environment; without a heartbeat URL nothing is
     '/host/proc/meminfo',
     '/host/proc/vmstat',
     '/host/root',
+    '/var/state/tls-limited.log',
     '/var/state/state.json',
     '/var/state/state.json.tmp',
   ])
