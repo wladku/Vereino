@@ -67,8 +67,11 @@ describe('pilotContact', () => {
     const parsed = parsePilotProfile(JSON.stringify(exampleProfile())) as { ok: true; profile: PilotProfile }
     expect(pilotContact('orly', parsed.profile)).toEqual({ email: 'kontakt@orly.example', phone: '600 000 001' })
     const withContact = exampleProfile()
-    ;(withContact.club as Record<string, unknown>).contact = { email: 'biuro@orly.pl', phone: '+48 22 000 00 00' }
+    ;(withContact.club as Record<string, unknown>).contact = {
+      email: 'biuro@orly.example.org',
+      phone: '+48 22 000 00 00',
+    }
     const real = parsePilotProfile(JSON.stringify(withContact)) as { ok: true; profile: PilotProfile }
-    expect(pilotContact('orly', real.profile)).toEqual({ email: 'biuro@orly.pl', phone: '+48 22 000 00 00' })
+    expect(pilotContact('orly', real.profile)).toEqual({ email: 'biuro@orly.example.org', phone: '+48 22 000 00 00' })
   })
 })
