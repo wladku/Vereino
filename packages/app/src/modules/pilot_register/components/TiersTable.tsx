@@ -228,7 +228,7 @@ export function TiersTable() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <Link className="text-muted-foreground text-sm underline-offset-4 hover:underline" href={PILOTS_HREF}>
         {t('pilot_register.backToList')}
       </Link>
