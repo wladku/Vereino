@@ -63,7 +63,11 @@
   `lib/club-tables.ts` + `registerClubDataContributor` in `di.ts` (rows live in the operator tenant, so export and
   deletion touch none); the lesson `new-tenant-table-joins-the-club-tables-list` was repeated, so it is now an
   `AGENTS.md` rule. TEST-M07 (club export/delete/restore) re-run for the affected area.
-- Integration results and `yarn verify`: see the PR body.
+- The screenshots showed the platform's "Access denied" toast for the operator: `useStaffPerson`
+  (`src/components/use-staff-person.ts`) read `GET /api/people/me` (`people.self`) without `OWN_FORBIDDEN_HEADERS`. It now
+  sends the header and treats 403 like 404 (no linked person); TEST-PR04 asserts no unhandled 403 on the operator's pages.
+- Final: `yarn verify` → `all 25 step(s) passed`; `yarn guard` → no blocking findings (warning: `AGENTS.md` changed);
+  TEST-PR01, TEST-PR02, TEST-PR03, TEST-PR04, TEST-PR10 and TEST-M07 passed locally.
 
 ## Open problems / next steps
 

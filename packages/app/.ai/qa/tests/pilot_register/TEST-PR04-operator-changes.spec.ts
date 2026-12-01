@@ -157,6 +157,16 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
     })
     expect(uiStarted.status).toBe(200)
     await signInBrowserContext(page.request, OPERATOR_EMAIL, password)
+    // The operator's account holds only the register's features: no read its pages make may be refused unless the
+    // caller handles the refusal itself (`x-om-forbidden-redirect: 0`); any other 403 raises the platform's "Access
+    // denied" toast (lesson `query-error-with-403-status-raises-platform-toast`).
+    const refused: string[] = []
+    page.on('response', (response) => {
+      const handled = response.request().headers()['x-om-forbidden-redirect'] === '0'
+      if (response.status() === 403 && !handled) {
+        refused.push(`${response.request().method()} ${new URL(response.url()).pathname}`)
+      }
+    })
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/backend/operator/pilots')
@@ -185,6 +195,7 @@ test('TEST-PR04 the operator changes a pilot with reasons and sees the history',
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('pilot-dialog-extend')).toBeHidden()
 
+    expect(refused, 'requests refused for the operator').toEqual([])
     const detailUrl = page.url()
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
