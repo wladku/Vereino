@@ -16,7 +16,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-include=\"src/**\" --test-coverage-exclude=\"src/**/__tests__/**\" \"src/**/__tests__/*.test.{ts,mjs}\""
+    "test": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" node --import ../../scripts/test-rss-guard-preload.mjs --test --test-timeout=60000 --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-include=\"src/**\" --test-coverage-exclude=\"src/**/__tests__/**\" \"src/**/__tests__/*.test.{ts,mjs}\""
   },
   "peerDependencies": {
     "@mikro-orm/core": "7.2.5",
