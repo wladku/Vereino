@@ -6,9 +6,10 @@ import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/u
 import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 import type { PilotHistory, PilotDetail } from '../services/register'
 import type { PilotList, PilotView } from '../lib/pilot-view'
+import type { SnapshotView, TierList, TierView } from '../services/snapshots'
 import type { PilotStatus } from '../lib/status'
 
-export type { PilotDetail, PilotHistory, PilotList, PilotView, PilotStatus }
+export type { PilotDetail, PilotHistory, PilotList, PilotView, PilotStatus, SnapshotView, TierList, TierView }
 
 export const PILOTS_HREF = '/backend/operator/pilots'
 const API = '/api/pilot_register/pilots'
@@ -97,5 +98,31 @@ export function formatMonth(value: string | null, locale: string): string {
     timeZone: 'UTC',
     month: 'long',
     year: 'numeric',
+  })
+}
+
+// --- Size tiers (phase 2, REQ-PR07; #994) ---
+
+export const TIERS_HREF = `${PILOTS_HREF}/tiers`
+const TIERS_API = '/api/pilot_register/tiers'
+
+export function readTiers(): Promise<TierList | null> {
+  return nullWhenForbidden(() => readApiResultOrThrow<TierList>(`${TIERS_API}?pageSize=100`, OWN_FORBIDDEN))
+}
+
+export type TierWrite =
+  | { kind: 'create'; label: string; minActivePlayers: number }
+  | { kind: 'update'; id: string; updatedAt: string; label: string; minActivePlayers: number }
+  | { kind: 'delete'; id: string; updatedAt: string }
+
+const TIER_METHODS = { create: 'POST', update: 'PUT', delete: 'DELETE' } as const
+
+/** Sends one tier write; a change or deletion carries the tier's `updatedAt`. */
+export async function sendTier(write: TierWrite): Promise<void> {
+  const { kind, ...body } = write
+  await apiCallOrThrow(TIERS_API, {
+    method: TIER_METHODS[kind],
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
   })
 }

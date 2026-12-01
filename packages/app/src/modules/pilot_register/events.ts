@@ -9,6 +9,13 @@ const events = [
   { id: 'pilot_register.pilot.started', label: 'Pilot started', entity: 'pilot', category: 'custom' },
   { id: 'pilot_register.pilot.updated', label: 'Pilot updated', entity: 'pilot', category: 'custom' },
   { id: 'pilot_register.pilot.status_changed', label: 'Pilot status changed', entity: 'pilot', category: 'custom' },
+  // Phase 2 (#994): the monthly count of a club was stored; payload ids, the month, the count and the tier label.
+  {
+    id: 'pilot_register.pilot.snapshot_recorded',
+    label: 'Monthly count recorded',
+    entity: 'pilot',
+    category: 'custom',
+  },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'pilot_register', events })

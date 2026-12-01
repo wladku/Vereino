@@ -1,5 +1,8 @@
-// `pilot_register:daily` (pilot register spec DD-PR05, REQ-PR08, REQ-PR11; #995): the status move and the due reminder
-// of one club. The club job sweep hands the handler a trusted scope only.
+// `pilot_register:daily` (pilot register spec *Proposed Solution* 5, DD-PR05, J-PR03, REQ-PR08, REQ-PR11; #994, #995):
+// for one club, the monthly snapshot, the status move and the due reminder (`services/daily.ts`). The club job sweep
+// hands the handler a trusted club scope only; the register row is read in the operator scope and narrowed to that
+// club. Without the operator scope it logs `configuration_missing` and does nothing; a failure of `groups` throws, so
+// the engine records the job's problem and retries.
 import type { WorkerMeta } from '@open-mercato/queue'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { clubJobWorker, type TrustedScope } from '@/modules/foundation'

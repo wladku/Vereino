@@ -11,6 +11,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { imageGrantNotCounting } from '../../lib/image-consent'
 import { ClubFrame } from './ClubFrame'
 import {
   CLUB_PROFILE_HREF,
@@ -27,9 +28,13 @@ const ROW_LINK_CLASS =
   'hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col gap-1 rounded-md px-2 py-3 outline-none'
 const ROW_CLASS = 'border-b last:border-b-0'
 
-function WardRow({ ward, locale }: { ward: MemberWard; locale: string }) {
+function WardRow({ ward, guardianPersonId, locale }: { ward: MemberWard; guardianPersonId: string; locale: string }) {
   const t = useT()
-  const granted = WARD_CONSENT_KINDS.filter((kind) => ward.guardianship.consents[kind].granted).length
+  // A grant of `image` recorded by the club does not count (BR-I04, #1005).
+  const granted = WARD_CONSENT_KINDS.filter((kind) => {
+    const consent = ward.guardianship.consents[kind]
+    return consent.granted && !(kind === 'image' && imageGrantNotCounting(consent, guardianPersonId))
+  }).length
   const birthDate = formatCalendarDate(ward.birthDate, locale)
   return (
     <li className={ROW_CLASS}>
@@ -121,7 +126,7 @@ function Today({ profile }: { profile: MemberProfile }) {
           </h2>
           <ul className="flex flex-col">
             {profile.wards.map((ward) => (
-              <WardRow key={ward.personId} ward={ward} locale={locale} />
+              <WardRow key={ward.personId} ward={ward} guardianPersonId={profile.person.id} locale={locale} />
             ))}
           </ul>
         </section>

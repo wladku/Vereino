@@ -1,8 +1,8 @@
 // `pilot_register:club-created` (pilot register spec *Events* → `club_core.club.created`, REQ-PR01; #993): the new
-// club's register row, `awaiting_activation`, counted only on production. Persistent and repeat-safe (one row per club).
+// club's register row, `awaiting_activation`, counted only on production, and its daily job (#994). Persistent and repeat-safe (one row per club).
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { runForClub } from '../services/club-events'
+import { addClub } from '../services/club-events'
 
 export const metadata = {
   event: 'club_core.club.created',
@@ -21,5 +21,5 @@ export default async function handle(payload: unknown, ctx: SubscriberContext): 
     tenantId: ctx.tenantId ?? parsed.data.tenantId,
     organizationId: ctx.organizationId ?? parsed.data.organizationId,
   }
-  await runForClub(await createRequestContainer(), club, 'pilot_register.pilots.create_for_club')
+  await addClub(await createRequestContainer(), club)
 }

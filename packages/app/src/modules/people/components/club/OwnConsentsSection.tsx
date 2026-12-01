@@ -108,6 +108,7 @@ export function OwnConsentsSection({ profile }: { profile: MemberProfile }) {
                   target={{ kind: 'own', lockToken: profile.person.updatedAt }}
                   timeZone={profile.club.timezone}
                   texts={profile.consentTexts}
+                  notCounting={consent.granted && profile.ownImagePublishable === false}
                 />
               </li>
             )

@@ -121,6 +121,8 @@ export type MemberProfile = {
   isParticipant?: boolean
   /** An adult's own consents (people life-cycle spec REQ-L10, #309); null for a minor. */
   ownConsents?: WardConsents | null
+  /** The adult's own image grant counts for publishing (BR-I03, BR-I04; #871); null for a minor, absent in older answers. */
+  ownImagePublishable?: boolean | null
   /** The club's own consent texts by key with the instant of their last change (DD-L11). */
   consentTexts?: ConsentTexts
   /** The member's own life-cycle card (#310); null or absent when there is none. */

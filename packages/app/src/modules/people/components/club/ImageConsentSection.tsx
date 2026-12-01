@@ -97,6 +97,7 @@ export function ImageConsentSection({
   target,
   timeZone,
   texts,
+  notCounting = false,
 }: {
   personId: string
   /** The first name the effect line and the switch's accessible name use. */
@@ -105,6 +106,11 @@ export function ImageConsentSection({
   target: ImageConsentTarget
   timeZone: string
   texts?: ConsentTexts
+  /**
+   * The grant on record does not count for publishing (BR-I04: recorded by the club, not by the guardian or the person;
+   * #1005): the switch shows off, the state line says so and switching it on gives the consent as the member's own.
+   */
+  notCounting?: boolean
 }) {
   const t = useT()
   const locale = useLocale()
@@ -162,6 +168,14 @@ export function ImageConsentSection({
   const wording = texts?.image?.text ?? t('people.consents.image.wording', { name })
   const items = history.data?.items ?? []
   const earlier = history.data?.earlier ?? []
+  const clubGrant = notCounting && consent.granted
+  const stateLine = clubGrant
+    ? t('people.consents.image.clubGrant.status', {
+        date: formatInstant(consent.at, locale, timeZone) ?? consent.at ?? '',
+      })
+    : consent.at
+      ? status(consent)
+      : t('people.club.ward.consents.notGiven')
   return (
     <section
       aria-labelledby={`club-image-consent-${personId}`}
@@ -175,14 +189,19 @@ export function ImageConsentSection({
         id={`club-image-consent-${personId}-switch`}
         testId={target.kind === 'own' ? 'club-own-consent-image' : 'club-ward-consent-image'}
         label={label('image', 'people.guardianships.consents.image')}
-        status={consent.at ? status(consent) : t('people.club.ward.consents.notGiven')}
+        status={stateLine}
         badge={<EarlierWording consent={consent} textKey="image" texts={texts} />}
-        checked={consent.granted}
+        checked={consent.granted && !clubGrant}
         saving={saving}
         savingLabel={t('people.consents.image.saving')}
         error={error}
         onChange={(next) => void onChange(next)}
       >
+        {clubGrant ? (
+          <p className="max-w-prose text-xs font-medium" data-testid="club-image-consent-club-grant">
+            {t('people.consents.image.clubGrant.hint', { name })}
+          </p>
+        ) : null}
         <p className="text-muted-foreground max-w-prose text-xs" data-testid="club-consent-effect-image">
           {t('people.consents.image.effect', { name })}{' '}
           <span data-testid="club-image-public-photos">

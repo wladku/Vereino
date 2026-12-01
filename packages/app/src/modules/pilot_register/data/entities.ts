@@ -100,3 +100,65 @@ export class PilotRecord extends ScopedEntityBase {
   @Property({ name: 'note', type: 'text', nullable: true })
   note?: string | null
 }
+
+/**
+ * One club's count of active players for one calendar month (pilot register spec *Data Models* →
+ * `pilot_register_snapshots`, REQ-PR06; #994). Operator scope; the pilot row is named by its id (same module, no
+ * relation needed). Immutable and append-only: one per pilot and month (a second insert is a no-op); the tier label is
+ * the one the thresholds gave when it was taken, so a later change of thresholds rewrites nothing.
+ */
+@Entity({ tableName: 'pilot_register_snapshots' })
+@Check({ name: 'pilot_register_snapshots_players_check', expression: 'active_players >= 0' })
+@Index({ name: 'pilot_register_snapshots_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'pilot_register_snapshots_pilot_month_unique',
+  expression:
+    'create unique index "pilot_register_snapshots_pilot_month_unique" on "pilot_register_snapshots" ("pilot_id", "month")',
+})
+export class PilotSnapshotRecord extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'tierLabel'
+
+  @Property({ name: 'pilot_id', type: 'uuid' })
+  pilotId!: string
+
+  /** The first day of the counted month (`YYYY-MM-DD`). */
+  @Property({ name: 'month', type: 'date' })
+  month!: string
+
+  @Property({ name: 'active_players', type: 'integer' })
+  activePlayers!: number
+
+  @Property({ name: 'tier_label', type: 'text', nullable: true })
+  tierLabel?: string | null
+
+  @Property({ name: 'taken_at', type: Date })
+  takenAt!: Date
+}
+
+/**
+ * A size tier (pilot register spec *Data Models* → `pilot_register_tiers`, REQ-PR07; #994): a label and the smallest
+ * count of active players it starts at; operator scope. No price. Label and threshold are each unique among the live
+ * tiers of the scope; a deleted tier is soft-deleted (`deleted_at`).
+ */
+@Entity({ tableName: 'pilot_register_tiers' })
+@Check({ name: 'pilot_register_tiers_min_check', expression: 'min_active_players >= 0' })
+@Index({ name: 'pilot_register_tiers_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'pilot_register_tiers_label_unique',
+  expression:
+    'create unique index "pilot_register_tiers_label_unique" on "pilot_register_tiers" ("tenant_id", "organization_id", lower("label")) where deleted_at is null',
+})
+@Index({
+  name: 'pilot_register_tiers_min_unique',
+  expression:
+    'create unique index "pilot_register_tiers_min_unique" on "pilot_register_tiers" ("tenant_id", "organization_id", "min_active_players") where deleted_at is null',
+})
+export class PilotTierRecord extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps
+
+  @Property({ name: 'label', type: 'text' })
+  label!: string
+
+  @Property({ name: 'min_active_players', type: 'integer' })
+  minActivePlayers!: number
+}

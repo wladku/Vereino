@@ -27,6 +27,7 @@ import {
   type PilotRowData,
   type PilotView,
 } from '../lib/pilot-view'
+import { latestSnapshots, pilotSnapshots, type SnapshotView } from './snapshots'
 
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const ACTION_LOG_SERVICE = 'actionLogService'
@@ -38,7 +39,7 @@ export type ClubScope = { tenantId: string; organizationId: string }
 
 export type ClubIdentity = { name: string; slug: string | null; timeZone: string; locale: string }
 
-export type PilotDetail = PilotView & { note: string | null }
+export type PilotDetail = PilotView & { note: string | null; snapshots: SnapshotView[] }
 
 export type PilotHistoryEntry = {
   id: string
@@ -184,13 +185,14 @@ export async function listPilots(
   now: Date = new Date(),
 ): Promise<PilotList> {
   const rows = await findWithDecryption(emOf(container), PilotRecord, { ...scope, deletedAt: null }, {}, scope)
+  const latest = await latestSnapshots(container, scope)
   return filterPilots(
-    rows.map((row) => pilotView(rowData(row), now)),
+    rows.map((row) => pilotView(rowData(row), now, latest.get(row.id) ?? null)),
     filter,
   )
 }
 
-/** `GET /api/pilot_register/pilots/{id}`: one row with its note, or null. */
+/** `GET /api/pilot_register/pilots/{id}`: one row with its note and its monthly snapshots (newest first), or null. */
 export async function readPilot(
   container: AwilixContainer,
   scope: OperatorScope,
@@ -198,7 +200,10 @@ export async function readPilot(
   now: Date = new Date(),
 ): Promise<PilotDetail | null> {
   const row = await findPilot(emOf(container), scope, id)
-  return row ? { ...pilotView(rowData(row), now), note: row.note ?? null } : null
+  if (!row) return null
+  const snapshots = await pilotSnapshots(container, scope, row.id)
+  const latest = snapshots[0] ? { count: snapshots[0].activePlayers, tier: snapshots[0].tierLabel } : null
+  return { ...pilotView(rowData(row), now, latest), note: row.note ?? null, snapshots }
 }
 
 type LogEntry = {

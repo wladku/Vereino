@@ -39,7 +39,7 @@ const CLUB_JOBS = [
 /**
  * Declared job types (the 17 above, `people:life-cycle`, `people:retention-sweep` and `people:medical-reminders` of
  * #682, `enrolment:expire-unconfirmed` and `enrolment:daily` of #799, `lifts:daily` of #922, `pilot_register:daily` of
- * #995) plus the dispatch sweep: one sweep schedule each.
+ * #994) plus the dispatch sweep: one sweep schedule each.
  */
 const SWEEP_SCHEDULES = 25
 

@@ -1,12 +1,14 @@
 'use client'
 // `/backend/operator/pilots` (pilot register spec *UI* → Pilots, REQ-PR04; #993): every club of the register with its
-// status, start, end, days left and latest count, nearest end first; filters status, "Ending in 30 days" and "Show not
+// status, start, end, days left and latest count and tier (#994), nearest end first, with a link to the size tiers; filters status, "Ending in 30 days" and "Show not
 // counted"; search by club name or slug; a row opens the club's detail. States: loading, empty (how rows appear),
 // load error with retry, no access (a session outside the operator tenant) and configuration missing (503).
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
+import { Button } from '@open-mercato/ui/primitives/button'
 import type { FilterDef, FilterValues } from '@open-mercato/ui/backend/FilterOverlay'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
@@ -14,6 +16,7 @@ import { PILOT_STATUSES } from '../lib/status'
 import {
   PILOTS_HREF,
   STATUS_TONES,
+  TIERS_HREF,
   errorStatus,
   formatDay,
   readPilots,
@@ -168,6 +171,13 @@ export function PilotsTable() {
     <DataTable<PilotView>
       title={t('pilot_register.page.title')}
       titleHeadingLevel={1}
+      actions={
+        <Button asChild variant="outline">
+          <Link href={TIERS_HREF} data-testid="pilots-tiers-link">
+            {t('pilot_register.tiers.title')}
+          </Link>
+        </Button>
+      }
       columns={columns}
       data={data?.items ?? []}
       isLoading={isLoading}

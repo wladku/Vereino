@@ -1,5 +1,5 @@
 // Error codes owned by `pilot_register` (engineering standards S6.7; pilot register spec *API, Command, and Error
-// Contracts*; #993). Thrown through `api/errors.ts`.
+// Contracts*; #993, #994). Thrown through `api/errors.ts`.
 import type { ErrorCodeTable } from '@vereino/core'
 
 export const errorCodes = [
@@ -14,6 +14,9 @@ export const errorCodes = [
   { code: 'length_too_long', status: 400, messageKey: 'pilot_register.errors.length_too_long' },
   // A status correction to `pilot` or `deciding` of a row without a start date.
   { code: 'start_date_required', status: 400, messageKey: 'pilot_register.errors.start_date_required' },
+  // Another live tier already has this label or this threshold (phase 2, #994).
+  { code: 'tier_duplicate', status: 409, messageKey: 'pilot_register.errors.tier_duplicate' },
+  { code: 'tier_not_found', status: 404, messageKey: 'pilot_register.errors.tier_not_found' },
 ] as const satisfies ErrorCodeTable
 
 export type PilotRegisterErrorCode = (typeof errorCodes)[number]['code']
