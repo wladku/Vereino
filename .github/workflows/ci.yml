@@ -109,6 +109,11 @@ jobs:
   # train merges one PR per CI run, so the shard time bounds how many PRs reach main per hour.
   # Eight shards since Open Mercato 0.10.1 (#498, PR #887): every browser test ran about 40 % slower, the six shards
   # took 35-45 min and shard 4 hit the 45 min timeout in a merge-train batch (run 46124853275).
+  # Nine duration-balanced shards since #1009: Playwright's `--shard` cut the sorted files by test count, so the slow
+  # `foundation` sweeps shared one shard (35 min of tests in shard 4, 16 in shard 7; it hit the timeout three times on
+  # 2026-12-01). `--shard i/n` now runs shard i of a plan balanced on the per-file CI times in
+  # `packages/app/.ai/qa/shard-durations.json` (about 23 min of tests per shard); refresh that file when shards drift
+  # apart (`node packages/app/scripts/vereino-shard-plan.mjs update <every shard's results.json>`).
   integration-shard:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
@@ -118,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: corepack enable
