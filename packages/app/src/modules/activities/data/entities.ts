@@ -13,6 +13,7 @@ import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventFileKind } from '../lib/club-event-files'
 import type { ClubEventStatus } from '../lib/club-events'
 import type { SubstitutionKind } from '../lib/substitutions'
+import type { SzspAttendanceStatus } from '../lib/szsp-attendance'
 import type {
   ActualAttendance,
   Declared,
@@ -487,6 +488,10 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspPlannedAt'
     | 'szspPlannedByPersonId'
     | 'szspPlannedFingerprint'
+    | 'szspCopiedAt'
+    | 'szspCopiedByPersonId'
+    | 'szspCopiedFingerprint'
+    | 'szspLockRemindedAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -573,6 +578,27 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'szsp_planned_fingerprint', type: 'text', nullable: true })
   szspPlannedFingerprint?: string | null
+
+  /**
+   * The "copied to SZSP" mark of the session's attendance (SZSP copy view spec REQ-SZ08, DD-SZ06…DD-SZ08; #1022): when
+   * and by whom the attendance was ticked as copied into SZSP, with the fingerprint of the statuses the view showed
+   * (`v1:` + SHA-256 of the sorted `personId:status` pairs). Written like the planned mark, without `updated_at`.
+   */
+  @Property({ name: 'szsp_copied_at', type: Date, nullable: true })
+  szspCopiedAt?: Date | null
+
+  @Property({ name: 'szsp_copied_by_person_id', type: 'uuid', nullable: true })
+  szspCopiedByPersonId?: string | null
+
+  @Property({ name: 'szsp_copied_fingerprint', type: 'text', nullable: true })
+  szspCopiedFingerprint?: string | null
+
+  /**
+   * When the hourly `activities:szsp-deadline-reminders` job reminded about SZSP's attendance lock of this session
+   * (REQ-SZ09, DD-SZ10; #1022): set once, in the transaction that queues the digest; never touches `updated_at`.
+   */
+  @Property({ name: 'szsp_lock_reminded_at', type: Date, nullable: true })
+  szspLockRemindedAt?: Date | null
 }
 
 /**
@@ -610,6 +636,7 @@ export class Attendance extends ScopedEntityBase {
     | 'markedByPersonId'
     | 'markedAsRole'
     | 'source'
+    | 'szspStatusOverride'
 
   @Property({ name: 'occurrence_id', type: 'uuid' })
   occurrenceId!: string
@@ -655,6 +682,15 @@ export class Attendance extends ScopedEntityBase {
   /** `app` (a member), `link` (REQ-017), `staff`. */
   @Property({ name: 'source', type: 'text', default: 'app' })
   source: DeclarationSource = 'app'
+
+  /**
+   * The coordinator's SZSP status of this player at this session (SZSP copy view spec REQ-SZ07, DD-SZ12; #1022):
+   * `present` / `excused` / `absent`, shown in the "Do SZSP" view instead of the status mapped from `actual` and the
+   * declaration. A copy aid only: it never changes `actual` or `declared`. Who and when are in the action log of
+   * `activities.szsp.attendance_override`.
+   */
+  @Property({ name: 'szsp_status_override', type: 'text', nullable: true })
+  szspStatusOverride?: SzspAttendanceStatus | null
 }
 
 /**
