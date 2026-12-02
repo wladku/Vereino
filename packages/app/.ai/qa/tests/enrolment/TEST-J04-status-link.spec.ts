@@ -164,7 +164,19 @@ test('TEST-J04 status link, new link and withdrawal', async ({ page, request }, 
       backofficeViolations,
       await scanInColorSchemes(page, testInfo, 'B-J1 list', listShown, { platformBaseline: true }),
     )
-    await page.getByTestId('enrolment-row').filter({ hasText: 'Ewaen Nowak' }).click()
+    // On a tablet the table is wider than its scroll wrapper: the participant link keeps that region reachable by
+    // keyboard (axe `scrollable-region-focusable`; CI fonts made it overflow at 1280 px too, #1034).
+    await page.setViewportSize({ width: 768, height: 1024 })
+    Object.assign(
+      backofficeViolations,
+      await scanInColorSchemes(page, testInfo, 'B-J1 list 768', listShown, { platformBaseline: true }),
+    )
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // The row opens by keyboard: its participant name is a link.
+    const rowLink = page.getByRole('link', { name: 'Ewaen Nowak' })
+    await expect(rowLink).toHaveAttribute('data-testid', 'enrolment-row')
+    await rowLink.focus()
+    await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/backend/enrolment/applications/${String(closed?.id)}$`))
     const detailShown = async (): Promise<void> => {
       await expect(page.getByTestId('enrolment-application')).toBeVisible()

@@ -3,8 +3,12 @@
 // the caller decides in a `DataTable` — the M-J2 columns (participant, age on the reference date, group or "Choose for
 // us", confirmed date, flags) plus the section and, on the waiting list, the number — with the tabs (`?tab=`), the
 // name search (not on Closed), the section filter and "Only overdue" (`?overdue=1`, the dashboard widget's link). A row
-// opens the application. An empty list is a sentence, not an empty table (lesson `empty-datatable-axe-at-375`).
+// opens the application; the participant's name is also a link to it, because the platform row click is not reachable
+// by keyboard (WCAG 2.1.1) and a table wider than its wrapper with nothing focusable inside fails axe
+// `scrollable-region-focusable` (#1034). An empty list is a sentence, not an empty table (lesson
+// `empty-datatable-axe-at-375`).
 import * as React from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DataTable, type DataTableProps } from '@open-mercato/ui/backend/DataTable'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -64,14 +68,15 @@ function buildColumns(
       enableSorting: false,
       meta: { priority: 1 },
       cell: ({ row }) => (
-        <span
-          className="font-medium"
+        <Link
+          className="font-medium underline-offset-4 hover:underline"
+          href={backendApplicationHref(row.original.id)}
           data-testid="enrolment-row"
           data-id={row.original.id}
           data-state={row.original.state}
         >
           {row.original.participantName || t('enrolment.club.anonymised')}
-        </span>
+        </Link>
       ),
     },
     {
