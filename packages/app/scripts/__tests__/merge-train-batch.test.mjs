@@ -5,12 +5,15 @@ import {
   BATCH_MAX_AGE_MINUTES,
   BATCH_SKIP_REASONS,
   DEFAULT_BATCH_SIZE,
+  MAX_BATCH_MAX_AGE_MINUTES,
   MAX_BATCH_SIZE,
+  MIN_BATCH_MAX_AGE_MINUTES,
   QA_HOLD_REASON,
   QA_INSTRUCTION_MISSING,
   VERDICT_STATUS,
   batchesAlone,
   judgeBatch,
+  parseBatchMaxAge,
   parseBatchSize,
   planBatch,
   planMergeTrain,
@@ -47,6 +50,24 @@ describe('BT-TEST-01: parseBatchSize', () => {
       assert.equal(parseBatchSize(value), 1, `value ${value}`)
     }
     assert.ok(DEFAULT_BATCH_SIZE <= MAX_BATCH_SIZE)
+  })
+})
+
+describe('BT-TEST-01: parseBatchMaxAge', () => {
+  it('reads MIN to MAX minutes and keeps the default otherwise', () => {
+    assert.equal(parseBatchMaxAge('240'), 240)
+    assert.equal(parseBatchMaxAge(' 30 '), MIN_BATCH_MAX_AGE_MINUTES)
+    assert.equal(parseBatchMaxAge(String(MAX_BATCH_MAX_AGE_MINUTES)), MAX_BATCH_MAX_AGE_MINUTES)
+    for (const value of [undefined, null, '', '  ', '0', '29', '90.5', 'four hours', String(MAX_BATCH_MAX_AGE_MINUTES + 1)]) {
+      assert.equal(parseBatchMaxAge(value), BATCH_MAX_AGE_MINUTES, `value ${value}`)
+    }
+  })
+
+  it('a pending batch waits until the configured age, then is rebuilt', () => {
+    const batch = { head: sha(9), prs: [] }
+    const args = { headSha: sha(9), runs: [], required: REQUIRED }
+    assert.equal(judgeBatch(batch, { ...args, ageMinutes: 120, maxAgeMinutes: parseBatchMaxAge('240') }).type, 'wait')
+    assert.equal(judgeBatch(batch, { ...args, ageMinutes: 240, maxAgeMinutes: parseBatchMaxAge('240') }).type, 'rebuild')
   })
 })
 
