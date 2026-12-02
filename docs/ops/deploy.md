@@ -519,77 +519,70 @@ sweep [--job <key>]` runs one sweep now. One club's job still runs by hand witho
 
 ## Lock down production
 
-The Railway settings that keep the production environment closed (E25-S01, #735; epic #734). Railway encrypts data at
-rest and in transit, but on Pro every member of the workspace reaches every project and environment in it, project and
-workspace tokens bypass two-factor sign-in, and the workspace audit log is kept 30 days (D-039). This list closes what
-the application cannot.
+The settings that keep the production host closed (E25-S01, #735; VPS spec phase 6, #1038). Production runs on its
+own cyber_Folks VPS (D-047, [`vps.md`](vps.md)), never on Railway: the first pass of this list
+(`.ai/runs/2026-11-25-issue-735-production-lock-down.md`) checked the Railway project, which now holds staging only
+until phase 5 (#1037) deletes it. On the VPS the host itself is ours to close: the network, the secrets files, the
+accounts that reach it and the GitHub environment that deploys to it. This list closes what the application cannot.
 
-**When.** The owner runs the whole list once on the production environment **before the first real club data**, and
-again after every change of the Railway plan, of the workspace members or roles, or of the services of the project
-(a service added, removed or renamed, a database template replaced). Each pass is recorded in a run log
-(`.ai/runs/YYYY-MM-DD-production-lock-down.md`), item by item, **without values**: names of variables, services and
-tokens only, never a secret, a URL with a password or a token. The first pass is recorded in
-`.ai/runs/2026-11-25-issue-735-production-lock-down.md`.
+**When.** The owner and a maintainer run the whole list once on the production host **after its first deploy and
+before the first real club data** (VPS spec phase 6), and again after every change of the VPS plan or of the host
+(a rebuild, [`vps.md`](vps.md) → *Rebuild*), of the maintainers or the tailnet's members, of the Compose services
+(a service added, removed or renamed, a port published) and of the `production` GitHub environment. Each pass is
+recorded in a run log (`.ai/runs/YYYY-MM-DD-production-lock-down.md`), item by item, **without values**: names of
+files, variables, services, keys and tokens only, never a secret, a URL with a password or a token.
 
-Out of scope here (settled elsewhere): signing Railway's DPA, volume backups and PITR, and two-factor enforcement for
-the workspace (D-039, `docs/compliance/processors.md` P-1).
+Out of scope here (settled elsewhere): cyber_Folks' processing agreement, the data centre and the certifications
+(`docs/compliance/processors.md` P-1, owner action O-9), the backups ([`backups.md`](backups.md)) and the hardening
+`host-setup.sh` applies on every run ([`vps.md`](vps.md) → *Host setup*, *Checks*).
 
 ### Lock-down checklist
 
-| # | Item | How to check and fix | Source (read 2026-11-25) |
+| # | Item | How to check and fix | Source |
 |---|---|---|---|
-| L-1 | **No public TCP proxy** on PostgreSQL or Redis in `production` | Each database service → *Settings* → *Networking*: no *Public Access* / *TCP Proxy* entry; delete one if present. Railway databases are private unless public access is added, which creates the proxy and its `DATABASE_PUBLIC_URL` | [PostgreSQL](https://docs.railway.com/guides/postgresql), [TCP proxy](https://docs.railway.com/networking/tcp-proxy) |
-| L-2 | The app, the worker and the backup job reach the databases **only over `*.railway.internal`** | Their `DATABASE_URL` and `REDIS_URL` are references to the database service's private variables (`${{Postgres.DATABASE_URL}}`, `${{Redis.REDIS_URL}}`), never `DATABASE_PUBLIC_URL` or a proxy host; the resolved host ends in `.railway.internal` (check the service's *Variables* tab, never copy the value out). Each environment has its own isolated private network over WireGuard | [Private networking](https://docs.railway.com/reference/private-networking) |
-| L-3 | Every production **secret is a sealed variable** | `JWT_SECRET`, `AUTH_SECRET`, `TENANT_DATA_ENCRYPTION_FALLBACK_KEY`, `LOOKUP_HASH_PEPPER`, `VAULT_TOKEN` and the Vault service's `VAULT_UNSEAL_KEY_1` / `VAULT_UNSEAL_KEY_2` ([`key-store.md`](key-store.md)), `RESEND_API_KEY`, `VEREINO_LICENCE_KEYS`, the `BACKUP_S3_*` keys, the backup job's `BACKUP_VAULT_TOKEN` ([`backups.md`](backups.md#key-store-snapshot); `BACKUP_VAULT_ADDR` is a plain variable) and any provider key added later: *Seal* in the variable's menu. A sealed value is given to builds and deployments but never shown in the UI or returned by the API or `railway variables` / `railway run`, and it cannot be unsealed. Keep a copy of `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (it must never change) and of the licence keys in the team password manager before sealing | [Sealed variables](https://docs.railway.com/guides/variables) |
-| L-4 | **No secret shared with staging** | Every production secret has its own value, generated for production (`openssl rand -hex 32` for the signing secrets); no project-level shared variable (`${{shared.…}}`) holds a secret; staging never references a production service | [Variables](https://docs.railway.com/guides/variables) |
-| L-5 | **PR environments are off** for the project that holds production | *Project Settings* → *Environments*: PR environments disabled. A PR environment would deploy unreviewed code into the project that holds club data | [Environments](https://docs.railway.com/guides/environments) |
-| L-6 | **Token inventory**: production holds only the tokens the maintainers need | Project tokens (*Project Settings* → *Tokens*; one environment each) and workspace tokens (account settings → *Tokens*; the whole workspace) keep working without two-factor sign-in. List every token that can reach production in the [token inventory](#token-inventory) with its owner and purpose; revoke every token that is not on it | [Public API](https://docs.railway.com/reference/public-api), [Two-factor enforcement](https://docs.railway.com/access/two-factor-enforcement) |
-| L-7 | **CI and the build agents hold no Railway token for production** | No Railway token in the GitHub repository's or organisation's Actions secrets, in a GitHub environment, or on the machines of the build agents (Cezar runs, sandboxes). Staging deploys from GitHub through Railway's own integration, not through a token; the backup job runs inside Railway ([`backups.md`](backups.md)) | — (repository rule) |
-| L-8 | **Workspace members** | The workspace's member list and roles match the people the owner decided may reach production (D-039: every role reaches every project of the workspace). When a member leaves, revoke the tokens they own the same day (L-6) | [Workspaces and roles](https://docs.railway.com/projects/workspaces) |
-| L-9 | **Audit log export** is in place | The [monthly export](#audit-log-export) ran within the last 30 days | [Audit logs](https://docs.railway.com/enterprise/audit-logs) |
+| L-1 | **Only Caddy listens on the internet**; PostgreSQL, Redis and Vault publish no port | `sudo docker ps --format '{{.Names}} {{.Ports}}'` shows published ports (`0.0.0.0:…->`) on `vereino-caddy-1` only, 80 and 443; `sudo ss -tlnp` shows nothing else listening on a public address except `sshd`, whose port 22 the firewall drops except on `tailscale0`. From a machine **outside the tailnet**: `nmap -Pn -p- <public IPv4>` and the IPv6 address show only `80/tcp` and `443/tcp`. Docker's published ports bypass the firewall, so a port published by mistake is open to the world: remove it from `deploy/vps/compose.yml` in a pull request (`scripts/vps-compose-check.mjs` in `yarn verify` refuses it, BR-H4) | VPS spec REQ-H08, BR-H4; [`vps.md`](vps.md) → *Checks* |
+| L-2 | The app, the worker and the backup reach the databases **only over the Compose `internal` network** | `DATABASE_URL` and `REDIS_URL` in `/etc/vereino/app.env` name the service hosts `postgres` and `redis` (check with `sudo grep -oE '@[a-z0-9.-]+:' /etc/vereino/app.env`, which prints hosts only); `BACKUP_VAULT_ADDR` is `http://vault:8200`. No `docker network connect` of a database service to `egress` | DD-H14; [`backups.md`](backups.md) |
+| L-3 | Every production **secret is in its root-only file** and nowhere else on the host | `sudo sh host-setup.sh --check` passes; `sudo ls -l /etc/vereino` shows `root root` and mode `-rw-------` on every `*.env`, `ghcr.token` and `tailscale.authkey` (the auth key is deleted once the host joined). The secrets of [`vps.md`](vps.md) → *Secrets* — `JWT_SECRET`, `AUTH_SECRET`, `TENANT_DATA_ENCRYPTION_FALLBACK_KEY`, `LOOKUP_HASH_PEPPER`, `VAULT_TOKEN`, `VEREINO_TLS_ASK_SECRET`, `RESEND_API_KEY`, `VEREINO_LICENCE_KEYS`, the database and Redis passwords, Vault's `VAULT_UNSEAL_KEY_1` / `VAULT_UNSEAL_KEY_2` ([`key-store.md`](key-store.md)), the `BACKUP_S3_*` keys and `BACKUP_VAULT_TOKEN` ([`backups.md`](backups.md#key-store-snapshot)) — have a copy in both password managers and appear in no shell history (`sudo grep -l` for a few characters of each in `/root/.bash_history` and the maintainers' histories finds nothing), no `/root/om-init.env` or `/root/restore` left behind. `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` must never change | DD-H14, REQ-H07 |
+| L-4 | **No secret shared with staging** | Every production secret has its own value, generated for production (`openssl rand -hex 32` for the signing secrets): compare the fingerprints, never the values (`sudo sh -c '. /etc/vereino/app.env; printf %s "$JWT_SECRET" \| sha256sum'` on both hosts differ; the same for every secret of L-3). The production host also has its own CI deploy key, Tailscale node, GHCR token and backup bucket key | DD-H14 |
+| L-5 | **Only approved release tags reach production** | *Settings → Environments → `production`* ([`github-settings.md`](github-settings.md) section 10): *Required reviewers* = the owner; *Deployment branches and tags* = tag `v*` and branch `main` (rollback) only; no other workflow names `environment: production`. `/etc/vereino/deploy.conf` on the host says `environment=production`, so `vereino-deploy` verifies every attestation and refuses `--allow-older` from CI | DD-H10, DD-H11; [`vps.md`](vps.md) → *How a release reaches a host* |
+| L-6 | **Credential inventory**: production is reachable only with the credentials the maintainers need | List every credential that reaches the production host or its deploy in the [credential inventory](#credential-inventory) with its owner and purpose, and revoke every one that is not on it: the CI deploy key (`/etc/vereino/ssh/deploy.pub`, secret `VPS_SSH_KEY` of `production`), the tailnet's auth keys (Tailscale admin console → *Settings → Keys*), the host's GHCR token (`/etc/vereino/ghcr.token`), the backup bucket key, the cyber_Folks customer panel accounts (they reach the VPS console and its reinstall) | [`vps.md`](vps.md) → *Access* |
+| L-7 | **CI runners and the build agents hold no production credential** | No production SSH key, Tailscale auth key or GHCR token in the repository's or organisation's Actions secrets outside the `production` environment, nor on the machines of the build agents (Cezar runs, sandboxes, self-hosted runners). The tailnet's access rules let `tag:vereino-production` be reached only by the maintainers' own devices and the CI tag of the production deploy; a build-agent machine on the tailnet carries neither | DD-H11, Q-H02 (a) — repository rule |
+| L-8 | **People who reach production** | `/etc/vereino/ssh/maintainers/` holds exactly the keys of the maintainers the owner decided may reach production (each is root through `sudo` and Docker); the tailnet's members and admins and the cyber_Folks panel users match the same list; two-factor sign-in is on for the tailnet's identity provider, the cyber_Folks panel and GitHub. When a maintainer leaves: [`vps.md`](vps.md) → *Access* → *Remove a maintainer* the same day, including the rotation of every secret of L-3 | [`vps.md`](vps.md) → *Access* |
+| L-9 | **Access records are kept** | The [monthly export](#access-record-export) ran within the last 30 days | — |
 
-Database access for a maintainer (a restore, a one-off query) goes through a shell inside the environment (`railway
-ssh` on the app service), not through a proxy. If a restore really needs a public proxy, add it, use it and delete it
-in the same session, and write both times in the incident note.
+Database access for a maintainer (a restore, a one-off query) goes through a shell on the host over the tailnet
+(`sudo docker exec -it vereino-postgres-1 psql …`), never through a published port. If a task really needs a tunnel,
+use `ssh -L` from a maintainer's device over the tailnet for that session only, and write its start and end in the
+incident note.
 
-### Token inventory
+### Credential inventory
 
-Kept in the team password manager next to the tokens themselves, never in this repository. One row per token that can
-reach production:
+Kept in the team password manager next to the credentials themselves, never in this repository. One row per
+credential that can reach the production host, its deploy or its backups:
 
-| Token name (as shown in Railway) | Type (project / workspace / account) | Reaches | Owner | Purpose | Created | Next review |
+| Credential (name as shown where it lives) | Kind (SSH key / tailnet auth key / GHCR token / bucket key / panel account) | Reaches | Owner | Purpose | Created | Next review |
 |---|---|---|---|---|---|---|
 
-Rules: a project token is preferred over a workspace token because it reaches one environment only; a token has one
-owner and one purpose; a token whose owner leaves, or whose purpose is gone, is revoked the same day; the inventory is
-reviewed at every lock-down pass. An account token reaches every workspace of the account and is never created for
-production work.
+Rules: a credential has one owner and one purpose; the CI deploy key reaches only the forced command (DD-H11); the
+GHCR token has only `read:packages`; a tailnet auth key for CI is ephemeral and tagged and is renewed every 90 days;
+a credential whose owner leaves, or whose purpose is gone, is revoked the same day; the inventory is reviewed at every
+lock-down pass.
 
-### Audit log export
+### Access record export
 
-Railway keeps the workspace audit log 30 days on Pro (48 hours on Hobby, 18 months on Enterprise), so an
-investigation that reaches further back needs an exported copy. An Admin of the workspace exports it **once a month,
-within 30 days of the previous export**, and at once when an incident starts ([`incident.md`](incident.md)).
-
-Export through Railway's GraphQL API (`https://backboard.railway.com/graphql/v2`, query `auditLogs`), with a token
-held only for the export (listed in the [token inventory](#token-inventory)) given through an environment variable,
-never on the command line or in a file in the repository:
+The host keeps journald 30 days (DD-H18), so an investigation that reaches further back needs an exported copy. A
+maintainer exports the access records **once a month, within 30 days of the previous export**, and at once when an
+incident starts ([`incident.md`](incident.md)):
 
 ```bash
-curl -s https://backboard.railway.com/graphql/v2 \
-  -H "Authorization: Bearer $RAILWAY_AUDIT_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"query":"query($w:String!,$after:String){auditLogs(workspaceId:$w,after:$after){edges{node{id eventType createdAt projectId environmentId payload context}}pageInfo{endCursor hasNextPage}}}","variables":{"w":"<workspace id>","after":null}}' \
-  > audit-YYYY-MM.page-1.json
+sudo journalctl --since "-31 days" -o short-iso _COMM=sshd _COMM=sudo > access-YYYY-MM.log
 ```
 
-Repeat with `"after"` set to the previous page's `pageInfo.endCursor` while `hasNextPage` is true. Railway's page
-documents the query and its fields but not its pagination arguments: on the first export confirm the argument names
-against the API schema and correct this command here if they differ.
-
-The events identify the workspace members who acted (the `payload` and `context` fields), so the pages are personal data
-of the maintainers: they go to the maintainers' storage (the team password manager or the private incident folder), are kept
-12 months, and never enter this repository, an issue, a log or a transcript. The run log of the export records the
-month, the number of events and where the file was stored, nothing else.
+and, from the Tailscale admin console, the configuration audit log of the same month (*Logs → Configuration*), and the
+`production` environment's deployment history (*Actions → Deployments*). The records name the maintainers and their
+addresses, so they are personal data of the maintainers: they go to the maintainers' storage (the team password manager
+or the private incident folder), are kept 12 months, and never enter this repository, an issue, a log or a transcript.
+The run log of the export records the month, the number of lines and where the files were stored, nothing else.
 
 ## Enterprise licence keys
 
