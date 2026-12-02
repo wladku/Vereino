@@ -21,6 +21,8 @@ export const PILOT_SEED_STEPS = [
   'activities.sessions',
   'training.outlines',
   'training.outline_copies',
+  'payments.fees',
+  'communication.messages',
 ] as const
 export type PilotSeedStepName = (typeof PILOT_SEED_STEPS)[number]
 
@@ -179,6 +181,68 @@ export type PilotPlanCalendar = {
   sessionOutline: PilotPlanOutline | null
 }
 
+/** A group's monthly fee (`fee:<group>`), valid from the first day of the month before the anchor's. */
+export type PilotPlanFee = {
+  key: string
+  groupKey: string
+  name: string
+  /** Grosz. */
+  amount: number
+  /** The payment day of each month (1–28). */
+  dueDay: number
+  validFrom: string
+}
+
+/** A seeded payment of a charge (`payment:<group>:<n>:<YYYY-MM>`): the whole amount due, by transfer or in cash. */
+export type PilotPlanPayment = {
+  key: string
+  method: 'transfer' | 'cash'
+  /** `YYYY-MM-DD`, in the first ten days of the charge's month. */
+  paidOn: string
+  /** The transfer title; null for cash (a cash payment carries its receipt number instead). */
+  reference: string | null
+}
+
+/** A child's charge of a fee in one month (`charge:<group>:<n>:<YYYY-MM>`), made by that month's generation. */
+export type PilotPlanCharge = {
+  key: string
+  feeKey: string
+  childKey: string
+  period: string
+  /** Null for an open charge: every charge of the current month and the three unpaid of the previous one. */
+  payment: PilotPlanPayment | null
+}
+
+/** The fees and charges of a pilot club (phase 3): the previous month paid except three, the current month open. */
+export type PilotPlanMoney = {
+  /** `YYYY-MM` of the month before the anchor's. */
+  previousPeriod: string
+  /** `YYYY-MM` of the anchor's month. */
+  currentPeriod: string
+  fees: PilotPlanFee[]
+  /** One charge generation per month (`generation:<YYYY-MM>`), previous month first; none without a fee. */
+  generations: { key: string; period: string }[]
+  charges: PilotPlanCharge[]
+  /** The children whose previous month's charge stays unpaid; never a child of the test parent. */
+  unpaidChildKeys: string[]
+}
+
+/** A message of a thread, by the test coach, at a club-zone date and wall time. */
+export type PilotPlanMessage = { body: string; date: string; time: string }
+
+/** A thread written by the test coach: a group thread (`thread:<group>:<n>`) or the club announcement. */
+export type PilotPlanThread = {
+  key: string
+  /** The group a group thread addresses; null for the club-wide announcement. */
+  groupKey: string | null
+  subject: string
+  /** The opening message first, then the follow-ups, oldest first. */
+  messages: PilotPlanMessage[]
+}
+
+/** The threads of a pilot club (phase 3): two per group with follow-ups and one club-wide announcement. */
+export type PilotPlanMessages = { threads: PilotPlanThread[]; announcement: PilotPlanThread }
+
 /** The whole fictional club, built from the slug, the profile and the anchor date; it carries no ids. */
 export type PilotPlan = {
   slug: string
@@ -210,6 +274,8 @@ export type PilotPlan = {
   memberships: PilotPlanMembership[]
   accounts: PilotPlanAccount[]
   calendar: PilotPlanCalendar
+  money: PilotPlanMoney
+  messages: PilotPlanMessages
 }
 
 /** DI token of a module's pilot seed contributor, e.g. `club_core.pilotSeed.people`. */

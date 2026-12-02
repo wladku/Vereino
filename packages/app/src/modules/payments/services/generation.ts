@@ -3,12 +3,20 @@
 // group roster, on the reference day), the sessions of per-session fees, the persons' birth dates, the primary payers
 // and the live charges that already exist. Read in the generation's transaction; the plan itself is pure
 // (`lib/charge-plan.ts`).
+import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { addCalendarDays, zonedInstant, type CalendarDate } from '@vereino/core'
 import { Charge, ChargeGeneration, DiscountRule, Fee } from '../data/entities'
-import type { PlanInput, PlanRule } from '../lib/charge-plan'
-import { ONE_OFF_PERIOD_LABEL, activeInPeriod, countSessions, periodWindow, referenceDate } from '../lib/payments-rules'
+import { planCharges, type PlanInput, type PlanRule } from '../lib/charge-plan'
+import {
+  ONE_OFF_PERIOD_LABEL,
+  activeInPeriod,
+  automaticGenerationRecorded,
+  countSessions,
+  periodWindow,
+  referenceDate,
+} from '../lib/payments-rules'
 import { findActivities, findPersons, listOccurrences, primaryPayers, rosterOn, type PaymentsScope } from './directory'
 
 export async function loadGenerationInputs(
@@ -112,6 +120,62 @@ export async function loadGenerationInputs(
       payerPersonId: charge.payerPersonId ?? null,
     })),
   }
+}
+
+/**
+ * Plans and writes one generation of `period` — the run row and its charges — with the caller's transactional `em`,
+ * under the club's advisory lock the caller already holds. A plan with a fee over the per-session limit writes nothing
+ * and returns those fees. Shared by the manual `payments.charges.generate`, the daily `payments.charges.generate_due`
+ * and the pilot club seed (#968); the daily one passes `automatic`, and its plan with nothing to create or skip writes
+ * nothing either (#666).
+ */
+export async function writeGeneration(
+  container: AwilixContainer,
+  em: EntityManager,
+  input: {
+    id: string
+    scope: PaymentsScope
+    period: string
+    clock: { today: CalendarDate; timeZone: string }
+    automatic?: boolean
+  },
+): Promise<{ generation: ChargeGeneration | null; charges: Charge[]; overLimitFees: string[] }> {
+  const { id, scope, period, clock } = input
+  const plan = planCharges(await loadGenerationInputs(container, em, scope, period, clock))
+  if (plan.overLimitFees.length > 0) return { generation: null, charges: [], overLimitFees: plan.overLimitFees }
+  if (input.automatic && !automaticGenerationRecorded({ created: plan.charges.length, skipped: plan.skipped })) {
+    return { generation: null, charges: [], overLimitFees: [] }
+  }
+  const generation = em.create(ChargeGeneration, {
+    id,
+    ...scope,
+    period,
+    createdCount: plan.charges.length,
+    skippedCount: plan.skipped,
+    payerMissingCount: plan.payerMissing,
+  })
+  em.persist(generation)
+  const charges = plan.charges.map((planned) =>
+    em.create(Charge, {
+      id: randomUUID(),
+      ...scope,
+      sourceType: 'fee',
+      sourceId: planned.feeId,
+      personId: planned.personId,
+      payerPersonId: planned.payerPersonId,
+      payerMissing: planned.payerMissing,
+      periodLabel: planned.periodLabel,
+      description: planned.description,
+      amount: planned.amount,
+      discountAmount: planned.discountAmount,
+      discountRuleId: planned.discountRuleId,
+      dueDate: planned.dueDate,
+      generationId: id,
+    }),
+  )
+  em.persist(charges)
+  await em.flush()
+  return { generation, charges, overLimitFees: [] }
 }
 
 // --- The generation list (#403) ---

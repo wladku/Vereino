@@ -1,7 +1,8 @@
 // The JSON summary of `club_core seed-pilot` (pilot club seed spec PL-REQ-12; #968): ids from the ledger, names from
 // the plan, for the maintainers' pilot guide. Phase 1 carries the club, its section and groups, the test accounts and
 // the test children; phase 2 the calendar (past match, unsettled session, upcoming matches, cancelled session, next
-// sessions, one-off, outline topics); the fees and messages fields follow with phase 3. Pure.
+// sessions, one-off, outline topics); phase 3 the fees (the two months, the three unpaid children) and the threads.
+// Pure.
 import type {
   PilotPlan,
   PilotPlanAccount,
@@ -9,6 +10,7 @@ import type {
   PilotPlanMatch,
   PilotPlanPerson,
   PilotPlanSlot,
+  PilotPlanThread,
   PilotSeedScope,
 } from '@/modules/foundation'
 
@@ -42,6 +44,20 @@ export type PilotSummary = {
   /** The one-off training tomorrow, when no group trains on the anchor day or the day after. */
   oneOffSession: PilotSummarySession | null
   outlineTopics: { series: string; session: string | null }
+  /** The fees of each group and the charges of the two seeded months. */
+  fees: {
+    previousPeriod: string
+    currentPeriod: string
+    groups: { group: string; monthlyFee: number; feeId: string | null }[]
+    previousPaid: number
+    previousUnpaid: number
+    currentOpen: number
+  }
+  /** The children whose previous month's charge is unpaid. */
+  unpaidChildren: { name: string; group: string; chargeId: string | null }[]
+  /** The group threads of the test coach, with how many follow-ups each has. */
+  threads: { group: string; subject: string; followUps: number; threadId: string | null }[]
+  announcement: { subject: string; threadId: string | null }
 }
 
 /** Builds the summary from the plan and the ledger's ids (`idOf` answers null for a key that was not seeded). */
@@ -66,7 +82,9 @@ export function pilotSummary(
     occurrenceId: idOf(idKey),
   })
   const match = (entry: PilotPlanMatch) => ({ ...session(entry, entry.sessionKey), name: entry.name })
-  const { calendar } = plan
+  const { calendar, money } = plan
+  const previous = money.charges.filter((charge) => charge.period === money.previousPeriod)
+  const thread = (entry: PilotPlanThread) => ({ subject: entry.subject, threadId: idOf(entry.key) })
   const unsettled = calendar.pastSessions.find((entry) => entry.key === calendar.unsettledKey) as PilotPlanSlot
   const pastScore = calendar.pastMatch.score as { home: number; away: number }
   return {
@@ -103,5 +121,30 @@ export function pilotSummary(
     })),
     oneOffSession: calendar.oneOff ? session(calendar.oneOff, calendar.oneOff.sessionKey) : null,
     outlineTopics: { series: calendar.seriesOutline.topic, session: calendar.sessionOutline?.topic ?? null },
+    fees: {
+      previousPeriod: money.previousPeriod,
+      currentPeriod: money.currentPeriod,
+      groups: money.fees.map((fee) => ({
+        group: groupName(fee.groupKey),
+        monthlyFee: fee.amount / 100,
+        feeId: idOf(fee.key),
+      })),
+      previousPaid: previous.filter((charge) => charge.payment).length,
+      previousUnpaid: previous.filter((charge) => !charge.payment).length,
+      currentOpen: money.charges.length - previous.length,
+    },
+    unpaidChildren: previous
+      .filter((charge) => !charge.payment)
+      .map((charge) => ({
+        name: fullName(charge.childKey),
+        group: groupName(person(charge.childKey).groupKey),
+        chargeId: idOf(charge.key),
+      })),
+    threads: plan.messages.threads.map((entry) => ({
+      group: groupName(entry.groupKey),
+      ...thread(entry),
+      followUps: entry.messages.length - 1,
+    })),
+    announcement: thread(plan.messages.announcement),
   }
 }

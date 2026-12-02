@@ -6,6 +6,8 @@
 import { addDays, type CalendarDate } from '@vereino/core'
 import type { PilotPlan, PilotPlanGuardianship, PilotPlanMembership, PilotPlanPerson } from '@/modules/foundation'
 import { buildPilotCalendar, pilotCalendarCounts, pilotCalendarKeys } from './calendar'
+import { buildPilotMessages, pilotMessagesCounts, pilotMessagesKeys } from './messages'
+import { buildPilotMoney, pilotMoneyCounts, pilotMoneyKeys } from './money'
 import { childNames, guardianName, pick, pickIndex, seededRng, ADULT_MALE_NAMES, SURNAMES, type Rng } from './names'
 import { pilotContact, type PilotProfile } from './profile'
 
@@ -199,6 +201,13 @@ export function buildPilotPlan(slug: string, profile: PilotProfile, anchorDate: 
       opponentName: profile.opponentName,
       testParentKey: testParent.key,
     }),
+    money: buildPilotMoney({ slug, anchorDate, groups, persons, guardianships, testParentKey: testParent.key }),
+    messages: buildPilotMessages({
+      anchorDate,
+      clubName: profile.club.shortName,
+      groups,
+      opponentName: profile.opponentName,
+    }),
   }
   return plan
 }
@@ -218,6 +227,8 @@ export function pilotPlanKeys(plan: PilotPlan): string[] {
     ...plan.memberships.map((membership) => membership.key),
     ...plan.accounts.map((account) => account.key),
     ...pilotCalendarKeys(plan.calendar),
+    ...pilotMoneyKeys(plan.money),
+    ...pilotMessagesKeys(plan.messages),
   ]
 }
 
@@ -238,5 +249,7 @@ export function pilotPlanCounts(plan: PilotPlan): Record<string, number> {
     memberships: plan.memberships.length,
     accounts: plan.accounts.length,
     ...pilotCalendarCounts(plan.calendar),
+    ...pilotMoneyCounts(plan.money),
+    ...pilotMessagesCounts(plan.messages),
   }
 }

@@ -7,6 +7,7 @@ import {
   declareClubJobs,
   registerEmailTemplate,
   registerClubDataContributor,
+  registerPilotSeedContributor,
 } from '@/modules/foundation'
 import { OrderLink } from './data/entities'
 import {
@@ -33,6 +34,7 @@ import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } f
 import { INVARIANTS_JOB_KEY, PAYMENTS_CLUB_JOBS } from './lib/club-jobs'
 import { reportInvariantsSweep } from './services/invariants'
 import { PAYMENTS_CLUB_TABLES } from './lib/club-tables'
+import { paymentsPilotSeedContributor } from './services/pilot-seed-contributor'
 
 /**
  * The online checkout's gateway provider (DD-42): the club's Stripe account, or — only in the ephemeral integration
@@ -86,6 +88,8 @@ export function register(container: AppContainer) {
     ),
   )
   registerClubDataContributor(container, 'payments', PAYMENTS_CLUB_TABLES)
+  // `club_core.pilotSeed.payments` (pilot club seed spec PL-D04, #968): fees, the two months of charges, payments.
+  registerPilotSeedContributor(container, paymentsPilotSeedContributor)
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, cashReceivedTemplate)
   registerEmailTemplate(container, orderReminderTemplate)

@@ -3,7 +3,7 @@
 - **Date:** 2026-12-01
 - **Agent / tool:** Claude Code (Opus 5.5), `om-auto-fix-issue` → `om-auto-implement-spec`, cezar task `c9c9e312-f2b6-494a-8a5d-7fc8721cb9f0`
 - **Trigger:** cezar queue (`cezar` label on #968), after phase 1 (PR #991) merged
-- **Spec / issue / branch:** `.ai/specs/2026-11-30-vereino-pilot-club-seed.md`, #968, `feat/issue-968-pilot-seed-calendar`
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md`, #968, `feat/issue-968-pilot-seed-calendar`
 - **Status:** completed (phase 2; PR opened)
 
 ## Goal
