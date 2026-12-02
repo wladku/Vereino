@@ -64,7 +64,10 @@ async function lapseNoticeKeys(pilotId: string): Promise<string[]> {
   ].sort()
 }
 
-async function offboardingOf(request: APIRequestContext, token: string) {
+async function offboardingOf(
+  request: APIRequestContext,
+  token: string,
+): Promise<{ deleteAfter: string | null; exportAvailable: boolean }> {
   const answer = await call<{ deleteAfter: string | null; exportAvailable: boolean }>(
     request,
     'GET',
@@ -72,6 +75,7 @@ async function offboardingOf(request: APIRequestContext, token: string) {
     token,
   )
   expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+  if (!answer.body) throw new Error('[internal] GET /api/club_core/offboarding answered no body')
   return answer.body
 }
 
