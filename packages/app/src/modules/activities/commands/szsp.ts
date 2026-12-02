@@ -16,7 +16,8 @@ import { foundationErrors, scopeContract, trustedScopeOf } from '@/modules/found
 import { activitiesErrors } from '../api/errors'
 import { Occurrence } from '../data/entities'
 import { szspMarkSchema } from '../data/validators'
-import { clubPzpnSchool, findGroups, type ActivitiesScope } from '../services/directory'
+import { clubPzpnSchool, findGroups, type ActivitiesScope, type ClubPzpnSchool } from '../services/directory'
+import type { SzspLevel } from '../lib/szsp'
 import { isSchoolTeam, szspSessionItems } from '../services/szsp-view'
 import { OCCURRENCE_RESOURCE_KIND } from './occurrences'
 import { COACH_KINDS, activitiesLog, inWriteTransaction, scheduleTarget, selfPersonId } from './shared'
@@ -73,7 +74,7 @@ async function authorizedSessions(
   scope: ActivitiesScope,
   grants: Scope,
   ids: readonly string[],
-): Promise<{ sessions: Occurrence[]; actingRole: ActingRole }> {
+): Promise<{ sessions: Occurrence[]; actingRole: ActingRole; school: ClubPzpnSchool }> {
   const unique = [...new Set(ids)]
   const sessions = await em.find(
     Occurrence,
@@ -94,7 +95,7 @@ async function authorizedSessions(
     if (!group || !isSchoolTeam(school, group)) return activitiesErrors.throw('szsp_session_not_found')
   }
   const actingRole = COACH_KINDS.filter((kind) => kinds.has(kind)).at(-1) as ActingRole
-  return { sessions, actingRole }
+  return { sessions, actingRole, school }
 }
 
 async function callerGrants(ctx: CommandRuntimeContext): Promise<{ scope: ActivitiesScope; grants: Scope }> {
@@ -113,24 +114,27 @@ const szspMarkCommand: CommandHandler<Record<string, unknown>, SzspMarkResult> =
     const { scope, grants } = await callerGrants(ctx)
     const byPersonId = selfPersonId(grants)
     const now = new Date()
+    const requested = input.sessions.map((entry) => entry.occurrenceId)
+    // The values the view shows are read before the write transaction: they need the names and topics of other
+    // modules' services, which read on their own connections (#728); the write then only updates the mark columns.
+    const readEm = ctx.container.resolve<EntityManager>('em').fork()
+    const checked = await authorizedSessions(ctx, readEm, scope, grants, requested)
+    const level = checked.school.level as SzspLevel
+    const current = input.value
+      ? new Map(
+          (
+            await szspSessionItems(
+              ctx.container,
+              scope,
+              checked.sessions,
+              { level, timeZone: checked.school.timeZone },
+              readEm,
+            )
+          ).map((item) => [item.occurrenceId, item.plannedFingerprint]),
+        )
+      : new Map<string, string>()
     return inWriteTransaction(ctx, 'activities.szsp.mark', async (em) => {
-      const { sessions, actingRole } = await authorizedSessions(
-        ctx,
-        em,
-        scope,
-        grants,
-        input.sessions.map((entry) => entry.occurrenceId),
-      )
-      const school = await clubPzpnSchool(ctx.container, scope, em)
-      const level = school.level
-      if (level === null) return activitiesErrors.throw('szsp_session_not_found')
-      const current = input.value
-        ? new Map(
-            (await szspSessionItems(ctx.container, scope, sessions, { level, timeZone: school.timeZone }, em)).map(
-              (item) => [item.occurrenceId, item.plannedFingerprint],
-            ),
-          )
-        : new Map<string, string>()
+      const { sessions, actingRole } = await authorizedSessions(ctx, em, scope, grants, requested)
       const sent = new Map(input.sessions.map((entry) => [entry.occurrenceId, entry.fingerprint]))
       const byId = new Map(sessions.map((row) => [row.id, row]))
       const results: SzspMarkOutcome[] = []

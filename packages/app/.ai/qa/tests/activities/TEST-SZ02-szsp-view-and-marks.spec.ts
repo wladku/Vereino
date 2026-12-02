@@ -166,9 +166,10 @@ test('TEST-SZ02 Do SZSP list: SZSP field order, planned marks with author, stale
     await expect(lateCard.getByTestId('club-szsp-late')).toBeVisible()
     // Re-tick the changed session from its card.
     const firstTick = firstCard.getByTestId('club-szsp-planned')
-    await firstTick.uncheck()
+    // The tick is controlled: it changes once the server answered, so click and wait.
+    await firstTick.click()
     await expect(firstTick).not.toBeChecked()
-    await firstTick.check()
+    await firstTick.click()
     await expect(firstTick).toBeChecked()
     await expect(firstCard.getByTestId('club-szsp-changed')).toHaveCount(0)
     // "Mark all shown" ticks the rest.

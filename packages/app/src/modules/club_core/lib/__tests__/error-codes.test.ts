@@ -31,6 +31,8 @@ describe('club_core error codes', () => {
       { code: 'bank_account_invalid', status: 422, messageKey: 'club_core.errors.bank_account_invalid' },
       { code: 'accent_color_invalid', status: 422, messageKey: 'club_core.errors.accent_color_invalid' },
       { code: 'consent_text_too_long', status: 422, messageKey: 'club_core.errors.consent_text_too_long' },
+      { code: 'pzpn_level_invalid', status: 400, messageKey: 'club_core.errors.pzpn_level_invalid' },
+      { code: 'section_not_found', status: 404, messageKey: 'club_core.errors.section_not_found' },
       { code: 'section_has_active_groups', status: 409, messageKey: 'club_core.errors.section_has_active_groups' },
       { code: 'section_name_length', status: 422, messageKey: 'club_core.errors.section_name_length' },
       { code: 'section_name_taken', status: 409, messageKey: 'club_core.errors.section_name_taken' },
