@@ -195,6 +195,7 @@
   "communication.message.system": "The session was cancelled.",
   "communication.message.cancelledBy": "Cancelled by {name} ({role}): {reason}",
   "communication.message.systemReason": "Reason: {reason}",
+  "communication.message.systemReschedule": "The session schedule changed.",
   "communication.nav.group": "Communication",
   "communication.notifications.announcement.body": "Open the messages to read it.",
   "communication.notifications.announcement.title": "New message from the club",

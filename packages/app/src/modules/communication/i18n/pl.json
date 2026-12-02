@@ -195,6 +195,7 @@
   "communication.message.system": "Termin został odwołany.",
   "communication.message.cancelledBy": "Odwołany przez: {name} ({role}): {reason}",
   "communication.message.systemReason": "Powód: {reason}",
+  "communication.message.systemReschedule": "Zmiana terminu.",
   "communication.nav.group": "Komunikacja",
   "communication.notifications.announcement.body": "Otwórz wiadomości, aby ją przeczytać.",
   "communication.notifications.announcement.title": "Nowa wiadomość z klubu",
