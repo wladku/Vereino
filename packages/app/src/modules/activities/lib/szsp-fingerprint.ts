@@ -59,18 +59,21 @@ export function szspPlannedChanged(stored: string, fields: SzspPlannedFields): b
 /** One player's SZSP status as the view shows it; null while the player is not marked. */
 export type SzspCopiedEntry = { personId: string; status: string | null }
 
+/** The version of the "copied" fingerprint; independent of the planned one, which phase 2 moved to `v2`. */
+export const SZSP_COPIED_FINGERPRINT_VERSION = 'v1'
+
 /**
  * The "copied to SZSP" fingerprint (DD-SZ07; #1022): `v1:` + SHA-256 of the `personId:status` pairs sorted by person,
  * so the order of the list and the names never matter, only who has which status.
  */
 export function szspCopiedFingerprint(entries: readonly SzspCopiedEntry[]): string {
   const pairs = entries.map((entry) => `${entry.personId}:${entry.status ?? ''}`).sort()
-  return `${SZSP_FINGERPRINT_VERSION}:${sha256(pairs.join('\u001f'))}`
+  return `${SZSP_COPIED_FINGERPRINT_VERSION}:${sha256(pairs.join('\u001f'))}`
 }
 
 /** Whether the attendance changed since it was ticked as copied; an unknown version counts as changed. */
 export function szspCopiedChanged(stored: string, entries: readonly SzspCopiedEntry[]): boolean {
-  if (!stored.startsWith(`${SZSP_FINGERPRINT_VERSION}:`)) return true
+  if (!stored.startsWith(`${SZSP_COPIED_FINGERPRINT_VERSION}:`)) return true
   return stored !== szspCopiedFingerprint(entries)
 }
 
