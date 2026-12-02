@@ -45,6 +45,8 @@ export function createSlugCache<T>(options: SlugCacheOptions): SlugCache<T> {
       return value
     },
     size: () => entries.size,
-    clear: () => entries.clear(),
+    clear: () => {
+      entries.clear()
+    },
   }
 }
