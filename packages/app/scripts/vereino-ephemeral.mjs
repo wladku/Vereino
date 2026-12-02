@@ -6,8 +6,9 @@
 // Usage: node scripts/vereino-ephemeral.mjs test [--filter <text>] [--shard <i>/<n>] [--no-build] [--port <n>]
 //        node scripts/vereino-ephemeral.mjs start [--no-build] [--port <n>]   (runs until Ctrl+C)
 // Without --port, `test` takes a free port from 5001–5999 (never Next's reserved 5060/5061), so several worktrees can
-// run their tests at once; `start` stays on 5001. `--shard i/n` passes Playwright's shard option through, so CI can
-// split the suite over several jobs, each with its own database and build.
+// run their tests at once; `start` stays on 5001. `--shard i/n` lets CI split the suite over several jobs, each with
+// its own database and build: it sets VEREINO_SHARD, and the Playwright config runs that shard of a duration-balanced
+// plan (`vereino-shard-plan.mjs`, #1009) instead of Playwright's count-based `--shard`.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
@@ -17,6 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startKeyStore } from './vereino-ephemeral-vault.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
+import { SHARD_ENV } from './vereino-shard-plan.mjs'
 
 export const DEFAULT_POSTGRES_IMAGE = 'pgvector/pgvector:pg17-trixie'
 export const DEFAULT_PORT = 5001
@@ -361,15 +363,8 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     if (runYarnImpl(['playwright', 'install', 'chromium'], { env }) !== 0) {
       throw new Error('[internal] yarn playwright install chromium failed')
     }
-    const args = [
-      'playwright',
-      'test',
-      '--config',
-      PLAYWRIGHT_CONFIG,
-      ...(options.shard ? [`--shard=${options.shard}`] : []),
-      ...(options.filter ? [options.filter] : []),
-    ]
-    return runYarnImpl(args, { env })
+    const args = ['playwright', 'test', '--config', PLAYWRIGHT_CONFIG, ...(options.filter ? [options.filter] : [])]
+    return runYarnImpl(args, { env: options.shard ? { ...env, [SHARD_ENV]: options.shard } : env })
   } finally {
     if (app) stopImpl(app.child)
     if (keyStore) await keyStore.stop()
