@@ -32,7 +32,7 @@ export default async function ClubLapsedPage() {
   const { t } = await resolveTranslations()
   const contact = await clubContact()
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-16">
       <section
         className="border-border bg-card flex flex-col gap-4 rounded-lg border p-5"
         aria-labelledby="pilot-lapsed-title"
