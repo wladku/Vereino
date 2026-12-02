@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): the coverage criterion ticked (PR #883 for #847, ISSUE-847, TEST-N01). Every criterion is ticked; the phase 2 and 3 exit gates (V-O1, V-O2) are owner checks on #671, so Status stays In progress. |
