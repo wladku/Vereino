@@ -58,3 +58,13 @@
 ## Open problems / next steps
 
 - None. The lesson `invited-account-without-email-needs-direct-user-write` now records the CLI-locale rule.
+
+## Re-sync with main (2026-12-02, PR #1013)
+
+- Trigger: the branch conflicted with `main` again after #995 (pilot register reminders) and later merges.
+- Merged `origin/main` (no rebase, no force-push). Conflicts only in `pilot_register/i18n/en.json` and `pl.json`:
+  both sides added keys; kept `pilot_register.dialog.tierRequired` and the `pilot_register.email.*` keys of #995
+  (catalogs stay sorted and valid).
+- `yarn generate`, `yarn typecheck` — ok; `yarn verify` — all 25 steps passed.
+- `yarn test:integration:vereino --filter TEST-PR04` — 2 passed; `--filter TEST-PR02` — 1 passed;
+  `--filter E09-S05` — 1 passed.
