@@ -1,15 +1,17 @@
 # Vereino
 
-**Open-source management for small multi-section sports clubs — football academy first — built on [Open Mercato](https://www.openmercato.com/).**
+**Aplikacja dla klubów sportowych i stowarzyszeń: terminy, obecności, składki i wiadomości klubu w telefonie trenera i rodzica. Strona: [vereino.org](https://vereino.org).**
 
-> Status: **specification / pre-implementation** — see [`.ai/specs/`](.ai/specs/README.md) and the discovery in [`.ai/specs/research/`](.ai/specs/research/README.md).
+**Open-source web app for sports clubs and associations — multi-section clubs, football academy first — built on [Open Mercato](https://www.openmercato.com/).**
+
+> Status: **pilot** — the app runs for pilot clubs in Lesser Poland (December 2026); see [vereino.org](https://vereino.org) for the pilot and pricing. Specifications: [`.ai/specs/`](.ai/specs/README.md), discovery: [`.ai/specs/research/`](.ai/specs/research/README.md).
 > License: [AGPL-3.0-only](LICENSE) (earlier commits MIT — [NOTICE](NOTICE)) · [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md).
 
 ---
 
 ## About
 
-Vereino (from German *Verein* — association, club) is being built for small, typically suburban multi-section clubs: a football academy of up to ~200 players as the main section, alongside other sections on an equal footing (in the pilot: swimming pool, zumba, chess, cheerleading). Today such clubs are run through Messenger groups, Excel and phone calls — often on a facility owned by the municipality.
+Vereino (from German *Verein* — association, club) is built for sports clubs and associations run largely by volunteers, typically suburban multi-section clubs: a football academy of up to ~200 players as the main section, alongside other sections on an equal footing (in the pilot: swimming pool, zumba, chess, cheerleading). Today such clubs are run through Messenger groups, Excel and phone calls — often on a facility owned by the municipality.
 
 **What the first release should do** (the Must requirements REQ-001…REQ-035 of the specification)
 
