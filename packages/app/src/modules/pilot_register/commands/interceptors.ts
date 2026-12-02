@@ -5,7 +5,6 @@
 // of a lapsed pilot (`read_only`, `due_for_deletion`) runs is refused with 403 `club_read_only`, except the register's
 // own commands, the club administrator's export request and the own profile update (`services/lapse.ts`). A command
 // without a user (a club job, the operator's shell) is not refused. With the switch off it reads nothing.
-import type { AwilixContainer } from 'awilix'
 import type { CommandInterceptor } from '@open-mercato/shared/lib/commands/command-interceptor'
 import { readOnlyRefusal } from '../services/lapse'
 
@@ -19,7 +18,7 @@ const lapseReadOnly: CommandInterceptor = {
       commandId: context.commandId,
       input,
       auth: context.auth,
-      container: context.container as AwilixContainer,
+      container: context.container,
     })
     if (!refusal) return { ok: true }
     return { ok: false, status: refusal.status, body: refusal.body, message: String(refusal.body.error) }
