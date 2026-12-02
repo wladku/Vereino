@@ -26,6 +26,13 @@ type SzspItem = {
   end: string
   place: string | null
   kind: string
+  type: string | null
+  typeLabel: string | null
+  subtype: string | null
+  subtypeLabel: string | null
+  typeSource: 'session' | 'series' | 'default' | null
+  billable: boolean | null
+  warnings: string[]
   topic: string
   cancelled: boolean
   lateForPlanning: boolean
@@ -72,7 +79,7 @@ function instantLabel(iso: string, locale: string): string {
   )
 }
 
-/** One value with its copy button (none for a value SZSP must not get from us, such as the phase-1 type). */
+/** One value with its copy button (none for a value SZSP must not get from us, such as a missing type). */
 function CopyRow({
   label,
   value,
@@ -162,16 +169,58 @@ function SessionCard({
             {t('activities.club.szsp.changed')}
           </StatusTag>
         ) : null}
+        {item.billable === false ? (
+          <StatusTag status="neutral" data-testid="club-szsp-not-billable">
+            {t('activities.szsp.notBillable')}
+          </StatusTag>
+        ) : null}
       </div>
+      {item.warnings.length > 0 ? (
+        <ul className="flex flex-col gap-1" data-testid="club-szsp-warnings">
+          {item.warnings.map((warning) => (
+            <li
+              key={warning}
+              className="text-status-warning-text flex items-start gap-1.5 text-sm"
+              data-testid="club-szsp-warning"
+              data-warning={warning}
+            >
+              <span aria-hidden="true">⚠</span>
+              <span>{t(`activities.szsp.warnings.${warning}`)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <dl className="grid gap-x-6 md:grid-cols-2">
-        <CopyRow
-          label={t('activities.club.szsp.fields.type')}
-          value={t(`activities.types.${item.kind}`)}
-          note={t('activities.club.szsp.typeInSzsp')}
-          field="type"
-          onCopy={null}
-          t={t}
-        />
+        {/* Phase 2 (#1021): the effective SZSP type and subtype from the club's dictionary, with copy buttons; a
+            session without any type shows its kind and asks to choose the type in SZSP, without a copy button. */}
+        {item.typeLabel ? (
+          <CopyRow
+            label={t('activities.club.szsp.fields.type')}
+            value={item.typeLabel}
+            note={item.typeSource === 'default' ? t('activities.club.szsp.typeProposed') : undefined}
+            field="type"
+            onCopy={onCopy}
+            t={t}
+          />
+        ) : (
+          <CopyRow
+            label={t('activities.club.szsp.fields.type')}
+            value={t(`activities.types.${item.kind}`)}
+            note={t('activities.club.szsp.typeInSzsp')}
+            field="type"
+            onCopy={null}
+            t={t}
+          />
+        )}
+        {item.typeLabel ? (
+          <CopyRow
+            label={t('activities.club.szsp.fields.subtype')}
+            value={item.subtypeLabel ?? '—'}
+            field="subtype"
+            onCopy={item.subtypeLabel ? onCopy : null}
+            t={t}
+          />
+        ) : null}
         <CopyRow label={t('activities.club.szsp.fields.date')} value={item.date} field="date" onCopy={onCopy} t={t} />
         <CopyRow
           label={t('activities.club.szsp.fields.start')}
@@ -312,10 +361,17 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
   } else {
     const unplanned = data.items.filter((item) => item.planned === null)
     const changed = data.items.filter((item) => item.plannedChanged).length
+    const warned = data.items.filter((item) => item.warnings.length > 0).length
     body = (
       <div className="flex flex-col gap-3">
         <p className="text-sm" data-testid="club-szsp-summary">
           {t('activities.club.szsp.summary', { unplanned: unplanned.length, changed })}
+          {warned > 0 ? (
+            <span data-testid="club-szsp-summary-warnings">
+              {' · '}
+              {t('activities.club.szsp.summaryWarnings', { count: warned })}
+            </span>
+          ) : null}
         </p>
         {unplanned.length > 0 ? (
           <div>

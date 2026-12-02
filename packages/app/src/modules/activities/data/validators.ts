@@ -35,6 +35,7 @@ import {
   TIMEOUT_DEFAULTS,
 } from '../lib/policy'
 import { RESULT_NOTE_MAX, SCORE_MAX } from '../lib/score'
+import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional()
@@ -59,6 +60,18 @@ export const venueSchema = z
     address: z.string().trim().min(VENUE_ADDRESS_MIN).max(VENUE_ADDRESS_MAX),
   })
   .strict()
+
+/**
+ * An SZSP event type or subtype code of the club's dictionary (SZSP copy view spec phase 2, REQ-SZ05; #1021); null
+ * clears it (inherit). The command checks it against the club's dictionary (400 `szsp_type_unknown`).
+ */
+const szspCodeSchema = z.string().trim().regex(SZSP_CODE_PATTERN).nullable().optional()
+
+/** The SZSP pair of a series or a session, set together (DD-SZ05). */
+const szspSelectionShape = {
+  szspEventType: szspCodeSchema,
+  szspEventSubtype: szspCodeSchema,
+}
 
 const listQueryBase = {
   page: z.coerce.number().int().min(1).default(1),
@@ -92,6 +105,7 @@ const activityShape = {
   isActive: z.boolean().optional(),
   /** An away trip (#96). */
   isAway: z.boolean().optional(),
+  ...szspSelectionShape,
 }
 
 export const activityCreateSchema = z.object(activityShape).strict()
@@ -119,6 +133,7 @@ export const activityUpdateSchema = z
     description: optionalText(4000),
     isActive: z.boolean().optional(),
     isAway: z.boolean().optional(),
+    ...szspSelectionShape,
   })
   .strict()
 
@@ -178,6 +193,7 @@ export const occurrenceUpdateSchema = z
      * past); null removes it. Omitted, a moved session keeps its offset.
      */
     confirmBy: instantSchema.nullable().optional(),
+    ...szspSelectionShape,
   })
   .strict()
 
@@ -594,3 +610,40 @@ export const clubEventPicturePeopleSchema = z
   .strict()
 
 export const clubEventPicturesPublishAllSchema = z.object({ clubEventId: z.uuid() }).strict()
+
+const szspLabelSchema = z.string().trim().min(1).max(120)
+const szspTopicSchema = z.string().trim().max(200).nullable().optional()
+
+/**
+ * `POST /api/activities/szsp/event-types` (SZSP copy view spec phase 2; owner decision on #1021): the club
+ * administrator adds a type (`parentCode` null) or a subtype of a type to the club's SZSP dictionary.
+ */
+export const szspEventTypeCreateSchema = z
+  .object({
+    code: z.string().trim().min(1).max(40),
+    label: szspLabelSchema,
+    parentCode: z.string().trim().min(1).max(40).nullable().optional(),
+    billable: z.boolean().optional(),
+    kind: z.enum(SZSP_EVENT_KINDS),
+    topic: szspTopicSchema,
+    position: z.number().int().min(0).max(100_000).optional(),
+  })
+  .strict()
+
+/**
+ * `PUT /api/activities/szsp/event-types/{id}`: edits an entry; the code never changes and an entry is never deleted,
+ * only deactivated (`isActive: false`). `updatedAt` is the version the client read (409 when stale).
+ */
+export const szspEventTypeUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    label: szspLabelSchema.optional(),
+    parentCode: z.string().trim().min(1).max(40).nullable().optional(),
+    billable: z.boolean().optional(),
+    kind: z.enum(SZSP_EVENT_KINDS).optional(),
+    topic: szspTopicSchema,
+    isActive: z.boolean().optional(),
+    position: z.number().int().min(0).max(100_000).optional(),
+    updatedAt: z.string().optional(),
+  })
+  .strict()

@@ -3,11 +3,14 @@ import type { ModuleInjectionTable } from '@open-mercato/shared/modules/widgets/
 /**
  * `activities` injection table (#32): the calendar and attendance tiles of the member "Today" page, mounted on the
  * spot `vereino:club:today:sections` that `people`'s `/club` page renders, so `people` never imports `activities`; and
- * the Sessions menu count on the platform spot `backend:nav:badges` (navigation spec REQ-N03, #260).
+ * the Sessions menu count on the platform spot `backend:nav:badges` (navigation spec REQ-N03, #260); and the club's SZSP
+ * event type dictionary on `club_core:settings:after-form` (SZSP copy view spec phase 2, #1021), so `club_core` never
+ * imports `activities`.
  */
 export const injectionTable: ModuleInjectionTable = {
   'vereino:club:today:sections': [{ widgetId: 'activities.injection.club-today', priority: 100 }],
   'backend:nav:badges': [{ widgetId: 'activities.injection.nav-badge-sessions', priority: 100 }],
+  'club_core:settings:after-form': [{ widgetId: 'activities.injection.szsp-dictionary', priority: 110 }],
 }
 
 export default injectionTable
