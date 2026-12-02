@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): AC-J02, J03, J04, J06, J08, J09, J11, J12 ticked with evidence (PR #830, #891, #905, #890; TEST-J02…J11, ISSUE-628); exit-gate notes for phases 1–4; AC-J05 and the coverage criterion linked to #1034 (browser coverage of P-J3, P-J4, B-J1). |

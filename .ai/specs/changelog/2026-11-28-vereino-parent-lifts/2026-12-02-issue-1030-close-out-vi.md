@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): LF-AC-01…LF-AC-15 and the coverage criterion ticked (PR #926, #930, #943, #975, #981, #986, #988; TEST-LF01…LF16, ISSUE-628); the surface-states criterion linked to #1035 (light/dark scans of M-P4, M-P6, B-P1). |
