@@ -1,0 +1,1 @@
+| 2026-12-02 | Owner decision on #787: the lawyer items (Q-J09) are batched into the owner's single lawyer consultation and no longer hold back building, testing or staging; the production-release gates are unchanged |

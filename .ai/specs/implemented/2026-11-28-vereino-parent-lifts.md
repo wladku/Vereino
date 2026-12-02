@@ -501,6 +501,8 @@ Per `AGENTS.md` → Ask First, none of these was to be built before the owner ap
 
 Each question carries the recommended default. Anything beyond these answers (another table, column, module or dependency) is Ask First again.
 
+The lawyer item (Q-LF04) is batched into the owner's single lawyer consultation together with every other legal question of Vereino ([owner decision on #918, 2026-12-02](https://github.com/wladku/Vereino/issues/918#issuecomment-7339063266)); building, testing and staging use the drafted default texts, and the gate stays as written: lifts are not switched on at a real club before the lawyer's answer.
+
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
 | Q-LF01 | Approve a new module `lifts` (LF-D01) for offers, requests and their statuses? Alternative: tables in `activities`. | Władek Kuć | phases 1, 2 | decided by default 2026-11-28 (`## Default applied` on #919; the owner may override with `## Owner decision` before #920 merges): the new module `lifts` |

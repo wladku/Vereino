@@ -1,0 +1,1 @@
+| 2026-12-02 | Owner decision on #918: the lawyer items (Q-LF04) are batched into the owner's single lawyer consultation and no longer hold back building, testing or staging; the production-release gates are unchanged |

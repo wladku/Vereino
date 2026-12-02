@@ -717,6 +717,8 @@ Each question had a recommended default that the design above already assumes. T
 2026-11-26 ([owner decision on #788](https://github.com/wladku/Vereino/issues/788#issuecomment-7183799608)). The lawyer item (Q-J09) does not block building; it blocks the
 production release of phase 2.
 
+The lawyer item (Q-J09) is batched into the owner's single lawyer consultation together with every other legal question of Vereino ([owner decision on #787, 2026-12-02](https://github.com/wladku/Vereino/issues/787#issuecomment-7339061822)); building, testing and staging use the drafted default texts, and the production-release gate above stays as written.
+
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
 | Q-J01 | Owning module: a new module `enrolment` (recommended, DD-J01) or the applications in `groups`? | Władek Kuć | phase 2 | decided 2026-11-26 — new module `enrolment` |
