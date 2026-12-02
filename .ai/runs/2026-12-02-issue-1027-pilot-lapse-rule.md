@@ -79,3 +79,17 @@
   (`docs/ops/clubs.md`).
 - Sessionless token routes of a read-only club (public sign-up, declaration and order links) are not refused by the
   guards; the owner may want a follow-up if the lawyer requires it.
+
+## Follow-up run: CI shard 6 red on PR #1068 (2026-12-02)
+
+- **Trigger**: cezar `vereino-pr` run for PR #1068 — required check `integration (shard 6/9)` failed; worked on a
+  detached HEAD at `origin/feat/issue-1027-pilot-lapse-rule-switch` (`main` already merged in, nothing to merge).
+- **Failure (verbatim)**: TEST-PR09 and TEST-O14, both at `club_core delete-club --dry-run`:
+  `{"status":"refused","reason":"tables_not_covered","uncovered":["qa_probe_single_links","qa_probe_until_expiry_links"],"missing":[]}`.
+- **Root cause**: the TEST-F07 token-link probe (`_fixtures/token-link-probe/probe.mjs`) creates two `tenant_id`
+  tables and never dropped them. The shard runs in one worker in file order; TEST-PR09 (new in this PR) changed the
+  shard split, so TEST-F07 (#26 in shard 6) now ran before two `delete-club` tests. Not a product bug.
+- **Fix**: the probe drops both tables when its run ends and reports `leftTables`; TEST-F07 asserts it is empty.
+  Lesson `new-tenant-table-joins-the-club-tables-list` extended (test-only tables).
+- **Checks**: `yarn test:integration:vereino --filter TEST-F07` → 1 passed; `--filter TEST-PR09` → 1 passed; `yarn typecheck:qa` → exit 0;
+  `yarn qa-texts:check` → 0 problems; `yarn lessons:check` → valid.

@@ -80,6 +80,9 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
 
     const run = runTokenProbe(scope, steps)
     expect(run.result.failure).toBeNull()
+    // The probe leaves no table behind: a `tenant_id` table outside every club tables list makes a later
+    // `club_core delete-club` in the same database refuse with `tables_not_covered` (#1068).
+    expect(run.result.leftTables).toEqual([])
 
     // Issued: a 64-character raw token, stored only as its HMAC (`hashAuthToken`), in the issuing club.
     for (const index of [issueDeclaration, issueSingle, shortLived]) {
