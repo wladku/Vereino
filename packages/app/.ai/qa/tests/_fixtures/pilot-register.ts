@@ -21,10 +21,16 @@ export type OperatorInit = {
   user: { id: string; created: boolean } | null
 }
 
-/** `pilot_register init-operator-scope` with the operator's e-mail (idempotent). */
-export function initOperator(): OperatorInit {
-  const result = mercato(['pilot_register', 'init-operator-scope', '--email', OPERATOR_EMAIL, '--locale', 'en'])
+/** `pilot_register init-operator-scope` with the operator's e-mail (idempotent); another e-mail and locale on demand. */
+export function initOperator(email: string = OPERATOR_EMAIL, locale: 'en' | 'pl' = 'en'): OperatorInit {
+  const result = mercato(['pilot_register', 'init-operator-scope', '--email', email, '--locale', locale])
   return result as OperatorInit
+}
+
+/** Removes an operator user created by `initOperator` with another e-mail. */
+export async function removeOperatorUser(request: APIRequestContext, userId: string): Promise<void> {
+  const superToken = await getAuthToken(request, 'superadmin')
+  await deleteUserIfExists(request, superToken, userId)
 }
 
 /** Sets a fresh password for `userId` as the platform superadmin (what an invitation link does) and signs in. */

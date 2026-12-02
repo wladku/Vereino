@@ -42,6 +42,7 @@
   "pilot_register.dialog.close": "Close",
   "pilot_register.dialog.reasonRequired": "Give a reason.",
   "pilot_register.dialog.saving": "Saving…",
+  "pilot_register.dialog.tierRequired": "Enter the agreed tier.",
   "pilot_register.email.operatorPilotEnding.action": "Open the pilot register",
   "pilot_register.email.operatorPilotEnding.count": "Latest count: {count} · tier: {tier}",
   "pilot_register.email.operatorPilotEnding.lead": "The pilot of {club} ends on {date} ({days} days left).",

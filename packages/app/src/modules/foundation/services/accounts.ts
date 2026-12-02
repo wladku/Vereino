@@ -22,6 +22,7 @@ import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { accountState, type AccountState } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
@@ -38,8 +39,9 @@ export type CreateAccountInput = {
   name?: string | null
   /**
    * `false`: the user is created in the invited state (no password) and no invitation is sent; the club hands over the
-   * personal invitation link (#888) instead. Only the pilot club seed (`club_core seed-pilot`, Q-PL05; #968) passes it;
-   * no route or command input exposes it. Default `true`.
+   * personal invitation link (#888) instead. Only the pilot club seed (`club_core seed-pilot`, Q-PL05; #968) and the
+   * operator account of `pilot_register init-operator-scope` (which then sends its own invitation in `--locale`, #999)
+   * pass it; no route or command input exposes it. Default `true`.
    */
   sendInviteEmail?: boolean
 }
@@ -320,13 +322,67 @@ export type AccountInvitationResult = {
   warning?: 'invite_email_failed'
 }
 
+export type AccountInvitationVariant = 'club' | 'operator'
+
+type InvitationCopy = {
+  subject: string
+  copy: { preview: string; title: string; body: string; cta: string; hint: string }
+}
+type InvitationParams = { club: string }
+
+/** The invitation of a club's first administrator. */
+function clubInvitationCopy(translate: TranslateWithFallbackFn, params: InvitationParams): InvitationCopy {
+  return {
+    subject: translate('foundation.account.clubInvitation.subject', 'Your invitation to {club}', params),
+    copy: {
+      preview: translate('foundation.account.clubInvitation.preview', 'Set up your account', params),
+      title: translate('foundation.account.clubInvitation.title', 'You are the administrator of {club}', params),
+      body: translate(
+        'foundation.account.clubInvitation.body',
+        'An account was created for you as the administrator of {club}. Click the link below to set your password. This link will expire in 48 hours.',
+        params,
+      ),
+      cta: translate('foundation.account.clubInvitation.cta', 'Set up your password', params),
+      hint: translate(
+        'foundation.account.clubInvitation.hint',
+        'If you did not expect this invitation, you can safely ignore this e-mail.',
+        params,
+      ),
+    },
+  }
+}
+
+/** The invitation of the operator's account of the pilot register (#999): it administers no club. */
+function operatorInvitationCopy(translate: TranslateWithFallbackFn, params: InvitationParams): InvitationCopy {
+  return {
+    subject: translate('foundation.account.operatorInvitation.subject', 'Your Vereino operator account', params),
+    copy: {
+      preview: translate('foundation.account.operatorInvitation.preview', 'Set up your account', params),
+      title: translate('foundation.account.operatorInvitation.title', 'Your operator account is ready', params),
+      body: translate(
+        'foundation.account.operatorInvitation.body',
+        'A Vereino operator account was created for you. Click the link below to set your password. This link will expire in 48 hours.',
+        params,
+      ),
+      cta: translate('foundation.account.operatorInvitation.cta', 'Set up your password', params),
+      hint: translate(
+        'foundation.account.operatorInvitation.hint',
+        'If you did not expect this invitation, you can safely ignore this e-mail.',
+        params,
+      ),
+    },
+  }
+}
+
 /**
  * Invites the first administrator of a club the operator created (many clubs spec J-M01 step 3; #630): the platform's
  * own invitation — a one-time link to set the password, valid 48 hours (`INVITE_TOKEN_TTL_MS`), stored only as its
  * hash, the same row the platform's "Resend invite" writes — sent in the club's name. The link is tied to the user
  * row, not looked up by e-mail, so it reaches this user even when the address has an account in another club; earlier
  * unused links of the user stop working. Rendered in `locale` (the club's language). No password is ever set or shown
- * by the operator. A user outside `scope` answers `scope_denied`.
+ * by the operator. A user outside `scope` answers `scope_denied`. `variant` picks the copy: `club` (default) for a
+ * club's administrator, `operator` for the operator's own account of the pilot register (`pilot_register
+ * init-operator-scope`, #999), which administers no club and whose copy names no club.
  */
 export async function sendAccountInvitation(
   container: AwilixContainer,
@@ -334,6 +390,7 @@ export async function sendAccountInvitation(
   userId: string,
   clubName: string,
   locale: string | null,
+  variant: AccountInvitationVariant = 'club',
 ): Promise<AccountInvitationResult> {
   const em = container.resolve<EntityManager>('em').fork()
   const user = await findOneWithDecryption(
@@ -354,24 +411,9 @@ export async function sendAccountInvitation(
   const inviteUrl = withTenantHintUrl(`${getSecurityEmailBaseUrl()}/reset/${rawToken}`, user.tenantId)
   const params = { club: clubName }
   // The CLI has no request, so the club's language is passed explicitly (P-16).
-  const { subject, copy } = await renderLocalized(locale, (translate) => ({
-    subject: translate('foundation.account.clubInvitation.subject', 'Your invitation to {club}', params),
-    copy: {
-      preview: translate('foundation.account.clubInvitation.preview', 'Set up your account', params),
-      title: translate('foundation.account.clubInvitation.title', 'You are the administrator of {club}', params),
-      body: translate(
-        'foundation.account.clubInvitation.body',
-        'An account was created for you as the administrator of {club}. Click the link below to set your password. This link will expire in 48 hours.',
-        params,
-      ),
-      cta: translate('foundation.account.clubInvitation.cta', 'Set up your password', params),
-      hint: translate(
-        'foundation.account.clubInvitation.hint',
-        'If you did not expect this invitation, you can safely ignore this e-mail.',
-        params,
-      ),
-    },
-  }))
+  const { subject, copy } = await renderLocalized(locale, (translate) =>
+    variant === 'operator' ? operatorInvitationCopy(translate, params) : clubInvitationCopy(translate, params),
+  )
   try {
     await emailSender(container).send({
       to: user.email,

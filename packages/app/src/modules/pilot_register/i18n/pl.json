@@ -42,6 +42,7 @@
   "pilot_register.dialog.close": "Zamknij",
   "pilot_register.dialog.reasonRequired": "Podaj powód.",
   "pilot_register.dialog.saving": "Zapisywanie…",
+  "pilot_register.dialog.tierRequired": "Podaj uzgodniony próg.",
   "pilot_register.email.operatorPilotEnding.action": "Otwórz rejestr pilotaży",
   "pilot_register.email.operatorPilotEnding.count": "Ostatnia liczba: {count} · próg: {tier}",
   "pilot_register.email.operatorPilotEnding.lead": "Pilotaż klubu {club} kończy się {date} (zostało dni: {days}).",

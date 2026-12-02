@@ -32,6 +32,7 @@ export {
   sendAccountInvitation,
   updateAccount,
   type AccountInvitationResult,
+  type AccountInvitationVariant,
   type AccountView,
   type CreateAccountInput,
   type CreateAccountResult,
