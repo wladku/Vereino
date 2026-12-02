@@ -32,6 +32,7 @@ import { assertAccountWithoutPurpose, assertNotLastClubAdmin } from '../services
 import { clubSettings } from '../services/club-clock'
 import {
   clubOfScope,
+  hasStaffRole,
   invitationLinkUrl,
   issueInvitationLink,
   personActive,
@@ -231,8 +232,10 @@ const shareInvitationCommand: CommandHandler<Record<string, unknown>, ShareInvit
       const today = calendarDateInZone(new Date(), (await clubSettings(ctx.container, scope, em)).timezone)
       if (!person || !personActive(person, today)) return peopleErrors.throw('account_not_found')
       const reach = shareReach(await scopeContract.resolve(ctx, { em }))
-      const wards = reach.kind === 'families' ? await wardGroupsOf(ctx.container, em, scope, person.id, today) : []
-      const actingRole = shareActingRole(reach, wards)
+      const families = reach.kind === 'families'
+      const wards = families ? await wardGroupsOf(ctx.container, em, scope, person.id, today) : []
+      const staffRole = families ? await hasStaffRole(em, scope, person.id, today) : false
+      const actingRole = shareActingRole(reach, wards, staffRole)
       if (!actingRole || !person.userId) return peopleErrors.throw('account_not_found')
       const account = await accountView(ctx.container, scope, person.userId, em)
       if (account.state === 'none') return peopleErrors.throw('account_not_found')

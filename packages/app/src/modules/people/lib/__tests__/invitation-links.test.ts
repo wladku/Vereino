@@ -46,11 +46,18 @@ describe('shareReach', () => {
 
 describe('shareActingRole', () => {
   const families = { kind: 'families', groupIds: ['g1'], sectionIds: ['s2'] } as const
-  it('names the administrator for any person, even without wards', () => {
+  it('names the administrator for any person, even without wards or with a staff role', () => {
     expect(shareActingRole({ kind: 'club' }, [])).toBe('club_admin')
+    expect(shareActingRole({ kind: 'club' }, [{ groupId: 'g9', sectionId: 's9' }], true)).toBe('club_admin')
   })
   it('names the coach for a child in a coached group, before the coordinator', () => {
     expect(shareActingRole(families, [{ groupId: 'g1', sectionId: 's2' }])).toBe('coach')
+    expect(
+      shareActingRole(families, [
+        { groupId: 'g1', sectionId: 's1' },
+        { groupId: 'g8', sectionId: 's2' },
+      ]),
+    ).toBe('coach')
   })
   it('names the coordinator for a child in a coordinated section', () => {
     expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's2' }])).toBe('coordinator')
@@ -59,6 +66,18 @@ describe('shareActingRole', () => {
     expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's9' }])).toBeNull()
     expect(shareActingRole(families, [])).toBeNull()
     expect(shareActingRole({ kind: 'none' }, [{ groupId: 'g1', sectionId: 's2' }])).toBeNull()
+  })
+  it('refuses a guardian with any other ward outside the reach', () => {
+    expect(
+      shareActingRole(families, [
+        { groupId: 'g1', sectionId: 's1' },
+        { groupId: 'g9', sectionId: 's9' },
+      ]),
+    ).toBeNull()
+  })
+  it('refuses a guardian who holds a staff role, for the coach and the coordinator', () => {
+    expect(shareActingRole(families, [{ groupId: 'g1', sectionId: 's2' }], true)).toBeNull()
+    expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's2' }], true)).toBeNull()
   })
 })
 

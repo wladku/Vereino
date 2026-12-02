@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test'
 import { familyFor } from '../_fixtures/attendance'
-import { createClub } from '../_fixtures/club'
+import { assignRole, calendarDate, createClub } from '../_fixtures/club'
 import { invitedGuardianOf, pendingFamilies, takeLink } from '../_fixtures/invitation-links'
+import { createGuardianship } from '../_fixtures/people'
 
 // Personal invitation link spec phase 2 (#868; REQ-IL02, IL-D03, IL-D04; IL-AC-03): TEST-IL03 — who may not take a
 // family's link. The pool instructor and the pool coordinator do not see a guardian whose only child plays in Żaki
 // and get 404 for the link, as for an unknown id; a guardian without the feature gets 403 from both routes; a group of
 // another coach yields an empty list; the administrator of another club gets 404; an active account answers 409.
+// The coach and the coordinator of Żaki never reach an invited guardian who holds a staff role, or one with another
+// child outside their groups and sections: both are absent from their list and 404, while the administrator takes both.
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-IL03 staff outside the child’s group, members and other clubs cannot take a family’s link', async ({
@@ -44,6 +47,42 @@ test('TEST-IL03 staff outside the child’s group, members and other clubs canno
     // The administrator of another club: 404 for this club's person.
     const foreign = await takeLink(request, other.adminToken, guardian.personId)
     expect(foreign.status, JSON.stringify(foreign.body)).toBe(404)
+
+    // An invited guardian of a Żaki child who also holds a staff role (treasurer): not for the coach or the coordinator.
+    const withRole = await invitedGuardianOf(request, club, family.other.child.personId, {
+      firstName: 'Teresa',
+      lastName: 'Skarbnik',
+    })
+    await assignRole(request, club.adminToken, {
+      personId: withRole.personId,
+      role: 'treasurer',
+      validFrom: calendarDate(),
+    })
+    // An invited guardian of a Żaki child who also guards a child in the pool group: not for Żaki's staff either.
+    const twoSections = await invitedGuardianOf(request, club, family.other.child.personId, {
+      firstName: 'Wanda',
+      lastName: 'Dwojga',
+    })
+    await createGuardianship(request, club.adminToken, {
+      guardianPersonId: twoSections.personId,
+      wardPersonId: family.younger.personId,
+      isPrimaryPayer: false,
+      consents: { regulations: true },
+      validFrom: calendarDate(-30),
+    })
+    for (const staff of [family.coach, family.academyCoordinator]) {
+      const list = await pendingFamilies(request, staff.token)
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      for (const target of [withRole, twoSections]) {
+        expect(list.body?.items?.some((item) => item.personId === target.personId)).toBe(false)
+        const refused = await takeLink(request, staff.token, target.personId)
+        expect(refused.status, JSON.stringify(refused.body)).toBe(404)
+      }
+    }
+    for (const target of [withRole, twoSections]) {
+      const allowed = await takeLink(request, club.adminToken, target.personId)
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200)
+    }
 
     // An active account: 409 `invitation_not_pending`, for the coach as for the administrator.
     const active = await takeLink(request, family.coach.token, family.other.guardian.personId)
