@@ -1,0 +1,1 @@
+| 2026-12-02 | #1054: REQ-IL05 also ends the password-setup link already started from a revoked link — `issueInvitationLink` calls the foundation's `endPasswordSetupLinks` when an earlier link had been started; `ISSUE-1054-revoked-link-ends-password-setup` covers it |

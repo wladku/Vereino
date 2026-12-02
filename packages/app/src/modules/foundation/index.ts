@@ -27,6 +27,7 @@ export {
   activeAccountUserIds,
   closeAccount,
   createAccount,
+  endPasswordSetupLinks,
   passwordSetupLink,
   resendInvitation,
   sendAccountInvitation,
