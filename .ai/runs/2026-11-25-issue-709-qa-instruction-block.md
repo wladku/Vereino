@@ -2,7 +2,7 @@
 
 - **Date**: 2026-11-25
 - **Trigger**: Cezar issue-label automation (`cezar` label on #709), skill `om-auto-fix-issue` (feature route, spec exists)
-- **Spec**: `.ai/specs/2026-11-24-qa-request-email.md`, Phase 1 (QM-D01, QM-D02, REQ-QM01)
+- **Spec**: `.ai/specs/implemented/2026-11-24-qa-request-email.md`, Phase 1 (QM-D01, QM-D02, REQ-QM01)
 - **Branch**: `feat/issue-709-qa-instruction-block-pr-bodies`
 - **Dependency**: #708 merged on 2026-11-25 in #722, already in this branch's base.
 

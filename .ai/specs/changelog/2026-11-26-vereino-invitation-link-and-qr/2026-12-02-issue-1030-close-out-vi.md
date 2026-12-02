@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): Status set to In progress; IL-AC-01…IL-AC-06 and the UI-states criterion ticked (PR #888, #998; TEST-IL01…IL05); IL-AC-07, the coverage criterion and the phase 3 exit gate linked to #1036 (Q-IL03). |
