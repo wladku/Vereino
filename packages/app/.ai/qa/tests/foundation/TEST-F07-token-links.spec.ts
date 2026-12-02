@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { expect, test } from '@playwright/test'
 import { createClub, createSecondOrganization } from '../_fixtures/club'
 import {
@@ -155,6 +156,14 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
     expect(leaks(run.result.outputs)).toBe(false)
     expect(secrets.some((secret) => run.log.includes(secret))).toBe(false)
   } finally {
-    await club.cleanup()
+    try {
+      // The probe's tables have a `tenant_id` column but are on no club-tables list: left behind, they make every
+      // later `club_core delete-club` or `export-club` of the shard refuse with `tables_not_covered` (#1084).
+      await withClient((client) =>
+        client.query('drop table if exists qa_probe_single_links, qa_probe_until_expiry_links'),
+      )
+    } finally {
+      await club.cleanup()
+    }
   }
 })
