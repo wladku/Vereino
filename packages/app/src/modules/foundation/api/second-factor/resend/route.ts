@@ -13,7 +13,12 @@ export function POST(request: Request): Promise<Response> {
   return resendSecondFactor(request)
 }
 
-const errorSchema = z.object({ error: z.string(), code: z.string(), nextResendAt: z.string().optional() })
+const errorSchema = z.object({
+  error: z.string(),
+  code: z.string(),
+  nextResendAt: z.string().optional(),
+  retryAt: z.string().optional(),
+})
 
 export const openApi: OpenApiRouteDoc = {
   tag: 'Foundation',
@@ -22,7 +27,7 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: 'Send a new code',
       description:
-        'Accepts only the provisional token of a challenged sign-in. Replaces the code; attempts carry over and the challenge keeps its expiry. Rate-limited per client IP.',
+        'Accepts only the provisional token of a challenged sign-in. Replaces the code; attempts carry over and the challenge keeps its expiry. An account with ten wrong codes in 24 hours gets 429 `second_factor_failures_limited` (`retryAt`, `Retry-After`) and the challenge ends. Rate-limited per client IP.',
       responses: [
         {
           status: 200,
@@ -33,6 +38,7 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 401, description: 'second_factor_challenge_expired', schema: errorSchema },
         { status: 429, description: 'second_factor_resend_limited', schema: errorSchema },
+        { status: 429, description: 'second_factor_failures_limited', schema: errorSchema },
         { status: 503, description: 'second_factor_unavailable', schema: errorSchema },
       ],
     },

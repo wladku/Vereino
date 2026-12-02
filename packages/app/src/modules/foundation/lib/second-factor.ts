@@ -20,6 +20,12 @@ export const CHALLENGE_HOURLY_LIMIT = {
   duration: 3600,
   keyPrefix: 'vereino_second_factor_challenge',
 } as const
+/**
+ * Wrong codes per account in a rolling 24 hours (DD-2F05, owner decision 2026-12-02 on #1055): the tenth ends the
+ * challenge, and the account gets no new challenge until the oldest of the last ten leaves the window.
+ */
+export const FAILED_CODE_LIMIT = 10
+export const FAILED_CODE_WINDOW_MS = 24 * 60 * 60 * 1000
 /** The method a challenge asks for; a later spec may add another (Non-goals). */
 export const SECOND_FACTOR_METHOD = 'email_code'
 /** The page that asks for the code. */
@@ -80,6 +86,72 @@ export function challengeKey(challengeId: string): string {
 /** The advisory lock key of a challenge (DD-2F08). */
 export function challengeLockKey(challengeId: string): string {
   return `foundation.second_factor:${createHash('sha256').update(challengeId).digest('hex')}`
+}
+
+/** The cache key of an account's wrong-code times: the user id never appears in clear. */
+export function failedCodesKey(userId: string): string {
+  return `foundation:second-factor:failures:${createHash('sha256').update(userId).digest('hex')}`
+}
+
+/** The advisory lock key of an account's wrong-code times (the challenges of one account count into one list). */
+export function failedCodesLockKey(userId: string): string {
+  return `foundation.second_factor_failures:${createHash('sha256').update(userId).digest('hex')}`
+}
+
+/** The wrong-code times of a cache value inside the window ending at `now`, oldest first; anything else is none. */
+export function recentFailures(value: unknown, now: number): number[] {
+  let raw: unknown = value
+  if (typeof value === 'string') {
+    try {
+      raw = JSON.parse(value)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((time): time is number => isCount(time) && time <= now && time > now - FAILED_CODE_WINDOW_MS)
+    .sort((a, b) => a - b)
+}
+
+/**
+ * Whether the account is over the cap at `now`: blocked while the window holds `FAILED_CODE_LIMIT` wrong codes, until
+ * the oldest of the last `FAILED_CODE_LIMIT` leaves it.
+ */
+export function failureCap(failures: readonly number[]): { blocked: false } | { blocked: true; retryAt: number } {
+  if (failures.length < FAILED_CODE_LIMIT) return { blocked: false }
+  return { blocked: true, retryAt: failures[failures.length - FAILED_CODE_LIMIT] + FAILED_CODE_WINDOW_MS }
+}
+
+/**
+ * One more wrong code at `now`: the times to store and whether this one reached the cap (only the one that crosses it,
+ * so the notice and the audit entry are written once).
+ */
+export function afterFailedCode(
+  failures: readonly number[],
+  now: number,
+): { failures: number[]; reached: boolean; retryAt: number | null } {
+  const next = [...failures, now].slice(-FAILED_CODE_LIMIT)
+  const cap = failureCap(next)
+  return {
+    failures: next,
+    reached: failures.length < FAILED_CODE_LIMIT && cap.blocked,
+    retryAt: cap.blocked ? cap.retryAt : null,
+  }
+}
+
+/**
+ * True when the wrong-code cap applies to this request: always, except in an integration run that opted into real
+ * limits per request (`OM_TEST_MODE=1`, `OM_TEST_AUTH_RATE_LIMIT_MODE=opt-in`), where only a request with
+ * `x-om-test-rate-limit: on` counts, like the platform's auth limits; otherwise the suite's parallel super-admin
+ * sign-ins, which try each other's codes, would lock the shared account.
+ */
+export function failureCapApplies(
+  env: Readonly<Record<string, string | undefined>>,
+  header: string | null | undefined,
+): boolean {
+  if (env.OM_TEST_MODE !== '1' || env.OM_TEST_AUTH_RATE_LIMIT_MODE !== 'opt-in') return true
+  return header === 'on'
 }
 
 /** The per-user layer of the hourly challenge cap. */
