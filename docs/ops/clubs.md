@@ -350,7 +350,7 @@ A pilot club that must go is offboarded and deleted like any club (the ledger is
 
 Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
 the start, length, end, status and first paid month in an operator tenant outside every club
-(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phases 1–2, #993, #994).
+(`.ai/specs/implemented/2026-12-01-vereino-pilot-register.md`, phases 1–2, #993, #994).
 
 **Once per instance:**
 

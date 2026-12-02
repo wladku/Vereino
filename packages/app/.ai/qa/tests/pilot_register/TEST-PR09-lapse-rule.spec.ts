@@ -178,7 +178,7 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     const longAgo = await pilotOf(request, operator, club.slug)
     const ancient = await pilotWrite(request, operator, counted.id, '', {
       updatedAt: longAgo.updatedAt,
-      startDate: startEndingIn(today, -210, -200),
+      startDate: calendarDate(-230, ZONE),
       reason: 'ended long ago for the test',
     })
     expect(ancient.status, JSON.stringify(ancient.body)).toBe(200)
