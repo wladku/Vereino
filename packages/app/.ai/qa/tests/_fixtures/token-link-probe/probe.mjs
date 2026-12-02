@@ -244,6 +244,16 @@ try {
   for (const step of input.steps ?? []) outputs.push(await runStep(step))
 } catch (error) {
   failure = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+} finally {
+  // The probe tables carry `tenant_id` but join no module's club-tables list: a later `club_core delete-club` or
+  // `export-club` in the same database refuses with `tables_not_covered` while they exist (TEST-O14 on #1104).
+  for (const table of Object.values(tables)) {
+    try {
+      await rows(`drop table if exists ${table.schema.meta.tableName}`)
+    } catch (error) {
+      failure ??= `[internal] probe table not dropped: ${error instanceof Error ? error.message : String(error)}`
+    }
+  }
 }
 
 const result = { failure, outputs, events, secrets }
