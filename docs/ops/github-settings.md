@@ -54,7 +54,7 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 
 - [ ] Allow all actions (third-party actions are pinned by commit SHA in the workflow, S14.2).
 - [ ] Workflow permissions: **Read repository contents and packages permissions**.
-- [ ] Fork pull request workflows: require approval for first-time contributors.
+- [x] Fork pull request workflows from outside collaborators: **Require approval for all external contributors** (set 2026-12-02; the self-hosted runners rely on it together with the runner-side guard, `ci-runners.md`).
 
 ## 6. Merge train token
 
