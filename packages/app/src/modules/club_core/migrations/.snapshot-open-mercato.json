@@ -1,6 +1,8 @@
 {
   "name": "public",
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "tables": [
     {
       "name": "club_core_club_settings",
@@ -533,6 +535,23 @@
           "enumItems": [],
           "mappedType": "json"
         },
+        "pzpn_certification_level": {
+          "name": "pzpn_certification_level",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "rules_url": {
           "name": "rules_url",
           "type": "text",
@@ -638,7 +657,9 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id"],
+          "columnNames": [
+            "organization_id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_club_settings_organization_unique",
@@ -646,7 +667,9 @@
           "unique": true
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_club_settings_pkey",
@@ -663,7 +686,10 @@
           "expression": "create unique index \"club_core_club_settings_public_slug_unique\" on \"club_core_club_settings\" (\"public_slug\") where public_slug is not null"
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_club_settings_tenant_org_idx",
@@ -915,7 +941,12 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "party_type", "party_id", "kind"],
+          "columnNames": [
+            "organization_id",
+            "party_type",
+            "party_id",
+            "kind"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_contracts_party_idx",
@@ -923,7 +954,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_contracts_pkey",
@@ -931,7 +964,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_contracts_tenant_org_idx",
@@ -1189,7 +1225,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "type"],
+          "columnNames": [
+            "organization_id",
+            "type"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_institutions_org_type_idx",
@@ -1197,7 +1236,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_institutions_pkey",
@@ -1205,7 +1246,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_institutions_tenant_org_idx",
@@ -1412,7 +1456,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "item_key"],
+          "columnNames": [
+            "organization_id",
+            "item_key"
+          ],
           "composite": true,
           "constraint": true,
           "keyName": "club_core_pilot_seed_items_org_key_unique",
@@ -1420,7 +1467,9 @@
           "unique": true
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_pilot_seed_items_pkey",
@@ -1428,7 +1477,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_pilot_seed_items_tenant_org_idx",
@@ -1669,7 +1721,9 @@
       },
       "indexes": [
         {
-          "columnNames": ["attachment_id"],
+          "columnNames": [
+            "attachment_id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_place_files_attachment_unique",
@@ -1677,7 +1731,11 @@
           "unique": true
         },
         {
-          "columnNames": ["organization_id", "place_id", "kind"],
+          "columnNames": [
+            "organization_id",
+            "place_id",
+            "kind"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_place_files_org_place_kind_idx",
@@ -1685,7 +1743,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_place_files_pkey",
@@ -1702,7 +1762,10 @@
           "expression": "create unique index \"club_core_place_files_regulations_unique\" on \"club_core_place_files\" (\"organization_id\", \"place_id\") where kind = 'regulations' and deleted_at is null"
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_place_files_tenant_org_idx",
@@ -2164,7 +2227,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "parent_place_id"],
+          "columnNames": [
+            "organization_id",
+            "parent_place_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_places_org_parent_idx",
@@ -2181,7 +2247,9 @@
           "expression": "create unique index \"club_core_places_org_public_slug_unique\" on \"club_core_places\" (\"organization_id\", \"public_slug\") where deleted_at is null and public_slug is not null"
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_places_pkey",
@@ -2189,7 +2257,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_places_tenant_org_idx",
@@ -2430,7 +2501,9 @@
       },
       "indexes": [
         {
-          "columnNames": ["attachment_id"],
+          "columnNames": [
+            "attachment_id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_section_materials_attachment_unique",
@@ -2438,7 +2511,10 @@
           "unique": true
         },
         {
-          "columnNames": ["organization_id", "section_id"],
+          "columnNames": [
+            "organization_id",
+            "section_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_section_materials_org_section_idx",
@@ -2446,7 +2522,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_section_materials_pkey",
@@ -2454,7 +2532,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_section_materials_tenant_org_idx",
@@ -2743,6 +2824,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "pzpn_school": {
+          "name": "pzpn_school",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "short_description": {
           "name": "short_description",
           "type": "varchar(160)",
@@ -2797,7 +2895,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "is_active"],
+          "columnNames": [
+            "organization_id",
+            "is_active"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_sections_org_active_idx",
@@ -2823,7 +2924,9 @@
           "expression": "create unique index \"club_core_sections_org_public_slug_unique\" on \"club_core_sections\" (\"organization_id\", \"public_slug\") where deleted_at is null and public_slug is not null"
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "club_core_sections_pkey",
@@ -2831,7 +2934,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "club_core_sections_tenant_org_idx",

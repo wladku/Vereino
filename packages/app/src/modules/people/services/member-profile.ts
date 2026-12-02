@@ -43,6 +43,7 @@ import { ownNotice, wardNotices, type OwnNotice, type WardNotice } from '../lib/
 import {
   clubConsentTexts,
   clubAccentOf,
+  clubPzpnSchoolSectionIds,
   clubLogoUrl,
   clubOrganizationName,
   clubSettings,
@@ -140,6 +141,10 @@ export type MemberProfile = {
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
     /** Whether parent lifts are on in the club (REQ-LF01, #922): the lifts consent shows only then. */
     liftsEnabled: boolean
+    /** The PZPN certification level (SZSP copy view spec REQ-SZ01, #1020); null = not a certified school. */
+    pzpnLevel: 'green' | 'bronze' | 'silver' | 'gold' | null
+    /** The sections of the certified school; empty while the club has no level. */
+    pzpnSchoolSectionIds: string[]
   }
   /** R10: false for a minor, a user without `payments.view_own` or without a person. */
   paymentsVisible: boolean
@@ -409,6 +414,8 @@ export async function loadMemberProfile(ctx: CommandRuntimeContext, scope: ClubS
       logoUrl: await clubLogoUrl(ctx.container, scope),
       accent: await clubAccentOf(ctx.container, scope),
       liftsEnabled: settings.liftsEnabled,
+      pzpnLevel: settings.pzpnCertificationLevel,
+      pzpnSchoolSectionIds: await clubPzpnSchoolSectionIds(ctx.container, scope),
     },
     paymentsVisible: payments.access === 'allowed',
     isParticipant,

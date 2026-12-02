@@ -83,6 +83,10 @@ export const clubSettingsUpdateSchema = clubSettingsPatchSchema
     // The club's consent texts (#309): an empty string restores the built-in text; the 1000-character limit is a
     // 422 business error of the command, so the cap here only bounds the request.
     consentTexts: z.partialRecord(z.enum(CONSENT_TEXT_KEYS), z.string().max(20_000)).optional(),
+    // The PZPN certification (SZSP copy view spec REQ-SZ01; #1020): an unknown level is the command's 400
+    // `pzpn_level_invalid`, a section of another club its 404 `section_not_found`.
+    pzpnCertificationLevel: z.string().max(20).nullable().optional(),
+    pzpnSchoolSectionIds: z.array(z.uuid()).max(200).optional(),
   })
   .strict()
 

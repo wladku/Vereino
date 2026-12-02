@@ -6,7 +6,7 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
 import { Organization } from '@open-mercato/core/modules/directory/data/entities'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
-import { ClubSettings } from '../data/entities'
+import { ClubSettings, Section } from '../data/entities'
 import { parseConsentTexts, type ConsentTexts } from '../lib/consent-texts'
 import { clubAccent } from '@vereino/core'
 import { staffLogoUrl } from '../lib/files'
@@ -66,6 +66,21 @@ export type ClubCoreSettingsService = {
    * in `get` (#836).
    */
   organizationName(scope: ClubSettingsScope, em?: EntityManager): Promise<string | null>
+  /**
+   * The live sections ticked "part of the certified school" (SZSP copy view spec REQ-SZ01, DD-SZ02; #1020), by id,
+   * whatever the level; `em` as in `get`. Callers combine them with `values.pzpnCertificationLevel`.
+   */
+  pzpnSchoolSectionIds(scope: ClubSettingsScope, em?: EntityManager): Promise<string[]>
+}
+
+/** The live sections of the club ticked "part of the certified school" (#1020), sorted by id. */
+export async function readPzpnSchoolSectionIds(em: EntityManager, scope: ClubSettingsScope): Promise<string[]> {
+  const rows = await em.find(
+    Section,
+    { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null, pzpnSchool: true },
+    { fields: ['id'], orderBy: { id: 'asc' } },
+  )
+  return rows.map((row) => row.id)
 }
 
 /** The stored columns of a row, keyed by setting (decimals read as numbers). */
@@ -87,6 +102,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     orderSalesDocument: row.orderSalesDocument,
     formerParticipantRetentionMonths: row.formerParticipantRetentionMonths,
     outlineLibraryMaxVisibility: row.outlineLibraryMaxVisibility,
+    pzpnCertificationLevel: row.pzpnCertificationLevel ?? null,
     applicationAgeReferenceDay: row.applicationAgeReferenceDay,
     applicationAnswerDays: row.applicationAnswerDays,
     applicationInformation: row.applicationInformation ?? null,
@@ -154,5 +170,7 @@ export function createClubCoreSettingsService(getEm: () => EntityManager): ClubC
       )
       return organization?.name ?? null
     },
+    pzpnSchoolSectionIds: (scope, em) =>
+      readPzpnSchoolSectionIds(em ? em.fork({ keepTransactionContext: true }) : getEm().fork(), scope),
   }
 }

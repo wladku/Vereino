@@ -114,6 +114,18 @@ export type DeclarationKinds = Record<ActivityType, DeclarationKind>
 export const OUTLINE_LIBRARY_LEVELS = ['club', 'clubs', 'public'] as const
 export type OutlineLibraryLevel = (typeof OUTLINE_LIBRARY_LEVELS)[number]
 
+/**
+ * The club's PZPN certification level (SZSP copy view spec REQ-SZ01, DD-SZ03; #1020): `green` (Grassroots) or the
+ * higher levels `bronze`, `silver`, `gold` (Elite); null = not a certified school, and nothing of the SZSP view shows.
+ */
+export const PZPN_CERTIFICATION_LEVELS = ['green', 'bronze', 'silver', 'gold'] as const
+export type PzpnCertificationLevel = (typeof PZPN_CERTIFICATION_LEVELS)[number]
+
+/** True for a known certification level. */
+export function isPzpnCertificationLevel(value: unknown): value is PzpnCertificationLevel {
+  return (PZPN_CERTIFICATION_LEVELS as readonly unknown[]).includes(value)
+}
+
 /** Who pays the online payment commission (R13). */
 export const ONLINE_FEE_MODES = ['club_pays', 'payer_pays'] as const
 /** How coaches are settled (R14); a stored setting only until the settlement work (A05). */
@@ -205,6 +217,8 @@ export const clubSettingFieldSchemas = {
     .max(FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE.max),
   /** The widest training outline library level (B-O1, BR-O4; #685). */
   outlineLibraryMaxVisibility: z.enum(OUTLINE_LIBRARY_LEVELS),
+  /** The PZPN certification level (REQ-SZ01, #1020); null = not a certified school. */
+  pzpnCertificationLevel: z.enum(PZPN_CERTIFICATION_LEVELS).nullable(),
   /** The day (`MM-DD`) whose latest occurrence fixes an applicant's age (sign-up form spec DD-J03, REQ-J02). */
   applicationAgeReferenceDay: z.string().refine(isMonthDay, { message: 'Expected a day of the year as MM-DD' }),
   /** Days after confirmation before an application counts as overdue (REQ-J02; 1–60). */
@@ -254,6 +268,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   orderSalesDocument: 'none',
   formerParticipantRetentionMonths: 12,
   outlineLibraryMaxVisibility: 'clubs',
+  pzpnCertificationLevel: null,
   applicationAgeReferenceDay: '09-01',
   applicationAnswerDays: 7,
   applicationInformation: null,

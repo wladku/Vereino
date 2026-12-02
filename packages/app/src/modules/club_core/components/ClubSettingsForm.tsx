@@ -14,7 +14,9 @@
 // for applicants" (not a consent text: up to 6000 characters, no "earlier wording"; empty uses the built-in text). Since
 // #922 (parent lifts spec B-P1, REQ-LF01) the group "Parent lifts" holds the club switch; switching it off first reads
 // `GET /api/lifts/impact` and asks for a confirmation naming what it closes (the route is read by URL only, so
-// `club_core` imports nothing of `lifts`; without the module the confirmation shows no numbers).
+// `club_core` imports nothing of `lifts`; without the module the confirmation shows no numbers). Since #1020 (SZSP copy
+// view spec REQ-SZ01, J-SZ01) the group "PZPN certification" holds the level (not certified, green, bronze, silver,
+// gold) and one tick per section of the club, "part of the certified school".
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -32,6 +34,7 @@ import {
   AVAILABLE_ORDER_SALES_DOCUMENTS,
   CALLED_UP_CHILDREN_VISIBILITY,
   OUTLINE_LIBRARY_LEVELS,
+  PZPN_CERTIFICATION_LEVELS,
   COACH_SETTLEMENT_MODELS,
   DECLARATION_KINDS,
   FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE,
@@ -68,6 +71,14 @@ async function readLiftsImpact(): Promise<LiftsImpact | null> {
   }
 }
 const LOCALES = ['pl', 'en'] as const
+/** The club's sections, for the PZPN school ticks (#1020). */
+const SECTIONS_API = '/api/club_core/sections?pageSize=100&sortField=name&sortDir=asc'
+
+type SectionOption = { id: string; name: string }
+
+/** The "not certified" choice of the level select; the API takes null for it. */
+const NO_PZPN_LEVEL = 'none'
+const schoolSectionField = (id: string) => `pzpnSchoolSection_${id}`
 
 type SettingsResponse = ClubSettingsValues & {
   clubName: string | null
@@ -76,6 +87,7 @@ type SettingsResponse = ClubSettingsValues & {
   logoAttachmentId: string | null
   logoUrl: string | null
   consentTexts?: ConsentTexts
+  pzpnSchoolSectionIds?: string[]
   updatedAt: string | null
 }
 
@@ -112,7 +124,7 @@ function supportedTimeZones(): string[] {
   return typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
 }
 
-function toFormValues(settings: SettingsResponse): FormValues {
+function toFormValues(settings: SettingsResponse, sections: readonly SectionOption[]): FormValues {
   const referenceDay = parseMonthDay(settings.applicationAgeReferenceDay) ?? { month: 9, day: 1 }
   const values: FormValues = {
     clubName: settings.clubName ?? '',
@@ -130,6 +142,7 @@ function toFormValues(settings: SettingsResponse): FormValues {
     outlineLibraryMaxVisibility: settings.outlineLibraryMaxVisibility,
     coachMayCancel: settings.coachMayCancel,
     liftsEnabled: settings.liftsEnabled,
+    pzpnCertificationLevel: settings.pzpnCertificationLevel ?? NO_PZPN_LEVEL,
     orderSalesDocument: settings.orderSalesDocument,
     formerParticipantRetentionMonths: settings.formerParticipantRetentionMonths,
     [REFERENCE_DAY_FIELD]: String(referenceDay.day),
@@ -142,7 +155,20 @@ function toFormValues(settings: SettingsResponse): FormValues {
   }
   for (const type of ACTIVITY_TYPES) values[kindField(type)] = settings.declarationKinds[type]
   for (const key of CONSENT_TEXT_KEYS) values[consentTextField(key)] = settings.consentTexts?.[key]?.text ?? ''
+  const school = new Set(settings.pzpnSchoolSectionIds ?? [])
+  for (const section of sections) values[schoolSectionField(section.id)] = school.has(section.id)
   return values
+}
+
+/** The PZPN fields of the payload (#1020): the level (null = not certified) and the ticked school sections. */
+function pzpnPayload(values: Record<string, unknown>, sections: readonly SectionOption[]) {
+  const level = values.pzpnCertificationLevel
+  return {
+    pzpnCertificationLevel: typeof level === 'string' && level !== NO_PZPN_LEVEL ? level : null,
+    pzpnSchoolSectionIds: sections
+      .filter((section) => values[schoolSectionField(section.id)] === true)
+      .map((section) => section.id),
+  }
 }
 
 /** The reference day as `MM-DD`; a day the month lacks (31 April, 29 February) is refused on the day field. */
@@ -153,7 +179,11 @@ function referenceDayOf(values: Record<string, unknown>, t: (key: string) => str
   throw createCrudFormError(message, { [REFERENCE_DAY_FIELD]: message })
 }
 
-function toPayload(values: Record<string, unknown>, t: (key: string) => string) {
+function toPayload(
+  values: Record<string, unknown>,
+  t: (key: string) => string,
+  sections: readonly SectionOption[],
+) {
   const declarationKinds = Object.fromEntries(ACTIVITY_TYPES.map((type) => [type, values[kindField(type)]]))
   const fixed = numberOrNull(values.onlineFeeFixed)
   const clubName = textOrNull(values.clubName)
@@ -181,6 +211,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string) 
     applicationInformation: textOrNull(values.applicationInformation),
     bankAccount: textOrNull(values.bankAccount),
     accentColor: textOrNull(values.accentColor),
+    ...pzpnPayload(values, sections),
     // An empty text restores the built-in one; an unchanged text keeps its "last changed" date (DD-L11).
     consentTexts: Object.fromEntries(
       CONSENT_TEXT_KEYS.map((key) => {
@@ -200,6 +231,11 @@ export function ClubSettingsForm() {
     queryKey: ['club_core-settings'],
     queryFn: () => readApiResultOrThrow<SettingsResponse>(SETTINGS_API),
   })
+  const sectionList = useQuery({
+    queryKey: ['club_core-settings-sections'],
+    queryFn: async () => (await readApiResultOrThrow<{ items?: SectionOption[] }>(SECTIONS_API)).items ?? [],
+  })
+  const sections = React.useMemo(() => sectionList.data ?? [], [sectionList.data])
 
   const currentTimeZone = settings?.timezone ?? null
   const consentTexts = settings?.consentTexts
@@ -368,6 +404,22 @@ export function ClubSettingsForm() {
         type: 'checkbox',
         description: t('club_core.settings.fields.liftsEnabled.description'),
       },
+      {
+        id: 'pzpnCertificationLevel',
+        label: t('club_core.settings.fields.pzpnCertificationLevel'),
+        type: 'select',
+        options: [NO_PZPN_LEVEL, ...PZPN_CERTIFICATION_LEVELS].map((level) => ({
+          value: level,
+          label: t(`club_core.settings.pzpnLevel.${level}`),
+        })),
+        description: t('club_core.settings.fields.pzpnCertificationLevel.description'),
+        required: true,
+      },
+      ...sections.map<CrudField>((section) => ({
+        id: schoolSectionField(section.id),
+        label: t('club_core.settings.fields.pzpnSchoolSection', { name: section.name }),
+        type: 'checkbox',
+      })),
       ...CONSENT_TEXT_KEYS.map<CrudField>((key) => {
         const changedAt = consentTexts?.[key]?.changedAt
         const date = changedAt
@@ -396,7 +448,7 @@ export function ClubSettingsForm() {
         description: t('club_core.settings.fields.applicationInformation.description'),
       },
     ]
-  }, [t, currentTimeZone, consentTexts, locale])
+  }, [t, currentTimeZone, consentTexts, locale, sections])
 
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
@@ -432,6 +484,13 @@ export function ClubSettingsForm() {
         fields: ['liftsEnabled'],
       },
       {
+        id: 'pzpn',
+        title: t('club_core.settings.groups.pzpn'),
+        description: t('club_core.settings.groups.pzpn.description'),
+        column: 2,
+        fields: ['pzpnCertificationLevel', ...sections.map((section) => schoolSectionField(section.id))],
+      },
+      {
         id: 'retention',
         title: t('club_core.settings.groups.retention'),
         description: t('club_core.settings.groups.retention.description'),
@@ -453,21 +512,24 @@ export function ClubSettingsForm() {
         fields: [REFERENCE_DAY_FIELD, REFERENCE_MONTH_FIELD, 'applicationAnswerDays'],
       },
     ],
-    [t],
+    [t, sections],
   )
 
   if (error) return <ErrorMessage label={errorMessage(error, t('club_core.settings.errors.load'))} />
-  if (!settings) return <LoadingMessage label={t('club_core.settings.loading')} />
+  if (sectionList.error) {
+    return <ErrorMessage label={errorMessage(sectionList.error, t('club_core.settings.errors.load'))} />
+  }
+  if (!settings || !sectionList.data) return <LoadingMessage label={t('club_core.settings.loading')} />
 
   return (
     <div className="flex flex-col gap-6">
       <CrudForm<FormValues>
-        key={settings.updatedAt ?? 'defaults'}
+        key={`${settings.updatedAt ?? 'defaults'}:${sections.length}`}
         title={t('club_core.settings.title')}
         titleHeadingLevel={1}
         fields={fields}
         groups={groups}
-        initialValues={toFormValues(settings)}
+        initialValues={toFormValues(settings, sections)}
         submitLabel={t('club_core.settings.save')}
         onSubmit={async (values) => {
           if (settings.liftsEnabled && values.liftsEnabled !== true) {
@@ -493,7 +555,7 @@ export function ClubSettingsForm() {
               {
                 method: 'PUT',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(toPayload(values, t)),
+                body: JSON.stringify(toPayload(values, t, sections)),
               },
               { errorMessage: t('club_core.settings.errors.save') },
             )

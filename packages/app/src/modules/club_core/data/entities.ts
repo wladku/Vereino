@@ -50,6 +50,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'showCalledUpChildren'
     | 'coachMayCancel'
     | 'liftsEnabled'
+    | 'pzpnCertificationLevel'
     | 'orderSalesDocument'
     | 'publicSlug'
     | 'contactPhone'
@@ -127,6 +128,10 @@ export class ClubSettings extends ScopedEntityBase {
   /** Whether parent lifts are on for the whole club (parent lifts spec REQ-LF01, #922); off by default. */
   @Property({ name: 'lifts_enabled', type: 'boolean', default: false })
   liftsEnabled: boolean = false
+
+  /** The PZPN certification level (SZSP copy view spec REQ-SZ01, #1020): green, bronze, silver, gold; null = none. */
+  @Property({ name: 'pzpn_certification_level', type: 'text', nullable: true })
+  pzpnCertificationLevel?: string | null
 
   /** `none` | `receipt` | `invoice`; only `none` is accepted in 1.0. */
   @Property({ name: 'order_sales_document', type: 'text', default: 'none' })
@@ -274,6 +279,7 @@ export class Section extends ScopedEntityBase {
     | 'publicContactPhone'
     | 'shortDescription'
     | 'acceptsApplications'
+    | 'pzpnSchool'
 
   @Property({ name: 'name', type: 'text' })
   name!: string
@@ -324,6 +330,13 @@ export class Section extends ScopedEntityBase {
    */
   @Property({ name: 'accepts_applications', type: 'boolean', default: false })
   acceptsApplications: boolean = false
+
+  /**
+   * Part of the club's PZPN-certified school (SZSP copy view spec REQ-SZ01, DD-SZ02; #1020): the teams of such a section
+   * are school teams while the club has a certification level. Written only by the club settings command.
+   */
+  @Property({ name: 'pzpn_school', type: 'boolean', default: false })
+  pzpnSchool: boolean = false
 }
 
 /**

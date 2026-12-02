@@ -8,7 +8,9 @@
 // renames the caller's own organization — no Vereino column holds a second name. Since #309 (people life-cycle spec
 // REQ-L10) the read carries `consentTexts` (`{ <key>: { text, changedAt } }`, the club's own wording) and the write
 // accepts `consentTexts: { <key>: string }`, where an empty string restores the built-in text. Since #486 the club's
-// colour: `accentColor` (`#rrggbb` or null) and, in the read, the computed `accentForeground`.
+// colour: `accentColor` (`#rrggbb` or null) and, in the read, the computed `accentForeground`. Since #1020 (SZSP copy view
+// spec REQ-SZ01) the PZPN certification: `pzpnCertificationLevel` (green, bronze, silver, gold or null) and
+// `pzpnSchoolSectionIds`, the sections ticked "part of the certified school".
 import { z } from 'zod'
 import { clubAccent } from '@vereino/core'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -25,6 +27,7 @@ import {
   ONLINE_FEE_MODES,
   ORDER_SALES_DOCUMENTS,
   OUTLINE_LIBRARY_LEVELS,
+  PZPN_CERTIFICATION_LEVELS,
   declarationKindsPatchSchema,
 } from '../../lib/settings'
 import { CONSENT_TEXT_KEYS, parseConsentTexts } from '../../lib/consent-texts'
@@ -94,9 +97,11 @@ export async function GET(request: Request): Promise<Response> {
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope) return unauthorized()
-    const settings = await ctx.container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS_SERVICE).get(scope)
+    const service = ctx.container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS_SERVICE)
+    const settings = await service.get(scope)
     return Response.json({
       ...settings.values,
+      pzpnSchoolSectionIds: await service.pzpnSchoolSectionIds(scope),
       clubName: await organizationName(ctx, scope),
       ...publicFields(settings.publicSettings),
       consentTexts: settings.consentTexts,
@@ -130,6 +135,7 @@ export async function PUT(request: Request): Promise<Response> {
     }
     return Response.json({
       ...result.values,
+      pzpnSchoolSectionIds: result.pzpnSchoolSectionIds,
       clubName: clubName ?? currentName,
       ...publicFields(result.publicSettings),
       consentTexts: parseConsentTexts(result.settings.consentTexts),
@@ -163,6 +169,13 @@ const settingsResponseSchema = z.object({
   outlineLibraryMaxVisibility: z
     .enum(OUTLINE_LIBRARY_LEVELS)
     .describe('The widest level coaches may publish training outlines at: club (never), clubs on Vereino, public'),
+  pzpnCertificationLevel: z
+    .enum(PZPN_CERTIFICATION_LEVELS)
+    .nullable()
+    .describe('The PZPN certification level of the club’s football school; null = not certified (#1020)'),
+  pzpnSchoolSectionIds: z
+    .array(z.string())
+    .describe('The sections ticked "part of the certified school"; their teams are school teams while a level is set'),
   applicationAgeReferenceDay: z
     .string()
     .describe("`MM-DD`: an applicant's age is counted on the latest occurrence of this day on or before 60 days ahead"),
@@ -224,16 +237,17 @@ export const openApi: OpenApiRouteDoc = {
     PUT: {
       summary: 'Update the club settings',
       description:
-        'Partial update by the club administrator; `timezone` must be an IANA zone and `ownAccountMinAge` 13–18 and `formerParticipantRetentionMonths` 1–120 (422 with a field error otherwise); `outlineLibraryMaxVisibility` (`club`, `clubs` or `public`) caps the training outline library, and lowering it withdraws the club’s published outlines above it; `clubName` renames the platform organization of the club; `declarationKinds` may name a subset of the activity types, `shortName: null` clears the short name and `orderSalesDocument` accepts only `none` in 1.0. `publicSlug` (lower-case letters, digits and single hyphens, 3–60 characters; globally unique), `publicDescription`, `contactPhone`, `rulesUrl` and `privacyPolicyUrl` (absolute http(s) URLs of the footer links; blank or null clears them), `accentColor` (the club colour, a hex colour such as `#1b8f3a` or `#fd0`, stored as `#rrggbb`; blank or null restores the default) and a partial `publication` (`{ enabled?, blocks?: { <block>: boolean } }`, which also needs `club_core.publication.manage`) configure the public page. `consentTexts` (`{ <key>: string }`, at most 1000 characters each) sets the club consent texts; an empty string restores the built-in text, and a changed text keeps every consent given earlier valid (it reads "given to an earlier wording"). Send the lock token in the platform optimistic-lock header once the settings exist (the read returns `updatedAt`); without it the save answers 400 `lock_token_required` unless it is the first one.',
+        'Partial update by the club administrator; `timezone` must be an IANA zone and `ownAccountMinAge` 13–18 and `formerParticipantRetentionMonths` 1–120 (422 with a field error otherwise); `outlineLibraryMaxVisibility` (`club`, `clubs` or `public`) caps the training outline library, and lowering it withdraws the club’s published outlines above it; `clubName` renames the platform organization of the club; `declarationKinds` may name a subset of the activity types, `shortName: null` clears the short name and `orderSalesDocument` accepts only `none` in 1.0. `publicSlug` (lower-case letters, digits and single hyphens, 3–60 characters; globally unique), `publicDescription`, `contactPhone`, `rulesUrl` and `privacyPolicyUrl` (absolute http(s) URLs of the footer links; blank or null clears them), `accentColor` (the club colour, a hex colour such as `#1b8f3a` or `#fd0`, stored as `#rrggbb`; blank or null restores the default) and a partial `publication` (`{ enabled?, blocks?: { <block>: boolean } }`, which also needs `club_core.publication.manage`) configure the public page. `pzpnCertificationLevel` (`green`, `bronze`, `silver`, `gold` or null; 400 `pzpn_level_invalid` otherwise) and `pzpnSchoolSectionIds` (the club’s sections that form the certified school, written in the same transaction; 404 `section_not_found` for any other id; without it, turning the level on in a club with one section ticks that section) set the PZPN certification. `consentTexts` (`{ <key>: string }`, at most 1000 characters each) sets the club consent texts; an empty string restores the built-in text, and a changed text keeps every consent given earlier valid (it reads "given to an earlier wording"). Send the lock token in the platform optimistic-lock header once the settings exist (the read returns `updatedAt`); without it the save answers 400 `lock_token_required` unless it is the first one.',
       requestBody: {
         contentType: 'application/json',
         schema: clubSettingsUpdateSchema.extend({ clubName: clubNameSchema.optional() }),
       },
       responses: [{ status: 200, description: 'Updated settings', schema: settingsResponseSchema }],
       errors: [
-        { status: 400, description: 'Invalid setting value', schema: errorSchema },
+        { status: 400, description: 'Invalid setting value, `pzpn_level_invalid`', schema: errorSchema },
         { status: 401, description: 'Unauthorized', schema: errorSchema },
         { status: 403, description: '`scope_denied`, `publication_forbidden`', schema: errorSchema },
+        { status: 404, description: '`section_not_found`', schema: errorSchema },
         { status: 409, description: '`optimistic_lock_conflict`, `public_slug_taken`', schema: errorSchema },
         {
           status: 422,
