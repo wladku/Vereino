@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { call, uniqueSuffix } from '../_fixtures/club'
 import { capturedEmails, signInThroughForm } from '../_fixtures/members'
 import {
@@ -24,7 +25,7 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // and 375 px, en and pl, light and dark; screenshots attached as evidence). #999: the operator's sign-in through the
 // form lands on Operator › Pilots (no club dashboard, no "not linked to a person" notice), Mark as paid with an empty
 // agreed tier shows a message on that field and sends nothing, and `init-operator-scope --locale pl` e-mails a Polish
-// invitation.
+// invitation. #1051: the operator account it creates leaves one audit entry.
 test.describe.configure({ timeout: 600_000 })
 
 type Answer = { status: number; body: (PilotRow & { code?: string }) | null }
@@ -272,6 +273,32 @@ test('TEST-PR04 init-operator-scope e-mails the invitation in the given locale (
     expect(invitation.subject).toBe(uiTextIn('pl', 'foundation.account.operatorInvitation.subject'))
     expect(invitation.text).toContain(uiTextIn('pl', 'foundation.account.operatorInvitation.title'))
     expect(invitation.links.some((link) => link.includes('/reset/'))).toBe(true)
+    // #1051: the new privileged account leaves its audit entry, found by the unencrypted columns (lesson
+    // `action-log-columns-encrypted-at-rest`): the user in the operator scope, no user actor (the shell command is the
+    // system actor), nothing replayable kept.
+    const entries = await withClient(async (client) => {
+      const { rows } = await client.query<{
+        organization_id: string | null
+        actor_user_id: string | null
+        execution_state: string
+        undo_token: string | null
+        command_payload: unknown
+      }>(
+        `select organization_id, actor_user_id, execution_state, undo_token, command_payload from action_logs
+          where tenant_id = $1 and resource_kind = 'auth.user' and resource_id = $2 and deleted_at is null`,
+        [init.tenantId, init.user?.id],
+      )
+      return rows
+    })
+    expect(entries).toEqual([
+      {
+        organization_id: init.organizationId,
+        actor_user_id: null,
+        execution_state: 'done',
+        undo_token: null,
+        command_payload: null,
+      },
+    ])
   } finally {
     if (init.user) await removeOperatorUser(request, init.user.id)
   }
