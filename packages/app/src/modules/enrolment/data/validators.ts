@@ -104,6 +104,8 @@ export const acceptSchema = z
       .strict()
       .optional(),
     overLimit: z.boolean().optional(),
+    /** The decider confirmed adding a guardian to a reused child that the guardian does not guard yet (#1053). */
+    confirmNewGuardian: z.boolean().optional(),
     sendInvitation: z.boolean().default(true),
     updatedAt: z.string().optional(),
   })

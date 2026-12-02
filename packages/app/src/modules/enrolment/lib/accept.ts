@@ -68,6 +68,44 @@ export function acceptPlan(
   return { plan: { participant: { reuse: participantId }, guardian: { reuse: guardianId }, invitee: 'guardian' } }
 }
 
+/**
+ * #1053: the guardianship an acceptance would add to a reused child (an existing person) needs the decider's explicit
+ * confirmation, unless the chosen guardian already guards the child. An applicant who knows a child's name and birth
+ * date could otherwise become its guardian with one click on the possible duplicate.
+ */
+export function needsGuardianConfirmation(
+  participantReuse: string | null,
+  guardianReuse: string | null,
+  activeGuardianIds: readonly string[],
+): boolean {
+  if (participantReuse === null) return false
+  return guardianReuse === null || !activeGuardianIds.includes(guardianReuse)
+}
+
+/** Where the account invitation goes, and why not to the typed address when it does not (#1053). */
+export type InvitationAddress =
+  | { email: string; note: null }
+  /** A reused person: the invitation goes to the address the club holds, which differs from the typed one. */
+  | { email: string; note: 'stored_address' }
+  /** A reused person without a stored address: no invitation; the decider sends it from the person's page. */
+  | { email: null; note: 'no_stored_address' }
+
+function normalizedEmail(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+/**
+ * #1053: a new person is invited at the address the applicant gave; a reused (existing) person only at the address the
+ * club already holds for them, so an applicant never ties an existing person's account to an address of their own.
+ */
+export function invitationAddress(typed: string, reused: boolean, stored: string | null): InvitationAddress {
+  if (!reused) return { email: typed, note: null }
+  if (!stored) return { email: null, note: 'no_stored_address' }
+  return normalizedEmail(stored) === normalizedEmail(typed)
+    ? { email: stored, note: null }
+    : { email: stored, note: 'stored_address' }
+}
+
 /** BR-J4 with DD-J10a: accepting into a full group needs the decider's explicit "beyond the limit". */
 export function needsOverLimit(group: { placesLimit: number | null; occupied: number }): boolean {
   return group.placesLimit !== null && group.occupied >= group.placesLimit
