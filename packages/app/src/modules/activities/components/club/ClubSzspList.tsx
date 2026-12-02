@@ -6,6 +6,12 @@
 // "choose the type in SZSP" and no copy button, as a wrong SZSP type is what loses the grant. A tick sends the
 // fingerprint the card showed; a session changed since is refused (409 for one card, listed for "Mark all") and the
 // list reloads. Copy buttons announce "Copied" through a polite live region. Vereino only links to SZSP (REQ-SZ11).
+//
+// Phase 3 (REQ-SZ07, REQ-SZ08, J-SZ04; #1022): each held session lists its players by surname in SZSP's terms (Polish,
+// PZPN's own words) under a collapsible "Attendance" with the time SZSP locks it; the section's coordinator or the
+// club administrator (`canOverride`) changes one player's SZSP status with a select (stored as an override, Vereino's
+// attendance unchanged; a 409 reloads the list); and the "copied to SZSP" tick works like the planned one, with
+// "attendance changed since marked" when a status changed after ticking.
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -16,6 +22,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { SZSP_URL } from '../../lib/szsp'
+import { SZSP_ATTENDANCE_STATUSES, SZSP_STATUS_LABELS, type SzspAttendanceStatus } from '../../lib/szsp-attendance'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
@@ -32,7 +39,24 @@ type SzspItem = {
   plannedFingerprint: string
   planned: { at: string; by: { personId: string; name: string | null } | null } | null
   plannedChanged: boolean
+  attendance: SzspPlayer[]
+  copiedFingerprint: string
+  copied: { at: string; by: { personId: string; name: string | null } | null } | null
+  copiedChanged: boolean
+  lockAt: string
+  locked: boolean
 }
+
+type SzspPlayer = {
+  personId: string
+  lastName: string
+  firstName: string
+  status: SzspAttendanceStatus | null
+  overridden: boolean
+  attendanceUpdatedAt: string | null
+}
+
+type MarkKind = 'planned' | 'copied'
 
 type SzspPage = {
   items: SzspItem[]
@@ -40,12 +64,14 @@ type SzspPage = {
   level: 'green' | 'bronze' | 'silver' | 'gold'
   planningPeriod: { from: string; to: string }
   planningDeadline: string
+  canOverride: boolean
 }
 
 type MarkOutcome = { occurrenceId: string; ok: boolean }
 
 const SESSIONS_API = '/api/activities/szsp/sessions'
 const MARKS_API = '/api/activities/szsp/marks'
+const OVERRIDE_API = '/api/activities/szsp/attendance-override'
 
 function useSzspSessions(groupId: string, from: string, to: string) {
   return useQuery({
@@ -91,25 +117,28 @@ function CopyRow({
   return (
     <div className="flex min-h-11 items-center gap-3 border-b py-1 last:border-b-0">
       <dt className="text-muted-foreground w-24 shrink-0 text-sm">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words" data-testid={`club-szsp-value-${field}`}>
-        {value}
-        {note ? <span className="text-muted-foreground block text-sm">{note}</span> : null}
+      {/* The copy button lives inside the `dd`: a `dl` row holds only `dt` and `dd` (axe `definition-list`, #1022). */}
+      <dd className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="min-w-0 flex-1 break-words" data-testid={`club-szsp-value-${field}`}>
+          {value}
+          {note ? <span className="text-muted-foreground block text-sm">{note}</span> : null}
+        </span>
+        {onCopy ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0"
+            aria-label={t('activities.club.szsp.copyField', { field: label })}
+            onClick={() => {
+              onCopy(label, value)
+            }}
+            data-testid={`club-szsp-copy-${field}`}
+          >
+            {t('activities.club.szsp.copy')}
+          </Button>
+        ) : null}
       </dd>
-      {onCopy ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-11 shrink-0"
-          aria-label={t('activities.club.szsp.copyField', { field: label })}
-          onClick={() => {
-            onCopy(label, value)
-          }}
-          data-testid={`club-szsp-copy-${field}`}
-        >
-          {t('activities.club.szsp.copy')}
-        </Button>
-      ) : null}
     </div>
   )
 }
@@ -122,6 +151,8 @@ function SessionCard({
   stale,
   onCopy,
   onTick,
+  canOverride,
+  onOverride,
 }: {
   item: SzspItem
   t: Translate
@@ -129,7 +160,9 @@ function SessionCard({
   busy: boolean
   stale: boolean
   onCopy: (field: string, value: string) => void
-  onTick: (item: SzspItem, value: boolean) => void
+  onTick: (item: SzspItem, mark: MarkKind, value: boolean) => void
+  canOverride: boolean
+  onOverride: (item: SzspItem, player: SzspPlayer, status: SzspAttendanceStatus | null) => void
 }) {
   const id = React.useId()
   const messageRef = React.useRef<HTMLParagraphElement>(null)
@@ -204,7 +237,7 @@ function SessionCard({
           checked={item.planned !== null}
           disabled={busy}
           onChange={(event) => {
-            onTick(item, event.target.checked)
+            onTick(item, 'planned', event.target.checked)
           }}
           data-testid="club-szsp-planned"
         />
@@ -214,6 +247,17 @@ function SessionCard({
             : t('activities.club.szsp.planned')}
         </label>
       </div>
+      {item.cancelled ? null : (
+        <AttendancePart
+          item={item}
+          t={t}
+          locale={locale}
+          busy={busy}
+          canOverride={canOverride}
+          onTick={onTick}
+          onOverride={onOverride}
+        />
+      )}
       {stale ? (
         <p
           ref={messageRef}
@@ -226,6 +270,139 @@ function SessionCard({
         </p>
       ) : null}
     </li>
+  )
+}
+
+/** The players of a held session in SZSP's order and terms, the lock time and the "copied to SZSP" tick (phase 3). */
+function AttendancePart({
+  item,
+  t,
+  locale,
+  busy,
+  canOverride,
+  onTick,
+  onOverride,
+}: {
+  item: SzspItem
+  t: Translate
+  locale: string
+  busy: boolean
+  canOverride: boolean
+  onTick: (item: SzspItem, mark: MarkKind, value: boolean) => void
+  onOverride: (item: SzspItem, player: SzspPlayer, status: SzspAttendanceStatus | null) => void
+}) {
+  const id = React.useId()
+  const notMarked = item.attendance.filter((player) => player.status === null).length
+  const copier = item.copied?.by?.name ?? t('activities.club.szsp.unknownAuthor')
+  return (
+    <div className="flex flex-col gap-2 border-t pt-2">
+      <details data-testid="club-szsp-attendance">
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 text-sm font-medium">
+          <span>{t('activities.club.szsp.attendance.title', { count: item.attendance.length })}</span>
+          <span className="text-muted-foreground font-normal" data-testid="club-szsp-lock">
+            {item.locked
+              ? t('activities.club.szsp.attendance.locked')
+              : t('activities.club.szsp.attendance.locksAt', { at: instantLabel(item.lockAt, locale) })}
+          </span>
+        </summary>
+        {item.attendance.length === 0 ? (
+          <p className="text-muted-foreground py-2 text-sm">{t('activities.club.szsp.attendance.empty')}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {item.attendance.map((player) => (
+              <li
+                key={player.personId}
+                className="flex flex-col gap-1 border-b py-2 last:border-b-0 sm:flex-row sm:items-center sm:gap-3"
+                data-testid="club-szsp-player"
+                data-person-id={player.personId}
+              >
+                <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 flex-1">
+                    {player.lastName} {player.firstName}
+                  </span>
+                  <span
+                    className="text-sm font-medium"
+                    data-testid="club-szsp-status"
+                    data-status={player.status ?? ''}
+                  >
+                    {player.status ? SZSP_STATUS_LABELS[player.status] : t('activities.club.szsp.attendance.notMarked')}
+                  </span>
+                  {player.overridden ? (
+                    <span className="text-muted-foreground w-full text-xs sm:w-auto" data-testid="club-szsp-overridden">
+                      {t('activities.club.szsp.attendance.overridden')}
+                    </span>
+                  ) : null}
+                </div>
+                {canOverride ? (
+                  <>
+                    <label htmlFor={`${id}-${player.personId}`} className="sr-only">
+                      {t('activities.club.szsp.attendance.statusFor', {
+                        name: `${player.firstName} ${player.lastName}`,
+                      })}
+                    </label>
+                    <select
+                      id={`${id}-${player.personId}`}
+                      className="border-input bg-background min-h-11 w-full rounded-md border pr-8 pl-2 text-sm sm:w-56"
+                      value={player.overridden && player.status ? player.status : ''}
+                      disabled={busy || player.attendanceUpdatedAt === null}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        onOverride(item, player, value === '' ? null : (value as SzspAttendanceStatus))
+                      }}
+                      data-testid="club-szsp-override"
+                    >
+                      <option value="">
+                        {player.status && !player.overridden
+                          ? t('activities.club.szsp.attendance.mapped', { status: SZSP_STATUS_LABELS[player.status] })
+                          : t('activities.club.szsp.attendance.fromVereino')}
+                      </option>
+                      {SZSP_ATTENDANCE_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {SZSP_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+      {notMarked > 0 ? (
+        <p className="text-muted-foreground text-sm" data-testid="club-szsp-not-marked">
+          {t('activities.club.szsp.attendance.notMarkedCount', { count: notMarked })}
+        </p>
+      ) : null}
+      <div className="flex min-h-11 flex-wrap items-center gap-3">
+        <input
+          id={`${id}-copied`}
+          type="checkbox"
+          className="size-5"
+          checked={item.copied !== null}
+          disabled={busy}
+          onChange={(event) => {
+            onTick(item, 'copied', event.target.checked)
+          }}
+          data-testid="club-szsp-copied"
+        />
+        <label htmlFor={`${id}-copied`} className="text-sm">
+          {item.copied
+            ? t('activities.club.szsp.copiedBy', { name: copier, at: instantLabel(item.copied.at, locale) })
+            : t('activities.club.szsp.copiedMark')}
+        </label>
+        {item.copiedChanged ? (
+          <StatusTag status="warning" data-testid="club-szsp-copied-changed">
+            {t('activities.club.szsp.attendance.changed')}
+          </StatusTag>
+        ) : null}
+        {item.locked ? (
+          <StatusTag status="closed" data-testid="club-szsp-locked">
+            {t('activities.club.szsp.attendance.locked')}
+          </StatusTag>
+        ) : null}
+      </div>
+    </div>
   )
 }
 
@@ -258,16 +435,19 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
   )
 
   const mark = React.useCallback(
-    async (items: readonly SzspItem[], value: boolean) => {
+    async (items: readonly SzspItem[], kind: MarkKind, value: boolean) => {
       setBusy(true)
       try {
         const call = await apiCall<{ results?: MarkOutcome[] }>(MARKS_API, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            mark: 'planned',
+            mark: kind,
             value,
-            sessions: items.map((item) => ({ occurrenceId: item.occurrenceId, fingerprint: item.plannedFingerprint })),
+            sessions: items.map((item) => ({
+              occurrenceId: item.occurrenceId,
+              fingerprint: kind === 'copied' ? item.copiedFingerprint : item.plannedFingerprint,
+            })),
           }),
         })
         if (call.status === 409) {
@@ -278,8 +458,39 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
           const refused = (call.result?.results ?? []).filter((outcome) => !outcome.ok).map((o) => o.occurrenceId)
           setStaleIds(new Set(refused))
           if (refused.length > 0) flash(t('activities.club.szsp.someStale', { count: refused.length }), 'warning')
-          else flash(t(value ? 'activities.club.szsp.markedFlash' : 'activities.club.szsp.unmarkedFlash'), 'success')
+          else if (!value) flash(t('activities.club.szsp.unmarkedFlash'), 'success')
+          else
+            flash(
+              t(kind === 'copied' ? 'activities.club.szsp.copiedFlash' : 'activities.club.szsp.markedFlash'),
+              'success',
+            )
         }
+        await reload()
+      } finally {
+        setBusy(false)
+      }
+    },
+    [reload, t],
+  )
+
+  const override = React.useCallback(
+    async (item: SzspItem, player: SzspPlayer, status: SzspAttendanceStatus | null) => {
+      if (!player.attendanceUpdatedAt) return
+      setBusy(true)
+      try {
+        const call = await apiCall(OVERRIDE_API, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            occurrenceId: item.occurrenceId,
+            personId: player.personId,
+            status,
+            updatedAt: player.attendanceUpdatedAt,
+          }),
+        })
+        if (call.status === 409) flash(t('activities.club.szsp.attendance.conflict'), 'warning')
+        else if (!call.ok) flash(t('activities.club.szsp.errors.override'), 'error')
+        else flash(t('activities.club.szsp.attendance.savedFlash'), 'success')
         await reload()
       } finally {
         setBusy(false)
@@ -321,9 +532,9 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
           <div>
             <Button
               type="button"
-              className="min-h-11"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
               disabled={busy}
-              onClick={() => void mark(unplanned, true)}
+              onClick={() => void mark(unplanned, 'planned', true)}
               data-testid="club-szsp-mark-all"
             >
               {t('activities.club.szsp.markAll')}
@@ -340,7 +551,9 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
               busy={busy}
               stale={staleIds.has(item.occurrenceId)}
               onCopy={copy}
-              onTick={(target, value) => void mark([target], value)}
+              onTick={(target, kind, value) => void mark([target], kind, value)}
+              canOverride={data.canOverride}
+              onOverride={(target, player, status) => void override(target, player, status)}
             />
           ))}
         </ul>
