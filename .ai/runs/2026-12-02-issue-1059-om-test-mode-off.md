@@ -40,9 +40,14 @@ signs in (#912).
 
 ## Commands and results
 
-- `node --test … scripts/__tests__/setup.test.mjs` (in `packages/app`): 40/40 pass (before the README/test additions
-  were final; rerun inside `yarn verify`).
-- `yarn verify`: see below.
+- `node --test … scripts/__tests__/setup.test.mjs` (in `packages/app`): 40/40 pass.
+- `yarn verify` (first run): 24 steps passed, `build` reported FAIL after 75 s with only Turbopack tracing warnings and no
+  compile error; the session hit a provider usage limit at that moment, so the build was cut off.
+  `yarn verify --from build`: pass (50 s).
+- `yarn verify` (full, final): all 25 steps passed.
+- No integration test was added or changed; the integration runner and the image smoke set `OM_TEST_MODE` themselves.
+  The #912 clean-clone sign-in is covered by the unit test that runs the setup's env step on the real `.env.example`
+  and finds `OM_TEST_MODE=1` and the capture path in the local `.env` (the same content as before this change).
 
 ## Open problems / next steps
 
