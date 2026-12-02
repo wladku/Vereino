@@ -14,7 +14,8 @@
 #                                                            host: the owner's restage of a release commit (#967)
 #
 # stdout carries exactly one line, a JSON object (the operator contract of BACKWARD_COMPATIBILITY.md §7):
-#   {"status":"deployed","digest":…,"previous":…,"seconds":…}     {"status":"rolled_back","digest":…}
+#   {"status":"deployed","digest":…,"previous":…,"seconds":…,"vault":…}     {"status":"rolled_back","digest":…,"vault":…}
+#   (`vault`: `unsealed`, `sealed`, `uninitialized` or `unknown` after the switch; a sealed Vault needs the owner, DD-H19)
 #   {"current":…,"previous":…,"slot":…,"healthy":true|false}     {"status":"backed_up"}     {"status":"host_checked"}
 #   {"status":"failed","step":"usage|config|lock|verify|pull|extract|migrate|health|switch|rollback|backup|host-check",
 #    "reason":…}
@@ -390,7 +391,8 @@ cmd_deploy() {
   prune_releases
   previous=$(state_get previous)
   log "deployed $digest on $new"
-  emit "{\"status\":\"deployed\",\"digest\":$(json_str "$digest"),\"previous\":$(json_or_null "$previous"),\"seconds\":$(($(date +%s) - STARTED_AT))}"
+  seal=$(note_vault_state)
+  emit "{\"status\":\"deployed\",\"digest\":$(json_str "$digest"),\"previous\":$(json_or_null "$previous"),\"seconds\":$(($(date +%s) - STARTED_AT)),\"vault\":$(json_str "$seal")}"
 }
 
 cmd_rollback() {
@@ -415,7 +417,8 @@ cmd_rollback() {
   state_set current "$previous"
   state_set "$new" "$previous"
   state_set slot "$new"
-  emit "{\"status\":\"rolled_back\",\"digest\":$(json_str "$previous")}"
+  seal=$(note_vault_state)
+  emit "{\"status\":\"rolled_back\",\"digest\":$(json_str "$previous"),\"vault\":$(json_str "$seal")}"
 }
 
 cmd_status() {
@@ -462,6 +465,58 @@ collect_tls_limited() {
   mv -f "$out" "$1/tls-limited.log"
 }
 
+# Vault's seal state (DD-H19, #1089): Vault holds no unseal shares on the host, so it starts sealed after every start.
+# Prints `unsealed`, `sealed`, `uninitialized` or `unknown` (Vault not running or no readable answer) from
+# `vault status -format=json`, which exits 2 while sealed; only `initialized` and `sealed` are read.
+vault_state() {
+  status_json=$(compose exec -T vault vault status -format=json 2>/dev/null) || true
+  initialized=$(printf '%s' "$status_json" | sed -En 's/^[[:space:]]*"initialized":[[:space:]]*(true|false),?[[:space:]]*$/\1/p' | head -n 1)
+  sealed=$(printf '%s' "$status_json" | sed -En 's/^[[:space:]]*"sealed":[[:space:]]*(true|false),?[[:space:]]*$/\1/p' | head -n 1)
+  case "$initialized:$sealed" in
+    false:*) printf 'uninitialized' ;;
+    true:true) printf 'sealed' ;;
+    true:false) printf 'unsealed' ;;
+    *) printf 'unknown' ;;
+  esac
+}
+
+# Logs a sealed Vault after a deploy or rollback, so the person who started it unseals it before the app's 15-minute
+# key cache expires (`docs/ops/key-store.md` -> Unseal after a start); prints the state for the JSON line. A Vault the
+# switch just recreated needs a few seconds to answer, so `unknown` is asked again for up to 30 s.
+note_vault_state() {
+  seal_state=$(vault_state)
+  tries=0
+  while [ "$seal_state" = unknown ] && [ "$tries" -lt 15 ]; do
+    sleep 2
+    tries=$((tries + 1))
+    seal_state=$(vault_state)
+  done
+  case "$seal_state" in
+    sealed) log "Vault is SEALED: unseal it within 15 minutes, before the app's key cache expires (docs/ops/key-store.md -> Unseal after a start)" ;;
+    unknown) log "Vault's seal state could not be read: check it with docker exec vereino-vault-1 vault status" ;;
+    *) log "Vault is $seal_state" ;;
+  esac
+  printf '%s' "$seal_state"
+}
+
+# The seal state for the host check, which has no Docker socket: `<dir>/vault-status.json` holds
+# `{"initialized":…,"sealed":…}`, or the single line `#unreadable` when Vault gave no readable answer.
+collect_vault_status() {
+  out="$1/vault-status.json.tmp"
+  case "$(vault_state)" in
+    sealed) printf '{"initialized":true,"sealed":true}\n' >"$out" ;;
+    unsealed) printf '{"initialized":true,"sealed":false}\n' >"$out" ;;
+    uninitialized) printf '{"initialized":false,"sealed":true}\n' >"$out" ;;
+    *)
+      log "Vault's seal state could not be read for the host check"
+      printf '#unreadable\n' >"$out"
+      ;;
+  esac
+  chown 1000:1000 "$out"
+  chmod 0600 "$out"
+  mv -f "$out" "$1/vault-status.json"
+}
+
 # The host check (VPS spec DD-H16, `docs/ops/monitoring.md`): `scripts/vps-host-check.mjs` in the serving release's
 # backup image. The heartbeat URL is read from `/etc/vereino/host-check.env` (one `VEREINO_OPS_HOST_HEARTBEAT_URL=` line;
 # the file is optional) and handed over through the environment, never on a command line.
@@ -481,6 +536,7 @@ cmd_host_check() {
   # The state directory belongs to the image's `node` user (uid 1000), which runs the check.
   install -d -o 1000 -g 1000 -m 0700 "$STATE_DIR/host-check"
   collect_tls_limited "$STATE_DIR/host-check"
+  collect_vault_status "$STATE_DIR/host-check"
   compose run --rm --no-deps -T -e VEREINO_OPS_HOST_HEARTBEAT_URL -e HOST_CHECK_REBOOT_REQUIRED="$reboot" host-check >&2 ||
     fail host-check "the host check could not run (it has alerted by itself when it started)"
   emit '{"status":"host_checked"}'
