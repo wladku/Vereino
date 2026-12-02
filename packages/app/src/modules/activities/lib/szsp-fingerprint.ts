@@ -37,3 +37,26 @@ export function szspPlannedChanged(stored: string, fields: SzspPlannedFields): b
   if (!stored.startsWith(`${SZSP_FINGERPRINT_VERSION}:`)) return true
   return stored !== szspPlannedFingerprint(fields)
 }
+
+/** One player's SZSP status as the view shows it; null while the player is not marked. */
+export type SzspCopiedEntry = { personId: string; status: string | null }
+
+/**
+ * The "copied to SZSP" fingerprint (DD-SZ07; #1022): `v1:` + SHA-256 of the `personId:status` pairs sorted by person,
+ * so the order of the list and the names never matter, only who has which status.
+ */
+export function szspCopiedFingerprint(entries: readonly SzspCopiedEntry[]): string {
+  const pairs = entries.map((entry) => `${entry.personId}:${entry.status ?? ''}`).sort()
+  return `${SZSP_FINGERPRINT_VERSION}:${sha256(pairs.join('\u001f'))}`
+}
+
+/** Whether the attendance changed since it was ticked as copied; an unknown version counts as changed. */
+export function szspCopiedChanged(stored: string, entries: readonly SzspCopiedEntry[]): boolean {
+  if (!stored.startsWith(`${SZSP_FINGERPRINT_VERSION}:`)) return true
+  return stored !== szspCopiedFingerprint(entries)
+}
+
+/** The idempotency key of one recipient's lock digest (DD-SZ10): the person and a hash of the sorted session ids. */
+export function szspLockReminderKey(personId: string, occurrenceIds: readonly string[]): string {
+  return `szsp-lock:${personId}:${sha256([...occurrenceIds].sort().join(',')).slice(0, 32)}`
+}

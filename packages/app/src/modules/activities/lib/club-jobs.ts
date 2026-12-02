@@ -31,6 +31,12 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
       'Remind the coaches and coordinators of a PZPN-certified school about sessions not yet planned in SZSP.',
   },
   {
+    key: 'activities:szsp-deadline-reminders',
+    schedule: { everyMinutes: 60 },
+    description:
+      'Remind the coaches and coordinators of a PZPN-certified school 24 hours before SZSP locks a session’s attendance.',
+  },
+  {
     key: 'activities:purge-declaration-links',
     schedule: { everyMinutes: 24 * 60 },
     description: 'Delete the declaration links that expired 30 days ago.',

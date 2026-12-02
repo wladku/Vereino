@@ -9,6 +9,7 @@ import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands
 import type {
   GenerateJobResult,
   ReleasePictureFilesJobResult,
+  SzspDeadlineJobResult,
   SzspPlanningJobResult,
   WarnUnassignedJobResult,
 } from './commands/jobs'
@@ -235,6 +236,31 @@ const szspPlanningReminders: ModuleCli = {
 }
 
 /**
+ * `activities szsp-deadline-reminders --tenant <id> --org <id> [--now <ISO instant>] [--dry-run]`: one run of the hourly
+ * SZSP deadline reminders (#1022) — what the club job sweep runs every hour. `--now` replays another instant (an
+ * operator catching up; the integration tests' clock). Prints the job's counts as JSON.
+ */
+const szspDeadlineReminders: ModuleCli = {
+  command: 'szsp-deadline-reminders',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities szsp-deadline-reminders --tenant <tenantId> --org <organizationId> [--now <ISO instant>] [--dry-run]\n',
+      )
+      throw new Error('[internal] activities szsp-deadline-reminders: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, SzspDeadlineJobResult>('activities.szsp.deadline_reminders', {
+      input: { ...(now ? { now } : {}), ...(argv.includes('--dry-run') ? { dryRun: true } : {}) },
+      ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+    })
+    process.stdout.write(`${JSON.stringify({ now: result.now, dryRun: result.dryRun, counts: result.counts })}\n`)
+  },
+}
+
+/**
  * `activities release-picture-files --tenant <id> --org <id> [--now <ISO instant>]`: releases again the stored files of
  * deleted pictures whose release failed (#1052) — the same command the `activities:release-picture-files` job
  * dispatches — and prints how many it found and released. `--now` moves the clock past the one-hour grace period (an
@@ -267,6 +293,7 @@ const commands: ModuleCli[] = [
   purgeDeclarationLinks,
   warnUnassignedSessions,
   szspPlanningReminders,
+  szspDeadlineReminders,
   releasePictureFiles,
   setUpClub,
   contactAccessLogCli,

@@ -16,6 +16,8 @@ topics: ["security-report", "disclosure", "advisory"]
 - File a public issue that names only the finding id, its severity, its OWASP category and coarse reachability, and points to the advisory by finding id.
 - Give the public issue no `cezar` label: an autonomous run cannot read the advisory.
 - In the committed report, cite the issue number next to the placeholder.
-- Before publishing, re-read the unit fragments for indirect hints (vector names, recommended lines) and reword them. The token-based disclosure check does not catch paraphrases.
+- Before publishing, re-read the unit fragments for indirect hints (vector names, recommended lines) and reword them. The token-based disclosure check does not catch paraphrases. In the #1032 window report (2026-12-02) both withheld units still named the weakness in their vector tables ("delegated issuing scope", "runner trust boundary") and next steps after the token check passed.
+- "Medium or higher" in an owner's request means `minor` and above: the reports map blocker = critical, major = high, minor = medium.
+- When parallel analysts write the fragments, give them the exact finding heading shape (`### [Minor] A05 … — \`path:line\``) in the brief. In #1032 one batch wrote `### minor: …` headings, so counting by heading missed four findings; count from each fragment's summary line instead.
 
 **Applies to**: `om-auto-sec-report`, `om-auto-sec-report-pr`, `.ai/analysis/sec-report-*.md`, any run that files security findings for this repository.
