@@ -13,6 +13,10 @@
 // `activities.szsp.planning_reminders` — the daily `activities:szsp-planning-reminders` job (SZSP copy view spec
 // REQ-SZ04, DD-SZ10; #1020): the digests of school sessions not yet planned in PZPN's SZSP before the planning deadline
 // (`services/szsp-reminders.ts`). `system_job` only; idempotent through the dispatch keys; `dryRun` counts.
+//
+// `activities.club_event_pictures.release_files` — the daily `activities:release-picture-files` job (#1052; event photos
+// spec DD-I12, retention rule R25): releases again the stored files of deleted pictures whose release after the commit
+// failed (`services/club-event-pictures.ts`). `system_job` only; a repeated run finds nothing more.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -29,8 +33,14 @@ import {
 import { authorizeScoped } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
-import { generateOccurrencesSchema, szspPlanningRemindersSchema, warnUnassignedSchema } from '../data/validators'
+import {
+  generateOccurrencesSchema,
+  releasePictureFilesSchema,
+  szspPlanningRemindersSchema,
+  warnUnassignedSchema,
+} from '../data/validators'
 import { horizonEnd, lastSessionDay } from '../lib/activities-rules'
+import { releaseUnreleasedPictureFiles } from '../services/club-event-pictures'
 import { clubClock, clubTimeZone } from '../services/directory'
 import { findConflicts } from '../services/schedule'
 import { activityRule } from '../services/series'
@@ -336,3 +346,53 @@ const szspPlanningRemindersCommand: CommandHandler<Record<string, unknown>, Szsp
 }
 
 registerCommand(szspPlanningRemindersCommand)
+
+export type ReleasePictureFilesJobResult = {
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+  now: string
+  found: number
+  released: number
+}
+
+const releasePictureFilesCommand: CommandHandler<Record<string, unknown>, ReleasePictureFilesJobResult> = {
+  id: 'activities.club_event_pictures.release_files',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const authorized = await inWriteTransaction(ctx, 'activities.club_event_pictures.release_files.authorize', (em) =>
+      authorizeScoped(
+        {
+          input: releasePictureFilesSchema,
+          resourceKind: 'activities.organization',
+          allowedKinds: ['system_job'],
+          resolveTarget: (_parsed, _entity, scope) => ({ id: scope.organizationId, ...scope }),
+          lock: 'none',
+          scopeSource: { job: true },
+        },
+        rawInput,
+        ctx,
+        em,
+      ),
+    )
+    const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+    const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
+    const { found, released } = await releaseUnreleasedPictureFiles(ctx, scope, now)
+    if (found > 0) logger.info('Unreleased picture files released again', { ...scope, found, released })
+    return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), found, released }
+  },
+  async buildLog({ result }) {
+    if (result.found === 0) return null
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('activities.audit.jobs.releasePictureFiles', 'Release the files of deleted pictures'),
+      resourceKind: 'activities.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: { actingRole: result.actingRole, now: result.now, found: result.found, released: result.released },
+    }
+  },
+}
+
+registerCommand(releasePictureFilesCommand)

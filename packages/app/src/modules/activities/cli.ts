@@ -6,7 +6,12 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { ExpireJobResult } from './commands/attendance'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
-import type { GenerateJobResult, SzspPlanningJobResult, WarnUnassignedJobResult } from './commands/jobs'
+import type {
+  GenerateJobResult,
+  ReleasePictureFilesJobResult,
+  SzspPlanningJobResult,
+  WarnUnassignedJobResult,
+} from './commands/jobs'
 import { setUpClubActivities } from './services/club-setup'
 import { checkAppendOnly, listContactAccessLog } from './services/contact-access-log'
 
@@ -229,6 +234,32 @@ const szspPlanningReminders: ModuleCli = {
   },
 }
 
+/**
+ * `activities release-picture-files --tenant <id> --org <id> [--now <ISO instant>]`: releases again the stored files of
+ * deleted pictures whose release failed (#1052) — the same command the `activities:release-picture-files` job
+ * dispatches — and prints how many it found and released. `--now` moves the clock past the one-hour grace period (an
+ * operator; the integration tests).
+ */
+const releasePictureFiles: ModuleCli = {
+  command: 'release-picture-files',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities release-picture-files --tenant <tenantId> --org <organizationId> [--now <ISO instant>]\n',
+      )
+      throw new Error('[internal] activities release-picture-files: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, ReleasePictureFilesJobResult>(
+      'activities.club_event_pictures.release_files',
+      { input: now ? { now } : {}, ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }) },
+    )
+    process.stdout.write(`${JSON.stringify({ now: result.now, found: result.found, released: result.released })}\n`)
+  },
+}
+
 const commands: ModuleCli[] = [
   generateOccurrences,
   expireGuardianConfirmations,
@@ -236,6 +267,7 @@ const commands: ModuleCli[] = [
   purgeDeclarationLinks,
   warnUnassignedSessions,
   szspPlanningReminders,
+  releasePictureFiles,
   setUpClub,
   contactAccessLogCli,
   checkAppendOnlyCli,

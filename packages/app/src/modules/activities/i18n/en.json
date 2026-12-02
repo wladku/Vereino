@@ -896,6 +896,7 @@
   "activities.notifications.sessionWithoutCoach.body": "The session on {date} at {time} starts within two hours and nobody leads it. Take it over or assign a substitute.",
   "activities.audit.jobs.warnUnassigned": "Warn about sessions without a coach",
   "activities.audit.jobs.szspPlanning": "Remind about sessions to plan in SZSP",
+  "activities.audit.jobs.releasePictureFiles": "Release the files of deleted pictures",
   "activities.audit.szsp.mark": "Mark sessions as planned in SZSP",
   "activities.club.session.substituteCoach": "substitute: {name}",
   "activities.club.card.map": "map",

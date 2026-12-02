@@ -35,4 +35,9 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     schedule: { everyMinutes: 24 * 60 },
     description: 'Delete the declaration links that expired 30 days ago.',
   },
+  {
+    key: 'activities:release-picture-files',
+    schedule: { dailyAt: '04:30' },
+    description: 'Release again the stored files of deleted pictures whose release failed.',
+  },
 ]

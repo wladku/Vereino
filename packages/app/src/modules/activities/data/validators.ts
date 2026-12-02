@@ -277,6 +277,9 @@ export const sendRemindersSchema = z.object({ now: instantSchema.optional() }).s
 /** `activities.declaration_links.purge_dead` (engineering standards S9.5; #525): the operator CLI's `--now`. */
 export const purgeDeclarationLinksSchema = z.object({ now: instantSchema.optional() }).strict()
 
+/** `activities.club_event_pictures.release_files` (#1052): the operator CLI's `--now`. */
+export const releasePictureFilesSchema = z.object({ now: instantSchema.optional() }).strict()
+
 /** `POST /api/activities/attendance/{id}/guardian-decision`. */
 export const guardianDecisionSchema = z.object({ id: z.uuid(), approve: z.boolean() }).strict()
 
