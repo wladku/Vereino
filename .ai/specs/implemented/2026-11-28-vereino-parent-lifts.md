@@ -477,7 +477,7 @@ Three additive migrations (`lifts` tables, `people_persons.join_lifts_at`, `club
 - [ ] **LF-AC-13** — Club B ids answer 404 on every lifts route; departure, erasure, data export and club export/delete include lifts.
 - [ ] **LF-AC-14** — The coach, assistant and coordinator see cars, passengers, present children without a lift and open requests, no phones, at 375 px in both locales and themes.
 - [ ] **LF-AC-15** — The staff session list shows "Bez transportu: N" per upcoming session.
-- [ ] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
+- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
 - [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
 ## Final Compliance Report
