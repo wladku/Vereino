@@ -1,7 +1,7 @@
 ---
 title: "A sessionless read outside /api caches its slug lookup instead of waiting for a rate limit"
 modules: ["club_core"]
-areas: ["security", "architecture"]
+areas: ["module-data", "debugging"]
 topics: ["rate-limit", "cache", "public-slug", "web-app"]
 ---
 
