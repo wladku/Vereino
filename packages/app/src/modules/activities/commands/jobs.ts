@@ -13,6 +13,10 @@
 // `activities.szsp.planning_reminders` — the daily `activities:szsp-planning-reminders` job (SZSP copy view spec
 // REQ-SZ04, DD-SZ10; #1020): the digests of school sessions not yet planned in PZPN's SZSP before the planning deadline
 // (`services/szsp-reminders.ts`). `system_job` only; idempotent through the dispatch keys; `dryRun` counts.
+//
+// `activities.szsp.deadline_reminders` — the hourly `activities:szsp-deadline-reminders` job (SZSP copy view spec
+// REQ-SZ09, DD-SZ10; #1022): its lock part reminds 24 h before SZSP locks a school session's attendance while it is not
+// marked as copied (`services/szsp-deadline-reminders.ts`). `system_job` only; once per session; `dryRun` counts.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -29,11 +33,17 @@ import {
 import { authorizeScoped } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
-import { generateOccurrencesSchema, szspPlanningRemindersSchema, warnUnassignedSchema } from '../data/validators'
+import {
+  generateOccurrencesSchema,
+  szspDeadlineRemindersSchema,
+  szspPlanningRemindersSchema,
+  warnUnassignedSchema,
+} from '../data/validators'
 import { horizonEnd, lastSessionDay } from '../lib/activities-rules'
 import { clubClock, clubTimeZone } from '../services/directory'
 import { findConflicts } from '../services/schedule'
 import { activityRule } from '../services/series'
+import { runSzspDeadlineReminders, type SzspDeadlineCounts } from '../services/szsp-deadline-reminders'
 import { runSzspPlanningReminders, type SzspPlanningCounts } from '../services/szsp-reminders'
 import { unstaffedSessions, warnUnstaffedSession } from '../services/unstaffed-warning'
 import { emitAfterCommit, inWriteTransaction } from './shared'
@@ -336,3 +346,60 @@ const szspPlanningRemindersCommand: CommandHandler<Record<string, unknown>, Szsp
 }
 
 registerCommand(szspPlanningRemindersCommand)
+
+export type SzspDeadlineJobResult = {
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+  now: string
+  dryRun: boolean
+  counts: SzspDeadlineCounts
+}
+
+const szspDeadlineRemindersCommand: CommandHandler<Record<string, unknown>, SzspDeadlineJobResult> = {
+  id: 'activities.szsp.deadline_reminders',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const authorized = await inWriteTransaction(ctx, 'activities.szsp.deadline_reminders.authorize', (em) =>
+      authorizeScoped(
+        {
+          input: szspDeadlineRemindersSchema,
+          resourceKind: 'activities.organization',
+          allowedKinds: ['system_job'],
+          resolveTarget: (_parsed, _entity, scope) => ({ id: scope.organizationId, ...scope }),
+          lock: 'none',
+          scopeSource: { job: true },
+        },
+        rawInput,
+        ctx,
+        em,
+      ),
+    )
+    const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+    const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
+    const dryRun = authorized.parsed.dryRun === true
+    const counts = await runSzspDeadlineReminders(ctx, scope, {
+      now,
+      dryRun,
+      onFailure: (error) => {
+        logger.warn('The SZSP lock reminders failed for a club; the next run retries them', { ...scope, err: error })
+        getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_lock.failed' })
+      },
+    })
+    logger.info('SZSP deadline reminders finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
+    return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), dryRun, counts }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('activities.audit.jobs.szspDeadline', 'Remind about SZSP deadlines'),
+      resourceKind: 'activities.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: { actingRole: result.actingRole, now: result.now, dryRun: result.dryRun, ...result.counts },
+    }
+  },
+}
+
+registerCommand(szspDeadlineRemindersCommand)
