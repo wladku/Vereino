@@ -604,6 +604,8 @@ Each question had a recommended default that the design above already assumes. T
 2026-11-24 ([decision on #671](https://github.com/wladku/Vereino/issues/671#issuecomment-7123134361)). The lawyer items (Q-O03, Q-O06) do not block building; they block the
 production release of phase 4 (public library) and phase 1 (medical date). V-O1 and V-O2 stay open as exit-gate checks.
 
+The lawyer items (Q-O03, Q-O06) are batched into the owner's single lawyer consultation together with every other legal question of Vereino ([owner decision on #671, 2026-12-02](https://github.com/wladku/Vereino/issues/671#issuecomment-7339062444)); building, testing and staging use the drafted default texts, and the production-release gates above stay as written.
+
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
 | Q-O01 | Who enters the medical date: (a) administrator + coordinator + guardian + adult self (recommended), (b) administrator and coordinator only, (c) guardian and adult self only? | Władek Kuć | phase 1 | decided 2026-11-24 — (a) administrator, coordinator, guardian and adult self |
