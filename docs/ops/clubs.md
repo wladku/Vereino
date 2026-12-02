@@ -395,6 +395,29 @@ club settings show the end date, the first paid month and the contact read-only.
 `yarn mercato pilot_register daily --tenant <id> --org <id>` runs the same steps for one club at once — the monthly
 snapshot first, then the status move and the reminder (its JSON line shows each step done or skipped); `foundation club-jobs status` shows the job's problems.
 
+**Lapse rule (phase 4, #1027; off by default).** Turn it on only after the owner's lawyer consultation (Q-PR09 on #983):
+set `VEREINO_PILOT_LAPSE_RULE=on` and restart. It acts on production only (or with the integration runner's allow
+flag). With it on, the daily job moves a counted club with *No decision* through three stages:
+
+1. **Grace** — from the first run after the end (never earlier; a club already past its end when the switch is turned
+   on gets its 14 days from that day): banner, in-app notice and e-mail to the club administrators, e-mail to
+   `VEREINO_OPERATOR_EMAIL`. Nothing is restricted.
+2. **Read-only** — 14 days later, for 90 days. The job records the club's offboarding notice (`club_core.clubs.offboard`,
+   90 days), so the club administrator can export the club from the notice in the panel. Every save answers 403
+   `club_read_only`; coaches, parents and every other user without `club_admin` get 403 `club_access_lapsed` from the
+   API and the message page `/club/lapsed` instead of the club. Notices at the start and 30 and 7 days before the
+   deletion date.
+3. **Due for deletion** — after the 90 days: the club stays read-only and is listed under **Operator › Pilots ›
+   Do usunięcia** and in `yarn mercato pilot_register lapse-status`. **Nothing is deleted automatically.** The club's
+   page shows the commands: run `yarn mercato club_core delete-club --slug <slug> --confirm <slug> --dry-run`, read what
+   it would delete, then run it without `--dry-run`; the row becomes *Ended*.
+
+*Mark as paid*, *Extend* or an Edit of the status to *Deciding* (or *Pilot*) clears the lapse, withdraws the
+offboarding notice and restores full access at once (*Mark as ended* clears the lapse and keeps the notice: the club is
+leaving). Unsetting the switch (and restarting) makes both guards inert at once and stops the stages; stored stages
+stay for the record and continue when the switch is turned on again. `lapse-status` prints the switch, the clubs per
+stage and the deletion commands.
+
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
 club's data.
 
