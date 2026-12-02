@@ -101,7 +101,7 @@
   "club_core.settings.groups.staff": "Trenerzy i opiekunowie",
   "club_core.settings.groups.lifts": "Przewozy rodziców",
   "club_core.settings.groups.pzpn": "Certyfikacja PZPN",
-  "club_core.settings.groups.pzpn.description": "Tylko dla szkółek piłkarskich z certyfikatem PZPN. Trenerzy przepisują wtedy ręcznie zajęcia drużyn szkółki do SZSP ze strony PZPN; Vereino nigdy nie loguje się do SZSP.",
+  "club_core.settings.groups.pzpn.description": "Tylko dla szkółek piłkarskich z certyfikatem PZPN. Trenerzy przepisują wtedy ręcznie terminy drużyn szkółki do SZSP ze strony PZPN; Vereino nigdy nie loguje się do SZSP.",
   "club_core.settings.groups.retention": "Przechowywanie danych",
   "club_core.settings.groups.retention.description": "Dane byłych uczestników i opiekunów są automatycznie anonimizowane, gdy przez ten czas nie mają członkostwa, roli, opieki ani nieopłaconej należności. Płatności i pokwitowania zostają, bez danych osoby.",
   "club_core.settings.groups.applications": "Zgłoszenia online",

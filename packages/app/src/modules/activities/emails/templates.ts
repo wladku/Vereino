@@ -12,6 +12,7 @@ import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/tran
 import { defineEmailTemplate } from '@/modules/foundation'
 import { formatDeadline } from '../lib/confirm-by'
 import { declarationLinkPath, sessionWhenLabel } from '../lib/declaration-links'
+import { SZSP_LEVELS, szspViewPath } from '../lib/szsp'
 
 const h = React.createElement
 
@@ -98,4 +99,95 @@ export const declarationLinkTemplate = defineEmailTemplate<DeclarationLinkParams
   actionLabel: (t) => t('activities.email.declarationLink.action', 'Declare attendance'),
 })
 
-export const activitiesEmailTemplates = [declarationLinkTemplate]
+// --- The SZSP planning digest (SZSP copy view spec REQ-SZ04, DD-SZ10; #1020) ---
+
+const szspPlanningParams = z
+  .object({
+    level: z.enum(SZSP_LEVELS),
+    periodFrom: z.iso.date(),
+    periodTo: z.iso.date(),
+    deadlineDay: z.iso.date(),
+    teams: z
+      .array(z.object({ groupId: z.uuid(), name: z.string().max(200), unplanned: z.number().int().min(1) }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict()
+
+export type SzspPlanningParams = z.output<typeof szspPlanningParams>
+
+export const SZSP_PLANNING_DUE_TEMPLATE = 'activities.szsp_planning_due'
+
+/** `YYYY-MM-DD` as the reader's weekday and date (UTC: a calendar date has no zone). */
+function longDay(day: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
+  )
+}
+
+function szspPlanningCopy(t: TranslateWithFallbackFn, params: SzspPlanningParams, locale: string) {
+  const sessions = params.teams.reduce((sum, team) => sum + team.unplanned, 0)
+  const values = {
+    count: sessions,
+    from: longDay(params.periodFrom, locale),
+    to: longDay(params.periodTo, locale),
+    deadline: longDay(params.deadlineDay, locale),
+  }
+  return {
+    subject: t(
+      'activities.email.szspPlanning.subject',
+      'Sessions to plan in SZSP: {count} — deadline {deadline}',
+      values,
+    ),
+    lead: t(
+      'activities.email.szspPlanning.lead',
+      'Sessions from {from} to {to} are not marked as planned in PZPN’s SZSP yet. SZSP takes them until the end of {deadline}.',
+      values,
+    ),
+    lines: params.teams.map((team) =>
+      t('activities.email.szspPlanning.team', '{team}: {count}', { team: team.name, count: team.unplanned }),
+    ),
+    hint: t(
+      'activities.email.szspPlanning.hint',
+      'Open the PZPN page in Vereino, copy each session into SZSP and tick it as planned. Vereino never fills in SZSP for you.',
+    ),
+  }
+}
+
+/** The link of the digest: the "Do SZSP" list of its first team for the period. */
+function szspPlanningLink(params: SzspPlanningParams): string {
+  return szspViewPath(params.teams[0].groupId, { from: params.periodFrom, to: params.periodTo })
+}
+
+/** `activities.szsp_planning_due`: one recipient's digest of a period's unplanned school sessions (REQ-SZ04). */
+export const szspPlanningDueTemplate = defineEmailTemplate<SzspPlanningParams>({
+  id: SZSP_PLANNING_DUE_TEMPLATE,
+  notificationType: 'activities.szsp_planning_due',
+  optOut: 'never',
+  params: szspPlanningParams,
+  subject: (t, params, ctx) => szspPlanningCopy(t, params, ctx.locale).subject,
+  preheader: (t, params, ctx) => szspPlanningCopy(t, params, ctx.locale).lead,
+  body: (t, params, ctx) => {
+    const copy = szspPlanningCopy(t, params, ctx.locale)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      h(
+        'ul',
+        { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+        ...copy.lines.map((line, index) => h('li', { key: String(index) }, line)),
+      ),
+      h('p', { style: { margin: '0' } }, copy.hint),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = szspPlanningCopy(t, params, ctx.locale)
+    return [copy.lead, '', ...copy.lines.map((line) => `- ${line}`), '', copy.hint].join('\n')
+  },
+  link: (params) => szspPlanningLink(params),
+  inAppLink: (params) => szspPlanningLink(params),
+  actionLabel: (t) => t('activities.email.szspPlanning.action', 'Open the SZSP list'),
+})
+
+export const activitiesEmailTemplates = [declarationLinkTemplate, szspPlanningDueTemplate]

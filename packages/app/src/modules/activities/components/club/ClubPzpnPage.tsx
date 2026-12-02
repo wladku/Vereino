@@ -4,7 +4,11 @@
 // `GET /api/activities/reports/pzpn-schedule` and `pzpn-attendance`. The teams are the caller's active groups as
 // `GET /api/groups/groups` scopes them (a coach the groups they coach, a coordinator their sections, the administrator
 // the club); `?groupId=` preselects one (the link on the club group page), and one not in the list selects none. A period the routes would refuse (end before
-// start, longer than a year) disables the downloads and says why. States: loading, error with retry, no teams.
+// start, longer than a year) disables the downloads and says why. States: loading, error with retry, no teams. Since #1020
+// (SZSP copy view spec REQ-SZ02, DD-SZ01) a team of the club's PZPN-certified school (a `team` of a section ticked in the
+// club settings, read from the member profile) also gets the "Do SZSP" list below the downloads (`ClubSzspList`) for a
+// period of at most 92 days; `?from=`/`?to=` (the planning reminder's link) preselect the period. Other clubs and teams
+// see the page as before.
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -18,11 +22,34 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
 import { monthRange } from '../../lib/coach-units'
 import { isPzpnPeriod, type PzpnExportKind } from '../../lib/pzpn-export'
+import { isSzspListPeriod } from '../../lib/szsp'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
+import type { ClubProfile } from './club-client'
+import { ClubSzspList } from './ClubSzspList'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
-type TeamOption = { id: string; name: string; sectionName?: string | null }
+type TeamOption = {
+  id: string
+  name: string
+  sectionName?: string | null
+  sectionId?: string | null
+  kind?: string | null
+}
+
+/** Whether the team belongs to the club's certified school (DD-SZ02): a `team` of a ticked section, with a level. */
+function isSchoolTeam(profile: ClubProfile, team: TeamOption): boolean {
+  const club = profile.club
+  if (!club.pzpnLevel || team.kind !== 'team' || !team.sectionId) return false
+  return (club.pzpnSchoolSectionIds ?? []).includes(team.sectionId)
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A `YYYY-MM-DD` search parameter, or null. */
+function dayParam(value: string | null | undefined): string | null {
+  return value && DAY.test(value) ? value : null
+}
 
 function useTeams() {
   return useQuery({
@@ -44,13 +71,13 @@ function exportUrl(kind: PzpnExportKind, groupId: string, from: string, to: stri
   return `/api/activities/reports/pzpn-${kind}?${params.toString()}`
 }
 
-function PzpnExports({ t }: { t: Translate }) {
+function PzpnExports({ t, profile }: { t: Translate; profile: ClubProfile }) {
   const today = useClubToday()
   const searchParams = useSearchParams()
   const id = React.useId()
   const month = monthRange(monthOf(today))
-  const [from, setFrom] = React.useState(month?.from ?? today)
-  const [to, setTo] = React.useState(month?.to ?? today)
+  const [from, setFrom] = React.useState(dayParam(searchParams?.get('from')) ?? month?.from ?? today)
+  const [to, setTo] = React.useState(dayParam(searchParams?.get('to')) ?? month?.to ?? today)
   const [groupId, setGroupId] = React.useState<string>(searchParams?.get('groupId') ?? '')
   const teams = useTeams()
   const items = teams.data
@@ -166,6 +193,15 @@ function PzpnExports({ t }: { t: Translate }) {
           {download('schedule', t('activities.club.pzpn.schedule'))}
           {download('attendance', t('activities.club.pzpn.attendance'))}
         </div>
+        {selected && isSchoolTeam(profile, selected) ? (
+          isSzspListPeriod(from, to) ? (
+            <ClubSzspList groupId={selected.id} from={from} to={to} t={t} />
+          ) : (
+            <p className="text-muted-foreground border-t pt-4 text-sm" data-testid="club-szsp-period-long">
+              {t('activities.club.szsp.periodTooLong')}
+            </p>
+          )
+        ) : null}
       </div>
     )
   }
@@ -183,5 +219,5 @@ function PzpnExports({ t }: { t: Translate }) {
 
 export function ClubPzpnPage() {
   const t = useT()
-  return <ActivitiesClubFrame>{() => <PzpnExports t={t} />}</ActivitiesClubFrame>
+  return <ActivitiesClubFrame>{(profile) => <PzpnExports t={t} profile={profile} />}</ActivitiesClubFrame>
 }

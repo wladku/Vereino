@@ -710,6 +710,24 @@
         { "probe": "read", "query": { "groupId": "$A:group", "from": "$A:lastWeek", "to": "$A:nextWeek" } },
         { "probe": "foreign-ref", "query": { "groupId": "$B:group", "from": "$A:lastWeek", "to": "$A:nextWeek" } }
       ]
+    },
+    "/api/activities/szsp/sessions": {
+      "GET": [
+        { "probe": "read", "query": { "groupId": "$A:group", "from": "$A:lastWeek", "to": "$A:nextWeek" } },
+        { "probe": "foreign-ref", "query": { "groupId": "$B:group", "from": "$A:lastWeek", "to": "$A:nextWeek" } }
+      ]
+    },
+    "/api/activities/szsp/marks": {
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "mark": "planned",
+            "value": true,
+            "sessions": [{ "occurrenceId": "$B:occurrence", "fingerprint": "v1:0" }]
+          }
+        }
+      ]
     }
   }
 }

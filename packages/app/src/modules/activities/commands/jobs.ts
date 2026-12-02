@@ -9,21 +9,32 @@
 // `activities.occurrences.warn_unassigned` — the `activities:warn-unassigned-sessions` job (parity spec REQ-A14, Q-A19;
 // E10-S07 #272): every 15 minutes the planned sessions without a coach that start within two hours are warned about,
 // once per session and recipient (`services/unstaffed-warning.ts`). `system_job` only, like the generator.
+//
+// `activities.szsp.planning_reminders` — the daily `activities:szsp-planning-reminders` job (SZSP copy view spec
+// REQ-SZ04, DD-SZ10; #1020): the digests of school sessions not yet planned in PZPN's SZSP before the planning deadline
+// (`services/szsp-reminders.ts`). `system_job` only; idempotent through the dispatch keys; `dryRun` counts.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
-import { addCalendarDays, expandOccurrences, type ActingRole, type CalendarDate } from '@vereino/core'
+import {
+  addCalendarDays,
+  calendarDateInZone,
+  expandOccurrences,
+  type ActingRole,
+  type CalendarDate,
+} from '@vereino/core'
 import { authorizeScoped } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
-import { generateOccurrencesSchema, warnUnassignedSchema } from '../data/validators'
+import { generateOccurrencesSchema, szspPlanningRemindersSchema, warnUnassignedSchema } from '../data/validators'
 import { horizonEnd, lastSessionDay } from '../lib/activities-rules'
-import { clubClock } from '../services/directory'
+import { clubClock, clubTimeZone } from '../services/directory'
 import { findConflicts } from '../services/schedule'
 import { activityRule } from '../services/series'
+import { runSzspPlanningReminders, type SzspPlanningCounts } from '../services/szsp-reminders'
 import { unstaffedSessions, warnUnstaffedSession } from '../services/unstaffed-warning'
 import { emitAfterCommit, inWriteTransaction } from './shared'
 
@@ -265,3 +276,63 @@ const warnUnassignedCommand: CommandHandler<Record<string, unknown>, WarnUnassig
 }
 
 registerCommand(warnUnassignedCommand)
+
+export type SzspPlanningJobResult = {
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+  today: CalendarDate
+  dryRun: boolean
+  counts: SzspPlanningCounts
+}
+
+const szspPlanningRemindersCommand: CommandHandler<Record<string, unknown>, SzspPlanningJobResult> = {
+  id: 'activities.szsp.planning_reminders',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const authorized = await inWriteTransaction(ctx, 'activities.szsp.planning_reminders.authorize', (em) =>
+      authorizeScoped(
+        {
+          input: szspPlanningRemindersSchema,
+          resourceKind: 'activities.organization',
+          allowedKinds: ['system_job'],
+          resolveTarget: (_parsed, _entity, scope) => ({ id: scope.organizationId, ...scope }),
+          lock: 'none',
+          scopeSource: { job: true },
+        },
+        rawInput,
+        ctx,
+        em,
+      ),
+    )
+    const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+    const today = authorized.parsed.today ?? calendarDateInZone(new Date(), await clubTimeZone(ctx.container, scope))
+    const dryRun = authorized.parsed.dryRun === true
+    const counts = await runSzspPlanningReminders(ctx, scope, {
+      today,
+      dryRun,
+      onFailure: (error) => {
+        logger.warn('An SZSP planning digest failed for one recipient; the next run retries it', {
+          ...scope,
+          err: error,
+        })
+        getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_planning.failed' })
+      },
+    })
+    logger.info('SZSP planning reminders finished', { ...scope, today, dryRun, ...counts })
+    return { ...scope, actingRole: authorized.actingRole, today, dryRun, counts }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('activities.audit.jobs.szspPlanning', 'Remind about sessions to plan in SZSP'),
+      resourceKind: 'activities.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: { actingRole: result.actingRole, today: result.today, dryRun: result.dryRun, ...result.counts },
+    }
+  },
+}
+
+registerCommand(szspPlanningRemindersCommand)

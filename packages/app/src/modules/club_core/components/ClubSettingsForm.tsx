@@ -179,11 +179,7 @@ function referenceDayOf(values: Record<string, unknown>, t: (key: string) => str
   throw createCrudFormError(message, { [REFERENCE_DAY_FIELD]: message })
 }
 
-function toPayload(
-  values: Record<string, unknown>,
-  t: (key: string) => string,
-  sections: readonly SectionOption[],
-) {
+function toPayload(values: Record<string, unknown>, t: (key: string) => string, sections: readonly SectionOption[]) {
   const declarationKinds = Object.fromEntries(ACTIVITY_TYPES.map((type) => [type, values[kindField(type)]]))
   const fixed = numberOrNull(values.onlineFeeFixed)
   const clubName = textOrNull(values.clubName)
@@ -524,7 +520,7 @@ export function ClubSettingsForm() {
   return (
     <div className="flex flex-col gap-6">
       <CrudForm<FormValues>
-        key={`${settings.updatedAt ?? 'defaults'}:${sections.length}`}
+        key={`${settings.updatedAt ?? 'defaults'}:${String(sections.length)}`}
         title={t('club_core.settings.title')}
         titleHeadingLevel={1}
         fields={fields}

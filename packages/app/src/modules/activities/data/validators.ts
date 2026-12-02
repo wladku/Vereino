@@ -376,6 +376,30 @@ export const pzpnExportQuerySchema = z.object({
   format: z.enum(['csv']).optional().describe('The only format: a UTF-8 CSV file with a BOM'),
 })
 
+/** `GET /api/activities/szsp/sessions` (SZSP copy view spec REQ-SZ02; #1020): one team, at most 92 days. */
+export const szspSessionsQuerySchema = z.object({
+  groupId: z.uuid(),
+  from: z.string().trim().max(10).describe('First day, `YYYY-MM-DD`, in the club’s time zone'),
+  to: z.string().trim().max(10).describe('Last day, `YYYY-MM-DD`; at most 92 days after `from`, both included'),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(100),
+})
+
+/**
+ * `POST /api/activities/szsp/marks` (REQ-SZ03, DD-SZ08; #1020): tick or untick 1–100 sessions; a tick sends the
+ * fingerprint the view showed for each session. `copied` belongs to phase 3 (400 `szsp_mark_unavailable` until then).
+ */
+export const szspMarkSchema = z
+  .object({
+    mark: z.enum(['planned', 'copied']),
+    value: z.boolean(),
+    sessions: z
+      .array(z.object({ occurrenceId: z.uuid(), fingerprint: z.string().max(100).optional() }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict()
+
 /** `GET /api/activities/reports/declaration-share` (E27-S01, #818): both days or neither (the last 28 days). */
 export const declarationShareQuerySchema = z.object({
   from: z.string().trim().max(10).optional().describe('First day, `YYYY-MM-DD`, in the club’s time zone'),
@@ -401,6 +425,14 @@ export const calendarItemQuerySchema = z.object({
 
 /** The job `activities.occurrences.warn_unassigned` (REQ-A14): `now` replays a run as of another instant. */
 export const warnUnassignedSchema = z.object({ now: instantSchema.optional() }).strict()
+
+/**
+ * `activities.szsp.planning_reminders` (SZSP copy view spec REQ-SZ04; #1020): the daily job's club day (today in the
+ * club zone by default; the CLI replays another day) and a dry run that only counts.
+ */
+export const szspPlanningRemindersSchema = z
+  .object({ today: calendarDateSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
 
 /**
  * `activities.occurrences.record_score` (REQ-A15): both sides' scores 0–99, or both null to clear the score, and an
