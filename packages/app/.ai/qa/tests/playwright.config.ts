@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { discoverIntegrationSpecFiles } from '@open-mercato/cli/lib/testing/integration-discovery'
+import { SHARD_ENV, readDurations, shardTestMatch } from '../../../scripts/vereino-shard-plan.mjs'
 
 const captureScreenshots = process.env.PW_CAPTURE_SCREENSHOTS === '1'
 const isGitHubActions = process.env.GITHUB_ACTIONS === 'true'
@@ -12,14 +13,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(__dirname, '..', '..', '..')
 const qaTestResultsRoot = path.join(projectRoot, '.ai', 'qa', 'test-results')
 const normalizePath = (value: string) => value.split(path.sep).join('/')
-const STATIC_TEST_IGNORES = [
-  `${normalizePath(path.join(projectRoot, '.claude'))}/**`,
-  `${normalizePath(path.join(projectRoot, '.codex'))}/**`,
-  `${normalizePath(path.join(projectRoot, '.cursor'))}/**`,
-  `${normalizePath(path.join(projectRoot, 'node_modules'))}/**`,
-]
+const IGNORED_ROOTS = ['.claude', '.codex', '.cursor', 'node_modules']
+const STATIC_TEST_IGNORES = IGNORED_ROOTS.map((root) => `${normalizePath(path.join(projectRoot, root))}/**`)
 const discoveredSpecs = discoverIntegrationSpecFiles(projectRoot, path.join(projectRoot, '.ai', 'qa', 'tests'))
-const discoveredSpecPaths = discoveredSpecs.map((entry) => entry.path)
+// `VEREINO_SHARD=i/n` (set by `vereino-ephemeral.mjs --shard i/n`) runs only the files of shard i of a
+// duration-balanced plan instead of Playwright's count-based `--shard` (#1009, `scripts/vereino-shard-plan.mjs`).
+const discoveredSpecPaths = shardTestMatch({
+  files: discoveredSpecs.map((entry) => entry.path),
+  shard: process.env[SHARD_ENV],
+  durations: readDurations(projectRoot),
+  ignoredRoots: IGNORED_ROOTS,
+})
 // Wall-clock cap of one Playwright run (#970): the longest CI shard ran 39.8 min on 2026-11-30, so 50 min fails a
 // hung run with Playwright's own message before the build server's 60 min watchdog. An unsharded run of the whole
 // suite takes hours: set PW_GLOBAL_TIMEOUT_MINUTES=0 (no cap) or a larger number for it.

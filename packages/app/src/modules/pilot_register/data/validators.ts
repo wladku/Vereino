@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { calendarDateSchema } from '@/modules/foundation'
 import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
+import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
 
 const reasonSchema = z.string().trim().min(1).max(500)
 const versionSchema = z.string().min(1).describe("The row's `updatedAt` as read (optimistic lock)")
@@ -64,5 +65,36 @@ export const createForClubSchema = z.object({})
 export const captureStartSchema = z.object({ userId: z.uuid() })
 
 export const clubDeletedSchema = z.object({})
+
+// The daily job's steps (status move, reminder; #995): the club and the day come from the job context and the clock.
+export const dailyStepSchema = z.object({})
+
+export const recordSnapshotSchema = z.object({})
+
+// Size tiers (phase 2, REQ-PR07; #994). A label of 1–40 characters and a threshold of 0 or more active players.
+const tierFieldsSchema = {
+  label: z.string().trim().min(1).max(TIER_LABEL_MAX),
+  minActivePlayers: z.number().int().min(0).max(TIER_MIN_PLAYERS_MAX),
+}
+
+export const tierListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(100),
+})
+
+export const tierCreateSchema = z.object(tierFieldsSchema)
+
+export const tierUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: versionSchema,
+    label: tierFieldsSchema.label.optional(),
+    minActivePlayers: tierFieldsSchema.minActivePlayers.optional(),
+  })
+  .refine((input) => input.label !== undefined || input.minActivePlayers !== undefined, {
+    message: 'Nothing to change',
+  })
+
+export const tierDeleteSchema = z.object({ id: z.uuid(), updatedAt: versionSchema })
 
 export type PilotUpdateInput = z.infer<typeof pilotUpdateSchema>

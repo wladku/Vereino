@@ -51,6 +51,7 @@ import {
   useClubToday,
 } from '@vereino/ui'
 import { createCrud } from '@open-mercato/ui/backend/utils/crud'
+import { imageGrantNotCounting } from '../lib/image-consent'
 import { splitPersonName } from '../lib/person-name'
 import { ImageConsentStaff } from './ImageConsentStaff'
 
@@ -143,14 +144,18 @@ function ConsentBadges({ row, t }: { row: GuardianshipRow; t: Translate }) {
       {CONSENT_KINDS.map((kind) => {
         const entry = consents[kind]
         const date = entry.at ? entry.at.slice(0, 10) : ''
-        const state = entry.granted
-          ? t('people.guardianships.consents.granted', { date })
-          : entry.at
-            ? t('people.guardianships.consents.withdrawn', { date })
-            : t('people.guardianships.consents.notGranted')
+        // BR-I04 (#1005): an image grant not given by the row's guardian is on record but does not count for photos.
+        const clubGrant = kind === 'image' && imageGrantNotCounting(entry, row.guardianPersonId)
+        const state = clubGrant
+          ? t('people.guardianships.consents.clubGrant', { date })
+          : entry.granted
+            ? t('people.guardianships.consents.granted', { date })
+            : entry.at
+              ? t('people.guardianships.consents.withdrawn', { date })
+              : t('people.guardianships.consents.notGranted')
         return (
-          <li key={kind}>
-            <StatusTag status={entry.granted ? 'success' : 'neutral'}>
+          <li key={kind} data-testid={clubGrant ? 'people-image-consent-club-grant' : undefined}>
+            <StatusTag status={clubGrant ? 'warning' : entry.granted ? 'success' : 'neutral'}>
               {`${t(`people.guardianships.consents.${kind}`)}: ${state}`}
             </StatusTag>
           </li>

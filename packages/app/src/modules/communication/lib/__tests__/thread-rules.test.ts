@@ -39,10 +39,13 @@ import {
   selfPersonId,
   shareLine,
   staffParticipants,
+  systemMessageHeadingKey,
   threadScopeTypeOf,
   withExtraRecipients,
   type MessageRow,
 } from '../thread-rules'
+import en from '../../i18n/en.json'
+import pl from '../../i18n/pl.json'
 
 const ORG = { tenantId: 't-1', organizationId: 'o-1' }
 const at = (iso: string) => new Date(iso)
@@ -375,6 +378,20 @@ describe('append-only history (DD-M10)', () => {
     expect(views).toEqual([expect.objectContaining({ id: 'm1', kind: 'reschedule', system: true })])
     expect(isOriginalMessage({ kind: 'reschedule' })).toBe(true)
     expect(isSystemMessage({ kind: 'reschedule', authorPersonId: 'ewa' })).toBe(true)
+  })
+
+  it('never heads a moved-session notice as a cancellation', () => {
+    // A family saw "Termin został odwołany." above "Termin zmienił(a) …: 16:30, Boisko → 17:30, Hala" (2026-12-01).
+    expect(systemMessageHeadingKey('reschedule')).toBe('communication.message.systemReschedule')
+    expect(systemMessageHeadingKey('cancellation')).toBe('communication.message.system')
+    // The author-less cancellation of before #139 is a plain `message` row.
+    expect(systemMessageHeadingKey('message')).toBe('communication.message.system')
+    for (const dict of [pl, en] as Record<string, string>[]) {
+      expect(dict['communication.message.systemReschedule']).toBeTruthy()
+      expect(dict['communication.message.systemReschedule']).not.toBe(dict['communication.message.system'])
+    }
+    expect((pl as Record<string, string>)['communication.message.systemReschedule']).not.toMatch(/odwoła/i)
+    expect((en as Record<string, string>)['communication.message.systemReschedule']).not.toMatch(/cancel/i)
   })
 
   it('orders rows of the same instant by id', () => {

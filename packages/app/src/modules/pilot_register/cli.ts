@@ -4,10 +4,13 @@
 //   and (with `--email`) the operator's user with an invitation; idempotent; prints the ids for the configuration.
 // - `backfill`: the register rows of clubs created before the module (idempotent).
 // - `status`: rows by status, clubs ending in 30 days, configuration warnings.
+// - `daily --tenant <id> --org <id>`: the daily job's steps for one club now (status move, due reminder; #995), in this
+//   process — the same commands the `pilot_register:daily` club job runs.
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { initOperatorScope } from './services/operator-scope-init'
+import { runDaily } from './services/daily'
 import { backfillRegister, registerStatus } from './services/operator-cli'
 
 const INIT_USAGE =
@@ -64,6 +67,38 @@ const status: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [initOperator, backfill, status]
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DAILY_USAGE = 'Usage: mercato pilot_register daily --tenant <tenant id> --org <organization id>'
+
+const daily: ModuleCli = {
+  command: 'daily',
+  async run(argv) {
+    let values: { tenant?: string; org?: string }
+    try {
+      values = parseArgs({
+        args: argv,
+        options: { tenant: { type: 'string' }, org: { type: 'string' } },
+        strict: true,
+      }).values
+    } catch (error: unknown) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n${DAILY_USAGE}\n`)
+      throw new Error('[internal] pilot_register daily: invalid options')
+    }
+    const tenantId = values.tenant?.trim() ?? ''
+    const organizationId = values.org?.trim() ?? ''
+    if (!UUID.test(tenantId) || !UUID.test(organizationId)) {
+      process.stderr.write(`--tenant and --org must be UUIDs\n${DAILY_USAGE}\n`)
+      throw new Error('[internal] pilot_register daily: invalid options')
+    }
+    const result = await runDaily(await createRequestContainer(), {
+      tenantId: tenantId.toLowerCase(),
+      organizationId: organizationId.toLowerCase(),
+    })
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    if (result.status === 'configuration_missing') throw new Error('[internal] VEREINO_OPERATOR_* is not configured')
+  },
+}
+
+const commands: ModuleCli[] = [initOperator, backfill, status, daily]
 
 export default commands

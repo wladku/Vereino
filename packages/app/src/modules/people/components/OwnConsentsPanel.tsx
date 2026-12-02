@@ -121,7 +121,14 @@ export function OwnConsentsPanel({ person, onChanged }: { person: PersonDetail; 
         ))}
         <li className="flex flex-col gap-1" data-testid="person-own-consent-image">
           <span className="text-sm font-medium">{t('people.guardianships.consents.image')}</span>
-          <span className="text-muted-foreground text-xs">{stateLine(consents.image, t)}</span>
+          {consents.image.granted && consents.image.byRole !== null ? (
+            // BR-I04 (#1005): a grant the club recorded is on record but does not count for photos.
+            <span className="text-xs font-medium" data-testid="people-image-consent-club-grant">
+              {t('people.consents.image.staff.clubGrant', { date: (consents.image.at ?? '').slice(0, 10) })}
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-xs">{stateLine(consents.image, t)}</span>
+          )}
           <ImageConsentStaff
             subjectPersonId={person.id}
             granted={consents.image.granted}

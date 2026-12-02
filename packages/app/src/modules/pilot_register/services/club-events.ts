@@ -6,13 +6,17 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { jobCommandContext } from '@/modules/foundation'
+import { jobCommandContext, setUpClubJob } from '@/modules/foundation'
+import { PILOT_REGISTER_DAILY_JOB } from '../lib/club-jobs'
 import { operatorScopeOf, type ClubScope } from './register'
 
 const logger = createLogger('pilot_register').child({ component: 'club-events' })
 
 export type ClubEventCommand =
-  'pilot_register.pilots.create_for_club' | 'pilot_register.pilots.capture_start' | 'pilot_register.pilots.club_deleted'
+  | 'pilot_register.pilots.create_for_club'
+  | 'pilot_register.pilots.capture_start'
+  | 'pilot_register.pilots.club_deleted'
+  | 'pilot_register.pilots.record_snapshot'
 
 /**
  * Runs `command` for `club`; null (and a logged problem) when the operator scope is not configured. The sign-in
@@ -34,6 +38,21 @@ export async function runForClub(
     .resolve<CommandBus>('commandBus')
     .execute<Record<string, unknown>, { skipped?: string }>(command, { input, ctx: jobCommandContext(container, club) })
   return result
+}
+
+/**
+ * A club's register row and its daily job (`pilot_register:daily`, phase 2, #994): the row through
+ * `create_for_club`, then the club's job state (idempotent; `setUpClubJob` never throws). Without the operator scope
+ * neither is created. Used by the `club_core.club.created` subscriber and by `backfill`.
+ */
+export async function addClub(
+  container: AwilixContainer,
+  club: ClubScope,
+): Promise<{ created: boolean; job: boolean } | null> {
+  const result = await runForClub(container, club, 'pilot_register.pilots.create_for_club')
+  if (!result) return null
+  const job = await setUpClubJob(container, club, PILOT_REGISTER_DAILY_JOB)
+  return { created: !result.skipped, job }
 }
 
 /**

@@ -13,6 +13,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { FieldErrorMessage, fieldProblemProps, focusField } from '@vereino/ui'
 import { mayEditMessage } from '../lib/case-rules'
+import { systemMessageHeadingKey } from '../lib/thread-rules'
 import { formatDateTime, roleLabel, type ThreadMessageItem } from './client-helpers'
 import { StatusTag } from '@vereino/ui'
 
@@ -151,7 +152,9 @@ export function MessageList({
             <p className="text-muted-foreground italic">{t('communication.message.deleted')}</p>
           ) : message.system ? (
             <div className="flex flex-col gap-1">
-              <p className="font-medium">{t('communication.message.system')}</p>
+              <p className="font-medium" data-testid="thread-message-system-heading">
+                {t(systemMessageHeadingKey(message.kind))}
+              </p>
               {message.kind === 'reschedule' ? (
                 // A moved-session notice is written whole, in the club's language (REQ-A09, #271).
                 <p className="break-words whitespace-pre-line" data-testid="thread-message-reschedule">

@@ -866,7 +866,7 @@
   "activities.club.edit.refusal.not_yours": "This session is not in your groups or your sections, so you cannot edit it. Agree the change with its coach or the section coordinator; your own sessions are in the calendar.",
   "activities.club.edit.refusal.not_planned": "This session is no longer planned (cancelled or settled), so it cannot be moved. Go back to the session to see its state.",
   "activities.club.edit.refusal.club_event_part": "This session is part of the club event “{name}”. The event’s organiser — the section coordinator or the club administrator — moves it on the club event page.",
-  "activities.club.edit.refusal.coach_series": "A coach moves only the sessions of their own one-off events. The section coordinator moves a session of a series: ask them to move it.",
+  "activities.club.edit.seriesNote": "This training belongs to a series: the change applies to it alone, at a club place, and the other trainings of the series keep their time.",
   "activities.club.edit.refusal.calendar": "Open the calendar",
   "activities.club.edit.submit": "Save changes",
   "activities.club.edit.saving": "Saving…",

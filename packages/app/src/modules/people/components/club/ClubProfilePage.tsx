@@ -394,7 +394,17 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
   )
 }
 
-function WardEntry({ ward, timeZone, texts }: { ward: MemberWard; timeZone: string; texts?: ConsentTexts }) {
+function WardEntry({
+  ward,
+  guardianPersonId,
+  timeZone,
+  texts,
+}: {
+  ward: MemberWard
+  guardianPersonId: string
+  timeZone: string
+  texts?: ConsentTexts
+}) {
   const t = useT()
   return (
     <li className="flex flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0" data-testid="club-profile-ward">
@@ -423,7 +433,12 @@ function WardEntry({ ward, timeZone, texts }: { ward: MemberWard; timeZone: stri
       </div>
       <WardNotices ward={ward} />
       <InjectionSpot spotId="vereino:club:ward:groups" context={{ personId: ward.personId, variant: 'compact' }} />
-      <ConsentList consents={ward.guardianship.consents} timeZone={timeZone} texts={texts} />
+      <ConsentList
+        consents={ward.guardianship.consents}
+        timeZone={timeZone}
+        texts={texts}
+        imageOwner={guardianPersonId}
+      />
     </li>
   )
 }
@@ -443,7 +458,13 @@ function WardsSection({ profile }: { profile: MemberProfile }) {
       </h2>
       <ul className="flex flex-col gap-4">
         {profile.wards.map((ward) => (
-          <WardEntry key={ward.personId} ward={ward} timeZone={profile.club.timezone} texts={profile.consentTexts} />
+          <WardEntry
+            key={ward.personId}
+            ward={ward}
+            guardianPersonId={profile.person.id}
+            timeZone={profile.club.timezone}
+            texts={profile.consentTexts}
+          />
         ))}
       </ul>
       <p className="text-muted-foreground max-w-prose text-xs">{t('people.club.profile.wards.changeHint')}</p>

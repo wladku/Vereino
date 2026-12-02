@@ -74,6 +74,8 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
   assert.equal(env.VEREINO_OPERATOR_TENANT_ID, 'ot-1')
   assert.equal(env.VEREINO_OPERATOR_ORGANIZATION_ID, 'oo-1')
   assert.equal(env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION, '1')
+  assert.equal(env.VEREINO_OPERATOR_EMAIL, 'pilot-operator-copy@example.org')
+  assert.equal(env.VEREINO_OPERATOR_CONTACT_EMAIL, 'pilot-contact@example.org')
   assert.equal(env.KEEP, '1')
   assert.equal(env.VEREINO_LIBRARY_TENANT_ID, 't-1')
   assert.equal(env.VEREINO_LIBRARY_ORGANIZATION_ID, 'o-1')
@@ -361,7 +363,10 @@ function fakeDeps(overrides = {}) {
       calls.push(['db', image]),
       { databaseUrl: 'postgres://db', stop: async () => calls.push(['db-stop']) }
     ),
-    runYarnImpl: (args, { env }) => (calls.push(['yarn', args.join(' '), env.BASE_URL]), 0),
+    runYarnImpl: (args, { env }) => (
+      calls.push(['yarn', args.join(' '), env.BASE_URL, ...(env.VEREINO_SHARD ? [env.VEREINO_SHARD] : [])]),
+      0
+    ),
     startAppImpl: () => (calls.push(['app']), { child, hasExited: () => false }),
     waitForReadyImpl: async ({ baseUrl }) => calls.push(['ready', baseUrl]),
     stopImpl: (stopped) => calls.push(['app-stop', stopped.pid]),
@@ -398,11 +403,7 @@ test('runEphemeral test mode builds, starts, runs Playwright and cleans up', asy
     ['app'],
     ['ready', 'http://127.0.0.1:5001'],
     ['yarn', 'playwright install chromium', 'http://127.0.0.1:5001'],
-    [
-      'yarn',
-      'playwright test --config .ai/qa/tests/playwright.config.ts --shard=2/3 ENG-TEST',
-      'http://127.0.0.1:5001',
-    ],
+    ['yarn', 'playwright test --config .ai/qa/tests/playwright.config.ts ENG-TEST', 'http://127.0.0.1:5001', '2/3'],
     ['app-stop', 4242],
     ['db-stop'],
   ])

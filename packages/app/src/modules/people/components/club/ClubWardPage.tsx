@@ -22,6 +22,7 @@ import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSwitchField, StatusTag } from '@vereino/ui'
+import { imageGrantNotCounting } from '../../lib/image-consent'
 import { ClubFrame } from './ClubFrame'
 import { ConsentEffect, EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
 import { ImageConsentSection } from './ImageConsentSection'
@@ -54,7 +55,18 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-function WardConsents({ ward, timeZone, texts }: { ward: MemberWard; timeZone: string; texts?: ConsentTexts }) {
+function WardConsents({
+  ward,
+  guardianPersonId,
+  timeZone,
+  texts,
+}: {
+  ward: MemberWard
+  /** The signed-in guardian: only their own grant on this row counts for publishing (BR-I04, #1005). */
+  guardianPersonId: string
+  timeZone: string
+  texts?: ConsentTexts
+}) {
   const t = useT()
   const status = useConsentStatus(timeZone)
   const label = useConsentLabel(texts)
@@ -136,6 +148,7 @@ function WardConsents({ ward, timeZone, texts }: { ward: MemberWard; timeZone: s
           }}
           timeZone={timeZone}
           texts={texts}
+          notCounting={imageGrantNotCounting(ward.guardianship.consents.image, guardianPersonId)}
         />
       </div>
     </form>
@@ -189,6 +202,7 @@ function Ward({ profile, personId }: { profile: MemberProfile; personId: string 
       <WardConsents
         key={ward.guardianship.updatedAt ?? ward.guardianship.id}
         ward={ward}
+        guardianPersonId={profile.person.id}
         timeZone={profile.club.timezone}
         texts={profile.consentTexts}
       />

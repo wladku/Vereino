@@ -3,7 +3,17 @@
 // gathering time and the declaration deadline. It starts from the session as the coach reads it, checks the draft
 // before sending, and builds the body of `PATCH /api/activities/occurrences/{id}` with only what changed — an
 // untouched gathering time or deadline is not sent, so a moved session keeps its offsets (DD-43, REQ-A07). Pure.
-import { addCalendarDays, isCalendarDate, isLocalTime, zonedInstant, type CalendarDate } from '@vereino/core'
+import {
+  addCalendarDays,
+  findActingRole,
+  isCalendarDate,
+  isLocalTime,
+  zonedInstant,
+  type CalendarDate,
+  type GrantKind,
+  type Scope,
+  type ScopeTarget,
+} from '@vereino/core'
 import { localDateTime } from './activities-rules'
 import {
   gatheringMinutes,
@@ -168,29 +178,43 @@ export function sessionEditFieldOfError(code: string | null): SessionEditField |
   return code ? (FIELD_OF_CODE.get(code) ?? null) : null
 }
 
+/** Who moves a session (DD-A05 as amended by D-049): a coach of its group, a coordinator of its section, the club administrator. */
+export const SESSION_EDIT_KINDS: readonly GrantKind[] = ['coach', 'coordinator', 'club_admin']
+
+/** Who moves the session of a club event's part (DD-T06): who manages the event — its section's coordinator, the administrator. */
+export const PART_SESSION_EDIT_KINDS: readonly GrantKind[] = ['coordinator', 'club_admin']
+
+/**
+ * Whether `grants` may edit one session (DD-A05, D-049, DD-T06): `session` is the session as a scope target, `partEvent`
+ * the club event of a part session as one (null for any other session). A coach of the group moves a single session of
+ * a series too — the edit detaches it, and the series itself stays with the coordinator. A substitute who only coaches
+ * this one session (a `self` grant) does not (D-049 Q1).
+ */
+export function maySessionBeEdited(grants: Scope, session: ScopeTarget, partEvent: ScopeTarget | null): boolean {
+  if (partEvent) return findActingRole(grants, PART_SESSION_EDIT_KINDS, partEvent) !== null
+  return findActingRole(grants, SESSION_EDIT_KINDS, session) !== null
+}
+
 /**
  * Why the edit form refuses a session, so the refusal names the way forward for the reader's case (E20-S10, #489):
  * `not_yours` — the session is outside the caller's groups and sections (a 403 read, or the coordinator's read that
  * offers no edit); `not_planned` — cancelled or settled; `club_event_part` — a part session, moved by the club event's
- * organisers; `coach_series` — a coach's session of a series, moved by the section coordinator. Null: the form shows.
+ * organisers. A coach of the group moves a single session of a series too (D-049), so a series session is no reason of
+ * its own. Null: the form shows.
  */
-export type SessionEditRefusal = 'not_yours' | 'not_planned' | 'club_event_part' | 'coach_series'
+export type SessionEditRefusal = 'not_yours' | 'not_planned' | 'club_event_part'
 
 export function sessionEditRefusal(
-  read:
-    | { status: 'forbidden' }
-    | { status: 'ok'; mayEdit: boolean; planned: boolean; partOfClubEvent: boolean; as: 'coach' | 'coordinator' },
+  read: { status: 'forbidden' } | { status: 'ok'; mayEdit: boolean; planned: boolean; partOfClubEvent: boolean },
 ): SessionEditRefusal | null {
   if (read.status === 'forbidden') return 'not_yours'
   if (!read.planned) return 'not_planned'
   if (read.mayEdit) return null
-  if (read.partOfClubEvent) return 'club_event_part'
-  return read.as === 'coach' ? 'coach_series' : 'not_yours'
+  return read.partOfClubEvent ? 'club_event_part' : 'not_yours'
 }
 
 /** The refusal of a 403 save, by its code: the same reasons as the read's (`scope_denied` and any other code: not yours). */
 export function sessionEditRefusalOfCode(code: string | null): SessionEditRefusal {
-  if (code === 'coach_edit_series_session') return 'coach_series'
   if (code === 'club_event_part_managed_by_event') return 'club_event_part'
   return 'not_yours'
 }

@@ -12,9 +12,12 @@ import { Organization } from '@open-mercato/core/modules/directory/data/entities
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
+import { clubStatusView, type ClubStatusView } from '../lib/club-status'
 import { readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
+import { operatorContactAddress } from '../lib/reminders'
 import {
+  clubToday,
   filterPilots,
   pilotView,
   snapshotChanges,
@@ -24,6 +27,7 @@ import {
   type PilotRowData,
   type PilotView,
 } from '../lib/pilot-view'
+import { latestSnapshots, pilotSnapshots, type SnapshotView } from './snapshots'
 
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const ACTION_LOG_SERVICE = 'actionLogService'
@@ -35,7 +39,7 @@ export type ClubScope = { tenantId: string; organizationId: string }
 
 export type ClubIdentity = { name: string; slug: string | null; timeZone: string; locale: string }
 
-export type PilotDetail = PilotView & { note: string | null }
+export type PilotDetail = PilotView & { note: string | null; snapshots: SnapshotView[] }
 
 export type PilotHistoryEntry = {
   id: string
@@ -181,13 +185,14 @@ export async function listPilots(
   now: Date = new Date(),
 ): Promise<PilotList> {
   const rows = await findWithDecryption(emOf(container), PilotRecord, { ...scope, deletedAt: null }, {}, scope)
+  const latest = await latestSnapshots(container, scope)
   return filterPilots(
-    rows.map((row) => pilotView(rowData(row), now)),
+    rows.map((row) => pilotView(rowData(row), now, latest.get(row.id) ?? null)),
     filter,
   )
 }
 
-/** `GET /api/pilot_register/pilots/{id}`: one row with its note, or null. */
+/** `GET /api/pilot_register/pilots/{id}`: one row with its note and its monthly snapshots (newest first), or null. */
 export async function readPilot(
   container: AwilixContainer,
   scope: OperatorScope,
@@ -195,7 +200,10 @@ export async function readPilot(
   now: Date = new Date(),
 ): Promise<PilotDetail | null> {
   const row = await findPilot(emOf(container), scope, id)
-  return row ? { ...pilotView(rowData(row), now), note: row.note ?? null } : null
+  if (!row) return null
+  const snapshots = await pilotSnapshots(container, scope, row.id)
+  const latest = snapshots[0] ? { count: snapshots[0].activePlayers, tier: snapshots[0].tierLabel } : null
+  return { ...pilotView(rowData(row), now, latest), note: row.note ?? null, snapshots }
 }
 
 type LogEntry = {
@@ -272,4 +280,30 @@ export async function pilotHistory(
     pageSize: result.pageSize,
     totalPages: result.totalPages,
   }
+}
+
+/**
+ * `GET /api/pilot_register/club-status` (#995): the caller's own club's pilot, narrowed to the row whose club tenant and
+ * organization are the session's; null for no operator scope, no row, a row not counted or a deleted club's row.
+ */
+export async function readClubStatus(
+  container: AwilixContainer,
+  club: ClubScope,
+  now: Date = new Date(),
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<ClubStatusView | null> {
+  const scope = await operatorScopeOf(container, env)
+  if (!scope) return null
+  const row = await findClubPilot(emOf(container), scope, club.organizationId)
+  if (!row || row.clubTenantId !== club.tenantId || !row.counted || row.clubDeletedAt) return null
+  return clubStatusView(
+    {
+      status: row.status,
+      endDate: row.endDate ?? null,
+      firstPaidMonth: row.firstPaidMonth ?? null,
+      firstPaidMonthOverridden: row.firstPaidMonthOverridden,
+    },
+    clubToday(now, row.clubTimeZone),
+    operatorContactAddress(env),
+  )
 }
