@@ -250,7 +250,9 @@ A deleted club can be brought back from its archive with `restore-club` (`backup
 A coach who tests Vereino signs in to a club that already lives: a section, groups, fictional children with their
 guardians, a test coach and a test parent. One command prepares it after `create-club`
 (pilot club seed spec [`2026-11-30-vereino-pilot-club-seed.md`](../../.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md),
-#968); no administrator cookie, no SQL.
+#968); no administrator cookie, no SQL. Run it on a staging host (`VEREINO_ENVIRONMENT=staging` or Railway's
+`RAILWAY_ENVIRONMENT_NAME=staging`); against a local database prefix it with `OM_INTEGRATION_TEST=true`. Without one of
+these markers it refuses (`environment_refused`, below).
 
 ```bash
 yarn mercato club_core create-club --slug orly-testowo --name "Orły Testowo" --admin-email <the pilot coach's e-mail> \
@@ -321,7 +323,7 @@ Nothing is announced: the seed writes no notification, e-mail or push, and no me
 
 | Status / reason | Meaning |
 |---|---|
-| `refused` `environment_refused` | Not staging: it runs only when `VEREINO_ENVIRONMENT` or `RAILWAY_ENVIRONMENT_NAME` is `staging`, or neither is set (a developer machine, the tests). Production never; there is no override. |
+| `refused` `environment_refused` | No positive marker (`variable` and `value` name what it saw): it runs only when `VEREINO_ENVIRONMENT` or `RAILWAY_ENVIRONMENT_NAME` is `staging` (a staging host: the VPS Compose file sets `VEREINO_ENVIRONMENT`, Railway sets `RAILWAY_ENVIRONMENT_NAME`), or, with neither set, when `OM_INTEGRATION_TEST` is on (`true`, `1`, `yes`, `on`): the integration runner sets it, a local run passes it on the command line (`OM_INTEGRATION_TEST=true yarn mercato club_core seed-pilot …`, never in a deployed host's variables). A shell with no marker is refused (`variable` `OM_INTEGRATION_TEST`, #1050), so is any deployed-host variable that is not `staging`, whatever else is set. Production never; there is no override. |
 | `invalid` | A missing option, an unreadable or too large file (64 KB), or a profile problem; every problem is listed. |
 | `refused` `club_not_found` / `club_deleted` | No live club holds the slug. |
 | `refused` `seed_running` | Another run of the same club holds its 30-minute lease. |
