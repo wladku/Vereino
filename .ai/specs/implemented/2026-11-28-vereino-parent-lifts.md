@@ -462,23 +462,23 @@ Three additive migrations (`lifts` tables, `people_persons.join_lifts_at`, `club
 
 ## Acceptance Criteria
 
-- [ ] **LF-AC-01** — With lifts off, no lifts surface shows and every lifts route answers 404; the administrator switches on and off; off shows the affected families count, closes open offers and requests, cancels future agreed lifts, notifies both sides and is in the audit log.
-- [ ] **LF-AC-02** — A guardian or adult participant without `joinLifts` sees only the consent prompt and is not visible to others; turning it on in the profile shows the section; withdrawing ends their lifts with notices.
-- [ ] **LF-AC-03** — A consenting guardian and the session's coach offer 1–8 seats per direction with place, time and note; seats cannot go below seats taken; withdrawing returns passengers' requests to open.
-- [ ] **LF-AC-04** — A guardian asks for one or more of their children on the roster, to an offer or to the circle; a second active request for the same child and direction is refused.
-- [ ] **LF-AC-05** — A lift exists only after the driver accepts or the guardian accepts a proposal; concurrent acceptances never exceed the seats.
-- [ ] **LF-AC-06** — The circle sees "Anna K." and names only; people outside the circle get 404; phones appear only to the two sides of an agreed lift.
-- [ ] **LF-AC-07** — After the session start writes are refused; a cancelled session cancels its lifts; a moved one flags them until both confirm; both sides are notified; rows are gone 30 days after the session.
-- [ ] **LF-AC-08** — M-P1, M-P2 and M-P3 work at 375 px in en and pl, light and dark; the copied summary holds no children's names or phones.
-- [ ] **LF-AC-09** — The Today tile shows the next lift and decisions waiting, and nothing when lifts are off.
-- [ ] **LF-AC-10** — Each transition notifies exactly the listed recipients in app and by e-mail.
-- [ ] **LF-AC-11** — The first write of a person requires the notice acknowledgement.
-- [ ] **LF-AC-12** — A teenager with an account sees their lift without phones and cannot write.
-- [ ] **LF-AC-13** — Club B ids answer 404 on every lifts route; departure, erasure, data export and club export/delete include lifts.
-- [ ] **LF-AC-14** — The coach, assistant and coordinator see cars, passengers, present children without a lift and open requests, no phones, at 375 px in both locales and themes.
-- [ ] **LF-AC-15** — The staff session list shows "Bez transportu: N" per upcoming session.
-- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **LF-AC-01** — With lifts off, no lifts surface shows and every lifts route answers 404; the administrator switches on and off; off shows the affected families count, closes open offers and requests, cancels future agreed lifts, notifies both sides and is in the audit log. — PR #926, `lifts/TEST-LF01-club-switch.spec.ts`
+- [x] **LF-AC-02** — A guardian or adult participant without `joinLifts` sees only the consent prompt and is not visible to others; turning it on in the profile shows the section; withdrawing ends their lifts with notices. — PR #926, `lifts/TEST-LF02-consent.spec.ts`, `lifts/TEST-LF06-circle-and-phones.spec.ts`
+- [x] **LF-AC-03** — A consenting guardian and the session's coach offer 1–8 seats per direction with place, time and note; seats cannot go below seats taken; withdrawing returns passengers' requests to open. — PR #926, PR #930, `lifts/TEST-LF03-offers.spec.ts`
+- [x] **LF-AC-04** — A guardian asks for one or more of their children on the roster, to an offer or to the circle; a second active request for the same child and direction is refused. — PR #926, PR #981, `lifts/TEST-LF04-requests.spec.ts`
+- [x] **LF-AC-05** — A lift exists only after the driver accepts or the guardian accepts a proposal; concurrent acceptances never exceed the seats. — PR #926, PR #988, `lifts/TEST-LF05-acceptance.spec.ts`
+- [x] **LF-AC-06** — The circle sees "Anna K." and names only; people outside the circle get 404; phones appear only to the two sides of an agreed lift. — PR #926, `lifts/TEST-LF06-circle-and-phones.spec.ts`
+- [x] **LF-AC-07** — After the session start writes are refused; a cancelled session cancels its lifts; a moved one flags them until both confirm; both sides are notified; rows are gone 30 days after the session. — PR #926, PR #988, `lifts/TEST-LF07-session-changes.spec.ts`
+- [x] **LF-AC-08** — M-P1, M-P2 and M-P3 work at 375 px in en and pl, light and dark; the copied summary holds no children's names or phones. — PR #926, PR #975, PR #981, `lifts/TEST-LF08-session-lifts-ui.spec.ts`
+- [x] **LF-AC-09** — The Today tile shows the next lift and decisions waiting, and nothing when lifts are off. — PR #926, `lifts/TEST-LF09-today-tile.spec.ts`
+- [x] **LF-AC-10** — Each transition notifies exactly the listed recipients in app and by e-mail. — PR #926, PR #988, `lifts/TEST-LF10-notifications.spec.ts`
+- [x] **LF-AC-11** — The first write of a person requires the notice acknowledgement. — PR #926, `lifts/TEST-LF11-notice.spec.ts`, `lifts/TEST-LF02-consent.spec.ts`
+- [x] **LF-AC-12** — A teenager with an account sees their lift without phones and cannot write. — PR #926, `lifts/TEST-LF12-teen.spec.ts`
+- [x] **LF-AC-13** — Club B ids answer 404 on every lifts route; departure, erasure, data export and club export/delete include lifts. — PR #926, `lifts/TEST-LF13-departure-export-erasure.spec.ts`, `foundation/ISSUE-628-cross-club-isolation.spec.ts`
+- [x] **LF-AC-14** — The coach, assistant and coordinator see cars, passengers, present children without a lift and open requests, no phones, at 375 px in both locales and themes. — PR #930, PR #975, PR #986, `lifts/TEST-LF14-transport-tab.spec.ts`
+- [x] **LF-AC-15** — The staff session list shows "Bez transportu: N" per upcoming session. — PR #930, PR #975, `lifts/TEST-LF15-without-lift-counts.spec.ts`
+- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — PR #926, PR #975, PR #986, PR #1067 (#1035); `lifts/TEST-LF01-club-switch.spec.ts`, `lifts/TEST-LF02-consent.spec.ts`, `lifts/TEST-LF08-session-lifts-ui.spec.ts`, `lifts/TEST-LF09-today-tile.spec.ts`, `lifts/TEST-LF14-transport-tab.spec.ts`
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — PR #926, PR #930, PR #943, PR #975, PR #981, PR #986, PR #988; `lifts/TEST-LF01-club-switch.spec.ts` … `lifts/TEST-LF16-write-rate-limit.spec.ts`, `foundation/ISSUE-628-cross-club-isolation.spec.ts`; `yarn verify` passed on PR #926 and PR #930
 
 ## Final Compliance Report
 
