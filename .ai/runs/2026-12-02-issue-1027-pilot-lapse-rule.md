@@ -62,3 +62,20 @@
 - `yarn db:generate` → `pilot_register: generated Migration20261202092339_pilot_register.ts` (six nullable columns,
   one index; every other module "no changes").
 - `yarn typecheck` → passed.
+- `yarn test:integration:vereino --filter TEST-PR09`: first run failed in the test's own setup —
+  `Error: [internal] no 1-month start ends -210–-200 days after 2026-12-02` (`startEndingIn` searches a narrow
+  window); fixed with a fixed start 230 days back → 1 passed (40.5 s). Screenshots checked: `/club/lapsed` at 375 px
+  in Polish, the administrator's panel with the read-only banner under the offboarding notice and the lapse rows in
+  the settings section.
+- `--filter TEST-PR06` → 1 passed; `--filter TEST-PR07` → 1 passed (switch off for the job: phase 3 behaviour).
+- `yarn verify`: failed at `typecheck:qa` (`'notice' is possibly 'null'` in TEST-PR09), then `lint`
+  (`no-unnecessary-type-assertion` in `commands/interceptors.ts`), then `ds:check` (`[arbitrary-tailwind]` on the
+  lapsed page); each fixed and resumed; final full run → `all 25 step(s) passed`.
+- `yarn guard` → no blocking findings (warning: `AGENTS.md` changed — the exception entry for the lapse guards).
+
+## Open problems / next steps
+
+- The switch stays off until the owner's lawyer consultation (Q-PR09); turning it on is the operator's act
+  (`docs/ops/clubs.md`).
+- Sessionless token routes of a read-only club (public sign-up, declaration and order links) are not refused by the
+  guards; the owner may want a follow-up if the lawyer requires it.
