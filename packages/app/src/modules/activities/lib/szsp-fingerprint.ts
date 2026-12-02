@@ -60,3 +60,8 @@ export function szspCopiedChanged(stored: string, entries: readonly SzspCopiedEn
 export function szspLockReminderKey(personId: string, occurrenceIds: readonly string[]): string {
   return `szsp-lock:${personId}:${sha256([...occurrenceIds].sort().join(',')).slice(0, 32)}`
 }
+
+/** The idempotency key of one recipient's outline digest (DD-SZ10; #1023), built like the lock key. */
+export function szspOutlineReminderKey(personId: string, occurrenceIds: readonly string[]): string {
+  return `szsp-outline:${personId}:${sha256([...occurrenceIds].sort().join(',')).slice(0, 32)}`
+}
