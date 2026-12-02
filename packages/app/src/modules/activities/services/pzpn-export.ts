@@ -35,6 +35,7 @@ import {
 import { REPORTS_VIEW_FEATURE, REPORTS_VIEW_OWN_FEATURE } from './coach-units'
 import { clubTimeZone, findGroups, findPersons, findPlaces, rosterOn, type ActivitiesScope } from './directory'
 import { activityLabels } from './read'
+import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 
 /** The DI token of the optional outline topic resolver (`training`, DD-O06). */
 export const TRAINING_OUTLINE_TOPICS = 'trainingOutlineTopics'
@@ -59,50 +60,80 @@ type ExportBase = {
   sessions: Occurrence[]
 }
 
-/** The team when the caller may export it; otherwise a 403 (no feature) or the 404 of an unknown team. */
-async function authorizedBase(
+/** A team the caller may read the PZPN reports of: the group, and whether the caller holds `reports.view`. */
+export type ReportTeam = { em: EntityManager; group: GroupDirectoryEntry; canView: boolean }
+
+/**
+ * The team when the caller may read its PZPN reports (the exports and the "Do SZSP" view, #1020); otherwise a 403 (no
+ * feature) or the 404 of an unknown team. `checkPeriod` runs after the feature check, before any read.
+ */
+export async function authorizeReportTeam(
   ctx: CommandRuntimeContext,
   scope: ActivitiesScope,
-  query: PzpnExportQuery,
-): Promise<ExportBase> {
+  groupId: string,
+  checkPeriod: () => Promise<void>,
+): Promise<ReportTeam> {
   const userId = ctx.auth?.sub
   if (!userId) return foundationErrors.throw('scope_denied')
   const rbac = ctx.container.resolve<RbacService>('rbacService')
   const canView = await rbac.userHasAllFeatures(userId, [REPORTS_VIEW_FEATURE], scope)
   const canViewOwn = canView || (await rbac.userHasAllFeatures(userId, [REPORTS_VIEW_OWN_FEATURE], scope))
   if (!canViewOwn) return foundationErrors.throw('scope_denied')
-  if (!isPzpnPeriod(query.from, query.to)) return activitiesErrors.throw('report_period_invalid')
+  await checkPeriod()
   const em = ctx.container.resolve<EntityManager>('em').fork()
-  const group = (await findGroups(ctx.container, scope, [query.groupId], em)).get(query.groupId)
+  const group = (await findGroups(ctx.container, scope, [groupId], em)).get(groupId)
   if (!group) return activitiesErrors.throw('report_group_not_found')
   const grants = await scopeContract.resolve(ctx)
   const target = { id: group.id, ...scope, groupId: group.id, sectionId: group.sectionId }
   if (!grantContaining(grants, canView ? STAFF_KINDS : OWN_KINDS, target)) {
     return activitiesErrors.throw('report_group_not_found')
   }
+  return { em, group, canView }
+}
+
+/** The live sessions of a group starting within `from`…`to` in the club zone, by start. */
+export function teamSessions(
+  em: EntityManager,
+  scope: ActivitiesScope,
+  groupId: string,
+  period: { from: CalendarDate; to: CalendarDate },
+  timeZone: string,
+): Promise<Occurrence[]> {
   // A moved session keeps its slot date (`occurrence_date`), so the period is read on the real start, in the club zone.
-  const timeZone = await clubTimeZone(ctx.container, scope)
-  const sessions = await em.find(
+  return em.find(
     Occurrence,
     {
       ...scope,
-      groupId: group.id,
+      groupId,
       deletedAt: null,
       startAt: {
-        $gte: zonedInstant(query.from, '00:00', timeZone),
-        $lt: zonedInstant(addCalendarDays(query.to, 1), '00:00', timeZone),
+        $gte: zonedInstant(period.from, '00:00', timeZone),
+        $lt: zonedInstant(addCalendarDays(period.to, 1), '00:00', timeZone),
       },
     },
     { orderBy: { startAt: 'asc', id: 'asc' } },
   )
+}
+
+/** The team when the caller may export it; otherwise a 403 (no feature) or the 404 of an unknown team. */
+async function authorizedBase(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+  query: PzpnExportQuery,
+): Promise<ExportBase> {
+  const { em, group } = await authorizeReportTeam(ctx, scope, query.groupId, async () => {
+    if (!isPzpnPeriod(query.from, query.to)) await activitiesErrors.throw('report_period_invalid')
+  })
+  const timeZone = await clubTimeZone(ctx.container, scope)
+  const sessions = await teamSessions(em, scope, group.id, query, timeZone)
   return { em, team: group.name, timeZone, sessions }
 }
 
-function fullName(person: { firstName: string; lastName: string } | undefined): string | null {
+export function fullName(person: { firstName: string; lastName: string } | undefined): string | null {
   return person ? `${person.firstName} ${person.lastName}`.trim() : null
 }
 
-async function outlineTopics(
+export async function outlineTopics(
   container: AwilixContainer,
   scope: ActivitiesScope,
   occurrenceIds: string[],

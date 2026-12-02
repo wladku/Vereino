@@ -484,6 +484,9 @@ export class Occurrence extends ScopedEntityBase {
     | 'scoreHome'
     | 'scoreAway'
     | 'resultNote'
+    | 'szspPlannedAt'
+    | 'szspPlannedByPersonId'
+    | 'szspPlannedFingerprint'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -556,6 +559,20 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'result_note', type: 'text', nullable: true })
   resultNote?: string | null
+
+  /**
+   * The "planned in SZSP" mark (SZSP copy view spec REQ-SZ03, DD-SZ06…DD-SZ08; #1020): when and by whom the session was
+   * ticked as entered in PZPN's SZSP, with the fingerprint of the values the view showed then (`v1:` + SHA-256). Set and
+   * cleared together by `activities.szsp.mark` with a plain update that leaves `updated_at` as it is.
+   */
+  @Property({ name: 'szsp_planned_at', type: Date, nullable: true })
+  szspPlannedAt?: Date | null
+
+  @Property({ name: 'szsp_planned_by_person_id', type: 'uuid', nullable: true })
+  szspPlannedByPersonId?: string | null
+
+  @Property({ name: 'szsp_planned_fingerprint', type: 'text', nullable: true })
+  szspPlannedFingerprint?: string | null
 }
 
 /**

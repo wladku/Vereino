@@ -15,7 +15,13 @@ const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings'
  */
 export type PeopleClubSettings = Pick<
   ClubSettingsSnapshot['values'],
-  'ownAccountMinAge' | 'defaultLocale' | 'timezone' | 'shortName' | 'formerParticipantRetentionMonths' | 'liftsEnabled'
+  | 'ownAccountMinAge'
+  | 'defaultLocale'
+  | 'timezone'
+  | 'shortName'
+  | 'formerParticipantRetentionMonths'
+  | 'liftsEnabled'
+  | 'pzpnCertificationLevel'
 >
 
 /** The default club zone and age threshold when `club_core` is not enabled (club spec DD-37 defaults). */
@@ -26,6 +32,7 @@ const FALLBACK_SETTINGS: PeopleClubSettings = {
   shortName: null,
   formerParticipantRetentionMonths: 12,
   liftsEnabled: false,
+  pzpnCertificationLevel: null,
 }
 
 export type ClubScope = { tenantId: string; organizationId: string }
@@ -60,6 +67,17 @@ export async function clubLogoUrl(container: AwilixContainer, scope: ClubScope):
   if (!container.hasRegistration(CLUB_CORE_SETTINGS_SERVICE)) return null
   const service = container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS_SERVICE)
   return (await service.get(scope)).publicSettings.logoUrl
+}
+
+/**
+ * The sections of the club's PZPN-certified school (SZSP copy view spec REQ-SZ01, #1020), or none without `club_core`
+ * or while the club has no certification level.
+ */
+export async function clubPzpnSchoolSectionIds(container: AwilixContainer, scope: ClubScope): Promise<string[]> {
+  if (!container.hasRegistration(CLUB_CORE_SETTINGS_SERVICE)) return []
+  const service = container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS_SERVICE)
+  if ((await service.get(scope)).values.pzpnCertificationLevel === null) return []
+  return service.pzpnSchoolSectionIds(scope)
 }
 
 /** The club's colour for the member header bar (#486), or null (the default) without one or without `club_core`. */

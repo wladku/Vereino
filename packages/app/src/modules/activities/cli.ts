@@ -6,7 +6,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { ExpireJobResult } from './commands/attendance'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
-import type { GenerateJobResult, WarnUnassignedJobResult } from './commands/jobs'
+import type { GenerateJobResult, SzspPlanningJobResult, WarnUnassignedJobResult } from './commands/jobs'
 import { setUpClubActivities } from './services/club-setup'
 import { checkAppendOnly, listContactAccessLog } from './services/contact-access-log'
 
@@ -204,12 +204,38 @@ const checkAppendOnlyCli: ModuleCli = {
   },
 }
 
+/**
+ * `activities szsp-planning-reminders --tenant <id> --org <id> [--today YYYY-MM-DD] [--dry-run]`: one run of the daily
+ * SZSP planning reminders (#1020) — what the club job sweep runs at 08:00. `--today` replays another club day (an
+ * operator catching up; the integration tests' clock). Prints the job's counts as JSON.
+ */
+const szspPlanningReminders: ModuleCli = {
+  command: 'szsp-planning-reminders',
+  async run(argv) {
+    const { tenant, org, today } = readOptions(argv, ['tenant', 'org', 'today'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities szsp-planning-reminders --tenant <tenantId> --org <organizationId> [--today YYYY-MM-DD] [--dry-run]\n',
+      )
+      throw new Error('[internal] activities szsp-planning-reminders: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, SzspPlanningJobResult>('activities.szsp.planning_reminders', {
+      input: { ...(today ? { today } : {}), ...(argv.includes('--dry-run') ? { dryRun: true } : {}) },
+      ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+    })
+    process.stdout.write(`${JSON.stringify({ today: result.today, dryRun: result.dryRun, counts: result.counts })}\n`)
+  },
+}
+
 const commands: ModuleCli[] = [
   generateOccurrences,
   expireGuardianConfirmations,
   sendDeclarationReminders,
   purgeDeclarationLinks,
   warnUnassignedSessions,
+  szspPlanningReminders,
   setUpClub,
   contactAccessLogCli,
   checkAppendOnlyCli,

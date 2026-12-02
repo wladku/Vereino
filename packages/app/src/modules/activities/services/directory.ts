@@ -367,6 +367,27 @@ export async function clubTimeZone(
   return (await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope, em)).values.timezone
 }
 
+/** The club's PZPN-certified school (SZSP copy view spec REQ-SZ01, DD-SZ02; #1020): the level and its sections. */
+export type ClubPzpnSchool = {
+  level: 'green' | 'bronze' | 'silver' | 'gold' | null
+  timeZone: string
+  sectionIds: ReadonlySet<string>
+}
+
+/** The certification level, the club zone and the school sections (none read while the club has no level). */
+export async function clubPzpnSchool(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  em?: EntityManager,
+): Promise<ClubPzpnSchool> {
+  assertRegistered(container, CLUB_CORE_SETTINGS)
+  const service = container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS)
+  const { values } = await service.get(scope, em)
+  const level = values.pzpnCertificationLevel
+  const sectionIds = level === null ? [] : await service.pzpnSchoolSectionIds(scope, em)
+  return { level, timeZone: values.timezone, sectionIds: new Set(sectionIds) }
+}
+
 /** The club setting `coach_may_cancel` (#199, club spec DD-37; yes by default). */
 export async function coachMayCancel(
   container: AwilixContainer,

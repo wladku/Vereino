@@ -11,7 +11,7 @@ import {
   registerPilotSeedContributor,
 } from '@/modules/foundation'
 import { DeclarationToken } from './data/entities'
-import { declarationLinkTemplate } from './emails/templates'
+import { declarationLinkTemplate, szspPlanningDueTemplate } from './emails/templates'
 import { DECLARATION_LINK_TTL_MS } from './lib/declaration-links'
 import notificationTypes from './notifications'
 import { activityAudienceProvider, occurrenceAudienceProvider } from './services/audience'
@@ -87,6 +87,7 @@ export function register(container: AppContainer) {
   registerPilotSeedContributor(container, activitiesPilotSeedContributor)
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, declarationLinkTemplate)
+  registerEmailTemplate(container, szspPlanningDueTemplate)
   container.register({
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),

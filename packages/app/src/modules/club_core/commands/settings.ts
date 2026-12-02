@@ -8,7 +8,11 @@
 // the unique index — no lookup across clubs runs here. The logo has its own commands (`commands/logos.ts`). Since #309
 // it writes the club's consent texts (people life-cycle spec REQ-L10, DD-L11): a text over 1000 characters answers 422
 // `consent_text_too_long` on the field `consentTexts.<key>`, an empty one restores the built-in text, and a changed one
-// records the instant of the change (a consent given earlier then reads "given to an earlier wording").
+// records the instant of the change (a consent given earlier then reads "given to an earlier wording"). Since #1020 (SZSP
+// copy view spec REQ-SZ01, DD-SZ03) it writes the PZPN certification level (400 `pzpn_level_invalid` for an unknown
+// one) and, in the same transaction, the "part of the certified school" flag of every live section of the club from
+// `pzpnSchoolSectionIds` (404 `section_not_found` for an id that is not one of them) — the only write path of that flag.
+// Turning the level on without naming sections in a club with exactly one live section ticks that section.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -20,7 +24,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { normalizeBankAccount, normalizeHexColor, type ActingRole } from '@vereino/core'
 import { assertSupportedLocale, authorizeScoped, trustedScopeOf, type AuthorizeScopedSpec } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
-import { ClubSettings } from '../data/entities'
+import { ClubSettings, Section } from '../data/entities'
 import { ensureClubSettingsRow } from '../data/queries'
 import { isReservedClubSlug } from '../lib/club-onboarding'
 import { clubSettingsUpdateSchema } from '../data/validators'
@@ -41,6 +45,7 @@ import {
 import {
   applyClubSettingsPatch,
   clubSettingsRuleProblem,
+  isPzpnCertificationLevel,
   type ClubSettingKey,
   type ClubSettingsValues,
 } from '../lib/settings'
@@ -85,6 +90,8 @@ type SettingsSnapshot = Record<ClubSettingKey, unknown> & {
   publication?: Publication
   // The consent texts (#309); absent in log entries written before them.
   consentTexts?: ConsentTexts
+  // The sections of the certified school (#1020); absent in log entries written before them.
+  pzpnSchoolSectionIds?: string[]
 }
 
 export type ClubSettingsUpdateResult = {
@@ -92,6 +99,8 @@ export type ClubSettingsUpdateResult = {
   /** The effective settings after the update. */
   values: ClubSettingsValues
   publicSettings: ClubPublicSettings
+  /** The live sections ticked "part of the certified school" after the update (#1020). */
+  pzpnSchoolSectionIds: string[]
   before: SettingsSnapshot
   actingRole: ActingRole
 }
@@ -161,6 +170,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.orderSalesDocument = values.orderSalesDocument
   row.formerParticipantRetentionMonths = values.formerParticipantRetentionMonths
   row.outlineLibraryMaxVisibility = values.outlineLibraryMaxVisibility
+  row.pzpnCertificationLevel = values.pzpnCertificationLevel
   row.applicationAgeReferenceDay = values.applicationAgeReferenceDay
   row.applicationAnswerDays = values.applicationAnswerDays
   row.applicationInformation = values.applicationInformation
@@ -193,6 +203,11 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
     row.formerParticipantRetentionMonths,
   )
   row.outlineLibraryMaxVisibility = text(before.outlineLibraryMaxVisibility, row.outlineLibraryMaxVisibility)
+  if (before.pzpnCertificationLevel !== undefined) {
+    row.pzpnCertificationLevel = isPzpnCertificationLevel(before.pzpnCertificationLevel)
+      ? before.pzpnCertificationLevel
+      : null
+  }
   row.applicationAgeReferenceDay = text(before.applicationAgeReferenceDay, row.applicationAgeReferenceDay)
   row.applicationAnswerDays = integer(before.applicationAnswerDays, row.applicationAnswerDays)
   if (before.applicationInformation !== undefined) {
@@ -209,6 +224,43 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
   if (before.publication !== undefined) row.publication = resolvePublication(before.publication)
   if (before.consentTexts !== undefined) row.consentTexts = { ...parseConsentTexts(before.consentTexts) }
   row.updatedAt = new Date()
+}
+
+/** The club's live sections, by id order. */
+function liveSections(em: EntityManager, row: ClubSettings): Promise<Section[]> {
+  return em.find(
+    Section,
+    { tenantId: row.tenantId, organizationId: row.organizationId, deletedAt: null },
+    { orderBy: { id: 'asc' } },
+  )
+}
+
+const schoolIdsOf = (sections: readonly Section[]): string[] =>
+  sections.filter((section) => section.pzpnSchool).map((section) => section.id)
+
+/** Ticks exactly the sections in `wanted` as part of the certified school. */
+function writeSchoolSections(sections: readonly Section[], wanted: ReadonlySet<string>): void {
+  for (const section of sections) {
+    const flag = wanted.has(section.id)
+    if (section.pzpnSchool !== flag) section.pzpnSchool = flag
+  }
+}
+
+/**
+ * The sections the update ticks (#1020): the named ones (404 `section_not_found` for an id that is no live section of
+ * the club); without names, the only section of a club whose level is turned on; otherwise null (unchanged).
+ */
+async function wantedSchoolSections(
+  sections: readonly Section[],
+  named: readonly string[] | undefined,
+  levelTurnedOn: boolean,
+): Promise<Set<string> | null> {
+  if (named !== undefined) {
+    const known = new Set(sections.map((section) => section.id))
+    if (named.some((id) => !known.has(id))) await clubCoreErrors.throw('section_not_found')
+    return new Set(named)
+  }
+  return levelTurnedOn && sections.length === 1 ? new Set([sections[0].id]) : null
 }
 
 function settingsSpec(
@@ -270,8 +322,25 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
             // Unknown locale → 422 `locale_unsupported` (club spec glossary *Language*); stored in its canonical form.
             const defaultLocale =
               typeof patch.defaultLocale === 'string' ? await assertSupportedLocale(patch.defaultLocale) : undefined
-            const values = applyClubSettingsPatch(current, defaultLocale ? { ...patch, defaultLocale } : patch)
+            // The PZPN certification (#1020): a known level or null; the school sections in the same transaction.
+            const level = patch.pzpnCertificationLevel
+            if (level !== undefined && level !== null && !isPzpnCertificationLevel(level)) {
+              await clubCoreErrors.throw('pzpn_level_invalid')
+            }
+            const values = applyClubSettingsPatch(current, {
+              ...patch,
+              ...(defaultLocale ? { defaultLocale } : {}),
+              pzpnCertificationLevel: level === undefined ? undefined : isPzpnCertificationLevel(level) ? level : null,
+            })
             writeValues(row, values)
+            const sections = await liveSections(em, row)
+            before.pzpnSchoolSectionIds = schoolIdsOf(sections)
+            const wanted = await wantedSchoolSections(
+              sections,
+              patch.pzpnSchoolSectionIds as string[] | undefined,
+              current.pzpnCertificationLevel === null && values.pzpnCertificationLevel !== null,
+            )
+            if (wanted) writeSchoolSections(sections, wanted)
             // The club's bank account (#111): an NRB stored as its 26 digits, or 422 `bank_account_invalid`.
             const bankAccount = patch.bankAccount
             if (bankAccount === null) row.bankAccount = null
@@ -309,6 +378,7 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
               settings: row,
               values,
               publicSettings: publicSettingsOf(row),
+              pzpnSchoolSectionIds: schoolIdsOf(sections),
               before,
               actingRole: authorized.actingRole,
             }
@@ -345,7 +415,7 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
       tenantId: result.settings.tenantId,
       organizationId: result.settings.organizationId,
       snapshotBefore: result.before,
-      snapshotAfter: snapshot(result.settings),
+      snapshotAfter: { ...snapshot(result.settings), pzpnSchoolSectionIds: result.pzpnSchoolSectionIds },
       context: { actingRole: result.actingRole },
     }
   },
@@ -358,7 +428,11 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
     const row = await authorizeSettingsReplay(ctx)
     if (row.id !== before.id) throw new Error('[internal] club settings snapshot belongs to another row')
     restoreSnapshot(row, before)
-    await ctx.transactionalEm?.flush()
+    const em = ctx.transactionalEm
+    if (em && Array.isArray(before.pzpnSchoolSectionIds)) {
+      writeSchoolSections(await liveSections(em, row), new Set(before.pzpnSchoolSectionIds))
+    }
+    await em?.flush()
     await emitCrudUndoSideEffects({
       dataEngine: ctx.container.resolve<DataEngine>('dataEngine'),
       action: 'updated',

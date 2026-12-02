@@ -25,6 +25,12 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     description: 'Warn the coordinators and the group leaders two hours before a session without a coach.',
   },
   {
+    key: 'activities:szsp-planning-reminders',
+    schedule: { dailyAt: '08:00' },
+    description:
+      'Remind the coaches and coordinators of a PZPN-certified school about sessions not yet planned in SZSP.',
+  },
+  {
     key: 'activities:purge-declaration-links',
     schedule: { everyMinutes: 24 * 60 },
     description: 'Delete the declaration links that expired 30 days ago.',

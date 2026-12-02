@@ -118,6 +118,20 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     category: 'activities',
     actions: [],
   },
+  // SZSP copy view spec REQ-SZ04 (#1020): the in-app twin of the planning digest — sessions of the next week (green)
+  // or month (higher levels) not yet marked as planned in PZPN's SZSP; the link opens the "Do SZSP" list.
+  {
+    type: 'activities.szsp_planning_due',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.szspPlanningDue.title',
+    bodyKey: 'activities.notifications.szspPlanningDue.body',
+    icon: 'clipboard-list',
+    severity: 'warning',
+    category: 'activities',
+    linkHref: '/club/reports/pzpn',
+    actions: [],
+  },
 ]
 
 export default notificationTypes

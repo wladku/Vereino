@@ -97,6 +97,10 @@ export type ClubProfile = {
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
     /** Whether parent lifts are on in the club (#922); absent in older answers = off. */
     liftsEnabled?: boolean
+    /** The PZPN certification level (#1020); null or absent = not a certified school. */
+    pzpnLevel?: 'green' | 'bronze' | 'silver' | 'gold' | null
+    /** The sections of the certified school (#1020). */
+    pzpnSchoolSectionIds?: string[]
   }
   /** Whether the person holds `payments.view_own` and is an adult (payments R10): the Payments tab (#258). */
   paymentsVisible: boolean

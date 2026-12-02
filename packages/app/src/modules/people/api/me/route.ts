@@ -169,6 +169,14 @@ const memberProfileSchema = z.object({
       .describe(
         "The club's colour (`#rrggbb`) of the member header bar and the text colour on it; null uses the default (#486)",
       ),
+    liftsEnabled: z.boolean().describe('Whether parent lifts are on in the club (#922)'),
+    pzpnLevel: z
+      .enum(['green', 'bronze', 'silver', 'gold'])
+      .nullable()
+      .describe('The PZPN certification level of the club’s football school; null = not certified (#1020)'),
+    pzpnSchoolSectionIds: z
+      .array(z.string())
+      .describe('The sections of the certified school; empty while the club has no level (#1020)'),
   }),
   paymentsVisible: z.boolean().describe('False for a minor (R10) and without payments.view_own'),
   isParticipant: z.boolean().describe('An active participant membership today; false without the groups module'),

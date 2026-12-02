@@ -10,6 +10,7 @@ import {
   APPLICATION_ANSWER_DAYS_RANGE,
   APPLICATION_INFORMATION_MAX_LENGTH,
   isAvailableSalesDocument,
+  isPzpnCertificationLevel,
   isMonthDay,
   isTimeZone,
   monthDayOf,
@@ -46,11 +47,18 @@ describe('club settings', () => {
       orderSalesDocument: 'none',
       formerParticipantRetentionMonths: 12,
       outlineLibraryMaxVisibility: 'clubs',
+      pzpnCertificationLevel: null,
       applicationAgeReferenceDay: '09-01',
       applicationAnswerDays: 7,
       applicationInformation: null,
     })
     expect(clubSettingsSchema.parse(CLUB_SETTINGS_DEFAULTS)).toEqual(CLUB_SETTINGS_DEFAULTS)
+  })
+
+  it('recognises the PZPN certification levels (#1020)', () => {
+    expect(['green', 'bronze', 'silver', 'gold'].every(isPzpnCertificationLevel)).toBe(true)
+    expect(isPzpnCertificationLevel('platinum')).toBe(false)
+    expect(isPzpnCertificationLevel(null)).toBe(false)
   })
 
   it('recognises IANA time zones', () => {
@@ -92,6 +100,7 @@ describe('club settings', () => {
         onlineFeePercent: 1.5,
         coachMayCancel: false,
         liftsEnabled: true,
+        pzpnCertificationLevel: 'silver',
       }),
     ).toEqual({
       values: {
@@ -100,6 +109,7 @@ describe('club settings', () => {
         shortName: 'Dev Academy',
         coachMayCancel: false,
         liftsEnabled: true,
+        pzpnCertificationLevel: 'silver',
         declarationKinds: { ...DEFAULT_DECLARATION_KINDS, match: 'absence_only' },
         onlineFeePercent: 1.5,
       },
