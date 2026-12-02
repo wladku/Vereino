@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { createClub, createSecondOrganization } from '../_fixtures/club'
 import {
+  dropTokenProbeTables,
+  remainingTokenProbeTables,
   runTokenProbe,
   tokenOutput,
   type TokenProbeStep,
@@ -155,6 +157,10 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
     expect(leaks(run.result.outputs)).toBe(false)
     expect(secrets.some((secret) => run.log.includes(secret))).toBe(false)
   } finally {
+    // The probe tables carry `tenant_id` and no module lists them: left behind, they make every later
+    // `export-club`/`delete-club` on this database refuse with `tables_not_covered` (TEST-O14, #1078).
+    await dropTokenProbeTables()
     await club.cleanup()
   }
+  expect(await remainingTokenProbeTables()).toEqual([])
 })
