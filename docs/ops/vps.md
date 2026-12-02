@@ -24,7 +24,7 @@ merge to main ─> CI green ─> deploy.yml image: build app (runner stage), vau
                  ghcr.io/wladku/vereino-*:sha-<commit>; attest each (build provenance signed by deploy.yml)
               └> deploy-staging: tailnet ─ ssh deploy@staging "deploy <digest>" ─> vereino-deploy
                  └> commit status vereino/deploy-staging = <digest>
-release tag vX.Y.Z ─> deploy-production: owner approves ─> wait for vereino/deploy-staging on the tag's commit
+release tag vX.Y.Z (owner only) ─> deploy-production: owner approves ─> wait for vereino/deploy-staging on the tag's commit
                  ─> same digest ─ ssh deploy@production "deploy <digest>"
 recovery (owner): deploy-production on the tag with allow_older ─> restage-staging: ssh deploy@staging
                  "deploy <sha-<commit> digest> --allow-older" ─> vereino/deploy-staging ─> deploy-production as above
@@ -85,8 +85,8 @@ Tailscale (Q-H02 (a)), in the admin console of the team's tailnet:
   environment secret `TAILSCALE_AUTHKEY`; renew it before it expires (calendar entry).
 - [ ] Machines → the staging host → *Disable key expiry*, so it never drops off the tailnet.
 
-GHCR and GitHub: [`github-settings.md`](github-settings.md) section 10 (environments, reviewers, secrets, the variable
-`VPS_DEPLOY_ENABLED`, package visibility, the host's read-only token).
+GHCR and GitHub: [`github-settings.md`](github-settings.md) section 10 (the `v*` tag ruleset, environments, reviewers,
+secrets, the variable `VPS_DEPLOY_ENABLED`, package visibility, the host's read-only token).
 
 ## Host setup
 
@@ -200,8 +200,9 @@ modes); a changed `app.env` takes effect with the next deploy.
   `vereino-vault-1`; the host's own in `journalctl` (30 days).
 - **A deploy by hand** (maintainer, e.g. after a failed CI run): `sudo vereino-deploy deploy sha256:<digest>`; an older
   digest needs `--allow-older` and is a rollback in all but name — prefer `rollback`.
-- **Production:** cut the release (`github-settings.md` section 7). The `Release` run dispatches `deploy-production`
-  on the new tag; the owner approves it in the release window (*Actions → the run → Review deployments*). It waits up
+- **Production:** cut the release (`github-settings.md` section 7): after the release pull request merges, the owner
+  creates the release `vX.Y.Z` on its merge commit (release-please creates no tag, and the tag ruleset lets only the
+  owner create one, #1057). The tag push starts `deploy-production`; the owner approves it in the release window (*Actions → the run → Review deployments*). It waits up
   to 75 minutes for the tag's commit to be deployed to staging and refuses a digest staging did not run.
 - **A release commit without a staging status** (#967): `CI` on `main` is never cancelled and runs every commit in a
   group of its own, so every green commit gets its `sha-<commit>` image. Its staging deploy can still be lost: a newer
