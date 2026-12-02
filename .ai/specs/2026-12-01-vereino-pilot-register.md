@@ -1,13 +1,13 @@
 # Pilot register for the operator: start, end, decision and first paid month per club
 
 **Date**: 2026-12-01
-**Status**: Ready for implementation (phases 1–3) — Q-PR01…Q-PR08, Q-PR10 and Q-PR11 decided by default 2026-12-01 (`## Default applied` on #984, owner's rule of 2026-11-26); Q-PR09 (lapse rule) open for the owner and the lawyer, blocks only phase 4
+**Status**: Ready for implementation (phases 1–4) — Q-PR01…Q-PR08, Q-PR10 and Q-PR11 decided by default 2026-12-01 (`## Default applied` on #984, owner's rule of 2026-11-26); Q-PR09 (lapse rule) decided by the owner on #983, 2026-12-02 (phase 4, story #1027: behind an operator switch off by default; legal review later in the owner's single lawyer consultation)
 
 > Related: #984 (this story, E34-S01), epic #983, decision D-048 (`research/decisions/D-048-pilot-register-for-the-operator.md`, PR #982), D-034 (cross-club isolation, `ISSUE-628-cross-club-isolation`), D-047 and the VPS spec (`2026-11-29-vereino-own-vps.md`, DD-H08 `VEREINO_ENVIRONMENT`), D29 (the club administrator works in the panel), the many-clubs spec (`2026-11-22-vereino-many-clubs-one-instance.md`: one tenant per club, the operator, `foundation_club_jobs`, DD-M07), the training outlines spec (`2026-11-23-vereino-training-outlines-and-medical-expiry.md`, DD-O10: a configured library tenant outside every club). Code read: `club_core/services/club-onboarding.ts` (`createClub`, event `club_core.club.created`), `club_core/data/entities.ts` (`ClubSettings`: `default_locale`, `timezone`, `public_slug`, offboarding dates), `club_core/data/queries.ts` (`lookupClubForOffboarding`), `club_core/widgets/injection/offboarding-banner/*` (spot `backend:layout:top`), `club_core/backend/club/settings/page.tsx`, `groups/data/entities.ts` (`GroupMembership`: `role`, `valid_from`, `valid_to`), `groups/lib/groups-rules.ts` (`MEMBERSHIP_ROLES`), `foundation/services/club-jobs.ts`, `foundation/lib/club-job-due.ts` (`dailyAt` / `everyMinutes` only, `nextDueAt` capped at the next daily run), `foundation/services/dispatch.ts`, `foundation/services/localized.ts` (`localeForPerson`), `facilities/services/directory.ts` (`clubAdminPersonIds`), `foundation/services/accounts.ts` (`sendAccountInvitation`), `training/services/library.ts` (`VEREINO_LIBRARY_*`), `packages/app/scripts/vereino-boot-env.mjs` (`VEREINO_ENVIRONMENT`), the isolation probe kinds in `packages/app/.ai/qa/tests/_fixtures/isolation/probe.ts`. Identifiers: decisions `DD-PR01…`, requirements `REQ-PR01…`, journeys `J-PR01…`, tests `TEST-PR01…`, acceptance `PR-AC-01…`, questions `Q-PR01…`.
 
 ## TLDR
 
-Every club joins Vereino through a free pilot of 3 months (6 for clubs promised earlier), then decides and pays a monthly fee by a size tier from the first day of the next full month (D-048). Nothing in the app records these dates today. This spec adds a **pilot register** kept by the operator in a scope outside every club: one row per club with the start date (captured at the club administrator's first sign-in on production), length, computed end date, status (pilot, deciding, paid, ended), first paid month, size tier, "price guaranteed until", a note and an audited history. A daily per-club job stores, once a month, the club's **count of active players** (one number, no personal data) and the tier that follows from operator-set thresholds, and sends **reminders** 30 and 7 days before the end to the club administrator (in the panel, by e-mail, in the club's language, with a "deciding" banner) and to the operator by e-mail. The operator works in an operator-only list and detail (a dedicated `operator` role in the operator tenant, not a superadmin); the club administrator sees the end date and first paid month read-only in the club settings. The **lapse rule** (grace, read-only, deletion) is only a placeholder status here: it stays open for the owner and the lawyer, and nothing is restricted or deleted.
+Every club joins Vereino through a free pilot of 3 months (6 for clubs promised earlier), then decides and pays a monthly fee by a size tier from the first day of the next full month (D-048). Nothing in the app records these dates today. This spec adds a **pilot register** kept by the operator in a scope outside every club: one row per club with the start date (captured at the club administrator's first sign-in on production), length, computed end date, status (pilot, deciding, paid, ended), first paid month, size tier, "price guaranteed until", a note and an audited history. A daily per-club job stores, once a month, the club's **count of active players** (one number, no personal data) and the tier that follows from operator-set thresholds, and sends **reminders** 30 and 7 days before the end to the club administrator (in the panel, by e-mail, in the club's language, with a "deciding" banner) and to the operator by e-mail. The operator works in an operator-only list and detail (a dedicated `operator` role in the operator tenant, not a superadmin); the club administrator sees the end date and first paid month read-only in the club settings. The **lapse rule** (phase 4, Q-PR09 decided on #983, 2026-12-02) — 14 days of grace, then read-only access for the administrator and none for guardians and coaches, 90 days in which the administrator can export the club's data, then the club is listed "do usunięcia" — is built **behind an operator switch that is off by default**; while it is off, `no_decision` stays a display status. **Deletion is never automatic:** only the operator deletes a club, per club, through the existing `club_core delete-club` command with a dry run first. The switch stays off until the owner's single lawyer consultation.
 
 ## Problem Statement
 
@@ -37,13 +37,13 @@ Every club joins Vereino through a free pilot of 3 months (6 for clubs promised 
 - **REQ-PR09** — While the club is deciding or past its end without a decision, the club administrator sees a banner in the panel with the end date and the contact.
 - **REQ-PR10** — The club administrator sees the pilot end date and the first paid month read-only in the club settings.
 - **REQ-PR11** — A club past its end date with no decision shows the placeholder status `no_decision` to the operator and the administrator; nothing is restricted, made read-only or deleted.
-- **REQ-PR12** — The lapse rule (grace, read-only access, export, deletion) is built only after the owner and the lawyer approve it (Q-PR09, phase 4).
+- **REQ-PR12** — The lapse rule (Q-PR09, phase 4; owner decision on #983, 2026-12-02) works only while the operator switch `VEREINO_PILOT_LAPSE_RULE=on` is set on a production instance (off by default; off = REQ-PR11 behaviour). With it on, a counted club with no decision after its end gets 14 days of grace (banner + e-mail), then 90 days in which the club administrator has read-only access and can export the club's data while guardians, participants and coaches have no access (a clear Polish message, phone first), then it appears on the operator's "do usunięcia" list. Nothing is deleted automatically: deletion runs only through the explicit per-club operator command with a dry run first and a confirmation flag. The club administrators and the operator get one e-mail at the grace start, at the read-only start, and 30 and 7 days before the deletion date. Marking the club paid, moving it back to deciding or extending it at any point stops the rule and restores full access; every step is in the audit log.
 
 ## Non-goals
 
 - Collecting money, payment gateways for the operator, issuing invoices, the KSeF integration (no company yet, D-048 §6).
 - Prices or amounts in this repository: a tier is a label and a threshold.
-- Any restriction, read-only mode, export deadline or deletion of a club's data (Q-PR09; until the lawyer approves).
+- Any restriction, read-only mode, export deadline or deletion of a club's data **while the lapse switch is off** (the default), and any automatic deletion at all (REQ-PR12). Turning the switch on in any environment is the operator's act after the owner's lawyer consultation, not part of a build story.
 - A self-service decision flow for the club administrator (choose a tier, accept terms, pay): the administrator contacts the operator; the operator records the decision.
 - Creating or deleting clubs from the web: club creation and offboarding stay shell commands (many-clubs spec).
 - Counting anything other than active players (no counts of coaches, guardians, sessions or money).
@@ -60,7 +60,11 @@ Every club joins Vereino through a free pilot of 3 months (6 for clubs promised 
    - it sends a due reminder (30 or 7 days before the end) once, recording the sent time on the row.
 6. **Operator screens** under `/backend/operator/pilots` (list, detail with history, tier settings), behind features `pilot_register.view` and `pilot_register.manage`. They are granted only to a dedicated role `operator` that exists only in the operator tenant (created by `init-operator-scope`); the module declares no `defaultRoleFeatures` for any club role and sets `includeSuperadminRole: false`, so neither a club role nor a platform superadmin — who can switch into any club and read children's records — is the operator's working account (Q-PR03).
 7. **The club administrator's view** is one read route in the club's own scope, `GET /api/pilot_register/club-status`, used by a read-only section in the club settings and by the banner on `backend:layout:top` (the offboarding banner's spot and pattern).
-8. **Lapse rule:** only the placeholder status `no_decision` and its banner. The grace, read-only, export and deletion steps are phase 4, blocked on Q-PR09.
+8. **Lapse rule (phase 4, Q-PR09 decided on #983, 2026-12-02).** Phases 1–3 ship only the display status `no_decision` and its banner. Phase 4 adds, behind the operator switch `VEREINO_PILOT_LAPSE_RULE` (env, `on` enables it; unset or anything else = off; acts only on a production instance or with the integration runner's allow flag, as every other register step), a **lapse stage** on the row, advanced by the daily job:
+   - **grace** — starts on the first daily run with the switch on for a counted `no_decision` club, never before the day after the end (so turning the switch on never shortens a club's notice retroactively); 14 days; banner and e-mail; no restriction;
+   - **read_only** — 90 days from grace start + 14 days. The job asks `club_core` for the existing offboarding notice through its command `club_core.clubs.offboard` with `noticeDays: 90` in the club's scope, which lets the club administrator export the club (`/api/club_core/offboarding/export`, the existing self-service export) and makes `delete-club` possible only after the 90 days. Two guards of `pilot_register`, registered through UMES and effective only while the switch is on and the stage is `read_only` or `due_for_deletion`: a global command interceptor refuses every write command in that club's scope with 403 `club_read_only` (allow-list: sign-in and session commands, `club_core.clubs.export_request`, and `pilot_register.*`); an access guard on the club's API routes and `/club` pages refuses every request of a user without the `club_admin` grant with 403 `club_access_lapsed` and a Polish message page ("Pilot klubu zakończył się…", contact), phone first. The build story confirms both seams against the installed interceptor contracts (`.ai/guides/extensions.md`) and stops and asks if a write or read path cannot be covered;
+   - **due_for_deletion** — from the end of the 90 days; the club stays read-only and appears on the operator list filter "Do usunięcia" and in `pilot_register lapse-status`. Nothing is deleted: the operator runs `yarn mercato club_core delete-club --slug <slug> --dry-run` (lists what would be deleted per module), then the real run with `--confirm <slug>`; the existing `club_core.club.deleted` subscriber then ends the row.
+   - **stop** — `mark-paid`, `extend` or the operator's status correction to `deciding` clears the lapse stage, cancels the offboarding notice (`club_core.clubs.offboard` with `cancel`) and restores full access at once; turning the switch off makes both guards inert at once and stops the job from advancing stages (stored stages stay for the record and resume when the switch is turned on again).
 
 ### Design Decisions and Alternatives
 
@@ -75,7 +79,8 @@ Every club joins Vereino through a free pilot of 3 months (6 for clubs promised 
 | DD-PR07 Reminder idempotency on the row (`reminder_30_sent_at`, `reminder_7_sent_at`) plus the dispatch `idempotencyKey` `pilot:<org>:<end>:<days>` | each reminder once per end date; an extension resets them | a reminders table | more schema for two timestamps |
 | DD-PR08 The administrator decides by contacting the operator; the operator records the decision | no company, no terms of sale, no payment yet (D-048 §6) | a decision button for the administrator | would imply a contract the company cannot make yet |
 | DD-PR10 The operator is a dedicated `operator` role in the operator tenant, not a superadmin | the operator's account then holds only the register and cannot open any club's data (data minimisation, D-034); the club management spec keeps Vereino features away from superadmin | a superadmin account | it has every feature and can switch into any club |
-| DD-PR09 `no_decision` is a display status with no access effect | D-048 §4: nothing is restricted before the lawyer approves | grace and read-only built behind a switch | building it before approval invites turning it on |
+| DD-PR09 `no_decision` is a display status with no access effect while the lapse switch is off; the lapse rule is built behind that switch, off by default (owner decision on #983, 2026-12-02, supersedes the first draft's "build only after the lawyer") | the owner collects all legal questions and consults the lawyer once, at the end; the switch keeps every club untouched until then | build only after the lawyer approves (the first draft) | blocks a finished feature on one consultation; the switch gives the same protection |
+| DD-PR11 Deletion is never automatic; the lapse rule reuses `club_core`'s offboarding notice, export and `delete-club` (dry run + `--confirm`) | one tested deletion path with key destruction and the table catalogue; the club administrator's export already exists | a deletion step in the daily job; a second export | an irreversible act without a human; two deletion paths to keep in step |
 
 ## Domain Vocabulary and Business Rules
 
@@ -96,6 +101,8 @@ Every club joins Vereino through a free pilot of 3 months (6 for clubs promised 
 | Size tier | the tier with the highest `min_active_players` ≤ the count; no tier defined → none | `pilot_register_tiers` | thresholds changed later do not rewrite stored snapshots; the list shows the snapshot's tier |
 | Agreed tier | the tier label the club pays by, recorded by the operator when marking it paid (proposed: the latest snapshot's tier); the price guarantee applies to it for 12 months whatever later snapshots show | row `agreed_tier_label` | required by mark-paid; editable with a reason |
 | Extension | adds whole months; when the end has already passed, the extension counts from today (`length` is recomputed so the new end is today + months − 1 day) | extend command | a resulting length above 36: 400 |
+| Lapse switch | `VEREINO_PILOT_LAPSE_RULE=on` in the environment (helper `isLapseRuleEnabled()` in `pilot_register/lib`, read on every job run and every guard check); default off | env | off: no stage advances, both guards inert, `no_decision` is display only |
+| Lapse stage | `grace` (14 days from `lapse_started_on`), `read_only` (the next 90 days), `due_for_deletion` (after them); dates are pure functions of `lapse_started_on` (`lib/lapse.ts`) | `pilot_register_pilots.lapse_stage`, `lapse_started_on` | only for a counted `no_decision` row; cleared by mark-paid, extend or a correction to `deciding` |
 | Reminder | in-app + e-mail to every current `club_admin` of the club in the club's language (`ClubSettings.default_locale`), and an e-mail to `VEREINO_OPERATOR_EMAIL`, at `end − 30` and `end − 7` days, only while the status is `pilot` or `deciding` | daily job | sent at most once per end date; a late job (catch-up) sends the 30-day reminder only while more than 7 days remain, the 7-day one while the end is not passed; never after `paid` or `ended` |
 
 ## Users, Permissions, and Scope
@@ -103,9 +110,9 @@ Every club joins Vereino through a free pilot of 3 months (6 for clubs promised 
 | Actor | Allowed outcomes | Scope rule | Required feature IDs |
 |---|---|---|---|
 | Operator | list, read, edit the register; tiers; history | a user of the operator tenant with the `operator` role; the operator scope comes from env, never from the request; a session of any other tenant gets 403 even with the feature | `pilot_register.view`, `pilot_register.manage` (new; granted only to the `operator` role; no `defaultRoleFeatures` for club roles; `includeSuperadminRole: false`) |
-| Club administrator | read the own club's end date, first paid month, status and contact; receive reminders; see the banner | the caller's own tenant + organization; the route narrows to the row whose `club_organization_id` equals it | `club_core.manage` (existing) |
-| Any other club role | nothing | — | — |
-| Operator in the shell | `init-operator-scope`, `backfill`, `status` | shell access is the gate (many-clubs spec) | none |
+| Club administrator | read the own club's end date, first paid month, status, lapse stage and its dates and contact; receive reminders and lapse notices; see the banner; while the club is read-only (phase 4, switch on): read and export only | the caller's own tenant + organization; the route narrows to the row whose `club_organization_id` equals it | `club_core.manage` (existing) |
+| Any other club role | nothing in the register; while the club is read-only (phase 4, switch on): no access to the club, a message page instead | — | — |
+| Operator in the shell | `init-operator-scope`, `backfill`, `status`, `lapse-status` (phase 4); deletion of a lapsed club through `club_core delete-club --dry-run` / `--confirm <slug>` | shell access is the gate (many-clubs spec) | none |
 
 Trusted scope: the club side always comes from the authenticated session (club status route) or from the club job's own scope (daily job) or the event's scope (subscribers). The operator scope comes only from the environment. **System-scope / cross-scope operations, exhaustively** (each is a new entry of the `AGENTS.md` exception list, Ask First, Q-PR02):
 
@@ -129,6 +136,8 @@ No operator code reads any club table other than `club_core_club_settings` (name
 | Club settings section | extend | `club_core/backend/club/settings` | new injection spot `club_core:settings:after-form` on the settings page (the page has none today; an additive `club_core` contract, listed with Q-PR01) | read-only |
 | History | reuse | action log (commands) | command ids `pilot_register.pilots.*` | audit of every change |
 | Environment | reuse | `VEREINO_ENVIRONMENT` (DD-H08) | one helper | DD-PR04 |
+| Lapse notice, export, deletion (phase 4) | reuse | `club_core` offboarding: command `club_core.clubs.offboard` (notice 90 days / cancel), `/api/club_core/offboarding/export`, `club_core delete-club` | command bus in the club's scope; existing CLI | DD-PR11 |
+| Read-only and no-access guards (phase 4) | app-own | `pilot_register` command interceptor (global wildcard target) and API/page access guard | UMES interceptors | REQ-PR12 |
 
 ## Architecture and Data Flow
 
@@ -145,7 +154,11 @@ foundation sweep ── pilot_register-daily {club scope}  (daily 02:30, club tz
    ├─ snapshot of previous month missing? → groupsActiveParticipantCount(scope, month) → integer
    │     └─> pilotRegister.recordSnapshot(count, tier from thresholds)
    ├─ status moves: pilot → deciding (end − 30); pilot|deciding → no_decision (after end)
-   └─ reminder due? → dispatch (in_app + email) to club_admin persons; e-mail to VEREINO_OPERATOR_EMAIL
+   ├─ reminder due? → dispatch (in_app + email) to club_admin persons; e-mail to VEREINO_OPERATOR_EMAIL
+   └─ phase 4, lapse switch on: no_decision → grace → read_only (club_core.clubs.offboard noticeDays 90) → due_for_deletion; lapse notices
+
+club request while read_only/due_for_deletion (switch on) ── pilot_register guards: writes 403 club_read_only; non-admins 403 club_access_lapsed
+operator shell ── club_core delete-club --slug … --dry-run → --confirm <slug> ── club_core.club.deleted → row ended
 
 operator   ── /backend/operator/pilots[/id] ── /api/pilot_register/pilots… (operator scope from env)
 club admin ── settings section + banner ── GET /api/pilot_register/club-status (own org only)
@@ -170,7 +183,15 @@ club admin ── settings section + banner ── GET /api/pilot_register/club-
 2. The administrator sees the banner in the panel and the dates in the club settings.
 3. On end − 7 days the second reminder goes out.
 4. The club agrees; the operator chooses **Mark as paid**, keeps the proposed first paid month 2027-08-01 and confirms. The banner disappears; the settings show "Paid from August 2027".
-5. Other outcomes: **Extend** by 1 month with a reason (status back to **Pilot**, reminders reset); **Mark as ended** with a reason (the club has left; offboarding is a separate shell step); no answer by the end → **No decision** (placeholder, nothing restricted).
+5. Other outcomes: **Extend** by 1 month with a reason (status back to **Pilot**, reminders reset); **Mark as ended** with a reason (the club has left; offboarding is a separate shell step); no answer by the end → **No decision** (nothing restricted while the lapse switch is off; with it on, J-PR05).
+
+### Journey J-PR05 — A club lapses (phase 4, lapse switch on)
+
+1. The pilot ended on 2027-07-14 with no decision. On 2027-07-15 the daily job starts the **grace**: the administrators see "Your pilot ended on 14 July 2027 — from 29 July the club becomes read-only" and get an e-mail in Polish; the operator gets an e-mail.
+2. On 2027-07-29 the club becomes **read-only**: the administrator can open everything and export the club's data from the club settings (the existing export), but every save answers "Klub jest w trybie tylko do odczytu"; a coach or a parent who opens Vereino on the phone sees "Pilot klubu zakończył się — skontaktuj się z administratorem klubu" instead of the club. Both get an e-mail at the start.
+3. 30 and 7 days before 2027-10-27 (the deletion date) the administrators and the operator get one e-mail each.
+4. On 2027-10-27 the club appears on the operator's list under **Do usunięcia**. Nothing is deleted. The operator runs `yarn mercato club_core delete-club --slug … --dry-run`, reads the list of what would be deleted, then runs it with `--confirm <slug>`; the row becomes **Ended**.
+5. Failure / reversal: at any step the club agrees to pay; the operator marks it paid — the stage is cleared, the offboarding notice cancelled, full access back at once. With the switch off, none of steps 1–4 happens.
 
 ### Journey J-PR03 — Monthly count
 
@@ -192,8 +213,10 @@ References: `.ai/guides/backend-ui.md`; the closest installed pages are the club
 | `/backend/operator/pilots` | list clubs; filters: status, "Ending in 30 days", "Deciding", "Show not counted"; search by club name or slug; row → detail | `GET /api/pilot_register/pilots` | `club_core/backend/club/contracts/page.tsx` | `Page`, `PageBody`, `DataTable`, `StatusBadge` (status variants, never `brand`) | loading, empty ("No clubs in the register yet"), error with retry, permission denied, configuration missing | REQ-PR04 |
 | `/backend/operator/pilots/[id]` | detail: dates, status, count history, tier, note, history of changes; actions: Mark as paid, Extend, Mark as ended, Edit (start, length, first paid month, counted, note) | `GET /api/pilot_register/pilots/{id}`, `GET …/history`, `PUT …/{id}`, `POST …/{id}/mark-paid`, `…/extend`, `…/end` | contracts edit page; audit history panels | `Page`, `CrudForm` for Edit (dialog), `Dialog` for actions with a required reason, `DataTable` for snapshots and history | loading, not found (404), error, conflict (409 with reload), success toast, keyboard (dialog focus trap, Esc cancels, Enter confirms) | REQ-PR04, REQ-PR05 |
 | `/backend/operator/pilots/tiers` | list, add, edit, delete tiers (label, min players) | `GET/POST/PUT/DELETE /api/pilot_register/tiers` | any `makeCrudRoute` list + `CrudForm` | `DataTable`, `CrudForm` | loading, empty ("No tiers yet: snapshots store the count only"), error, conflict | REQ-PR07 |
+| `/club/**` and panel pages for a user without `club_admin` in a read-only club (phase 4, switch on) | message "Pilot klubu zakończył się" with the club administrator's contact; sign-out | access guard | the platform access-denied page | member page Tailwind, phone first | 375 px, en/pl | REQ-PR12 |
+| Operator list filter "Do usunięcia" and lapse columns (phase 4) | lapse stage, next date, deletion date; the detail shows the exact `delete-club` commands to run | `GET /api/pilot_register/pilots?lapseStage=` | the same list | `DataTable` filter, `StatusBadge` status variant | as the list | REQ-PR12 |
 | Club settings, read-only section "Pilot" | end date, first paid month, status, operator contact | `GET /api/pilot_register/club-status` | `club_core/backend/club/settings/page.tsx` | injected section, definition list | loading renders a skeleton; none (no row, not counted, or 404) renders nothing; error renders nothing and logs | REQ-PR10 |
-| Banner on `backend:layout:top` | while `deciding` or `no_decision`: "Your pilot ends on {date}" / "Your pilot ended on {date}"; contact link | same route | offboarding banner | `Alert` (warning variant) | loading and none render nothing; no 403 toast (feature-gated by `club_core.manage`, read wrapped in `nullWhenForbidden`) | REQ-PR09, REQ-PR11 |
+| Banner on `backend:layout:top` | while `deciding` or `no_decision`: "Your pilot ends on {date}" / "Your pilot ended on {date}"; with a lapse stage (phase 4): the stage, its next date and, while read-only, a link to the export; contact link | same route | offboarding banner | `Alert` (warning variant) | loading and none render nothing; no 403 toast (feature-gated by `club_core.manage`, read wrapped in `nullWhenForbidden`) | REQ-PR09, REQ-PR11 |
 
 ### UI architecture
 
@@ -266,6 +289,9 @@ All three tables are in the operator scope (`tenant_id`, `organization_id` = the
 | `agreed_tier_label` | text, null | — | no | set by mark-paid; the tier the price guarantee applies to |
 | `club_deleted_at` | timestamptz, null | — | no | set by the `club_core.club.deleted` subscriber; cleared by a restore |
 | `reminder_30_sent_at`, `reminder_7_sent_at` | timestamptz, null | — | no | reset by extend and by any change of the end date |
+| `lapse_stage` | text, null (`grace`, `read_only`, `due_for_deletion`) | index (`lapse_stage`) | no | phase 4; set by the daily job only while the switch is on; cleared by mark-paid, extend, correction to `deciding` |
+| `lapse_started_on` | date, null | — | no | phase 4; the grace start (club time zone), ≥ end + 1 day |
+| `lapse_grace_notice_sent_at`, `lapse_read_only_notice_sent_at`, `lapse_deletion_30_sent_at`, `lapse_deletion_7_sent_at` | timestamptz, null | — | no | phase 4; one notice per step; cleared with the stage |
 | `note` | text, null, ≤ 2000 | — | **encrypted** (`pilot_register:pilot.note`; free text may name people) | — |
 | `created_at`, `updated_at`, `deleted_at` | timestamps | optimistic lock on `updated_at` | no | never soft-deleted: a deleted club's row stays `ended` with `club_deleted_at` (the operator's business record, see Retention) |
 
@@ -288,7 +314,9 @@ All three tables are in the operator scope (`tenant_id`, `organization_id` = the
 | `label` | text 1–40 | unique (scope, label) where not deleted | — |
 | `min_active_players` | int ≥ 0 | unique (scope, value) where not deleted | — |
 
-Retention: the register is the operator's business record; rows are kept after a club is deleted (status `ended`, club ids kept, no club data). Its retention period is part of Q-PR09's legal check.
+Retention: the register is the operator's business record; rows are kept after a club is deleted (status `ended`, club ids kept, no club data). Its retention period goes into the owner's single lawyer consultation (Q-PR09); until then rows are kept.
+
+Phase 4 adds the lapse columns above to `pilot_register_pilots` in one additive `pilot_register` migration (approved for the module's spec; Ask First covered by the owner decision on #983 and story #1027). No other module's table changes.
 
 ## API, Command, and Error Contracts
 
@@ -304,10 +332,13 @@ Every operator route resolves the operator scope from env (`pilotRegisterScope()
 | `POST` / `pilot_register.pilots.extend` | `/api/pilot_register/pilots/{id}/extend` | `pilot_register.manage` | `{ updatedAt, months (1–12), reason }` | 200; status back to `pilot`; reminders reset; from `no_decision` the extension counts from today | 409 from `paid`, `ended`, `awaiting_activation`; 400 `length_too_long` above 36 months | REQ-PR05 |
 | `POST` / `pilot_register.pilots.end` | `/api/pilot_register/pilots/{id}/end` | `pilot_register.manage` | `{ updatedAt, reason }` | 200 + status event | 409 from `ended` | REQ-PR05 |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/pilot_register/tiers` (`makeCrudRoute`) | view / manage | `{ label, minActivePlayers }` | CRUD | 400, 409 duplicate | REQ-PR07 |
-| `GET` | `/api/pilot_register/club-status` | `club_core.manage` | — | `{ status, endDate, firstPaidMonth, priceGuaranteedUntil, contactEmail }` or 404 when no counted row | 403, 404 | REQ-PR09, REQ-PR10 |
-| command (internal) | `pilot_register.pilots.create_for_club`, `.capture_start`, `.record_snapshot`, `.advance_status`, `.mark_reminder_sent` | subscriber / job only | — | events below | idempotent by club org id / month / end date | REQ-PR01, REQ-PR02, REQ-PR06, REQ-PR08 |
+| `GET` | `/api/pilot_register/club-status` | `club_core.manage` | — | `{ status, endDate, firstPaidMonth, priceGuaranteedUntil, contactEmail }` or 404 when no counted row; phase 4 adds `lapseStage`, `readOnlyFrom`, `deletionDate` (null while the switch is off) | 403, 404 | REQ-PR09, REQ-PR10, REQ-PR12 |
+| `GET` | `/api/pilot_register/pilots` (phase 4 addition) | `pilot_register.view` | + `lapseStage` filter (`due_for_deletion` = "Do usunięcia") | + `lapseStage`, `lapseStartedOn`, `deletionDate` per row | as above | REQ-PR12 |
+| guard (UMES) | `pilot_register.lapse-read-only` command interceptor (global target) and `pilot_register.lapse-access` request guard (phase 4) | applies to every caller of the lapsed club, switch on only | — | — | 403 `club_read_only` (write in a read-only club); 403 `club_access_lapsed` (user without `club_admin`) | REQ-PR12 |
+| CLI | `pilot_register lapse-status` (phase 4) | shell | — | one JSON line: switch state, counts per stage, the clubs due for deletion with slug, deletion date and the `delete-club` commands | — | REQ-PR12 |
+| command (internal) | `pilot_register.pilots.create_for_club`, `.capture_start`, `.record_snapshot`, `.advance_status`, `.mark_reminder_sent`; phase 4: `.advance_lapse`, `.clear_lapse`, `.mark_lapse_notice_sent` | subscriber / job / mark-paid, extend, update only | — | events below | idempotent by club org id / month / end date / lapse step | REQ-PR01, REQ-PR02, REQ-PR06, REQ-PR08, REQ-PR12 |
 
-Error codes in `pilot_register/lib/error-codes.ts`: `configuration_missing`, `invalid_transition`, `invalid_first_paid_month`, `length_too_long`, `version_conflict`, `tier_duplicate`. Commands are undoable through the platform's undo where they only change row fields (update, extend); status commands record the previous state for undo.
+Error codes in `pilot_register/lib/error-codes.ts`: `configuration_missing`, `invalid_transition`, `invalid_first_paid_month`, `length_too_long`, `version_conflict`, `tier_duplicate`; phase 4: `club_read_only`, `club_access_lapsed`. Commands are undoable through the platform's undo where they only change row fields (update, extend); status commands record the previous state for undo.
 
 ## Events, Jobs, Notifications, and Cross-Module Flows
 
@@ -321,6 +352,8 @@ Error codes in `pilot_register/lib/error-codes.ts`: `configuration_missing`, `in
 | `pilot_register.pilot.started`, `.updated`, `.status_changed`, `.snapshot_recorded`, `.reminder_sent` | `pilot_register` | none yet (future invoicing) | — | persistent; payload ids, dates, status, count only |
 | notification `pilot_register.pilot_ending` | `pilot_register` | club administrators (in_app + email) | template with end date, days left, what to decide, contact | dispatch `idempotencyKey` `pilot:<org>:<endDate>:<30|7>` |
 | e-mail to the operator | `pilot_register` | `VEREINO_OPERATOR_EMAIL` | club name, slug, end date, latest count and tier | same key with suffix `:operator`; unset address → skipped and logged |
+| daily job, lapse step (phase 4, switch on) | `pilot_register` | `club_core` command `club_core.clubs.offboard` (at `read_only`: `noticeDays: 90`; at stop: `cancel`) | stage moves, offboarding notice set or cancelled | each step once (`lapse_stage` + the notice timestamps); the club_core command is called in the club's scope with the system actor and is idempotent (`changed: false`) |
+| notification `pilot_register.pilot_lapse` (phase 4) | `pilot_register` | club administrators (in_app + email), operator (e-mail) | grace start, read-only start, 30 and 7 days before the deletion date | `idempotencyKey` `pilot-lapse:<org>:<lapseStartedOn>:<grace|read_only|del30|del7>`, `:operator` suffix for the operator |
 
 ## Security, Privacy, and Compliance
 
@@ -329,6 +362,7 @@ Error codes in `pilot_register/lib/error-codes.ts`: `configuration_missing`, `in
 - **Data minimisation:** the operator reads no person, membership, payment or finance record. Only the integer count crosses from `groups`; club name, slug, time zone and locale are club identifiers (Q-PR05).
 - **Sensitive data:** `note` is encrypted; no other personal data is stored. E-mails to the operator contain no person's name.
 - **Audit:** every operator change is a command in the action log with actor and reason; automatic changes (start capture, status moves, snapshots, reminders) are logged with the system actor. Every `pilot_register.*` command, including those started by a subscriber or the job in a club's scope, logs with the **operator** tenant and organization as its audit scope, so the club's own audit log never shows a register entry and the operator's history is complete.
+- **Lapse rule (phase 4):** the switch is off by default and acts only on a production instance; turning it on is the operator's act after the owner's lawyer consultation. No step deletes data; deletion is the operator's per-club `delete-club` with a dry run and `--confirm`. The guards narrow to the request's own club from the trusted session scope and never grant access, only refuse it; they fail open to the platform's normal checks only when the switch is off.
 - **Abuse and failure modes:** a forged `auth.login.success` is not reachable from a request; start capture is set once and only the operator rewrites it; an unset operator scope fails closed (503 / no-op), never into a club's scope.
 
 ## Integration Coverage
@@ -344,8 +378,8 @@ Error codes in `pilot_register/lib/error-codes.ts`: `configuration_missing`, `in
 | TEST-PR07 | integration (job) | counted row past its end, status `deciding` | run the daily job | status `no_decision`; banner text for ended; every club route still works (no restriction); extend from `no_decision` sets the end to today + months − 1 day | REQ-PR11, REQ-PR05 |
 | TEST-PR08 | integration (API + UI) | tiers routes and page | add, edit, delete a tier through the API and the page; duplicate | CRUD works, duplicate 409; club roles 403 | REQ-PR07 |
 | TEST-PR10 | integration (CLI + subscriber) | empty operator scope; two clubs created before the module's rows exist | `init-operator-scope`, `backfill` twice, `status`; delete one club with `club_core delete-club` | operator tenant, role and user created once; one row per club, second backfill adds nothing; `status` prints counts; deleted club's row `ended` with `club_deleted_at`, still listed | REQ-PR01, REQ-PR04 |
-| TEST-PR09 | integration (phase 4) | defined after Q-PR09 | — | — | REQ-PR12 |
-| unit | `pilot_register/lib/pilot-dates.ts`, `lib/tiers.ts`, `lib/status.ts`, `lib/reminders.ts` | 100 % lines/branches/functions: month clamping, leap years, end on a month's last day, catch-up windows, transitions | — | — | REQ-PR01, REQ-PR06, REQ-PR08 |
+| TEST-PR09 | integration (job + API + browser, phase 4) | counted `no_decision` row ended yesterday; club administrator, coach, guardian; runner sets the allow flag; job clock moved per step | (a) switch off: run the daily job on end + 1, + 20 and + 200 days; (b) switch on: run on end + 1 (grace), + 15 (read-only), 30 and 7 days before the deletion date, + 105 (due); at read-only the administrator saves a club setting and starts an export, the coach and the guardian open `/club` and an API route; rerun each step; `club_core delete-club --dry-run`; then mark paid | (a) status `no_decision` only, no stage, no notice, every route works; (b) stage per date; one notice per step to the administrators and the operator, none on rerun; administrator writes → 403 `club_read_only`, reads and the export work; coach and guardian → 403 `club_access_lapsed` and the message page at 375 px, pl; `club_core` offboarding notice set with `deleteAfter` = read-only start + 90 days; at due the row is listed under `lapseStage=due_for_deletion` and nothing is deleted; the dry run lists rows and deletes nothing; mark paid clears the stage, cancels the notice and every role works again; club B unaffected | REQ-PR12 |
+| unit | `pilot_register/lib/pilot-dates.ts`, `lib/tiers.ts`, `lib/status.ts`, `lib/reminders.ts`, `lib/lapse.ts` (phase 4) | 100 % lines/branches/functions: month clamping, leap years, end on a month's last day, catch-up windows, transitions; lapse stage dates, notice windows, switch parsing, guard allow-list | — | — | REQ-PR01, REQ-PR06, REQ-PR08, REQ-PR12 |
 
 Integration test ids for the runner: `ISSUE-<story>-pilot-register-*` per build story, one id per run.
 
@@ -389,17 +423,17 @@ Ask First before phase 1: the new module, the three tables (one migration per ph
 - **Validation:** as phase 1
 - **Exit gate:** a club 30 and 7 days before its end receives each reminder once in its language; the banner and settings section show the right dates at 375 px and desktop, en/pl, light/dark; nothing is restricted after the end.
 
-### Phase 4 — Lapse rule (only after legal approval)
+### Phase 4 — Lapse rule behind an operator switch (story #1027)
 
-- **Depends on:** Phase 3 exit gate and the owner's and lawyer's answer to Q-PR09
-- **Outcome:** to be specified by a spec change once Q-PR09 is answered (grace, read-only access for the administrator, loss of access for guardians and coaches, export window, deletion under the agreement).
-- **Why this order / value delivered:** it touches children's data and the contract (D-048 §4).
-- **Deliverables:** none until the answer; this phase must not start as a `phase-ready` story before then.
-- **Independent slices / estimated commits:** —
+- **Depends on:** Phase 3 exit gate; Q-PR09 decided by the owner on #983 (2026-12-02): build now, switch off by default, no automatic deletion, legal review later in the owner's single lawyer consultation
+- **Outcome:** with the operator switch on, a counted club with no decision after its end goes through 14 days of grace, 90 days of read-only access with export for its administrator and no access for its other users, and then onto the operator's "Do usunięcia" list; the operator deletes it only by hand with a dry run first. With the switch off (the default) nothing changes from phase 3.
+- **Why this order / value delivered:** it closes D-048 §4 so the rule is ready the day the lawyer approves it, without affecting any club before then (it touches children's data and the contract).
+- **Deliverables:** additive `pilot_register` migration (lapse columns); `lib/lapse.ts` (switch, stage dates, notice windows, guard allow-list); the lapse step of the daily job calling `club_core.clubs.offboard` (notice 90 days / cancel) through the command bus; the read-only command interceptor and the access guard (UMES) with the Polish message page; clearing in mark-paid, extend and the `deciding` correction; notification type `pilot_register.pilot_lapse` + e-mail templates en/pl for the administrators and the operator; banner and club-status fields; list filter "Do usunięcia" and detail with the `delete-club` commands; `pilot_register lapse-status` CLI; `.env.example` entry `VEREINO_PILOT_LAPSE_RULE` (commented, off); `docs/ops/clubs.md` section (turning the switch on, the deletion steps); isolation inventory for the changed routes; i18n.
+- **Independent slices / estimated commits:** (a) migration + pure `lib/lapse.ts`; (b) job step + notices; (c) guards + message page; (d) operator list, banner, CLI, docs. ~5 commits.
 - **Requirements closed:** REQ-PR12
-- **Tests:** TEST-PR09
-- **Validation:** —
-- **Exit gate:** defined with the answer.
+- **Tests:** TEST-PR09, unit (`lib/lapse.ts`); rerun TEST-PR06, TEST-PR07 (switch off keeps phase 3 behaviour)
+- **Validation:** `yarn generate`, `yarn db:generate` (reviewed, never applied to a real database), `yarn verify`, `yarn test:integration:vereino --filter <TEST-PR09 id>`, `ISSUE-628-cross-club-isolation`
+- **Exit gate:** TEST-PR09 green with the switch on and off; with the switch off on a seeded `no_decision` club nothing differs from phase 3; no code path deletes a club except the operator's `delete-club`; the switch is off in every environment when the PR merges.
 
 ## Requirement Traceability
 
@@ -416,12 +450,13 @@ Ask First before phase 1: the new module, the three tables (one migration per ph
 | REQ-PR09 | banner | `GET /api/pilot_register/club-status` | 3 | TEST-PR06 | PR-AC-09 |
 | REQ-PR10 | settings section | same route | 3 | TEST-PR06, TEST-PR02 | PR-AC-10 |
 | REQ-PR11 | J-PR02 step 5 | status `no_decision` | 3 | TEST-PR07 | PR-AC-11 |
-| REQ-PR12 | — | — | 4 | TEST-PR09 | PR-AC-12 |
+| REQ-PR12 | J-PR05, banner, message page, list filter "Do usunięcia" | lapse columns, daily job lapse step, `club_core.clubs.offboard`, guards, `pilot_register.pilot_lapse`, `lapse-status` | 4 | TEST-PR09, unit | PR-AC-12 |
 
 ## Rollout, Migration, and Rollback
 
-- Migrations: phase 1 adds `pilot_register_pilots`; phase 2 adds `pilot_register_snapshots` and `pilot_register_tiers`. Generated with `yarn db:generate`, reviewed, applied only after the owner approves each (Ask First). All additive.
+- Migrations: phase 1 adds `pilot_register_pilots`; phase 2 adds `pilot_register_snapshots` and `pilot_register_tiers`; phase 4 adds the lapse columns to `pilot_register_pilots`. Generated with `yarn db:generate`, reviewed, applied only after the owner approves each (Ask First). All additive.
 - Setup on production: `yarn mercato pilot_register init-operator-scope` once, put the printed ids and `VEREINO_OPERATOR_EMAIL` / `VEREINO_OPERATOR_CONTACT_EMAIL` in the environment, restart, `yarn mercato pilot_register backfill`, then the operator sets start dates and 6-month lengths of the existing clubs with reasons. Staging runs the same steps; its rows are not counted.
+- Lapse switch (phase 4): ships off; the operator sets `VEREINO_PILOT_LAPSE_RULE=on` and restarts only after the owner's lawyer consultation; unsetting it restores full access at once (rollback of the rule without a deploy).
 - Rollback: remove the module from `src/modules.ts` (pages and routes disappear, the job and subscribers stop); tables stay unused; dropping them is a later migration. No club data changes at any point, so nothing in a club needs restoring.
 - Observability: the job's problems appear in `foundation club-jobs status`; `pilot_register status` prints counts by status and the clubs ending in 30 days.
 
@@ -437,7 +472,10 @@ Ask First before phase 1: the new module, the three tables (one migration per ph
 | Reminder sent twice (job retried, worker crash after dispatch) | duplicate e-mail | dispatch idempotency key + row timestamp | very low |
 | Reminders on staging reach real people | confusion | not counted rows never remind, and nothing acts outside production even on a row copied as counted (runtime check) | none |
 | The operator reads more than one number from a club | isolation breach (D-034) | the only cross-module call returns an integer; code review and the inventory; no club tables in the module except club settings identifiers | low |
-| A `no_decision` club keeps full access indefinitely | lost revenue | operator list filter and e-mails; legal rule in phase 4 | accepted until Q-PR09 |
+| A `no_decision` club keeps full access indefinitely | lost revenue | operator list filter and e-mails; the lapse rule of phase 4 once the switch is on | accepted while the switch is off (until the lawyer consultation) |
+| The lapse rule restricts a club wrongly (rule not yet checked by the lawyer) | a club loses access to children's records it needs | switch off by default; acts only on production; any decision or extension restores access at once; unsetting the switch restores every club | accepted: the switch stays off until the lawyer consultation |
+| A lapsed club deleted by mistake | children's data lost | never automatic; `delete-club` needs the dry run and `--confirm <slug>`; the administrator had 90 days of export; the `restore-club` archive path of the many-clubs spec | low |
+| A guard misses a write path | a read-only club still changes data | global command interceptor rather than per-route checks; TEST-PR09 saves through the panel and the API; the build story stops and asks if a seam cannot cover a path | low |
 
 ## Acceptance Criteria
 
@@ -452,7 +490,7 @@ Ask First before phase 1: the new module, the three tables (one migration per ph
 - [ ] **PR-AC-09** — While deciding or after the end without a decision, the club administrator sees the banner in the panel.
 - [ ] **PR-AC-10** — The club settings show the end date and first paid month read-only; club B's administrator never sees club A's data.
 - [ ] **PR-AC-11** — After the end without a decision the status is No decision and no access is restricted and no data is deleted.
-- [ ] **PR-AC-12** — The lapse rule is built only after Q-PR09 is answered by the owner and the lawyer.
+- [ ] **PR-AC-12** — With the lapse switch off (the default) a club past its end without a decision behaves exactly as in PR-AC-11. With it on, the club goes through 14 days of grace, then 90 days in which its administrator can read and export but not change anything and its other users get a clear Polish no-access message, then it is listed "Do usunięcia"; each step sends one e-mail to the administrators and the operator (and 30 and 7 days before the deletion date); nothing is ever deleted except by the operator's `delete-club` with a dry run first and `--confirm`; marking it paid, extending it or moving it back to deciding restores full access at once (TEST-PR09).
 - [ ] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive (desktop and 375 px), light-mode and dark-mode states, in en and pl.
 - [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
@@ -462,18 +500,18 @@ Ask First before phase 1: the new module, the three tables (one migration per ph
 |---|---|---|
 | Applicable `AGENTS.md` files and routed guides/skills reviewed | pass | `AGENTS.md`, `.ai/guides/spec-delivery.md`, `om-auto-write-spec`, `om-spec-writing`, `SPEC-000-template.md` |
 | Data models, APIs, events, UI, and tests are internally consistent | pass | traceability table |
-| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–3 are vertical slices; phase 4 is gated by law, not a catch-all |
+| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–4 are vertical slices; phase 4 is behind an operator switch, not a catch-all |
 | Platform-native reuse and extension points were chosen before custom code | pass | reuse map (club jobs, dispatch, notifications, action log, `backend:layout:top`, `makeCrudRoute`, `DataTable`, `CrudForm`) |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI contracts table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
 
-Verdict: `Ready for phases 1–3` — Q-PR01…Q-PR08, Q-PR10 and Q-PR11 were decided by default on 2026-12-01 (below). Phase 4 stays `Blocked` until the owner and the lawyer answer Q-PR09.
+Verdict: `Ready for phases 1–4` — Q-PR01…Q-PR08, Q-PR10 and Q-PR11 were decided by default on 2026-12-01 (below); Q-PR09 was decided by the owner on #983 (2026-12-02): phase 4 is built now behind an operator switch that is off by default, and the lawyer reviews the rule later in the owner's single consultation.
 
 ## Resolved assumptions (autonomous defaults)
 
 The spec PR (#987) left every choice open, as the story asked. The owner did not answer within 2 hours, so on 2026-12-01 Cezar applied the recommended answers the design above is written against (`## Default applied` on #984, owner's rule of 2026-11-26): Q-PR01…Q-PR08, Q-PR10 and Q-PR11, as recorded in the table below. The owner may override any of them with a `## Owner decision` comment on #984 (or on a build story before it merges); an override is a spec change.
 
-Excluded from the defaults (law): Q-PR09 — the lapse rule (grace, read-only access, export, deletion) and the register's own retention stay open for the owner and the lawyer. It blocks only phase 4; nothing restricts, makes read-only or deletes club data before it is answered (REQ-PR11, REQ-PR12).
+Excluded from the defaults (law): Q-PR09 — the lapse rule (grace, read-only access, export, deletion) and the register's own retention. The owner decided it on #983 (2026-12-02, `## Owner decision`): build phase 4 now behind an operator switch that is off by default, deletion only through an explicit operator command with a dry run, and the lawyer consulted later together with every other legal question; nothing restricts, makes read-only or deletes club data while the switch is off (REQ-PR11, REQ-PR12).
 
 ## Open Questions
 
@@ -487,7 +525,7 @@ Excluded from the defaults (law): Q-PR09 — the lapse rule (grace, read-only ac
 | Q-PR06 | Active players: distinct people with a `participant` membership active on any day of the month; a person in several groups counts once; adults and children count alike; coaches and assistants do not count. Agree? | Władek Kuć | phase 2 | decided by default 2026-12-01 (`## Default applied` on #984; the owner may override with `## Owner decision`): as written |
 | Q-PR07 | Does the status move to Deciding automatically 30 days before the end (with the first reminder), or only when the operator sets it? | Władek Kuć | phase 3 | decided by default 2026-12-01 (`## Default applied` on #984; the owner may override with `## Owner decision`): automatically at end − 30 days |
 | Q-PR08 | Which addresses: `VEREINO_OPERATOR_EMAIL` (operator reminders) and `VEREINO_OPERATOR_CONTACT_EMAIL` (shown to clubs as the contact), set in the environment? | Władek Kuć | phase 3 | decided by default 2026-12-01 (`## Default applied` on #984; the owner may override with `## Owner decision`): two env values, no UI to edit them |
-| Q-PR09 | ⚠ Lapse rule (D-048 §4): after the end with no decision — 14 days of grace, then read-only for the administrator and no access for guardians and coaches, 90 days with export, then deletion under the agreement. Approve, change or reject, with the lawyer, together with the data processing agreement; also the register's own retention after a club leaves. | Władek Kuć + lawyer | phase 4 | open, left for the owner and the lawyer by the default of 2026-12-01 (blocks only phase 4) — **no default** |
+| Q-PR09 | ⚠ Lapse rule (D-048 §4): after the end with no decision — 14 days of grace, then read-only for the administrator and no access for guardians and coaches, 90 days with export, then deletion under the agreement. Approve, change or reject, with the lawyer, together with the data processing agreement; also the register's own retention after a club leaves. | Władek Kuć + lawyer | no | **decided by the owner 2026-12-02 (#983, story #1027):** the rule as proposed is built now (phase 4) behind the operator switch `VEREINO_PILOT_LAPSE_RULE`, off by default (off = `no_decision` stays a display status); deletion is never automatic — the club is listed "Do usunięcia" and deleted only by the operator's per-club command with a dry run first; e-mails to the administrators and the operator at grace start, read-only start, 30 and 7 days before deletion. The rule and the register's retention go into the owner's single lawyer consultation; the switch stays off until then |
 | Q-PR10 | Staging: rows created but marked Not counted outside `VEREINO_ENVIRONMENT=production`, with an operator toggle (DD-PR04)? Or no rows at all outside production? | Władek Kuć | phase 1 | decided by default 2026-12-01 (`## Default applied` on #984; the owner may override with `## Owner decision`): rows marked Not counted |
 | Q-PR11 | Tiers as operator-edited rows (label + minimum active players) in the operator scope, no prices? Or fixed in configuration? | Władek Kuć | phase 2 | decided by default 2026-12-01 (`## Default applied` on #984; the owner may override with `## Owner decision`): operator-edited rows |
 
