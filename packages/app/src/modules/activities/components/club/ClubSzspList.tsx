@@ -532,7 +532,7 @@ export function ClubSzspList({ groupId, from, to, t }: { groupId: string; from: 
           <div>
             <Button
               type="button"
-              className="min-h-11"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
               disabled={busy}
               onClick={() => void mark(unplanned, 'planned', true)}
               data-testid="club-szsp-mark-all"
