@@ -87,11 +87,11 @@ export const errorCodes = [
   { code: 'report_period_invalid', status: 400, messageKey: 'activities.errors.report_period_invalid' },
   { code: 'report_group_not_found', status: 404, messageKey: 'activities.errors.report_group_not_found' },
   // The "Do SZSP" view (SZSP copy view spec REQ-SZ02, REQ-SZ03; #1020): the club is not certified or the team is no team
-  // of its school; a list period of more than 92 days; a mark of a later phase; a tick whose session changed since the
-  // view showed it; a session of the request outside the caller's reach or no school session.
+  // of its school; a list period of more than 92 days; a tick whose session changed since the view showed it; a session
+  // of the request outside the caller's reach or no school session; (phase 3, #1022) an SZSP status override for a
+  // player without an attendance row at the session.
   { code: 'szsp_not_enabled', status: 404, messageKey: 'activities.errors.szsp_not_enabled' },
   { code: 'szsp_period_invalid', status: 400, messageKey: 'activities.errors.szsp_period_invalid' },
-  { code: 'szsp_mark_unavailable', status: 400, messageKey: 'activities.errors.szsp_mark_unavailable' },
   { code: 'szsp_mark_stale', status: 409, messageKey: 'activities.errors.szsp_mark_stale' },
   { code: 'szsp_session_not_found', status: 404, messageKey: 'activities.errors.szsp_session_not_found' },
   // SZSP copy view spec phase 2 (#1021): a type or subtype code the club's dictionary does not offer; the dictionary
@@ -100,6 +100,7 @@ export const errorCodes = [
   { code: 'szsp_entry_code_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_code_invalid' },
   { code: 'szsp_entry_duplicate', status: 409, messageKey: 'activities.errors.szsp_entry_duplicate' },
   { code: 'szsp_entry_parent_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_parent_invalid' },
+  { code: 'szsp_attendance_not_found', status: 404, messageKey: 'activities.errors.szsp_attendance_not_found' },
   // Actual attendance (#33; club spec glossary *Actual attendance*).
   { code: 'attendance_not_started', status: 409, messageKey: 'activities.errors.attendance_not_started' },
   { code: 'attendance_person_not_listed', status: 422, messageKey: 'activities.errors.attendance_person_not_listed' },

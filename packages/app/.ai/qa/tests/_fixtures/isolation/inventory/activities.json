@@ -742,6 +742,27 @@
             "value": true,
             "sessions": [{ "occurrenceId": "$B:occurrence", "fingerprint": "v1:0" }]
           }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "mark": "copied",
+            "value": true,
+            "sessions": [{ "occurrenceId": "$B:startedOccurrence", "fingerprint": "v1:0" }]
+          }
+        }
+      ]
+    },
+    "/api/activities/szsp/attendance-override": {
+      "PUT": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "occurrenceId": "$B:startedOccurrence",
+            "personId": "$B:childPerson",
+            "status": "excused",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
         }
       ]
     }

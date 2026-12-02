@@ -403,7 +403,7 @@ export const szspSessionsQuerySchema = z.object({
 
 /**
  * `POST /api/activities/szsp/marks` (REQ-SZ03, DD-SZ08; #1020): tick or untick 1–100 sessions; a tick sends the
- * fingerprint the view showed for each session. `copied` belongs to phase 3 (400 `szsp_mark_unavailable` until then).
+ * fingerprint the view showed for each session; `copied` (phase 3, #1022) sends the attendance's `copiedFingerprint`.
  */
 export const szspMarkSchema = z
   .object({
@@ -413,6 +413,20 @@ export const szspMarkSchema = z
       .array(z.object({ occurrenceId: z.uuid(), fingerprint: z.string().max(100).optional() }).strict())
       .min(1)
       .max(100),
+  })
+  .strict()
+
+/**
+ * `PUT /api/activities/szsp/attendance-override` (SZSP copy view spec REQ-SZ07, DD-SZ12; #1022): the coordinator's SZSP
+ * status of one player at one session, or null to show the mapped status again; `updatedAt` is the attendance row's
+ * version the view returned (`attendanceUpdatedAt`).
+ */
+export const szspAttendanceOverrideSchema = z
+  .object({
+    occurrenceId: z.uuid(),
+    personId: z.uuid(),
+    status: z.enum(['present', 'excused', 'absent']).nullable(),
+    updatedAt: z.iso.datetime({ offset: true }),
   })
   .strict()
 
@@ -448,6 +462,14 @@ export const warnUnassignedSchema = z.object({ now: instantSchema.optional() }).
  */
 export const szspPlanningRemindersSchema = z
   .object({ today: calendarDateSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
+
+/**
+ * `activities.szsp.deadline_reminders` (SZSP copy view spec REQ-SZ09, DD-SZ10; #1022): the hourly job's instant (now by
+ * default; the CLI and the integration tests replay another one) and a dry run that only counts.
+ */
+export const szspDeadlineRemindersSchema = z
+  .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
   .strict()
 
 /**
