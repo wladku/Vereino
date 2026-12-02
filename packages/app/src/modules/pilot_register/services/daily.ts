@@ -1,0 +1,63 @@
+// The daily steps of one club (`pilot_register:daily`; pilot register spec *Proposed Solution* 5, DD-PR05; #994, #995):
+// the monthly snapshot, the status move, then the reminder, each a system command with a job context in the club's own scope (so they log in the
+// operator scope and touch only that club's row). Used by the club job worker and by the shell command
+// `pilot_register daily`. Without the operator scope it logs `configuration_missing` and does nothing. A failure of the
+// snapshot (`groups` missing) throws before the status move, so the job records the problem and retries the whole day:
+// every step is idempotent.
+import type { AwilixContainer } from 'awilix'
+import type { CommandBus } from '@open-mercato/shared/lib/commands'
+import { createLogger } from '@open-mercato/shared/lib/logger'
+import { jobCommandContext } from '@/modules/foundation'
+import type { PilotCommandResult } from '../commands/pilots'
+import { operatorScopeOf, type ClubScope } from './register'
+
+const logger = createLogger('pilot_register').child({ component: 'daily' })
+
+export type DailyStep = { done: boolean; skipped: string | null }
+
+export type DailyResult =
+  | { status: 'configuration_missing' }
+  | {
+      status: 'ok'
+      snapshot: DailyStep & { month: string | null; activePlayers: number | null; tierLabel: string | null }
+      advance: DailyStep & { to: string | null }
+      reminder: DailyStep & { days: number | null; recipients: number; operator: string | null }
+    }
+
+async function step(container: AwilixContainer, club: ClubScope, command: string): Promise<PilotCommandResult> {
+  const { result } = await container
+    .resolve<CommandBus>('commandBus')
+    .execute<Record<string, unknown>, PilotCommandResult>(command, {
+      input: {},
+      ctx: jobCommandContext(container, club),
+    })
+  return result
+}
+
+export async function runDaily(container: AwilixContainer, club: ClubScope): Promise<DailyResult> {
+  if (!(await operatorScopeOf(container))) {
+    logger.warn('Pilot register daily job skipped: configuration_missing (VEREINO_OPERATOR_*)')
+    return { status: 'configuration_missing' }
+  }
+  const snapshot = await step(container, club, 'pilot_register.pilots.record_snapshot')
+  const advance = await step(container, club, 'pilot_register.pilots.advance_status')
+  const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
+  return {
+    status: 'ok',
+    snapshot: {
+      done: snapshot.row !== null,
+      skipped: snapshot.skipped ?? null,
+      month: snapshot.snapshot?.month ?? null,
+      activePlayers: snapshot.snapshot?.activePlayers ?? null,
+      tierLabel: snapshot.snapshot?.tierLabel ?? null,
+    },
+    advance: { done: advance.row !== null, skipped: advance.skipped ?? null, to: advance.row?.status ?? null },
+    reminder: {
+      done: reminder.row !== null,
+      skipped: reminder.skipped ?? null,
+      days: reminder.reminder?.days ?? null,
+      recipients: reminder.reminder?.recipients ?? 0,
+      operator: reminder.reminder?.operator ?? null,
+    },
+  }
+}
