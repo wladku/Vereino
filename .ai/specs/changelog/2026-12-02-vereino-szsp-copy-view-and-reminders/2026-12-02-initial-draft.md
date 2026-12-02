@@ -1,0 +1,1 @@
+| 2026-12-02 | Initial draft (#1017, D-050): certification setting, Do SZSP view with planned/copied marks, PZPN type and subtype with warnings, planning/lock/outline reminders; Q-SZ01 blocks phase 2, Q-SZ02 phase 3 |
