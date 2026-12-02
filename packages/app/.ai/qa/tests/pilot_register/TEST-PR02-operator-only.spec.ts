@@ -79,10 +79,14 @@ test('TEST-PR02 club administrators and the superadmin get 403 on every operator
     expect(holders.length).toBeGreaterThan(0)
     for (const holder of holders) expect(holder).toEqual({ tenant_id: init.tenantId, name: 'operator' })
 
-    // A club administrator's browser on the operator page never gets a register answer.
+    // A club administrator's browser on the operator page never gets a register answer. The club's own status
+    // (`/api/pilot_register/club-status`, read by the pilot banner on every backend page; #995) is a club route, not
+    // the register, so only the operator routes count here.
     const registerAnswers: number[] = []
     page.on('response', (response) => {
-      if (response.url().includes('/api/pilot_register/')) registerAnswers.push(response.status())
+      if (new URL(response.url()).pathname.startsWith('/api/pilot_register/pilots')) {
+        registerAnswers.push(response.status())
+      }
     })
     await signInBrowser(page, request, clubA, clubA.adminUserId, clubA.tenant.email)
     await page.goto('/backend/operator/pilots')

@@ -66,6 +66,9 @@ export const captureStartSchema = z.object({ userId: z.uuid() })
 
 export const clubDeletedSchema = z.object({})
 
+// The daily job's steps (status move, reminder; #995): the club and the day come from the job context and the clock.
+export const dailyStepSchema = z.object({})
+
 export const recordSnapshotSchema = z.object({})
 
 // Size tiers (phase 2, REQ-PR07; #994). A label of 1–40 characters and a threshold of 0 or more active players.
