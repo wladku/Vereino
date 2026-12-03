@@ -369,21 +369,26 @@ export async function deliverRow(
   }
   const payload =
     cap === 'collapse_notice' ? await collapsedPayload(container, scope, row.id, subscription.locale) : row.payload
-  await clubPacer().acquire(scope.organizationId)
-  const result = await sendPush(
-    { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-    payload,
-    {
-      // The push service keeps the message until the row would be stale anyway (at least a minute).
-      ttlSeconds: Math.min(
-        ttlSeconds(row.urgent),
-        Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
-      ),
-      urgent: row.urgent,
-      topic: cap === 'collapse_notice' ? COLLAPSED_TAG : (row.topic ?? null),
-    },
-    availability.keys,
-  )
+  const slot = await clubPacer().acquire(scope.organizationId)
+  let result: Awaited<ReturnType<typeof sendPush>>
+  try {
+    result = await sendPush(
+      { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
+      payload,
+      {
+        // The push service keeps the message until the row would be stale anyway (at least a minute).
+        ttlSeconds: Math.min(
+          ttlSeconds(row.urgent),
+          Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
+        ),
+        urgent: row.urgent,
+        topic: cap === 'collapse_notice' ? COLLAPSED_TAG : (row.topic ?? null),
+      },
+      availability.keys,
+    )
+  } finally {
+    slot.done()
+  }
   const attempts = row.attempts + 1
   const finishedAt = now()
   if (result.refused) {

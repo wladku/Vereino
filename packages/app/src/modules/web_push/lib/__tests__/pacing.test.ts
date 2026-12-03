@@ -38,4 +38,26 @@ describe('club pacing (REQ-WP09)', () => {
     await real.acquire('x')
     expect(Date.now() - started).toBeGreaterThanOrEqual(1)
   })
+
+  it('counts a slot from the end of its send, so a later send never lands in the window of an earlier one', async () => {
+    let clock = 0
+    const waits: number[] = []
+    const pacer = createClubPacer({
+      max: 1,
+      now: () => clock,
+      sleep: (ms) => {
+        waits.push(ms)
+        clock += ms
+        return Promise.resolve()
+      },
+    })
+    const first = await pacer.acquire('a')
+    clock = 300
+    first.done()
+    clock = 400
+    first.done()
+    await pacer.acquire('a')
+    expect(waits).toEqual([1000])
+    expect(clock).toBe(1400)
+  })
 })
