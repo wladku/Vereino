@@ -19,10 +19,10 @@ export type PrivacyNoticeSection = {
 export const PRIVACY_NOTICE_SECTIONS: readonly PrivacyNoticeSection[] = [
   { id: 'controller', lead: 2, items: 0, notes: 0 },
   { id: 'data', lead: 1, items: 7, notes: 1 },
-  { id: 'purposes', lead: 0, items: 4, notes: 1 },
+  { id: 'purposes', lead: 0, items: 5, notes: 1 },
   { id: 'children', lead: 2, items: 0, notes: 0 },
   { id: 'recipients', lead: 0, items: 4, notes: 1 },
-  { id: 'retention', lead: 0, items: 4, notes: 0 },
+  { id: 'retention', lead: 0, items: 5, notes: 0 },
   { id: 'rights', lead: 1, items: 6, notes: 2 },
   { id: 'cookies', lead: 1, items: 0, notes: 0 },
   { id: 'changes', lead: 1, items: 0, notes: 0 },
