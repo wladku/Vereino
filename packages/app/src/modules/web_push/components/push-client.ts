@@ -1,0 +1,186 @@
+'use client'
+// The browser side of push (web push spec REQ-WP01, REQ-WP03, *Proposed Solution* 7; #1123): the device facts, the
+// subscription of this device, subscribe after a tap (the permission prompt only then), unsubscribe, and the confirm
+// on app start. The routes are the caller's own; reads that may answer 403 by design never go through react-query.
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import {
+  base64UrlToBytes,
+  deviceLocale,
+  deviceSupport,
+  sameServerKey,
+  type DeviceSupport,
+} from '../lib/client-state'
+
+export type PushConfig = { available: boolean; reason?: string; publicKey?: string; categories: string[] }
+export type Device = { id: string; deviceLabel: string; createdAt: string; confirmedAt: string }
+export type Preferences = {
+  categories: Record<string, boolean>
+  quietEnabled: boolean
+  quietStart: string
+  quietEnd: string
+  updatedAt: string | null
+}
+
+/** The id the server gave this device's subscription (marks "this device" in the list). */
+export const CURRENT_DEVICE_KEY = 'vereino.push.subscriptionId'
+
+export function readCurrentDeviceId(): string | null {
+  try {
+    return window.localStorage.getItem(CURRENT_DEVICE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function storeCurrentDeviceId(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(CURRENT_DEVICE_KEY, id)
+    else window.localStorage.removeItem(CURRENT_DEVICE_KEY)
+  } catch {
+    // Private mode: the list just shows no "this device" mark.
+  }
+}
+
+export function thisDeviceSupport(): DeviceSupport {
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  return deviceSupport({
+    hasServiceWorker: 'serviceWorker' in nav,
+    hasPushManager: 'PushManager' in window,
+    hasNotification: 'Notification' in window,
+    userAgent: nav.userAgent,
+    standalone: window.matchMedia?.('(display-mode: standalone)').matches === true || nav.standalone === true,
+  })
+}
+
+export function permissionState(): 'default' | 'denied' | 'granted' {
+  return 'Notification' in window ? Notification.permission : 'default'
+}
+
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null
+  return (await navigator.serviceWorker.getRegistration()) ?? null
+}
+
+export async function currentSubscription(): Promise<PushSubscription | null> {
+  const reg = await registration()
+  return reg?.pushManager ? await reg.pushManager.getSubscription() : null
+}
+
+async function sendSubscription(subscription: PushSubscription): Promise<string | null> {
+  const json = subscription.toJSON()
+  const call = await apiCall<{ id?: string }>('/api/web_push/subscriptions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      endpoint: json.endpoint,
+      keys: json.keys,
+      locale: deviceLocale(navigator.language),
+    }),
+  })
+  const id = call.ok && typeof call.result?.id === 'string' ? call.result.id : null
+  storeCurrentDeviceId(id)
+  return id
+}
+
+export type SubscribeOutcome = 'on' | 'denied' | 'failed'
+
+/** Turns push on for this device: the permission prompt (only after the tap), the browser subscription, the server row. */
+export async function subscribeThisDevice(publicKey: string): Promise<SubscribeOutcome> {
+  const permission = await Notification.requestPermission()
+  if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'failed'
+  const reg = (await registration()) ?? (await navigator.serviceWorker.ready)
+  try {
+    const existing = await reg.pushManager.getSubscription()
+    if (existing && !sameServerKey(existing.options.applicationServerKey, publicKey)) await existing.unsubscribe()
+    const subscription =
+      existing && sameServerKey(existing.options.applicationServerKey, publicKey)
+        ? existing
+        : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) })
+    return (await sendSubscription(subscription)) ? 'on' : 'failed'
+  } catch {
+    return 'failed'
+  }
+}
+
+/** Turns push off for this device: the server row first, then the browser subscription. */
+export async function unsubscribeThisDevice(): Promise<void> {
+  const subscription = await currentSubscription()
+  if (!subscription) return
+  await apiCall('/api/web_push/subscriptions', {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ endpoint: subscription.endpoint }),
+  })
+  await subscription.unsubscribe().catch(() => false)
+  storeCurrentDeviceId(null)
+}
+
+/**
+ * On app start (signed in, permission granted, a subscription in the browser): confirms it on the server, or — after a
+ * key rotation — subscribes again with the new key. Silent: any refusal leaves things as they are.
+ */
+export async function confirmThisDevice(): Promise<void> {
+  if (permissionState() !== 'granted') return
+  const subscription = await currentSubscription()
+  if (!subscription) return
+  const config = await apiCall<PushConfig>('/api/web_push/config')
+  if (!config.ok || !config.result?.available || !config.result.publicKey) return
+  if (sameServerKey(subscription.options.applicationServerKey, config.result.publicKey)) {
+    await sendSubscription(subscription)
+    return
+  }
+  await subscription.unsubscribe().catch(() => false)
+  const reg = await registration()
+  if (!reg) return
+  const fresh = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: base64UrlToBytes(config.result.publicKey),
+  })
+  await sendSubscription(fresh)
+}
+
+export async function fetchConfig(): Promise<PushConfig | null> {
+  const call = await apiCall<PushConfig>('/api/web_push/config')
+  return call.ok && call.result ? call.result : null
+}
+
+export async function fetchDevices(): Promise<Device[] | null> {
+  const call = await apiCall<{ items: Device[] }>('/api/web_push/subscriptions')
+  return call.ok && call.result ? call.result.items : null
+}
+
+export async function fetchPreferences(): Promise<Preferences | null> {
+  const call = await apiCall<Preferences>('/api/web_push/preferences')
+  return call.ok && call.result ? call.result : null
+}
+
+export type SaveOutcome = { ok: true; preferences: Preferences } | { ok: false; conflict: boolean }
+
+export async function savePreferences(body: Record<string, unknown>): Promise<SaveOutcome> {
+  const call = await apiCall<Preferences>('/api/web_push/preferences', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (call.ok && call.result) return { ok: true, preferences: call.result }
+  return { ok: false, conflict: call.status === 409 }
+}
+
+export async function removeDevice(id: string): Promise<boolean> {
+  const call = await apiCall(`/api/web_push/subscriptions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (call.ok && id === readCurrentDeviceId()) {
+    await (await currentSubscription())?.unsubscribe().catch(() => false)
+    storeCurrentDeviceId(null)
+  }
+  return call.ok
+}
+
+export async function sendTest(subscriptionId: string): Promise<'sent' | 'rate_limited' | 'failed'> {
+  const call = await apiCall('/api/web_push/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ subscriptionId }),
+  })
+  if (call.ok) return 'sent'
+  return call.status === 429 ? 'rate_limited' : 'failed'
+}

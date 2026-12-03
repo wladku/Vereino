@@ -29,7 +29,7 @@ function wallMinutes(now: Date, timeZone: string): number {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(now)
-  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  const read = (type: string) => Number((parts.find((part) => part.type === type) as Intl.DateTimeFormatPart).value)
   return read('hour') * 60 + read('minute')
 }
 

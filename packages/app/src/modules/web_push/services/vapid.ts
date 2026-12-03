@@ -1,7 +1,7 @@
 // The instance's VAPID key pair (web push spec DD-WP05, REQ-WP08, Q-WP03; #1123): in Vault at `<VAULT_KV_PATH>/
 // web_push_vapid` (fields `publicKey`, `privateKey`) when the key store is Vault, from the sealed variables
 // `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY` otherwise. Read once per process and cached (a missing pair is
-// read again after a minute); the private key never reaches a log, an error or the browser. `vapid init` writes a new
+// read again after a minute; in Vault mode the variables serve until the Vault entry exists); the private key never reaches a log, an error or the browser. `vapid init` writes a new
 // pair into Vault only with check-and-set 0 unless `--rotate`, or prints the variable lines outside Vault mode.
 import { generateVAPIDKeys } from 'web-push'
 import { keyStoreModeOf } from '@/modules/foundation'
@@ -64,7 +64,9 @@ export async function readVapidKeys(env: Env = process.env): Promise<VapidKeys |
   let keys: VapidKeys | null
   if (keyStoreModeOf(env as NodeJS.ProcessEnv) === 'vault') {
     const { status, json } = await vaultCall(env, 'GET', kvDataPath(env))
-    keys = status === 200 ? keysOfVaultAnswer(json) : null
+    // Before `vapid init` wrote the pair into Vault (404) the sealed variables still serve (the integration runner's
+    // Vault lane among them); any other answer is no keys.
+    keys = status === 200 ? keysOfVaultAnswer(json) : status === 404 ? vapidKeysFromEnv(env) : null
   } else {
     keys = vapidKeysFromEnv(env)
   }

@@ -1,0 +1,70 @@
+import { describe, expect, it } from '@jest/globals'
+import { PUSH_ALLOW_LIST, type AllowListEntry } from '../categories'
+import {
+  GENERIC_COPY,
+  TEST_COPY,
+  cleanText,
+  genericCopy,
+  pushUrl,
+  renderPushCopy,
+  serializePayload,
+  shortDate,
+  templateParams,
+  testCopy,
+  type Translate,
+} from '../push-copy'
+
+const t: Translate = (_key, fallback, params) =>
+  fallback.replace(/\{(\w+)\}/g, (_match, name: string) => params?.[name] ?? `{${name}}`)
+const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled'] as AllowListEntry
+const moved = PUSH_ALLOW_LIST['activities.occurrence_moved'] as AllowListEntry
+
+describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
+  it('renders the template from the allowed parameters only', () => {
+    const copy = renderPushCopy(
+      t,
+      cancelled,
+      { activity: 'Żaki 2018', date: '2026-12-03', time: '17:00', name: 'Jan Kowalski', reason: 'Anna is ill' },
+      'en',
+    )
+    expect(copy.title).toBe('Session cancelled')
+    expect(copy.body).toBe('Żaki 2018 · Thu, Dec 3 17:00')
+    expect(JSON.stringify(copy)).not.toMatch(/Kowalski|ill/)
+  })
+
+  it('falls back to the generic text when a parameter is missing or the template is unknown', () => {
+    expect(renderPushCopy(t, moved, { activity: 'Żaki' }, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, moved, null, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, { ...moved, template: 'none' }, { activity: 'x', to: 'y' }, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, moved, { activity: 'Żaki', to: 'Sat 17:00' }, 'en').body).toBe('Żaki · now Sat 17:00')
+  })
+
+  it('reads parameters as clean single lines', () => {
+    expect(templateParams(moved, { activity: '  a\n\tb ', to: 'x' }, 'en')).toEqual({ activity: 'a b', to: 'x' })
+    expect(templateParams(moved, { activity: ' ', to: 'x' }, 'en')).toBeNull()
+    expect(cleanText('x'.repeat(10), 5)).toBe('xxxx…')
+    expect(shortDate('tomorrow', 'en')).toBe('tomorrow')
+    expect(shortDate('2026-13-45', 'en')).toBe('2026-13-45')
+  })
+
+  it('has generic and test texts', () => {
+    expect(genericCopy(t)).toEqual(GENERIC_COPY)
+    expect(testCopy(t)).toEqual(TEST_COPY)
+  })
+
+  it('opens only a path of this origin', () => {
+    expect(pushUrl({ linkHref: '/club/messages' })).toBe('/club/messages')
+    expect(pushUrl({ linkHref: '//evil.test/x' })).toBe('/club')
+    expect(pushUrl({ linkHref: '/\\evil' })).toBe('/club')
+    const id = '0f8c9a3e-0000-4000-8000-000000000001'
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence', sourceEntityId: id })).toBe(`/club/occurrences/${id}`)
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence', sourceEntityId: 'x' })).toBe('/club')
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence' })).toBe('/club')
+  })
+
+  it('serializes within 1 kB', () => {
+    const base = { v: 1 as const, id: 'd', category: 'test' as const, title: 't', body: 'b', url: '/', tag: 'x', urgent: false }
+    expect(serializePayload(base)).toContain('"v":1')
+    expect(serializePayload({ ...base, body: 'x'.repeat(2000) })).toBeNull()
+  })
+})

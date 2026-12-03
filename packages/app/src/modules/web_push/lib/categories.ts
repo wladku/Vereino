@@ -37,7 +37,7 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
 
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */
 export function allowListEntry(type: string): AllowListEntry | null {
-  return Object.prototype.hasOwnProperty.call(PUSH_ALLOW_LIST, type) ? (PUSH_ALLOW_LIST[type] ?? null) : null
+  return Object.prototype.hasOwnProperty.call(PUSH_ALLOW_LIST, type) ? (PUSH_ALLOW_LIST[type] as AllowListEntry) : null
 }
 
 /** The categories of a new preferences row: all on (Q-WP07). */
