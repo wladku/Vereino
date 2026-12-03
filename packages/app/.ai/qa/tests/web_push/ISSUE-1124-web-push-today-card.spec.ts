@@ -26,11 +26,14 @@ function installedWithPush() {
     }
     const counted = window as unknown as { __permissionAsks: number }
     counted.__permissionAsks = 0
-    let permission: NotificationPermission = 'default'
+    // A browser remembers the answer across page loads; the init script runs again on each one.
+    const KEY = '__vereinoTestPermission'
+    let permission = (window.localStorage.getItem(KEY) ?? 'default') as NotificationPermission
     Object.defineProperty(Notification, 'permission', { get: () => permission, configurable: true })
     Notification.requestPermission = () => {
       counted.__permissionAsks += 1
       permission = 'granted'
+      window.localStorage.setItem(KEY, permission)
       return Promise.resolve(permission)
     }
     let current: unknown = null

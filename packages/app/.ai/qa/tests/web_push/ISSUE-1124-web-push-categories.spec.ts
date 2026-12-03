@@ -1,17 +1,10 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { cancelOccurrence, getOccurrence, safeDay } from '../_fixtures/activities'
+import { cancelOccurrence, getOccurrence, readNotifications, safeDay } from '../_fixtures/activities'
+import { createPolicy, declare } from '../_fixtures/attendance'
 import { call, createClub } from '../_fixtures/club'
 import { postReply, postThread } from '../_fixtures/communication'
-import {
-  askForSeat,
-  declareYes,
-  liftNoticeHref,
-  liftsClubFor,
-  offerSeats,
-  readyToLift,
-  setLifts,
-} from '../_fixtures/lifts'
+import { askForSeat, liftNoticeHref, liftsClubFor, offerSeats, readyToLift, setLifts } from '../_fixtures/lifts'
 import { uiTextIn } from '../_fixtures/ui-text'
 import {
   deliveriesOf,
@@ -84,8 +77,33 @@ test('ISSUE-1124-web-push-07 messages, attendance requests and lifts are pushed 
     // One message notice never replaces another: each has its own tag.
     expect(new Set(payloadsFor(stub, phone).map((payload) => payload.tag)).size).toBe(2)
 
-    // The teenager's own "yes" for the match waits for the guardian: an attendance request.
-    await declareYes(request, lifts.teen.token, occurrence, lifts.teen.personId)
+    // The teenager's own "yes" waits for the guardian (Żaki's policy `guardian_confirm`): an attendance request.
+    await createPolicy(request, club.adminToken, {
+      scope: 'group',
+      groupId: lifts.zaki,
+      minorDeclarationMode: 'guardian_confirm',
+      confirmTimeoutHours: 24,
+      defaultAfterTimeout: 'declared',
+    })
+    const own = await declare(request, lifts.teen.token, {
+      occurrenceId: occurrence,
+      personId: lifts.teen.personId,
+      declared: 'yes',
+    })
+    expect([200, 201], JSON.stringify(own.body)).toContain(own.status)
+    expect(own.body, JSON.stringify(own.body)).toMatchObject({
+      actingRole: 'self',
+      declarationStatus: 'pending_guardian',
+    })
+    await expect
+      .poll(
+        async () =>
+          (await readNotifications(request, g1.token)).filter(
+            (item) => item.type === 'activities.guardian_confirmation_needed',
+          ).length,
+        { timeout: 60_000 },
+      )
+      .toBe(1)
     await expect.poll(categories, { timeout: 90_000 }).toEqual(['messages', 'messages', 'attendance'])
     expect(payloadsFor(stub, phone)[2]).toMatchObject({
       title: uiTextIn('pl', 'web_push.push.attendanceRequest.title'),
