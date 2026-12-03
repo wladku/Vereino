@@ -2,7 +2,7 @@
 title: "A catalogue-driven check must know the tables the platform creates at run time"
 modules: ["club_core", "search"]
 areas: ["module-data", "testing"]
-topics: ["information-schema", "pgvector", "integration-tests", "fresh-database"]
+topics: ["information-schema", "pgvector", "integration-tests", "fresh-database", "test-isolation"]
 ---
 
 # A catalogue-driven check must know the tables the platform creates at run time
@@ -20,8 +20,15 @@ running instance. A table missing from CI hides the gap, and a table listed as r
 (`grep -rliE "create table" node_modules/@open-mercato/*/dist`, excluding `migrations/`) and list each run-time table
 as optional: covered when present, never reported missing when absent (`ClubTable.optional`, `presentTables`). The
 integration test creates the run-time table when absent, seeds rows for each club or tenant, and drops the table
-again if it created it, so CI exercises the running-instance schema.
+again if it created it, so CI exercises the running-instance schema. A test that creates its own tenant table drops
+it as well (lesson `test-created-tenant-tables-are-dropped-by-the-test`; TEST-F07 on #1029 and #1084).
 
-**Applies to**: `club_core/lib/club-offboarding.ts` (`PLATFORM_CLUB_TABLES`), any coverage or isolation check over
+The same holds for tables a test creates for itself: one integration shard shares one database, so a test fixture that
+creates a table with a `tenant_id` column (the TEST-F07 token-link probe's `qa_probe_*_links`) drops it in its
+`finally`. Otherwise every later `delete-club` in that shard refuses with `tables_not_covered`, and the failure appears
+only when a shard rebalance puts the two tests together (TEST-O14 on PR #1073, 2026-12-02, after a new test shifted the
+shards).
+
+**Applies to**: `club_core/lib/club-offboarding.ts` (`PLATFORM_CLUB_TABLES`), test fixtures that run DDL (`_fixtures/token-link-probe`), any coverage or isolation check over
 `information_schema` (`ISSUE-628` cross-club isolation, catalogue tests), and upgrades of `@open-mercato/search` or
 other packages that add run-time tables.

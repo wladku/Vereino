@@ -87,6 +87,7 @@ const detailSchema = listItemSchema.extend({
       name: z.string().nullable(),
       birthDate: z.string().nullable(),
       hasAccount: z.boolean(),
+      wardIds: z.array(z.uuid()).describe('The participant candidates this person guards today (#1053)'),
     }),
   ),
   groups: z.array(

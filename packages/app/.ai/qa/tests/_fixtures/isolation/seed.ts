@@ -57,6 +57,15 @@ export type SeedContext = {
 
 export type ModuleSeed = (context: SeedContext) => Promise<void>
 
+/**
+ * A module's check after every probe ran: club B's records that a write probe named by id (a route keyed by an id the
+ * caller chooses, which answers 2xx for any id) are unchanged. Returns one line per problem.
+ */
+export type ModuleCheck = (context: {
+  request: APIRequestContext
+  clubs: { A: SeededClub; B: SeededClub }
+}) => Promise<string[]>
+
 /** Club B: a second organization of club A's tenant with its own administrator, set up like a club. */
 export async function createSecondClub(request: APIRequestContext, first: Club): Promise<Club> {
   const organizationId = await createOrganizationFixture(request, first.superToken, {
