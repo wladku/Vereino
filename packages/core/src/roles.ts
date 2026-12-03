@@ -210,6 +210,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.attendance.declare',
       'communication.view',
       'lifts.use',
+      // `web_push.use` (web push spec, #1123): own push devices and preferences; acts on the caller's own rows only.
+      'web_push.use',
     ],
     requiresScope: null,
     memberSession: true,
