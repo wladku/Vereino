@@ -82,15 +82,17 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 
 - [ ] **Allow GitHub Actions to create and approve pull requests — on.** release-please opens the release pull request with the workflow's own `GITHUB_TOKEN`; without this setting its run fails with "GitHub Actions is not permitted to create or approve pull requests". The default token permission stays read-only (section 5): the workflow asks for `contents`, `issues` and `pull-requests` write in its own job.
 - No secret. The release pull request is written with `GITHUB_TOKEN`, and GitHub starts no workflow for a push made with that token, so the release pull request has **no CI run** of its own. The workflow keeps it a draft (the merge train skips drafts) and turns it back into a draft whenever release-please updates it.
+- release-please maintains only the release pull request: it creates **no tag and no GitHub release** (action input `skip-github-release: true`, #1057). The tag ruleset of section 10 lets only the owner create a `v*` tag, so the workflow token could not create one anyway.
 
 **Cutting a release** (the owner decides when; there is no fixed cadence):
 
 1. Open the pull request titled `chore: release X.Y.Z` (labels `autorelease: pending`, `documentation`, `priority-low`, `risk-low`) and read the version and the `CHANGELOG.md` section it proposes.
 2. **Close and reopen** it. A reopen by a person starts CI on its head.
 3. When `gate`, `integration` and `browser-smoke` are green, mark it **Ready for review**. The merge train merges it like any other pull request.
-4. The `Release` run on the merge commit creates the tag `vX.Y.Z` and the GitHub release, and relabels the pull request `autorelease: tagged`.
+4. **The owner creates the release** on the merge commit: *Releases → Draft a new release*, tag `vX.Y.Z` (new, target the merge commit of the release pull request on `main`), title `vX.Y.Z`, notes = the pull request's `CHANGELOG.md` section, *Publish release*. Or from a shell: `gh release create vX.Y.Z --target <merge-commit-sha> --title vX.Y.Z --notes-file <the section>`. The tag push starts `deploy.yml` (`push: tags`), whose `deploy-production` waits for the owner's approval of the environment `production` (section 10).
+5. **Relabel the merged release pull request**: remove `autorelease: pending`, add `autorelease: tagged`. Until then release-please treats the release as unfinished and opens no new release pull request ("There are untagged, merged release PRs outstanding").
 
-If a pull request merges between steps 2 and 3, release-please rewrites the release pull request and the workflow makes it a draft again: start over at step 2. Never remove the `autorelease: pending` label: release-please finds the release pull request to tag by it. `DCO` reports a failure on the release commits (the bot does not sign off); it is not a required check.
+If a pull request merges between steps 2 and 3, release-please rewrites the release pull request and the workflow makes it a draft again: start over at step 2. Never remove the `autorelease: pending` label before the merge: release-please finds its open release pull request by it. Create the tag only on the release pull request's merge commit, so the tag, `.release-please-manifest.json` and `CHANGELOG.md` agree. `DCO` reports a failure on the release commits (the bot does not sign off); it is not a required check.
 
 ## 8. Verify (ENG-TEST-02)
 
@@ -115,10 +117,21 @@ Secret scanning only knows provider token formats (Stripe, GitHub, AWS …). Its
 step. Secrets are **environment** secrets, so a job reaches a host's credentials only through that environment and
 its protection rules.
 
+*Settings → Rules → Rulesets → New tag ruleset* (#1057, applied by the owner 2026-12-02)
+
+- [x] **`v* tags: owner only`** (id 28558032) — enforcement **Active**; target `refs/tags/v*`; rules **Restrict
+  creations**, **Restrict updates**, **Restrict deletions**; bypass list: **Repository admin** only (*always*). Only
+  the owner can create, move or delete a `v*` tag, and a `v*` tag is what reaches the `staging` secrets through
+  `restage-staging` and starts `deploy-production`. A maintainer with write access, a token or a workflow (also
+  release-please, section 7) is refused. The `staging` environment therefore needs no reviewer for tag deployments.
+  Check: `gh api repos/wladku/Vereino/rulesets/28558032` shows `target: tag`, `enforcement: active`, include
+  `refs/tags/v*`, rules `creation`, `update`, `deletion`, and one bypass actor `RepositoryRole` id `5` (admin).
+
 *Settings → Environments → New environment*
 
 - [ ] **`staging`** — no reviewer; *Deployment branches and tags*: **Selected**, branch `main` and tag `v*` (the
-  owner's restage of a release commit, `restage-staging`, #967; the job itself refuses anyone but the owner).
+  owner's restage of a release commit, `restage-staging`, #967; the job itself refuses anyone but the owner, and the
+  tag ruleset above lets only the owner create a `v*` tag, #1057).
   - Variable `VPS_URL` = `https://vps.staging.vereino.org` (later `https://app.staging.vereino.org`).
   - Secrets: `VPS_SSH_HOST` (the host's tailnet name, `vereino-staging`), `VPS_SSH_KNOWN_HOSTS` (the line of
     `ssh-keyscan -t ed25519 vereino-staging`), `VPS_SSH_KEY` (the private CI deploy key of staging),
@@ -131,8 +144,7 @@ its protection rules.
 *Settings → Secrets and variables → Actions → Variables*
 
 - [ ] **`VPS_DEPLOY_ENABLED`** = `true` — only once the staging environment and host are ready (`vps.md` → *Host
-  setup*). Unset or anything else: `deploy.yml` builds and deploys nothing, and `release.yml` dispatches no production
-  deploy. Delete it to stop all deploys at once.
+  setup*). Unset or anything else: `deploy.yml` builds and deploys nothing. Delete it to stop all deploys at once.
 
 GHCR (`ghcr.io/wladku/vereino-app`, `vereino-vault`, `vereino-backup`; DD-H09)
 
@@ -145,8 +157,7 @@ GHCR (`ghcr.io/wladku/vereino-app`, `vereino-vault`, `vereino-backup`; DD-H09)
 
 Workflow permissions stay read-only by default (section 5): `image` asks for `packages`, `id-token` and `attestations`
 write, `deploy-staging` and `restage-staging` for `statuses` write (the `vereino/deploy-staging` status the production
-deploy reads), and
-`release.yml` for `actions` write (it dispatches the production deploy). Check after setup: a merge to `main` shows a
+deploy reads). Check after setup: a merge to `main` shows a
 `Deploy` run with green `image` and `deploy-staging`, and the merge commit carries the status
 `vereino/deploy-staging` with its digest.
 

@@ -1,18 +1,20 @@
-# Release pull request and tags (engineering standards ADR-021, S14.1; ENG-12; issue #447). On every push to main,
+# Release pull request (engineering standards ADR-021, S14.1; ENG-12; issues #447, #1057). On every push to main,
 # release-please reads the Conventional Commit titles merged since the last tag and opens or updates one release pull
 # request (`release-please-config.json`, `.release-please-manifest.json`) that bumps the version and writes
-# `CHANGELOG.md`. Merging that pull request makes the next run tag the merge commit `vX.Y.Z` and publish a GitHub
-# release. Idempotent: every run recomputes the pull request from the commit history.
+# `CHANGELOG.md`. Idempotent: every run recomputes the pull request from the commit history.
+#
+# release-please creates no tag and no GitHub release (input `skip-github-release`, #1057): the tag ruleset `v* tags:
+# owner only` lets only the owner create a `v*` tag, so the workflow token could not, and a `v*` tag is what deploys
+# staging's recovery job and production (`deploy.yml`). After the release pull request merges, the owner creates the release
+# `vX.Y.Z` on its merge commit and relabels the pull request `autorelease: tagged` (docs/ops/github-settings.md,
+# section 7). The owner's tag push starts `deploy.yml` (`push: tags`), which still waits for the owner's approval of the
+# environment `production`.
 #
 # The release pull request is opened as a draft and carries `documentation`, `priority-low` and `risk-low`, so the merge
 # train leaves it alone until the owner wants a version (docs/ops/github-settings.md, section 7). It is written with the
 # workflow's own GITHUB_TOKEN, and GitHub starts no workflow for a push made with that token: the release pull request
 # has no CI run until the owner closes and reopens it. The step after release-please therefore turns an updated release
 # pull request back into a draft, so the train never waits on a head that has no checks.
-# A new tag starts the production deploy (`deploy.yml` job `deploy-production`, VPS spec DD-H10; #955): a tag pushed with
-# the workflow token starts no workflow, so the step after release-please dispatches `deploy.yml` on the tag
-# (`workflow_dispatch` is the one event the workflow token may start), only while `VPS_DEPLOY_ENABLED` is `true`. The
-# deploy still waits for the owner's approval of the environment `production`.
 # Third-party actions pinned by commit SHA with the release tag in a comment (S14.2), updated by Renovate.
 name: Release
 
@@ -35,7 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: write
       contents: write
       issues: write
       pull-requests: write
@@ -45,6 +46,8 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # Only the release pull request: the owner creates the tag and the GitHub release (#1057).
+          skip-github-release: true
       - name: Keep the release pull request a draft
         if: steps.release.outputs.pr != ''
         env:
@@ -56,22 +59,11 @@ jobs:
             gh pr ready "$PR_NUMBER" --undo
             echo "::notice::#$PR_NUMBER changed without a CI run, so it is a draft again; close and reopen it to start CI."
           fi
-      - name: Start the production deploy of the new tag
-        if: steps.release.outputs.release_created == 'true' && vars.VPS_DEPLOY_ENABLED == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG_NAME: ${{ steps.release.outputs.tag_name }}
-        run: gh workflow run deploy.yml --ref "$TAG_NAME" -f action=deploy-production
       - name: Summary
         env:
-          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
-          TAG_NAME: ${{ steps.release.outputs.tag_name }}
           PR_JSON: ${{ steps.release.outputs.pr }}
         run: |
-          if [ "$RELEASE_CREATED" = "true" ]; then
-            echo "Released $TAG_NAME." >> "$GITHUB_STEP_SUMMARY"
-          elif [ -n "$PR_JSON" ]; then
+          if [ -n "$PR_JSON" ]; then
             echo "Release pull request #$(echo "$PR_JSON" | jq -r .number) opened or updated." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No release-worthy change since the last run." >> "$GITHUB_STEP_SUMMARY"

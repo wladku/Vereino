@@ -427,7 +427,7 @@ These rules apply to the `payments` and `facilities` modules, specified since D-
 | Upgrade cost | Working hours recorded in the run logs of P1 upgrade runs, averaged per month over a quarter | `.ai/runs/*upgrade*` | More than 8 hours per month triggers the exit decision |
 | Sessionless route | A route reachable without a session (public page, personal link, webhook) | S8.6, club spec DD-35 | Rate limited, 202 for request endpoints; public pages show no personal data, token pages only the token subject's data and are never cached |
 | Personal-link token | 32-byte random secret identifying one purpose and one subject | S8.7 | Used or expired → 410; foreign subject → 403 |
-| Release | A tag `vX.Y.Z` created by merging the release-please pull request | ADR-021 | Production deploys only tagged commits |
+| Release | A tag `vX.Y.Z` the owner creates on the merge commit of the release-please pull request (#1057) | ADR-021 | Production deploys only tagged commits |
 | RTO / RPO | Time to restore service / maximum data loss in time, measured in restore drills | S15.7 | A drill above target opens an action item in `docs/ops/restore-drills.md` |
 | Error budget | 0.5 % of a 30-day window for the app (≈ 3.6 hours) | S15.6 | Only fixes deploy until a postmortem is written |
 | Local patch | A recorded modification of a platform-owned file (e.g. `next.config.ts` headers, the i18n check's `--strict`) | `CONTRIBUTING.md` | An upgrade run re-checks every listed patch |
@@ -483,7 +483,7 @@ maintainer / AI agent -> branch <type>/<slug> -> yarn verify (local)
   -> CI: gate | integration | perf | pr-title | dependency-review | CodeQL | DCO
   -> review (CODEOWNERS paths: second maintainer; agent PRs: human)
   -> squash merge to main -> Railway staging deploy (pre-deploy: migrate + ACL sync) -> smoke
-  -> release-please PR -> merge -> tag vX.Y.Z + CHANGELOG
+  -> release-please PR (CHANGELOG) -> merge -> owner tags vX.Y.Z
   -> maintainer deploys tag to production (pre-deploy: migrate + ACL sync) -> smoke -> monitoring
 ```
 
@@ -534,7 +534,7 @@ lib/ (pure, framework-free) <- commands, workers, tests      @vereino/core <- li
 
 ### Journey EJ-05 — Release, production deploy and rollback
 
-1. Merges to `main` accumulate in the release-please pull request; merging it creates `vX.Y.Z` and the `CHANGELOG.md` entry with upgrade notes.
+1. Merges to `main` accumulate in the release-please pull request, which writes the `CHANGELOG.md` entry with upgrade notes; after it merges, the owner creates the tag `vX.Y.Z` and the GitHub release on its merge commit (#1057).
 2. A maintainer deploys the tag to production following `docs/ops/deploy.md`; the pre-deploy step migrates; the smoke script checks health, sign-in and headers.
 3. Monitoring shows normal error rates; the release is done.
 4. If the smoke script or alerts fail, the maintainer redeploys the previous release (`docs/ops/rollback.md`) and opens an incident record.
@@ -608,7 +608,7 @@ No app events. Automation introduced by this spec:
 | Trigger | Producer | Consumer | Side effect | Retry / idempotency / audit behavior |
 |---|---|---|---|---|
 | `pull_request`, `push` to `main` | GitHub | `ci.yml` jobs | Check results; artifacts on failure | Re-run from the GitHub UI; concurrency cancels superseded runs |
-| `push` to `main` | GitHub | `release.yml` (release-please) | Release pull request updated; tag on merge | Idempotent: release-please recomputes from commit history |
+| `push` to `main` | GitHub | `release.yml` (release-please) | Release pull request updated; the owner tags the merge (#1057) | Idempotent: release-please recomputes from commit history |
 | Weekly schedule; `yarn.lock` change | GitHub | `security.yml` | Audit and licence reports | Re-runnable; findings tracked as issues |
 | Weekly schedule (Monday) | Renovate app | repository | Grouped update pull requests | Renovate rebases or recreates its own branches |
 | Nightly schedule | backup job (mechanism chosen in E4) | off-site storage | Encrypted `pg_dump -Fc` | A failure alerts (S15.5); next night retries; 30-day retention |
