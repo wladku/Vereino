@@ -64,7 +64,7 @@ Frozen by: none — the picker is a prompt; evidence by run log (PS-AC-02).
 ## Acceptance
 
 - [x] **PS-AC-01** — PS-TEST-01 passes; `SDLC.md` states the rule. — PR #792: `packages/app/scripts/__tests__/check-spec-questions.test.mjs` (PS-TEST-01); `SDLC.md` Definition of Ready (close-out V #842)
-- [ ] **PS-AC-02** — A story with `phase-ready` is built while its spec is Draft; a story without it is skipped. — gap: #859 (#798 was built from a Draft spec with `phase-ready`, PR #813, but started by the owner's `cezar` label; no skipped story recorded; the picker prompt lacks the rule)
+- [ ] **PS-AC-02** — A story with `phase-ready` is built while its spec is Draft; a story without it is skipped. — open: #859 was closed by the owner on 2026-11-27 after adding the rule to both picker prompts (revisions 25 and 19); the evidence waits for the first story the picker itself builds from a Draft spec with `phase-ready` (#798, PR #813, was started by the owner's `cezar` label). No work item: this is observation only (close-out VI #1030)
 
 ## Rollback
 

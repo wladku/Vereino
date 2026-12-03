@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): AC-M01 ticked (TEST-M01, ISSUE-628, TEST-K01 from PR #916); AC-M06's key-destruction note replaced by PR #916, TEST-K02. Every criterion is ticked; the staging exit gates and leftovers stay on #852, so Status stays In progress. |

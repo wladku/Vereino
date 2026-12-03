@@ -77,7 +77,7 @@ export function linkedIssue(branch) {
 }
 
 /**
- * Whether a PR body carries the QA instruction (`.ai/specs/2026-11-24-qa-request-email.md`, REQ-QM01): the start
+ * Whether a PR body carries the QA instruction (`.ai/specs/implemented/2026-11-24-qa-request-email.md`, REQ-QM01): the start
  * marker, then text, then the end marker. A missing marker, markers out of order or an empty block count as missing.
  */
 export function hasQaInstruction(body) {

@@ -16,7 +16,9 @@
 //
 // `activities.szsp.deadline_reminders` — the hourly `activities:szsp-deadline-reminders` job (SZSP copy view spec
 // REQ-SZ09, DD-SZ10; #1022): its lock part reminds 24 h before SZSP locks a school session's attendance while it is not
-// marked as copied (`services/szsp-deadline-reminders.ts`). `system_job` only; once per session; `dryRun` counts.
+// marked as copied (`services/szsp-deadline-reminders.ts`); its outline part (#1023, REQ-SZ10) reminds at bronze and up
+// about planned school sessions without an outline before SZSP's outline deadline (`services/szsp-outline-reminders.ts`).
+// `system_job` only; once per session; `dryRun` counts.
 //
 // `activities.club_event_pictures.release_files` — the daily `activities:release-picture-files` job (#1052; event photos
 // spec DD-I12, retention rule R25): releases again the stored files of deleted pictures whose release after the commit
@@ -388,8 +390,11 @@ const szspDeadlineRemindersCommand: CommandHandler<Record<string, unknown>, Szsp
       now,
       dryRun,
       onFailure: (error) => {
-        logger.warn('The SZSP lock reminders failed for a club; the next run retries them', { ...scope, err: error })
-        getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_lock.failed' })
+        logger.warn('The SZSP deadline reminders failed for a club; the next run retries them', {
+          ...scope,
+          err: error,
+        })
+        getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_deadline.failed' })
       },
     })
     logger.info('SZSP deadline reminders finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
