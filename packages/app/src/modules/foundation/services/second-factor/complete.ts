@@ -15,6 +15,7 @@ import {
   SECOND_FACTOR_METHOD,
   afterWrongCode,
   codeMatches,
+  failureCap,
   markerMatches,
   newCode,
   nextResendAt,
@@ -29,13 +30,16 @@ import {
   SecondFactorUnavailable,
   deleteChallenge,
   endPlatformSession,
+  noteFailuresLimited,
   readChallenge,
+  readFailures,
+  recordFailedCode,
   reportSecondFactor,
   sendCodeEmail,
   storeChallenge,
   withChallengeLock,
 } from './challenge'
-import { secondFactorRefusal } from './gate'
+import { failureCapCounts, failuresLimitedRefusal, secondFactorRefusal } from './gate'
 
 function tokenOf(request: Request): string | null {
   const header = (request.headers.get('authorization') ?? '').trim()
@@ -83,7 +87,16 @@ function eventPayload(marker: ChallengeMarker) {
   }
 }
 
-type Live = { container: AwilixContainer; claims: ProvisionalClaims; marker: ChallengeMarker }
+type Live = { container: AwilixContainer; tx: EntityManager; claims: ProvisionalClaims; marker: ChallengeMarker }
+
+/** Ends the challenge and its provisional session and answers with the wrong-code cap's refusal (no cookies). */
+async function endCapped(container: AwilixContainer, challengeId: string, marker: ChallengeMarker, retryAt: number) {
+  await deleteChallenge(container, challengeId)
+  await endPlatformSession(container, marker.sessionId)
+  const response = await failuresLimitedRefusal(retryAt)
+  clearSessionCookies(response)
+  return response
+}
 
 /** Runs `work` with the live marker of the request's challenge under its lock; else the expired or 503 answer. */
 async function withLiveChallenge(request: Request, work: (live: Live) => Promise<Response>): Promise<Response> {
@@ -91,19 +104,37 @@ async function withLiveChallenge(request: Request, work: (live: Live) => Promise
   if (!claims) return expired()
   const container = await createRequestContainer()
   try {
-    return await withChallengeLock(container, claims.challengeId, async () => {
+    return await withChallengeLock(container, claims.challengeId, async (tx) => {
       const marker = await readChallenge(container, claims.challengeId)
       if (!marker || !markerMatches(marker, claims, Date.now())) {
         // The token's own session is a provisional one by construction: nothing may use it any more.
         await endPlatformSession(container, claims.sid)
         return expired()
       }
-      return work({ container, claims, marker })
+      // A challenge opened before its account reached the wrong-code cap ends at its next call (DD-2F05, #1055).
+      if (failureCapCounts(request)) {
+        const cap = failureCap(await readFailures(container, marker.userId, Date.now()))
+        if (cap.blocked) return endCapped(container, claims.challengeId, marker, cap.retryAt)
+      }
+      return work({ container, tx, claims, marker })
     })
   } catch (error: unknown) {
     if (error instanceof SecondFactorUnavailable) return secondFactorRefusal('second_factor_unavailable')
     throw error
   }
+}
+
+/** E-mails the person whose account reached the wrong-code cap and writes the audit entry (#1055). */
+async function noticeCap({ marker, retryAt }: { marker: ChallengeMarker; retryAt: number }): Promise<void> {
+  const container = await createRequestContainer()
+  const user = await challengedUser(container, marker).catch(() => null)
+  await noteFailuresLimited(container, {
+    userId: marker.userId,
+    email: user?.email ?? null,
+    tenantId: marker.tenantId,
+    organizationId: marker.organizationId,
+    retryAt,
+  })
 }
 
 /** `POST /api/foundation/second-factor/verify`. */
@@ -116,8 +147,18 @@ export async function verifySecondFactor(request: Request): Promise<Response> {
   }
   const code = normalizeCode((body as { code?: unknown } | null)?.code)
   if (!code) return secondFactorRefusal('second_factor_code_invalid')
-  return withLiveChallenge(request, async ({ container, claims, marker }) => {
+  // The notice of an account that just reached the wrong-code cap: sent after the lock's transaction ends, so the
+  // e-mail and the audit entry neither hold the lock nor take a second pooled connection inside it.
+  const cap: { reached: { marker: ChallengeMarker; retryAt: number } | null } = { reached: null }
+  const answer = await withLiveChallenge(request, async ({ container, tx, claims, marker }) => {
     if (!codeMatches(claims.challengeId, code, marker.codeHash)) {
+      if (failureCapCounts(request)) {
+        const counted = await recordFailedCode(container, tx, marker.userId, Date.now())
+        if (counted.retryAt !== null) {
+          if (counted.reached) cap.reached = { marker, retryAt: counted.retryAt }
+          return endCapped(container, claims.challengeId, marker, counted.retryAt)
+        }
+      }
       const wrong = afterWrongCode(marker)
       if (wrong.locked) {
         await deleteChallenge(container, claims.challengeId)
@@ -141,6 +182,8 @@ export async function verifySecondFactor(request: Request): Promise<Response> {
     response.headers.set('Cache-Control', 'no-store')
     return response
   })
+  if (cap.reached) await noticeCap(cap.reached)
+  return answer
 }
 
 /** `POST /api/foundation/second-factor/resend`. */

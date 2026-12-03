@@ -13,6 +13,7 @@
     "enrolment",
     "lifts",
     "pilot_register",
+    "open_events",
     "web_push"
   ]
 }

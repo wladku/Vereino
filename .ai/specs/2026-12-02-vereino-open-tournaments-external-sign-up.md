@@ -1,7 +1,7 @@
 # Open tournaments and camps: public sign-up, the organiser's phone view and recorded entry fees
 
 **Date**: 2026-12-02
-**Status**: Ready for implementation — epic E37 (#1075), story #1080, decision D-052; module and additive migrations pre-approved on #1075 (2026-12-02); Q-OE03 default applied and Q-OE06, Q-OE07, Q-OE10 answered by the owner on #1080 (2026-12-03); Q-OE11 (lawyer) blocks production enablement only
+**Status**: In progress — epic E37 (#1075), story #1080, decision D-052; module and additive migrations pre-approved on #1075 (2026-12-02); Q-OE03 default applied and Q-OE06, Q-OE07, Q-OE10 answered by the owner on #1080 (2026-12-03); Q-OE11 (lawyer) blocks production enablement only
 
 > Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
 

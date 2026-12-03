@@ -12,10 +12,16 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
 import {
   CHALLENGE_TTL_MS,
+  FAILED_CODE_LIMIT,
+  FAILED_CODE_WINDOW_MS,
+  afterFailedCode,
   challengeKey,
   challengeLockKey,
   displayCode,
+  failedCodesKey,
+  failedCodesLockKey,
   parseChallengeMarker,
+  recentFailures,
   type ChallengeMarker,
 } from '../../lib/second-factor'
 import { emailSender } from '../email-sender'
@@ -26,6 +32,7 @@ const logger = createLogger('foundation').child({ component: 'second-factor' })
 export type SecondFactorFingerprint =
   | 'foundation.second_factor.unavailable'
   | 'foundation.second_factor.locked'
+  | 'foundation.second_factor.failures_limited'
   | 'foundation.second_factor.provider_refused'
 
 /** Logs and reports a second-factor failure by its fingerprint; `details` carries codes and ids only. */
@@ -85,12 +92,14 @@ export async function deleteChallenge(container: AwilixContainer, challengeId: s
 
 /**
  * Runs `work` under the challenge's transaction-scoped advisory lock (DD-2F08), so parallel `verify` and `resend`
- * calls of one challenge are serialized. The lock or the transaction failing throws `SecondFactorUnavailable`.
+ * calls of one challenge are serialized. `work` gets the lock's transaction: anything else it locks takes that
+ * connection, never a second pooled one (lesson `no-second-pooled-connection-inside-a-write-transaction`). The lock or
+ * the transaction failing throws `SecondFactorUnavailable`.
  */
 export async function withChallengeLock<T>(
   container: AwilixContainer,
   challengeId: string,
-  work: () => Promise<T>,
+  work: (tx: EntityManager) => Promise<T>,
 ): Promise<T> {
   const em = container.resolve<EntityManager>('em').fork()
   let locked = false
@@ -98,13 +107,57 @@ export async function withChallengeLock<T>(
     return await em.transactional(async (tx) => {
       await tx.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [challengeLockKey(challengeId)])
       locked = true
-      return work()
+      return work(tx)
     })
   } catch (error: unknown) {
     if (locked) throw error
     reportSecondFactor('foundation.second_factor.unavailable', { step: 'lock', err: error })
     throw new SecondFactorUnavailable('challenge lock unavailable')
   }
+}
+
+/**
+ * The account's wrong-code times in the window ending at `now` (DD-2F05, #1055); throws `SecondFactorUnavailable`
+ * when the store is down (fail closed: no challenge, no code check).
+ */
+export async function readFailures(container: AwilixContainer, userId: string, now: number): Promise<number[]> {
+  try {
+    const value = await runWithCacheTenant(null, () => cacheOf(container).get(failedCodesKey(userId)))
+    return recentFailures(value, now)
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'failures_read', err: error })
+    throw new SecondFactorUnavailable('failure store unavailable')
+  }
+}
+
+/**
+ * Counts one wrong code of the account at `now`. Runs inside a challenge's lock transaction `tx` and takes the
+ * account's advisory lock on it (held to the end of that transaction), so the challenges of one account count into
+ * one list; the account lock is always taken after a challenge lock, never before. Returns whether this one reached
+ * the cap and until when the account is blocked.
+ */
+export async function recordFailedCode(
+  container: AwilixContainer,
+  tx: EntityManager,
+  userId: string,
+  now: number,
+): Promise<{ reached: boolean; retryAt: number | null }> {
+  try {
+    await tx.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [failedCodesLockKey(userId)])
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'failures_lock', err: error })
+    throw new SecondFactorUnavailable('failure lock unavailable')
+  }
+  const next = afterFailedCode(await readFailures(container, userId, now), now)
+  try {
+    await runWithCacheTenant(null, () =>
+      cacheOf(container).set(failedCodesKey(userId), JSON.stringify(next.failures), { ttl: FAILED_CODE_WINDOW_MS }),
+    )
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'failures_store', err: error })
+    throw new SecondFactorUnavailable('failure store unavailable')
+  }
+  return { reached: next.reached, retryAt: next.retryAt }
 }
 
 /** Ends the challenged platform session; a failure is reported (the session cannot be refreshed without its token). */
@@ -117,6 +170,39 @@ export async function endPlatformSession(container: AwilixContainer, sessionId: 
 }
 
 const SEND_TIMEOUT_MS = 10_000
+
+type Mail = { to: string; subject: string; lines: string[]; tenantId: string; organizationId: string }
+
+/** Sends `mail` with a 10 s timeout; throws `SecondFactorUnavailable` (reported at `step`) on a failure or a timeout. */
+async function sendMail(container: AwilixContainer, mail: Mail, step: string): Promise<void> {
+  const react = React.createElement(
+    'div',
+    null,
+    ...mail.lines.map((line, index) => React.createElement('p', { key: index }, line)),
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      emailSender(container).send({
+        to: mail.to,
+        subject: mail.subject,
+        react,
+        tenantId: mail.tenantId,
+        organizationId: mail.organizationId,
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('[internal] send timed out'))
+        }, SEND_TIMEOUT_MS)
+      }),
+    ])
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step, err: error })
+    throw new SecondFactorUnavailable(`${step} failed`)
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
 
 /**
  * Sends the code to the account's own address in the request's locale, synchronously with a 10 s timeout (the person
@@ -138,31 +224,74 @@ export async function sendCodeEmail(
       'If you did not try to sign in, change your password and tell your club administrator.',
     ),
   ]
-  const react = React.createElement(
-    'div',
-    null,
-    ...lines.map((line, index) => React.createElement('p', { key: index }, line)),
-  )
-  let timer: ReturnType<typeof setTimeout> | undefined
+  await sendMail(container, { ...message, subject, lines }, 'email')
+}
+
+export const FAILURES_LIMITED_COMMAND_ID = 'foundation.second_factor.failures_limited'
+export const SECOND_FACTOR_AUDIT_KIND = 'foundation.second_factor'
+
+type ActionLogWriter = { log(input: Record<string, unknown>): Promise<unknown> }
+
+/**
+ * The account reached the wrong-code cap (DD-2F05, #1055): reports the fingerprint, e-mails the person in the request's
+ * locale and writes an audit entry under the account (`auth.user`, so the club administrator sees it in the account's
+ * history). The person is already refused; a failure of the e-mail or the audit entry is reported, never thrown.
+ */
+export async function noteFailuresLimited(
+  container: AwilixContainer,
+  account: { userId: string; email: string | null; tenantId: string; organizationId: string; retryAt: number },
+): Promise<void> {
+  reportSecondFactor('foundation.second_factor.failures_limited', { userId: account.userId })
+  const { translate } = await resolveTranslations()
+  if (account.email) {
+    const subject = translate('foundation.secondFactor.capEmail.subject', 'Vereino sign-in paused for your account')
+    const lines = [
+      translate(
+        'foundation.secondFactor.capEmail.intro',
+        'Wrong sign-in codes were entered {count} times for your account within 24 hours.',
+        { count: FAILED_CODE_LIMIT },
+      ),
+      translate(
+        'foundation.secondFactor.capEmail.paused',
+        'Signing in with your password and an e-mail code is paused for up to 24 hours.',
+      ),
+      translate(
+        'foundation.secondFactor.capEmail.action',
+        'If this was not you, someone may know your password: change it as soon as you can sign in, and tell your club administrator.',
+      ),
+    ]
+    try {
+      await sendMail(
+        container,
+        { to: account.email, subject, lines, tenantId: account.tenantId, organizationId: account.organizationId },
+        'cap_email',
+      )
+    } catch {
+      // Reported by `sendMail`; the refusal stands.
+    }
+  }
   try {
-    await Promise.race([
-      emailSender(container).send({
-        to: message.to,
-        subject,
-        react,
-        tenantId: message.tenantId,
-        organizationId: message.organizationId,
-      }),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error('[internal] send timed out'))
-        }, SEND_TIMEOUT_MS)
-      }),
-    ])
+    if (!container.hasRegistration('actionLogService')) throw new Error('[internal] actionLogService not registered')
+    await container.resolve<ActionLogWriter>('actionLogService').log({
+      tenantId: account.tenantId,
+      organizationId: account.organizationId,
+      actorUserId: null,
+      commandId: FAILURES_LIMITED_COMMAND_ID,
+      actionLabel: translate('foundation.audit.secondFactor.failuresLimited', 'Sign-in paused after wrong codes'),
+      resourceKind: SECOND_FACTOR_AUDIT_KIND,
+      resourceId: account.userId,
+      parentResourceKind: 'auth.user',
+      parentResourceId: account.userId,
+      executionState: 'done',
+      snapshotAfter: {
+        userId: account.userId,
+        failedCodes: FAILED_CODE_LIMIT,
+        windowHours: FAILED_CODE_WINDOW_MS / 3_600_000,
+        blockedUntil: new Date(account.retryAt).toISOString(),
+      },
+      context: { systemActor: 'foundation.second_factor' },
+    })
   } catch (error: unknown) {
-    reportSecondFactor('foundation.second_factor.unavailable', { step: 'email', err: error })
-    throw new SecondFactorUnavailable('code e-mail failed')
-  } finally {
-    if (timer) clearTimeout(timer)
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'cap_audit', err: error })
   }
 }

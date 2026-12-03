@@ -4,7 +4,8 @@
 # dumb-init (PID 1) forwards SIGTERM to the server. The shares come from VAULT_UNSEAL_KEY_1 and VAULT_UNSEAL_KEY_2,
 # sealed variables of this service only; they go to Vault's unseal endpoint on stdin, never on a command line (which
 # `ps` shows) and never to a log. An uninitialised Vault is left running sealed so the operator can run `vault operator
-# init` (docs/ops/key-store.md); a share that is missing or wrong leaves Vault sealed and the health check red.
+# init` (docs/ops/key-store.md); a share that is missing or wrong leaves Vault sealed and the health check red. On a
+# host of Vereino's own no share is set (VPS spec DD-H19): Vault stays sealed until the owner unseals it by hand.
 set -eu
 
 DATA_DIR=/vault/data
@@ -41,8 +42,11 @@ elif [ "$status" -eq 0 ]; then
   echo "[vereino-vault] Vault is unsealed"
 elif ! vault status -format=json 2>/dev/null | grep -q '"initialized": *true'; then
   echo "[vereino-vault] Vault is not initialised: run the setup in docs/ops/key-store.md"
+elif [ -z "${VAULT_UNSEAL_KEY_1:-}" ] && [ -z "${VAULT_UNSEAL_KEY_2:-}" ]; then
+  # The expected start on a host of Vereino's own: the shares never go onto the host (VPS spec DD-H19, #1063).
+  echo "[vereino-vault] no unseal shares set: Vault stays sealed until it is unsealed by hand (docs/ops/key-store.md)"
 elif [ -z "${VAULT_UNSEAL_KEY_1:-}" ] || [ -z "${VAULT_UNSEAL_KEY_2:-}" ]; then
-  echo "[vereino-vault] VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set: Vault stays sealed" >&2
+  echo "[vereino-vault] only one of VAULT_UNSEAL_KEY_1 and VAULT_UNSEAL_KEY_2 is set: Vault stays sealed" >&2
 else
   # The CLI reads a share only from an argument or a terminal, so the shares go to the HTTP API instead: `printf` is a
   # shell builtin and wget reads the body from stdin, so no share appears on a command line.
