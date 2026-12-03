@@ -345,6 +345,10 @@ test('E31-S01 Safari on an iPhone shows the Add to Home Screen hint once per dev
 test('E31-S01 a club that stops publishing its page is installed as Vereino', async ({ request, page }) => {
   const result = await putSettings(request, club.adminToken, { publication: { enabled: false } })
   expect(result.status, JSON.stringify(result.body)).toBe(200)
+  // The address's club is kept per slug for 15 s (#1060, `WEB_APP_CLUB_TTL_MS`): the change shows within that window.
+  await expect
+    .poll(async () => (await manifestAt(origin)).body.name, { timeout: 30_000, intervals: [1_000] })
+    .toBe('Vereino')
   const manifest = await manifestAt(origin)
   expect(manifest.body).toMatchObject({ name: 'Vereino', theme_color: '#171717' })
   expect(manifest.body.icons[0].src).toBe('/app-icon/192?v=mark')

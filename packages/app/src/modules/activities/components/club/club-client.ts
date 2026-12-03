@@ -7,6 +7,7 @@
 // (#273, REQ-A10): the section coordinator's perspective — the section calendar, the view lists and the Today counts
 // read from the sessions list `GET /api/activities/occurrences`, and the coordinator's sections from `club_core`'s
 // `GET /api/club_core/sections` (an HTTP read; `activities` never imports `club_core`).
+import type { SessionSzspView } from '../SzspSessionCard'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
@@ -214,6 +215,8 @@ export type CalendarSummary = {
 }
 
 export type CalendarEntry = {
+  /** The PZPN type of a school session (SZSP copy view spec phase 2, #1021); the staff read only, null otherwise. */
+  szsp?: SessionSzspView | null
   occurrence: CalendarOccurrence
   declarationKind: DeclarationKind
   declarationsOpen: boolean

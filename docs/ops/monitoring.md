@@ -46,6 +46,7 @@ marked *digest* goes into the weekly review instead.
 | Disk above 85 % (PostgreSQL stops on a full disk) | host check: `vereino.ops.host.disk.critical`, `/fail` ping | as above | 5 min |
 | Memory above 75 % for a week (D-047 point 7) | host check: `vereino.ops.host.memory.high` (7-day average of used memory), `/fail` ping | as above, once 7 days of readings exist | 5 min after the average crosses |
 | A container killed for lack of memory | host check: `vereino.ops.host.oom` (the kernel's `oom_kill` counter grew), `/fail` ping | as above, for the run that sees it | 5 min |
+| Key store sealed on a host of Vereino's own (VPS spec DD-H19: no shares on the host, Vault starts sealed after every restart) | host check: `vereino.ops.host.vault.sealed`, `/fail` ping — **not built yet** (follow-up #1089); until then check `sudo docker exec vereino-vault-1 vault status` by hand after every reboot, Vault restart or deploy that recreates Vault ([`key-store.md`](key-store.md) → *Unseal after a start*) | a `/fail` ping alerts at once; repeats every 5 minutes while it holds | 5 min (once #1089 lands) |
 | Host check cannot run or read its inputs | heartbeat `VEREINO_OPS_HOST_HEARTBEAT_URL` (no ping), `vereino.ops.host.check.failed` (`/fail` ping) | period 5 min + grace 10 min; `/fail` at once | 15 min |
 | Swap in use, reboot pending | host check: `vereino.ops.host.swap.used`, `vereino.ops.host.reboot.required` | *digest only* | — |
 | HTTP 5xx above 1 % for 5 minutes | no per-request log on the host (Caddy's access log is off, DD-H17) | *gap*; the health and page checks catch a broken app | — |
@@ -176,7 +177,7 @@ platform logger writes pino JSON with a numeric `level` (50 = error), so the fil
 | Payments invariants heartbeat not delivered | `"Payments invariants heartbeat ping failed"` | the same |
 | Scheduled or queued job failed | `"Job failed"`, `"Job exhausted all attempts"` | platform queue (worker) |
 | Error with a fingerprint | `"Application error reported"` | platform `reportError`; the line carries `error.code` = `<module>.<reason>` (S15.2) |
-| Key store sealed or down after a start | `"[vereino-vault] unsealing failed"`, `"[vereino-vault] VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set"`, `"[vereino-vault] Vault did not answer"`, `"[vereino-vault] the Vault server exited"` | `docker/vault/vereino-vault-entry.sh` (Vault, [`key-store.md`](key-store.md)) |
+| Key store sealed or down after a start (on a host of Vereino's own *not set* is the normal start: the owner unseals by hand, DD-H19) | `"[vereino-vault] unsealing failed"`, `"[vereino-vault] VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set"`, `"[vereino-vault] Vault did not answer"`, `"[vereino-vault] the Vault server exited"` | `docker/vault/vereino-vault-entry.sh` (Vault, [`key-store.md`](key-store.md)) |
 | Key store unsealed after a start | `"[vereino-vault] Vault is unsealed"` | the same |
 | TLS gate over its limit | `vereino.ops.tls.limited` | `GET /api/club_core/tls-ask` (app slots, DD-H05) |
 | Stripe webhook failures | `/api/payment_gateways/webhook/stripe` with an `error` level | app slots |

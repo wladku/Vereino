@@ -8,10 +8,14 @@
 //   public slug lookup found (no new system-scope lookup).
 // - Erasure: every picture that marks a person, live or soft-deleted, is deleted with its marks in the erasure's
 //   transaction; its bytes are released after the commit.
+// - Retry (#1052): a release that failed leaves the file stored under a picture row that is gone; the daily
+//   `activities:release-picture-files` job finds those files and releases them again until it succeeds.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
+import { Attachment } from '@open-mercato/core/modules/attachments/data/entities'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
@@ -24,10 +28,13 @@ import {
   type ClubEventPictureKind,
 } from '../lib/club-event-files'
 import { clubEventPublicPath } from '../lib/club-events'
+import { pictureIdsOf, unreleasedPictureFiles } from '../lib/picture-release'
 import { isPublicPicture, missingConsentIds, pictureState, type PictureState } from '../lib/public-pictures'
 import { clubTimeZone, findPersons, imagePublishable, type ActivitiesScope } from './directory'
 
 type Scope = ActivitiesScope
+
+const logger = createLogger('activities').child({ component: 'club-event-pictures' })
 
 const PICTURE_KINDS = [...CLUB_EVENT_PICTURE_KINDS]
 
@@ -294,7 +301,8 @@ export async function picturesMarking(em: EntityManager, scope: Scope, personId:
 
 /**
  * Releases deleted pictures' bytes after the commit (DD-I12): the owner is the picture and its only assignment. A file
- * already gone counts as released; a failure is reported and leaves bytes that no route serves (the row is gone).
+ * already gone counts as released. A failure is logged with the attachment id and scope and reported; the file stays
+ * stored under the gone picture, no route serves it, and `releaseUnreleasedPictureFiles` releases it again (#1052).
  */
 export async function releasePictureFiles(
   ctx: { container: AwilixContainer },
@@ -316,11 +324,49 @@ export async function releasePictureFiles(
       released += 1
     } catch (error: unknown) {
       if (isCrudHttpError(error) && error.status === 404) released += 1
-      else
-        getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.picture_release_failed' })
+      else {
+        logger.warn("Releasing a deleted picture's file failed; the daily release job retries it", {
+          ...scope,
+          attachmentId: picture.attachmentId,
+          err: error,
+        })
+        getTelemetryRuntime()?.reportError(error, {
+          module: 'activities',
+          code: 'activities.picture_release_failed',
+          attributes: { ...scope, attachmentId: picture.attachmentId },
+        })
+      }
     }
   }
   return released
+}
+
+/**
+ * The retry of failed releases (#1052; retention rule R25): finds the club's stored picture files whose picture row is
+ * gone and that were stored at least an hour before `now` (`lib/picture-release.ts`), and releases them like a delete
+ * does. A file whose release fails again stays for the next run. Returns how many were found and released.
+ */
+export async function releaseUnreleasedPictureFiles(
+  ctx: { container: AwilixContainer },
+  scope: Scope,
+  now: Date,
+): Promise<{ found: number; released: number }> {
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const stored = await em.find(
+    Attachment,
+    { ...scope, partitionCode: CLUB_EVENT_FILE_PARTITION, entityId: CLUB_EVENT_PICTURE_OWNER_ENTITY },
+    { fields: ['id', 'recordId', 'createdAt'] },
+  )
+  if (stored.length === 0) return { found: 0, released: 0 }
+  const candidates = stored.map((file) => ({
+    attachmentId: file.id,
+    recordId: file.recordId,
+    createdAt: file.createdAt,
+  }))
+  const ids = pictureIdsOf(candidates)
+  const rows = ids.length ? await em.find(ClubEventFile, { ...scope, id: { $in: ids } }, { fields: ['id'] }) : []
+  const gone = unreleasedPictureFiles(candidates, new Set(rows.map((row) => row.id)), now)
+  return { found: gone.length, released: await releasePictureFiles(ctx, scope, gone) }
 }
 
 /** One picture of a club event as its managers see it, after a write; null when it is gone. */

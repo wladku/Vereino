@@ -103,7 +103,7 @@ The installer runs every manual step below. Before each step it checks whether t
 1. checks Node.js;
 2. enables Corepack when the pinned Yarn version is missing;
 3. installs dependencies when `yarn.lock` or a workspace manifest changed;
-4. copies `packages/app/.env.example` when `packages/app/.env` is missing;
+4. copies `packages/app/.env.example` when `packages/app/.env` is missing, turning on the local e-mail capture (`OM_TEST_MODE=1`) that the example keeps off, so the sign-in code can be read with `yarn dev:mail`;
 5. starts `postgres` and `redis` with `docker compose` when the local database is unreachable;
 6. runs `generate` and `db:migrate`;
 7. initializes the app only when the database has no users yet;
@@ -123,7 +123,8 @@ After `yarn setup` the club still has no club administrator. Sign in to the pane
 
 ```
 yarn install
-cp packages/app/.env.example packages/app/.env   # database settings; Docker stack in docker-compose*.yml
+cp packages/app/.env.example packages/app/.env   # database settings; Docker stack in docker-compose*.yml;
+                                                 # uncomment OM_TEST_MODE=1 there to read sign-in codes with yarn dev:mail
 docker compose --env-file packages/app/.env up -d --wait postgres redis
 yarn workspace @vereino/app setup                # generate, migrate, initialize, then start the dev runtime
 yarn dev                                         # later runs

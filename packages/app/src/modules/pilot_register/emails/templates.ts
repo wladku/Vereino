@@ -5,17 +5,25 @@
 //   decide and whom to contact; in the club's language.
 // - `pilot_register.operator_pilot_ending` to `VEREINO_OPERATOR_EMAIL` (a bare address, e-mail only): the club, the end
 //   date and the latest count and tier ("—" until the monthly snapshot of phase 2 exists). No person's name.
+// Phase 4 (#1027), only while the lapse switch is on:
+// - `pilot_register.pilot_lapse` to the club administrators (with its in-app twin): the grace start, the read-only
+//   start, and 30 and 7 days before the deletion date; in the club's language.
+// - `pilot_register.operator_pilot_lapse` to `VEREINO_OPERATOR_EMAIL`: the same steps with the club, its dates and the
+//   `delete-club` dry run to start from. No person's name.
 // On the dispatch worker's import graph: no `.tsx`.
 import * as React from 'react'
 import { z } from 'zod'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { calendarDateSchema, defineEmailTemplate, type EmailRenderContext } from '@/modules/foundation'
+import { LAPSE_NOTICES, type LapseNotice } from '../lib/lapse'
 import { REMINDER_DAYS } from '../lib/reminders'
 
 const h = React.createElement
 
 export const PILOT_ENDING_TEMPLATE = 'pilot_register.pilot_ending'
 export const OPERATOR_PILOT_ENDING_TEMPLATE = 'pilot_register.operator_pilot_ending'
+export const PILOT_LAPSE_TEMPLATE = 'pilot_register.pilot_lapse'
+export const OPERATOR_PILOT_LAPSE_TEMPLATE = 'pilot_register.operator_pilot_lapse'
 
 /** Where the administrator reads the dates (the club settings' "Pilot" section). */
 export const CLUB_SETTINGS_PATH = '/backend/club/settings'
@@ -142,6 +150,143 @@ export const operatorPilotEnding = defineEmailTemplate<OperatorPilotEndingParams
       ),
     ),
   text: (t, params, ctx) => operatorLines(t, params, ctx).join('\n\n'),
+  actionLabel: (t) => t('pilot_register.email.operatorPilotEnding.action', 'Open the pilot register'),
+  link: () => '/backend/operator/pilots',
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 4: the lapse notices (#1027)
+
+const noticeSchema = z.enum(LAPSE_NOTICES)
+
+export const pilotLapseParams = z
+  .object({
+    notice: noticeSchema,
+    endDate: calendarDateSchema,
+    readOnlyFrom: calendarDateSchema,
+    deletionDate: calendarDateSchema,
+    contactEmail: z.email().nullable(),
+  })
+  .strict()
+export type PilotLapseParams = z.output<typeof pilotLapseParams>
+
+export const operatorPilotLapseParams = z
+  .object({
+    notice: noticeSchema,
+    clubName: z.string().min(1).max(200),
+    clubSlug: z.string().max(100).nullable(),
+    endDate: calendarDateSchema,
+    readOnlyFrom: calendarDateSchema,
+    deletionDate: calendarDateSchema,
+  })
+  .strict()
+export type OperatorPilotLapseParams = z.output<typeof operatorPilotLapseParams>
+
+const LAPSE_LEADS: Record<LapseNotice, string> = {
+  grace:
+    'The free pilot of {club} ended on {end} without a decision. From {readOnlyFrom} the club becomes read-only: its administrators can still read and export its data, coaches and parents lose access.',
+  read_only:
+    'From today {club} is read-only: its administrators can read and export the club’s data until {deletion}; coaches and parents no longer have access.',
+  del30: 'The data of {club} may be deleted from {deletion}, in 30 days. Export it from the club settings before then.',
+  del7: 'The data of {club} may be deleted from {deletion}, in 7 days. Export it from the club settings before then.',
+}
+
+function lapseLines(t: TranslateWithFallbackFn, params: PilotLapseParams, ctx: EmailRenderContext): string[] {
+  const dates = {
+    club: ctx.clubName,
+    end: formatCalendarDate(params.endDate, ctx.locale),
+    readOnlyFrom: formatCalendarDate(params.readOnlyFrom, ctx.locale),
+    deletion: formatCalendarDate(params.deletionDate, ctx.locale),
+  }
+  return [
+    t(`pilot_register.email.pilotLapse.lead.${params.notice}`, LAPSE_LEADS[params.notice], dates),
+    t(
+      'pilot_register.email.pilotLapse.restore',
+      'To keep using Vereino, tell us that the club continues: full access comes back at once.',
+    ),
+    params.contactEmail
+      ? t('pilot_register.email.pilotEnding.contact', 'Contact: {email}', { email: params.contactEmail })
+      : t('pilot_register.email.pilotEnding.noContact', 'Reply to the person who set up Vereino for your club.'),
+    t(
+      'pilot_register.email.pilotLapse.noAutomaticDeletion',
+      'Nothing is deleted automatically: the data is removed only by hand, after the date above.',
+    ),
+  ]
+}
+
+export const pilotLapse = defineEmailTemplate<PilotLapseParams>({
+  id: PILOT_LAPSE_TEMPLATE,
+  notificationType: PILOT_LAPSE_TEMPLATE,
+  optOut: 'never',
+  params: pilotLapseParams,
+  subject: (t, params, ctx) =>
+    t(`pilot_register.email.pilotLapse.subject.${params.notice}`, 'Your Vereino pilot has ended: {club}', {
+      club: ctx.clubName,
+      readOnlyFrom: formatCalendarDate(params.readOnlyFrom, ctx.locale),
+      deletion: formatCalendarDate(params.deletionDate, ctx.locale),
+    }),
+  preheader: (t, params, ctx) => lapseLines(t, params, ctx)[0],
+  body: (t, params, ctx) =>
+    h(
+      'div',
+      null,
+      ...lapseLines(t, params, ctx).map((line, index) =>
+        h('p', { key: `l${String(index)}`, style: { margin: '0 0 12px' } }, line),
+      ),
+    ),
+  text: (t, params, ctx) => lapseLines(t, params, ctx).join('\n\n'),
+  actionLabel: (t) => t('pilot_register.email.pilotEnding.action', 'Open the club settings'),
+  link: () => CLUB_SETTINGS_PATH,
+  inAppLink: () => CLUB_SETTINGS_PATH,
+})
+
+function operatorLapseLines(
+  t: TranslateWithFallbackFn,
+  params: OperatorPilotLapseParams,
+  ctx: EmailRenderContext,
+): string[] {
+  const club = params.clubSlug ? `${params.clubName} (${params.clubSlug})` : params.clubName
+  return [
+    t(`pilot_register.email.operatorPilotLapse.lead.${params.notice}`, 'Lapse of {club}: {step}', {
+      club,
+      step: params.notice,
+    }),
+    t(
+      'pilot_register.email.operatorPilotLapse.dates',
+      'Pilot ended {end} · read-only from {readOnlyFrom} · due for deletion from {deletion}',
+      {
+        end: formatCalendarDate(params.endDate, ctx.locale),
+        readOnlyFrom: formatCalendarDate(params.readOnlyFrom, ctx.locale),
+        deletion: formatCalendarDate(params.deletionDate, ctx.locale),
+      },
+    ),
+    t(
+      'pilot_register.email.operatorPilotLapse.next',
+      'Nothing is deleted automatically. Mark as paid or extend to restore access; after the deletion date run `yarn mercato club_core delete-club --slug {slug} --dry-run` first.',
+      { slug: params.clubSlug ?? '—' },
+    ),
+  ]
+}
+
+export const operatorPilotLapse = defineEmailTemplate<OperatorPilotLapseParams>({
+  id: OPERATOR_PILOT_LAPSE_TEMPLATE,
+  notificationType: OPERATOR_PILOT_LAPSE_TEMPLATE,
+  optOut: 'never',
+  params: operatorPilotLapseParams,
+  subject: (t, params) =>
+    t(`pilot_register.email.operatorPilotLapse.subject.${params.notice}`, 'Pilot lapse: {club}', {
+      club: params.clubName,
+    }),
+  preheader: (t, params, ctx) => operatorLapseLines(t, params, ctx)[0],
+  body: (t, params, ctx) =>
+    h(
+      'div',
+      null,
+      ...operatorLapseLines(t, params, ctx).map((line, index) =>
+        h('p', { key: `l${String(index)}`, style: { margin: '0 0 12px' } }, line),
+      ),
+    ),
+  text: (t, params, ctx) => operatorLapseLines(t, params, ctx).join('\n\n'),
   actionLabel: (t) => t('pilot_register.email.operatorPilotEnding.action', 'Open the pilot register'),
   link: () => '/backend/operator/pilots',
 })

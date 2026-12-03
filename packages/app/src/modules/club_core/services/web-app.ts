@@ -11,8 +11,9 @@ import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { requestHost } from '../lib/club-host'
-import { clubIdentity, publicLogoVersion, vereinoIdentity, webAppClubSlug, type WebAppIdentity } from '../lib/web-app'
+import { clubIdentity, vereinoIdentity, webAppClubSlug, type WebAppIdentity } from '../lib/web-app'
 import type { ClubCorePublicSite } from './public-site'
+import { webAppClub } from './web-app-club'
 
 const logger = createLogger('club_core.web-app')
 
@@ -57,30 +58,44 @@ async function readClubLogo(
   }
 }
 
+/** The public site in a request container of the API bootstrap, or null when it is not registered. */
+async function apiPublicSite(): Promise<{ container: AwilixContainer; site: ClubCorePublicSite } | null> {
+  // Route handlers, not pages, call this: the API bootstrap (as `src/app/api/healthz`). A page bootstrap here would
+  // register the command loaders a second time when the API dispatcher bootstraps, and every API call would fail.
+  const { bootstrap } = await import('@/bootstrap-api')
+  bootstrap()
+  const container = await createRequestContainer()
+  if (!container.hasRegistration('clubCorePublicSite')) return null
+  return { container, site: container.resolve<ClubCorePublicSite>('clubCorePublicSite') }
+}
+
+/** The club logo of `slug`, read in a fresh request container; null when it cannot be read. */
+async function readLogoOf(slug: string): Promise<WebAppLogo | null> {
+  try {
+    const found = await apiPublicSite()
+    return found ? await readClubLogo(found.container, found.site, slug) : null
+  } catch (error: unknown) {
+    logger.warn('The club logo of the web app could not be read; the icon shows the initial', { err: error })
+    return null
+  }
+}
+
 /**
  * The web app identity of the request's address. A failure to read the club answers with Vereino's identity, which
  * names no club; a failure to read only the logo keeps the club's name and colour (the icon then shows the initial).
+ * The club is kept per slug for a short time (`services/web-app-club.ts`, #1060), so repeated requests run no lookup.
  */
 export async function requestWebApp(productName: string): Promise<RequestWebApp> {
   const fallback: RequestWebApp = { identity: vereinoIdentity(productName), cacheKey: 'vereino', readLogo: NO_LOGO }
   const slug = await requestSlug()
   if (!slug) return fallback
   try {
-    // Route handlers, not pages, call this: the API bootstrap (as `src/app/api/healthz`). A page bootstrap here would
-    // register the command loaders a second time when the API dispatcher bootstraps, and every API call would fail.
-    const { bootstrap } = await import('@/bootstrap-api')
-    bootstrap()
-    const container = await createRequestContainer()
-    if (!container.hasRegistration('clubCorePublicSite')) return fallback
-    const site = container.resolve<ClubCorePublicSite>('clubCorePublicSite')
-    const frame = await site.clubFrame(slug)
-    if (frame.status !== 'ok') return fallback
-    const { club } = frame.value
-    const logoId = club.logo.source === 'club' ? publicLogoVersion(club.logo.url) : null
+    const club = await webAppClub(slug, async () => (await apiPublicSite())?.site ?? null)
+    if (!club) return fallback
     return {
-      identity: clubIdentity({ name: club.name, accentColor: club.accent?.color ?? null, logoId }),
+      identity: clubIdentity(club),
       cacheKey: `club:${slug}`,
-      readLogo: logoId ? () => readClubLogo(container, site, slug) : NO_LOGO,
+      readLogo: club.logoId ? () => readLogoOf(slug) : NO_LOGO,
     }
   } catch (error: unknown) {
     logger.warn('The web app identity of the request host could not be read; Vereino is shown', { err: error })

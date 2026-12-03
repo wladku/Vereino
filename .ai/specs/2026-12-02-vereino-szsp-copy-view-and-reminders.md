@@ -455,18 +455,18 @@ Each new route is also probed by `ISSUE-628-cross-club-isolation` through the in
 
 ## Acceptance Criteria
 
-- [ ] **SZ-AC-01** — A club administrator sets a level and school sections; a non-certified club and non-school teams show no new field, list, mark, warning or reminder, and the CSV exports are byte-identical to before (TEST-SZ01, TEST-O08).
-- [ ] **SZ-AC-02** — For a school team, the coach and the coordinator see the sessions of a period in SZSP's field order with working copy buttons on a 375 px phone and on desktop (TEST-SZ02).
-- [ ] **SZ-AC-03** — Planned marks show who and when, can be removed, can be set for all shown sessions at once, flag later changes, and answer a stale tick with a conflict (TEST-SZ02).
-- [ ] **SZ-AC-04** — Before the planning deadline each recipient gets exactly one in-app notice and one e-mail per period, and none once the sessions are marked (TEST-SZ03).
-- [ ] **SZ-AC-05** — School sessions carry SZSP type and subtype with defaults from the kind and the series; the three rejection warnings show on forms and in the view without blocking save (TEST-SZ04).
-- [ ] **SZ-AC-06** — The view shows attendance in SZSP's order and terms; the coordinator's override is stored, audited and leaves Vereino's attendance unchanged; the copied mark flags later changes (TEST-SZ05).
-- [ ] **SZ-AC-07** — 24 h before SZSP's lock each uncopied session is reminded once; none after copying or after the lock (TEST-SZ06).
-- [ ] **SZ-AC-08** — At bronze and up a session without an outline is reminded once before SZSP's outline deadline; never at green (TEST-SZ07).
-- [ ] **SZ-AC-09** — No code path contacts SZSP or stores PZPN credentials (review of every phase PR).
-- [ ] **SZ-AC-10** — A certified club's SZSP dictionary is seeded once from the provisional default; the club administrator adds, edits, deactivates and deletes unused entries; a code in use cannot be deleted; "update to the new default" only adds missing codes; other roles cannot write it (TEST-SZ09).
-- [ ] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes.
+- [x] **SZ-AC-01** — A club administrator sets a level and school sections; a non-certified club and non-school teams show no new field, list, mark, warning or reminder, and the CSV exports are byte-identical to before (TEST-SZ01, TEST-O08). — PR #1024, `club_core/TEST-SZ01-pzpn-certification.spec.ts`, `activities/TEST-O08-pzpn-exports.spec.ts`, `activities/TEST-SZ03-szsp-planning-reminders.spec.ts`
+- [x] **SZ-AC-02** — For a school team, the coach and the coordinator see the sessions of a period in SZSP's field order with working copy buttons on a 375 px phone and on desktop (TEST-SZ02). — PR #1024, `activities/TEST-SZ02-szsp-view-and-marks.spec.ts`
+- [x] **SZ-AC-03** — Planned marks show who and when, can be removed, can be set for all shown sessions at once, flag later changes, and answer a stale tick with a conflict (TEST-SZ02). — PR #1024, `activities/TEST-SZ02-szsp-view-and-marks.spec.ts`
+- [x] **SZ-AC-04** — Before the planning deadline each recipient gets exactly one in-app notice and one e-mail per period, and none once the sessions are marked (TEST-SZ03). — PR #1024, `activities/TEST-SZ03-szsp-planning-reminders.spec.ts`
+- [ ] **SZ-AC-05** — School sessions carry SZSP type and subtype with defaults from the kind and the series; the three rejection warnings show on forms and in the view without blocking save (TEST-SZ04). — gap: #1021
+- [ ] **SZ-AC-06** — The view shows attendance in SZSP's order and terms; the coordinator's override is stored, audited and leaves Vereino's attendance unchanged; the copied mark flags later changes (TEST-SZ05). — gap: #1022
+- [ ] **SZ-AC-07** — 24 h before SZSP's lock each uncopied session is reminded once; none after copying or after the lock (TEST-SZ06). — gap: #1022
+- [ ] **SZ-AC-08** — At bronze and up a session without an outline is reminded once before SZSP's outline deadline; never at green (TEST-SZ07). — gap: #1023
+- [ ] **SZ-AC-09** — No code path contacts SZSP or stores PZPN credentials (review of every phase PR). — phase 1 checked (PR #1024: only the plain link `SZSP_URL`, no outbound call or credential field) — gap: #1021, #1022, #1023
+- [ ] **SZ-AC-10** — A certified club's SZSP dictionary is seeded once from the provisional default; the club administrator adds, edits, deactivates and deletes unused entries; a code in use cannot be deleted; "update to the new default" only adds missing codes; other roles cannot write it (TEST-SZ09). — gap: #1021
+- [ ] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — gap: #1021, #1022, #1023
+- [ ] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. — gap: #1021, #1022, #1023
 
 ## Final Compliance Report
 

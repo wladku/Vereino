@@ -5,7 +5,7 @@
 
 Extends: .ai/specs/2026-11-18-merge-throughput.md
 
-> Related: `.ai/specs/2026-11-24-qa-request-email.md` and `.ai/specs/2026-11-24-phase-level-story-start.md` (split out of this spec on review, 2026-11-24); `.ai/specs/2026-11-18-merge-throughput.md`; `SDLC.md` → "The automation contract"; `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs`. Operations outside the repository: `~/vereino-alerts/vereino_alerts.py` and the Cezar picker on the build server, the scheduled decision session on the owner's laptop. Identifiers: decisions `ST-D01…`, requirements `REQ-ST01…`, tests `ST-TEST-01…`, acceptance `ST-AC-01…`, questions `ST-Q1…`.
+> Related: `.ai/specs/implemented/2026-11-24-qa-request-email.md` and `.ai/specs/2026-11-24-phase-level-story-start.md` (split out of this spec on review, 2026-11-24); `.ai/specs/2026-11-18-merge-throughput.md`; `SDLC.md` → "The automation contract"; `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs`. Operations outside the repository: `~/vereino-alerts/vereino_alerts.py` and the Cezar picker on the build server, the scheduled decision session on the owner's laptop. Identifiers: decisions `ST-D01…`, requirements `REQ-ST01…`, tests `ST-TEST-01…`, acceptance `ST-AC-01…`, questions `ST-Q1…`.
 
 ## 📝 TLDR
 
@@ -115,7 +115,7 @@ Evidence from 2026-11-20…24 (server outbox, `gh`, Cezar run history):
 
 ## Acceptance
 
-- [ ] **ST-AC-01** — Two consecutive decision sessions list every owner-bound item and record the owner's answers on GitHub. — gap: #859 (no recorded transcripts of two consecutive sessions)
+- [ ] **ST-AC-01** — Two consecutive decision sessions list every owner-bound item and record the owner's answers on GitHub. — waived: the owner closed #859 on 2026-11-27 without the two decision-session transcripts (close-out VI #1030)
 - [ ] **ST-AC-02** — A test push arrives on the owner's phone within 10 min of the alert condition. — gap: #711 (no ntfy transport yet)
 - [ ] **ST-AC-03** — Below 5 ready issues one warning is pushed; no second push within 6 h of the same episode. — gap: #711
 - [x] **ST-AC-04** — ST-TEST-01 and ST-TEST-02 pass; on GitHub, a PR stacked on a merged PR targets `main` after the next train run. — PR #722: `merge-train-plan.test.mjs` (ST-TEST-01), `merge-train-stacked.test.mjs` (ST-TEST-02); live: PR #750 retargeted to `main` by the train on 2026-11-25 after its base #746 merged (close-out V #842)

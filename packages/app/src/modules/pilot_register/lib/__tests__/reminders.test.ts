@@ -105,6 +105,34 @@ describe('club status view (#995)', () => {
       priceGuaranteedUntil: '2028-04-30',
       contactEmail: 'hello@vereino.example',
       banner: 'ending',
+      lapseStage: null,
+      readOnlyFrom: null,
+      deletionDate: null,
+    })
+  })
+
+  it('shows a lapse stage and its dates only while the lapse switch is on (#1027)', () => {
+    const lapsed = {
+      status: 'no_decision' as const,
+      endDate: '2027-07-14',
+      firstPaidMonth: null,
+      firstPaidMonthOverridden: false,
+      lapseStage: 'read_only' as const,
+      lapseStartedOn: '2027-07-15',
+    }
+    expect(clubStatusView(lapsed, '2027-08-01', null, true)).toMatchObject({
+      banner: 'ended',
+      lapseStage: 'read_only',
+      readOnlyFrom: '2027-07-29',
+      deletionDate: '2027-10-27',
+    })
+    expect(clubStatusView(lapsed, '2027-08-01', null)).toMatchObject({
+      lapseStage: null,
+      readOnlyFrom: null,
+      deletionDate: null,
+    })
+    expect(clubStatusView({ ...lapsed, lapseStartedOn: null }, '2027-08-01', null, true)).toMatchObject({
+      lapseStage: null,
     })
   })
 
