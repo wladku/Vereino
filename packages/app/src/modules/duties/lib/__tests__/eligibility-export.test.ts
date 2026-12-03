@@ -67,7 +67,7 @@ describe('signupExportRow', () => {
 
 describe('module tables, jobs, error codes and limits', () => {
   it('lists every table with a tenant id', () => {
-    expect(DUTIES_CLUB_TABLES).toEqual(['duties_settings', 'duties_slots', 'duties_signups'])
+    expect(DUTIES_CLUB_TABLES).toEqual(['duties_settings', 'duties_slots', 'duties_signups', 'duties_templates'])
   })
 
   it('declares the daily job', () => {
