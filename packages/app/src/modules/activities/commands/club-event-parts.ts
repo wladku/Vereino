@@ -33,6 +33,7 @@ import {
   activitiesLog,
   assertReferences,
   emitAfterCommit,
+  emitClubEventUpdated,
   inWriteTransaction,
   lookupGroup,
   selfPersonId,
@@ -292,6 +293,7 @@ const createPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
       return { entity: row, actingRole: authorized.actingRole, before: null, occurrenceId }
     })
     const part = result.entity
+    await emitClubEventUpdated(part)
     if (part.activityId && result.occurrenceId) {
       await emitAfterCommit('activities.activity.created', scopeOf(part), { id: part.activityId })
       await emitAfterCommit('activities.occurrence.generated', scopeOf(part), {
@@ -321,6 +323,7 @@ const createPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
     const after = logEntry.snapshotAfter as ClubEventPartSnapshot | null | undefined
     const { part } = await authorizePartReplay(ctx, after)
     await removePart(ctx.transactionalEm as EntityManager, part)
+    await emitClubEventUpdated(part)
   },
 }
 
@@ -450,6 +453,7 @@ const updatePartCommand: CommandHandler<
         actingRole: result.actingRole,
       })
     }
+    await emitClubEventUpdated(result.entity)
     return result
   },
   buildLog: ({ result }) =>
@@ -490,6 +494,7 @@ const updatePartCommand: CommandHandler<
       session.updatedAt = now
     }
     await em.flush()
+    await emitClubEventUpdated(part)
   },
 }
 
@@ -516,6 +521,7 @@ const deletePartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
       return { entity: part, actingRole: authorized.actingRole, before, occurrenceId: session?.id ?? null }
     })
     const part = result.entity
+    await emitClubEventUpdated(part)
     if (part.activityId) {
       await emitAfterCommit('activities.activity.deleted', scopeOf(part), { id: part.activityId })
       if (removed.length > 0) {
@@ -555,6 +561,7 @@ const deletePartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
       entity.updatedAt = now
     }
     await em.flush()
+    await emitClubEventUpdated(part)
     // The restored session goes back on the schedule, so it must still fit its place and coach.
     if (session) await assertSessionFits(ctx, em, session)
     if (activity) {
@@ -576,7 +583,7 @@ const cancelPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
   isUndoable: true,
   atomicReplay: true,
   async execute(rawInput, ctx) {
-    return inWriteTransaction(ctx, 'activities.club_event_parts.cancel', async (em) => {
+    const result = await inWriteTransaction(ctx, 'activities.club_event_parts.cancel', async (em) => {
       const authorized = await authorizeScoped(partSpec(ctx, clubEventPartCancelSchema), rawInput, ctx, em)
       const { part, event } = authorized.entity as PartTarget
       await assertClubEventOpen(event)
@@ -589,6 +596,8 @@ const cancelPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
       part.updatedAt = new Date()
       return { entity: part, actingRole: authorized.actingRole, before, occurrenceId: null }
     })
+    await emitClubEventUpdated(result.entity)
+    return result
   },
   buildLog: ({ result }) =>
     activitiesLog({
@@ -611,6 +620,7 @@ const cancelPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
     part.cancelReason = null
     part.updatedAt = new Date()
     await em.flush()
+    await emitClubEventUpdated(part)
   },
 }
 
