@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111, #1112; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/open_events/events": {
       "GET": [
@@ -42,8 +42,216 @@
           "clubSlug": "$A:clubSlug",
           "eventSlug": "$B:clubEventSlug"
         },
-        "expect": [404],
+        "expect": [
+          404
+        ],
         "why": "Club A's slug with club B's event slug names no club event of club A: 404 open_event_not_published."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/events/[eventSlug]/form": {
+      "GET": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug",
+          "eventSlug": "$B:clubEventSlug"
+        },
+        "expect": [
+          404
+        ],
+        "why": "Club A's slug with club B's event slug names no club event of club A: 404 signup_closed."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/events/[eventSlug]/entries": {
+      "POST": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug",
+          "eventSlug": "$B:clubEventSlug"
+        },
+        "body": {
+          "kind": "team",
+          "categoryId": "$B:openEventCategory",
+          "teamName": "Probe",
+          "clubName": "Probe",
+          "contactFirstName": "Probe",
+          "contactLastName": "Probe",
+          "email": "probe-1112@example.test",
+          "phone": "600 100 200",
+          "playersCount": 5,
+          "feeTierClaim": "standard",
+          "rulesAccepted": true,
+          "privacyAcknowledged": true,
+          "website": ""
+        },
+        "expect": [
+          404
+        ],
+        "why": "Club A's slug with club B's event: 404 signup_closed before club B's category is read."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/entries/confirm": {
+      "POST": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug"
+        },
+        "body": {
+          "token": "$B:openEntry"
+        },
+        "expect": [
+          410
+        ],
+        "why": "The confirmation link is a capability looked up within club A only (DD-OE07): a token that is no live link, here club B's entry id, answers 410 token_link_expired exactly like any unknown token."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/entries/status": {
+      "POST": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug"
+        },
+        "body": {
+          "token": "$B:openEntry"
+        },
+        "expect": [
+          410
+        ],
+        "why": "The status link is looked up within club A only (DD-OE07): club B's entry id as a token answers 410 like any unknown token."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/entries/withdraw": {
+      "POST": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug"
+        },
+        "body": {
+          "token": "$B:openEntry"
+        },
+        "expect": [
+          410
+        ],
+        "why": "As the status route: club B's entry id as a token answers 410 token_link_expired."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/entries/resend-confirmation": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Uniform 202 by design (no enumeration): new links go only to the address's own entries in the slug's club, by its keyed e-mail hash; the request names no record, so it cannot address club B. TEST-OE03 checks the uniform answer."
+      }
+    },
+    "/api/open_events/public/[clubSlug]/entries/resend-link": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Uniform 202 by design (no enumeration): new links go only to the address's own entries in the slug's club, by its keyed e-mail hash; the request names no record, so it cannot address club B. TEST-OE03 checks the uniform answer."
+      }
+    },
+    "/api/open_events/entries": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "tab": "new"
+          }
+        },
+        {
+          "probe": "read",
+          "query": {
+            "tab": "accepted"
+          }
+        },
+        {
+          "probe": "read",
+          "query": {
+            "categoryId": "$B:openEventCategory"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "query": {
+            "clubEventId": "$B:openEventClubEvent"
+          }
+        }
+      ],
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "clubEventId": "$B:openEventClubEvent",
+          "entry": {
+            "kind": "team",
+            "categoryId": "$B:openEventCategory",
+            "teamName": "Probe",
+            "clubName": "Probe",
+            "contactFirstName": "Probe",
+            "contactLastName": "Probe",
+            "email": "probe-1112@example.test",
+            "phone": "600 100 200",
+            "playersCount": 5,
+            "feeTierClaim": "standard"
+          },
+          "agreedByPhone": true
+        }
+      }
+    },
+    "/api/open_events/entries/[id]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/accept": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/waiting": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/reject": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "reason": "Probe",
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/summary": {
+      "GET": {
+        "probe": "read"
       }
     }
   }

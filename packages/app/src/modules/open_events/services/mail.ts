@@ -9,7 +9,6 @@ import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notif
 import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { resolveSupportedLocale } from '@open-mercato/shared/lib/i18n/locale'
 import { bareAddressKey, type DispatchService } from '@/modules/foundation'
-import { clubEntriesHref, clubEntryHref } from '../lib/paths'
 import notificationTypes from '../notifications'
 import type { OpenEventsScope } from './directory'
 
@@ -74,8 +73,8 @@ export async function publishDispatches(
 export type OrganiserNotice = {
   type: 'open_events.entry_new' | 'open_events.place_freed' | 'open_events.entry_withdrawn'
   userIds: readonly string[]
-  /** The event, the category and (a team) the team name; never a person's name. */
-  variables: { event: string; category: string; team?: string }
+  /** The event and the category; never a person's name. */
+  variables: { event: string; category: string }
   sourceEntityType: string
   sourceEntityId: string
   linkHref: string
@@ -102,4 +101,3 @@ export async function notifyOrganisers(
   return true
 }
 
-export { clubEntriesHref, clubEntryHref }

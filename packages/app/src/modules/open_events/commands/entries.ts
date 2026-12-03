@@ -23,7 +23,14 @@ import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { z } from 'zod'
-import { assertTransition, authorizeScoped, foundationErrors, scopeContract, trustedScopeOf } from '@/modules/foundation'
+import {
+  assertTransition,
+  authorizeScoped,
+  eraseAddressDeliveries,
+  foundationErrors,
+  scopeContract,
+  trustedScopeOf,
+} from '@/modules/foundation'
 import { openEventsErrors } from '../api/errors'
 import {
   OpenEvent,
@@ -1074,6 +1081,57 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
   },
 }
 
+// --- The entrant's erasure (`entrant-data --erase`, REQ-OE16) ---
+
+const eraseSchema = z.object({ email: z.string().trim().min(3).max(254) }).strict()
+
+export type EraseEntrantResult = OpenEventsScope & { deleted: number; deliveries: number; freedCategories: string[] }
+
+/**
+ * `open_events.entries.erase_entrant` (operator only, job context): every entry of the address in the club is deleted
+ * with its links at once (not 30 days after the event), and the deliveries sent to the address lose it
+ * (`eraseAddressDeliveries`, the enrolment helper). Entry fees (phase 3) stay as `payments` charges under R1.
+ */
+const eraseEntrantCommand: CommandHandler<Record<string, unknown>, EraseEntrantResult> = {
+  id: 'open_events.entries.erase_entrant',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const result = await inWriteTransaction(ctx, 'open_events.entries.erase_entrant', async (em) => {
+      const { scope, parsed } = await authorizeSystem(eraseSchema, rawInput, ctx, em)
+      const rows = await em.find(
+        OpenEventEntry,
+        { ...scope, emailKey: emailKey(scope, parsed.email) },
+        { fields: ['id', 'state', 'categoryId'] },
+      )
+      const freed = [...new Set(rows.filter((row) => row.state === 'accepted').map((row) => row.categoryId))]
+      const deleted = await deleteEntries(
+        em,
+        scope,
+        rows.map((row) => row.id),
+      )
+      const deliveries = await eraseAddressDeliveries(em, scope, parsed.email)
+      return { scope, value: { ...scope, deleted, deliveries, freedCategories: freed } }
+    })
+    try {
+      if (result.value.freedCategories.length > 0) {
+        await announceFreedPlaces(ctx.container, result.scope, result.value.freedCategories)
+      }
+    } catch {
+      // The daily job announces the place anyway.
+    }
+    return result.value
+  },
+  buildLog: ({ result }) => ({
+    actionLabel: 'Erase an entrant by e-mail',
+    resourceKind: 'open_events.organization',
+    resourceId: result.organizationId,
+    tenantId: result.tenantId,
+    organizationId: result.organizationId,
+    context: { actingRole: 'system', deleted: result.deleted, deliveries: result.deliveries },
+    replayable: false,
+  }),
+}
+
 registerCommand(submitCommand)
 registerCommand(confirmCommand)
 registerCommand(withdrawCommand)
@@ -1087,3 +1145,4 @@ registerCommand(addCommand)
 registerCommand(cancelForEventCommand)
 registerCommand(expireUnconfirmedCommand)
 registerCommand(dailyCommand)
+registerCommand(eraseEntrantCommand)
