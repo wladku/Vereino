@@ -285,21 +285,27 @@ export async function deliverRow(
     await settle(em, scope, row.id, 'failed', startedAt, { lastErrorCode: availability.reason })
     return 'failed'
   }
-  await clubPacer().acquire(scope.organizationId)
-  const result = await sendPush(
-    { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-    row.payload,
-    {
-      // The push service keeps the message until the row would be stale anyway (at least a minute).
-      ttlSeconds: Math.min(
-        ttlSeconds(row.urgent),
-        Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
-      ),
-      urgent: row.urgent,
-      topic: row.topic ?? null,
-    },
-    availability.keys,
-  )
+  // The slot is held until the send has finished (REQ-WP09 counts what the push service receives).
+  const sendDone = await clubPacer().acquire(scope.organizationId)
+  let result: Awaited<ReturnType<typeof sendPush>>
+  try {
+    result = await sendPush(
+      { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
+      row.payload,
+      {
+        // The push service keeps the message until the row would be stale anyway (at least a minute).
+        ttlSeconds: Math.min(
+          ttlSeconds(row.urgent),
+          Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
+        ),
+        urgent: row.urgent,
+        topic: row.topic ?? null,
+      },
+      availability.keys,
+    )
+  } finally {
+    sendDone()
+  }
   const attempts = row.attempts + 1
   const finishedAt = now()
   if (result.refused) {
