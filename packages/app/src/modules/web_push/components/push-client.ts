@@ -60,11 +60,17 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return reg?.pushManager ? await reg.pushManager.getSubscription() : null
 }
 
-async function sendSubscription(subscription: PushSubscription): Promise<string | null> {
+/**
+ * The app-start check also runs on the `/club` pages that need no session (declaration, order, invitation links): a
+ * refusal there must stay silent instead of sending the visitor to sign-in or to the access-denied page (#1134).
+ */
+const SILENT_REFUSAL_HEADERS = { 'x-om-unauthorized-redirect': '0', 'x-om-forbidden-redirect': '0' } as const
+
+async function sendSubscription(subscription: PushSubscription, silent = false): Promise<string | null> {
   const json = subscription.toJSON()
   const call = await apiCall<{ id?: string }>('/api/web_push/subscriptions', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(silent ? SILENT_REFUSAL_HEADERS : {}) },
     body: JSON.stringify({
       endpoint: json.endpoint,
       keys: json.keys,
@@ -117,10 +123,10 @@ export async function confirmThisDevice(): Promise<void> {
   if (permissionState() !== 'granted') return
   const subscription = await currentSubscription()
   if (!subscription) return
-  const config = await apiCall<PushConfig>('/api/web_push/config')
+  const config = await apiCall<PushConfig>('/api/web_push/config', { headers: SILENT_REFUSAL_HEADERS })
   if (!config.ok || !config.result?.available || !config.result.publicKey) return
   if (sameServerKey(subscription.options.applicationServerKey, config.result.publicKey)) {
-    await sendSubscription(subscription)
+    await sendSubscription(subscription, true)
     return
   }
   await subscription.unsubscribe().catch(() => false)
@@ -130,7 +136,7 @@ export async function confirmThisDevice(): Promise<void> {
     userVisibleOnly: true,
     applicationServerKey: base64UrlToBytes(config.result.publicKey),
   })
-  await sendSubscription(fresh)
+  await sendSubscription(fresh, true)
 }
 
 export async function fetchConfig(): Promise<PushConfig | null> {

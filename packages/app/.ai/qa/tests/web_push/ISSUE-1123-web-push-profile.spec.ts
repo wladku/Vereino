@@ -170,3 +170,38 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
     await club.cleanup()
   }
 })
+
+// The app-start confirm runs on every `/club` page, also on the link pages that need no session (#1134 review). A
+// device that still holds a push subscription after its session ended opens an invitation link: the silent confirm is
+// refused (401) and the visitor stays on the link page instead of being sent to the session refresh and sign-in.
+test('ISSUE-1123-web-push-07 the app-start push check leaves a signed-out visitor on a sessionless club link page', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } })
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true })
+      const subscription = {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/issue-1134-signed-out',
+        options: { applicationServerKey: new Uint8Array(65).buffer },
+        toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/issue-1134-signed-out', keys: {} }),
+        unsubscribe: () => Promise.resolve(true),
+      }
+      const registration = { pushManager: { getSubscription: () => Promise.resolve(subscription) } }
+      ServiceWorkerContainer.prototype.getRegistration = () =>
+        Promise.resolve(registration as unknown as ServiceWorkerRegistration)
+    })
+    const page = await context.newPage()
+    const configRead = page.waitForResponse((response) => response.url().includes('/api/web_push/config'), {
+      timeout: 30_000,
+    })
+    const linkPath = `/club/i/issue-1134-${Date.now().toString(36)}`
+    await page.goto(linkPath)
+    expect((await configRead).status()).toBe(401)
+    // Give a redirect, if any, time to start before the URL is judged.
+    await page.waitForLoadState('networkidle')
+    expect(new URL(page.url()).pathname).toBe(linkPath)
+  } finally {
+    await context.close()
+  }
+})
