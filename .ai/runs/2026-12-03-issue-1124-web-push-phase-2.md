@@ -64,7 +64,15 @@
     counted a slot from when the send was let through, so a slow first and a fast eleventh request arrived in the same
     second; a slot now counts until its send finished (`PacerSlot.done`), which bounds arrivals strictly. Passed after.
 
+- `yarn verify` (full run): all 25 steps passed (after fixing two lint errors in the card test's media-query mock and the
+  retired Polish word "zajęcia" in the attendance push text, `glossary:check`).
+- `yarn guard`: against `main` it blocks on phase 1's `web-push` dependency (#1134, Q-WP01 default on #1081); against the
+  phase 1 branch (`--base origin/feat/issue-1123-push-subscriptions-phase-1`): no blocking findings.
+- Screenshots of the Today card at 375 px, light and dark, taken by the card test (`testInfo.outputPath`).
+
 ## Open problems / next steps
+
+- Dark mode: the default `Button` (primary) on the card renders with almost no fill — the shared token, not this change.
 
 - Phase 2 merges after phase 1 (#1134); this PR's base is the phase 1 branch until then.
 - Phase 3 (reminders, panel page) is #1125's work; `reminders` stays hidden in the config until then.

@@ -90,7 +90,7 @@ async function openToday(page: Page) {
   await page.waitForLoadState('networkidle')
 }
 
-test('ISSUE-1124-web-push-06 the installed app offers push once on Today', async ({ browser, request }) => {
+test('ISSUE-1124-web-push-06 the installed app offers push once on Today', async ({ browser, request }, testInfo) => {
   const club = await createClub(request, 'issue-1124-web-push-06')
   const stub = await startPushStub()
   try {
@@ -117,6 +117,11 @@ test('ISSUE-1124-web-push-06 the installed app offers push once on Today', async
       'data-testid',
       'club-today-push-offer',
     )
+    // Evidence for the review: the card at 375 px in light and dark mode.
+    await phone.page.screenshot({ path: testInfo.outputPath('today-card-375-light.png') })
+    await phone.page.emulateMedia({ colorScheme: 'dark' })
+    await phone.page.screenshot({ path: testInfo.outputPath('today-card-375-dark.png') })
+    await phone.page.emulateMedia({ colorScheme: 'light' })
     const box = await card.boundingBox()
     expect(box?.width ?? 0).toBeLessThanOrEqual(375)
     expect(await phone.page.evaluate(() => (window as unknown as { __permissionAsks: number }).__permissionAsks)).toBe(
