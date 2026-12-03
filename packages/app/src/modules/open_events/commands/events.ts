@@ -15,10 +15,11 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { foundationErrors, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { openEventsErrors } from '../api/errors'
-import { OpenEvent, OpenEventCategory } from '../data/entities'
+import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import { openEventSaveSchema, type OpenEventSaveInput } from '../data/validators'
 import { emitOpenEventsEvent } from '../events'
 import type { OpenEventsErrorCode } from '../lib/error-codes'
+import { signupAllowedOnInstance } from '../lib/entries'
 import { namesOrganisers, organiserRole } from '../lib/organisers'
 import {
   blankToNull,
@@ -228,6 +229,14 @@ const saveOpenEventCommand: CommandHandler<Record<string, unknown>, OpenEventSav
       )
       if (plan.unknownIndex !== null) {
         return throwField('category_not_found', `categories.${String(plan.unknownIndex)}.id`)
+      }
+      // Phase 2 (#1112, M-OE2): a category is deleted only while it has no entries.
+      if (plan.remove.length > 0 && (await em.count(OpenEventEntry, { ...scope, categoryId: { $in: plan.remove } })) > 0) {
+        return openEventsErrors.throw('category_has_entries')
+      }
+      // *Rollout*, Q-OE11: a production instance opens sign-up only with `OPEN_EVENTS_SIGNUP_PRODUCTION` on.
+      if (input.signupEnabled && !signupAllowedOnInstance(process.env)) {
+        return throwField('signup_not_allowed_on_instance', 'signupEnabled')
       }
       const organizerPersonIds = await organisersToStore(
         ctx,

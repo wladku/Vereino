@@ -110,3 +110,42 @@ export async function partnerClubOptions(
     .institutionOptions(scope, undefined, em, 'club')
   return rows.map((row) => ({ institutionId: row.id, name: row.name }))
 }
+
+/**
+ * BR-OE5, DD-OE12: the user ids of the organisers of an event on `today` — the club administrators, the coordinators of
+ * its section (every coordinator for a whole-club event) and the named organisers — for the in-app notices.
+ */
+export async function organiserUserIds(
+  container: AwilixContainer,
+  scope: OpenEventsScope,
+  event: { sectionId: string | null; organizerPersonIds: readonly string[] },
+  today: CalendarDate,
+  em?: EntityManager,
+): Promise<string[]> {
+  const people = required(container, PEOPLE_PERSON_DIRECTORY).resolve<PersonDirectory>(PEOPLE_PERSON_DIRECTORY)
+  const [admins, coordinators] = await Promise.all([
+    people.roleHolderIdsOn(scope, 'club_admin', today, em),
+    event.sectionId
+      ? people.sectionCoordinatorIdsOn(scope, event.sectionId, today, em)
+      : people.roleHolderIdsOn(scope, 'coordinator', today, em),
+  ])
+  const personIds = [...new Set([...admins, ...coordinators, ...event.organizerPersonIds])]
+  if (personIds.length === 0) return []
+  const users = await people.findUserIds(scope, personIds, em)
+  return [...new Set(users.values())]
+}
+
+/** The club's default language for an entrant's e-mails and its public slug for their links. */
+export async function clubMailFacts(
+  container: AwilixContainer,
+  scope: OpenEventsScope,
+): Promise<{ locale: string; publicSlug: string | null; timeZone: string }> {
+  const settings = await required(container, CLUB_CORE_SETTINGS)
+    .resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS)
+    .get(scope)
+  return {
+    locale: settings.values.defaultLocale,
+    publicSlug: settings.publicSettings.publicSlug || null,
+    timeZone: settings.values.timezone,
+  }
+}
