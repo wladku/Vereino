@@ -1,7 +1,7 @@
 'use client'
 // `/backend/operator/pilots` (pilot register spec *UI* → Pilots, REQ-PR04; #993): every club of the register with its
 // status, start, end, days left and latest count and tier (#994), nearest end first, with a link to the size tiers; filters status, "Ending in 30 days" and "Show not
-// counted"; search by club name or slug; a row opens the club's detail. States: loading, empty (how rows appear),
+// counted", and (phase 4, #1027) "Do usunięcia" (clubs due for deletion after a lapse) with a lapse column; search by club name or slug; a row opens the club's detail. States: loading, empty (how rows appear),
 // load error with retry, no access (a session outside the operator tenant) and configuration missing (503).
 import * as React from 'react'
 import Link from 'next/link'
@@ -15,6 +15,7 @@ import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
 import { PILOT_STATUSES } from '../lib/status'
 import {
   PILOTS_HREF,
+  LAPSE_TONES,
   STATUS_TONES,
   TIERS_HREF,
   errorStatus,
@@ -44,6 +45,7 @@ export function listParams(filters: FilterValues, search: string, page: number):
   return {
     ...(status ? { status } : {}),
     ...(filters.endingSoon === true ? { endingWithinDays: ENDING_WINDOW_DAYS } : {}),
+    ...(filters.dueForDeletion === true ? { lapseStage: 'due_for_deletion' as const } : {}),
     counted: filters.showNotCounted === true ? 'all' : 'true',
     ...(search.trim() ? { q: search.trim() } : {}),
     page,
@@ -107,6 +109,23 @@ function columnsFor(t: Translate, locale: string) {
         row.original.daysLeft === null ? dash : <span className="tabular-nums">{row.original.daysLeft}</span>,
     },
     {
+      accessorKey: 'lapseStage',
+      header: t('pilot_register.columns.lapse'),
+      enableSorting: false,
+      meta: { priority: 3 },
+      cell: ({ row }: { row: { original: PilotView } }) =>
+        row.original.lapseStage ? (
+          <StatusTag
+            status={LAPSE_TONES[row.original.lapseStage]}
+            data-testid={`pilot-lapse-${row.original.lapseStage}`}
+          >
+            {t(`pilot_register.lapse.stage.${row.original.lapseStage}`)}
+          </StatusTag>
+        ) : (
+          dash
+        ),
+    },
+    {
       accessorKey: 'latestCount',
       header: t('pilot_register.columns.count'),
       enableSorting: false,
@@ -148,6 +167,7 @@ export function PilotsTable() {
       },
       { id: 'endingSoon', label: t('pilot_register.filters.endingSoon'), type: 'checkbox' },
       { id: 'showNotCounted', label: t('pilot_register.filters.showNotCounted'), type: 'checkbox' },
+      { id: 'dueForDeletion', label: t('pilot_register.filters.dueForDeletion'), type: 'checkbox' },
     ],
     [t],
   )

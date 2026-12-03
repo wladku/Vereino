@@ -7,14 +7,20 @@
 //   row of that club. Idempotent.
 // - `pilot_register.pilots.advance_status`, `.mark_reminder_sent`: the daily job's status move and reminder (#995),
 //   the same kind of system command; nothing acts outside production (`registerMayAct`).
+// - `pilot_register.pilots.advance_lapse`, `.mark_lapse_notice_sent` (phase 4, #1027): the daily job's lapse step and
+//   lapse notice, only while the operator switch `VEREINO_PILOT_LAPSE_RULE` is on; at the read-only stage the job sets
+//   the club's offboarding notice through `club_core.clubs.offboard` (90 days), which lets the administrator export.
 // - `pilot_register.pilots.update`, `.mark_paid`, `.extend`, `.end`: the operator's, from the operator routes; each
 //   checks the session is of the operator tenant, the row's version (`updatedAt`, 409 `version_conflict`) and the
-//   transition (409 `pilot_invalid_transition`), records the reason in the log and is undoable.
+//   transition (409 `pilot_invalid_transition`), records the reason in the log and is undoable. A decision that leaves
+//   `no_decision` clears a lapse (whatever the switch) and, when the club was read-only, withdraws the offboarding
+//   notice the lapse set (not for `end`: a club marked ended is leaving). An undo does not bring a cleared lapse back:
+//   a club still undecided starts a new grace on the next daily run.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
-import { scopeContract, trustedScopeOf } from '@/modules/foundation'
+import { trustedScopeOf } from '@/modules/foundation'
 import { pilotRegisterErrors } from '../api/errors'
 import { PilotRecord, PilotSnapshotRecord } from '../data/entities'
 import {
@@ -29,6 +35,17 @@ import {
   recordSnapshotSchema,
 } from '../data/validators'
 import { emitPilotRegisterEvent, type PilotRegisterEventId } from '../events'
+import {
+  dueLapseNotice,
+  isLapseRuleEnabled,
+  lapseClearedBy,
+  lapseMove,
+  lapseNoticeField,
+  lapseRestricts,
+  noLapseNotices,
+  type LapseNotice,
+  type LapseStage,
+} from '../lib/lapse'
 import { isProductionInstance, registerMayAct, type OperatorScope } from '../lib/operator-scope'
 import {
   applyEnd,
@@ -59,14 +76,33 @@ import {
   operatorScopeOf,
   type ClubScope,
 } from '../services/register'
+import { holdsClubAdmin, setOffboardingNotice } from '../services/lapse'
+import { enqueueLapseNotice } from '../services/lapse-notices'
 import { enqueueReminder, publishReminder, type ReminderOutcome } from '../services/reminders'
 import { activePlayersOf, hasSnapshot, liveTiers } from '../services/snapshots'
 
 /** What the history shows for each command (`context.action`). */
 export type PilotLogAction =
-  'create' | 'start' | 'club_deleted' | 'snapshot' | 'update' | 'mark_paid' | 'extend' | 'end' | 'advance' | 'reminder'
+  | 'create'
+  | 'start'
+  | 'club_deleted'
+  | 'snapshot'
+  | 'update'
+  | 'mark_paid'
+  | 'extend'
+  | 'end'
+  | 'advance'
+  | 'reminder'
+  | 'lapse'
+  | 'lapse_notice'
 
-export type PilotSnapshot = PilotFields & { id: string; clubDeletedAt: string | null }
+/** A row as the log keeps it; the lapse fields (phase 4) are shown in the history but never restored by an undo. */
+export type PilotSnapshot = PilotFields & {
+  id: string
+  clubDeletedAt: string | null
+  lapseStage?: LapseStage | null
+  lapseStartedOn?: string | null
+}
 
 export type PilotCommandResult = {
   /** Null when a system command found nothing to do (no row, not counted, already started …). */
@@ -82,6 +118,12 @@ export type PilotCommandResult = {
   reminder?: { days: ReminderDays } & ReminderOutcome
   /** `record_snapshot`: the stored month, count and tier (the log's context and the event's payload). */
   snapshot?: { month: string; activePlayers: number; tierLabel: string | null }
+  /** `advance_lapse`: the stage reached and, at a restricting stage, the club's offboarding notice. */
+  lapse?: { stage: LapseStage; startedOn: string; deleteAfter: string | null }
+  /** `mark_lapse_notice_sent`: the notice that was enqueued. */
+  notice?: { notice: LapseNotice } & ReminderOutcome
+  /** An operator decision that cleared a lapse: the stage it had (the offboarding notice is withdrawn after the commit). */
+  clearedLapse?: LapseStage
 }
 
 function skipped(action: PilotLogAction, scope: OperatorScope, reason: string): PilotCommandResult {
@@ -106,7 +148,23 @@ function fieldsOf(row: PilotRecord): PilotFields {
 }
 
 export function pilotSnapshot(row: PilotRecord): PilotSnapshot {
-  return { id: row.id, ...fieldsOf(row), clubDeletedAt: row.clubDeletedAt ? row.clubDeletedAt.toISOString() : null }
+  return {
+    id: row.id,
+    ...fieldsOf(row),
+    clubDeletedAt: row.clubDeletedAt ? row.clubDeletedAt.toISOString() : null,
+    lapseStage: row.lapseStage ?? null,
+    lapseStartedOn: row.lapseStartedOn ?? null,
+  }
+}
+
+/** Clears the row's lapse (stage, start, notices); returns the stage it had, or null when there was none. */
+function clearLapse(row: PilotRecord): LapseStage | null {
+  const stage = row.lapseStage ?? null
+  if (!stage) return null
+  row.lapseStage = null
+  row.lapseStartedOn = null
+  Object.assign(row, noLapseNotices())
+  return stage
 }
 
 function assign(row: PilotRecord, fields: PilotFields): void {
@@ -224,6 +282,8 @@ const ACTION_LABELS: Record<PilotLogAction, string> = {
   end: 'Marked as ended',
   advance: 'Status moved by the daily job',
   reminder: 'Reminder sent',
+  lapse: 'Lapse stage moved by the daily job',
+  lapse_notice: 'Lapse notice sent',
 }
 
 async function pilotLog({ result }: { result: PilotCommandResult }) {
@@ -242,6 +302,7 @@ async function pilotLog({ result }: { result: PilotCommandResult }) {
       action: result.action,
       ...(result.reason ? { reason: result.reason } : {}),
       ...(result.snapshot ? { snapshot: result.snapshot } : {}),
+      ...(result.clearedLapse ? { clearedLapse: result.clearedLapse } : {}),
       ...result.context,
     },
   }
@@ -271,16 +332,6 @@ const createForClubCommand: CommandHandler<Record<string, unknown>, PilotCommand
   buildLog: pilotLog,
 }
 
-/** True when the user holds `club_admin` in the club (the scope contract's grants, never a role name). */
-async function holdsClubAdmin(ctx: CommandRuntimeContext, club: ClubScope, userId: string): Promise<boolean> {
-  const grants = await scopeContract.resolve({
-    container: ctx.container,
-    auth: { sub: userId, tenantId: club.tenantId, orgId: club.organizationId },
-    selectedOrganizationId: club.organizationId,
-  })
-  return grants.some((grant) => grant.kind === 'club_admin')
-}
-
 const captureStartCommand: CommandHandler<Record<string, unknown>, PilotCommandResult> = {
   id: 'pilot_register.pilots.capture_start',
   async execute(rawInput, ctx) {
@@ -299,7 +350,7 @@ const captureStartCommand: CommandHandler<Record<string, unknown>, PilotCommandR
     if (!registerMayAct(process.env)) return skip('not_production')
     const peek = await findClubPilot(ctx.container.resolve<EntityManager>('em').fork(), scope, club.organizationId)
     if (!peek || !peek.counted || peek.status !== 'awaiting_activation') return skip('not_awaiting')
-    if (!(await holdsClubAdmin(ctx, club, input.userId))) return skip('not_club_admin')
+    if (!(await holdsClubAdmin(ctx.container, club, input.userId))) return skip('not_club_admin')
     const result = await inTransaction(ctx, 'pilot_register.pilots.capture_start', async (em) => {
       const row = await findClubPilot(em, scope, club.organizationId, { lock: true })
       if (!row || !row.counted || row.status !== 'awaiting_activation') return skip('not_awaiting')
@@ -335,6 +386,8 @@ const clubDeletedCommand: CommandHandler<Record<string, unknown>, PilotCommandRe
       const before = pilotSnapshot(row)
       const now = new Date()
       row.clubDeletedAt = now
+      // A deleted club leaves the "Do usunięcia" list; its offboarding is done.
+      clearLapse(row)
       if (row.status !== 'ended') {
         row.status = 'ended'
         row.decidedAt = row.decidedAt ?? now
@@ -499,11 +552,131 @@ const markReminderSentCommand: CommandHandler<Record<string, unknown>, PilotComm
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The daily job's lapse step (phase 4, #1027; only while `VEREINO_PILOT_LAPSE_RULE` is on)
+
+/**
+ * Moves the lapse of the club's counted `no_decision` row (`lib/lapse.ts` → `lapseMove`): the grace starts on the first
+ * run after the end, then read-only after 14 days and due for deletion after 90 more. Entering a restricting stage
+ * sets the club's offboarding notice (`club_core.clubs.offboard`, 90 days, kept when already given), so the club
+ * administrator can export the club and the operator's `delete-club` becomes possible after the 90 days. Nothing is
+ * deleted. A fresh lapse starts with no notice sent.
+ */
+const advanceLapseCommand: CommandHandler<Record<string, unknown>, PilotCommandResult> = {
+  id: 'pilot_register.pilots.advance_lapse',
+  async execute(rawInput, ctx) {
+    dailyStepSchema.parse(rawInput)
+    const scope = await requireOperatorScope(ctx)
+    const club = jobClub(ctx)
+    if (!isLapseRuleEnabled(process.env)) return skipped('lapse', scope, 'switch_off')
+    if (!registerMayAct(process.env)) return skipped('lapse', scope, 'not_production')
+    const result = await inTransaction(ctx, 'pilot_register.pilots.advance_lapse', async (em) => {
+      const row = await findClubPilot(em, scope, club.organizationId, { lock: true })
+      if (!row) return skipped('lapse', scope, 'not_counted')
+      const now = new Date()
+      const move = lapseMove(
+        {
+          counted: row.counted,
+          status: row.status,
+          endDate: row.endDate ?? null,
+          lapseStage: row.lapseStage ?? null,
+          lapseStartedOn: row.lapseStartedOn ?? null,
+          clubDeleted: row.clubDeletedAt !== null && row.clubDeletedAt !== undefined,
+        },
+        clubToday(now, row.clubTimeZone),
+      )
+      if (!move) return skipped('lapse', scope, 'unchanged')
+      const before = pilotSnapshot(row)
+      if (!row.lapseStartedOn) Object.assign(row, noLapseNotices())
+      row.lapseStage = move.stage
+      row.lapseStartedOn = move.startedOn
+      row.updatedAt = now
+      return {
+        row,
+        before,
+        action: 'lapse' as const,
+        reason: null,
+        scope,
+        context: { lapseStage: move.stage, lapseStartedOn: move.startedOn },
+        lapse: { stage: move.stage, startedOn: move.startedOn, deleteAfter: null },
+      }
+    })
+    if (result.row && result.lapse && lapseRestricts(result.lapse.stage)) {
+      const notice = await setOffboardingNotice(ctx.container, club, false)
+      result.lapse.deleteAfter = notice?.deleteAfter ?? null
+    }
+    return result
+  },
+  buildLog: pilotLog,
+}
+
+/** Sends the lapse notice due today once (`lib/lapse.ts` → `dueLapseNotice`) and records it on the row. */
+const markLapseNoticeSentCommand: CommandHandler<Record<string, unknown>, PilotCommandResult> = {
+  id: 'pilot_register.pilots.mark_lapse_notice_sent',
+  async execute(rawInput, ctx) {
+    dailyStepSchema.parse(rawInput)
+    const scope = await requireOperatorScope(ctx)
+    const club = jobClub(ctx)
+    if (!isLapseRuleEnabled(process.env)) return skipped('lapse_notice', scope, 'switch_off')
+    if (!registerMayAct(process.env)) return skipped('lapse_notice', scope, 'not_production')
+    const identity = await clubIdentity(ctx.container, club)
+    const result = await inTransaction(ctx, 'pilot_register.pilots.mark_lapse_notice_sent', async (em) => {
+      const row = await findClubPilot(em, scope, club.organizationId, { lock: true })
+      if (!row || !row.counted || row.clubDeletedAt) return skipped('lapse_notice', scope, 'not_counted')
+      const now = new Date()
+      const today = clubToday(now, row.clubTimeZone)
+      const notice = dueLapseNotice(
+        {
+          stage: row.lapseStage ?? null,
+          lapseStartedOn: row.lapseStartedOn ?? null,
+          sent: {
+            lapseGraceNoticeSentAt: row.lapseGraceNoticeSentAt ?? null,
+            lapseReadOnlyNoticeSentAt: row.lapseReadOnlyNoticeSentAt ?? null,
+            lapseDeletion30SentAt: row.lapseDeletion30SentAt ?? null,
+            lapseDeletion7SentAt: row.lapseDeletion7SentAt ?? null,
+          },
+        },
+        today,
+      )
+      if (!notice || !row.endDate || !row.lapseStartedOn) return skipped('lapse_notice', scope, 'not_due')
+      const outcome = await enqueueLapseNotice(ctx.container, em, {
+        pilotId: row.id,
+        club,
+        identity,
+        today,
+        notice,
+        endDate: row.endDate,
+        lapseStartedOn: row.lapseStartedOn,
+        contactEmail: operatorContactAddress(process.env),
+        operatorEmail: operatorReminderAddress(process.env),
+      })
+      const before = pilotSnapshot(row)
+      row[lapseNoticeField(notice)] = now
+      row.updatedAt = now
+      return {
+        row,
+        before,
+        action: 'lapse_notice' as const,
+        reason: null,
+        scope,
+        context: { notice, operator: outcome.operator },
+        notice: { notice, ...outcome },
+      }
+    })
+    await publishReminder(ctx.container, club, result.notice?.dispatchIds ?? [])
+    return result
+  },
+  buildLog: pilotLog,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Operator commands
 
 type OperatorWrite = {
   id: string
-  action: Exclude<PilotLogAction, 'create' | 'start' | 'club_deleted' | 'snapshot' | 'advance' | 'reminder'>
+  action: Exclude<
+    PilotLogAction,
+    'create' | 'start' | 'club_deleted' | 'snapshot' | 'advance' | 'reminder' | 'lapse' | 'lapse_notice'
+  >
   event: PilotRegisterEventId
   run(
     row: PilotRecord,
@@ -511,6 +684,21 @@ type OperatorWrite = {
     now: Date,
   ): Promise<{ fields: PilotFields; reason: string | null }>
   parse(rawInput: Record<string, unknown>): { id: string; updatedAt: string } & Record<string, unknown>
+}
+
+/**
+ * After a decision cleared a restricting lapse: withdraws the club's offboarding notice the lapse set, in the club's
+ * scope (full access at once; the guards already let the club through, the row has no stage). Not for a club marked
+ * ended: it is leaving, and its notice stays for the operator's offboarding.
+ */
+async function withdrawLapseNotice(ctx: CommandRuntimeContext, result: PilotCommandResult): Promise<void> {
+  const row = result.row
+  if (!row || !lapseRestricts(result.clearedLapse ?? null) || row.status === 'ended') return
+  await setOffboardingNotice(
+    ctx.container,
+    { tenantId: row.clubTenantId, organizationId: row.clubOrganizationId },
+    true,
+  )
 }
 
 /** Re-checks an undo on the operator scope inside the replay transaction and returns the row. */
@@ -536,9 +724,11 @@ function operatorCommand(spec: OperatorWrite): CommandHandler<Record<string, unk
         const before = pilotSnapshot(row)
         const { fields, reason } = await spec.run(row, input, new Date())
         assign(row, fields)
+        const clearedLapse = lapseClearedBy(row.status) ? clearLapse(row) : null
         row.updatedAt = new Date()
-        return { row, before, action: spec.action, reason, scope }
+        return { row, before, action: spec.action, reason, scope, ...(clearedLapse ? { clearedLapse } : {}) }
       })
+      await withdrawLapseNotice(ctx, result)
       await emitFor(result, spec.event)
       return result
     },
@@ -608,6 +798,8 @@ registerCommand(clubDeletedCommand)
 registerCommand(recordSnapshotCommand)
 registerCommand(advanceStatusCommand)
 registerCommand(markReminderSentCommand)
+registerCommand(advanceLapseCommand)
+registerCommand(markLapseNoticeSentCommand)
 registerCommand(updateCommand)
 registerCommand(markPaidCommand)
 registerCommand(extendCommand)
