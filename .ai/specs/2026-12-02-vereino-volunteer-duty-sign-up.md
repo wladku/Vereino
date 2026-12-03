@@ -1,7 +1,7 @@
 # Volunteer duty sign-up: duty slots on sessions and club events, one-tap sign-up, swaps, reminders and a fairness view
 
 **Date**: 2026-12-02
-**Status**: Draft — Ask First items for one new module and its additive migrations pre-approved by the owner on epic #1074 (2026-12-02); open questions carry recommended defaults for the decision session (auto-decide policy), except Q-VD04 (lawyer), Q-VD05 (retention, data deletion) and Q-VD06 (another module's contract; Q-VD06a blocks phase 1)
+**Status**: Draft — Ask First items for one new module and its additive migrations pre-approved by the owner on epic #1074 (2026-12-02); open questions carry recommended defaults for the decision session (auto-decide policy), except Q-VD04 (lawyer) and Q-VD06 (another module's contract; Q-VD06a blocks phase 1)
 
 > Related: #1079 (this story, E36-S01), epic #1074, decision D51 (`research/decisions/D-051-volunteer-duty-sign-up.md`), N16 (superseded by D51), D09 (Vereino works alongside the group chat; share text), D29 (phone first except the club administrator), D46 and the parent lifts spec (`implemented/2026-11-28-vereino-parent-lifts.md`: the circle LF-D02, the club switch and its reconciliation LF-D08, phones only to who needs them LF-D06, "Anna K." through `publicPersonName`), DD-29 (public short names), N02 (no push), D-034 (club B ids answer 404, `ISSUE-628-cross-club-isolation`), the club events spec (`implemented/2026-11-18-vereino-club-events-with-parts.md`: a club event's parts are sessions), the many-clubs spec (club jobs in `foundation_club_jobs`). Code read: `activities/services/occurrence-facts.ts` (`OccurrenceFact`, `occurrences`, `upcomingSessionsOfGroup`), `activities/lib/activities-rules.ts` (`ACTIVITY_TYPES`, `EVENT_TYPES`), `activities/data/entities.ts` (`ClubEvent`, `ClubEventPart`), the spots `vereino:club:occurrence:member-sections`, `vereino:club:occurrence:sections`, `vereino:club:sessions:row-badges`, `vereino:club:today:sections`, `groups/services/group-directory.ts` (`rosterOn`, `listGroups`, `membershipsOf`), `people/services/person-directory.ts` (`activeGuardians`, `publicNames`, `phonesOf`, `sectionCoordinatorIdsOn`, `findUserIds`), `people/services/departure.ts` (`DEPARTURE_CONTRIBUTOR_MODULES`), `people/services/data-export.ts`, `lifts/**` (circle, notify, reconcile, club jobs, widgets, isolation inventory), `communication/README.md` (recipients through the foundation's `resolveAudience` / `resolveMembers`, delivery through its `dispatch`), `foundation/lib/club-job-due.ts` (`dailyAt`, `everyMinutes`), `packages/core/src/roles.ts`. Identifiers: decisions `VD-D01…`, requirements `REQ-VD01…`, journeys `J-VD01…`, tests `TEST-VD01…`, acceptance `VD-AC-01…`, questions `Q-VD01…`.
 
@@ -32,7 +32,7 @@ Parents run the kiosk, the scorer's table, the pitch setup, kit transport and th
 - **REQ-VD05** — A volunteer withdraws freely until the cut-off; after it the withdrawal is refused (phase 1: "Po terminie — skontaktuj się z koordynatorem") and the coordinator may release the volunteer, who is notified; a moved slot lifts the cut-off until its new start.
 - **REQ-VD06** — Members see each volunteer as "Anna K."; the session's staff see the full name; only the coordinator (section coordinator, club administrator) sees the phone — of a volunteer who shares contact data with the club's staff (`share_contact_with_coaches`, REQ-037) — behind an explicit action that writes the action log.
 - **REQ-VD07** — A cancelled or removed session (also through a series edit or delete) cancels its slots and notifies the volunteers; a session moved in time (alone or through its series) shifts its slots by the same start offset and notifies the volunteers; a place change notifies them; slots close at their start.
-- **REQ-VD08** — The data of a departing or erased person is withdrawn or erased, is part of the person's data export, and is part of the club export and deletion; cross-club ids answer like unknown ids; rows are deleted after the retention period (Q-VD05).
+- **REQ-VD08** — The data of a departing or erased person is withdrawn or erased, is part of the person's data export, and is part of the club export and deletion; cross-club ids answer like unknown ids; slots and their sign-ups are deleted 13 months after the slot ended (Q-VD05, owner 2026-12-03).
 - **REQ-VD09** — A section coordinator keeps templates (name, up to 12 items: slot name, number of people, offset from the session start, duration, notes); the coach or coordinator applies one to a session in one step, which creates independent slots.
 - **REQ-VD10** — Members see on `/club/duties` the open slots of the upcoming 30 days they may take and their own duties, and on Today a tile with their next duty and the number of slots looking for help.
 - **REQ-VD11** — After the cut-off a volunteer asks for a swap: the circle (eligible people not on the slot) and the coordinator are notified; any eligible person takes the slot over in one tap, which ends the original sign-up as `swapped`; both and the coordinator are notified; with nobody taking it the volunteer stays on the slot until the coordinator releases them.
@@ -163,7 +163,7 @@ M-D1 member spot -> GET /api/duties/occurrences/{id} (eligibility: occurrenceFac
      -> slot row lock -> duties_signups, duties_slots.taken -> duties.* events -> notices (dispatch)
 activities.occurrence.cancelled | .updated(time|place) -> duties subscribers -> cancel / shift + notify
 club job duties:tick (every 15 min) -> reminders (day before 18:00, 2 h before), expire assignments at the cut-off
-club job duties:daily (03:50) -> purge after retention (Q-VD05), reconcile "duties off"
+club job duties:daily (03:50) -> purge slots ended over 13 months ago (Q-VD05), reconcile "duties off"
 S-D2 /club/duties/open -> GET /api/duties/open -> POST /api/duties/slots/{id}/help-request | /assign
 S-D4 /club/duties/fairness -> GET /api/duties/fairness (families from activeGuardians + rosters)
 row badge spot -> GET /api/duties/counts?occurrenceIds=…
@@ -299,7 +299,7 @@ All entities extend `ScopedEntityBase` (`id`, `tenant_id`, `organization_id`, `c
 | `name` | text 1–60 | — | no | — |
 | `items` | jsonb, 1–12 items `{ name (1–60), capacity (1–20), startOffsetMinutes (−720…720), durationMinutes (15…720), audience, notes? (≤ 300) }` | — | encrypted (notes may name people) | zod-validated on write |
 
-Migrations (pre-approved on #1074): one `duties` migration per phase that needs tables (phase 1: settings, slots, sign-ups; phase 2: templates; phase 5: `club_event_id` and the check), each generated with `yarn db:generate`, scoped and reviewed in the phase PR. Retention (Q-VD05): the daily job hard-deletes slots and their sign-ups whose slot ended before the cutoff; templates and settings stay while the club exists. Action-log entries carry ids, statuses and the acting role, never notes or phones.
+Migrations (pre-approved on #1074): one `duties` migration per phase that needs tables (phase 1: settings, slots, sign-ups; phase 2: templates; phase 5: `club_event_id` and the check), each generated with `yarn db:generate`, scoped and reviewed in the phase PR. Retention (Q-VD05, decided by the owner 2026-12-03): the daily job hard-deletes slots and their sign-ups whose slot ended more than 13 months ago (a module constant, `DUTY_RETENTION_MONTHS = 13`, no club setting); templates and settings stay while the club exists. Action-log entries carry ids, statuses and the acting role, never notes or phones.
 
 ## API, Command, and Error Contracts
 
@@ -362,7 +362,7 @@ Notices are in-app (`notifications.ts` types, `channels: ['in_app']`, link to th
 
 - **Authorization:** features `duties.use`, `duties.manage`, `duties.coordinate`, `duties.settings.manage`; record checks by grants, eligibility and ownership of the sign-up; a person signs up only themselves; staff create only `proposed` assignments, never a confirmed sign-up for someone else.
 - **Tenant isolation:** scope from the trusted context; every query narrowed by `tenant_id` + `organization_id`; foreign or out-of-scope ids 404; the isolation inventory covers every route.
-- **Personal data:** volunteers' names as "Anna K." to members, full names to staff; phones only via the logged coordinator action and only of volunteers who share contact data with staff; notes encrypted; no child's data in duties at all (volunteers are adults); retention per Q-VD05; erasure and export contributors.
+- **Personal data:** volunteers' names as "Anna K." to members, full names to staff; phones only via the logged coordinator action and only of volunteers who share contact data with staff; notes encrypted; no child's data in duties at all (volunteers are adults); slots and sign-ups deleted 13 months after the slot ended (Q-VD05); erasure and export contributors.
 - **Legal basis:** the basis for processing volunteers' names and showing them to other families of the group (legitimate interest of the club or the volunteer's consent by signing up) and the who-sees-what text are Q-VD04 (⚠ lawyer, batched into the owner's single consultation); duties stay off at real clubs until the answer, building and staging use the drafted text.
 - **Abuse and failure:** spam sign-ups (one per slot, overlap rule, write rate limit per user as lifts' `write-limits`); help-request flooding (6 h per slot); overbooking (row lock + check + partial unique index); stale views (versions, 409 with reload); a coordinator reading phones (action log).
 
@@ -393,7 +393,7 @@ Unit tests (100 % coverage, `duties/lib/**`): window and cut-off rules, transiti
 
 ### Phase 1 — Switch, slots, one-tap sign-up and withdrawal, privacy, session changes
 
-- **Depends on:** Ask First for the module and its migrations pre-approved on #1074; the owner's answer to Q-VD06a (the `people` contributor list entries: another module's contract and data deletion, not auto-decided); Q-VD01…Q-VD03, Q-VD10 defaults; Q-VD04 and Q-VD05 gate production enablement only.
+- **Depends on:** Ask First for the module and its migrations pre-approved on #1074; the owner's answer to Q-VD06a (the `people` contributor list entries: another module's contract and data deletion, not auto-decided); Q-VD01…Q-VD03, Q-VD10 defaults; Q-VD04 gates production enablement only (Q-VD05 decided 2026-12-03).
 - **Outcome:** an administrator switches duties on; staff put slots on a session; eligible parents sign up and withdraw from the phone; coordinators release late volunteers and see phones; cancellations and moves are handled; data leaves with a person and a club.
 - **Deliverables:** module `duties` (`src/modules.ts`, `vereino-modules.json`), entities + migration (settings, slots, sign-ups), `club-tables.ts`, commands and routes of phase 1, eligibility service, error codes, ACL + role catalogue grants, subscribers, club job `duties:daily`, notices and templates, departure/export contributors (+ `people` list entries), isolation inventory + seed; B-D1, S-D1 (without templates and assignment), M-D1 (without swap and assignment); i18n en/pl.
 - **Slices:** (a) data, rules, settings; (b) slots and sign-ups; (c) subscribers, job, notices; (d) widgets and panel page; (e) contributors and isolation — about 8 commits.
@@ -460,7 +460,7 @@ Unit tests (100 % coverage, `duties/lib/**`): window and cut-off rules, transiti
 
 ## Rollout, Migration, and Rollback
 
-Additive migrations in `duties` only (phases 1, 2, 5). Nothing changes for a club until its administrator switches duties on, which waits for the lawyer's answer (Q-VD04) and the owner's retention decision (Q-VD05) at real clubs. Rollback per club: switch off (cancels future slots, notifies). Rollback of the release: remove `duties` from `src/modules.ts`; the spots render nothing; dropping tables is a later migration. Observability: counts per club from the tables; dispatch failures in the existing dispatch log.
+Additive migrations in `duties` only (phases 1, 2, 5). Nothing changes for a club until its administrator switches duties on, which waits for the lawyer's answer (Q-VD04) at real clubs. Rollback per club: switch off (cancels future slots, notifies). Rollback of the release: remove `duties` from `src/modules.ts`; the spots render nothing; dropping tables is a later migration. Observability: counts per club from the tables; dispatch failures in the existing dispatch log.
 
 ## Risks and Tradeoffs
 
@@ -483,7 +483,7 @@ Additive migrations in `duties` only (phases 1, 2, 5). Nothing changes for a clu
 - [ ] **VD-AC-05** — Withdrawal is free before the cut-off and refused after it until phase 3; the coordinator releases; a move lifts the cut-off.
 - [ ] **VD-AC-06** — Members see "Anna K.", staff full names, only the coordinator phones through a logged action.
 - [ ] **VD-AC-07** — Cancelled sessions cancel slots, moved ones shift them, place changes notify; slots close at their start.
-- [ ] **VD-AC-08** — Club B ids answer 404 on every duties route; departure, erasure, data export and club export/delete include duties; rows past retention are deleted.
+- [ ] **VD-AC-08** — Club B ids answer 404 on every duties route; departure, erasure, data export and club export/delete include duties; slots and sign-ups whose slot ended more than 13 months ago are deleted.
 - [ ] **VD-AC-09** — Templates per section apply to a session in one step as independent slots.
 - [ ] **VD-AC-10** — `/club/duties` and the Today tile show the member's duties and open slots at 375 px in both locales and themes.
 - [ ] **VD-AC-11** — After the cut-off a swap request reaches the circle and coordinator; a take-over swaps the volunteer in one step.
@@ -507,7 +507,7 @@ Additive migrations in `duties` only (phases 1, 2, 5). Nothing changes for a clu
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
 | Another module's contract changes only with the owner | pass | phase 1 waits for Q-VD06a (contributor list entries); phase 5 waits for Q-VD06b; phones through the existing consent-gated `sharedContacts` |
 
-Verdict: `Draft — Q-VD01…Q-VD03 and Q-VD07…Q-VD11 carry recommended defaults for the decision session; Q-VD04 (lawyer) and Q-VD05 (retention) gate production enablement only; Q-VD06a gates phase 1 and Q-VD06b phase 5 (owner)`.
+Verdict: `Draft — Q-VD01…Q-VD03 and Q-VD07…Q-VD11 carry recommended defaults for the decision session; Q-VD04 (lawyer) gates production enablement only; Q-VD05 (retention) decided by the owner 2026-12-03; Q-VD06a gates phase 1 and Q-VD06b phase 5 (owner)`.
 
 ## Ask First items for the owner
 
@@ -515,7 +515,7 @@ Pre-approved on #1074 (2026-12-02): the new module `duties` and its additive mig
 
 ## Open Questions
 
-Each question carries the recommended default. Law, money and data deletion are not auto-decided (owner rule, #1074): Q-VD04 goes to the owner's single lawyer consultation and Q-VD05 to the owner; neither blocks building — both block switching duties on at a real club.
+Each question carries the recommended default. Law, money and data deletion are not auto-decided (owner rule, #1074): Q-VD04 goes to the owner's single lawyer consultation; it does not block building but blocks switching duties on at a real club. Q-VD05 was decided by the owner on 2026-12-03 (#1079).
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
@@ -523,7 +523,7 @@ Each question carries the recommended default. Law, money and data deletion are 
 | Q-VD02 | May a person hold overlapping duties, and may a coach or coordinator sign up themselves? | Władek Kuć | phase 1 | open — recommended: no overlapping active sign-ups; staff sign up only when they are also eligible (a guardian or adult participant), never as staff |
 | Q-VD03 | Do staff of the session (coach) see phones, or only the coordinator? | Władek Kuć | phase 1 | open — recommended: only the coordinator (section coordinator, administrator), as D51 says; the coach sees full names |
 | Q-VD04 | ⚠ The legal basis for processing volunteers' names and showing "Anna K." to other families of the group (legitimate interest or consent by signing up), and the who-sees-what text of the sign-up sheet — needs the lawyer. | Władek Kuć + lawyer | no | open — recommended: build with the drafted text "Inne rodziny z grupy zobaczą Twoje imię i pierwszą literę nazwiska; telefon zobaczy tylko koordynator."; duties stay off at real clubs until the lawyer answers |
-| Q-VD05 | ⚠ Retention (data deletion): how long are slots and sign-ups kept? | Władek Kuć | no | open — recommended: delete slots and sign-ups 13 months after the slot ended (one full season for the fairness view plus a month); built as a constant; duties stay off at real clubs until the owner confirms |
+| Q-VD05 | ⚠ Retention (data deletion): how long are slots and sign-ups kept? | Władek Kuć | no | **resolved 2026-12-03** (owner, #1079 "Owner decision (2026-12-03)"): delete slots and sign-ups 13 months after the slot ended (one full season for the fairness view plus a month), built as a constant |
 | Q-VD06a | ⚠ Another module's contract and data deletion: approve adding `duties` to `people`'s departure and data-export contributor lists (`DEPARTURE_CONTRIBUTOR_MODULES` and the data-export list; the existing contributor contract, no signature change), so a departure withdraws and an erasure deletes the person's sign-ups? | Władek Kuć | phase 1 | open — recommended: approve (as Q-LF12 for lifts); without it the new tables would hold data of erased people |
 | Q-VD06b | ⚠ Another module's contract: approve a new read `activities.occurrenceFacts.clubEventParts(scope, clubEventId)` (the part sessions of a club event) for event-level slots? | Władek Kuć | phase 5 | open — recommended: approve; additive, read-only, ids and facts only |
 | Q-VD07 | What is "this season" in the fairness view? | Władek Kuć | phase 4 | open — recommended: 1 September to 31 August in the club's zone, with a from–to override up to 400 days |
