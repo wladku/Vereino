@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { addDays } from '../_fixtures/activities'
 import { createClub } from '../_fixtures/club'
 import { create } from '../_fixtures/club-structure'
 import {
@@ -149,8 +150,9 @@ test('TEST-VD09 a section template applies to a session in one step as independe
     const tennisMatch = await createMatch(request, club, {
       groupId: juniors,
       placeId: duties.place,
-      coachPersonId: coach.personId,
-      day: duties.day,
+      // Another coach and the next day: the coach of Żaki already leads the match at that time.
+      coachPersonId: duties.otherCoach.personId,
+      day: addDays(duties.day, 1),
       name: 'Turniej tenisowy',
     })
     const tennisTemplate = await createTemplate(request, club.adminToken, {

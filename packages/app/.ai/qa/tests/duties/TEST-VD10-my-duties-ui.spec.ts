@@ -22,7 +22,15 @@ test('TEST-VD10 the Today tile and /club/duties show the member’s duties and o
     const duties = await dutiesClubFor(request, club)
     const { occurrence, coach, g1, other } = duties
     const kiosk = await slotOn(request, coach.token, { occurrenceId: occurrence, name: 'Bufet', capacity: 2 })
-    const table = await slotOn(request, coach.token, { occurrenceId: occurrence, name: 'Stolik', capacity: 1 })
+    // The scorer's table right after the match: it must not overlap G1's kiosk duty (409 `duties_overlap`).
+    const end = new Date(duties.occurrenceStartAt).getTime() + 90 * 60_000
+    const table = await slotOn(request, coach.token, {
+      occurrenceId: occurrence,
+      name: 'Stolik',
+      capacity: 1,
+      startsAt: new Date(end).toISOString(),
+      endsAt: new Date(end + 60 * 60_000).toISOString(),
+    })
     const setup = await slotOn(request, coach.token, {
       occurrenceId: occurrence,
       name: 'Rozstawienie',
