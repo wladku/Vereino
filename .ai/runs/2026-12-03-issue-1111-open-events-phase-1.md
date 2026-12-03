@@ -27,6 +27,16 @@
 - `yarn db:generate` (offline) → `open_events: generated Migration20261203113042_open_events.ts`; rerun → `open_events: no changes`.
 - `yarn typecheck` → pass. `yarn route-isolation:check`, `di-commands:check`, `glossary:check`, `settings-prefixes:check`, `spec-changelogs:check` → pass. `contracts:check` → failed only on the missing i18n catalogs (UI step pending at that point).
 
+- UI subagent report: `yarn generate`, `yarn typecheck`, eslint on its files, `format:check`, `ds:check`, `i18n:check-hardcoded --strict`, `qa-texts:check`, `glossary:check` → pass. After integration: `contracts:check` → 0 problems.
+- `yarn test:integration:vereino --filter TEST-OE01` → first run failed: `Error: {"error":"Unauthorized"}` at the API read after the browser sign-in (the browser sign-in ends the user's API token, lesson `sign-in-browser-ends-the-api-token`); fixed with `getAuthToken` from the returned password → `1 passed (1.5m)`.
+- `--filter ISSUE-628` (TEST-OE08 with `inventory/open_events.json`) → `1 passed (3.2m)`.
+- Older tests of the public club event page (new spot, bootstrap profile): `TEST-T09` → 1 passed, `TEST-T14` → 1 passed, `E20-S08` → 1 passed.
+- `yarn verify` → all 25 steps passed. `yarn guard` → no blocking findings.
+
+## Mistakes
+
+- One `yarn generate` log was written to the shared `/tmp` by mistake and deleted at once; every later temporary file went to a private `mktemp -d` directory under `$HOME/tmp`.
+
 ## Open problems / next steps
 
 - Phase 2 (#1112): entries, confirmation and status links, the sign-up button and form, the Today tile, jobs, production flag.
