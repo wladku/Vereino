@@ -13,7 +13,10 @@ describe('push-service allow-list (DD-WP06)', () => {
     expect(endpointAllowed('https://evil.test/x', false)).toBe(false)
     expect(endpointAllowed('https://fcm.googleapis.com:8443/x', false)).toBe(false)
     expect(endpointAllowed('http://fcm.googleapis.com/x', false)).toBe(false)
-    expect(endpointAllowed(['https://u', 'p@fcm.googleapis.com/x'].join(':'), false)).toBe(false)
+    const withCredentials = new URL('https://fcm.googleapis.com/x')
+    withCredentials.username = 'u'
+    withCredentials.password = 'p'
+    expect(endpointAllowed(withCredentials.href, false)).toBe(false)
     expect(endpointAllowed('https://push.apple.com.evil.test/x', false)).toBe(false)
     expect(endpointAllowed('not a url', false)).toBe(false)
     expect(endpointAllowed('', false)).toBe(false)
