@@ -264,6 +264,15 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         ],
       },
       {
+        // The open event entry confirmation and status pages carry the e-mailed token in their path too (open
+        // tournaments spec P-OE3, P-OE4, DD-OE07; #1112).
+        source: '/p/:clubSlug/entries/:page(confirm|status)/:token',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+      {
         // Marker header consumed by the custom-domain DNS reverse-resolve check
         // (see SPEC 2026-04-08-portal-custom-domain-routing). Lets the verifier
         // tell "request reached our origin" from "request was answered by an

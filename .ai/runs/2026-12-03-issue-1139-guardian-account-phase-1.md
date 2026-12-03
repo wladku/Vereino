@@ -13,7 +13,7 @@
 5. `foundation` (additive, DD-GA07): `services/session-policy.ts` (optional hook), `holdsSecondFactorRequirement` and the staff session rule (`isStaffSession`, sign-in interceptor, session issuer, activity route, both layouts) OR in the hook; the role sync ends linked sessions when a second-factor role arrives; public entry exports `issueUserSession`, `withSecondFactorGate` (lazy, keeps `next/server` out of the CLI), `holdsSecondFactorRequirement`, `isStaffSessionForAuth`.
 6. `people` (additive): `peekInvitationForLink`, `invitationForLink`, `activateInvitedUserForLink`, `firstNameOfUser` behind DI `people.accountLinkContribution`; spot `vereino:club:invitation:actions` on `/club/i/[token]`; spot `vereino:club:shell:header` in `ClubFrame`. `@vereino/ui` `MemberShell` gains `headerAction` (unit tests updated).
 7. UI: `/club/link/[code]` (link confirmation, "Continue as …", failure states), the invitation offer widget, the club switcher widget (feature check before the first read); `next.config.ts` serves `/club/link/*` with `no-referrer` and `no-store`; en/pl catalogs.
-8. Docs: `AGENTS.md` exception entry (Q-GA01), `docs/compliance/ropa.md` A20, `retention.md` R27, `legal-verification.md` Q-GA02, spec changelog entry `2026-12-03-issue-1139-phase-1.md`.
+8. Docs: `AGENTS.md` exception entry (Q-GA01), `docs/compliance/ropa.md` A21 (A20 before the merge of main with #1112), `retention.md` R29 (was R27), `legal-verification.md` Q-GA02, spec changelog entry `2026-12-03-issue-1139-phase-1.md`.
 9. Integration tests `account_links/TEST-GA01…GA05`, `TEST-GA11` with `_fixtures/account-links.ts` (a second app process with `VEREINO_CLUB_DOMAIN` and `VEREINO_ACCOUNT_LINKS=1`).
 
 ## Decisions
