@@ -62,3 +62,29 @@ commands, services, routes, components, pages, widget, i18n, unit tests), `packa
 - `jest src/modules/duties/lib --coverage`: 50 tests passed, 100 % lines/branches/functions for the duties lib.
 - `yarn generate`, `yarn typecheck`, `yarn typecheck:qa`: pass. `yarn db:generate`: one migration, then "no changes".
 - `yarn route-isolation:check`: 336 routes, 744 probes, 0 problems. `yarn qa-texts:check`: 0 problems.
+- `yarn test:integration:vereino --filter <ID>` (local Testcontainers, one id per run):
+  - TEST-VD09 first run failed in the test's own setup — `POST /api/activities/activities` 409
+    `occurrence_coach_conflict` ("The coach already leads another session at this time.") for the second section's
+    match; the steps before it (create, duplicate name, edit, stale version, apply, independent copies) had passed. The
+    match now uses the other coach and the next day; then passed (1 test, 1.4 min).
+  - TEST-VD10 first run failed: `getByTestId('duties-my-live')` stayed `""` — the screenshot showed "Masz już dyżur w
+    tym czasie": the open slot overlapped the guardian's own duty and `duties_overlap` correctly refused it. The test
+    now places that slot after the match; then passed (1 test, 1.6 min; 375 px, en/pl, light/dark, axe-clean).
+  - TEST-VD09 with the added browser spec (`TEST-VD09-templates-ui.spec.ts`): 2 passed (1.7 min).
+  - Regression: TEST-VD04 (2 passed; the staff section it drives changed), ISSUE-628 (cross-club isolation with the new
+    probes, 1 passed), ISSUE-483 (no refused call on Today with the new tile, 1 passed).
+- `eslint` on the duties files: two `no-unnecessary-type-assertion` errors and four warnings in the new files fixed.
+- `yarn verify` first run: `test` failed — `eligibility-export.test.ts` pinned the phase 1 club tables
+  (`Expected … Received + "duties_templates"`); the expectation now lists the new table, `yarn verify --from test`
+  passed, then a full run: all 25 steps passed. `yarn guard`: no blocking findings.
+
+## Open problems
+
+- The PR is stacked on #1135 (phase 1): it merges only after #1135; the merge train retargets it to `main` then
+  (SDLC.md *Stacked PRs*). A change requested on #1135 may need a follow-up merge here.
+- No "Duties" entry in the member bar (see Decisions); suggested follow-up: `dutiesEnabled` in `people`'s member profile
+  (as `liftsEnabled`) and a More destination for `/club/duties`.
+
+## Next steps
+
+Review of this PR after #1135; phase 3 (#1128, E36-S04) builds on both.
