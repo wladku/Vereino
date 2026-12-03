@@ -126,16 +126,19 @@ export const individualEntrySchema = z
 
 const entryFieldsSchema = z.discriminatedUnion('kind', [teamEntrySchema, individualEntrySchema])
 
-/** The public form (P-OE2): the fields of BR-OE1 or BR-OE2, the acknowledgements, the honeypot and the language. */
-export const entrySubmitSchema = z.intersection(
-  entryFieldsSchema,
-  z.object({
-    rulesAccepted: z.literal(true),
-    privacyAcknowledged: z.literal(true),
-    website: z.string().max(200).optional(),
-    locale: z.string().max(16).nullable().optional(),
-  }),
-)
+/** The acknowledgements, the honeypot and the language of the public form (P-OE2). */
+const formExtras = {
+  rulesAccepted: z.literal(true),
+  privacyAcknowledged: z.literal(true),
+  website: z.string().max(200).optional(),
+  locale: z.string().max(16).nullable().optional(),
+}
+
+/** The public form (P-OE2): the fields of BR-OE1 or BR-OE2 with the acknowledgements, the honeypot and the language. */
+export const entrySubmitSchema = z.discriminatedUnion('kind', [
+  teamEntrySchema.extend(formExtras),
+  individualEntrySchema.extend(formExtras),
+])
 
 export type EntrySubmitInput = z.output<typeof entrySubmitSchema>
 export type EntryFieldsInput = z.output<typeof entryFieldsSchema>
