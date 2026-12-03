@@ -197,7 +197,9 @@ test('TEST-OE02 a team and a guardian sign up with the fields of BR-OE1/BR-OE2; 
           await expect(page.getByTestId('open-event-signup-form')).toBeVisible()
         }),
       )
-      await page.getByTestId('open-event-signup-category').filter({ hasText: 'Rocznik 2016' }).click()
+      await page.locator(`[data-testid="open-event-signup-category"][data-category-id="${teams.id}"]`).click()
+      await page.getByTestId('open-event-signup-next').click()
+      await expect(page.locator('[name="teamName"]')).toBeVisible()
       const name = `Browser ${locale} ${tag}`
       await page.locator('[name="teamName"]').fill(name)
       await page.locator('[name="clubName"]').fill('KS Przeglądarka')

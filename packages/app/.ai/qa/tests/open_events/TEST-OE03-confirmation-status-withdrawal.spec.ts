@@ -121,9 +121,7 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
         .context()
         .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
       const address = `page-${locale}-${tag}@example.test`
-      expect(
-        (await submitEntry(event.clubSlug, event.eventSlug, teamEntry(category, address, { locale }))).status,
-      ).toBe(202)
+      expect((await submitEntry(event.clubSlug, event.eventSlug, teamEntry(category, address))).status).toBe(202)
       const token = await confirmToken(address)
       await page.goto(`/p/${event.clubSlug}/entries/confirm/${token}`)
       const idle = async (): Promise<void> => {
@@ -136,10 +134,7 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
       await page.getByTestId('open-event-confirm-button').click()
       await expect(page.getByTestId('open-event-confirm-done')).toHaveAttribute('data-state', 'new')
 
-      const link = await statusToken(
-        address,
-        locale === 'pl' ? 'Zgłoszenie przyjęte do rozpatrzenia' : RECEIVED_SUBJECT,
-      )
+      const link = await statusToken(address)
       await page.goto(`/p/${event.clubSlug}/entries/status/${link}`)
       const ready = async (): Promise<void> => {
         await expect(page.getByTestId('open-event-status')).toHaveAttribute('data-state', 'new')
