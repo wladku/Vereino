@@ -389,10 +389,10 @@ Phase 3. Vault data loss: restore the newest snapshot (J-K03).
   readable through the cutover with no downtime (TEST-K04, cutover log). — gap: #740 (built and tested in TEST-K04; the staging and production cutover log is the owner's)
 - [x] **AC-K03** — `delete-club` removes the club's key; its ciphertext no longer decrypts; snapshots keep a key ≤ 30
   days (TEST-K02). — #740 phases 2–3, `club_core/TEST-K02-key-deletion.spec.ts`; 30-day snapshot retention in `scripts/backup-dump.mjs`
-- [ ] **AC-K04** — A dump restores with its Vault snapshot; the drill after a rotation is recorded. — gap: #740 (snapshot and restore built in `backup-dump.mjs`/`backup-restore.mjs`; the staging drill record is the owner's)
-- [ ] **AC-K05** — Barrier and app-token rotation run without failed requests (TEST-K03) and are in the runbook. — gap: #740 (TEST-K03 passes and the runbook is in `docs/ops/key-store.md`; the first production rotation record is the owner's)
+- [ ] **AC-K04** — A dump restores with its Vault snapshot; the drill after a rotation is recorded. — gap: #740 (snapshot and restore built in `backup-dump.mjs`/`backup-restore.mjs`; the automated drill restores the snapshot and decrypts a club's row: PR #925, `packages/app/scripts/__tests__/backup-drill.e2e.mjs`; the recorded staging drill after a rotation is the owner's)
+- [x] **AC-K05** — Barrier and app-token rotation run without failed requests (TEST-K03) and are in the runbook. — PR #916, `foundation/TEST-K03-rotation-online.spec.ts`, runbook `docs/ops/key-store.md` → *Rotation*; the first production rotation record is the phase 3 exit gate, the owner's on #740
 - [ ] **AC-K06** — `docs/compliance/key-inventory.md` lists every key above with owner, location and rotation period;
-  ASVS A-3 is closed. — gap: #740 (`docs/compliance/key-inventory.md` with owner, location and rotation period landed in PR #826; ASVS A-3 stays open until phases 2–3)
+  ASVS A-3 is closed. — gap: #740 (the inventory with owner, location and rotation period landed in PR #826 and A-3 reads "closed in code" since PR #916, but the inventory is still a draft awaiting the owner's approval and `asvs-requirements.md` V11.1.2 stays `partial` until the production cutover)
 - [x] **AC-K07** — The boot check refuses `vault` mode with a fallback secret or without Vault variables or pepper. — PR #826, `packages/app/scripts/__tests__/vereino-boot-env.test.mjs` (close-out V #842)
 - [x] Every affected command has integration coverage and `yarn verify` passes. — #740 phases 2–3: the harness runs a Vault container; TEST-K01–K05, TEST-M07
 

@@ -30,6 +30,7 @@ import { RestoreOccurrenceDialog } from './RestoreOccurrenceDialog'
 import { clubFirstScore } from '../lib/score'
 import { placeLine, placeMapHref } from '../lib/venue'
 import { ScoreForm } from './ScoreForm'
+import { SzspSessionCard, sessionMinutes } from './SzspSessionCard'
 import { attendanceHref } from './club/club-client'
 import {
   OWN_FORBIDDEN_STATE,
@@ -418,6 +419,18 @@ export function OccurrenceRecord({ id }: { id: string }) {
             />
           ) : null}
         </section>
+      ) : null}
+      {/* SZSP copy view spec phase 2 (#1021): the PZPN type and subtype of a school session. */}
+      {occurrence.szsp ? (
+        <SzspSessionCard
+          key={occurrence.updatedAt ?? occurrence.id}
+          occurrenceId={occurrence.id}
+          updatedAt={occurrence.updatedAt ?? ''}
+          szsp={occurrence.szsp}
+          durationMinutes={sessionMinutes(occurrence.startAt, occurrence.endAt)}
+          editable={canMove}
+          onSaved={refetch}
+        />
       ) : null}
       <SubstitutionHistory occurrence={occurrence} t={t} />
       {canMove && moving ? (

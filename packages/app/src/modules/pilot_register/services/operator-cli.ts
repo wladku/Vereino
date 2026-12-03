@@ -1,13 +1,15 @@
 // `pilot_register backfill` and `status` (pilot register spec *Proposed Solution* 2, *Rollout*; REQ-PR01, REQ-PR04;
 // #993). Shell only. `backfill` lists the clubs through the DD-M07 key (`foundation_club_jobs`, exception 2 of the
 // spec) and creates each missing row and the club's daily job (`pilot_register:daily`, #994) in that club's own scope
-// (idempotent); `status` counts the register's rows.
+// (idempotent); `status` counts the register's rows; `lapse-status` (phase 4, #1027) the lapse stages.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { clubsWithJobState } from '../data/queries'
+import { LAPSE_STAGES, deleteClubCommands, isLapseRuleEnabled, type LapseStage } from '../lib/lapse'
 import { isProductionInstance } from '../lib/operator-scope'
 import { PILOT_STATUSES, type PilotStatus } from '../lib/status'
 import { addClub } from './club-events'
+import { lapseGuardsActive } from './lapse'
 import { listPilots, operatorScopeOf } from './register'
 
 export type BackfillResult =
@@ -72,5 +74,53 @@ export async function registerStatus(container: AwilixContainer, now: Date = new
       daysLeft: view.daysLeft,
     })),
     warnings,
+  }
+}
+
+export type LapseStatus =
+  | { status: 'configuration_missing' }
+  | {
+      status: 'ok'
+      /** `VEREINO_PILOT_LAPSE_RULE=on`; off = no stage moves and both guards inert (stored stages stay for the record). */
+      switchOn: boolean
+      /** Whether the guards and the job act on this instance (switch on and production or the runner's allow flag). */
+      active: boolean
+      byStage: Record<LapseStage, number>
+      dueForDeletion: {
+        club: string
+        slug: string | null
+        deletionDate: string | null
+        dryRun: string | null
+        delete: string | null
+      }[]
+    }
+
+/**
+ * `pilot_register lapse-status` (phase 4, #1027): the switch, the counted rows per lapse stage and the clubs due for
+ * deletion with their deletion date and the operator's `delete-club` commands (dry run first). Deletes nothing.
+ */
+export async function lapseStatus(container: AwilixContainer): Promise<LapseStatus> {
+  const scope = await operatorScopeOf(container)
+  if (!scope) return { status: 'configuration_missing' }
+  const all = await listPilots(container, scope, { counted: 'true', page: 1, pageSize: 100_000 })
+  const byStage = Object.fromEntries(LAPSE_STAGES.map((stage) => [stage, 0])) as Record<LapseStage, number>
+  for (const view of all.items) if (view.lapseStage) byStage[view.lapseStage] += 1
+  return {
+    status: 'ok',
+    switchOn: isLapseRuleEnabled(process.env),
+    active: lapseGuardsActive(process.env),
+    byStage,
+    dueForDeletion: all.items
+      .filter((view) => view.lapseStage === 'due_for_deletion' && !view.clubDeletedAt)
+      .map((view) => {
+        const commands = deleteClubCommands(view.clubSlug)
+        return {
+          club: view.clubName,
+          slug: view.clubSlug,
+          deletionDate: view.deletionDate,
+          dryRun: commands?.dryRun ?? null,
+          delete: commands?.delete ?? null,
+        }
+      }),
   }
 }

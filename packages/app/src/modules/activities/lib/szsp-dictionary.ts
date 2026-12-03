@@ -1,0 +1,276 @@
+// The SZSP event type and subtype dictionary (SZSP copy view spec phase 2, REQ-SZ05, REQ-SZ06; owner decision on #1021,
+// 2026-12-02, which resolves Q-SZ01): PZPN's SZSP files every session under an event type and subtype, and a wrong one
+// loses the coach-pay hours. SZSP's real picker has not been seen yet, so each certified club keeps its own dictionary
+// (`activities_szsp_event_types`), edited by the club administrator and seeded from the provisional default below. When
+// screenshots of SZSP's picker arrive, only this default (and its version) changes.
+//
+// Pure and safe for the client bundle: the forms and the view share the effective type, the proposed topic, the
+// billable flag and the rejection warnings.
+
+/** The version of the provisional default; bump it when the default set changes (seasonal recheck, risk row). */
+export const SZSP_DICTIONARY_VERSION = '2026-12-02-provisional'
+
+/** How SZSP treats an entry: a training (counts for coach pay when billable) or a match. */
+export const SZSP_EVENT_KINDS = ['training', 'match'] as const
+export type SzspEventKind = (typeof SZSP_EVENT_KINDS)[number]
+
+/** A dictionary code: lower-case letters, digits and `_`, 1–40 characters; stored on series and sessions. */
+export const SZSP_CODE_PATTERN = /^[a-z0-9_]{1,40}$/
+
+/** SZSP rejects sessions longer than this (D-050: at most 2 hours per session count). */
+export const SZSP_MAX_SESSION_MINUTES = 120
+
+/** One dictionary entry: a type (`parentCode` null) or a subtype of a type. */
+export type SzspEntry = {
+  code: string
+  label: string
+  parentCode: string | null
+  billable: boolean
+  kind: SzspEventKind
+  /** The topic SZSP expects for the entry, proposed when the session has no outline topic (REQ-SZ05). */
+  topic: string | null
+  isActive: boolean
+  position: number
+}
+
+/** The provisional default every club is seeded with when it turns certification on (Q-SZ01: not yet SZSP's own). */
+export const SZSP_DEFAULT_DICTIONARY: readonly SzspEntry[] = [
+  entry('trening', 'Trening', null, true, 'training', null, 10),
+  entry('trening_regularny', 'Trening regularny', 'trening', true, 'training', null, 20),
+  entry('trening_mecz', 'Trening w formie meczu', 'trening', true, 'training', 'gra wewnętrzna', 30),
+  entry('mecz', 'Mecz', null, false, 'match', null, 40),
+  entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
+  entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
+  entry('turniej', 'Turniej', null, false, 'match', null, 70),
+  entry('oboz', 'Obóz', null, false, 'training', null, 80),
+  entry('inne', 'Inne', null, false, 'training', null, 90),
+]
+
+function entry(
+  code: string,
+  label: string,
+  parentCode: string | null,
+  billable: boolean,
+  kind: SzspEventKind,
+  topic: string | null,
+  position: number,
+): SzspEntry {
+  return { code, label, parentCode, billable, kind, topic, isActive: true, position }
+}
+
+/** A type and subtype pair as stored (null = not set, inherit). */
+export type SzspSelection = { type: string | null; subtype: string | null }
+
+/**
+ * The type and subtype the session kind proposes (REQ-SZ05: a training proposes a regular training, a sparring a
+ * training in the form of a match), with the kind's own topic for an entry that proposes one ("sparing"; a match the
+ * coach files as a training is a control match, J-SZ03). Applied only while the codes are active in the club's
+ * dictionary.
+ */
+export const SZSP_KIND_DEFAULTS: Readonly<Record<string, SzspSelection>> = {
+  training: { type: 'trening', subtype: 'trening_regularny' },
+  sparring: { type: 'trening', subtype: 'trening_mecz' },
+  match: { type: 'mecz', subtype: null },
+  tournament: { type: 'turniej', subtype: null },
+  camp: { type: 'oboz', subtype: null },
+  other: { type: 'inne', subtype: null },
+}
+
+/** The kind's topic replacing an entry's generic topic (D-050 §2: "sparing", "mecz kontrolny"). */
+export const SZSP_KIND_TOPICS: Readonly<Record<string, string>> = {
+  sparring: 'sparing',
+  match: 'mecz kontrolny',
+}
+
+/** The session kinds SZSP rejects when they are entered with a training type (REQ-SZ06). */
+const MATCH_KINDS = new Set(['match', 'tournament'])
+
+export type SzspIndex = ReadonlyMap<string, SzspEntry>
+
+export function szspIndex(entries: readonly SzspEntry[]): SzspIndex {
+  return new Map(entries.map((item) => [item.code, item]))
+}
+
+/** Types first by position, each followed by its subtypes by position; orphans (none expected) last. */
+export function sortedSzspEntries(entries: readonly SzspEntry[]): SzspEntry[] {
+  const byPosition = (a: SzspEntry, b: SzspEntry) => a.position - b.position || a.code.localeCompare(b.code)
+  const types = entries.filter((item) => item.parentCode === null).sort(byPosition)
+  const sorted: SzspEntry[] = []
+  for (const type of types) {
+    sorted.push(type, ...entries.filter((item) => item.parentCode === type.code).sort(byPosition))
+  }
+  return [...sorted, ...entries.filter((item) => !sorted.includes(item)).sort(byPosition)]
+}
+
+export type SzspSource = 'session' | 'series' | 'default'
+
+export type SzspEffective = SzspSelection & {
+  /** Where the pair comes from; null when nothing applies (no type). */
+  source: SzspSource | null
+  /** The topic proposed by the entry (REQ-SZ05), used when the session has no outline topic. */
+  proposedTopic: string | null
+}
+
+function activeEntry(index: SzspIndex, code: string | null): SzspEntry | null {
+  const found = code ? index.get(code) : undefined
+  return found?.isActive ? found : null
+}
+
+/** The kind's default pair, when its type is an active type of the dictionary (its subtype only when active too). */
+export function szspKindDefault(index: SzspIndex, kind: string): SzspSelection | null {
+  const proposed = SZSP_KIND_DEFAULTS[kind]
+  const type = activeEntry(index, proposed?.type ?? null)
+  if (!proposed || !type || type.parentCode !== null) return null
+  const subtype = activeEntry(index, proposed.subtype)
+  return { type: type.code, subtype: subtype?.parentCode === type.code ? subtype.code : null }
+}
+
+/**
+ * The effective pair (spec *Effective PZPN type / subtype*, DD-SZ05): the session's, else the series', else the kind's
+ * default. The pair travels together — a session that sets its type sets its subtype too — so a subtype never comes
+ * from another level than its type.
+ */
+export function effectiveSzspSelection(
+  index: SzspIndex,
+  input: { session: SzspSelection; series: SzspSelection; kind: string },
+): SzspEffective {
+  let pair: SzspSelection | null = null
+  let source: SzspSource | null = null
+  if (input.session.type) {
+    pair = input.session
+    source = 'session'
+  } else if (input.series.type) {
+    pair = input.series
+    source = 'series'
+  } else {
+    pair = szspKindDefault(index, input.kind)
+    source = pair ? 'default' : null
+  }
+  const type = pair?.type ?? null
+  const subtype = type ? (pair?.subtype ?? null) : null
+  return { type, subtype, source, proposedTopic: szspProposedTopic(index, { type, subtype }, input.kind) }
+}
+
+/** The topic the entry proposes: the subtype's, else the type's; the kind's own topic replaces an entry's generic one. */
+export function szspProposedTopic(index: SzspIndex, pair: SzspSelection, kind: string): string | null {
+  const own = (pair.subtype ? index.get(pair.subtype)?.topic : null) ?? (pair.type ? index.get(pair.type)?.topic : null)
+  if (!own) return null
+  return SZSP_KIND_TOPICS[kind] ?? own
+}
+
+/** Whether the pair counts for coach pay: the subtype's flag, else the type's; null without a known type. */
+export function szspBillable(index: SzspIndex, pair: SzspSelection): boolean | null {
+  const type = pair.type ? index.get(pair.type) : undefined
+  if (!type) return null
+  const subtype = pair.subtype ? index.get(pair.subtype) : undefined
+  return (subtype ?? type).billable
+}
+
+export const SZSP_WARNINGS = ['match_as_training', 'over_two_hours', 'unknown_type'] as const
+export type SzspWarning = (typeof SZSP_WARNINGS)[number]
+
+/** Whether a stored pair is in the dictionary: a type, and a subtype of that type. */
+export function isKnownSzspSelection(index: SzspIndex, pair: SzspSelection): boolean {
+  const type = pair.type ? index.get(pair.type) : undefined
+  if (pair.type && (!type || type.parentCode !== null)) return false
+  if (!pair.subtype) return true
+  return Boolean(type) && index.get(pair.subtype)?.parentCode === pair.type
+}
+
+/**
+ * The rejection warnings of a school session (spec *Rejection warnings*, REQ-SZ06): `match_as_training` for a match or
+ * tournament filed under a training entry, `over_two_hours`, `unknown_type` for a stored code the dictionary does not
+ * hold. Warnings only: saving is never blocked.
+ */
+export function szspWarnings(
+  index: SzspIndex,
+  session: SzspSelection & { kind: string; startAt: Date; endAt: Date },
+): SzspWarning[] {
+  const warnings: SzspWarning[] = []
+  const known = isKnownSzspSelection(index, session)
+  if (known && session.type && MATCH_KINDS.has(session.kind)) {
+    const filed = index.get(session.subtype ?? session.type) as SzspEntry
+    if (filed.kind === 'training') warnings.push('match_as_training')
+  }
+  if (session.endAt.getTime() - session.startAt.getTime() > SZSP_MAX_SESSION_MINUTES * 60_000) {
+    warnings.push('over_two_hours')
+  }
+  if (!known) warnings.push('unknown_type')
+  return warnings
+}
+
+/**
+ * Whether a series or session may store `next` (400 `szsp_type_unknown` otherwise): both null, or a type of the
+ * dictionary with no subtype or one of its subtypes. A deactivated entry is accepted only where it is already stored
+ * (`current`), so a record keeps its value while nobody picks it anew.
+ */
+export function isAllowedSzspSelection(index: SzspIndex, next: SzspSelection, current: SzspSelection): boolean {
+  if (!next.type) return next.subtype === null
+  const type = index.get(next.type)
+  if (!type || type.parentCode !== null) return false
+  if (!type.isActive && next.type !== current.type) return false
+  if (next.subtype === null) return true
+  const subtype = index.get(next.subtype)
+  if (!subtype || subtype.parentCode !== next.type) return false
+  return subtype.isActive || next.subtype === current.subtype
+}
+
+/** The types a picker offers: the active ones, and the current one even when deactivated. */
+export function szspTypeChoices(entries: readonly SzspEntry[], current: string | null): SzspEntry[] {
+  return sortedSzspEntries(entries).filter(
+    (item) => item.parentCode === null && (item.isActive || item.code === current),
+  )
+}
+
+/** The subtypes of `type` a picker offers: the active ones, and the current one even when deactivated. */
+export function szspSubtypeChoices(
+  entries: readonly SzspEntry[],
+  type: string | null,
+  current: string | null,
+): SzspEntry[] {
+  if (!type) return []
+  return sortedSzspEntries(entries).filter(
+    (item) => item.parentCode === type && (item.isActive || item.code === current),
+  )
+}
+
+export type SzspEntryError = 'szsp_entry_code_invalid' | 'szsp_entry_duplicate' | 'szsp_entry_parent_invalid'
+
+/**
+ * Checks an entry the club administrator adds or edits against the club's dictionary (`entries`, without it when
+ * edited): a valid new code, unique; a parent that is an existing type and not the entry itself; and a type with
+ * subtypes stays a type. The code of an existing entry never changes (sessions store it).
+ */
+export function szspEntryError(
+  entries: readonly SzspEntry[],
+  candidate: Pick<SzspEntry, 'code' | 'parentCode'>,
+  mode: 'create' | 'update',
+): SzspEntryError | null {
+  if (mode === 'create') {
+    if (!SZSP_CODE_PATTERN.test(candidate.code)) return 'szsp_entry_code_invalid'
+    if (entries.some((item) => item.code === candidate.code)) return 'szsp_entry_duplicate'
+  }
+  if (candidate.parentCode !== null) {
+    const parent = entries.find((item) => item.code === candidate.parentCode)
+    if (!parent || parent.parentCode !== null || candidate.parentCode === candidate.code) {
+      return 'szsp_entry_parent_invalid'
+    }
+    if (entries.some((item) => item.parentCode === candidate.code)) return 'szsp_entry_parent_invalid'
+  }
+  return null
+}
+
+/**
+ * The pair a write stores (DD-SZ05): unchanged without either field; a submitted type sets the pair (its subtype from
+ * the input, else none); a subtype alone changes only the subtype.
+ */
+export function nextSzspSelection(
+  current: SzspSelection,
+  input: { szspEventType?: string | null; szspEventSubtype?: string | null },
+): SzspSelection {
+  if (input.szspEventType !== undefined) {
+    return { type: input.szspEventType, subtype: input.szspEventType ? (input.szspEventSubtype ?? null) : null }
+  }
+  if (input.szspEventSubtype !== undefined) return { type: current.type, subtype: input.szspEventSubtype }
+  return current
+}

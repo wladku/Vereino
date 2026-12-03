@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { createClub, createSecondOrganization } from '../_fixtures/club'
 import {
+  dropTokenProbeTables,
+  remainingTokenProbeTables,
   runTokenProbe,
   tokenOutput,
   type TokenProbeStep,
@@ -80,6 +82,9 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
 
     const run = runTokenProbe(scope, steps)
     expect(run.result.failure).toBeNull()
+    // The probe leaves no table behind: a `tenant_id` table outside every club tables list makes a later
+    // `club_core delete-club` in the same database refuse with `tables_not_covered` (#1068).
+    expect(run.result.leftTables).toEqual([])
 
     // Issued: a 64-character raw token, stored only as its HMAC (`hashAuthToken`), in the issuing club.
     for (const index of [issueDeclaration, issueSingle, shortLived]) {
@@ -155,6 +160,10 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
     expect(leaks(run.result.outputs)).toBe(false)
     expect(secrets.some((secret) => run.log.includes(secret))).toBe(false)
   } finally {
+    // The probe tables carry `tenant_id` and no module lists them: left behind, they make every later
+    // `export-club`/`delete-club` on this database refuse with `tables_not_covered` (TEST-O14 on #1029 and #1078).
+    await dropTokenProbeTables()
     await club.cleanup()
   }
+  expect(await remainingTokenProbeTables()).toEqual([])
 })

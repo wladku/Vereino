@@ -34,8 +34,9 @@ recovery (owner): deploy-production on the tag with allow_older ─> restage-sta
   release older than the serving one when called from CI, pulls, extracts the release's `deploy/vps`, migrates, starts
   the new slot, waits for `/api/healthz`, switches Caddy and records `current`/`previous`. Any failure leaves the
   previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
-- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that passes
-  the private token as a build secret, not a build argument (follow-up of DD-E12).
+- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that adds
+  `build-args: ENTERPRISE_REF=<commit sha>` and the build secret `secrets: enterprise_token=…` (the Dockerfile takes the
+  private token only as a BuildKit secret since #1056; `docs/ops/deploy.md` "Building an Enterprise image").
 - `org.opencontainers.image.created` is the commit's time (UTC), so the downgrade check follows the order of `main`,
   also when an older commit is built again.
 
@@ -163,7 +164,7 @@ random values with `openssl rand -hex 32`; never paste a value into a chat, an i
 | `postgres.env` | PostgreSQL | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (the same password as in `DATABASE_URL` of `app.env`) |
 | `redis.env` | Redis | `REDIS_PASSWORD` (the same as in `REDIS_URL`) |
 | `caddy.env` | Caddy | `VEREINO_ACME_EMAIL`, `VEREINO_TLS_ASK_SECRET` (the same as in `app.env`), `VEREINO_CADDY_ISSUER_OVERRIDE=` (empty) |
-| `vault.env` | Vault | `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` — empty until the Vault setup |
+| `vault.env` | Vault | `VAULT_UNSEAL_KEY_1=`, `VAULT_UNSEAL_KEY_2=` — **always empty**: the unseal shares never go onto the host; the owner enters them after every start (DD-H19, [`key-store.md`](key-store.md) → *Unseal after a start*) |
 | `backup.env` | nightly backup | phase 4; while empty the backup timer stays off |
 | `host-check.env` | host check | optional: `VEREINO_OPS_HOST_HEARTBEAT_URL` ([`monitoring.md`](monitoring.md)) |
 | `ghcr.token` | Docker, `gh` | the read-only GHCR token |
@@ -280,6 +281,7 @@ Record each item with its date in a run log (`.ai/runs/`):
   slot is stopped first and started again after the failure, so expect up to a minute of 502; under `overlap` it never
   stops); then `sudo sh host-setup.sh` (rewrites `deploy.conf`).
 - [ ] [Checks](#checks) pass, including the external port scan.
-- [ ] Vault set up and unsealing itself after `sudo docker restart vereino-vault-1` ([`key-store.md`](key-store.md)).
+- [ ] Vault set up, `vault.env` without shares, and sealed after `sudo docker restart vereino-vault-1` until the owner
+  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*).
 - [ ] DRILL-H02, the proxy depth behind Caddy: [`deploy.md`](deploy.md) → *Rate limits* steps 1–5 against
   `vps.staging.vereino.org`; `RATE_LIMIT_TRUST_PROXY_DEPTH` in `app.env` (expected `1`).

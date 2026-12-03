@@ -71,6 +71,14 @@ export const seedActivities: ModuleSeed = async ({ request, seeded, api, admin }
   })
   refs.attendancePolicy = String(policy.body?.id)
 
+  // An entry of the club's SZSP event type dictionary (SZSP copy view spec phase 2, #1021); the first one seeds the
+  // provisional default too.
+  const szspType = await api<Created>('POST', '/api/activities/szsp/event-types', {
+    data: { code: 'i628_szsp', label: 'Trening I628', kind: 'training', billable: true },
+    status: 201,
+  })
+  refs.szspEventType = String(szspType.body?.id)
+
   // An external team (the opponent of a match, the visitor of a part).
   const team = await api<Created>('POST', '/api/groups/external-teams', {
     data: { name: 'Wisła Brzezie', clubName: 'Wisła Brzezie' },

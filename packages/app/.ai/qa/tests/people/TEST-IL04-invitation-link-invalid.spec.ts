@@ -24,8 +24,15 @@ test('TEST-IL04 replaced, expired, used and blocked links say the invitation is 
       lastName: 'Nieaktualna',
     })
 
+    // The link page carries the raw token in its path: no referrer may carry it on and no cache may keep it (#1064).
+    const openLink = async (url: string) => {
+      const response = await page.goto(pathOf(url))
+      expect(response?.headers()['referrer-policy']).toBe('no-referrer')
+      expect(response?.headers()['cache-control']).toContain('no-store')
+    }
+
     const expectInvalid = async (url: string, withClub: boolean) => {
-      await page.goto(pathOf(url))
+      await openLink(url)
       await expect(page.getByTestId('invitation-page')).toHaveAttribute('data-state', 'invalid')
       await expect(page.getByTestId('invitation-page-invalid')).toBeVisible()
       await expect(page.getByTestId('invitation-page-start')).toHaveCount(0)
@@ -49,7 +56,7 @@ test('TEST-IL04 replaced, expired, used and blocked links say the invitation is 
     const second = await linkFor(request, admin, guardian.personId)
     expect(tokenOf(second)).not.toBe(tokenOf(first))
     await expectInvalid(first, true)
-    await page.goto(pathOf(second))
+    await openLink(second)
     await expect(page.getByTestId('invitation-page')).toHaveAttribute('data-state', 'valid')
     const clubName = await page.getByTestId('invitation-page-club').innerText()
     await page.goto(pathOf(first))

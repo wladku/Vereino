@@ -581,7 +581,7 @@ Every criterion that names a phone page is checked at 375 px, in English and Pol
   TEST-O12). — PR #729, `training/TEST-O11-library-public-page.spec.ts`, `training/TEST-O12-library-author-name.spec.ts` (close-out V #842)
 - [x] **AC-O12** — Reports from 3 clubs hide an entry; the operator CLI restores or removes it (TEST-O13). — PR #729, `training/TEST-O13-library-reports-moderation.spec.ts` (close-out V #842)
 - [x] **AC-O13** — The cross-club isolation guard passes with the library routes (TEST-O14). — PR #729, `training/TEST-O14-library-isolation-offboarding.spec.ts`, probes in `_fixtures/isolation/inventory/training.json` (close-out V #842)
-- [ ] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — gap: the deferred back-office outline pages and part filter of M-O5 wait for the owner on #847
+- [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — PR #883 (#847: back-office outline pages and part filter of M-O5), `training/ISSUE-847-backend-outlines-and-part-filter.spec.ts`, `club_core/TEST-N01-club-sidebar-group.spec.ts`; the other paths in TEST-O01…TEST-O14 above
 
 ## Final Compliance Report
 

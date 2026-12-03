@@ -25,23 +25,40 @@ export async function findOccurrence(
 }
 
 /** Activity names and types by id, and whether each is a weekly series. */
+/** An activity as session reads name it; the SZSP pair is the series default (#1021). */
+export type ActivityLabel = {
+  name: string
+  type: string
+  recurring: boolean
+  isAway: boolean
+  szspEventType: string | null
+  szspEventSubtype: string | null
+}
+
 export async function activityLabels(
   container: AwilixContainer,
   scope: ActivitiesScope,
   ids: readonly string[],
-): Promise<Map<string, { name: string; type: string; recurring: boolean; isAway: boolean }>> {
+): Promise<Map<string, ActivityLabel>> {
   const unique = [...new Set(ids)]
   if (unique.length === 0) return new Map()
   const em = container.resolve<EntityManager>('em').fork()
   const rows = await em.find(
     Activity,
     { id: { $in: unique }, ...scope },
-    { fields: ['id', 'name', 'type', 'recurrenceRule', 'isAway'] },
+    { fields: ['id', 'name', 'type', 'recurrenceRule', 'isAway', 'szspEventType', 'szspEventSubtype'] },
   )
   return new Map(
     rows.map((row) => [
       row.id,
-      { name: row.name, type: row.type, recurring: Boolean(row.recurrenceRule), isAway: row.isAway },
+      {
+        name: row.name,
+        type: row.type,
+        recurring: Boolean(row.recurrenceRule),
+        isAway: row.isAway,
+        szspEventType: row.szspEventType ?? null,
+        szspEventSubtype: row.szspEventSubtype ?? null,
+      },
     ]),
   )
 }

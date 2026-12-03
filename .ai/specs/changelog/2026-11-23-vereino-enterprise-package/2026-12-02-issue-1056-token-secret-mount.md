@@ -1,0 +1,1 @@
+| 2026-12-02 | DD-E12 (#1056): the Enterprise clone stage takes the private token only as the BuildKit secret `enterprise_token` (no longer the build argument `ENTERPRISE_TOKEN`, which stayed in history, cache and provenance) and pins the overlay to a full commit SHA in `ENTERPRISE_REF`; `dockerfiles:check` fails on a build argument named like a secret |

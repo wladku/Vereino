@@ -2,6 +2,7 @@
 // the ephemeral app's database.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { APP_ROOT } from './club'
 
 const PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'token-link-probe', 'probe.mjs')
@@ -40,6 +41,8 @@ export type TokenProbeResult = {
   events: Array<{ event: string; payload: unknown }>
   /** The raw tokens the probe issued and their hashes — only so the test can prove nothing else carries them. */
   secrets: string[]
+  /** The probe tables still in the database after the run — empty: the probe drops them (#1068). */
+  leftTables: string[]
 }
 
 export type TokenProbeRun = {
@@ -69,6 +72,28 @@ export function runTokenProbe(
     )
   }
   return { result: JSON.parse(last) as TokenProbeResult, log: `${lines.join('\n')}\n${run.stderr}` }
+}
+
+/** The tables the probe creates (`token-link-probe/probe.mjs`); each carries a `tenant_id` column. */
+export const TOKEN_PROBE_TABLES = ['qa_probe_single_links', 'qa_probe_until_expiry_links'] as const
+
+/**
+ * Drops the probe tables. No module lists them, so while they exist `club_core export-club` and `delete-club` refuse
+ * with `tables_not_covered` for every later test on the same database (TEST-O14 after TEST-F07 in one shard, #1078).
+ */
+export async function dropTokenProbeTables(): Promise<void> {
+  await withClient((client) => client.query(`drop table if exists ${TOKEN_PROBE_TABLES.join(', ')}`))
+}
+
+/** The names of the probe tables the database still has. */
+export async function remainingTokenProbeTables(): Promise<string[]> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{ name: string }>(
+      `select table_name as name from information_schema.tables where table_name = any($1::text[]) order by 1`,
+      [[...TOKEN_PROBE_TABLES]],
+    )
+    return rows.map((row) => row.name)
+  })
 }
 
 /** The output of step `index` of a probe run (the caller names its shape). */

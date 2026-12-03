@@ -26,6 +26,8 @@ import { configuredOperatorIds } from '../lib/operator-scope'
 export const OPERATOR_TENANT_NAME = 'Vereino operator'
 export const OPERATOR_ROLE = 'operator'
 export const OPERATOR_FEATURES = ['pilot_register.view', 'pilot_register.manage'] as const
+/** The system actor of the operator account's audit entry (#1051). */
+export const OPERATOR_INIT_AUDIT_ACTOR = 'system:cli:pilot_register init-operator-scope'
 
 export type OperatorInitOptions = { email: string | null; name: string | null; locale: string }
 
@@ -160,6 +162,8 @@ async function ensureOperatorUser(
       ...(options.name ? { name: options.name } : {}),
       roles: [OPERATOR_ROLE],
       sendInviteEmail: false,
+      // The audit entry of the new privileged account names the shell command that created it (#1051).
+      auditActor: OPERATOR_INIT_AUDIT_ACTOR,
     },
     jobCommandContext(container, scope),
   )
