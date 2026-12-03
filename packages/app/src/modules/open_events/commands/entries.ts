@@ -786,9 +786,11 @@ const rejectCommand: CommandHandler<Record<string, unknown>, EntryCommandResult>
       found.entry.closedAt = now
       found.entry.updatedAt = now
       await em.flush()
-      dispatchIds.push(await enqueueDecisionMail(ctx, em, found, 'rejected', `rejected:${String(now.getTime())}`, {
+      dispatchIds.push(
+        await enqueueDecisionMail(ctx, em, found, 'rejected', `rejected:${String(now.getTime())}`, {
           reason: input.reason,
-        }))
+        }),
+      )
       return { entity: found.entry, actingRole: found.actingRole, before }
     })
     const scope = scopeOf(result.entity)
