@@ -169,7 +169,9 @@ export function EntriesTable() {
   const [search, setSearch] = React.useState('')
   const [page, setPage] = React.useState(1)
   const q = useDebounced(search.trim())
-  const query = useEntries({ clubEventId, categoryId, state, feeTierClaim: tier, q, page, pageSize: PAGE_SIZE }, [scopeVersion])
+  const query = useEntries({ clubEventId, categoryId, state, feeTierClaim: tier, q, page, pageSize: PAGE_SIZE }, [
+    scopeVersion,
+  ])
   const events = useOpenEvents()
   const columns = React.useMemo(() => buildColumns(t, locale, timeZone), [t, locale, timeZone])
 

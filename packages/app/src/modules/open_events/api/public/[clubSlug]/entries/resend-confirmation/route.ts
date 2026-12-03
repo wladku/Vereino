@@ -15,7 +15,10 @@ import {
 } from '../../../../shared'
 
 export const metadata = {
-  POST: { requireAuth: false, rateLimit: { points: 10, duration: 600, keyPrefix: 'open_events_public_resend_confirmation' } },
+  POST: {
+    requireAuth: false,
+    rateLimit: { points: 10, duration: 600, keyPrefix: 'open_events_public_resend_confirmation' },
+  },
 }
 
 export async function POST(request: Request, context: RouteContext): Promise<Response> {

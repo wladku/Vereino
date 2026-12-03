@@ -34,7 +34,11 @@ export const errorCodes = [
   { code: 'event_started', status: 409, messageKey: 'open_events.errors.event_started' },
   { code: 'event_ended', status: 409, messageKey: 'open_events.errors.event_ended' },
   { code: 'category_has_entries', status: 409, messageKey: 'open_events.errors.category_has_entries' },
-  { code: 'signup_not_allowed_on_instance', status: 422, messageKey: 'open_events.errors.signup_not_allowed_on_instance' },
+  {
+    code: 'signup_not_allowed_on_instance',
+    status: 422,
+    messageKey: 'open_events.errors.signup_not_allowed_on_instance',
+  },
 ] as const satisfies ErrorCodeTable
 
 export type OpenEventsErrorCode = (typeof errorCodes)[number]['code']

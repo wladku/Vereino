@@ -121,7 +121,8 @@ export async function entryStatus(
     em.findOne(OpenEventCategory, { id: row.categoryId, ...scope }),
   ])
   const fact = openEvent ? (await clubEventFacts(container, scope, { ids: [openEvent.clubEventId] }, em)).at(0) : null
-  const numbers = row.state === 'waiting' ? await waitingNumbersOf(em, scope, [row.categoryId]) : new Map<string, number>()
+  const numbers =
+    row.state === 'waiting' ? await waitingNumbersOf(em, scope, [row.categoryId]) : new Map<string, number>()
   return {
     status: 'ok',
     value: {
@@ -179,7 +180,11 @@ export type EntryList = Page<EntryListItem> & { categories: EntryCategorySummary
 type Organised = { fact: ClubEventFact; openEvent: OpenEvent; actingRole: ActingRole }
 
 /** The open events of the club that the caller organises (BR-OE5), by open event id. */
-async function organisedEvents(ctx: ReadContext, em: EntityManager, clubEventId?: string): Promise<Map<string, Organised>> {
+async function organisedEvents(
+  ctx: ReadContext,
+  em: EntityManager,
+  clubEventId?: string,
+): Promise<Map<string, Organised>> {
   const facts = await clubEventFacts(ctx.container, ctx.scope, clubEventId ? { ids: [clubEventId] } : {}, em)
   if (facts.length === 0) return new Map()
   const rows = await em.find(OpenEvent, {
@@ -283,7 +288,13 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
     }
   })
   if (query.tab === 'waiting') items.sort((a, b) => (a.waitingNumber ?? 0) - (b.waitingNumber ?? 0))
-  const summary = query.clubEventId ? await categorySummaries(em, ctx.scope, categories.filter((c) => !c.deletedAt)) : []
+  const summary = query.clubEventId
+    ? await categorySummaries(
+        em,
+        ctx.scope,
+        categories.filter((c) => !c.deletedAt),
+      )
+    : []
   return { ...pageOf(items, query.page, query.pageSize), categories: summary }
 }
 
@@ -295,7 +306,11 @@ async function categorySummaries(
   if (categories.length === 0) return []
   const rows = await em.find(
     OpenEventEntry,
-    { ...scope, categoryId: { $in: categories.map((category) => category.id) }, state: { $in: ['new', 'waiting', 'accepted'] } },
+    {
+      ...scope,
+      categoryId: { $in: categories.map((category) => category.id) },
+      state: { $in: ['new', 'waiting', 'accepted'] },
+    },
     { fields: ['id', 'categoryId', 'state'] },
   )
   return categories.map((category) => {
@@ -414,7 +429,9 @@ export type EntrySummary = { newEntries: number; waiting: number; events: number
 export async function entrySummary(ctx: ReadContext): Promise<EntrySummary> {
   const em = emOf(ctx.container)
   const organised = await organisedEvents(ctx, em)
-  const openEventIds = [...organised.values()].filter((event) => !event.openEvent.cancelledAt).map((e) => e.openEvent.id)
+  const openEventIds = [...organised.values()]
+    .filter((event) => !event.openEvent.cancelledAt)
+    .map((e) => e.openEvent.id)
   if (openEventIds.length === 0) return { newEntries: 0, waiting: 0, events: 0 }
   const rows = await em.find(
     OpenEventEntry,

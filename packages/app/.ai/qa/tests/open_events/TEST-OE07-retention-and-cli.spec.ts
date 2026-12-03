@@ -52,8 +52,17 @@ test('TEST-OE07 retention of unconfirmed and ended entries, and the entrant data
     const left = await confirmedEntry(event.clubSlug, event.eventSlug, teamEntry(category, leaver))
     expect((await withdrawEntry(event.clubSlug, left.statusToken)).status).toBe(200)
     const asker = `asker-${tag}@example.test`
-    const asked = await confirmedEntry(event.clubSlug, event.eventSlug, teamEntry(category, asker, { teamName: `Asker ${tag}` }))
-    expect((await entryRows(club)).map((row) => row.state).sort()).toEqual(['accepted', 'new', 'unconfirmed', 'withdrawn'])
+    const asked = await confirmedEntry(
+      event.clubSlug,
+      event.eventSlug,
+      teamEntry(category, asker, { teamName: `Asker ${tag}` }),
+    )
+    expect((await entryRows(club)).map((row) => row.state).sort()).toEqual([
+      'accepted',
+      'new',
+      'unconfirmed',
+      'withdrawn',
+    ])
 
     // R27: kept under 24 hours, deleted after.
     const now = Date.now()
@@ -80,7 +89,12 @@ test('TEST-OE07 retention of unconfirmed and ended entries, and the entrant data
     expect(await entryRows(club)).toHaveLength(0)
     expect(await linkCount(club)).toBe(0)
     expect(await statsRows(club)).toEqual([
-      expect.objectContaining({ category_id: category, entries_confirmed: 2, entries_accepted: 1, entries_withdrawn: 1 }),
+      expect.objectContaining({
+        category_id: category,
+        entries_confirmed: 2,
+        entries_accepted: 1,
+        entries_withdrawn: 1,
+      }),
     ])
     // A rerun deletes nothing more and keeps the counts.
     expect(runOpenEventsJob(club, 'daily', new Date(end + 32 * 86_400_000).toISOString()).retired).toBe(0)

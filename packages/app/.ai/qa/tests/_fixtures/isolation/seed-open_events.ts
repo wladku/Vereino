@@ -14,19 +14,30 @@ export const seedOpenEvents: ModuleSeed = async ({ seeded, api, request, admin }
   const { refs } = seeded
   const partner = `Partner ${seeded.label}${uniqueSuffix()}`
   seeded.markers.push(partner)
-  const saved = await api<{ openEvent?: { updatedAt?: string }; categories?: { id: string }[] }>('PUT', `/api/open_events/events/${refs.clubEvent}`, {
-    data: {
-      signupEnabled: true,
-      signupClosesAt: zoneInstant(addDays(refs.today, 5), '20:00'),
-      contactName: 'Organizator turnieju',
-      partnerClubs: [{ name: partner }],
-      categories: [
-        { name: 'Rocznik 2016', kind: 'team', birthYearFrom: 2016, birthYearTo: 2016, places: 12, feeStandard: 15000 },
-      ],
-      updatedAt: null,
+  const saved = await api<{ openEvent?: { updatedAt?: string }; categories?: { id: string }[] }>(
+    'PUT',
+    `/api/open_events/events/${refs.clubEvent}`,
+    {
+      data: {
+        signupEnabled: true,
+        signupClosesAt: zoneInstant(addDays(refs.today, 5), '20:00'),
+        contactName: 'Organizator turnieju',
+        partnerClubs: [{ name: partner }],
+        categories: [
+          {
+            name: 'Rocznik 2016',
+            kind: 'team',
+            birthYearFrom: 2016,
+            birthYearTo: 2016,
+            places: 12,
+            feeStandard: 15000,
+          },
+        ],
+        updatedAt: null,
+      },
+      status: 200,
     },
-    status: 200,
-  })
+  )
   refs.openEventClubEvent = refs.clubEvent
   refs.openEventUpdatedAt = String(saved.body?.openEvent?.updatedAt)
   refs.openEventCategory = String(saved.body?.categories?.[0]?.id)

@@ -57,7 +57,11 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 400, description: '`lock_token_required`', schema: errorSchema },
         { status: 404, description: '`entry_not_found`', schema: errorSchema },
-        { status: 409, description: '`entry_state_conflict`, `category_full`, `event_cancelled`, `optimistic_lock_conflict`', schema: errorSchema },
+        {
+          status: 409,
+          description: '`entry_state_conflict`, `category_full`, `event_cancelled`, `optimistic_lock_conflict`',
+          schema: errorSchema,
+        },
       ],
     },
   },

@@ -100,4 +100,3 @@ export async function notifyOrganisers(
   await resolveNotificationService(container).createBatch(notification, scope)
   return true
 }
-

@@ -67,7 +67,7 @@ describe('entry states (DD-OE08)', () => {
 
 describe('contact data (BR-OE1)', () => {
   it('normalises addresses, names and phones', () => {
-    expect(normalizeEmail('  Ala@Example.COM ')).toBe('ala@example.com')
+    expect(normalizeEmail('  Ala@Example.TEST ')).toBe('ala@example.test')
     expect(cleanName('  Jan   Maria ')).toBe('Jan Maria')
     expect(comparableName(' Łucja  Żółć ')).toBe('łucja zołc')
     expect(normalizePhone('601 234 567')).toBe('+48601234567')
@@ -77,16 +77,18 @@ describe('contact data (BR-OE1)', () => {
   })
 
   it('builds the same entrant key source for the same entry typed twice (BR-OE3)', () => {
-    expect(entrantKeySource({ kind: 'team', email: 'A@b.pl ', teamName: 'Orlik  Wola' })).toBe('team|a@b.pl|orlik wola')
+    expect(entrantKeySource({ kind: 'team', email: 'A@b.test ', teamName: 'Orlik  Wola' })).toBe(
+      'team|a@b.test|orlik wola',
+    )
     expect(
       entrantKeySource({
         kind: 'individual',
-        email: 'a@b.pl',
+        email: 'a@b.test',
         childFirstName: 'Zoë',
         childLastName: 'Nowak',
         birthYear: 2015,
       }),
-    ).toBe('individual|a@b.pl|zoe|nowak|2015')
+    ).toBe('individual|a@b.test|zoe|nowak|2015')
   })
 })
 

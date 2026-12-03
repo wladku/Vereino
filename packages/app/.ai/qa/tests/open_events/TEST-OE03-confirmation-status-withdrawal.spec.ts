@@ -136,7 +136,10 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
       await page.getByTestId('open-event-confirm-button').click()
       await expect(page.getByTestId('open-event-confirm-done')).toHaveAttribute('data-state', 'new')
 
-      const link = await statusToken(address, locale === 'pl' ? 'Zgłoszenie przyjęte do rozpatrzenia' : RECEIVED_SUBJECT)
+      const link = await statusToken(
+        address,
+        locale === 'pl' ? 'Zgłoszenie przyjęte do rozpatrzenia' : RECEIVED_SUBJECT,
+      )
       await page.goto(`/p/${event.clubSlug}/entries/status/${link}`)
       const ready = async (): Promise<void> => {
         await expect(page.getByTestId('open-event-status')).toHaveAttribute('data-state', 'new')
@@ -161,7 +164,16 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
       signupClosesAt: new Date(Date.now() - 60_000).toISOString(),
       contactName: 'Tomasz Organizator',
       partnerClubs: event.partnerClubs,
-      categories: [{ id: category, name: 'Rocznik 2016', kind: 'team', birthYearFrom: 2016, birthYearTo: 2016, feeStandard: 15000 }],
+      categories: [
+        {
+          id: category,
+          name: 'Rocznik 2016',
+          kind: 'team',
+          birthYearFrom: 2016,
+          birthYearTo: 2016,
+          feeStandard: 15000,
+        },
+      ],
       updatedAt: event.updatedAt,
     })
     expect(current.status, JSON.stringify(current.body)).toBe(200)
@@ -180,7 +192,16 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
       signupClosesAt: zoneInstant(addDays(event.day, -1), '20:00'),
       contactName: 'Tomasz Organizator',
       partnerClubs: event.partnerClubs,
-      categories: [{ id: category, name: 'Rocznik 2016', kind: 'team', birthYearFrom: 2016, birthYearTo: 2016, feeStandard: 15000 }],
+      categories: [
+        {
+          id: category,
+          name: 'Rocznik 2016',
+          kind: 'team',
+          birthYearFrom: 2016,
+          birthYearTo: 2016,
+          feeStandard: 15000,
+        },
+      ],
       updatedAt: current.body?.openEvent?.updatedAt,
     })
     expect(reopened.status, JSON.stringify(reopened.body)).toBe(200)

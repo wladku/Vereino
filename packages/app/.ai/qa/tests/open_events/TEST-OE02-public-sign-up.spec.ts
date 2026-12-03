@@ -67,7 +67,11 @@ test('TEST-OE02 a team and a guardian sign up with the fields of BR-OE1/BR-OE2; 
 
     // A team (partner tier) and a child: 202 and unconfirmed rows; the organiser sees nothing yet.
     const coach = `coach-${tag}@example.test`
-    const team = teamEntry(teams.id, coach, { teamName: `Orlik ${tag}`, feeTierClaim: 'partner', partnerClubId: partner.id })
+    const team = teamEntry(teams.id, coach, {
+      teamName: `Orlik ${tag}`,
+      feeTierClaim: 'partner',
+      partnerClubId: partner.id,
+    })
     const sent = await submitEntry(event.clubSlug, event.eventSlug, team)
     expect(sent.status, sent.text).toBe(202)
     expect(sent.body).toEqual({ status: 'pending_confirmation' })

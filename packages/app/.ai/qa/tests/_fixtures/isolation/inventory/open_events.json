@@ -42,9 +42,7 @@
           "clubSlug": "$A:clubSlug",
           "eventSlug": "$B:clubEventSlug"
         },
-        "expect": [
-          404
-        ],
+        "expect": [404],
         "why": "Club A's slug with club B's event slug names no club event of club A: 404 open_event_not_published."
       }
     },
@@ -55,9 +53,7 @@
           "clubSlug": "$A:clubSlug",
           "eventSlug": "$B:clubEventSlug"
         },
-        "expect": [
-          404
-        ],
+        "expect": [404],
         "why": "Club A's slug with club B's event slug names no club event of club A: 404 signup_closed."
       }
     },
@@ -83,9 +79,7 @@
           "privacyAcknowledged": true,
           "website": ""
         },
-        "expect": [
-          404
-        ],
+        "expect": [404],
         "why": "Club A's slug with club B's event: 404 signup_closed before club B's category is read."
       }
     },
@@ -98,9 +92,7 @@
         "body": {
           "token": "$B:openEntry"
         },
-        "expect": [
-          410
-        ],
+        "expect": [410],
         "why": "The confirmation link is a capability looked up within club A only (DD-OE07): a token that is no live link, here club B's entry id, answers 410 token_link_expired exactly like any unknown token."
       }
     },
@@ -113,9 +105,7 @@
         "body": {
           "token": "$B:openEntry"
         },
-        "expect": [
-          410
-        ],
+        "expect": [410],
         "why": "The status link is looked up within club A only (DD-OE07): club B's entry id as a token answers 410 like any unknown token."
       }
     },
@@ -128,9 +118,7 @@
         "body": {
           "token": "$B:openEntry"
         },
-        "expect": [
-          410
-        ],
+        "expect": [410],
         "why": "As the status route: club B's entry id as a token answers 410 token_link_expired."
       }
     },

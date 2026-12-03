@@ -260,7 +260,13 @@ export async function entryTitled(
   return list.body?.items.find((item) => item.title === title)
 }
 
-export type DecideAnswer = { ok?: boolean; state?: string; updatedAt?: string; waitingNumber?: number | null; code?: string }
+export type DecideAnswer = {
+  ok?: boolean
+  state?: string
+  updatedAt?: string
+  waitingNumber?: number | null
+  code?: string
+}
 
 export function decideEntry(
   request: APIRequestContext,
@@ -292,7 +298,14 @@ export function runOpenEventsJob(
     '--org',
     club.tenant.organizationId,
     ...(nowIso ? ['--now', nowIso] : []),
-  ]) as { now: string; deleted: number; retired: number; linksPurged: number; cancelled: number; placesFreed: number } | null
+  ]) as {
+    now: string
+    deleted: number
+    retired: number
+    linksPurged: number
+    cancelled: number
+    placesFreed: number
+  } | null
   if (!result) throw new Error(`[internal] open_events ${job} printed no result`)
   return result
 }

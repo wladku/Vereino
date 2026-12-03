@@ -32,7 +32,10 @@ import {
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
-test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phone', async ({ page, request }, testInfo) => {
+test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phone', async ({
+  page,
+  request,
+}, testInfo) => {
   const club = await createClub(request, 'test-oe04')
   try {
     const admin = club.adminToken
@@ -62,7 +65,17 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
       contactName: 'Tomasz Organizator',
       partnerClubs: event.partnerClubs,
       organizerPersonIds: [piotr.personId],
-      categories: [{ id: category, name: 'Rocznik 2016', kind: 'team', birthYearFrom: 2016, birthYearTo: 2016, places: 2, feeStandard: 15000 }],
+      categories: [
+        {
+          id: category,
+          name: 'Rocznik 2016',
+          kind: 'team',
+          birthYearFrom: 2016,
+          birthYearTo: 2016,
+          places: 2,
+          feeStandard: 15000,
+        },
+      ],
       updatedAt: event.updatedAt,
     })
     expect(named.status, JSON.stringify(named.body)).toBe(200)
@@ -72,7 +85,11 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
     for (const team of teams) {
       const email = `${team.split(' ')[0].toLowerCase()}-${tag}@example.test`
       emails.set(team, email)
-      const { confirmed } = await confirmedEntry(event.clubSlug, event.eventSlug, teamEntry(category, email, { teamName: team }))
+      const { confirmed } = await confirmedEntry(
+        event.clubSlug,
+        event.eventSlug,
+        teamEntry(category, email, { teamName: team }),
+      )
       expect(confirmed.body).toMatchObject({ state: 'new' })
     }
     const entry = async (title: string) => {
@@ -131,7 +148,12 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
     // Ola organises nothing: 404 like an unknown entry, an empty summary.
     const foreign = await call(request, 'GET', `/api/open_events/entries/${delta.id}`, ola.token)
     expect(foreign.status).toBe(404)
-    const summary = await call<{ newEntries: number; waiting: number }>(request, 'GET', '/api/open_events/summary', ola.token)
+    const summary = await call<{ newEntries: number; waiting: number }>(
+      request,
+      'GET',
+      '/api/open_events/summary',
+      ola.token,
+    )
     expect(summary.body).toMatchObject({ newEntries: 0, waiting: 0 })
     const rafalSummary = await call<{ newEntries: number; waiting: number }>(
       request,
@@ -161,11 +183,14 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
     expect(await notificationsOfType(club, 'open_events.place_freed')).toBe(0)
     const alfaStatus = await awaitEmails(emails.get(teams[0]) as string, 'Entry received')
     const alfaToken = decodeURIComponent(
-      new URL(alfaStatus[0].links.find((href) => href.includes('/entries/status/')) as string).pathname.split('/').pop() ??
-        '',
+      new URL(alfaStatus[0].links.find((href) => href.includes('/entries/status/')) as string).pathname
+        .split('/')
+        .pop() ?? '',
     )
     expect((await withdrawEntry(event.clubSlug, alfaToken)).status).toBe(200)
-    await expect.poll(() => notificationsOfType(club, 'open_events.place_freed'), { timeout: 30_000 }).toBeGreaterThan(0)
+    await expect
+      .poll(() => notificationsOfType(club, 'open_events.place_freed'), { timeout: 30_000 })
+      .toBeGreaterThan(0)
     const freed = await notificationsOfType(club, 'open_events.place_freed')
     runOpenEventsJob(club, 'daily')
     expect(await notificationsOfType(club, 'open_events.place_freed')).toBe(freed)
@@ -193,7 +218,9 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
     expect(added.status, JSON.stringify(added.body)).toBe(201)
     expect(added.body?.state).toBe('accepted')
     expect(emailsTo(byPhone, '')).toHaveLength(0)
-    expect((await call(request, 'GET', `/api/open_events/entries/${String(added.body?.id)}`, ola.token)).status).toBe(404)
+    expect((await call(request, 'GET', `/api/open_events/entries/${String(added.body?.id)}`, ola.token)).status).toBe(
+      404,
+    )
 
     // The browser: Rafał's list and a rejection from the detail page, 375 px, en and pl.
     // `signInBrowser` ends Rafał's API tokens (lesson `sign-in-browser-ends-the-api-token`): read first.

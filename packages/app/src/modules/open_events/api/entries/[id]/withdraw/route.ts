@@ -27,10 +27,13 @@ export async function POST(request: Request, context: Context): Promise<Response
     const input = { ...(body && typeof body === 'object' ? body : {}), id: params.data.id }
     const { result } = await member.ctx.container
       .resolve<CommandBus>('commandBus')
-      .execute<unknown, EntryCommandResult & { waitingNumber?: number | null }>('open_events.entries.withdraw_for_entrant', {
-        input,
-        ctx: member.ctx,
-      })
+      .execute<unknown, EntryCommandResult & { waitingNumber?: number | null }>(
+        'open_events.entries.withdraw_for_entrant',
+        {
+          input,
+          ctx: member.ctx,
+        },
+      )
     return Response.json(
       {
         ok: true,

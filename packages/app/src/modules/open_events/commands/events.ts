@@ -231,7 +231,10 @@ const saveOpenEventCommand: CommandHandler<Record<string, unknown>, OpenEventSav
         return throwField('category_not_found', `categories.${String(plan.unknownIndex)}.id`)
       }
       // Phase 2 (#1112, M-OE2): a category is deleted only while it has no entries.
-      if (plan.remove.length > 0 && (await em.count(OpenEventEntry, { ...scope, categoryId: { $in: plan.remove } })) > 0) {
+      if (
+        plan.remove.length > 0 &&
+        (await em.count(OpenEventEntry, { ...scope, categoryId: { $in: plan.remove } })) > 0
+      ) {
         return openEventsErrors.throw('category_has_entries')
       }
       // *Rollout*, Q-OE11: a production instance opens sign-up only with `OPEN_EVENTS_SIGNUP_PRODUCTION` on.

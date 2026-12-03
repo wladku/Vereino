@@ -131,7 +131,13 @@ export async function noticeEntry(
   const fact = await clubEventFact(container, scope, openEvent.clubEventId, em)
   if (!fact) return false
   const today = clubToday(await clubSettings(container, scope))
-  const userIds = await organiserUserIds(container, scope, { ...fact, organizerPersonIds: openEvent.organizerPersonIds }, today, em)
+  const userIds = await organiserUserIds(
+    container,
+    scope,
+    { ...fact, organizerPersonIds: openEvent.organizerPersonIds },
+    today,
+    em,
+  )
   return notifyOrganisers(container, scope, {
     type: input.kind === 'new' ? 'open_events.entry_new' : 'open_events.entry_withdrawn',
     userIds,
@@ -162,7 +168,11 @@ export async function announceFreedPlaces(
   if (waiting.length === 0) return []
   const waitingCount = new Map<string, number>()
   for (const row of waiting) waitingCount.set(row.categoryId, (waitingCount.get(row.categoryId) ?? 0) + 1)
-  const categories = await em.find(OpenEventCategory, { ...scope, id: { $in: [...waitingCount.keys()] }, deletedAt: null })
+  const categories = await em.find(OpenEventCategory, {
+    ...scope,
+    id: { $in: [...waitingCount.keys()] },
+    deletedAt: null,
+  })
   const accepted = await em.find(
     OpenEventEntry,
     { ...scope, state: 'accepted', categoryId: { $in: categories.map((row) => row.id) }, deletedAt: null },
@@ -210,7 +220,11 @@ export async function announceFreedPlaces(
 }
 
 /** Deletes the entries among `ids` with their links (R27, R28, the operator's erasure); returns how many went. */
-export async function deleteEntries(em: EntityManager, scope: OpenEventsScope, ids: readonly string[]): Promise<number> {
+export async function deleteEntries(
+  em: EntityManager,
+  scope: OpenEventsScope,
+  ids: readonly string[],
+): Promise<number> {
   if (ids.length === 0) return 0
   await deleteLinksOf(em, scope, ids)
   return em.nativeDelete(OpenEventEntry, { ...scope, id: { $in: [...ids] } })

@@ -32,12 +32,7 @@ import {
   trustedScopeOf,
 } from '@/modules/foundation'
 import { openEventsErrors } from '../api/errors'
-import {
-  OpenEvent,
-  OpenEventCategory,
-  OpenEventConfirmationLink,
-  OpenEventEntry,
-} from '../data/entities'
+import { OpenEvent, OpenEventCategory, OpenEventConfirmationLink, OpenEventEntry } from '../data/entities'
 import {
   acceptEntrySchema,
   entryAddSchema,
@@ -62,13 +57,7 @@ import {
 } from '../lib/entries'
 import { tierClaimProblem } from '../lib/fees'
 import { organiserRole } from '../lib/organisers'
-import {
-  LIVE_STATES,
-  entryTransitions,
-  isDecidableState,
-  isWithdrawableState,
-  type EntryState,
-} from '../lib/states'
+import { LIVE_STATES, entryTransitions, isDecidableState, isWithdrawableState, type EntryState } from '../lib/states'
 import { syncClubEvent } from '../services/club-event-sync'
 import { clubEventFact, clubMailFacts, publicSite, type OpenEventsScope } from '../services/directory'
 import {

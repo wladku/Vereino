@@ -98,7 +98,11 @@ export const openApi: OpenApiRouteDoc = {
       ],
       errors: [
         { status: 404, description: '`open_event_not_found`', schema: errorSchema },
-        { status: 409, description: '`event_cancelled`, `event_ended`, `entry_state_conflict` (duplicate)', schema: errorSchema },
+        {
+          status: 409,
+          description: '`event_cancelled`, `event_ended`, `entry_state_conflict` (duplicate)',
+          schema: errorSchema,
+        },
         {
           status: 422,
           description:
