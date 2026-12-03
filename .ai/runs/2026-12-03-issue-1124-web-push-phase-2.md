@@ -1,0 +1,70 @@
+# Run log — #1124 web push phase 2 (messages, attendance, lifts; per-person cap; Today card)
+
+- **Trigger:** cezar `vereino-issue` run `81f7ccdf-5f34-4bb6-b35c-9366323b226a` (issue labelled `cezar`), skill
+  `om-auto-fix-issue` with the repo-local override.
+- **Issue:** #1124 (E38-S03), epic #1076, spec `.ai/specs/2026-12-02-vereino-web-push-notifications.md` phase 2.
+- **Branch:** `feat/issue-1124-web-push-phase-2`, stacked on `feat/issue-1123-push-subscriptions-phase-1` (PR #1134,
+  phase 1, still open; the issue allows a stacked PR). The name `feat/issue-1124-pushes-messages-attendance-lifts` is
+  held by the earlier run's worktree (below), so this run uses its own.
+
+## Steps
+
+1. Duplicate guard: no other queued or running run for #1124. The earlier run `8f0d4e8b` (15:19Z) stopped without a
+   claim because phase 1 had no branch yet; its run log stayed on its local branch, never pushed.
+2. Claim (assignee, `in-progress`, `🤖` comment naming this run). Approvals: Q-WP01/Q-WP02 and Q-WP06 defaults applied
+   on #1081 (2026-12-03 00:05) — nothing Ask First is new: no dependency, no migration, no breaking contract.
+3. Read the spec (phase 2, allow-list, cap, Today card) and the phase 1 module.
+4. Implemented (slices a–c of the spec):
+   - `web_push/lib/categories.ts`: allow-list entries for `messages`, `attendance`, `lifts` (twelve kinds;
+     `lifts.session_cancelled`/`session_moved` excluded), `topic` group per entry, `shownCategories(liftsEnabled)`.
+   - `web_push/lib/push-copy.ts`: fixed templates `message`, `attendanceRequest`, `lift`; `collapsedCopy`;
+     `pushTopicKey` (session from the source or the linked session page; else the source).
+   - `web_push/lib/cap.ts` + `services/outbox.ts` `applyCap`: six non-urgent pushes per device per rolling hour, the
+     seventh as the collapsed notice, the rest `collapsed`; the device row is locked (`PESSIMISTIC_WRITE`) for the count
+     and a send reserves its place with `sent_at` before the send (a retry gives it back), so parallel workers cannot
+     send a seventh.
+   - `lifts/services/club-switch.ts` + `lifts/di.ts`: read-only optional DI contract `lifts.clubSwitch`;
+     `web_push/services/directory.ts` `clubLiftsOn`; `GET /api/web_push/config` lists `lifts` only while it is on.
+   - Today card: `web_push/components/TodayPushCard.tsx`, widget `web_push.injection.today-push` on
+     `vereino:club:today:sections` (priority 120, first), pure rule in `lib/client-state.ts`
+     (`mayOfferOnDevice`, `mayOfferForAccount`, `offerSnoozed`), local flag `vereino.push.offer.dismissedAt` plus the
+     server copy `offerDismissed`; the feature check moved into `push-client.ts` (`pushFeatureGranted`).
+   - i18n en/pl; `docs/ops/web-push.md`; spec changelog file `2026-12-03-issue-1124-phase-2.md`.
+5. Lesson `push-tag-groups-silence-a-newer-notice` recorded.
+6. Tests: unit (`categories`, `push-copy`, `cap`, `client-state`, allow-list registration now also checks the lift kinds
+   against `LIFTS_NOTICE_KINDS`); integration `ISSUE-1124-web-push-categories` (TEST-WP07, TEST-WP05 per-person part)
+   and `ISSUE-1124-web-push-today-card` (TEST-WP06 card part).
+
+## Decisions
+
+- **Cap per device, not per account:** one notification reaches each device of a person once; counting per account
+  would cap a two-device person after three notifications and leave the devices out of step.
+- **Message `Topic` per message:** the stored notification has no thread id (source = message), and a shared per-category
+  tag would replace an unread message notice silently (`sw.js` shows with `renotify: false`).
+- **Lifts switch through `lifts`:** the issue names "the lifts module's public club switch helper"; none existed, so a
+  read-only optional DI token was added (the `activities.occurrenceFacts` pattern), covered by Q-WP02 (reads only).
+- **Today card first in the grid**, full width; renders nothing (and calls nothing) outside the installed app.
+- "Not now" or an allowed/blocked permission hides the card; a failed subscribe keeps it with the reason.
+
+## Commands and results
+
+- `yarn install --immutable`, `yarn generate`: ok.
+- `npx jest src/modules/web_push src/modules/lifts`: 17 suites, 95 tests passed; `web_push/lib` coverage 100 %.
+- `yarn typecheck`: exit 0.
+- Integration (local, Testcontainers, final build):
+  - `--filter ISSUE-1124-web-push` → 3 passed (TEST-WP07, TEST-WP05 per-person, TEST-WP06 card).
+  - `--filter ISSUE-1123-web-push-delivery` → 4 passed; `ISSUE-1123-web-push-profile` → 2 passed; `ISSUE-483` → 1 passed.
+- Failures on the way, fixed:
+  - TEST-WP07 attendance step: no in-app notice — the teen's own "yes" was `final` (`declarationStatus":"final"`): the
+    lifts fixture's club does not ask guardians to confirm that match, so the test sets Żaki's group policy
+    `guardian_confirm` first.
+  - TEST-WP06 card: after "Turn on" and a reload the card showed again — the test's permission mock reset on every
+    page load; it now remembers the answer like a browser does.
+  - `ISSUE-1123-web-push-05` (phase 1 pacing) after the cap change: `Expected: <= 10, Received: 11` twice. The pacer
+    counted a slot from when the send was let through, so a slow first and a fast eleventh request arrived in the same
+    second; a slot now counts until its send finished (`PacerSlot.done`), which bounds arrivals strictly. Passed after.
+
+## Open problems / next steps
+
+- Phase 2 merges after phase 1 (#1134); this PR's base is the phase 1 branch until then.
+- Phase 3 (reminders, panel page) is #1125's work; `reminders` stays hidden in the config until then.

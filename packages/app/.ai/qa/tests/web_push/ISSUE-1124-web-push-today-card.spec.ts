@@ -22,7 +22,8 @@ function installedWithPush() {
     window.matchMedia = (query: string) => {
       const result = native(query)
       if (!query.includes('display-mode: standalone')) return result
-      return { ...result, matches: true, media: query } as MediaQueryList
+      Object.defineProperty(result, 'matches', { get: () => true, configurable: true })
+      return result
     }
     const counted = window as unknown as { __permissionAsks: number }
     counted.__permissionAsks = 0
