@@ -7,7 +7,10 @@
 //   - a `FROM` names an image that is not pinned by digest (`image:tag@sha256:<64 hex>`; Renovate's `docker:pinDigests`
 //     keeps the tag and moves the digest), unless it names an earlier build stage or `scratch`;
 //   - the final stage (the image that is deployed) runs as root: no `USER` in that stage (the base images default to
-//     root), or a last `USER` of `root` or uid `0`.
+//     root), or a last `USER` of `root` or uid `0`;
+//   - an `ARG` is named like a secret (`…TOKEN…`, `…SECRET…`, `…PASSWORD…`, `…PASSWD…`, `…API_KEY…`, `…PRIVATE_KEY…`):
+//     a build argument stays in the image history, the build cache and the provenance record, so a secret reaches a
+//     build only through `RUN --mount=type=secret` (#1056).
 // Exits 0 when every file passes, 1 listing each problem.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,6 +20,19 @@ import { fileURLToPath } from 'node:url'
 export const DOCKERFILES = ['Dockerfile', 'docker/backup/Dockerfile']
 
 const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/
+
+const SECRET_NAME_PATTERN = /TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY/i
+
+/**
+ * @param {string} args the arguments of an `ARG` instruction (`NAME`, `NAME=default`, or several of them)
+ * @returns {string[]} the argument names that look like secrets
+ */
+export function secretArgNames(args) {
+  return args
+    .split(/\s+/)
+    .map((part) => part.split('=')[0])
+    .filter((name) => SECRET_NAME_PATTERN.test(name))
+}
 
 /**
  * Joins `\` continuation lines, drops comments and blank lines.
@@ -84,6 +100,10 @@ export function checkDockerfile(file, source) {
       finalStageLine = line
     } else if (instruction === 'USER') {
       finalStageUser = args
+    } else if (instruction === 'ARG') {
+      for (const name of secretArgNames(args)) {
+        errors.push(`${file}:${String(line)}: build argument "${name}" looks like a secret; pass it with RUN --mount=type=secret instead`)
+      }
     }
   }
   if (finalStageLine === 0) {
@@ -123,7 +143,7 @@ export function runCli({
   const rootDir = rootIndex >= 0 && argv[rootIndex + 1] ? path.resolve(argv[rootIndex + 1]) : cwd
   const errors = checkRepository(rootDir)
   if (errors.length === 0) {
-    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root`)
+    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root, no secret build arguments`)
     return 0
   }
   for (const message of errors) error(message)

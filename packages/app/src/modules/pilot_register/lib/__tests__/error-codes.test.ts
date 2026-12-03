@@ -14,6 +14,8 @@ describe('pilot_register error codes', () => {
       ['start_date_required', 400],
       ['tier_duplicate', 409],
       ['tier_not_found', 404],
+      ['club_read_only', 403],
+      ['club_access_lapsed', 403],
     ])
     for (const entry of errorCodes) expect(entry.messageKey).toBe(`pilot_register.errors.${entry.code}`)
   })

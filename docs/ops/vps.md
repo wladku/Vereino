@@ -35,8 +35,9 @@ recovery (owner): deploy-production on the tag with allow_older ─> restage-sta
   #1058), refuses a release older than the serving one when called from CI, pulls, extracts the release's
   `deploy/vps`, migrates, starts the new slot, waits for `/api/healthz`, switches Caddy and records
   `current`/`previous`. Any failure leaves the previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
-- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that passes
-  the private token as a build secret, not a build argument (follow-up of DD-E12).
+- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that adds
+  `build-args: ENTERPRISE_REF=<commit sha>` and the build secret `secrets: enterprise_token=…` (the Dockerfile takes the
+  private token only as a BuildKit secret since #1056; `docs/ops/deploy.md` "Building an Enterprise image").
 - `org.opencontainers.image.created` is the commit's time (UTC), so the downgrade check follows the order of `main`,
   also when an older commit is built again.
 

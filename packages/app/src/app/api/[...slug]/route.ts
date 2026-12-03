@@ -37,6 +37,24 @@ const warnedDeprecatedRequireRoles = new Set<string>()
 // `VEREINO_CLUB_RATE_LIMIT_POINTS=0` switches it off. Counted per tenant (one club = one tenant, DD-M01).
 const clubRequestLimit = readClubRequestLimit(process.env)
 
+// Vereino local patch (#1027, owner decision of 2026-12-02 on #1027, option A): after authorization, an optional request
+// guard registered in DI (`apiRequestGuard`, provided by `pilot_register` only while its lapse switch
+// `VEREINO_PILOT_LAPSE_RULE` is on) may refuse an authenticated request: the users without `club_admin` of a club made
+// read-only by its lapsed pilot get 403 `club_access_lapsed` (sign-in, session and own-profile routes stay open). With
+// the switch off nothing is registered; the presence is read once per process (the DI registrars and the environment
+// do not change while it runs), so no request pays for a container after the first.
+type ApiRequestGuard = (call: { auth: AuthContext; method: string; pathname: string; request: Request }) => Promise<Response | null>
+let apiRequestGuardRegistered: boolean | null = null
+
+async function runApiRequestGuard(auth: AuthContext, method: HttpMethod, pathname: string, req: NextRequest): Promise<Response | null> {
+  if (!auth?.sub || !auth.tenantId || apiRequestGuardRegistered === false) return null
+  const container = await createRequestContainer()
+  apiRequestGuardRegistered = container.hasRegistration('apiRequestGuard')
+  if (!apiRequestGuardRegistered) return null
+  const guard = container.resolve<ApiRequestGuard>('apiRequestGuard')
+  return guard({ auth, method, pathname, request: req })
+}
+
 function warnDeprecatedRequireRoles(pathname: string, method: HttpMethod): void {
   const warnKey = `${method} ${pathname}`
   if (warnedDeprecatedRequireRoles.has(warnKey)) return
@@ -594,6 +612,19 @@ async function handleRequest(
         return rateLimitError
       }
     }
+  }
+
+  // Vereino local patch (#1027): the optional request guard (see `runApiRequestGuard`).
+  const guardResponse = await runApiRequestGuard(auth, method, pathname, req)
+  if (guardResponse) {
+    await emitLifecycleEvent(applicationLifecycleEvents.requestAuthorizationDenied, {
+      ...receivedPayload,
+      status: guardResponse.status,
+      userId: auth?.sub ?? null,
+      tenantId: auth?.tenantId ?? null,
+      durationMs: Date.now() - startedAt,
+    })
+    return guardResponse
   }
 
   try {

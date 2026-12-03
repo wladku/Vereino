@@ -1,5 +1,8 @@
 // The SZSP copy view of PZPN-certified schools (SZSP copy view spec phase 1, #1020): the certification setting, the
-// "Do SZSP" list, the planned marks and the daily planning reminders — shared by TEST-SZ01…TEST-SZ03.
+// "Do SZSP" list, the planned marks and the daily planning reminders — shared by TEST-SZ01…TEST-SZ03; phase 2 (#1021)
+// adds the club's SZSP event type dictionary (TEST-SZ04); phase 3 (#1022) adds the attendance in SZSP's terms, the
+// copied mark, the override and the hourly lock reminders (TEST-SZ05, SZ06); phase 4 (#1023) the outline part of the
+// hourly job (TEST-SZ07).
 import { expect, type APIRequestContext } from '@playwright/test'
 import { call, mercato, type Club } from './club'
 import { updateClubSettings } from './members'
@@ -11,12 +14,34 @@ export type SzspItem = {
   end: string
   place: string | null
   kind: string
+  type: string | null
+  typeLabel: string | null
+  subtype: string | null
+  subtypeLabel: string | null
+  typeSource: 'session' | 'series' | 'default' | null
+  billable: boolean | null
+  warnings: string[]
   topic: string
   cancelled: boolean
   lateForPlanning: boolean
   plannedFingerprint: string
   planned: { at: string; by: { personId: string; name: string | null } | null } | null
   plannedChanged: boolean
+  attendance: SzspPlayer[]
+  copiedFingerprint: string
+  copied: { at: string; by: { personId: string; name: string | null } | null } | null
+  copiedChanged: boolean
+  lockAt: string
+  locked: boolean
+}
+
+export type SzspPlayer = {
+  personId: string
+  lastName: string
+  firstName: string
+  status: 'present' | 'excused' | 'absent' | null
+  overridden: boolean
+  attendanceUpdatedAt: string | null
 }
 
 export type SzspPage = {
@@ -25,6 +50,7 @@ export type SzspPage = {
   level: string
   planningPeriod: { from: string; to: string }
   planningDeadline: string
+  canOverride: boolean
 }
 
 type Coded = { code?: string; error?: string }
@@ -72,6 +98,26 @@ export function markPlanned(
   value: boolean,
   sessions: { occurrenceId: string; fingerprint?: string }[],
 ) {
+  return markSzsp(request, token, 'planned', value, sessions)
+}
+
+/** `POST /api/activities/szsp/marks` with `copied` marks (phase 3). */
+export function markCopied(
+  request: APIRequestContext,
+  token: string,
+  value: boolean,
+  sessions: { occurrenceId: string; fingerprint?: string }[],
+) {
+  return markSzsp(request, token, 'copied', value, sessions)
+}
+
+function markSzsp(
+  request: APIRequestContext,
+  token: string,
+  mark: 'planned' | 'copied',
+  value: boolean,
+  sessions: { occurrenceId: string; fingerprint?: string }[],
+) {
   return call<
     Coded & {
       occurrenceId?: string
@@ -79,7 +125,48 @@ export function markPlanned(
       by?: string | null
       results?: { occurrenceId: string; ok: boolean; error?: string }[]
     }
-  >(request, 'POST', '/api/activities/szsp/marks', token, { data: { mark: 'planned', value, sessions } })
+  >(request, 'POST', '/api/activities/szsp/marks', token, { data: { mark, value, sessions } })
+}
+
+/** `PUT /api/activities/szsp/attendance-override` (phase 3). */
+export function overrideSzspStatus(
+  request: APIRequestContext,
+  token: string,
+  data: { occurrenceId: string; personId: string; status: 'present' | 'excused' | 'absent' | null; updatedAt: string },
+) {
+  return call<Coded & { status?: string | null; updatedAt?: string }>(
+    request,
+    'PUT',
+    '/api/activities/szsp/attendance-override',
+    token,
+    { data },
+  )
+}
+
+export type SzspDeadlineRun = {
+  now: string
+  dryRun: boolean
+  counts: {
+    lockSessions: number
+    lockReminded: number
+    outlineSessions: number
+    outlineReminded: number
+    failed: number
+  }
+}
+
+/** One run of the hourly SZSP deadline reminders at `now` (`yarn mercato activities szsp-deadline-reminders`). */
+export function runSzspDeadlineReminders(club: Club, now: string): SzspDeadlineRun {
+  return mercato([
+    'activities',
+    'szsp-deadline-reminders',
+    '--tenant',
+    club.tenant.tenantId,
+    '--org',
+    club.tenant.organizationId,
+    '--now',
+    now,
+  ]) as SzspDeadlineRun
 }
 
 export type SzspPlanningRun = {
@@ -106,4 +193,46 @@ export function runSzspPlanningReminders(club: Club, today: string): SzspPlannin
 export function mondayOf(date: string): string {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay()
   return new Date(Date.parse(`${date}T00:00:00Z`) - ((day + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+}
+
+export type SzspEventTypeRow = {
+  id: string | null
+  code: string
+  label: string
+  parentCode: string | null
+  billable: boolean
+  kind: 'training' | 'match'
+  topic: string | null
+  isActive: boolean
+  position: number
+  updatedAt: string | null
+}
+
+/** `GET /api/activities/szsp/event-types`: the club's SZSP dictionary. */
+export function szspEventTypes(request: APIRequestContext, token: string) {
+  return call<Coded & { items?: SzspEventTypeRow[]; seeded?: boolean; level?: string | null }>(
+    request,
+    'GET',
+    '/api/activities/szsp/event-types',
+    token,
+  )
+}
+
+/** `POST /api/activities/szsp/event-types`: adds an entry. */
+export function addSzspEventType(request: APIRequestContext, token: string, data: Record<string, unknown>) {
+  return call<Coded & { id?: string; updatedAt?: string }>(request, 'POST', '/api/activities/szsp/event-types', token, {
+    data,
+  })
+}
+
+/** `PUT /api/activities/szsp/event-types/{id}`: edits an entry against `updatedAt`. */
+export function updateSzspEventType(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  data: Record<string, unknown>,
+) {
+  return call<Coded & { updatedAt?: string }>(request, 'PUT', `/api/activities/szsp/event-types/${id}`, token, {
+    data,
+  })
 }

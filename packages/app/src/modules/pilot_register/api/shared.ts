@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { commandContextForRequest, errorResponse } from '@/modules/foundation'
+import { LAPSE_STAGES } from '../lib/lapse'
 import type { OperatorScope } from '../lib/operator-scope'
 import { PILOT_STATUSES } from '../lib/status'
 import { operatorScopeOf, readPilot } from '../services/register'
@@ -86,6 +87,13 @@ export const pilotViewSchema = z.object({
   clubDeletedAt: date,
   latestCount: z.number().int().nullable(),
   latestTier: z.string().nullable(),
+  lapseStage: z
+    .enum(LAPSE_STAGES)
+    .nullable()
+    .describe('Phase 4: the lapse after an end without a decision (set only while the operator switch is on)'),
+  lapseStartedOn: date.describe('The grace start (club time zone)'),
+  readOnlyFrom: date,
+  deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
   createdAt: z.string(),
   updatedAt: z.string().describe('The optimistic-lock token every write sends back'),
 })

@@ -77,7 +77,7 @@ export function linkedIssue(branch) {
 }
 
 /**
- * Whether a PR body carries the QA instruction (`.ai/specs/2026-11-24-qa-request-email.md`, REQ-QM01): the start
+ * Whether a PR body carries the QA instruction (`.ai/specs/implemented/2026-11-24-qa-request-email.md`, REQ-QM01): the start
  * marker, then text, then the end marker. A missing marker, markers out of order or an empty block count as missing.
  */
 export function hasQaInstruction(body) {
@@ -186,8 +186,11 @@ export const VERDICT_STATUS = 'merge-train/verdict'
 export const DEFAULT_BATCH_SIZE = 4
 /** Upper bound of `MERGE_TRAIN_BATCH_SIZE`; a larger or invalid value falls back to 1. */
 export const MAX_BATCH_SIZE = 8
-/** A batch whose head has no verdict after this long is rebuilt (REQ-BT02). */
+/** A batch whose head has no verdict after this long is rebuilt (REQ-BT02); `MERGE_TRAIN_BATCH_MAX_AGE_MINUTES` overrides it. */
 export const BATCH_MAX_AGE_MINUTES = 90
+/** Bounds of `MERGE_TRAIN_BATCH_MAX_AGE_MINUTES`: at least one CI run's worth, at most a day. */
+export const MIN_BATCH_MAX_AGE_MINUTES = 30
+export const MAX_BATCH_MAX_AGE_MINUTES = 1440
 /** Why a PR of the queue is not in the batch, as the dry run and the job summary print it. */
 export const BATCH_SKIP_REASONS = {
   fork: 'from a fork: forks never join a batch (BT-D05)',
@@ -204,6 +207,19 @@ export const BATCH_SKIP_REASONS = {
 export function parseBatchSize(value) {
   const size = Number(String(value ?? '').trim() || 1)
   return Number.isInteger(size) && size >= 1 && size <= MAX_BATCH_SIZE ? size : 1
+}
+
+/**
+ * `MERGE_TRAIN_BATCH_MAX_AGE_MINUTES`: how long a batch head may wait for CI before the train rebuilds it, an integer
+ * from `MIN_BATCH_MAX_AGE_MINUTES` to `MAX_BATCH_MAX_AGE_MINUTES`. Unset, empty or invalid means `BATCH_MAX_AGE_MINUTES`.
+ * On 2026-12-02 a busy CI queue took longer than 90 minutes three times in a row, so every batch was rebuilt and
+ * nothing merged for a whole day.
+ */
+export function parseBatchMaxAge(value) {
+  const minutes = Number(String(value ?? '').trim() || BATCH_MAX_AGE_MINUTES)
+  return Number.isInteger(minutes) && minutes >= MIN_BATCH_MAX_AGE_MINUTES && minutes <= MAX_BATCH_MAX_AGE_MINUTES
+    ? minutes
+    : BATCH_MAX_AGE_MINUTES
 }
 
 /**

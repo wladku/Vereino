@@ -26,6 +26,7 @@ import {
   judgeBatch,
   isSameRepoHead,
   linkedIssue,
+  parseBatchMaxAge,
   parseBatchSize,
   planBatch,
   planMergeTrain,
@@ -64,6 +65,7 @@ const skipLabels = process.env.MERGE_TRAIN_SKIP_LABELS
   ? process.env.MERGE_TRAIN_SKIP_LABELS.split(',').map((label) => label.trim()).filter(Boolean)
   : DEFAULT_SKIP_LABELS
 const batchSize = parseBatchSize(process.env.MERGE_TRAIN_BATCH_SIZE)
+const batchMaxAgeMinutes = parseBatchMaxAge(process.env.MERGE_TRAIN_BATCH_MAX_AGE_MINUTES)
 const MAX_MERGES_PER_RUN = 5
 const runUrl = process.env.GITHUB_RUN_ID
   ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`
@@ -358,7 +360,7 @@ async function settleBatch(current, prs, baseSha, required, baseBranch) {
   const guard = guardBatch(batch, { mainSha: baseSha, queue: trainQueue(prs, skipLabels).queue })
   if (guard) return drop(`${DROP_REASONS[guard.reason]}${guard.pr ? ` (#${guard.pr})` : ''}`, batch.suspects)
   const runs = (await headRuns(head)).map((run) => ({ ...run, headSha: run.head_sha }))
-  const verdict = judgeBatch(batch, { headSha: head, runs, required, ageMinutes: ageMinutes(current.committedAt, new Date()) })
+  const verdict = judgeBatch(batch, { headSha: head, runs, required, ageMinutes: ageMinutes(current.committedAt, new Date()), maxAgeMinutes: batchMaxAgeMinutes })
   summary(`judge: ${verdict.type}`)
   if (verdict.type === 'wait') return { next: 'keep' }
   if (verdict.type === 'rebuild') return drop(DROP_REASONS.stale, batch.suspects)

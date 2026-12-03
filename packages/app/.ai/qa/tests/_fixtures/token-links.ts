@@ -40,6 +40,8 @@ export type TokenProbeResult = {
   events: Array<{ event: string; payload: unknown }>
   /** The raw tokens the probe issued and their hashes — only so the test can prove nothing else carries them. */
   secrets: string[]
+  /** The probe tables still in the database after the run — empty: the probe drops them (#1068). */
+  leftTables: string[]
 }
 
 export type TokenProbeRun = {

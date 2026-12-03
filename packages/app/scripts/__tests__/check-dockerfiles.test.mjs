@@ -13,6 +13,7 @@ import {
   parseFrom,
   parseInstructions,
   runCli,
+  secretArgNames,
 } from '../../../../scripts/check-dockerfiles.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -86,6 +87,30 @@ test('a final stage without USER fails even when an earlier stage set one', () =
   ])
 })
 
+test('secretArgNames picks the names that look like secrets', () => {
+  assert.deepEqual(secretArgNames('ENTERPRISE_TOKEN='), ['ENTERPRISE_TOKEN'])
+  assert.deepEqual(secretArgNames('A=1 db_password B api_key=x PRIVATEKEY GH_SECRET=y'), [
+    'db_password',
+    'api_key',
+    'PRIVATEKEY',
+    'GH_SECRET',
+  ])
+  assert.deepEqual(secretArgNames('ENTERPRISE_REF= ENTERPRISE_REPO=wladku/vereino-enterprise'), [])
+})
+
+test('a secret passed as a build argument fails (#1056)', () => {
+  assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nARG ENTERPRISE_TOKEN=\nRUN x\n${GOOD}`), [
+    'Dockerfile:2: build argument "ENTERPRISE_TOKEN" looks like a secret; pass it with RUN --mount=type=secret instead',
+  ])
+  assert.deepEqual(
+    checkDockerfile(
+      'Dockerfile',
+      `FROM ${PINNED} AS clone\nARG ENTERPRISE_REF=\nRUN --mount=type=secret,id=enterprise_token x\n${GOOD}`,
+    ),
+    [],
+  )
+})
+
 test('a file without FROM fails', () => {
   assert.deepEqual(checkDockerfile('Dockerfile', '# nothing\n'), ['Dockerfile: no FROM instruction'])
 })
@@ -103,7 +128,7 @@ test('runCli exits 0 for a clean repository given by --root', () => {
   const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD })
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
-  assert.match(lines[0], /2 Dockerfile\(s\) pinned by digest/)
+  assert.match(lines[0], /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments/)
 })
 
 test('runCli exits 1 listing every problem, reading the working directory without --root', () => {

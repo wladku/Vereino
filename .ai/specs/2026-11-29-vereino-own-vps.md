@@ -1,7 +1,7 @@
 # Vereino on its own VPS
 
 **Date**: 2026-11-29
-**Status**: Ready for implementation — the owner answered Q-H01, Q-H02, Q-H03, Q-H05, Q-H07 and Q-H08 in chat with Claude Code on 2026-11-29, all as recommended; Q-H04 and Q-H06 keep the defaults Cezar applied that morning (the owner may override them). Purchases, DNS changes and production steps stay owner actions in the order the phases give.
+**Status**: In progress — the owner answered Q-H01, Q-H02, Q-H03, Q-H05, Q-H07 and Q-H08 in chat with Claude Code on 2026-11-29, all as recommended; Q-H04 and Q-H06 keep the defaults Cezar applied that morning (the owner may override them). Purchases, DNS changes and production steps stay owner actions in the order the phases give.
 
 Issue: #935. Epic: #934. Decision: `.ai/specs/research/decisions/D-047-own-vps-at-cyber-folks-instead-of-railway.md`
 (on the branch `docs/d047-vps-cyberfolks` of PR #936 until it merges). It supersedes D-039 points 1, 2 and 5; D-039
@@ -524,25 +524,37 @@ No app events, subscribers or notifications change.
 
 ## Acceptance Criteria
 
-- [ ] **AC-H01** — `deploy/vps/compose.yml` passes `vps-compose-check` and starts the full stack in `vps-smoke`; only
-  Caddy listens on the host's public interface.
-- [ ] **AC-H02** — A known club host and the instance hosts get a valid certificate on first visit; an unknown host
-  gets none; the ask path is unreachable from outside (TEST-H01, `vps-smoke`).
+- [x] **AC-H01** — `deploy/vps/compose.yml` passes `vps-compose-check` and starts the full stack in `vps-smoke`; only
+  Caddy listens on the host's public interface. — PR #949, `packages/app/scripts/__tests__/vps-compose-check.test.mjs`,
+  CI job `vps-smoke` (`scripts/vps-smoke.sh`: PostgreSQL, Redis and Vault unreachable from the runner)
+- [x] **AC-H02** — A known club host and the instance hosts get a valid certificate on first visit; an unknown host
+  gets none; the ask path is unreachable from outside (TEST-H01, `vps-smoke`). — PR #948, PR #949,
+  `club_core/TEST-H01-tls-ask.spec.ts`, CI job `vps-smoke` (Caddy's internal issuer)
 - [ ] **AC-H03** — On a host with `VEREINO_ENVIRONMENT`, the app refuses `RATE_LIMIT_ENABLED=false` and test switches,
-  and the measured proxy depth is set with the boot warning gone.
+  and the measured proxy depth is set with the boot warning gone. — gap: #955 (refusals built: PR #948,
+  `packages/app/scripts/__tests__/vereino-boot-env.test.mjs`; DRILL-H02 depth on the staging VPS not recorded)
 - [ ] **AC-H04** — A green `main` commit reaches the staging VPS without a human; production receives the same digest
-  only after the owner's approval and only if staging ran it.
-- [ ] **AC-H05** — A failed migration or health check leaves the previous release serving; `rollback` restores the
-  previous digest without migrating.
+  only after the owner's approval and only if staging ran it. — gap: #955 (`deploy.yml` built: PR #958, PR #979; no
+  staging VPS yet)
+- [x] **AC-H05** — A failed migration or health check leaves the previous release serving; `rollback` restores the
+  previous digest without migrating. — PR #949, CI job `vps-smoke` (failed migration leaves `b` serving; rollback
+  serves `a` without a migration)
 - [ ] **AC-H06** — No secret appears in the repository, an image layer or a CI log; SSH refuses passwords and root;
-  an external scan finds only 80 and 443 (and SSH only per Q-H02).
+  an external scan finds only 80 and 443 (and SSH only per Q-H02). — gap: #955 (`host-setup.sh` built and
+  shellchecked: PR #958; host checks need the staging VPS)
 - [ ] **AC-H07** — The nightly run uploads the dump, the Vault snapshot and the files archive, encrypted; a restore
-  onto a fresh VPS succeeds with the RTO recorded.
-- [ ] **AC-H08** — Disk above 70 %, a 7-day memory average above 75 % and an OOM kill each reach both maintainers.
+  onto a fresh VPS succeeds with the RTO recorded. — gap: #956 (files step built: PR #957,
+  `packages/app/scripts/__tests__/backup-files.test.mjs`; PR #925 `backup-drill.e2e.mjs`; no night on the host and no
+  DRILL-H01 yet)
+- [ ] **AC-H08** — Disk above 70 %, a 7-day memory average above 75 % and an OOM kill each reach both maintainers. —
+  gap: #956 (host check built: PR #957, PR #973, `packages/app/scripts/__tests__/vps-host-check.test.mjs`; alert to
+  both phones not drilled)
 - [ ] **AC-H09** — KS Victoria works on `*.staging.vereino.org` from the VPS and the Railway project no longer exists.
+  — gap: #1037
 - [ ] **AC-H10** — No runbook describes Railway as current; `processors.md` lists cyber_Folks with location, DPA and
-  certifications.
-- [ ] Every affected API path has self-contained integration coverage and the configured validation gate passes.
+  certifications. — gap: #1037, #1038
+- [x] Every affected API path has self-contained integration coverage and the configured validation gate passes. —
+  PR #948, `club_core/TEST-H01-tls-ask.spec.ts`, probes in `_fixtures/isolation/inventory/club_core.json`
 
 ## Final Compliance Report
 

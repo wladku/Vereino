@@ -1,0 +1,204 @@
+// `activities.szsp_event_types.create` and `activities.szsp_event_types.update` (SZSP copy view spec phase 2; owner
+// decision on #1021, 2026-12-02): the club administrator maintains the club's SZSP event type and subtype dictionary —
+// adds a type or a subtype, edits its label, parent, billable flag, kind, proposed topic and order, and deactivates or
+// reactivates it. Codes never change and entries are never deleted (sessions and series store the code). Both seed
+// the provisional default first when the club has no dictionary yet, so the first edit never starts from an empty
+// list. Club administrator only (`club_admin` grant, club-wide target); the update is versioned by `updated_at` (409
+// when stale) and undoable.
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
+import { authorizeScoped, type TargetLock } from '@/modules/foundation'
+import type { ActingRole } from '@vereino/core'
+import { activitiesErrors } from '../api/errors'
+import { SzspEventType } from '../data/entities'
+import { szspEventTypeCreateSchema, szspEventTypeUpdateSchema } from '../data/validators'
+import { szspEntryError, type SzspEntry } from '../lib/szsp-dictionary'
+import { seedSzspDictionary, szspDictionary, szspEntryOf } from '../services/szsp-dictionary'
+import { activitiesLog, inWriteTransaction, trustedTenantId } from './shared'
+
+export const SZSP_EVENT_TYPE_RESOURCE_KIND = 'activities.szsp_event_type'
+
+const ADMIN_KINDS = ['club_admin'] as const
+
+export type SzspEventTypeSnapshot = SzspEntry & { id: string; tenantId: string; organizationId: string }
+
+export type SzspEventTypeCommandResult = {
+  entity: SzspEventType
+  actingRole: ActingRole
+  before: SzspEventTypeSnapshot | null
+}
+
+function snapshotOf(row: SzspEventType): SzspEventTypeSnapshot {
+  return { id: row.id, tenantId: row.tenantId, organizationId: row.organizationId, ...szspEntryOf(row) }
+}
+
+/** The club-wide target of a dictionary write: only a `club_admin` grant matches it. */
+function clubTarget(id: string, scope: { tenantId: string; organizationId: string }) {
+  return { id, ...scope, sectionId: null, groupId: null }
+}
+
+/** Checks an entry against the club's dictionary (without the entry itself when edited). */
+async function assertEntry(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  candidate: Pick<SzspEntry, 'code' | 'parentCode'>,
+  mode: 'create' | 'update',
+): Promise<void> {
+  const entries = (await szspDictionary(em, scope)).filter((item) => mode === 'create' || item.code !== candidate.code)
+  const error = szspEntryError(entries, candidate, mode)
+  if (error) await activitiesErrors.throw(error)
+}
+
+function loadEntry(ctx: CommandRuntimeContext) {
+  return (em: EntityManager, id: string, lock: TargetLock): Promise<SzspEventType | null> => {
+    const tenantId = trustedTenantId(ctx)
+    if (!tenantId) return Promise.resolve(null)
+    return em.findOne(SzspEventType, { id, tenantId, deletedAt: null }, lock)
+  }
+}
+
+const createCommand: CommandHandler<Record<string, unknown>, SzspEventTypeCommandResult> = {
+  id: 'activities.szsp_event_types.create',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    return inWriteTransaction(ctx, 'activities.szsp_event_types.create', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: szspEventTypeCreateSchema,
+          resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+          allowedKinds: ADMIN_KINDS,
+          resolveTarget: (_parsed, _entity, scope) => clubTarget(scope.organizationId, scope),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const input = authorized.parsed
+      const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+      await seedSzspDictionary(em, scope)
+      const candidate = { code: input.code, parentCode: input.parentCode ?? null }
+      await assertEntry(em, scope, candidate, 'create')
+      const entries = await szspDictionary(em, scope)
+      const now = new Date()
+      const row = em.create(SzspEventType, {
+        ...scope,
+        code: input.code,
+        label: input.label,
+        parentCode: candidate.parentCode,
+        billable: input.billable ?? false,
+        kind: input.kind,
+        topic: input.topic || null,
+        isActive: true,
+        position: input.position ?? Math.max(0, ...entries.map((item) => item.position)) + 10,
+        createdAt: now,
+        updatedAt: now,
+      })
+      em.persist(row)
+      return { entity: row, actingRole: authorized.actingRole, before: null }
+    })
+  },
+  buildLog: ({ result }) =>
+    activitiesLog({
+      result,
+      resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+      labelKey: 'activities.audit.szsp.eventTypes.create',
+      fallback: 'Add an SZSP event type',
+      after: snapshotOf(result.entity),
+    }),
+}
+
+const updateCommand: CommandHandler<Record<string, unknown>, SzspEventTypeCommandResult> = {
+  id: 'activities.szsp_event_types.update',
+  isUndoable: true,
+  atomicReplay: true,
+  async execute(rawInput, ctx) {
+    const load = loadEntry(ctx)
+    return inWriteTransaction(ctx, 'activities.szsp_event_types.update', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: szspEventTypeUpdateSchema,
+          resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+          allowedKinds: ADMIN_KINDS,
+          loadTarget: (parsed, txEm, lock) => load(txEm, parsed.id, lock),
+          resolveTarget: (_parsed, entity) =>
+            clubTarget((entity as SzspEventType).id, {
+              tenantId: (entity as SzspEventType).tenantId,
+              organizationId: (entity as SzspEventType).organizationId,
+            }),
+          expectedUpdatedAt: (parsed) => parsed.updatedAt,
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const row = authorized.entity as SzspEventType
+      const patch = authorized.parsed
+      const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+      const parentCode = patch.parentCode === undefined ? (row.parentCode ?? null) : patch.parentCode
+      await assertEntry(em, scope, { code: row.code, parentCode }, 'update')
+      const before = snapshotOf(row)
+      row.parentCode = parentCode
+      if (patch.label !== undefined) row.label = patch.label
+      if (patch.billable !== undefined) row.billable = patch.billable
+      if (patch.kind !== undefined) row.kind = patch.kind
+      if (patch.topic !== undefined) row.topic = patch.topic || null
+      if (patch.isActive !== undefined) row.isActive = patch.isActive
+      if (patch.position !== undefined) row.position = patch.position
+      row.updatedAt = new Date()
+      return { entity: row, actingRole: authorized.actingRole, before }
+    })
+  },
+  buildLog: ({ result }) =>
+    activitiesLog({
+      result,
+      resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+      labelKey: 'activities.audit.szsp.eventTypes.update',
+      fallback: 'Edit an SZSP event type',
+      after: snapshotOf(result.entity),
+    }),
+  async authorizeReplay({ ctx, logEntry }) {
+    await replayEntry(ctx, logEntry.resourceId)
+  },
+  async undo({ ctx, logEntry }) {
+    const before = logEntry.snapshotBefore as SzspEventTypeSnapshot | null | undefined
+    if (!before?.id) throw new Error('[internal] missing SZSP event type snapshot for undo')
+    const row = await replayEntry(ctx, before.id)
+    row.label = before.label
+    row.parentCode = before.parentCode
+    row.billable = before.billable
+    row.kind = before.kind
+    row.topic = before.topic
+    row.isActive = before.isActive
+    row.position = before.position
+    row.updatedAt = new Date()
+    await (ctx.transactionalEm as EntityManager).flush()
+  },
+}
+
+/** The entry of an undo or redo, re-authorized for the club administrator in the replay transaction. */
+async function replayEntry(ctx: CommandRuntimeContext, id: string | null | undefined): Promise<SzspEventType> {
+  const em = ctx.transactionalEm
+  if (!em || !id) throw new Error('[internal] the SZSP event type replay needs the replay transaction and the id')
+  const load = loadEntry(ctx)
+  const authorized = await authorizeScoped(
+    {
+      input: szspEventTypeUpdateSchema.pick({ id: true }),
+      resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+      allowedKinds: ADMIN_KINDS,
+      loadTarget: (parsed, txEm, lock) => load(txEm, parsed.id, lock),
+      resolveTarget: (_parsed, entity) =>
+        clubTarget((entity as SzspEventType).id, {
+          tenantId: (entity as SzspEventType).tenantId,
+          organizationId: (entity as SzspEventType).organizationId,
+        }),
+    },
+    { id },
+    ctx,
+    em,
+    { mode: 'replay' },
+  )
+  return authorized.entity as SzspEventType
+}
+
+registerCommand(createCommand)
+registerCommand(updateCommand)

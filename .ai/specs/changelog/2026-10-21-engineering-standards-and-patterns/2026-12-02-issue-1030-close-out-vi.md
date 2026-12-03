@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): no criterion ticked; ENG-AC-05 note adds the Linux clean-clone re-run (PR #939), ENG-AC-12 note records Renovate's single-package PRs without a grouped PR or a release tag. Observation: ENG-AC-08/09 still name Railway's pre-deploy step and a sibling service; under D-047 these map to `vereino-deploy`'s `migrate` step and DRILL-H01. |

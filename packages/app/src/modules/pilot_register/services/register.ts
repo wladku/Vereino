@@ -13,6 +13,7 @@ import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
 import { clubStatusView, type ClubStatusView } from '../lib/club-status'
+import { isLapseRuleEnabled } from '../lib/lapse'
 import { readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
 import { operatorContactAddress } from '../lib/reminders'
@@ -140,6 +141,8 @@ export function rowData(row: PilotRecord): PilotRowData {
     agreedTierLabel: row.agreedTierLabel ?? null,
     decidedAt: row.decidedAt ?? null,
     clubDeletedAt: row.clubDeletedAt ?? null,
+    lapseStage: row.lapseStage ?? null,
+    lapseStartedOn: row.lapseStartedOn ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -302,8 +305,11 @@ export async function readClubStatus(
       endDate: row.endDate ?? null,
       firstPaidMonth: row.firstPaidMonth ?? null,
       firstPaidMonthOverridden: row.firstPaidMonthOverridden,
+      lapseStage: row.lapseStage ?? null,
+      lapseStartedOn: row.lapseStartedOn ?? null,
     },
     clubToday(now, row.clubTimeZone),
     operatorContactAddress(env),
+    isLapseRuleEnabled(env),
   )
 }
