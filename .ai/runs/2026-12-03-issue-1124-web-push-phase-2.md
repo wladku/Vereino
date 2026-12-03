@@ -62,13 +62,29 @@
     page load; it now remembers the answer like a browser does.
   - `ISSUE-1123-web-push-05` (phase 1 pacing) after the cap change: `Expected: <= 10, Received: 11` twice. The pacer
     counted a slot from when the send was let through, so a slow first and a fast eleventh request arrived in the same
-    second; a slot now counts until its send finished (`PacerSlot.done`), which bounds arrivals strictly. Passed after.
+    second; a slot now counts until its send finished (the `done` that `acquire` returns), which bounds arrivals strictly. Passed after.
 
 - `yarn verify` (full run): all 25 steps passed (after fixing two lint errors in the card test's media-query mock and the
   retired Polish word "zajęcia" in the attendance push text, `glossary:check`).
 - `yarn guard`: against `main` it blocks on phase 1's `web-push` dependency (#1134, Q-WP01 default on #1081); against the
   phase 1 branch (`--base origin/feat/issue-1123-push-subscriptions-phase-1`): no blocking findings.
 - Screenshots of the Today card at 375 px, light and dark, taken by the card test (`testInfo.outputPath`).
+
+## Follow-up run: red integration shard 5/9 (2026-12-03)
+
+- Trigger: required check `integration (shard 5/9)` failed on run 47169134767: TEST-M06
+  (`ISSUE-629-retire-club-schedules`) `Expected: 28, Received: 30` at `sweepScheduleCount()`, the same on the retry.
+  Verdict: a real, deterministic failure, not a flake. Phase 1's two web_push club job types add two sweep schedules;
+  the base branch had already raised the count to 30 (1394bda5), and this PR was behind its base (and conflicting).
+- Fix: merged `origin/feat/issue-1123-push-subscriptions-phase-1` into the PR (no `main` merge needed, no history
+  rewrite). Conflicts in `web_push/lib/pacing.ts` and `services/outbox.ts`: both branches had made a pacing slot count
+  from the end of its send. Kept the base's pacer (`acquire` returns `done`, a send in flight counts as now, `done` is
+  idempotent) and this PR's collapsed payload and topic in `deliverRow`; this PR's pacing unit test now asserts the base
+  semantics (the first finish counts: 900 ms wait, not 1000).
+- Checks: `npx jest src/modules/web_push` 12 suites, 60 tests passed, `web_push/lib` coverage 100 %; `yarn typecheck`
+  exit 0. Integration (local; needed `yarn install --immutable` first for the `web-push` package):
+  `ISSUE-629-retire-club-schedules` 1 passed, `ISSUE-1123-web-push-delivery` 4 passed, `ISSUE-1124-web-push-categories`
+  2 passed.
 
 ## Open problems / next steps
 
