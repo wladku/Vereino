@@ -1,0 +1,1 @@
+| 2026-12-03 | Owner decision (#1079, PR #1100): Q-VD05 resolved — slots and sign-ups are deleted 13 months after the slot ended, as a constant (`DUTY_RETENTION_MONTHS`); REQ-VD08, the retention paragraph, risks, rollout, VD-AC-08 and the verdict updated. Q-VD04 stays open for the lawyer; duties stay off at real clubs until it is answered |
