@@ -35,7 +35,7 @@ export function createClubPacer(options: {
           return
         }
         sent.set(clubKey, times)
-        await sleep(Math.max(1, windowMs - (at - (times[0] as number))))
+        await sleep(Math.max(1, windowMs - (at - times[0])))
       }
     },
   }

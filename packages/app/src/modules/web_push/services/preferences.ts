@@ -1,6 +1,7 @@
 // The preferences of the session user as the routes show them (web push spec *Data Models* → `web_push_preferences`;
 // REQ-WP04; #1123): the stored row, or the defaults (all categories on, quiet hours 21:00–07:00) before the first save.
 import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
 import { PushPreference } from '../data/entities'
 import { defaultCategories, storedCategories } from '../lib/categories'
 import { DEFAULT_QUIET_HOURS } from '../lib/quiet-hours'
@@ -36,9 +37,10 @@ export function preferencesView(row: PushPreference | null): PreferencesView {
 }
 
 export async function readPreferences(
-  em: EntityManager,
+  container: AwilixContainer,
   scope: { tenantId: string; organizationId: string },
   userId: string,
 ): Promise<PreferencesView> {
+  const em = container.resolve<EntityManager>('em').fork()
   return preferencesView(await em.findOne(PushPreference, { ...scope, userId }))
 }

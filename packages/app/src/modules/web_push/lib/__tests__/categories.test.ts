@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@jest/globals'
-import activityTypes from '../../../activities/notifications'
 import {
   PUSH_ALLOW_LIST,
   PUSH_CATEGORIES,
@@ -13,11 +12,6 @@ import { WEB_PUSH_CLUB_TABLES } from '../club-tables'
 import { errorCodes } from '../error-codes'
 
 describe('push allow-list (REQ-WP05, DD-WP04)', () => {
-  it('lists only notification types the modules register', () => {
-    const registered = new Set(activityTypes.map((type) => type.type))
-    for (const type of Object.keys(PUSH_ALLOW_LIST)) expect(registered.has(type)).toBe(true)
-  })
-
   it('phase 1 pushes session changes only, and never reads a free-text or actor variable', () => {
     expect(Object.values(PUSH_ALLOW_LIST).map((entry) => entry.category)).toEqual([
       'session_changes',

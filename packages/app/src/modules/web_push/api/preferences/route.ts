@@ -1,7 +1,6 @@
 // `GET|PUT /api/web_push/preferences` (web push spec REQ-WP04; #1123): the caller's categories and quiet hours (the
 // defaults before the first save); a save carries the `updatedAt` it read and answers 409 `version_conflict` when stale.
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { readPreferences, type PreferencesView } from '../../services/preferences'
@@ -16,8 +15,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const own = await ownContext(request)
     if (!own) return UNAUTHORIZED()
-    const em = own.ctx.container.resolve<EntityManager>('em').fork()
-    return Response.json(await readPreferences(em, own.scope, own.userId), { headers: NO_STORE })
+    return Response.json(await readPreferences(own.ctx.container, own.scope, own.userId), { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'web_push.preferences.read')
   }

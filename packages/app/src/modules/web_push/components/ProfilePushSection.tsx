@@ -81,8 +81,16 @@ export function ProfilePushSection() {
   }, [])
 
   React.useEffect(() => {
-    void reload()
-  }, [reload])
+    let active = true
+    void load()
+      .catch((): Load => ({ status: 'error' }))
+      .then((next) => {
+        if (active) setLoadState(next)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   if (loadState.status === 'hidden') return null
   const heading = (
@@ -215,7 +223,7 @@ export function ProfilePushSection() {
               key={category}
               id={`club-profile-push-category-${category}`}
               label={t(`web_push.categories.${category}`)}
-              checked={preferences.categories[category] !== false}
+              checked={preferences.categories[category]}
               disabled={busy}
               onCheckedChange={(checked) => void save({ categories: { [category]: checked } })}
             />

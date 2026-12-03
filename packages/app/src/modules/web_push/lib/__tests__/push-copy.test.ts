@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { PUSH_ALLOW_LIST, type AllowListEntry } from '../categories'
+import { PUSH_ALLOW_LIST } from '../categories'
 import {
   GENERIC_COPY,
   TEST_COPY,
@@ -16,8 +16,8 @@ import {
 
 const t: Translate = (_key, fallback, params) =>
   fallback.replace(/\{(\w+)\}/g, (_match, name: string) => params?.[name] ?? `{${name}}`)
-const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled'] as AllowListEntry
-const moved = PUSH_ALLOW_LIST['activities.occurrence_moved'] as AllowListEntry
+const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled']
+const moved = PUSH_ALLOW_LIST['activities.occurrence_moved']
 
 describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
   it('renders the template from the allowed parameters only', () => {

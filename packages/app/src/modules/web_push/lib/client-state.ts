@@ -64,5 +64,5 @@ export function sameServerKey(current: ArrayBuffer | null | undefined, publicKey
 /** The language tag the server stores for the device ("pl", "en"); null for anything else. */
 export function deviceLocale(language: string | null | undefined): string | null {
   const match = /^([a-z]{2})(?:-|$)/i.exec(language ?? '')
-  return match ? (match[1] as string).toLowerCase() : null
+  return match ? match[1].toLowerCase() : null
 }

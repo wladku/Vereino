@@ -8,9 +8,10 @@ describe('club pacing (REQ-WP09)', () => {
     const pacer = createClubPacer({
       max: 2,
       now: () => clock,
-      sleep: async (ms) => {
+      sleep: (ms) => {
         waits.push(ms)
         clock += ms
+        return Promise.resolve()
       },
     })
     await pacer.acquire('a')

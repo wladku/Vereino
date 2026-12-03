@@ -48,7 +48,7 @@ export function thisDeviceSupport(): DeviceSupport {
     hasPushManager: 'PushManager' in window,
     hasNotification: 'Notification' in window,
     userAgent: nav.userAgent,
-    standalone: window.matchMedia?.('(display-mode: standalone)').matches === true || nav.standalone === true,
+    standalone: window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true,
   })
 }
 

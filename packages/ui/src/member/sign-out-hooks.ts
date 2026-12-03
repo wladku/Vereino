@@ -46,6 +46,8 @@ export function signOutSubmitHandler(
     if (!hasBeforeSignOut()) return
     event.preventDefault()
     const form = event.currentTarget
-    void run().then(() => form.submit())
+    void run().then(() => {
+      form.submit()
+    })
   }
 }

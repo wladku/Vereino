@@ -26,7 +26,7 @@ const PARAM_MAX = 80
 const KEY = 'web_push.push'
 
 /** English fallbacks of the templates; the catalogs hold the translations. */
-const TEMPLATES: Readonly<Record<string, { title: string; body: string }>> = {
+const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }>>> = {
   occurrenceCancelled: { title: 'Session cancelled', body: '{activity} · {date} {time}' },
   occurrenceMoved: { title: 'Session moved', body: '{activity} · now {to}' },
 }
@@ -36,7 +36,6 @@ export const TEST_COPY = { title: 'Vereino', body: 'Push notifications work' }
 
 /** One line of plain text: control characters removed, whitespace collapsed, cut to `max` characters. */
 export function cleanText(value: string, max: number): string {
-  // eslint-disable-next-line no-control-regex
   const flat = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }

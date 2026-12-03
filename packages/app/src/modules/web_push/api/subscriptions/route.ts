@@ -4,7 +4,6 @@
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { listDevices } from '../../services/own-rows'
 import { NO_STORE, UNAUTHORIZED, UNAUTHORIZED_ERROR, errorSchema, ownContext, runCommand } from '../shared'
 
@@ -18,8 +17,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const own = await ownContext(request)
     if (!own) return UNAUTHORIZED()
-    const em = own.ctx.container.resolve<EntityManager>('em').fork()
-    const items = await listDevices(em, own.scope, own.userId)
+    const items = await listDevices(own.ctx.container, own.scope, own.userId)
     return Response.json(
       { items, total: items.length, page: 1, pageSize: 50, totalPages: items.length > 0 ? 1 : 0 },
       { headers: NO_STORE },

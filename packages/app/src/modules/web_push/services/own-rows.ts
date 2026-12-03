@@ -15,7 +15,12 @@ import { queueRows } from './outbox'
 export type DeviceView = { id: string; deviceLabel: string; createdAt: string; confirmedAt: string }
 
 /** The user's devices, newest first (≤ 50; nobody has more). */
-export async function listDevices(em: EntityManager, scope: WebPushScope, userId: string): Promise<DeviceView[]> {
+export async function listDevices(
+  container: AwilixContainer,
+  scope: WebPushScope,
+  userId: string,
+): Promise<DeviceView[]> {
+  const em = container.resolve<EntityManager>('em').fork()
   const rows = await em.find(
     PushSubscription,
     { ...scope, userId },
@@ -82,7 +87,13 @@ export async function sendTestPush(
 }
 
 /** The click report of the service worker (metric): `clicked_at` set once on the user's own row. */
-export async function recordClick(em: EntityManager, scope: WebPushScope, userId: string, deliveryId: string): Promise<void> {
+export async function recordClick(
+  container: AwilixContainer,
+  scope: WebPushScope,
+  userId: string,
+  deliveryId: string,
+): Promise<void> {
+  const em = container.resolve<EntityManager>('em').fork()
   const row = await em.findOne(PushDelivery, { ...scope, userId, id: deliveryId }, { fields: ['id', 'clickedAt'] })
   if (!row) return webPushErrors.throw('delivery_not_found')
   if (!row.clickedAt) await em.nativeUpdate(PushDelivery, { ...scope, id: row.id, clickedAt: null }, { clickedAt: new Date() })

@@ -29,4 +29,6 @@ const vapid: ModuleCli = {
   },
 }
 
-export default [vapid]
+const commands: ModuleCli[] = [vapid]
+
+export default commands
