@@ -9,7 +9,6 @@ import {
   pushClubFor,
   setPreferences,
   startPushStub,
-  type Device,
   type PushClub,
 } from '../_fixtures/web-push'
 
@@ -23,7 +22,7 @@ test.describe.configure({ timeout: 480_000 })
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
 
-function mockPush(device: Device) {
+function mockPush() {
   return ({ endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }) => {
     const counted = window as unknown as { __permissionAsks: number }
     counted.__permissionAsks = 0
@@ -90,7 +89,7 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
     page.on('console', (message) => {
       if (message.type() === 'error' && /web_push|push/i.test(message.text())) errors.push(message.text())
     })
-    await page.context().addInitScript(mockPush(device), {
+    await page.context().addInitScript(mockPush(), {
       endpoint: device.endpoint,
       p256dh: device.p256dh,
       auth: device.auth.toString('base64url'),

@@ -66,7 +66,8 @@ function clock(offsetMinutes: number): string {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(new Date(Date.now() + offsetMinutes * 60_000))
-  return `${parts.find((p) => p.type === 'hour')?.value}:${parts.find((p) => p.type === 'minute')?.value}`
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? '00'
+  return `${part('hour')}:${part('minute')}`
 }
 
 test('ISSUE-1123-web-push-02 a cancelled session is pushed once per device, urgent only within 12 hours', async ({
