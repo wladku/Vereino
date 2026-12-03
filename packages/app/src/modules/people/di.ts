@@ -31,7 +31,11 @@ import { createPeopleScopeService } from './services/scope-service'
 import { PEOPLE_CLUB_JOBS } from './lib/club-jobs'
 import { InvitationLink } from './data/entities'
 import { INVITATION_LINK_TTL_MS } from './lib/invitation-links'
-import { PEOPLE_INVITATION_LINKS } from './services/invitation-links'
+import {
+  PEOPLE_ACCOUNT_LINK_CONTRIBUTION,
+  PEOPLE_INVITATION_LINKS,
+  createAccountLinkContribution,
+} from './services/invitation-links'
 import { PEOPLE_CLUB_TABLES } from './lib/club-tables'
 import { peoplePilotSeedContributor } from './services/pilot-seed-contributor'
 
@@ -115,5 +119,7 @@ export function register(container: AppContainer) {
     [audienceProviderToken('persons')]: asValue(personsAudienceProvider),
     [CONTACT_RESOLVER_TOKEN]: asValue(createContactResolver()),
     [PEOPLE_INVITATION_LINKS]: asValue(invitationLinks),
+    // Guardian account spec phase 1 (#1139): the invitation helpers `account_links` reads with `hasRegistration`.
+    [PEOPLE_ACCOUNT_LINK_CONTRIBUTION]: asFunction(() => createAccountLinkContribution(container)).scoped(),
   })
 }

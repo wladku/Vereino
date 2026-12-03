@@ -112,6 +112,10 @@ enabledModules.push({ id: 'pilot_register', from: '@app' })
 // players from outside the club (open tournaments spec phase 1, DD-OE01, #1111; the module and its additive migrations
 // pre-approved by the owner on #1075, 2026-12-02).
 enabledModules.push({ id: 'open_events', from: '@app' })
+// `account_links` requires `club_core` and `people`: one guardian account across several clubs — a second club linked
+// through its personal invitation, and the club switcher (guardian account spec phase 1, D-054, #1139; the module and
+// its additive migrations pre-approved by the owner on #1077, 2026-12-02). Off until `VEREINO_ACCOUNT_LINKS` is set.
+enabledModules.push({ id: 'account_links', from: '@app' })
 
 // Vereino: the commercially licensed `@open-mercato/enterprise` package is not installed (ADR-023, ENG-Q-10, #466),
 // so its modules (`record_locks`, `system_status_overlays`, `sso`, `security`, `agent_orchestrator`) and the scaffold

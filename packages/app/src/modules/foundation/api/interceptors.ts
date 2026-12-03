@@ -10,7 +10,7 @@ import { verifyJwt } from '@open-mercato/shared/lib/auth/jwt'
 import type { ApiInterceptor } from '@open-mercato/shared/lib/crud/api-interceptor'
 import { limitStaffSessionAtSignIn } from '../services/staff-session'
 
-type SignedInClaims = { sub: string; sid: string; roles: string[] }
+type SignedInClaims = { sub: string; sid: string; roles: string[]; tenantId: string | null; orgId: string | null }
 
 function signedInClaims(body: Record<string, unknown>): SignedInClaims | null {
   const token = body.token
@@ -20,7 +20,13 @@ function signedInClaims(body: Record<string, unknown>): SignedInClaims | null {
   const roles = Array.isArray(payload.roles)
     ? payload.roles.filter((role): role is string => typeof role === 'string')
     : []
-  return { sub: payload.sub, sid: payload.sid, roles }
+  return {
+    sub: payload.sub,
+    sid: payload.sid,
+    roles,
+    tenantId: typeof payload.tenantId === 'string' ? payload.tenantId : null,
+    orgId: typeof payload.orgId === 'string' ? payload.orgId : null,
+  }
 }
 
 const staffSessionInterceptor: ApiInterceptor = {
@@ -38,6 +44,10 @@ const staffSessionInterceptor: ApiInterceptor = {
       sessionId: claims.sid,
       userId: claims.sub,
       roles: claims.roles,
+      // Guardian account spec BR-GA7 (#1139): a staff role in a linked club makes this a staff session too.
+      container: context.container,
+      tenantId: claims.tenantId,
+      orgId: claims.orgId,
     })
     return limited ? { merge: { refreshToken: undefined } } : {}
   },

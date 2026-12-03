@@ -216,6 +216,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.attendance.declare',
       'communication.view',
       'lifts.use',
+      // One guardian account across clubs (guardian account spec Q-GA07, #1139): every member and staff role may link
+      // their own accounts in other clubs and switch between them; every assignable role implies `member`.
+      'account_links.use',
     ],
     requiresScope: null,
     memberSession: true,

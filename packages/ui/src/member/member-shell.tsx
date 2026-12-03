@@ -41,6 +41,8 @@ export type MemberShellProps = {
   /** Runs right before the sign-out form posts (the frames clear the member context here). */
   onSignOut?: () => void
   switchers?: MemberSwitcher[]
+  /** An action at the end of the club's header bar (the club switcher of linked accounts, #1139). */
+  headerAction?: React.ReactNode
   Link: React.ComponentType<MemberLinkProps>
   banner?: React.ReactNode
   children: React.ReactNode
@@ -182,6 +184,7 @@ export function MemberShell({
   signOutLabel,
   onSignOut,
   switchers = [],
+  headerAction,
   Link,
   banner,
   children,
@@ -191,22 +194,22 @@ export function MemberShell({
     <div className="bg-background text-foreground min-h-svh" style={clubAccentStyle(brand.accent)}>
       <header className="bg-card border-b">
         <div className="bg-club-accent text-club-accent-foreground" data-testid="club-header-bar">
-          <p
-            className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-2 text-sm font-semibold"
-            data-testid="club-name"
-          >
-            {brand.logoUrl ? (
-              <img
-                src={brand.logoUrl}
-                alt=""
-                width={32}
-                height={32}
-                className="bg-muted size-8 rounded object-contain"
-                data-testid="club-logo"
-              />
-            ) : null}
-            <span>{brand.name}</span>
-          </p>
+          <div className="mx-auto flex max-w-3xl items-center gap-2 px-4">
+            <p className="flex min-w-0 flex-1 items-center gap-2 py-2 text-sm font-semibold" data-testid="club-name">
+              {brand.logoUrl ? (
+                <img
+                  src={brand.logoUrl}
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="bg-muted size-8 rounded object-contain"
+                  data-testid="club-logo"
+                />
+              ) : null}
+              <span>{brand.name}</span>
+            </p>
+            {headerAction}
+          </div>
         </div>
         {switchers.length > 0 ? (
           <div className="mx-auto flex max-w-3xl flex-wrap gap-3 px-4 py-2" data-testid="club-switchers">
