@@ -2,6 +2,7 @@
 // *Overview* baseline; #1139). Shell only, counts only: nothing about a person or a club leaves.
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { runCleanup } from './services/cleanup'
 import { statusReport } from './services/status'
 
 /**
@@ -17,6 +18,31 @@ const status: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [status]
+/** The value of `--name <value>` in `argv`, or null. */
+function option(argv: string[], name: string): string | null {
+  const index = argv.indexOf(`--${name}`)
+  const value = index >= 0 ? argv[index + 1] : undefined
+  return value && !value.startsWith('--') ? value : null
+}
+
+/**
+ * `account_links cleanup --tenant <id> --org <id>`: runs the daily `account_links:cleanup` of one club now — the same
+ * command the job dispatches — and prints its counts.
+ */
+const cleanup: ModuleCli = {
+  command: 'cleanup',
+  async run(argv) {
+    const tenantId = option(argv, 'tenant')
+    const organizationId = option(argv, 'org')
+    if (!tenantId || !organizationId) {
+      process.stderr.write('Usage: mercato account_links cleanup --tenant <tenantId> --org <organizationId>\n')
+      throw new Error('[internal] account_links cleanup: invalid options')
+    }
+    const result = await runCleanup(await createRequestContainer(), { tenantId, organizationId })
+    process.stdout.write(`${JSON.stringify({ handoffs: result.handoffs, memberships: result.memberships })}\n`)
+  },
+}
+
+const commands: ModuleCli[] = [status, cleanup]
 
 export default commands
