@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { call, createClub } from '../_fixtures/club'
+import { uiTextIn } from '../_fixtures/ui-text'
 import { newDevice, payloadsFor, pushClubFor, setPreferences, startPushStub, subscribe } from '../_fixtures/web-push'
 
 // TEST-WP01 (web push spec REQ-WP01, REQ-WP03, REQ-WP04, REQ-WP08, REQ-WP13; #1123): the own-device routes. Subscribe is
@@ -62,7 +63,11 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
     })
     expect(test1.status, JSON.stringify(test1.body)).toBe(202)
     await expect.poll(() => payloadsFor(stub, phone).length, { timeout: 30_000 }).toBe(1)
-    expect(payloadsFor(stub, phone)[0]).toMatchObject({ v: 1, category: 'test', body: 'Powiadomienia działają' })
+    expect(payloadsFor(stub, phone)[0]).toMatchObject({
+      v: 1,
+      category: 'test',
+      body: uiTextIn('pl', 'web_push.push.test.body'),
+    })
     const headers = stub.forPath(phone.path)[0]?.headers
     expect(String(headers?.authorization)).toMatch(/^vapid t=.+, k=.+/)
     expect(headers?.['content-encoding']).toBe('aes128gcm')

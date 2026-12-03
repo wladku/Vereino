@@ -10,6 +10,7 @@ import {
   zoneInstant,
 } from '../_fixtures/activities'
 import { call, createClub } from '../_fixtures/club'
+import { uiTextIn } from '../_fixtures/ui-text'
 import {
   deliveriesOf,
   matchOf,
@@ -55,6 +56,9 @@ async function matchInHours(request: APIRequestContext, push: PushClub, hours: n
   return match
 }
 
+/** Names of the people and the free-text reason: none may reach a lock screen. */
+const PERSONAL = new RegExp(['Kowalsk', 'Kuba', 'Anna', 'Trener', 'Boisko zamknięte'].join('|'))
+
 function clock(offsetMinutes: number): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Warsaw',
@@ -85,8 +89,8 @@ test('ISSUE-1123-web-push-02 a cancelled session is pushed once per device, urge
     await expect.poll(() => payloadsFor(stub, tablet).length, { timeout: 60_000 }).toBe(2)
     const payloads = payloadsFor(stub, phone)
     for (const payload of payloads) {
-      expect(payload.title).toBe('Trening odwołany')
-      expect(JSON.stringify(payload)).not.toMatch(/Kowalsk|Kuba|Anna|Trener|Boisko zamknięte/)
+      expect(payload.title).toBe(uiTextIn('pl', 'web_push.push.occurrenceCancelled.title'))
+      expect(JSON.stringify(payload)).not.toMatch(PERSONAL)
     }
     const byUrl = new Map(payloads.map((payload) => [payload.url, payload]))
     expect(byUrl.get(`/club/occurrences/${later.occurrence}`)).toMatchObject({ urgent: false })
@@ -185,7 +189,10 @@ test('ISSUE-1123-web-push-03 quiet hours defer non-urgent pushes; read or stale 
     expect(statuses.get(String(readNotice?.id))).toBe('skipped_read')
     expect(statuses.get(String(staleNotice?.id))).toBe('skipped_stale')
     await expect.poll(() => payloadsFor(stub, phone).length, { timeout: 30_000 }).toBe(2)
-    expect(payloadsFor(stub, phone)[1]).toMatchObject({ title: 'Trening przeniesiony', urgent: false })
+    expect(payloadsFor(stub, phone)[1]).toMatchObject({
+      title: uiTextIn('pl', 'web_push.push.occurrenceMoved.title'),
+      urgent: false,
+    })
   } finally {
     await stub.close()
     await club.cleanup()
