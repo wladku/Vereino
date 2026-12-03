@@ -141,7 +141,10 @@ test('runCli exits 0 for a clean repository given by --root', () => {
   const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD })
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
-  assert.match(lines[0], /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts/)
+  assert.match(
+    lines[0],
+    /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts/,
+  )
 })
 
 test('runCli exits 1 listing every problem, reading the working directory without --root', () => {

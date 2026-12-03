@@ -42,7 +42,16 @@ COPY scripts/link-framework-sources.mjs scripts/link-framework-sources.mjs
 # script. `ENTERPRISE_REF` and the context must come together, and the ref must be a full commit SHA.
 COPY --from=enterprise-source /enterprise /enterprise-src
 COPY scripts/enterprise-overlay.mjs scripts/enterprise-overlay.mjs
-RUN if [ -n "$ENTERPRISE_REF" ]; then       if ! printf '%s' "$ENTERPRISE_REF" | grep -Eq '^[0-9a-f]{40}$'; then         echo "ENTERPRISE_REF must be a full 40-character commit SHA, got: $ENTERPRISE_REF" >&2; exit 1;       fi;       if [ ! -f /enterprise-src/package.json ]; then         echo "ENTERPRISE_REF is set but no Enterprise sources reached the build (--build-context enterprise-source=<dir holding enterprise/>)" >&2; exit 1;       fi;     elif [ -f /enterprise-src/package.json ]; then       echo "Enterprise sources reached the build without ENTERPRISE_REF; pass the commit SHA they were fetched at" >&2; exit 1;     fi
+RUN if [ -n "$ENTERPRISE_REF" ]; then \
+      if ! printf '%s' "$ENTERPRISE_REF" | grep -Eq '^[0-9a-f]{40}$'; then \
+        echo "ENTERPRISE_REF must be a full 40-character commit SHA, got: $ENTERPRISE_REF" >&2; exit 1; \
+      fi; \
+      if [ ! -f /enterprise-src/package.json ]; then \
+        echo "ENTERPRISE_REF is set but no Enterprise sources reached the build (--build-context enterprise-source=<dir holding enterprise/>)" >&2; exit 1; \
+      fi; \
+    elif [ -f /enterprise-src/package.json ]; then \
+      echo "Enterprise sources reached the build without ENTERPRISE_REF; pass the commit SHA they were fetched at" >&2; exit 1; \
+    fi
 RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       sed \
         -e "s#http://localhost:#http://${OPEN_MERCATO_DOCKER_REGISTRY_HOST}:#g" \

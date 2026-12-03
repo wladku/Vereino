@@ -31,9 +31,10 @@ const SECRET_NAME_PATTERN = /TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY/
  */
 export function runMountTypes(args) {
   const types = []
-  const flags = /^\s*((?:--[a-z-]+(?:=\S+)?\s+)*)/.exec(args)?.[1] ?? ''
-  for (const match of flags.matchAll(/--mount=(\S+)/g)) {
-    const fields = match[1].split(',')
+  for (const token of args.trim().split(/\s+/)) {
+    if (!token.startsWith('--')) break
+    if (!token.startsWith('--mount=')) continue
+    const fields = token.slice('--mount='.length).split(',')
     const typeField = fields.find((field) => field.toLowerCase().startsWith('type='))
     types.push(typeField ? typeField.slice('type='.length).toLowerCase() : 'bind')
   }
