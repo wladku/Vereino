@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): ST-AC-01 marked waived (the owner closed #859 on 2026-11-27 without the decision-session transcripts); ST-AC-02 and ST-AC-03 stay open under #711. The link to the QA request e-mail spec now points to `implemented/`. |

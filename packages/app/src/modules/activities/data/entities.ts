@@ -507,6 +507,7 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspCopiedByPersonId'
     | 'szspCopiedFingerprint'
     | 'szspLockRemindedAt'
+    | 'szspOutlineRemindedAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -614,6 +615,13 @@ export class Occurrence extends ScopedEntityBase {
    */
   @Property({ name: 'szsp_lock_reminded_at', type: Date, nullable: true })
   szspLockRemindedAt?: Date | null
+
+  /**
+   * When the outline part of `activities:szsp-deadline-reminders` reminded that this session has no outline before
+   * SZSP's outline deadline (REQ-SZ10, DD-SZ10; #1023): set once, with the digest; never touches `updated_at`.
+   */
+  @Property({ name: 'szsp_outline_reminded_at', type: Date, nullable: true })
+  szspOutlineRemindedAt?: Date | null
 
   /**
    * The session's own SZSP event type and subtype (SZSP copy view spec phase 2, REQ-SZ05, DD-SZ05; #1021), set together

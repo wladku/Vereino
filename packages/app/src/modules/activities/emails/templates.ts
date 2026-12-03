@@ -267,4 +267,106 @@ export const szspLockDueTemplate = defineEmailTemplate<SzspLockParams>({
   actionLabel: (t) => t('activities.email.szspLock.action', 'Open the SZSP list'),
 })
 
-export const activitiesEmailTemplates = [declarationLinkTemplate, szspPlanningDueTemplate, szspLockDueTemplate]
+// --- The SZSP outline digest (SZSP copy view spec REQ-SZ10, DD-SZ10; #1023) ---
+
+const szspOutlineParams = z
+  .object({
+    level: z.enum(SZSP_LEVELS),
+    timeZone: z.string().min(1).max(64),
+    /** How the link opens the first session: as its coach, or as a coordinator (the recipient leads no group of it). */
+    perspective: z.enum(['coach', 'coordinator']),
+    sessions: z
+      .array(
+        z
+          .object({
+            occurrenceId: z.uuid(),
+            groupId: z.uuid(),
+            team: z.string().max(200),
+            startAt: z.iso.datetime(),
+            endAt: z.iso.datetime(),
+            /** SZSP's outline deadline: 3 h before the start. */
+            deadlineAt: z.iso.datetime(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict()
+
+export type SzspOutlineParams = z.output<typeof szspOutlineParams>
+
+export const SZSP_OUTLINE_DUE_TEMPLATE = 'activities.szsp_outline_due'
+
+function szspOutlineCopy(t: TranslateWithFallbackFn, params: SzspOutlineParams, locale: string) {
+  const first = params.sessions[0]
+  const values = {
+    count: params.sessions.length,
+    deadline: formatDeadline(new Date(first.deadlineAt), locale, params.timeZone),
+  }
+  return {
+    subject: t('activities.email.szspOutline.subject', 'Sessions without an outline for SZSP: {count}', values),
+    lead: t(
+      'activities.email.szspOutline.lead',
+      'These sessions have no outline in Vereino yet. SZSP takes an outline until 3 hours before the session — the first one by {deadline}.',
+      values,
+    ),
+    lines: params.sessions.map((session) => {
+      const when = sessionWhenLabel(new Date(session.startAt), new Date(session.endAt), locale, params.timeZone)
+      return t('activities.email.szspOutline.session', '{team}: {date}, {time} — outline by {deadline}', {
+        team: session.team,
+        date: when.date,
+        time: when.time,
+        deadline: formatDeadline(new Date(session.deadlineAt), locale, params.timeZone),
+      })
+    }),
+    hint: t(
+      'activities.email.szspOutline.hint',
+      'Open the session in Vereino, write or attach its outline, then add the outline in SZSP. Vereino never fills in SZSP for you.',
+    ),
+  }
+}
+
+/** The link of the digest: the page of its first session, where the outline can be written or attached. */
+function szspOutlineLink(params: SzspOutlineParams): string {
+  const query = new URLSearchParams({ as: params.perspective })
+  return `/club/occurrences/${encodeURIComponent(params.sessions[0].occurrenceId)}?${query.toString()}`
+}
+
+/** `activities.szsp_outline_due`: one recipient's digest of school sessions without an outline before SZSP's deadline. */
+export const szspOutlineDueTemplate = defineEmailTemplate<SzspOutlineParams>({
+  id: SZSP_OUTLINE_DUE_TEMPLATE,
+  notificationType: SZSP_OUTLINE_DUE_TEMPLATE,
+  optOut: 'never',
+  params: szspOutlineParams,
+  subject: (t, params, ctx) => szspOutlineCopy(t, params, ctx.locale).subject,
+  preheader: (t, params, ctx) => szspOutlineCopy(t, params, ctx.locale).lead,
+  body: (t, params, ctx) => {
+    const copy = szspOutlineCopy(t, params, ctx.locale)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      h(
+        'ul',
+        { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+        ...copy.lines.map((line, index) => h('li', { key: String(index) }, line)),
+      ),
+      h('p', { style: { margin: '0' } }, copy.hint),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = szspOutlineCopy(t, params, ctx.locale)
+    return [copy.lead, '', ...copy.lines.map((line) => `- ${line}`), '', copy.hint].join('\n')
+  },
+  link: (params) => szspOutlineLink(params),
+  inAppLink: (params) => szspOutlineLink(params),
+  actionLabel: (t) => t('activities.email.szspOutline.action', 'Open the session'),
+})
+
+export const activitiesEmailTemplates = [
+  declarationLinkTemplate,
+  szspPlanningDueTemplate,
+  szspLockDueTemplate,
+  szspOutlineDueTemplate,
+]

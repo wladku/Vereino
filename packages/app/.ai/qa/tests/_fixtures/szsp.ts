@@ -1,7 +1,8 @@
 // The SZSP copy view of PZPN-certified schools (SZSP copy view spec phase 1, #1020): the certification setting, the
 // "Do SZSP" list, the planned marks and the daily planning reminders — shared by TEST-SZ01…TEST-SZ03; phase 2 (#1021)
 // adds the club's SZSP event type dictionary (TEST-SZ04); phase 3 (#1022) adds the attendance in SZSP's terms, the
-// copied mark, the override and the hourly lock reminders (TEST-SZ05, SZ06).
+// copied mark, the override and the hourly lock reminders (TEST-SZ05, SZ06); phase 4 (#1023) the outline part of the
+// hourly job (TEST-SZ07).
 import { expect, type APIRequestContext } from '@playwright/test'
 import { call, mercato, type Club } from './club'
 import { updateClubSettings } from './members'
@@ -145,7 +146,13 @@ export function overrideSzspStatus(
 export type SzspDeadlineRun = {
   now: string
   dryRun: boolean
-  counts: { lockSessions: number; lockReminded: number; failed: number }
+  counts: {
+    lockSessions: number
+    lockReminded: number
+    outlineSessions: number
+    outlineReminded: number
+    failed: number
+  }
 }
 
 /** One run of the hourly SZSP deadline reminders at `now` (`yarn mercato activities szsp-deadline-reminders`). */

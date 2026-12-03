@@ -6,7 +6,9 @@
 // the foundation dispatch, in the app and by e-mail. Under a club-wide advisory lock the due sessions are re-read, the
 // digests queued and `szsp_lock_reminded_at` set in one transaction, so each session is reminded once even when two
 // runs overlap; the key `szsp-lock:{personId}:{hash of the session ids}` guards the dispatch too. A club without a
-// certification level returns at once. Team names, dates and counts only — no child.
+// certification level returns at once. Team names, dates and counts only — no child. Phase 4 (#1023) adds the outline
+// part (`services/szsp-outline-reminders.ts`): at bronze and up, planned sessions without an outline 27 h to 3 h
+// before their start.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
@@ -23,6 +25,7 @@ import {
   type SzspLockSessionEntry,
 } from '../lib/szsp-attendance'
 import { szspLockReminderKey } from '../lib/szsp-fingerprint'
+import { runSzspOutlineReminders, type SzspOutlineCounts } from './szsp-outline-reminders'
 import {
   clubPzpnSchool,
   coachNeededHandlerIds,
@@ -38,9 +41,9 @@ export type SzspDeadlineCounts = {
   lockSessions: number
   /** Lock digests sent now (or, in a dry run, due and not sent before). */
   lockReminded: number
-  /** Runs of the lock part that failed; the next run retries them. */
+  /** Runs of the lock or the outline part that failed; the next run retries them. */
   failed: number
-}
+} & SzspOutlineCounts
 
 type Options = {
   now: Date
@@ -113,26 +116,55 @@ export async function runSzspDeadlineReminders(
   scope: ActivitiesScope,
   options: Options,
 ): Promise<SzspDeadlineCounts> {
-  const counts: SzspDeadlineCounts = { lockSessions: 0, lockReminded: 0, failed: 0 }
+  const counts: SzspDeadlineCounts = {
+    lockSessions: 0,
+    lockReminded: 0,
+    outlineSessions: 0,
+    outlineReminded: 0,
+    failed: 0,
+  }
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const school = await clubPzpnSchool(ctx.container, scope, em)
   const level = school.level
   if (level === null || school.sectionIds.size === 0) return counts
-  const { now } = options
   const groups = await listGroupsInSections(ctx.container, scope, [...school.sectionIds], em)
   const teams = new Map(groups.filter((group) => group.kind === 'team').map((group) => [group.id, group]))
+  await runLockPart(ctx, em, scope, { level, timeZone: school.timeZone }, teams, options, counts)
+  try {
+    const outline = await runSzspOutlineReminders(ctx, scope, { level, timeZone: school.timeZone }, teams, options)
+    counts.outlineSessions = outline.outlineSessions
+    counts.outlineReminded = outline.outlineReminded
+  } catch (error: unknown) {
+    counts.failed += 1
+    options.onFailure(error)
+  }
+  return counts
+}
+
+/** The lock part (#1022): fills `lockSessions` and `lockReminded` of `counts`; a failure counts and is reported. */
+async function runLockPart(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: ActivitiesScope,
+  school: { level: SzspLevel; timeZone: string },
+  teams: ReadonlyMap<string, { name: string }>,
+  options: Options,
+  counts: SzspDeadlineCounts,
+): Promise<void> {
+  const { now } = options
+  const { level } = school
   const due = await dueSessions(em, scope, level, [...teams.keys()], now)
   counts.lockSessions = due.length
-  if (due.length === 0) return counts
+  if (due.length === 0) return
   const today = calendarDateInZone(now, school.timeZone)
-  const entries = await withRecipients(ctx, em, scope, due, teams, { level, timeZone: school.timeZone }, today)
+  const entries = await withRecipients(ctx, em, scope, due, teams, school, today)
   const dispatch = ctx.container.resolve<DispatchService>(FOUNDATION_DISPATCH)
   if (options.dryRun) {
     const digests = szspLockDigests(entries)
     const keys = [...digests].map(([personId, digest]) => szspLockReminderKey(personId, digest.occurrenceIds))
     const used = await dispatch.existingKeys(keys, scope)
     counts.lockReminded = keys.filter((key) => !used.has(key)).length
-    return counts
+    return
   }
   try {
     const dispatchIds = await remindLocked(ctx, scope, level, school.timeZone, entries, now)
@@ -142,7 +174,6 @@ export async function runSzspDeadlineReminders(
     counts.failed += 1
     options.onFailure(error)
   }
-  return counts
 }
 
 /**

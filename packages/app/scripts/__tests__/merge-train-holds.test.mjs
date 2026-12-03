@@ -1,4 +1,4 @@
-// QM-TEST-02 of `.ai/specs/2026-11-24-qa-request-email.md` (REQ-QM01): the train's QA-hold comments driven with GitHub
+// QM-TEST-02 of `.ai/specs/implemented/2026-11-24-qa-request-email.md` (REQ-QM01): the train's QA-hold comments driven with GitHub
 // API fixtures — a held PR with an instruction gets a comment linking it, one without gets "QA instruction missing", a
 // comment from before QM-P1 or one whose state changed is edited in place, a current one is left alone, and a dry run
 // writes nothing. The train never sets `qa`.

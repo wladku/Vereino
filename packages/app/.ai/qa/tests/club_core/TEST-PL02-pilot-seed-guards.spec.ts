@@ -44,6 +44,15 @@ test('TEST-PL02 seed-pilot refuses outside staging, on a bad profile, a wrong sl
     const preview = seedPilot(club.slug, profile.path, { env: { RAILWAY_ENVIRONMENT_NAME: 'preview' } })
     expect(preview.exitCode).toBe(1)
     expect(preview.output).toMatchObject({ reason: 'environment_refused', variable: 'RAILWAY_ENVIRONMENT_NAME' })
+    // A shell without any marker (no deployed-host variable, no `OM_INTEGRATION_TEST`) is refused too (#1050).
+    const unmarked = seedPilot(club.slug, profile.path, { env: { OM_INTEGRATION_TEST: undefined } })
+    expect(unmarked.exitCode).toBe(1)
+    expect(unmarked.output).toEqual({
+      status: 'refused',
+      reason: 'environment_refused',
+      variable: 'OM_INTEGRATION_TEST',
+      value: '',
+    })
 
     // Options and profile: every problem in one answer.
     const missing = clubCoreCli('seed-pilot', [], {

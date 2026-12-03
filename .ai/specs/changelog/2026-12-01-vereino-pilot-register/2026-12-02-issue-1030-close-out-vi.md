@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): Status set to In progress; PR-AC-01…PR-AC-11 ticked (PR #996, #1001, #1002, #1013; TEST-PR01…PR08, PR10); PR-AC-12, the UI-states and the coverage criteria linked to phase 4 #1027. |
