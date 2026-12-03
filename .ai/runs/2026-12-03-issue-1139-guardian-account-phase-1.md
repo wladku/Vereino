@@ -33,6 +33,9 @@
 - Unit: `jest src/modules/account_links` → 18 passed, lib coverage 100 %; `packages/ui` tests → 315 passed, 100 %; core role catalogue test updated.
 - Integration (local, one id per run): TEST-GA01 first run failed on two test defects — `Expected` origin row first, received it second (equal `created_at`, ordered by a random id) and the axe scan reloaded the page and closed the offer form; both fixed in the test; rerun → 1 passed. TEST-GA02 → 1 passed. TEST-GA03 → 1 passed. TEST-GA05 → 1 passed. TEST-GA11 → 1 passed. TEST-GA04 first run failed: `Expected: <= 1860000 Received: 28799982` (the A session's `expires_at` after the second factor). Diagnosis with temporary logging: the verified session is the token's own row and `limitStaffSessionAtSignIn` reports `staff: true` there, but its update does not land on the row created during `POST /api/foundation/second-factor/verify` — the same for every second-factor sign-in, so not this change. The test now checks the staff rule through `POST /api/foundation/session/activity` (`staff: true`), which the app shell calls; rerun on a fresh build → 1 passed.
 
+- Older tests touched by the change (`--no-build` on the same build): ISSUE-483 (switcher on every member page, no refusal) → 1 passed; TEST-IL04 (invitation page with the new spot) → 1 passed; ISSUE-628 (inventory `account_links.json`) → 1 passed.
+- `yarn verify` → all 25 steps passed. `yarn guard` → no blocking findings (warning: `AGENTS.md` changed, the Q-GA01 exception entry).
+
 ## Open problems
 
 - Pre-existing, outside this issue: after `second-factor/verify` the new session row keeps the 8-hour expiry although the staff narrowing runs (seen for the linked guardian in TEST-GA04; the code path is the same for a club administrator). The first activity report narrows it. Worth a follow-up issue in `foundation`.
