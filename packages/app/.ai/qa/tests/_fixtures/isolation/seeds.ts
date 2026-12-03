@@ -12,6 +12,7 @@ import { seedPayments } from './seed-payments'
 import { seedPaymentsOrders } from './seed-payments-orders'
 import { seedEnrolment } from './seed-enrolment'
 import { seedLifts } from './seed-lifts'
+import { seedDuties } from './seed-duties'
 import { seedPeople } from './seed-people'
 import { seedTraining, seedTrainingLibrary } from './seed-training'
 import { checkTranslations, seedTranslations } from './seed-translations'
@@ -30,6 +31,7 @@ export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   'training-library': seedTrainingLibrary,
   enrolment: seedEnrolment,
   lifts: seedLifts,
+  duties: seedDuties,
   translations: seedTranslations,
 }
 

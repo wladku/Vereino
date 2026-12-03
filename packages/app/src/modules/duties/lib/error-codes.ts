@@ -1,0 +1,35 @@
+// Error codes owned by `duties` (engineering standards S6.7; volunteer duty spec *API, Command, and Error Contracts*,
+// #1126). Thrown through `api/errors.ts`. A stale lock token answers the platform's `optimistic_lock_conflict`.
+import type { ErrorCodeTable } from '@vereino/core'
+
+export const errorCodes = [
+  // REQ-VD01: while the club has duties off, every duties route but `status` answers like an unknown one.
+  { code: 'duties_disabled', status: 404, messageKey: 'duties.errors.duties_disabled' },
+  // An unknown session, one of another club, or one the caller may not read or manage.
+  { code: 'duties_session_not_found', status: 404, messageKey: 'duties.errors.duties_session_not_found' },
+  { code: 'duties_slot_not_found', status: 404, messageKey: 'duties.errors.duties_slot_not_found' },
+  { code: 'duties_signup_not_found', status: 404, messageKey: 'duties.errors.duties_signup_not_found' },
+  // REQ-VD03: a minor with an account sees the slots and writes nothing.
+  { code: 'duties_minor_read_only', status: 403, messageKey: 'duties.errors.duties_minor_read_only' },
+  // Vocabulary *Slot window*.
+  { code: 'duties_window_invalid', status: 400, messageKey: 'duties.errors.duties_window_invalid' },
+  // Vocabulary *Open slot*: cancelled, closed, its session not planned, or started.
+  { code: 'duties_slot_closed', status: 409, messageKey: 'duties.errors.duties_slot_closed' },
+  { code: 'duties_slot_full', status: 409, messageKey: 'duties.errors.duties_slot_full' },
+  { code: 'duties_capacity_below_taken', status: 409, messageKey: 'duties.errors.duties_capacity_below_taken' },
+  { code: 'duties_already_signed_up', status: 409, messageKey: 'duties.errors.duties_already_signed_up' },
+  { code: 'duties_overlap', status: 409, messageKey: 'duties.errors.duties_overlap' },
+  // REQ-VD05 (phase 1): after the cut-off the volunteer asks the coordinator.
+  { code: 'duties_after_cutoff', status: 409, messageKey: 'duties.errors.duties_after_cutoff' },
+  { code: 'duties_invalid_transition', status: 409, messageKey: 'duties.errors.duties_invalid_transition' },
+  // An audience narrowed so that a signed-up volunteer would lose eligibility.
+  {
+    code: 'duties_audience_excludes_volunteer',
+    status: 409,
+    messageKey: 'duties.errors.duties_audience_excludes_volunteer',
+  },
+  // Spec *Abuse and failure*: one account's writes over the per-user limit (`lib/write-limits.ts`).
+  { code: 'duties_rate_limited', status: 429, messageKey: 'duties.errors.duties_rate_limited' },
+] as const satisfies ErrorCodeTable
+
+export type DutiesErrorCode = (typeof errorCodes)[number]['code']
