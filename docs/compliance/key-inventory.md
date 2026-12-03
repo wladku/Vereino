@@ -19,7 +19,7 @@ returned by the API. "Password managers" = the team password managers of the own
 |---|---|---|---|---|---|---|
 | Tenant DEK (one per tenant: each club, the training library tenant) | the tenant's encrypted columns (encryption maps), integration credentials (Stripe keys), audit payloads, index documents; AES-256-GCM | today derived from `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (PBKDF2-SHA512, salt = tenant id); after the phase 2 cutover Vault KV `secret/data/tenant_key_<tenantId>` ([`key-store.md`](../ops/key-store.md)) | owner | on suspected compromise only (DD-K06c) | platform `mercato entities rotate-encryption-key`, club in maintenance; integration credentials re-entered | loss: the tenant's encrypted data; leak + database dump: that tenant only (today: every tenant, see the fallback key) |
 | Vault barrier key | every DEK at rest in Vault | Vault keyring (Raft volume) | owner | 12 months | `vault operator rotate` (online, [`key-store.md`](../ops/key-store.md) *Rotation*) | — (protected by the unseal shares) |
-| Vault unseal shares (3, threshold 2) | the barrier key | shares 1 and 2: sealed variables `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` of the Vault service only; all 3: password managers | owner + second person | when a holder leaves or a share may have leaked | `vault operator rekey` | loss of 2 (and the Vault service variables): Vault cannot be unsealed, restore fails; leak of 2 + the Vault volume or a snapshot: every stored DEK |
+| Vault unseal shares (3, threshold 2) | the barrier key | on Railway, shares 1 and 2: sealed variables `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` of the Vault service only; on a host of Vereino's own none on the host, entered by the owner after every start (VPS spec DD-H19, #1063); all 3: password managers | owner + second person | when a holder leaves or a share may have leaked | `vault operator rekey` | loss of 2 (and the Vault service variables): Vault cannot be unsealed, restore fails; leak of 2 + the Vault volume or a snapshot: every stored DEK |
 | Vault root token | Vault administration | revoked after setup; generated from 2 shares for a task and revoked after | owner | per use | `vault operator generate-root`, then `vault token revoke -self` | — |
 | Vault app token (policy `vereino-app`) | reading and creating DEKs | sealed variable `VAULT_TOKEN` of app, worker, scheduler (from the cutover) | owner | 12 months (TTL 400 days, `max_lease_ttl` 9600 h; alert 30 days before expiry from phase 2) | new token → rolling deploy → revoke the old | expiry or revocation: encryption unavailable (and, until the DD-K12 guard, plaintext writes); leak: every DEK readable, none deletable |
 | Vault snapshot token (`vereino-snapshot`) | Raft snapshots | sealed variable of the backup job (phase 2) | owner | 12 months | as the app token | leak: a snapshot (still sealed by the barrier key) |
@@ -42,7 +42,7 @@ platform features Vereino does not run in production; one gets a row here before
 
 ## Environments
 
-| Environment | Vault service set up | Auto-unseal checked after a restart | Key store mode | Cutover |
+| Environment | Vault service set up | Unseal after a restart checked (auto on Railway, by hand on a VPS) | Key store mode | Cutover |
 |---|---|---|---|---|
 | staging | _(date, owner: phase 1 exit gate)_ | _(date)_ | `derived` | _(owner: `key-store.md` → *Cutover*)_ |
 | production | _(date, owner: phase 1 exit gate)_ | _(date)_ | `derived` | _(owner: after the staging cutover and restore drill)_ |
@@ -55,8 +55,9 @@ guard, `delete-club` step 5 and the Vault snapshot of the backup job. The platfo
 
 - The Vault listener runs without TLS on Railway's WireGuard-encrypted private network (D-039); revisit with ASVS
   V12.3 (#735).
-- Two unseal shares live next to Vault as sealed variables (A-K03, confirmed 2026-11-26): same trust boundary as the
-  fallback key today.
+- Two unseal shares live next to Vault as sealed variables on Railway (A-K03, confirmed 2026-11-26): same trust
+  boundary as the fallback key today. Decided for the hosts of Vereino's own (owner, 2026-12-02, #1063; VPS spec
+  DD-H19): no shares on the host, the owner unseals by hand after every start; the sealed-Vault alert is #1089.
 - The first club keeps its imported derived key and is not crypto-shreddable until the platform can re-key DEK-sealed
   data (A-K02, confirmed 2026-11-26).
 
