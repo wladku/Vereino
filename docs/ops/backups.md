@@ -309,8 +309,8 @@ staging host's backups (spec phase 4 exit gate), and again for production before
    downloaded. Create the backup role again (it is a role, not part of the dump: *Owner setup* step 4), then delete
    `/root/restore`.
 5. Redeploy the same digest (`sudo vereino-deploy deploy <digest> --allow-older`, from a local `sudo` shell) so the app
-   and the worker start against the restored data; unseal Vault with the production shares if it sealed after the
-   restore; run `yarn mercato foundation encryption-keys verify --all` in the app container and
+   and the worker start against the restored data; the owner unseals Vault with two production shares (it is always
+   sealed after a start on the host, VPS spec DD-H19; [`key-store.md`](key-store.md) → *Unseal after a start*); run `yarn mercato foundation encryption-keys verify --all` in the app container and
    `node scripts/smoke.mjs https://<host>` from a workstation.
 6. Move the A records of the instance host and `*.` of the club domain (TTL 300 s) to the new address. Caddy obtains
    certificates again on first visit, within the TLS gate's limit (DD-H05); restoring Caddy's certificate volume is
