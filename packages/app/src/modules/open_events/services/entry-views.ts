@@ -12,7 +12,14 @@ import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import type { EntryListQuery } from '../data/validators'
 import { categoryFull } from '../lib/board'
 import { eventStarted } from '../lib/entries'
-import type { FeeTier } from '../lib/fees'
+import {
+  acceptedFee,
+  feeCancellable,
+  feeRecordable,
+  paidAfterClose,
+  type FeeState,
+  type FeeTier,
+} from '../lib/fees'
 import { pageOf, type Page } from '../lib/list'
 import { organiserRole } from '../lib/organisers'
 import { isWithdrawableState, tabOf, tabStates, type EntryKind, type EntryState, type EntryTab } from '../lib/states'
@@ -89,6 +96,17 @@ export type EntryStatus = {
   decidedAt: string | null
   closedAt: string | null
   canWithdraw: boolean
+  /** The fee fixed at acceptance and whether it was paid (P-OE4, #1113); null without a fee. */
+  fee: { amount: number; currency: string; tier: FeeTier | null; state: FeeState } | null
+}
+
+/** The fee an entrant or an organiser sees: the amount fixed at acceptance; null when there is none. */
+function feeView(
+  row: Pick<OpenEventEntry, 'feeAmount' | 'feeTier' | 'feeState'>,
+  currency: string,
+): { amount: number; currency: string; tier: FeeTier | null; state: FeeState } | null {
+  if (!row.feeAmount) return null
+  return { amount: row.feeAmount, currency, tier: row.feeTier ?? null, state: row.feeState }
 }
 
 export type StatusResult =
@@ -139,6 +157,7 @@ export async function entryStatus(
       decidedAt: row.decidedAt?.toISOString() ?? null,
       closedAt: row.closedAt?.toISOString() ?? null,
       canWithdraw: isWithdrawableState(row.state) && !eventStarted(openEvent?.eventStartsAt ?? null, now),
+      fee: category ? feeView(row, category.currency) : null,
     },
   }
 }
@@ -159,6 +178,13 @@ export type EntryListItem = {
   title: string
   subtitle: string | null
   feeTierClaim: FeeTier
+  feeTier: FeeTier | null
+  /** Minor units fixed at acceptance (BR-OE7), null before; with the category's currency. */
+  feeAmount: number | null
+  currency: string
+  feeState: FeeState
+  /** DD-OE09: a closed entry whose fee was paid (the "Paid fees of cancelled entries" list). */
+  paidAfterClose: boolean
   confirmedAt: string | null
   closedAt: string | null
   waitingNumber: number | null
@@ -251,6 +277,7 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
       state: states ? { $in: states.filter((state) => state !== 'unconfirmed') } : { $ne: 'unconfirmed' },
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.feeTierClaim ? { feeTierClaim: query.feeTierClaim } : {}),
+      ...(query.feeState ? { feeState: query.feeState } : {}),
     },
     { orderBy: { confirmedAt: 'asc', createdAt: 'asc', id: 'asc' } },
     ctx.scope,
@@ -281,6 +308,11 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
       source: row.source,
       ...titleOf(row),
       feeTierClaim: row.feeTierClaim,
+      feeTier: row.feeTier ?? null,
+      feeAmount: row.feeAmount ?? null,
+      currency: categoryById.get(row.categoryId)?.currency ?? 'PLN',
+      feeState: row.feeState,
+      paidAfterClose: paidAfterClose(row),
       confirmedAt: row.confirmedAt?.toISOString() ?? null,
       closedAt: row.closedAt?.toISOString() ?? null,
       waitingNumber: numbers.get(row.id) ?? null,
@@ -350,6 +382,21 @@ export type EntryDetail = {
   contactEmail: string
   contactPhone: string
   feeTierClaim: FeeTier
+  /**
+   * The fee (DD-OE09, BR-OE7; #1113): the confirmed tier, amount and cached state once accepted; `options` the
+   * category's fee per tier for the accept sheet (no `member` for a team); what the organiser may do with it now.
+   */
+  fee: {
+    tier: FeeTier | null
+    amount: number | null
+    currency: string
+    state: FeeState
+    paidAt: string | null
+    paidAfterClose: boolean
+    options: { tier: FeeTier; amount: number }[]
+    canRecord: boolean
+    canCancel: boolean
+  }
   partnerClubName: string | null
   note: string | null
   decisionReason: string | null
@@ -406,6 +453,19 @@ export async function entryDetail(ctx: ReadContext, id: string): Promise<EntryDe
     contactEmail: row.contactEmail,
     contactPhone: row.contactPhone,
     feeTierClaim: row.feeTierClaim,
+    fee: {
+      tier: row.feeTier ?? null,
+      amount: row.feeAmount ?? null,
+      currency: category.currency,
+      state: row.feeState,
+      paidAt: row.feePaidAt?.toISOString() ?? null,
+      paidAfterClose: paidAfterClose(row),
+      options: (row.kind === 'team' ? (['standard', 'partner'] as const) : (['standard', 'member', 'partner'] as const)).map(
+        (tier) => ({ tier, amount: acceptedFee(category, tier).amount }),
+      ),
+      canRecord: feeRecordable({ feeState: row.feeState, chargeId: row.chargeId ?? null }),
+      canCancel: feeCancellable({ state: row.state, feeState: row.feeState, chargeId: row.chargeId ?? null }),
+    },
     partnerClubName: openEvent.partnerClubs.find((club) => club.id === row.partnerClubId)?.name ?? null,
     note: row.note ?? null,
     decisionReason: row.decisionReason ?? null,

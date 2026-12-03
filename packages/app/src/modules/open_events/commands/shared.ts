@@ -16,7 +16,7 @@ import { openEventsErrors } from '../api/errors'
 import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import { emitOpenEventsEvent, type OpenEventsEventId } from '../events'
 import type { OpenEventsErrorCode } from '../lib/error-codes'
-import { organiserRole } from '../lib/organisers'
+import { organiserRole, selfPersonOf } from '../lib/organisers'
 import { clubEventFact, type OpenEventsScope } from '../services/directory'
 
 export const ENTRY_RESOURCE_KIND = 'open_events.entry'
@@ -73,6 +73,8 @@ export type OrganisedEntry = {
   fact: ClubEventFact
   scope: OpenEventsScope
   actingRole: ActingRole
+  /** The caller's own person (`self` grant), or null: who took the cash of a fee (D-042). */
+  selfPersonId: string | null
 }
 
 /**
@@ -101,7 +103,7 @@ export async function organisedEntry(
   const grants = await scopeContract.resolve(ctx, { em })
   const actingRole = organiserRole(grants, fact, openEvent.organizerPersonIds)
   if (!actingRole) return openEventsErrors.throw('entry_not_found')
-  return { entry, openEvent, category, fact, scope, actingRole }
+  return { entry, openEvent, category, fact, scope, actingRole, selfPersonId: selfPersonOf(grants) }
 }
 
 /** The entry's decrypted contact data, read on a fork so the transactional row keeps its stored columns. */
@@ -121,6 +123,10 @@ export type EntrySnapshot = {
   decidedAt: string | null
   decidedByUserId: string | null
   closedAt: string | null
+  /** The fee's tier, amount (minor units) and cached state (phase 3, #1113); no name, no payer. */
+  feeTier: string | null
+  feeAmount: number | null
+  feeState: string
   updatedAt: string
 }
 
@@ -139,6 +145,9 @@ export function entrySnapshot(row: OpenEventEntry): EntrySnapshot {
     decidedAt: iso(row.decidedAt),
     decidedByUserId: row.decidedByUserId ?? null,
     closedAt: iso(row.closedAt),
+    feeTier: row.feeTier ?? null,
+    feeAmount: row.feeAmount ?? null,
+    feeState: row.feeState,
     updatedAt: row.updatedAt.toISOString(),
   }
 }

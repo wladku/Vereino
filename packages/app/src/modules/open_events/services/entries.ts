@@ -118,11 +118,20 @@ export async function mailNames(
   return { eventName: fact?.name ?? '—', categoryName: category.name }
 }
 
-/** REQ-OE07: tells the organisers of the event about a confirmed entry, or one the entrant withdrew. */
+const NOTICE_TYPES = {
+  new: 'open_events.entry_new',
+  withdrawn: 'open_events.entry_withdrawn',
+  paid_after_cancel: 'open_events.paid_fee_after_cancel',
+} as const
+
+/**
+ * REQ-OE07: tells the organisers of the event about a confirmed entry, one the entrant withdrew, or (DD-OE09, #1113) a
+ * closed entry whose fee was paid — a refund follows the club's own rule through the treasurer.
+ */
 export async function noticeEntry(
   container: AwilixContainer,
   scope: OpenEventsScope,
-  input: { entryId: string; openEventId: string; categoryId: string; kind: 'new' | 'withdrawn' },
+  input: { entryId: string; openEventId: string; categoryId: string; kind: keyof typeof NOTICE_TYPES },
 ): Promise<boolean> {
   const em = container.resolve<EntityManager>('em').fork()
   const openEvent = await em.findOne(OpenEvent, { id: input.openEventId, ...scope })
@@ -139,7 +148,7 @@ export async function noticeEntry(
     em,
   )
   return notifyOrganisers(container, scope, {
-    type: input.kind === 'new' ? 'open_events.entry_new' : 'open_events.entry_withdrawn',
+    type: NOTICE_TYPES[input.kind],
     userIds,
     variables: { event: fact.name, category: category.name },
     sourceEntityType: 'open_events:open_event_entry',

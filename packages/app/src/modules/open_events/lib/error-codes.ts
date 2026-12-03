@@ -34,6 +34,8 @@ export const errorCodes = [
   { code: 'event_started', status: 409, messageKey: 'open_events.errors.event_started' },
   { code: 'event_ended', status: 409, messageKey: 'open_events.errors.event_ended' },
   { code: 'category_has_entries', status: 409, messageKey: 'open_events.errors.category_has_entries' },
+  // Entry fees (phase 3, #1113; DD-OE09, BR-OE8): a fee that is not due on a charge takes no payment or cancellation.
+  { code: 'fee_not_due', status: 409, messageKey: 'open_events.errors.fee_not_due' },
   {
     code: 'signup_not_allowed_on_instance',
     status: 422,

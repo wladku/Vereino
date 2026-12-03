@@ -50,6 +50,15 @@ const statusSchema = z.object({
   decidedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   canWithdraw: z.boolean(),
+  fee: z
+    .object({
+      amount: z.number().int(),
+      currency: z.string(),
+      tier: z.enum(['standard', 'member', 'partner']).nullable(),
+      state: z.enum(['none', 'due', 'paid', 'cancelled']),
+    })
+    .nullable()
+    .describe('The fee fixed at acceptance and whether it was paid (#1113); nothing is paid online'),
 })
 
 export const openApi: OpenApiRouteDoc = {

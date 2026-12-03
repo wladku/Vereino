@@ -867,6 +867,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "charge_id": {
+          "name": "charge_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "child_club_name": {
           "name": "child_club_name",
           "type": "text",
@@ -1146,6 +1163,74 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "fee_amount": {
+          "name": "fee_amount",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "fee_paid_at": {
+          "name": "fee_paid_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "fee_state": {
+          "name": "fee_state",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'none'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "fee_tier": {
+          "name": "fee_tier",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -1533,6 +1618,21 @@
         }
       ],
       "checks": [
+        {
+          "name": "open_events_entries_fee_amount_check",
+          "expression": "fee_amount is null or fee_amount >= 0",
+          "definition": "check (fee_amount is null or fee_amount >= 0)"
+        },
+        {
+          "name": "open_events_entries_fee_state_check",
+          "expression": "fee_state in ('none', 'due', 'paid', 'cancelled')",
+          "definition": "check (fee_state in ('none', 'due', 'paid', 'cancelled'))"
+        },
+        {
+          "name": "open_events_entries_fee_tier_check",
+          "expression": "fee_tier is null or fee_tier in ('standard', 'member', 'partner')",
+          "definition": "check (fee_tier is null or fee_tier in ('standard', 'member', 'partner'))"
+        },
         {
           "name": "open_events_entries_kind_check",
           "expression": "kind in ('team', 'individual')",

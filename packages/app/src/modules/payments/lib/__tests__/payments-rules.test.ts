@@ -33,7 +33,7 @@ describe('payments vocabularies', () => {
     expect(FULL_RATE_CHILDREN).toEqual(['oldest', 'youngest'])
     expect(COACH_FEE_ACCESS).toEqual(['collect', 'view', 'none'])
     expect(CHARGE_STATUSES).toEqual(['open', 'partially_paid', 'paid', 'cancelled', 'forfeited'])
-    expect(CHARGE_SOURCE_TYPES).toEqual(['fee', 'rental', 'order', 'manual'])
+    expect(CHARGE_SOURCE_TYPES).toEqual(['fee', 'rental', 'order', 'manual', 'event_entry'])
     expect(DEFAULT_SIBLING_CONDITIONS).toEqual({ feePeriods: ['monthly'], fullRate: 'oldest' })
   })
 

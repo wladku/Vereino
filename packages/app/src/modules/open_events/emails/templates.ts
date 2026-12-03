@@ -10,6 +10,7 @@ import * as React from 'react'
 import { z } from 'zod'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { defineEmailTemplate, type EmailRenderContext } from '@/modules/foundation'
+import { FEE_TIERS, formatFee } from '../lib/fees'
 import { entryConfirmPath, entryStatusPath } from '../lib/paths'
 
 const h = React.createElement
@@ -182,20 +183,32 @@ const acceptedParams = z
     contactName: z.string().max(200).nullable(),
     contactEmail: z.string().max(254).nullable(),
     contactPhone: z.string().max(40).nullable(),
+    /** The fee fixed at acceptance (BR-OE7, #1113): minor units, the category's currency and the confirmed tier. */
+    fee: z
+      .object({ amount: z.number().int().min(1), currency: z.string().min(1).max(3), tier: z.enum(FEE_TIERS) })
+      .nullable()
+      .optional(),
   })
   .strict()
 export type AcceptedParams = z.output<typeof acceptedParams>
 
-/** `open_events.accepted`: the entry is accepted; the organiser's contact (the fee follows with phase 3). */
+/** `open_events.accepted`: the entry is accepted; the fee with its tier and the organiser's contact. */
 export const acceptedTemplate = template<AcceptedParams>({
   id: 'open_events.accepted',
   params: acceptedParams,
-  copy: (t, params) => {
+  copy: (t, params, ctx) => {
     const contact = [params.contactName, params.contactPhone, params.contactEmail].filter(Boolean).join(', ')
+    const fee = params.fee
     return {
       subject: t('open_events.email.accepted.subject', 'Entry accepted: {event}', values(params)),
       lead: t('open_events.email.accepted.lead', 'Your entry to {event} ({category}) is accepted.', values(params)),
       lines: [
+        fee
+          ? t('open_events.email.accepted.fee', 'Entry fee: {amount} ({tier}). Nothing is paid online.', {
+              amount: formatFee(fee.amount, fee.currency, ctx.locale),
+              tier: t(`open_events.entries.tier.${fee.tier}`, fee.tier),
+            })
+          : null,
         contact ? t('open_events.email.accepted.contact', 'The organiser: {contact}.', { contact }) : null,
         t(
           'open_events.email.accepted.next',
