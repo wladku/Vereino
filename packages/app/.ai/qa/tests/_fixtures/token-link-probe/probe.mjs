@@ -246,5 +246,18 @@ try {
   failure = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
 }
 
-const result = { failure, outputs, events, secrets }
+// The probe tables carry a `tenant_id` column but are in no module's club tables list, so while they exist every later
+// `club_core export-club|delete-club` in the same test database refuses with `tables_not_covered` (#1068). One probe
+// run's tokens live only in this process, so the tables are dropped when the run ends; the next run recreates them.
+for (const table of Object.values(tables)) {
+  await rows(`drop table if exists ${table.schema.meta.tableName}`)
+}
+const leftTables = (
+  await rows(
+    `select table_name from information_schema.tables where table_schema = current_schema() and table_name in (?, ?)`,
+    [tables.single.schema.meta.tableName, tables.until_expiry.schema.meta.tableName],
+  )
+).map((row) => row.table_name)
+
+const result = { failure, outputs, events, secrets, leftTables }
 process.stdout.write(`\n${JSON.stringify(result)}\n`, () => process.exit(0))

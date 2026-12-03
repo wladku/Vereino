@@ -46,7 +46,7 @@ export type ReminderOutcome = {
 }
 
 /** The person ids of the club's administrators on `today`; none when `people` is absent. */
-async function clubAdminIds(
+export async function clubAdminIds(
   container: AwilixContainer,
   club: ClubScope,
   today: CalendarDate,

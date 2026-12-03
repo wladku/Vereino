@@ -190,4 +190,183 @@ export const szspPlanningDueTemplate = defineEmailTemplate<SzspPlanningParams>({
   actionLabel: (t) => t('activities.email.szspPlanning.action', 'Open the SZSP list'),
 })
 
-export const activitiesEmailTemplates = [declarationLinkTemplate, szspPlanningDueTemplate]
+// --- The SZSP attendance lock digest (SZSP copy view spec REQ-SZ09, DD-SZ10; #1022) ---
+
+const szspLockParams = z
+  .object({
+    level: z.enum(SZSP_LEVELS),
+    periodFrom: z.iso.date(),
+    periodTo: z.iso.date(),
+    /** The earliest lock among the digest's sessions. */
+    firstLockAt: z.iso.datetime(),
+    timeZone: z.string().min(1).max(64),
+    teams: z
+      .array(z.object({ groupId: z.uuid(), name: z.string().max(200), sessions: z.number().int().min(1) }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict()
+
+export type SzspLockParams = z.output<typeof szspLockParams>
+
+export const SZSP_LOCK_DUE_TEMPLATE = 'activities.szsp_attendance_lock_due'
+
+function szspLockCopy(t: TranslateWithFallbackFn, params: SzspLockParams, locale: string) {
+  const sessions = params.teams.reduce((sum, team) => sum + team.sessions, 0)
+  const values = { count: sessions, lock: formatDeadline(new Date(params.firstLockAt), locale, params.timeZone) }
+  return {
+    subject: t('activities.email.szspLock.subject', 'Attendance of {count} sessions locks in SZSP within 24 h', values),
+    lead: t(
+      'activities.email.szspLock.lead',
+      'SZSP locks the attendance of these sessions from {lock}. They are not marked as copied to SZSP yet.',
+      values,
+    ),
+    lines: params.teams.map((team) =>
+      t('activities.email.szspLock.team', '{team}: {count}', { team: team.name, count: team.sessions }),
+    ),
+    hint: t(
+      'activities.email.szspLock.hint',
+      'Open the PZPN page in Vereino, copy each session’s attendance into SZSP and tick it as copied. Vereino never fills in SZSP for you.',
+    ),
+  }
+}
+
+/** The link of the digest: the "Do SZSP" list of its first team over the days of its sessions. */
+function szspLockLink(params: SzspLockParams): string {
+  return szspViewPath(params.teams[0].groupId, { from: params.periodFrom, to: params.periodTo })
+}
+
+/** `activities.szsp_attendance_lock_due`: one recipient's digest of sessions whose SZSP attendance locks soon. */
+export const szspLockDueTemplate = defineEmailTemplate<SzspLockParams>({
+  id: SZSP_LOCK_DUE_TEMPLATE,
+  notificationType: SZSP_LOCK_DUE_TEMPLATE,
+  optOut: 'never',
+  params: szspLockParams,
+  subject: (t, params, ctx) => szspLockCopy(t, params, ctx.locale).subject,
+  preheader: (t, params, ctx) => szspLockCopy(t, params, ctx.locale).lead,
+  body: (t, params, ctx) => {
+    const copy = szspLockCopy(t, params, ctx.locale)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      h(
+        'ul',
+        { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+        ...copy.lines.map((line, index) => h('li', { key: String(index) }, line)),
+      ),
+      h('p', { style: { margin: '0' } }, copy.hint),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = szspLockCopy(t, params, ctx.locale)
+    return [copy.lead, '', ...copy.lines.map((line) => `- ${line}`), '', copy.hint].join('\n')
+  },
+  link: (params) => szspLockLink(params),
+  inAppLink: (params) => szspLockLink(params),
+  actionLabel: (t) => t('activities.email.szspLock.action', 'Open the SZSP list'),
+})
+
+// --- The SZSP outline digest (SZSP copy view spec REQ-SZ10, DD-SZ10; #1023) ---
+
+const szspOutlineParams = z
+  .object({
+    level: z.enum(SZSP_LEVELS),
+    timeZone: z.string().min(1).max(64),
+    /** How the link opens the first session: as its coach, or as a coordinator (the recipient leads no group of it). */
+    perspective: z.enum(['coach', 'coordinator']),
+    sessions: z
+      .array(
+        z
+          .object({
+            occurrenceId: z.uuid(),
+            groupId: z.uuid(),
+            team: z.string().max(200),
+            startAt: z.iso.datetime(),
+            endAt: z.iso.datetime(),
+            /** SZSP's outline deadline: 3 h before the start. */
+            deadlineAt: z.iso.datetime(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict()
+
+export type SzspOutlineParams = z.output<typeof szspOutlineParams>
+
+export const SZSP_OUTLINE_DUE_TEMPLATE = 'activities.szsp_outline_due'
+
+function szspOutlineCopy(t: TranslateWithFallbackFn, params: SzspOutlineParams, locale: string) {
+  const first = params.sessions[0]
+  const values = {
+    count: params.sessions.length,
+    deadline: formatDeadline(new Date(first.deadlineAt), locale, params.timeZone),
+  }
+  return {
+    subject: t('activities.email.szspOutline.subject', 'Sessions without an outline for SZSP: {count}', values),
+    lead: t(
+      'activities.email.szspOutline.lead',
+      'These sessions have no outline in Vereino yet. SZSP takes an outline until 3 hours before the session — the first one by {deadline}.',
+      values,
+    ),
+    lines: params.sessions.map((session) => {
+      const when = sessionWhenLabel(new Date(session.startAt), new Date(session.endAt), locale, params.timeZone)
+      return t('activities.email.szspOutline.session', '{team}: {date}, {time} — outline by {deadline}', {
+        team: session.team,
+        date: when.date,
+        time: when.time,
+        deadline: formatDeadline(new Date(session.deadlineAt), locale, params.timeZone),
+      })
+    }),
+    hint: t(
+      'activities.email.szspOutline.hint',
+      'Open the session in Vereino, write or attach its outline, then add the outline in SZSP. Vereino never fills in SZSP for you.',
+    ),
+  }
+}
+
+/** The link of the digest: the page of its first session, where the outline can be written or attached. */
+function szspOutlineLink(params: SzspOutlineParams): string {
+  const query = new URLSearchParams({ as: params.perspective })
+  return `/club/occurrences/${encodeURIComponent(params.sessions[0].occurrenceId)}?${query.toString()}`
+}
+
+/** `activities.szsp_outline_due`: one recipient's digest of school sessions without an outline before SZSP's deadline. */
+export const szspOutlineDueTemplate = defineEmailTemplate<SzspOutlineParams>({
+  id: SZSP_OUTLINE_DUE_TEMPLATE,
+  notificationType: SZSP_OUTLINE_DUE_TEMPLATE,
+  optOut: 'never',
+  params: szspOutlineParams,
+  subject: (t, params, ctx) => szspOutlineCopy(t, params, ctx.locale).subject,
+  preheader: (t, params, ctx) => szspOutlineCopy(t, params, ctx.locale).lead,
+  body: (t, params, ctx) => {
+    const copy = szspOutlineCopy(t, params, ctx.locale)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      h(
+        'ul',
+        { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+        ...copy.lines.map((line, index) => h('li', { key: String(index) }, line)),
+      ),
+      h('p', { style: { margin: '0' } }, copy.hint),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = szspOutlineCopy(t, params, ctx.locale)
+    return [copy.lead, '', ...copy.lines.map((line) => `- ${line}`), '', copy.hint].join('\n')
+  },
+  link: (params) => szspOutlineLink(params),
+  inAppLink: (params) => szspOutlineLink(params),
+  actionLabel: (t) => t('activities.email.szspOutline.action', 'Open the session'),
+})
+
+export const activitiesEmailTemplates = [
+  declarationLinkTemplate,
+  szspPlanningDueTemplate,
+  szspLockDueTemplate,
+  szspOutlineDueTemplate,
+]

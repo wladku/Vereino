@@ -1,0 +1,1 @@
+| 2026-12-02 | #1050: `seed-pilot` needs an explicit marker — `staging` on a deployed-host variable, or `OM_INTEGRATION_TEST` on with neither set; a shell with no marker is refused `environment_refused` (security report #1032, A04) |

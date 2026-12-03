@@ -19,6 +19,7 @@ import {
   setup,
   sslConfig,
   toPosixPath,
+  withEnvValue,
 } from '../../../../scripts/setup.mjs'
 
 const requirements = { nodeMajor: 24, yarnVersion: '4.17.1' }
@@ -254,7 +255,7 @@ test('a clean clone runs every step and starts the dev runtime', async () => {
   ])
   assert.equal(
     io.store['packages/app/.env'],
-    `${io.store['packages/app/.env.example']}OM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\n`,
+    `${io.store['packages/app/.env.example']}OM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\n`,
   )
   assert.equal(io.store['node_modules/.vereino-setup-install'], hashFiles(dependencyInputs(io), io.readFile))
   assert.deepEqual(
@@ -274,13 +275,15 @@ test('a clean clone runs every step and starts the dev runtime', async () => {
 })
 
 test('the env step turns the local e-mail capture on and prints where the codes land (#912)', async () => {
-  const example = 'DATABASE_URL=x\nOM_TEST_MODE=1\n# OM_TEST_EMAIL_CAPTURE_PATH=\nAPP_URL=http://localhost:3000\n'
+  // The example keeps the capture off (#1059); only the local .env the setup writes turns it on.
+  const example =
+    'DATABASE_URL=x\n# OM_TEST_MODE=1 appends every e-mail to a file\n# OM_TEST_MODE=1\n# OM_TEST_EMAIL_CAPTURE_PATH=\nAPP_URL=http://localhost:3000\n'
   const io = installedIo({ files: { 'packages/app/.env.example': example } })
   delete io.store['packages/app/.env']
   const { lines } = await runSetup(io, ['--no-dev'])
   assert.equal(
     io.store['packages/app/.env'],
-    'DATABASE_URL=x\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\nAPP_URL=http://localhost:3000\n',
+    'DATABASE_URL=x\n# OM_TEST_MODE=1 appends every e-mail to a file\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=C:/repo/packages/app/.mercato/email-capture.jsonl\nAPP_URL=http://localhost:3000\n',
   )
   assert.ok(
     lines.some((line) =>
@@ -291,16 +294,33 @@ test('the env step turns the local e-mail capture on and prints where the codes 
   )
 })
 
-test('localEnvText replaces the placeholder or appends the capture path', () => {
+test('localEnvText turns the capture on and sets its path, replacing placeholders or appending', () => {
   assert.equal(
-    localEnvText('A=1\n#  OM_TEST_EMAIL_CAPTURE_PATH=/old\nB=2\n', '/c'),
-    'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\nB=2\n',
+    localEnvText('A=1\n# OM_TEST_MODE=1\n#  OM_TEST_EMAIL_CAPTURE_PATH=/old\nB=2\n', '/c'),
+    'A=1\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\nB=2\n',
   )
-  assert.equal(localEnvText('A=1\n', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
-  assert.equal(localEnvText('A=1', '/c'), 'A=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
-  assert.equal(localEnvText('', '/c'), 'OM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(localEnvText('A=1\n', '/c'), 'A=1\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(localEnvText('A=1', '/c'), 'A=1\nOM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
+  assert.equal(localEnvText('', '/c'), 'OM_TEST_MODE=1\nOM_TEST_EMAIL_CAPTURE_PATH=/c\n')
   assert.equal(toPosixPath('C:\\repo\\a.jsonl'), 'C:/repo/a.jsonl')
   assert.equal(toPosixPath('/repo/a.jsonl'), '/repo/a.jsonl')
+})
+
+test('withEnvValue replaces the line that sets the key, never a sentence that mentions it (#1059)', () => {
+  assert.equal(withEnvValue('K=0\n', 'K', '1'), 'K=1\n')
+  assert.equal(withEnvValue('# K=\t\n', 'K', '1'), 'K=1\n')
+  assert.equal(withEnvValue('#K=1\n', 'K', '1'), 'K=1\n')
+  assert.equal(withEnvValue('# K=1 does a thing\n', 'K', '1'), '# K=1 does a thing\nK=1\n')
+  assert.equal(withEnvValue('# OTHER_K=1\n', 'K', '1'), '# OTHER_K=1\nK=1\n')
+})
+
+test('.env.example keeps the e-mail capture off; the local .env of the setup turns it on (#1059)', () => {
+  const example = fs.readFileSync(new URL('../../.env.example', import.meta.url), 'utf8')
+  assert.equal(readEnvValue(example, 'OM_TEST_MODE'), undefined)
+  const local = localEnvText(example, '/repo/capture.jsonl')
+  assert.equal(readEnvValue(local, 'OM_TEST_MODE'), '1')
+  assert.equal(readEnvValue(local, 'OM_TEST_EMAIL_CAPTURE_PATH'), '/repo/capture.jsonl')
+  assert.equal(local.split('\n').length, example.split('\n').length)
 })
 
 test('a re-run skips completed steps and never initializes a database with users', async () => {

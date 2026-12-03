@@ -1,6 +1,6 @@
 # Run: QM-P2 — e-mail the QA instruction to the owner when the train first holds a PR (#712)
 
-- **Goal and trigger**: cezar task (om-auto-fix-issue, run 80f40eac), issue #712 labelled `cezar`. Phase 2 of `.ai/specs/2026-11-24-qa-request-email.md`: when the merge train first holds a `risk-high` + `needs-qa` PR, the owner gets its `qa-instruction` block by e-mail through Resend, once per PR and head SHA.
+- **Goal and trigger**: cezar task (om-auto-fix-issue, run 80f40eac), issue #712 labelled `cezar`. Phase 2 of `.ai/specs/implemented/2026-11-24-qa-request-email.md`: when the merge train first holds a `risk-high` + `needs-qa` PR, the owner gets its `qa-instruction` block by e-mail through Resend, once per PR and head SHA.
 - **Spec / issue / branch**: spec phase 2 (steps 2.1, 2.2), issue #712 (depends on #709, merged as #780), branch `feat/issue-712-qm-p2-email-qa-instruction`.
 
 ## Steps

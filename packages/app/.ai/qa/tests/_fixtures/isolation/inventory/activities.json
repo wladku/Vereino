@@ -717,6 +717,22 @@
         { "probe": "foreign-ref", "query": { "groupId": "$B:group", "from": "$A:lastWeek", "to": "$A:nextWeek" } }
       ]
     },
+    "/api/activities/szsp/event-types": {
+      "GET": [{ "probe": "read" }],
+      "POST": {
+        "probe": "exempt",
+        "why": "Adds an entry to the caller's own club's SZSP dictionary from its own fields; the parent is a code looked up in the caller's dictionary only, so the body names no record of club B. The dictionary is read back by the GET probe."
+      }
+    },
+    "/api/activities/szsp/event-types/[id]": {
+      "PUT": [
+        {
+          "probe": "foreign-id",
+          "params": { "id": "$B:szspEventType" },
+          "body": { "label": "Obcy", "updatedAt": "2020-01-01T00:00:00.000Z" }
+        }
+      ]
+    },
     "/api/activities/szsp/marks": {
       "POST": [
         {
@@ -725,6 +741,27 @@
             "mark": "planned",
             "value": true,
             "sessions": [{ "occurrenceId": "$B:occurrence", "fingerprint": "v1:0" }]
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "mark": "copied",
+            "value": true,
+            "sessions": [{ "occurrenceId": "$B:startedOccurrence", "fingerprint": "v1:0" }]
+          }
+        }
+      ]
+    },
+    "/api/activities/szsp/attendance-override": {
+      "PUT": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "occurrenceId": "$B:startedOccurrence",
+            "personId": "$B:childPerson",
+            "status": "excused",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
           }
         }
       ]

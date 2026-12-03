@@ -14,7 +14,13 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CrudForm, type CrudField, type CrudFieldOption, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
+import {
+  CrudForm,
+  type CrudField,
+  type CrudFieldOption,
+  type CrudFormGroup,
+  type CrudFormGroupComponentProps,
+} from '@open-mercato/ui/backend/CrudForm'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { createCrud, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
@@ -33,6 +39,8 @@ import { ConflictList } from './ConflictList'
 import { PreviewPanel, type PreviewGate } from './PreviewPanel'
 import { perspectiveHref } from '../lib/occurrence-list'
 import { RecurrenceEditor } from './RecurrenceEditor'
+import { SzspTypeFields } from './SzspTypeFields'
+import type { SzspEntry, SzspSelection } from '../lib/szsp-dictionary'
 import {
   activityToFormValues,
   buildActivityBody,
@@ -68,6 +76,44 @@ type FieldsOptions = {
   activityId?: string
   /** Told whether the last preview of the current values found no collision (the create form's gate, #268). */
   onGate?: (gate: PreviewGate) => void
+  /** The club's SZSP dictionary and the stored pair, for a series of a school team (#1021). */
+  szsp?: { dictionary: SzspEntry[]; stored: SzspSelection }
+}
+
+/** Minutes between two `HH:mm` wall times of one day; null when either is missing. */
+function wallMinutes(start: unknown, end: unknown): number | null {
+  const toMinutes = (value: unknown) => {
+    const match = typeof value === 'string' ? /^(\d{2}):(\d{2})/.exec(value) : null
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null
+  }
+  const from = toMinutes(start)
+  const to = toMinutes(end)
+  return from === null || to === null ? null : to - from
+}
+
+/** The PZPN (SZSP) group of a school team's series form (#1021): the series' default type and subtype. */
+function SeriesSzspGroup({
+  values,
+  setValue,
+  dictionary,
+  stored,
+}: CrudFormGroupComponentProps & { dictionary: SzspEntry[]; stored: SzspSelection }) {
+  const str = (value: unknown) => (typeof value === 'string' && value ? value : null)
+  return (
+    <SzspTypeFields
+      dictionary={dictionary}
+      value={{ type: str(values.szspEventType), subtype: str(values.szspEventSubtype) }}
+      onChange={(next) => {
+        setValue('szspEventType', next.type)
+        setValue('szspEventSubtype', next.subtype)
+      }}
+      inherited={{ type: null, subtype: null }}
+      kind={typeof values.type === 'string' ? values.type : 'other'}
+      durationMinutes={wallMinutes(values.startTime, values.endTime)}
+      stored={stored}
+      idPrefix="activities-form"
+    />
+  )
 }
 
 type GroupKinds = Record<string, GroupKindLike>
@@ -222,7 +268,7 @@ function PlaceSelect({
   )
 }
 
-function useActivityFields(t: Translate, { editing, coachSeed, activityId, onGate }: FieldsOptions) {
+function useActivityFields(t: Translate, { editing, coachSeed, activityId, onGate, szsp }: FieldsOptions) {
   const [kinds, setKinds] = React.useState<GroupKinds>({})
   const declarationKinds = useDeclarationKinds()
   const groupField = React.useMemo<CrudField>(
@@ -372,8 +418,21 @@ function useActivityFields(t: Translate, { editing, coachSeed, activityId, onGat
         column: 1,
         component: (ctx) => <PreviewPanel values={ctx.values} activityId={activityId} onGate={onGate} />,
       },
+      ...(szsp
+        ? [
+            {
+              id: 'szsp',
+              title: t('activities.szsp.groupTitle'),
+              description: t('activities.szsp.groupHelp'),
+              column: 2 as const,
+              component: (ctx: CrudFormGroupComponentProps) => (
+                <SeriesSzspGroup {...ctx} dictionary={szsp.dictionary} stored={szsp.stored} />
+              ),
+            },
+          ]
+        : []),
     ],
-    [t, activityId, onGate],
+    [t, activityId, onGate, szsp],
   )
   return { fields, groups }
 }
@@ -500,10 +559,25 @@ export function ActivityDetailsForm({ activity, onSaved }: { activity: ActivityD
         : [],
     [activity.coachPersonId, activity.coachName, t],
   )
-  const { fields, groups } = useActivityFields(t, { editing: true, coachSeed, activityId: activity.id })
+  const szsp = React.useMemo(
+    () =>
+      activity.szspDictionary
+        ? {
+            dictionary: activity.szspDictionary,
+            stored: { type: activity.szspEventType ?? null, subtype: activity.szspEventSubtype ?? null },
+          }
+        : undefined,
+    [activity.szspDictionary, activity.szspEventType, activity.szspEventSubtype],
+  )
+  const { fields, groups } = useActivityFields(t, { editing: true, coachSeed, activityId: activity.id, szsp })
   const today = useClubToday()
   const initialValues = React.useMemo(
-    () => ({ ...activityToFormValues(activity, today), id: activity.id }),
+    () => ({
+      ...activityToFormValues(activity, today),
+      id: activity.id,
+      szspEventType: activity.szspEventType ?? null,
+      szspEventSubtype: activity.szspEventSubtype ?? null,
+    }),
     [activity, today],
   )
   return (
@@ -520,8 +594,19 @@ export function ActivityDetailsForm({ activity, onSaved }: { activity: ActivityD
         const body: Partial<ActivityBody> = validated(values, t)
         // The group of an activity is fixed: the update body has no `groupId`.
         delete body.groupId
+        // #1021: the series' SZSP pair, only for a school team's series (null = the kind's default).
+        const szspPair = szsp
+          ? {
+              szspEventType: (values.szspEventType as string | null | undefined) || null,
+              szspEventSubtype: (values.szspEventSubtype as string | null | undefined) || null,
+            }
+          : {}
         try {
-          const saved = await updateCrud<UpdateResult>('activities/activities', { id: activity.id, ...body })
+          const saved = await updateCrud<UpdateResult>('activities/activities', {
+            id: activity.id,
+            ...body,
+            ...szspPair,
+          })
           setConflicts(null)
           const sessions = saved.result?.sessions
           flash(

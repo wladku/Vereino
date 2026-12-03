@@ -140,7 +140,7 @@ Also set per environment (not checked at boot, but the feature they serve fails 
 | `RATE_LIMIT_STRATEGY=redis` | the app's request limits (per route, per club) count in Redis, so every app replica shares them; with the default `memory` each process counts alone (many-clubs spec DD-M10, #633) |
 | `VEREINO_CLUB_RATE_LIMIT_POINTS`, `VEREINO_CLUB_RATE_LIMIT_DURATION` | optional; each club's budget of authenticated API requests, default 600 per 60 s; `0` points switch it off. Tune from the capacity report ([`capacity.md`](capacity.md)) |
 | `VEREINO_TLS_ASK_SECRET` | optional, sealed; only on a host of Vereino's own (VPS spec DD-H04, #944): the secret Caddy's internal site sends in `X-Vereino-Tls-Ask` when it asks `GET /api/club_core/tls-ask?domain=<host>` before it obtains a certificate on demand. The same value in the app's and Caddy's secrets files. Unset: the route answers 404 for every host, so Caddy issues no certificate. The route approves the host of `APP_URL`, the bare club domain, `www.` and every live club's address, at most 10 new hosts per hour and 40 per rolling 7 days (429 and the log line `vereino.ops.tls.limited` over it) |
-| `VEREINO_ENVIRONMENT` | optional; `staging` or `production` on a host of Vereino's own, set by its Compose file (VPS spec DD-H08, #944). Set, the boot check applies the rules it applies on Railway (`RAILWAY_ENVIRONMENT_NAME`): `RATE_LIMIT_STRATEGY` must be `redis`, `RATE_LIMIT_ENABLED=false`, `OM_INTEGRATION_TEST` and `OM_TEST_MODE` refuse to start, an unset proxy depth warns. Any other value refuses to start. Never set it locally |
+| `VEREINO_ENVIRONMENT` | optional; `staging` or `production` on a host of Vereino's own, set by its Compose file (VPS spec DD-H08, #944). Set, the boot check applies the rules it applies on Railway (`RAILWAY_ENVIRONMENT_NAME`): `RATE_LIMIT_STRATEGY` must be `redis`, `RATE_LIMIT_ENABLED=false`, `OM_INTEGRATION_TEST` and `OM_TEST_MODE` refuse to start, an unset proxy depth warns. Any other value refuses to start. Never set it locally. A staging host of its own needs `staging` here for `club_core seed-pilot` (a Railway staging service has `RAILWAY_ENVIRONMENT_NAME=staging`); without a marker the seed refuses (#1050, `docs/ops/clubs.md`) |
 | `VEREINO_HOME_CLUB_SLUG` | **deprecated**; the public slug of the one club of an instance without `VEREINO_CLUB_DOMAIN`, which `/` leads a guest to. Ignored once `VEREINO_CLUB_DOMAIN` is set; kept as the single-club fallback |
 | `VEREINO_INSTANCE_ID` | optional; the id of this deployment that Vereino Enterprise licence keys are bound to (one for the shared cloud, its own for each dedicated instance). See *Enterprise licence keys* below |
 | `VEREINO_LICENCE_KEYS`, `VEREINO_LICENCE_KEYS_FILE` | optional, sealed; the installed Enterprise licence keys. Unset: every Enterprise feature is off |
@@ -619,11 +619,30 @@ new key added next to the old one; the key whose grace period ends last wins.
 
 ### Building an Enterprise image
 
-The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713). Set two Railway
-**build** variables on the service that should carry them: `ENTERPRISE_REF` (a tag of `wladku/vereino-enterprise`) and
-`ENTERPRISE_TOKEN` (a fine-grained, read-only token for that one repository, sealed); `ENTERPRISE_REPO` overrides the
-repository. The Dockerfile clones the tag in a stage of its own, so the token reaches neither the builder layers nor the
-deployed image, runs `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
+The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713, #1056). The build
+takes two inputs:
+
+- the build argument `ENTERPRISE_REF`: the **full 40-character commit SHA** of `wladku/vereino-enterprise` to overlay
+  (a tag or branch name is refused, so a moved tag cannot change what an image contains); `ENTERPRISE_REPO` overrides
+  the repository;
+- the **BuildKit secret** `enterprise_token`: a fine-grained, read-only token for that one repository. It is mounted only
+  for the clone command, so it is in no layer, no `docker history`, no build cache and no provenance record. It is no
+  longer a build argument: `--build-arg ENTERPRISE_TOKEN` is ignored and the build fails with `the build secret
+  enterprise_token is missing`.
+
+```bash
+ENTERPRISE_TOKEN=… docker build --target runner \
+  --build-arg ENTERPRISE_REF=<commit sha> \
+  --secret id=enterprise_token,env=ENTERPRISE_TOKEN .
+```
+
+In GitHub Actions, `docker/build-push-action` passes it with `build-args: ENTERPRISE_REF=<sha>` and
+`secrets: enterprise_token=${{ secrets.ENTERPRISE_TOKEN }}`. On Railway, BuildKit secret mounts in Dockerfile builds are
+not documented (forum answers conflict): before relying on it, check on a throwaway service that a sealed variable named
+`enterprise_token` reaches the mount; if it does not, build the overlay image in GitHub Actions instead. Never put the
+token back into an `ARG`: `yarn dockerfiles:check` fails on a build argument named like a secret.
+
+The Dockerfile clones that commit in a stage of its own, so only the package sources reach the builder, and `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
 resolution in `yarn.lock`) and sets `NEXT_PUBLIC_VEREINO_ENTERPRISE=true` for the build and in the image. Without
 `ENTERPRISE_REF` the image is the public one. The server refuses to start when the switch, the installed package and the
 generated module registry disagree (`Refusing to start: NEXT_PUBLIC_VEREINO_ENTERPRISE is set but @vereino/enterprise is

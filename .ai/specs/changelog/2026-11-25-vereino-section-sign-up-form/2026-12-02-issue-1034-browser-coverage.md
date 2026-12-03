@@ -1,0 +1,1 @@
+| 2026-12-02 | #1034: AC-J05 and the coverage criterion ticked — TEST-J03 confirms on the confirmation page P-J3 in the browser (waiting number on a full group, used link), TEST-J04 drives the status page P-J4 (state, new link, withdrawal dialog) at 375 px in en/pl with axe in light and dark, and opens the back-office list and application B-J1 |

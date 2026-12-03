@@ -1,6 +1,7 @@
 'use client'
 // The read-only "Pilot" section of the club settings (`widget.ts`): status, end date, first paid month, price guarantee
-// and the operator's contact. Loading shows a skeleton; no pilot, a refusal or a failed read render nothing.
+// and the operator's contact; with the lapse switch on (phase 4, #1027) also the lapse stage, the read-only start and
+// the deletion date. Loading shows a skeleton; no pilot, a refusal or a failed read render nothing.
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatPilotDate, formatPilotMonth, useClubPilot } from '../../../components/club-pilot-client'
@@ -61,6 +62,25 @@ export default function PilotSettingsSection() {
           value={pilot.priceGuaranteedUntil ? formatPilotDate(pilot.priceGuaranteedUntil, locale) : dash}
           testId="pilot-register-settings-guarantee"
         />
+        {pilot.lapseStage ? (
+          <>
+            <Row
+              label={t('pilot_register.settings.lapseStage')}
+              value={t(`pilot_register.lapse.stage.${pilot.lapseStage}`)}
+              testId="pilot-register-settings-lapse"
+            />
+            <Row
+              label={t('pilot_register.lapse.readOnlyFrom')}
+              value={pilot.readOnlyFrom ? formatPilotDate(pilot.readOnlyFrom, locale) : dash}
+              testId="pilot-register-settings-read-only-from"
+            />
+            <Row
+              label={t('pilot_register.lapse.deletionDate')}
+              value={pilot.deletionDate ? formatPilotDate(pilot.deletionDate, locale) : dash}
+              testId="pilot-register-settings-deletion-date"
+            />
+          </>
+        ) : null}
         <Row
           label={t('pilot_register.settings.contact')}
           value={

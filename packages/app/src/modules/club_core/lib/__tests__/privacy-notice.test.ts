@@ -65,6 +65,19 @@ describe('the default privacy notice (E19-S03, #469)', () => {
     }
   })
 
+  it('states the medical certificate validity date among the purposes and the retention periods (#1069)', () => {
+    // D-038 (#682, ropa A15, retention R20): the only health data is the consented certificate validity date.
+    const keys = privacyNoticeKeys()
+    expect(keys).toEqual(
+      expect.arrayContaining(['club_core.privacy.purposes.item5', 'club_core.privacy.retention.item5']),
+    )
+    for (const catalog of Object.values(catalogs)) {
+      for (const key of ['club_core.privacy.data.note1', 'club_core.privacy.purposes.item5']) {
+        expect([key, catalog[key]]).toEqual([key, expect.stringMatching(/art\. 9/)])
+      }
+    }
+  })
+
   it('holds no key in the club_core.privacy namespace that the page does not show', () => {
     const shown = new Set(privacyNoticeKeys())
     for (const catalog of Object.values(catalogs)) {
