@@ -32,7 +32,11 @@ describe('template items', () => {
   })
 
   it('expands every item in order', () => {
-    const expansion = expandTemplate([item(), item({ name: 'Stolik', startOffsetMinutes: 0, durationMinutes: 120 })], session, now)
+    const expansion = expandTemplate(
+      [item(), item({ name: 'Stolik', startOffsetMinutes: 0, durationMinutes: 120 })],
+      session,
+      now,
+    )
     expect(expansion.ok).toBe(true)
     if (!expansion.ok) return
     expect(expansion.slots.map((slot) => slot.item.name)).toEqual(['Bufet', 'Stolik'])
@@ -40,7 +44,9 @@ describe('template items', () => {
   })
 
   it('names the first item whose window breaks the rule', () => {
-    expect(expandTemplate([item(), item({ name: 'Late', startOffsetMinutes: 700, durationMinutes: 720 })], session, now)).toEqual({
+    expect(
+      expandTemplate([item(), item({ name: 'Late', startOffsetMinutes: 700, durationMinutes: 720 })], session, now),
+    ).toEqual({
       ok: false,
       reason: 'window_invalid',
       index: 1,
@@ -66,12 +72,12 @@ describe('template items', () => {
   })
 
   it('round-trips the stored items, dropping blank notes', () => {
-    const text = serializeItems([item({ name: ' Bufet ', notes: ' Klucz u trenera ' }), item({ notes: '  ' }), item({ notes: null })])
-    expect(parseItems(text)).toEqual([
-      { ...item(), notes: 'Klucz u trenera' },
-      item(),
-      item(),
+    const text = serializeItems([
+      item({ name: ' Bufet ', notes: ' Klucz u trenera ' }),
+      item({ notes: '  ' }),
+      item({ notes: null }),
     ])
+    expect(parseItems(text)).toEqual([{ ...item(), notes: 'Klucz u trenera' }, item(), item()])
   })
 
   it('reads unreadable or missing items as none', () => {

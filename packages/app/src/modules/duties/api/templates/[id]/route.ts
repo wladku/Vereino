@@ -3,7 +3,14 @@
 // it keep their own copy.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
-import { COMMON_ERRORS, commandResultSchema, errorSchema, routeParam, runCommand, type RouteContext } from '../../shared'
+import {
+  COMMON_ERRORS,
+  commandResultSchema,
+  errorSchema,
+  routeParam,
+  runCommand,
+  type RouteContext,
+} from '../../shared'
 import { templateItemBody } from '../../template-schemas'
 
 export const metadata = {
@@ -39,7 +46,11 @@ const updateBody = z.object({
 
 const errors = [
   ...COMMON_ERRORS.filter((entry) => entry.status !== 409 && entry.status !== 404),
-  { status: 404, description: '`duties_disabled`, `duties_template_not_found` (also another club’s id)', schema: errorSchema },
+  {
+    status: 404,
+    description: '`duties_disabled`, `duties_template_not_found` (also another club’s id)',
+    schema: errorSchema,
+  },
   { status: 409, description: '`duties_template_name_taken`, `optimistic_lock_conflict`', schema: errorSchema },
 ]
 

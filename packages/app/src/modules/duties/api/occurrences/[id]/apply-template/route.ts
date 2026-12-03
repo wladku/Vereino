@@ -38,13 +38,22 @@ export const openApi: OpenApiRouteDoc = {
       ],
       errors: [
         ...COMMON_ERRORS.filter((entry) => ![400, 404, 409].includes(entry.status)),
-        { status: 400, description: '`duties_template_window_invalid` (names the item `item`), invalid input', schema: errorSchema },
         {
-          status: 404,
-          description: '`duties_disabled`, `duties_session_not_found`, `duties_template_not_found` (another section’s or club’s template)',
+          status: 400,
+          description: '`duties_template_window_invalid` (names the item `item`), invalid input',
           schema: errorSchema,
         },
-        { status: 409, description: '`duties_slot_closed`, `duties_template_item_started` (names the item)', schema: errorSchema },
+        {
+          status: 404,
+          description:
+            '`duties_disabled`, `duties_session_not_found`, `duties_template_not_found` (another section’s or club’s template)',
+          schema: errorSchema,
+        },
+        {
+          status: 409,
+          description: '`duties_slot_closed`, `duties_template_item_started` (names the item)',
+          schema: errorSchema,
+        },
       ],
     },
   },

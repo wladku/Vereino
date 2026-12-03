@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/duties/status": {
       "GET": {
@@ -99,6 +99,64 @@
         "body": {
           "updatedAt": "$B:dutySignupUpdatedAt"
         }
+      }
+    },
+    "/api/duties/templates": {
+      "GET": {
+        "probe": "read"
+      },
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "sectionId": "$B:section",
+          "name": "Probe",
+          "items": [
+            {
+              "name": "Bufet",
+              "capacity": 2,
+              "startOffsetMinutes": -60,
+              "durationMinutes": 120,
+              "audience": "group"
+            }
+          ]
+        }
+      }
+    },
+    "/api/duties/templates/[id]": {
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutyTemplate"
+        },
+        "body": {
+          "name": "Probe",
+          "updatedAt": "$B:dutyTemplateUpdatedAt"
+        }
+      },
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutyTemplate"
+        },
+        "body": {
+          "updatedAt": "$B:dutyTemplateUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/occurrences/[id]/apply-template": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutyOccurrence"
+        },
+        "body": {
+          "templateId": "$B:dutyTemplate"
+        }
+      }
+    },
+    "/api/duties/my": {
+      "GET": {
+        "probe": "read"
       }
     }
   }

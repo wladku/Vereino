@@ -33,8 +33,7 @@ export function itemWindow(item: Pick<TemplateItem, 'startOffsetMinutes' | 'dura
 export type ExpandedItem = { item: TemplateItem; window: Window }
 
 export type Expansion =
-  | { ok: true; slots: ExpandedItem[] }
-  | { ok: false; reason: 'window_invalid' | 'started'; index: number; name: string }
+  { ok: true; slots: ExpandedItem[] } | { ok: false; reason: 'window_invalid' | 'started'; index: number; name: string }
 
 /**
  * Every item of a template as a slot window on `session`, in the template's order. Refuses at the first item whose

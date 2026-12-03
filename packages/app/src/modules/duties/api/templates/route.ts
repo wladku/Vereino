@@ -6,11 +6,7 @@ import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { dutiesErrors } from '../errors'
-import {
-  TEMPLATES_PAGE_SIZE_DEFAULT,
-  TEMPLATES_PAGE_SIZE_MAX,
-  readTemplates,
-} from '../../services/templates'
+import { TEMPLATES_PAGE_SIZE_DEFAULT, TEMPLATES_PAGE_SIZE_MAX, readTemplates } from '../../services/templates'
 import {
   COMMON_ERRORS,
   NO_STORE,
@@ -61,7 +57,14 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  return runCommand(request, 'duties.templates.create', 'duties.templates.create', null, 'duties_template_not_found', 201)
+  return runCommand(
+    request,
+    'duties.templates.create',
+    'duties.templates.create',
+    null,
+    'duties_template_not_found',
+    201,
+  )
 }
 
 const listSchema = z.object({
@@ -73,7 +76,11 @@ const listSchema = z.object({
   sections: z.array(z.object({ id: z.uuid(), name: z.string() })),
 })
 
-const createBody = z.object({ sectionId: z.uuid(), name: z.string().min(1).max(60), items: z.array(templateItemBody).min(1).max(12) })
+const createBody = z.object({
+  sectionId: z.uuid(),
+  name: z.string().min(1).max(60),
+  items: z.array(templateItemBody).min(1).max(12),
+})
 
 export const openApi: OpenApiRouteDoc = {
   tag: 'Duties',
@@ -89,7 +96,8 @@ export const openApi: OpenApiRouteDoc = {
         { status: 403, description: 'Without `duties.manage`', schema: errorSchema },
         {
           status: 404,
-          description: '`duties_disabled`, `duties_session_not_found`, `duties_template_not_found` (a section the caller may not use)',
+          description:
+            '`duties_disabled`, `duties_session_not_found`, `duties_template_not_found` (a section the caller may not use)',
           schema: errorSchema,
         },
       ],

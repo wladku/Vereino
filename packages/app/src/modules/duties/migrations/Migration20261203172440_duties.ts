@@ -15,7 +15,9 @@ export class Migration20261203172440_duties extends Migration {
     this.addSql(
       `create index "duties_templates_org_section_idx" on "duties_templates" ("organization_id", "section_id");`,
     )
-    this.addSql(`create index "duties_templates_tenant_org_idx" on "duties_templates" ("tenant_id", "organization_id");`)
+    this.addSql(
+      `create index "duties_templates_tenant_org_idx" on "duties_templates" ("tenant_id", "organization_id");`,
+    )
   }
 
   override down(): void | Promise<void> {

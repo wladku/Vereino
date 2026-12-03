@@ -302,3 +302,83 @@ export async function runDutiesDaily(club: Club, mercatoCli: (args: string[]) =>
   )
   mercatoCli(['foundation', 'club-jobs', 'sweep', '--job', 'duties:daily'])
 }
+
+// Phase 2 (TEST-VD09, TEST-VD10; #1127): templates and the caller's duties.
+
+export type TemplateItemInput = {
+  name: string
+  capacity: number
+  startOffsetMinutes: number
+  durationMinutes: number
+  audience: 'group' | 'section'
+  notes?: string | null
+}
+
+export function createTemplate(
+  request: APIRequestContext,
+  token: string,
+  data: { sectionId: string; name: string; items: TemplateItemInput[] },
+) {
+  return call<DutiesBody>(request, 'POST', '/api/duties/templates', token, { data })
+}
+
+export function updateTemplate(request: APIRequestContext, token: string, id: string, data: Record<string, unknown>) {
+  return call<DutiesBody>(request, 'PUT', `/api/duties/templates/${id}`, token, { data })
+}
+
+export function deleteTemplate(request: APIRequestContext, token: string, id: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'DELETE', `/api/duties/templates/${id}`, token, { data: { updatedAt } })
+}
+
+export type TemplateBody = {
+  id: string
+  sectionId: string
+  name: string
+  items: TemplateItemInput[]
+  people: number
+  canEdit: boolean
+  updatedAt: string
+}
+
+export function listTemplates(request: APIRequestContext, token: string, query = '') {
+  return call<DutiesBody & { items: TemplateBody[]; total: number; sections: { id: string; name: string }[] }>(
+    request,
+    'GET',
+    `/api/duties/templates${query}`,
+    token,
+  )
+}
+
+export function applyTemplate(request: APIRequestContext, token: string, occurrenceId: string, templateId: string) {
+  return call<DutiesBody & { ids?: string[] }>(
+    request,
+    'POST',
+    `/api/duties/occurrences/${occurrenceId}/apply-template`,
+    token,
+    { data: { templateId } },
+  )
+}
+
+export type MyDutiesBody = DutiesBody & {
+  mine: Array<{ signupId: string; slotId: string; occurrenceId: string; name: string; status: string }>
+  open: {
+    items: Array<{ slotId: string; occurrenceId: string; name: string; free: number }>
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }
+}
+
+export function myDuties(request: APIRequestContext, token: string, query = '') {
+  return call<MyDutiesBody>(request, 'GET', `/api/duties/my${query}`, token)
+}
+
+export function myDutiesSummary(request: APIRequestContext, token: string) {
+  return call<DutiesBody & { next: { slotId: string; name: string } | null; openCount: number }>(
+    request,
+    'GET',
+    '/api/duties/my?summary=today',
+    token,
+  )
+}

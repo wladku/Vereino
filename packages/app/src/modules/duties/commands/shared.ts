@@ -45,7 +45,8 @@ export async function inWriteTransaction<T>(
     // The database backstops of *Proposed Solution* 4: one active sign-up per person and slot, `taken ≤ capacity`; and
     // one live template name per section (phase 2, #1127).
     if (error instanceof UniqueConstraintViolationException) {
-      if (error.message.includes('duties_templates_name_unique')) return dutiesErrors.throw('duties_template_name_taken')
+      if (error.message.includes('duties_templates_name_unique'))
+        return dutiesErrors.throw('duties_template_name_taken')
       return dutiesErrors.throw('duties_already_signed_up')
     }
     if (error instanceof Error && error.message.includes('duties_slots_taken_check')) {

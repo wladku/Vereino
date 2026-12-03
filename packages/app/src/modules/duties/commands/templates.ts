@@ -10,12 +10,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { dutiesErrors } from '../api/errors'
 import { DutySlot, DutyTemplate } from '../data/entities'
-import {
-  applyTemplateSchema,
-  createTemplateSchema,
-  updateTemplateSchema,
-  versionedSchema,
-} from '../data/validators'
+import { applyTemplateSchema, createTemplateSchema, updateTemplateSchema, versionedSchema } from '../data/validators'
 import { blankToNull } from '../lib/rules'
 import { expandTemplate, parseItems, serializeItems, templateNameKey, type TemplateItem } from '../lib/templates'
 import { listSections, type DutiesScope } from '../services/directory'

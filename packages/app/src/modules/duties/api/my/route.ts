@@ -89,7 +89,8 @@ export const openApi: OpenApiRouteDoc = {
   summary: 'My duties',
   methods: {
     GET: {
-      summary: 'The caller’s duties and the open slots of the next 30 days they may take (`summary=today`: the Today tile).',
+      summary:
+        'The caller’s duties and the open slots of the next 30 days they may take (`summary=today`: the Today tile).',
       query: querySchema,
       responses: [{ status: 200, description: 'The caller’s duties', schema: viewSchema }],
       errors: [
