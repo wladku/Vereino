@@ -214,6 +214,8 @@ test('TEST-J07 accept a new family, reuse a guardian and a child', async ({ requ
       groupId: zaki,
       startDay: today,
       child: { personId: zosia },
+      // Marta is a new guardian of an existing child (#1053).
+      confirmNewGuardian: true,
       sendInvitation: false,
       updatedAt: zosiaFresh.body?.updatedAt,
     })
@@ -225,6 +227,8 @@ test('TEST-J07 accept a new family, reuse a guardian and a child', async ({ requ
       groupId: orliki,
       startDay: today,
       child: { personId: zosia },
+      // Marta is a new guardian of an existing child (#1053).
+      confirmNewGuardian: true,
       sendInvitation: false,
       updatedAt: zosiaFresh.body?.updatedAt,
     })

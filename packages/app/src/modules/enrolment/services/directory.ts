@@ -212,15 +212,27 @@ export async function duplicateCandidates(
   return container.resolve<DuplicateCandidatesService>(PEOPLE_DUPLICATE_CANDIDATES).candidates(scope, query, { today })
 }
 
-/** The candidates' display data for the accept sheet (DD-J11): name, birth date and whether they have an account. */
+/**
+ * The candidates' display data for the accept sheet (DD-J11): name, birth date, whether they have an account and the
+ * other candidates they guard today (`wardIds`; the sheet warns before a reused child gains a new guardian, #1053).
+ */
 export async function candidatePersons(
   container: AwilixContainer,
   scope: EnrolmentScope,
   ids: readonly string[],
-): Promise<Map<string, { name: string; birthDate: string | null; hasAccount: boolean }>> {
+  today: CalendarDate,
+): Promise<Map<string, { name: string; birthDate: string | null; hasAccount: boolean; wardIds: string[] }>> {
   if (ids.length === 0) return new Map()
   const directory = people(container)
-  const [persons, users] = await Promise.all([directory.findPersons(scope, ids), directory.findUserIds(scope, ids)])
+  const [persons, users, guardians] = await Promise.all([
+    directory.findPersons(scope, ids),
+    directory.findUserIds(scope, ids),
+    directory.activeGuardians(scope, ids, today),
+  ])
+  const wards = new Map<string, string[]>()
+  for (const [wardId, guardianIds] of guardians) {
+    for (const guardianId of guardianIds) wards.set(guardianId, [...(wards.get(guardianId) ?? []), wardId])
+  }
   return new Map(
     [...persons.values()].map((person) => [
       person.id,
@@ -228,6 +240,7 @@ export async function candidatePersons(
         name: `${person.firstName} ${person.lastName}`.trim(),
         birthDate: person.birthDate,
         hasAccount: users.has(person.id),
+        wardIds: wards.get(person.id) ?? [],
       },
     ]),
   )

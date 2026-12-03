@@ -502,6 +502,28 @@ export async function passwordSetupLink(
   return { url: withTenantHintUrl(`${base}/reset/${rawToken}`, user.tenantId), expiresAt: expiresAt.toISOString() }
 }
 
+/**
+ * Ends every unused password-setup link of the user `userId` in `em`'s transaction (#1054): the club withdrew the way
+ * the guardian was given to set the password — a personal invitation link already started is replaced by a newer one —
+ * so the 48-hour setup link started from it must stop working too. The rows carry no origin, so all unused ones of the
+ * user end (as each new setup link already does); the platform's "Resend invite" or a new link starts a fresh one. A
+ * user outside `scope` changes nothing. Returns how many rows ended.
+ */
+export async function endPasswordSetupLinks(
+  em: EntityManager,
+  scope: AccountScope,
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const user = await em.findOne(
+    User,
+    { id: userId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+    { fields: ['id'] },
+  )
+  if (!user) return 0
+  return em.nativeUpdate(PasswordReset, { user: user.id, usedAt: null }, { usedAt: now })
+}
+
 export type UpdateAccountInput = { email?: string; blocked?: boolean }
 
 /**
