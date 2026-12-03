@@ -296,6 +296,7 @@ Record each item with its date in a run log (`.ai/runs/`):
   stops); then `sudo sh host-setup.sh` (rewrites `deploy.conf`).
 - [ ] [Checks](#checks) pass, including the external port scan.
 - [ ] Vault set up, `vault.env` without shares, and sealed after `sudo docker restart vereino-vault-1` until the owner
-  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*).
+  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*); while it is sealed the next
+  `sudo vereino-deploy host-check` logs `vereino.ops.host.vault.sealed` and pings `/fail` (#1089).
 - [ ] DRILL-H02, the proxy depth behind Caddy: [`deploy.md`](deploy.md) → *Rate limits* steps 1–5 against
   `vps.staging.vereino.org`; `RATE_LIMIT_TRUST_PROXY_DEPTH` in `app.env` (expected `1`).

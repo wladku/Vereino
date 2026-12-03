@@ -63,6 +63,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.*',
       // Section sign-ups (sign-up form spec, #799): every application of the club.
       'enrolment.*',
+      // Open tournaments and camps (open tournaments spec, #1111): every club event, naming its organisers.
+      'open_events.*',
       // Parent lifts (#923): the administrator holds the coach's and coordinator's `lifts.transport.view`, else the
       // platform refuses to grant those roles ("Cannot grant feature"); the transport route admits the admin's scope.
       'lifts.transport.view',
@@ -118,6 +120,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',
+      // Sign-up of the club events the coordinator organises (open tournaments spec BR-OE5, DD-OE12; #1111).
+      'open_events.entries.manage',
       // The Transport tab and the "Without a lift" counts of the own sections' sessions (parent lifts spec REQ-LF14,
       // REQ-LF15; #923).
       'lifts.transport.view',
@@ -156,6 +160,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.library.publish',
       // Trial participants of the coach's sessions (sign-up form spec phase 4, #799).
       'enrolment.trials.mark',
+      // Sign-up of the club events the coach is named an organiser of (open tournaments spec BR-OE5, DD-OE12; #1111).
+      'open_events.entries.manage',
       // The Transport tab and the "Without a lift" counts of the coach's sessions (parent lifts spec REQ-LF14,
       // REQ-LF15; #923).
       'lifts.transport.view',

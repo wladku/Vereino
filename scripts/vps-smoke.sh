@@ -258,6 +258,8 @@ refused_with_stub self-hosted refs/heads/main self-hosted
 set_conf ci
 run_deploy deploy-a deploy "$A" || fail "deploy a failed"
 [ "$(json_field "$RESULT" status)" = deployed ] || fail "deploy a did not report deployed"
+# Vault here is never initialised (no key-store setup), so the deploy reports it as such (#1089).
+[ "$(json_field "$RESULT" vault)" = uninitialized ] || fail "deploy a did not report Vault's state (got: $(json_field "$RESULT" vault))"
 
 # A one-off container of the app image on the `internal` network alone (PostgreSQL, Redis; no route out): the image
 # prepares Yarn at build time, so `yarn` runs without egress (#961).

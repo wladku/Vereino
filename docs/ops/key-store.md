@@ -25,8 +25,10 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | `docker/vault/policies/vereino-key-admin.hcl` | operator token (password manager only): import, inspect and delete tenant keys |
 
 The entry script prints one line per start, which the log filters of [`monitoring.md`](monitoring.md) match:
-`[vereino-vault] Vault is unsealed`, `… is not initialised …`, `… VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set …`,
-`… unsealing failed …`, `… did not answer within 60 s …`, `… the Vault server exited during start`.
+`[vereino-vault] Vault is unsealed`, `… is not initialised …`, `… no unseal shares set: Vault stays sealed until it is
+unsealed by hand …` (the normal start on a host of Vereino's own), `… only one of VAULT_UNSEAL_KEY_1 and
+VAULT_UNSEAL_KEY_2 is set …`, `… unsealing failed …`, `… did not answer within 60 s …`, `… the Vault server exited
+during start`.
 
 ## Setup of an environment (once; staging first, then production)
 
@@ -105,8 +107,8 @@ change as follows (a maintainer on the host, over the tailnet):
    below). If a share was ever written to `vault.env`, empty the file, rekey (*Rotation* → *Unseal shares*) and record
    it in [`key-inventory.md`](../compliance/key-inventory.md).
 7. **Revoke the root token** — as above.
-8. **Exit check** — `sudo docker restart vereino-vault-1`; the log shows `[vereino-vault] VAULT_UNSEAL_KEY_1 or
-   VAULT_UNSEAL_KEY_2 is not set: Vault stays sealed` and `vault status` shows `Sealed true`; the owner unseals it as
+8. **Exit check** — `sudo docker restart vereino-vault-1`; the log shows `[vereino-vault] no unseal shares set: Vault
+   stays sealed until it is unsealed by hand` and `vault status` shows `Sealed true`; the owner unseals it as
    below and `sudo docker exec vereino-vault-1 vault status` shows `Sealed false`, `Storage Type raft`. Record the date
    in [`key-inventory.md`](../compliance/key-inventory.md).
 
@@ -146,9 +148,12 @@ manager):
 5. On production, note the start, the unseal time and the cause in the incident log ([`incident.md`](incident.md)) when
    the restart was not planned.
 
-Alert: until the host check watches Vault (follow-up #1089, signal `vereino.ops.host.vault.sealed` with a `/fail`
-ping), nothing pages on a sealed Vault; after every restart above, check step 1 by hand, and after an unplanned reboot
-the uptime and worker heartbeat alerts of [`monitoring.md`](monitoring.md) are the first sign that the host restarted.
+Alert (#1089): the host check reads Vault's seal every 5 minutes and, while Vault is initialised and sealed, logs
+`vereino.ops.host.vault.sealed` and pings the host heartbeat's `/fail` ([`monitoring.md`](monitoring.md) → *Host
+check*); the alert clears on the first run after the unseal. `vereino-deploy deploy` and `rollback` read it right after
+the switch: a sealed Vault is logged (`Vault is SEALED: unseal it within 15 minutes …`) and their JSON line carries
+`"vault":"sealed"` (otherwise `unsealed`, `uninitialized` or `unknown`), so whoever approved a production deploy that
+recreated Vault unseals it before the app's key cache expires.
 
 ## Root token for a task
 
