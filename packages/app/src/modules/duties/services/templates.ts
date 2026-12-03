@@ -136,6 +136,6 @@ export async function readTemplates(
 
 /** One live template of the club, decrypted, or null. */
 export async function findTemplate(em: EntityManager, scope: DutiesScope, id: string): Promise<DutyTemplate | null> {
-  const [row] = await findWithDecryption(em, DutyTemplate, { id, ...scope, deletedAt: null }, { limit: 1 }, scope)
-  return row ?? null
+  const rows = await findWithDecryption(em, DutyTemplate, { id, ...scope, deletedAt: null }, { limit: 1 }, scope)
+  return rows.at(0) ?? null
 }

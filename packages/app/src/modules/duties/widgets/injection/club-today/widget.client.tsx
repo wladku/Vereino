@@ -11,5 +11,5 @@ export type ClubTodayDutiesContext = { profile?: { club?: { timezone?: string } 
 export default function ClubTodayDutiesWidget({
   context,
 }: InjectionWidgetComponentProps<ClubTodayDutiesContext, Record<string, unknown>>) {
-  return <TodayDutiesTile timeZone={context?.profile?.club?.timezone ?? null} />
+  return <TodayDutiesTile timeZone={context.profile?.club?.timezone ?? null} />
 }

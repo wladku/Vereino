@@ -125,7 +125,7 @@ test('TEST-VD09 a section template applies to a session in one step as independe
     expect(grown.status, JSON.stringify(grown.body)).toBe(200)
     const current = (await listTemplates(request, coordinator.token)).body?.items[0]
     const changed = await updateTemplate(request, coordinator.token, templateId, {
-      items: [{ ...HOME_MATCH[0], capacity: 7 } as TemplateItemInput],
+      items: [{ ...HOME_MATCH[0], capacity: 7 }],
       updatedAt: current?.updatedAt,
     })
     expect(changed.status, JSON.stringify(changed.body)).toBe(200)

@@ -258,7 +258,7 @@ const applyTemplateCommand: CommandHandler<Record<string, unknown>, DutiesComman
       )
       for (const slot of slots) em.persist(slot)
       await em.flush()
-      const first = slots[0] as DutySlot
+      const [first] = slots
       return {
         kind: 'slot' as const,
         id: first.id,

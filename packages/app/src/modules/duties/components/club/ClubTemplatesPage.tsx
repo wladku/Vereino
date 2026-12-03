@@ -314,7 +314,7 @@ function TemplateSheet({
   const t = useT()
   const id = React.useId()
   const template = state.kind === 'edit' ? state.template : null
-  const [sectionId, setSectionId] = React.useState(template?.sectionId ?? data.sections[0]?.id ?? '')
+  const [sectionId, setSectionId] = React.useState(template?.sectionId ?? data.sections.at(0)?.id ?? '')
   const [name, setName] = React.useState(template?.name ?? '')
   const [items, setItems] = React.useState<ItemDraft[]>(template ? template.items.map(draftOf) : [{ ...EMPTY_ITEM }])
   const [nameError, setNameError] = React.useState<string | null>(null)
@@ -395,7 +395,7 @@ function TemplateSheet({
           if (head === 'name') setNameError(issue.message ?? message)
           if (head === 'items' && typeof index === 'number' && typeof field === 'string') {
             const key = ITEM_FIELDS.find((entry) => entry === field)
-            const target = next[index]
+            const target = next.at(index)
             if (key && target) target[key] = issue.message ?? message
           }
         }
