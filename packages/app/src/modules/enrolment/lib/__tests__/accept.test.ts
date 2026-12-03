@@ -4,6 +4,8 @@ import {
   acceptPlan,
   freedPlaceGroups,
   freedPlaceKey,
+  invitationAddress,
+  needsGuardianConfirmation,
   needsOverLimit,
   reusableIds,
   seasonEnded,
@@ -90,5 +92,28 @@ describe('places (BR-J4, DD-J15)', () => {
     expect(seasonEnded(null, '2026-11-27')).toBe(false)
     expect(seasonEnded('2026-11-27', '2026-11-27')).toBe(false)
     expect(seasonEnded('2026-11-26', '2026-11-27')).toBe(true)
+  })
+})
+
+describe('a reused person (#1053)', () => {
+  it('asks to confirm a guardian added to a reused child, unless the guardian already guards it', () => {
+    expect(needsGuardianConfirmation(null, null, [])).toBe(false)
+    expect(needsGuardianConfirmation(null, 'mum-1', [])).toBe(false)
+    expect(needsGuardianConfirmation('child-1', null, ['mum-1'])).toBe(true)
+    expect(needsGuardianConfirmation('child-1', 'dad-1', ['mum-1'])).toBe(true)
+    expect(needsGuardianConfirmation('child-1', 'mum-1', ['mum-1'])).toBe(false)
+  })
+
+  it('invites a new person at the typed address and a reused one only at the stored address', () => {
+    expect(invitationAddress('anna@example.test', false, null)).toEqual({ email: 'anna@example.test', note: null })
+    expect(invitationAddress('anna@example.test', true, null)).toEqual({ email: null, note: 'no_stored_address' })
+    expect(invitationAddress(' Anna@Example.test ', true, 'anna@example.test')).toEqual({
+      email: 'anna@example.test',
+      note: null,
+    })
+    expect(invitationAddress('eve@example.test', true, 'anna@example.test')).toEqual({
+      email: 'anna@example.test',
+      note: 'stored_address',
+    })
   })
 })

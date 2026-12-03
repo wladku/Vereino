@@ -20,7 +20,8 @@ running instance. A table missing from CI hides the gap, and a table listed as r
 (`grep -rliE "create table" node_modules/@open-mercato/*/dist`, excluding `migrations/`) and list each run-time table
 as optional: covered when present, never reported missing when absent (`ClubTable.optional`, `presentTables`). The
 integration test creates the run-time table when absent, seeds rows for each club or tenant, and drops the table
-again if it created it, so CI exercises the running-instance schema.
+again if it created it, so CI exercises the running-instance schema. A test that creates its own tenant table drops
+it as well (lesson `test-created-tenant-tables-are-dropped-by-the-test`; TEST-F07 on #1029 and #1084).
 
 **Applies to**: `club_core/lib/club-offboarding.ts` (`PLATFORM_CLUB_TABLES`), any coverage or isolation check over
 `information_schema` (`ISSUE-628` cross-club isolation, catalogue tests), and upgrades of `@open-mercato/search` or

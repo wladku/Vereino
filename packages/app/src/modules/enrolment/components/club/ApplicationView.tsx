@@ -34,6 +34,7 @@ import {
   type AcceptOutcome,
   type ApplicationDetail,
   type DecisionOutcome,
+  type InvitationNote,
 } from './applications-client'
 
 const DECIDE_FEATURES = ['enrolment.applications.decide'] as const
@@ -53,7 +54,7 @@ type Notice =
   | { kind: 'rejected' }
   | { kind: 'trial' }
   | { kind: 'trialWithdrawn' }
-  | { kind: 'accepted'; invitation: 'sent' | 'skipped' | 'failed' }
+  | { kind: 'accepted'; invitation: 'sent' | 'skipped' | 'failed'; invitationNote: InvitationNote }
   | { kind: 'conflict' }
   | null
 
@@ -374,7 +375,7 @@ export function ApplicationView({ id, listHref, personHref, shell }: Application
       return
     }
     if (outcome.status !== 'ok') return
-    setNotice({ kind: 'accepted', invitation: outcome.invitation })
+    setNotice({ kind: 'accepted', invitation: outcome.invitation, invitationNote: outcome.invitationNote })
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: [APPLICATION_QUERY_KEY, id] }),
       queryClient.invalidateQueries({ queryKey: [APPLICATIONS_QUERY_KEY] }),
@@ -461,7 +462,16 @@ export function ApplicationView({ id, listHref, personHref, shell }: Application
       ) : null}
       {notice?.kind === 'accepted' ? (
         <Alert style="light" status="success" data-testid="enrolment-decision-done">
-          <AlertDescription>{t(`enrolment.club.accept.done.${notice.invitation}`)}</AlertDescription>
+          <AlertDescription>
+            <span className="flex flex-col gap-1">
+              <span>{t(`enrolment.club.accept.done.${notice.invitation}`)}</span>
+              {notice.invitationNote ? (
+                <span data-testid="enrolment-accept-invitation-note">
+                  {t(`enrolment.club.accept.invitationNote.${notice.invitationNote}`)}
+                </span>
+              ) : null}
+            </span>
+          </AlertDescription>
         </Alert>
       ) : null}
       {notice?.kind === 'trial' || notice?.kind === 'trialWithdrawn' ? (
