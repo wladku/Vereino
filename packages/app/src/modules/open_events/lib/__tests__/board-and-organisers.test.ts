@@ -69,8 +69,15 @@ describe('organiserRole (BR-OE5, DD-OE12)', () => {
 })
 
 describe('module tables and error codes', () => {
-  it('lists both tables and declares unique codes', () => {
-    expect(OPEN_EVENTS_CLUB_TABLES).toEqual(['open_events_events', 'open_events_categories'])
+  it('lists every table and declares unique codes', () => {
+    expect(OPEN_EVENTS_CLUB_TABLES).toEqual([
+      'open_events_events',
+      'open_events_categories',
+      'open_events_entries',
+      'open_events_confirmation_links',
+      'open_events_entry_links',
+      'open_events_category_stats',
+    ])
     expect(new Set(errorCodes.map((entry) => entry.code)).size).toBe(errorCodes.length)
   })
 })

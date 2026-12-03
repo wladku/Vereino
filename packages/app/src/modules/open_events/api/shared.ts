@@ -1,8 +1,9 @@
-// Shared pieces of the `open_events` routes (#1111): the error schema, the signed-in caller's trusted scope and grants,
-// and the no-store answers of the public route.
+// Shared pieces of the `open_events` routes (#1111, #1112): the error schema, the signed-in caller's trusted scope and
+// grants, the sessionless command context, the field errors of the public form and the no-store answers.
 import { z } from 'zod'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { Scope } from '@vereino/core'
+import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 
 export const errorSchema = z.object({ error: z.string(), code: z.string().optional() }).loose()
@@ -59,4 +60,73 @@ export const categorySchema = z.object({
   feeMember: z.number().int().nullable().describe('Individual categories only'),
   feePartner: z.number().int().nullable(),
   currency: z.string(),
+})
+
+export const NO_STORE = { 'Cache-Control': 'no-store' } as const
+
+/** The context of a sessionless command: no session; the slug or the token names the club inside the command. */
+export async function sessionlessContext(request: Request): Promise<CommandRuntimeContext> {
+  const container = await createRequestContainer()
+  return {
+    container,
+    auth: null,
+    organizationScope: null,
+    selectedOrganizationId: null,
+    organizationIds: null,
+    request,
+  }
+}
+
+/** 422 with the issues as field errors (`{ field: message }`), the way the form shows them at their field. */
+export function fieldErrorResponse(issues: readonly z.core.$ZodIssue[]): Response {
+  const fieldErrors: Record<string, string> = {}
+  for (const issue of issues) {
+    const field = issue.path.map(String).join('.') || 'form'
+    if (!(field in fieldErrors)) fieldErrors[field] = issue.message
+  }
+  return Response.json(
+    { error: 'Validation failed', code: 'entry_field_invalid', fieldErrors },
+    { status: 422, headers: NO_STORE },
+  )
+}
+
+export const acceptedSchema = z.object({ status: z.literal('pending_confirmation') })
+
+export const uniformAcceptedSchema = z.object({ status: z.literal('accepted') })
+
+export const entryListItemSchema = z.object({
+  id: z.uuid(),
+  clubEventId: z.uuid(),
+  eventName: z.string(),
+  categoryId: z.uuid(),
+  categoryName: z.string(),
+  kind: z.enum(['team', 'individual']),
+  state: z.enum(['new', 'waiting', 'accepted', 'rejected', 'withdrawn', 'cancelled']),
+  tab: z.enum(['new', 'waiting', 'accepted', 'closed']).nullable(),
+  source: z.enum(['form', 'organiser']),
+  title: z.string().describe("A team's name, or the child's name"),
+  subtitle: z.string().nullable().describe("The team's club, or the child's birth year"),
+  feeTierClaim: z.enum(['standard', 'member', 'partner']),
+  confirmedAt: z.string().nullable(),
+  closedAt: z.string().nullable(),
+  waitingNumber: z.number().int().nullable(),
+  updatedAt: z.string(),
+})
+
+export const entryCategorySummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(['team', 'individual']),
+  places: z.number().int().nullable(),
+  taken: z.number().int(),
+  waiting: z.number().int(),
+  new: z.number().int(),
+})
+
+export const decidedResponseSchema = z.object({
+  ok: z.literal(true),
+  id: z.uuid(),
+  state: z.string(),
+  updatedAt: z.string(),
+  waitingNumber: z.number().int().nullable().optional(),
 })

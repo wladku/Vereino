@@ -129,6 +129,21 @@ and anonymisation above do not find it until the application is accepted.
   person data export contains the application (`people.dataExport.enrolment`, A17) and anonymising the person
   anonymises it (`people.departure.enrolment` `erase`).
 
+### Entrants to open events (A20)
+
+An entry to an open event (`open_events_entries`, #1112) belongs to no person record either: the entrant is a team's
+contact person or a child's guardian from outside the club.
+
+- **Finding and erasing.** The operator finds a requester's entries by the keyed hash of their e-mail (`email_key`)
+  with `yarn mercato open_events entrant-data --tenant <id> --org <id> --email <address> [--erase]`: without `--erase`
+  it prints the entries (decrypted, as JSON) for an access answer; with `--erase` it deletes the entries and their links
+  at once (as [`retention.md`](retention.md) R28, without waiting) and erases the address's deliveries by its hash
+  (`eraseAddressDeliveries`). Entry fees recorded in `payments` (phase 3) stay under R1 (art. 17(3)(b)) and are listed
+  there.
+- **Without the operator.** The entrant withdraws through the status link from the e-mail until the event starts (a
+  new link can be requested with the same e-mail address); every entry is deleted 30 days after the event ends (R28),
+  an unconfirmed one after 24 hours (R27).
+
 ## 3. Open items
 
 | Id | What | Owner |

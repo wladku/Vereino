@@ -6,8 +6,9 @@ import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { AwilixContainer } from 'awilix'
 import type { ActingRole, Scope } from '@vereino/core'
 import type { ClubEventFact } from '../../activities/services/club-event-facts'
-import { OpenEvent, OpenEventCategory } from '../data/entities'
+import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import { categoryFull, signupState, type SignupState } from '../lib/board'
+import { signupAllowedOnInstance } from '../lib/entries'
 import { orderEvents, pageOf, type Page } from '../lib/list'
 import { namesOrganisers, organiserRole } from '../lib/organisers'
 import type { CategoryKind, PartnerClub } from '../lib/setup'
@@ -46,6 +47,23 @@ export function categoriesOf(em: EntityManager, scope: OpenEventsScope, openEven
     { ...scope, openEventId, deletedAt: null },
     { orderBy: { sortOrder: 'asc', createdAt: 'asc', id: 'asc' } },
   )
+}
+
+/** BR-OE4: the accepted entries of each category among `categoryIds`. */
+export async function acceptedCounts(
+  em: EntityManager,
+  scope: OpenEventsScope,
+  categoryIds: readonly string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  if (categoryIds.length === 0) return counts
+  const rows = await em.find(
+    OpenEventEntry,
+    { ...scope, categoryId: { $in: [...categoryIds] }, state: 'accepted', deletedAt: null },
+    { fields: ['id', 'categoryId'] },
+  )
+  for (const row of rows) counts.set(row.categoryId, (counts.get(row.categoryId) ?? 0) + 1)
+  return counts
 }
 
 // --- M-OE1: the organiser's list ---
@@ -235,7 +253,7 @@ export type PublicBoard = {
  * The block of a published club event with sign-up switched on, or null (an unknown club, a club that publishes no
  * events, an unknown or non-public event, no sign-up settings or sign-up switched off — the block hides). Sessionless:
  * the club comes from the one slug lookup of `clubCorePublicSite` (D-024/D-026); every further read runs in its scope.
- * Phase 1 has no entries, so no category is full yet (BR-OE4 counts accepted entries, phase 2).
+ * A category is full when its accepted entries reach its places (BR-OE4, phase 2).
  */
 export async function publicBoard(
   container: AwilixContainer,
@@ -252,21 +270,28 @@ export async function publicBoard(
   const row = (await openEventsOf(em, scope, [fact.id])).get(fact.id)
   if (!row?.signupEnabled) return null
   const [categories, settings] = await Promise.all([categoriesOf(em, scope, row.id), clubSettings(container, scope)])
+  const taken = await acceptedCounts(
+    em,
+    scope,
+    categories.map((category) => category.id),
+  )
+  const state = signupState(
+    {
+      signupEnabled: row.signupEnabled,
+      signupClosesAt: row.signupClosesAt ?? null,
+      cancelledAt: row.cancelledAt ?? null,
+    },
+    fact,
+    now,
+  )
   return {
-    signupState: signupState(
-      {
-        signupEnabled: row.signupEnabled,
-        signupClosesAt: row.signupClosesAt ?? null,
-        cancelledAt: row.cancelledAt ?? null,
-      },
-      fact,
-      now,
-    ),
+    // *Rollout*, Q-OE11: a production instance without `OPEN_EVENTS_SIGNUP_PRODUCTION` shows sign-up closed.
+    signupState: state === 'open' && !signupAllowedOnInstance(process.env) ? 'closed' : state,
     signupClosesAt: row.signupClosesAt?.toISOString() ?? null,
     timeZone: settings.timeZone,
     categories: categories.map((category) => ({
       ...categoryView(category),
-      full: categoryFull(category.places ?? null, 0),
+      full: categoryFull(category.places ?? null, taken.get(category.id) ?? 0),
     })),
   }
 }
