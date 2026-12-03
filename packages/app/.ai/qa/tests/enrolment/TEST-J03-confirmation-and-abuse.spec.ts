@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectNoPageOverflow, scanBlockingViolations, scanInColorSchemes, switchColorScheme } from '../_fixtures/axe'
 import { calendarDate, createClub, createPerson, uniqueSuffix } from '../_fixtures/club'
 import { create as createStructure } from '../_fixtures/club-structure'
 import { awaitEmails } from '../_fixtures/communication'
@@ -20,6 +21,7 @@ import {
 } from '../_fixtures/enrolment'
 import { addMembership } from '../_fixtures/groups'
 import { publish } from '../_fixtures/publication'
+import { uiText } from '../_fixtures/ui-text'
 
 // TEST-J03 (section sign-up form spec phase 2, E26-S03 #799; REQ-J07, REQ-J08, REQ-J15 (DD-J09), AC-J04): nothing
 // reaches the club before the one-hour, one-time e-mail confirmation. Opening the confirmation page (GET) changes
@@ -27,12 +29,15 @@ import { publish } from '../_fixtures/publication'
 // answers 410 like an unknown token; the first confirmation of an application to a full group puts it on the group's
 // waiting list as number 1; a second confirmation answers 410 used; an expired link 410; a filled honeypot 422
 // `application_refused`; the sixth application from one address within the hour 429 (the foundation's opt-in test
-// limiter, `x-om-test-rate-limit: on`).
-test.describe.configure({ timeout: 300_000 })
+// limiter, `x-om-test-rate-limit: on`). In the browser (#1034), at 375 px in en and pl, axe clean in light and dark,
+// no sideways scroll: the confirmation page P-J3 spends nothing until the applicant presses "Confirm my application",
+// then shows the confirmed state with the number on the full group's waiting list; the link used again says so.
+test.describe.configure({ timeout: 600_000 })
 
 test('TEST-J03 confirmation link, waiting list on a full group, honeypot and the per-address limit', async ({
+  page,
   request,
-}) => {
+}, testInfo) => {
   const club = await createClub(request, 'test-j03-confirmation')
   const other = await createClub(request, 'test-j03-other-club')
   try {
@@ -94,8 +99,8 @@ test('TEST-J03 confirmation link, waiting list on a full group, honeypot and the
     }
 
     // The page's GET spends nothing.
-    const page = await request.get(`/p/${clubSlug}/applications/confirm/${first}`)
-    expect(page.status()).toBe(200)
+    const opened = await request.get(`/p/${clubSlug}/applications/confirm/${first}`)
+    expect(opened.status()).toBe(200)
     expect((await applicationRows(club)).map((row) => row.state)).toEqual(['unconfirmed'])
 
     // "Send again": a new link; the old one stops working.
@@ -122,6 +127,56 @@ test('TEST-J03 confirmation link, waiting list on a full group, honeypot and the
     expect(received[0].text).toContain('number 1')
     const waiting = await listApplications(request, admin, { tab: 'waiting' })
     expect(waiting.body?.items.map((item) => [item.groupId, item.waitingNumber])).toEqual([[full, 1]])
+
+    // The confirmation page P-J3 on the phone: numbers 2 and 3 on the full group's waiting list.
+    await page.setViewportSize({ width: 375, height: 812 })
+    const violations: Record<string, unknown> = {}
+    for (const [index, locale] of (['en', 'pl'] as const).entries()) {
+      await page
+        .context()
+        .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
+      const address = `ewa-${locale}-${tag}@example.test`
+      const applied = await submitApplication(
+        clubSlug,
+        sectionSlug,
+        childApplication(address, { groupId: full, chooseForUs: false, participantFirstName: `Ewa${locale}` }),
+      )
+      expect(applied.status, applied.text).toBe(202)
+      const token = await confirmToken(address)
+      await page.goto(`/p/${clubSlug}/applications/confirm/${token}`)
+      // Opening (and reloading) the page spends nothing.
+      const idle = async (): Promise<void> => {
+        await expect(page.getByTestId('enrolment-confirm')).toBeEnabled()
+      }
+      await idle()
+      await expect(page.getByTestId('enrolment-confirm')).toHaveText(uiText('enrolment.public.confirm.button'))
+      await expectNoPageOverflow(page, 375)
+      Object.assign(violations, await scanInColorSchemes(page, testInfo, `P-J3 confirm (${locale})`, idle))
+      expect((await applicationRows(club)).filter((row) => row.state === 'unconfirmed')).toHaveLength(1)
+
+      await page.getByTestId('enrolment-confirm').click()
+      await expect(page.getByTestId('enrolment-confirmed')).toHaveAttribute('data-state', 'waiting')
+      const number = page.getByTestId('enrolment-waiting-number')
+      await expect(number).toHaveAttribute('data-number', String(index + 2))
+      await expectNoPageOverflow(page, 375)
+      // The confirmed state cannot be reloaded (the link is spent): switch the scheme on the rendered page.
+      for (const scheme of ['light', 'dark'] as const) {
+        await switchColorScheme(page, scheme)
+        const found = await scanBlockingViolations(page, testInfo)
+        if (found.length > 0) violations[`P-J3 confirmed (${locale}, ${scheme})`] = found
+      }
+      await switchColorScheme(page, 'light')
+
+      // The link used again.
+      await page.reload()
+      await page.getByTestId('enrolment-confirm').click()
+      await expect(page.getByTestId('enrolment-confirm-used')).toBeVisible()
+      await expect(page.getByTestId('enrolment-club-link')).toBeVisible()
+      await expectNoPageOverflow(page, 375)
+    }
+    expect(violations).toEqual({})
+    const waitingAfter = await listApplications(request, admin, { tab: 'waiting' })
+    expect(waitingAfter.body?.items.map((item) => item.waitingNumber).sort()).toEqual([1, 2, 3])
 
     // An expired link.
     const late = `late-${tag}@example.test`
