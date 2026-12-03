@@ -1,8 +1,9 @@
 # Push notifications (web push)
 
-Issue #1123 (E38-S02, phase 1), spec [`2026-12-02-vereino-web-push-notifications.md`](../../.ai/specs/2026-12-02-vereino-web-push-notifications.md),
+Issues #1123 (E38-S02, phase 1) and #1124 (E38-S03, phase 2), spec [`2026-12-02-vereino-web-push-notifications.md`](../../.ai/specs/2026-12-02-vereino-web-push-notifications.md),
 decision D-053. Module `web_push`: a person turns push on per device in the installed web app (`/club/profile` →
-*Notifications*); Vereino copies allow-listed in-app notifications (phase 1: a session cancelled or moved) to the
+*Notifications*, or the one-time card on Today in the installed app); Vereino copies allow-listed in-app notifications
+(a session cancelled or moved; thread announcements and replies; attendance confirmation requests; lift notices) to the
 browsers' own push services with Web Push (RFC 8030, payload encrypted per RFC 8291, VAPID per RFC 8292). E-mail and
 in-app notifications do not change.
 
@@ -13,6 +14,8 @@ in-app notifications do not change.
 | Keys | one VAPID pair per instance: Vault KV `secret/data/web_push_vapid` (fields `publicKey`, `privateKey`) with `VEREINO_KEY_STORE=vault`, else the sealed variables `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY`; in Vault mode the variables serve until the Vault entry exists. Row in [`key-inventory.md`](../compliance/key-inventory.md) |
 | Subject | `VEREINO_WEB_PUSH_SUBJECT` (`mailto:` or `https:`), else `mailto:` `VEREINO_OPERATOR_CONTACT_EMAIL` |
 | Pacing | `VEREINO_WEB_PUSH_CLUB_SENDS_PER_SECOND` (default 10) per club and process |
+| Per-person cap | 6 non-urgent pushes per device in any rolling hour; the 7th is sent as one collapsed notice (tag and `Topic` `vereino-collapsed`), the rest are settled `collapsed`. Urgent pushes and the test push are never capped (phase 2, #1124) |
+| Categories | session changes, messages, attendance requests, lifts (offered only while the club has lifts on, read through `lifts.clubSwitch`); reminders follow in phase 3. Message, attendance and lift pushes carry the category's fixed text only |
 | Push services | only `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com` over https:443; no redirects, no proxy. `VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS=1` admits the integration stub (loopback http) and is refused on a deployed host by the boot check |
 
 ## Setup (once per instance)

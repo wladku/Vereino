@@ -1,7 +1,8 @@
 // What `web_push` reads outside its own tables (web push spec *Architecture* → Module boundaries; #1123): the club's
 // time zone and language from `club_core`, one session's start through `activities`' optional contract
 // `activities.occurrenceFacts` (used instead of a new helper: it already answers a session's start in the caller's
-// organization), and the platform notification by id in its own tenant and organization. Read only.
+// organization), whether the club has lifts on through `lifts`' optional contract `lifts.clubSwitch` (phase 2, #1124),
+// and the platform notification by id in its own tenant and organization. Read only.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -12,6 +13,7 @@ export type WebPushScope = { tenantId: string; organizationId: string }
 
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const OCCURRENCE_FACTS = 'activities.occurrenceFacts'
+const LIFTS_CLUB_SWITCH = 'lifts.clubSwitch'
 
 type OccurrenceFactsReader = {
   occurrences(
@@ -29,6 +31,12 @@ export async function clubFacts(
   if (!container.hasRegistration(CLUB_CORE_SETTINGS)) return { timeZone: 'Europe/Warsaw', locale: 'pl' }
   const settings = await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope)
   return { timeZone: settings.values.timezone, locale: settings.values.defaultLocale }
+}
+
+/** Whether the club has lifts on; false when the `lifts` module is absent (the category "Lifts" is hidden then). */
+export async function clubLiftsOn(container: AwilixContainer, scope: WebPushScope): Promise<boolean> {
+  if (!container.hasRegistration(LIFTS_CLUB_SWITCH)) return false
+  return container.resolve<{ enabled(scope: WebPushScope): Promise<boolean> }>(LIFTS_CLUB_SWITCH).enabled(scope)
 }
 
 /** The start of a session in the organization, or null (unknown id, another club, `activities` absent). */

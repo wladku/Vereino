@@ -60,3 +60,42 @@ export function deviceLocale(language: string | null | undefined): string | null
   const match = /^([a-z]{2})(?:-|$)/i.exec(language ?? '')
   return match ? match[1].toLowerCase() : null
 }
+
+/** "Not now" on the Today card hides it this long (web push spec *UI* → Today card; REQ-WP01, #1124). */
+export const OFFER_SNOOZE_MS = 30 * 86_400_000
+
+/** Whether a "Not now" stored at `dismissedAt` (ISO text, or null) still hides the card at `now`. */
+export function offerSnoozed(dismissedAt: string | null | undefined, now: Date): boolean {
+  if (!dismissedAt) return false
+  const at = new Date(dismissedAt).getTime()
+  return !Number.isNaN(at) && now.getTime() - at < OFFER_SNOOZE_MS
+}
+
+/**
+ * The device half of the Today card's rule: only in the installed app, on a device with push, while the browser has
+ * not been asked yet and this device's "Not now" is not recent. Only then does the card read anything from the server.
+ */
+export function mayOfferOnDevice(input: {
+  support: DeviceSupport
+  standalone: boolean
+  permission: 'default' | 'denied' | 'granted'
+  localDismissedAt: string | null
+  now: Date
+}): boolean {
+  return (
+    input.standalone &&
+    input.support === 'supported' &&
+    input.permission === 'default' &&
+    !offerSnoozed(input.localDismissedAt, input.now)
+  )
+}
+
+/** The server half: push available, no subscription in this browser, and no recent "Not now" from another device. */
+export function mayOfferForAccount(input: {
+  available: boolean
+  subscribed: boolean
+  serverDismissedAt: string | null
+  now: Date
+}): boolean {
+  return input.available && !input.subscribed && !offerSnoozed(input.serverDismissedAt, input.now)
+}
