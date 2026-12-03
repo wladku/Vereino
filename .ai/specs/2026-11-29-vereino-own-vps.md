@@ -248,7 +248,7 @@ host timers: 02:30 UTC backup (dump + Vault snapshot + files ─age─> P-4 buck
 1. A PR merges; `CI` on `main` is green; `image` builds the `runner` stage once and pushes `sha-<commit>`.
 2. `deploy-staging` runs `ssh deploy@staging deploy <digest>`; the log shows each step; the job is green when
    `vereino-deploy` exits 0, and records a GitHub deployment.
-3. release-please tags `vX.Y.Z`; `deploy-production` waits for the owner's approval in the release window, checks that
+3. The owner tags `vX.Y.Z` on the merged release pull request (only the owner may create a `v*` tag, #1057); `deploy-production` waits for the owner's approval in the release window, checks that
    the tag's digest has a successful staging deployment, and runs the same command on production.
 4. Failure: `migrate` fails → exit 1, no container is replaced; migrations of the batch that already committed stay, and
    the old release runs on the partly migrated schema, which expand/contract (S5.4) requires it to handle. The new

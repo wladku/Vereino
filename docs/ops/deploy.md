@@ -186,9 +186,9 @@ with the limiter key prefix only.
 
 ## Production release
 
-A release is a `vX.Y.Z` tag cut by the release pull request ([`github-settings.md`](github-settings.md), section 7;
-ADR-021). The code of a release reaches every club in one deploy; what can still be held back per club is behaviour,
-through a club setting (below).
+A release is a `vX.Y.Z` tag the owner creates on the merge commit of the release pull request
+([`github-settings.md`](github-settings.md), section 7; ADR-021; #1057). The code of a release reaches every club in one
+deploy; what can still be held back per club is behaviour, through a club setting (below).
 
 ### Stages: staging, the demo club, every club
 
@@ -269,7 +269,8 @@ at once; until then a new framework is out of scope (#634).
 Run it in order and record it in the release's GitHub release or its tracking issue. Stop and roll back on any red
 step after the deploy.
 
-1. [ ] The release pull request is green and merged; `vX.Y.Z` and its GitHub release exist.
+1. [ ] The release pull request is green and merged; the owner created `vX.Y.Z` and its GitHub release on its merge
+   commit and relabelled the pull request `autorelease: tagged`.
 2. [ ] Every migration in the release is an expand step, or a contract step whose expand step is already in production.
 3. [ ] Staging runs the tag (app and worker); `node scripts/smoke.mjs <staging-url>` passes.
 4. [ ] The release notes are walked on staging's demonstration club, in Polish and English.
