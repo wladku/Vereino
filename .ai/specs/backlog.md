@@ -59,6 +59,13 @@ Last filed: 2026-11-26
 | E33-S01 | [#935](https://github.com/wladku/Vereino/issues/935) | Spec: Vereino on its own VPS (D-047) | #934 | — | no |
 | E34 | [#983](https://github.com/wladku/Vereino/issues/983) | E34 — Pilot register for the operator: start, end, decision and first paid month per club (D-048) | — | — | no |
 | E34-S01 | [#984](https://github.com/wladku/Vereino/issues/984) | Spec: pilot register for the operator (D-048) | #983 | — | no |
+| E39 | [#1077](https://github.com/wladku/Vereino/issues/1077) | E39 — One guardian account across several clubs (D-054) | — | — | no |
+| E39-S01 | [#1082](https://github.com/wladku/Vereino/issues/1082) | Spec: one guardian account across several clubs (D-054) | #1077 | — | no |
+| E39-S02 | [#1139](https://github.com/wladku/Vereino/issues/1139) | Phase 1: link a second club by its invitation and switch between clubs | #1077 | E39-S01 | no |
+| E39-S03 | [#1140](https://github.com/wladku/Vereino/issues/1140) | Phase 2: one password kept in sync and social sign-in across linked clubs | #1077 | E39-S02 | no |
+| E39-S04 | [#1141](https://github.com/wladku/Vereino/issues/1141) | Phase 3: "Wszystkie kluby" combined calendar and what needs action | #1077 | E39-S02 | no |
+| E39-S05 | [#1142](https://github.com/wladku/Vereino/issues/1142) | Phase 4: merge an existing second account, and unlink | #1077 | E39-S02 | no |
+| E39-S06 | [#1143](https://github.com/wladku/Vereino/issues/1143) | Phase 5: club names in notifications | #1077 | E39-S02 | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md
