@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Scenarios — since 2026-11-27</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1b1b1f;background:#fff}
+a{color:#0b57d0}code{background:#f1f1f4;padding:0 .25em;border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:.92em}th,td{border:1px solid #ccc;padding:.3em .5em;text-align:left;vertical-align:top}
+h4{margin-top:2rem;border-top:1px solid #ddd;padding-top:1rem}
+@media (prefers-color-scheme:dark){body{color:#e6e6ea;background:#151518}a{color:#8ab4f8}code{background:#2a2a30}th,td{border-color:#444}h4{border-color:#333}}
+</style>
+</head>
+<body>
+<h1>QA Scenarios — since 2026-11-27</h1>
+<p>Report window: <strong>2026-11-27 → 2026-12-02</strong> (routes for base <code>main</code>). Issue: <a href="https://github.com/wladku/Vereino/issues/1031" rel="noopener noreferrer">#1031</a>. Previous report: <code>qa-scenarios-2026-11-26</code> (<a href="https://github.com/wladku/Vereino/issues/843" rel="noopener noreferrer">#843</a>).</p>
+<h2>Executive Summary</h2>
+<ul>
+<li>Reviewed <strong>110 merged PRs</strong>, all into <code>main</code>, none into another branch. 1 is excluded (the previous run of this report, #854). 3 were already open PRs in <code>qa-scenarios-2026-11-26</code> (Q1, Q3 and Q4 there) and are only listed here. The other <strong>106</strong> are new.</li>
+<li>The new PRs make up <strong>35 scenarios</strong> (14 P0, 16 P1, 5 P2) covering 48 of them; <strong>58 PRs</strong> need no manual check (docs, specs, tests, CI, dependency bumps). Some scenarios go beyond the window on purpose: the cash handover (merged on 26 November, re-run here for the pilot coaches) and <strong>3 cards for the open SZSP PRs</strong> (phases 2–4), marked "not yet merged".</li>
+<li>Riskiest theme: the pilot. Coaches of prospective clubs now test on staging in a seeded fictional club, so the first things they touch must work on a phone: the invitation link and QR code that activates their account, the installable app, Today, attendance, lifts, fees and the cash handover. Next to that the operator gets the pilot register, and the club administrator sees the pilot's end date and decision.</li>
+<li>Also new for members: parent lifts (switched on by the administrator), image consent with history and event photos shown publicly only with consent, section sign-up up to acceptance and a trial session, a coach moving one training of a series, and SZSP copy view phase 1.</li>
+<li>For the owner and operator: Google-only sign-in for staff, per-club keys in Vault, the Open Mercato 0.10.1 upgrade, and the VPS stack (TLS gate, deploy, backups, host check).</li>
+<li>27 items could not be settled from the code; they are listed under "Unresolved items".</li>
+</ul>
+<h2>How to use this report</h2>
+<ul>
+<li><strong>Pilot coaches</strong> test on <strong>staging</strong> in the pilot club made by <code>club_core seed-pilot</code> (profile <code>docs/ops/pilot-club.example.json</code>, fictional people only, <code>.example</code> e-mails). Use a phone, or a browser window 375 px wide, for every role except the club administrator and the treasurer's back-office pages, which run on the desktop (<code>/backend</code>).</li>
+<li>Use only the fictional example club data. Never type a real child's, guardian's or coach's name, e-mail or phone number on staging.</li>
+<li>The interface is in <strong>Polish</strong>. Every quoted label („…”) is the text of a Polish catalog (<code>pl.json</code>) on <code>main</code>; for the open SZSP PRs it is the text on the PR's branch. "…" or N stands for a value that changes.</li>
+<li>Operator scenarios run in a shell on staging or on a disposable database, never on production. The open SZSP PRs (Q-cards) run only for the owner, in a sandbox preview: <code>node ~/vereino-sandbox-env/sandbox.mjs preview &lt;PR&gt;</code>.</li>
+<li>Tick each "verify" bullet and file a new issue for anything under "what can go wrong" that you see. Scenario ids (Q1 …, S01 …) are stable within this report only.</li>
+</ul>
+<h2>Recommended QA Order</h2>
+<table><thead><tr><th>Id</th><th>Priority</th><th>Role</th><th>Scenario</th><th>PRs</th></tr></thead><tbody>
+<tr><td>S01</td><td>P0</td><td>coach (pilot account <code>trener@pilot.example</code>), then a section coordinator or a guardian of the same group</td><td>A group coach moves one training of a series from the phone</td><td><a href="https://github.com/wladku/Vereino/pull/1011" rel="noopener noreferrer">#1011</a></td></tr>
+<tr><td>S02</td><td>P0</td><td>coach (<code>trener@pilot.example</code>) on a phone; the treasurer, or the club administrator (holds <code>payments.cash.settle</code>), on a phone for „Dziś” and on the desktop for the back-office list</td><td>Cash handover: the coach sends, the treasurer or administrator confirms or rejects (regression)</td><td><a href="https://github.com/wladku/Vereino/pull/795" rel="noopener noreferrer">#795</a></td></tr>
+<tr><td>S03</td><td>P0</td><td>club administrator (desktop), guardian <code>rodzic@pilot.example</code> (phone)</td><td>The administrator switches parent lifts on; a guardian gives the lifts consent; switching off hides everything</td><td><a href="https://github.com/wladku/Vereino/pull/926" rel="noopener noreferrer">#926</a></td></tr>
+<tr><td>S04</td><td>P0</td><td>operator</td><td>Operator edits dates, marks a club paid, extends or ends the pilot</td><td><a href="https://github.com/wladku/Vereino/pull/996" rel="noopener noreferrer">#996</a>, <a href="https://github.com/wladku/Vereino/pull/1001" rel="noopener noreferrer">#1001</a>, <a href="https://github.com/wladku/Vereino/pull/1013" rel="noopener noreferrer">#1013</a></td></tr>
+<tr><td>S05</td><td>P0</td><td>club administrator, operator</td><td>Pilot-ending reminders, deciding status and the club administrator's view</td><td><a href="https://github.com/wladku/Vereino/pull/1002" rel="noopener noreferrer">#1002</a></td></tr>
+<tr><td>S06</td><td>P0</td><td>club administrator (desktop), guardian (phone, private window)</td><td>Personal invitation link and QR code: admin issues it, guardian activates the account</td><td><a href="https://github.com/wladku/Vereino/pull/888" rel="noopener noreferrer">#888</a>, <a href="https://github.com/wladku/Vereino/pull/998" rel="noopener noreferrer">#998</a></td></tr>
+<tr><td>S07</td><td>P0</td><td>coach (Marek, <code>trener@pilot.example</code>), second coach of another group, coordinator</td><td>Coach and coordinator hand out invitation links on the phone (scope)</td><td><a href="https://github.com/wladku/Vereino/pull/888" rel="noopener noreferrer">#888</a></td></tr>
+<tr><td>S08</td><td>P0</td><td>section coordinator, club administrator</td><td>Accepting an application: family is added, places, waiting list and season changes</td><td><a href="https://github.com/wladku/Vereino/pull/891" rel="noopener noreferrer">#891</a></td></tr>
+<tr><td>S09</td><td>P0</td><td>guardian (phone), club administrator (desktop)</td><td>Guardian's image consent with history; staff cannot grant it</td><td><a href="https://github.com/wladku/Vereino/pull/896" rel="noopener noreferrer">#896</a>, <a href="https://github.com/wladku/Vereino/pull/1008" rel="noopener noreferrer">#1008</a></td></tr>
+<tr><td>S10</td><td>P0</td><td>club administrator (desktop and phone), guardian (phone), anyone not signed in</td><td>Photos on club events: public only with consent</td><td><a href="https://github.com/wladku/Vereino/pull/897" rel="noopener noreferrer">#897</a>, <a href="https://github.com/wladku/Vereino/pull/900" rel="noopener noreferrer">#900</a>, <a href="https://github.com/wladku/Vereino/pull/901" rel="noopener noreferrer">#901</a></td></tr>
+<tr><td>S11</td><td>P0</td><td>guardian or adult member (not administrator), administrator</td><td>Member changes the password in the phone app</td><td><a href="https://github.com/wladku/Vereino/pull/892" rel="noopener noreferrer">#892</a></td></tr>
+<tr><td>S12</td><td>P0</td><td>club administrator (desktop), treasurer (phone), coach (phone, control)</td><td>Staff who connected Google can sign in only with Google</td><td><a href="https://github.com/wladku/Vereino/pull/895" rel="noopener noreferrer">#895</a></td></tr>
+<tr><td>S13</td><td>P0</td><td>operator (shell)</td><td>Per-club encryption keys in Vault: fail-closed writes and key deletion</td><td><a href="https://github.com/wladku/Vereino/pull/916" rel="noopener noreferrer">#916</a></td></tr>
+<tr><td>S14</td><td>P0</td><td>club administrator (desktop), parent, coach (phone)</td><td>Regression smoke after Open Mercato 0.9.0 → 0.10.1</td><td><a href="https://github.com/wladku/Vereino/pull/887" rel="noopener noreferrer">#887</a>, <a href="https://github.com/wladku/Vereino/pull/928" rel="noopener noreferrer">#928</a>, <a href="https://github.com/wladku/Vereino/pull/929" rel="noopener noreferrer">#929</a>, <a href="https://github.com/wladku/Vereino/pull/947" rel="noopener noreferrer">#947</a></td></tr>
+<tr><td>S15</td><td>P1</td><td>guardian or coach (any member who sees the group thread); coach or administrator to produce the change</td><td>A moved training is headed „Zmiana terminu.” in its thread, a cancellation „Termin został odwołany.”</td><td><a href="https://github.com/wladku/Vereino/pull/1007" rel="noopener noreferrer">#1007</a></td></tr>
+<tr><td>S16</td><td>P1</td><td>two guardians of the same group (pilot parent plus a second guardian account, both with consent)</td><td>Guardians offer, ask for and agree a lift on the phone (guardian view fixes, notification links, write limit)</td><td><a href="https://github.com/wladku/Vereino/pull/926" rel="noopener noreferrer">#926</a>, <a href="https://github.com/wladku/Vereino/pull/981" rel="noopener noreferrer">#981</a>, <a href="https://github.com/wladku/Vereino/pull/988" rel="noopener noreferrer">#988</a>, <a href="https://github.com/wladku/Vereino/pull/943" rel="noopener noreferrer">#943</a></td></tr>
+<tr><td>S17</td><td>P1</td><td>coach (<code>trener@pilot.example</code>), plus a guardian to make a lifts write</td><td>The coach's Transport tab and „Bez transportu” counts (attendance answers, refresh after a write)</td><td><a href="https://github.com/wladku/Vereino/pull/930" rel="noopener noreferrer">#930</a>, <a href="https://github.com/wladku/Vereino/pull/975" rel="noopener noreferrer">#975</a>, <a href="https://github.com/wladku/Vereino/pull/986" rel="noopener noreferrer">#986</a></td></tr>
+<tr><td>S18</td><td>P1</td><td>operator (shell)</td><td>Operator seeds the fictional pilot club on staging (dry run, run, re-run, refusal outside staging)</td><td><a href="https://github.com/wladku/Vereino/pull/991" rel="noopener noreferrer">#991</a>, <a href="https://github.com/wladku/Vereino/pull/1000" rel="noopener noreferrer">#1000</a>, <a href="https://github.com/wladku/Vereino/pull/1012" rel="noopener noreferrer">#1012</a></td></tr>
+<tr><td>S19</td><td>P1</td><td>coach (test coach "Marek Trener (test)"), club administrator for activation</td><td>The test coach sees a living club on the phone after the seed</td><td><a href="https://github.com/wladku/Vereino/pull/991" rel="noopener noreferrer">#991</a>, <a href="https://github.com/wladku/Vereino/pull/1000" rel="noopener noreferrer">#1000</a>, <a href="https://github.com/wladku/Vereino/pull/1012" rel="noopener noreferrer">#1012</a></td></tr>
+<tr><td>S20</td><td>P1</td><td>operator</td><td>Operator signs in, lands on the pilot list and sees a new club</td><td><a href="https://github.com/wladku/Vereino/pull/996" rel="noopener noreferrer">#996</a>, <a href="https://github.com/wladku/Vereino/pull/1013" rel="noopener noreferrer">#1013</a></td></tr>
+<tr><td>S21</td><td>P1</td><td>operator (shell and desktop)</td><td>Monthly count of active players and size tier</td><td><a href="https://github.com/wladku/Vereino/pull/1001" rel="noopener noreferrer">#1001</a></td></tr>
+<tr><td>S22</td><td>P1</td><td>any member or guardian</td><td>Installing the club's app on a phone (Android Chrome, iPhone Safari)</td><td><a href="https://github.com/wladku/Vereino/pull/882" rel="noopener noreferrer">#882</a>, <a href="https://github.com/wladku/Vereino/pull/907" rel="noopener noreferrer">#907</a></td></tr>
+<tr><td>S23</td><td>P1</td><td>coach, administrator, parent (second phone, not signed in)</td><td>Group sign-up QR code for coaches</td><td><a href="https://github.com/wladku/Vereino/pull/890" rel="noopener noreferrer">#890</a></td></tr>
+<tr><td>S24</td><td>P1</td><td>section coordinator (phone), coach of the group (phone), applicant (e-mail, status page)</td><td>Trial session for an applicant (coordinator proposes, coach marks)</td><td><a href="https://github.com/wladku/Vereino/pull/905" rel="noopener noreferrer">#905</a></td></tr>
+<tr><td>S25</td><td>P1</td><td>club administrator (setting), coach (list)</td><td>Club sets a PZPN certification level and gets the "Do SZSP" list</td><td><a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a></td></tr>
+<tr><td>S26</td><td>P1</td><td>coach, coordinator/administrator</td><td>A session changed after marking asks to be re-marked</td><td><a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a></td></tr>
+<tr><td>S27</td><td>P1</td><td>platform superadmin (no person, no club grant), club administrator for comparison</td><td>No "Access denied" toast on the dashboard for a caller without the club grant</td><td><a href="https://github.com/wladku/Vereino/pull/940" rel="noopener noreferrer">#940</a></td></tr>
+<tr><td>S28</td><td>P1</td><td>operator (shell)</td><td>TLS gate <code>tls-ask</code> and VPS boot rules</td><td><a href="https://github.com/wladku/Vereino/pull/948" rel="noopener noreferrer">#948</a></td></tr>
+<tr><td>S29</td><td>P1</td><td>operator / owner (GitHub Actions + shell)</td><td>VPS deploy, rollback and restaging a release commit</td><td><a href="https://github.com/wladku/Vereino/pull/949" rel="noopener noreferrer">#949</a>, <a href="https://github.com/wladku/Vereino/pull/958" rel="noopener noreferrer">#958</a>, <a href="https://github.com/wladku/Vereino/pull/979" rel="noopener noreferrer">#979</a></td></tr>
+<tr><td>S30</td><td>P1</td><td>operator (shell)</td><td>Backups of uploaded files, restore, and the host check</td><td><a href="https://github.com/wladku/Vereino/pull/957" rel="noopener noreferrer">#957</a>, <a href="https://github.com/wladku/Vereino/pull/973" rel="noopener noreferrer">#973</a></td></tr>
+<tr><td>S31</td><td>P2</td><td>operator/administrator (shell), coach, coordinator</td><td>SZSP planning reminders (e-mail and notification)</td><td><a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a></td></tr>
+<tr><td>S32</td><td>P2</td><td>club administrator (back office), coach (member list)</td><td>Back-office training outlines and the outline part filter</td><td><a href="https://github.com/wladku/Vereino/pull/883" rel="noopener noreferrer">#883</a></td></tr>
+<tr><td>S33</td><td>P2</td><td>operator (shell), parent (phone, only with a Facebook test user)</td><td>Facebook sign-in pin and oversized deletion bodies</td><td><a href="https://github.com/wladku/Vereino/pull/840" rel="noopener noreferrer">#840</a>, <a href="https://github.com/wladku/Vereino/pull/844" rel="noopener noreferrer">#844</a></td></tr>
+<tr><td>S34</td><td>P2</td><td>developer / operator (shell)</td><td>Clean clone: <code>yarn setup</code> signs in, <code>yarn dev:mail</code> prints the code</td><td><a href="https://github.com/wladku/Vereino/pull/914" rel="noopener noreferrer">#914</a></td></tr>
+<tr><td>S35</td><td>P2</td><td>operator (shell)</td><td>One payments invariants heartbeat ping per sweep run</td><td><a href="https://github.com/wladku/Vereino/pull/884" rel="noopener noreferrer">#884</a></td></tr>
+<tr><td>Q1</td><td>P1</td><td>club administrator (dictionary), coach (session edit and list)</td><td>SZSP event type and subtype on a session, with rejection warnings (open PR, not yet merged)</td><td><a href="https://github.com/wladku/Vereino/pull/1029" rel="noopener noreferrer">#1029</a></td></tr>
+<tr><td>Q2</td><td>P1</td><td>coach, coordinator</td><td>Attendance in SZSP terms and the "copied" mark (open PR, not yet merged)</td><td><a href="https://github.com/wladku/Vereino/pull/1025" rel="noopener noreferrer">#1025</a></td></tr>
+<tr><td>Q3</td><td>P2</td><td>operator (shell), coach, coordinator</td><td>SZSP lock and outline reminders (open PRs, not yet merged)</td><td><a href="https://github.com/wladku/Vereino/pull/1025" rel="noopener noreferrer">#1025</a>, <a href="https://github.com/wladku/Vereino/pull/1026" rel="noopener noreferrer">#1026</a></td></tr>
+</tbody></table>
+<h2>Scenarios</h2>
+<h3>P0 — Parent lifts, cash handover and moving one session</h3>
+<h4>S01 · P0 — A group coach moves one training of a series from the phone</h4>
+<p><strong>Role:</strong> coach (pilot account <code>trener@pilot.example</code>), then a section coordinator or a guardian of the same group · <strong>Device:</strong> phone 375 px · <strong>Why P0:</strong> priority-high, risk-high; access rule (who may edit a session) and notices to guardians about a changed time</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1011" rel="noopener noreferrer">#1011</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1003" rel="noopener noreferrer">#1003</a></p>
+<p><strong>Route:</strong> <code>/club/calendar</code> → session page → <code>/club/occurrences/&lt;id&gt;/edit</code> — „Edycja terminu”</p>
+<p><strong>Before you start:</strong> the pilot club has recurring trainings for „Żaki” (pon., śr.) and „Orliki” (wt., czw.). Sign in as the pilot coach of one of them. A second coach, or a coordinator of the section, is useful for step 6. Undo by the coach is NOT testable: the coach role has no undo permission today (open gap on the PR).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Open „Kalendarz” and the nearest planned training of your group that belongs to a series.</li>
+<li>Tap „Edytuj”. The page „Edycja terminu” opens.</li>
+<li>Check the place field and the note under the form.</li>
+<li>Move the training to the next day and one hour later. Tap „Zapisz zmiany”.</li>
+<li>Open the session page again, then the next training of the same series.</li>
+<li>As the section coordinator (or a guardian of the group) open the app notifications. Then, as the coach of the OTHER group, open the edit address of a training of the first group directly.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The form offers only club places, with no „Inny adres” → no free-typed venue is possible</li>
+<li>☐ The note says: „Ten trening należy do cyklu: zmiana dotyczy tylko jego, w miejscu klubu, a pozostałe treningi cyklu zostają bez zmian.”</li>
+<li>☐ After saving → message „Termin zapisany. Powiadomione osoby: N.” with N above 0 when the group has guardians</li>
+<li>☐ The moved training shows the new day and hour; the other trainings of the series keep the old time</li>
+<li>☐ The coordinator (or guardian) gets an in-app notice about the changed time</li>
+<li>☐ The coach of another group opening the edit address sees „To nie jest termin Twojej grupy ani Twojej sekcji, więc go nie edytujesz. …” and cannot save</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The coach still sees the old refusal, or no „Edytuj” on a series training</li>
+<li>Moving to an hour when the coach or the place is already busy saves silently instead of a conflict message</li>
+<li>The whole series moves, not one training</li>
+<li>Nobody is notified, or „Powiadomione osoby: 0” although the group has guardians</li>
+</ul>
+<h4>S02 · P0 — Cash handover: the coach sends, the treasurer or administrator confirms or rejects (regression)</h4>
+<p><strong>Role:</strong> coach (<code>trener@pilot.example</code>) on a phone; the treasurer, or the club administrator (holds <code>payments.cash.settle</code>), on a phone for „Dziś” and on the desktop for the back-office list · <strong>Device:</strong> phone 375 px (administrator also desktop) · <strong>Why P0:</strong> priority-high, risk-high; money (cash custody and receipts) and audit. Merged 26 Nov and covered once; this is a short regression run on staging</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/795" rel="noopener noreferrer">#795</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/791" rel="noopener noreferrer">#791</a></p>
+<p><strong>Route:</strong> <code>/club/coach/payments</code> — „Płatności moich grup”; <code>/club/cash-handovers</code> — „Przekazania do potwierdzenia”; <code>/backend/payments/cash-custody</code> — „Gotówka do rozliczenia”</p>
+<p><strong>Before you start:</strong> the pilot club has monthly fees (Żaki 120 zł, Orliki 150 zł), so charges exist. As the coach take cash for at least two children first (button „Przyjmij gotówkę”); every receipt gets a number KP/…. A second account with the treasurer role, or the club administrator, is needed. Staging sends no real e-mail unless configured: check the in-app bell.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the coach open „Płatności moich grup”, take cash for two children, and look at „Gotówka u Ciebie”.</li>
+<li>Tap „Przekaż gotówkę”. The held payments (with their KP receipts) are listed and preselected. Tap „Wyślij przekazanie”.</li>
+<li>As the treasurer or administrator open „Dziś”: find the row „Przekazania do potwierdzenia” and tap it (page „Przekazania do potwierdzenia”).</li>
+<li>Tap „Odrzuć”, leave the reason empty and try to send, then write a reason and tap „Odrzuć przekazanie”.</li>
+<li>As the coach look at the page again, send the handover once more, then as the treasurer tap „Potwierdź”.</li>
+<li>As the administrator on the desktop open the „Gotówka do rozliczenia” list and its history („Historia rozliczeń”).</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ After sending → „Przekazanie RG/… wysłane” (the number starts with RG) and the state „Czeka na potwierdzenie”; the cash still counts under „Gotówka u Ciebie”</li>
+<li>☐ The treasurer gets a bell notice and a „Dziś” row with the count and the amount</li>
+<li>☐ Rejecting without a reason is refused with „Opisz, co się nie zgadza.”</li>
+<li>☐ After rejection the coach sees „… odrzucił(a) przekazanie … Wpłaty są znów u Ciebie.” with the reason, and can send again</li>
+<li>☐ After „Potwierdź” → „Przekazanie … potwierdzone”; „Gotówka u Ciebie” drops by that amount</li>
+<li>☐ The history shows the handover with the state „Potwierdzone” (and the earlier one as „Odrzucone”)</li>
+<li>☐ The coach can withdraw a pending handover with „Wycofaj”, and the payments are free again</li>
+<li>☐ While one handover is pending, the one-sided „Przyjmij rozliczenie” refuses the reserved payments</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The same payment can be put into two pending handovers (it should answer 409)</li>
+<li>The treasurer's „Dziś” row or the page is missing for a treasurer who is not the administrator</li>
+<li>The coach's „Gotówka u Ciebie” falls at sending, not at confirmation</li>
+<li>Partial confirmation is offered (only the whole handover can be confirmed)</li>
+</ul>
+<h4>S03 · P0 — The administrator switches parent lifts on; a guardian gives the lifts consent; switching off hides everything</h4>
+<p><strong>Role:</strong> club administrator (desktop), guardian <code>rodzic@pilot.example</code> (phone) · <strong>Device:</strong> desktop for the switch, phone 375 px for the guardian · <strong>Why P0:</strong> priority-medium, risk-medium (migrations, new module); personal data of families and children (names, phone), consent</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/926" rel="noopener noreferrer">#926</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/922" rel="noopener noreferrer">#922</a></p>
+<p><strong>Route:</strong> <code>/backend/club/settings</code> — „Ustawienia”, group „Przewozy rodziców”; <code>/club/profile</code> — „Profil i podopieczni”; session page <code>/club/occurrences/&lt;id&gt;</code></p>
+<p><strong>Before you start:</strong> the pilot club with a guardian of a child in „Żaki” or „Orliki”. Lifts are off by default. Spec #920 and decision #917 are context only.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the administrator open „Ustawienia” and find the switch „Przewozy rodziców” (group „Przewozy rodziców”). Switch it on and save.</li>
+<li>As the guardian open a session of your child's group (from „Kalendarz”): the section „Przewozy” asks you to enable the consent.</li>
+<li>Follow „Otwórz mój profil”, in „Przewozy rodziców” turn on „Biorę udział w przewozach”. A notice „Przewozy to prywatne ustalenia” may appear first: read it and tap „Rozumiem”.</li>
+<li>Go back to the session: the section „Przewozy” now offers „Oferuję miejsca” and „Poproś o miejsce”.</li>
+<li>Withdraw the consent in the profile (confirm „Zrezygnować z przewozów?” with „Rezygnuję”) and open the session again.</li>
+<li>As the administrator switch lifts off: the dialog „Zamknąć przewozy?” shows the counts; confirm with „Wyłącz”. As the guardian reload the session page, Today and the coach's calendar.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ With the switch off the guardian sees no „Przewozy” section on a session, no „Przewozy” row on Today, and the coach no „Transport” tab and no „Bez transportu” badge</li>
+<li>☐ After switching on and before consent the guardian sees the consent prompt, not offers</li>
+<li>☐ The consent hint says that other families and coaches see the name and the child's first name and initial, and the phone only the driver or the agreed parent</li>
+<li>☐ After withdrawing consent the guardian's open offers and requests disappear, and agreed lifts are cancelled</li>
+<li>☐ After „Wyłącz” open offers and requests are closed and the other side gets a notification „Przewozy wyłączone”</li>
+<li>☐ Switching off and on again restores the feature without data of the cancelled lifts being revived</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A lifts section, tab, badge or Today tile still shows with the switch off (also after a reload)</li>
+<li>The switch can be turned on without the information text being shown to the guardian</li>
+<li>The off-dialog counts are wrong or the other side is not notified</li>
+<li>A guardian of another club (or a minor) sees or changes lifts: a minor sees only „Przewozy ustala Twój opiekun.”</li>
+</ul>
+<h3>P0 — Pilot programme: pilot club, pilot register, administrator's pilot view</h3>
+<h4>S04 · P0 — Operator edits dates, marks a club paid, extends or ends the pilot</h4>
+<p><strong>Role:</strong> operator · <strong>Device:</strong> desktop · <strong>Why P0:</strong> risk-medium; money (first paid month, agreed tier, guaranteed price) and an audit history</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/996" rel="noopener noreferrer">#996</a>, <a href="https://github.com/wladku/Vereino/pull/1001" rel="noopener noreferrer">#1001</a>, <a href="https://github.com/wladku/Vereino/pull/1013" rel="noopener noreferrer">#1013</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/993" rel="noopener noreferrer">#993</a>, <a href="https://github.com/wladku/Vereino/issues/994" rel="noopener noreferrer">#994</a>, <a href="https://github.com/wladku/Vereino/issues/999" rel="noopener noreferrer">#999</a></p>
+<p><strong>Route:</strong> <code>/backend/operator/pilots/&lt;club&gt;</code> — „Pilotaż klubu”; <code>/backend/operator/pilots/tiers</code> — „Progi wielkości”</p>
+<p><strong>Before you start:</strong> operator signed in (scenario S20); one club in the register; at least one size tier added („Dodaj próg”, e.g. name S from 0, M from 30) on the tiers page.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>On the club's page click „Edytuj”, set „Start” and „Długość (miesiące)”, leave „Powód” empty and submit; then fill „Powód” and submit.</li>
+<li>Click „Oznacz jako płatny”. Submit with no tier and no reason; then pick „Uzgodniony próg”, a „Pierwszy płatny miesiąc” and a reason.</li>
+<li>On another club click „Przedłuż”, set „Ile miesięcy dodać” and a reason.</li>
+<li>On a third club click „Zakończ” and confirm „Oznacz jako zakończony”.</li>
+<li>Open the same club in two tabs, edit it in the first, then submit an edit in the second.</li>
+<li>On the tiers page edit a tier name and try to add a tier with an existing name or number.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Empty reason → the form says „Podaj powód.” and nothing is saved; missing tier on mark paid → „Podaj uzgodniony próg.”, shown inside the dialog.</li>
+<li>☐ After saving → toast such as „Pilotaż zapisany.”, the end date follows start plus length, status and dates in the list update.</li>
+<li>☐ Mark paid → status „Płatny”, tier and first paid month shown; a first paid month before the start → „Pierwszy płatny miesiąc musi być pełnym miesiącem od startu lub później.”</li>
+<li>☐ Extend and end → status and end date change; every change appears under „Historia” with the reason, the author and date.</li>
+<li>☐ Stale second tab → „Ktoś inny zmienił w międzyczasie ten klub…”, fresh data loaded, nothing overwritten.</li>
+<li>☐ Duplicate tier → „Inny próg ma już tę nazwę albo tę liczbę zawodników.”; deleting a tier keeps the stored monthly counts' tier.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A change saves without a reason or without an entry in the history.</li>
+<li>The mark-paid dialog fails with a raw error code instead of a localized message.</li>
+<li>The second tab silently overwrites the first one's change.</li>
+<li>A paid club still receives pilot-ending reminders.</li>
+</ul>
+<h4>S05 · P0 — Pilot-ending reminders, deciding status and the club administrator's view</h4>
+<p><strong>Role:</strong> club administrator, operator · <strong>Device:</strong> desktop · <strong>Why P0:</strong> risk-medium; communicates a pilot end and a future fee to clubs, and must restrict nothing</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1002" rel="noopener noreferrer">#1002</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/995" rel="noopener noreferrer">#995</a></p>
+<p><strong>Route:</strong> <code>/backend</code> (banner on every panel page), <code>/backend/club/settings</code> — „Ustawienia klubu”, section „Pilotaż”; operator list <code>/backend/operator/pilots</code></p>
+<p><strong>Before you start:</strong> disposable database or staging with <code>VEREINO_OPERATOR_EMAIL</code> and <code>VEREINO_OPERATOR_CONTACT_EMAIL</code> set to <code>.example</code> addresses; a counted club with a start date, so its end falls in 29 days (set via „Edytuj”); the club's administrator account; outgoing mail captured.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn mercato pilot_register daily --tenant &lt;id&gt; --org &lt;id&gt;</code> for that club.</li>
+<li>As the club administrator open any panel page and look at the banner at the top; open „Ustawienia klubu” and the „Pilotaż” section.</li>
+<li>Check the in-app notifications and the captured e-mail of the administrator and of the operator copy.</li>
+<li>Run the command again, then set the end to 6 days ahead („Przedłuż” or „Edytuj” with a reason) and run it once more.</li>
+<li>Move the end date into the past (via „Edytuj”) and run the command again.</li>
+<li>As the operator mark the club paid, then run the command once more.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ 29 days before the end → status „Decyzja”; the banner „Bezpłatny pilotaż wkrótce się kończy” shows on every panel page with the contact.</li>
+<li>☐ Settings „Pilotaż” → end date, first paid month, price guaranteed until, status and contact are shown read-only (nothing to edit).</li>
+<li>☐ The 30-day reminder arrives once, in the club's language, to each club administrator in-app and by e-mail, and a copy to the operator address; the second run sends nothing new.</li>
+<li>☐ Changing the end date or extending → the reminders reset, and the 7-day reminder arrives later at its time.</li>
+<li>☐ After the end → status „Brak decyzji”, banner „Bezpłatny pilotaż się zakończył”, and still nothing in the club is limited or deleted (members, payments, calendar all work).</li>
+<li>☐ Marked paid → banner gone, no more reminders.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The reminder is sent twice or to a member who is not a club administrator.</li>
+<li>The banner shows on the phone/member pages or never disappears after „Płatny”.</li>
+<li>„Brak decyzji” blocks a feature or hides data.</li>
+<li>The Polish club gets an English e-mail, or the e-mail has no contact.</li>
+</ul>
+<h3>P0 — Guardians: invitation links, installable app, section sign-up, image consent</h3>
+<h4>S06 · P0 — Personal invitation link and QR code: admin issues it, guardian activates the account</h4>
+<p><strong>Role:</strong> club administrator (desktop), guardian (phone, private window) · <strong>Device:</strong> desktop + phone 375 px · <strong>Why P0:</strong> priority-high, risk-high (#888): a link that activates a person's account; access and personal data.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/888" rel="noopener noreferrer">#888</a>, <a href="https://github.com/wladku/Vereino/pull/998" rel="noopener noreferrer">#998</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/868" rel="noopener noreferrer">#868</a>, <a href="https://github.com/wladku/Vereino/issues/997" rel="noopener noreferrer">#997</a></p>
+<p><strong>Route:</strong> <code>/backend/people/persons/{id}</code> (tab „Konto”), <code>/club/i/{token}</code></p>
+<p><strong>Before you start:</strong> staging with the pilot club. A guardian with a pending (not yet activated) account, for example the parent <code>rodzic@pilot.example</code> created from a person card; if the pilot guardian is already active, invite a second fictional guardian of a child in „Żaki”. Do not use a real person.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As administrator open the guardian's person card, tab „Konto”. The pending state reads „Czeka na aktywację” (not a claim that an e-mail was sent).</li>
+<li>Click „Link z zaproszeniem”. A dialog with a QR code, the link field, „Kopiuj link” and „Udostępnij” opens. Copy the link.</li>
+<li>Open the link in a private window on the phone. The page shows the club name and a „Ustaw hasło” button, nothing about the child or guardian.</li>
+<li>Click „Ustaw hasło”, set a password, sign in as the guardian.</li>
+<li>Open the same link again: „To zaproszenie jest już nieważne”.</li>
+<li>For another pending guardian issue a link twice; open the first link.</li>
+<li>Open the audit log in the admin panel.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 2 → the dialog texts are neutral („tej osobie”, „dopóki osoba nie ustawi hasła”), shows a validity date and the warning that anyone with the link can activate the account.</li>
+<li>☐ Step 3 → no name, e-mail, child or group is shown on the page; the page does not scroll sideways at 375 px.</li>
+<li>☐ Step 4 → the password is set via the platform reset page and the guardian lands in the club app with a working account.</li>
+<li>☐ Step 5 → the invalid page names no person; the club name may be shown.</li>
+<li>☐ Step 6 → the older link is invalid, the newer one works.</li>
+<li>☐ Step 7 → an entry „Udostępnienie linku z zaproszeniem” names the administrator and does not contain the link.</li>
+<li>☐ Issuing 4 links for one person within 5 minutes → a „zbyt wiele” rate-limit message with minutes to wait.</li>
+<li>☐ A person who already activated: the dialog says „Ta osoba już aktywowała konto.”</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The link page leaks the child's or guardian's name before the password is set.</li>
+<li>An old, used or replaced link still opens the password page.</li>
+<li>The QR code does not scan from the screen or opens a different address than the copied link.</li>
+<li>The state after issuing a link still says an e-mail was sent.</li>
+</ul>
+<h4>S07 · P0 — Coach and coordinator hand out invitation links on the phone (scope)</h4>
+<p><strong>Role:</strong> coach (Marek, <code>trener@pilot.example</code>), second coach of another group, coordinator · <strong>Device:</strong> phone 375 px · <strong>Why P0:</strong> priority-high, risk-high (#888): children's names and access limited to the caller's own groups.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/888" rel="noopener noreferrer">#888</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/868" rel="noopener noreferrer">#868</a></p>
+<p><strong>Route:</strong> <code>/club/invitations</code> — „Zaproszenia” (More), <code>/club/groups/{id}</code> — button „Zaproś rodziny”</p>
+<p><strong>Before you start:</strong> at least two pending guardians: one with a child in the coach's group, one with a child in a group the coach does not lead (for example „Żaki” and „Orliki” in the pilot club). A guardian with an active account must not appear.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Sign in as the coach on the phone. Open „Więcej” → „Zaproszenia”.</li>
+<li>Open the group page and tap „Zaproś rodziny”.</li>
+<li>Tap a parent in the list. Show the QR code and, on a second phone, scan it.</li>
+<li>Open the list as the coach of the other group.</li>
+<li>Issue the link for the same parent again and open the earlier link.</li>
+<li>As administrator open the audit log.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → the list („Zaproś rodziny”) shows only parents of the coach's own groups, with children's first names and group, no e-mail or phone.</li>
+<li>☐ Step 3 → the QR is large enough to scan, the scan opens the same invitation page as „Kopiuj link”.</li>
+<li>☐ Step 4 → the other coach does not see the first coach's parents; with nobody pending the empty text „Wszystkie rodziny z Twoich grup aktywowały konto.” shows.</li>
+<li>☐ Step 5 → the earlier link is now invalid.</li>
+<li>☐ Step 6 → entries record the coach as the actor.</li>
+<li>☐ A plain guardian cannot open <code>/club/invitations</code> (no menu entry, no data).</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The list shows parents or children of a group the coach does not lead.</li>
+<li>The list shows contact data.</li>
+<li>A parent who already activated still appears.</li>
+<li>The page scrolls sideways or the QR is clipped at 375 px.</li>
+</ul>
+<h4>S08 · P0 — Accepting an application: family is added, places, waiting list and season changes</h4>
+<p><strong>Role:</strong> section coordinator, club administrator · <strong>Device:</strong> phone 375 px (coordinator), desktop (administrator) · <strong>Why P0:</strong> priority-medium, risk-high (#891): creates a child, guardian, guardianship, membership and an account; children's data.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/891" rel="noopener noreferrer">#891</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/800" rel="noopener noreferrer">#800</a></p>
+<p><strong>Route:</strong> <code>/club/applications</code> — „Zgłoszenia”, <code>/club/applications/{id}</code>; section switch in <code>/backend</code> section „Strona publiczna”</p>
+<p><strong>Before you start:</strong> staging pilot club with the sign-up form open (section „Piłka nożna”, group „Żaki” public and accepting). Submit two or three fictional applications through the public form (fictional names with the surname „Testowy”, e-mail <code>*.example</code>) and confirm each by e-mail link. Give one group a limit equal to its current size to test „full”.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As coordinator open „Zgłoszenia” and then one new application. Tap „Przyjmij”.</li>
+<li>In „Przyjmij zgłoszenie” check the group (places like „9 / 12”), „Dzień rozpoczęcia”, „Nowa osoba” and the fee line „Opłata”. Enter the guardian's birth date and tap „Przyjmij”.</li>
+<li>Open the accepted participant („Otwórz uczestnika”) and the guardian.</li>
+<li>Accept another application into the full group.</li>
+<li>Put an application on the waiting list („Lista oczekujących” → „Dopisz do listy”), free a place (remove a member from the group) and wait for the daily job or ask the operator to run it.</li>
+<li>(Operator, staging shell) roll the season over for the club and, later, run the daily job; look at the affected applications.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 2 → the sheet shows the group's fee and the rule that a part month is not reduced.</li>
+<li>☐ Step 2 → on „Przyjmij” the flash reads „Zgłoszenie przyjęte. Zgłaszający dostał e-mail i zaproszenie do konta.”; the applicant gets an acceptance e-mail.</li>
+<li>☐ Step 3 → the child is in the group's roster from the start day; the guardian is linked to the child; the guardian has a pending account.</li>
+<li>☐ Step 4 → the warning „Ta grupa jest pełna. Przyjęcie doda miejsce ponad limit.” and the box „Przyjmij ponad limit”; without it the error „Grupa jest pełna…” (409).</li>
+<li>☐ Step 5 → the coordinator gets one notification „Zwolniło się miejsce” per group and day; the text names only the group, never a child.</li>
+<li>☐ Step 6 → after the rollover, open applications of a closed group go back to the tab with a "group closed" mark and the notification about the closed group; applications whose season ended are closed and the applicant gets an e-mail about the season ending.</li>
+<li>☐ A coordinator of another section cannot see or accept this application; a second accept of the same application is refused.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A duplicate child or guardian is created instead of reusing the existing person.</li>
+<li>Two coordinators take the last place at the same time and the group goes over the limit without the flag.</li>
+<li>The "place freed" notification contains a child's name.</li>
+<li>The guardian's invitation e-mail fails and the acceptance is rolled back (the acceptance should stay, with a message to resend from the person's page).</li>
+</ul>
+<h4>S09 · P0 — Guardian's image consent with history; staff cannot grant it</h4>
+<p><strong>Role:</strong> guardian (phone), club administrator (desktop) · <strong>Device:</strong> phone 375 px, desktop · <strong>Why P0:</strong> risk-high (#896): consent for children's images; the fix #1008 corrects a consent that looked valid but was not.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/896" rel="noopener noreferrer">#896</a>, <a href="https://github.com/wladku/Vereino/pull/1008" rel="noopener noreferrer">#1008</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/871" rel="noopener noreferrer">#871</a>, <a href="https://github.com/wladku/Vereino/issues/1005" rel="noopener noreferrer">#1005</a></p>
+<p><strong>Route:</strong> <code>/club/profile</code> — „Podopieczni i zgody”, <code>/club/wards/{personId}</code>; <code>/backend/people/persons/{id}</code> (tab for care and consents)</p>
+<p><strong>Before you start:</strong> the pilot guardian (<code>rodzic@pilot.example</code>) with a child in „Żaki”. For #1008 a child whose image consent was recorded by staff before (an older consent entered by the club); if none exists, ask the operator to prepare one on staging.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the guardian open „Profil” → „Podopieczni i zgody” → the child → consents. Read the text of the image consent (expand „Treść zgody”) and „Historia”.</li>
+<li>Switch the image consent on. Then switch it off, tap „Zachowaj zgodę”; switch off again and tap „Wycofaj”.</li>
+<li>Switch the language to English and back.</li>
+<li>As administrator open the child's person card and try to give the image consent; open „Historia zgody na wizerunek”.</li>
+<li>Tap „Zapisz wycofanie” once without and once with a note (for example „Prośba mamy telefonicznie”), after the guardian gave consent again.</li>
+<li>For the child with an old staff-recorded consent: open the profile ward list and the ward page as the guardian.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → a sentence about the effect, „Publiczne zdjęcia teraz: 0.”, history „Jeszcze bez decyzji.”.</li>
+<li>☐ Step 2 → the switch saves at once with no „Zapisz”; the flash „Zgoda na wizerunek została udzielona.”; history shows „Udzielona” with the guardian's name and „obecna treść”; „Wycofać zgodę na wizerunek: …?” asks for confirmation; „Zachowaj zgodę” keeps the switch on; „Wycofaj” records „Zgoda na wizerunek została wycofana.” and two history rows, newest first.</li>
+<li>☐ Step 3 → all texts are translated; no sideways scroll at 375 px.</li>
+<li>☐ Step 4 → staff cannot give consent (the text says only the guardian gives it); the history shows the rows from steps 2–3.</li>
+<li>☐ Step 5 → without a note saving fails; with a note „Wycofanie zostało zapisane.” and the history row „Personel klubu, na prośbę”.</li>
+<li>☐ Step 6 → the profile list shows the tag „Wpisana przez klub — nie wystarcza do zdjęć”; the ward page has the switch off with „Wpisana przez klub {date} — nie wystarcza do publikacji zdjęć”; switching it on creates the guardian's own consent and the history names the guardian.</li>
+<li>☐ A guardian of another child sees nothing about this child; an adult member sees only own consent.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The switch shows „on” for a consent that staff recorded, though photos are not published.</li>
+<li>Withdrawal needs no confirmation, or the history misses the withdrawal.</li>
+<li>Staff can still grant the consent.</li>
+<li>The count of public photos is wrong or shows names.</li>
+</ul>
+<h4>S10 · P0 — Photos on club events: public only with consent</h4>
+<p><strong>Role:</strong> club administrator (desktop and phone), guardian (phone), anyone not signed in · <strong>Device:</strong> phone 375 px, desktop · <strong>Why P0:</strong> risk-high (#897): publishing children's photos publicly; consent, withdrawal and undo.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/897" rel="noopener noreferrer">#897</a>, <a href="https://github.com/wladku/Vereino/pull/900" rel="noopener noreferrer">#900</a>, <a href="https://github.com/wladku/Vereino/pull/901" rel="noopener noreferrer">#901</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/872" rel="noopener noreferrer">#872</a>, <a href="https://github.com/wladku/Vereino/issues/898" rel="noopener noreferrer">#898</a>, <a href="https://github.com/wladku/Vereino/issues/899" rel="noopener noreferrer">#899</a></p>
+<p><strong>Route:</strong> <code>/club/club-events</code> — „Imprezy klubowe”, <code>/club/club-events/{id}</code>; <code>/backend</code> club event; public <code>/p/{clubSlug}/events/{eventSlug}</code>; guardian <code>/club/wards/{personId}</code></p>
+<p><strong>Before you start:</strong> a public club event in the pilot club, the club's public page and the events block published; two or three fictional test images (a photo with a child, a drawing or score board); the pilot guardian's child with image consent off at the start. Operator may be needed for the notification check.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As administrator on the phone open the event → section „Zdjęcia i grafiki” → „Dodaj zdjęcia”, add 3 images.</li>
+<li>For the photo with the child open the menu → „Kto jest na zdjęciu?”, search the child (3 letters), mark, tick the confirmation, „Zapisz”. For a drawing: „Edytuj opis” → type „Grafika” → „Potwierdź brak osób”.</li>
+<li>Tap „Opublikuj wszystkie”. Open the public event page while signed out.</li>
+<li>As the guardian turn the child's image consent on, then reload the public page. Then withdraw the consent and reload within a minute.</li>
+<li>Check the administrator's notifications.</li>
+<li>Upload a photo and undo the upload (the „Cofnij” of the flash). Then mark a second child without consent on a confirmed published photo, undo the marking.</li>
+<li>Open the event's table of files in the admin panel and use „Usuń” on a picture.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 2 → image states: „Szkic”, then „Publiczne” for the graphic and „Czeka na zgodę (1)” for the photo; the stated reason names the child only to event organizers.</li>
+<li>☐ Step 3 → the public page shows only the graphic; no description or file link reveals a child's name.</li>
+<li>☐ Step 4 → after consent the photo appears in the gallery; after withdrawal it disappears within about a minute; the guardian's page shows „Publiczne zdjęcia teraz: 1” while it is public.</li>
+<li>☐ Step 5 → the notification „Zdjęcia wstrzymane: …” names the event and a count, not the child.</li>
+<li>☐ Step 6 → undoing an upload removes the image and its bytes, so its address no longer answers; undoing a marking that drops a person leaves the photo „Czeka na potwierdzenie” with the text „Zaznaczenia się zmieniły: potwierdź je ponownie…”, not public.</li>
+<li>☐ Step 7 → „Usunąć obraz …?” confirms; the deletion is permanent.</li>
+<li>☐ A photo of an event that is not public never shows publicly, state „Impreza niepubliczna”.</li>
+<li>☐ The gallery on the public page opens a preview, arrows switch, Escape closes; no sideways scroll at 375 px.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A photo with a child without consent appears on the public page.</li>
+<li>A withdrawn consent leaves the photo online for longer than a minute.</li>
+<li>An undone upload leaves the file reachable by its address.</li>
+<li>An undone marking brings back a „confirmed” state so a child without consent is public.</li>
+</ul>
+<h4>S11 · P0 — Member changes the password in the phone app</h4>
+<p><strong>Role:</strong> guardian or adult member (not administrator), administrator · <strong>Device:</strong> phone 375 px · <strong>Why P0:</strong> risk-high (#892): authentication; the session behaviour after a password change.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/892" rel="noopener noreferrer">#892</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/876" rel="noopener noreferrer">#876</a></p>
+<p><strong>Route:</strong> <code>/club/profile/password</code> — „Zmień hasło”; <code>/backend/profile/change-password</code></p>
+<p><strong>Before you start:</strong> the pilot guardian account (<code>rodzic@pilot.example</code>) and the administrator account. If you can, have a second browser signed in as the same guardian.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the guardian open „Profil” and tap „Zmień hasło” (in the section „Hasło”).</li>
+<li>Tap „Zmień hasło” with empty fields.</li>
+<li>Enter a wrong current password and the same good new password twice.</li>
+<li>Enter the right current password and a short new password, then two different new passwords.</li>
+<li>Change the password correctly. Sign out and try the old and the new password.</li>
+<li>As the same guardian type <code>/backend/profile/change-password</code> in the address bar; then do so as administrator.</li>
+<li>Switch the language to English and repeat steps 2–4.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → the page opens inside the app at <code>/club/...</code> with the bottom bar (title „Zmień hasło”, „‹ Profil”).</li>
+<li>☐ Step 2 → an error summary „Sprawdź formularz” on top and the cursor in „Obecne hasło”.</li>
+<li>☐ Step 3 → „Obecne hasło jest nieprawidłowe.” under the current-password field.</li>
+<li>☐ Step 4 → „Nowe hasło nie spełnia wymagań.” for the short one; „Hasła nie są takie same. Wpisz nowe hasło jeszcze raz.” for the mismatch.</li>
+<li>☐ Step 5 → back on „Profil” with „Hasło zostało zmienione…”, still signed in; after sign out the old password fails and the new one works; the second browser is signed out.</li>
+<li>☐ Step 6 → the guardian is redirected to the app page; the administrator still sees the back office page.</li>
+<li>☐ Step 7 → all texts are English and the layout fits 375 px.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The member lands on an admin-styled page without the app's bottom bar.</li>
+<li>The password is changed without checking the current one.</li>
+<li>Other devices stay signed in after the change, or the phone is logged out unexpectedly.</li>
+<li>Error messages do not appear next to the fields.</li>
+</ul>
+<h3>P0 — Sign-in, keys, platform upgrade and the VPS</h3>
+<h4>S12 · P0 — Staff who connected Google can sign in only with Google</h4>
+<p><strong>Role:</strong> club administrator (desktop), treasurer (phone), coach (phone, control) · <strong>Device:</strong> desktop + phone 375 px · <strong>Why P0:</strong> priority-high, risk-high; access control of staff accounts</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/895" rel="noopener noreferrer">#895</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/841" rel="noopener noreferrer">#841</a></p>
+<p><strong>Route:</strong> <code>/club/profile</code> (sekcja „Połączone konta”), person record in <code>/backend/people</code> (tab with sign-in methods), <code>/login</code></p>
+<p><strong>Before you start:</strong> staging with Google sign-in configured (<code>VEREINO_OAUTH_GOOGLE_*</code>); the pilot club with its administrator, one treasurer and the coach <code>trener@pilot.example</code>; a Google test account for the treasurer. Without Google configured step 3 cannot be done, and the password plus e-mail code staying valid is the expected result.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Sign in as the treasurer with password and e-mail code. Open <code>/club/profile</code> and look at "Connected accounts".</li>
+<li>Connect the Google account, sign out.</li>
+<li>On <code>/login</code> enter the treasurer's password. Then sign in with the Google button.</li>
+<li>As the administrator open the treasurer's person record, find the sign-in methods and press "Odłącz Google".</li>
+<li>Cancel the dialog, check the link is still there. Open it again and finish the reset with a note of at least 3 characters.</li>
+<li>Sign in as the coach and, in the same way, unlink a Google account from the coach's record.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → the line „Twoja rola loguje się przez Google albo hasłem i kodem z e-maila. Włącz weryfikację dwuetapową na swoim koncie Google.” is shown (the coach does not see it).</li>
+<li>☐ Step 3, password → the message „Twoje konto loguje się przez Google. Użyj przycisku „Zaloguj przez Google”.”; no e-mail with a code arrives and no session stays open.</li>
+<li>☐ Step 3, Google → the treasurer is admitted.</li>
+<li>☐ Step 4 → the administrator sees the hint „Google jest drugim składnikiem tej osoby: „Odłącz Google” otwiera „Zresetuj drugi składnik”.” and the button opens the dialog „Reset drugiego składnika”.</li>
+<li>☐ Step 5, Anuluj → the Google link remains; after „Zresetuj” → „Drugi składnik zresetowany; sesje zakończone.” and the treasurer's password again asks for an e-mail code.</li>
+<li>☐ Step 6 → for the coach "Odłącz Google" works as plain unlink without the reset dialog.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A treasurer with Google linked can still get in with the password.</li>
+<li>The administrator unlinks Google of a required user without the reset (should be refused with the "Usuń go przyciskiem …" message).</li>
+<li>A coach is locked out of password sign-in.</li>
+</ul>
+<h4>S13 · P0 — Per-club encryption keys in Vault: fail-closed writes and key deletion</h4>
+<p><strong>Role:</strong> operator (shell) · <strong>Device:</strong> shell · <strong>Why P0:</strong> priority-high, risk-high, security label; encryption of personal data</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/916" rel="noopener noreferrer">#916</a> · <strong>Issues:</strong> none closed (refs #740, which stays open)</p>
+<p><strong>Route:</strong> none; commands from <code>docs/ops/key-store.md</code> ("Commands", "Fail-closed writes", "Deleting a club's key")</p>
+<p><strong>Before you start:</strong> a disposable database or staging with Vault set up (<code>VEREINO_KEY_STORE=vault</code>; production stays <code>derived</code> until the owner's cutover, never test there). A throwaway club created by <code>club_core seed-pilot</code> that you may delete. <code>VAULT_ADMIN_TOKEN</code> for the delete step.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>In a shell of the app service run <code>yarn mercato foundation encryption-keys status --all</code>, then <code>verify --all</code>.</li>
+<li>In the cutover rehearsal run <code>encryption-keys import-derived --all --dry-run</code>, then without <code>--dry-run</code>, then again.</li>
+<li>Seal Vault (or stop it) and, as the pilot club's administrator, save an edit of a person record on the desktop.</li>
+<li>Unseal Vault, repeat the save.</li>
+<li>Delete the throwaway club with <code>club_core delete-club</code> following <code>docs/ops/clubs.md</code> ("A club leaves") with <code>VAULT_ADMIN_TOKEN</code> given to the run, then run <code>encryption-keys status --all</code> again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → one JSON line per run, fingerprints only (12 hex characters), no key material; every tenant <code>stored</code>, <code>fails: 0</code>.</li>
+<li>☐ Step 2 → first run <code>imported</code>, second <code>present</code>; a different key already stored gives <code>conflict</code> and nothing is overwritten.</li>
+<li>☐ Step 3 → the save is refused with 503 and the Polish "temporarily unavailable" message; reload shows the old value (nothing stored in plaintext).</li>
+<li>☐ Step 4 → the save succeeds.</li>
+<li>☐ Step 5 → step 5 of delete-club reports the key destroyed; status no longer lists the club as a stored key (an orphan, if listed, is deleted as described in the doc).</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A write during the outage succeeds and the column is stored in plaintext.</li>
+<li>A command prints a token or key instead of a fingerprint.</li>
+<li><code>delete-club</code> ends without destroying the key, or fails because the operator token is missing.</li>
+</ul>
+<h4>S14 · P0 — Regression smoke after Open Mercato 0.9.0 → 0.10.1</h4>
+<p><strong>Role:</strong> club administrator (desktop), parent, coach (phone) · <strong>Device:</strong> phone 375 px + desktop · <strong>Why P0:</strong> risk-high, platform upgrade touching every flow, new CSP, new migrations</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/887" rel="noopener noreferrer">#887</a>, <a href="https://github.com/wladku/Vereino/pull/928" rel="noopener noreferrer">#928</a>, <a href="https://github.com/wladku/Vereino/pull/929" rel="noopener noreferrer">#929</a>, <a href="https://github.com/wladku/Vereino/pull/947" rel="noopener noreferrer">#947</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/498" rel="noopener noreferrer">#498</a>, <a href="https://github.com/wladku/Vereino/issues/927" rel="noopener noreferrer">#927</a>, <a href="https://github.com/wladku/Vereino/issues/911" rel="noopener noreferrer">#911</a></p>
+<p><strong>Route:</strong> <code>/login</code>, <code>/club</code> (Today), <code>/club/calendar</code>, <code>/club/groups</code>, <code>/club/payments</code>, <code>/club/messages</code>, <code>/club/profile</code>, <code>/backend/**</code> (people, groups, payments, search)</p>
+<p><strong>Before you start:</strong> staging deployed with the release that includes the upgrade (the 0.10.0 migrations run with that deploy); the pilot club. Open the browser console on every page; use the platform's search (the people search) once. Do each club step on a phone (375 px), the <code>/backend</code> steps on desktop.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Sign in as the pilot administrator on desktop (code from e-mail), open <code>/backend</code>, then pages of people, groups and payments; open a person record and save an edit.</li>
+<li>Use the search for a pilot child's name.</li>
+<li>Phone: sign in as the parent <code>rodzic@pilot.example</code>, walk Today, the calendar, a session page, messages, profile and the children (wards) page.</li>
+<li>Phone: sign in as the coach <code>trener@pilot.example</code>, open a group, mark attendance on a session, send a message.</li>
+<li>As the parent open a payment and start the online checkout in the test mode (fake provider/Stripe test card as configured on staging); also open the print view of a training outline if any exists.</li>
+<li>Open the club's public page without signing in.</li>
+<li>In the shell on staging check the instance log / <code>indexer_error_logs</code> after a <code>query_index reindex --force</code> for <code>people:person</code>.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Every page above loads on both devices without a layout break and with an empty browser console (no Content-Security-Policy violation, no blocked script or style, no hydration error).</li>
+<li>☐ Forms still save with the version check (a second tab saving first gives the conflict message, not an overwrite).</li>
+<li>☐ Step 2 → each search result shows the type label „Osoba” beside the name.</li>
+<li>☐ Step 5 → the checkout shows the exact amount (for example 120,00 zł for the Żaki fee), reaches the provider and returns to the payment page with the right status; the print view renders its styles.</li>
+<li>☐ Step 7 → no <code>entity_translations</code> errors and no <code>query_index:build-index-doc:translations</code> rows.</li>
+<li>☐ The login redirect, sign out and the e-mail code still work; the session survives a page reload.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A page is blank or unstyled because the nonce-based CSP blocks an inline script or style.</li>
+<li>The online checkout fails or charges a rounded amount.</li>
+<li>A migration that ran with the deploy leaves a page answering 500 (a table or ACL missing).</li>
+<li>Search results lose their type label, or the index log fills with errors.</li>
+</ul>
+<h3>P1 — Parent lifts, cash handover and moving one session</h3>
+<h4>S15 · P1 — A moved training is headed „Zmiana terminu.” in its thread, a cancellation „Termin został odwołany.”</h4>
+<p><strong>Role:</strong> guardian or coach (any member who sees the group thread); coach or administrator to produce the change · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium, bug; a family reading a move must not think the training was cancelled</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1007" rel="noopener noreferrer">#1007</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1006" rel="noopener noreferrer">#1006</a></p>
+<p><strong>Route:</strong> <code>/club/messages</code> → the session thread (<code>/club/messages/&lt;threadId&gt;</code>) — „Wiadomości”</p>
+<p><strong>Before you start:</strong> do this right after S01 (the move creates the notice). For the cancellation, cancel one other planned training of the pilot club as the coach or administrator.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the coach, move one training (as in S01) and cancel another one in „Kalendarz”.</li>
+<li>Sign in as the guardian <code>rodzic@pilot.example</code> (or stay as the coach) and open „Wiadomości”.</li>
+<li>Open the thread of the moved training and read the system message.</li>
+<li>Open the thread of the cancelled training and read its system message.</li>
+<li>Switch the interface to English and look at the moved-training message again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The moved training's message is headed „Zmiana terminu.” and states the old and new time and place</li>
+<li>☐ The cancelled training's message is headed „Termin został odwołany.” (with the reason when one was given)</li>
+<li>☐ No moved-training message carries the word „odwołany”</li>
+<li>☐ In English the move heading reads "The session schedule changed."</li>
+<li>☐ Both headings fit on a 375 px screen without cut text</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A move still shows „Termin został odwołany.”</li>
+<li>A cancellation now shows „Zmiana terminu.”</li>
+<li>An older cancellation message (before the change) lost its heading</li>
+</ul>
+<h4>S16 · P1 — Guardians offer, ask for and agree a lift on the phone (guardian view fixes, notification links, write limit)</h4>
+<p><strong>Role:</strong> two guardians of the same group (pilot parent plus a second guardian account, both with consent) · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> user-facing flow; #926 medium risk, #981 guardian view, #988 notification links, #943 rate limit</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/926" rel="noopener noreferrer">#926</a>, <a href="https://github.com/wladku/Vereino/pull/981" rel="noopener noreferrer">#981</a>, <a href="https://github.com/wladku/Vereino/pull/988" rel="noopener noreferrer">#988</a>, <a href="https://github.com/wladku/Vereino/pull/943" rel="noopener noreferrer">#943</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/922" rel="noopener noreferrer">#922</a>, <a href="https://github.com/wladku/Vereino/issues/976" rel="noopener noreferrer">#976</a>, <a href="https://github.com/wladku/Vereino/issues/980" rel="noopener noreferrer">#980</a>, <a href="https://github.com/wladku/Vereino/issues/942" rel="noopener noreferrer">#942</a></p>
+<p><strong>Route:</strong> <code>/club/occurrences/&lt;id&gt;</code> — section „Przewozy”; <code>/club</code> — Today; the bell</p>
+<p><strong>Before you start:</strong> lifts on and both guardians have the consent (S03). A future planned session of the group. At least one guardian has a phone number in the profile; for the no-phone check one has none.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Guardian A opens the session, taps „Oferuję miejsca”, enters 3 seats, the direction and a general place such as a car park (never a home address) and taps „Opublikuj”.</li>
+<li>Guardian B opens the same session and taps „Poproś o miejsce”. Check the field „Wyślij do” and „Miejsce zbiórki”. Choose A's offer and send with „Wyślij”.</li>
+<li>Guardian A opens the bell notification „Nowa prośba o miejsce”: it must open the session page. Read the request row and tap „Akceptuj”.</li>
+<li>Guardian B gets „Przewóz uzgodniony”: open it from the bell, and check „Twoje przewozy” for the phone or the no-phone notice.</li>
+<li>As B, ask again for the same child and direction; as A tap „Odrzuć” on a second request and look at B's „Prośba wysłana: …” line and „Wyślij do innego kierowcy lub do wszystkich”.</li>
+<li>Make about 31 quick changes in one minute (for example offer and withdraw with „Wycofaj ofertę” repeatedly).</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The request row names the children first: the children's short names first (for example two children of the pilot group), then „prosi” and the requesting guardian, with no declined forms of the child's name</li>
+<li>☐ The place in „Miejsce zbiórki” is prefilled from the chosen offer (with an offer chosen), or from the session place for „from” and empty for „to” otherwise</li>
+<li>☐ The ask button „Poproś o miejsce” is hidden or replaced by the line „Prośba wysłana: Twoje dzieci mają już prośbę lub przewóz w tę stronę.” when all the guardian's children are already asked</li>
+<li>☐ An agreed lift of a person without a phone shows „Brak numeru telefonu — skontaktuj się przez wiadomości klubu.”</li>
+<li>☐ Every lifts bell notification and its e-mail opens the session page, not Today</li>
+<li>☐ The consequence of too many writes is „Zbyt wiele zmian w krótkim czasie. Spróbuj ponownie za minutę.” and works again after a minute</li>
+<li>☐ Sending the same child twice in one direction gives „To dziecko ma już prośbę albo przewóz w tym kierunku.”</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A lifts notification opens Today (<code>/club</code>)</li>
+<li>The place field is empty after choosing an offer, or shows another family's data</li>
+<li>A phone number is visible before the lift is agreed, or to a family outside the lift</li>
+<li>Accepting when the seats are gone is allowed (should say „Brakuje wolnych miejsc.”)</li>
+</ul>
+<h4>S17 · P1 — The coach's Transport tab and „Bez transportu” counts (attendance answers, refresh after a write)</h4>
+<p><strong>Role:</strong> coach (<code>trener@pilot.example</code>), plus a guardian to make a lifts write · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium; staff view of children's transport and attendance</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/930" rel="noopener noreferrer">#930</a>, <a href="https://github.com/wladku/Vereino/pull/975" rel="noopener noreferrer">#975</a>, <a href="https://github.com/wladku/Vereino/pull/986" rel="noopener noreferrer">#986</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/923" rel="noopener noreferrer">#923</a>, <a href="https://github.com/wladku/Vereino/issues/974" rel="noopener noreferrer">#974</a>, <a href="https://github.com/wladku/Vereino/issues/978" rel="noopener noreferrer">#978</a></p>
+<p><strong>Route:</strong> <code>/club/calendar</code> — „Kalendarz” (row badges); session page <code>/club/occurrences/&lt;id&gt;</code>, tab „Transport”</p>
+<p><strong>Before you start:</strong> lifts on; a future session of the group with several children whose guardians have the consent; the attendance mode of the group requires confirmation if possible (so some children have not answered).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the coach open „Kalendarz” and look at the badge on the session row.</li>
+<li>Open the session and its tab „Transport”: „Auta”, „Bez transportu” and „Bez odpowiedzi o obecności”.</li>
+<li>With nobody having confirmed attendance check the all-clear line, then have the guardians confirm that some children are present.</li>
+<li>Have a guardian (second device or browser) offer a lift and another one agree a request. In the coach's session page watch the tab without reloading, then check the badge in „Kalendarz”.</li>
+<li>Make the guardian view and the coach view the same session in one browser as a person who is both (if the account allows) and write a lift in „Przewozy”: switch to „Transport”.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The row badge shows „Bez transportu: N” (or „Bez odpowiedzi o obecności: N” when answers are missing)</li>
+<li>☐ With nobody confirmed, the tab says „Nikt jeszcze nie potwierdził obecności.” and never „Każde obecne dziecko ma przewóz.”</li>
+<li>☐ The line „Bez odpowiedzi o obecności (N)” lists the children by first name and initial</li>
+<li>☐ When children are present, and some have not answered, the tab says „Każde dziecko, które potwierdziło obecność, ma przewóz. Część dzieci jeszcze nie odpowiedziała.”; only when nobody owes an answer does it say „Każde obecne dziecko ma przewóz.”</li>
+<li>☐ After a lifts write the tab „Transport” and the badge in the calendar update (counts „Aut: … · miejsc: …”, the free places) without a full reload</li>
+<li>☐ Phone numbers are not shown in the tab to a coach who is not part of the agreed lift (the help text says that only the families of an agreed lift see them)</li>
+<li>☐ The empty session shows „Brak ofert i próśb na ten termin.”</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>„Każde obecne dziecko ma przewóz.” appears while attendance is unanswered</li>
+<li>The tab or badge keeps the old counts after a write until reload</li>
+<li>A child who is absent is counted as without transport</li>
+<li>The tab or badge appears with lifts off, or for a guardian</li>
+</ul>
+<h3>P1 — Pilot programme: pilot club, pilot register, administrator's pilot view</h3>
+<h4>S18 · P1 — Operator seeds the fictional pilot club on staging (dry run, run, re-run, refusal outside staging)</h4>
+<p><strong>Role:</strong> operator (shell) · <strong>Device:</strong> shell · <strong>Why P1:</strong> risk-high, priority-medium; writes a whole club of children's (fictional) data, so the staging-only guard matters</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/991" rel="noopener noreferrer">#991</a>, <a href="https://github.com/wladku/Vereino/pull/1000" rel="noopener noreferrer">#1000</a>, <a href="https://github.com/wladku/Vereino/pull/1012" rel="noopener noreferrer">#1012</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/968" rel="noopener noreferrer">#968</a></p>
+<p><strong>Route:</strong> shell commands <code>club_core create-club</code>, <code>club_core seed-pilot</code> (docs/ops/clubs.md, "Pilot club on staging")</p>
+<p><strong>Before you start:</strong> a staging shell or a disposable database (<code>VEREINO_ENVIRONMENT=staging</code>, or neither it nor <code>RAILWAY_ENVIRONMENT_NAME</code> set). A copy of <code>docs/ops/pilot-club.example.json</code> as <code>pilot.json</code>, with the two e-mails (<code>trener@pilot.example</code>, <code>rodzic@pilot.example</code>) left as <code>.example</code> addresses. Never production.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn mercato club_core create-club --slug orly-testowo --name "Orły Testowo" --admin-email &lt;a .example address&gt; --admin-first-name &lt;name&gt; --admin-last-name &lt;name&gt;</code>.</li>
+<li>Run <code>yarn mercato club_core seed-pilot --slug orly-testowo --profile pilot.json --dry-run</code>. Read the JSON line.</li>
+<li>Run the same command without <code>--dry-run</code>. Read the JSON line (counts, ids, <code>pastMatch</code>, <code>fees</code>, <code>threads</code>, <code>announcement</code>).</li>
+<li>Run the command from step 3 a second time.</li>
+<li>Run the command with <code>VEREINO_ENVIRONMENT=production</code> set for this one call (on a disposable database only).</li>
+<li>Run it with <code>--slug</code> of a club that does not exist, and once with a profile that has an unknown key.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Dry run → prints planned counts and how many keys are already seeded; the club still has no section or groups afterwards.</li>
+<li>☐ First run → one JSON line with status <code>seeded</code>; <code>counts</code> show created records for places, groups, children, calendar, fees and messages; the output lists the test coach and test parent.</li>
+<li>☐ Second run → prints <code>unchanged</code> and writes nothing (counts show existing, not created).</li>
+<li>☐ Run with production environment → exit code 1, status <code>refused</code>, reason <code>environment_refused</code>, nothing written.</li>
+<li>☐ Unknown slug → <code>refused</code> / <code>club_not_found</code>; bad profile → <code>invalid</code> listing every problem.</li>
+<li>☐ No e-mail, notification or push is sent to the test accounts by the seed (check the mailbox or outbox of the staging instance).</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The production guard lets the seed run, or the command can be forced with some override.</li>
+<li>The second run adds duplicates (children, sessions, charges) or moves the history to a new anchor day.</li>
+<li>A step fails halfway and the JSON line says <code>incomplete</code>, and a re-run does not continue where it stopped.</li>
+<li>Real-looking names or phone numbers appear instead of the fictional ones.</li>
+</ul>
+<h4>S19 · P1 — The test coach sees a living club on the phone after the seed</h4>
+<p><strong>Role:</strong> coach (test coach "Marek Trener (test)"), club administrator for activation · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> risk-medium, priority-medium; the whole pilot test depends on this data looking right</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/991" rel="noopener noreferrer">#991</a>, <a href="https://github.com/wladku/Vereino/pull/1000" rel="noopener noreferrer">#1000</a>, <a href="https://github.com/wladku/Vereino/pull/1012" rel="noopener noreferrer">#1012</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/968" rel="noopener noreferrer">#968</a></p>
+<p><strong>Route:</strong> <code>/club</code> — „Dziś”, <code>/club/calendar</code> — „Kalendarz”, <code>/club/coach/payments</code> — „Płatności moich grup”, <code>/club/messages</code></p>
+<p><strong>Before you start:</strong> the club from scenario S18 after a first run. Nobody got an e-mail, so the administrator opens the test coach in the panel, takes the invitation link („Link z zaproszeniem”) or QR code, and activates the account on a phone. Use the same flow for the test parent (<code>rodzic@pilot.example</code>) in a second browser profile.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the test coach, open the invitation link on a 375 px phone and set a password.</li>
+<li>Open „Dziś”. Look at the tiles and any reminder.</li>
+<li>Open „Kalendarz”. Scroll back four weeks and forward to the upcoming matches.</li>
+<li>Open the open past session of group 1 and look at its attendance (the „Obecność” reminder leads there).</li>
+<li>Open the payments page „Płatności moich grup”.</li>
+<li>Open the messages list (the club's threads).</li>
+<li>As the test parent, open „Dziś”, payments and messages.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ „Dziś” → a session today or tomorrow for the coach is shown (a one-off training of group 1 tomorrow when no group trains those days), with its time and place.</li>
+<li>☐ „Dziś” → an „Obecność” reminder points to group 1's latest open session, which is unmarked.</li>
+<li>☐ „Kalendarz” → four weeks of closed sessions with attendance, absences declared by guardians, one cancelled session with a reason, a past match (3:1) and upcoming matches about 12 days ahead.</li>
+<li>☐ Payments → last month shows three children unpaid, the current month open; nothing is overdue beyond that.</li>
+<li>☐ Messages → two threads per group and one club-wide announcement, all already read by the coach.</li>
+<li>☐ Test parent → two children in two groups, last month paid, this month open, five unread threads.</li>
+<li>☐ Nothing overflows horizontally at 375 px and no page shows an error or a 403 toast.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The coach's Today is empty (no session today or tomorrow) or shows the reminder for the wrong group.</li>
+<li>Attendance, fees or threads are missing because a later seed phase silently failed.</li>
+<li>A real person's name, e-mail or phone shows anywhere in the seeded data.</li>
+<li>The test parent sees a child that is not theirs, or the test coach sees payments of groups they do not coach.</li>
+</ul>
+<h4>S20 · P1 — Operator signs in, lands on the pilot list and sees a new club</h4>
+<p><strong>Role:</strong> operator · <strong>Device:</strong> desktop · <strong>Why P1:</strong> risk-medium; the register is a separate tenant, access must stay operator-only</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/996" rel="noopener noreferrer">#996</a>, <a href="https://github.com/wladku/Vereino/pull/1013" rel="noopener noreferrer">#1013</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/993" rel="noopener noreferrer">#993</a>, <a href="https://github.com/wladku/Vereino/issues/999" rel="noopener noreferrer">#999</a></p>
+<p><strong>Route:</strong> <code>/backend/operator/pilots</code> — „Pilotaże” (group „Operator”)</p>
+<p><strong>Before you start:</strong> the operator scope created with <code>yarn mercato pilot_register init-operator-scope --email &lt;operator@x.example&gt; --locale pl</code>, its two ids in <code>VEREINO_OPERATOR_TENANT_ID</code> and <code>VEREINO_OPERATOR_ORGANIZATION_ID</code>, then a restart. One club created with <code>create-club</code> (for example the pilot club). On staging a new club shows as not counted.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Open the operator's invitation link, set a password (the invitation text should be in Polish), and sign in.</li>
+<li>Note the page you land on.</li>
+<li>Look at the list: columns, search („Szukaj klubu…”), the filters „Pokaż nieliczone” and „Kończy się w ciągu 30 dni”.</li>
+<li>Open the pilot club's row.</li>
+<li>Sign in as a club administrator (or the platform superadmin) in another browser profile and open <code>/backend/operator/pilots</code>.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ After sign-in → you land on „Pilotaże” directly, not on a "not linked to a person" notice or the club dashboard.</li>
+<li>☐ List → the new club is a row with status „Czeka na aktywację” (or „Nieliczony” on staging); on staging the row shows only with „Pokaż nieliczone”.</li>
+<li>☐ Empty register → shows the empty-state text, not a blank table.</li>
+<li>☐ Club detail „Pilotaż klubu” → shows dates, status and the history („Historia”) with the entry that the club was added.</li>
+<li>☐ A club administrator or the superadmin opening the page → refused (the text „Rejestr pilotaży widzi tylko konto operatora.” or 403), no club data shown.</li>
+<li>☐ The operator cannot open any club's data pages.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The operator lands on <code>/backend</code> with a club notice instead of the list.</li>
+<li>The invitation e-mail arrives in English for a Polish-language operator.</li>
+<li>A club administrator or superadmin can read the register.</li>
+<li>The list says „Wczytywanie…” forever or shows a raw error.</li>
+</ul>
+<h4>S21 · P1 — Monthly count of active players and size tier</h4>
+<p><strong>Role:</strong> operator (shell and desktop) · <strong>Device:</strong> desktop · <strong>Why P1:</strong> risk-medium; the count drives the price tier, with a definition that is easy to get wrong</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1001" rel="noopener noreferrer">#1001</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/994" rel="noopener noreferrer">#994</a></p>
+<p><strong>Route:</strong> <code>/backend/operator/pilots/&lt;club&gt;</code> — „Liczba miesięczna”; shell <code>yarn mercato pilot_register daily --tenant &lt;id&gt; --org &lt;id&gt;</code></p>
+<p><strong>Before you start:</strong> the pilot club seeded (scenario S18), a counted club row (on staging the row is „Nieliczony”: use a disposable database with a counted row, or set it counted through the edit dialog's „Liczony (start i przypomnienia)” field), and at least two size tiers. Ids come from <code>club_core</code> output.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn mercato pilot_register daily --tenant &lt;id&gt; --org &lt;id&gt;</code> and read the JSON line (the snapshot step first).</li>
+<li>Open the club's page and look at „Liczba miesięczna”.</li>
+<li>Run the command again.</li>
+<li>In the club, move one child to a second group, then check the number after the next run; also compare with a coach added to a group.</li>
+<li>Change a tier threshold on „Progi wielkości” and look at the stored month.</li>
+<li>Check the list's columns „Aktywni zawodnicy” and „Próg”.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ First run → the previous month is stored once, with the number of active players and the matching tier.</li>
+<li>☐ Second run the same day → no second row for the same month.</li>
+<li>☐ A child in two groups counts once; coaches and assistants are not counted (see the definition text on the page).</li>
+<li>☐ Changing a tier threshold → the already stored month keeps its old tier; only later months use the new one.</li>
+<li>☐ List → shows the latest count and tier of each club.</li>
+<li>☐ Empty state before the first count → text saying the previous month's number is saved at the start of each month.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The month is stored twice, or a missed day is never caught up.</li>
+<li>A coach or a child counted twice changes the tier.</li>
+<li>A threshold change rewrites old months.</li>
+</ul>
+<h3>P1 — Guardians: invitation links, installable app, section sign-up, image consent</h3>
+<h4>S22 · P1 — Installing the club's app on a phone (Android Chrome, iPhone Safari)</h4>
+<p><strong>Role:</strong> any member or guardian · <strong>Device:</strong> phone 375 px (real Android phone and real iPhone) · <strong>Why P1:</strong> user-facing flow; both PRs medium/low risk, <code>needs-qa</code>.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/882" rel="noopener noreferrer">#882</a>, <a href="https://github.com/wladku/Vereino/pull/907" rel="noopener noreferrer">#907</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/873" rel="noopener noreferrer">#873</a>, <a href="https://github.com/wladku/Vereino/issues/906" rel="noopener noreferrer">#906</a></p>
+<p><strong>Route:</strong> <code>/club</code> (club address), „Więcej”, <code>/manifest.webmanifest</code></p>
+<p><strong>Before you start:</strong> the pilot club's public page must be published; open the staging club address (club subdomain) over HTTPS. The pilot club has the short name „Orły Testowo” and accent colour <code>#1d4ed8</code>; a logo is optional (try with and without).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>On Android Chrome open the club address, sign in, open „Więcej” and tap „Zainstaluj aplikację”; confirm.</li>
+<li>Open the app from the home screen.</li>
+<li>On an iPhone in Safari open the same address and sign in. A hint appears once; follow it (Share → „Do ekranu początkowego”). Close the hint on a second visit.</li>
+<li>Turn on airplane mode and open the installed app or reload a page.</li>
+<li>As administrator unpublish the club page, reload the address in the browser and look at the browser bar colour and the manifest.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → the installed icon and name are the club's (logo, or the club initial on its colour when there is no logo); on Android the logo is not clipped by the round or squircle mask (maskable icon).</li>
+<li>☐ Step 2 → the app opens full screen at <code>/club</code>, without the browser bar.</li>
+<li>☐ Step 3 → the hint „Dodaj klub do ekranu początkowego” shows once per device, has „Zamknij podpowiedź”, and does not show when opened from the home screen; the iPhone icon is the club's.</li>
+<li>☐ Before installing, the browser bar already takes the club's accent colour.</li>
+<li>☐ Step 4 → the page „Brak połączenia” with „Spróbuj ponownie” shows, with no person or club data; after reconnecting the retry works.</li>
+<li>☐ Step 5 → with the page unpublished the manifest, icon and colour are Vereino's own (dark <code>#171717</code>).</li>
+<li>☐ Opening the club address of another club or the bare instance address shows that address's own manifest, never this club's name.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The „Zainstaluj aplikację” entry does not appear in Chrome (it is hidden on iPhone by design) or stays after installing.</li>
+<li>The installed app has the Vereino mark or a wrong name instead of the club's.</li>
+<li>The offline page shows stale personal data, or the app keeps showing the offline page after the network returns.</li>
+<li>The iPhone hint appears again on every visit.</li>
+</ul>
+<h4>S23 · P1 — Group sign-up QR code for coaches</h4>
+<p><strong>Role:</strong> coach, administrator, parent (second phone, not signed in) · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium, risk-medium (#890): a public link to the sign-up form.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/890" rel="noopener noreferrer">#890</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/869" rel="noopener noreferrer">#869</a></p>
+<p><strong>Route:</strong> <code>/club/groups/{id}</code> — „Kod QR do zapisów”; <code>/p/{clubSlug}/sections/{sectionSlug}/apply?group={id}</code></p>
+<p><strong>Before you start:</strong> pilot club with its public page published, section „Piłka nożna” public and accepting online applications (switch „Przyjmuje zgłoszenia online” on the section's Public page form), group „Żaki” marked public with „Przyjmuje zgłoszenia”.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the coach open the group page and tap „Kod QR do zapisów”.</li>
+<li>In the panel use „Kopiuj link”, „Udostępnij” (if the phone offers it) and „Pobierz do druku”.</li>
+<li>Scan the code with a second phone, not signed in.</li>
+<li>As administrator switch off „Przyjmuje zgłoszenia” in the group; reload the coach's group page and the scanned address.</li>
+<li>Switch it back on, then switch off „Przyjmuje zgłoszenia online” on the section; reload the scanned address.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 2 → „Skopiowano link”; the address has only the public path and <code>?group=</code>, no token or personal data; the downloaded SVG poster shows group, club, section, „Zeskanuj kod, aby zapisać się”, and no names or e-mails.</li>
+<li>☐ Step 3 → the sign-up form of the section opens and in step 2 of the form the group is already preselected; the form is not submitted by this test.</li>
+<li>☐ Step 4 → the „Kod QR do zapisów” button disappears for the coach; the scanned address shows that applications are closed, with no form.</li>
+<li>☐ Step 5 → closed message again; no new application appears in „Zgłoszenia”.</li>
+<li>☐ A coach of another group has no button on this group's page.</li>
+<li>☐ The panel does not scroll sideways at 375 px; texts are Polish.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The QR opens a form for a group that does not accept applications.</li>
+<li>The code or poster contains a token, an e-mail or a child's name.</li>
+<li>The button stays visible after applications were switched off.</li>
+</ul>
+<h4>S24 · P1 — Trial session for an applicant (coordinator proposes, coach marks)</h4>
+<p><strong>Role:</strong> section coordinator (phone), coach of the group (phone), applicant (e-mail, status page) · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium, risk-medium (#905): data of children who are not members yet.</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/905" rel="noopener noreferrer">#905</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/801" rel="noopener noreferrer">#801</a></p>
+<p><strong>Route:</strong> <code>/club/applications/{id}</code> — „Trening próbny”; the attendance page of a session (card „Uczestnicy treningu próbnego”); applicant status page <code>/p/{clubSlug}/applications/status/{token}</code></p>
+<p><strong>Before you start:</strong> a confirmed application in the pilot club with „Chcę najpierw przyjść na trening próbny” ticked and the group „Żaki” with planned sessions (Mon and Wed 17:00).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As coordinator open the application and tap „Trening próbny”.</li>
+<li>Choose a session (date, time, place) and tap „Zaproponuj termin”. Try to propose a second one.</li>
+<li>Open the applicant's e-mail and the status page.</li>
+<li>As the coach of „Żaki” open the attendance list of that session when it opens (30 minutes before the start).</li>
+<li>In the card „Uczestnicy treningu próbnego” mark the child „Obecny” or „Nieobecny”.</li>
+<li>As the coordinator tap „Wycofaj trening próbny” on another proposed trial; or cancel the session itself in the schedule.</li>
+<li>Open the attendance list as a coach of „Orliki”.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 2 → the sheet lists the group's next planned sessions; after the proposal the application appears in the „Trening próbny” tab; a second proposal while the first is still ahead is refused.</li>
+<li>☐ Step 3 → the e-mail „Trening próbny: Żaki, …” has date, place and what to bring; the status page shows the proposed session.</li>
+<li>☐ Step 4 → the card shows name, age, guardian phone and a „Próbne” tag; before the list opens the text says the participant can be marked when the list opens.</li>
+<li>☐ Step 5 → „Zapisano oznaczenie.”; the child does not appear in the regular attendance list, reports or fees (not a member).</li>
+<li>☐ Step 6 → the applicant gets an e-mail that the trial is cancelled, the application returns to „Nowe”, the coordinator is notified („Odwołano trening próbny”).</li>
+<li>☐ Step 7 → the other group's coach sees no trial participants.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A trial participant shows up as a member in attendance, reports or the PZPN export.</li>
+<li>A coach of another group sees the child's data.</li>
+<li>The applicant is not told when the session is cancelled.</li>
+<li>A past session can be proposed.</li>
+</ul>
+<h3>P1 — SZSP copy view and training pages</h3>
+<h4>S25 · P1 — Club sets a PZPN certification level and gets the "Do SZSP" list</h4>
+<p><strong>Role:</strong> club administrator (setting), coach (list) · <strong>Device:</strong> desktop for the setting, phone 375 px for the list · <strong>Why P1:</strong> priority-medium, risk-medium, needs-qa; new member-facing flow (Vereino never logs in to SZSP, the coach copies by hand)</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a> (merged) · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1020" rel="noopener noreferrer">#1020</a></p>
+<p><strong>Route:</strong> <code>/backend/club/settings</code> — „Ustawienia”, group „Certyfikacja PZPN”; <code>/club/reports/pzpn</code> — „Eksport do PZPN”, list „Do SZSP”</p>
+<p><strong>Before you start:</strong> pilot club on staging with the teams „Żaki” and „Orliki”, each with at least a few sessions in the next weeks; the coach <code>trener@pilot.example</code> is assigned to one team. The club has no certification level yet.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the administrator on desktop, open the club settings. Check that the group „Certyfikacja PZPN” and its „Poziom certyfikatu” select (options „Bez certyfikatu”, „Zielony (Grassroots)”, „Brązowy”, „Srebrny”, „Złoty”) are there. Choose „Zielony (Grassroots)” and save.</li>
+<li>As the coach on a phone, open „Eksport do PZPN”, pick the team under „Drużyna” and a period under „Od”/„Do” of at most 92 days.</li>
+<li>Read the „Do SZSP” list: a deadline line („Poziom … · zaplanuj ten okres w SZSP do końca dnia …”), one card per session with fields „Typ”, „Data”, „Początek”, „Koniec”, „Miejsce”, „Temat”, and a „Kopiuj” button per field.</li>
+<li>Tap „Kopiuj” on one field, then „Zaznacz wszystkie widoczne jako zaplanowane”. Reload the page.</li>
+<li>Set the period longer than 92 days and look at the page. Then set the level back to „Bez certyfikatu” as administrator and reload the coach page.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Save the level → the setting is kept after reload; the „Do SZSP” list appears only for a certified club.</li>
+<li>☐ Tap „Kopiuj” → a „Skopiowano: …” confirmation shows and the value is in the clipboard; no text is cut off at 375 px.</li>
+<li>☐ Mark all → each session shows „Zaplanowane w SZSP — &lt;name&gt;, &lt;time&gt;” and the summary line „Jeszcze niezaplanowane: … · zmienione po zaznaczeniu: …” drops to 0; the mark survives a reload.</li>
+<li>☐ Period over 92 days → the list is replaced by the message that the list covers at most 92 days.</li>
+<li>☐ A cancelled session shows „Odwołane”; a session added after the planning deadline shows „Dodane po terminie planowania w SZSP”.</li>
+<li>☐ Open SZSP link („Otwórz SZSP”) opens in a new tab; nothing is ever filled in there.</li>
+<li>☐ A coach of another team, or a club without a level, cannot see this team's list.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>Marks are lost after reload, or marking on one phone does not show on another coach's phone.</li>
+<li>The list shows a team the coach does not train, or shows up for a club with „Bez certyfikatu”.</li>
+<li>A „Zielony” club shows the monthly deadline (or the reverse for „Brązowy”/„Srebrny”/„Złoty”).</li>
+</ul>
+<p>---</p>
+<h4>S26 · P1 — A session changed after marking asks to be re-marked</h4>
+<p><strong>Role:</strong> coach, coordinator/administrator · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium, risk-medium; stale marks would hide a real change from SZSP</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a> (merged) · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1020" rel="noopener noreferrer">#1020</a></p>
+<p><strong>Route:</strong> <code>/club/reports/pzpn</code> — „Eksport do PZPN”, list „Do SZSP”</p>
+<p><strong>Before you start:</strong> the certification level is set (S25) and at least two sessions of one team are marked as planned.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the administrator, change the time or place of one marked session (or cancel it).</li>
+<li>As the coach on a phone, reload the „Do SZSP” list.</li>
+<li>Tap „Zaznacz wszystkie widoczne jako zaplanowane” again.</li>
+<li>Remove one mark with the control on its card.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The changed session shows „Zmienione po zaznaczeniu” and „Ten termin się zmienił — sprawdź go i zaznacz ponownie.”; the unchanged ones stay „Zaplanowane w SZSP”.</li>
+<li>☐ Mark all → the changed session is not marked and the message „Niezaznaczone, bo się zmieniły: …” appears with the count.</li>
+<li>☐ Mark the changed session on its own → it becomes planned again.</li>
+<li>☐ Removing a mark → „Usunięto znacznik.” and the session returns to unplanned.</li>
+<li>☐ Two coaches marking the same session in two tabs → the second gets the stale message, not a silent overwrite.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A changed session keeps its old „Zaplanowane” mark.</li>
+<li>An error toast instead of the in-list stale message.</li>
+</ul>
+<p>---</p>
+<h4>S27 · P1 — No "Access denied" toast on the dashboard for a caller without the club grant</h4>
+<p><strong>Role:</strong> platform superadmin (no person, no club grant), club administrator for comparison · <strong>Device:</strong> phone 375 px and desktop · <strong>Why P1:</strong> priority-low, risk-low, needs-qa; access handling; the routes must still refuse</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/940" rel="noopener noreferrer">#940</a> (merged) · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/938" rel="noopener noreferrer">#938</a></p>
+<p><strong>Route:</strong> <code>/backend</code> — dashboard</p>
+<p><strong>Before you start:</strong> staging with the seeded platform superadmin account (owner holds it) and the pilot club administrator.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Sign in as the superadmin and open <code>/backend</code>; watch the screen for about 5 seconds (a toast lasts about 3).</li>
+<li>Read the payments widgets, „Prośby o odejście” and „Zgłoszenia do akceptacji” widgets, and the sidebar counts.</li>
+<li>Switch the language to Polish and English; repeat at 375 px.</li>
+<li>Sign in as the club administrator and open <code>/backend</code> again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ No red "Access denied" toast appears on load.</li>
+<li>☐ Payments widgets show „Płatności klubu widzą tylko administrator klubu i skarbnik.”; the departure widget shows „Prośby o odejście widzi tylko administrator klubu.”; the facilities widget shows its own no-access text (not „Try again”).</li>
+<li>☐ Menu counts for bank statements, order campaigns and requests show no badge for the superadmin.</li>
+<li>☐ The administrator still sees real data and counts.</li>
+<li>☐ A real failure (stop the network) still shows the error and retry.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The toast returns for one widget only.</li>
+<li>The administrator's widgets show the no-access text.</li>
+</ul>
+<p>---</p>
+<h3>P1 — Sign-in, keys, platform upgrade and the VPS</h3>
+<h4>S28 · P1 — TLS gate <code>tls-ask</code> and VPS boot rules</h4>
+<p><strong>Role:</strong> operator (shell) · <strong>Device:</strong> shell · <strong>Why P1:</strong> priority-high, risk-high but guarded by CI; gate that decides which hostnames get certificates</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/948" rel="noopener noreferrer">#948</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/944" rel="noopener noreferrer">#944</a></p>
+<p><strong>Route:</strong> <code>GET /api/club_core/tls-ask?domain=&lt;host&gt;</code>; <code>docs/ops/vps.md</code>, <code>docs/ops/edge-proxy.md</code></p>
+<p><strong>Before you start:</strong> a staging host (VPS stack) with <code>VEREINO_TLS_ASK_SECRET</code> set and the pilot club's slug. Run requests from the host's shell (the internal Caddy site on <code>:8081</code> adds the secret header), never from production.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Ask for the app host, the bare club domain, <code>www.&lt;club domain&gt;</code> and the pilot club's <code>&lt;slug&gt;.&lt;club domain&gt;</code> with the secret header.</li>
+<li>Ask for an unknown slug, a foreign domain, a reserved label and a host with a port.</li>
+<li>Repeat one valid host without the header and with a wrong header.</li>
+<li>From the public site request the same path from outside.</li>
+<li>Ask for more than 10 new unknown-looking hosts within an hour.</li>
+<li>On a disposable host, start the app with <code>VEREINO_ENVIRONMENT=demo</code> (only <code>staging</code> and <code>production</code> are allowed), then with <code>VEREINO_ENVIRONMENT=staging</code> and <code>OM_TEST_MODE</code> set, and read the boot message (<code>docs/ops/deploy.md</code>).</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → 200 for each, empty body, <code>Cache-Control: no-store</code>.</li>
+<li>☐ Step 2 → 404 for every one.</li>
+<li>☐ Step 3 → 404 (not 401, not 403) in both cases.</li>
+<li>☐ Step 4 → 404 and the header is not forwarded to the app.</li>
+<li>☐ Step 5 → 429 with <code>Retry-After</code>; a host approved earlier is still approved; each refusal logs <code>vereino.ops.tls.limited</code>.</li>
+<li>☐ Step 6 → the boot check names the problem and the previous deployment keeps serving.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A foreign domain gets a certificate (200 for an unknown host).</li>
+<li>The gate answers anything but 200 for the live pilot club, so its subdomain never gets HTTPS.</li>
+<li>A deleted club's host is still approved.</li>
+</ul>
+<h4>S29 · P1 — VPS deploy, rollback and restaging a release commit</h4>
+<p><strong>Role:</strong> operator / owner (GitHub Actions + shell) · <strong>Device:</strong> desktop + shell · <strong>Why P1:</strong> priority-high, risk-high; release path to the host. Staging only, production needs the owner's approval</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/949" rel="noopener noreferrer">#949</a>, <a href="https://github.com/wladku/Vereino/pull/958" rel="noopener noreferrer">#958</a>, <a href="https://github.com/wladku/Vereino/pull/979" rel="noopener noreferrer">#979</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/945" rel="noopener noreferrer">#945</a>, <a href="https://github.com/wladku/Vereino/issues/967" rel="noopener noreferrer">#967</a> (#955 only referenced)</p>
+<p><strong>Route:</strong> <code>docs/ops/vps.md</code> ("First deploy", "Deploy, status, logs", "Rollback", "Rebuild"), <code>.github/workflows/deploy.yml</code> (Actions → Deploy)</p>
+<p><strong>Before you start:</strong> the staging VPS prepared per "Host setup" and the owner actions O-1…O-4 done; two successive commits on <code>main</code> that built images. If the host is not yet set up, record the card as blocked.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>After <code>CI</code> is green on <code>main</code>, watch the <code>deploy-staging</code> job. On the host run <code>sudo vereino-deploy status</code>.</li>
+<li>Deploy a second commit, run <code>status</code> again.</li>
+<li>Run *Actions → Deploy → Run workflow*, <code>action=rollback</code>, <code>target=staging</code>; then <code>sudo vereino-deploy status</code>.</li>
+<li>On the host deploy a deliberately broken or unhealthy digest as in "Exit gate of phase 3".</li>
+<li>Push several commits to <code>main</code> quickly and check <code>CI</code> is not cancelled; on a release tag whose commit has no staging status dispatch <code>deploy-production</code> with <code>allow_older</code> ticked (as the owner) and read the <code>restage-staging</code> job.</li>
+<li>On a production host try <code>deploy &lt;digest&gt; --allow-older</code> through <code>--from-ci</code>.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → a JSON line with <code>"healthy":true</code> and the staging status <code>vereino/deploy-staging</code> carrying the digest.</li>
+<li>☐ Step 2 → the second digest is <code>current</code>, the first <code>previous</code>, the slot switched blue/green with no downtime.</li>
+<li>☐ Step 3 → <code>previous</code> is served again; a second rollback returns to the release just rolled away from.</li>
+<li>☐ Step 4 → <code>{"status":"failed","step":"health",…}</code> and the old release keeps serving.</li>
+<li>☐ Step 5 → every <code>main</code> commit has its own <code>CI</code> run; restage deploys that commit's own image to staging and records the status; production still waits for approval and deploys the same digest.</li>
+<li>☐ Step 6 → refused at <code>verify</code>.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The deploy switches to an unhealthy slot.</li>
+<li>Production deploys a digest that never ran on staging.</li>
+<li>A plain collaborator can dispatch the restage (only the repository owner may).</li>
+</ul>
+<h4>S30 · P1 — Backups of uploaded files, restore, and the host check</h4>
+<p><strong>Role:</strong> operator (shell) · <strong>Device:</strong> shell · <strong>Why P1:</strong> priority-high, risk-high; recoverability of club data. Disposable restore target only</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/957" rel="noopener noreferrer">#957</a>, <a href="https://github.com/wladku/Vereino/pull/973" rel="noopener noreferrer">#973</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/972" rel="noopener noreferrer">#972</a> (#956 only referenced)</p>
+<p><strong>Route:</strong> <code>docs/ops/backups.md</code>, <code>docs/ops/monitoring.md</code> ("Heartbeat checks"); <code>sudo systemctl start vereino-backup.service</code>, <code>vereino-deploy host-check</code></p>
+<p><strong>Before you start:</strong> staging host with the backup bucket and <code>backup.env</code> filled and the age private key available for the drill; upload one file (e.g. a child's photo or a declaration) in the pilot club before the run.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>sudo systemctl start vereino-backup.service</code> and read <code>journalctl -u vereino-backup --since today | grep succeeded</code>.</li>
+<li>Check the bucket for <code>files/vereino-files-YYYY-MM-DD.tar.age</code>.</li>
+<li>Restore with <code>backup-restore.mjs</code> using <code>--files-target</code> (an empty directory) and <code>--files-object</code> onto a disposable database.</li>
+<li>Repeat the restore with a non-empty <code>--files-target</code>.</li>
+<li>Run the host check (<code>sudo vereino-deploy host-check</code>); check the timer runs every 5 minutes.</li>
+<li>Cause three refusals at the TLS gate (see the TLS card) and run the host check again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → <code>backup.dump.succeeded</code>, <code>backup.vault.succeeded</code>, <code>backup.files.succeeded</code>.</li>
+<li>☐ Step 2 → the encrypted archive is there; 30 copies kept at most.</li>
+<li>☐ Step 3 → the uploaded file comes back byte for byte after the decrypt and unpack.</li>
+<li>☐ Step 4 → refused before anything is downloaded.</li>
+<li>☐ Step 5 → a line per run; disk above 70 % / 85 %, memory and a new out-of-memory kill would alert with a <code>/fail</code> ping.</li>
+<li>☐ Step 6 → <code>tlsLimited</code> is counted once (no double count across the overlapping windows); 3 or more raise <code>vereino.ops.host.tls.limited</code>; an unreadable log gives <code>host.check.failed</code>.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The files archive is skipped silently because <code>BACKUP_FILES_DIR</code> is not mounted.</li>
+<li>The restore overwrites a non-empty directory.</li>
+<li>The host check never pings, so a full disk goes unnoticed.</li>
+</ul>
+<h3>P2 — SZSP copy view and training pages</h3>
+<h4>S31 · P2 — SZSP planning reminders (e-mail and notification)</h4>
+<p><strong>Role:</strong> operator/administrator (shell), coach, coordinator · <strong>Device:</strong> shell, then phone 375 px · <strong>Why P2:</strong> priority-medium, risk-medium; scheduled job, tested on staging with a replayed day</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a> (merged) · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1020" rel="noopener noreferrer">#1020</a></p>
+<p><strong>Route:</strong> shell <code>activities szsp-planning-reminders</code>; bell and e-mail</p>
+<p><strong>Before you start:</strong> staging (never production), the pilot club with a certification level and unplanned sessions in the next period. You know the club's tenant and organization ids.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn mercato activities szsp-planning-reminders --tenant &lt;id&gt; --org &lt;id&gt; --dry-run</code> and read the counts.</li>
+<li>Replay a day near the planning deadline with <code>--today YYYY-MM-DD</code> (still <code>--dry-run</code>), then without <code>--dry-run</code>.</li>
+<li>Open the coach's bell and the e-mail. Mark all sessions of the team as planned and run the command again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Dry run → writes nothing and reports who would be reminded.</li>
+<li>☐ Real run → the e-mail subject „Terminy do zaplanowania w SZSP: … — do …” with a per-team count and the button „Otwórz listę do SZSP”; the bell shows „Terminy do zaplanowania w SZSP”.</li>
+<li>☐ The e-mail says that Vereino never fills anything in SZSP.</li>
+<li>☐ Second run on the same day → no duplicate reminder.</li>
+<li>☐ After marking everything → no reminder is sent.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>A club without a certification level still gets the reminder.</li>
+<li>The coach is reminded about a team they do not train, or twice a day.</li>
+</ul>
+<p>---</p>
+<h4>S32 · P2 — Back-office training outlines and the outline part filter</h4>
+<p><strong>Role:</strong> club administrator (back office), coach (member list) · <strong>Device:</strong> desktop for <code>/backend</code>, phone 375 px for the member list · <strong>Why P2:</strong> priority-low, risk-low, needs-qa; read and edit of the club's own outlines</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/883" rel="noopener noreferrer">#883</a> (merged) · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/847" rel="noopener noreferrer">#847</a></p>
+<p><strong>Route:</strong> <code>/backend/training/outlines</code> — „Konspekty treningów” (group „Zajęcia”); <code>/backend/training/outlines/[id]</code> — „Konspekt”; <code>/club/training/outlines</code> — „Konspekty treningów”</p>
+<p><strong>Before you start:</strong> pilot club with several outlines of different parts (warm-up, main, cool-down) by different authors and groups.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the administrator on desktop, open „Konspekty treningów” in the „Zajęcia” group (after Sessions). Read the columns („Rodzaj”, „Czas trwania”, „Grupa”, „Autor”, „Termin”, „Ostatnia zmiana”).</li>
+<li>Use the filters „Rodzaj”, age category and part; search by topic; sort a column.</li>
+<li>Open one row with „Otwórz”, change a header field and save; try „Podaj od … zawodników” with a bad player count.</li>
+<li>In the opened outline read „Części i ćwiczenia” (read-only) and follow „Edytuj ćwiczenia”.</li>
+<li>Delete one outline from the row actions.</li>
+<li>As the coach on a phone, open <code>/club/training/outlines</code> and use the part select (parts „Część wstępna”, „Część główna”, „Część końcowa”).</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The list shows only this club's outlines; the part filter keeps only outlines with an exercise in that part.</li>
+<li>☐ A header save works; an invalid player count shows „Podaj od … do … zawodników albo zostaw puste.”</li>
+<li>☐ Edit with a stale version (open in two tabs) → a conflict, not a silent overwrite.</li>
+<li>☐ Delete sends the version and removes the row.</li>
+<li>☐ The part select appears next to the topic and age-category filters at 375 px and filters the list.</li>
+<li>☐ A user without the training manage feature does not see the back-office menu item.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>Another club's or another coach's outline appears.</li>
+<li>The part filter returns outlines without exercises in that part.</li>
+<li>The back-office form loses exercises when saving the header.</li>
+</ul>
+<p>---</p>
+<h3>P2 — Sign-in, keys, platform upgrade and the VPS</h3>
+<h4>S33 · P2 — Facebook sign-in pin and oversized deletion bodies</h4>
+<p><strong>Role:</strong> operator (shell), parent (phone, only with a Facebook test user) · <strong>Device:</strong> shell + phone 375 px · <strong>Why P2:</strong> priority-low, risk-low; provider version and an anonymous endpoint</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/840" rel="noopener noreferrer">#840</a>, <a href="https://github.com/wladku/Vereino/pull/844" rel="noopener noreferrer">#844</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/832" rel="noopener noreferrer">#832</a>, <a href="https://github.com/wladku/Vereino/issues/833" rel="noopener noreferrer">#833</a></p>
+<p><strong>Route:</strong> <code>POST /api/foundation/identity/facebook/deletion</code>; <code>/login</code> and <code>/club/profile</code> ("Połączone konta")</p>
+<p><strong>Before you start:</strong> staging with the Facebook app configured (not live yet; the real-user recheck is the owner's exit gate), otherwise only the 404/413 checks apply. Use a Facebook test user.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the parent on a phone sign in with Facebook (test user) and then link it in profile.</li>
+<li>POST a body with <code>Content-Length</code> above 16 KiB to the deletion endpoint.</li>
+<li>POST a chunked body without <code>Content-Length</code>.</li>
+<li>POST a small, validly signed deletion request.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → the token exchange and <code>/me?fields=id,email</code> work against Graph v26.0 and the account is linked.</li>
+<li>☐ Step 2 → 413 <code>Payload too large</code>, <code>Cache-Control: no-store</code>, the link kept.</li>
+<li>☐ Step 3 → 413.</li>
+<li>☐ Step 4 → the link is deleted in the right club only.</li>
+<li>☐ With Facebook not configured the endpoint still answers as before (Google-only setup answers 404).</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>Sign-in fails with a Graph version error.</li>
+<li>A large body is read before it is refused.</li>
+<li>A burst of real Facebook callbacks gets 429 from the per-IP limit (accepted by the owner, Facebook retries).</li>
+</ul>
+<h4>S34 · P2 — Clean clone: <code>yarn setup</code> signs in, <code>yarn dev:mail</code> prints the code</h4>
+<p><strong>Role:</strong> developer / operator (shell) · <strong>Device:</strong> shell + desktop · <strong>Why P2:</strong> priority-high bug but local tooling; the second factor stays on</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/914" rel="noopener noreferrer">#914</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/912" rel="noopener noreferrer">#912</a></p>
+<p><strong>Route:</strong> <code>/login</code>; <code>docs/ops/clean-clone-setup.md</code></p>
+<p><strong>Before you start:</strong> a fresh clone in an empty directory (never the staging data); no <code>packages/app/.env</code>.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn setup</code> and read what the env step prints.</li>
+<li>Start the app (<code>yarn dev</code>) and sign in as the superadmin with the password.</li>
+<li>Run <code>yarn dev:mail</code>, then <code>yarn dev:mail --to &lt;address&gt;</code> and <code>--count 2</code>.</li>
+<li>Enter the printed <code>Sign-in code:</code>.</li>
+<li>Set <code>OM_TEST_MODE</code> off and run <code>yarn dev:mail</code>.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → <code>.env</code> contains <code>OM_TEST_MODE=1</code> and <code>OM_TEST_EMAIL_CAPTURE_PATH=…/packages/app/.mercato/email-capture.jsonl</code>; the path and the command are printed.</li>
+<li>☐ Step 2 → the code challenge appears (no 503 <code>second_factor_unavailable</code>, no "Warmup failed").</li>
+<li>☐ Step 3 → the newest e-mail with its code; filters narrow the output.</li>
+<li>☐ Step 4 → access to <code>/backend</code>.</li>
+<li>☐ Step 5 → the command says the test mode is off.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>Sign-in answers 503 because no e-mail transport exists.</li>
+<li>The capture file lands in the shared temp directory or is not git-ignored.</li>
+</ul>
+<h4>S35 · P2 — One payments invariants heartbeat ping per sweep run</h4>
+<p><strong>Role:</strong> operator (shell) · <strong>Device:</strong> shell · <strong>Why P2:</strong> priority-low, risk-medium; monitoring only</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/884" rel="noopener noreferrer">#884</a> · <strong>Issues:</strong> none (refs #852)</p>
+<p><strong>Route:</strong> <code>docs/ops/monitoring.md</code> ("Heartbeat checks"); <code>yarn mercato foundation club-jobs sweep --round return</code>, <code>club-jobs check-round --round '&lt;json&gt;'</code></p>
+<p><strong>Before you start:</strong> staging with the payments invariants heartbeat URL set to a test check, and the pilot club plus a second throwaway club.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Wait for the nightly <code>payments:verify-invariants</code> sweep, or run <code>foundation club-jobs sweep --round return</code> and then <code>check-round</code> with that output.</li>
+<li>Deliberately create drift in the throwaway club (an invariants difference as in the payments docs) and repeat.</li>
+<li>Read the heartbeat tool's ping log.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Step 1 → one ping for the whole round once every club has finished.</li>
+<li>☐ Step 2 → one <code>/fail</code> ping carrying the count of failing clubs; the club's <code>last_error</code> shows <code>payments.invariants.drift</code>.</li>
+<li>☐ Step 3 → no per-club pings in the new setup.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>Several pings per round (a night spanning more than one 5-minute tick still pings once per tick: a known limit).</li>
+<li>A drifting club does not turn the ping red.</li>
+</ul>
+<h2>Not yet merged: SZSP copy view phases 2–4</h2>
+<p>These three PRs were still open when this report was written (2 December, about 10:00 UTC). #1029 and #1025 carry <code>needs-qa</code>; #1025 also carries <code>merge-train-failed</code>, so its texts may still change. Run them in a sandbox preview (owner only) and re-check them on staging after they merge. SZSP copy view phase 1 (#1024) is merged and has its own S-cards below.</p>
+<h4>Q1 · P1 — SZSP event type and subtype on a session, with rejection warnings (open PR, not yet merged)</h4>
+<p><strong>Role:</strong> club administrator (dictionary), coach (session edit and list) · <strong>Device:</strong> desktop for the dictionary, phone 375 px for the coach · <strong>Why P1:</strong> priority-medium, risk-medium, needs-qa; adds a column and a club dictionary</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1029" rel="noopener noreferrer">#1029</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1021" rel="noopener noreferrer">#1021</a></p>
+<p><strong>Route:</strong> <code>/backend/club/settings</code> — „Typy wydarzeń SZSP”; <code>/club/occurrences/[id]/edit</code> — „Edycja terminu”, group „PZPN (SZSP)”; <code>/club/reports/pzpn</code> — „Do SZSP”</p>
+<p><strong>Before you start:</strong> the PR is open and not merged; testers use the owner's sandbox preview (<code>node ~/vereino-sandbox-env/sandbox.mjs preview 1029</code>, owner only). The pilot club has a certification level (S25) and sessions of „Żaki”.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>As the administrator on desktop, open the club settings and find „Typy wydarzeń SZSP”. Read the provisional-defaults notice.</li>
+<li>Use „Dodaj typ lub podtyp”: enter „Nazwa jak w SZSP”, „Kod” (try a code with a capital letter or a space first, then a valid one), „SZSP traktuje go jako” („trening” or „mecz”) and save. Add one subtype under „Należy do”.</li>
+<li>Try „Wyłącz” on an entry, then „Włącz”.</li>
+<li>As the coach on a phone, open „Edycja terminu” for a session and look at the group „PZPN (SZSP)”: „Typ wydarzenia w SZSP” and „Podtyp wydarzenia w SZSP”. Pick the type of a match and save.</li>
+<li>Make the session longer than 2 hours and save; then open „Do SZSP”.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Invalid code → „Kod może zawierać małe litery, cyfry i _ (najwyżej 40 znaków).”; a repeated code → „Ten kod jest już w słowniku SZSP klubu.”</li>
+<li>☐ A saved entry appears with „Zapisano typy wydarzeń SZSP.”; a disabled one is marked „Nieaktywny” and is not offered on a session; entries cannot be deleted.</li>
+<li>☐ The session form shows the inherited value („Jak w cyklu: …” or „Proponowany dla rodzaju: …”) and, after saving, „W SZSP: …” and the confirmation „Zapisano typ SZSP.”.</li>
+<li>☐ A session longer than 2 hours → the warning „SZSP odrzuca terminy dłuższe niż 2 godziny.” in the session and the list summary „z ostrzeżeniami SZSP: …”.</li>
+<li>☐ A league or championship match entered as a training → the warning about SZSP rejecting it.</li>
+<li>☐ A type disabled after use → „Tego typu nie ma w słowniku SZSP klubu — wybierz go ponownie.”</li>
+<li>☐ A type that does not count towards the coach's subsidy shows „Nie liczy się do dofinansowania”.</li>
+<li>☐ A coach (no administrator role) does not see the dictionary section; a club without a level does not see it either.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The dictionary section is visible to a club without PZPN certification, or to a coach.</li>
+<li>A series type does not carry over to its sessions, or the proposed type is wrong for a match.</li>
+<li>Layout breaks at 375 px in the session form or the list.</li>
+</ul>
+<p>---</p>
+<h4>Q2 · P1 — Attendance in SZSP terms and the "copied" mark (open PR, not yet merged)</h4>
+<p><strong>Role:</strong> coach, coordinator · <strong>Device:</strong> phone 375 px · <strong>Why P1:</strong> priority-medium, risk-medium, needs-qa; attendance of children is personal data; the PR currently fails the merge train</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1025" rel="noopener noreferrer">#1025</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1022" rel="noopener noreferrer">#1022</a></p>
+<p><strong>Route:</strong> <code>/club/reports/pzpn</code> — „Eksport do PZPN”, list „Do SZSP”</p>
+<p><strong>Before you start:</strong> not merged; the owner's sandbox preview (<code>node ~/vereino-sandbox-env/sandbox.mjs preview 1025</code>, owner only). A past session of „Orliki” with attendance marked for some players and not for others; one session less than 24 h before its SZSP lock, if you can arrange it.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Open the „Do SZSP” list for „Orliki” and a period with a past session. Open „Obecność (…)” on its card.</li>
+<li>Read each player's row: „Jak w Vereino (…)” or „bez oznaczenia”. Change one player's „Status w SZSP: &lt;name&gt;” and read the result.</li>
+<li>Check „Zawodnicy bez oznaczonej obecności: …”.</li>
+<li>Mark the attendance as copied (button for „Obecność przepisana do SZSP”).</li>
+<li>In Vereino, change one player's attendance, then reload the list.</li>
+<li>As a coach of another team, open the same URL.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ The list uses SZSP terms and shows „zmienione przez koordynatora” for an override; save → „Zapisano status w SZSP.”</li>
+<li>☐ Copied mark → „Zaznaczono jako przepisane do SZSP.” and „Obecność przepisana do SZSP — &lt;name&gt;, &lt;time&gt;”.</li>
+<li>☐ Attendance changed in Vereino after copying → „Obecność zmieniła się po zaznaczeniu”.</li>
+<li>☐ A session near the lock shows „SZSP zablokuje ją …”; after the lock „Zablokowane w SZSP”.</li>
+<li>☐ A session with no players → „W tym terminie nie ma zawodników.”</li>
+<li>☐ Two overrides at once on the same player → „Ta obecność w międzyczasie się zmieniła, lista została odświeżona. Sprawdź ją i wybierz ponownie.”</li>
+<li>☐ Another team's coach cannot read or change the attendance.</li>
+<li>☐ Only children's names and statuses appear, and only to those who may see them.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>An override on a player with no attendance saves silently (expected: „Ten zawodnik nie ma jeszcze obecności w tym terminie. Najpierw oznacz obecność.”).</li>
+<li>The copied mark survives a change in attendance.</li>
+<li>Wide rows overflow at 375 px.</li>
+</ul>
+<p>---</p>
+<h4>Q3 · P2 — SZSP lock and outline reminders (open PRs, not yet merged)</h4>
+<p><strong>Role:</strong> operator (shell), coach, coordinator · <strong>Device:</strong> shell, then phone 375 px · <strong>Why P2:</strong> priority-medium, risk-medium; scheduled reminders, #1026 is skip-qa</p>
+<p><strong>PRs:</strong> <a href="https://github.com/wladku/Vereino/pull/1025" rel="noopener noreferrer">#1025</a>, <a href="https://github.com/wladku/Vereino/pull/1026" rel="noopener noreferrer">#1026</a> · <strong>Issues:</strong> <a href="https://github.com/wladku/Vereino/issues/1022" rel="noopener noreferrer">#1022</a></p>
+<p><strong>Route:</strong> shell <code>activities szsp-deadline-reminders</code>; bell and e-mail; <code>/club/reports/pzpn</code></p>
+<p><strong>Before you start:</strong> neither PR is merged; owner-only sandbox previews (<code>node ~/vereino-sandbox-env/sandbox.mjs preview 1025</code>, <code>… preview 1026</code>; #1026 builds on #1025's job). Staging or a disposable database. Pilot club at silver level to see the outline part; a session starting in 24 h without a copied mark; a session starting in 3 to 27 h without an outline.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Run <code>yarn mercato activities szsp-deadline-reminders --tenant &lt;id&gt; --org &lt;id&gt; --dry-run</code>, then without <code>--dry-run</code>; use <code>--now &lt;ISO instant&gt;</code> to replay a moment.</li>
+<li>Read the coach's e-mail and bell.</li>
+<li>Mark the attendance as copied (Q2), add an outline to the second session, run again.</li>
+<li>Set the level to green and run again.</li>
+</ol>
+<p><strong>What to verify</strong></p>
+<ul>
+<li>☐ Lock e-mail „Obecność z terminów do SZSP: … — blokada w ciągu 24 h”; bell „Obecność do przepisania do SZSP”.</li>
+<li>☐ Outline e-mail „Terminy bez konspektu do SZSP: …” with a line per session and the button „Otwórz termin”; bell „Konspekt potrzebny do SZSP”.</li>
+<li>☐ Each reminder is sent once per session; a repeated run sends nothing.</li>
+<li>☐ After copying or adding an outline the session drops out.</li>
+<li>☐ Green level → no outline reminder (only bronze and up).</li>
+<li>☐ The e-mail says Vereino fills nothing in SZSP.</li>
+</ul>
+<p><strong>What can go wrong</strong></p>
+<ul>
+<li>The same session reminded repeatedly.</li>
+<li>A session with an outline still gets the outline reminder.</li>
+<li>A reminder for a session already copied.</li>
+</ul>
+<p>---</p>
+<h2>No manual check needed</h2>
+<p>Docs, specs, decisions, run logs, tests, CI, build tooling and dependency bumps. A broad smoke (sign in, Today, one save) after the next staging deploy is enough.</p>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/1028" rel="noopener noreferrer">#1028</a> docs(specs): record owner decisions of 2026-12-02 (Q-SZ01, Q-PR09, lawyer batch) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1019" rel="noopener noreferrer">#1019</a> chore(deps): update dependency node-forge to v1.4.4 [security] — Renovate bump of node-forge to 1.4.4; covered by CI.</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1018" rel="noopener noreferrer">#1018</a> docs(specs): copy view and deadline reminders for PZPN's SZSP (#1017) — documentation only (spec), skip-qa.</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1015" rel="noopener noreferrer">#1015</a> docs(decisions): D-050 copy into PZPN's SZSP and its deadlines — documentation only (decision D-050), skip-qa.</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1014" rel="noopener noreferrer">#1014</a> docs: README status (pilot), Polish one-liner and link to vereino.org — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1010" rel="noopener noreferrer">#1010</a> fix(ci): balance integration shards by measured time, nine shards (#1009) — (None, 'CI, build or test-runner tooling; no user-facing change')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1004" rel="noopener noreferrer">#1004</a> docs(decisions): D-049 a coach moves a single session of a series — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/992" rel="noopener noreferrer">#992</a> docs(specs): record applied defaults in the pilot register spec (#984) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/990" rel="noopener noreferrer">#990</a> test(qa): keep TEST-C14 and ISSUE-628 green across club-zone midnight (#989) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/987" rel="noopener noreferrer">#987</a> docs(specs): pilot register for the operator (E34-S01, D-048) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/985" rel="noopener noreferrer">#985</a> fix(build): stop a test process whose total memory passes a limit (#977) — (None, 'CI, build or test-runner tooling; no user-facing change')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/982" rel="noopener noreferrer">#982</a> docs(decisions): D-048 pilot register for the operator — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/971" rel="noopener noreferrer">#971</a> fix(build): cap memory and wall-clock time of test runs (#970) — (None, 'CI, build or test-runner tooling; no user-facing change')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/969" rel="noopener noreferrer">#969</a> docs(specs): pilot club seed command (club_core seed-pilot) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/966" rel="noopener noreferrer">#966</a> chore(deps): update dependency ai to v7.0.181 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/965" rel="noopener noreferrer">#965</a> chore(deps): update dependency @xyflow/react to v12.12.1 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/964" rel="noopener noreferrer">#964</a> chore(deps): update dependency @tanstack/react-virtual to v3.14.28 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/963" rel="noopener noreferrer">#963</a> chore(deps): update dependency @modelcontextprotocol/sdk to v1.32.2 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/962" rel="noopener noreferrer">#962</a> fix(platform): the runner image starts without downloading Yarn (#961) — (None, 'CI, build or test-runner tooling; no user-facing change')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/960" rel="noopener noreferrer">#960</a> chore(deps): update dependency @ai-sdk/openai to v4.0.123 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/959" rel="noopener noreferrer">#959</a> chore(deps): update dependency @ai-sdk/google to v4.0.126 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/954" rel="noopener noreferrer">#954</a> chore(deps): update dependency @ai-sdk/cohere to v4.0.86 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/953" rel="noopener noreferrer">#953</a> chore(deps): update dependency @ai-sdk/anthropic to v4.0.108 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/952" rel="noopener noreferrer">#952</a> docs(runs): re-check #935 — the VPS spec is merged (#937) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/951" rel="noopener noreferrer">#951</a> chore(deps): update dependency @ai-sdk/amazon-bedrock to v5.0.147 — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/950" rel="noopener noreferrer">#950</a> chore(deps): pin dependencies — (None, 'dependency bump of a library Vereino pages do not use directly; the broad smoke covers it')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/946" rel="noopener noreferrer">#946</a> build(app): typecheck the app against one copy of the React types (#941) — typecheck configuration (one copy of the React types); build/CI only.</li>
+<li><a href="https://github.com/wladku/Vereino/pull/939" rel="noopener noreferrer">#939</a> docs(ops): record the Linux clean-clone re-run through superadmin sign-in (#578) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/937" rel="noopener noreferrer">#937</a> docs(specs): Vereino on its own VPS (E33-S01, D-047) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/936" rel="noopener noreferrer">#936</a> docs(decisions): D-047 own VPS at cyber_Folks instead of Railway — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/933" rel="noopener noreferrer">#933</a> docs(runs): #735 owner's Railway lock-down pass still pending — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/932" rel="noopener noreferrer">#932</a> docs(runs): re-check of #747 — only the owner's staging/production check is left — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/931" rel="noopener noreferrer">#931</a> docs(runs): re-check #743 — external pentest still waits for the owner — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/925" rel="noopener noreferrer">#925</a> test(backup): drill restores the Vault snapshot and decrypts a club's data (#924) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/921" rel="noopener noreferrer">#921</a> docs(runs): rehearsal check for #823 — criterion 4 not met yet — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/920" rel="noopener noreferrer">#920</a> docs(specs): parent lifts to sessions (E32-S01, D-046) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/917" rel="noopener noreferrer">#917</a> docs(decisions): D-046 parent lifts to sessions, switched on by the club administrator — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/913" rel="noopener noreferrer">#913</a> docs(lessons): query_index reads entity_translations on every build from Open Mercato 0.10.1 (#911) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/910" rel="noopener noreferrer">#910</a> docs(ops): Railway service settings now that Railway ignores railway.toml — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/909" rel="noopener noreferrer">#909</a> fix(qa): wait for the media-query re-render before the reflow check (#908) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/904" rel="noopener noreferrer">#904</a> fix(ops): the mail DNS check and runbook follow Resend's CNAME records — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/903" rel="noopener noreferrer">#903</a> docs(security): record that Open Mercato 0.10.1 closes the sanitize-html advisories (#741) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/902" rel="noopener noreferrer">#902</a> fix(deps): refresh hono, @hono/node-server, fast-uri and nodemailer to patched releases (#741) — lockfile-only security refresh of hono, fast-uri and nodemailer; covered by CI and the S14 smoke.</li>
+<li><a href="https://github.com/wladku/Vereino/pull/893" rel="noopener noreferrer">#893</a> fix(ci): drop the runner's Microsoft apt source before playwright --with-deps (#889) — (None, 'CI, build or test-runner tooling; no user-facing change')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/886" rel="noopener noreferrer">#886</a> docs(sdlc): amend merge-throughput targets per owner decision (#858) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/885" rel="noopener noreferrer">#885</a> docs(specs): amend foundation primitives phase A2 and mark it implemented (#857) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/881" rel="noopener noreferrer">#881</a> docs(club_core): deleted club's queued jobs end on their own; TEST-M07 asserts cache entries (#850) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/880" rel="noopener noreferrer">#880</a> docs(specs): amend AC-M08/AC-M09 of many clubs to the cell model (#851) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/879" rel="noopener noreferrer">#879</a> docs(lessons): record the app lint heap limit and verify #874 on main — (None, 'lesson and verification note only')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/878" rel="noopener noreferrer">#878</a> docs(qa): Polish review sheet addendum for strings added since the sheet (AC-N11, #603) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/877" rel="noopener noreferrer">#877</a> docs(specs): event photos and graphics with the guardian's image consent (E30-S01) — spec PR only (event photos and image consent); verified through the implementation PRs (S09, S10).</li>
+<li><a href="https://github.com/wladku/Vereino/pull/875" rel="noopener noreferrer">#875</a> docs(specs): personal invitation link and QR code for guardians (#868) — spec PR only (personal invitation link and QR); no code, verified through the implementation PR #888 (S06, S07).</li>
+<li><a href="https://github.com/wladku/Vereino/pull/864" rel="noopener noreferrer">#864</a> docs(brief): refresh after the first club presentation (D-044, D-045) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/863" rel="noopener noreferrer">#863</a> test(foundation): cover the state-store-down 503 and the admin sign-in methods (#848) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/862" rel="noopener noreferrer">#862</a> test(foundation): TEST-PW01 covers user creation and every profile refusal; ASVS V6.1.2, V6.2.12 (#845) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/861" rel="noopener noreferrer">#861</a> docs(specs): spec close-out V — tick built criteria with evidence, link every gap (#842) — (None, 'documentation only (spec, decision, lesson, runbook or run log); nothing changes in the app')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/860" rel="noopener noreferrer">#860</a> test(training): scan the outline editor and session card with axe in light and dark mode (#846) — (None, 'tests only; CI runs them')</li>
+<li><a href="https://github.com/wladku/Vereino/pull/814" rel="noopener noreferrer">#814</a> feat(foundation): Enterprise overlay build, conditional loading and demo module (#713) — Enterprise overlay build; CI builds both shapes with a public fixture and the boot check refuses a mismatch (no coach or operator flow).</li>
+</ul>
+<h2>Unresolved items</h2>
+<p>Things the research could not settle from the code; fill them in before or during the session.</p>
+<ul>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> Whether the pilot club seed already has lifts switched on and a series of trainings with guardians who gave the lifts consent was not checked in the seed code; if not, the administrator switches it on as in S03.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> Exact Polish heading of the page behind <code>/club/occurrences/&lt;id&gt;/edit</code> is „Edycja terminu” (<code>activities.club.edit.title</code>); the exact label of the place field in that form was not looked up, so the card describes it in words.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> The exact route of the session thread (<code>/club/messages/&lt;threadId&gt;</code>) was taken from the page file; how a tester reaches the thread of one training from the session page was not verified.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> Whether the pilot seed creates a separate treasurer account is unknown: the profile lists only the coach and parent accounts, so the club administrator is used as the confirmer in S02.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> The route of the guardian's profile (<code>/club/profile</code>, title „Profil i podopieczni”) was taken from the page file; where exactly the consent notice „Przewozy to prywatne ustalenia” appears (on first offer or when switching on) was not checked.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> Whether a second guardian account and a guardian without a phone number exist in the pilot seed is unknown; S16 and S17 assume the tester adds them.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> The attendance mode (confirm or absence-only) of the pilot groups was not checked; S17 step 3 assumes the confirm mode.</li>
+<li><strong>Parent lifts, cash handover and moving one session:</strong> S17 step 5 (one account both guardian and coach) is only an option and may not be possible.</li>
+<li><strong>Pilot programme: pilot club, pilot register, administrator's pilot view:</strong> The exact label of the member messages page title (<code>communication.club.title</code>) and of the invitation action „Link z zaproszeniem” were taken from docs/ops/clubs.md and the i18n keys only; verify the Polish title on the page.</li>
+<li><strong>Pilot programme: pilot club, pilot register, administrator's pilot view:</strong> On staging pilot rows are „Nieliczony”, so reminders and the monthly count only run for a row made counted; the way to make a staging row counted is the „Liczony (start i przypomnienia)” field of the edit dialog, which I did not verify on the form.</li>
+<li><strong>Pilot programme: pilot club, pilot register, administrator's pilot view:</strong> The start-capture on a real first sign-in of a club administrator (production only) was not given its own card because it needs <code>VEREINO_ENVIRONMENT=production</code>; it is covered by automated test TEST-PR01.</li>
+<li><strong>Guardians: invitation links, installable app, section sign-up, image consent:</strong> The exact page and tab name of the person card on the administrator side („Konto” tab confirmed; the „Opieka i zgody” tab name quoted in the #896 QA note was not found in <code>pl.json</code>, so S09 describes it in words).</li>
+<li><strong>Guardians: invitation links, installable app, section sign-up, image consent:</strong> Whether the pilot seed (<code>club_core seed-pilot</code>) creates a guardian with a pending account, a published public event or an event with planned sessions; testers may need the operator to prepare these on staging.</li>
+<li><strong>Guardians: invitation links, installable app, section sign-up, image consent:</strong> The trial session list on the application page: the exact button path (<code>„Trening próbny”</code> under the application's actions) is taken from <code>enrolment.club.actions.trial</code>, not confirmed visually.</li>
+<li><strong>Guardians: invitation links, installable app, section sign-up, image consent:</strong> How the operator rolls the season over and runs <code>enrolment:daily</code> for the S08 step 6 on staging (command not looked up).</li>
+<li><strong>Guardians: invitation links, installable app, section sign-up, image consent:</strong> The status page address for S24 (<code>/p/{clubSlug}/applications/status/{token}</code>) is taken from the file layout.</li>
+<li><strong>SZSP copy view and training pages:</strong> Pilot profile does not say which certification level the pilot club has; testers set it in the club settings (S25). Not verified whether <code>seed-pilot</code> sets it.</li>
+<li><strong>SZSP copy view and training pages:</strong> Exact Polish text of the part select label on <code>/club/training/outlines</code> (#883) and of the facilities widget no-access message (#940) was not found; both are described in words.</li>
+<li><strong>SZSP copy view and training pages:</strong> The label of the button that marks attendance as copied (#1025) was not found as a separate catalog key; only the mark text „Obecność przepisana do SZSP” is quoted. The control for removing a mark (#1024) is likewise described in words.</li>
+<li><strong>SZSP copy view and training pages:</strong> Routes in Q1 for the session edit page are <code>/club/occurrences/[id]/edit</code> per the frontend tree; the exact link from the list was not traced.</li>
+<li><strong>SZSP copy view and training pages:</strong> Where in the DOM #1029 puts the dictionary section: the widget spot is <code>club_core:settings:after-form</code> on the club settings page; heading „Typy wydarzeń SZSP” (from the catalog diff).</li>
+<li><strong>SZSP copy view and training pages:</strong> #1025 currently carries <code>merge-train-failed</code>; its texts are from the PR diff and may change.</li>
+<li><strong>Sign-in, keys, platform upgrade and the VPS:</strong> Exact Polish menu/page titles for the pilot routes in S14 were not looked up; routes are given as paths only.</li>
+<li><strong>Sign-in, keys, platform upgrade and the VPS:</strong> S12: the Polish label of the sign-in methods tab on the person record was not verified; "Odłącz Google" is built from <code>foundation.identity.unlink</code> ("Odłącz {provider}").</li>
+<li><strong>Sign-in, keys, platform upgrade and the VPS:</strong> S14 step 5: whether staging's checkout runs on a fake provider or Stripe test mode was not checked.</li>
+<li><strong>Sign-in, keys, platform upgrade and the VPS:</strong> #928 vs #929 both fix #927 (duplicate PRs); only #929 changes <code>amountExact</code>, #928 says "no change needed".</li>
+<li><strong>Sign-in, keys, platform upgrade and the VPS:</strong> Issues #956, #955 are only referenced by #957 and #958 (no closing issue); not verified they exist as issues.</li>
+</ul>
+<h2>Appendix: Full PR Inventory</h2>
+<p>Every PR merged into <code>main</code> in the window (none went into another branch), newest first. QA shows the PR's QA labels when this report was written.</p>
+<h3>2026-12-02</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/1028" rel="noopener noreferrer">#1028</a> docs(specs): record owner decisions of 2026-12-02 (Q-SZ01, Q-PR09, lawyer batch) — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1024" rel="noopener noreferrer">#1024</a> feat(activities): SZSP copy view phase 1 — certification setting, Do SZSP list, planned mark, planning reminders (#1020) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/1020" rel="noopener noreferrer">#1020</a> (fixes) · Here: S25</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1013" rel="noopener noreferrer">#1013</a> fix(pilot_register): operator landing, mark-paid tier error, localized operator invite (#999) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/999" rel="noopener noreferrer">#999</a> (fixes) · Here: S04</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1012" rel="noopener noreferrer">#1012</a> feat(club_core): pilot club seed, phase 3 — fees and messages (#968) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/968" rel="noopener noreferrer">#968</a> (fixes) · Here: S18</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1019" rel="noopener noreferrer">#1019</a> chore(deps): update dependency node-forge to v1.4.4 [security] — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1014" rel="noopener noreferrer">#1014</a> docs: README status (pilot), Polish one-liner and link to vereino.org — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1018" rel="noopener noreferrer">#1018</a> docs(specs): copy view and deadline reminders for PZPN's SZSP (#1017) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1015" rel="noopener noreferrer">#1015</a> docs(decisions): D-050 copy into PZPN's SZSP and its deadlines — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1007" rel="noopener noreferrer">#1007</a> fix(communication): head a moved-session notice as a schedule change, not a cancellation (#1006) — base <code>main</code> · QA: none · Issue refs: <a href="https://github.com/wladku/Vereino/issues/1006" rel="noopener noreferrer">#1006</a> (fixes) · Here: S15</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1002" rel="noopener noreferrer">#1002</a> feat(pilot_register): reminders, deciding status and the club administrator's view (#995) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/995" rel="noopener noreferrer">#995</a> (fixes) · Here: S05</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1010" rel="noopener noreferrer">#1010</a> fix(ci): balance integration shards by measured time, nine shards (#1009) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/1009" rel="noopener noreferrer">#1009</a> (fixes) · Here: no manual check</li>
+</ul>
+<h3>2026-12-01</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/1011" rel="noopener noreferrer">#1011</a> feat(activities): a coach moves a single training of a series (D-049) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/1003" rel="noopener noreferrer">#1003</a> (fixes) · Here: S01</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1008" rel="noopener noreferrer">#1008</a> fix(people): qualify a staff-recorded image consent and let the guardian replace it (#1005) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/1005" rel="noopener noreferrer">#1005</a> (fixes) · Here: S09</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1001" rel="noopener noreferrer">#1001</a> feat(pilot_register): monthly snapshot and size tiers, phase 2 (#994) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/994" rel="noopener noreferrer">#994</a> (fixes) · Here: S04</li>
+<li><a href="https://github.com/wladku/Vereino/pull/996" rel="noopener noreferrer">#996</a> feat(pilot_register): pilot register phase 1 — register, start capture, operator list (#993) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/993" rel="noopener noreferrer">#993</a> (fixes) · Here: S04</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1004" rel="noopener noreferrer">#1004</a> docs(decisions): D-049 a coach moves a single session of a series — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1000" rel="noopener noreferrer">#1000</a> feat(club_core): pilot club seed, phase 2 — training calendar (#968) — base <code>main</code> · QA: needs-qa, qa · Issue refs: none · Here: S18</li>
+<li><a href="https://github.com/wladku/Vereino/pull/998" rel="noopener noreferrer">#998</a> fix(people): neutral invitation link texts and pending account label (#997) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/997" rel="noopener noreferrer">#997</a> (fixes) · Here: S06</li>
+<li><a href="https://github.com/wladku/Vereino/pull/991" rel="noopener noreferrer">#991</a> feat(club_core): pilot club seed command, phase 1 (#968) — base <code>main</code> · QA: needs-qa, qa · Issue refs: none · Here: S18</li>
+<li><a href="https://github.com/wladku/Vereino/pull/992" rel="noopener noreferrer">#992</a> docs(specs): record applied defaults in the pilot register spec (#984) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/984" rel="noopener noreferrer">#984</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/990" rel="noopener noreferrer">#990</a> test(qa): keep TEST-C14 and ISSUE-628 green across club-zone midnight (#989) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/989" rel="noopener noreferrer">#989</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/981" rel="noopener noreferrer">#981</a> fix(lifts): guardian view — undeclined names, prefilled place, ask button, no-phone notice (#976) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/976" rel="noopener noreferrer">#976</a> (fixes) · Here: S16</li>
+<li><a href="https://github.com/wladku/Vereino/pull/988" rel="noopener noreferrer">#988</a> fix(lifts): link lift notifications to the session page (#980) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/980" rel="noopener noreferrer">#980</a> (fixes) · Here: S16</li>
+<li><a href="https://github.com/wladku/Vereino/pull/987" rel="noopener noreferrer">#987</a> docs(specs): pilot register for the operator (E34-S01, D-048) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/986" rel="noopener noreferrer">#986</a> fix(lifts): refresh the Transport tab after a lifts write on the session page (#978) — base <code>main</code> · QA: qa-self-verified · Issue refs: <a href="https://github.com/wladku/Vereino/issues/978" rel="noopener noreferrer">#978</a> (fixes) · Here: S17</li>
+<li><a href="https://github.com/wladku/Vereino/pull/985" rel="noopener noreferrer">#985</a> fix(build): stop a test process whose total memory passes a limit (#977) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/977" rel="noopener noreferrer">#977</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/975" rel="noopener noreferrer">#975</a> fix(lifts): no all-clear while children owe an attendance answer; staff empty-state copy (#974) — base <code>main</code> · QA: qa-self-verified · Issue refs: <a href="https://github.com/wladku/Vereino/issues/974" rel="noopener noreferrer">#974</a> (fixes) · Here: S17</li>
+<li><a href="https://github.com/wladku/Vereino/pull/979" rel="noopener noreferrer">#979</a> feat(ops): restage a release commit before production, keep CI on main (#967) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/967" rel="noopener noreferrer">#967</a> (fixes) · Here: S29</li>
+<li><a href="https://github.com/wladku/Vereino/pull/969" rel="noopener noreferrer">#969</a> docs(specs): pilot club seed command (club_core seed-pilot) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/982" rel="noopener noreferrer">#982</a> docs(decisions): D-048 pilot register for the operator — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+</ul>
+<h3>2026-11-30</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/973" rel="noopener noreferrer">#973</a> feat(ops): count TLS gate refusals in the VPS host check (#972) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/972" rel="noopener noreferrer">#972</a> (fixes) · Here: S30</li>
+<li><a href="https://github.com/wladku/Vereino/pull/971" rel="noopener noreferrer">#971</a> fix(build): cap memory and wall-clock time of test runs (#970) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/970" rel="noopener noreferrer">#970</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/958" rel="noopener noreferrer">#958</a> feat(ops): deploy workflow, host setup and VPS runbook (VPS phase 3, #955) — base <code>main</code> · QA: needs-qa, qa · Issue refs: none · Here: S29</li>
+<li><a href="https://github.com/wladku/Vereino/pull/960" rel="noopener noreferrer">#960</a> chore(deps): update dependency @ai-sdk/openai to v4.0.123 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/953" rel="noopener noreferrer">#953</a> chore(deps): update dependency @ai-sdk/anthropic to v4.0.108 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/966" rel="noopener noreferrer">#966</a> chore(deps): update dependency ai to v7.0.181 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/965" rel="noopener noreferrer">#965</a> chore(deps): update dependency @xyflow/react to v12.12.1 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/964" rel="noopener noreferrer">#964</a> chore(deps): update dependency @tanstack/react-virtual to v3.14.28 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/963" rel="noopener noreferrer">#963</a> chore(deps): update dependency @modelcontextprotocol/sdk to v1.32.2 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/962" rel="noopener noreferrer">#962</a> fix(platform): the runner image starts without downloading Yarn (#961) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/961" rel="noopener noreferrer">#961</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/959" rel="noopener noreferrer">#959</a> chore(deps): update dependency @ai-sdk/google to v4.0.126 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/954" rel="noopener noreferrer">#954</a> chore(deps): update dependency @ai-sdk/cohere to v4.0.86 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/952" rel="noopener noreferrer">#952</a> docs(runs): re-check #935 — the VPS spec is merged (#937) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/935" rel="noopener noreferrer">#935</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/951" rel="noopener noreferrer">#951</a> chore(deps): update dependency @ai-sdk/amazon-bedrock to v5.0.147 — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/957" rel="noopener noreferrer">#957</a> feat(ops): backups of uploaded files, host check and runbooks on the VPS (#956) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: S30</li>
+<li><a href="https://github.com/wladku/Vereino/pull/950" rel="noopener noreferrer">#950</a> chore(deps): pin dependencies — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+</ul>
+<h3>2026-11-29</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/949" rel="noopener noreferrer">#949</a> feat(ops): VPS stack and vereino-deploy, proven in CI by vps-smoke (#945) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/945" rel="noopener noreferrer">#945</a> (fixes) · Here: S29</li>
+<li><a href="https://github.com/wladku/Vereino/pull/948" rel="noopener noreferrer">#948</a> feat(club_core): TLS gate tls-ask and the VPS boot rules (#944) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/944" rel="noopener noreferrer">#944</a> (fixes) · Here: S28</li>
+<li><a href="https://github.com/wladku/Vereino/pull/947" rel="noopener noreferrer">#947</a> feat(platform): enable the translations module so query_index stops logging entity_translations errors (#911) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/911" rel="noopener noreferrer">#911</a> (fixes) · Here: S14</li>
+<li><a href="https://github.com/wladku/Vereino/pull/946" rel="noopener noreferrer">#946</a> build(app): typecheck the app against one copy of the React types (#941) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/941" rel="noopener noreferrer">#941</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/943" rel="noopener noreferrer">#943</a> feat(lifts): per-user rate limit on parent lifts writes (#942) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/942" rel="noopener noreferrer">#942</a> (fixes) · Here: S16</li>
+<li><a href="https://github.com/wladku/Vereino/pull/937" rel="noopener noreferrer">#937</a> docs(specs): Vereino on its own VPS (E33-S01, D-047) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/940" rel="noopener noreferrer">#940</a> fix(dashboard): no Access denied toast for a caller without the club grant (#938) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/938" rel="noopener noreferrer">#938</a> (fixes) · Here: S27</li>
+<li><a href="https://github.com/wladku/Vereino/pull/928" rel="noopener noreferrer">#928</a> refactor(people): clear the Open Mercato 0.10.1 advisory findings (#927) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/927" rel="noopener noreferrer">#927</a> (fixes) · Here: S14</li>
+<li><a href="https://github.com/wladku/Vereino/pull/939" rel="noopener noreferrer">#939</a> docs(ops): record the Linux clean-clone re-run through superadmin sign-in (#578) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/930" rel="noopener noreferrer">#930</a> feat(lifts): coach's Transport tab and "Without a lift" counts (#923) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/923" rel="noopener noreferrer">#923</a> (fixes) · Here: S17</li>
+<li><a href="https://github.com/wladku/Vereino/pull/936" rel="noopener noreferrer">#936</a> docs(decisions): D-047 own VPS at cyber_Folks instead of Railway — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/933" rel="noopener noreferrer">#933</a> docs(runs): #735 owner's Railway lock-down pass still pending — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/932" rel="noopener noreferrer">#932</a> docs(runs): re-check of #747 — only the owner's staging/production check is left — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/931" rel="noopener noreferrer">#931</a> docs(runs): re-check #743 — external pentest still waits for the owner — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/929" rel="noopener noreferrer">#929</a> refactor(people,payments): clear the 0.10.1 upgrade advisory findings (#927) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/927" rel="noopener noreferrer">#927</a> (fixes) · Here: S14</li>
+<li><a href="https://github.com/wladku/Vereino/pull/926" rel="noopener noreferrer">#926</a> feat(lifts): parent lifts phase 1 — offers, requests, acceptance, consent, club switch (#922) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/922" rel="noopener noreferrer">#922</a> (fixes) · Here: S03</li>
+<li><a href="https://github.com/wladku/Vereino/pull/925" rel="noopener noreferrer">#925</a> test(backup): drill restores the Vault snapshot and decrypts a club's data (#924) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/924" rel="noopener noreferrer">#924</a> (fixes) · Here: no manual check</li>
+</ul>
+<h3>2026-11-28</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/921" rel="noopener noreferrer">#921</a> docs(runs): rehearsal check for #823 — criterion 4 not met yet — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/916" rel="noopener noreferrer">#916</a> feat(foundation): per-club keys in Vault, fail-closed writes, key deletion (#740 phases 2-3) — base <code>main</code> · QA: needs-qa, qa · Issue refs: none · Here: S13</li>
+<li><a href="https://github.com/wladku/Vereino/pull/920" rel="noopener noreferrer">#920</a> docs(specs): parent lifts to sessions (E32-S01, D-046) — base <code>main</code> · QA: needs-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/917" rel="noopener noreferrer">#917</a> docs(decisions): D-046 parent lifts to sessions, switched on by the club administrator — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/914" rel="noopener noreferrer">#914</a> fix(setup): a clean clone signs in — local e-mail capture and yarn dev:mail (#912) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/912" rel="noopener noreferrer">#912</a> (fixes) · Here: S34</li>
+<li><a href="https://github.com/wladku/Vereino/pull/903" rel="noopener noreferrer">#903</a> docs(security): record that Open Mercato 0.10.1 closes the sanitize-html advisories (#741) — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/913" rel="noopener noreferrer">#913</a> docs(lessons): query_index reads entity_translations on every build from Open Mercato 0.10.1 (#911) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/887" rel="noopener noreferrer">#887</a> chore(deps): upgrade Open Mercato from 0.9.0 to 0.10.1 (#498) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/498" rel="noopener noreferrer">#498</a> (fixes) · Here: S14</li>
+<li><a href="https://github.com/wladku/Vereino/pull/910" rel="noopener noreferrer">#910</a> docs(ops): Railway service settings now that Railway ignores railway.toml — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/901" rel="noopener noreferrer">#901</a> fix(activities): an undo of a picture's marks that drops a person needs a new confirmation (#899) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/899" rel="noopener noreferrer">#899</a> (fixes) · Here: S10</li>
+<li><a href="https://github.com/wladku/Vereino/pull/900" rel="noopener noreferrer">#900</a> fix(activities): undoing a picture upload deletes it and releases its bytes (#898) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/898" rel="noopener noreferrer">#898</a> (fixes) · Here: S10</li>
+<li><a href="https://github.com/wladku/Vereino/pull/909" rel="noopener noreferrer">#909</a> fix(qa): wait for the media-query re-render before the reflow check (#908) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/908" rel="noopener noreferrer">#908</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/907" rel="noopener noreferrer">#907</a> feat(club_core): maskable icon, theme colour and navigation preload for the installed app (#906) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/906" rel="noopener noreferrer">#906</a> (fixes) · Here: S22</li>
+<li><a href="https://github.com/wladku/Vereino/pull/905" rel="noopener noreferrer">#905</a> feat(enrolment): trial session for an applicant (#801, phase 4) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/801" rel="noopener noreferrer">#801</a> (fixes) · Here: S24</li>
+<li><a href="https://github.com/wladku/Vereino/pull/904" rel="noopener noreferrer">#904</a> fix(ops): the mail DNS check and runbook follow Resend's CNAME records — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+</ul>
+<h3>2026-11-27</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/897" rel="noopener noreferrer">#897</a> feat(activities): photos and graphics on club events, public only with consent (E30-S03, #872) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/872" rel="noopener noreferrer">#872</a> (fixes) · Here: S10</li>
+<li><a href="https://github.com/wladku/Vereino/pull/902" rel="noopener noreferrer">#902</a> fix(deps): refresh hono, @hono/node-server, fast-uri and nodemailer to patched releases (#741) — base <code>main</code> · QA: none · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/891" rel="noopener noreferrer">#891</a> feat(enrolment): accept an application, freed places and season changes (#800, phase 3) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/800" rel="noopener noreferrer">#800</a> (fixes) · Here: S08</li>
+<li><a href="https://github.com/wladku/Vereino/pull/893" rel="noopener noreferrer">#893</a> fix(ci): drop the runner's Microsoft apt source before playwright --with-deps (#889) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/889" rel="noopener noreferrer">#889</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/885" rel="noopener noreferrer">#885</a> docs(specs): amend foundation primitives phase A2 and mark it implemented (#857) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/857" rel="noopener noreferrer">#857</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/884" rel="noopener noreferrer">#884</a> feat(payments): one invariants heartbeat ping per sweep run with the count of failing clubs (#852) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: S35</li>
+<li><a href="https://github.com/wladku/Vereino/pull/883" rel="noopener noreferrer">#883</a> feat(training): back-office outline pages and the outline list's part filter (#847) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/847" rel="noopener noreferrer">#847</a> (fixes) · Here: S32</li>
+<li><a href="https://github.com/wladku/Vereino/pull/844" rel="noopener noreferrer">#844</a> fix(foundation): refuse oversized Facebook deletion bodies before reading them (#833) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/833" rel="noopener noreferrer">#833</a> (fixes) · Here: S33</li>
+<li><a href="https://github.com/wladku/Vereino/pull/896" rel="noopener noreferrer">#896</a> feat(people): guardian's image consent with history (E30-S02, #871) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/871" rel="noopener noreferrer">#871</a> (fixes) · Here: S09</li>
+<li><a href="https://github.com/wladku/Vereino/pull/890" rel="noopener noreferrer">#890</a> feat(enrolment): group sign-up QR code for coaches (#869) — base <code>main</code> · QA: needs-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/869" rel="noopener noreferrer">#869</a> (fixes) · Here: S23</li>
+<li><a href="https://github.com/wladku/Vereino/pull/861" rel="noopener noreferrer">#861</a> docs(specs): spec close-out V — tick built criteria with evidence, link every gap (#842) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/842" rel="noopener noreferrer">#842</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/882" rel="noopener noreferrer">#882</a> feat(club_core): installable web app with the club's name and logo (#873) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/873" rel="noopener noreferrer">#873</a> (fixes) · Here: S22</li>
+<li><a href="https://github.com/wladku/Vereino/pull/860" rel="noopener noreferrer">#860</a> test(training): scan the outline editor and session card with axe in light and dark mode (#846) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/846" rel="noopener noreferrer">#846</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/840" rel="noopener noreferrer">#840</a> feat(foundation): pin Facebook Graph API v26.0 (#832) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/832" rel="noopener noreferrer">#832</a> (fixes) · Here: S33</li>
+<li><a href="https://github.com/wladku/Vereino/pull/892" rel="noopener noreferrer">#892</a> fix(people): members change their password in the phone app (#876) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/876" rel="noopener noreferrer">#876</a> (fixes) · Here: S11</li>
+<li><a href="https://github.com/wladku/Vereino/pull/886" rel="noopener noreferrer">#886</a> docs(sdlc): amend merge-throughput targets per owner decision (#858) — base <code>main</code> · QA: none · Issue refs: <a href="https://github.com/wladku/Vereino/issues/858" rel="noopener noreferrer">#858</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/895" rel="noopener noreferrer">#895</a> feat(foundation): staff who connected Google sign in only with Google (E25-S02b, #841) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/841" rel="noopener noreferrer">#841</a> (fixes) · Here: S12</li>
+<li><a href="https://github.com/wladku/Vereino/pull/888" rel="noopener noreferrer">#888</a> feat(people): personal invitation links and QR codes for guardians (#868) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/868" rel="noopener noreferrer">#868</a> (fixes) · Here: S06</li>
+<li><a href="https://github.com/wladku/Vereino/pull/881" rel="noopener noreferrer">#881</a> docs(club_core): deleted club's queued jobs end on their own; TEST-M07 asserts cache entries (#850) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/850" rel="noopener noreferrer">#850</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/814" rel="noopener noreferrer">#814</a> feat(foundation): Enterprise overlay build, conditional loading and demo module (#713) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/713" rel="noopener noreferrer">#713</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/880" rel="noopener noreferrer">#880</a> docs(specs): amend AC-M08/AC-M09 of many clubs to the cell model (#851) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/851" rel="noopener noreferrer">#851</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/878" rel="noopener noreferrer">#878</a> docs(qa): Polish review sheet addendum for strings added since the sheet (AC-N11, #603) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/877" rel="noopener noreferrer">#877</a> docs(specs): event photos and graphics with the guardian's image consent (E30-S01) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/864" rel="noopener noreferrer">#864</a> docs(brief): refresh after the first club presentation (D-044, D-045) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/863" rel="noopener noreferrer">#863</a> test(foundation): cover the state-store-down 503 and the admin sign-in methods (#848) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/848" rel="noopener noreferrer">#848</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/862" rel="noopener noreferrer">#862</a> test(foundation): TEST-PW01 covers user creation and every profile refusal; ASVS V6.1.2, V6.2.12 (#845) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/845" rel="noopener noreferrer">#845</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/854" rel="noopener noreferrer">#854</a> docs(qa): manual QA scenarios for everything merged since 22 November (#843) — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/843" rel="noopener noreferrer">#843</a> (fixes) · Here: excluded</li>
+<li><a href="https://github.com/wladku/Vereino/pull/837" rel="noopener noreferrer">#837</a> feat(activities): declarations in Vereino on the phone for section coordinators (#819) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/819" rel="noopener noreferrer">#819</a> (fixes) · Here: covered in qa-scenarios-2026-11-26 (Q1)</li>
+<li><a href="https://github.com/wladku/Vereino/pull/879" rel="noopener noreferrer">#879</a> docs(lessons): record the app lint heap limit and verify #874 on main — base <code>main</code> · QA: skip-qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/874" rel="noopener noreferrer">#874</a> (fixes) · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/875" rel="noopener noreferrer">#875</a> docs(specs): personal invitation link and QR code for guardians (#868) — base <code>main</code> · QA: skip-qa · Issue refs: none · Here: no manual check</li>
+<li><a href="https://github.com/wladku/Vereino/pull/831" rel="noopener noreferrer">#831</a> feat(foundation): staff second factor — e-mail code, Google-only sign-in and reset (#736, phase 1) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/736" rel="noopener noreferrer">#736</a> (fixes) · Here: covered in qa-scenarios-2026-11-26 (Q3)</li>
+<li><a href="https://github.com/wladku/Vereino/pull/835" rel="noopener noreferrer">#835</a> feat(ci): run trusted heavy jobs on self-hosted runners behind CI_SELF_HOSTED (#834) — base <code>main</code> · QA: needs-qa, qa · Issue refs: <a href="https://github.com/wladku/Vereino/issues/834" rel="noopener noreferrer">#834</a> (fixes) · Here: covered in qa-scenarios-2026-11-26 (Q4)</li>
+</ul>
+<h3>Not yet merged</h3>
+<ul>
+<li><a href="https://github.com/wladku/Vereino/pull/1029" rel="noopener noreferrer">#1029</a> feat(activities): SZSP event type and subtype, club dictionary, rejection warnings (#1021) — QA: needs-qa or skip-qa on the PR · Here: Q1</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1025" rel="noopener noreferrer">#1025</a> feat(activities): SZSP copy view phase 3 — attendance in SZSP terms, copied mark, lock reminders (#1022) — QA: needs-qa or skip-qa on the PR · Here: Q2, Q3</li>
+<li><a href="https://github.com/wladku/Vereino/pull/1026" rel="noopener noreferrer">#1026</a> feat(activities): SZSP copy view phase 4 — outline reminder for higher levels (#1023) — QA: needs-qa or skip-qa on the PR · Here: Q3</li>
+</ul>
+<h3>Excluded</h3>
+<ul>
+<li>1 excluded, listed above with "Here: excluded": #854 (previous run of this report (qa-scenarios-2026-11-26, #843)). Metadata unavailable: none.</li>
+</ul>
+</body>
+</html>

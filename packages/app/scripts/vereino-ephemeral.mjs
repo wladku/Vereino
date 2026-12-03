@@ -199,6 +199,9 @@ export function buildAppEnv({
     VEREINO_OPERATOR_TENANT_ID: operator.tenantId,
     VEREINO_OPERATOR_ORGANIZATION_ID: operator.organizationId,
     VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1',
+    // The lapse rule's switch (#1027) is on for the app, so its guards are exercised; it acts only on a club with a
+    // stored lapse stage, which only TEST-PR09 creates (the fixtures' `pilot_register daily` runs it off by default).
+    VEREINO_PILOT_LAPSE_RULE: 'on',
     // The pilot reminders' operator copy and the contact clubs see (#995); TEST-PR06 checks both.
     VEREINO_OPERATOR_EMAIL: 'pilot-operator-copy@example.org',
     VEREINO_OPERATOR_CONTACT_EMAIL: 'pilot-contact@example.org',

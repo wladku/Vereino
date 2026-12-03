@@ -258,11 +258,33 @@ export type DailyRun = {
   status: string
   advance: { done: boolean; skipped: string | null; to: string | null }
   reminder: { done: boolean; skipped: string | null; days: number | null; recipients: number; operator: string | null }
+  /** Phase 4 (#1027): the lapse step and the lapse notice (`switch_off` unless the run turns the switch on). */
+  lapse: {
+    done: boolean
+    skipped: string | null
+    stage: string | null
+    startedOn: string | null
+    deleteAfter: string | null
+  }
+  lapseNotice: {
+    done: boolean
+    skipped: string | null
+    notice: string | null
+    recipients: number
+    operator: string | null
+  }
 }
 
-/** `pilot_register daily` for one club, in the CLI process (`env` adds variables, e.g. an unset operator address). */
+/**
+ * `pilot_register daily` for one club, in the CLI process (`env` adds variables, e.g. an unset operator address). The
+ * lapse switch is off unless `env` turns it on (`VEREINO_PILOT_LAPSE_RULE: 'on'`, TEST-PR09): the phase 1–3 tests keep
+ * their behaviour although the runner turns the switch on for the app (#1027).
+ */
 export function runPilotDaily(club: CliClub, env: Record<string, string> = {}): DailyRun {
-  return mercato(['pilot_register', 'daily', '--tenant', club.tenantId, '--org', club.organizationId], env) as DailyRun
+  return mercato(['pilot_register', 'daily', '--tenant', club.tenantId, '--org', club.organizationId], {
+    VEREINO_PILOT_LAPSE_RULE: 'off',
+    ...env,
+  }) as DailyRun
 }
 
 export type ReminderDelivery = {

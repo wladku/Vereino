@@ -19,6 +19,7 @@ import type { AwilixContainer } from 'awilix'
 import { findActingRole, type ActingRole, type GrantKind, type Scope } from '@vereino/core'
 import { assertTransition, authorizeScoped, type TargetLock } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
+import { checkedSzspSelection } from '../services/szsp-dictionary'
 import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
 import {
@@ -83,6 +84,9 @@ export type OccurrenceSnapshot = {
   scoreHome?: number | null
   scoreAway?: number | null
   resultNote?: string | null
+  /** The session's SZSP pair (#1021); absent in a snapshot written before it: none. */
+  szspEventType?: string | null
+  szspEventSubtype?: string | null
 }
 
 export type OccurrenceCommandResult = ActivitiesCommandResult<Occurrence, OccurrenceSnapshot> & {
@@ -112,6 +116,8 @@ export function occurrenceSnapshot(row: Occurrence): OccurrenceSnapshot {
     scoreHome: row.scoreHome ?? null,
     scoreAway: row.scoreAway ?? null,
     resultNote: row.resultNote ?? null,
+    szspEventType: row.szspEventType ?? null,
+    szspEventSubtype: row.szspEventSubtype ?? null,
   }
 }
 
@@ -132,6 +138,8 @@ function restoreOccurrence(row: Occurrence, before: OccurrenceSnapshot): void {
   row.scoreHome = before.scoreHome ?? null
   row.scoreAway = before.scoreAway ?? null
   row.resultNote = before.resultNote ?? null
+  row.szspEventType = before.szspEventType ?? null
+  row.szspEventSubtype = before.szspEventSubtype ?? null
 }
 
 function loadOccurrence(ctx: CommandRuntimeContext) {
@@ -327,6 +335,13 @@ export async function assertSessionFits(
   )
 }
 
+/** Whether a session edit touches its schedule — every field of the edit except the SZSP pair. */
+function schedulePatched(patch: Record<string, unknown>): boolean {
+  return Object.entries(patch).some(
+    ([key, value]) => value !== undefined && key !== 'id' && key !== 'szspEventType' && key !== 'szspEventSubtype',
+  )
+}
+
 const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, OccurrenceCommandResult> = {
   id: 'activities.occurrences.update',
   isUndoable: true,
@@ -366,6 +381,13 @@ const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       const startAt = patch.startAt ? new Date(patch.startAt) : row.startAt
       const endAt = patch.endAt ? new Date(patch.endAt) : row.endAt
       if (endAt.getTime() <= startAt.getTime()) await activitiesErrors.throw('activity_times_inverted')
+      // SZSP copy view spec phase 2 (#1021): the session's own SZSP pair, checked against the club's dictionary.
+      const szsp = await checkedSzspSelection(
+        em,
+        scope,
+        { type: row.szspEventType ?? null, subtype: row.szspEventSubtype ?? null },
+        patch,
+      )
       // DD-43: a moved session keeps its offset; a submitted gathering instant sets the offset from the new start.
       let gatheringMinutesBefore = row.gatheringMinutesBefore ?? null
       if (patch.gatheringAt === null) gatheringMinutesBefore = null
@@ -396,7 +418,11 @@ const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       if (patch.coachPersonId !== undefined) row.coachPersonId = patch.coachPersonId
       row.gatheringMinutesBefore = gatheringMinutesBefore
       row.confirmByMinutesBefore = confirmBy.minutes
-      row.isDetached = true
+      row.szspEventType = szsp.type
+      row.szspEventSubtype = szsp.subtype
+      // Only a change of the schedule (time, place, coach, gathering, deadline) detaches the session from its series;
+      // an SZSP type alone keeps it in the series, which updates it in place (#1021).
+      if (schedulePatched(patch)) row.isDetached = true
       row.needsReschedule = false
       row.updatedAt = new Date()
       await assertSessionFits(ctx, em, row, part)

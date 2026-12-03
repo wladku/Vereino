@@ -212,6 +212,16 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
       {
+        // The guardian's personal invitation link page (`people`, Q-IL05, #868) carries the raw token, valid for
+        // 7 days, in its path: no request from the page may carry it on as a referrer, and no cache may keep the
+        // page (#1064). Its start route sends `no-store` itself.
+        source: '/club/i/:token*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+      {
         // The request confirmation page carries the e-mailed token in its path: no browser may send it on as a
         // referrer, and no cache may keep the page (facilities spec DD-44, #125).
         source: '/p/:clubSlug/requests/verify/:token',

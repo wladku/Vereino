@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): AC-E01, E02, E04, E05, E06 and the coverage criterion ticked (PR #814 for #713; ENT-TEST-02, ENT-TEST-03, CI job `enterprise-overlay`). Every criterion is ticked; phase 2 stays on #853, so Status stays In progress. |
