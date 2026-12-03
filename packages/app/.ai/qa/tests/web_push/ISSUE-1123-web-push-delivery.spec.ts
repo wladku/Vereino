@@ -232,7 +232,9 @@ test('ISSUE-1123-web-push-04 a gone device is deleted at once, a busy one retrie
     )
     await runClubJob(club, 'sweep')
     await expect.poll(async () => (await deliveriesOf(busyId))[0]?.status, { timeout: 60_000 }).toBe('sent')
-    expect(payloadsFor(stub, busy)).toHaveLength(1)
+    // The stub saw the refused attempt (429) and the retry (201), the same push both times.
+    expect(new Set(payloadsFor(stub, busy).map((payload) => payload.id)).size).toBe(1)
+    expect(payloadsFor(stub, busy)).toHaveLength(2)
 
     // The daily cleanup: 5 failures over 3 days, 61 days unconfirmed, a row settled 31 days ago.
     const failingId = (await subscribe(request, push.guardian.token, failing)).id
