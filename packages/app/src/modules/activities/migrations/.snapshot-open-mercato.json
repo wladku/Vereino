@@ -3386,6 +3386,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "szsp_outline_reminded_at": {
+          "name": "szsp_outline_reminded_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "szsp_planned_at": {
           "name": "szsp_planned_at",
           "type": "timestamptz(6)",

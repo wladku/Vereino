@@ -14,6 +14,7 @@ import { certifyClub, markCopied, runSzspDeadlineReminders, szspList } from '../
 test.describe.configure({ timeout: 360_000 })
 
 const HOUR = 3_600_000
+const NOTHING = { lockSessions: 0, lockReminded: 0, outlineSessions: 0, outlineReminded: 0, failed: 0 }
 
 /** The channels each person got for the dispatches whose key starts with `prefix`. */
 async function deliveries(club: Club, prefix: string): Promise<Map<string, string[]>> {
@@ -78,7 +79,7 @@ test('TEST-SZ06 SZSP lock reminder: 24 h before the lock, once, not for copied o
     // Without a certification level the job skips the club.
     const sessionA = await session(request, club, family, 'Trening SZ06 A', day, '17:00', '18:00')
     const atA49 = new Date(Date.parse(sessionA.startAt) + 49 * HOUR).toISOString()
-    expect(runSzspDeadlineReminders(club, atA49).counts).toEqual({ lockSessions: 0, lockReminded: 0, failed: 0 })
+    expect(runSzspDeadlineReminders(club, atA49).counts).toEqual(NOTHING)
 
     await certifyClub(request, club, 'silver', [family.academy])
     const sessionB = await session(request, club, family, 'Trening SZ06 B', day, '15:00', '15:30')
@@ -97,11 +98,11 @@ test('TEST-SZ06 SZSP lock reminder: 24 h before the lock, once, not for copied o
 
     // 23 h after A's start nothing is due (C, a day earlier, is at 47 h; its window opens at 48 h).
     const atA23 = new Date(Date.parse(sessionA.startAt) + 23 * HOUR).toISOString()
-    expect(runSzspDeadlineReminders(club, atA23).counts).toEqual({ lockSessions: 0, lockReminded: 0, failed: 0 })
+    expect(runSzspDeadlineReminders(club, atA23).counts).toEqual(NOTHING)
 
     // 49 h after A: A only (B is copied, C locked 1 h ago), one digest to the coach and one to the coordinator.
     const first = runSzspDeadlineReminders(club, atA49)
-    expect(first.counts).toEqual({ lockSessions: 1, lockReminded: 2, failed: 0 })
+    expect(first.counts).toEqual({ ...NOTHING, lockSessions: 1, lockReminded: 2 })
     const sent = await deliveries(club, 'szsp-lock:')
     expect([...sent.keys()].sort()).toEqual([family.academyCoordinator.personId, family.coach.personId].sort())
     expect(sent.get(family.coach.personId)).toEqual(['email', 'in_app'])
@@ -112,9 +113,9 @@ test('TEST-SZ06 SZSP lock reminder: 24 h before the lock, once, not for copied o
 
     // A second run an hour later sends nothing new; neither does a run after A's lock.
     const atA50 = new Date(Date.parse(sessionA.startAt) + 50 * HOUR).toISOString()
-    expect(runSzspDeadlineReminders(club, atA50).counts).toEqual({ lockSessions: 0, lockReminded: 0, failed: 0 })
+    expect(runSzspDeadlineReminders(club, atA50).counts).toEqual(NOTHING)
     const atA73 = new Date(Date.parse(sessionA.startAt) + 73 * HOUR).toISOString()
-    expect(runSzspDeadlineReminders(club, atA73).counts).toEqual({ lockSessions: 0, lockReminded: 0, failed: 0 })
+    expect(runSzspDeadlineReminders(club, atA73).counts).toEqual(NOTHING)
     expect((await deliveries(club, 'szsp-lock:')).size).toBe(2)
   } finally {
     await club.cleanup()
