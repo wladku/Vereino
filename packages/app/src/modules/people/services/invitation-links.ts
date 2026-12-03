@@ -12,7 +12,7 @@ import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { clubOrigin, type CalendarDate } from '@vereino/core'
-import { accountView, passwordSetupLink, type TokenLinkService } from '@/modules/foundation'
+import { accountView, endPasswordSetupLinks, passwordSetupLink, type TokenLinkService } from '@/modules/foundation'
 import { Guardianship, InvitationLink, Person } from '../data/entities'
 import {
   groupInReach,
@@ -53,7 +53,8 @@ export function invitationLinkUrl(baseUrl: string, rawToken: string): string {
 
 /**
  * Issues a new link of the person in `em`'s transaction and revokes every earlier unrevoked one (REQ-IL05: only the
- * newest works). Returns the raw token once, for the issuing response only.
+ * newest works). When a revoked link had already been started, the password-setup link started from it ends too
+ * (#1054), so the old link's activation does not outlive it. Returns the raw token once, for the issuing response only.
  */
 export async function issueInvitationLink(
   container: AwilixContainer,
@@ -62,11 +63,10 @@ export async function issueInvitationLink(
   subject: { personId: string; userId: string; createdByUserId: string },
   now: Date = new Date(),
 ): Promise<{ rawToken: string; expiresAt: Date }> {
-  await em.nativeUpdate(
-    InvitationLink,
-    { ...scope, personId: subject.personId, revokedAt: null, deletedAt: null },
-    { revokedAt: now, updatedAt: now },
-  )
+  const earlier = { ...scope, personId: subject.personId, revokedAt: null, deletedAt: null }
+  const started = await em.count(InvitationLink, { ...earlier, usedCount: { $gt: 0 } })
+  await em.nativeUpdate(InvitationLink, earlier, { revokedAt: now, updatedAt: now })
+  if (started > 0) await endPasswordSetupLinks(em, scope, subject.userId, now)
   const issued = await invitationLinkService(container).issue(em, subject, scope)
   return { rawToken: issued.rawToken, expiresAt: issued.link.expiresAt }
 }
