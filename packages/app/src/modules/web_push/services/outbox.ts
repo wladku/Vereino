@@ -369,7 +369,8 @@ export async function deliverRow(
   }
   const payload =
     cap === 'collapse_notice' ? await collapsedPayload(container, scope, row.id, subscription.locale) : row.payload
-  const slot = await clubPacer().acquire(scope.organizationId)
+  // The slot is held until the send has finished (REQ-WP09 counts what the push service receives).
+  const sendDone = await clubPacer().acquire(scope.organizationId)
   let result: Awaited<ReturnType<typeof sendPush>>
   try {
     result = await sendPush(
@@ -387,7 +388,7 @@ export async function deliverRow(
       availability.keys,
     )
   } finally {
-    slot.done()
+    sendDone()
   }
   const attempts = row.attempts + 1
   const finishedAt = now()
