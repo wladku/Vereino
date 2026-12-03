@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { normalizeLocalTime, type Scope } from '@vereino/core'
 import { authorizeScoped, type AuthorizeScopedSpec, type TargetLock } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
+import { checkedSzspSelection } from '../services/szsp-dictionary'
 import { Activity, Occurrence } from '../data/entities'
 import { activityCreateSchema, activityDeleteSchema, activityUpdateSchema } from '../data/validators'
 import type { ActivityType } from '../lib/activities-rules'
@@ -71,6 +72,9 @@ export type ActivitySnapshot = {
   removedSessionIds?: string[]
   /** The club event the activity is a part of (DD-T01); absent in a snapshot written before #376: none. */
   clubEventId?: string | null
+  /** The SZSP pair (#1021); absent in a snapshot written before it: none. */
+  szspEventType?: string | null
+  szspEventSubtype?: string | null
 }
 
 export type ActivityCommandResult = ActivitiesCommandResult<Activity, ActivitySnapshot> & { changes: SessionChanges }
@@ -121,6 +125,8 @@ export function activitySnapshot(row: Activity): ActivitySnapshot {
     isActive: row.isActive,
     isAway: row.isAway,
     clubEventId: row.clubEventId ?? null,
+    szspEventType: row.szspEventType ?? null,
+    szspEventSubtype: row.szspEventSubtype ?? null,
   }
 }
 
@@ -152,6 +158,8 @@ function restoreActivity(row: Activity, before: ActivitySnapshot): void {
   row.description = before.description
   row.isActive = before.isActive
   row.isAway = before.isAway ?? false
+  row.szspEventType = before.szspEventType ?? null
+  row.szspEventSubtype = before.szspEventSubtype ?? null
 }
 
 /** The fields whose change re-plans the future sessions. */
@@ -312,6 +320,7 @@ const createActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
           ...(parsed.opponentExternalTeamId ? [parsed.opponentExternalTeamId] : []),
         ],
       })
+      const szsp = await checkedSzspSelection(em, scope, { type: null, subtype: null }, parsed)
       const clock = await clubClock(ctx.container, scope, undefined, em)
       const { rule, text } = await storedRule(parsed.recurrenceRule, parsed.exdates, parsed.startsOn)
       await assertSeriesShape(
@@ -347,6 +356,8 @@ const createActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
         description: parsed.description ?? null,
         isActive: parsed.isActive ?? true,
         isAway: awayByDefault(location.venue, parsed.isAway),
+        szspEventType: szsp.type,
+        szspEventSubtype: szsp.subtype,
       })
       em.persist(row)
       const changes = await replanSeries(ctx, em, row, clock)
@@ -449,6 +460,14 @@ const updateActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       if (patch.description !== undefined) row.description = patch.description
       if (patch.isActive !== undefined) row.isActive = patch.isActive
       if (patch.isAway !== undefined) row.isAway = patch.isAway
+      const szsp = await checkedSzspSelection(
+        em,
+        scope,
+        { type: row.szspEventType ?? null, subtype: row.szspEventSubtype ?? null },
+        patch,
+      )
+      row.szspEventType = szsp.type
+      row.szspEventSubtype = szsp.subtype
       row.updatedAt = new Date()
       const moves: SeriesSessionMove[] = []
       const changes =

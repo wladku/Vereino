@@ -7,6 +7,7 @@ import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 import type { PilotHistory, PilotDetail } from '../services/register'
 import type { PilotList, PilotView } from '../lib/pilot-view'
 import type { SnapshotView, TierList, TierView } from '../services/snapshots'
+import type { LapseStage } from '../lib/lapse'
 import type { PilotStatus } from '../lib/status'
 import { PILOTS_HREF } from '../lib/operator-landing'
 
@@ -26,6 +27,13 @@ export const STATUS_TONES: Record<PilotStatus, 'success' | 'warning' | 'error' |
   no_decision: 'error',
 }
 
+/** Phase 4 (#1027): the tone of a lapse stage (status variants only, never `brand`). */
+export const LAPSE_TONES: Record<LapseStage, 'warning' | 'error'> = {
+  grace: 'warning',
+  read_only: 'error',
+  due_for_deletion: 'error',
+}
+
 /** The HTTP status of a failed API call, when the client attached one. */
 export function errorStatus(error: unknown): number | null {
   const status = (error as { status?: unknown } | null)?.status
@@ -41,6 +49,7 @@ export function errorCode(error: unknown): string | null {
 
 export type PilotListParams = {
   status?: PilotStatus
+  lapseStage?: LapseStage
   endingWithinDays?: number
   counted: 'true' | 'false' | 'all'
   q?: string

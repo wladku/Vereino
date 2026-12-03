@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): AC-K05 ticked (PR #916, TEST-K03, `docs/ops/key-store.md`); AC-K02, AC-K04, AC-K06 stay on #740 as owner steps, with notes refreshed (backup drill PR #925, V11.1.2 still partial). |

@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): Status set to In progress; AC-H01, AC-H02, AC-H05 and the coverage criterion ticked (PR #948, #949; TEST-H01, `vps-smoke`); AC-H03, H04, H06 linked to #955, AC-H07, H08 to #956, AC-H09 to #1037 (phase 5), AC-H10 to #1037 and #1038 (phase 6). |

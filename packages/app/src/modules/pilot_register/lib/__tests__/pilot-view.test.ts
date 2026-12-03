@@ -125,3 +125,32 @@ describe('snapshotChanges', () => {
     expect(snapshotChanges({ counted: true }, 'x')).toEqual([{ field: 'counted', before: true, after: null }])
   })
 })
+
+describe('the lapse in the operator list (#1027)', () => {
+  const lapsed = row({ status: 'no_decision', lapseStage: 'due_for_deletion', lapseStartedOn: '2027-01-01' })
+
+  it('shows the stage and its dates', () => {
+    expect(pilotView(lapsed, NOW)).toMatchObject({
+      lapseStage: 'due_for_deletion',
+      lapseStartedOn: '2027-01-01',
+      readOnlyFrom: '2027-01-15',
+      deletionDate: '2027-04-15',
+    })
+    expect(pilotView(row(), NOW)).toMatchObject({ lapseStage: null, readOnlyFrom: null, deletionDate: null })
+    // A stage without its start date shows no lapse.
+    expect(pilotView(row({ lapseStage: 'grace', lapseStartedOn: null }), NOW).lapseStage).toBeNull()
+  })
+
+  it('filters "Do usunięcia"', () => {
+    const views = [pilotView(lapsed, NOW), pilotView(row({ id: 'p2' }), NOW)]
+    const due = filterPilots(views, { counted: 'true', lapseStage: 'due_for_deletion', page: 1, pageSize: 50 })
+    expect(due.items.map((item) => item.id)).toEqual(['p1'])
+  })
+
+  it('lists lapse changes in the history', () => {
+    expect(snapshotChanges({ lapseStage: null }, { lapseStage: 'grace', lapseStartedOn: '2027-01-01' })).toEqual([
+      { field: 'lapseStage', before: null, after: 'grace' },
+      { field: 'lapseStartedOn', before: null, after: '2027-01-01' },
+    ])
+  })
+})

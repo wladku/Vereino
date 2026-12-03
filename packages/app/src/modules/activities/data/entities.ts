@@ -13,6 +13,8 @@ import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventFileKind } from '../lib/club-event-files'
 import type { ClubEventStatus } from '../lib/club-events'
 import type { SubstitutionKind } from '../lib/substitutions'
+import type { SzspEventKind } from '../lib/szsp-dictionary'
+import type { SzspAttendanceStatus } from '../lib/szsp-attendance'
 import type {
   ActualAttendance,
   Declared,
@@ -69,6 +71,8 @@ export class Activity extends ScopedEntityBase {
     | 'isAway'
     | 'venueName'
     | 'venueAddress'
+    | 'szspEventType'
+    | 'szspEventSubtype'
 
   @Property({ name: 'section_id', type: 'uuid' })
   sectionId!: string
@@ -159,6 +163,16 @@ export class Activity extends ScopedEntityBase {
    */
   @Property({ name: 'club_event_id', type: 'uuid', nullable: true })
   clubEventId?: string | null
+
+  /**
+   * The series' default SZSP event type and subtype (SZSP copy view spec phase 2, REQ-SZ05, DD-SZ05; #1021): codes of
+   * the club's `activities_szsp_event_types`, set together; null = the session kind's default.
+   */
+  @Property({ name: 'szsp_event_type', type: 'text', nullable: true })
+  szspEventType?: string | null
+
+  @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
+  szspEventSubtype?: string | null
 }
 
 /**
@@ -487,6 +501,13 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspPlannedAt'
     | 'szspPlannedByPersonId'
     | 'szspPlannedFingerprint'
+    | 'szspEventType'
+    | 'szspEventSubtype'
+    | 'szspCopiedAt'
+    | 'szspCopiedByPersonId'
+    | 'szspCopiedFingerprint'
+    | 'szspLockRemindedAt'
+    | 'szspOutlineRemindedAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -573,6 +594,93 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'szsp_planned_fingerprint', type: 'text', nullable: true })
   szspPlannedFingerprint?: string | null
+
+  /**
+   * The "copied to SZSP" mark of the session's attendance (SZSP copy view spec REQ-SZ08, DD-SZ06…DD-SZ08; #1022): when
+   * and by whom the attendance was ticked as copied into SZSP, with the fingerprint of the statuses the view showed
+   * (`v1:` + SHA-256 of the sorted `personId:status` pairs). Written like the planned mark, without `updated_at`.
+   */
+  @Property({ name: 'szsp_copied_at', type: Date, nullable: true })
+  szspCopiedAt?: Date | null
+
+  @Property({ name: 'szsp_copied_by_person_id', type: 'uuid', nullable: true })
+  szspCopiedByPersonId?: string | null
+
+  @Property({ name: 'szsp_copied_fingerprint', type: 'text', nullable: true })
+  szspCopiedFingerprint?: string | null
+
+  /**
+   * When the hourly `activities:szsp-deadline-reminders` job reminded about SZSP's attendance lock of this session
+   * (REQ-SZ09, DD-SZ10; #1022): set once, in the transaction that queues the digest; never touches `updated_at`.
+   */
+  @Property({ name: 'szsp_lock_reminded_at', type: Date, nullable: true })
+  szspLockRemindedAt?: Date | null
+
+  /**
+   * When the outline part of `activities:szsp-deadline-reminders` reminded that this session has no outline before
+   * SZSP's outline deadline (REQ-SZ10, DD-SZ10; #1023): set once, with the digest; never touches `updated_at`.
+   */
+  @Property({ name: 'szsp_outline_reminded_at', type: Date, nullable: true })
+  szspOutlineRemindedAt?: Date | null
+
+  /**
+   * The session's own SZSP event type and subtype (SZSP copy view spec phase 2, REQ-SZ05, DD-SZ05; #1021), set together
+   * by a session edit; null = the series' pair, else the session kind's default.
+   */
+  @Property({ name: 'szsp_event_type', type: 'text', nullable: true })
+  szspEventType?: string | null
+
+  @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
+  szspEventSubtype?: string | null
+}
+
+/**
+ * One entry of the club's SZSP event type and subtype dictionary (SZSP copy view spec phase 2, REQ-SZ05; owner decision
+ * on #1021, 2026-12-02): a type (`parent_code` null) or a subtype of a type, with its label as SZSP shows it, whether it
+ * counts for coach pay, whether SZSP treats it as a training or a match, the topic it proposes and its order. Seeded
+ * from the provisional default (`lib/szsp-dictionary.ts`) when the club turns PZPN certification on; edited by the club
+ * administrator. Sessions and series store the code, so an entry is never deleted, only deactivated; the code never
+ * changes. One live entry per club and code (partial unique index).
+ */
+@Entity({ tableName: 'activities_szsp_event_types' })
+@Check({
+  name: 'activities_szsp_event_types_kind',
+  expression: `kind in ('training', 'match')`,
+})
+@Index({
+  name: 'activities_szsp_event_types_code_unique',
+  expression:
+    'create unique index "activities_szsp_event_types_code_unique" on "activities_szsp_event_types" ("organization_id", "code") where deleted_at is null',
+})
+@Index({ name: 'activities_szsp_event_types_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class SzspEventType extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'parentCode' | 'topic' | 'isActive' | 'billable' | 'position'
+
+  @Property({ name: 'code', type: 'text' })
+  code!: string
+
+  @Property({ name: 'label', type: 'text' })
+  label!: string
+
+  /** The code of the type this subtype belongs to; null for a type. */
+  @Property({ name: 'parent_code', type: 'text', nullable: true })
+  parentCode?: string | null
+
+  @Property({ name: 'billable', type: 'boolean', default: false })
+  billable: boolean = false
+
+  /** `training` / `match` (check `activities_szsp_event_types_kind`). */
+  @Property({ name: 'kind', type: 'text' })
+  kind!: SzspEventKind
+
+  @Property({ name: 'topic', type: 'text', nullable: true })
+  topic?: string | null
+
+  @Property({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean = true
+
+  @Property({ name: 'position', type: 'integer', default: 0 })
+  position: number = 0
 }
 
 /**
@@ -610,6 +718,7 @@ export class Attendance extends ScopedEntityBase {
     | 'markedByPersonId'
     | 'markedAsRole'
     | 'source'
+    | 'szspStatusOverride'
 
   @Property({ name: 'occurrence_id', type: 'uuid' })
   occurrenceId!: string
@@ -655,6 +764,15 @@ export class Attendance extends ScopedEntityBase {
   /** `app` (a member), `link` (REQ-017), `staff`. */
   @Property({ name: 'source', type: 'text', default: 'app' })
   source: DeclarationSource = 'app'
+
+  /**
+   * The coordinator's SZSP status of this player at this session (SZSP copy view spec REQ-SZ07, DD-SZ12; #1022):
+   * `present` / `excused` / `absent`, shown in the "Do SZSP" view instead of the status mapped from `actual` and the
+   * declaration. A copy aid only: it never changes `actual` or `declared`. Who and when are in the action log of
+   * `activities.szsp.attendance_override`.
+   */
+  @Property({ name: 'szsp_status_override', type: 'text', nullable: true })
+  szspStatusOverride?: SzspAttendanceStatus | null
 }
 
 /**

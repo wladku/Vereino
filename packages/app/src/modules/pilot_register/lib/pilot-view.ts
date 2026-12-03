@@ -2,6 +2,7 @@
 // /api/pilot_register/pilots`, REQ-PR04; #993). Pure: the caller passes the instant (S3.5); "today" is the club's
 // calendar date in its own time zone. The list holds one row per club, so it is filtered and paged in memory.
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
+import { lapseDates, type LapseStage } from './lapse'
 import { daysLeft, effectiveFirstPaidMonth, priceGuaranteedUntil } from './pilot-dates'
 import type { PilotStatus } from './status'
 
@@ -22,6 +23,9 @@ export type PilotRowData = {
   agreedTierLabel: string | null
   decidedAt: Date | null
   clubDeletedAt: Date | null
+  /** Phase 4 (#1027): the stored lapse (shown to the operator also while the switch is off, for the record). */
+  lapseStage?: LapseStage | null
+  lapseStartedOn?: CalendarDate | null
   createdAt: Date
   updatedAt: Date
 }
@@ -48,6 +52,11 @@ export type PilotView = {
   /** The latest monthly count and its tier (phase 2, #994); null until a snapshot exists. */
   latestCount: number | null
   latestTier: string | null
+  lapseStage: LapseStage | null
+  lapseStartedOn: CalendarDate | null
+  readOnlyFrom: CalendarDate | null
+  /** The first day the club is due for deletion (nothing is deleted on it; the operator runs `delete-club`). */
+  deletionDate: CalendarDate | null
   createdAt: string
   updatedAt: string
 }
@@ -67,6 +76,9 @@ export type LatestCount = { count: number; tier: string | null }
 export function pilotView(row: PilotRowData, now: Date, latest: LatestCount | null = null): PilotView {
   const today = clubToday(now, row.clubTimeZone)
   const firstPaidMonth = effectiveFirstPaidMonth(row.endDate, row.firstPaidMonth, row.firstPaidMonthOverridden)
+  const stage = row.lapseStage ?? null
+  const startedOn = row.lapseStartedOn ?? null
+  const lapse = stage && startedOn ? { stage, startedOn, ...lapseDates(startedOn) } : null
   return {
     id: row.id,
     clubOrganizationId: row.clubOrganizationId,
@@ -88,6 +100,10 @@ export function pilotView(row: PilotRowData, now: Date, latest: LatestCount | nu
     clubDeletedAt: row.clubDeletedAt ? row.clubDeletedAt.toISOString() : null,
     latestCount: latest ? latest.count : null,
     latestTier: latest ? latest.tier : null,
+    lapseStage: lapse?.stage ?? null,
+    lapseStartedOn: lapse?.startedOn ?? null,
+    readOnlyFrom: lapse?.readOnlyFrom ?? null,
+    deletionDate: lapse?.deletionDate ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -98,6 +114,8 @@ export type CountedFilter = 'true' | 'false' | 'all'
 
 export type PilotListFilter = {
   status?: PilotStatus
+  /** Phase 4: rows in this lapse stage (`due_for_deletion` is the list's "Do usunięcia"). */
+  lapseStage?: LapseStage
   /** Rows whose end is between today and today + N days (inclusive). */
   endingWithinDays?: number
   counted: CountedFilter
@@ -137,6 +155,7 @@ export function filterPilots(views: readonly PilotView[], filter: PilotListFilte
   const kept = views
     .filter((view) => matchesCounted(view, filter.counted))
     .filter((view) => !filter.status || view.status === filter.status)
+    .filter((view) => !filter.lapseStage || view.lapseStage === filter.lapseStage)
     .filter((view) => filter.endingWithinDays === undefined || endsWithin(view, filter.endingWithinDays))
     .filter((view) => !filter.q || matchesQuery(view, filter.q))
     .sort(comparePilots)
@@ -163,6 +182,8 @@ export const HISTORY_FIELDS = [
   'agreedTierLabel',
   'note',
   'clubDeletedAt',
+  'lapseStage',
+  'lapseStartedOn',
 ] as const
 
 export type HistoryField = (typeof HISTORY_FIELDS)[number]

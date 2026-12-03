@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { calendarDateSchema } from '@/modules/foundation'
 import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
+import { LAPSE_STAGES } from '../lib/lapse'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
 import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
 
@@ -12,6 +13,7 @@ const tierLabelSchema = z.string().trim().min(1).max(40)
 
 export const pilotListQuerySchema = z.object({
   status: z.enum(PILOT_STATUSES).optional(),
+  lapseStage: z.enum(LAPSE_STAGES).optional().describe('`due_for_deletion` lists the clubs "Do usunięcia" (phase 4)'),
   endingWithinDays: z.coerce.number().int().min(0).max(366).optional(),
   counted: z.enum(['true', 'false', 'all']).default('true'),
   q: z.string().trim().max(100).optional(),
