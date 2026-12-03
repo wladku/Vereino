@@ -13,9 +13,11 @@ import {
   TLS_LIMITED_TOKEN,
   TLS_LOG_FILE,
   TLS_LOG_UNREADABLE,
+  VAULT_STATUS_FILE,
   WINDOW_HOURS,
   addReading,
   countTlsLimited,
+  parseVaultStatus,
   diskPercent,
   emptyState,
   evaluate,
@@ -75,6 +77,7 @@ async function run({
   stat = disk(40),
   state,
   tls,
+  vault,
   env = {},
   ping = () => new Response('OK'),
   writeFile,
@@ -87,6 +90,7 @@ async function run({
   }
   if (state !== undefined) files[path.join(DEFAULTS.stateDir, 'state.json')] = state
   if (tls !== undefined) files[path.join(DEFAULTS.stateDir, TLS_LOG_FILE)] = tls
+  if (vault !== undefined) files[path.join(DEFAULTS.stateDir, VAULT_STATUS_FILE)] = vault
   const written = {}
   const lines = []
   const pings = []
@@ -243,6 +247,10 @@ test('evaluate raises each threshold of D-047 point 7 and nothing for a healthy 
   assert.deepEqual(evaluate({ ...healthy, newOomKills: 1 }), ['host.oom'])
   assert.deepEqual(evaluate({ ...healthy, tlsLimited: TLS_LIMITED_ALERT_COUNT - 1 }), [])
   assert.deepEqual(evaluate({ ...healthy, tlsLimited: TLS_LIMITED_ALERT_COUNT }), ['host.tls.limited'])
+  assert.deepEqual(evaluate({ ...healthy, vault: { initialized: true, sealed: true } }), ['host.vault.sealed'])
+  assert.deepEqual(evaluate({ ...healthy, vault: { initialized: true, sealed: false } }), [])
+  assert.deepEqual(evaluate({ ...healthy, vault: { initialized: false, sealed: true } }), [])
+  assert.deepEqual(evaluate({ ...healthy, vault: null }), [])
   assert.deepEqual(evaluate({ ...healthy, swapMb: 64 }), ['host.swap.used'])
   assert.deepEqual(evaluate({ ...healthy, rebootRequired: true }), ['host.reboot.required'])
 })
@@ -313,6 +321,60 @@ test('a log file that says the app logs were unreadable, or cannot be read, fail
     assert.equal(result.code, 1)
     assert.deepEqual(signals(result.lines), ['vereino.ops.host.check.failed'])
     assert.equal(result.lines[0].reason, 'app-logs-unreadable')
+    assert.deepEqual(result.pings, [`${URL}/fail`])
+  }
+})
+
+// --- Vault seal state (DD-H19, #1089) ------------------------------------------------------------------------------
+
+const vaultStatus = (initialized, sealed) => `${JSON.stringify({ initialized, sealed })}\n`
+
+test('parseVaultStatus reads initialized and sealed and is null for anything else', () => {
+  assert.deepEqual(parseVaultStatus(vaultStatus(true, true)), { initialized: true, sealed: true })
+  assert.deepEqual(parseVaultStatus('{"initialized":false,"sealed":true,"extra":1}'), {
+    initialized: false,
+    sealed: true,
+  })
+  for (const text of [
+    `${TLS_LOG_UNREADABLE}\n`,
+    '',
+    'not json',
+    'null',
+    '{"initialized":true}',
+    '{"initialized":"true","sealed":true}',
+  ]) {
+    assert.equal(parseVaultStatus(text), null, text)
+  }
+})
+
+test('an initialised, sealed Vault alerts with host.vault.sealed and pings /fail', async () => {
+  const result = await run({ vault: vaultStatus(true, true) })
+  assert.equal(result.code, 0)
+  assert.deepEqual(signals(result.lines), ['vereino.ops.host.vault.sealed'])
+  assert.equal(result.lines[0].level, 'error')
+  assert.equal(result.lines[0].vaultSealed, true)
+  assert.deepEqual(result.pings, [`${URL}/fail`])
+})
+
+test('an unsealed or not yet initialised Vault alerts nothing; a missing file alerts nothing either', async () => {
+  const unsealed = await run({ vault: vaultStatus(true, false) })
+  assert.deepEqual(signals(unsealed.lines), ['vereino.ops.host.ok'])
+  assert.equal(unsealed.lines[0].vaultSealed, false)
+  assert.deepEqual(unsealed.pings, [URL])
+  const uninitialised = await run({ vault: vaultStatus(false, true) })
+  assert.deepEqual(signals(uninitialised.lines), ['vereino.ops.host.ok'])
+  assert.deepEqual(uninitialised.pings, [URL])
+  const missing = await run()
+  assert.deepEqual(signals(missing.lines), ['vereino.ops.host.ok'])
+  assert.equal('vaultSealed' in missing.lines[0], false)
+})
+
+test('a Vault state that says unreadable, has another shape or cannot be read fails the check', async () => {
+  for (const vault of [`${TLS_LOG_UNREADABLE}\n`, '{"sealed":true}', new Error('EACCES')]) {
+    const result = await run({ vault })
+    assert.equal(result.code, 1)
+    assert.deepEqual(signals(result.lines), ['vereino.ops.host.check.failed'])
+    assert.equal(result.lines[0].reason, 'vault-status-unreadable')
     assert.deepEqual(result.pings, [`${URL}/fail`])
   }
 })
@@ -450,6 +512,7 @@ test('the settings come from the environment; without a heartbeat URL nothing is
     '/host/proc/vmstat',
     '/host/root',
     '/var/state/tls-limited.log',
+    '/var/state/vault-status.json',
     '/var/state/state.json',
     '/var/state/state.json.tmp',
   ])

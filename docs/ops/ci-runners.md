@@ -47,9 +47,19 @@ What the jobs do differently on a self-hosted runner, so they work when several 
 
 ## Capacity
 
-- **6 slots** (`SLOTS=6`, Q2 of #834): one CI run has 10 heavy jobs, so 6 run at once and 4 wait for a free slot, which takes minutes, not the half hour the hosted queue took. Raise it once the Cezar builds stay unaffected.
-- **One cap for all of it.** The slots run in the runner user's slice (`user-<uid>.slice`), next to its rootless Docker and every container the jobs start. A drop-in on that slice caps them together: `CPUQuota=1200%` (12 of 32 cores), `MemoryHigh=20G`, `MemoryMax=24G`, `TasksMax=16384`. The Cezar service is limited to 96 GiB of the server's 121 GB, so CI and Cezar at their limits still fit, and the 5 parallel Cezar builds and the sandboxes keep their cores.
-- Change a cap: rerun `sudo CPU_QUOTA=1600% MEMORY_MAX=32G scripts/ci-runner-setup.sh install` (each setting is an environment variable named in the script's header).
+- **Applies only after #1049.** Keep `CI_SELF_HOSTED` unset and register no slot until #1049 is closed (owner, 2026-12-02, on #1039). On 2026-12-02 the runners were not installed (no `vereino-ci` user, no registered runner), so every PR CI job still ran on `ubuntu-latest`.
+- **12 slots** (`SLOTS=12`, #1039; 6 under #834). One full PR run has 13 heavy jobs: `gate`, 9 integration shards, `browser-smoke`, `image-smoke` and `perf`. 12 slots run the 9 shards and 3 short jobs at once; the fourth short job takes the first slot that frees, after about 5 minutes. A second PR run started at the same time waits for one shard length (about 15 minutes). With 6 slots, every full run would wait for a second round of shards, so a lone run would take about 30 minutes and could not meet MT-AC-01.
+- **Why 12, measured 2026-12-02** (`.ai/runs/2026-12-02-issue-1039-ci-runner-capacity.md`):
+  - *Queueing dominates.* Over the last 20 successful PR runs, jobs waited 7,057 minutes for a hosted runner and ran for 5,228. The median run took 100.5 minutes; a shard waited 30 minutes at the median and 70 at p90. A full run that started with nothing else in the queue took 34–39 minutes.
+  - *One shard on this server.* `yarn test:integration:vereino --shard 1/9` ran in 14.7 minutes (31 on a hosted runner) and used 1.5 cores on average. Its process tree peaked at 8 GiB of RSS during `next build` and stayed at 4–5 GiB while the tests ran. The PostgreSQL container used about 0.2 GiB.
+  - *Host headroom (sysstat, 2026-11-25 to 2026-12-02, runners off).* The daily mean load was 0.7–7.9 and the highest 10-minute load was 22.1 of 32 cores. Available memory never fell below 81 GiB of 121, so peak use was about 40 GiB with the Cezar builds and the sandboxes.
+- **One cap for all of it.** The slots run in the runner user's slice (`user-<uid>.slice`), next to its rootless Docker and every container the jobs start. A drop-in on that slice caps them together: `CPUQuota=1600%` (16 of 32 cores), `MemoryHigh=56G`, `MemoryMax=64G` and `TasksMax=16384`.
+  - *CPU.* 12 slots at about 1.5 cores each need about 18 cores, so the cap stretches a burst of builds slightly. With CI at its 16 cores, a typical load leaves the Cezar builds and the sandboxes 16 cores. At the observed peak load of 22, the two contend for a few minutes.
+  - *Memory.* 12 slots at about 5 GiB need about 60 GiB during tests. At their start, the 12 builds can peak together above `MemoryHigh`, which throttles them by reclaiming memory instead of killing them. The observed peak of about 40 GiB plus the 64 GiB cap is 104 GiB, which leaves about 17 GiB.
+  - *Overcommit.* The Cezar service's own limit (96 GiB) plus this cap is more than the 121 GiB the server has. Both fit only because Cezar's real use stays far below its limit. If Cezar's memory use ever comes near 57 GiB, lower `MEMORY_MAX` and `SLOTS` together; this change does not touch Cezar's settings.
+  - *Without overcommit.* The #834 values (`SLOTS=6 CPU_QUOTA=1200% MEMORY_HIGH=20G MEMORY_MAX=24G`) fit under Cezar's limit at its maximum but leave every full run waiting for a second round of shards.
+- Change a cap: rerun `sudo SLOTS=8 CPU_QUOTA=1200% MEMORY_MAX=40G scripts/ci-runner-setup.sh install` (each setting is an environment variable named in the script's header). Raise or lower `SLOTS` and the memory caps together, at about 5 GiB per slot.
+- **Check after the switch.** For the first day, watch `systemctl status user-<uid>.slice` (memory against `MemoryHigh`) and the Cezar build times. Then repeat the measurement under "Evidence" and record MT-AC-01 in the merge-throughput spec.
 - **Disk.** `vereino-ci-prune.timer` removes Docker images, containers and build cache older than two days, every day at 04:30. The Yarn cache stays in the runner user's home, so repeated installs read it from disk.
 
 ## Another repository on the same machine
@@ -119,7 +129,7 @@ The token stays readable by root only. Before it expires, replace the file; runn
 sudo scripts/ci-runner-setup.sh start
 ```
 
-Within a minute, *Settings → Actions → Runners* lists 6 idle runners named `<host>-<slot>-<epoch>` with the labels `self-hosted`, `Linux`, `X64` and `vereino-ci`. If none appears: `journalctl -u 'vereino-ci-runner@1' -n 50`.
+Within a minute, *Settings → Actions → Runners* lists 12 idle runners named `<host>-<slot>-<epoch>` with the labels `self-hosted`, `Linux`, `X64` and `vereino-ci`. If none appears: `journalctl -u 'vereino-ci-runner@1' -n 50`.
 
 ### 4. Switch CI over
 
@@ -153,4 +163,4 @@ One week after the switch, a run log under `.ai/runs/` repeats the measurement o
 ## Open choices
 
 - **Separate VM per runner** (Q3 of #834): stronger isolation than rootless Docker, more setup. Revisit when the repository gets outside contributors with write access.
-- **More slots**: raise `SLOTS` and the caps together when the Cezar builds stay unaffected.
+- **More slots**: 12 since #1039; raise `SLOTS` and the caps together only when the Cezar builds stay unaffected and the measurement under "Capacity" still shows the headroom.

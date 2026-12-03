@@ -5,10 +5,13 @@ import {
   CHALLENGE_CLAIM,
   CHALLENGE_HOURLY_LIMIT,
   CHALLENGE_TTL_MS,
+  FAILED_CODE_LIMIT,
+  FAILED_CODE_WINDOW_MS,
   MAX_ATTEMPTS,
   MAX_RESENDS,
   RESEND_SPACING_MS,
   SECOND_FACTOR_COMPLETION_ROUTES,
+  afterFailedCode,
   afterWrongCode,
   challengeKey,
   challengeLimit,
@@ -16,6 +19,10 @@ import {
   codeMatches,
   displayCode,
   emailHint,
+  failedCodesKey,
+  failedCodesLockKey,
+  failureCap,
+  failureCapApplies,
   hashCode,
   markerMatches,
   newChallengeId,
@@ -26,6 +33,7 @@ import {
   provisionalTokenClaims,
   readIssuedClaims,
   readProvisionalClaims,
+  recentFailures,
   resendDecision,
   providerCountsAsSecondFactor,
   secondFactorLoginPath,
@@ -97,6 +105,76 @@ describe('keys and limits', () => {
       '/api/foundation/second-factor/verify',
       '/api/foundation/second-factor/resend',
     ])
+  })
+})
+
+describe('the wrong-code cap per account (DD-2F05, #1055)', () => {
+  const NOW = 1_800_000_000_000
+  const HOUR = 60 * 60 * 1000
+  const times = (count: number, step = HOUR) => Array.from({ length: count }, (_, i) => NOW - (count - i) * step)
+
+  it('is ten wrong codes in a rolling 24 hours', () => {
+    expect(FAILED_CODE_LIMIT).toBe(10)
+    expect(FAILED_CODE_WINDOW_MS).toBe(24 * HOUR)
+  })
+
+  it('keys the list and its lock by a hash of the user id', () => {
+    expect(failedCodesKey('u1')).toMatch(/^foundation:second-factor:failures:[0-9a-f]{64}$/)
+    expect(failedCodesKey('u1')).not.toContain('u1')
+    expect(failedCodesKey('u1')).not.toBe(failedCodesKey('u2'))
+    expect(failedCodesLockKey('u1')).toMatch(/^foundation\.second_factor_failures:[0-9a-f]{64}$/)
+  })
+
+  it('reads the times inside the window, oldest first, from JSON or an array', () => {
+    const inside = [NOW - 2 * HOUR, NOW - 23 * HOUR, NOW]
+    const outside = [NOW - 24 * HOUR, NOW - 30 * HOUR, NOW + 1]
+    expect(recentFailures(JSON.stringify([...inside, ...outside]), NOW)).toEqual([NOW - 23 * HOUR, NOW - 2 * HOUR, NOW])
+    expect(recentFailures([...inside, 'x', -1, 1.5, null], NOW)).toEqual([NOW - 23 * HOUR, NOW - 2 * HOUR, NOW])
+  })
+
+  it('reads no times from anything else', () => {
+    expect(recentFailures(null, NOW)).toEqual([])
+    expect(recentFailures('[', NOW)).toEqual([])
+    expect(recentFailures('{"a":1}', NOW)).toEqual([])
+    expect(recentFailures(42, NOW)).toEqual([])
+  })
+
+  it('blocks at ten until the oldest of the last ten leaves the window', () => {
+    expect(failureCap(times(9))).toEqual({ blocked: false })
+    const ten = times(10)
+    expect(failureCap(ten)).toEqual({ blocked: true, retryAt: ten[0] + FAILED_CODE_WINDOW_MS })
+    const twelve = times(12, HOUR / 2)
+    expect(failureCap(twelve)).toEqual({ blocked: true, retryAt: twelve[2] + FAILED_CODE_WINDOW_MS })
+  })
+
+  it('rolls: a code that leaves the window frees a place again', () => {
+    const ten = times(10)
+    const later = ten[0] + FAILED_CODE_WINDOW_MS
+    expect(failureCap(recentFailures(ten, later))).toEqual({ blocked: false })
+    expect(failureCap(recentFailures(ten, later - 1)).blocked).toBe(true)
+  })
+
+  it('reports reaching the cap once, on the tenth wrong code', () => {
+    const ninth = afterFailedCode(times(8), NOW)
+    expect(ninth).toEqual({ failures: [...times(8), NOW], reached: false, retryAt: null })
+    const tenth = afterFailedCode(times(9), NOW)
+    expect(tenth.reached).toBe(true)
+    expect(tenth.failures).toHaveLength(10)
+    expect(tenth.retryAt).toBe(times(9)[0] + FAILED_CODE_WINDOW_MS)
+    const eleventh = afterFailedCode(times(10), NOW)
+    expect(eleventh.reached).toBe(false)
+    expect(eleventh.failures).toEqual([...times(10).slice(1), NOW])
+    expect(eleventh.retryAt).toBe(times(10)[1] + FAILED_CODE_WINDOW_MS)
+  })
+
+  it('applies always, except to an opt-in integration request without the test header', () => {
+    expect(failureCapApplies({}, null)).toBe(true)
+    expect(failureCapApplies({ OM_TEST_MODE: '1' }, null)).toBe(true)
+    expect(failureCapApplies({ OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in' }, undefined)).toBe(true)
+    const optIn = { OM_TEST_MODE: '1', OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in' }
+    expect(failureCapApplies(optIn, null)).toBe(false)
+    expect(failureCapApplies(optIn, 'off')).toBe(false)
+    expect(failureCapApplies(optIn, 'on')).toBe(true)
   })
 })
 

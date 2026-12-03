@@ -62,6 +62,12 @@ export const errorCodes = [
     status: 429,
     messageKey: 'foundation.errors.second_factor_challenges_limited',
   },
+  // #1055 (DD-2F05): ten wrong codes for one account in a rolling 24 hours; carries `retryAt`.
+  {
+    code: 'second_factor_failures_limited',
+    status: 429,
+    messageKey: 'foundation.errors.second_factor_failures_limited',
+  },
   { code: 'second_factor_code_invalid', status: 400, messageKey: 'foundation.errors.second_factor_code_invalid' },
   {
     code: 'second_factor_challenge_expired',
