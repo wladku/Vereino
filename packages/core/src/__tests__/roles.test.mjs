@@ -90,6 +90,7 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'activities.attendance.declare',
     'communication.view',
     'lifts.use',
+    'web_push.use',
   ])
   // Parent lifts (#923): the coach and the coordinator see the Transport tab and the counts; a member does not.
   assert.ok(features.vereino_coach.includes('lifts.transport.view'))
