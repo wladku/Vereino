@@ -83,7 +83,7 @@ export function findPersons(
   ids: readonly string[],
   em?: EntityManager,
 ): Promise<Map<string, PersonDirectoryEntry>> {
-  if (ids.length === 0) return Promise.resolve(new Map())
+  if (ids.length === 0) return Promise.resolve(new Map<string, PersonDirectoryEntry>())
   return personDirectory(container).findPersons(scope, ids, em)
 }
 
@@ -94,7 +94,7 @@ export function activeGuardians(
   date: CalendarDate,
   em?: EntityManager,
 ): Promise<Map<string, string[]>> {
-  if (wardIds.length === 0) return Promise.resolve(new Map())
+  if (wardIds.length === 0) return Promise.resolve(new Map<string, string[]>())
   return personDirectory(container).activeGuardians(scope, wardIds, date, em)
 }
 
@@ -115,7 +115,7 @@ export function sharedContacts(
   scope: DutiesScope,
   ids: readonly string[],
 ): Promise<Map<string, SharedContact>> {
-  if (ids.length === 0) return Promise.resolve(new Map())
+  if (ids.length === 0) return Promise.resolve(new Map<string, SharedContact>())
   return personDirectory(container).sharedContacts(scope, ids)
 }
 

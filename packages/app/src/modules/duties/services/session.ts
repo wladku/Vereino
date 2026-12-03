@@ -32,6 +32,11 @@ export async function readSettings(em: EntityManager, scope: DutiesScope): Promi
   }
 }
 
+/** The club's duties settings read on a fork of the request's EntityManager (the routes' read). */
+export function readClubSettings(container: AwilixContainer, scope: DutiesScope): Promise<DutiesSettingsValues> {
+  return readSettings(container.resolve<EntityManager>('em').fork(), scope)
+}
+
 export type DutiesOn = { cutoffHours: number; timeZone: string }
 
 /** 404 `duties_disabled` while the club has duties off (REQ-VD01); the cut-off and the zone otherwise. */

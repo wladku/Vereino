@@ -3,7 +3,7 @@
 // club's trusted scope — duties switched off, a session cancelled, moved or with a new place, a series edited or
 // deleted, and the daily purge. Each is idempotent: it reads the current state and changes only what is still open.
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'

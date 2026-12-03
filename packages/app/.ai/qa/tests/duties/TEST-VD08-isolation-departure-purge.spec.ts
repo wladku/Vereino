@@ -110,6 +110,18 @@ test('TEST-VD08 club B ids are unknown; departure, erasure, export and the 13-mo
       .toContain('duties.volunteer_left')
 
     // The erasure deletes the volunteer's sign-ups.
+    // Erasure needs the account closed (`account_open`), which needs nothing active today: the test moves the ends
+    // the departure wrote (today, the earliest last day) to yesterday.
+    await withClient(async (client) => {
+      for (const table of ['groups_memberships', 'people_role_assignments']) {
+        await client.query(
+          `update ${table} set valid_to = current_date - 1 where person_id = $1 and valid_to is not null`,
+          [duties.adult.personId],
+        )
+      }
+    })
+    const closedAccount = await call(request, 'DELETE', `/api/people/persons/${duties.adult.personId}/account`, admin)
+    expect(closedAccount.status, JSON.stringify(closedAccount.body)).toBe(204)
     const recorded = await call<{ id?: string }>(request, 'POST', '/api/people/departure-requests', admin, {
       data: { subjectPersonId: duties.adult.personId, requesterKind: 'self', erasure: true, note: 'Pismo' },
     })

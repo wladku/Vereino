@@ -61,7 +61,6 @@ export type OccurrenceDutiesView = {
 
 export async function readOccurrenceDuties(
   container: AwilixContainer,
-  em: EntityManager,
   scope: DutiesScope,
   occurrenceId: string,
   on: DutiesOn,
@@ -69,6 +68,7 @@ export async function readOccurrenceDuties(
   personId: string | null,
   now: Date = new Date(),
 ): Promise<OccurrenceDutiesView> {
+  const em = container.resolve<EntityManager>('em').fork()
   const context = await loadSession(container, scope, occurrenceId, on, em, now)
   if (!context) return dutiesErrors.throw('duties_session_not_found')
   const staff = isSessionStaff(grants, scope, context, personId)
@@ -172,11 +172,11 @@ export type ContactView = { personId: string; fullName: string; phone: string | 
  */
 export async function readSlotContacts(
   ctx: CommandRuntimeContext,
-  em: EntityManager,
   scope: DutiesScope,
   slotId: string,
   grants: Scope,
 ): Promise<{ items: ContactView[] }> {
+  const em = ctx.container.resolve<EntityManager>('em').fork()
   const slot = await em.findOne(DutySlot, { id: slotId, ...scope, deletedAt: null })
   const target = slot ? { id: slot.occurrenceId, groupId: slot.groupId, sectionId: slot.sectionId } : null
   if (!slot || !target || !isSectionCoordinator(grants, scope, target)) {

@@ -8,7 +8,7 @@
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import type { DataExportRow, PersonDataExportContributor } from '../../people/services/data-export'
+import type { PersonDataExportContributor } from '../../people/services/data-export'
 import type { DepartureContributor } from '../../people/services/departure'
 import { DutySignup, DutySlot } from '../data/entities'
 import { adjustTaken } from '../data/queries'
@@ -48,7 +48,7 @@ export function createDataExportContribution(): PersonDataExportContributor {
                   table: 'duties_signups',
                   activity: DUTIES_EXPORT_ACTIVITY,
                   portable: true,
-                  rows: rows as unknown as DataExportRow[],
+                  rows,
                 },
               ]
             : [],
@@ -120,7 +120,7 @@ export async function eraseDutiesOf(em: EntityManager, scope: Scope, personId: s
       [personId, scope.tenantId, scope.organizationId],
       'run',
     )
-    cleared += Number((result as { affectedRows?: number }).affectedRows ?? 0)
+    cleared += (result as { affectedRows?: number }).affectedRows ?? 0
   }
   return [
     { table: 'duties_signups', rows: signups },

@@ -3,7 +3,6 @@
 // an eligible member the slots they may take, a minor participant the slots of their group read-only, with volunteers
 // as "Anna K.". 404 while duties are off, for an unknown or other-club session and for a caller in no audience of it.
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { dutiesErrors } from '../../errors'
@@ -30,16 +29,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     const on = await dutiesOn(caller)
     const id = await routeParam(context, 'id')
     if (!isUuid(id)) return await dutiesErrors.throw('duties_session_not_found')
-    const em = caller.ctx.container.resolve<EntityManager>('em').fork()
-    const view = await readOccurrenceDuties(
-      caller.ctx.container,
-      em,
-      caller.scope,
-      id,
-      on,
-      caller.grants,
-      caller.personId,
-    )
+    const view = await readOccurrenceDuties(caller.ctx.container, caller.scope, id, on, caller.grants, caller.personId)
     return Response.json(view, { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'duties.occurrences.view')

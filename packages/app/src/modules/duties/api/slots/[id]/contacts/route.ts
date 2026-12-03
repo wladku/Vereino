@@ -3,7 +3,6 @@
 // the action log (`duties.audit.contacts_revealed`, ids only) before the consent-gated `sharedContacts` is read; a
 // volunteer who does not share contact data with the club's staff shows `shared: false` and no phone.
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { dutiesErrors } from '../../../errors'
@@ -30,8 +29,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     await dutiesOn(caller)
     const id = await routeParam(context, 'id')
     if (!isUuid(id)) return await dutiesErrors.throw('duties_slot_not_found')
-    const em = caller.ctx.container.resolve<EntityManager>('em').fork()
-    const result = await readSlotContacts(caller.ctx, em, caller.scope, id, caller.grants)
+    const result = await readSlotContacts(caller.ctx, caller.scope, id, caller.grants)
     return Response.json(result, { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'duties.slots.contacts')

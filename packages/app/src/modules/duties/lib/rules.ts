@@ -162,7 +162,7 @@ export function fullName(firstName: string, lastName: string): string {
 /** The dispatch idempotency key of a notice: kind, record and the version that caused it. */
 export function noticeKey(kind: string, id: string, version: Date | string): string {
   const stamp = typeof version === 'string' ? new Date(version).getTime() : version.getTime()
-  return `duties:${kind}:${id}:${stamp}`
+  return `duties:${kind}:${id}:${String(stamp)}`
 }
 
 /** The session page a notice links to (the "Dyżury" section). */

@@ -15,15 +15,6 @@ export async function adjustTaken(em: EntityManager, scope: DutiesScope, slotId:
   )
 }
 
-/** The slot's `taken` as stored now (after targeted updates the entity does not see). */
-export async function takenOf(em: EntityManager, scope: DutiesScope, slotId: string): Promise<number> {
-  const rows = await em.execute<Array<{ taken: number }>>(
-    'select "taken" from "duties_slots" where "id" = ? and "tenant_id" = ? and "organization_id" = ?',
-    [slotId, scope.tenantId, scope.organizationId],
-  )
-  return Number(rows[0]?.taken ?? 0)
-}
-
 /** Refreshes the window snapshots of a slot's sign-ups after the slot moved. */
 export async function refreshSignupWindows(
   em: EntityManager,

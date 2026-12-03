@@ -3,12 +3,11 @@
 // closes every future open slot and tells its volunteers; the change is in the action log and can be undone. Both
 // answer while duties are off: this is where they are switched on.
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
 import type { DutiesSettingsResult } from '../../commands/settings'
-import { readSettings } from '../../services/session'
+import { readClubSettings } from '../../services/session'
 import { NO_STORE, UNAUTHORIZED, errorSchema } from '../shared'
 
 export const metadata = {
@@ -21,7 +20,7 @@ export async function GET(request: Request): Promise<Response> {
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope) return UNAUTHORIZED()
-    const settings = await readSettings(ctx.container.resolve<EntityManager>('em').fork(), scope)
+    const settings = await readClubSettings(ctx.container, scope)
     return Response.json(
       {
         enabled: settings.enabled,

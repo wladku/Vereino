@@ -190,6 +190,15 @@ export async function closeWhileDisabled(
   return { notices: ended.notices, slots: slots.length, volunteers: ended.volunteers }
 }
 
+/** `impactOf` on a fork of the request's EntityManager (the impact route's read). */
+export function readImpact(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  now: Date,
+): Promise<{ futureSlots: number; volunteers: number }> {
+  return impactOf(container.resolve<EntityManager>('em').fork(), scope, now)
+}
+
 /** What switching duties off would close (`GET /api/duties/impact`): future open slots and their volunteers. */
 export async function impactOf(
   em: EntityManager,
