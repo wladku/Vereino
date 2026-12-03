@@ -13,6 +13,7 @@ import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventFileKind } from '../lib/club-event-files'
 import type { ClubEventStatus } from '../lib/club-events'
 import type { SubstitutionKind } from '../lib/substitutions'
+import type { SzspEventKind } from '../lib/szsp-dictionary'
 import type { SzspAttendanceStatus } from '../lib/szsp-attendance'
 import type {
   ActualAttendance,
@@ -70,6 +71,8 @@ export class Activity extends ScopedEntityBase {
     | 'isAway'
     | 'venueName'
     | 'venueAddress'
+    | 'szspEventType'
+    | 'szspEventSubtype'
 
   @Property({ name: 'section_id', type: 'uuid' })
   sectionId!: string
@@ -160,6 +163,16 @@ export class Activity extends ScopedEntityBase {
    */
   @Property({ name: 'club_event_id', type: 'uuid', nullable: true })
   clubEventId?: string | null
+
+  /**
+   * The series' default SZSP event type and subtype (SZSP copy view spec phase 2, REQ-SZ05, DD-SZ05; #1021): codes of
+   * the club's `activities_szsp_event_types`, set together; null = the session kind's default.
+   */
+  @Property({ name: 'szsp_event_type', type: 'text', nullable: true })
+  szspEventType?: string | null
+
+  @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
+  szspEventSubtype?: string | null
 }
 
 /**
@@ -488,6 +501,8 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspPlannedAt'
     | 'szspPlannedByPersonId'
     | 'szspPlannedFingerprint'
+    | 'szspEventType'
+    | 'szspEventSubtype'
     | 'szspCopiedAt'
     | 'szspCopiedByPersonId'
     | 'szspCopiedFingerprint'
@@ -607,6 +622,65 @@ export class Occurrence extends ScopedEntityBase {
    */
   @Property({ name: 'szsp_outline_reminded_at', type: Date, nullable: true })
   szspOutlineRemindedAt?: Date | null
+
+  /**
+   * The session's own SZSP event type and subtype (SZSP copy view spec phase 2, REQ-SZ05, DD-SZ05; #1021), set together
+   * by a session edit; null = the series' pair, else the session kind's default.
+   */
+  @Property({ name: 'szsp_event_type', type: 'text', nullable: true })
+  szspEventType?: string | null
+
+  @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
+  szspEventSubtype?: string | null
+}
+
+/**
+ * One entry of the club's SZSP event type and subtype dictionary (SZSP copy view spec phase 2, REQ-SZ05; owner decision
+ * on #1021, 2026-12-02): a type (`parent_code` null) or a subtype of a type, with its label as SZSP shows it, whether it
+ * counts for coach pay, whether SZSP treats it as a training or a match, the topic it proposes and its order. Seeded
+ * from the provisional default (`lib/szsp-dictionary.ts`) when the club turns PZPN certification on; edited by the club
+ * administrator. Sessions and series store the code, so an entry is never deleted, only deactivated; the code never
+ * changes. One live entry per club and code (partial unique index).
+ */
+@Entity({ tableName: 'activities_szsp_event_types' })
+@Check({
+  name: 'activities_szsp_event_types_kind',
+  expression: `kind in ('training', 'match')`,
+})
+@Index({
+  name: 'activities_szsp_event_types_code_unique',
+  expression:
+    'create unique index "activities_szsp_event_types_code_unique" on "activities_szsp_event_types" ("organization_id", "code") where deleted_at is null',
+})
+@Index({ name: 'activities_szsp_event_types_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class SzspEventType extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'parentCode' | 'topic' | 'isActive' | 'billable' | 'position'
+
+  @Property({ name: 'code', type: 'text' })
+  code!: string
+
+  @Property({ name: 'label', type: 'text' })
+  label!: string
+
+  /** The code of the type this subtype belongs to; null for a type. */
+  @Property({ name: 'parent_code', type: 'text', nullable: true })
+  parentCode?: string | null
+
+  @Property({ name: 'billable', type: 'boolean', default: false })
+  billable: boolean = false
+
+  /** `training` / `match` (check `activities_szsp_event_types_kind`). */
+  @Property({ name: 'kind', type: 'text' })
+  kind!: SzspEventKind
+
+  @Property({ name: 'topic', type: 'text', nullable: true })
+  topic?: string | null
+
+  @Property({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean = true
+
+  @Property({ name: 'position', type: 'integer', default: 0 })
+  position: number = 0
 }
 
 /**

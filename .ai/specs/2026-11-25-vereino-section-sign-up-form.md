@@ -679,7 +679,7 @@ Every criterion that names a phone or public page is checked at 375 px, in Engli
   outside group needs a warning, "choose for us" always works, and the hard limits refuse (TEST-J02). — PR #830, `enrolment/TEST-J02-public-form.spec.ts`
 - [x] **AC-J04** — Nothing reaches the club before the one-hour, one-time confirmation; the honeypot and the limits
   refuse abuse (TEST-J03). — PR #830, `enrolment/TEST-J03-confirmation-and-abuse.spec.ts`
-- [ ] **AC-J05** — The status link shows the state and withdraws; a new link replaces the old (TEST-J04). — PR #830, `enrolment/TEST-J04-status-link.spec.ts` (API); the status page P-J4 is not checked in the browser at 375 px, en/pl, light/dark — gap: #1034
+- [x] **AC-J05** — The status link shows the state and withdraws; a new link replaces the old (TEST-J04). — PR #830 (API), #1034 (P-J4 in the browser at 375 px, en/pl, axe in light and dark), `enrolment/TEST-J04-status-link.spec.ts`
 - [x] **AC-J06** — Coordinators see their sections' applications on the phone with tabs, flags and a Today tile; the
   administrator sees every section and the overdue widget (TEST-J05). — PR #830, `enrolment/TEST-J05-coordinator-inbox.spec.ts`, `club_core/TEST-N04-dashboard-menu-counts.spec.ts` (the overdue widget on the administrator's dashboard)
 - [x] **AC-J07** — The four decisions work and each e-mails the applicant (TEST-J06, TEST-J07, TEST-J10). — PR #830 (reject, waiting list, `enrolment/TEST-J06-reject-and-waiting.spec.ts`), PR #891 (accept, `enrolment/TEST-J07-accept.spec.ts`), #801 (trial, `enrolment/TEST-J10-trial-session.spec.ts`)
@@ -692,7 +692,7 @@ Every criterion that names a phone or public page is checked at 375 px, in Engli
 - [x] **AC-J11** — Retention, export, erasure and season-end clearing work as specified and the compliance pack lists
   them (TEST-J11). — PR #830 (retention), PR #891 (export, erasure, season end, applicant CLI), `enrolment/TEST-J11-retention.spec.ts`; `docs/compliance/ropa.md` A17, `docs/compliance/retention.md` R22–R24, `docs/compliance/data-subject-requests.md`
 - [x] **AC-J12** — The cross-club isolation guard passes with every new route (TEST-J12). — PR #830, PR #891, PR #905, PR #890 (every route of `enrolment/api` is in `_fixtures/isolation/inventory/enrolment.json`), `foundation/ISSUE-628-cross-club-isolation.spec.ts`
-- [ ] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — gap: #1034 (no browser test of the confirmation page P-J3, the status page P-J4 and the back-office pages B-J1; every other path is covered by TEST-J01…TEST-J11, E29-S02 and `ISSUE-628-cross-club-isolation`)
+- [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — TEST-J01…TEST-J11, E29-S02, `foundation/ISSUE-628-cross-club-isolation.spec.ts`; the confirmation page P-J3 (`enrolment/TEST-J03-confirmation-and-abuse.spec.ts`), the status page P-J4 and the back-office pages B-J1 (`enrolment/TEST-J04-status-link.spec.ts`) in the browser since #1034
 
 ## Final Compliance Report
 
