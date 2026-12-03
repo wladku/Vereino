@@ -37,7 +37,6 @@ import {
   OpenEventCategory,
   OpenEventConfirmationLink,
   OpenEventEntry,
-  OpenEventEntryLink,
 } from '../data/entities'
 import {
   acceptEntrySchema,
@@ -914,8 +913,8 @@ async function authorizeSystem<TSchema extends z.ZodType>(
     em,
   )
   return {
-    scope: { tenantId: authorized.tenantId, organizationId: authorized.organizationId } as OpenEventsScope,
-    parsed: authorized.parsed as z.output<TSchema>,
+    scope: { tenantId: authorized.tenantId, organizationId: authorized.organizationId },
+    parsed: authorized.parsed,
   }
 }
 

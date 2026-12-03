@@ -188,7 +188,7 @@ test('TEST-OE03 confirmation, status link, withdrawal and closing sign-up', asyn
 
     // Moving the last part moves the cached event end (the `activities.club_event.updated` subscriber).
     const record = await readClubEvent(request, admin, event.clubEventId)
-    const part = record.body?.parts?.[0]
+    const part = record.body?.parts[0]
     expect(part, JSON.stringify(record.body)).toBeTruthy()
     const moved = await updatePart(
       request,

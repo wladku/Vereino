@@ -57,7 +57,7 @@ export async function publicForm(
     club: { name: target.clubName, slug: clubSlug },
     event: {
       name: target.fact.name,
-      slug: target.fact.publicSlug ?? eventSlug,
+      slug: target.fact.publicSlug,
       startsAt: target.fact.startsAt,
       endsAt: target.fact.endsAt,
     },
@@ -121,13 +121,13 @@ export async function entryStatus(
     em.findOne(OpenEventCategory, { id: row.categoryId, ...scope }),
   ])
   const fact = openEvent ? (await clubEventFacts(container, scope, { ids: [openEvent.clubEventId] }, em)).at(0) : null
-  const numbers = row.state === 'waiting' ? await waitingNumbersOf(em, scope, [row.categoryId]) : new Map()
+  const numbers = row.state === 'waiting' ? await waitingNumbersOf(em, scope, [row.categoryId]) : new Map<string, number>()
   return {
     status: 'ok',
     value: {
       club: clubInfo,
       eventName: fact?.name ?? '—',
-      eventSlug: fact?.isPublic ? (fact.publicSlug ?? null) : null,
+      eventSlug: fact?.isPublic ? fact.publicSlug : null,
       categoryName: category?.name ?? '—',
       kind: row.kind,
       state: row.state,
@@ -245,6 +245,7 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
       deletedAt: null,
       state: states ? { $in: states } : { $ne: 'unconfirmed' },
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+      ...(query.feeTierClaim ? { feeTierClaim: query.feeTierClaim } : {}),
     },
     { orderBy: { confirmedAt: 'asc', createdAt: 'asc', id: 'asc' } },
     ctx.scope,
@@ -366,13 +367,14 @@ export async function entryDetail(ctx: ReadContext, id: string): Promise<EntryDe
   const organised = (await organisedEvents(ctx, em, openEvent.clubEventId)).get(openEvent.id)
   const category = await em.findOne(OpenEventCategory, { id: row.categoryId, ...ctx.scope })
   if (!organised || !category) return null
-  const [summary] = await categorySummaries(em, ctx.scope, [category])
-  const numbers = row.state === 'waiting' ? await waitingNumbersOf(em, ctx.scope, [row.categoryId]) : new Map()
+  const [summary] = (await categorySummaries(em, ctx.scope, [category])) as [EntryCategorySummary]
+  const numbers =
+    row.state === 'waiting' ? await waitingNumbersOf(em, ctx.scope, [row.categoryId]) : new Map<string, number>()
   return {
     id: row.id,
     clubEventId: organised.fact.id,
     eventName: organised.fact.name,
-    category: summary as EntryCategorySummary,
+    category: summary,
     kind: row.kind,
     state: row.state,
     tab: tabOf(row.state),

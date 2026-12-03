@@ -179,6 +179,7 @@ export const entryListQuerySchema = z
     categoryId: z.uuid().optional(),
     tab: z.enum(ENTRY_TABS).optional(),
     state: z.enum(ENTRY_STATES).optional(),
+    feeTierClaim: z.enum(FEE_TIERS).optional(),
     q: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(200).default(50),
