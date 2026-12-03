@@ -3,7 +3,7 @@ number: D-055
 date: 2026-12-03
 owner: Władek Kuć
 source: the owner's question of 2026-12-03 about what Vereino needs to appear on Google Play and the App Store, Claude Code's answer, and the owner's instruction to prepare a decision for Google Play only, without the App Store, because of its cost ("przygotuj ale bez apple bo drogo"); the publisher account is the owner's choice, recorded outside this repository
-status: proposed (owner to confirm) / open (single store origin, account deletion and the store forms, settled in the spec)
+status: confirmed (direction and rules, owner 2026-12-03: "Tak, zatwierdzam") / open (store origin, account deletion and the store forms, settled in the spec)
 supersedes: none; narrows N12 further (after D-045) and adds to D-045
 ---
 # D-055 Vereino on Google Play as an Android app that packages the installed web app; no App Store
@@ -52,7 +52,7 @@ supersedes: none; narrows N12 further (after D-045) and adds to D-045
 ## Applied in
 
 - The product brief: row D55; N12 narrowed further (the N12 row itself is updated after the D-053 brief change merges, to avoid a conflict).
-- Later: an epic and its spec story, after the owner confirms this record.
+- Epic E40 (#1118) and its spec story #1119 for Cezar.
 
 **To change:** a superseding record approved by the owner.
 
