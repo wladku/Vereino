@@ -248,7 +248,7 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
       ...ctx.scope,
       openEventId: { $in: openEventIds },
       deletedAt: null,
-      state: states ? { $in: states } : { $ne: 'unconfirmed' },
+      state: states ? { $in: states.filter((state) => state !== 'unconfirmed') } : { $ne: 'unconfirmed' },
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.feeTierClaim ? { feeTierClaim: query.feeTierClaim } : {}),
     },

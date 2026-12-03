@@ -178,7 +178,8 @@ export const entryListQuerySchema = z
     clubEventId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
     tab: z.enum(ENTRY_TABS).optional(),
-    state: z.enum(ENTRY_STATES).optional(),
+    // An organiser never sees an entry before its e-mail is confirmed (REQ-OE05): `unconfirmed` is no filter value.
+    state: z.enum(ENTRY_STATES).exclude(['unconfirmed']).optional(),
     feeTierClaim: z.enum(FEE_TIERS).optional(),
     q: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),

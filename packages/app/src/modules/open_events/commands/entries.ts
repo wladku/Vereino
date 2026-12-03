@@ -53,6 +53,7 @@ import {
   eventEnded,
   eventRetentionCutoff,
   eventStarted,
+  signupAllowedOnInstance,
   unconfirmedCutoff,
 } from '../lib/entries'
 import { tierClaimProblem } from '../lib/fees'
@@ -318,6 +319,8 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
         !fact ||
         !category ||
         !openEvent.signupEnabled ||
+        // An instance where sign-up was switched off after the entry was sent confirms nothing (as at submit time).
+        !signupAllowedOnInstance(process.env) ||
         !fact.isPublic ||
         fact.status === 'cancelled' ||
         Boolean(openEvent.cancelledAt) ||
@@ -783,7 +786,9 @@ const rejectCommand: CommandHandler<Record<string, unknown>, EntryCommandResult>
       found.entry.closedAt = now
       found.entry.updatedAt = now
       await em.flush()
-      dispatchIds.push(await enqueueDecisionMail(ctx, em, found, 'rejected', 'rejected', { reason: input.reason }))
+      dispatchIds.push(await enqueueDecisionMail(ctx, em, found, 'rejected', `rejected:${String(now.getTime())}`, {
+          reason: input.reason,
+        }))
       return { entity: found.entry, actingRole: found.actingRole, before }
     })
     const scope = scopeOf(result.entity)

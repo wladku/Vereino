@@ -90,6 +90,9 @@ test('TEST-OE02 a team and a guardian sign up with the fields of BR-OE1/BR-OE2; 
     const list = await listEntries(request, admin, { clubEventId: event.clubEventId })
     expect(list.status, JSON.stringify(list.body)).toBe(200)
     expect(list.body?.total).toBe(0)
+    // … not even when asked for by state: `unconfirmed` is no filter value of the organiser's list.
+    const unconfirmed = await listEntries(request, admin, { clubEventId: event.clubEventId, state: 'unconfirmed' })
+    expect(unconfirmed.status, JSON.stringify(unconfirmed.body)).toBe(400)
     const confirmMail = await awaitEmails(coach, CONFIRM_SUBJECT)
     expect(confirmMail[0].links.some((href) => href.includes(`/p/${event.clubSlug}/entries/confirm/`))).toBe(true)
 
