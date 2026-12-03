@@ -135,7 +135,9 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/vereino-backup
           subject-digest: ${{ steps.backup.outputs.digest }}
           push-to-registry: true
-      # The public shape of the image (no Enterprise overlay): its build arguments would end up in the build record.
+      # The public shape of the image (no Enterprise overlay). An overlay build would add `build-args: ENTERPRISE_REF=<commit
+      # sha>` and the BuildKit secret `secrets: enterprise_token=<the ENTERPRISE_TOKEN secret>`; the token is never a
+      # build argument, which would end up in the build record (#1056, docs/ops/deploy.md).
       - name: Build and push vereino-app (runner stage)
         id: app
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
