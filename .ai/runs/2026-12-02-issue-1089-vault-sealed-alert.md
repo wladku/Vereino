@@ -72,3 +72,15 @@ the switch; the entry script's message for empty shares reads as the expected st
   scope here, worth a small follow-up (`COPY --chmod=0644` / `0755`).
 
 - PR #1096 must merge first; the merge train retargets this PR to `main` afterwards.
+
+## 2026-12-03 — merge of `main` (om-auto-fix-pr, cezar task 79e30dcb)
+
+- Trigger: PR #1107 retargeted to `main` after #1096 squash-merged; GitHub reported `CONFLICTING`.
+- Six files conflicted (spec, `BACKWARD_COMPATIBILITY.md`, `vault.env.example`, `key-store.md`, `monitoring.md`,
+  `vps.md`) because the branch carried the pre-squash #1063 commit. Each was re-merged three-way with that stacked
+  commit (`3a93795c`) as the base, so only the #1089 delta lands on `main`'s text. Five merged cleanly; the §7 line of
+  `BACKWARD_COMPATIBILITY.md` took `main`'s text (new `MERGE_TRAIN_BATCH_MAX_AGE_MINUTES`, moved QA spec path) with
+  the two #1089 additions re-applied.
+- Check: the files changed against `origin/main` are exactly the files of the original #1089 commit.
+- Review of the diff against `main`: no blocking findings. The Vault image file-mode note above is filed as #1110.
+- Merged with `git merge` (no rebase, no force-push); pushed with `git push origin HEAD:feat/issue-1089-alert-sealed-vault-vps`.
