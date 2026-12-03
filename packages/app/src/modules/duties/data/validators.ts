@@ -10,6 +10,14 @@ import {
   NAME_MAX,
   NOTES_MAX,
 } from '../lib/rules'
+import {
+  DURATION_MAX,
+  DURATION_MIN,
+  START_OFFSET_MAX,
+  START_OFFSET_MIN,
+  TEMPLATE_ITEMS_MAX,
+  TEMPLATE_ITEMS_MIN,
+} from '../lib/templates'
 
 const name = z.string().trim().min(1).max(NAME_MAX)
 const notes = z.string().trim().max(NOTES_MAX).nullable()
@@ -71,3 +79,25 @@ export const sessionEventSchema = z
 export const activityEventSchema = z
   .object({ activityId: z.uuid(), version: z.string().optional(), now: z.string().optional() })
   .loose()
+
+// Templates (phase 2, #1127; *Data Models* → `duties_templates`).
+export const templateItemSchema = z
+  .object({
+    name,
+    capacity,
+    startOffsetMinutes: z.number().int().min(START_OFFSET_MIN).max(START_OFFSET_MAX),
+    durationMinutes: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
+    audience: z.enum(AUDIENCES),
+    notes: notes.optional(),
+  })
+  .strict()
+
+const templateItems = z.array(templateItemSchema).min(TEMPLATE_ITEMS_MIN).max(TEMPLATE_ITEMS_MAX)
+
+export const createTemplateSchema = z.object({ sectionId: z.uuid(), name, items: templateItems }).strict()
+
+export const updateTemplateSchema = z
+  .object({ id: z.uuid(), name: name.optional(), items: templateItems.optional(), updatedAt: z.string() })
+  .strict()
+
+export const applyTemplateSchema = z.object({ id: z.uuid(), templateId: z.uuid() }).strict()

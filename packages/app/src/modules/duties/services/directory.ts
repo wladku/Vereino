@@ -6,8 +6,14 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
 import type { OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
+import type { ClubCoreDirectory, SectionDirectoryEntry } from '../../club_core/services/directory'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
-import type { GroupDirectory, GroupDirectoryEntry, RosterEntry } from '../../groups/services/group-directory'
+import type {
+  GroupDirectory,
+  GroupDirectoryEntry,
+  MembershipPeriod,
+  RosterEntry,
+} from '../../groups/services/group-directory'
 import type { PersonDirectory, PersonDirectoryEntry, SharedContact } from '../../people/services/person-directory'
 
 export type DutiesScope = { tenantId: string; organizationId: string }
@@ -16,6 +22,7 @@ const OCCURRENCE_FACTS = 'activities.occurrenceFacts'
 const GROUPS_DIRECTORY = 'groups.directory'
 const PERSON_DIRECTORY = 'people.personDirectory'
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
+const CLUB_CORE_DIRECTORY = 'clubCoreDirectory'
 
 function assertRegistered(container: AwilixContainer, token: string): void {
   if (!container.hasRegistration(token)) throw new Error('[internal] duties requires the DI service ' + token)
@@ -119,4 +126,41 @@ export function sharedContacts(
   return personDirectory(container).sharedContacts(scope, ids)
 }
 
-export type { OccurrenceFact }
+/**
+ * The live active sections of the club, by name: all of them (`sectionIds` null) or those among `sectionIds` (the
+ * sections whose templates a coordinator edits, phase 2, #1127).
+ */
+export function listSections(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  sectionIds: readonly string[] | null,
+  em?: EntityManager,
+): Promise<SectionDirectoryEntry[]> {
+  if (sectionIds !== null && sectionIds.length === 0) return Promise.resolve([])
+  assertRegistered(container, CLUB_CORE_DIRECTORY)
+  return container.resolve<ClubCoreDirectory>(CLUB_CORE_DIRECTORY).listSections(scope, sectionIds, em)
+}
+
+/** The live groups among `ids`, by id (a coach's groups and their sections). */
+export function findGroups(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  ids: readonly string[],
+  em?: EntityManager,
+): Promise<Map<string, GroupDirectoryEntry>> {
+  if (ids.length === 0) return Promise.resolve(new Map<string, GroupDirectoryEntry>())
+  return groupDirectory(container).findGroups(scope, ids, em)
+}
+
+/** The memberships of `personIds` overlapping the window of club-zone dates (`/api/duties/my`, phase 2, #1127). */
+export function membershipsOf(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  personIds: readonly string[],
+  window: { from: CalendarDate; to: CalendarDate },
+  em?: EntityManager,
+): Promise<MembershipPeriod[]> {
+  return groupDirectory(container).membershipsOf(scope, personIds, window, em)
+}
+
+export type { OccurrenceFact, SectionDirectoryEntry }
