@@ -111,7 +111,7 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
       data: { updatedAt: defaults.body?.updatedAt ?? '2020-01-01T00:00:00.000Z', quietEnabled: false },
     })
     expect(stale.status).toBe(409)
-    expect(stale.body?.code).toBe('version_conflict')
+    expect(stale.body?.code).toBe('push_preferences_conflict')
     const current = (saved.body as { updatedAt?: string } | null)?.updatedAt
     const unknown = await call(request, 'PUT', '/api/web_push/preferences', anna, {
       data: { updatedAt: current, categories: { duties: true } },

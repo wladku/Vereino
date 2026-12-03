@@ -1,5 +1,5 @@
 // `GET|PUT /api/web_push/preferences` (web push spec REQ-WP04; #1123): the caller's categories and quiet hours (the
-// defaults before the first save); a save carries the `updatedAt` it read and answers 409 `version_conflict` when stale.
+// defaults before the first save); a save carries the `updatedAt` it read and answers 409 `push_preferences_conflict` when stale.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
@@ -68,7 +68,7 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 400, description: '`invalid_preferences`', schema: errorSchema },
         UNAUTHORIZED_ERROR,
-        { status: 409, description: '`version_conflict`', schema: errorSchema },
+        { status: 409, description: '`push_preferences_conflict`', schema: errorSchema },
       ],
     },
   },

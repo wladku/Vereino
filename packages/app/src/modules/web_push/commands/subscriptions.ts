@@ -176,7 +176,7 @@ const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesRes
     const stale = row
       ? expected === null || new Date(expected).getTime() !== row.updatedAt.getTime()
       : expected !== null
-    if (stale) return webPushErrors.throw('version_conflict')
+    if (stale) return webPushErrors.throw('push_preferences_conflict')
     const categories = input.categories
       ? mergeCategories(storedCategories(current.categories), input.categories)
       : storedCategories(current.categories)
@@ -196,7 +196,7 @@ const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesRes
       em.persist(target)
       await em.flush()
     } catch (error: unknown) {
-      if (error instanceof UniqueConstraintViolationException) return webPushErrors.throw('version_conflict')
+      if (error instanceof UniqueConstraintViolationException) return webPushErrors.throw('push_preferences_conflict')
       throw error
     }
     return { scope, userId, id: target.id, view: preferencesView(target) }

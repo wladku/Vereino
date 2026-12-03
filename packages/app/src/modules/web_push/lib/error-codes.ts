@@ -1,5 +1,5 @@
 // Error codes owned by `web_push` (engineering standards S6.7; web push spec *API, Command, and Error Contracts*;
-// #1123). Thrown through `api/errors.ts`. A stale `updatedAt` on preferences answers 409 `version_conflict`.
+// #1123). Thrown through `api/errors.ts`. A stale `updatedAt` on preferences answers 409 `push_preferences_conflict`.
 import type { ErrorCodeTable } from '@vereino/core'
 
 export const errorCodes = [
@@ -13,7 +13,7 @@ export const errorCodes = [
   { code: 'delivery_not_found', status: 404, messageKey: 'web_push.errors.delivery_not_found' },
   // REQ-WP11: push is off on this instance or its keys are missing.
   { code: 'push_unavailable', status: 409, messageKey: 'web_push.errors.push_unavailable' },
-  { code: 'version_conflict', status: 409, messageKey: 'web_push.errors.version_conflict' },
+  { code: 'push_preferences_conflict', status: 409, messageKey: 'web_push.errors.push_preferences_conflict' },
   // One test push per minute per user.
   { code: 'test_rate_limited', status: 429, messageKey: 'web_push.errors.test_rate_limited' },
 ] as const satisfies ErrorCodeTable
