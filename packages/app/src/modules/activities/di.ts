@@ -25,6 +25,7 @@ import { ACTIVITIES_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from
 import { ACTIVITIES_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
 import { publicPhotosOf } from './services/club-event-pictures'
 import { ACTIVITIES_GROUP_USAGE, groupUsage } from './services/group-usage'
+import { ACTIVITIES_CLUB_EVENT_FACTS, createClubEventFacts } from './services/club-event-facts'
 import { ACTIVITIES_OCCURRENCE_FACTS, createOccurrenceFacts } from './services/occurrence-facts'
 import { activitiesPilotSeedContributor } from './services/pilot-seed-contributor'
 import { ACTIVITIES_PLACE_SESSIONS, createPlaceSessions } from './services/place-sessions'
@@ -128,6 +129,9 @@ export function register(container: AppContainer) {
     // in the caller's organization, which `training` reads with `hasRegistration` (attach scope, the 72-hour lock,
     // series copies, the print header). Read only.
     [ACTIVITIES_OCCURRENCE_FACTS]: asFunction(() => createOccurrenceFacts(container)).scoped(),
+    // `activities.clubEventFacts` (open tournaments spec DD-OE03, Q-OE03; #1111): the facts of club events by id or
+    // public slug, with the span of their live parts, which `open_events` reads with `hasRegistration`. Read only.
+    [ACTIVITIES_CLUB_EVENT_FACTS]: asFunction(() => createClubEventFacts(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.
