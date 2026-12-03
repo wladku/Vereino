@@ -59,6 +59,13 @@ Last filed: 2026-11-26
 | E33-S01 | [#935](https://github.com/wladku/Vereino/issues/935) | Spec: Vereino on its own VPS (D-047) | #934 | — | no |
 | E34 | [#983](https://github.com/wladku/Vereino/issues/983) | E34 — Pilot register for the operator: start, end, decision and first paid month per club (D-048) | — | — | no |
 | E34-S01 | [#984](https://github.com/wladku/Vereino/issues/984) | Spec: pilot register for the operator (D-048) | #983 | — | no |
+| E36 | [#1074](https://github.com/wladku/Vereino/issues/1074) | E36 — Volunteer duty sign-up for sessions, matches and tournaments (D-051) | — | — | no |
+| E36-S01 | [#1079](https://github.com/wladku/Vereino/issues/1079) | Spec: volunteer duty sign-up (D-051) | #1074 | — | no |
+| E36-S02 | [#1126](https://github.com/wladku/Vereino/issues/1126) | Phase 1: duties switch, slots, one-tap sign-up and withdrawal, privacy and session changes | #1074 | E36-S01 | no |
+| E36-S03 | [#1127](https://github.com/wladku/Vereino/issues/1127) | Phase 2: duty templates, /club/duties and the Today tile | #1074 | E36-S02 | no |
+| E36-S04 | [#1128](https://github.com/wladku/Vereino/issues/1128) | Phase 3: swap requests, reminders, the unfilled view and help requests | #1074 | E36-S03 | no |
+| E36-S05 | [#1129](https://github.com/wladku/Vereino/issues/1129) | Phase 4: assignments with acceptance and the fairness view | #1074 | E36-S04 | no |
+| E36-S06 | [#1130](https://github.com/wladku/Vereino/issues/1130) | Phase 5: duty slots on a club event as a whole | #1074 | E36-S02 | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md
