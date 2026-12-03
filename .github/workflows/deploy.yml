@@ -9,10 +9,10 @@
 #                      release older than the one serving even when an older commit is built again later.
 #   deploy-staging     the digest `image` built, to the staging host (environment `staging`), then the commit status
 #                      `vereino/deploy-staging` (success: its description is the digest; failure).
-#   deploy-production  a release tag `v<major>.<minor>.<patch>` (pushed by a maintainer, or dispatched by `release.yml` with
-#                      `--ref <tag>`, because a tag pushed with the workflow token starts no workflow), after the owner
-#                      approves the environment `production`: checks that the tag's commit is on `main`, waits for a
-#                      successful `vereino/deploy-staging` status, checks that its digest is GHCR's `sha-<commit>`, and
+#   deploy-production  a release tag `v<major>.<minor>.<patch>`, which only the owner can create (tag ruleset `v* tags:
+#                      owner only`, #1057; release-please opens the release pull request but creates no tag), after
+#                      the owner approves the environment `production`: checks that the tag's commit is on `main`, waits
+#                      for a successful `vereino/deploy-staging` status, checks that its digest is GHCR's `sha-<commit>`, and
 #                      deploys exactly that digest. No other ref deploys production.
 #   restage-staging    the recovery of a release commit that has no successful staging status (#967, owner decision; its
 #                      CI ran, but a newer commit replaced its waiting staging job, or deployed first so the host

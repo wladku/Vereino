@@ -6,7 +6,7 @@ This file lists the **protected contract surfaces** of this repository: what cou
 
 ## Project stage (2026-10-21)
 
-**Pre-release, pre-implementation.** Evidence: every `package.json` is `0.1.0` and `private`; no git tags and no `CHANGELOG.md` yet; the release workflow (`.github/workflows/release.yml`, release-please, ADR-021) exists since #447 and creates both when the owner merges its first release pull request (`v0.1.0`); README says "specification / pre-implementation"; club spec is `Status: Draft`; `packages/app/vereino-modules.json` lists `"modules": []`, so **no Vereino module exists yet**. `railway.toml` and `railway.worker.toml` exist, but no environment is documented as live (`docs/ops/deploy.md` is planned for E4, S14.4). There is no known external API consumer.
+**Pre-release, pre-implementation.** Evidence: every `package.json` is `0.1.0` and `private`; no git tags and no `CHANGELOG.md` yet; the release workflow (`.github/workflows/release.yml`, release-please, ADR-021) exists since #447; its first release pull request writes `CHANGELOG.md`, and the owner creates the tag `v0.1.0` after merging it (#1057); README says "specification / pre-implementation"; club spec is `Status: Draft`; `packages/app/vereino-modules.json` lists `"modules": []`, so **no Vereino module exists yet**. `railway.toml` and `railway.worker.toml` exist, but no environment is documented as live (`docs/ops/deploy.md` is planned for E4, S14.4). There is no known external API consumer.
 
 | Tier | When it starts | Surfaces |
 |---|---|---|

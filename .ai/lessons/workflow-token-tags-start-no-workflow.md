@@ -24,3 +24,11 @@ commit (a commit status with the digest, `vereino/deploy-staging`) instead of re
 
 **Applies to**: `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, any workflow chained after one that
 pushes, tags or opens pull requests with `GITHUB_TOKEN`.
+
+**Update (#1057, 2026-12-02)**: a tag that deploys must also be one only a trusted person can create. The `staging`
+environment admits `v*` tags, so any token with write access could reach its secrets by pushing one. The owner added
+the tag ruleset `v* tags: owner only` (admin bypass only), which also refuses the workflow token, so release-please now
+runs with `skip-github-release: true` and the owner creates the release; the dispatch from `release.yml` is gone, and
+the owner's own tag push starts `deploy.yml`. With `skip-github-release`, release-please leaves the merged release pull
+request labelled `autorelease: pending` and opens no new release pull request until a person relabels it
+`autorelease: tagged` (`docs/ops/github-settings.md` section 7, step 5).
