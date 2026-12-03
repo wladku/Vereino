@@ -1,23 +1,30 @@
 import { expect, test } from '@playwright/test'
 import { readNotifications } from '../_fixtures/activities'
 import { getAuthToken } from '../_fixtures/auth'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { askForSeat, liftsClubFor, offerSeats, readyToLift, requestAction, sessionLifts } from '../_fixtures/lifts'
-import { uiText } from '../_fixtures/ui-text'
+import { updateClubSettings } from '../_fixtures/members'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-LF02 (parent lifts spec REQ-LF02, M-P6; #922): on the phone, guardian G1 opens a session without the consent
 // and gets the prompt linking to the profile; turns on "I take part in parent lifts" there; back on the session the
 // section shows. With an agreed lift, withdrawing the consent (after a confirmation) ends the lift and the driver is
-// notified.
+// notified. The profile's lifts consent switch is axe-clean at 375 px in en and pl (the club default locale), light and
+// dark, without overflow or console errors (#1035).
 test.describe.configure({ timeout: 600_000 })
 
-test('TEST-LF02 a guardian joins lifts in the profile and leaves them', async ({ page, request }) => {
+test('TEST-LF02 a guardian joins lifts in the profile and leaves them', async ({ page, request }, testInfo) => {
   const club = await createClub(request, 'test-lf02-consent')
   try {
     const lifts = await liftsClubFor(request, club)
     const { occurrence } = lifts
     await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
     // The browser sign-in ends G1's API tokens (lesson `sign-in-browser-ends-the-api-token`): take a fresh one.
     const password = await signInBrowser(page, request, club, lifts.g1.userId, lifts.g1.email)
     const g1Token = await getAuthToken(request, lifts.g1.email, password)
@@ -30,6 +37,29 @@ test('TEST-LF02 a guardian joins lifts in the profile and leaves them', async ({
     await consent.getByRole('switch').click()
     await page.getByRole('button', { name: uiText('people.club.profile.actions.save', { exact: true }) }).click()
     await expect.poll(async () => (await sessionLifts(request, g1Token, occurrence)).body?.consent.granted).toBe(true)
+
+    // #1035: M-P6 on the phone in en and pl, light and dark.
+    for (const locale of ['en', 'pl'] as const) {
+      // The member shell speaks the club's default locale (G1 has no preferred one).
+      expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
+      await page
+        .context()
+        .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
+      await page.goto('/club/profile')
+      await expect(page.locator('html')).toHaveAttribute('lang', locale)
+      const section = page.getByTestId('club-profile-lifts')
+      await expect(section.getByRole('heading', { level: 2 })).toHaveText(
+        uiTextIn(locale, 'people.club.profile.lifts.title'),
+      )
+      await expect(section.getByRole('switch')).toBeChecked()
+      await expectNoPageOverflow(page, 375)
+      await prepareForAccessibilityScan(page)
+      const violations = await scanInColorSchemes(page, testInfo, `profile lifts consent ${locale}`, async () => {
+        await expect(page.getByTestId('club-profile-lifts').getByRole('switch')).toBeChecked()
+      })
+      expect(violations).toEqual({})
+    }
+    expect(consoleErrors).toEqual([])
     await page.goto(`/club/occurrences/${occurrence}`)
     await expect(page.getByTestId('lifts-offer-open')).toBeVisible()
 
