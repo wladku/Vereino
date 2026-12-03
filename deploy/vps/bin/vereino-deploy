@@ -40,6 +40,10 @@ RELEASES_DIR="$PREFIX/opt/vereino/releases"
 CONF="$ETC_DIR/deploy.conf"
 ATTESTATION_OWNER=wladku
 ATTESTATION_WORKFLOW=wladku/Vereino/.github/workflows/deploy.yml
+# deploy.yml builds images only in its `image` job, which runs after CI on a push to `main` (a workflow_run event, whose
+# ref is the default branch); a release tag deploys the digest built on `main`. An attestation of any other branch or tag,
+# or of a self-hosted runner, is refused (#1058).
+ATTESTATION_SOURCE_REF=refs/heads/main
 DRAIN_SECONDS=5
 STARTED_AT=$(date +%s)
 STEP=usage
@@ -151,7 +155,8 @@ attested() {
     GH_TOKEN=$(cat "$ETC_DIR/ghcr.token")
     export GH_TOKEN
   fi
-  gh attestation verify "oci://$1" --owner "$ATTESTATION_OWNER" --signer-workflow "$ATTESTATION_WORKFLOW" >&2
+  gh attestation verify "oci://$1" --owner "$ATTESTATION_OWNER" --signer-workflow "$ATTESTATION_WORKFLOW" \
+    --source-ref "$ATTESTATION_SOURCE_REF" --deny-self-hosted-runners >&2
 }
 
 # Compose with the stack of release directory C_DIR and the digests C_APP, C_BLUE, C_GREEN, C_VAULT, C_BACKUP.
@@ -330,7 +335,7 @@ cmd_deploy() {
   STEP=verify
   log "verifying $ref (environment $ENVIRONMENT)"
   if [ "$ENVIRONMENT" != ci ]; then
-    attested "$ref" || fail verify "no valid build attestation of $ATTESTATION_WORKFLOW for the app digest"
+    attested "$ref" || fail verify "no valid build attestation of $ATTESTATION_WORKFLOW on $ATTESTATION_SOURCE_REF for the app digest"
   fi
   created=$(image_label "$ref" org.opencontainers.image.created) || fail verify "the registry has no such digest"
   vault=$(image_label "$ref" org.vereino.vault-image) || fail verify "the registry has no such digest"

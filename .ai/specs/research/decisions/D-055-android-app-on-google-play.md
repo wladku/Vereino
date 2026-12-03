@@ -51,7 +51,7 @@ supersedes: none; narrows N12 further (after D-045) and adds to D-045
 
 ## Applied in
 
-- The product brief: row D55; N12 narrowed further (the N12 row itself is updated after the D-053 brief change merges, to avoid a conflict).
+- The product brief: row D55; row N12 narrowed further.
 - Epic E40 (#1118) and its spec story #1119 for Cezar.
 
 **To change:** a superseding record approved by the owner.
