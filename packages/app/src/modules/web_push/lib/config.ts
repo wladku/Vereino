@@ -8,6 +8,8 @@ export type VapidKeys = { publicKey: string; privateKey: string }
 export type Unavailability = 'switched_off' | 'keys_missing'
 
 export const SENDS_PER_SECOND_DEFAULT = 10
+/** The project's site, a valid VAPID subject when no contact address is configured. */
+export const VAPID_SUBJECT_DEFAULT = 'https://vereino.pl'
 const SENDS_PER_SECOND_MAX = 1000
 
 /** `VEREINO_WEB_PUSH`: only `on` (any case) turns push on. */
@@ -42,13 +44,13 @@ export function vapidKeysFromEnv(env: Record<string, string | undefined>): Vapid
 
 /**
  * The VAPID subject (RFC 8292 `sub`): `VEREINO_WEB_PUSH_SUBJECT` (a `mailto:` or `https:` URL), else `mailto:` the
- * operator contact address, else `mailto:` the default operator mailbox.
+ * operator contact address, else the project's site.
  */
 export function vapidSubject(env: Record<string, string | undefined>): string {
   const explicit = (env.VEREINO_WEB_PUSH_SUBJECT ?? '').trim()
   if (/^(mailto:\S+@\S+|https:\/\/\S+)$/.test(explicit)) return explicit
   const contact = (env.VEREINO_OPERATOR_CONTACT_EMAIL ?? '').trim()
-  return /^\S+@\S+$/.test(contact) ? `mailto:${contact}` : 'mailto:kontakt@vereino.pl'
+  return /^\S+@\S+$/.test(contact) ? `mailto:${contact}` : VAPID_SUBJECT_DEFAULT
 }
 
 /** `VEREINO_WEB_PUSH_CLUB_SENDS_PER_SECOND` (REQ-WP09): a whole number 1–1000, default 10. */

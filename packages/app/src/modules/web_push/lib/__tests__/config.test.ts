@@ -2,6 +2,7 @@ import { createECDH } from 'node:crypto'
 import { describe, expect, it } from '@jest/globals'
 import {
   SENDS_PER_SECOND_DEFAULT,
+  VAPID_SUBJECT_DEFAULT,
   clubSendsPerSecond,
   pushSwitchOn,
   unavailability,
@@ -51,8 +52,8 @@ describe('push configuration (REQ-WP11, DD-WP05)', () => {
     expect(vapidSubject({ VEREINO_WEB_PUSH_SUBJECT: 'nope', VEREINO_OPERATOR_CONTACT_EMAIL: 'c@example.org' })).toBe(
       'mailto:c@example.org',
     )
-    expect(vapidSubject({ VEREINO_OPERATOR_CONTACT_EMAIL: 'broken' })).toBe('mailto:kontakt@vereino.pl')
-    expect(vapidSubject({})).toBe('mailto:kontakt@vereino.pl')
+    expect(vapidSubject({ VEREINO_OPERATOR_CONTACT_EMAIL: 'broken' })).toBe(VAPID_SUBJECT_DEFAULT)
+    expect(vapidSubject({})).toBe(VAPID_SUBJECT_DEFAULT)
   })
 
   it('reads the club pacing', () => {
