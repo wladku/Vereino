@@ -9,6 +9,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag, browserTimeZone, useClubTimeZone, type StatusTagStatus } from '@vereino/ui'
+import { clubEntriesHref } from '../../lib/paths'
 import { OpenEventsClubFrame } from './OpenEventsClubFrame'
 import {
   eventDatesLabel,
@@ -66,7 +67,14 @@ function EventCard({ item }: { item: EventListItem }) {
           ].join(' · ')}
         </p>
       ) : null}
-      <div>
+      <div className="flex flex-wrap gap-2">
+        {item.openEvent ? (
+          <Button asChild className="min-h-11">
+            <Link href={clubEntriesHref(item.clubEventId)} data-testid="open-event-entries-link">
+              {t('open_events.club.list.entries')}
+            </Link>
+          </Button>
+        ) : null}
         <Button asChild variant={item.openEvent ? 'outline' : 'default'} className="min-h-11">
           <Link href={openEventSetupHref(item.clubEventId)} data-testid="open-event-setup-link">
             {t(item.openEvent ? 'open_events.club.list.edit' : 'open_events.club.list.setUp')}

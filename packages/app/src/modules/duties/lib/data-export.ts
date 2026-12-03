@@ -3,8 +3,8 @@
 // another volunteer, a phone or the slot's notes. Pure: the rows are passed in.
 
 export const DUTIES_EXPORT_MODULE = 'duties' as const
-/** RoPA A20 — volunteer duties (`docs/compliance/ropa.md`). */
-export const DUTIES_EXPORT_ACTIVITY = 'A20' as const
+/** RoPA A21 — volunteer duties (`docs/compliance/ropa.md`). */
+export const DUTIES_EXPORT_ACTIVITY = 'A21' as const
 
 export function signupExportRow(
   row: { id: string; slotId: string; status: string; createdAt: Date; slotStartsAt: Date; slotEndsAt: Date },

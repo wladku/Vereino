@@ -1,7 +1,7 @@
 # Personal invitation link and QR code: staff hand a guardian's pending invitation over in person or on WhatsApp
 
 **Date**: 2026-11-26
-**Status**: In progress — owner decisions on Q-IL01…Q-IL05 of 2026-11-26 (#868 comment 7203995227)
+**Status**: Implemented — owner decisions on Q-IL01…Q-IL05 of 2026-11-26 (#868 comment 7203995227); phase 3 dropped by the owner's answer to Q-IL03 on 2026-12-02 (#1036)
 
 > Related: #868 (this story), epic #865, #869 (E29-S02, group QR code — the second consumer of the QR component), decisions D44 (PR #864, `research/decisions/D-044-reach-guardians-invitation-links-and-club-page.md`), D27 (`D-027-social-sign-in.md`), D29 (phone first). Reused: the people life-cycle spec (`implemented/2026-11-14-vereino-people-life-cycle-and-data-entry.md`, REQ-L01, DD-L01, V-L01), the foundation token links (P-10, `foundation/services/token-link.ts`, REQ-F07), the social sign-in spec (`2026-10-27-vereino-social-sign-in.md`, DD-S02). Code read: `people/commands/accounts.ts`, `people/api/persons/[id]/account/invitation/route.ts`, `people/lib/account-limits.ts`, `people/services/account-limits.ts`, `people/components/AccountPanel.tsx`, `people/components/PersonRecord.tsx`, `foundation/services/accounts.ts` (`resendInvitation`, `sendAccountInvitation`), `packages/core/src/account-policy.ts`, `packages/core/src/scope.ts`, `packages/core/src/roles.ts`, `activities/services/guardian-contacts.ts`, the platform page `auth/frontend/reset/[token]`. Identifiers: decisions `IL-D01…`, requirements `REQ-IL01…`, tests `TEST-IL01…`, acceptance `IL-AC-01…`.
 
@@ -30,7 +30,7 @@ A pending account invitation reaches a guardian only by e-mail, and the first pr
 - **REQ-IL03** — The guardian opens the link on the club's address, sees only the club and what to do next, and activates the account through the existing password activation; the invitation then counts as used.
 - **REQ-IL04** — A used, expired or replaced link shows that the invitation is no longer valid and how to ask the club for a new one, and nothing about any person.
 - **REQ-IL05** — Every link given out is recorded in the audit log with the staff member and obeys the existing re-send limits; only the newest link of an account works.
-- **REQ-IL06** — The guardian can choose sign-in with Google on the link page and the account is activated without a password (blocked on Q-IL03; phase 3).
+- ~~**REQ-IL06**~~ — dropped 2026-12-02 (Q-IL03, #1036): a link does not activate an account through Google; see Non-goals.
 
 ## Non-goals
 
@@ -38,6 +38,7 @@ A pending account invitation reaches a guardian only by e-mail, and the first pr
 - Changing the activation steps themselves (the platform reset page, the Vereino password check of #779) or the e-mail invitation and re-send, which stay as they are.
 - Bulk export or printing of links; sending links by SMS or WhatsApp from the server (staff share them with the phone's own share sheet).
 - Links for persons other than guardians on the phone (adult participants keep the administrator's panel action).
+- Activating an invited account through Google (or any social provider) from the link, without a password (REQ-IL06, former phase 3; dropped by the owner on Q-IL03, 2026-12-02, #1036). The guardian sets a password from the link and connects Google later from `/club/profile`; DD-S02 of the social sign-in spec (linking only from a signed-in session or by the administrator) stays unchanged, because a forwarded link plus any Google account would be an account-takeover path.
 
 ## Proposed Solution
 
@@ -47,7 +48,7 @@ A pending account invitation reaches a guardian only by e-mail, and the first pr
 4. **Administrator in the panel** — the existing account tab (`AccountPanel.tsx`) gets **Invitation link** next to **Send the invitation again** for an invited account: the same sheet, same route.
 5. **The guardian's page** — `/club/i/[token]` (sessionless, like `/club/d/[token]`): `peek` the token (the one read-only system-scope lookup of the hash, narrowed at once to the found tenant and organization); a valid link shows the club's name and logo, one sentence on what the link is, and **Set your password**; an invalid one shows "This invitation is no longer valid — ask your club for a new link" with the club's name when the club is known, else the product name. Nothing about the guardian or the child is shown in either state. **Set your password** posts the token to `POST /api/people/invitations/{token}/start`, which re-checks the link and the invited state, creates a platform password-setup link bound to the user (the `resendInvitation` path of `foundation/services/accounts.ts`, returning the URL instead of mailing it, Q-IL04) and answers with a redirect to the platform's `/reset/{raw}`. The link is marked used when the account is no longer invited (first sign-in), which the page and the start route check before anything else.
 6. **QR code** — rendered in the browser from the URL by a new `QrCode` component in `@vereino/ui` on the `qrcode` package (MIT; `@types/qrcode` is already in `packages/app`; Q-IL01). No third-party QR service; the image never leaves the device.
-7. **Google on the link page** (phase 3, blocked on Q-IL03) — **Continue with Google** on `/club/i/[token]` would start the D27 flow in a new `activate` mode bound to the link, link the identity to the invited user and mark the account confirmed, which changes DD-S02 ("linking only from a signed-in session or by the administrator").
+7. ~~**Google on the link page**~~ — dropped (Q-IL03, 2026-12-02, #1036): the link page offers only **Set your password**; Google is connected later from `/club/profile` (DD-S02 unchanged).
 
 ### Design Decisions and Alternatives
 
@@ -129,7 +130,7 @@ guardian -> GET /club/i/{token} -> invitationLinks.peek (system-scope hash looku
 
 1. The guardian opens `https://{club}/club/i/{token}`: the club's logo and name, "You have been invited to {club} in Vereino. Set a password to see your family's activities.", **Set your password**.
 2. The tap opens the platform reset page with a fresh password-setup link; the guardian sets the password (Vereino password check applies), signs in, and lands in `/club`.
-3. Opening the link again, or an older link, shows the invalid state. Phase 3 adds **Continue with Google**.
+3. Opening the link again, or an older link, shows the invalid state. Google can be connected afterwards from `/club/profile` (no Google activation from the link: Q-IL03).
 
 ## UI and Interaction Contracts
 
@@ -211,7 +212,6 @@ No notification or e-mail is sent; the start route sends nothing either.
 | TEST-IL03 | security | coach of another group; member without the feature; club B | list and take a link | family absent; 404 out of scope; 403 without feature; isolation probes | REQ-IL02 |
 | TEST-IL04 | integration | links: replaced, expired (clock), used, departed person | open each, call `start` | invalid page with club name, no person data; 410 | REQ-IL04, 05 |
 | TEST-IL05 | integration | rate limit on (`x-om-test-rate-limit`) | 2 e-mail re-sends + 2 links | the 4th call is 429; shared counter | REQ-IL05 |
-| TEST-IL06 | integration | as TEST-IL01, Google mock provider | **Continue with Google** on the link page | account active without password, identity linked, link used | REQ-IL06 (phase 3) |
 
 Unit tests (100 % coverage): the share-scope and link-validity functions in `people/lib/invitation-links.ts`, the `QrCode` component props-to-matrix wrapper in `@vereino/ui`.
 
@@ -241,17 +241,9 @@ Unit tests (100 % coverage): the share-scope and link-validity functions in `peo
 - **Validation:** `yarn generate`, `yarn verify`, `yarn test:integration:vereino --filter TEST-IL02`, then `TEST-IL03`
 - **Exit gate:** both green; 375 px, both locales, light and dark. *Met in PR #888:* `people/TEST-IL02-invitation-link-phone.spec.ts` (375 px, axe in light and dark), `people/TEST-IL03-invitation-link-scope.spec.ts`; en + pl catalogs checked by `yarn verify`.
 
-### Phase 3 — Activate with Google from the link
+### Phase 3 — dropped
 
-- **Depends on:** Phase 1 exit gate and Q-IL03
-- **Outcome:** **Continue with Google** activates the invited account.
-- **Why this order / value delivered:** changes D27/DD-S02; built only if the owner approves it.
-- **Deliverables:** `activate` mode in `foundation/api/identity/[provider]/start` bound to a valid link; callback links the identity, confirms the account, marks the link used; social sign-in spec changelog entry.
-- **Independent slices / estimated commits:** 2 commits.
-- **Requirements closed:** REQ-IL06
-- **Tests:** TEST-IL06
-- **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-IL06`
-- **Exit gate:** TEST-IL06 green; DD-S02 amended. *Not met:* phase 3 not built, Q-IL03 undecided — gap: #1036.
+Activation with Google from the link (REQ-IL06, TEST-IL06, IL-AC-07) was dropped by the owner's answer to Q-IL03 on 2026-12-02 (#1036). The identifiers stay retired and are not reused.
 
 ## Requirement Traceability
 
@@ -262,7 +254,6 @@ Unit tests (100 % coverage): the share-scope and link-validity functions in `peo
 | REQ-IL03 | J-IL03, `/club/i/[token]` | start route, foundation helper | 1 | TEST-IL01 | IL-AC-04 |
 | REQ-IL04 | `/club/i/[token]` invalid | peek, 410 | 1 | TEST-IL04 | IL-AC-05 |
 | REQ-IL05 | all | revoke-on-issue, `limitResend`, audit | 1 | TEST-IL01, TEST-IL05 | IL-AC-06 |
-| REQ-IL06 | J-IL03 step 3 | identity `activate` mode | 3 | TEST-IL06 | IL-AC-07 |
 
 ## Rollout, Migration, and Rollback
 
@@ -286,9 +277,8 @@ One additive migration (`people_invitation_links`), generated and reviewed in ph
 - [x] **IL-AC-04** — Following a valid link runs the existing activation; afterwards the link is no longer valid. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`
 - [x] **IL-AC-05** — A used, expired or replaced link shows the invalid state with how to ask the club, and no personal data; a valid link shows only the club and the next step. — PR #888, PR #998, `people/TEST-IL04-invitation-link-invalid.spec.ts`, `people/TEST-IL01-invitation-link-admin.spec.ts`
 - [x] **IL-AC-06** — Each link given out is in the audit log with the staff member; links and e-mail re-sends share the limits; only the newest link works. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`, `people/TEST-IL02-invitation-link-phone.spec.ts`, `people/TEST-IL05-invitation-link-limits.spec.ts`, `people/TEST-IL04-invitation-link-invalid.spec.ts`
-- [ ] **IL-AC-07** — (phase 3) Continue with Google activates the invited account from the link. — gap: #1036
 - [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`, `people/TEST-IL02-invitation-link-phone.spec.ts` (axe in light and dark at 375 px), `packages/ui/src/__tests__/invitation-share-panel.test.mjs`, `packages/ui/src/__tests__/qr-code.test.mjs`
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — phases 1–2: PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts` … `people/TEST-IL05-invitation-link-limits.spec.ts`; phase 3 (TEST-IL06) — gap: #1036
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — PR #888, PR #998, `people/TEST-IL01-invitation-link-admin.spec.ts` … `people/TEST-IL05-invitation-link-limits.spec.ts`, isolation probes in `_fixtures/isolation/inventory/people.json`; phase 3 (TEST-IL06) dropped (#1036)
 
 ## Final Compliance Report
 
@@ -296,12 +286,12 @@ One additive migration (`people_invitation_links`), generated and reviewed in ph
 |---|---|---|
 | Applicable `AGENTS.md` files and routed guides/skills reviewed | pass | `AGENTS.md`, `.ai/guides/spec-delivery.md`, om-spec-writing |
 | Data models, APIs, events, UI, and tests are internally consistent | pass | traceability table |
-| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–3 |
+| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–2 (phase 3 dropped, Q-IL03) |
 | Platform-native reuse and extension points were chosen before custom code | pass | reuse map (P-10, foundation accounts, limits, action log) |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI contracts table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
 
-Verdict: `Ready for implementation` for phases 1–2 (Q-IL01, Q-IL02, Q-IL04, Q-IL05 approved 2026-11-26); phase 3 waits for a separate decision on Q-IL03.
+Verdict: `Ready for implementation` for phases 1–2 (Q-IL01, Q-IL02, Q-IL04, Q-IL05 approved 2026-11-26); phase 3 dropped by the owner's answer to Q-IL03 (2026-12-02, #1036). Phases 1–2 built in #888 and #998; spec Implemented.
 
 ## Open Questions
 
@@ -311,7 +301,7 @@ Answered by the owner on 2026-11-26 (#868 comment 7203995227; all recommendation
 |---|---|---|---|---|
 | Q-IL01 | May `@vereino/ui` add the `qrcode` package (MIT, ~40 kB, types already present) for client-side QR rendering, reused by #869? Alternative: an app-owned encoder. | Władek Kuć | phase 1 | 2026-11-26 — approved: add `qrcode` (MIT) to `@vereino/ui` for `QrCode`; #869 reuses it; this one dependency only |
 | Q-IL02 | How long does a shared link live? Options: 48 h (as the e-mail), 7 days, 14 days. | Władek Kuć | phase 1 | 2026-11-26 — 7 days; a new link replaces the older one |
-| Q-IL03 | May the link activate an invited account through Google without a password (a change to D27 / DD-S02, which allow linking only from a signed-in session or by the administrator)? If no, the guardian sets a password and can connect Google later from `/club/profile`, which is today's behaviour. | Władek Kuć | phase 3 | 2026-11-26 — not in this story; a separate decision before phase 3 |
+| Q-IL03 | May the link activate an invited account through Google without a password (a change to D27 / DD-S02, which allow linking only from a signed-in session or by the administrator)? If no, the guardian sets a password and can connect Google later from `/club/profile`, which is today's behaviour. | Władek Kuć | phase 3 | 2026-11-26 — not in this story; a separate decision before phase 3. 2026-12-02 — **no** (#1036, owner comment): the link does not activate an account through Google; the guardian sets a password and connects Google later from `/club/profile`; phase 3, REQ-IL06, TEST-IL06 and IL-AC-07 dropped |
 | Q-IL04 | Which link do staff share: a Vereino token link on the club's address (IL-D01: club card, "ask your club" when invalid, 7-day life, needs the migration and the lookup of Q-IL05) or the platform's own `/reset/{raw}` password-setup link (48 h, no migration, no new lookup, but no club on the page and an invalid state that offers a self-service reset)? | Władek Kuć | phase 1 | 2026-11-26 — the Vereino token link (P-10, hash only) that shows the club and then hands over to the platform's password setup |
 | Q-IL05 | Approve the migration `people_invitation_links` and its sessionless lookup of `token_hash` in `people/services/invitation-links.ts` as a new entry of the `AGENTS.md` system-scope exception list, and the new routes and feature `people.invitations.share` (granted to coach and coordinator)? | Władek Kuć | phases 1, 2 | 2026-11-26 — approved: the migration, the system-scope exception (recorded in `AGENTS.md` like D-024/D-027), both staff routes, and `people.invitations.share` for coach and coordinator scoped to their own groups and sections |
 

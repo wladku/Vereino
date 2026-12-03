@@ -1,26 +1,27 @@
 ---
-title: "A secret reaches a Docker build only through RUN --mount=type=secret, and a fetched ref is a commit SHA"
+title: "No secret enters a Docker build; private sources come in as a named build context, and a fetched ref is a commit SHA"
 modules: ["platform"]
 areas: ["architecture", "debugging"]
-topics: ["docker", "secrets", "supply-chain"]
+topics: ["docker", "secrets", "supply-chain", "railway"]
 ---
 
-# A secret reaches a Docker build only through RUN --mount=type=secret, and a fetched ref is a commit SHA
+# No secret enters a Docker build; private sources come in as a named build context, and a fetched ref is a commit SHA
 
 **Context**: #713 passed the private Enterprise repository token to the `Dockerfile` as the build argument
 `ENTERPRISE_TOKEN` and cloned the overlay by tag. The security report #1032 flagged both (A05); #1056 moved the token to
-the BuildKit secret `enterprise_token` and the ref to a full commit SHA.
+the BuildKit secret `enterprise_token` and the ref to a full commit SHA. On 2026-12-03 Railway refused the whole
+Dockerfile: `flag '--mount=type=secret,id=enterprise_token' is missing a type=cache argument (other mount types are not
+supported)`, so staging stopped deploying.
 
-**Problem**: Keeping a secret in a stage that no later stage copies from does not hide it: a build argument used in a
-`RUN` stays in that stage's history, the build cache key and the provenance record (`mode=max` lists build arguments).
-A tag can be moved after review, so a build by tag can ship code nobody looked at.
+**Problem**: A build argument used in a `RUN` stays in the stage history, the build cache key and the provenance record.
+A secret mount keeps it out of those, but Railway rejects every mount type except `cache` at validation time, before
+anything builds. A tag can be moved after review, so a build by tag can ship code nobody looked at.
 
-**Rule**: Pass a build-time secret only with `RUN --mount=type=secret,id=<id>` (left optional when the public build
-does not need it) and read it from `/run/secrets/<id>` inside that one `RUN`; `yarn dockerfiles:check` fails on an `ARG`
-named like a secret. Pin anything fetched during a build to a full commit SHA, fetch it by SHA (`git fetch --depth 1
-<url> <sha>`) and compare `git rev-parse HEAD` to the SHA. Verify with `docker history --no-trunc` and `docker image
-inspect` that the token value is absent. Railway's support for Dockerfile secret mounts is unverified: check it on a
-throwaway service before relying on it.
+**Rule**: Keep secrets out of the Docker build entirely. Fetch private sources outside Docker, on the machine or CI job
+that builds, at a full commit SHA (`git fetch --depth 1 <url> <sha>`, compare `git rev-parse HEAD`, drop `.git`), and
+pass the folder as a named build context that replaces an empty stage of the same name (`--build-context
+<stage>=<dir>`). `yarn dockerfiles:check` fails on an `ARG` named like a secret and on any `RUN --mount` but
+`type=cache`. Check a Dockerfile change against Railway's builder before merging while staging deploys from Railway.
 
 **Applies to**: `Dockerfile`, `docker/**/Dockerfile`, `scripts/check-dockerfiles.mjs`, `.github/workflows/deploy.yml`,
 `docs/ops/deploy.md`.
