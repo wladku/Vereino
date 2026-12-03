@@ -440,6 +440,8 @@ export type ApplicationDetail = ApplicationListItem & {
     name: string | null
     birthDate: string | null
     hasAccount: boolean
+    /** The participant candidates this person guards today (#1053: the sheet's new-guardian warning). */
+    wardIds: string[]
   }[]
   groups: {
     id: string
@@ -523,7 +525,7 @@ export async function applicationDetail(ctx: ListContext, id: string): Promise<A
   const [fees, candidates, sessions] = await Promise.all([
     groupFees(ctx.container, ctx.scope, row.sectionId),
     // Every decider of the section sees the possible duplicates and may reuse one on accept (J-J05, #800).
-    candidatePersons(ctx.container, ctx.scope, [...new Set(stored.map((entry) => entry.personId))]),
+    candidatePersons(ctx.container, ctx.scope, [...new Set(stored.map((entry) => entry.personId))], today),
     sessionFacts(ctx.container, ctx.scope, [row.trialOccurrenceId]),
   ])
   const session = row.trialOccurrenceId ? sessions.get(row.trialOccurrenceId) : undefined
@@ -574,6 +576,7 @@ export async function applicationDetail(ctx: ListContext, id: string): Promise<A
         name: person?.name ?? null,
         birthDate: person?.birthDate ?? null,
         hasAccount: person?.hasAccount ?? false,
+        wardIds: person?.wardIds ?? [],
       }
     }),
     groups,

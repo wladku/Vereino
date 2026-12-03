@@ -5,7 +5,8 @@
 // possible duplicate the club already has, the fee line of the group (the fee valid today and the rule that the
 // existing schedule charges from the start day, no part-month reduction), the account invitation (on; off when the
 // person already has an account; a new guardian's birth date, which an account needs) and, for a full group, the
-// warning with "Accept beyond the limit". Sends the `updatedAt` the page was read with; a refused input, a full group
+// warning with "Accept beyond the limit". A reused child gaining a guardian it does not have yet shows a warning the
+// decider must confirm (#1053). Sends the `updatedAt` the page was read with; a refused input, a full group
 // or an overlap stays in the sheet, a 409 "changed by someone else" and a 404 go to the page.
 import * as React from 'react'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
@@ -16,7 +17,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
-import { needsOverLimit } from '../../lib/accept'
+import { needsGuardianConfirmation, needsOverLimit } from '../../lib/accept'
 import {
   acceptApplication,
   calendarDateLabel,
@@ -42,6 +43,7 @@ const SHEET_CLASS: Record<SheetSide, string> = {
 
 const KNOWN_PROBLEMS = new Set([
   'group_full',
+  'guardian_confirmation_required',
   'participant_already_in_group',
   'guardianship_duplicate',
   'start_day_invalid',
@@ -143,6 +145,7 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
   const [guardianBirthDate, setGuardianBirthDate] = React.useState('')
   const [invite, setInvite] = React.useState(true)
   const [overLimit, setOverLimit] = React.useState(false)
+  const [confirmGuardian, setConfirmGuardian] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
 
@@ -156,6 +159,10 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
     ? application.duplicates.some((entry) => entry.personId === inviteeId && entry.hasAccount)
     : false
   const asksBirthDate = child && guardianId === null && invite && !inviteeHasAccount
+  const childGuardians = childId
+    ? application.duplicates.filter((entry) => entry.wardIds.includes(childId)).map((entry) => entry.personId)
+    : []
+  const asksGuardianConfirmation = child && needsGuardianConfirmation(childId, guardianId, childGuardians)
 
   const submit = async () => {
     if (pending) return
@@ -165,6 +172,10 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
     }
     if (full && !overLimit) {
       setProblem(t('enrolment.errors.group_full'))
+      return
+    }
+    if (asksGuardianConfirmation && !confirmGuardian) {
+      setProblem(t('enrolment.errors.guardian_confirmation_required'))
       return
     }
     if (asksBirthDate && !guardianBirthDate) {
@@ -180,6 +191,7 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
       guardianPersonId: child ? guardianId : null,
       guardianBirthDate: asksBirthDate ? guardianBirthDate : null,
       overLimit: full && overLimit,
+      confirmNewGuardian: asksGuardianConfirmation && confirmGuardian,
       sendInvitation: invite && !inviteeHasAccount,
       updatedAt: application.updatedAt,
     })
@@ -336,6 +348,7 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
             value={childId}
             onChange={(personId) => {
               setChildId(personId)
+              setConfirmGuardian(false)
               setProblem(null)
             }}
             testId="enrolment-accept-child"
@@ -348,10 +361,34 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
               value={guardianId}
               onChange={(personId) => {
                 setGuardianId(personId)
+                setConfirmGuardian(false)
                 setProblem(null)
               }}
               testId="enrolment-accept-guardian"
             />
+          ) : null}
+          {asksGuardianConfirmation ? (
+            <Alert style="light" status="warning" data-testid="enrolment-accept-new-guardian">
+              <AlertDescription>
+                <div className="flex flex-col gap-2">
+                  <span>{t('enrolment.club.accept.newGuardianWarning')}</span>
+                  <label className="flex min-h-11 items-center gap-2" htmlFor={`${id}-confirm-guardian`}>
+                    <input
+                      id={`${id}-confirm-guardian`}
+                      type="checkbox"
+                      className="size-5"
+                      checked={confirmGuardian}
+                      onChange={(event) => {
+                        setConfirmGuardian(event.target.checked)
+                        setProblem(null)
+                      }}
+                      data-testid="enrolment-accept-confirm-guardian"
+                    />
+                    <span>{t('enrolment.club.accept.newGuardianConfirm')}</span>
+                  </label>
+                </div>
+              </AlertDescription>
+            </Alert>
           ) : null}
 
           <label className="flex min-h-11 items-center gap-2" htmlFor={`${id}-invite`}>

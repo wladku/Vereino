@@ -25,6 +25,10 @@ const bodySchema = z.object({
     .object({ personId: z.uuid().nullable().optional(), birthDate: z.string().nullable().optional() })
     .optional(),
   overLimit: z.boolean().optional().describe('Accept into a full group (BR-J4)'),
+  confirmNewGuardian: z
+    .boolean()
+    .optional()
+    .describe('Add a guardian to a reused child that the guardian does not guard yet (#1053)'),
   sendInvitation: z.boolean().optional().describe('The account invitation of the guardian or the adult (default on)'),
   updatedAt: z.string(),
 })
@@ -38,6 +42,12 @@ const acceptedSchema = z.object({
   participantPersonId: z.uuid(),
   guardianPersonId: z.uuid().nullable(),
   invitation: z.enum(['sent', 'skipped', 'failed']),
+  invitationNote: z
+    .enum(['stored_address', 'no_stored_address'])
+    .nullable()
+    .describe(
+      'A reused person is invited only at the address the club holds (#1053): `stored_address` when it differs from the typed one, `no_stored_address` when there is none (no invitation)',
+    ),
 })
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -60,6 +70,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       participantPersonId: result.participantPersonId,
       guardianPersonId: result.guardianPersonId,
       invitation: result.invitation,
+      invitationNote: result.invitationNote,
     })
   } catch (error: unknown) {
     return errorResponse(error, 'enrolment.applications.accept')
@@ -83,7 +94,7 @@ export const openApi: OpenApiRouteDoc = {
         {
           status: 409,
           description:
-            '`group_full`, `participant_already_in_group`, `guardianship_duplicate`, `application_state_conflict`, `optimistic_lock_conflict`',
+            '`group_full`, `guardian_confirmation_required`, `participant_already_in_group`, `guardianship_duplicate`, `application_state_conflict`, `optimistic_lock_conflict`',
           schema: errorSchema,
         },
         {
