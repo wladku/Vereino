@@ -94,6 +94,12 @@ export const errorCodes = [
   { code: 'szsp_period_invalid', status: 400, messageKey: 'activities.errors.szsp_period_invalid' },
   { code: 'szsp_mark_stale', status: 409, messageKey: 'activities.errors.szsp_mark_stale' },
   { code: 'szsp_session_not_found', status: 404, messageKey: 'activities.errors.szsp_session_not_found' },
+  // SZSP copy view spec phase 2 (#1021): a type or subtype code the club's dictionary does not offer; the dictionary
+  // edits of the club administrator.
+  { code: 'szsp_type_unknown', status: 400, messageKey: 'activities.errors.szsp_type_unknown' },
+  { code: 'szsp_entry_code_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_code_invalid' },
+  { code: 'szsp_entry_duplicate', status: 409, messageKey: 'activities.errors.szsp_entry_duplicate' },
+  { code: 'szsp_entry_parent_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_parent_invalid' },
   { code: 'szsp_attendance_not_found', status: 404, messageKey: 'activities.errors.szsp_attendance_not_found' },
   // Actual attendance (#33; club spec glossary *Actual attendance*).
   { code: 'attendance_not_started', status: 409, messageKey: 'activities.errors.attendance_not_started' },

@@ -13,7 +13,7 @@ import { uiText } from '../_fixtures/ui-text'
 // and when, the session's `updatedAt` untouched), a tick with a stale fingerprint answers 409, "mark all" with one stale
 // session marks the other and lists the stale one, a session moved after its tick shows "changed since marked", the
 // session added this week is flagged late, an unknown team answers 404. In the browser (375 px and desktop) the list
-// shows the cards with copy buttons (none for the type), a tick and a plain link to SZSP.
+// shows the cards with copy buttons (the type proposed by the session kind too, #1021), a tick and a plain link to SZSP.
 test.describe.configure({ timeout: 360_000 })
 test.use({ timezoneId: 'Europe/Warsaw', permissions: ['clipboard-read', 'clipboard-write'] })
 
@@ -157,7 +157,10 @@ test('TEST-SZ02 Do SZSP list: SZSP field order, planned marks with author, stale
     await expect(cards).toHaveCount(4)
     const firstCard = page.locator(`[data-testid="club-szsp-card"][data-occurrence-id="${first.occurrenceId}"]`)
     await expect(firstCard.getByTestId('club-szsp-changed')).toBeVisible()
-    await expect(firstCard.getByTestId('club-szsp-copy-type')).toHaveCount(0)
+    // Phase 2 (#1021): a training proposes the SZSP type of the club's dictionary (the provisional default), copyable.
+    await expect(firstCard.getByTestId('club-szsp-value-type')).toContainText('Trening')
+    await expect(firstCard.getByTestId('club-szsp-copy-type')).toBeVisible()
+    await expect(firstCard.getByTestId('club-szsp-value-subtype')).toHaveText('Trening regularny')
     await expect(firstCard.getByTestId('club-szsp-value-start')).toHaveText('18:00')
     await firstCard.getByTestId('club-szsp-copy-date').click()
     await expect(page.getByTestId('club-szsp-announcement')).not.toBeEmpty()
