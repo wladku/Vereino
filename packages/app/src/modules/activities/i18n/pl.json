@@ -896,6 +896,7 @@
   "activities.notifications.sessionWithoutCoach.body": "Termin {date} o {time} zaczyna się w ciągu dwóch godzin i nikt go nie prowadzi. Przejmij go albo wskaż zastępcę.",
   "activities.audit.jobs.warnUnassigned": "Ostrzeżenie o terminach bez prowadzącego",
   "activities.audit.jobs.szspPlanning": "Przypomnienie o terminach do zaplanowania w SZSP",
+  "activities.audit.jobs.releasePictureFiles": "Zwolnienie plików usuniętych zdjęć",
   "activities.audit.szsp.mark": "Oznaczenie terminów jako zaplanowanych w SZSP",
   "activities.audit.szsp.eventTypes.create": "Dodanie typu wydarzenia SZSP",
   "activities.audit.szsp.eventTypes.update": "Zmiana typu wydarzenia SZSP",
