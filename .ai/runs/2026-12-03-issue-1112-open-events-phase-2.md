@@ -25,8 +25,16 @@
 
 ## Commands and results
 
-(see the end of the run)
+- `yarn db:generate` (offline) → `open_events: generated Migration20261203120740_open_events.ts`; rerun → `open_events: no changes`.
+- `yarn jest src/modules/open_events/lib --coverage` → 37 tests pass, 100 % lines, branches and functions.
+- `yarn verify` — first run failed at `secrets:check` (`entries.test.ts: [email]`, real-looking domains in a unit test → `.test` domains), then at `format:check` (fixed with `yarn format`), then at `test` (`Coverage for statements (99.58%) does not meet "./src/modules/open_events/lib/" threshold (100%)`: `lib/club-jobs.ts` untested → test added); resumed with `--from` each time until `test`, `test:scripts` and `build` passed; final full run at the end of the run (see the PR).
+- Integration (`yarn test:integration:vereino --filter <ID>`, one id per run):
+  - TEST-OE04 passed (26.5 s); TEST-OE07 passed (26.5 s); ISSUE-628 (TEST-OE08, the cross-club guard with every new route) passed (2.2 m).
+  - TEST-OE02 failed first: `Test timeout of 600000ms exceeded.` — the browser part filled step 2 of the two-step form without pressing "Next"; fixed, rerun passed (13.8 s).
+  - TEST-OE03 failed first: `Error: 1 e-mail(s) "Confirm your entry" to page-pl-…` — the Polish page pass sent its entry with `locale: 'pl'`, so the e-mail came in Polish; the page entries now use English e-mails (the page locale stays Polish through the cookie); rerun passed (24.8 s).
 
 ## Open problems / next steps
 
-- Phase 3 (#1113 or the next E37 story): fees; phase 4: start list, check-in, standings.
+- Phase 3 (E37-S04): entry fees (`payments` charges, the fee on the status page and the `accepted` e-mail); phase 4 (E37-S05): start list, check-in, standings.
+- The built-in information text for entrants is a draft until the lawyer answers Q-OE11; sign-up stays off in production until then.
+- This PR is stacked on #1116 (phase 1): it targets that branch and should merge after it.

@@ -8,7 +8,6 @@ import { awaitEmails, emailsTo } from '../_fixtures/communication'
 import { publicCall } from '../_fixtures/declaration-links'
 import {
   NEW_LINK_SUBJECT,
-  RECEIVED_SUBJECT,
   boardApi,
   confirmEntry,
   confirmToken,
