@@ -1,7 +1,7 @@
 # Push notifications in the installed web app
 
 **Date**: 2026-12-02
-**Status**: Draft — Q-WP01 (new dependency) and Q-WP02 (additive changes outside the new module) wait for the owner; Q-WP08 and Q-WP12 (law, data deletion) wait for the owner and block only production enablement; the other questions carry recommended defaults under the auto-decide policy (epic #1076)
+**Status**: Draft — Q-WP01 (new dependency) and Q-WP02 (additive changes outside the new module) wait for the owner; Q-WP08 (law) waits for the owner's lawyer consultation and blocks only production enablement; Q-WP12 (data deletion) answered by the owner on #1081 (2026-12-03); the other questions carry recommended defaults under the auto-decide policy (epic #1076)
 
 > Related: #1081 (this story, E38-S01), epic #1076 (E38), decision D-053 (`research/decisions/D-053-web-push-notifications.md`), D-045 and the installable web app (#873, #882: `packages/app/public/sw.js`, `club_core/components/WebAppClient.tsx`, `packages/ui/src/member/install-prompt.ts`), D-036 (one origin per club), D-029 (the club administrator works in the panel), D-034 (cross-club isolation), the key store spec (`2026-11-26-vereino-key-store-and-key-inventory.md`, #740; `docs/compliance/key-inventory.md`), the foundation messaging primitives (`implemented/2026-10-27-vereino-foundation-messaging-primitives.md`: `foundation_dispatches`, `foundation_deliveries`, `createClubSendRateLimiter` in `foundation/lib/dispatch-rules.ts`), the many-clubs spec (club jobs, DD-M07), the parent lifts spec (D-046, module `lifts`), the SZSP spec (D-050), the pilot register spec (D-048). Code read: the platform `notifications` module (`notifications.created` = `NOTIFICATION_EVENTS.CREATED`, emitted for every created or refreshed notification including `createBatch` and explicit `channels: ['in_app']`, payload `notificationId`, `recipientUserId`, `type`, `title`, `tenantId`, `organizationId`, consumed by the platform's own persistent `notifications:deliver`; not the browser live-update event `notifications.notification.created`; `subscribers/deliver-notification.js`; `notification-channels.js` already lists a `push` channel with no delivery strategy), `foundation/services/dispatch-worker.ts` (`deliverInApp` creates the platform notifications with `channels: ['in_app']`), `activities/subscribers/notify-occurrence-cancelled.ts` and `notify-occurrence-moved.ts` (direct in-app notifications), the notification types of `activities`, `communication`, `lifts`, `people` and `pilot_register` (`<module>/notifications.ts`), `people/components/club/ClubProfilePage.tsx` (spots `vereino:club:profile:sign-in`, `vereino:club:ward:groups`), `people/components/club/ClubTodayPage.tsx` (spot `vereino:club:today:sections`), `foundation/lib/club-job-due.ts` (`dailyAt`, `everyMinutes`), `foundation/lib/club-limits.ts`, `foundation/services/key-store.ts`. Identifiers: decisions `DD-WP01…`, requirements `REQ-WP01…`, journeys `J-WP01…`, tests `TEST-WP01…`, acceptance `WP-AC-01…`, questions `Q-WP01…`.
 
@@ -61,7 +61,7 @@ A guardian, participant or coach who has installed the club's web app (D-045) ca
 6. **Jobs** use the foundation club jobs, so every step runs in one club's scope and no new system-scope sweep is needed: `web_push:sweep` (`everyMinutes: 5`) sends rows that waited for quiet hours or a retry; `web_push:cleanup` (`dailyAt 03:40`) deletes dead and stale subscriptions and settled rows older than 30 days. Immediate sends go through a queue job `web-push-deliver` (the `dispatch-deliver` pattern).
 7. **The device side.** `public/sw.js` gains three handlers (Q-WP02): `push` (shows the notice from the payload; on a missing or malformed payload shows the generic "Masz nowe powiadomienie w Vereino"), `notificationclick` (focuses an open window of the app or opens `url`, same origin only, and reports the click with `POST /api/web_push/clicks` when a session exists) and `pushsubscriptionchange` (re-subscribes with the public key and sends the new subscription; without a session the next app start re-registers it). A client helper `web_push/lib/client.ts` wraps `PushManager.subscribe` and checks the current subscription on every app start (`confirmed_at`).
 8. **Surfaces.** A "Powiadomienia" section on the member profile (`/club/profile`, through a new spot `vereino:club:profile:sections`, Q-WP02); a one-time card on Today after the first start of the installed app (existing spot `vereino:club:today:sections`); a panel page `/backend/profile/push` for staff working in the panel (phase 3). Sign-out on the device removes that device's subscription first (member shell sign-out, Q-WP02).
-9. **Instance switch.** `VEREINO_WEB_PUSH=on` plus the VAPID keys turn push on; production keeps it off until the lawyer items (Q-WP08, Q-WP12) are answered; staging and integration runs turn it on.
+9. **Instance switch.** `VEREINO_WEB_PUSH=on` plus the VAPID keys turn push on; production keeps it off until the lawyer item Q-WP08 is answered (Q-WP12 answered 2026-12-03); staging and integration runs turn it on.
 
 ### Design Decisions and Alternatives
 
@@ -266,7 +266,7 @@ All tables are club-scoped (`tenant_id`, `organization_id`), extend `ScopedEntit
 | `payload` | jsonb ≤ 1 kB | — | **encrypted** (may contain an activity name and a time); rendered at enqueue |
 | `status` | text enum (vocabulary) | — | — |
 | `not_before`, `next_attempt_at`, `lease_until`, `attempts`, `last_error_code` | — | — | as `foundation_deliveries` |
-| `sent_at`, `clicked_at`, `created_at`, `updated_at` | timestamps | — | settled rows deleted after 30 days (Q-WP12) |
+| `sent_at`, `clicked_at`, `created_at`, `updated_at` | timestamps | — | settled rows deleted after 30 days (Q-WP12, owner 2026-12-03) |
 
 ## API, Command, and Error Contracts
 
@@ -332,7 +332,7 @@ Integration test ids for the runner: `ISSUE-<story>-web-push-*` per build story,
 
 ## Implementation Phases
 
-Before phase 1: Q-WP01 (dependency) and Q-WP02 (changes outside the module) answered by the owner; Q-WP03…Q-WP07, Q-WP09…Q-WP11 decided by default unless the owner answers. Q-WP08 and Q-WP12 do not block building; production keeps `VEREINO_WEB_PUSH` off until they are answered.
+Before phase 1: Q-WP01 (dependency) and Q-WP02 (changes outside the module) answered by the owner; Q-WP03…Q-WP07, Q-WP09…Q-WP11 decided by default unless the owner answers. Q-WP08 does not block building; production keeps `VEREINO_WEB_PUSH` off until it is answered. Q-WP12 was answered by the owner on 2026-12-03 (retention as drafted).
 
 ### Phase 1 — Subscriptions, preferences, delivery service and session changes
 
@@ -391,7 +391,7 @@ Before phase 1: Q-WP01 (dependency) and Q-WP02 (changes outside the module) answ
 ## Rollout, Migration, and Rollback
 
 - Migrations: phase 1 adds the three tables (additive, pre-approved by the epic); later phases add none.
-- Setup: `yarn mercato web_push vapid init` once per instance (writes Vault, or prints sealed-variable lines before the Vault cutover); the Vault policy `vereino-app` gains read on the VAPID path (`docs/ops/key-store.md`); `VEREINO_WEB_PUSH=on` on staging. Production: on only after Q-WP08 and Q-WP12 are answered by the owner.
+- Setup: `yarn mercato web_push vapid init` once per instance (writes Vault, or prints sealed-variable lines before the Vault cutover); the Vault policy `vereino-app` gains read on the VAPID path (`docs/ops/key-store.md`); `VEREINO_WEB_PUSH=on` on staging. Production: on only after Q-WP08 is answered (Q-WP12 answered 2026-12-03).
 - Rollback: unset `VEREINO_WEB_PUSH` (no new pushes, the profile shows "unavailable", subscriptions stay); removing the module from `src/modules.ts` stops everything; `sw.js` handlers without the server simply receive nothing. Users' browsers keep a subscription that the push service expires.
 - Key rotation: `vapid init --rotate` replaces the pair; every device re-subscribes on its next app start; pushes in between fail with 401/403 and are retried until the TTL, then dropped.
 - Observability: `web_push status` and the club jobs' problems in `foundation club-jobs status`; per-row errors in the outbox.
@@ -438,11 +438,11 @@ Before phase 1: Q-WP01 (dependency) and Q-WP02 (changes outside the module) answ
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI contracts table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
 
-Verdict: `Draft` — ready for implementation of phase 1 once the owner answers Q-WP01 and Q-WP02 (and the defaults of the other phase-1 questions apply); production enablement additionally waits for Q-WP08 and Q-WP12.
+Verdict: `Draft` — ready for implementation of phase 1 once the owner answers Q-WP01 and Q-WP02 (and the defaults of the other phase-1 questions apply); production enablement additionally waits for Q-WP08 (Q-WP12 answered 2026-12-03).
 
 ## Open Questions
 
-Recommended defaults apply under the auto-decide policy of the epic (#1076: 2 h, at night at once), **except** Q-WP01 and Q-WP02 (not covered by the epic's pre-approval: a new dependency and changes to other modules' surfaces) and Q-WP08 and Q-WP12 (law and data deletion), which only the owner answers.
+Recommended defaults apply under the auto-decide policy of the epic (#1076: 2 h, at night at once), **except** Q-WP01 and Q-WP02 (not covered by the epic's pre-approval: a new dependency and changes to other modules' surfaces) and Q-WP08 and Q-WP12 (law and data deletion), which only the owner answers (Q-WP12 answered 2026-12-03).
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
@@ -457,7 +457,7 @@ Recommended defaults apply under the auto-decide policy of the epic (#1076: 2 h,
 | Q-WP09 | Lock-screen detail: group or activity name, date and time and the club name allowed; no person's name at all (not even a child's first name); no free text. Agree? | Władek Kuć | phase 1 | open — recommended: as written (stricter than D-053's "no surnames") |
 | Q-WP10 | Module id `web_push`? | Władek Kuć | phase 1 | open — recommended: `web_push` |
 | Q-WP11 | Staff in the panel: a page `/backend/profile/push` in `web_push` with a user-menu item (phase 3)? Or staff use `/club/profile` only? | Władek Kuć | phase 3 | open — recommended: the panel page (D29) |
-| Q-WP12 | ⚠ **Data deletion.** Retention: settled delivery rows deleted after 30 days; dead subscriptions hard-deleted at once; a subscription unconfirmed for 60 days deleted; a user's devices and preferences deleted with the user. Agree? | Władek Kuć | no | open — owner (data deletion is excluded from defaults); built with these values as configuration constants; production enablement waits for the answer |
+| Q-WP12 | ⚠ **Data deletion.** Retention: settled delivery rows deleted after 30 days; dead subscriptions hard-deleted at once; a subscription unconfirmed for 60 days deleted; a user's devices and preferences deleted with the user. Agree? | Władek Kuć | no | **resolved 2026-12-03** — the owner approved the retention as drafted (#1081, "Owner decision (2026-12-03)"): settled delivery rows deleted after 30 days, dead subscriptions hard-deleted at once, a subscription unconfirmed for 60 days deleted, a user's devices and preferences deleted with the user; kept as configuration constants (REQ-WP10, REQ-WP13); no longer blocks production enablement |
 
 ## Changelog
 
