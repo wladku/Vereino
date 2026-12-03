@@ -104,7 +104,8 @@ export function seedPilot(
   return clubCoreCli(
     'seed-pilot',
     ['--slug', slug, '--profile', profilePath, ...(options.dryRun ? ['--dry-run'] : [])],
-    // The integration runner sets no deployed-host variable; a test passes one to check the allow-list.
+    // The integration runner sets no deployed-host variable and sets `OM_INTEGRATION_TEST`, the local marker the seed
+    // needs (#1050); a test passes other values to check the allow-list.
     { VEREINO_ENVIRONMENT: undefined, RAILWAY_ENVIRONMENT_NAME: undefined, ...options.env },
   )
 }

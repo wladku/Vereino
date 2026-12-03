@@ -127,16 +127,19 @@ describe('SZSP planned fingerprint', () => {
     place: 'Orlik Słoneczna',
     topic: 'Prowadzenie piłki',
     cancelled: false,
+    type: 'Trening',
+    subtype: 'Trening regularny',
   }
 
-  it('is versioned and stable', () => {
+  it('is versioned and stable, v2 by default (#1021)', () => {
     const fingerprint = szspPlannedFingerprint(fields)
-    expect(fingerprint).toMatch(/^v1:[0-9a-f]{64}$/)
+    expect(fingerprint).toMatch(/^v2:[0-9a-f]{64}$/)
     expect(szspPlannedFingerprint({ ...fields })).toBe(fingerprint)
     expect(szspPlannedChanged(fingerprint, fields)).toBe(false)
+    expect(szspPlannedFingerprint(fields, 'v1')).toMatch(/^v1:[0-9a-f]{64}$/)
   })
 
-  it('changes with every copied value and the cancellation', () => {
+  it('changes with every copied value, the cancellation, the type and the subtype', () => {
     const fingerprint = szspPlannedFingerprint(fields)
     const changes: Partial<SzspPlannedFields>[] = [
       { date: '2026-12-09' },
@@ -146,11 +149,21 @@ describe('SZSP planned fingerprint', () => {
       { place: null },
       { topic: 'Strzały' },
       { cancelled: true },
+      { type: 'Mecz' },
+      { subtype: '' },
     ]
     for (const change of changes) expect(szspPlannedChanged(fingerprint, { ...fields, ...change })).toBe(true)
   })
 
+  it('compares a phase 1 mark on the v1 fields only (DD-SZ07)', () => {
+    const v1 = szspPlannedFingerprint(fields, 'v1')
+    expect(szspPlannedChanged(v1, { ...fields, type: 'Mecz', subtype: '' })).toBe(false)
+    expect(szspPlannedChanged(v1, { ...fields, place: null })).toBe(true)
+  })
+
   it('counts a fingerprint of an unknown version as changed', () => {
     expect(szspPlannedChanged('v9:abc', fields)).toBe(true)
+    expect(szspPlannedChanged('toString:abc', fields)).toBe(true)
+    expect(szspPlannedChanged('garbage', fields)).toBe(true)
   })
 })

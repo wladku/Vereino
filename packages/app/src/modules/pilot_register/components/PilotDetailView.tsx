@@ -8,11 +8,13 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { Notice, TableLoadError } from '@vereino/ui'
+import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
+import { deleteClubCommands } from '../lib/lapse'
 import { actionAllowed } from '../lib/status'
 import { PilotActionDialog } from './PilotActionDialog'
 import { PilotStatusTag } from './PilotsTable'
 import {
+  LAPSE_TONES,
   PILOTS_HREF,
   errorStatus,
   formatDay,
@@ -48,11 +50,48 @@ function Fact({ label, value, testId }: { label: string; value: React.ReactNode;
 function changeValue(field: string, value: unknown, t: Translate, locale: string): string {
   if (value === null || value === undefined || value === '') return '—'
   if (field === 'status' && typeof value === 'string') return t(`pilot_register.status.${value}`)
+  if (field === 'lapseStage' && typeof value === 'string') return t(`pilot_register.lapse.stage.${value}`)
   if (field === 'counted') return t(value === true ? 'pilot_register.common.yes' : 'pilot_register.common.no')
   if (field === 'firstPaidMonth' && typeof value === 'string') return formatMonth(value, locale)
-  if ((field === 'startDate' || field === 'endDate') && typeof value === 'string') return formatDay(value, locale)
+  if ((field === 'startDate' || field === 'endDate' || field === 'lapseStartedOn') && typeof value === 'string')
+    return formatDay(value, locale)
   if (field === 'clubDeletedAt' && typeof value === 'string') return new Date(value).toLocaleString(locale)
   return typeof value === 'number' ? String(value) : JSON.stringify(value)
+}
+
+/** Phase 4 (#1027): the lapse of an undecided club, its dates and, once due, the operator's deletion commands. */
+function LapseSection({ row, t, locale }: { row: PilotDetail; t: Translate; locale: string }) {
+  const commands = row.lapseStage === 'due_for_deletion' ? deleteClubCommands(row.clubSlug) : null
+  return (
+    <section className="grid gap-3" aria-labelledby="pilot-lapse-title" data-testid="pilot-lapse">
+      <h2 id="pilot-lapse-title" className="flex flex-wrap items-center gap-2 text-base font-semibold">
+        {t('pilot_register.lapse.title')}
+        {row.lapseStage ? (
+          <StatusTag status={LAPSE_TONES[row.lapseStage]} data-testid="pilot-lapse-stage">
+            {t(`pilot_register.lapse.stage.${row.lapseStage}`)}
+          </StatusTag>
+        ) : null}
+      </h2>
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Fact label={t('pilot_register.lapse.startedOn')} value={formatDay(row.lapseStartedOn, locale)} />
+        <Fact label={t('pilot_register.lapse.readOnlyFrom')} value={formatDay(row.readOnlyFrom, locale)} />
+        <Fact
+          label={t('pilot_register.lapse.deletionDate')}
+          value={formatDay(row.deletionDate, locale)}
+          testId="pilot-lapse-deletion-date"
+        />
+      </dl>
+      <p className="text-muted-foreground text-sm">{t('pilot_register.lapse.restore')}</p>
+      {commands ? (
+        <div className="grid gap-2" data-testid="pilot-lapse-commands">
+          <p className="text-sm">{t('pilot_register.lapse.deleteSteps')}</p>
+          <pre className="bg-muted overflow-x-auto rounded-md p-3 text-xs">
+            <code>{`${commands.dryRun}\n${commands.delete}`}</code>
+          </pre>
+        </div>
+      ) : null}
+    </section>
+  )
 }
 
 function SnapshotList({ snapshots, t, locale }: { snapshots: SnapshotView[]; t: Translate; locale: string }) {
@@ -262,6 +301,7 @@ export function PilotDetailView({ id }: { id: string }) {
         />
         <Fact label={t('pilot_register.fields.note')} value={row.note ?? '—'} testId="pilot-note" />
       </dl>
+      {row.lapseStage ? <LapseSection row={row} t={t} locale={locale} /> : null}
       <section className="grid gap-3" aria-labelledby="pilot-snapshots-title">
         <h2 id="pilot-snapshots-title" className="text-base font-semibold">
           {t('pilot_register.snapshots.title')}

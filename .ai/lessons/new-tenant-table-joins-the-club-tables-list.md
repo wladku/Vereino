@@ -2,7 +2,7 @@
 title: "A new table with a tenant_id column joins its module's club tables list, also after merging main"
 modules: ["club_core", "foundation", "pilot_register", "training"]
 areas: ["module-data", "testing"]
-topics: ["club-export", "offboarding", "migrations", "long-lived-branches"]
+topics: ["club-export", "offboarding", "migrations", "long-lived-branches", "test-isolation"]
 ---
 
 # A new table with a tenant_id column joins its module's club tables list, also after merging main
@@ -28,4 +28,12 @@ checked with `club_core export-club` from the shell, which prints the uncovered 
 configured non-club tenant (the training library, the operator register) is listed too: the export and deletion read
 `tenant_id = <club tenant>`, so they touch none of its rows. Promoted to a rule in `AGENTS.md` (Always).
 
-**Applies to**: every Vereino module's `lib/club-tables.ts`, `club_core/lib/club-offboarding.ts`, TEST-M07, TEST-M11.
+**Repeated** (#1068, test-only tables): the TEST-F07 token-link probe (`_fixtures/token-link-probe/probe.mjs`) created
+`qa_probe_single_links` and `qa_probe_until_expiry_links` (with `tenant_id`) and left them in the shard's database. The
+shards run their tests in one worker, in file order, so once a new spec moved TEST-F07 into the same shard as TEST-PR09
+and TEST-O14, both refused at `delete-club --dry-run` (`tables_not_covered`). A QA fixture that creates a `tenant_id`
+table drops it before its process ends (the probe now does, and TEST-F07 asserts `leftTables` is empty); it never joins
+a club tables list.
+
+**Applies to**: every Vereino module's `lib/club-tables.ts`, `club_core/lib/club-offboarding.ts`, TEST-M07, TEST-M11,
+QA fixtures under `packages/app/.ai/qa/tests/_fixtures/` that create tables.

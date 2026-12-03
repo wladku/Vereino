@@ -26,6 +26,7 @@ import { substituteForOf, substitutionHistory } from '../../../services/substitu
 import { countMoveNotified } from '../../../services/session-notice'
 import { sessionActionFlags } from '../../../services/calendar'
 import { sessionClubEvent } from '../../../services/club-events'
+import { sessionSzsp } from '../../../services/szsp-view'
 import { selfPersonId } from '../../../commands/shared'
 import {
   SCHEDULE_READ_KINDS,
@@ -36,6 +37,7 @@ import {
   substitutionHistorySchema,
   updateResponseSchema,
   clubEventRefSchema,
+  sessionSzspSchema,
 } from '../../shared'
 import { CHECK_OFF_KINDS, checkOffTarget } from '../../../commands/check-off'
 import { scoreView, showsScore } from '../../../lib/score'
@@ -73,6 +75,7 @@ const detailSchema = occurrenceListItemSchema.extend({
     .boolean()
     .describe('The caller may record the score: a started match or sparring and the grants that check off (REQ-A15).'),
   actingRole: z.string(),
+  szsp: sessionSzspSchema,
   placeAddress: z.string().nullable().describe("The address of the session's place (#268), or null."),
   placeGeoLat: z.number().nullable(),
   placeGeoLng: z.number().nullable(),
@@ -154,6 +157,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         sectionId: row.sectionId,
         groupId: row.groupId,
       }) !== null
+    // SZSP copy view spec phase 2 (#1021): the PZPN type of a school session (null for any other session).
+    const szsp = await sessionSzsp(ctx.container, scope, row.id)
     const substituteFor = substituted.get(row.id)
     const activity = activities.get(row.activityId)
     const activityTeam = teams.get(row.activityId)
@@ -203,6 +208,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         showsScore(activity?.type, { status: row.status, startAt: row.startAt.toISOString() }, new Date()) &&
         findActingRole(grants, CHECK_OFF_KINDS, checkOffTarget(row)) !== null,
       actingRole,
+      szsp,
       mayCancel: cancelRole !== null,
       mayRestore,
       mayReopen,

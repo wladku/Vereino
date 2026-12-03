@@ -132,6 +132,34 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/reports/pzpn',
     actions: [],
   },
+  // SZSP copy view spec REQ-SZ09 (#1022): the in-app twin of the lock digest — sessions whose attendance SZSP locks
+  // within 24 h and that are not marked as copied; the link opens the "Do SZSP" list.
+  {
+    type: 'activities.szsp_attendance_lock_due',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.szspLockDue.title',
+    bodyKey: 'activities.notifications.szspLockDue.body',
+    icon: 'clipboard-list',
+    severity: 'warning',
+    category: 'activities',
+    linkHref: '/club/reports/pzpn',
+    actions: [],
+  },
+  // SZSP copy view spec REQ-SZ10 (#1023): the in-app twin of the outline digest — planned school sessions at bronze and
+  // up with no outline 27 h to 3 h before their start; the link opens the first session's page.
+  {
+    type: 'activities.szsp_outline_due',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.szspOutlineDue.title',
+    bodyKey: 'activities.notifications.szspOutlineDue.body',
+    icon: 'clipboard-list',
+    severity: 'warning',
+    category: 'activities',
+    linkHref: '/club/reports/pzpn',
+    actions: [],
+  },
 ]
 
 export default notificationTypes

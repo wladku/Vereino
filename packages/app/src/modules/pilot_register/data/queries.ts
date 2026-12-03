@@ -14,3 +14,15 @@ export async function clubsWithJobState(em: EntityManager): Promise<ClubKey[]> {
   )
   return rows.map((row) => ({ tenantId: row.tenant_id, organizationId: row.organization_id }))
 }
+
+/**
+ * The id of the club's own settings row (`club_core_club_settings`), read in that club's scope, or null; the lapse step
+ * of the daily job hands it to `club_core.clubs.offboard` (phase 4, #1027). No other column is read.
+ */
+export async function clubSettingsIdOf(em: EntityManager, club: ClubKey): Promise<string | null> {
+  const rows = await em.execute<{ id: string }[]>(
+    `select id from club_core_club_settings where tenant_id = ? and organization_id = ? and deleted_at is null limit 1`,
+    [club.tenantId, club.organizationId],
+  )
+  return rows[0]?.id ?? null
+}
