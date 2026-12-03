@@ -86,6 +86,18 @@
   `ISSUE-629-retire-club-schedules` 1 passed, `ISSUE-1123-web-push-delivery` 4 passed, `ISSUE-1124-web-push-categories`
   2 passed.
 
+## Follow-up run: red integration shard 2/9 (2026-12-03)
+
+- Trigger: required check `integration (shard 2/9)` failed on run 47182827270 (head c0a1f541): TEST-WP01
+  (`ISSUE-1123-web-push-01`) at `config.body` `toMatchObject({ categories: ['session_changes'] })`, received
+  `['session_changes', 'messages', 'attendance']`, the same on the retry. Verdict: a real, deterministic failure, not a
+  flake: phase 2 shows the new categories in `GET /api/web_push/config` by design, and the phase-1 test still asserted
+  the phase-1 list (`toMatchObject` compares arrays exactly).
+- Fix: the test now asserts the phase-2 list for a club with lifts off (`toEqual`); no product change. The profile
+  test picks switches by name and needed no change. No base or `main` merge needed (PR mergeable).
+- Checks: `yarn test:integration:vereino --filter ISSUE-1123-web-push-api` 1 passed (local; `--filter` matches the file
+  name, not the test id; the worktree needed `yarn install --immutable` for `web-push`).
+
 ## Open problems / next steps
 
 - Dark mode: the default `Button` (primary) on the card renders with almost no fill — the shared token, not this change.
