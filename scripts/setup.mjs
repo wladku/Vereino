@@ -79,13 +79,19 @@ export function toPosixPath(file) {
   return file.split('\\').join('/')
 }
 
-// The env file of a local setup (#912): the example with OM_TEST_EMAIL_CAPTURE_PATH set to `capturePath`, replacing
-// the example's commented placeholder line, or appended when the example has none.
+// `text` with `key=value`: replaces the first line that sets the key, commented (`# KEY=…`) or not, or appends the
+// line when there is none. A comment that only mentions the key in a sentence (`# KEY=1 appends …`) is no such line.
+export function withEnvValue(text, key, value) {
+  const line = `${key}=${value}`
+  const existing = new RegExp(`^#?[ \\t]*${key}=\\S*[ \\t]*$`, 'm')
+  if (existing.test(text)) return text.replace(existing, line)
+  return `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`
+}
+
+// The env file of a local setup: the example with the e-mail capture switched on (#912), which the example itself
+// keeps commented so a deployment copied from it sends e-mail (#1059), and its file set to `capturePath`.
 export function localEnvText(example, capturePath) {
-  const line = `OM_TEST_EMAIL_CAPTURE_PATH=${capturePath}`
-  const placeholder = /^#\s*OM_TEST_EMAIL_CAPTURE_PATH=.*$/m
-  if (placeholder.test(example)) return example.replace(placeholder, line)
-  return `${example}${example === '' || example.endsWith('\n') ? '' : '\n'}${line}\n`
+  return withEnvValue(withEnvValue(example, 'OM_TEST_MODE', '1'), 'OM_TEST_EMAIL_CAPTURE_PATH', capturePath)
 }
 
 // The same rule as `getSslConfig` in @open-mercato/shared/lib/db/ssl, which `mercato init` connects with,
