@@ -14,6 +14,8 @@
    ```
 4. The item is intended (spec B-D1: "under panel → Club → Duties"), so the older test follows the new menu contract (AGENTS.md: a menu item change updates every older test that asserts it): added `['/backend/duties/settings', 'duties.nav.settings']` to the Club group in `GROUPS`. The first TEST-N01 test reads only `a[href^="/backend/club"]` and is unaffected.
 
+5. After the push GitHub reported the PR `CONFLICTING` and started no CI. The PR is stacked: its base is `feat/issue-1126-duties-switch-slots-sign-up` (PR #1135), not `main`, and that branch had landed the same TEST-N01 fix in `aca75ba7`. Merged the base branch in; the only conflict was the comment above the new `GROUPS` row, resolved to the base's version, so TEST-N01 is now identical to the base branch.
+
 ## Files changed
 
 - `packages/app/.ai/qa/tests/club_core/TEST-N01-club-sidebar-group.spec.ts`
