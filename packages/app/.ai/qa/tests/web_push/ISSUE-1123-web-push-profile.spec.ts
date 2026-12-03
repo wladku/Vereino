@@ -121,7 +121,9 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
       })
       .toBe(false)
 
-    // Saved elsewhere meanwhile: the stale save is reported and the current values are shown.
+    // Saved elsewhere meanwhile: the stale save is reported and the current values are shown. The section first
+    // finishes reloading after its own save; otherwise that reload may read the outside save and nothing is stale.
+    await expect(section).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
     await setPreferences(request, token, { quietStart: '22:00' })
     await section.getByRole('switch', { name: uiText('web_push.profile.quietTitle', { exact: true }) }).click()
     await expect(section.getByTestId('club-profile-push-message')).toHaveText(uiText('web_push.profile.conflict'))
