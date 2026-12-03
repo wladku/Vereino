@@ -24,6 +24,8 @@ describe('subscription input (REQ-WP08)', () => {
   it('names the problem', () => {
     expect(subscriptionProblem('https://fcm.googleapis.com/fcm/send/x', { p256dh, auth }, false)).toBeNull()
     expect(subscriptionProblem('https://evil.test/x', { p256dh, auth }, false)).toBe('endpoint_not_allowed')
-    expect(subscriptionProblem('https://fcm.googleapis.com/x', { p256dh: 'x', auth }, false)).toBe('invalid_subscription')
+    expect(subscriptionProblem('https://fcm.googleapis.com/x', { p256dh: 'x', auth }, false)).toBe(
+      'invalid_subscription',
+    )
   })
 })

@@ -36,7 +36,10 @@ export const TEST_COPY = { title: 'Vereino', body: 'Push notifications work' }
 
 /** One line of plain text: control characters removed, whitespace collapsed, cut to `max` characters. */
 export function cleanText(value: string, max: number): string {
-  const flat = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const flat = value
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }
 

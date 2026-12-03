@@ -46,7 +46,9 @@ async function allowed(): Promise<boolean> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ features: ['web_push.use'] }),
   })
-  return call.ok && Array.isArray(call.result?.granted) && grantsFeature(call.result.granted.map(String), 'web_push.use')
+  return (
+    call.ok && Array.isArray(call.result?.granted) && grantsFeature(call.result.granted.map(String), 'web_push.use')
+  )
 }
 
 async function load(): Promise<Load> {
@@ -56,7 +58,8 @@ async function load(): Promise<Load> {
   const support = thisDeviceSupport()
   const subscribed = support === 'supported' ? Boolean(await currentSubscription().catch(() => null)) : false
   const state = pushViewState({ available: config.available, support, permission: permissionState(), subscribed })
-  if (!config.available) return { status: 'ready', data: { config, state, devices: [], preferences: null, currentId: null } }
+  if (!config.available)
+    return { status: 'ready', data: { config, state, devices: [], preferences: null, currentId: null } }
   const [devices, preferences] = await Promise.all([fetchDevices(), fetchPreferences()])
   if (!devices || !preferences) return { status: 'error' }
   return { status: 'ready', data: { config, state, devices, preferences, currentId: readCurrentDeviceId() } }
@@ -109,7 +112,8 @@ export function ProfilePushSection() {
       {body}
     </section>
   )
-  if (loadState.status === 'loading') return frame(<MemberSkeleton shape="rows" count={3} label={t('web_push.profile.loading')} />)
+  if (loadState.status === 'loading')
+    return frame(<MemberSkeleton shape="rows" count={3} label={t('web_push.profile.loading')} />)
   if (loadState.status === 'error') {
     return frame(
       <div className="flex flex-col gap-2" data-testid="club-profile-push-error">
@@ -164,7 +168,8 @@ export function ProfilePushSection() {
           ? { kind: 'info', text: t('web_push.profile.testSent') }
           : {
               kind: 'error',
-              text: outcome === 'rate_limited' ? t('web_push.profile.testRateLimited') : t('web_push.profile.testFailed'),
+              text:
+                outcome === 'rate_limited' ? t('web_push.profile.testRateLimited') : t('web_push.profile.testFailed'),
             },
       )
     })

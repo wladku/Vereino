@@ -1,6 +1,14 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { addDays, cancelOccurrence, getOccurrence, moveOccurrence, readNotifications, safeDay, zoneInstant } from '../_fixtures/activities'
+import {
+  addDays,
+  cancelOccurrence,
+  getOccurrence,
+  moveOccurrence,
+  readNotifications,
+  safeDay,
+  zoneInstant,
+} from '../_fixtures/activities'
 import { call, createClub } from '../_fixtures/club'
 import {
   deliveriesOf,
@@ -25,7 +33,13 @@ test.describe.configure({ timeout: 600_000 })
 
 async function cancel(request: APIRequestContext, push: PushClub, occurrence: string) {
   const row = await getOccurrence(request, push.club.adminToken, occurrence)
-  const result = await cancelOccurrence(request, push.club.adminToken, occurrence, 'Boisko zamknięte', row.body?.updatedAt)
+  const result = await cancelOccurrence(
+    request,
+    push.club.adminToken,
+    occurrence,
+    'Boisko zamknięte',
+    row.body?.updatedAt,
+  )
   expect(result.status, JSON.stringify(result.body)).toBe(200)
 }
 
@@ -78,7 +92,12 @@ test('ISSUE-1123-web-push-02 a cancelled session is pushed once per device, urge
     expect(byUrl.get(`/club/occurrences/${later.occurrence}`)).toMatchObject({ urgent: false })
     expect(byUrl.get(`/club/occurrences/${later.occurrence}`)?.body).toMatch(/^Mecz ligowy · .+ 16:00$/)
     expect(byUrl.get(`/club/occurrences/${soon.occurrence}`)).toMatchObject({ urgent: true })
-    expect(stub.forPath(phone.path).map((r) => r.headers.urgency).sort()).toEqual(['high', 'normal'])
+    expect(
+      stub
+        .forPath(phone.path)
+        .map((r) => r.headers.urgency)
+        .sort(),
+    ).toEqual(['high', 'normal'])
     // Exactly one row per notification and device (a replay adds nothing: the unique key).
     const rows = await deliveriesOf(phoneId)
     expect(rows.map((row) => row.status)).toEqual(['sent', 'sent'])
@@ -97,7 +116,11 @@ test('ISSUE-1123-web-push-03 quiet hours defer non-urgent pushes; read or stale 
   try {
     const push = await pushClubFor(request, club)
     // A quiet window around now, in the club's zone.
-    await setPreferences(request, push.guardian.token, { quietEnabled: true, quietStart: clock(-60), quietEnd: clock(60) })
+    await setPreferences(request, push.guardian.token, {
+      quietEnabled: true,
+      quietStart: clock(-60),
+      quietEnd: clock(60),
+    })
     const phone = newDevice(stub, 'phone')
     const phoneId = (await subscribe(request, push.guardian.token, phone)).id
     const readLater = await matchOf(request, push, safeDay(undefined, 4), 'Mecz A')
@@ -195,9 +218,10 @@ test('ISSUE-1123-web-push-04 a gone device is deleted at once, a busy one retrie
     await expect.poll(async () => (await deliveriesOf(busyId))[0]?.attempts, { timeout: 60_000 }).toBe(1)
     expect((await deliveriesOf(busyId))[0]?.status).toBe('queued')
     await withClient((client) =>
-      client.query(`update web_push_deliveries set next_attempt_at = now() - interval '1 minute' where subscription_id = $1`, [
-        busyId,
-      ]),
+      client.query(
+        `update web_push_deliveries set next_attempt_at = now() - interval '1 minute' where subscription_id = $1`,
+        [busyId],
+      ),
     )
     await runClubJob(club, 'sweep')
     await expect.poll(async () => (await deliveriesOf(busyId))[0]?.status, { timeout: 60_000 }).toBe('sent')
@@ -214,9 +238,10 @@ test('ISSUE-1123-web-push-04 a gone device is deleted at once, a busy one retrie
       await client.query(`update web_push_subscriptions set confirmed_at = now() - interval '61 days' where id = $1`, [
         forgottenId,
       ])
-      await client.query(`update web_push_deliveries set settled_at = now() - interval '31 days' where subscription_id = $1`, [
-        busyId,
-      ])
+      await client.query(
+        `update web_push_deliveries set settled_at = now() - interval '31 days' where subscription_id = $1`,
+        [busyId],
+      )
     })
     await runClubJob(club, 'cleanup')
     await expect.poll(() => subscriptionExists(failingId), { timeout: 60_000 }).toBe(false)

@@ -21,7 +21,8 @@ export async function sendPush(
   keys: VapidKeys,
   env: Record<string, string | undefined> = process.env,
 ): Promise<SendResult> {
-  if (!endpointAllowed(target.endpoint, testEndpointsAllowed(env))) return { status: null, refused: 'endpoint_not_allowed' }
+  if (!endpointAllowed(target.endpoint, testEndpointsAllowed(env)))
+    return { status: null, refused: 'endpoint_not_allowed' }
   let details: ReturnType<typeof generateRequestDetails>
   try {
     details = generateRequestDetails(

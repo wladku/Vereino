@@ -18,12 +18,7 @@ decorateScopedEntityBase({ PrimaryKey, Property })
 @Index({ name: 'web_push_subscriptions_org_confirmed_idx', properties: ['organizationId', 'confirmedAt'] })
 @Unique({ name: 'web_push_subscriptions_org_endpoint_unique', properties: ['organizationId', 'endpointHash'] })
 export class PushSubscription extends ScopedEntityBase {
-  [OptionalProps]?:
-    | ScopedEntityOptionalProps
-    | 'locale'
-    | 'lastSuccessAt'
-    | 'failureCount'
-    | 'firstFailureAt'
+  [OptionalProps]?: ScopedEntityOptionalProps | 'locale' | 'lastSuccessAt' | 'failureCount' | 'firstFailureAt'
 
   @Property({ name: 'user_id', type: 'uuid' })
   userId!: string

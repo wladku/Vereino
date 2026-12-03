@@ -121,7 +121,11 @@ export async function subscribe(
   locale = 'pl',
 ): Promise<{ status: number; id: string; body: Record<string, unknown> | null }> {
   const result = await call<{ id?: string }>(request, 'POST', '/api/web_push/subscriptions', token, {
-    data: { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth.toString('base64url') }, locale },
+    data: {
+      endpoint: device.endpoint,
+      keys: { p256dh: device.p256dh, auth: device.auth.toString('base64url') },
+      locale,
+    },
   })
   return { status: result.status, id: String(result.body?.id), body: result.body as Record<string, unknown> | null }
 }
@@ -203,7 +207,11 @@ export async function pushClubFor(request: APIRequestContext, club: Club): Promi
     birthDate: birthDateTurning(40),
   })
   const guardian = await memberAccount(request, club, guardianPerson, 'push-guardian')
-  const child = await createPerson(request, admin, { firstName: 'Kuba', lastName: 'Kowalski', birthDate: birthDateTurning(10) })
+  const child = await createPerson(request, admin, {
+    firstName: 'Kuba',
+    lastName: 'Kowalski',
+    birthDate: birthDateTurning(10),
+  })
   await addMembership(request, admin, { groupId: zaki, personId: child, role: 'participant', validFrom: since })
   await createGuardianship(request, admin, {
     guardianPersonId: guardianPerson,

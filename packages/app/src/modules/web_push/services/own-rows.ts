@@ -68,7 +68,15 @@ export async function sendTestPush(
     testCopy((key, fallback) => t(key, fallback)),
   )
   const id = randomUUID()
-  const payload = serializePayload({ v: 1, id, category: 'test', ...copy, url: '/club/profile', tag: 'vereino-test', urgent: false })
+  const payload = serializePayload({
+    v: 1,
+    id,
+    category: 'test',
+    ...copy,
+    url: '/club/profile',
+    tag: 'vereino-test',
+    urgent: false,
+  })
   em.persist(
     em.create(PushDelivery, {
       id,
@@ -96,7 +104,8 @@ export async function recordClick(
   const em = container.resolve<EntityManager>('em').fork()
   const row = await em.findOne(PushDelivery, { ...scope, userId, id: deliveryId }, { fields: ['id', 'clickedAt'] })
   if (!row) return webPushErrors.throw('delivery_not_found')
-  if (!row.clickedAt) await em.nativeUpdate(PushDelivery, { ...scope, id: row.id, clickedAt: null }, { clickedAt: new Date() })
+  if (!row.clickedAt)
+    await em.nativeUpdate(PushDelivery, { ...scope, id: row.id, clickedAt: null }, { clickedAt: new Date() })
 }
 
 /** A deleted user's devices, preferences and delivery rows in the club (REQ-WP13); a repeat deletes nothing. */

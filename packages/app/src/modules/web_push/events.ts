@@ -5,8 +5,18 @@ import { createModuleEvents } from '@open-mercato/shared/modules/events'
  * endpoint or a key. No consumer yet.
  */
 const events = [
-  { id: 'web_push.subscription.created', label: 'Push subscription created', entity: 'subscription', category: 'custom' },
-  { id: 'web_push.subscription.removed', label: 'Push subscription removed', entity: 'subscription', category: 'custom' },
+  {
+    id: 'web_push.subscription.created',
+    label: 'Push subscription created',
+    entity: 'subscription',
+    category: 'custom',
+  },
+  {
+    id: 'web_push.subscription.removed',
+    label: 'Push subscription removed',
+    entity: 'subscription',
+    category: 'custom',
+  },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'web_push', events })

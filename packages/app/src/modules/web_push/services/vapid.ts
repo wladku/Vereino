@@ -5,7 +5,14 @@
 // pair into Vault only with check-and-set 0 unless `--rotate`, or prints the variable lines outside Vault mode.
 import { generateVAPIDKeys } from 'web-push'
 import { keyStoreModeOf } from '@/modules/foundation'
-import { pushSwitchOn, unavailability, vapidKeysFromEnv, vapidKeysValid, type Unavailability, type VapidKeys } from '../lib/config'
+import {
+  pushSwitchOn,
+  unavailability,
+  vapidKeysFromEnv,
+  vapidKeysValid,
+  type Unavailability,
+  type VapidKeys,
+} from '../lib/config'
 
 export const VAPID_SECRET_NAME = 'web_push_vapid'
 const TIMEOUT_MS = 5_000
@@ -75,15 +82,16 @@ export async function readVapidKeys(env: Env = process.env): Promise<VapidKeys |
 }
 
 export type PushAvailability =
-  | { available: true; keys: VapidKeys }
-  | { available: false; reason: Unavailability; keys: null }
+  { available: true; keys: VapidKeys } | { available: false; reason: Unavailability; keys: null }
 
 /** Whether push is available on this instance (REQ-WP11), with the keys when it is. */
 export async function pushAvailability(env: Env = process.env): Promise<PushAvailability> {
   const on = pushSwitchOn(env)
   const keys = on ? await readVapidKeys(env) : null
   const reason = unavailability(on, keys)
-  return reason === null && keys ? { available: true, keys } : { available: false, reason: reason ?? 'keys_missing', keys: null }
+  return reason === null && keys
+    ? { available: true, keys }
+    : { available: false, reason: reason ?? 'keys_missing', keys: null }
 }
 
 export type VapidStatus = {
@@ -122,10 +130,16 @@ export async function vapidInit(rotate: boolean, env: Env = process.env): Promis
     return {
       status: 'variables',
       keyStore: 'derived',
-      lines: [`VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY=${pair.publicKey}`, `VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY=${pair.privateKey}`],
+      lines: [
+        `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY=${pair.publicKey}`,
+        `VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY=${pair.privateKey}`,
+      ],
     }
   }
-  const body = { data: { publicKey: pair.publicKey, privateKey: pair.privateKey }, ...(rotate ? {} : { options: { cas: 0 } }) }
+  const body = {
+    data: { publicKey: pair.publicKey, privateKey: pair.privateKey },
+    ...(rotate ? {} : { options: { cas: 0 } }),
+  }
   const { status } = await vaultCall(env, 'POST', kvDataPath(env), body)
   cached = null
   if (status === 200 || status === 204) {

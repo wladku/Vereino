@@ -92,7 +92,11 @@ export const openApi: OpenApiRouteDoc = {
       requestBody: { contentType: 'application/json', schema: subscribeBody },
       responses: [
         { status: 201, description: 'Subscribed', schema: z.object({ ok: z.literal(true), id: z.uuid() }) },
-        { status: 200, description: 'Known endpoint confirmed', schema: z.object({ ok: z.literal(true), id: z.uuid() }) },
+        {
+          status: 200,
+          description: 'Known endpoint confirmed',
+          schema: z.object({ ok: z.literal(true), id: z.uuid() }),
+        },
       ],
       errors: [
         { status: 400, description: '`invalid_subscription`, `endpoint_not_allowed`', schema: errorSchema },

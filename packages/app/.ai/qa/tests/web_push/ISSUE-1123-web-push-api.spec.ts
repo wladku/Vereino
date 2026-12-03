@@ -43,7 +43,10 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
 
     // Refusals: a host outside the push-service list, keys of the wrong length.
     const evil = await call<{ code?: string }>(request, 'POST', '/api/web_push/subscriptions', anna, {
-      data: { endpoint: 'https://evil.example.org/push', keys: { p256dh: phone.p256dh, auth: phone.auth.toString('base64url') } },
+      data: {
+        endpoint: 'https://evil.example.org/push',
+        keys: { p256dh: phone.p256dh, auth: phone.auth.toString('base64url') },
+      },
     })
     expect(evil.status).toBe(400)
     expect(evil.body?.code).toBe('endpoint_not_allowed')
@@ -72,7 +75,9 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
     // Another user's device: 404 for delete and test.
     const foreignDelete = await call(request, 'DELETE', `/api/web_push/subscriptions/${first.id}`, tomasz)
     expect(foreignDelete.status).toBe(404)
-    const foreignTest = await call(request, 'POST', '/api/web_push/test', tomasz, { data: { subscriptionId: first.id } })
+    const foreignTest = await call(request, 'POST', '/api/web_push/test', tomasz, {
+      data: { subscriptionId: first.id },
+    })
     expect(foreignTest.status).toBe(404)
 
     // A shared family phone: the coach subscribes the same endpoint — the device moves to him.
@@ -88,15 +93,20 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
     expect((await call<{ total: number }>(request, 'GET', '/api/web_push/subscriptions', tomasz)).body?.total).toBe(0)
 
     // Preferences: defaults, a save, a stale save (409), an unknown category or a bad window (400).
-    const defaults = await call<{ categories: Record<string, boolean>; quietEnabled: boolean; quietStart: string; quietEnd: string; updatedAt: string | null }>(
-      request,
-      'GET',
-      '/api/web_push/preferences',
-      anna,
-    )
+    const defaults = await call<{
+      categories: Record<string, boolean>
+      quietEnabled: boolean
+      quietStart: string
+      quietEnd: string
+      updatedAt: string | null
+    }>(request, 'GET', '/api/web_push/preferences', anna)
     expect(defaults.body).toMatchObject({ quietEnabled: true, quietStart: '21:00', quietEnd: '07:00' })
     expect(Object.values(defaults.body?.categories ?? {}).every(Boolean)).toBe(true)
-    const saved = await setPreferences(request, anna, { quietStart: '22:00', quietEnd: '06:30', categories: { messages: false } })
+    const saved = await setPreferences(request, anna, {
+      quietStart: '22:00',
+      quietEnd: '06:30',
+      categories: { messages: false },
+    })
     const stale = await call<{ code?: string }>(request, 'PUT', '/api/web_push/preferences', anna, {
       data: { updatedAt: defaults.body?.updatedAt ?? '2020-01-01T00:00:00.000Z', quietEnabled: false },
     })

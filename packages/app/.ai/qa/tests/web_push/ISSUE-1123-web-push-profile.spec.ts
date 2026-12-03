@@ -3,7 +3,15 @@ import { getAuthToken } from '../_fixtures/auth'
 import { call, createClub, type Club } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { uiText } from '../_fixtures/ui-text'
-import { newDevice, payloadsFor, pushClubFor, setPreferences, startPushStub, type Device, type PushClub } from '../_fixtures/web-push'
+import {
+  newDevice,
+  payloadsFor,
+  pushClubFor,
+  setPreferences,
+  startPushStub,
+  type Device,
+  type PushClub,
+} from '../_fixtures/web-push'
 
 // TEST-WP06, profile part (web push spec REQ-WP01–REQ-WP04, WP-AC-01…WP-AC-04; #1123): the "Notifications" section of
 // `/club/profile` at 375 px. Headless Chromium has no push service, so an init script stands in for `PushManager` and
@@ -46,7 +54,12 @@ function mockPush(device: Device) {
   }
 }
 
-async function profilePage(browser: Browser, club: Club, push: PushClub, options: Parameters<Browser['newContext']>[0] = {}) {
+async function profilePage(
+  browser: Browser,
+  club: Club,
+  push: PushClub,
+  options: Parameters<Browser['newContext']>[0] = {},
+) {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, ...options })
   const page = await context.newPage()
   const password = await signInBrowser(page, page.request, club, push.guardian.userId, push.guardian.email)
@@ -99,7 +112,12 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
     await section.getByRole('switch', { name: uiText('web_push.categories.session_changes', { exact: true }) }).click()
     await expect
       .poll(async () => {
-        const prefs = await call<{ categories?: Record<string, boolean> }>(request, 'GET', '/api/web_push/preferences', token)
+        const prefs = await call<{ categories?: Record<string, boolean> }>(
+          request,
+          'GET',
+          '/api/web_push/preferences',
+          token,
+        )
         return prefs.body?.categories?.session_changes
       })
       .toBe(false)
@@ -125,7 +143,9 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
     await expect(unsupported.getByTestId('club-profile-push-state-unsupported')).toHaveText(
       uiText('web_push.profile.state.unsupported'),
     )
-    await expect(unsupported.getByRole('switch', { name: uiText('web_push.profile.thisDevice', { exact: true }) })).toHaveCount(0)
+    await expect(
+      unsupported.getByRole('switch', { name: uiText('web_push.profile.thisDevice', { exact: true }) }),
+    ).toHaveCount(0)
     await plain.page.context().close()
 
     // An iPhone in Safari, not the installed app.
@@ -142,7 +162,9 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
       Object.defineProperty(Notification, 'permission', { get: () => 'denied', configurable: true })
     })
     const denied = await openProfile(blocked.page)
-    await expect(denied.getByTestId('club-profile-push-state-denied')).toHaveText(uiText('web_push.profile.state.denied'))
+    await expect(denied.getByTestId('club-profile-push-state-denied')).toHaveText(
+      uiText('web_push.profile.state.denied'),
+    )
     await blocked.page.context().close()
   } finally {
     await stub.close()

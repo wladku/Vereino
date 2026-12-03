@@ -130,7 +130,13 @@ export async function enqueueForNotification(
   const allowed = allowListEntry(notification.type)
   if (!allowed) return []
   const scope = { tenantId: notification.tenantId, organizationId: notification.organizationId }
-  const subscriptions = await findWithDecryption(em, PushSubscription, { ...scope, userId: notification.recipientUserId }, {}, scope)
+  const subscriptions = await findWithDecryption(
+    em,
+    PushSubscription,
+    { ...scope, userId: notification.recipientUserId },
+    {},
+    scope,
+  )
   if (subscriptions.length === 0) return []
   const existing = await em.find(
     PushDelivery,
@@ -172,7 +178,15 @@ export async function enqueueForNotification(
       expiresAt: expiryOf(notification.createdAt, urgent),
       settledAt: enabled ? null : now,
     })
-    const payload: PushPayload = { v: 1, id: row.id, category: allowed.category, ...copy, url, tag: topic ?? row.id, urgent }
+    const payload: PushPayload = {
+      v: 1,
+      id: row.id,
+      category: allowed.category,
+      ...copy,
+      url,
+      tag: topic ?? row.id,
+      urgent,
+    }
     row.payload = serializePayload(payload) ?? JSON.stringify({ ...payload, body: '' })
     try {
       em.persist(row)
@@ -277,7 +291,10 @@ export async function deliverRow(
     row.payload,
     {
       // The push service keeps the message until the row would be stale anyway (at least a minute).
-      ttlSeconds: Math.min(ttlSeconds(row.urgent), Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000))),
+      ttlSeconds: Math.min(
+        ttlSeconds(row.urgent),
+        Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
+      ),
       urgent: row.urgent,
       topic: row.topic ?? null,
     },
@@ -375,7 +392,8 @@ export async function cleanupClub(
       ),
     )
     .map((row) => row.id)
-  const subscriptionsDeleted = dead.length > 0 ? await em.nativeDelete(PushSubscription, { ...scope, id: { $in: dead } }) : 0
+  const subscriptionsDeleted =
+    dead.length > 0 ? await em.nativeDelete(PushSubscription, { ...scope, id: { $in: dead } }) : 0
   const deliveriesExpired = await em.nativeUpdate(
     PushDelivery,
     { ...scope, status: 'queued', expiresAt: { $lte: now } },

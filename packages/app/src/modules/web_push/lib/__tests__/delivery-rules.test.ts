@@ -72,9 +72,9 @@ describe('push outbox rules (REQ-WP06, REQ-WP10)', () => {
   it('labels devices without storing the user agent', () => {
     const android = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
     expect(deviceLabel(android)).toBe('Android · Chrome')
-    expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) AppleWebKit Version/17.4 Mobile/15E148 Safari/604.1')).toBe(
-      'iPhone · Safari',
-    )
+    expect(
+      deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) AppleWebKit Version/17.4 Mobile/15E148 Safari/604.1'),
+    ).toBe('iPhone · Safari')
     expect(deviceLabel('Mozilla/5.0 (iPad; CPU OS 17_4) CriOS/120 Safari/604.1')).toBe('iPad · Chrome')
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0) Chrome/131 Safari/537.36 Edg/131')).toBe('Windows · Edge')
     expect(deviceLabel('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0; rv:133.0) Firefox/133.0')).toBe('macOS · Firefox')

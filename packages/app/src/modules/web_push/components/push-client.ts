@@ -3,13 +3,7 @@
 // subscription of this device, subscribe after a tap (the permission prompt only then), unsubscribe, and the confirm
 // on app start. The routes are the caller's own; reads that may answer 403 by design never go through react-query.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import {
-  base64UrlToBytes,
-  deviceLocale,
-  deviceSupport,
-  sameServerKey,
-  type DeviceSupport,
-} from '../lib/client-state'
+import { base64UrlToBytes, deviceLocale, deviceSupport, sameServerKey, type DeviceSupport } from '../lib/client-state'
 
 export type PushConfig = { available: boolean; reason?: string; publicKey?: string; categories: string[] }
 export type Device = { id: string; deviceLabel: string; createdAt: string; confirmedAt: string }

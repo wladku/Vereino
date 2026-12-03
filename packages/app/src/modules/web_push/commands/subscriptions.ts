@@ -173,7 +173,9 @@ const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesRes
     const current = preferencesView(row)
     // Optimistic lock (REQ-WP04): the version the client read; no row yet = no version.
     const expected = input.updatedAt ?? null
-    const stale = row ? expected === null || new Date(expected).getTime() !== row.updatedAt.getTime() : expected !== null
+    const stale = row
+      ? expected === null || new Date(expected).getTime() !== row.updatedAt.getTime()
+      : expected !== null
     if (stale) return webPushErrors.throw('version_conflict')
     const categories = input.categories
       ? mergeCategories(storedCategories(current.categories), input.categories)
@@ -183,8 +185,7 @@ const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesRes
     const quietEnd = input.quietEnd ?? current.quietEnd
     if (!isValidWindow(quietStart, quietEnd)) return webPushErrors.throw('invalid_preferences')
     const target =
-      row ??
-      em.create(PushPreference, { id: randomUUID(), ...scope, userId, categories: defaultCategories() })
+      row ?? em.create(PushPreference, { id: randomUUID(), ...scope, userId, categories: defaultCategories() })
     target.categories = categories
     target.quietEnabled = input.quietEnabled ?? current.quietEnabled
     target.quietStart = quietStart

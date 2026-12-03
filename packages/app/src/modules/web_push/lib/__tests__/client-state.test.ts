@@ -8,7 +8,13 @@ import {
   sameServerKey,
 } from '../client-state'
 
-const facts = { hasServiceWorker: true, hasPushManager: true, hasNotification: true, userAgent: 'Android', standalone: false }
+const facts = {
+  hasServiceWorker: true,
+  hasPushManager: true,
+  hasNotification: true,
+  userAgent: 'Android',
+  standalone: false,
+}
 
 describe('push client state (REQ-WP02)', () => {
   it('knows which devices can get push', () => {

@@ -23,13 +23,7 @@ export function deviceSupport(facts: DeviceFacts): DeviceSupport {
   return facts.hasServiceWorker && facts.hasPushManager && facts.hasNotification ? 'supported' : 'unsupported'
 }
 
-export type PushViewState =
-  | 'unavailable'
-  | 'unsupported'
-  | 'ios_not_installed'
-  | 'denied'
-  | 'off'
-  | 'on'
+export type PushViewState = 'unavailable' | 'unsupported' | 'ios_not_installed' | 'denied' | 'off' | 'on'
 
 /** The state the profile section shows; each has its own text and only `off` / `on` have a switch. */
 export function pushViewState(input: {

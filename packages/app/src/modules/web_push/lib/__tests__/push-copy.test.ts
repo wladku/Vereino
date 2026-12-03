@@ -63,7 +63,16 @@ describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
   })
 
   it('serializes within 1 kB', () => {
-    const base = { v: 1 as const, id: 'd', category: 'test' as const, title: 't', body: 'b', url: '/', tag: 'x', urgent: false }
+    const base = {
+      v: 1 as const,
+      id: 'd',
+      category: 'test' as const,
+      title: 't',
+      body: 'b',
+      url: '/',
+      tag: 'x',
+      urgent: false,
+    }
     expect(serializePayload(base)).toContain('"v":1')
     expect(serializePayload({ ...base, body: 'x'.repeat(2000) })).toBeNull()
   })
