@@ -6,7 +6,12 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { ExpireJobResult } from './commands/attendance'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
-import type { GenerateJobResult, SzspPlanningJobResult, WarnUnassignedJobResult } from './commands/jobs'
+import type {
+  GenerateJobResult,
+  SzspDeadlineJobResult,
+  SzspPlanningJobResult,
+  WarnUnassignedJobResult,
+} from './commands/jobs'
 import { setUpClubActivities } from './services/club-setup'
 import { checkAppendOnly, listContactAccessLog } from './services/contact-access-log'
 
@@ -229,6 +234,31 @@ const szspPlanningReminders: ModuleCli = {
   },
 }
 
+/**
+ * `activities szsp-deadline-reminders --tenant <id> --org <id> [--now <ISO instant>] [--dry-run]`: one run of the hourly
+ * SZSP deadline reminders (#1022) — what the club job sweep runs every hour. `--now` replays another instant (an
+ * operator catching up; the integration tests' clock). Prints the job's counts as JSON.
+ */
+const szspDeadlineReminders: ModuleCli = {
+  command: 'szsp-deadline-reminders',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities szsp-deadline-reminders --tenant <tenantId> --org <organizationId> [--now <ISO instant>] [--dry-run]\n',
+      )
+      throw new Error('[internal] activities szsp-deadline-reminders: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, SzspDeadlineJobResult>('activities.szsp.deadline_reminders', {
+      input: { ...(now ? { now } : {}), ...(argv.includes('--dry-run') ? { dryRun: true } : {}) },
+      ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+    })
+    process.stdout.write(`${JSON.stringify({ now: result.now, dryRun: result.dryRun, counts: result.counts })}\n`)
+  },
+}
+
 const commands: ModuleCli[] = [
   generateOccurrences,
   expireGuardianConfirmations,
@@ -236,6 +266,7 @@ const commands: ModuleCli[] = [
   purgeDeclarationLinks,
   warnUnassignedSessions,
   szspPlanningReminders,
+  szspDeadlineReminders,
   setUpClub,
   contactAccessLogCli,
   checkAppendOnlyCli,

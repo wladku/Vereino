@@ -1,7 +1,7 @@
 # Personal invitation link and QR code: staff hand a guardian's pending invitation over in person or on WhatsApp
 
 **Date**: 2026-11-26
-**Status**: Ready for implementation — owner decisions on Q-IL01…Q-IL05 of 2026-11-26 (#868 comment 7203995227)
+**Status**: In progress — owner decisions on Q-IL01…Q-IL05 of 2026-11-26 (#868 comment 7203995227)
 
 > Related: #868 (this story), epic #865, #869 (E29-S02, group QR code — the second consumer of the QR component), decisions D44 (PR #864, `research/decisions/D-044-reach-guardians-invitation-links-and-club-page.md`), D27 (`D-027-social-sign-in.md`), D29 (phone first). Reused: the people life-cycle spec (`implemented/2026-11-14-vereino-people-life-cycle-and-data-entry.md`, REQ-L01, DD-L01, V-L01), the foundation token links (P-10, `foundation/services/token-link.ts`, REQ-F07), the social sign-in spec (`2026-10-27-vereino-social-sign-in.md`, DD-S02). Code read: `people/commands/accounts.ts`, `people/api/persons/[id]/account/invitation/route.ts`, `people/lib/account-limits.ts`, `people/services/account-limits.ts`, `people/components/AccountPanel.tsx`, `people/components/PersonRecord.tsx`, `foundation/services/accounts.ts` (`resendInvitation`, `sendAccountInvitation`), `packages/core/src/account-policy.ts`, `packages/core/src/scope.ts`, `packages/core/src/roles.ts`, `activities/services/guardian-contacts.ts`, the platform page `auth/frontend/reset/[token]`. Identifiers: decisions `IL-D01…`, requirements `REQ-IL01…`, tests `TEST-IL01…`, acceptance `IL-AC-01…`.
 
@@ -227,7 +227,7 @@ Unit tests (100 % coverage): the share-scope and link-validity functions in `peo
 - **Requirements closed:** REQ-IL01, REQ-IL03, REQ-IL04, REQ-IL05
 - **Tests:** TEST-IL01, TEST-IL04, TEST-IL05, isolation probes
 - **Validation:** `yarn db:generate` (reviewed, applied only after approval), `yarn generate`, `yarn verify`, `yarn test:integration:vereino --filter TEST-IL01` (one id per run, also IL04, IL05)
-- **Exit gate:** TEST-IL01/04/05 green; page checked at 375 px, both locales, light and dark, QR scanned from a phone.
+- **Exit gate:** TEST-IL01/04/05 green; page checked at 375 px, both locales, light and dark, QR scanned from a phone. *Met in PR #888 except the human checks:* `people/TEST-IL01-invitation-link-admin.spec.ts`, `people/TEST-IL04-invitation-link-invalid.spec.ts`, `people/TEST-IL05-invitation-link-limits.spec.ts` green, `/club/i/[token]` scanned in light and dark at 375 px by TEST-IL01; the QR scan from a real phone was not recorded (run log `2026-11-26-issue-868-guardian-invite-links.md`), owner check.
 
 ### Phase 2 — Coach and coordinator on the phone
 
@@ -239,7 +239,7 @@ Unit tests (100 % coverage): the share-scope and link-validity functions in `peo
 - **Requirements closed:** REQ-IL02
 - **Tests:** TEST-IL02, TEST-IL03
 - **Validation:** `yarn generate`, `yarn verify`, `yarn test:integration:vereino --filter TEST-IL02`, then `TEST-IL03`
-- **Exit gate:** both green; 375 px, both locales, light and dark.
+- **Exit gate:** both green; 375 px, both locales, light and dark. *Met in PR #888:* `people/TEST-IL02-invitation-link-phone.spec.ts` (375 px, axe in light and dark), `people/TEST-IL03-invitation-link-scope.spec.ts`; en + pl catalogs checked by `yarn verify`.
 
 ### Phase 3 — Activate with Google from the link
 
@@ -251,7 +251,7 @@ Unit tests (100 % coverage): the share-scope and link-validity functions in `peo
 - **Requirements closed:** REQ-IL06
 - **Tests:** TEST-IL06
 - **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-IL06`
-- **Exit gate:** TEST-IL06 green; DD-S02 amended.
+- **Exit gate:** TEST-IL06 green; DD-S02 amended. *Not met:* phase 3 not built, Q-IL03 undecided — gap: #1036.
 
 ## Requirement Traceability
 
@@ -280,15 +280,15 @@ One additive migration (`people_invitation_links`), generated and reviewed in ph
 
 ## Acceptance Criteria
 
-- [ ] **IL-AC-01** — The administrator copies the link of an invited person and shows it as a QR code from the panel.
-- [ ] **IL-AC-02** — A coach of the child's group and a coordinator of its section do the same on `/club` at 375 px.
-- [ ] **IL-AC-03** — A coach without the child's group sees no such family and the API answers 404; a club B id answers 404.
-- [ ] **IL-AC-04** — Following a valid link runs the existing activation; afterwards the link is no longer valid.
-- [ ] **IL-AC-05** — A used, expired or replaced link shows the invalid state with how to ask the club, and no personal data; a valid link shows only the club and the next step.
-- [ ] **IL-AC-06** — Each link given out is in the audit log with the staff member; links and e-mail re-sends share the limits; only the newest link works.
-- [ ] **IL-AC-07** — (phase 3) Continue with Google activates the invited account from the link.
-- [ ] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **IL-AC-01** — The administrator copies the link of an invited person and shows it as a QR code from the panel. — PR #888, PR #998, `people/TEST-IL01-invitation-link-admin.spec.ts`
+- [x] **IL-AC-02** — A coach of the child's group and a coordinator of its section do the same on `/club` at 375 px. — PR #888, `people/TEST-IL02-invitation-link-phone.spec.ts`
+- [x] **IL-AC-03** — A coach without the child's group sees no such family and the API answers 404; a club B id answers 404. — PR #888, `people/TEST-IL03-invitation-link-scope.spec.ts`, isolation probes in `_fixtures/isolation/inventory/people.json`
+- [x] **IL-AC-04** — Following a valid link runs the existing activation; afterwards the link is no longer valid. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`
+- [x] **IL-AC-05** — A used, expired or replaced link shows the invalid state with how to ask the club, and no personal data; a valid link shows only the club and the next step. — PR #888, PR #998, `people/TEST-IL04-invitation-link-invalid.spec.ts`, `people/TEST-IL01-invitation-link-admin.spec.ts`
+- [x] **IL-AC-06** — Each link given out is in the audit log with the staff member; links and e-mail re-sends share the limits; only the newest link works. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`, `people/TEST-IL02-invitation-link-phone.spec.ts`, `people/TEST-IL05-invitation-link-limits.spec.ts`, `people/TEST-IL04-invitation-link-invalid.spec.ts`
+- [ ] **IL-AC-07** — (phase 3) Continue with Google activates the invited account from the link. — gap: #1036
+- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts`, `people/TEST-IL02-invitation-link-phone.spec.ts` (axe in light and dark at 375 px), `packages/ui/src/__tests__/invitation-share-panel.test.mjs`, `packages/ui/src/__tests__/qr-code.test.mjs`
+- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — phases 1–2: PR #888, `people/TEST-IL01-invitation-link-admin.spec.ts` … `people/TEST-IL05-invitation-link-limits.spec.ts`; phase 3 (TEST-IL06) — gap: #1036
 
 ## Final Compliance Report
 

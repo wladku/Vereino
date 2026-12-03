@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): MT-AC-01 re-measured after self-hosted runners (PR #835) and nine shards (PR #1010): p50 62 min over 10 PR runs; still open, linked to #1039 (choose the runner-capacity lever). |

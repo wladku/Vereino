@@ -1,0 +1,1 @@
+| 2026-12-02 | Close-out VI (#1030): PS-AC-02 stays open; its gap note now records that the owner closed #859 after adding the `phase-ready` rule to both picker prompts, and that the evidence waits for the first story the picker builds from a Draft spec. |

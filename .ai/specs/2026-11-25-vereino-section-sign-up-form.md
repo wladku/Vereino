@@ -552,7 +552,7 @@ routes with `foreign-id` probes (club B's application id → 404).
   `club_core_club_settings` three columns (migration), schema keys and settings fields (B-J2); the fit rule moved to
   `@vereino/core` with unit tests at 100 %; i18n.
 - **Requirements closed:** REQ-J01, REQ-J02. **Tests:** TEST-J01 (without the button check, which closes in phase 2).
-- **Exit gate:** `yarn verify` green; TEST-J01 passes locally; 375 px, en/pl, light/dark.
+- **Exit gate:** `yarn verify` green; TEST-J01 passes locally; 375 px, en/pl, light/dark. *Met in PR #813:* `groups/TEST-J01-places-and-settings.spec.ts` (settings, the group's public tab and the coordinator's group page at 375 px, en/pl, axe in light and dark).
 
 ### Phase 2 — The form, confirmation, the inbox and the waiting list (E26-S03)
 
@@ -572,7 +572,7 @@ routes with `foreign-id` probes (club B's application id → 404).
   isolation inventory.
 - **Requirements closed:** REQ-J03…REQ-J11, REQ-J17, REQ-J18 (retention, compliance, offboarding), REQ-J19 (its routes).
   **Tests:** TEST-J02…TEST-J05, TEST-J06 (reject and waiting), TEST-J11 (retention part), TEST-J12.
-- **Exit gate:** as phase 1; the isolation guard green with two clubs.
+- **Exit gate:** as phase 1; the isolation guard green with two clubs. *Met in PR #830 except the browser check of P-J3 and P-J4:* `enrolment/TEST-J02-public-form.spec.ts` and `enrolment/TEST-J05-coordinator-inbox.spec.ts` (375 px, en/pl, axe in light and dark), `enrolment/TEST-J03-confirmation-and-abuse.spec.ts`, `enrolment/TEST-J04-status-link.spec.ts`, `enrolment/TEST-J06-reject-and-waiting.spec.ts`, `enrolment/TEST-J11-retention.spec.ts`, `foundation/ISSUE-628-cross-club-isolation.spec.ts`; the confirmation and status pages (P-J3, P-J4) are tested through their API only — gap: #1034.
 
 ### Phase 3 — Accepting, freed places and season changes (E26-S04)
 
@@ -585,7 +585,7 @@ routes with `foreign-id` probes (club B's application id → 404).
   `people` allow-lists), the applicant CLI with delivery erasure by address, isolation inventory for the new routes.
 - **Requirements closed:** REQ-J12 (accept), REQ-J13, REQ-J14, REQ-J15, REQ-J18 (export, erasure, season end).
   **Tests:** TEST-J06 (complete), TEST-J07, TEST-J08, TEST-J09, TEST-J11 (complete).
-- **Exit gate:** as phase 1.
+- **Exit gate:** as phase 1. *Met in PR #891:* `enrolment/TEST-J07-accept.spec.ts`, `enrolment/TEST-J08-fee-line.spec.ts` (the accept sheet at 375 px, en/pl, axe in light and dark), `enrolment/TEST-J09-waiting-and-places.spec.ts`, `enrolment/TEST-J11-retention.spec.ts`, `groups/TEST-J01-places-and-settings.spec.ts` (the section switch on the form).
 
 ### Phase 4 — Trial session (E26-S05)
 
@@ -596,7 +596,7 @@ routes with `foreign-id` probes (club B's application id → 404).
   `enrolment.trials.mark` with `auditedRead` for coach reads, the `activities.occurrence.cancelled` subscriber, the
   e-mails, isolation inventory.
 - **Requirements closed:** REQ-J12 (trial), REQ-J16. **Tests:** TEST-J10.
-- **Exit gate:** as phase 1.
+- **Exit gate:** as phase 1. *Met in PR #905:* `enrolment/TEST-J10-trial-session.spec.ts` (coordinator at 375 px and the coach card, axe in light and dark, reflow at 320 px), `foundation/ISSUE-628-cross-club-isolation.spec.ts` (the four new routes).
 
 ### Ask First items (need the owner's approval before the phase starts)
 
@@ -673,26 +673,26 @@ Every criterion that names a phone or public page is checked at 375 px, in Engli
 
 - [x] **AC-J01** — An administrator sets a group's limit and switches, the section switch, the reference day, the answer
   time and the information text; the roster shows "x / limit" (TEST-J01). — PR #813, `groups/TEST-J01-places-and-settings.spec.ts`; the section switch is set through the API until its form field ships with phase 3 (#800) (close-out V #842)
-- [ ] **AC-J02** — The "Apply" button shows only when the section and at least one group accept applications; the
-  three-step form asks exactly the fields of BR-J1 (TEST-J01, TEST-J02). — gap: #799 (phase 2, TEST-J02)
-- [ ] **AC-J03** — Matching groups are listed first by age on the reference date and, for "U" teams, by birth year; an
-  outside group needs a warning, "choose for us" always works, and the hard limits refuse (TEST-J02). — gap: #799 (TEST-J02)
-- [ ] **AC-J04** — Nothing reaches the club before the one-hour, one-time confirmation; the honeypot and the limits
-  refuse abuse (TEST-J03). — gap: #799 (TEST-J03)
-- [ ] **AC-J05** — The status link shows the state and withdraws; a new link replaces the old (TEST-J04). — gap: #799 (TEST-J04)
-- [ ] **AC-J06** — Coordinators see their sections' applications on the phone with tabs, flags and a Today tile; the
-  administrator sees every section and the overdue widget (TEST-J05). — gap: #799 (TEST-J05)
+- [x] **AC-J02** — The "Apply" button shows only when the section and at least one group accept applications; the
+  three-step form asks exactly the fields of BR-J1 (TEST-J01, TEST-J02). — PR #830, PR #891, `enrolment/TEST-J02-public-form.spec.ts`, `groups/TEST-J01-places-and-settings.spec.ts`
+- [x] **AC-J03** — Matching groups are listed first by age on the reference date and, for "U" teams, by birth year; an
+  outside group needs a warning, "choose for us" always works, and the hard limits refuse (TEST-J02). — PR #830, `enrolment/TEST-J02-public-form.spec.ts`
+- [x] **AC-J04** — Nothing reaches the club before the one-hour, one-time confirmation; the honeypot and the limits
+  refuse abuse (TEST-J03). — PR #830, `enrolment/TEST-J03-confirmation-and-abuse.spec.ts`
+- [x] **AC-J05** — The status link shows the state and withdraws; a new link replaces the old (TEST-J04). — PR #830 (API), #1034 (P-J4 in the browser at 375 px, en/pl, axe in light and dark), `enrolment/TEST-J04-status-link.spec.ts`
+- [x] **AC-J06** — Coordinators see their sections' applications on the phone with tabs, flags and a Today tile; the
+  administrator sees every section and the overdue widget (TEST-J05). — PR #830, `enrolment/TEST-J05-coordinator-inbox.spec.ts`, `club_core/TEST-N04-dashboard-menu-counts.spec.ts` (the overdue widget on the administrator's dashboard)
 - [x] **AC-J07** — The four decisions work and each e-mails the applicant (TEST-J06, TEST-J07, TEST-J10). — PR #830 (reject, waiting list, `enrolment/TEST-J06-reject-and-waiting.spec.ts`), PR #891 (accept, `enrolment/TEST-J07-accept.spec.ts`), #801 (trial, `enrolment/TEST-J10-trial-session.spec.ts`)
-- [ ] **AC-J08** — Accepting creates or reuses persons, relation and membership from the chosen day, sends the
-  invitation after commit, and names the fee rule (TEST-J07, TEST-J08). — gap: #800 (TEST-J07, TEST-J08)
-- [ ] **AC-J09** — Waiting lists are numbered per group, freed places are announced once, and accepting beyond the
-  limit needs the confirmation (TEST-J09). — gap: #799 (numbering), #800 (freed places, TEST-J09)
+- [x] **AC-J08** — Accepting creates or reuses persons, relation and membership from the chosen day, sends the
+  invitation after commit, and names the fee rule (TEST-J07, TEST-J08). — PR #891, `enrolment/TEST-J07-accept.spec.ts`, `enrolment/TEST-J08-fee-line.spec.ts`
+- [x] **AC-J09** — Waiting lists are numbered per group, freed places are announced once, and accepting beyond the
+  limit needs the confirmation (TEST-J09). — PR #830 (numbering, `enrolment/TEST-J03-confirmation-and-abuse.spec.ts`), PR #891 (`enrolment/TEST-J09-waiting-and-places.spec.ts`)
 - [x] **AC-J10** — A trial participant is on the session's attendance page without a membership or a fee, and the
   existing attendance data and reports are unchanged (TEST-J10). — #801, `enrolment/TEST-J10-trial-session.spec.ts`
-- [ ] **AC-J11** — Retention, export, erasure and season-end clearing work as specified and the compliance pack lists
-  them (TEST-J11). — gap: #799 (retention), #800 (export, erasure, season end; TEST-J11)
-- [ ] **AC-J12** — The cross-club isolation guard passes with every new route (TEST-J12). — gap: close-out of the whole spec (every phase's routes, #799, #800, #801, are in `inventory/enrolment.json`; TEST-J12 = `ISSUE-628-cross-club-isolation`)
-- [ ] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — gap: #799, #800, #801
+- [x] **AC-J11** — Retention, export, erasure and season-end clearing work as specified and the compliance pack lists
+  them (TEST-J11). — PR #830 (retention), PR #891 (export, erasure, season end, applicant CLI), `enrolment/TEST-J11-retention.spec.ts`; `docs/compliance/ropa.md` A17, `docs/compliance/retention.md` R22–R24, `docs/compliance/data-subject-requests.md`
+- [x] **AC-J12** — The cross-club isolation guard passes with every new route (TEST-J12). — PR #830, PR #891, PR #905, PR #890 (every route of `enrolment/api` is in `_fixtures/isolation/inventory/enrolment.json`), `foundation/ISSUE-628-cross-club-isolation.spec.ts`
+- [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green. — TEST-J01…TEST-J11, E29-S02, `foundation/ISSUE-628-cross-club-isolation.spec.ts`; the confirmation page P-J3 (`enrolment/TEST-J03-confirmation-and-abuse.spec.ts`), the status page P-J4 and the back-office pages B-J1 (`enrolment/TEST-J04-status-link.spec.ts`) in the browser since #1034
 
 ## Final Compliance Report
 

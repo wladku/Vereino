@@ -2,23 +2,35 @@
 # digest together. The deployed `runner` stage runs as the non-root `omuser`; `yarn dockerfiles:check` (in `yarn verify`)
 # fails on an unpinned base or a root final stage.
 #
-# Vereino Enterprise (enterprise package spec DD-E12, #713): a build with the build argument `ENTERPRISE_REF` (a tag of
-# the private repository `ENTERPRISE_REPO`) and `ENTERPRISE_TOKEN` (a fine-grained read-only token for that one
-# repository, a Railway build variable) overlays `@vereino/enterprise` and builds with
-# `NEXT_PUBLIC_VEREINO_ENTERPRISE=true`. The clone happens in the stage below, which no other stage copies anything
-# from but the package sources, so the token never reaches the builder or the deployed image. Without `ENTERPRISE_REF`
-# that stage yields an empty folder and every other stage does exactly what it did before.
+# Vereino Enterprise (enterprise package spec DD-E12, #713, #1056): a build with the build argument `ENTERPRISE_REF` (the
+# full 40-character commit SHA of the private repository `ENTERPRISE_REPO` to overlay; a tag or branch name is refused)
+# and the BuildKit secret `enterprise_token` (a fine-grained read-only token for that one repository:
+# `docker build --secret id=enterprise_token,env=ENTERPRISE_TOKEN …`) overlays `@vereino/enterprise` and builds with
+# `NEXT_PUBLIC_VEREINO_ENTERPRISE=true`. The token is mounted only for the clone command below, so it is in no layer, no
+# `docker history`, no build cache key and no provenance record; never pass it as a build argument (`yarn
+# dockerfiles:check` fails on an `ARG` named like a secret). Only the package sources leave the stage below. Without
+# `ENTERPRISE_REF` that stage yields an empty folder, the secret is not needed, and every other stage does exactly what
+# it did before.
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS enterprise-source
 
 ARG ENTERPRISE_REF=
 ARG ENTERPRISE_REPO=wladku/vereino-enterprise
-ARG ENTERPRISE_TOKEN=
 
-RUN mkdir -p /enterprise \
+RUN --mount=type=secret,id=enterprise_token \
+    mkdir -p /enterprise \
  && if [ -n "$ENTERPRISE_REF" ]; then \
-      apk add --no-cache git \
-      && git clone --quiet --depth 1 --branch "$ENTERPRISE_REF" \
-        "https://x-access-token:${ENTERPRISE_TOKEN}@github.com/${ENTERPRISE_REPO}.git" /enterprise \
+      if ! printf '%s' "$ENTERPRISE_REF" | grep -Eq '^[0-9a-f]{40}$'; then \
+        echo "ENTERPRISE_REF must be a full 40-character commit SHA, got: $ENTERPRISE_REF" >&2; exit 1; \
+      fi \
+      && if [ ! -s /run/secrets/enterprise_token ]; then \
+        echo "ENTERPRISE_REF is set but the build secret enterprise_token is missing (docker build --secret id=enterprise_token,env=ENTERPRISE_TOKEN)" >&2; exit 1; \
+      fi \
+      && apk add --no-cache git \
+      && git init --quiet /enterprise \
+      && git -C /enterprise fetch --quiet --depth 1 \
+        "https://x-access-token:$(cat /run/secrets/enterprise_token)@github.com/${ENTERPRISE_REPO}.git" "$ENTERPRISE_REF" \
+      && git -C /enterprise -c advice.detachedHead=false checkout --quiet FETCH_HEAD \
+      && test "$(git -C /enterprise rev-parse HEAD)" = "$ENTERPRISE_REF" \
       && rm -rf /enterprise/.git; \
     fi
 

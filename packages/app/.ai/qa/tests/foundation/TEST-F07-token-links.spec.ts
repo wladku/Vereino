@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { expect, test } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { createClub, createSecondOrganization } from '../_fixtures/club'
@@ -81,6 +82,9 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
 
     const run = runTokenProbe(scope, steps)
     expect(run.result.failure).toBeNull()
+    // The probe leaves no table behind: a `tenant_id` table outside every club tables list makes a later
+    // `club_core delete-club` in the same database refuse with `tables_not_covered` (#1068).
+    expect(run.result.leftTables).toEqual([])
 
     // Issued: a 64-character raw token, stored only as its HMAC (`hashAuthToken`), in the issuing club.
     for (const index of [issueDeclaration, issueSingle, shortLived]) {
@@ -156,6 +160,11 @@ test('TEST-F07 token links: hashed storage, free peek, one-time and counted rede
     expect(leaks(run.result.outputs)).toBe(false)
     expect(secrets.some((secret) => run.log.includes(secret))).toBe(false)
   } finally {
+    // The probe creates its two tables (both with `tenant_id`) in the shared test database; a later `delete-club` in
+    // the same shard refuses with `tables_not_covered` while they exist (TEST-O14 on #1029), so they leave with the test.
+    await withClient((client) =>
+      client.query(`drop table if exists qa_probe_single_links, qa_probe_until_expiry_links`),
+    ).catch(() => undefined)
     await club.cleanup()
     // The probe creates its two tables in the shared database; both have a `tenant_id` column and are in no club-tables
     // list, so a later `club_core delete-club` in the same shard would refuse with `tables_not_covered` (#1054, PR #1073).

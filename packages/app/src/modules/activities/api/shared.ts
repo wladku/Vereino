@@ -297,6 +297,38 @@ export async function attachOccurrenceNames(payload: { items?: unknown[] }, ctx:
 
 export const errorSchema = z.object({ error: z.string(), code: z.string().optional() }).loose()
 
+/** One entry of the club's SZSP event type dictionary (SZSP copy view spec phase 2; #1021). */
+export const szspEntrySchema = z.object({
+  code: z.string(),
+  label: z.string(),
+  parentCode: z.string().nullable(),
+  billable: z.boolean(),
+  kind: z.enum(['training', 'match']),
+  topic: z.string().nullable(),
+  isActive: z.boolean(),
+  position: z.number().int(),
+})
+
+const szspPairSchema = z.object({ type: z.string().nullable(), subtype: z.string().nullable() })
+
+/** The SZSP facts of a school session for its edit forms (#1021); null for any other session. */
+export const sessionSzspSchema = z
+  .object({
+    kind: z.string(),
+    session: szspPairSchema.describe('The session’s own pair; null codes inherit'),
+    series: szspPairSchema.describe('The series’ pair'),
+    type: z
+      .string()
+      .nullable()
+      .describe('The effective type: the session’s, else the series’, else the kind’s default'),
+    subtype: z.string().nullable(),
+    typeSource: z.enum(['session', 'series', 'default']).nullable(),
+    billable: z.boolean().nullable(),
+    warnings: z.array(z.enum(['match_as_training', 'over_two_hours', 'unknown_type'])),
+    dictionary: z.array(szspEntrySchema),
+  })
+  .nullable()
+
 export const conflictSchema = z.object({
   key: z.string().describe('The slot date of a series candidate, or the session id of a single session.'),
   startAt: z.string(),

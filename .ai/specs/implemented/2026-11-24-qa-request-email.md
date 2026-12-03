@@ -1,7 +1,7 @@
 # QA request e-mail: the owner gets a concrete test instruction for every PR held for his QA
 
 **Date**: 2026-11-24
-**Status**: In progress — decided by the owner on 2026-11-24
+**Status**: Implemented — decided by the owner on 2026-11-24; every criterion met (close-out VI #1030, 2026-12-02)
 
 Extends: .ai/specs/2026-11-18-merge-throughput.md
 
@@ -102,7 +102,7 @@ The merge train holds every `risk-high` PR with `needs-qa` until the owner tests
 ## Acceptance
 
 - [x] **QM-AC-01** — Every PR held for QA has a Polish `qa-instruction` block; QM-TEST-01 and QM-TEST-02 pass. — PR #780: `merge-train-plan.test.mjs` (QM-TEST-01), `merge-train-holds.test.mjs` (QM-TEST-02) (close-out V #842)
-- [ ] **QM-AC-02** — When a PR is first held, the owner receives one mail with the block, the preview command and the link; no duplicate for the same head. — gap: #859 (PR #793 merged; mails sent for #809, #830, #835; the owner's confirmation is not recorded)
+- [x] **QM-AC-02** — When a PR is first held, the owner receives one mail with the block, the preview command and the link; no duplicate for the same head. — PR #793; live: the owner confirmed on #859 (2026-11-27) that the mails arrived, and `~/vereino-alerts/qa-requests.json` on cezar-ws records the mails for #891 and #897 as sent through Resend, one per head (close-out VI #1030)
 
 ## Rollback
 

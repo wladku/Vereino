@@ -35,6 +35,7 @@ import {
   TIMEOUT_DEFAULTS,
 } from '../lib/policy'
 import { RESULT_NOTE_MAX, SCORE_MAX } from '../lib/score'
+import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional()
@@ -59,6 +60,18 @@ export const venueSchema = z
     address: z.string().trim().min(VENUE_ADDRESS_MIN).max(VENUE_ADDRESS_MAX),
   })
   .strict()
+
+/**
+ * An SZSP event type or subtype code of the club's dictionary (SZSP copy view spec phase 2, REQ-SZ05; #1021); null
+ * clears it (inherit). The command checks it against the club's dictionary (400 `szsp_type_unknown`).
+ */
+const szspCodeSchema = z.string().trim().regex(SZSP_CODE_PATTERN).nullable().optional()
+
+/** The SZSP pair of a series or a session, set together (DD-SZ05). */
+const szspSelectionShape = {
+  szspEventType: szspCodeSchema,
+  szspEventSubtype: szspCodeSchema,
+}
 
 const listQueryBase = {
   page: z.coerce.number().int().min(1).default(1),
@@ -92,6 +105,7 @@ const activityShape = {
   isActive: z.boolean().optional(),
   /** An away trip (#96). */
   isAway: z.boolean().optional(),
+  ...szspSelectionShape,
 }
 
 export const activityCreateSchema = z.object(activityShape).strict()
@@ -119,6 +133,7 @@ export const activityUpdateSchema = z
     description: optionalText(4000),
     isActive: z.boolean().optional(),
     isAway: z.boolean().optional(),
+    ...szspSelectionShape,
   })
   .strict()
 
@@ -178,6 +193,7 @@ export const occurrenceUpdateSchema = z
      * past); null removes it. Omitted, a moved session keeps its offset.
      */
     confirmBy: instantSchema.nullable().optional(),
+    ...szspSelectionShape,
   })
   .strict()
 
@@ -387,7 +403,7 @@ export const szspSessionsQuerySchema = z.object({
 
 /**
  * `POST /api/activities/szsp/marks` (REQ-SZ03, DD-SZ08; #1020): tick or untick 1–100 sessions; a tick sends the
- * fingerprint the view showed for each session. `copied` belongs to phase 3 (400 `szsp_mark_unavailable` until then).
+ * fingerprint the view showed for each session; `copied` (phase 3, #1022) sends the attendance's `copiedFingerprint`.
  */
 export const szspMarkSchema = z
   .object({
@@ -397,6 +413,20 @@ export const szspMarkSchema = z
       .array(z.object({ occurrenceId: z.uuid(), fingerprint: z.string().max(100).optional() }).strict())
       .min(1)
       .max(100),
+  })
+  .strict()
+
+/**
+ * `PUT /api/activities/szsp/attendance-override` (SZSP copy view spec REQ-SZ07, DD-SZ12; #1022): the coordinator's SZSP
+ * status of one player at one session, or null to show the mapped status again; `updatedAt` is the attendance row's
+ * version the view returned (`attendanceUpdatedAt`).
+ */
+export const szspAttendanceOverrideSchema = z
+  .object({
+    occurrenceId: z.uuid(),
+    personId: z.uuid(),
+    status: z.enum(['present', 'excused', 'absent']).nullable(),
+    updatedAt: z.iso.datetime({ offset: true }),
   })
   .strict()
 
@@ -432,6 +462,14 @@ export const warnUnassignedSchema = z.object({ now: instantSchema.optional() }).
  */
 export const szspPlanningRemindersSchema = z
   .object({ today: calendarDateSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
+
+/**
+ * `activities.szsp.deadline_reminders` (SZSP copy view spec REQ-SZ09, DD-SZ10; #1022): the hourly job's instant (now by
+ * default; the CLI and the integration tests replay another one) and a dry run that only counts.
+ */
+export const szspDeadlineRemindersSchema = z
+  .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
   .strict()
 
 /**
@@ -594,3 +632,40 @@ export const clubEventPicturePeopleSchema = z
   .strict()
 
 export const clubEventPicturesPublishAllSchema = z.object({ clubEventId: z.uuid() }).strict()
+
+const szspLabelSchema = z.string().trim().min(1).max(120)
+const szspTopicSchema = z.string().trim().max(200).nullable().optional()
+
+/**
+ * `POST /api/activities/szsp/event-types` (SZSP copy view spec phase 2; owner decision on #1021): the club
+ * administrator adds a type (`parentCode` null) or a subtype of a type to the club's SZSP dictionary.
+ */
+export const szspEventTypeCreateSchema = z
+  .object({
+    code: z.string().trim().min(1).max(40),
+    label: szspLabelSchema,
+    parentCode: z.string().trim().min(1).max(40).nullable().optional(),
+    billable: z.boolean().optional(),
+    kind: z.enum(SZSP_EVENT_KINDS),
+    topic: szspTopicSchema,
+    position: z.number().int().min(0).max(100_000).optional(),
+  })
+  .strict()
+
+/**
+ * `PUT /api/activities/szsp/event-types/{id}`: edits an entry; the code never changes and an entry is never deleted,
+ * only deactivated (`isActive: false`). `updatedAt` is the version the client read (409 when stale).
+ */
+export const szspEventTypeUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    label: szspLabelSchema.optional(),
+    parentCode: z.string().trim().min(1).max(40).nullable().optional(),
+    billable: z.boolean().optional(),
+    kind: z.enum(SZSP_EVENT_KINDS).optional(),
+    topic: szspTopicSchema,
+    isActive: z.boolean().optional(),
+    position: z.number().int().min(0).max(100_000).optional(),
+    updatedAt: z.string().optional(),
+  })
+  .strict()
