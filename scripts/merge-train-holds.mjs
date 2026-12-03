@@ -1,5 +1,5 @@
 // QA holds for the merge train (MT-D02 of `.ai/specs/2026-11-18-merge-throughput.md`; REQ-QM01 of
-// `.ai/specs/2026-11-24-qa-request-email.md`): every PR the plan holds for the owner's manual QA gets one line in the
+// `.ai/specs/implemented/2026-11-24-qa-request-email.md`): every PR the plan holds for the owner's manual QA gets one line in the
 // train log and one comment. The comment links the PR's QA instruction, or names it missing ("QA instruction missing")
 // so the picker queues a run that writes it; when the instruction is written or removed later, the train edits the same
 // comment instead of adding another. The train never sets `qa`.

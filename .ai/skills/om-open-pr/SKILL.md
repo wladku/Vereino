@@ -4,7 +4,7 @@
 
 ## 1. A `risk-high` PR that asks for QA carries the Polish QA instruction
 
-When the label set this skill applies (or finds on a reused PR) contains both `risk-high` and `needs-qa`, the PR body MUST carry the owner's test instruction between the fixed markers, exactly as `SDLC.md` → "QA" defines it (QM-D01/QM-D02 of `.ai/specs/2026-11-24-qa-request-email.md`). Write it in the same step that adds `needs-qa`; never leave it for later. Without it the merge train holds the PR with the reason "QA instruction missing" and a second run has to be queued only to write it.
+When the label set this skill applies (or finds on a reused PR) contains both `risk-high` and `needs-qa`, the PR body MUST carry the owner's test instruction between the fixed markers, exactly as `SDLC.md` → "QA" defines it (QM-D01/QM-D02 of `.ai/specs/implemented/2026-11-24-qa-request-email.md`). Write it in the same step that adds `needs-qa`; never leave it for later. Without it the merge train holds the PR with the reason "QA instruction missing" and a second run has to be queued only to write it.
 
 ```markdown
 <!-- qa-instruction:start -->

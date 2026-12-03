@@ -28,3 +28,11 @@
 ## Open problems / next steps
 
 None. No lesson: a routine spec close-out.
+
+## Follow-up run 2026-12-03 — merge `main` again (PR #1090, `merge-train-conflict`)
+
+- Trigger: PR #1090 conflicted with `main` after #1045 (spec close-out VI) edited the same spec at its old path (status line, phase 3 block, acceptance criteria with `gap: #1036`).
+- Worked on a detached HEAD at `origin/docs/issue-1036-drop-invitation-google-activation`; merged `origin/main` with a merge commit (no history rewrite).
+- Resolution: kept this PR's `Implemented` status and the dropped phase 3; kept #1045's phase 2 exit-gate note and its per-criterion evidence; removed IL-AC-07 (dropped) and ticked the integration-coverage criterion, its phase 3 gap now dropped.
+- `.ai/analysis/sec-report-since-2026-11-27.{md,html}` (#1065, merged after the move) pointed at the old spec path; updated to `implemented/`. Older run logs stay as historical records.
+- `yarn spec-changelogs:check`, `yarn lessons:check`: valid. `yarn verify`: see below.

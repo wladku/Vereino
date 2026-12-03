@@ -64,3 +64,4 @@ jobs:
           # on with the variable (spec phase 3).
           MERGE_TRAIN_BATCH_SIZE: ${{ (inputs.dry_run && inputs.batch_size) || vars.MERGE_TRAIN_BATCH_SIZE }}
           MERGE_TRAIN_REQUIRED_CHECKS: ${{ vars.MERGE_TRAIN_REQUIRED_CHECKS }}
+          MERGE_TRAIN_BATCH_MAX_AGE_MINUTES: ${{ vars.MERGE_TRAIN_BATCH_MAX_AGE_MINUTES }}
