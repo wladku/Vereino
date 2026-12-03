@@ -3,7 +3,7 @@ number: D-014
 date: 2026-10-23
 owner: Władek Kuć
 source: om-discover session 2026-10-23 — Władek's idea; placement accepted from Claude's recommendation
-status: confirmed
+status: superseded by D-054 (2026-12-02): one guardian account across several clubs
 ---
 # D-014 A guardian's view across several clubs is later, not 1.0
 
