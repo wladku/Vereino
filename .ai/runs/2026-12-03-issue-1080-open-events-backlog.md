@@ -21,7 +21,7 @@ The issue's last step: "When the spec PR is merged, file one story per phase wit
    - #1113 E37-S04 — Phase 3: entry fees (`risk-high`: money and another module's contract)
    - #1114 E37-S05 — Phase 4: start list, check-in and standings (`risk-medium`)
 5. Updated the epic #1075 checklist (S01 ticked, S02–S05 added) and added the E37 rows to `.ai/specs/backlog.md`.
-6. Commented the story list on #1080 and closed it.
+6. Commented the story list on #1080 and released the lock; PR #1115 closes #1080 when it merges.
 
 ## Decisions
 
