@@ -1,0 +1,50 @@
+{
+  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "routes": {
+    "/api/open_events/events": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "page": "2",
+            "pageSize": "1"
+          }
+        }
+      ]
+    },
+    "/api/open_events/events/[clubEventId]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "clubEventId": "$B:openEventClubEvent"
+        }
+      },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "clubEventId": "$B:openEventClubEvent"
+        },
+        "body": {
+          "signupEnabled": false,
+          "signupClosesAt": null,
+          "categories": [],
+          "updatedAt": "$B:openEventUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/public/[clubSlug]/events/[eventSlug]/board": {
+      "GET": {
+        "probe": "public",
+        "params": {
+          "clubSlug": "$A:clubSlug",
+          "eventSlug": "$B:clubEventSlug"
+        },
+        "expect": [404],
+        "why": "Club A's slug with club B's event slug names no club event of club A: 404 open_event_not_published."
+      }
+    }
+  }
+}

@@ -55,6 +55,10 @@ const events = [
     entity: 'occurrence',
     category: 'custom',
   },
+  // Open tournaments spec DD-OE03, Q-OE03 (#1111): ids only. `updated` follows every change of a club event, its parts
+  // or a part's session (`subscribers/club-event-session-changed.ts`); `cancelled` follows the cancel command.
+  { id: 'activities.club_event.updated', label: 'Club event updated', entity: 'club_event', category: 'custom' },
+  { id: 'activities.club_event.cancelled', label: 'Club event cancelled', entity: 'club_event', category: 'custom' },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'activities', events })
