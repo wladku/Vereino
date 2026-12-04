@@ -28,7 +28,17 @@
 - `yarn install`, `yarn generate`, `yarn typecheck`, `yarn typecheck:qa` → pass.
 - `jest src/modules/account_links/lib --coverage` → 30 passed, 100 % on every file.
 - `yarn di-commands:check` → 0 problems; `yarn route-isolation:check` → 0 problems; `yarn qa-texts:check` → 0 problems; eslint on the changed files → 0 errors.
+- Integration (local, one id per run): TEST-GA07 → 1 passed (first run, fresh build); TEST-GA08 → 1 passed (`--no-build`); TEST-GA05 → 1 passed (`--no-build`).
+- First pass over the gate steps found: `format:check` (4 test files), `contracts:check` (`account_links.errors.range_invalid` missing in en/pl), `glossary:check` (retired term "zajęć" in `account_links.all.agenda.empty`, now "terminów"), `ds:check` (`max-w-[10rem]` → `max-w-40`); all fixed.
+- `yarn verify` (full) → failed at lint: `react-hooks/rules-of-hooks` on the TEST-GA08 helper `useLocale` (a test function, not a hook); renamed `setClubLocale`; `yarn verify --from lint` → all 21 steps passed (the first run had passed generate and the three typechecks).
+- Older tests over the changed screens, on a fresh build after the last change: TEST-GA02 (the switcher sheet gains "All clubs" and dots) → 1 passed; ISSUE-483 (Today gains the tile spot) → 1 passed.
+- `yarn guard` → no blocking findings (warning: `AGENTS.md` changed — the caller list of `membershipsOfAccount` names `all/actions` and `all/calendar`).
 
 ## Open problems
 
+- None blocking. The production switch stays off until the lawyer item Q-GA02 is answered (unchanged by this phase).
+
 ## Next steps
+
+- Review and merge through the merge train; staging exit gate of the phase (a guardian with wards in two staging clubs sees both clubs' items).
+- Phases 2, 4 and 5 of the spec remain (their own issues of epic #1077).
