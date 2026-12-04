@@ -43,7 +43,9 @@ test.afterAll(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
 })
 
-test('TEST-GA05 no staff role of club A learns anything of club B through the account_links routes', async ({ request }) => {
+test('TEST-GA05 no staff role of club A learns anything of club B through the account_links routes', async ({
+  request,
+}) => {
   const email = testEmailFor('Anna')
   const guardian = await memberWithPassword(request, clubA, email, 'Anna')
   const invitation = await invitationFor(request, clubB, email, 'Anna')

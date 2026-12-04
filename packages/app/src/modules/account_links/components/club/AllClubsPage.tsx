@@ -41,7 +41,7 @@ function ClubChip({ shortName, accent }: { shortName: string; accent: ClubAccent
   return (
     <ClubAccentRoot
       accent={accent}
-      className="bg-club-accent text-club-accent-foreground inline-flex max-w-[10rem] shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold"
+      className="bg-club-accent text-club-accent-foreground inline-flex max-w-40 shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold"
     >
       <span className="truncate" data-testid="all-clubs-chip">
         {shortName}

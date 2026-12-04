@@ -1,6 +1,6 @@
 {
   "account_links.all.agenda.cancelled": "Odwołane",
-  "account_links.all.agenda.empty": "Brak zajęć w Twoich klubach w najbliższych 14 dniach.",
+  "account_links.all.agenda.empty": "Brak terminów w Twoich klubach w najbliższych 14 dniach.",
   "account_links.all.agenda.for": "Dla: {names}",
   "account_links.all.agenda.openCalendar": "Otwórz kalendarz",
   "account_links.all.agenda.timeZone": "czas: {zone}",
@@ -65,6 +65,7 @@
   "account_links.errors.handoff_not_found": "Ten link tu nie działa.",
   "account_links.errors.link_request_invalid": "Nie znamy takiego adresu klubu albo zaproszenie jest już nieważne.",
   "account_links.errors.membership_not_found": "Ten klub nie jest połączony z Twoim kontem.",
+  "account_links.errors.range_invalid": "Wybierz najwyżej 31 dni, pierwszy dzień nie później niż ostatni.",
   "account_links.errors.return_path_invalid": "Tej strony nie można otworzyć w drugim klubie.",
   "account_links.invitation.addressHint": "Adres, pod którym otwierasz swój klub: skopiuj go z paska adresu przeglądarki albo z e-maila od klubu. Możesz też wkleić cały adres.",
   "account_links.invitation.addressLabel": "Adres Twojego klubu",

@@ -234,7 +234,10 @@ export async function clubFamily(
   let sessionId = ''
   if (!groupId) {
     const sectionId = await createStructure(request, admin, 'sections', { name: `Sekcja ${options.groupName}` })
-    const placeId = await createStructure(request, admin, 'places', { name: `Boisko ${options.groupName}`, kind: 'pitch' })
+    const placeId = await createStructure(request, admin, 'places', {
+      name: `Boisko ${options.groupName}`,
+      kind: 'pitch',
+    })
     groupId = await createGroup(request, admin, { sectionId, name: options.groupName, kind: 'team' })
     const match = await createActivity(request, admin, {
       groupId,

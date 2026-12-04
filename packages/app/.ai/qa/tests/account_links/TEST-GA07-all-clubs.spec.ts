@@ -158,9 +158,14 @@ test('TEST-GA07 a linked guardian sees both clubs’ own items; another family a
   })
   expect(calendar.body?.clubs.map((club) => club.state)).toEqual(['ok', 'ok'])
   for (const marker of markers) expect(JSON.stringify(calendar.body)).not.toContain(marker)
-  const tooLong = await at(request, 'GET', `${clubA.origin}/api/account_links/all/calendar?from=${from}&to=${addDays(from, 40)}`, {
-    token: gToken,
-  })
+  const tooLong = await at(
+    request,
+    'GET',
+    `${clubA.origin}/api/account_links/all/calendar?from=${from}&to=${addDays(from, 40)}`,
+    {
+      token: gToken,
+    },
+  )
   expect([tooLong.status, tooLong.body?.code]).toEqual([400, 'range_invalid'])
 
   // A row of B opens in B: the switch accepts the item's page as its return path.

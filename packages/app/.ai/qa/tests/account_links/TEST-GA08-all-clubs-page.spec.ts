@@ -157,12 +157,13 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
 
   // A session of B opens in B: the switch, "Continue", then the session's page there.
   await page.goto(`${clubA.origin}/club/all`)
-  await page.getByTestId('all-clubs-agenda-item').and(page.locator(`[data-club="${String(rowB?.id)}"]`)).click()
+  await page
+    .getByTestId('all-clubs-agenda-item')
+    .and(page.locator(`[data-club="${String(rowB?.id)}"]`))
+    .click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club/link/'))
   await page.getByTestId('account-link-continue-button').click()
-  await page.waitForURL(
-    (url) => url.origin === clubB.origin && url.pathname === `/club/occurrences/${wardB.sessionId}`,
-  )
+  await page.waitForURL((url) => url.origin === clubB.origin && url.pathname === `/club/occurrences/${wardB.sessionId}`)
 
   // A single-club guardian: no tile, no switcher, no refused call; `/club/all` sends them to Today.
   const other = await browser.newContext({ viewport: { width: 375, height: 812 } })

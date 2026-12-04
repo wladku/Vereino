@@ -65,6 +65,7 @@
   "account_links.errors.handoff_not_found": "This link does not work here.",
   "account_links.errors.link_request_invalid": "We do not know this club address, or the invitation is no longer valid.",
   "account_links.errors.membership_not_found": "This club is not linked to your account.",
+  "account_links.errors.range_invalid": "Choose dates of at most 31 days, the first one not after the last.",
   "account_links.errors.return_path_invalid": "This page cannot be opened in the other club.",
   "account_links.invitation.addressHint": "The address you open your club at: copy it from your browser's address bar or from an e-mail of your club. The whole address works too.",
   "account_links.invitation.addressLabel": "Your club's address",
