@@ -59,6 +59,12 @@ export function LinkPage({ code }: { code: string }) {
   }
 
   const clubName = peek?.clubName || t('account_links.link.product')
+  // The club whose address this page runs at: the top bar and the confirmation name it (QA of #1146, finding 1).
+  const hostName = peek?.hostClubName || clubName
+  const goBack = () => {
+    if (window.history.length > 1) window.history.back()
+    else window.location.assign('/club')
+  }
   let body: React.ReactNode
   if (failure) {
     const keys = FAILURE_KEYS[failure]
@@ -66,6 +72,11 @@ export function LinkPage({ code }: { code: string }) {
       <section className="flex flex-col gap-3" data-testid="account-link-failure" data-failure={failure}>
         <h1 className="text-2xl font-semibold">{t(keys.title)}</h1>
         <p className="text-muted-foreground max-w-prose">{t(keys.body, { club: clubName })}</p>
+        <div>
+          <Button type="button" variant="outline" className="min-h-11" onClick={goBack} data-testid="account-link-back">
+            {t('account_links.link.back')}
+          </Button>
+        </div>
       </section>
     )
   } else if (!peek) {
@@ -77,8 +88,17 @@ export function LinkPage({ code }: { code: string }) {
   } else if (peek.purpose === 'link-request') {
     body = (
       <section className="flex flex-col gap-4" data-testid="account-link-confirm">
-        <h1 className="text-2xl font-semibold">{t('account_links.link.confirmTitle', { club: clubName })}</h1>
-        <p className="text-muted-foreground max-w-prose">{t('account_links.link.confirmBody', { club: clubName })}</p>
+        <h1 className="text-2xl font-semibold">
+          {t('account_links.link.confirmTitle', { club: clubName, host: hostName })}
+        </h1>
+        <p className="text-muted-foreground max-w-prose">
+          {t('account_links.link.confirmBody', { club: clubName, host: hostName })}
+        </p>
+        {peek.signedIn ? null : (
+          <p className="max-w-prose font-medium" data-testid="account-link-sign-in-first">
+            {t('account_links.link.signInFirst', { club: clubName, host: hostName })}
+          </p>
+        )}
         <p className="text-muted-foreground max-w-prose text-sm" data-testid="account-link-information">
           {t('account_links.link.information')}
         </p>
@@ -91,7 +111,11 @@ export function LinkPage({ code }: { code: string }) {
             onClick={() => void act()}
             data-testid="account-link-confirm-button"
           >
-            {busy ? t('account_links.link.working') : t('account_links.link.confirm')}
+            {busy
+              ? t('account_links.link.working')
+              : peek.signedIn
+                ? t('account_links.link.confirm')
+                : t('account_links.link.signInToConfirm')}
           </Button>
         </div>
       </section>
@@ -106,9 +130,11 @@ export function LinkPage({ code }: { code: string }) {
             : t('account_links.link.continueTitleNoName', { club: clubName })}
         </h1>
         <p className="text-muted-foreground max-w-prose">
-          {peek.purpose === 'link'
-            ? t('account_links.link.continueLinkBody', { club: clubName })
-            : t('account_links.link.continueSwitchBody', { club: clubName })}
+          {peek.purpose === 'switch'
+            ? t('account_links.link.continueSwitchBody', { club: clubName })
+            : peek.otherClubName
+              ? t('account_links.link.continueLinkBodyOther', { club: clubName, other: peek.otherClubName })
+              : t('account_links.link.continueLinkBody', { club: clubName })}
         </p>
         <div>
           <Button
@@ -131,7 +157,7 @@ export function LinkPage({ code }: { code: string }) {
       <header className="bg-card border-b">
         <div className="mx-auto flex max-w-xl items-center px-4 py-3">
           <span className="font-semibold" data-testid="account-link-club">
-            {clubName}
+            {hostName}
           </span>
         </div>
       </header>

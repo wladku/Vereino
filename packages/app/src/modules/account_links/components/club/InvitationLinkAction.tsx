@@ -70,10 +70,13 @@ export function InvitationLinkAction({ token }: { token: string }) {
               }}
               placeholder={t('account_links.invitation.addressPlaceholder')}
               aria-invalid={problem === 'unknown' ? true : undefined}
-              aria-describedby={problem ? `${inputId}-problem` : undefined}
+              aria-describedby={problem ? `${inputId}-hint ${inputId}-problem` : `${inputId}-hint`}
               className="min-h-11"
               data-testid="account-link-address"
             />
+            <p id={`${inputId}-hint`} className="text-muted-foreground text-sm" data-testid="account-link-address-hint">
+              {t('account_links.invitation.addressHint')}
+            </p>
           </div>
           {problem ? (
             <p

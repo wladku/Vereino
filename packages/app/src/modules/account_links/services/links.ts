@@ -101,6 +101,10 @@ export type HandoffPeek = {
   /** The club the code concerns: the inviting club of a `link-request`, else the host club. */
   clubName: string
   clubShortName: string
+  /** The club whose address the page runs at (QA of #1146: the person must see where they confirm). */
+  hostClubName: string
+  /** The club the person comes from: the source club of a `link` or `switch` code; null for a `link-request`. */
+  otherClubName: string | null
 }
 
 /** The user a `link` or `switch` code signs in as, in the host club's scope; null when it is gone. */
@@ -121,13 +125,17 @@ export async function peekHandoff(container: AwilixContainer, host: ClubScope, r
   const link = await inspectHandoff(container, em, rawCode, host, ['link-request', 'link', 'switch'])
   const display: ClubDisplay = await clubDisplay(container, scopeOf(link), em)
   const purpose = link.purpose as HandoffPeek['purpose']
+  const names = { clubName: display.name, clubShortName: display.shortName }
   if (purpose === 'link-request') {
-    return { purpose, firstName: null, clubName: display.name, clubShortName: display.shortName }
+    const hostDisplay = await clubDisplay(container, host, em)
+    return { purpose, firstName: null, ...names, hostClubName: hostDisplay.name, otherClubName: null }
   }
   const userId = await targetUserOf(container, em, link)
   if (!userId) return accountLinksErrors.throw('handoff_expired')
   const firstName = (await peopleContribution(container)?.firstNameOfUser(em, scopeOf(link), userId)) ?? null
-  return { purpose, firstName, clubName: display.name, clubShortName: display.shortName }
+  const source = sourceOf(link)
+  const otherClubName = source ? (await clubDisplay(container, source.scope, em)).name || null : null
+  return { purpose, firstName, ...names, hostClubName: display.name, otherClubName }
 }
 
 // --- Link confirmation (on the origin club's address, signed in) ---

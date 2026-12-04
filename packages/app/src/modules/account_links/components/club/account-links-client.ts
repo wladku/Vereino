@@ -21,6 +21,9 @@ export type HandoffPeek = {
   firstName: string | null
   clubName: string
   clubShortName: string
+  hostClubName: string
+  otherClubName: string | null
+  signedIn: boolean
 }
 
 /** What a call answered: the body on success, else the status and the error code. */

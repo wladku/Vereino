@@ -79,10 +79,22 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   await page.getByTestId('account-link-continue').click()
   await page.waitForURL((url) => url.origin === clubA.origin && url.pathname.startsWith('/club/link/'))
 
-  // At A, signed in: the confirmation names B and carries the information text.
+  // At A, signed in: the top bar names A, the confirmation names A and B and carries the information text (QA of #1146).
+  const requestAddress = page.url()
   const confirm = page.getByTestId('account-link-confirm')
   await expect(confirm).toBeVisible()
   await expect(page.getByTestId('account-link-information')).toBeVisible()
+  const peekAtA = await page.request.get(
+    `${clubA.origin}/api/account_links/handoffs/peek?code=${encodeURIComponent(codeOf(requestAddress))}`,
+  )
+  expect(peekAtA.status()).toBe(200)
+  const names = (await peekAtA.json()) as { clubName: string; hostClubName: string; signedIn: boolean }
+  expect(names.signedIn).toBe(true)
+  expect(names.hostClubName).not.toBe(names.clubName)
+  await expect(page.getByTestId('account-link-club')).toHaveText(names.hostClubName)
+  await expect(confirm.getByRole('heading')).toContainText(names.hostClubName)
+  await expect(confirm.getByRole('heading')).toContainText(names.clubName)
+  await expect(page.getByTestId('account-link-sign-in-first')).toHaveCount(0)
   await expectNoPageOverflow(page, 375)
   await page.getByTestId('account-link-confirm-button').click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club/link/'))
@@ -91,6 +103,8 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   const continuePanel = page.getByTestId('account-link-continue')
   await expect(continuePanel).toHaveAttribute('data-purpose', 'link')
   await expect(continuePanel).toContainText('Anna')
+  // The shared-password sentence names the club the password comes from (QA of #1146, finding 4).
+  await expect(continuePanel).toContainText(names.hostClubName)
   await page.getByTestId('account-link-continue-button').click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club'))
   await expect(page.getByTestId('club-name')).toBeVisible()
@@ -128,6 +142,25 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   expect(await membershipsOf([otherInvitation.userId])).toEqual([])
   expect(await passwordHashOf(otherInvitation.userId)).toBeNull()
 
+  // Signed out at A, the confirmation says to sign in to A first and names both clubs (QA of #1146, finding 2).
+  const anonymousPeek = await at<{ signedIn: boolean; hostClubName: string }>(
+    request,
+    'GET',
+    `${clubA.origin}/api/account_links/handoffs/peek?code=${encodeURIComponent(codeOf(String(started.body?.targetAddress)))}`,
+  )
+  expect(anonymousPeek.status).toBe(200)
+  expect(anonymousPeek.body).toMatchObject({ signedIn: false, hostClubName: names.hostClubName })
+  await page.context().clearCookies()
+  await page.goto(String(started.body?.targetAddress))
+  const signInFirst = page.getByTestId('account-link-sign-in-first')
+  await expect(signInFirst).toContainText(names.hostClubName)
+  await expect(signInFirst).toContainText(names.clubName)
+  await expect(page.getByTestId('account-link-club')).toHaveText(names.hostClubName)
+  // A spent link-request code shows "This link has expired" with a way back (QA of #1146, finding 7).
+  await page.goto(requestAddress)
+  await expect(page.getByTestId('account-link-failure')).toHaveAttribute('data-failure', 'expired')
+  await expect(page.getByTestId('account-link-back')).toBeVisible()
+
   // An unknown club address and an unknown invitation answer alike at B.
   for (const data of [
     { invitationToken: otherInvitation.token, originSlug: `qa-none-${clubA.slug}` },
@@ -153,6 +186,9 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
       if (!(await address.isVisible())) await page.getByTestId('account-link-open').click()
       await expect(address).toBeVisible()
     })
+    await expect(page.getByTestId('account-link-address-hint')).toHaveText(
+      uiTextIn(locale, 'account_links.invitation.addressHint'),
+    )
     expect(violations).toEqual({})
   }
 })

@@ -5,6 +5,7 @@
 // expired or used code. Rate-limited per client IP and per code. Never cached.
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { enforceSessionlessLimits, errorResponse, tokenLimit } from '@/modules/foundation'
 import { clubOfRequest } from '../../../services/clubs'
@@ -23,6 +24,9 @@ const peekSchema = z.object({
   firstName: z.string().nullable(),
   clubName: z.string(),
   clubShortName: z.string(),
+  hostClubName: z.string().describe('The club whose address the page runs at'),
+  otherClubName: z.string().nullable().describe('The club a `link` or `switch` comes from; null for a `link-request`'),
+  signedIn: z.boolean().describe('Whether the request carries a session of the host club'),
 })
 
 export async function GET(request: Request): Promise<Response> {
@@ -35,7 +39,11 @@ export async function GET(request: Request): Promise<Response> {
     const container = await createRequestContainer()
     const host = await clubOfRequest(container, request)
     if (!host) return await accountLinksErrors.throw('handoff_not_found')
-    return noStore(Response.json(await peekHandoff(container, host, code)))
+    const peek = await peekHandoff(container, host, code)
+    // Read-only: whether the page may say "sign in to {host} first" (QA of #1146); nothing is looked up.
+    const auth = await getAuthFromRequest(request)
+    const signedIn = Boolean(auth?.sub && auth.tenantId === host.tenantId && auth.orgId === host.organizationId)
+    return noStore(Response.json({ ...peek, signedIn }))
   } catch (error: unknown) {
     return noStore(errorResponse(error, 'account_links.handoffs.peek'))
   }
