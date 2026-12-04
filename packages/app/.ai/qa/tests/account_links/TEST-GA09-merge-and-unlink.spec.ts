@@ -12,6 +12,7 @@ import {
 } from '../_fixtures/account-links'
 import { capturedCodes, capturedCount, capturedSubjects } from '../_fixtures/auth'
 import { testEmailFor } from '../_fixtures/club'
+import { updateClubSettings } from '../_fixtures/members'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { uiTextIn } from '../_fixtures/ui-text'
 
@@ -21,7 +22,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // share it and B's account takes A's password hash. A linked account cannot start another merge; an unlink needs the
 // row's version and refuses another club's id. Unlinking from A's profile removes the link and the last row, and each
 // club account stays usable with its password. A second person's request locks after five wrong codes, also for a new
-// request. The profile section in both locales, light and dark, without a blocking axe violation.
+// request. The profile section in both locales (the club's default locale), light and dark, without a blocking axe
+// violation.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 let app: ClubDomainApp
@@ -174,9 +176,11 @@ test('TEST-GA09 two existing accounts merge after both e-mail codes; unlinking l
 
   // A's profile lists B, in both locales, light and dark, without a blocking violation.
   for (const locale of ['en', 'pl'] as const) {
-    const switched = await page.request.post(`${clubA.origin}/api/auth/locale`, { data: { locale } })
-    expect(switched.ok()).toBe(true)
+    // The member shell speaks the club's default locale (the person has no preferred one).
+    expect((await updateClubSettings(request, clubA.club.adminToken, { defaultLocale: locale })).status).toBe(200)
+    await page.context().addCookies([{ name: 'locale', value: locale, url: clubA.origin }])
     await page.goto(`${clubA.origin}/club/profile`)
+    await expect(page.locator('html')).toHaveAttribute('lang', locale)
     const list = page.getByTestId('club-profile-accounts-club')
     await expect(list).toHaveCount(1)
     await expect(list).toContainText(String(other?.name))
