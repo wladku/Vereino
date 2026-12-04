@@ -2,7 +2,9 @@
 // club's SZSP event type and subtype dictionary. Read with `activities.view` — the session forms and the "Do SZSP" list
 // offer its entries; a club not seeded yet reads the provisional default (`seeded: false`, entries without an id).
 // Added to by the club administrator (`activities.manage` and the `club_admin` grant) through
-// `activities.szsp_event_types.create`. Nothing here reads from or writes to SZSP (REQ-SZ11).
+// `activities.szsp_event_types.create`. Nothing here reads from or writes to SZSP (REQ-SZ11). `?groupId=` (#1108) adds
+// `schoolTeam`, whether that group is a team of the club's certified school: the series create form shows the pickers
+// only then; a group unknown in the club answers 404 `report_group_not_found`.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -13,6 +15,7 @@ import { SZSP_DICTIONARY_VERSION, SZSP_EVENT_KINDS } from '../../../lib/szsp-dic
 import { SZSP_LEVELS } from '../../../lib/szsp'
 import { clubPzpnSchool } from '../../../services/directory'
 import { readSzspDictionaryPage } from '../../../services/szsp-dictionary'
+import { groupIsSchoolTeam } from '../../../services/szsp-view'
 import { errorSchema } from '../../shared'
 
 export const metadata = {
@@ -25,9 +28,11 @@ export async function GET(request: Request): Promise<Response> {
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    const [{ items, seeded }, school] = await Promise.all([
+    const query = listQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams))
+    const [{ items, seeded }, school, schoolTeam] = await Promise.all([
       readSzspDictionaryPage(ctx.container, scope),
       clubPzpnSchool(ctx.container, scope),
+      query.groupId ? groupIsSchoolTeam(ctx.container, scope, query.groupId) : Promise.resolve(null),
     ])
     return Response.json(
       {
@@ -39,6 +44,7 @@ export async function GET(request: Request): Promise<Response> {
         seeded,
         level: school.level,
         defaultVersion: SZSP_DICTIONARY_VERSION,
+        schoolTeam,
       },
       { headers: { 'cache-control': 'private, no-store' } },
     )
@@ -66,6 +72,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
+const listQuerySchema = z.object({
+  groupId: z.uuid().optional().describe('A group of the club: the answer adds `schoolTeam` for it (#1108)'),
+})
+
 const szspEventTypeItemSchema = z.object({
   id: z.string().nullable().describe('Null while the club reads the provisional default (not seeded yet)'),
   code: z.string(),
@@ -86,7 +96,8 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'List the club’s SZSP event types and subtypes',
       description:
-        'Every entry of the club’s dictionary, types each followed by their subtypes, deactivated ones included. A club whose dictionary has not been seeded yet (it is seeded when the club turns PZPN certification on) reads the provisional default, with `seeded: false` and `id: null`. `level` is the club’s PZPN certification level (null = not certified).',
+        'Every entry of the club’s dictionary, types each followed by their subtypes, deactivated ones included. A club whose dictionary has not been seeded yet (it is seeded when the club turns PZPN certification on) reads the provisional default, with `seeded: false` and `id: null`. `level` is the club’s PZPN certification level (null = not certified). With `groupId`, `schoolTeam` says whether that group is a team of the club’s certified school (null without `groupId`); a group unknown in the club answers 404.',
+      query: listQuerySchema,
       responses: [
         {
           status: 200,
@@ -100,12 +111,18 @@ export const openApi: OpenApiRouteDoc = {
             seeded: z.boolean(),
             level: z.enum(SZSP_LEVELS).nullable(),
             defaultVersion: z.string().describe('The version of the provisional default'),
+            schoolTeam: z
+              .boolean()
+              .nullable()
+              .describe('With `groupId`: whether that group is a team of the certified school; else null'),
           }),
         },
       ],
       errors: [
         { status: 401, description: 'Unauthorized', schema: errorSchema },
+        { status: 400, description: 'Invalid `groupId`', schema: errorSchema },
         { status: 403, description: 'Missing activities.view', schema: errorSchema },
+        { status: 404, description: 'report_group_not_found: `groupId` is no group of the club', schema: errorSchema },
       ],
     },
     POST: {
