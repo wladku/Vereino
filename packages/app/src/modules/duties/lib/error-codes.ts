@@ -28,6 +28,14 @@ export const errorCodes = [
     status: 409,
     messageKey: 'duties.errors.duties_audience_excludes_volunteer',
   },
+  // REQ-VD09 (phase 2, #1127): an unknown template, one of another club, or one of a section the caller may not use.
+  { code: 'duties_template_not_found', status: 404, messageKey: 'duties.errors.duties_template_not_found' },
+  // A second live template with the same name in the section (case and spaces ignored).
+  { code: 'duties_template_name_taken', status: 409, messageKey: 'duties.errors.duties_template_name_taken' },
+  // Applying a template: the named item's window breaks the slot window rule on this session (`{item}`).
+  { code: 'duties_template_window_invalid', status: 400, messageKey: 'duties.errors.duties_template_window_invalid' },
+  // Applying a template: the named item would start at or before now (`{item}`).
+  { code: 'duties_template_item_started', status: 409, messageKey: 'duties.errors.duties_template_item_started' },
   // Spec *Abuse and failure*: one account's writes over the per-user limit (`lib/write-limits.ts`).
   { code: 'duties_rate_limited', status: 429, messageKey: 'duties.errors.duties_rate_limited' },
 ] as const satisfies ErrorCodeTable

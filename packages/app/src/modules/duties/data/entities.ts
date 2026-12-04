@@ -178,3 +178,35 @@ export class DutySignup extends ScopedEntityBase {
   @Property({ name: 'decided_by_person_id', type: 'uuid', nullable: true })
   decidedByPersonId?: string | null
 }
+
+/**
+ * A section's duty template (`duties_templates`; volunteer duty spec *Data Models*, REQ-VD09, phase 2, #1127): a name
+ * unique among the section's live templates and up to 12 items, applied to a session in one step as independent slots
+ * (each slot remembers `template_id` for statistics only). `items` is the encrypted JSON text of the items (their notes
+ * may name people; `encryption.ts`), validated by the commands on every write.
+ */
+@Entity({ tableName: 'duties_templates' })
+@Index({ name: 'duties_templates_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'duties_templates_org_section_idx', properties: ['organizationId', 'sectionId'] })
+@Index({
+  name: 'duties_templates_name_unique',
+  expression:
+    'create unique index "duties_templates_name_unique" on "duties_templates" ("organization_id", "section_id", "name_key") where deleted_at is null',
+})
+export class DutyTemplate extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps
+
+  @Property({ name: 'section_id', type: 'uuid' })
+  sectionId!: string
+
+  @Property({ name: 'name', type: 'text' })
+  name!: string
+
+  /** The name folded for the uniqueness check (`templateNameKey`: case and spaces ignored). */
+  @Property({ name: 'name_key', type: 'text' })
+  nameKey!: string
+
+  /** Encrypted JSON text of `TemplateItem[]` (1–12 items). */
+  @Property({ name: 'items', type: 'text' })
+  items!: string
+}
