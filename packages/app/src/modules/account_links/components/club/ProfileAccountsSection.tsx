@@ -86,7 +86,7 @@ export function ProfileAccountsSection() {
     await reload()
   }
 
-  const merge = async (event: React.FormEvent) => {
+  const merge = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (address.trim() === '') return
     setBusy('merge')
@@ -172,7 +172,7 @@ export function ProfileAccountsSection() {
                 spellCheck={false}
                 placeholder={t('account_links.invitation.addressPlaceholder')}
                 value={address}
-                onChange={(event) => setAddress(event.target.value)}
+                onChange={(event) => { setAddress(event.target.value); }}
                 data-testid="club-profile-accounts-address"
               />
               <Button

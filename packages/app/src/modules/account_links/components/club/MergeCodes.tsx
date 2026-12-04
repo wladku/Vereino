@@ -4,6 +4,7 @@
 // entry says how many attempts are left; the fifth locks the request (the page shows the locked state); success says
 // which club is now linked and offers the profile.
 import * as React from 'react'
+import Link from 'next/link'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -37,7 +38,7 @@ export function MergeCodes({
   const [wrong, setWrong] = React.useState<number | null>(null)
   const [done, setDone] = React.useState<string | null>(null)
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
     const result = await confirmMerge(codeReceiving, codeJoining)
@@ -63,9 +64,9 @@ export function MergeCodes({
         </p>
         <div>
           <Button asChild className="min-h-11">
-            <a href="/club/profile" data-testid="account-link-merged-profile">
+            <Link href="/club/profile" data-testid="account-link-merged-profile">
               {t('account_links.merge.toProfile')}
-            </a>
+            </Link>
           </Button>
         </div>
       </section>
@@ -88,7 +89,7 @@ export function MergeCodes({
             autoComplete="one-time-code"
             maxLength={7}
             value={codeReceiving}
-            onChange={(event) => setCodeReceiving(event.target.value)}
+            onChange={(event) => { setCodeReceiving(event.target.value); }}
             aria-invalid={wrong !== null}
             data-testid="account-link-code-receiving"
           />
@@ -104,7 +105,7 @@ export function MergeCodes({
             autoComplete="one-time-code"
             maxLength={7}
             value={codeJoining}
-            onChange={(event) => setCodeJoining(event.target.value)}
+            onChange={(event) => { setCodeJoining(event.target.value); }}
             aria-invalid={wrong !== null}
             data-testid="account-link-code-joining"
           />
