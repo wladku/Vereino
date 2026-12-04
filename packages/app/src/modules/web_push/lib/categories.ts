@@ -1,0 +1,151 @@
+// The push allow-list (web push spec *Domain Vocabulary* → Category, Allow-list; REQ-WP05, DD-WP04; #1123). Only an
+// in-app notification whose type is listed here is copied to a push; its lock-screen text comes from the entry's
+// template and the entry's closed list of parameters (`lib/push-copy.ts`). Phase 1 listed `session_changes`; phase 2
+// (#1124) adds `messages`, `attendance` and `lifts`, whose pushes carry no parameter (the category's generic text);
+// `reminders` follow in phase 3. Every category exists from the first day so a person's preferences are complete
+// (Q-WP07: all on).
+
+export const PUSH_CATEGORIES = ['session_changes', 'messages', 'attendance', 'lifts', 'reminders'] as const
+
+export type PushCategory = (typeof PUSH_CATEGORIES)[number]
+
+export type PushCategories = Record<PushCategory, boolean>
+
+/** One allow-listed notification type. */
+export type AllowListEntry = {
+  category: PushCategory
+  /** The template key under `web_push.push.<template>` (title and body). */
+  template: string
+  /** The only notification variables the template may read (DD-WP04); every other variable is ignored. */
+  params: readonly string[]
+  /** A session change: urgent when the session starts within 12 hours (`lib/urgency.ts`). */
+  sessionChange: boolean
+  /**
+   * What the push's `Topic` (and the notice's tag) groups by, so a newer push replaces an older one of the same group
+   * (`lib/push-copy.ts` `pushTopicKey`): `session` = the session the notification is about (its source, or the session
+   * page it links to); `source` = the notification's own source record (a message: the stored notification names no
+   * thread, and one tag per category would replace an unread message notice without a sound, as `sw.js` never
+   * re-notifies).
+   */
+  topic: PushTopicGroup
+}
+
+export type PushTopicGroup = 'session' | 'source'
+
+/**
+ * The lift notices pushed (web push spec *Domain Vocabulary* → Allow-list): every kind except `session_cancelled` and
+ * `session_moved`, whose session already has its own push.
+ */
+export const PUSHED_LIFT_KINDS = [
+  'request_new',
+  'request_open',
+  'agreed',
+  'declined',
+  'proposed',
+  'proposal_declined',
+  'withdrawn',
+  'ended',
+  'returned',
+  'changed',
+  'confirmed',
+  'disabled',
+] as const
+
+function liftsEntries(): Record<string, AllowListEntry> {
+  const entries: Record<string, AllowListEntry> = {}
+  for (const kind of PUSHED_LIFT_KINDS) {
+    entries[`lifts.${kind}`] = {
+      category: 'lifts',
+      template: 'lift',
+      params: [],
+      sessionChange: false,
+      topic: 'session',
+    }
+  }
+  return entries
+}
+
+export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
+  'activities.occurrence_cancelled': {
+    category: 'session_changes',
+    template: 'occurrenceCancelled',
+    params: ['activity', 'date', 'time'],
+    sessionChange: true,
+    topic: 'session',
+  },
+  'activities.occurrence_moved': {
+    category: 'session_changes',
+    template: 'occurrenceMoved',
+    params: ['activity', 'to'],
+    sessionChange: true,
+    topic: 'session',
+  },
+  'communication.reply': {
+    category: 'messages',
+    template: 'message',
+    params: [],
+    sessionChange: false,
+    topic: 'source',
+  },
+  'communication.announcement': {
+    category: 'messages',
+    template: 'message',
+    params: [],
+    sessionChange: false,
+    topic: 'source',
+  },
+  'activities.guardian_confirmation_needed': {
+    category: 'attendance',
+    template: 'attendanceRequest',
+    params: [],
+    sessionChange: false,
+    topic: 'session',
+  },
+  ...liftsEntries(),
+}
+
+/** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */
+export function allowListEntry(type: string): AllowListEntry | null {
+  return Object.prototype.hasOwnProperty.call(PUSH_ALLOW_LIST, type) ? PUSH_ALLOW_LIST[type] : null
+}
+
+/** The categories of a new preferences row: all on (Q-WP07). */
+export function defaultCategories(): PushCategories {
+  return { session_changes: true, messages: true, attendance: true, lifts: true, reminders: true }
+}
+
+function isCategory(key: string): key is PushCategory {
+  return (PUSH_CATEGORIES as readonly string[]).includes(key)
+}
+
+/**
+ * A stored or submitted categories object merged over the defaults; null when it holds an unknown key or a value that
+ * is not a boolean (the route answers 400).
+ */
+export function mergeCategories(base: PushCategories, input: unknown): PushCategories | null {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return null
+  const merged: PushCategories = { ...base }
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (!isCategory(key) || typeof value !== 'boolean') return null
+    merged[key] = value
+  }
+  return merged
+}
+
+/** A stored categories value read leniently: unknown keys and non-boolean values fall back to the defaults. */
+export function storedCategories(value: unknown): PushCategories {
+  const result = defaultCategories()
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return result
+  for (const [key, flag] of Object.entries(value as Record<string, unknown>)) {
+    if (isCategory(key) && typeof flag === 'boolean') result[key] = flag
+  }
+  return result
+}
+
+/**
+ * The categories a person can choose in this club (`GET /api/web_push/config`): `lifts` only while the club has lifts
+ * on, `reminders` once their pushes ship (phase 3).
+ */
+export function shownCategories(liftsEnabled: boolean): PushCategory[] {
+  return PUSH_CATEGORIES.filter((category) => category !== 'reminders' && (category !== 'lifts' || liftsEnabled))
+}

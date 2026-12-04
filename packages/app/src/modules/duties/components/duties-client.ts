@@ -1,0 +1,210 @@
+'use client'
+// The browser client of `duties` (volunteer duty spec M-D1, S-D1, B-D1; phase 1, #1126): the feature check and the
+// switch a `/club` spot widget reads before its first duties read (lesson `club-spot-widgets-hide-themselves-when-
+// refused`), the session view, the writes, the coordinator's phone reveal and the administrator's settings. Every read
+// that may be refused sends `OWN_FORBIDDEN_HEADERS` and resolves a 403 (and a 401/404: no feature, duties off, not the
+// caller's session) to `null` through `nullWhenForbidden`, so no refusal reaches react-query and its "Access denied"
+// toast (lesson `query-error-with-403-status-raises-platform-toast`). Every write answers `{ ok, status, code, message }`
+// so the caller shows the coded refusal next to the slot or the field it concerns.
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { OWN_FORBIDDEN_HEADERS, grantsFeature, nullWhenForbidden } from '@vereino/ui'
+import type { Audience } from '../lib/rules'
+
+export type { Audience }
+
+export const DUTIES_QUERY_KEY = 'duties-occurrence'
+export const DUTIES_STATUS_QUERY_KEY = 'duties-status'
+export const DUTIES_FEATURE_QUERY_KEY = 'duties-feature'
+export const DUTIES_SETTINGS_QUERY_KEY = 'duties-settings'
+
+export const DUTIES_USE_FEATURE = 'duties.use'
+export const DUTIES_MANAGE_FEATURE = 'duties.manage'
+
+/** The limits of the forms: the same numbers the commands validate. */
+export {
+  CAPACITY_MAX,
+  CAPACITY_MIN,
+  CUTOFF_HOURS_MAX,
+  CUTOFF_HOURS_MIN,
+  DEFAULT_CUTOFF_HOURS,
+  NAME_MAX,
+  NOTES_MAX,
+} from '../lib/rules'
+
+export type VolunteerView = {
+  name: string
+  mine: boolean
+  status: string
+  signupId?: string
+  updatedAt?: string
+}
+
+export type SlotView = {
+  id: string
+  name: string
+  startsAt: string
+  endsAt: string
+  capacity: number
+  taken: number
+  free: number
+  audience: Audience
+  notes: string | null
+  status: 'open' | 'cancelled'
+  closed: boolean
+  canSignUp: boolean
+  volunteers: VolunteerView[]
+  mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  updatedAt: string
+}
+
+export type OccurrenceDuties = {
+  session: {
+    id: string
+    startAt: string
+    endAt: string
+    status: string
+    activityName: string | null
+    placeLabel: string | null
+  }
+  cutoffHours: number
+  minor: boolean
+  canManage: boolean
+  canCoordinate: boolean
+  slots: SlotView[]
+}
+
+export type Contact = { personId: string; fullName: string; phone: string | null; shared: boolean }
+
+export type DutiesSettings = { enabled: boolean; withdrawCutoffHours: number; updatedAt: string | null }
+
+export type DutiesImpact = { futureSlots: number; volunteers: number }
+
+/** A failed read with its HTTP status (`status` 403 is what `nullWhenForbidden` resolves to `null`). */
+class DutiesReadError extends Error {
+  constructor(readonly status: number) {
+    super(`duties read failed (${String(status)})`)
+  }
+}
+
+async function read<T>(path: string): Promise<T> {
+  const call = await apiCall<T>(path, { headers: OWN_FORBIDDEN_HEADERS })
+  if (!call.ok || !call.result) throw new DutiesReadError(call.status)
+  return call.result
+}
+
+/**
+ * A read that renders nothing when it does not apply: 401, 403 (no feature, through `nullWhenForbidden`) and 404 (duties
+ * off, an unknown or other-club session, a caller outside its audiences) resolve to `null`; any other failure throws so
+ * the section shows its error with a retry.
+ */
+async function readOrNull<T>(path: string): Promise<T | null> {
+  try {
+    return await nullWhenForbidden(() => read<T>(path))
+  } catch (error: unknown) {
+    if (error instanceof DutiesReadError && (error.status === 401 || error.status === 404)) return null
+    throw error
+  }
+}
+
+/** Whether the caller holds `feature`; a refused or failed check grants nothing. Runs before any duties read. */
+export async function holdsFeature(feature: string): Promise<boolean> {
+  const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
+    body: JSON.stringify({ features: [feature] }),
+  })
+  const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
+  return grantsFeature(granted, feature)
+}
+
+/** The club switch (`GET /api/duties/status`, never 404 for a holder of `duties.use`); false when it cannot be read. */
+export async function dutiesEnabled(): Promise<boolean> {
+  const status = await readOrNull<{ enabled?: unknown }>('/api/duties/status')
+  return status?.enabled === true
+}
+
+export function fetchOccurrenceDuties(occurrenceId: string): Promise<OccurrenceDuties | null> {
+  return readOrNull<OccurrenceDuties>(`/api/duties/occurrences/${encodeURIComponent(occurrenceId)}`)
+}
+
+export type ValidationIssue = { path?: unknown[]; message?: string }
+
+export type WriteOutcome =
+  { ok: true } | { ok: false; status: number; code: string | null; message: string | null; issues: ValidationIssue[] }
+
+async function write(path: string, method: 'POST' | 'PUT', body: Record<string, unknown>): Promise<WriteOutcome> {
+  const call = await apiCall<{ error?: unknown; code?: unknown; details?: unknown }>(path, {
+    method,
+    headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
+    body: JSON.stringify(body),
+  })
+  if (call.ok) return { ok: true }
+  return {
+    ok: false,
+    status: call.status,
+    code: typeof call.result?.code === 'string' ? call.result.code : null,
+    message: typeof call.result?.error === 'string' ? call.result.error : null,
+    issues: Array.isArray(call.result?.details) ? (call.result.details as ValidationIssue[]) : [],
+  }
+}
+
+export function signUp(slotId: string): Promise<WriteOutcome> {
+  return write(`/api/duties/slots/${encodeURIComponent(slotId)}/sign-up`, 'POST', {})
+}
+
+export function withdraw(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/withdraw`, 'POST', { updatedAt })
+}
+
+export function release(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/release`, 'POST', { updatedAt })
+}
+
+export type SlotInput = {
+  name: string
+  startsAt: string
+  endsAt: string
+  capacity: number
+  audience: Audience
+  notes: string | null
+}
+
+export function createSlot(occurrenceId: string, input: SlotInput): Promise<WriteOutcome> {
+  return write('/api/duties/slots', 'POST', { occurrenceId, ...input })
+}
+
+export function updateSlot(slotId: string, input: SlotInput, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/slots/${encodeURIComponent(slotId)}`, 'PUT', { ...input, updatedAt })
+}
+
+export function cancelSlot(slotId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/slots/${encodeURIComponent(slotId)}/cancel`, 'POST', { updatedAt })
+}
+
+/** The coordinator's phone reveal; it writes the action log, so it runs only on the explicit click. */
+export async function fetchContacts(slotId: string): Promise<Contact[] | null> {
+  const contacts = await readOrNull<{ items?: Contact[] }>(`/api/duties/slots/${encodeURIComponent(slotId)}/contacts`)
+  return contacts ? (contacts.items ?? []) : null
+}
+
+export const SETTINGS_API = '/api/duties/settings'
+export const IMPACT_API = '/api/duties/impact'
+
+/** Whether the who-sees-what text was shown in this browser before a first sign-up (Q-VD04). */
+const PRIVACY_SEEN_KEY = 'vereino.duties.privacySeen'
+
+export function privacySeen(): boolean {
+  try {
+    return window.localStorage.getItem(PRIVACY_SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markPrivacySeen(): void {
+  try {
+    window.localStorage.setItem(PRIVACY_SEEN_KEY, '1')
+  } catch {
+    // Private mode: the text shows again next time, which is harmless.
+  }
+}

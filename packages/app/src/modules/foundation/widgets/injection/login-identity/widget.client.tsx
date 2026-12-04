@@ -1,11 +1,15 @@
 'use client'
 // "Sign in with Google" on `/login` (social sign-in spec `/login` UI row; REQ-S01, REQ-S04; #566), on the platform
-// spot `auth.login:form`. One outline button per enabled provider, after the password form (`order-last` in the form's
-// grid); each is a link to the provider's `start` route, which carries the page's `redirect`. Any `?identity=` outcome
+// spot `auth.login:form`. One outline button per enabled provider, after the password form; each is a link to the
+// provider's `start` route, which carries the page's `redirect`. The platform places the spot between the e-mail and
+// the password fields, so the buttons are rendered through a portal into a container at the end of the form: the
+// keyboard then reaches e-mail, password, "Remember me", "Sign in" and "Forgot password?" before Google, in the order
+// the page shows them (WCAG 2.4.3; a CSS `order` would move only the picture, not the Tab order). Any `?identity=` outcome
 // shows one sentence in the form's own error area (`aria-live="polite"`), so `unlinked`, `invalid` and `failed` read
 // the same (no enumeration). A `?second_factor=expired|use_google` sentence of the staff second factor (#736) shows in
 // the same area.
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
@@ -30,6 +34,22 @@ export default function LoginIdentityWidget({
   const redirect = context.searchParams.get('redirect')
   const setError = context.setError
   const [providers, setProviders] = React.useState<IdentityProvider[]>([])
+  const anchorRef = React.useRef<HTMLSpanElement>(null)
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null)
+
+  // The container is the form's last child, after "Forgot password?", so DOM order equals the visual order.
+  React.useEffect(() => {
+    const form = anchorRef.current?.closest('form')
+    if (!form) return
+    const element = document.createElement('div')
+    element.dataset.loginIdentitySlot = ''
+    form.appendChild(element)
+    setContainer(element)
+    return () => {
+      element.remove()
+      setContainer(null)
+    }
+  }, [])
 
   // The login page may render outside a query client, so the providers are read once with a plain call; a failure
   // shows no button (the password form stays).
@@ -57,9 +77,10 @@ export default function LoginIdentityWidget({
     else if (secondFactor && SECOND_FACTOR_SENTENCES[secondFactor]) setError(t(SECOND_FACTOR_SENTENCES[secondFactor]))
   }, [outcome, secondFactor, setError, t])
 
-  if (providers.length === 0) return null
-  return (
-    <div className="order-last mt-2 flex flex-col gap-3" data-testid="login-identity">
+  const anchor = <span ref={anchorRef} hidden />
+  if (providers.length === 0 || !container) return anchor
+  const buttons = (
+    <div className="mt-2 flex flex-col gap-3" data-testid="login-identity">
       <div className="text-muted-foreground flex items-center gap-3 text-xs" aria-hidden="true">
         <span className="bg-border h-px flex-1" />
         <span>{t('foundation.identity.login.or')}</span>
@@ -74,5 +95,11 @@ export default function LoginIdentityWidget({
         </Button>
       ))}
     </div>
+  )
+  return (
+    <>
+      {anchor}
+      {createPortal(buttons, container)}
+    </>
   )
 }

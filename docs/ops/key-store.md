@@ -20,9 +20,9 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | `docker/vault/Dockerfile` | the service image: the official Vault image, `vault.hcl`, the entry script, the policies in `/vault/policies/` |
 | `docker/vault/vault.hcl` | Raft storage at `/vault/data/raft`, listener on `[::]:8200` without TLS (private network only, see *Security* below), mlock off |
 | `docker/vault/vereino-vault-entry.sh` | starts the server, waits for it, unseals it from `VAULT_UNSEAL_KEY_1` and `VAULT_UNSEAL_KEY_2` through the HTTP API (shares on stdin, never on a command line or in a log), then waits on the server |
-| `docker/vault/policies/vereino-app.hcl` | app, worker, scheduler: `create`, `read` on `secret/data/tenant_key_*`; no update, no delete (BR-K2) |
+| `docker/vault/policies/vereino-app.hcl` | app, worker, scheduler: `create`, `read` on `secret/data/tenant_key_*`; no update, no delete (BR-K2); `read` on `secret/data/web_push_vapid`, the VAPID pair of push ([`web-push.md`](web-push.md), #1123) |
 | `docker/vault/policies/vereino-snapshot.hcl` | backup job: `read` on `sys/storage/raft/snapshot` |
-| `docker/vault/policies/vereino-key-admin.hcl` | operator token (password manager only): import, inspect and delete tenant keys |
+| `docker/vault/policies/vereino-key-admin.hcl` | operator token (password manager only): import, inspect and delete tenant keys; create and rotate the VAPID pair (`web_push vapid init`) |
 
 The entry script prints one line per start, which the log filters of [`monitoring.md`](monitoring.md) match:
 `[vereino-vault] Vault is unsealed`, `… is not initialised …`, `… no unseal shares set: Vault stays sealed until it is

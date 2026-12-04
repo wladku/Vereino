@@ -12,7 +12,9 @@
     "training",
     "enrolment",
     "lifts",
+    "duties",
     "pilot_register",
-    "open_events"
+    "open_events",
+    "web_push"
   ]
 }

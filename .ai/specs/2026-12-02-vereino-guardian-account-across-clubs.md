@@ -1,7 +1,7 @@
 # One guardian account across several clubs
 
 **Date**: 2026-12-02
-**Status**: Draft (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077)
+**Status**: Ready for implementation (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077; Q-GA01 and Q-GA04 defaults applied on #1082 (2026-12-02), Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks production enablement only)
 
 ## TLDR
 
@@ -178,7 +178,7 @@ only. Each further step works in one found club's scope with that club's own use
   Reused lookups with new callers: the D-024 public-slug lookup (the origin club address typed in J-GA01, and the
   receiving club in J-GA05); the Q-IL05 invitation token lookup (`POST /api/account_links/link-requests`, on the
   invitation's own club address only). All join the exception list of `AGENTS.md` in the phase 1 PR, after the owner's
-  confirmation (Q-GA01).
+  confirmation (Q-GA01; default applied on #1082, 2026-12-02).
 - **Writes outside the request's club.** `link-confirmations` (on A) writes a handoff row in B's scope; the link
   redeem (on B) writes A's membership row in A's scope; the password sync writes each linked user in its club's scope;
   the club-deletion contributor deletes rows in the remaining clubs' scopes. Each write runs in the target club's
@@ -517,7 +517,7 @@ cover them.
 
 ### Phase 2 — One password kept in sync, and social sign-in across linked clubs
 
-- **Depends on:** Phase 1 exit gate; Q-GA04 answered
+- **Depends on:** Phase 1 exit gate; Q-GA04 (copy the person's own password hash) default applied on #1082 (2026-12-02, the owner may override)
 - **Outcome:** the person's own password change applies in every linked club; Google or Facebook sign-in works at
   every linked club's address.
 - **Why this order / value delivered:** without it the passwords drift apart after the first change, and social-only
@@ -643,21 +643,23 @@ cover them.
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI section |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 1–5 |
 
-Verdict: `Blocked — Q-GA01 (system-scope reads) before phase 1, Q-GA04 (password sync) before phase 2; Q-GA02 (lawyer)
-blocks only production enablement`.
+Verdict: `Ready for implementation — Q-GA01 (system-scope reads) and Q-GA04 (password sync) defaults applied on #1082
+(2026-12-02, the owner may override); Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks only production
+enablement`.
 
 ## Open Questions
 
 Defaults follow the auto-decide policy of #1077 (the recommended default applies after 2 h unless the owner objects),
-except law, money and data deletion, which stay with the owner. Security exceptions (Q-GA01, Q-GA04) also wait for the
-owner, as Ask First items under `AGENTS.md`.
+except law, money and data deletion, which stay with the owner. Security exceptions (Q-GA01, Q-GA04) were first held for the
+owner, as Ask First items under `AGENTS.md`; their defaults were applied on #1082 on 2026-12-02 and the owner's decision
+of 2026-12-03 left them standing.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-GA01 | Approve the new system-scope reads with their callers as listed under *Users, Permissions, and Scope* (memberships of an account, the handoff code lookup, the one-off baseline count) and the new callers of the D-024 slug and Q-IL05 invitation lookups, for the `AGENTS.md` exception list? Recommended: yes — ids and scope only, each narrowing at once. | Władek Kuć | phase 1 | pending — owner (security exception, like Q-M05) |
+| Q-GA01 | Approve the new system-scope reads with their callers as listed under *Users, Permissions, and Scope* (memberships of an account, the handoff code lookup, the one-off baseline count) and the new callers of the D-024 slug and Q-IL05 invitation lookups, for the `AGENTS.md` exception list? Recommended: yes — ids and scope only, each narrowing at once. | Władek Kuć | phase 1 | default applied 2026-12-02 (#1082, "Default applied (2026-12-02 21:05, Cezar)", after two hours without an answer; not overridden in the owner's decision of 2026-12-03, which leaves only Q-GA02 open; the owner may override): yes |
 | Q-GA02 | ⚠ Lawyer: the information to guardians about one account shared across several controllers (text at the link confirmation and in the privacy notice), whether linking needs more than the person's confirmation, and whether the random `account_id` in two clubs' exports must be mentioned | Władek Kuć (lawyer batch) | no | pending — batched; blocks production enablement only |
 | Q-GA03 | Data deletion: no new deletion of personal data — rows leave with the club (DD-M09) or the person's departure, unlink removes only the link, codes and merge requests are deleted 24 h after use; when a club or departure leaves one row, it is removed (BR-GA4, BR-GA11). Confirm? | Władek Kuć | no | **resolved 2026-12-03** — owner confirmed as proposed: no new deletion of personal data; BR-GA4, BR-GA10 and BR-GA11 stand as written (#1082, "Owner decision (2026-12-03)") |
-| Q-GA04 | One password by copying the person's own password hash into each linked club account at link, at merge and after each self-service change (DD-GA06; staff-started resets never copied), or separate passwords per club? Recommended: copy. | Władek Kuć | phase 2 | pending — owner (credential handling); phase 1 copies only at link, with the person present |
+| Q-GA04 | One password by copying the person's own password hash into each linked club account at link, at merge and after each self-service change (DD-GA06; staff-started resets never copied), or separate passwords per club? Recommended: copy. | Władek Kuć | phase 2 | default applied 2026-12-02 (#1082, "Default applied (2026-12-02 21:05, Cezar)", after two hours without an answer; not overridden in the owner's decision of 2026-12-03, which leaves only Q-GA02 open; the owner may override): copy the person's own password hash into every linked club account, never a staff-started reset; phase 1 copies only at link, with the person present |
 | Q-GA05 | Strictest role: second factor at sign-in and every switch when any linked club requires it (BR-GA7), or only when entering that club? Recommended: everywhere, as D-054 §5 says. | Władek Kuć | no | default applied: everywhere |
 | Q-GA06 | Club name in in-app notifications for linked people only (DD-GA12), or for everyone? Recommended: linked only. | Władek Kuć | no | default applied: linked only |
 | Q-GA07 | Who may link: every member and staff role (each as their own person), with "Wszystkie kluby" covering member and guardian items only? Recommended: yes — no credential is delegated (DD-GA06) and the strictest role applies. | Władek Kuć | no | default applied |

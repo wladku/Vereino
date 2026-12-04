@@ -1,0 +1,1 @@
+| 2026-12-03 | Status `Ready for implementation`: the recommended defaults applied on #1081 ("Default applied (2026-12-03 00:05, Cezar)") recorded for Q-WP01…Q-WP07 and Q-WP09…Q-WP11 (the owner may override); Q-WP08 (lawyer) still blocks production enablement only; phase stories filed: #1123 (phase 1), #1124 (phase 2), #1125 (phase 3) |

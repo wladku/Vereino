@@ -429,3 +429,18 @@ export async function seriesSzspDictionary(
   if (!group || !isSchoolTeam(school, group)) return null
   return szspDictionary(em, scope)
 }
+
+/**
+ * Whether a group of the caller's club is a team of the certified school, for the series create form (#1108). A group
+ * unknown in the club (another club's among them) answers 404 `report_group_not_found`, as the "Do SZSP" list does.
+ */
+export async function groupIsSchoolTeam(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  groupId: string,
+  em: EntityManager = container.resolve<EntityManager>('em').fork(),
+): Promise<boolean> {
+  const group = (await findGroups(container, scope, [groupId], em)).get(groupId)
+  if (!group) return activitiesErrors.throw('report_group_not_found')
+  return isSchoolTeam(await clubPzpnSchool(container, scope, em), group)
+}

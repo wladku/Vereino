@@ -130,7 +130,9 @@ const entryFieldsSchema = z.discriminatedUnion('kind', [teamEntrySchema, individ
 const formExtras = {
   rulesAccepted: z.literal(true),
   privacyAcknowledged: z.literal(true),
-  website: z.string().max(200).optional(),
+  // The honeypot: the command refuses any filled value (`entry_refused`) before parsing, so no length limit here
+  // turns a long bot value into field errors instead.
+  website: z.string().optional(),
   locale: z.string().max(16).nullable().optional(),
 }
 

@@ -10,7 +10,7 @@
 // its own database and build: it sets VEREINO_SHARD, and the Playwright config runs that shard of a duration-balanced
 // plan (`vereino-shard-plan.mjs`, #1009) instead of Playwright's count-based `--shard`.
 import { spawn, spawnSync } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
@@ -131,6 +131,17 @@ export function wantsVault(env = process.env) {
 
 // Environment of the ephemeral app: test-only values, never real secrets. With `keyStoreEnv` (the Vault variables of
 // `vereino-ephemeral-vault.mjs`) the app runs in `vault` mode without a derived-key fallback, as production does.
+/**
+ * A VAPID key pair for this run (web push spec, #1123): the public key as the uncompressed P-256 point (65 bytes) and
+ * the private scalar (32 bytes), both base64url, as `web-push` and the browsers take them.
+ */
+export function generateVapidPair() {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const jwk = privateKey.export({ format: 'jwk' })
+  const point = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')])
+  return { publicKey: point.toString('base64url'), privateKey: jwk.d }
+}
+
 export function buildAppEnv({
   databaseUrl,
   port,
@@ -146,6 +157,7 @@ export function buildAppEnv({
     raterSecret: randomBytes(32).toString('hex'),
   },
   operator = { tenantId: randomUUID(), organizationId: randomUUID() },
+  vapid = generateVapidPair(),
 }) {
   const baseUrl = `http://127.0.0.1:${String(port)}`
   const env = {
@@ -205,6 +217,12 @@ export function buildAppEnv({
     // The pilot reminders' operator copy and the contact clubs see (#995); TEST-PR06 checks both.
     VEREINO_OPERATOR_EMAIL: 'pilot-operator-copy@example.org',
     VEREINO_OPERATOR_CONTACT_EMAIL: 'pilot-contact@example.org',
+    // Push (web push spec, #1123): on, with this run's VAPID pair; the tests' push-service stub listens on a loopback
+    // address over plain http, which only the test switch admits (the boot check refuses it on a deployed host).
+    VEREINO_WEB_PUSH: 'on',
+    VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY: vapid.publicKey,
+    VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY: vapid.privateKey,
+    VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS: '1',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

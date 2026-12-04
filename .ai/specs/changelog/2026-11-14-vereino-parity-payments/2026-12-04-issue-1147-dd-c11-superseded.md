@@ -1,0 +1,1 @@
+| 2026-12-04 | #1147: DD-C11 superseded by DD-43 of `2026-10-27-vereino-club-payments.md` — the club administrator and the treasurer enter the club's Stripe keys on Finance › Online payment instead of the platform integration page (owner decision of 2026-12-03) |

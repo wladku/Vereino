@@ -117,6 +117,9 @@ describe('payments vocabularies', () => {
       charge_payer_already_set: 409,
       charge_payer_not_eligible: 422,
       charge_due_date_out_of_range: 422,
+      stripe_key_invalid: 422,
+      stripe_keys_mode_mismatch: 422,
+      stripe_account_unreachable: 422,
     })
   })
 })

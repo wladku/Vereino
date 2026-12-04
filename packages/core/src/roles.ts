@@ -58,6 +58,11 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.*',
       'communication.*',
       'payments.*',
+      // The club's own Stripe keys (club payments spec DD-43; owner decision of 2026-12-03 on #1147): the
+      // "Online payment" page of Finance. Only through `/api/payments/stripe-keys`, in the club's own tenant;
+      // `payment_gateways.manage` (the platform's session and refund routes) stays ungranted.
+      'gateway_stripe.view',
+      'gateway_stripe.configure',
       'facilities.*',
       // Training outlines (training outlines spec, #683): every outline of the club.
       'training.*',
@@ -68,6 +73,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // Parent lifts (#923): the administrator holds the coach's and coordinator's `lifts.transport.view`, else the
       // platform refuses to grant those roles ("Cannot grant feature"); the transport route admits the admin's scope.
       'lifts.transport.view',
+      // Volunteer duties (volunteer duty spec, #1126): the switch, and everything a coordinator does in every section.
+      'duties.*',
       'dictionaries.*',
       // Social sign-in (#566): the administrator lists and unlinks any person's sign-in identities.
       'foundation.identity.manage',
@@ -125,6 +132,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The Transport tab and the "Without a lift" counts of the own sections' sessions (parent lifts spec REQ-LF14,
       // REQ-LF15; #923).
       'lifts.transport.view',
+      // Volunteer duties of the own sections' sessions: slots, releases and the volunteers' phones (volunteer duty
+      // spec *Users, Permissions, and Scope*; #1126).
+      'duties.manage',
+      'duties.coordinate',
       // The panel dashboard with the widgets of the coordinator's other features: "Sessions needing a coach" and
       // "Unsettled sessions" for the own sections (navigation spec REQ-N04, Q-N03 approved 2026-11-15; #260).
       'dashboards.view',
@@ -165,6 +176,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The Transport tab and the "Without a lift" counts of the coach's sessions (parent lifts spec REQ-LF14,
       // REQ-LF15; #923).
       'lifts.transport.view',
+      // Duty slots on the coach's sessions (volunteer duty spec REQ-VD02; #1126).
+      'duties.manage',
     ],
     implies: ['member'],
     requiresScope: null,
@@ -198,6 +211,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'payments.cash.record',
       'payments.cash.settle',
       'payments.orders.manage',
+      // The club's own Stripe keys (DD-43, #1147), as the club administrator.
+      'gateway_stripe.view',
+      'gateway_stripe.configure',
       'dashboards.view',
       // Staff second factor (#736, DD-2F02): signs in with Google or a password and an e-mail code.
       SECOND_FACTOR_REQUIRED_FEATURE,
@@ -216,6 +232,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.attendance.declare',
       'communication.view',
       'lifts.use',
+      // `duties.use` (volunteer duty spec, #1126): the club switch and the slot's eligibility decide what a member sees.
+      'duties.use',
+      // `web_push.use` (web push spec, #1123): own push devices and preferences; acts on the caller's own rows only.
+      'web_push.use',
     ],
     requiresScope: null,
     memberSession: true,
