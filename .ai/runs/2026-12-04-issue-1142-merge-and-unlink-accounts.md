@@ -63,3 +63,37 @@ unlink a club; unlinking removes only the link (BR-GA10) and the last remaining 
 9. **Contracts and docs.** Isolation inventory for the four routes; `AGENTS.md` lists the new callers of the approved
    system-scope reads (Q-GA01 named merge and unlink); spec API table and caller list; changelog
    `2026-12-04-issue-1142-phase-4.md`.
+10. **TEST-GA09.** First run: the merge, the code checks and the rows all passed; the locale loop failed because the
+    member shell speaks the club's default locale, not the `/api/auth/locale` cookie alone
+    (`Expected substring: "Accounts in other clubs"`, received the Polish title). Fixed with the TEST-LF02 pattern
+    (club `defaultLocale` + cookie, `html[lang]` asserted). Lint (`no-confusing-void-expression`, deprecated
+    `FormEvent`, `<a>` to an internal page) and formatting fixed in the new components.
+
+## Files changed
+
+- `packages/app/src/modules/account_links/`: `data/entities.ts` (MergeRequest), `data/queries.ts`
+  (`membershipUpdatedAt`), `lib/rules.ts`, `lib/error-codes.ts`, `lib/club-tables.ts`, `events.ts` (`.merged`),
+  `commands/memberships.ts` (merge, unlink, cleanup purge), `services/merges.ts`, `services/merge-requests.ts`,
+  `services/mails.ts`, `services/links.ts` (peek `merge`, `me.updatedAt`), routes `merges`, `merges/requests`,
+  `merges/confirm`, `memberships/[id]`, `handoffs/peek`, `me`; `components/club/` (`LinkPage`, `MergeCodes`,
+  `ProfileAccountsSection`, client); widget `profile-accounts`; i18n en/pl; migration `Migration20261204175539`.
+- `packages/app/src/modules/foundation/index.ts` (code helpers and `emailSender` exported, additive).
+- `packages/app/.ai/qa/tests/account_links/TEST-GA09-merge-and-unlink.spec.ts`, isolation inventory.
+- `AGENTS.md` (callers), spec API table and changelog file, this run log.
+
+## Commands and results
+
+- `npx jest src/modules/account_links --coverage` → 24 passed; `lib/**` 100 % lines, branches, functions.
+- `yarn db:generate` → only `account_links`: one table, two indexes.
+- `yarn test:integration:vereino --filter TEST-GA09` → 2 passed (after the locale fix; the first run failed as above).
+- `yarn test:integration:vereino --filter ISSUE-628` → 1 passed (inventory changed).
+- `yarn test:integration:vereino --filter TEST-GA02` → 1 passed (peek and `me` changed).
+- `yarn verify` → all 25 steps passed (a first run failed at `format:check` after an `eslint --fix`; formatted).
+- `yarn guard` → no blocking findings; warning: `AGENTS.md` changed (the callers of the approved system-scope reads).
+
+## Open problems and next steps
+
+- A merge can make the strictest role stricter (BR-GA7) for the joining club's existing sessions; they get the rule at
+  the next sign-in or switch, not at once. Worth a follow-up if the owner wants sessions ended at merge.
+- Phase 2 (password sync, #1140) should also offer the `merge` copy path the same retry state as a self-service change.
+- The exit gate's staging check (two pre-existing accounts with different e-mails) is the owner's, after deploy.
