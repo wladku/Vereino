@@ -304,7 +304,7 @@ export async function readClubEventDuties(
   const event = await loadClubEvent(container, scope, clubEventId, on, em, now)
   if (!event) return dutiesErrors.throw('duties_club_event_not_found')
   const coordinator = isEventCoordinator(grants, scope, event.event)
-  const staff = coordinator || isPartStaff(grants, scope, event, personId)
+  const staff = coordinator || (await isPartStaff(grants, scope, event, personId))
   const access = accessOf(await event.audience(), personId)
   if (!staff && access === 'none') return dutiesErrors.throw('duties_club_event_not_found')
   const slots = await liveSlots(em, scope, { clubEventId: event.event.id })

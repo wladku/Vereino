@@ -191,7 +191,7 @@ export type EventContext = {
   cutoffHours: number
   today: CalendarDate
   /** The coaches and assistants of each part session's group on its date and its assigned coach, by session id. */
-  rosterStaff: ReadonlyMap<string, ReadonlySet<string>>
+  rosterStaff(): Promise<ReadonlyMap<string, ReadonlySet<string>>>
   /** The `event` audience: the people of every planned part's group on that part's date (REQ-VD16). */
   audience(): Promise<AudienceCircle>
 }
@@ -226,14 +226,21 @@ export async function loadClubEvent(
     rosters.set(key, read)
     return read
   }
-  const rosterStaff = new Map<string, ReadonlySet<string>>()
-  for (const session of event.sessions) {
-    const roster = await readRoster(session.groupId, session.occurrenceDate)
-    const staff = new Set(
-      roster.filter((entry) => entry.role === 'coach' || entry.role === 'assistant').map((entry) => entry.personId),
-    )
-    if (session.coachPersonId) staff.add(session.coachPersonId)
-    rosterStaff.set(session.id, staff)
+  let staffBySession: Promise<ReadonlyMap<string, ReadonlySet<string>>> | null = null
+  const rosterStaff = (): Promise<ReadonlyMap<string, ReadonlySet<string>>> => {
+    staffBySession ??= (async () => {
+      const result = new Map<string, ReadonlySet<string>>()
+      for (const session of event.sessions) {
+        const roster = await readRoster(session.groupId, session.occurrenceDate)
+        const staff = new Set(
+          roster.filter((entry) => entry.role === 'coach' || entry.role === 'assistant').map((entry) => entry.personId),
+        )
+        if (session.coachPersonId) staff.add(session.coachPersonId)
+        result.set(session.id, staff)
+      }
+      return result
+    })()
+    return staffBySession
   }
   const window = eventWindow(event.sessions)
   let circle: Promise<AudienceCircle> | null = null
@@ -279,19 +286,15 @@ export function isEventCoordinator(
 }
 
 /** Staff of any part session of the event (they see the event's slots with full names). */
-export function isPartStaff(
+export async function isPartStaff(
   grants: Scope,
   scope: DutiesScope,
   context: Pick<EventContext, 'event' | 'rosterStaff'>,
   personId: string | null,
-): boolean {
+): Promise<boolean> {
+  const staff = await context.rosterStaff()
   return context.event.sessions.some((session) =>
-    isSessionStaff(
-      grants,
-      scope,
-      { session, rosterStaff: context.rosterStaff.get(session.id) ?? new Set<string>() },
-      personId,
-    ),
+    isSessionStaff(grants, scope, { session, rosterStaff: staff.get(session.id) ?? new Set<string>() }, personId),
   )
 }
 
