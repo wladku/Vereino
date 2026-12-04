@@ -113,6 +113,11 @@ enabledModules.push({ id: 'pilot_register', from: '@app' })
 // pre-approved by the owner on #1075, 2026-12-02).
 enabledModules.push({ id: 'open_events', from: '@app' })
 
+// `web_push` requires `club_core` and reads `activities` through `activities.occurrenceFacts`: push notifications in
+// the installed web app (web push spec phase 1, D-053, #1123; the module and its migrations pre-approved by the owner
+// on #1076, 2026-12-02).
+enabledModules.push({ id: 'web_push', from: '@app' })
+
 // Vereino: the commercially licensed `@open-mercato/enterprise` package is not installed (ADR-023, ENG-Q-10, #466),
 // so its modules (`record_locks`, `system_status_overlays`, `sso`, `security`, `agent_orchestrator`) and the scaffold
 // example `agent_examples` are not registered. `yarn forbidden-packages:check` fails if it comes back.

@@ -58,6 +58,11 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.*',
       'communication.*',
       'payments.*',
+      // The club's own Stripe keys (club payments spec DD-43; owner decision of 2026-12-03 on #1147): the
+      // "Online payment" page of Finance. Only through `/api/payments/stripe-keys`, in the club's own tenant;
+      // `payment_gateways.manage` (the platform's session and refund routes) stays ungranted.
+      'gateway_stripe.view',
+      'gateway_stripe.configure',
       'facilities.*',
       // Training outlines (training outlines spec, #683): every outline of the club.
       'training.*',
@@ -198,6 +203,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'payments.cash.record',
       'payments.cash.settle',
       'payments.orders.manage',
+      // The club's own Stripe keys (DD-43, #1147), as the club administrator.
+      'gateway_stripe.view',
+      'gateway_stripe.configure',
       'dashboards.view',
       // Staff second factor (#736, DD-2F02): signs in with Google or a password and an e-mail code.
       SECOND_FACTOR_REQUIRED_FEATURE,
@@ -216,6 +224,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'activities.attendance.declare',
       'communication.view',
       'lifts.use',
+      // `web_push.use` (web push spec, #1123): own push devices and preferences; acts on the caller's own rows only.
+      'web_push.use',
     ],
     requiresScope: null,
     memberSession: true,

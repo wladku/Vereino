@@ -59,12 +59,24 @@ Last filed: 2026-11-26
 | E33-S01 | [#935](https://github.com/wladku/Vereino/issues/935) | Spec: Vereino on its own VPS (D-047) | #934 | — | no |
 | E34 | [#983](https://github.com/wladku/Vereino/issues/983) | E34 — Pilot register for the operator: start, end, decision and first paid month per club (D-048) | — | — | no |
 | E34-S01 | [#984](https://github.com/wladku/Vereino/issues/984) | Spec: pilot register for the operator (D-048) | #983 | — | no |
+| E36 | [#1074](https://github.com/wladku/Vereino/issues/1074) | E36 — Volunteer duty sign-up for sessions, matches and tournaments (D-051) | — | — | no |
+| E36-S01 | [#1079](https://github.com/wladku/Vereino/issues/1079) | Spec: volunteer duty sign-up (D-051) | #1074 | — | no |
+| E36-S02 | [#1126](https://github.com/wladku/Vereino/issues/1126) | Phase 1: duties switch, slots, one-tap sign-up and withdrawal, privacy and session changes | #1074 | E36-S01 | no |
+| E36-S03 | [#1127](https://github.com/wladku/Vereino/issues/1127) | Phase 2: duty templates, /club/duties and the Today tile | #1074 | E36-S02 | no |
+| E36-S04 | [#1128](https://github.com/wladku/Vereino/issues/1128) | Phase 3: swap requests, reminders, the unfilled view and help requests | #1074 | E36-S03 | no |
+| E36-S05 | [#1129](https://github.com/wladku/Vereino/issues/1129) | Phase 4: assignments with acceptance and the fairness view | #1074 | E36-S04 | no |
+| E36-S06 | [#1130](https://github.com/wladku/Vereino/issues/1130) | Phase 5: duty slots on a club event as a whole | #1074 | E36-S02 | no |
 | E37 | [#1075](https://github.com/wladku/Vereino/issues/1075) | E37 — Open tournaments and camps with external sign-up (D-052) | — | — | no |
 | E37-S01 | [#1080](https://github.com/wladku/Vereino/issues/1080) | Spec: open tournaments and camps with external sign-up (D-052) | #1075 | — | no |
 | E37-S02 | [#1111](https://github.com/wladku/Vereino/issues/1111) | Phase 1: open event set-up, categories, places and the public event block | #1075 | E37-S01 | no |
 | E37-S03 | [#1112](https://github.com/wladku/Vereino/issues/1112) | Phase 2: public sign-up with e-mail confirmation and the organiser's inbox | #1075 | E37-S02 | no |
 | E37-S04 | [#1113](https://github.com/wladku/Vereino/issues/1113) | Phase 3: entry fees as payments charges, cash and transfer recorded by the organiser | #1075 | E37-S03 | no |
 | E37-S05 | [#1114](https://github.com/wladku/Vereino/issues/1114) | Phase 4: start list, check-in and final standings | #1075 | E37-S04 | no |
+| E38 | [#1076](https://github.com/wladku/Vereino/issues/1076) | E38 — Push notifications in the installed web app (D-053) | — | — | no |
+| E38-S01 | [#1081](https://github.com/wladku/Vereino/issues/1081) | Spec: push notifications in the installed web app (D-053) | #1076 | — | no |
+| E38-S02 | [#1123](https://github.com/wladku/Vereino/issues/1123) | Phase 1: push subscriptions, preferences, delivery service and session changes | #1076 | E38-S01 | no |
+| E38-S03 | [#1124](https://github.com/wladku/Vereino/issues/1124) | Phase 2: pushes for messages, attendance requests and lifts; per-person cap and the Today card | #1076 | E38-S02 | no |
+| E38-S04 | [#1125](https://github.com/wladku/Vereino/issues/1125) | Phase 3: reminder pushes and the panel push page | #1076 | E38-S02 | no |
 | E39 | [#1077](https://github.com/wladku/Vereino/issues/1077) | E39 — One guardian account across several clubs (D-054) | — | — | no |
 | E39-S01 | [#1082](https://github.com/wladku/Vereino/issues/1082) | Spec: one guardian account across several clubs (D-054) | #1077 | — | no |
 | E39-S02 | [#1139](https://github.com/wladku/Vereino/issues/1139) | Phase 1: link a second club by its invitation and switch between clubs | #1077 | E39-S01 | no |
