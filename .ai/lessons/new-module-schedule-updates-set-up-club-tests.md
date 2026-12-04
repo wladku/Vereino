@@ -25,6 +25,8 @@ A new job type also adds a sweep schedule: update the counts in `foundation/ISSU
 This holds for a job set up from a module's `setup.ts` `seedDefaults` too, outside any `set-up-club` (missed in #1146:
 `account_links:cleanup` failed `integration (shard 5/9)` with `SWEEP_SCHEDULES` 28 instead of 29); grep the new job key
 in that spec before the first push.
+This recurred in #1123 (PR #1134): `web_push` declared `web_push:sweep` and `web_push:cleanup`, CI shard 5/9 failed
+with `Expected: 28, Received: 30`. Grep `lib/club-jobs.ts` diffs for a new job key before opening the PR.
 
 **Applies to**: `packages/app/src/modules/*/services/club-setup.ts`, `*/cli.ts` `set-up-club`, the integration tests
 under `packages/app/.ai/qa/tests/{activities,payments,facilities,people}`.

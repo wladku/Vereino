@@ -13,6 +13,7 @@ import type { ClubAccent } from '@vereino/core'
 import { MemberInstallLabelContext, promptInstall, useInstallAvailable } from '#src/member/install-prompt'
 import { reloadOnBackForwardRestore } from '#src/member/member-context'
 import { SIGN_OUT_ACTION, type MemberNav, type MemberTabIcon } from '#src/member/member-nav'
+import { signOutSubmitHandler } from '#src/member/sign-out-hooks'
 import { clubAccentStyle } from '#src/theme/club-accent-style'
 
 export type MemberLinkProps = {
@@ -164,7 +165,7 @@ function BottomBar({
               </Link>
             ))}
             <InstallItem />
-            <form method="post" action={SIGN_OUT_ACTION} onSubmit={onSignOut}>
+            <form method="post" action={SIGN_OUT_ACTION} onSubmit={signOutSubmitHandler(onSignOut)}>
               <button type="submit" className={MORE_ITEM_CLASS} data-testid="club-sign-out">
                 <LogOut className="size-4" aria-hidden />
                 <span>{signOutLabel}</span>

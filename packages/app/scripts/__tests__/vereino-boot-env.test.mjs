@@ -205,6 +205,10 @@ for (const [name, host] of DEPLOYED_HOSTS) {
       'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
     ])
     assert.deepEqual(findBootEnvProblems({ ...host, VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: ' ' }), [])
+    assert.deepEqual(findBootEnvProblems({ ...host, VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS: '1' }), [
+      'VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS must not be set on a deployed host (it admits test push endpoints)',
+    ])
+    assert.deepEqual(findBootEnvProblems({ ...host, VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS: ' ' }), [])
   })
 
   test(`an unset or zero proxy depth on ${name} is a warning, not a stop`, () => {
