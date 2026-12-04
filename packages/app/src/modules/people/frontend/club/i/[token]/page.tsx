@@ -6,6 +6,7 @@
 // is known. Neither state shows anything about the guardian or the child.
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { InvitationActionsSpot } from '../../../../components/club/InvitationActionsSpot'
 import { InvitationStartButton } from '../../../../components/club/InvitationStartButton'
 import { inspectInvitationLink } from '../../../../services/invitation-links'
 
@@ -50,6 +51,7 @@ export default async function InvitationLinkRoute({ params }: { params?: { token
                 error: t('people.invitationLink.page.error', 'Something went wrong. Try again.'),
               }}
             />
+            <InvitationActionsSpot token={token} />
           </>
         ) : (
           <section className="flex flex-col gap-3" data-testid="invitation-page-invalid">
