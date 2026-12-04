@@ -45,8 +45,16 @@
   "web_push.profile.thisDeviceOff": "Off — tap to turn on. The browser will ask for permission.",
   "web_push.profile.thisDeviceOn": "On",
   "web_push.profile.title": "Notifications",
+  "web_push.push.attendanceRequest.body": "Confirm attendance at a session in Vereino",
+  "web_push.push.attendanceRequest.title": "Please answer",
+  "web_push.push.collapsed.body": "You have new notifications in Vereino",
+  "web_push.push.collapsed.title": "Vereino",
   "web_push.push.generic.body": "You have a new notification in Vereino",
   "web_push.push.generic.title": "Vereino",
+  "web_push.push.lift.body": "There is news about a lift in Vereino",
+  "web_push.push.lift.title": "Lifts",
+  "web_push.push.message.body": "You have a new message in Vereino",
+  "web_push.push.message.title": "New message",
   "web_push.push.occurrenceCancelled.body": "{activity} · {date} {time}",
   "web_push.push.occurrenceCancelled.title": "Session cancelled",
   "web_push.push.occurrenceMoved.body": "{activity} · now {to}",
@@ -54,5 +62,10 @@
   "web_push.push.occurrenceRestored.body": "{activity} · {date}",
   "web_push.push.occurrenceRestored.title": "Session takes place after all",
   "web_push.push.test.body": "Push notifications work",
-  "web_push.push.test.title": "Vereino"
+  "web_push.push.test.title": "Vereino",
+  "web_push.today.body": "Want to know at once when a training is cancelled? Turn on notifications on this device.",
+  "web_push.today.enable": "Turn on",
+  "web_push.today.failed": "Notifications could not be turned on. Try again in your profile.",
+  "web_push.today.later": "Not now",
+  "web_push.today.title": "Notifications on this device"
 }

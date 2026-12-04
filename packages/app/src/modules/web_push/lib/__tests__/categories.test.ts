@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  PUSHED_LIFT_KINDS,
   PUSH_ALLOW_LIST,
   PUSH_CATEGORIES,
   allowListEntry,
   defaultCategories,
   entryForTitleKey,
   mergeCategories,
+  shownCategories,
   storedCategories,
 } from '../categories'
 import { WEB_PUSH_CLUB_JOBS, WEB_PUSH_CLEANUP_JOB, WEB_PUSH_SWEEP_JOB } from '../club-jobs'
@@ -13,14 +15,12 @@ import { WEB_PUSH_CLUB_TABLES } from '../club-tables'
 import { errorCodes } from '../error-codes'
 
 describe('push allow-list (REQ-WP05, DD-WP04)', () => {
-  it('phase 1 pushes session changes only, and never reads a free-text or actor variable', () => {
-    expect(Object.values(PUSH_ALLOW_LIST).map((entry) => entry.category)).toEqual([
-      'session_changes',
-      'session_changes',
-    ])
+  it('never reads a free-text or actor variable; only session changes take parameters', () => {
     for (const entry of Object.values(PUSH_ALLOW_LIST)) {
       expect(entry.params).not.toContain('name')
       expect(entry.params).not.toContain('reason')
+      expect(entry.params).not.toContain('ward')
+      if (entry.category !== 'session_changes') expect(entry.params).toEqual([])
     }
   })
 
@@ -36,14 +36,45 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
     expect(entryForTitleKey(cancelled, 'activities.notifications.occurrenceMoved.restoredTitle')).toBe(cancelled)
   })
 
+  it('lists the phase 1 and phase 2 types in their categories (#1124)', () => {
+    const byCategory = (category: string) =>
+      Object.entries(PUSH_ALLOW_LIST)
+        .filter(([, entry]) => entry.category === category)
+        .map(([type]) => type)
+    expect(byCategory('session_changes')).toEqual(['activities.occurrence_cancelled', 'activities.occurrence_moved'])
+    expect(byCategory('messages')).toEqual(['communication.reply', 'communication.announcement'])
+    expect(byCategory('attendance')).toEqual(['activities.guardian_confirmation_needed'])
+    expect(byCategory('lifts')).toEqual(PUSHED_LIFT_KINDS.map((kind) => `lifts.${kind}`))
+    expect(byCategory('reminders')).toEqual([])
+  })
+
+  it('never pushes the lift notices of a session change (the session has its own push)', () => {
+    expect(allowListEntry('lifts.session_cancelled')).toBeNull()
+    expect(allowListEntry('lifts.session_moved')).toBeNull()
+    expect(allowListEntry('lifts.agreed')).toEqual({
+      category: 'lifts',
+      template: 'lift',
+      params: [],
+      sessionChange: false,
+      topic: 'session',
+    })
+  })
+
   it('answers an entry for a listed type and null for any other', () => {
     expect(allowListEntry('activities.occurrence_cancelled')?.template).toBe('occurrenceCancelled')
-    expect(allowListEntry('communication.reply')).toBeNull()
+    expect(allowListEntry('communication.reply')?.topic).toBe('source')
+    expect(allowListEntry('activities.coach_needed')).toBeNull()
+    expect(allowListEntry('people.medical_expiring')).toBeNull()
     expect(allowListEntry('toString')).toBeNull()
   })
 })
 
 describe('categories (REQ-WP04, Q-WP07)', () => {
+  it('shows lifts only while the club has lifts on, and reminders not yet (phase 3)', () => {
+    expect(shownCategories(true)).toEqual(['session_changes', 'messages', 'attendance', 'lifts'])
+    expect(shownCategories(false)).toEqual(['session_changes', 'messages', 'attendance'])
+  })
+
   it('turns every category on by default', () => {
     expect(Object.values(defaultCategories())).toEqual(PUSH_CATEGORIES.map(() => true))
   })

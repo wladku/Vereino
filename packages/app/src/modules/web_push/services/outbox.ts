@@ -3,11 +3,12 @@
 //   recipient and type from the row, never from the payload), looks the type up in the allow-list and writes one row
 //   per active device of the recipient, deferred to the end of quiet hours unless urgent; due rows go to the queue.
 // - `deliverRow`: leases one due row, drops it when its notification was read (a row that waited) or it is stale,
+//   applies the per-person cap (REQ-WP09, #1124: six non-urgent pushes a device an hour, then one collapsed notice),
 //   paces the club, sends and settles the row and the subscription (404/410 deletes the subscription at once).
 // - `sweepClub` / `cleanupClub`: the club jobs — due rows that waited or wait for a retry; dead subscriptions and
 //   settled rows past retention.
 import { randomUUID } from 'node:crypto'
-import { UniqueConstraintViolationException } from '@mikro-orm/core'
+import { LockMode, UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { createModuleQueue, type Queue } from '@open-mercato/queue'
@@ -15,6 +16,7 @@ import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { renderLocalized } from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
+import { COLLAPSED_TAG, capDecision, capWindowStart, type CapDecision } from '../lib/cap'
 import { allowListEntry, entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
 import { clubSendsPerSecond } from '../lib/config'
 import {
@@ -31,7 +33,14 @@ import {
   type DeliveryStatus,
 } from '../lib/delivery-rules'
 import { createClubPacer } from '../lib/pacing'
-import { pushUrl, renderPushCopy, serializePayload, type PushPayload } from '../lib/push-copy'
+import {
+  collapsedCopy,
+  pushTopicKey,
+  pushUrl,
+  renderPushCopy,
+  serializePayload,
+  type PushPayload,
+} from '../lib/push-copy'
 import { DEFAULT_QUIET_HOURS, quietEndAfter } from '../lib/quiet-hours'
 import { isUrgentSessionChange } from '../lib/urgency'
 import {
@@ -153,7 +162,8 @@ export async function enqueueForNotification(
   const urgent = enabled && (await isUrgent(container, scope, notification, allowed.sessionChange, now))
   const quietEnd = urgent ? null : quietEndAfter(now, club.timeZone, preferences.quiet)
   const notBefore = quietEnd ?? now
-  const topic = notification.sourceEntityId ? topicFor(allowed.category, notification.sourceEntityId) : null
+  const topicKey = pushTopicKey(allowed.topic, notification)
+  const topic = topicKey ? topicFor(allowed.category, topicKey) : null
   const url = pushUrl(notification)
   const variables = { ...(notification.titleVariables ?? {}), ...(notification.bodyVariables ?? {}) }
   const written: { id: string; due: boolean }[] = []
@@ -242,6 +252,73 @@ async function settle(
 
 export type DeliverOutcome = DeliveryStatus | 'not_due' | 'retry'
 
+/**
+ * The per-person cap of one due row (REQ-WP09). The device's row is locked for the count, and a row that is sent (or the
+ * collapsed notice) reserves its place with `sent_at` before the send, so parallel workers never send a seventh push;
+ * a retry gives the place back. A collapsed notice that waits for a retry stays the notice and keeps its place, so no
+ * second notice is chosen meanwhile.
+ */
+async function applyCap(em: EntityManager, scope: WebPushScope, row: PushDelivery, now: Date): Promise<CapDecision> {
+  if (row.topic === COLLAPSED_TAG) return 'collapse_notice'
+  if (row.urgent || row.category === 'test') return 'send'
+  return em.transactional(async (tem) => {
+    await tem.findOne(
+      PushSubscription,
+      { ...scope, id: row.subscriptionId },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, fields: ['id'] },
+    )
+    const inWindow = {
+      ...scope,
+      subscriptionId: row.subscriptionId,
+      id: { $ne: row.id },
+      urgent: false,
+      category: { $ne: 'test' as const },
+      status: { $in: ['sent', 'queued'] as DeliveryStatus[] },
+      sentAt: { $gte: capWindowStart(now) },
+    }
+    const sentInWindow = await tem.count(PushDelivery, {
+      ...inWindow,
+      $or: [{ topic: null }, { topic: { $ne: COLLAPSED_TAG } }],
+    })
+    const notices = await tem.count(PushDelivery, { ...inWindow, topic: COLLAPSED_TAG })
+    const decision = capDecision({
+      urgent: row.urgent,
+      category: row.category,
+      sentInWindow,
+      noticeInWindow: notices > 0,
+    })
+    if (decision !== 'collapsed') {
+      await tem.nativeUpdate(
+        PushDelivery,
+        { ...scope, id: row.id },
+        decision === 'collapse_notice' ? { sentAt: now, topic: COLLAPSED_TAG } : { sentAt: now },
+      )
+    }
+    return decision
+  })
+}
+
+/** The collapsed notice in the device's language (else the club's): a fixed text, opening the member home. */
+async function collapsedPayload(
+  container: AwilixContainer,
+  scope: WebPushScope,
+  rowId: string,
+  deviceLocale: string | null | undefined,
+): Promise<string> {
+  const locale = deviceLocale ?? (await clubFacts(container, scope)).locale
+  const copy = await renderLocalized(locale, (t) => collapsedCopy((key, fallback) => t(key, fallback)))
+  const payload: PushPayload = {
+    v: 1,
+    id: rowId,
+    category: 'collapsed',
+    ...copy,
+    url: '/club',
+    tag: COLLAPSED_TAG,
+    urgent: false,
+  }
+  return serializePayload(payload) as string
+}
+
 /** Sends one row (the queue worker and the sweep). */
 export async function deliverRow(
   container: AwilixContainer,
@@ -286,13 +363,20 @@ export async function deliverRow(
     await settle(em, scope, row.id, 'failed', startedAt, { lastErrorCode: availability.reason })
     return 'failed'
   }
+  const cap = await applyCap(em, scope, row, startedAt)
+  if (cap === 'collapsed') {
+    await settle(em, scope, row.id, 'collapsed', startedAt)
+    return 'collapsed'
+  }
+  const payload =
+    cap === 'collapse_notice' ? await collapsedPayload(container, scope, row.id, subscription.locale) : row.payload
   // The slot is held until the send has finished (REQ-WP09 counts what the push service receives).
   const sendDone = await clubPacer().acquire(scope.organizationId)
   let result: Awaited<ReturnType<typeof sendPush>>
   try {
     result = await sendPush(
       { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-      row.payload,
+      payload,
       {
         // The push service keeps the message until the row would be stale anyway (at least a minute).
         ttlSeconds: Math.min(
@@ -300,7 +384,7 @@ export async function deliverRow(
           Math.max(60, Math.floor((row.expiresAt.getTime() - startedAt.getTime()) / 1000)),
         ),
         urgent: row.urgent,
-        topic: row.topic ?? null,
+        topic: cap === 'collapse_notice' ? COLLAPSED_TAG : (row.topic ?? null),
       },
       availability.keys,
     )
@@ -354,7 +438,16 @@ export async function deliverRow(
   await em.nativeUpdate(
     PushDelivery,
     { ...scope, id: row.id },
-    { attempts, lastErrorCode: code, nextAttemptAt: next, leaseUntil: null, updatedAt: finishedAt },
+    // A push waiting for its retry gives its place under the cap back until it is sent (`applyCap`); the collapsed
+    // notice keeps it.
+    {
+      attempts,
+      lastErrorCode: code,
+      nextAttemptAt: next,
+      leaseUntil: null,
+      ...(cap === 'collapse_notice' ? {} : { sentAt: null }),
+      updatedAt: finishedAt,
+    },
   )
   return 'retry'
 }

@@ -45,8 +45,16 @@
   "web_push.profile.thisDeviceOff": "Wyłączone — dotknij, aby włączyć. Przeglądarka poprosi o zgodę.",
   "web_push.profile.thisDeviceOn": "Włączone",
   "web_push.profile.title": "Powiadomienia",
+  "web_push.push.attendanceRequest.body": "Potwierdź obecność na terminie w Vereino",
+  "web_push.push.attendanceRequest.title": "Prośba o odpowiedź",
+  "web_push.push.collapsed.body": "Masz nowe powiadomienia w Vereino",
+  "web_push.push.collapsed.title": "Vereino",
   "web_push.push.generic.body": "Masz nowe powiadomienie w Vereino",
   "web_push.push.generic.title": "Vereino",
+  "web_push.push.lift.body": "Jest nowa informacja o przewozie w Vereino",
+  "web_push.push.lift.title": "Przewozy",
+  "web_push.push.message.body": "Masz nową wiadomość w Vereino",
+  "web_push.push.message.title": "Nowa wiadomość",
   "web_push.push.occurrenceCancelled.body": "{activity} · {date} {time}",
   "web_push.push.occurrenceCancelled.title": "Trening odwołany",
   "web_push.push.occurrenceMoved.body": "{activity} · teraz {to}",
@@ -54,5 +62,10 @@
   "web_push.push.occurrenceRestored.body": "{activity} · {date}",
   "web_push.push.occurrenceRestored.title": "Trening jednak się odbędzie",
   "web_push.push.test.body": "Powiadomienia działają",
-  "web_push.push.test.title": "Vereino"
+  "web_push.push.test.title": "Vereino",
+  "web_push.today.body": "Chcesz wiedzieć od razu, gdy trening zostanie odwołany? Włącz powiadomienia na tym urządzeniu.",
+  "web_push.today.enable": "Włącz",
+  "web_push.today.failed": "Nie udało się włączyć powiadomień. Spróbuj ponownie w profilu.",
+  "web_push.today.later": "Nie teraz",
+  "web_push.today.title": "Powiadomienia na tym urządzeniu"
 }

@@ -83,4 +83,27 @@ describe('club pacing (REQ-WP09)', () => {
     setTimeout(held, 10)
     ;(await polled.acquire('y'))()
   })
+
+  it('counts a slot from the end of its send, so a later send never lands in the window of an earlier one', async () => {
+    let clock = 0
+    const waits: number[] = []
+    const pacer = createClubPacer({
+      max: 1,
+      now: () => clock,
+      sleep: (ms) => {
+        waits.push(ms)
+        clock += ms
+        return Promise.resolve()
+      },
+    })
+    const done = await pacer.acquire('a')
+    clock = 300
+    done()
+    // A second call is ignored: the slot counts from the first finish (300), not from 400.
+    clock = 400
+    done()
+    await pacer.acquire('a')
+    expect(waits).toEqual([900])
+    expect(clock).toBe(1300)
+  })
 })

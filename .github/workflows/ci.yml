@@ -114,12 +114,14 @@ jobs:
   # 2026-12-01). `--shard i/n` now runs shard i of a plan balanced on the per-file CI times in
   # `packages/app/.ai/qa/shard-durations.json` (about 23 min of tests per shard); refresh that file when shards drift
   # apart (`node packages/app/scripts/vereino-shard-plan.mjs update <every shard's results.json>`).
+  # Timeout 90 min since 2026-12-04: the plan drifted as features landed, two shards passed 45 min in merge-train
+  # batches (runs 47228825249, 47268131627) while every test still passed, and the train bisected for nothing.
   integration-shard:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

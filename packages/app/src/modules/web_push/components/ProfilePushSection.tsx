@@ -6,11 +6,10 @@
 // person's devices with Remove; a test push to this device. The section renders nothing for an account without
 // `web_push.use` (checked before any other read, so a refusal never reaches the page).
 import * as React from 'react'
-import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, MemberSwitchField, Notice, grantsFeature } from '@vereino/ui'
+import { MemberSkeleton, MemberSwitchField, Notice } from '@vereino/ui'
 import { pushViewState, type PushViewState } from '../lib/client-state'
 import {
   currentSubscription,
@@ -18,6 +17,7 @@ import {
   fetchDevices,
   fetchPreferences,
   permissionState,
+  pushFeatureGranted,
   readCurrentDeviceId,
   removeDevice,
   savePreferences,
@@ -40,19 +40,8 @@ type Loaded = {
 
 type Load = { status: 'loading' } | { status: 'hidden' } | { status: 'error' } | { status: 'ready'; data: Loaded }
 
-async function allowed(): Promise<boolean> {
-  const call = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ features: ['web_push.use'] }),
-  })
-  return (
-    call.ok && Array.isArray(call.result?.granted) && grantsFeature(call.result.granted.map(String), 'web_push.use')
-  )
-}
-
 async function load(): Promise<Load> {
-  if (!(await allowed())) return { status: 'hidden' }
+  if (!(await pushFeatureGranted())) return { status: 'hidden' }
   const config = await fetchConfig()
   if (!config) return { status: 'error' }
   const support = thisDeviceSupport()

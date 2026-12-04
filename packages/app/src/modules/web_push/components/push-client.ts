@@ -3,6 +3,7 @@
 // subscription of this device, subscribe after a tap (the permission prompt only then), unsubscribe, and the confirm
 // on app start. The routes are the caller's own; reads that may answer 403 by design never go through react-query.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { grantsFeature } from '@vereino/ui'
 import { base64UrlToBytes, deviceLocale, deviceSupport, sameServerKey, type DeviceSupport } from '../lib/client-state'
 
 export type PushConfig = { available: boolean; reason?: string; publicKey?: string; categories: string[] }
@@ -12,6 +13,7 @@ export type Preferences = {
   quietEnabled: boolean
   quietStart: string
   quietEnd: string
+  offerDismissedAt?: string | null
   updatedAt: string | null
 }
 
@@ -35,15 +37,40 @@ function storeCurrentDeviceId(id: string | null): void {
   }
 }
 
-export function thisDeviceSupport(): DeviceSupport {
+/** Whether the page runs as the installed app (`display-mode: standalone`, or iOS `navigator.standalone`). */
+export function isStandalone(): boolean {
   const nav = window.navigator as Navigator & { standalone?: boolean }
+  return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
+}
+
+export function thisDeviceSupport(): DeviceSupport {
+  const nav = window.navigator
   return deviceSupport({
     hasServiceWorker: 'serviceWorker' in nav,
     hasPushManager: 'PushManager' in window,
     hasNotification: 'Notification' in window,
     userAgent: nav.userAgent,
-    standalone: window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true,
+    standalone: isStandalone(),
   })
+}
+
+/** This device's "Not now" on the Today card (web push spec *UI* → Today card; #1124). */
+export const OFFER_DISMISSED_KEY = 'vereino.push.offer.dismissedAt'
+
+export function readOfferDismissedAt(): string | null {
+  try {
+    return window.localStorage.getItem(OFFER_DISMISSED_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function storeOfferDismissedAt(at: string): void {
+  try {
+    window.localStorage.setItem(OFFER_DISMISSED_KEY, at)
+  } catch {
+    // Private mode: the server copy still hides the card.
+  }
 }
 
 export function permissionState(): 'default' | 'denied' | 'granted' {
@@ -137,6 +164,21 @@ export async function confirmThisDevice(): Promise<void> {
     applicationServerKey: base64UrlToBytes(config.result.publicKey),
   })
   await sendSubscription(fresh, true)
+}
+
+/**
+ * Whether the account may use push (`web_push.use`), asked before any other push read so a refusal never reaches the
+ * page (#483 rule for widgets on `/club` spots).
+ */
+export async function pushFeatureGranted(): Promise<boolean> {
+  const call = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ features: ['web_push.use'] }),
+  })
+  return (
+    call.ok && Array.isArray(call.result?.granted) && grantsFeature(call.result.granted.map(String), 'web_push.use')
+  )
 }
 
 export async function fetchConfig(): Promise<PushConfig | null> {
