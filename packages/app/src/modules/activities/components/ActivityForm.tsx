@@ -24,6 +24,7 @@ import {
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { createCrud, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
@@ -78,6 +79,8 @@ type FieldsOptions = {
   onGate?: (gate: PreviewGate) => void
   /** The club's SZSP dictionary and the stored pair, for a series of a school team (#1021). */
   szsp?: { dictionary: SzspEntry[]; stored: SzspSelection }
+  /** The create form: the SZSP pickers appear once the chosen group is a team of the certified school (#1108). */
+  szspOnCreate?: boolean
 }
 
 /** Minutes between two `HH:mm` wall times of one day; null when either is missing. */
@@ -113,6 +116,58 @@ function SeriesSzspGroup({
       stored={stored}
       idPrefix="activities-form"
     />
+  )
+}
+
+const NO_SZSP_PAIR: SzspSelection = { type: null, subtype: null }
+
+/** The club's SZSP dictionary when the group is a team of the certified school, else null (#1108). */
+function useSchoolTeamDictionary(groupId: string) {
+  return useQuery({
+    queryKey: ['activities-szsp-school-team', groupId],
+    enabled: groupId !== '',
+    staleTime: 60_000,
+    queryFn: async (): Promise<SzspEntry[] | null> => {
+      const call = await apiCall<{ items?: SzspEntry[]; schoolTeam?: boolean | null }>(
+        `/api/activities/szsp/event-types?groupId=${encodeURIComponent(groupId)}`,
+      )
+      if (!call.ok || !call.result) return null
+      return call.result.schoolTeam === true ? (call.result.items ?? []) : null
+    },
+  })
+}
+
+/**
+ * The PZPN (SZSP) group of the series create form (#1108): shown only once the chosen group is a team of the club's
+ * certified school, so other clubs and groups see nothing new; choosing another group clears the pair.
+ */
+function CreateSzspGroup({ t, ...ctx }: CrudFormGroupComponentProps & { t: Translate }) {
+  const { values, setValue } = ctx
+  const groupId = typeof values.groupId === 'string' ? values.groupId : ''
+  const { data: dictionary } = useSchoolTeamDictionary(groupId)
+  const shown = Boolean(groupId && dictionary)
+  const hasPair = Boolean(values.szspEventType || values.szspEventSubtype)
+  React.useEffect(() => {
+    if (!shown && hasPair) {
+      setValue('szspEventType', null)
+      setValue('szspEventSubtype', null)
+    }
+  }, [shown, hasPair, setValue])
+  if (!shown || !dictionary) return null
+  return (
+    <section
+      className="bg-card flex flex-col gap-3 rounded-lg border p-4"
+      aria-labelledby="activities-create-szsp-title"
+      data-testid="activities-create-szsp"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="activities-create-szsp-title" className="text-sm font-medium">
+          {t('activities.szsp.groupTitle')}
+        </h2>
+        <p className="text-muted-foreground text-xs">{t('activities.szsp.groupHelp')}</p>
+      </div>
+      <SeriesSzspGroup {...ctx} dictionary={dictionary} stored={NO_SZSP_PAIR} />
+    </section>
   )
 }
 
@@ -268,7 +323,10 @@ function PlaceSelect({
   )
 }
 
-function useActivityFields(t: Translate, { editing, coachSeed, activityId, onGate, szsp }: FieldsOptions) {
+function useActivityFields(
+  t: Translate,
+  { editing, coachSeed, activityId, onGate, szsp, szspOnCreate }: FieldsOptions,
+) {
   const [kinds, setKinds] = React.useState<GroupKinds>({})
   const declarationKinds = useDeclarationKinds()
   const groupField = React.useMemo<CrudField>(
@@ -431,8 +489,18 @@ function useActivityFields(t: Translate, { editing, coachSeed, activityId, onGat
             },
           ]
         : []),
+      ...(szspOnCreate
+        ? [
+            {
+              id: 'szsp',
+              column: 2 as const,
+              bare: true,
+              component: (ctx: CrudFormGroupComponentProps) => <CreateSzspGroup {...ctx} t={t} />,
+            },
+          ]
+        : []),
     ],
-    [t, activityId, onGate, szsp],
+    [t, activityId, onGate, szsp, szspOnCreate],
   )
   return { fields, groups }
 }
@@ -478,7 +546,7 @@ export function ActivityCreateForm() {
   const [pending, setPending] = React.useState(false)
   const coachSeed = React.useMemo<CrudFieldOption[]>(() => [], [])
   const today = useClubToday()
-  const { fields, groups } = useActivityFields(t, { editing: false, coachSeed, onGate: setGate })
+  const { fields, groups } = useActivityFields(t, { editing: false, coachSeed, onGate: setGate, szspOnCreate: true })
   // The group record's "New activity" link preselects its group (`?groupId=`).
   const prefillGroupId = searchParams.get('groupId') ?? ''
   const initialValues = React.useMemo(
@@ -505,9 +573,16 @@ export function ActivityCreateForm() {
         onSubmit={async (values) => {
           if (!ready) throw createCrudFormError(t('activities.activities.create.previewFirst'))
           const body = validated(values, t)
+          // #1108: the pair chosen for a school team's series; the group clears it for any other group.
+          const szspType = (values.szspEventType as string | null | undefined) || null
+          const szspSubtype = (values.szspEventSubtype as string | null | undefined) || null
+          const szspPair = szspType || szspSubtype ? { szspEventType: szspType, szspEventSubtype: szspSubtype } : {}
           setPending(true)
           try {
-            const created = await createCrud<{ id?: string; sessionsCreated?: number }>('activities/activities', body)
+            const created = await createCrud<{ id?: string; sessionsCreated?: number }>('activities/activities', {
+              ...body,
+              ...szspPair,
+            })
             setConflicts(null)
             flash(t('activities.activities.flash.created', { count: created.result?.sessionsCreated ?? 0 }), 'success')
             router.push(

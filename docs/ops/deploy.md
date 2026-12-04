@@ -620,30 +620,37 @@ new key added next to the old one; the key whose grace period ends last wins.
 
 ### Building an Enterprise image
 
-The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713, #1056). The build
-takes two inputs:
+The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713, #1056). No secret
+ever enters the Docker build: Railway builds the same Dockerfile and accepts no `RUN --mount` but `type=cache`
+(`dockerfile invalid: … other mount types are not supported`, 2026-12-03), and a token inside a build would risk the
+image history, cache and provenance. The build takes two inputs:
 
-- the build argument `ENTERPRISE_REF`: the **full 40-character commit SHA** of `wladku/vereino-enterprise` to overlay
-  (a tag or branch name is refused, so a moved tag cannot change what an image contains); `ENTERPRISE_REPO` overrides
-  the repository;
-- the **BuildKit secret** `enterprise_token`: a fine-grained, read-only token for that one repository. It is mounted only
-  for the clone command, so it is in no layer, no `docker history`, no build cache and no provenance record. It is no
-  longer a build argument: `--build-arg ENTERPRISE_TOKEN` is ignored and the build fails with `the build secret
-  enterprise_token is missing`.
+- the build argument `ENTERPRISE_REF`: the **full 40-character commit SHA** of `wladku/vereino-enterprise` that was
+  fetched (a tag or branch name is refused, so a moved tag cannot change what an image contains);
+- the named build context `enterprise-source`: a folder holding `enterprise/` with that commit's files and no `.git`. It
+  replaces the empty `enterprise-source` stage of the Dockerfile. The read-only token for that one repository is used
+  only to fetch it, on the machine that builds, never inside Docker.
+
+The builder refuses a build where the two disagree (`ENTERPRISE_REF is set but no Enterprise sources reached the build`,
+or sources without `ENTERPRISE_REF`).
 
 ```bash
-ENTERPRISE_TOKEN=… docker build --target runner \
-  --build-arg ENTERPRISE_REF=<commit sha> \
-  --secret id=enterprise_token,env=ENTERPRISE_TOKEN .
+# outside Docker; ENTERPRISE_TOKEN only in this shell
+SHA=<commit sha>; CTX="$(mktemp -d)"; git init -q "$CTX/enterprise"
+git -C "$CTX/enterprise" -c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$ENTERPRISE_TOKEN" | base64 | tr -d '\n')" \
+  fetch -q --depth 1 https://github.com/wladku/vereino-enterprise.git "$SHA"
+git -C "$CTX/enterprise" -c advice.detachedHead=false checkout -q FETCH_HEAD
+test "$(git -C "$CTX/enterprise" rev-parse HEAD)" = "$SHA" && rm -rf "$CTX/enterprise/.git"
+docker buildx build --target runner --build-arg ENTERPRISE_REF="$SHA" --build-context enterprise-source="$CTX" .
 ```
 
-In GitHub Actions, `docker/build-push-action` passes it with `build-args: ENTERPRISE_REF=<sha>` and
-`secrets: enterprise_token=${{ secrets.ENTERPRISE_TOKEN }}`. On Railway, BuildKit secret mounts in Dockerfile builds are
-not documented (forum answers conflict): before relying on it, check on a throwaway service that a sealed variable named
-`enterprise_token` reaches the mount; if it does not, build the overlay image in GitHub Actions instead. Never put the
-token back into an `ARG`: `yarn dockerfiles:check` fails on a build argument named like a secret.
+In GitHub Actions, `actions/checkout` fetches the private repository (`repository: wladku/vereino-enterprise`, `ref:` the
+SHA, `token: ${{ secrets.ENTERPRISE_TOKEN }}`, `persist-credentials: false`, a `path:` under the workspace that
+`.dockerignore` excludes), a step removes its `.git`, and `docker/build-push-action` gets `build-args: ENTERPRISE_REF=<sha>`
+and `build-contexts: enterprise-source=<the parent folder>`. Railway never builds an overlay image. Never put the token
+into an `ARG` or a `RUN --mount`: `yarn dockerfiles:check` fails on both.
 
-The Dockerfile clones that commit in a stage of its own, so only the package sources reach the builder, and `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
+The builder copies the package sources from that context, runs `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
 resolution in `yarn.lock`) and sets `NEXT_PUBLIC_VEREINO_ENTERPRISE=true` for the build and in the image. Without
 `ENTERPRISE_REF` the image is the public one. The server refuses to start when the switch, the installed package and the
 generated module registry disagree (`Refusing to start: NEXT_PUBLIC_VEREINO_ENTERPRISE is set but @vereino/enterprise is
