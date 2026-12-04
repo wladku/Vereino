@@ -2,10 +2,31 @@
 // their own addresses on a second app process started with `VEREINO_CLUB_DOMAIN` and `VEREINO_ACCOUNT_LINKS=1`
 // (`club-domain.ts`), a person with an account in one club and an invitation of another club for the same e-mail, and
 // the link and switch steps through the API of each club's address.
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
+import { addDays, createActivity } from './activities'
+import { sessionsOf } from './attendance'
 import { postLogin, textOf } from './auth'
-import { birthDateTurning, call, createAccount, createClub, createPerson, uniqueSuffix, type Club } from './club'
+import {
+  APP_ROOT,
+  birthDateTurning,
+  calendarDate,
+  call,
+  createAccount,
+  createClub,
+  createPerson,
+  uniqueSuffix,
+  type Club,
+} from './club'
+import { create as createStructure } from './club-structure'
+import { postThread } from './communication'
+import { addMembership, createGroup } from './groups'
+import { createFee, generate, periodFromNow } from './payments'
+import { createGuardianship } from './people'
 import type { ClubDomainApp } from './club-domain'
 import { linkFor, tokenOf } from './invitation-links'
 import { publish } from './publication'
@@ -181,4 +202,119 @@ export async function passwordHashOf(userId: string): Promise<string | null> {
     )
     return result.rows[0]?.password_hash ?? null
   })
+}
+
+// --- "All clubs" (phase 3, TEST-GA07, TEST-GA08; #1141) ---
+
+export type ClubFamily = {
+  groupId: string
+  wardPersonId: string
+  wardFirstName: string
+  /** The match of the family's group in three days: a `confirm` session nobody has answered. */
+  sessionId: string
+  activityName: string
+}
+
+/**
+ * A ward of `guardianPersonId` in a new group of `at` with a match in three days (nobody has answered it), an open
+ * charge of the month paid by the guardian and a group announcement — the guardian's things to do in that club.
+ * `regulations` false leaves the ward without the club regulations consent. `announce` false skips the announcement
+ * (a second family of the same group reads the first one's).
+ */
+export async function clubFamily(
+  request: APIRequestContext,
+  at: ClubAtAddress,
+  guardianPersonId: string,
+  options: { wardFirstName: string; groupName: string; regulations: boolean; groupId?: string; announce?: boolean },
+): Promise<ClubFamily> {
+  const admin = at.club.adminToken
+  const since = addDays(calendarDate(), -30)
+  const activityName = `Mecz ${options.groupName}`
+  let groupId = options.groupId
+  let sessionId = ''
+  if (!groupId) {
+    const sectionId = await createStructure(request, admin, 'sections', { name: `Sekcja ${options.groupName}` })
+    const placeId = await createStructure(request, admin, 'places', { name: `Boisko ${options.groupName}`, kind: 'pitch' })
+    groupId = await createGroup(request, admin, { sectionId, name: options.groupName, kind: 'team' })
+    const match = await createActivity(request, admin, {
+      groupId,
+      name: activityName,
+      type: 'match',
+      placeId,
+      startsOn: addDays(calendarDate(), 3),
+      startTime: '17:00',
+      endTime: '18:30',
+    })
+    sessionId = (await sessionsOf(request, at.club, match.id))[0]?.id ?? ''
+    expect(sessionId).not.toBe('')
+    await createFee(request, admin, {
+      name: `Składka ${options.groupName}`,
+      groupId,
+      period: 'monthly',
+      amount: 12000,
+      dueDay: 28,
+      validFrom: since,
+    })
+  }
+  const wardPersonId = await createPerson(request, admin, {
+    firstName: options.wardFirstName,
+    lastName: 'Rodzic',
+    birthDate: birthDateTurning(10),
+  })
+  await createGuardianship(request, admin, {
+    guardianPersonId,
+    wardPersonId,
+    isPrimaryPayer: true,
+    consents: options.regulations ? { regulations: true } : {},
+    validFrom: since,
+  })
+  await addMembership(request, admin, { groupId, personId: wardPersonId, role: 'participant', validFrom: since })
+  const generated = await generate(request, admin, periodFromNow(0))
+  expect(generated.status, JSON.stringify(generated.body)).toBe(200)
+  if (options.announce !== false) {
+    const posted = await postThread(request, admin, {
+      audience: { kind: 'group', ids: [groupId] },
+      subject: `Ogłoszenie ${options.groupName}`,
+      body: 'Zbiórka 16:30.',
+    })
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201)
+  }
+  return { groupId, wardPersonId, wardFirstName: options.wardFirstName, sessionId, activityName }
+}
+
+export type AllClubsProbeResult = {
+  calls: number
+  actions: { status: number; body: unknown }
+  calendar: { status: number; body: unknown }
+}
+
+const ALL_CLUBS_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'all-clubs-probe', 'probe.mjs')
+
+/**
+ * Calls `all/actions` and `all/calendar` as `token` in a probe process whose `module` contributor throws for the club
+ * `failTenantId` (BR-GA9). The probe runs with the club domain and switch of `app` and its own queue directory.
+ */
+export function runAllClubsProbe(
+  app: ClubDomainApp,
+  input: { token: string; host: string; module: string; failTenantId: string; calendarQuery?: string },
+): AllClubsProbeResult {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(process.execPath, [ALL_CLUBS_PROBE, JSON.stringify(input)], {
+      cwd: APP_ROOT,
+      env: { ...process.env, QUEUE_BASE_DIR: queueDir, VEREINO_CLUB_DOMAIN: app.domain, VEREINO_ACCOUNT_LINKS: '1' },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the all-clubs probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return JSON.parse(last) as AllClubsProbeResult
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
 }
