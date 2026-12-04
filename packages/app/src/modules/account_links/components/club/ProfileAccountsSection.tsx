@@ -172,7 +172,9 @@ export function ProfileAccountsSection() {
                 spellCheck={false}
                 placeholder={t('account_links.invitation.addressPlaceholder')}
                 value={address}
-                onChange={(event) => { setAddress(event.target.value); }}
+                onChange={(event) => {
+                  setAddress(event.target.value)
+                }}
                 data-testid="club-profile-accounts-address"
               />
               <Button

@@ -107,7 +107,15 @@ export function LinkPage({ code }: { code: string }) {
       </p>
     )
   } else if (opened) {
-    body = <MergeCodes opened={opened} hostName={hostName} onEnd={(end) => { setFailure(end); }} />
+    body = (
+      <MergeCodes
+        opened={opened}
+        hostName={hostName}
+        onEnd={(end) => {
+          setFailure(end)
+        }}
+      />
+    )
   } else if (peek.purpose === 'merge') {
     body = (
       <section className="flex flex-col gap-4" data-testid="account-link-merge-confirm">

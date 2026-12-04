@@ -89,7 +89,9 @@ export function MergeCodes({
             autoComplete="one-time-code"
             maxLength={7}
             value={codeReceiving}
-            onChange={(event) => { setCodeReceiving(event.target.value); }}
+            onChange={(event) => {
+              setCodeReceiving(event.target.value)
+            }}
             aria-invalid={wrong !== null}
             data-testid="account-link-code-receiving"
           />
@@ -105,7 +107,9 @@ export function MergeCodes({
             autoComplete="one-time-code"
             maxLength={7}
             value={codeJoining}
-            onChange={(event) => { setCodeJoining(event.target.value); }}
+            onChange={(event) => {
+              setCodeJoining(event.target.value)
+            }}
             aria-invalid={wrong !== null}
             data-testid="account-link-code-joining"
           />
