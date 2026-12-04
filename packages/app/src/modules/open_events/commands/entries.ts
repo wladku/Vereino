@@ -960,7 +960,10 @@ const cancelFeeCommand: CommandHandler<Record<string, unknown>, EntryCommandResu
       await assertVersion(found.entry, input.updatedAt)
       const charges = entryChargeService(ctx.container)
       const entry = found.entry
-      if (!charges || !feeCancellable({ state: entry.state, feeState: entry.feeState, chargeId: entry.chargeId ?? null })) {
+      if (
+        !charges ||
+        !feeCancellable({ state: entry.state, feeState: entry.feeState, chargeId: entry.chargeId ?? null })
+      ) {
         return openEventsErrors.throw('fee_not_due')
       }
       const before = entrySnapshot(entry)

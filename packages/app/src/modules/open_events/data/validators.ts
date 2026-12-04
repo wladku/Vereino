@@ -163,7 +163,12 @@ const version = z.string().optional()
 
 /** `feeTier` is the tier the organiser confirms (DD-OE10, #1113); without it the entrant's claim stands. */
 export const acceptEntrySchema = z
-  .object({ id: z.uuid(), feeTier: z.enum(FEE_TIERS).optional(), overLimit: z.boolean().optional(), updatedAt: version })
+  .object({
+    id: z.uuid(),
+    feeTier: z.enum(FEE_TIERS).optional(),
+    overLimit: z.boolean().optional(),
+    updatedAt: version,
+  })
   .strict()
 
 /** "Paid in cash" / "Paid by transfer" (DD-OE09, #1113): the day the money arrived, in the club's calendar. */

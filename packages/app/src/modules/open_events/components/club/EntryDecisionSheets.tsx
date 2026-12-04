@@ -198,13 +198,11 @@ export function AcceptSheet({ entry, open, side, onOpenChange, onOutcome }: Shee
                     setTier(option.tier)
                   }}
                 />
-                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                  <span className="font-medium">{tierLabel(t, option.tier)}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {option.amount > 0
-                      ? moneyLabel(option.amount, entry.fee.currency, locale)
-                      : t('open_events.entries.fee.free')}
-                  </span>
+                <span className="min-w-0 flex-1 font-medium">{tierLabel(t, option.tier)}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {option.amount > 0
+                    ? moneyLabel(option.amount, entry.fee.currency, locale)
+                    : t('open_events.entries.fee.free')}
                 </span>
               </label>
             ))}

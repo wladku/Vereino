@@ -12,14 +12,7 @@ import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import type { EntryListQuery } from '../data/validators'
 import { categoryFull } from '../lib/board'
 import { eventStarted } from '../lib/entries'
-import {
-  acceptedFee,
-  feeCancellable,
-  feeRecordable,
-  paidAfterClose,
-  type FeeState,
-  type FeeTier,
-} from '../lib/fees'
+import { acceptedFee, feeCancellable, feeRecordable, paidAfterClose, type FeeState, type FeeTier } from '../lib/fees'
 import { pageOf, type Page } from '../lib/list'
 import { organiserRole } from '../lib/organisers'
 import { isWithdrawableState, tabOf, tabStates, type EntryKind, type EntryState, type EntryTab } from '../lib/states'
@@ -460,9 +453,10 @@ export async function entryDetail(ctx: ReadContext, id: string): Promise<EntryDe
       state: row.feeState,
       paidAt: row.feePaidAt?.toISOString() ?? null,
       paidAfterClose: paidAfterClose(row),
-      options: (row.kind === 'team' ? (['standard', 'partner'] as const) : (['standard', 'member', 'partner'] as const)).map(
-        (tier) => ({ tier, amount: acceptedFee(category, tier).amount }),
-      ),
+      options: (row.kind === 'team'
+        ? (['standard', 'partner'] as const)
+        : (['standard', 'member', 'partner'] as const)
+      ).map((tier) => ({ tier, amount: acceptedFee(category, tier).amount })),
       canRecord: feeRecordable({ feeState: row.feeState, chargeId: row.chargeId ?? null }),
       canCancel: feeCancellable({ state: row.state, feeState: row.feeState, chargeId: row.chargeId ?? null }),
     },

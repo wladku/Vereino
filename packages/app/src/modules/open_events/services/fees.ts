@@ -112,7 +112,9 @@ export async function chargeAcceptedEntry(
     }),
   )
   const today = calendarDateInZone(input.now, input.facts.timeZone)
-  const eventDay = input.facts.eventStartsAt ? calendarDateInZone(input.facts.eventStartsAt, input.facts.timeZone) : null
+  const eventDay = input.facts.eventStartsAt
+    ? calendarDateInZone(input.facts.eventStartsAt, input.facts.timeZone)
+    : null
   const created = await charges.createForSource(
     em,
     {
