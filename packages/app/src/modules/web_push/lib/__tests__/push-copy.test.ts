@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { PUSH_ALLOW_LIST } from '../categories'
+import { PUSH_ALLOW_LIST, entryForTitleKey } from '../categories'
 import {
   COLLAPSED_COPY,
   GENERIC_COPY,
@@ -40,6 +40,12 @@ describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
     expect(renderPushCopy(t, moved, null, 'en')).toEqual(GENERIC_COPY)
     expect(renderPushCopy(t, { ...moved, template: 'none' }, { activity: 'x', to: 'y' }, 'en')).toEqual(GENERIC_COPY)
     expect(renderPushCopy(t, moved, { activity: 'Żaki', to: 'Sat 17:00' }, 'en').body).toBe('Żaki · now Sat 17:00')
+  })
+
+  it('gives a restored session its own text without the staff-typed venue (#1136)', () => {
+    const restored = entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.restoredTitle')
+    const copy = renderPushCopy(t, restored, { activity: 'Żaki', date: '2026-12-03', to: 'Hala przy ul. Leśnej' }, 'en')
+    expect(copy).toEqual({ title: 'Session takes place after all', body: 'Żaki · Thu, Dec 3' })
   })
 
   it('reads parameters as clean single lines', () => {

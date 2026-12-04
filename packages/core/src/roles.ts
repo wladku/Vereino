@@ -236,6 +236,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'duties.use',
       // `web_push.use` (web push spec, #1123): own push devices and preferences; acts on the caller's own rows only.
       'web_push.use',
+      // One guardian account across clubs (guardian account spec Q-GA07, #1139): every member and staff role may link
+      // their own accounts in other clubs and switch between them; every assignable role implies `member`.
+      'account_links.use',
     ],
     requiresScope: null,
     memberSession: true,

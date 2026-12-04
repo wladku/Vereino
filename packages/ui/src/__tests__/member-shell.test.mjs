@@ -53,7 +53,7 @@ test('renders the brand, the body above the bar and the bar with the current tab
   // The header bar in the club's colour (#486); without one the tokens keep the theme's primary pair.
   assert.match(
     html,
-    /<header class="bg-card border-b"><div class="bg-club-accent text-club-accent-foreground" data-testid="club-header-bar"><p class="mx-auto flex max-w-3xl items-center gap-2 px-4 py-2 text-sm font-semibold" data-testid="club-name"><span>KS Avocado<\/span><\/p><\/div>/,
+    /<header class="bg-card border-b"><div class="bg-club-accent text-club-accent-foreground" data-testid="club-header-bar"><div class="mx-auto flex max-w-3xl items-center gap-2 px-4"><p class="flex min-w-0 flex-1 items-center gap-2 py-2 text-sm font-semibold" data-testid="club-name"><span>KS Avocado<\/span><\/p><\/div><\/div>/,
   )
   assert.doesNotMatch(html, /club-switchers/)
   assert.match(html, /<main class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 pb-28"><p>body<\/p><\/main>/)
@@ -68,6 +68,11 @@ test('renders the brand, the body above the bar and the bar with the current tab
   assert.match(html, /<a href="\/club\/calendar" class="[^"]*text-muted-foreground hover:text-foreground"><svg/)
   assert.match(html, /<a href="\/club\/messages" class="[^"]*text-muted-foreground/)
   assert.doesNotMatch(html, /club-logo/)
+})
+
+test('the header action sits after the club name, outside it (the club switcher, #1139)', () => {
+  const html = render({ headerAction: h('button', { type: 'button' }, 'Switch club') })
+  assert.match(html, /<span>KS Avocado<\/span><\/p><button type="button">Switch club<\/button><\/div>/)
 })
 
 test('More is a disclosure with Profile and Sign out posting to the auth logout route', () => {

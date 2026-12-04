@@ -57,6 +57,7 @@ export type StoredNotification = {
   organizationId: string | null
   recipientUserId: string
   type: string
+  titleKey: string | null
   status: string
   readAt: Date | null
   createdAt: Date

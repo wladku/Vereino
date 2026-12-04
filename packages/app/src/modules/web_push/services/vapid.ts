@@ -1,7 +1,9 @@
 // The instance's VAPID key pair (web push spec DD-WP05, REQ-WP08, Q-WP03; #1123): in Vault at `<VAULT_KV_PATH>/
 // web_push_vapid` (fields `publicKey`, `privateKey`) when the key store is Vault, from the sealed variables
-// `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY` otherwise. Read once per process and cached (a missing pair is
-// read again after a minute; in Vault mode the variables serve until the Vault entry exists); the private key never reaches a log, an error or the browser. `vapid init` writes a new
+// `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY` otherwise. Cached in the process: a pair for 10 minutes, so a
+// `vapid init --rotate` reaches every running process without a restart (#1136); a missing pair is read again after a
+// minute, and a Vault that does not answer keeps the pair already read. In Vault mode the variables serve until the
+// Vault entry exists. The private key never reaches a log, an error or the browser. `vapid init` writes a new
 // pair into Vault only with check-and-set 0 unless `--rotate`, or prints the variable lines outside Vault mode.
 import { generateVAPIDKeys } from 'web-push'
 import { keyStoreModeOf } from '@/modules/foundation'
@@ -17,6 +19,7 @@ import {
 export const VAPID_SECRET_NAME = 'web_push_vapid'
 const TIMEOUT_MS = 5_000
 const MISSING_RETRY_MS = 60_000
+const KEYS_TTL_MS = 10 * 60_000
 
 type Env = Record<string, string | undefined>
 
@@ -67,17 +70,22 @@ let cached: { keys: VapidKeys | null; at: number } | null = null
 
 /** The VAPID pair of this instance, or null when it is missing or unreadable. */
 export async function readVapidKeys(env: Env = process.env): Promise<VapidKeys | null> {
-  if (cached && (cached.keys || Date.now() - cached.at < MISSING_RETRY_MS)) return cached.keys
+  const now = Date.now()
+  if (cached && now - cached.at < (cached.keys ? KEYS_TTL_MS : MISSING_RETRY_MS)) return cached.keys
   let keys: VapidKeys | null
   if (keyStoreModeOf(env as NodeJS.ProcessEnv) === 'vault') {
     const { status, json } = await vaultCall(env, 'GET', kvDataPath(env))
     // Before `vapid init` wrote the pair into Vault (404) the sealed variables still serve (the integration runner's
-    // Vault lane among them); any other answer is no keys.
+    // Vault lane among them). Any other answer keeps the pair already read (asked again in a minute), else no keys.
+    if (status !== 200 && status !== 404 && cached?.keys) {
+      cached = { keys: cached.keys, at: now - KEYS_TTL_MS + MISSING_RETRY_MS }
+      return cached.keys
+    }
     keys = status === 200 ? keysOfVaultAnswer(json) : status === 404 ? vapidKeysFromEnv(env) : null
   } else {
     keys = vapidKeysFromEnv(env)
   }
-  cached = { keys, at: Date.now() }
+  cached = { keys, at: now }
   return keys
 }
 
