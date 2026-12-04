@@ -165,10 +165,12 @@ export async function dutiesClubFor(
 }
 
 export type SlotInput = {
-  occurrenceId: string
+  /** The session; phase 5 (#1130): or `clubEventId` for a slot on a club event as a whole. */
+  occurrenceId?: string
+  clubEventId?: string
   name: string
   capacity: number
-  audience?: 'group' | 'section'
+  audience?: 'group' | 'section' | 'event'
   startsAt?: string
   endsAt?: string
   notes?: string | null
@@ -211,6 +213,7 @@ export function release(request: APIRequestContext, token: string, signupId: str
 
 export type SlotViewBody = {
   id: string
+  target: 'session' | 'event'
   name: string
   startsAt: string
   endsAt: string
@@ -222,6 +225,8 @@ export type SlotViewBody = {
   status: string
   closed: boolean
   canSignUp: boolean
+  canEdit: boolean
+  canCoordinate: boolean
   volunteers: Array<{ name: string; mine: boolean; status: string; signupId?: string; updatedAt?: string }>
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
   updatedAt: string
@@ -229,6 +234,7 @@ export type SlotViewBody = {
 
 export type DutiesViewBody = DutiesBody & {
   session: { id: string; startAt: string; endAt: string; status: string }
+  clubEvent: { id: string; name: string; startAt: string | null; endAt: string | null; canManage: boolean } | null
   cutoffHours: number
   minor: boolean
   canManage: boolean

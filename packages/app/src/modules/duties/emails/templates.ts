@@ -28,7 +28,8 @@ export type DutiesNoticeKind = (typeof DUTIES_NOTICE_KINDS)[number]
 
 export const dutiesNoticeParams = z
   .object({
-    occurrenceId: z.uuid(),
+    /** Null for a slot on a club event as a whole (the notice links to Today). */
+    occurrenceId: z.uuid().nullable(),
     activityName: z.string().max(200).nullable(),
     slotName: z.string().max(60),
     startsAt: z.string(),

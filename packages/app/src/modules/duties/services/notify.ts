@@ -1,7 +1,8 @@
 // The duties notices (volunteer duty spec VD-D07, *Events*; #1126): enqueued through the foundation dispatch inside the
 // command's transaction (one dispatch per notice, keyed `duties:<kind>:<record>:<version>`, so a replay sends nothing
 // twice) and published after the commit; in-app for a person with an account and by e-mail when they have an address.
-// The params name the slot, the activity and the slot's start only (`emails/templates.ts`).
+// The params name the slot, the activity (the club event's name for a slot on the event as a whole, phase 5) and the
+// slot's start only (`emails/templates.ts`).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { createLogger } from '@open-mercato/shared/lib/logger'
@@ -9,7 +10,7 @@ import type { ActingRole } from '@vereino/core'
 import { resolveMembers, type DispatchService } from '@/modules/foundation'
 import { dutiesTemplateId, type DutiesNoticeKind } from '../emails/templates'
 import { noticeKey } from '../lib/rules'
-import { clubTimeZone, sessionFacts, type DutiesScope } from './directory'
+import { clubEventParts, clubTimeZone, sessionFacts, type DutiesScope } from './directory'
 
 const FOUNDATION_DISPATCH = 'foundationDispatch'
 const logger = createLogger('duties').child({ component: 'notices' })
@@ -20,7 +21,8 @@ export type DutyNotice = {
   /** The record the notice is about (a sign-up or a slot id) and the version that caused it. */
   sourceId: string
   version: Date
-  slot: { occurrenceId: string; name: string; startsAt: Date }
+  /** The slot's session, or its club event as a whole (phase 5). */
+  slot: { occurrenceId: string | null; clubEventId: string | null; name: string; startsAt: Date }
 }
 
 export type NoticeActor = { userId: string | null; actingRole: ActingRole; personId: string | null }
@@ -36,7 +38,16 @@ export async function enqueueNotices(
   if (notices.length === 0 || !container.hasRegistration(FOUNDATION_DISPATCH)) return []
   const dispatch = container.resolve<DispatchService>(FOUNDATION_DISPATCH)
   const timeZone = await clubTimeZone(container, scope, em)
-  const sessions = await sessionFacts(container, scope, [...new Set(notices.map((n) => n.slot.occurrenceId))], em)
+  const occurrenceIds = notices.flatMap((n) => (n.slot.occurrenceId ? [n.slot.occurrenceId] : []))
+  const sessions = await sessionFacts(container, scope, [...new Set(occurrenceIds)], em)
+  const eventNames = new Map<string, string | null>()
+  for (const id of new Set(notices.flatMap((n) => (n.slot.clubEventId ? [n.slot.clubEventId] : [])))) {
+    eventNames.set(id, (await clubEventParts(container, scope, id, em))?.name ?? null)
+  }
+  const activityOf = (slot: DutyNotice['slot']): string | null =>
+    slot.occurrenceId
+      ? (sessions.get(slot.occurrenceId)?.activityName ?? null)
+      : (eventNames.get(slot.clubEventId ?? '') ?? null)
   const audienceContext = { container, ...scope, scope: [{ kind: 'system_job' as const }], em }
   const ids: string[] = []
   for (const notice of notices) {
@@ -54,7 +65,7 @@ export async function enqueueNotices(
         template: dutiesTemplateId(notice.kind),
         params: {
           occurrenceId: notice.slot.occurrenceId,
-          activityName: sessions.get(notice.slot.occurrenceId)?.activityName ?? null,
+          activityName: activityOf(notice.slot),
           slotName: notice.slot.name,
           startsAt: notice.slot.startsAt.toISOString(),
           timeZone,
