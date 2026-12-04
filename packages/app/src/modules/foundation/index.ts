@@ -285,8 +285,10 @@ export {
   type SessionPolicyScope,
 } from './services/session-policy'
 export { issueUserSession, type IssuedSession } from './services/session-issuer'
-// Guardian account spec phase 2 (#1140): the optional social sign-in mapping `account_links` registers.
-export { SOCIAL_SIGN_IN_TOKEN, type SocialSignInMapping } from './services/identity'
+// Guardian account spec phase 2 (#1140): the optional social sign-in mapping `account_links` registers. Never re-export
+// from `services/identity` here: it imports `next/server`, and command/subscriber registries load this index outside
+// Next.js, where that import fails (every probe that loads the registries then exits 1).
+export { SOCIAL_SIGN_IN_TOKEN, type SocialSignInMapping } from './services/social-sign-in-mapping'
 export { withSecondFactorGate } from './services/second-factor/gate-entry'
 export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
 export { isStaffSessionForAuth } from './services/staff-session'

@@ -18,6 +18,7 @@ import { IdentityLink } from '../data/entities'
 import { emitFoundationEvent } from '../events'
 import { identityEventPayload } from './identity-links'
 import { issueUserSession, setSessionCookies } from './session-issuer'
+import { SOCIAL_SIGN_IN_TOKEN, type SocialSignInMapping } from './social-sign-in-mapping'
 import {
   HANDOFF_TTL_MS,
   STATE_COOKIE,
@@ -202,23 +203,6 @@ export type SignInLink = {
    * row (`id`) belongs to the other club, so the sign-in neither writes it nor emits its event.
    */
   viaLinkedClub?: true
-}
-
-/**
- * DI token of the optional social sign-in mapping (guardian account spec *Reuse and Ownership Map*, DD-GA03; #1140).
- * `account_links` registers it; foundation never imports that module. Without it a link of another club stays refused.
- */
-export const SOCIAL_SIGN_IN_TOKEN = 'account_links.socialSignIn'
-
-export type SocialSignInMapping = {
-  /**
-   * The user of club `tenantId` that belongs to the same account as `found` (the link's user, read in the link's own
-   * club), with that club's scope; null when the person has no linked account there.
-   */
-  userInClub(
-    found: { userId: string; tenantId: string; organizationId: string },
-    tenantId: string,
-  ): Promise<{ userId: string; tenantId: string; organizationId: string } | null>
 }
 
 /**

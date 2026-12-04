@@ -60,6 +60,7 @@ Route first; never probe unmatched context.
 - Never edit `node_modules`/`.mercato/generated/**`/generated facts/shipped migrations.
 - Never use cross-module ORM relations; use IDs/snapshots/events/enrichers/extensions/optional DI.
 - Never import a command file (`commands/*.ts` that calls `registerCommand`) from anything a module's `di.ts` loads: the CLI registers it twice and every `yarn mercato <module>` call fails; take shared helpers from `lib/` or `data/` (`yarn verify` step `di-commands:check`, lesson `di-reaches-no-command-file`).
+- Never let a module's `index.ts`, `di.ts`, `cli.ts`, `commands/*` or `subscribers/*` reach a file with a value import of `next/server` (or a platform helper that has one, such as `requestRedirect`), not even through a re-exported constant or type: plain Node loads them through the generated registries, every `yarn mercato` call and integration probe then exits with `ERR_MODULE_NOT_FOUND ... next/server`, and build and typecheck still pass; put the shared piece in its own import-free file (lesson `module-files-loaded-by-node-never-import-next-server`; #736, #1140).
 - Never use raw admin `fetch`/`<form>`, ad hoc crypto/cache/queues, role-name guards, or direct mutations when helpers exist.
 - Never hard-code user strings/status colors; expose secrets/transcripts; or guess answerable contracts.
 - Never give text the `brand` variant of `Tag`/`StatusBadge` or its `brand-violet` classes: it fails axe color-contrast (2.11:1); use a status variant (lesson `tag-brand-variant-low-contrast`).
