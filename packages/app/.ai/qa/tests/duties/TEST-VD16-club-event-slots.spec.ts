@@ -10,6 +10,7 @@ import {
   dutiesClubFor,
   dutiesView,
   dutyNoticeTypes,
+  myDuties,
   signUp,
   slotAs,
   slotOn,
@@ -126,6 +127,16 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     const teen = await signUp(request, duties.teen.token, kioskId)
     expect(teen.status).toBe(403)
     expect(teen.body?.code).toBe('duties_minor_read_only')
+
+    // "My duties" (/api/duties/my, phase 2) lists an event slot sign-up with the event's first part session; event
+    // slots are no "Looking for volunteers" candidates there (those are selected by group and section).
+    const mine = await myDuties(request, duties.other.token)
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200)
+    expect(mine.body?.mine.find((row) => row.slotId === kioskId)).toMatchObject({
+      occurrenceId: zakiPage,
+      name: 'Kiosk',
+    })
+    expect(mine.body?.open.items.map((row) => row.slotId)).not.toContain(kioskId)
 
     // Members see "Anna K.", the coordinator full names and may edit, release and reveal.
     expect((await slotAs(request, duties.g2.token, zakiPage, kioskId)).volunteers.map((v) => v.name)).toEqual([
