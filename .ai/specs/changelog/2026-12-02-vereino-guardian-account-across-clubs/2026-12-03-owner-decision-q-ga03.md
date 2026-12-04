@@ -1,0 +1,1 @@
+| 2026-12-03 | Q-GA03 resolved: the owner confirmed no new deletion of personal data (BR-GA4, BR-GA10, BR-GA11 unchanged; #1082 owner decision 2026-12-03). Q-GA01, Q-GA04 still pending; Q-GA02 stays with the lawyer and blocks production only |

@@ -7,10 +7,13 @@
 // photos spec REQ-I05, DD-I09; #872). A cancelled event shows a banner without the reason. States:
 // loading, error with retry, the club without published events, and "This event is not published" with the club page
 // link (an unknown, unpublished or empty event). Dates are club-zone dates, formatted in the reader's locale.
+// The spot `vereino:public:event:actions` (context `{ clubSlug, eventSlug, placement: 'body' }`) renders once after the
+// description: `open_events` puts its sign-up block there (open tournaments spec DD-OE04, P-OE1; #1111).
 import * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
+import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
@@ -93,7 +96,7 @@ function PartCard({ clubSlug, part }: { clubSlug: string; part: PublicClubEventP
   )
 }
 
-function ClubEventBody({ page }: { page: PublicClubEventPage }) {
+function ClubEventBody({ page, eventSlug }: { page: PublicClubEventPage; eventSlug: string }) {
   const t = useT()
   const locale = useLocale()
   const event = page.event
@@ -156,6 +159,10 @@ function ClubEventBody({ page }: { page: PublicClubEventPage }) {
         ) : null}
         {event.description ? <p className="max-w-prose whitespace-pre-line">{event.description}</p> : null}
       </section>
+      <InjectionSpot
+        spotId="vereino:public:event:actions"
+        context={{ clubSlug: page.club.slug, eventSlug, placement: 'body' }}
+      />
       <PublicClubEventGallery pictures={event.pictures ?? []} />
       <section className="flex flex-col gap-4" aria-labelledby="public-club-event-schedule">
         <h2 id="public-club-event-schedule" className="text-lg font-semibold">
@@ -257,7 +264,7 @@ export function PublicClubEventView({
   }
   return (
     <PublicFrame club={load.page.club}>
-      <ClubEventBody page={load.page} />
+      <ClubEventBody page={load.page} eventSlug={eventSlug} />
     </PublicFrame>
   )
 }

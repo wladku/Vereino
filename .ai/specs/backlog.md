@@ -59,6 +59,12 @@ Last filed: 2026-11-26
 | E33-S01 | [#935](https://github.com/wladku/Vereino/issues/935) | Spec: Vereino on its own VPS (D-047) | #934 | — | no |
 | E34 | [#983](https://github.com/wladku/Vereino/issues/983) | E34 — Pilot register for the operator: start, end, decision and first paid month per club (D-048) | — | — | no |
 | E34-S01 | [#984](https://github.com/wladku/Vereino/issues/984) | Spec: pilot register for the operator (D-048) | #983 | — | no |
+| E37 | [#1075](https://github.com/wladku/Vereino/issues/1075) | E37 — Open tournaments and camps with external sign-up (D-052) | — | — | no |
+| E37-S01 | [#1080](https://github.com/wladku/Vereino/issues/1080) | Spec: open tournaments and camps with external sign-up (D-052) | #1075 | — | no |
+| E37-S02 | [#1111](https://github.com/wladku/Vereino/issues/1111) | Phase 1: open event set-up, categories, places and the public event block | #1075 | E37-S01 | no |
+| E37-S03 | [#1112](https://github.com/wladku/Vereino/issues/1112) | Phase 2: public sign-up with e-mail confirmation and the organiser's inbox | #1075 | E37-S02 | no |
+| E37-S04 | [#1113](https://github.com/wladku/Vereino/issues/1113) | Phase 3: entry fees as payments charges, cash and transfer recorded by the organiser | #1075 | E37-S03 | no |
+| E37-S05 | [#1114](https://github.com/wladku/Vereino/issues/1114) | Phase 4: start list, check-in and final standings | #1075 | E37-S04 | no |
 | E38 | [#1076](https://github.com/wladku/Vereino/issues/1076) | E38 — Push notifications in the installed web app (D-053) | — | — | no |
 | E38-S01 | [#1081](https://github.com/wladku/Vereino/issues/1081) | Spec: push notifications in the installed web app (D-053) | #1076 | — | no |
 | E38-S02 | [#1123](https://github.com/wladku/Vereino/issues/1123) | Phase 1: push subscriptions, preferences, delivery service and session changes | #1076 | E38-S01 | no |
