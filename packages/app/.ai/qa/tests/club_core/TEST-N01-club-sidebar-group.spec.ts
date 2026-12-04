@@ -104,6 +104,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/club/places', 'club_core.places.title'],
       ['/backend/club/institutions', 'club_core.institutions.page.title'],
       ['/backend/club/settings', 'club_core.nav.settings'],
+      // Volunteer duties settings (B-D1 of the volunteer duty spec, panel → Club → Dyżury; #1126), pageOrder 55.
+      ['/backend/duties/settings', 'duties.nav.settings'],
       ['/backend/club/publication', 'club_core.nav.publication'],
     ],
   },

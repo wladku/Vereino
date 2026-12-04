@@ -104,6 +104,10 @@ enabledModules.push({ id: 'enrolment', from: '@app' })
 // (parent lifts spec phase 1, LF-D01, #922; the module and its migrations approved by default on #919, 2026-11-28,
 // Q-LF01, Q-LF02).
 enabledModules.push({ id: 'lifts', from: '@app' })
+// `duties` requires `club_core`, `people` and `groups` and reads `activities` through `activities.occurrenceFacts`
+// (volunteer duty spec phase 1, VD-D01, #1126; the module and its additive migrations pre-approved by the owner on
+// #1074, 2026-12-02).
+enabledModules.push({ id: 'duties', from: '@app' })
 // `pilot_register` requires `club_core`: the operator's pilot register in its own operator scope (pilot register spec
 // phase 1, DD-PR01, DD-PR02, #993; the module, its tables and the operator scope approved by default on #984,
 // 2026-12-01, Q-PR01, Q-PR02).

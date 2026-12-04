@@ -1,0 +1,105 @@
+{
+  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "routes": {
+    "/api/duties/status": {
+      "GET": {
+        "probe": "read"
+      }
+    },
+    "/api/duties/settings": {
+      "GET": {
+        "probe": "read"
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Changes the duties settings of the caller's own club (the row is always the caller's organization); the body names no record."
+      }
+    },
+    "/api/duties/impact": {
+      "GET": {
+        "probe": "read"
+      }
+    },
+    "/api/duties/occurrences/[id]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutyOccurrence"
+        }
+      }
+    },
+    "/api/duties/slots": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "occurrenceId": "$B:dutyOccurrence",
+          "name": "Probe",
+          "capacity": 1,
+          "audience": "group"
+        }
+      }
+    },
+    "/api/duties/slots/[id]": {
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        },
+        "body": {
+          "capacity": 3,
+          "updatedAt": "$B:dutySlotUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/slots/[id]/cancel": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        },
+        "body": {
+          "updatedAt": "$B:dutySlotUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/slots/[id]/sign-up": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        },
+        "body": {}
+      }
+    },
+    "/api/duties/slots/[id]/contacts": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        }
+      }
+    },
+    "/api/duties/signups/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/signups/[id]/release": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    }
+  }
+}
