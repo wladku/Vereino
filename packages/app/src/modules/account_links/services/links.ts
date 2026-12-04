@@ -11,7 +11,14 @@ import type { AccountLinkContribution } from '../../people/services/invitation-l
 import { accountLinksErrors } from '../api/errors'
 import type { Handoff } from '../data/entities'
 import { membershipInScope, membershipsOfAccount, ownMembership, type ClubScope } from '../data/queries'
-import { handoffAddress, orderClubs, planLink, slugFromClubAddress, type HandoffPurpose } from '../lib/rules'
+import {
+  handoffAddress,
+  orderClubs,
+  planLink,
+  slugFromClubAddress,
+  type HandoffPurpose,
+  type MembershipRow,
+} from '../lib/rules'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
 
@@ -264,28 +271,40 @@ export type LinkedClub = {
   current: boolean
 }
 
+/** One club of the caller's account with its display data (`me` and "All clubs"). */
+export type AccountClub = { row: MembershipRow; current: boolean; name: string; display: ClubDisplay }
+
 /**
- * `GET /api/account_links/me`: the clubs of the caller's own account (empty for a single-club user, DD-GA11), each
- * with its display data read in its own scope. A club whose user is gone is left out.
+ * The clubs of the caller's own account, the current club first and then by name, or none for a single-club user
+ * (DD-GA11). The account comes from the caller's own row in its own scope; the DD-GA03 read follows, and each club's
+ * display data is read in that club's scope. A club whose user is gone is left out.
  */
-export async function linkedClubs(container: AwilixContainer, scope: ClubScope, userId: string): Promise<LinkedClub[]> {
+export async function clubsOfAccount(
+  container: AwilixContainer,
+  scope: ClubScope,
+  userId: string,
+): Promise<AccountClub[]> {
   const em = forkEm(container)
   const own = await ownMembership(em, scope, userId)
   if (!own) return []
-  const rows = await membershipsOfAccount(em, own.accountId)
-  const clubs: LinkedClub[] = []
-  for (const row of rows) {
+  const clubs: AccountClub[] = []
+  for (const row of await membershipsOfAccount(em, own.accountId)) {
     const current = row.id === own.id
     if (!current && !(await clubUser(em, scopeOf(row), row.userId))) continue
     const display = await clubDisplay(container, scopeOf(row), em)
-    clubs.push({
-      membershipId: row.id,
-      name: display.name,
-      shortName: display.shortName,
-      accent: display.accent,
-      address: display.origin,
-      current,
-    })
+    clubs.push({ row, current, name: display.name, display })
   }
   return clubs.length > 1 ? orderClubs(clubs) : []
+}
+
+/** `GET /api/account_links/me`: the clubs of the caller's own account (empty for a single-club user, DD-GA11). */
+export async function linkedClubs(container: AwilixContainer, scope: ClubScope, userId: string): Promise<LinkedClub[]> {
+  return (await clubsOfAccount(container, scope, userId)).map(({ row, current, display }) => ({
+    membershipId: row.id,
+    name: display.name,
+    shortName: display.shortName,
+    accent: display.accent,
+    address: display.origin,
+    current,
+  }))
 }

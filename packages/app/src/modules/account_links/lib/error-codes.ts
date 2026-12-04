@@ -20,6 +20,8 @@ export const errorCodes = [
   { code: 'conflict', status: 409, messageKey: 'account_links.errors.conflict' },
   { code: 'membership_not_found', status: 404, messageKey: 'account_links.errors.membership_not_found' },
   { code: 'return_path_invalid', status: 422, messageKey: 'account_links.errors.return_path_invalid' },
+  // "All clubs" (#1141): the agenda's dates are not `YYYY-MM-DD`, inverted, or span more than 31 days.
+  { code: 'range_invalid', status: 400, messageKey: 'account_links.errors.range_invalid' },
 ] as const satisfies ErrorCodeTable
 
 export type AccountLinksErrorCode = (typeof errorCodes)[number]['code']
