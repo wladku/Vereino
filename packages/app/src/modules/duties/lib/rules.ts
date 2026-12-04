@@ -6,9 +6,26 @@
 export const SLOT_STATUSES = ['open', 'cancelled', 'closed'] as const
 export type SlotStatus = (typeof SLOT_STATUSES)[number]
 
-/** `event` arrives with slots on a club event as a whole (phase 5). */
+/** The audiences of a slot on one session. */
 export const AUDIENCES = ['group', 'section'] as const
 export type Audience = (typeof AUDIENCES)[number]
+
+/**
+ * Every audience a slot row holds: `event` is the audience of a slot on a club event as a whole (phase 5, REQ-VD16,
+ * #1130): the people of all the parts' groups.
+ */
+export const SLOT_AUDIENCES = [...AUDIENCES, 'event'] as const
+export type SlotAudience = (typeof SLOT_AUDIENCES)[number]
+
+/**
+ * The audience a slot gets, or null when it does not fit the slot's target: a slot on a session takes `group` (the
+ * default) or `section`, a slot on a club event as a whole takes `event` only (400 `duties_audience_invalid`).
+ */
+export function audienceFor(target: 'session' | 'event', audience: SlotAudience | undefined): SlotAudience | null {
+  if (target === 'event') return audience === undefined || audience === 'event' ? 'event' : null
+  if (audience === undefined) return 'group'
+  return audience === 'event' ? null : audience
+}
 
 export const SIGNUP_STATUSES = [
   'proposed',
@@ -94,6 +111,25 @@ export function shiftedWindow(window: Window, before: SessionWindow, after: Sess
   return { startsAt: new Date(start), endsAt: new Date(end) }
 }
 
+/**
+ * The window of a club event as a whole (REQ-VD16): the earliest start and the latest end of its planned part sessions;
+ * null when no part session is planned (the event takes no new slot, and its open slots are cancelled).
+ */
+export function eventWindow(
+  sessions: readonly { status: string; startAt: string | Date; endAt: string | Date }[],
+): SessionWindow | null {
+  let startAt: Date | null = null
+  let endAt: Date | null = null
+  for (const session of sessions) {
+    if (session.status !== 'planned') continue
+    const start = new Date(session.startAt)
+    const end = new Date(session.endAt)
+    if (!startAt || start.getTime() < startAt.getTime()) startAt = start
+    if (!endAt || end.getTime() > endAt.getTime()) endAt = end
+  }
+  return startAt && endAt ? { startAt, endAt } : null
+}
+
 /** Whether two windows share any instant (`[startsAt, endsAt)`). */
 export function windowsOverlap(a: Window, b: Window): boolean {
   return a.startsAt.getTime() < b.endsAt.getTime() && b.startsAt.getTime() < a.endsAt.getTime()
@@ -165,7 +201,10 @@ export function noticeKey(kind: string, id: string, version: Date | string): str
   return `duties:${kind}:${id}:${String(stamp)}`
 }
 
-/** The session page a notice links to (the "Dyżury" section). */
-export function sessionDutiesPath(occurrenceId: string): string {
-  return `/club/occurrences/${occurrenceId}#duties`
+/**
+ * The page a notice links to: the session page's "Dyżury" section; Today for a slot on a club event as a whole (its
+ * volunteers come from different parts, and each may open only their own part's page).
+ */
+export function sessionDutiesPath(occurrenceId: string | null): string {
+  return occurrenceId ? `/club/occurrences/${occurrenceId}#duties` : '/club'
 }

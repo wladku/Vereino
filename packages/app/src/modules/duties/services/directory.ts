@@ -1,11 +1,17 @@
 // What `duties` reads from other modules, only through their DI contracts (volunteer duty spec *Reuse and Ownership Map*,
 // VD-D01; #1126): the club's zone (`club_core`), the session facts (`activities.occurrenceFacts`), rosters and the groups
-// of a section (`groups.directory`), and names, guardianships, coordinators and shared contacts
+// of a section (`groups.directory`), a club event's part sessions (`activities.occurrenceFacts.clubEventParts`) and the
+// event of a session (`activities.clubEventFacts`) for slots on a club event as a whole (phase 5, #1130), and names, guardianships, coordinators and shared contacts
 // (`people.personDirectory`). No ORM relation crosses a module; ids only.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
-import type { OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
+import type { ClubEventFactsContract } from '../../activities/services/club-event-facts'
+import type {
+  ClubEventPartsFact,
+  OccurrenceFact,
+  OccurrenceFactsContract,
+} from '../../activities/services/occurrence-facts'
 import type { ClubCoreDirectory, SectionDirectoryEntry } from '../../club_core/services/directory'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type {
@@ -19,6 +25,7 @@ import type { PersonDirectory, PersonDirectoryEntry, SharedContact } from '../..
 export type DutiesScope = { tenantId: string; organizationId: string }
 
 const OCCURRENCE_FACTS = 'activities.occurrenceFacts'
+const CLUB_EVENT_FACTS = 'activities.clubEventFacts'
 const GROUPS_DIRECTORY = 'groups.directory'
 const PERSON_DIRECTORY = 'people.personDirectory'
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
@@ -62,6 +69,31 @@ export async function sessionFacts(
 ): Promise<Map<string, OccurrenceFact>> {
   if (ids.length === 0 || !container.hasRegistration(OCCURRENCE_FACTS)) return new Map()
   return container.resolve<OccurrenceFactsContract>(OCCURRENCE_FACTS).occurrences(scope, ids, em)
+}
+
+/**
+ * A club event with its part sessions (REQ-VD16, Q-VD06b); null for a removed, unknown or other-club event, and while
+ * `activities` is not installed.
+ */
+export async function clubEventParts(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  clubEventId: string,
+  em?: EntityManager,
+): Promise<ClubEventPartsFact | null> {
+  if (!container.hasRegistration(OCCURRENCE_FACTS)) return null
+  return container.resolve<OccurrenceFactsContract>(OCCURRENCE_FACTS).clubEventParts(scope, clubEventId, em)
+}
+
+/** The club event a session is a part of, or null. */
+export async function clubEventOfOccurrence(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  occurrenceId: string,
+  em?: EntityManager,
+): Promise<string | null> {
+  if (!container.hasRegistration(CLUB_EVENT_FACTS)) return null
+  return container.resolve<ClubEventFactsContract>(CLUB_EVENT_FACTS).clubEventOfOccurrence(scope, occurrenceId, em)
 }
 
 export function rosterOn(
@@ -109,10 +141,12 @@ export function activeGuardians(
 export function sectionCoordinators(
   container: AwilixContainer,
   scope: DutiesScope,
-  sectionId: string,
+  sectionId: string | null | undefined,
   date: CalendarDate,
   em?: EntityManager,
 ): Promise<string[]> {
+  // A slot on a whole-club event has no section, so no section coordinator to tell.
+  if (!sectionId) return Promise.resolve([])
   return personDirectory(container).sectionCoordinatorIdsOn(scope, sectionId, date, em)
 }
 
@@ -163,4 +197,4 @@ export function membershipsOf(
   return groupDirectory(container).membershipsOf(scope, personIds, window, em)
 }
 
-export type { OccurrenceFact, SectionDirectoryEntry }
+export type { ClubEventPartsFact, OccurrenceFact, SectionDirectoryEntry }

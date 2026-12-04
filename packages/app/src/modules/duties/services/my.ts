@@ -11,7 +11,16 @@ import { addCalendarDays, type Scope } from '@vereino/core'
 import { DutySignup, DutySlot } from '../data/entities'
 import { MY_DUTIES_DAYS, circleReach, eligibleFor, pageOf, type CircleFacts, type Page } from '../lib/my-duties'
 import { afterCutoff, freePlaces, type Audience } from '../lib/rules'
-import { clubDate, findGroups, findPersons, membershipsOf, sessionFacts, type DutiesScope } from './directory'
+import {
+  clubDate,
+  clubEventParts,
+  findGroups,
+  findPersons,
+  membershipsOf,
+  sessionFacts,
+  type DutiesScope,
+  type OccurrenceFact,
+} from './directory'
 import type { DutiesOn } from './session'
 
 const DAY = 86_400_000
@@ -115,22 +124,41 @@ async function collect(
           { orderBy: { startsAt: 'asc', name: 'asc', id: 'asc' } },
           scope,
         )
+  // Candidates are `group`/`section` slots, so always on a session; an own sign-up may sit on a club event as a whole
+  // (phase 5, #1130) and is shown with the event's first part session (its link leads to that part's session page).
   const sessions = await sessionFacts(
     container,
     scope,
-    [...new Set([...ownSlots.values(), ...candidates].map((slot) => slot.occurrenceId))],
+    [
+      ...new Set(
+        [...ownSlots.values(), ...candidates].flatMap((slot) => (slot.occurrenceId ? [slot.occurrenceId] : [])),
+      ),
+    ],
     em,
   )
+  const eventSessions = new Map<string, OccurrenceFact>()
+  for (const clubEventId of new Set(
+    [...ownSlots.values()].flatMap((slot) => (slot.occurrenceId || !slot.clubEventId ? [] : [slot.clubEventId])),
+  )) {
+    const first = (await clubEventParts(container, scope, clubEventId, em))?.sessions[0]
+    if (first) eventSessions.set(clubEventId, first)
+  }
+  const sessionOf = (slot: DutySlot): OccurrenceFact | undefined =>
+    slot.occurrenceId
+      ? sessions.get(slot.occurrenceId)
+      : slot.clubEventId
+        ? eventSessions.get(slot.clubEventId)
+        : undefined
 
   const mine: MyDuty[] = []
   for (const signup of ownSignups) {
     const slot = ownSlots.get(signup.slotId)
-    const session = slot ? sessions.get(slot.occurrenceId) : undefined
+    const session = slot ? sessionOf(slot) : undefined
     if (!slot || !session) continue
     mine.push({
       signupId: signup.id,
       slotId: slot.id,
-      occurrenceId: slot.occurrenceId,
+      occurrenceId: session.id,
       name: slot.name,
       startsAt: slot.startsAt.toISOString(),
       endsAt: slot.endsAt.toISOString(),
@@ -151,13 +179,14 @@ async function collect(
   const taken = new Set(ownSignups.map((row) => row.slotId))
   const open: OpenDuty[] = []
   for (const slot of candidates) {
-    const session = sessions.get(slot.occurrenceId)
+    const session = slot.occurrenceId ? sessions.get(slot.occurrenceId) : undefined
     if (!session || session.status !== 'planned' || taken.has(slot.id) || slot.taken >= slot.capacity) continue
+    if (slot.audience === 'event' || !slot.groupId || !slot.sectionId) continue
     const place = { audience: slot.audience, groupId: slot.groupId, sectionId: slot.sectionId }
     if (!eligibleFor(facts, { ...place, date: session.occurrenceDate })) continue
     open.push({
       slotId: slot.id,
-      occurrenceId: slot.occurrenceId,
+      occurrenceId: session.id,
       name: slot.name,
       startsAt: slot.startsAt.toISOString(),
       endsAt: slot.endsAt.toISOString(),

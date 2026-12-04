@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127, #1130). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/duties/status": {
       "GET": {
@@ -28,16 +28,35 @@
         }
       }
     },
-    "/api/duties/slots": {
-      "POST": {
-        "probe": "foreign-ref",
-        "body": {
-          "occurrenceId": "$B:dutyOccurrence",
-          "name": "Probe",
-          "capacity": 1,
-          "audience": "group"
+    "/api/duties/club-events/[id]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutyClubEvent"
         }
       }
+    },
+    "/api/duties/slots": {
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "occurrenceId": "$B:dutyOccurrence",
+            "name": "Probe",
+            "capacity": 1,
+            "audience": "group"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "clubEventId": "$B:dutyClubEvent",
+            "name": "Probe",
+            "capacity": 1,
+            "audience": "event"
+          }
+        }
+      ]
     },
     "/api/duties/slots/[id]": {
       "PUT": {
