@@ -123,3 +123,18 @@ describe('phase 2 copy and topics (#1124)', () => {
     expect(pushTopicKey('source', { sourceEntityId: '' })).toBeNull()
   })
 })
+
+describe('phase 3 reminder copy (#1125)', () => {
+  it('renders the fixed reminder texts; the medical one names neither the person nor the exam', () => {
+    const variables = { name: 'Jan Kowalski', date: '2026-12-31', exam: 'orzeczenie sportowe', week: '2026-12-07' }
+    const medical = renderPushCopy(t, PUSH_ALLOW_LIST['people.medical_expiring'], variables, 'en')
+    const expired = renderPushCopy(t, PUSH_ALLOW_LIST['people.medical_expired'], variables, 'en')
+    const szsp = renderPushCopy(t, PUSH_ALLOW_LIST['activities.szsp_planning_due'], variables, 'en')
+    const pilot = renderPushCopy(t, PUSH_ALLOW_LIST['pilot_register.pilot_ending'], null, 'en')
+    expect(medical).toEqual({ title: 'Reminder', body: 'You have a reminder about documents — open Vereino' })
+    expect(expired).toEqual(medical)
+    expect(szsp).toEqual({ title: 'Reminder', body: 'You have a reminder — open Vereino' })
+    expect(pilot).toEqual(szsp)
+    expect(JSON.stringify([medical, expired, szsp, pilot])).not.toMatch(/Kowalski|orzeczenie|2026|medical|exam/i)
+  })
+})

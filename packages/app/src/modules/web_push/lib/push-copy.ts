@@ -33,6 +33,10 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   message: { title: 'New message', body: 'You have a new message in Vereino' },
   attendanceRequest: { title: 'Please answer', body: 'Confirm attendance at a session in Vereino' },
   lift: { title: 'Lifts', body: 'There is news about a lift in Vereino' },
+  // Phase 3 (#1125): reminders. The medical one names neither the person nor the exam (spec *Security* → content
+  // minimisation); the SZSP and pilot ones say only that a reminder waits.
+  reminder: { title: 'Reminder', body: 'You have a reminder — open Vereino' },
+  medicalReminder: { title: 'Reminder', body: 'You have a reminder about documents — open Vereino' },
 }
 
 export const GENERIC_COPY = { title: 'Vereino', body: 'You have a new notification in Vereino' }
