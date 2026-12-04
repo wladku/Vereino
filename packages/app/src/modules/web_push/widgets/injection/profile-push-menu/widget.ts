@@ -16,7 +16,7 @@ const widget: InjectionMenuItemWidget = {
       id: 'web-push-profile-link',
       labelKey: 'web_push.panel.menu',
       label: 'Push notifications',
-      icon: 'BellRing',
+      icon: 'Bell',
       href: '/backend/profile/push',
       features: ['web_push.use'],
       placement: { position: InjectionPosition.After, relativeTo: 'notification-preferences-profile-link' },
