@@ -64,7 +64,10 @@
 - `yarn qa-texts:check` — `0 problem(s)`.
 - `npx eslint` on the changed files — clean after flattening the tier radio label (`jsx-a11y/label-has-associated-control`).
 - `yarn db:generate` — `open_events: generated Migration20261203235357_open_events.ts`; rerun `open_events: no changes`.
-- Integration and the gate: see the progress below.
+- `yarn test:integration:vereino --filter TEST-OE05` — `1 passed (1.6m)` on the first run.
+- Regression of the touched phase 2 paths, `--no-build`: TEST-OE04 `1 passed`, TEST-OE03 `1 passed`, TEST-OE07 `1 passed`.
+- `yarn verify` — first run failed at `typecheck:qa`: `TEST-OE05-entry-fees.spec.ts(92,20): error TS2322: Type '{ … kind: string; … }' is not assignable to type 'Category'` (the categories typed as `Category`); `yarn verify --from typecheck:qa` → `all 22 step(s) passed` (unit: 234 suites, 2808 tests).
+- `yarn guard` — `No blocking findings.`
 
 ## Open problems / next steps
 
