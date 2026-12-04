@@ -401,7 +401,7 @@
   "open_events.public.confirm.closed.title": "Zapisy zostały zamknięte",
   "open_events.public.confirm.clubPage": "Przejdź do strony klubu",
   "open_events.public.confirm.confirmed.text": "Organizator otrzymał zgłoszenie i odpowie e-mailem.",
-  "open_events.public.confirm.confirmed.title": "Zgłoszenie przyjęte",
+  "open_events.public.confirm.confirmed.title": "Zgłoszenie wysłane",
   "open_events.public.confirm.confirming": "Potwierdzanie…",
   "open_events.public.confirm.expired.text": "Link potwierdzający jest ważny przez godzinę. Zapisz się ponownie ze strony wydarzenia.",
   "open_events.public.confirm.expired.title": "Link wygasł",

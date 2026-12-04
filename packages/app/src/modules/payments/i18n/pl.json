@@ -976,7 +976,7 @@
   "payments.coach.cash.summary": "Gotówka u Ciebie: {amount} (wpłat: {count})",
   "payments.coach.cash.show": "Pokaż dowody wpłaty",
   "payments.coach.cash.hide": "Ukryj dowody wpłaty",
-  "payments.coach.cash.help": "Przekaż tę gotówkę skarbnikowi; rodzicom jest już zaksięgowana.",
+  "payments.coach.cash.help": "Przekaż tę gotówkę skarbnikowi; płatnikom jest już zaksięgowana.",
   "payments.coach.cash.done": "Przyjęto {amount} gotówką za {child} — dowód wpłaty {receipt}",
   "payments.coach.cash.notify": "Wyślij każdemu płatnikowi potwierdzenie e-mailem",
   "payments.coach.remind.action": "Wyślij przypomnienie",
