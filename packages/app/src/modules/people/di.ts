@@ -38,6 +38,7 @@ import {
 } from './services/invitation-links'
 import { PEOPLE_CLUB_TABLES } from './lib/club-tables'
 import { peoplePilotSeedContributor } from './services/pilot-seed-contributor'
+import { PEOPLE_ALL_CLUBS_CONTRIBUTOR, createPeopleAllClubsContributor } from './services/all-clubs-contribution'
 
 /** `people.scopeService` (club spec DD-06): the record-scope provider, also registered as `vereino.scopeProvider`. */
 export const PEOPLE_SCOPE_SERVICE = 'people.scopeService' as const
@@ -113,6 +114,7 @@ export function register(container: AppContainer) {
     // DD-O03 (#682): the medical certificate status of persons the caller holds in scope, for `groups` and `activities`.
     [PEOPLE_MEDICAL_STATUS]: asFunction(() => createMedicalStatusReader(container)).scoped(),
     [PEOPLE_PAYMENTS_GATE]: asFunction(() => createPaymentsGate(container)).scoped(),
+    [PEOPLE_ALL_CLUBS_CONTRIBUTOR]: asValue(createPeopleAllClubsContributor()),
     // DD-J11, Q-J05 (section sign-up form spec): the possible duplicates of an applicant, for `enrolment`.
     [PEOPLE_DUPLICATE_CANDIDATES]: asFunction(() => createDuplicateCandidates(container)).scoped(),
     [audienceProviderToken('club')]: asValue(clubAudienceProvider),

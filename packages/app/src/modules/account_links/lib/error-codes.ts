@@ -30,6 +30,8 @@ export const errorCodes = [
   { code: 'merge_locked', status: 429, messageKey: 'account_links.errors.merge_locked' },
   { code: 'merge_expired', status: 410, messageKey: 'account_links.errors.merge_expired' },
   { code: 'version_required', status: 400, messageKey: 'account_links.errors.version_required' },
+  // "All clubs" (#1141): the agenda's dates are not `YYYY-MM-DD`, inverted, or span more than 31 days.
+  { code: 'range_invalid', status: 400, messageKey: 'account_links.errors.range_invalid' },
 ] as const satisfies ErrorCodeTable
 
 export type AccountLinksErrorCode = (typeof errorCodes)[number]['code']

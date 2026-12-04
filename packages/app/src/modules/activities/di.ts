@@ -37,6 +37,10 @@ import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/se
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
 import { ACTIVITIES_CLUB_TABLES } from './lib/club-tables'
+import {
+  ACTIVITIES_ALL_CLUBS_CONTRIBUTOR,
+  createActivitiesAllClubsContributor,
+} from './services/all-clubs-contribution'
 
 /** The token `people` reads (`IMAGE_USAGE_TOKEN` in `people/services/image-history.ts`). */
 const ACTIVITIES_IMAGE_USAGE = 'people.imageUsage.activities'
@@ -98,6 +102,7 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, szspOutlineDueTemplate)
   container.register({
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
+    [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),

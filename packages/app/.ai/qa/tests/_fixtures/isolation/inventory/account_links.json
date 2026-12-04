@@ -6,6 +6,18 @@
         "probe": "read"
       }
     },
+    "/api/account_links/all/actions": {
+      "GET": {
+        "probe": "read",
+        "why": "Off in the shared test app (no club domain): 404 account_links_off, which shows nothing of club B. The combined answers of two real clubs at their own addresses are probed by TEST-GA05 and TEST-GA07 (#1141)."
+      }
+    },
+    "/api/account_links/all/calendar": {
+      "GET": {
+        "probe": "read",
+        "why": "Off in the shared test app (no club domain): 404 account_links_off, which shows nothing of club B. The combined answers of two real clubs at their own addresses are probed by TEST-GA05 and TEST-GA07 (#1141)."
+      }
+    },
     "/api/account_links/handoffs": {
       "POST": {
         "probe": "foreign-ref",
