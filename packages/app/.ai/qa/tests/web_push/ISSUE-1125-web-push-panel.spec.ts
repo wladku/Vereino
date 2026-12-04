@@ -13,7 +13,7 @@ import {
   type CliClub,
 } from '../_fixtures/pilot-register'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
-import { newDevice, payloadsFor, startPushStub } from '../_fixtures/web-push'
+import { newDevice, payloadsFor, setPreferences, startPushStub } from '../_fixtures/web-push'
 
 // Web push spec phase 3 (#1125). TEST-WP08 (REQ-WP12, J-WP06, WP-AC-12): the club administrator opens the user menu ›
 // "Push notifications" in the panel; `/backend/profile/push` shows its states at desktop and 375 px, in en and pl, in
@@ -103,6 +103,9 @@ test('ISSUE-1125-web-push-08 the administrator turns push on in the panel and ge
   try {
     club = createCliClub('wp08')
     const admin = await signInWithNewPassword(request, club.adminUserId, club.email)
+    // Quiet hours off so the pilot reminder never waits: the default window (21:00–07:00 club time) defers a
+    // non-urgent push, and a CI run in the evening then saw no reminder at all (#1166, shard 8/9).
+    await setPreferences(request, admin.token, { quietEnabled: false })
     const device = newDevice(stub, 'admin-browser')
 
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
