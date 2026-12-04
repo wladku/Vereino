@@ -37,3 +37,9 @@
 - The migration (one nullable column) is generated and reviewed, never applied to a dev or real database.
 - Phase 2 exit gate on staging (a guardian changes the password at one club and signs in with it at the other; Google at both) is for the owner after merge.
 - Phases 3–5 of the spec stay open (#1141 onwards).
+
+## Re-merge of main (2026-12-05, PR #1167 was CONFLICTING after #1141)
+
+- Merged `origin/main` (phase 3 "All clubs", #1168). Conflicts: `services/links.ts` (main split `clubsOfAccount` out of `linkedClubs`; kept main's `clubsOfAccount` and moved the phase 2 password state — `passwordSynced`, `passwordSyncedAt` — into `linkedClubs`, which reads each other club's user in that club's scope), `widgets/injection-table.ts` (both spots kept), `i18n/en.json` + `pl.json` (both key sets, sorted), `AGENTS.md` (DD-GA03 callers: main's "All clubs" routes plus this PR's password sync and social sign-in mapping).
+- `yarn generate`, `yarn typecheck` — ok. `yarn verify` — `all 25 step(s) passed`.
+- `yarn test:integration:vereino --filter` TEST-GA06 `1 passed (1.8m)`, TEST-GA07 `1 passed (1.6m)`, TEST-GA08 `1 passed (1.8m)`, TEST-GA05 `1 passed (1.6m)`.
