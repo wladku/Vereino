@@ -46,6 +46,8 @@ export type ClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     defaultLocale: string
     timezone: string
     logoUrl: string | null
