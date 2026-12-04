@@ -686,6 +686,15 @@
         "probe": "exempt",
         "why": "Changes the caller's club's own payment settings (the record comes from the session scope); the body names no record."
       }
+    },
+    "/api/payments/stripe-keys": {
+      "GET": {
+        "probe": "read"
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Saves the caller's club's own Stripe keys (the scope comes from the session); the body names no record. ISSUE-1147 checks that club B never sees or uses club A's keys."
+      }
     }
   }
 }

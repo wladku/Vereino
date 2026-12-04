@@ -110,6 +110,10 @@ export const errorCodes = [
   { code: 'charge_payer_already_set', status: 409, messageKey: 'payments.errors.charge_payer_already_set' },
   { code: 'charge_payer_not_eligible', status: 422, messageKey: 'payments.errors.charge_payer_not_eligible' },
   { code: 'charge_due_date_out_of_range', status: 422, messageKey: 'payments.errors.charge_due_date_out_of_range' },
+  // The club's own Stripe keys (club payments spec REQ-012b, DD-43; #1147).
+  { code: 'stripe_key_invalid', status: 422, messageKey: 'payments.errors.stripe_key_invalid' },
+  { code: 'stripe_keys_mode_mismatch', status: 422, messageKey: 'payments.errors.stripe_keys_mode_mismatch' },
+  { code: 'stripe_account_unreachable', status: 422, messageKey: 'payments.errors.stripe_account_unreachable' },
 ] as const satisfies ErrorCodeTable
 
 export type PaymentsErrorCode = (typeof errorCodes)[number]['code']
