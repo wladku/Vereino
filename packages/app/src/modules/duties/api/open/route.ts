@@ -42,14 +42,15 @@ export async function GET(request: Request): Promise<Response> {
 
 const itemSchema = z.object({
   slotId: z.uuid(),
-  occurrenceId: z.uuid(),
-  sectionId: z.uuid(),
+  occurrenceId: z.uuid().describe('The session the slot shows on (for a slot on a club event, its first planned part)'),
+  clubEventId: z.uuid().nullable().describe('Set for a slot on a club event as a whole (phase 5)'),
+  sectionId: z.uuid().nullable().describe('Null for a slot on a whole-club event'),
   name: z.string(),
   startsAt: z.string(),
   endsAt: z.string(),
   capacity: z.number().int(),
   free: z.number().int(),
-  audience: z.enum(['group', 'section']),
+  audience: z.enum(['group', 'section', 'event']),
   swapRequested: z.number().int(),
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),

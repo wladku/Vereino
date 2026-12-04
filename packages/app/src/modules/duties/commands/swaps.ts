@@ -4,7 +4,8 @@
 // and the circle and the section's coordinators are told; any eligible person not on the slot takes it over in one
 // step under the slot's row lock (a new `confirmed` sign-up, the request ends as `swapped`); and the session's staff
 // send "Poproś o pomoc" to the eligible people not on a slot with free places, at most once per slot every 6 hours.
-// Not undoable: they notify other families.
+// A slot on a club event as a whole (phase 5, #1130) works the same through its target: the people of every part's
+// group are its circle, and its coordinator asks for help. Not undoable: they notify other families.
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { dutiesErrors } from '../api/errors'
 import { DutySignup, type DutySlot } from '../data/entities'
@@ -12,9 +13,8 @@ import { markHelpRequested } from '../data/queries'
 import { signUpSchema, versionedSchema } from '../data/validators'
 import { accessOf } from '../lib/eligibility'
 import { afterCutoff, helpTooSoon, nextHelpRequestAt, slotOpen, transition } from '../lib/rules'
-import { slotCircle, slotCoordinators } from '../services/circle'
+import { slotCircle, slotCoordinators, slotDay } from '../services/circle'
 import { endSignup, slotRef } from '../services/reconcile'
-import { isSessionStaff } from '../services/session'
 import {
   SELF_ROLE,
   SIGNUP_RESOURCE_KIND,
@@ -28,10 +28,9 @@ import {
   lockedSlot,
   notify,
   prepareWrite,
-  sessionFor,
   signupSnapshot,
   slotSnapshot,
-  staffRole,
+  targetOfSlot,
   type DutiesCommandResult,
 } from './shared'
 
@@ -58,8 +57,8 @@ const requestSwapCommand: CommandHandler<Record<string, unknown>, DutiesCommandR
       const locked = slot as unknown as DutySlot
       const next = transition(signup.status, 'request_swap')
       if (!next) return dutiesErrors.throw('duties_invalid_transition')
-      const context = await sessionFor(ctx, write, locked.occurrenceId, em, 'duties_signup_not_found')
-      if (!slotOpen(locked, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      const target = await targetOfSlot(ctx, write, locked, em, 'duties_signup_not_found')
+      if (!slotOpen(locked, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const late = afterCutoff({
         startsAt: locked.startsAt,
         cutoffHours: write.on.cutoffHours,
@@ -75,8 +74,9 @@ const requestSwapCommand: CommandHandler<Record<string, unknown>, DutiesCommandR
       signup.decidedByPersonId = write.personId
       signup.updatedAt = write.now
       await em.flush()
-      const circle = await slotCircle(em, write.scope, context, locked)
-      const coordinators = await slotCoordinators(ctx.container, write.scope, context, locked, em)
+      const circle = await slotCircle(em, write.scope, target, locked)
+      const day = slotDay(target.session, locked, write.on.timeZone)
+      const coordinators = await slotCoordinators(ctx.container, write.scope, day, locked, em)
       const dispatchIds = await notify(ctx, em, write, SELF_ROLE, [
         {
           kind: 'swap_requested',
@@ -134,13 +134,13 @@ const takeOverCommand: CommandHandler<Record<string, unknown>, DutiesCommandResu
       const personId = write.personId
       if (!personId) return dutiesErrors.throw('duties_signup_not_found')
       // Eligibility first, so a person outside the slot's audience reads the request as unknown (404).
-      const context = await sessionFor(ctx, write, locked.occurrenceId, em, 'duties_signup_not_found')
-      const access = accessOf(await context.audience(locked.audience), personId)
+      const target = await targetOfSlot(ctx, write, locked, em, 'duties_signup_not_found')
+      const access = accessOf(await target.audience(locked.audience), personId)
       if (access === 'none') return dutiesErrors.throw('duties_signup_not_found')
       if (access === 'minor') return dutiesErrors.throw('duties_minor_read_only')
       const next = transition(original.status, 'swap')
       if (!next) return dutiesErrors.throw('duties_invalid_transition')
-      if (!slotOpen(locked, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      if (!slotOpen(locked, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const existing = await em.findOne(
         DutySignup,
         { ...write.scope, slotId: locked.id, personId, active: true, deletedAt: null },
@@ -168,7 +168,8 @@ const takeOverCommand: CommandHandler<Record<string, unknown>, DutiesCommandResu
       await em.flush()
       original.replacedBySignupId = replacement.id
       await em.flush()
-      const coordinators = await slotCoordinators(ctx.container, write.scope, context, locked, em)
+      const day = slotDay(target.session, locked, write.on.timeZone)
+      const coordinators = await slotCoordinators(ctx.container, write.scope, day, locked, em)
       const dispatchIds = await notify(ctx, em, write, SELF_ROLE, [
         {
           kind: 'swapped',
@@ -224,11 +225,10 @@ const requestHelpCommand: CommandHandler<Record<string, unknown>, DutiesCommandR
       // The row lock serializes two staff members pressing the button at once: the second one sees the first request.
       const slot = await lockedSlot(em, write.scope, parsed.id)
       if (!slot) return dutiesErrors.throw('duties_slot_not_found')
-      const context = await sessionFor(ctx, write, slot.occurrenceId, em, 'duties_slot_not_found')
-      if (!isSessionStaff(write.grants, write.scope, context, write.personId)) {
-        return dutiesErrors.throw('duties_slot_not_found')
-      }
-      if (!slotOpen(slot, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      // Staff of the session, or for a slot on a club event as a whole its coordinator (who manage its slots).
+      const target = await targetOfSlot(ctx, write, slot, em, 'duties_slot_not_found')
+      if (!target.manage) return dutiesErrors.throw('duties_slot_not_found')
+      if (!slotOpen(slot, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       if (slot.taken >= slot.capacity) return dutiesErrors.throw('duties_slot_full')
       const last = slot.lastHelpRequestAt ?? null
       if (helpTooSoon(last, write.now)) {
@@ -237,8 +237,8 @@ const requestHelpCommand: CommandHandler<Record<string, unknown>, DutiesCommandR
       }
       const before = slotSnapshot(slot)
       await markHelpRequested(em, write.scope, slot.id, write.now)
-      const recipients = await slotCircle(em, write.scope, context, slot)
-      const actingRole = staffRole(write, context.session)
+      const recipients = await slotCircle(em, write.scope, target, slot)
+      const actingRole = target.actingRole
       const dispatchIds = await notify(ctx, em, write, actingRole, [
         { kind: 'help_requested', recipients, sourceId: slot.id, version: write.now, slot: slotRef(slot) },
       ])
@@ -257,7 +257,12 @@ const requestHelpCommand: CommandHandler<Record<string, unknown>, DutiesCommandR
         events: [
           {
             id: 'duties.slot.help_requested',
-            payload: { id: slot.id, occurrenceId: slot.occurrenceId, recipients: recipients.length },
+            payload: {
+              id: slot.id,
+              occurrenceId: slot.occurrenceId ?? null,
+              clubEventId: slot.clubEventId ?? null,
+              recipients: recipients.length,
+            },
           },
         ],
       } satisfies DutiesCommandResult

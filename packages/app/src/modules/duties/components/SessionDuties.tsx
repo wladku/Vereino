@@ -28,6 +28,7 @@ import {
   ConfirmDialog,
   SlotProblemText,
   SlotStateTag,
+  EventSlotLine,
   SlotWindow,
   problemOf,
   slotState,
@@ -112,6 +113,7 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
                 </p>
                 <SlotStateTag slot={slot} />
               </div>
+              <EventSlotLine slot={slot} eventName={data.clubEvent?.name ?? null} />
               {slot.notes ? <p className="text-sm break-words whitespace-pre-line">{slot.notes}</p> : null}
               {slot.volunteers.length > 0 ? (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label={t('duties.club.volunteers')}>

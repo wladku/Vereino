@@ -6,6 +6,8 @@
 // the section **Release** a volunteer and **Show phones** (read only on that click: it writes the action log); phase 2
 // (#1127) adds **From a template**, which adds every duty of a section template in one step. Nothing
 // renders without `duties.manage`, while duties are off or for a session the caller does not staff. Phone first.
+// Phase 5 (REQ-VD16, #1130): on a part of a club event, the event's coordinator also adds, edits and cancels slots on
+// the event as a whole (audience "whole event"), which show on every part's page.
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -38,6 +40,7 @@ import {
   CARD_CLASS,
   ConfirmDialog,
   ContactsBlock,
+  EventSlotLine,
   SlotProblemText,
   SlotStateTag,
   SlotWindow,
@@ -102,9 +105,11 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
     )
   }
   const data = view.data
-  if (!data || !data.canManage) return null
+  const eventManaged = data?.clubEvent?.canManage === true
+  if (!data || (!data.canManage && !eventManaged)) return null
   // A started session refuses a new slot with its coded reason (`duties_slot_closed`), shown in the sheet.
-  const sessionOpen = data.session.status === 'planned'
+  const sessionOpen =
+    (data.canManage && data.session.status === 'planned') || (eventManaged && data.clubEvent?.status === 'planned')
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: [DUTIES_QUERY_KEY] })
 
@@ -182,7 +187,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
         <ul className="flex flex-col gap-2" aria-labelledby="duties-staff-title">
           {data.slots.map((slot) => {
             const state = slotState(slot)
-            const editable = state === 'open' || state === 'full'
+            const editable = slot.canEdit && (state === 'open' || state === 'full')
             const titleId = `duties-staff-slot-${slot.id}`
             const reveal = contacts[slot.id]
             return (
@@ -203,6 +208,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                   </p>
                   <SlotStateTag slot={slot} />
                 </div>
+                <EventSlotLine slot={slot} eventName={data.clubEvent?.name ?? null} />
                 <p className="text-muted-foreground text-sm">
                   {t(`duties.staff.audience.${slot.audience}`)} ·{' '}
                   {t('duties.staff.taken', { taken: slot.taken, capacity: slot.capacity })}
@@ -223,7 +229,10 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                             </span>
                           ) : null}
                         </span>
-                        {data.canCoordinate && editable && volunteer.signupId && volunteer.updatedAt ? (
+                        {slot.canCoordinate &&
+                        (state === 'open' || state === 'full') &&
+                        volunteer.signupId &&
+                        volunteer.updatedAt ? (
                           <Button
                             type="button"
                             variant="outline"
@@ -244,7 +253,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                 ) : (
                   <p className="text-muted-foreground text-sm">{t('duties.staff.noVolunteers')}</p>
                 )}
-                {data.canCoordinate && slot.volunteers.length > 0 ? (
+                {slot.canCoordinate && slot.volunteers.length > 0 ? (
                   <ContactsBlock state={reveal} onShow={() => void showPhones(slot)} describedBy={titleId} />
                 ) : null}
                 {editable ? (
@@ -394,11 +403,20 @@ function SlotSheet({
   const t = useT()
   const id = React.useId()
   const slot = state.kind === 'edit' ? state.slot : null
+  const audiences = sheetAudiences(data, slot)
+  const [audience, setAudience] = React.useState<Audience>(slot?.audience ?? audiences[0] ?? 'group')
+  // A new slot on the event as a whole is timed on the event's first day, from its planned parts' span; an edited one
+  // keeps its own day.
+  const base =
+    slot?.target === 'event'
+      ? { startAt: slot.startsAt, endAt: slot.endsAt }
+      : audience === 'event'
+        ? eventBase(data)
+        : { startAt: data.session.startAt, endAt: data.session.endAt }
   const [name, setName] = React.useState(slot?.name ?? '')
-  const [from, setFrom] = React.useState(clockOf(slot?.startsAt ?? data.session.startAt, timeZone))
-  const [to, setTo] = React.useState(clockOf(slot?.endsAt ?? data.session.endAt, timeZone))
+  const [from, setFrom] = React.useState(clockOf(slot?.startsAt ?? base.startAt, timeZone))
+  const [to, setTo] = React.useState(clockOf(slot?.endsAt ?? base.endAt, timeZone))
   const [capacity, setCapacity] = React.useState(String(slot?.capacity ?? 1))
-  const [audience, setAudience] = React.useState<Audience>(slot?.audience ?? 'group')
   const [notes, setNotes] = React.useState(slot?.notes ?? '')
   const [errors, setErrors] = React.useState<FieldErrors>({})
   const [problem, setProblem] = React.useState<SlotProblem | null>(null)
@@ -426,14 +444,16 @@ function SlotSheet({
     if (Object.keys(local).length > 0) return
     const input: SlotInput = {
       name: name.trim(),
-      ...windowOf(data.session.startAt, from, to, timeZone),
+      ...windowOf(base.startAt, from, to, timeZone),
       capacity: Number(capacity),
       audience,
       notes: notes.trim() ? notes.trim() : null,
     }
     setBusy(true)
     try {
-      const outcome = slot ? await updateSlot(slot.id, input, slot.updatedAt) : await createSlot(data.session.id, input)
+      const target =
+        audience === 'event' && data.clubEvent ? { clubEventId: data.clubEvent.id } : { occurrenceId: data.session.id }
+      const outcome = slot ? await updateSlot(slot.id, input, slot.updatedAt) : await createSlot(target, input)
       if (outcome.ok) {
         await onSaved(t(slot ? 'duties.staff.saved' : 'duties.staff.added'))
         return
@@ -441,8 +461,9 @@ function SlotSheet({
       const message = outcome.message ?? t('duties.club.writeError')
       if (outcome.code === 'duties_window_invalid') setErrors({ from: message, to: message })
       else if (outcome.code === 'duties_capacity_below_taken') setErrors({ capacity: message })
-      else if (outcome.code === 'duties_audience_excludes_volunteer') setErrors({ audience: message })
-      else if (outcome.code === 'optimistic_lock_conflict') {
+      else if (outcome.code === 'duties_audience_excludes_volunteer' || outcome.code === 'duties_audience_invalid') {
+        setErrors({ audience: message })
+      } else if (outcome.code === 'optimistic_lock_conflict') {
         setProblem({ text: t('duties.club.conflict'), reload: true })
       } else if (outcome.status === 400 && outcome.issues.length > 0) {
         const fieldErrors: FieldErrors = {}
@@ -575,7 +596,7 @@ function SlotSheet({
             aria-describedby={described('audience')}
           >
             <legend className="mb-1 text-sm font-medium">{t('duties.staff.form.audience')}</legend>
-            {(['group', 'section'] as const).map((value) => (
+            {audiences.map((value) => (
               <label key={value} className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="radio"
@@ -585,6 +606,15 @@ function SlotSheet({
                   checked={audience === value}
                   data-testid={`duties-slot-audience-${value}`}
                   onChange={() => {
+                    // Switching to or from the whole event moves the default times to that target's span.
+                    if (!slot && (value === 'event') !== (audience === 'event')) {
+                      const next =
+                        value === 'event'
+                          ? eventBase(data)
+                          : { startAt: data.session.startAt, endAt: data.session.endAt }
+                      setFrom(clockOf(next.startAt, timeZone))
+                      setTo(clockOf(next.endAt, timeZone))
+                    }
                     setAudience(value)
                   }}
                 />
@@ -638,6 +668,26 @@ function SlotSheet({
       </SheetContent>
     </Sheet>
   )
+}
+
+/**
+ * The audiences the sheet offers: a session slot keeps `group` or `section` (staff of the session), a slot on the event
+ * as a whole stays `event`; a new slot offers what the caller manages — the session's audiences and, for the event's
+ * coordinator on a planned event, the whole event.
+ */
+function sheetAudiences(data: OccurrenceDuties, slot: SlotView | null): Audience[] {
+  if (slot) return slot.target === 'event' ? ['event'] : ['group', 'section']
+  const options: Audience[] = data.canManage && data.session.status === 'planned' ? ['group', 'section'] : []
+  if (data.clubEvent?.canManage && data.clubEvent.status === 'planned') options.push('event')
+  return options
+}
+
+/** The span of the event's planned parts, or the session's own times while the event has none. */
+function eventBase(data: OccurrenceDuties): { startAt: string; endAt: string } {
+  return {
+    startAt: data.clubEvent?.startAt ?? data.session.startAt,
+    endAt: data.clubEvent?.endAt ?? data.session.endAt,
+  }
 }
 
 function FieldError({ id, message }: { id: string; message: string | undefined }) {

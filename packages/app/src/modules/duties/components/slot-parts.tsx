@@ -199,3 +199,17 @@ export function ContactsBlock({
     </ul>
   )
 }
+
+/**
+ * Phase 5 (REQ-VD16): a slot on the club event as a whole says so — it shows on every part's page and takes the people
+ * of every part's group.
+ */
+export function EventSlotLine({ slot, eventName }: { slot: Pick<SlotView, 'target'>; eventName: string | null }) {
+  const t = useT()
+  if (slot.target !== 'event') return null
+  return (
+    <p className="text-muted-foreground text-sm" data-testid="duties-slot-event">
+      {eventName ? t('duties.club.wholeEventNamed', { name: eventName }) : t('duties.club.wholeEvent')}
+    </p>
+  )
+}

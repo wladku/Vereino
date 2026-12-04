@@ -14,9 +14,20 @@ import { authorizeScoped, scopeContract, trustedScopeOf, type TrustedScope } fro
 import { dutiesErrors } from '../api/errors'
 import { DutySignup, DutySlot } from '../data/entities'
 import { emitDutiesEvent, type DutiesEventId } from '../events'
-import { sessionFacts, type DutiesScope, type OccurrenceFact } from '../services/directory'
+import type { AudienceCircle } from '../lib/eligibility'
+import type { SessionWindow, SlotAudience } from '../lib/rules'
+import { clubEventParts, sessionFacts, type DutiesScope, type OccurrenceFact } from '../services/directory'
 import { enqueueNotices, publishNotices, type DutyNotice } from '../services/notify'
-import { assertDutiesOn, loadSession, type DutiesOn, type SessionContext } from '../services/session'
+import {
+  NOBODY,
+  assertDutiesOn,
+  isEventCoordinator,
+  isSessionStaff,
+  loadClubEvent,
+  loadSession,
+  type DutiesOn,
+  type SessionContext,
+} from '../services/session'
 
 export const SLOT_RESOURCE_KIND = 'duties.slot'
 export const SIGNUP_RESOURCE_KIND = 'duties.signup'
@@ -157,14 +168,101 @@ export async function sessionFor(
   return context
 }
 
-/** The status of the slot's session now (null when the session is gone). */
-export async function sessionStatusOf(
+/**
+ * What a slot sits on, as the slot commands need it (phase 5, REQ-VD16, #1130): a session, or a club event as a whole.
+ * `status` is `planned` while the target takes writes; `window` bounds a slot's window (the session's times, or the
+ * event's planned part sessions); `manage` says whether the caller manages its slots (staff of the session; for an
+ * event its coordinator); `audience` composes who may take a slot of the given audience.
+ */
+export type SlotTarget = {
+  kind: 'session' | 'event'
+  id: string
+  status: string | null
+  window: SessionWindow | null
+  manage: boolean
+  actingRole: ActingRole
+  sectionId: string | null
+  audience(kind: SlotAudience): Promise<AudienceCircle>
+  /** The session of a session target (its activity, group and section snapshots); null for an event. */
+  session: OccurrenceFact | null
+}
+
+/** A session as a slot target, or 404 with `code`. */
+export async function sessionTarget(
   ctx: CommandRuntimeContext,
-  scope: DutiesScope,
+  write: WriteContext,
   occurrenceId: string,
   em: EntityManager,
+  code: 'duties_session_not_found' | 'duties_slot_not_found' | 'duties_signup_not_found',
+): Promise<SlotTarget> {
+  const context = await sessionFor(ctx, write, occurrenceId, em, code)
+  return {
+    kind: 'session',
+    id: context.session.id,
+    status: context.session.status,
+    window: { startAt: new Date(context.session.startAt), endAt: new Date(context.session.endAt) },
+    manage: isSessionStaff(write.grants, write.scope, context, write.personId),
+    actingRole: staffRole(write, context.session),
+    sectionId: context.session.sectionId,
+    audience: (kind) => (kind === 'event' ? Promise.resolve(NOBODY) : context.audience(kind)),
+    session: context.session,
+  }
+}
+
+/** A club event as a whole as a slot target, or 404 with `code` (an unknown, removed or other-club event). */
+export async function eventTarget(
+  ctx: CommandRuntimeContext,
+  write: WriteContext,
+  clubEventId: string,
+  em: EntityManager,
+  code: 'duties_session_not_found' | 'duties_slot_not_found' | 'duties_signup_not_found',
+): Promise<SlotTarget> {
+  const context = await loadClubEvent(ctx.container, write.scope, clubEventId, write.on, em, write.now)
+  if (!context) return dutiesErrors.throw(code)
+  const target = { id: context.event.id, ...write.scope, sectionId: context.event.sectionId }
+  return {
+    kind: 'event',
+    id: context.event.id,
+    status: context.status,
+    window: context.window,
+    manage: isEventCoordinator(write.grants, write.scope, context.event),
+    actingRole: findActingRole(write.grants, ['coordinator', 'club_admin'], target) ?? 'coordinator',
+    sectionId: context.event.sectionId,
+    audience: (kind) => (kind === 'event' ? context.audience() : Promise.resolve(NOBODY)),
+    session: null,
+  }
+}
+
+/** The target of an existing slot: its session, or its club event as a whole. */
+export function targetOfSlot(
+  ctx: CommandRuntimeContext,
+  write: WriteContext,
+  slot: Pick<DutySlot, 'occurrenceId' | 'clubEventId'>,
+  em: EntityManager,
+  code: 'duties_slot_not_found' | 'duties_signup_not_found',
+): Promise<SlotTarget> {
+  if (slot.clubEventId) return eventTarget(ctx, write, slot.clubEventId, em, code)
+  return sessionTarget(ctx, write, slot.occurrenceId ?? '', em, code)
+}
+
+/**
+ * The status of the slot's target now: its session's (null when the session is gone), or for a slot on a club event
+ * `planned` while the event is planned with a planned part session.
+ */
+export async function slotTargetStatus(
+  ctx: CommandRuntimeContext,
+  scope: DutiesScope,
+  slot: Pick<DutySlot, 'occurrenceId' | 'clubEventId'>,
+  em: EntityManager,
 ): Promise<string | null> {
-  return (await sessionFacts(ctx.container, scope, [occurrenceId], em)).get(occurrenceId)?.status ?? null
+  if (slot.clubEventId) {
+    const event = await clubEventParts(ctx.container, scope, slot.clubEventId, em)
+    if (!event) return null
+    const planned = event.status === 'planned' && event.sessions.some((session) => session.status === 'planned')
+    return planned ? 'planned' : 'cancelled'
+  }
+  if (!slot.occurrenceId) return null
+  return (await sessionFacts(ctx.container, scope, [slot.occurrenceId], em)).get(slot.occurrenceId)?.status ?? null
 }
 
 export function lockedSlot(em: EntityManager, scope: DutiesScope, id: string): Promise<DutySlot | null> {
@@ -211,7 +309,8 @@ export async function assertNoOverlap(em: EntityManager, write: WriteContext, pe
 export function slotSnapshot(row: DutySlot) {
   return {
     id: row.id,
-    occurrenceId: row.occurrenceId,
+    occurrenceId: row.occurrenceId ?? null,
+    clubEventId: row.clubEventId ?? null,
     status: row.status,
     audience: row.audience,
     capacity: row.capacity,

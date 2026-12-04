@@ -11,7 +11,7 @@ import { signUpSchema, versionedSchema } from '../data/validators'
 import { accessOf } from '../lib/eligibility'
 import { afterCutoff, slotOpen, transition } from '../lib/rules'
 import { endSignup, slotRef } from '../services/reconcile'
-import { isSectionCoordinator } from '../services/session'
+import { isSlotCoordinator } from '../services/session'
 import {
   SELF_ROLE,
   SIGNUP_RESOURCE_KIND,
@@ -24,10 +24,9 @@ import {
   lockedSlot,
   notify,
   prepareWrite,
-  sessionFor,
-  sessionStatusOf,
   signupSnapshot,
-  staffRole,
+  slotTargetStatus,
+  targetOfSlot,
   type DutiesCommandResult,
   type WriteContext,
 } from './shared'
@@ -69,11 +68,11 @@ const signUpCommand: CommandHandler<Record<string, unknown>, DutiesCommandResult
       // The slot's row lock serializes every sign-up of the slot (REQ-VD04: never above the capacity).
       const slot = await lockedSlot(em, write.scope, parsed.id)
       if (!slot) return dutiesErrors.throw('duties_slot_not_found')
-      const context = await sessionFor(ctx, write, slot.occurrenceId, em, 'duties_slot_not_found')
-      const access = accessOf(await context.audience(slot.audience), personId)
+      const target = await targetOfSlot(ctx, write, slot, em, 'duties_slot_not_found')
+      const access = accessOf(await target.audience(slot.audience), personId)
       if (access === 'none') return dutiesErrors.throw('duties_slot_not_found')
       if (access === 'minor') return dutiesErrors.throw('duties_minor_read_only')
-      if (!slotOpen(slot, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      if (!slotOpen(slot, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const existing = await em.findOne(
         DutySignup,
         { ...write.scope, slotId: slot.id, personId, active: true, deletedAt: null },
@@ -128,7 +127,7 @@ const withdrawCommand: CommandHandler<Record<string, unknown>, DutiesCommandResu
       const locked = slot as unknown as DutySlot
       const next = transition(signup.status, 'withdraw')
       if (!next) return dutiesErrors.throw('duties_invalid_transition')
-      const sessionStatus = await sessionStatusOf(ctx, write.scope, locked.occurrenceId, em)
+      const sessionStatus = await slotTargetStatus(ctx, write.scope, locked, em)
       if (!slotOpen(locked, sessionStatus, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const late = afterCutoff({
         startsAt: locked.startsAt,
@@ -164,8 +163,7 @@ const releaseCommand: CommandHandler<Record<string, unknown>, DutiesCommandResul
         loadTarget: async (input, txEm) => {
           const found = await lockedSignupWithSlot(txEm, write.scope, input.id)
           if (!found) return null
-          const target = { id: found.slot.occurrenceId, groupId: found.slot.groupId, sectionId: found.slot.sectionId }
-          if (!isSectionCoordinator(write.grants, write.scope, target)) return null
+          if (!isSlotCoordinator(write.grants, write.scope, found.slot)) return null
           slot = found.slot
           return found.signup
         },
@@ -175,13 +173,13 @@ const releaseCommand: CommandHandler<Record<string, unknown>, DutiesCommandResul
       const locked = slot as unknown as DutySlot
       const next = transition(signup.status, 'release')
       if (!next) return dutiesErrors.throw('duties_invalid_transition')
-      const context = await sessionFor(ctx, write, locked.occurrenceId, em, 'duties_signup_not_found')
-      if (!slotOpen(locked, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      const target = await targetOfSlot(ctx, write, locked, em, 'duties_signup_not_found')
+      if (!slotOpen(locked, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const before = signupSnapshot(signup)
       endSignup(signup, next, write.now, write.personId)
       await em.flush()
       await adjustTaken(em, write.scope, locked.id, -1)
-      const actingRole = staffRole(write, context.session)
+      const actingRole = target.actingRole
       const dispatchIds = await notify(ctx, em, write, actingRole, [
         {
           kind: 'released',

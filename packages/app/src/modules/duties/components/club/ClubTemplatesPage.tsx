@@ -35,7 +35,6 @@ import {
   fetchTemplates,
   holdsFeature,
   updateTemplate,
-  type Audience,
   type TemplateItem,
   type TemplateView,
   type TemplatesList,
@@ -263,7 +262,7 @@ type ItemDraft = {
   capacity: string
   startOffsetMinutes: string
   durationMinutes: string
-  audience: Audience
+  audience: TemplateItem['audience']
   notes: string
 }
 

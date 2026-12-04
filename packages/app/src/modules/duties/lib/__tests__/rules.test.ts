@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   afterCutoff,
+  audienceFor,
   blankToNull,
   capacityBelowTaken,
   cutoffAt,
   defaultWindow,
+  eventWindow,
   freePlaces,
   fullName,
   isActiveStatus,
@@ -171,7 +173,34 @@ describe('retention, names and keys', () => {
     expect(noticeKey('cancelled', 's-1', '2026-12-01T00:00:00Z')).toBe('duties:cancelled:s-1:1796083200000')
   })
 
-  it('links to the session page', () => {
+  it('links to the session page, and to Today for a slot on a club event as a whole', () => {
     expect(sessionDutiesPath('o-1')).toBe('/club/occurrences/o-1#duties')
+    expect(sessionDutiesPath(null)).toBe('/club')
+  })
+})
+
+describe('slots on a club event as a whole (REQ-VD16)', () => {
+  it('gives a session slot group or section and an event slot event only', () => {
+    expect(audienceFor('session', undefined)).toBe('group')
+    expect(audienceFor('session', 'section')).toBe('section')
+    expect(audienceFor('session', 'event')).toBeNull()
+    expect(audienceFor('event', undefined)).toBe('event')
+    expect(audienceFor('event', 'event')).toBe('event')
+    expect(audienceFor('event', 'group')).toBeNull()
+  })
+
+  it('spans the planned part sessions, and has no window without one', () => {
+    expect(
+      eventWindow([
+        { status: 'planned', startAt: '2026-12-12T11:00:00Z', endAt: '2026-12-12T12:00:00Z' },
+        { status: 'cancelled', startAt: '2026-12-12T07:00:00Z', endAt: '2026-12-12T20:00:00Z' },
+        { status: 'planned', startAt: at('2026-12-12T09:00:00Z'), endAt: at('2026-12-12T10:00:00Z') },
+        { status: 'planned', startAt: '2026-12-12T10:00:00Z', endAt: '2026-12-12T14:00:00Z' },
+      ]),
+    ).toEqual({ startAt: at('2026-12-12T09:00:00Z'), endAt: at('2026-12-12T14:00:00Z') })
+    expect(
+      eventWindow([{ status: 'cancelled', startAt: '2026-12-12T11:00:00Z', endAt: '2026-12-12T12:00:00Z' }]),
+    ).toBeNull()
+    expect(eventWindow([])).toBeNull()
   })
 })

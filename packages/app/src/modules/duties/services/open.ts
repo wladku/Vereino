@@ -2,28 +2,40 @@
 // the coming days (at most 14) that still have free places or a volunteer asking for a swap, on the sessions the caller
 // manages (a coach grant of the group or the session, a coordinator grant of the section, the club administrator) —
 // and the row badge's free places per session. No names: the view counts people, the phones stay behind the logged
-// "Show phones" of a coordinator.
+// "Show phones" of a coordinator. A slot on a club event as a whole (phase 5, #1130) is listed for the event's coordinator
+// (the one who manages it) while the event is planned with a planned part, under the event's name and linked to its first
+// planned part's session page (it shows on every part's page); the row badge counts session slots only, so an event slot
+// is not counted once per part.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { Scope } from '@vereino/core'
 import { DutySignup, DutySlot } from '../data/entities'
 import { pageOf, type Page } from '../lib/my-duties'
-import { freePlaces, nextHelpRequestAt, type Audience } from '../lib/rules'
-import { sessionFacts, type DutiesScope } from './directory'
-import { isSectionCoordinator, managesByGrant } from './session'
+import { freePlaces, nextHelpRequestAt, type SlotAudience } from '../lib/rules'
+import {
+  clubEventParts,
+  sessionFacts,
+  type ClubEventPartsFact,
+  type DutiesScope,
+  type OccurrenceFact,
+} from './directory'
+import { isSlotCoordinator, managesByGrant } from './session'
 
 const DAY = 86_400_000
 
 export type UnfilledSlot = {
   slotId: string
+  /** The session the slot shows on: its own, or for a slot on a club event its first planned part. */
   occurrenceId: string
-  sectionId: string
+  /** Set for a slot on a club event as a whole (phase 5). */
+  clubEventId: string | null
+  sectionId: string | null
   name: string
   startsAt: string
   endsAt: string
   capacity: number
   free: number
-  audience: Audience
+  audience: SlotAudience
   /** Volunteers who asked for a swap and still hold their place (Q-VD09: the coordinator sees them here). */
   swapRequested: number
   activityName: string | null
@@ -38,8 +50,15 @@ export type UnfilledSlot = {
 
 export type OpenQuery = { sectionId: string | null; days: number; page: number; pageSize: number }
 
-function slotTarget(slot: Pick<DutySlot, 'occurrenceId' | 'groupId' | 'sectionId'>) {
-  return { id: slot.occurrenceId, groupId: slot.groupId, sectionId: slot.sectionId }
+/** A session slot as the grant check reads its session (its group and section snapshots). */
+function sessionOf(slot: Pick<DutySlot, 'occurrenceId' | 'groupId' | 'sectionId'>) {
+  return { id: slot.occurrenceId ?? '', groupId: slot.groupId ?? '', sectionId: slot.sectionId ?? '' }
+}
+
+/** Staff of a session slot's session by grant; for a slot on a club event its coordinator. */
+function manages(grants: Scope, scope: DutiesScope, slot: DutySlot): boolean {
+  if (slot.clubEventId) return isSlotCoordinator(grants, scope, slot)
+  return slot.occurrenceId ? managesByGrant(grants, scope, sessionOf(slot)) : false
 }
 
 /** S-D2: one page of the unfilled slots of the coming `days` on the sessions the caller manages, earliest first. */
@@ -62,7 +81,7 @@ export async function readOpenSlots(
     },
     { orderBy: { startsAt: 'asc', name: 'asc', id: 'asc' } },
   )
-  const managed = rows.filter((slot) => managesByGrant(grants, scope, slotTarget(slot)))
+  const managed = rows.filter((slot) => manages(grants, scope, slot))
   const swaps = new Map<string, number>()
   if (managed.length > 0) {
     const requests = await em.find(
@@ -79,17 +98,35 @@ export async function readOpenSlots(
     for (const row of requests) swaps.set(row.slotId, (swaps.get(row.slotId) ?? 0) + 1)
   }
   const needing = managed.filter((slot) => slot.taken < slot.capacity || (swaps.get(slot.id) ?? 0) > 0)
-  const sessions = await sessionFacts(container, scope, [...new Set(needing.map((slot) => slot.occurrenceId))], em)
+  const occurrenceIds = [...new Set(needing.flatMap((slot) => (slot.occurrenceId ? [slot.occurrenceId] : [])))]
+  const sessions = await sessionFacts(container, scope, occurrenceIds, em)
+  const events = new Map<string, ClubEventPartsFact>()
+  for (const clubEventId of new Set(needing.flatMap((slot) => (slot.clubEventId ? [slot.clubEventId] : [])))) {
+    const event = await clubEventParts(container, scope, clubEventId, em)
+    if (event) events.set(clubEventId, event)
+  }
+  // The planned session a slot shows on: its own, or the first planned part of its planned club event.
+  const shownOn = (slot: DutySlot): { session: OccurrenceFact; event: ClubEventPartsFact | null } | null => {
+    if (slot.clubEventId) {
+      const event = events.get(slot.clubEventId)
+      const part = event?.status === 'planned' ? event.sessions.find((row) => row.status === 'planned') : undefined
+      return event && part ? { session: part, event } : null
+    }
+    const session = slot.occurrenceId ? sessions.get(slot.occurrenceId) : undefined
+    return session?.status === 'planned' ? { session, event: null } : null
+  }
   const items: UnfilledSlot[] = []
   for (const slot of needing) {
-    const session = sessions.get(slot.occurrenceId)
-    if (!session || session.status !== 'planned') continue
+    const shown = shownOn(slot)
+    if (!shown) continue
+    const { session, event } = shown
     const last = slot.lastHelpRequestAt ?? null
     const next = nextHelpRequestAt(last)
     items.push({
       slotId: slot.id,
-      occurrenceId: slot.occurrenceId,
-      sectionId: slot.sectionId,
+      occurrenceId: session.id,
+      clubEventId: slot.clubEventId ?? null,
+      sectionId: slot.sectionId ?? null,
       name: slot.name,
       startsAt: slot.startsAt.toISOString(),
       endsAt: slot.endsAt.toISOString(),
@@ -97,12 +134,12 @@ export async function readOpenSlots(
       free: freePlaces(slot.capacity, slot.taken),
       audience: slot.audience,
       swapRequested: swaps.get(slot.id) ?? 0,
-      activityName: session.activityName,
+      activityName: event ? event.name : session.activityName,
       placeLabel: session.placeLabel,
       sessionStartAt: session.startAt,
       lastHelpRequestAt: last ? last.toISOString() : null,
       nextHelpRequestAt: next && next.getTime() > now.getTime() ? next.toISOString() : null,
-      canCoordinate: isSectionCoordinator(grants, scope, slotTarget(slot)),
+      canCoordinate: isSlotCoordinator(grants, scope, slot),
     })
   }
   return pageOf(items, query.page, query.pageSize)
@@ -130,7 +167,7 @@ export async function readFreePlaceCounts(
   )
   const totals = new Map<string, number>()
   for (const slot of rows) {
-    if (!managesByGrant(grants, scope, slotTarget(slot))) continue
+    if (!slot.occurrenceId || !managesByGrant(grants, scope, sessionOf(slot))) continue
     totals.set(slot.occurrenceId, (totals.get(slot.occurrenceId) ?? 0) + freePlaces(slot.capacity, slot.taken))
   }
   return {

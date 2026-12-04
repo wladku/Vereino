@@ -33,6 +33,8 @@ import { CARD_CLASS, ContactsBlock, type ContactsState } from '../slot-parts'
 import { DutiesClubFrame } from './DutiesClubFrame'
 
 type SessionGroup = {
+  /** The session's id, or for the slots on a club event as a whole the event's: they get their own heading. */
+  key: string
   occurrenceId: string
   sessionStartAt: string
   activityName: string | null
@@ -43,7 +45,9 @@ type SessionGroup = {
 function bySession(items: readonly UnfilledSlot[]): SessionGroup[] {
   const groups = new Map<string, SessionGroup>()
   for (const slot of items) {
-    const group = groups.get(slot.occurrenceId) ?? {
+    const key = slot.clubEventId ?? slot.occurrenceId
+    const group = groups.get(key) ?? {
+      key,
       occurrenceId: slot.occurrenceId,
       sessionStartAt: slot.sessionStartAt,
       activityName: slot.activityName,
@@ -51,7 +55,7 @@ function bySession(items: readonly UnfilledSlot[]): SessionGroup[] {
       slots: [],
     }
     group.slots.push(slot)
-    groups.set(slot.occurrenceId, group)
+    groups.set(key, group)
   }
   return [...groups.values()].sort((a, b) => a.sessionStartAt.localeCompare(b.sessionStartAt))
 }
@@ -194,12 +198,12 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
       ) : (
         <ul className="flex flex-col gap-4" aria-label={t('duties.open.title')}>
           {groups.map((group) => {
-            const headingId = `duties-open-session-${group.occurrenceId}`
+            const headingId = `duties-open-session-${group.key}`
             const start = new Date(group.sessionStartAt)
             const text = shareTextOf(group)
             return (
               <li
-                key={group.occurrenceId}
+                key={group.key}
                 className="flex flex-col gap-2"
                 data-testid="duties-open-session"
                 data-occurrence-id={group.occurrenceId}
