@@ -36,7 +36,9 @@
 7. UI: the staff sheet offers "Whole event (every part)" to the event's coordinator (default times = the planned
    parts' span); both sections mark an event slot "For the whole event …"; edit/release/phones follow the per-slot
    flags. i18n en/pl.
-8. Tests: unit tests for the new pure rules and the export row; integration TEST-VD16 (API + 375 px browser on both
+8. Made the per-part staff rosters lazy (`EventContext.rosterStaff()`), so a part page without event slots reads no
+   other part's roster.
+9. Tests: unit tests for the new pure rules and the export row; integration TEST-VD16 (API + 375 px browser on both
    part pages, en/pl, light/dark axe).
 
 ## Decisions
@@ -70,8 +72,11 @@
   Migration20261204130008_duties.ts`, every other module "no changes".
 - `yarn typecheck`, `yarn typecheck:qa` — green.
 - `npx jest src/modules/duties src/modules/activities/lib` — 45 suites, 549 tests passed.
-- `yarn test:integration:vereino --filter TEST-VD16` — (pending)
-- `yarn verify` — (pending)
+- `yarn test:integration:vereino --filter TEST-VD16` — 1 passed (1.7m), on the final code too.
+- Regression of the phase 1 tests on this branch: TEST-VD02, TEST-VD03, TEST-VD05, TEST-VD07, TEST-VD08 — each 1 passed.
+- `VEREINO_ISOLATION_MODULES=duties,activities yarn test:integration:vereino --filter ISSUE-628` — 1 passed (1.9m),
+  with the new probes of `GET /api/duties/club-events/{id}` and `POST /api/duties/slots` with `clubEventId`.
+- `yarn verify` — all 25 steps passed.
 
 ## Open problems / next steps
 
