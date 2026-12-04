@@ -14,10 +14,12 @@ export type LinkedClub = {
   accent: ClubAccent | null
   address: string | null
   current: boolean
+  /** The row's version, sent back by an unlink (phase 4). */
+  updatedAt: string
 }
 
 export type HandoffPeek = {
-  purpose: 'link-request' | 'link' | 'switch'
+  purpose: 'link-request' | 'link' | 'switch' | 'merge'
   firstName: string | null
   clubName: string
   clubShortName: string
@@ -26,17 +28,29 @@ export type HandoffPeek = {
   signedIn: boolean
 }
 
-/** What a call answered: the body on success, else the status and the error code. */
-export type CallResult<T> = { ok: true; value: T } | { ok: false; status: number; code: string | null }
+/** The merge request opened on the receiving club's address (phase 4). */
+export type OpenedMerge = {
+  otherClubName: string
+  receivingEmailHint: string
+  joiningEmailHint: string
+  expiresAt: string
+}
+
+/** What a call answered: the body on success, else the status, the error code and the attempts left of a merge. */
+export type CallResult<T> =
+  { ok: true; value: T } | { ok: false; status: number; code: string | null; remaining?: number }
 
 const JSON_HEADERS = { 'content-type': 'application/json' }
 
 async function call<T>(path: string, init?: RequestInit): Promise<CallResult<T>> {
   try {
-    const response = await apiCall<T & { code?: string }>(path, init)
-    if (response.ok && response.result) return { ok: true, value: response.result }
+    const response = await apiCall<T & { code?: string; remaining?: unknown }>(path, init)
+    if (response.ok && (response.result || response.status === 204)) {
+      return { ok: true, value: (response.result ?? {}) as T }
+    }
     const code = typeof response.result?.code === 'string' ? response.result.code : null
-    return { ok: false, status: response.status, code }
+    const remaining = typeof response.result?.remaining === 'number' ? response.result.remaining : undefined
+    return { ok: false, status: response.status, code, ...(remaining === undefined ? {} : { remaining }) }
   } catch {
     return { ok: false, status: 0, code: null }
   }
@@ -85,4 +99,34 @@ export const redeemCode = (code: string) =>
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ code }),
+  })
+
+// --- Phase 4 (#1142): merge and unlink ---
+
+export const startMerge = (receivingSlug: string) =>
+  call<{ targetAddress: string }>(`${ACCOUNT_LINKS_API}/merges`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ receivingSlug }),
+  })
+
+export const openMerge = (code: string) =>
+  call<OpenedMerge>(`${ACCOUNT_LINKS_API}/merges/requests`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ code }),
+  })
+
+export const confirmMerge = (codeReceiving: string, codeJoining: string) =>
+  call<{ ok: true; otherClubName: string }>(`${ACCOUNT_LINKS_API}/merges/confirm`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ codeReceiving, codeJoining }),
+  })
+
+export const unlinkClub = (membershipId: string, updatedAt: string) =>
+  call<Record<string, never>>(`${ACCOUNT_LINKS_API}/memberships/${encodeURIComponent(membershipId)}`, {
+    method: 'DELETE',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ updatedAt }),
   })

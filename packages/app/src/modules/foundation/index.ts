@@ -288,3 +288,15 @@ export { issueUserSession, type IssuedSession } from './services/session-issuer'
 export { withSecondFactorGate } from './services/second-factor/gate-entry'
 export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
 export { isStaffSessionForAuth } from './services/staff-session'
+// Guardian account spec phase 4 (#1142, DD-GA10): the merge of an existing second account proves both e-mail addresses
+// with the second factor's six-digit codes (its CSPRNG code, keyed hash, constant-time check, typed-code reading,
+// e-mail format and masked hint), sent through the e-mail sender seam.
+export {
+  codeMatches as emailCodeMatches,
+  displayCode as displayEmailCode,
+  emailHint,
+  hashCode as hashEmailCode,
+  newCode as newEmailCode,
+  normalizeCode as normalizeEmailCode,
+} from './lib/second-factor'
+export { emailSender } from './services/email-sender'

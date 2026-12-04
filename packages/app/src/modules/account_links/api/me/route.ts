@@ -25,6 +25,7 @@ const meSchema = z.object({
       accent: accentSchema,
       address: z.string().nullable(),
       current: z.boolean(),
+      updatedAt: z.string().describe('The row’s version, sent back by an unlink'),
     }),
   ),
 })

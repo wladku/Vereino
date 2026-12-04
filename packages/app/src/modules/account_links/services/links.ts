@@ -10,7 +10,13 @@ import { User } from '@open-mercato/core/modules/auth/data/entities'
 import type { AccountLinkContribution } from '../../people/services/invitation-links'
 import { accountLinksErrors } from '../api/errors'
 import type { Handoff } from '../data/entities'
-import { membershipInScope, membershipsOfAccount, ownMembership, type ClubScope } from '../data/queries'
+import {
+  membershipInScope,
+  membershipUpdatedAt,
+  membershipsOfAccount,
+  ownMembership,
+  type ClubScope,
+} from '../data/queries'
 import { handoffAddress, orderClubs, planLink, slugFromClubAddress, type HandoffPurpose } from '../lib/rules'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
@@ -95,15 +101,18 @@ export async function createLinkRequest(
 // --- Peek (sessionless, on the code's host) ---
 
 export type HandoffPeek = {
-  purpose: Exclude<HandoffPurpose, 'merge'>
-  /** The first name of the account the code signs in as (`link`, `switch`); null for a `link-request`. */
+  purpose: HandoffPurpose
+  /** The first name of the account the code signs in as (`link`, `switch`); null for a `link-request` or `merge`. */
   firstName: string | null
-  /** The club the code concerns: the inviting club of a `link-request`, else the host club. */
+  /**
+   * The club the code concerns: the inviting club of a `link-request`, the joining club of a `merge` (phase 4), else
+   * the host club.
+   */
   clubName: string
   clubShortName: string
   /** The club whose address the page runs at (QA of #1146: the person must see where they confirm). */
   hostClubName: string
-  /** The club the person comes from: the source club of a `link` or `switch` code; null for a `link-request`. */
+  /** The club the person comes from: the source club of a `link` or `switch` code; null for the others. */
   otherClubName: string | null
 }
 
@@ -122,11 +131,13 @@ async function targetUserOf(container: AwilixContainer, em: EntityManager, link:
 /** `GET /api/account_links/handoffs/peek` (DD-GA05): what the "Continue as …" page shows; spends nothing. */
 export async function peekHandoff(container: AwilixContainer, host: ClubScope, rawCode: unknown): Promise<HandoffPeek> {
   const em = forkEm(container)
-  const link = await inspectHandoff(container, em, rawCode, host, ['link-request', 'link', 'switch'])
+  const link = await inspectHandoff(container, em, rawCode, host, ['link-request', 'link', 'switch', 'merge'])
   const display: ClubDisplay = await clubDisplay(container, scopeOf(link), em)
-  const purpose = link.purpose as HandoffPeek['purpose']
+  const purpose = link.purpose
   const names = { clubName: display.name, clubShortName: display.shortName }
-  if (purpose === 'link-request') {
+  // A `link-request` and a `merge` (phase 4, #1142) ask the signed-in person of this club to confirm; the code's row
+  // lives in the other club, which the page names.
+  if (purpose === 'link-request' || purpose === 'merge') {
     const hostDisplay = await clubDisplay(container, host, em)
     return { purpose, firstName: null, ...names, hostClubName: hostDisplay.name, otherClubName: null }
   }
@@ -262,6 +273,8 @@ export type LinkedClub = {
   accent: ClubDisplay['accent']
   address: string | null
   current: boolean
+  /** The row's version, sent back by an unlink (phase 4, #1142). */
+  updatedAt: string
 }
 
 /**
@@ -277,7 +290,11 @@ export async function linkedClubs(container: AwilixContainer, scope: ClubScope, 
   for (const row of rows) {
     const current = row.id === own.id
     if (!current && !(await clubUser(em, scopeOf(row), row.userId))) continue
-    const display = await clubDisplay(container, scopeOf(row), em)
+    const [display, updatedAt] = await Promise.all([
+      clubDisplay(container, scopeOf(row), em),
+      membershipUpdatedAt(em, row),
+    ])
+    if (!updatedAt) continue
     clubs.push({
       membershipId: row.id,
       name: display.name,
@@ -285,6 +302,7 @@ export async function linkedClubs(container: AwilixContainer, scope: ClubScope, 
       accent: display.accent,
       address: display.origin,
       current,
+      updatedAt: updatedAt.toISOString(),
     })
   }
   return clubs.length > 1 ? orderClubs(clubs) : []

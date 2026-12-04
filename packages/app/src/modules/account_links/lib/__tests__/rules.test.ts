@@ -44,10 +44,11 @@ describe('accountLinksEnabled (the switch, off by default)', () => {
 })
 
 describe('handoff lifetimes (BR-GA6)', () => {
-  it('gives a link request 15 minutes and every other code 60 seconds', () => {
+  it('gives a link request and a merge 15 minutes and every other code 60 seconds', () => {
     expect(handoffTtlMs('link-request')).toBe(LINK_REQUEST_TTL_MS)
+    expect(handoffTtlMs('merge')).toBe(LINK_REQUEST_TTL_MS)
     expect(LINK_REQUEST_TTL_MS).toBe(15 * 60_000)
-    for (const purpose of ['link', 'switch', 'merge'] as const) expect(handoffTtlMs(purpose)).toBe(HANDOFF_TTL_MS)
+    for (const purpose of ['link', 'switch'] as const) expect(handoffTtlMs(purpose)).toBe(HANDOFF_TTL_MS)
     expect(HANDOFF_TTL_MS).toBe(60_000)
   })
 
@@ -196,7 +197,11 @@ describe('orderClubs', () => {
 
 describe('module tables, jobs and error codes', () => {
   it('lists both tables, the cleanup job and unique codes', () => {
-    expect(ACCOUNT_LINKS_CLUB_TABLES).toEqual(['account_links_memberships', 'account_links_handoffs'])
+    expect(ACCOUNT_LINKS_CLUB_TABLES).toEqual([
+      'account_links_memberships',
+      'account_links_handoffs',
+      'account_links_merge_requests',
+    ])
     expect(ACCOUNT_LINKS_CLUB_JOBS.map((job) => job.key)).toEqual(['account_links:cleanup'])
     const codes = errorCodes.map((entry) => entry.code)
     expect(new Set(codes).size).toBe(codes.length)

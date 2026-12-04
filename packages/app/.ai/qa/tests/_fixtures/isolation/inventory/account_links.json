@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the account_links routes (#628, #1139; guardian account spec REQ-GA06, TEST-GA05). The shared test app runs without a club domain, so the module is off there and the cross-tenant behaviour of every route is proven by TEST-GA05 with two real clubs at their own addresses. Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the account_links routes (#628, #1139, #1142; guardian account spec REQ-GA06, TEST-GA05). The shared test app runs without a club domain, so the module is off there and the cross-tenant behaviour of every route is proven by TEST-GA05 with two real clubs at their own addresses. Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/account_links/me": {
       "GET": {
@@ -42,6 +42,36 @@
       "POST": {
         "probe": "exempt",
         "why": "Sessionless and host-bound: a code is accepted only on its host club's address, another address answers like an unknown code (TEST-GA02, TEST-GA05)."
+      }
+    },
+    "/api/account_links/merges": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Names only a club address the person typed (the D-024 slug lookup, answered alike for any unknown address) and issues a code for the caller's own account; the joining user is the session user. Real merges exist only between two clubs at their own addresses (TEST-GA09)."
+      }
+    },
+    "/api/account_links/merges/requests": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Names only a single-use merge code, accepted only when its host is the caller's own club; codes exist only between two clubs at their own addresses (TEST-GA09)."
+      }
+    },
+    "/api/account_links/merges/confirm": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Names no record: the merge request is the session user's newest one in the caller's own club (TEST-GA09)."
+      }
+    },
+    "/api/account_links/memberships/[id]": {
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:guardianUser"
+        },
+        "body": {
+          "updatedAt": "2026-12-04T00:00:00.000Z"
+        },
+        "why": "A club B id is never a row of a club A caller's account: 404 membership_not_found, like a random id. Real rows exist only between two clubs at their own addresses; TEST-GA09 unlinks them."
       }
     }
   }
