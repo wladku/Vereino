@@ -122,12 +122,34 @@ Send the administrator, in Polish and English as they prefer:
    are generated at 06:00 club time by the first daily run on or after the generation day (default the 1st) once the
    fees exist. A run before that (no fee schedules
    or members yet) records nothing, so the month is still generated once the fees are added (#666).
-7. **Coaches**: for each coach, the person record (from the import or `/backend/people/persons/create`) → **Roles**
+7. **Online payment**, if the club takes card or BLIK payments (club payments spec REQ-012b, DD-43; #1147). The
+   club uses its own Stripe account (D-022); the club administrator or the treasurer enters its keys on
+   **Finanse › Płatność online** (`/backend/payments/online`), never the operator:
+   - in the club's Stripe Dashboard choose test or live mode and copy the publishable key (`pk_…`) and the secret key
+     (`sk_…`) from *Developers › API keys*;
+   - under *Developers › Webhooks* add an endpoint with the address the page shows
+     (`https://<club host>/api/payment_gateways/webhook/stripe`) and the API version the page shows
+     (`2025-02-24.acacia`, the version Vereino pins; not Stripe's newer default), with the events
+     `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled` and
+     `payment_intent.requires_action`; reveal its signing secret (`whsec_…`);
+   - enter all three keys and **Check and save**. Vereino refuses keys of two modes, a malformed key and a secret key
+     Stripe does not accept; after saving the page shows only the mode and the last four characters. To rotate a key,
+     enter all three again. Each save is in the club's audit log, without any key;
+   - **Fees › Coaches and payments** then shows "Connected (test mode)" or "Connected (live mode)".
+
+   *Fallback, operator only* (a club that cannot sign in, an emergency): `yarn mercato gateway_stripe
+   configure-from-env --tenant <tenantId> --org <organizationId> --force` reads the keys from
+   `OM_INTEGRATION_STRIPE_PUBLISHABLE_KEY`, `OM_INTEGRATION_STRIPE_SECRET_KEY` and
+   `OM_INTEGRATION_STRIPE_WEBHOOK_SECRET` (and pins the same API version). **Never put a key on a command line or in
+   the shell history**: read each one with `read -rs OM_INTEGRATION_STRIPE_SECRET_KEY` (and the other two), `export`
+   them in that one shell, run the command, then `unset` them and close the shell. The fallback checks nothing
+   against Stripe and writes no club audit entry; tell the club to re-enter the keys in the panel afterwards.
+8. **Coaches**: for each coach, the person record (from the import or `/backend/people/persons/create`) → **Roles**
    → `coach` of their section or group; then **Account** → **Create account** with the coach's e-mail. The coach gets
    an invitation e-mail.
-8. **Publish the club page** when it is ready (`/backend/club/publication`): switch the page and the blocks on; it is
+9. **Publish the club page** when it is ready (`/backend/club/publication`): switch the page and the blocks on; it is
    then at the club address.
-9. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
+10. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
    close the club's onboarding issue with the date.
 
 ## A run that stopped halfway

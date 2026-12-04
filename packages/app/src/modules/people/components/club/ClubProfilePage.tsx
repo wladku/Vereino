@@ -623,6 +623,8 @@ export function ClubProfilePage() {
           ) : null}
           <WardsSection profile={profile} />
           <GuardiansSection profile={profile} />
+          {/* Sections of other modules (web push spec Q-WP02 item 2, #1123: "Notifications" of `web_push`). */}
+          <InjectionSpot spotId="vereino:club:profile:sections" context={{}} />
           <PasswordSection />
           <InjectionSpot spotId="vereino:club:profile:sign-in" context={{}} />
           <LeaveSection profile={profile} />

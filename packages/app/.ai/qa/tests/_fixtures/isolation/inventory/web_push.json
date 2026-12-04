@@ -1,0 +1,44 @@
+{
+  "$comment": "Cross-club isolation probes of the web_push routes (#628, #1123). Every route acts only on the caller's own rows. Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "routes": {
+    "/api/web_push/config": {
+      "GET": { "probe": "read" }
+    },
+    "/api/web_push/subscriptions": {
+      "GET": { "probe": "read" },
+      "POST": {
+        "probe": "exempt",
+        "why": "Subscribes the caller's own device in the caller's own club from the browser's own subscription; the body names no record, so it cannot address club B. The devices are read back by the GET probe."
+      },
+      "DELETE": {
+        "probe": "foreign-ref",
+        "body": { "endpoint": "$B:pushEndpoint" }
+      }
+    },
+    "/api/web_push/subscriptions/[id]": {
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:pushSubscription" }
+      }
+    },
+    "/api/web_push/preferences": {
+      "GET": { "probe": "read" },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Changes the caller's own preferences row (keyed by the session user and club); the body names no record, so it cannot address club B. The preferences are read back by the GET probe."
+      }
+    },
+    "/api/web_push/test": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": { "subscriptionId": "$B:pushSubscription" }
+      }
+    },
+    "/api/web_push/clicks": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": { "deliveryId": "$B:pushDelivery" }
+      }
+    }
+  }
+}
