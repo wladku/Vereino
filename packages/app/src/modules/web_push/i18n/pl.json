@@ -7,6 +7,7 @@
   "web_push.categories.messages": "Wiadomości",
   "web_push.categories.reminders": "Przypomnienia",
   "web_push.categories.session_changes": "Zmiany treningów i meczów",
+  "web_push.device.generic": "Przeglądarka",
   "web_push.errors.delivery_not_found": "Nie znaleziono powiadomienia.",
   "web_push.errors.endpoint_not_allowed": "Usługa powiadomień tej przeglądarki nie jest obsługiwana.",
   "web_push.errors.invalid_preferences": "Te ustawienia powiadomień są nieprawidłowe.",
@@ -50,6 +51,8 @@
   "web_push.push.occurrenceCancelled.title": "Trening odwołany",
   "web_push.push.occurrenceMoved.body": "{activity} · teraz {to}",
   "web_push.push.occurrenceMoved.title": "Trening przeniesiony",
+  "web_push.push.occurrenceRestored.body": "{activity} · {date}",
+  "web_push.push.occurrenceRestored.title": "Trening jednak się odbędzie",
   "web_push.push.test.body": "Powiadomienia działają",
   "web_push.push.test.title": "Vereino"
 }

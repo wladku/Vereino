@@ -15,7 +15,7 @@ import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { renderLocalized } from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
-import { allowListEntry, storedCategories, type PushCategory } from '../lib/categories'
+import { allowListEntry, entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
 import { clubSendsPerSecond } from '../lib/config'
 import {
   LEASE_MS,
@@ -127,8 +127,9 @@ export async function enqueueForNotification(
     organizationId: event.organizationId,
   })
   if (!notification || !notification.organizationId || notification.recipientUserId !== event.recipientUserId) return []
-  const allowed = allowListEntry(notification.type)
-  if (!allowed) return []
+  const listed = allowListEntry(notification.type)
+  if (!listed) return []
+  const allowed = entryForTitleKey(listed, notification.titleKey)
   const scope = { tenantId: notification.tenantId, organizationId: notification.organizationId }
   const subscriptions = await findWithDecryption(
     em,
@@ -335,6 +336,17 @@ export async function deliverRow(
     { failureCount: subscription.failureCount + 1, firstFailureAt: subscription.firstFailureAt ?? finishedAt },
   )
   const next = outcome === 'retry' ? nextAttemptAt(attempts, finishedAt, row.expiresAt) : null
+  if (outcome === 'failed') {
+    // A refusal no retry can fix (413 = a payload bug, 400/401/403 = keys or headers): logged for the operator, with
+    // ids and the status only — never the endpoint or the payload (#1136).
+    logger.warn('Push refused by the push service', {
+      deliveryId: row.id,
+      subscriptionId: subscription.id,
+      organizationId: scope.organizationId,
+      status: result.status,
+      payloadBytes: Buffer.byteLength(row.payload, 'utf8'),
+    })
+  }
   if (!next) {
     await settle(em, scope, row.id, 'failed', finishedAt, { attempts, lastErrorCode: code })
     return 'failed'

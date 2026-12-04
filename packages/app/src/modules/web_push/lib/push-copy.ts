@@ -29,6 +29,7 @@ const KEY = 'web_push.push'
 const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }>>> = {
   occurrenceCancelled: { title: 'Session cancelled', body: '{activity} · {date} {time}' },
   occurrenceMoved: { title: 'Session moved', body: '{activity} · now {to}' },
+  occurrenceRestored: { title: 'Session takes place after all', body: '{activity} · {date}' },
 }
 
 export const GENERIC_COPY = { title: 'Vereino', body: 'You have a new notification in Vereino' }

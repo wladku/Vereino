@@ -4,6 +4,7 @@ import {
   PUSH_CATEGORIES,
   allowListEntry,
   defaultCategories,
+  entryForTitleKey,
   mergeCategories,
   storedCategories,
 } from '../categories'
@@ -21,6 +22,18 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       expect(entry.params).not.toContain('name')
       expect(entry.params).not.toContain('reason')
     }
+  })
+
+  it('picks a variant by the notification title key, else keeps the entry (#1136)', () => {
+    const moved = PUSH_ALLOW_LIST['activities.occurrence_moved']
+    const restored = entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.restoredTitle')
+    expect(restored).toMatchObject({ category: 'session_changes', template: 'occurrenceRestored', sessionChange: true })
+    expect(restored.params).toEqual(['activity', 'date'])
+    expect(entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.title')).toBe(moved)
+    expect(entryForTitleKey(moved, 'toString')).toBe(moved)
+    expect(entryForTitleKey(moved, null)).toBe(moved)
+    const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled']
+    expect(entryForTitleKey(cancelled, 'activities.notifications.occurrenceMoved.restoredTitle')).toBe(cancelled)
   })
 
   it('answers an entry for a listed type and null for any other', () => {

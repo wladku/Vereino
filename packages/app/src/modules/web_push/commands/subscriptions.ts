@@ -73,39 +73,55 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
     const keys = normalizedKeys(input.keys) as NonNullable<ReturnType<typeof normalizedKeys>>
     const em = emOf(ctx)
     const now = new Date()
-    const label = input.deviceLabel ?? deviceLabel(ctx.request?.headers.get('user-agent'))
+    const label =
+      input.deviceLabel ??
+      deviceLabel(ctx.request?.headers.get('user-agent')) ??
+      (await resolveTranslations()).translate('web_push.device.generic', 'Browser')
     const endpointHash = hashForLookup(input.endpoint)
-    const existing = await findOneWithDecryption(em, PushSubscription, { ...scope, endpointHash }, undefined, scope)
+    const fields = {
+      userId,
+      endpoint: input.endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+      deviceLabel: label,
+      confirmedAt: now,
+    }
+    const confirm = async (existing: PushSubscription): Promise<SubscribeResult> => {
+      const moved = existing.userId !== userId
+      Object.assign(existing, fields, {
+        locale: input.locale ?? existing.locale ?? null,
+        failureCount: 0,
+        firstFailureAt: null,
+      })
+      await em.flush()
+      return { scope, userId, id: existing.id, created: false, moved }
+    }
+    const findExisting = () => findOneWithDecryption(em, PushSubscription, { ...scope, endpointHash }, undefined, scope)
+    const existing = await findExisting()
     let result: SubscribeResult
     if (existing) {
-      const moved = existing.userId !== userId
-      existing.userId = userId
-      existing.endpoint = input.endpoint
-      existing.p256dh = keys.p256dh
-      existing.auth = keys.auth
-      existing.deviceLabel = label
-      existing.locale = input.locale ?? existing.locale ?? null
-      existing.confirmedAt = now
-      existing.failureCount = 0
-      existing.firstFailureAt = null
-      await em.flush()
-      result = { scope, userId, id: existing.id, created: false, moved }
+      result = await confirm(existing)
     } else {
       const row = em.create(PushSubscription, {
         id: randomUUID(),
         ...scope,
-        userId,
-        endpoint: input.endpoint,
+        ...fields,
         endpointHash,
-        p256dh: keys.p256dh,
-        auth: keys.auth,
-        deviceLabel: label,
         locale: input.locale ?? null,
-        confirmedAt: now,
       })
-      em.persist(row)
-      await em.flush()
-      result = { scope, userId, id: row.id, created: true, moved: false }
+      try {
+        em.persist(row)
+        await em.flush()
+        result = { scope, userId, id: row.id, created: true, moved: false }
+      } catch (error: unknown) {
+        // #1136: the same new endpoint arrived twice at once (app-start confirm and `pushsubscriptionchange`); the
+        // other request inserted it, so this one drops its own row and confirms that one.
+        if (!(error instanceof UniqueConstraintViolationException)) throw error
+        em.clear()
+        const winner = await findExisting()
+        if (!winner) throw error
+        result = await confirm(winner)
+      }
     }
     await ensurePreferences(em, scope, userId)
     if (result.created || result.moved) {
@@ -184,14 +200,27 @@ const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesRes
     const quietStart = input.quietStart ?? current.quietStart
     const quietEnd = input.quietEnd ?? current.quietEnd
     if (!isValidWindow(quietStart, quietEnd)) return webPushErrors.throw('invalid_preferences')
-    const target =
-      row ?? em.create(PushPreference, { id: randomUUID(), ...scope, userId, categories: defaultCategories() })
-    target.categories = categories
-    target.quietEnabled = input.quietEnabled ?? current.quietEnabled
-    target.quietStart = quietStart
-    target.quietEnd = quietEnd
-    if (input.offerDismissed !== undefined) target.offerDismissedAt = input.offerDismissed ? new Date() : null
-    target.updatedAt = new Date()
+    const values = {
+      categories,
+      quietEnabled: input.quietEnabled ?? current.quietEnabled,
+      quietStart,
+      quietEnd,
+      offerDismissedAt:
+        input.offerDismissed === undefined ? (row?.offerDismissedAt ?? null) : input.offerDismissed ? new Date() : null,
+      updatedAt: new Date(),
+    }
+    if (row) {
+      // #1136: the version check and the write are one statement, so two quick saves of the same version cannot both
+      // pass — the second one changes no row and answers 409.
+      const changed = await em.nativeUpdate(
+        PushPreference,
+        { ...scope, userId, id: row.id, updatedAt: row.updatedAt },
+        values,
+      )
+      if (changed === 0) return webPushErrors.throw('push_preferences_conflict')
+      return { scope, userId, id: row.id, view: preferencesView(values) }
+    }
+    const target = em.create(PushPreference, { id: randomUUID(), ...scope, userId, ...values })
     try {
       em.persist(target)
       await em.flush()

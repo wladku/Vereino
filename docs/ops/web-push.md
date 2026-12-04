@@ -27,8 +27,9 @@ in-app notifications do not change.
 
 ## Rotation (24 months or on a leak)
 
-`VAULT_TOKEN=<key-admin token> yarn mercato web_push vapid init --rotate` (or new variables), then a rolling deploy.
-Every device notices the new public key on its next app start and subscribes again; pushes in between fail and are
+`VAULT_TOKEN=<key-admin token> yarn mercato web_push vapid init --rotate`: in Vault mode every running process reads
+the new pair within 10 minutes (its key cache), no restart needed; with sealed variables, store the new lines and do a
+rolling deploy. Every device notices the new public key on its next app start and subscribes again; pushes in between fail and are
 retried until their TTL, then dropped.
 
 ## Jobs and data
