@@ -134,6 +134,15 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
     ])
     expect(places.body?.categories[0]).toMatchObject({ places: 2, taken: 2, waiting: 2 })
 
+    // B-OE1 pages (#1133): without a search term the page is cut in SQL, with one in memory; both count the same.
+    const pageTwo = await listEntries(request, rafal.token, { pageSize: '2', page: '2' })
+    expect(pageTwo.status, JSON.stringify(pageTwo.body)).toBe(200)
+    expect(pageTwo.body).toMatchObject({ total: 6, page: 2, pageSize: 2, totalPages: 3 })
+    expect(pageTwo.body?.items.map((item) => item.title)).toEqual([teams[2], teams[3]])
+    const searched = await listEntries(request, rafal.token, { q: tag, pageSize: '2', page: '3' })
+    expect(searched.body).toMatchObject({ total: 6, page: 3, totalPages: 3 })
+    expect(searched.body?.items.map((item) => item.title)).toEqual([epsilon, zeta])
+
     // Beyond the places only with `overLimit`; Piotr decides as a named organiser.
     const delta = await entry(teams[3])
     const refused = await decideEntry(request, piotr.token, delta.id, 'accept', { updatedAt: delta.updatedAt })

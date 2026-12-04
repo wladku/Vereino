@@ -132,6 +132,18 @@ test('TEST-OE02 a team and a guardian sign up with the fields of BR-OE1/BR-OE2; 
     const second = await confirmToken(coach, 2)
     expect(second).toBeTruthy()
 
+    // The same new team sent four times at once (#1133): every answer is the uniform 202, one row is stored (a loser
+    // of the live-entry index takes the duplicate path instead of a 500).
+    const racer = teamEntry(teams.id, `race-${tag}@example.test`, { teamName: `Race ${tag}` })
+    const raced = await Promise.all(
+      Array.from({ length: 4 }, () => submitEntry(event.clubSlug, event.eventSlug, racer)),
+    )
+    expect(
+      raced.map((result) => result.status),
+      raced.map((result) => result.text).join('\n'),
+    ).toEqual([202, 202, 202, 202])
+    expect((await entryRows(club)).filter((row) => row.team_name === `Race ${tag}`)).toHaveLength(1)
+
     // Five entries an hour per address; the sixth answers 429.
     const flood = `flood-${tag}@example.test`
     const statuses: number[] = []

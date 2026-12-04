@@ -13,7 +13,7 @@ import type { EntryListQuery } from '../data/validators'
 import { categoryFull } from '../lib/board'
 import { eventStarted } from '../lib/entries'
 import type { FeeTier } from '../lib/fees'
-import { pageOf, type Page } from '../lib/list'
+import { pageFrom, pageOf, pageOffset, type Page } from '../lib/list'
 import { organiserRole } from '../lib/organisers'
 import { isWithdrawableState, tabOf, tabStates, type EntryKind, type EntryState, type EntryTab } from '../lib/states'
 import { clubEventFacts, publicSite, type OpenEventsScope } from './directory'
@@ -231,8 +231,10 @@ const matches = (row: OpenEventEntry, term: string): boolean => {
 
 /**
  * The confirmed entries of the events the caller organises (one event with `clubEventId`), filtered by category, tab
- * or state and a search term over the decrypted names (in memory: an event has a few hundred entries at most).
- * Without `clubEventId` (B-OE1) every organised event is listed. `categories` sums the places of the listed event.
+ * or state and a search term over the decrypted names. Without `clubEventId` (B-OE1) every organised event is listed.
+ * Without a search term the page is cut in SQL and only its rows are decrypted (#1133); a search term (the names are
+ * encrypted) and the waiting tab (ordered by the waiting numbers of several categories) read every matching row and
+ * page in memory. `categories` sums the places of the listed event.
  */
 export async function listEntries(ctx: ReadContext, query: EntryListQuery): Promise<EntryList | null> {
   const em = emOf(ctx.container)
@@ -241,18 +243,22 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
   const openEventIds = [...organised.keys()]
   if (openEventIds.length === 0) return { ...pageOf([], query.page, query.pageSize), categories: [] }
   const states = query.state ? [query.state] : query.tab ? tabStates(query.tab) : null
+  const where = {
+    ...ctx.scope,
+    openEventId: { $in: openEventIds },
+    deletedAt: null,
+    state: states ? { $in: states.filter((state) => state !== 'unconfirmed') } : { $ne: 'unconfirmed' as const },
+    ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.feeTierClaim ? { feeTierClaim: query.feeTierClaim } : {}),
+  }
+  const orderBy = { confirmedAt: 'asc', createdAt: 'asc', id: 'asc' } as const
+  const pagedInSql = !query.q && query.tab !== 'waiting'
+  const total = pagedInSql ? await em.count(OpenEventEntry, where) : null
   const rows = await findWithDecryption(
     em,
     OpenEventEntry,
-    {
-      ...ctx.scope,
-      openEventId: { $in: openEventIds },
-      deletedAt: null,
-      state: states ? { $in: states.filter((state) => state !== 'unconfirmed') } : { $ne: 'unconfirmed' },
-      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-      ...(query.feeTierClaim ? { feeTierClaim: query.feeTierClaim } : {}),
-    },
-    { orderBy: { confirmedAt: 'asc', createdAt: 'asc', id: 'asc' } },
+    where,
+    pagedInSql ? { orderBy, limit: query.pageSize, offset: pageOffset(query.page, query.pageSize) } : { orderBy },
     ctx.scope,
   )
   const categories = await em.find(
@@ -295,7 +301,9 @@ export async function listEntries(ctx: ReadContext, query: EntryListQuery): Prom
         categories.filter((c) => !c.deletedAt),
       )
     : []
-  return { ...pageOf(items, query.page, query.pageSize), categories: summary }
+  const page =
+    total === null ? pageOf(items, query.page, query.pageSize) : pageFrom(items, total, query.page, query.pageSize)
+  return { ...page, categories: summary }
 }
 
 async function categorySummaries(
@@ -310,6 +318,7 @@ async function categorySummaries(
       ...scope,
       categoryId: { $in: categories.map((category) => category.id) },
       state: { $in: ['new', 'waiting', 'accepted'] },
+      deletedAt: null,
     },
     { fields: ['id', 'categoryId', 'state'] },
   )

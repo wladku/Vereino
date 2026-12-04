@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
+import { isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
 import { z } from 'zod'
 import {
   assertTransition,
@@ -171,6 +172,19 @@ function entryColumns(scope: OpenEventsScope, input: EntryFieldsInput) {
   }
 }
 
+/** The partial unique index of the live entries of one entrant in one category (BR-OE3). */
+const LIVE_ENTRY_INDEX = 'open_events_entries_org_category_entrant_live_unique'
+
+/** Runs an organiser's write and turns a violated live-entry index (23505) into 409 `entry_state_conflict`. */
+async function mappingLiveEntryConflict<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  } catch (error: unknown) {
+    if (isUniqueViolation(error, LIVE_ENTRY_INDEX)) return openEventsErrors.throw('entry_state_conflict')
+    throw error
+  }
+}
+
 /** *Abuse*: an event takes at most `EVENT_ENTRY_CAP` open entries. */
 async function assertEntryCap(em: EntityManager, scope: OpenEventsScope, openEventId: string): Promise<void> {
   const count = await em.count(OpenEventEntry, {
@@ -206,68 +220,80 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     const locale = entrantLocale(input.locale, mail.locale)
     const mailBase = { clubSlug: outer.clubSlug, eventName: target.fact.name, categoryName: category.name }
     const dispatchIds: Array<string | null> = []
-    const result = await inWriteTransaction(ctx, 'open_events.entries.submit', async (tx) => {
-      const existing = await tx.findOne(
-        OpenEventEntry,
-        {
+    const attempt = () =>
+      inWriteTransaction(ctx, 'open_events.entries.submit', async (tx) => {
+        const existing = await tx.findOne(
+          OpenEventEntry,
+          {
+            ...scope,
+            categoryId: category.id,
+            entrantKey: columns.entrantKey,
+            state: { $in: [...LIVE_STATES] },
+            deletedAt: null,
+          },
+          { lockMode: LockMode.PESSIMISTIC_WRITE },
+        )
+        if (existing) {
+          // BR-OE3: the same answer as a new entry, and a new link for the existing one.
+          const confirmation = existing.state === 'unconfirmed'
+          const { rawToken, link } = confirmation
+            ? await reissueConfirmationLink(ctx.container, tx, scope, existing.id)
+            : await reissueStatusLink(ctx.container, tx, scope, existing.id)
+          dispatchIds.push(
+            await enqueueEntrantMail(ctx.container, tx, scope, {
+              entryId: existing.id,
+              template: confirmation ? 'confirm_email' : 'new_link',
+              event: `${confirmation ? 'confirm' : 'new_link'}:${link.id}`,
+              params: { entryId: existing.id, ...mailBase },
+              email: input.email,
+              locale,
+              token: rawToken,
+            }),
+          )
+          return { entity: existing, actingRole: ENTRANT_ROLE, before: entrySnapshot(existing), created: false }
+        }
+        await assertEntryCap(tx, scope, openEvent.id)
+        const row = tx.create(OpenEventEntry, {
+          id: randomUUID(),
           ...scope,
-          categoryId: category.id,
-          entrantKey: columns.entrantKey,
-          state: { $in: [...LIVE_STATES] },
-          deletedAt: null,
-        },
-        { lockMode: LockMode.PESSIMISTIC_WRITE },
-      )
-      if (existing) {
-        // BR-OE3: the same answer as a new entry, and a new link for the existing one.
-        const confirmation = existing.state === 'unconfirmed'
-        const { rawToken, link } = confirmation
-          ? await reissueConfirmationLink(ctx.container, tx, scope, existing.id)
-          : await reissueStatusLink(ctx.container, tx, scope, existing.id)
+          openEventId: openEvent.id,
+          ...columns,
+          state: 'unconfirmed',
+          source: 'form',
+          locale,
+          rulesAcceptedAt: now,
+          privacyAcknowledgedAt: now,
+          informationTextChangedAt: openEvent.updatedAt,
+          createdAt: now,
+          updatedAt: now,
+        })
+        tx.persist(row)
+        await tx.flush()
+        const { rawToken, link } = await confirmationLinks(ctx.container).issue(tx, { entryId: row.id }, scope)
         dispatchIds.push(
           await enqueueEntrantMail(ctx.container, tx, scope, {
-            entryId: existing.id,
-            template: confirmation ? 'confirm_email' : 'new_link',
-            event: `${confirmation ? 'confirm' : 'new_link'}:${link.id}`,
-            params: { entryId: existing.id, ...mailBase },
+            entryId: row.id,
+            template: 'confirm_email',
+            event: `confirm:${link.id}`,
+            params: { entryId: row.id, ...mailBase },
             email: input.email,
             locale,
             token: rawToken,
           }),
         )
-        return { entity: existing, actingRole: ENTRANT_ROLE, before: entrySnapshot(existing), created: false }
-      }
-      await assertEntryCap(tx, scope, openEvent.id)
-      const row = tx.create(OpenEventEntry, {
-        id: randomUUID(),
-        ...scope,
-        openEventId: openEvent.id,
-        ...columns,
-        state: 'unconfirmed',
-        source: 'form',
-        locale,
-        rulesAcceptedAt: now,
-        privacyAcknowledgedAt: now,
-        informationTextChangedAt: openEvent.updatedAt,
-        createdAt: now,
-        updatedAt: now,
+        return { entity: row, actingRole: ENTRANT_ROLE, before: null, created: true }
       })
-      tx.persist(row)
-      await tx.flush()
-      const { rawToken, link } = await confirmationLinks(ctx.container).issue(tx, { entryId: row.id }, scope)
-      dispatchIds.push(
-        await enqueueEntrantMail(ctx.container, tx, scope, {
-          entryId: row.id,
-          template: 'confirm_email',
-          event: `confirm:${link.id}`,
-          params: { entryId: row.id, ...mailBase },
-          email: input.email,
-          locale,
-          token: rawToken,
-        }),
-      )
-      return { entity: row, actingRole: ENTRANT_ROLE, before: null, created: true }
-    })
+    let result: SubmitResult
+    try {
+      result = await attempt()
+    } catch (error: unknown) {
+      // BR-OE3 under a race: the row lock above guards only an existing entry, so two identical submits can both miss
+      // it and the second insert violates the live-entry index once the first commits. The transaction is gone; a
+      // second one finds the first entry and takes the duplicate path (the same 202, a new link).
+      if (!isUniqueViolation(error, LIVE_ENTRY_INDEX)) throw error
+      dispatchIds.length = 0
+      result = await attempt()
+    }
     await publishDispatches(ctx.container, scope, dispatchIds)
     return result
   },
@@ -819,58 +845,61 @@ const addCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & {
   async execute(rawInput, ctx) {
     const input = entryAddSchema.parse(rawInput)
     const now = new Date()
-    return inWriteTransaction(ctx, 'open_events.entries.add', async (em) => {
-      const scope = trustedScopeOf(ctx)
-      if (!scope) return openEventsErrors.throw('open_event_not_found')
-      const fact = await clubEventFact(ctx.container, scope, input.clubEventId, em)
-      const openEvent = fact
-        ? await em.findOne(
-            OpenEvent,
-            { ...scope, clubEventId: fact.id, deletedAt: null },
-            { lockMode: LockMode.PESSIMISTIC_WRITE },
-          )
-        : null
-      if (!fact || !openEvent) return openEventsErrors.throw('open_event_not_found')
-      const grants = await scopeContract.resolve(ctx, { em })
-      const actingRole = organiserRole(grants, fact, openEvent.organizerPersonIds)
-      if (!actingRole) return openEventsErrors.throw('open_event_not_found')
-      if (openEvent.cancelledAt || fact.status === 'cancelled') return openEventsErrors.throw('event_cancelled')
-      if (eventEnded(openEvent.eventEndsAt ?? null, now)) return openEventsErrors.throw('event_ended')
-      const categories = await em.find(OpenEventCategory, { ...scope, openEventId: openEvent.id, deletedAt: null })
-      const category = await checkEntryFields(input.entry, categories, openEvent, now)
-      const columns = entryColumns(scope, input.entry)
-      const existing = await em.findOne(OpenEventEntry, {
-        ...scope,
-        categoryId: category.id,
-        entrantKey: columns.entrantKey,
-        state: { $in: [...LIVE_STATES] },
-        deletedAt: null,
-      })
-      if (existing) return openEventsErrors.throw('entry_state_conflict')
-      await assertEntryCap(em, scope, openEvent.id)
-      const mail = await clubMailFacts(ctx.container, scope)
-      const row = em.create(OpenEventEntry, {
-        id: randomUUID(),
-        ...scope,
-        openEventId: openEvent.id,
-        ...columns,
-        state: 'accepted',
-        source: 'organiser',
-        locale: entrantLocale(input.locale, mail.locale),
-        // The entrant agreed by phone (REQ-OE09): recorded as the acknowledgement times.
-        rulesAcceptedAt: now,
-        privacyAcknowledgedAt: now,
-        informationTextChangedAt: openEvent.updatedAt,
-        confirmedAt: now,
-        decidedAt: now,
-        decidedByUserId: ctx.auth?.sub ?? null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      em.persist(row)
-      await em.flush()
-      return { entity: row, actingRole, before: null, duplicate: false }
-    })
+    // A concurrent identical entry passes the check below and loses at the live-entry index: the same 409.
+    return mappingLiveEntryConflict(() =>
+      inWriteTransaction(ctx, 'open_events.entries.add', async (em) => {
+        const scope = trustedScopeOf(ctx)
+        if (!scope) return openEventsErrors.throw('open_event_not_found')
+        const fact = await clubEventFact(ctx.container, scope, input.clubEventId, em)
+        const openEvent = fact
+          ? await em.findOne(
+              OpenEvent,
+              { ...scope, clubEventId: fact.id, deletedAt: null },
+              { lockMode: LockMode.PESSIMISTIC_WRITE },
+            )
+          : null
+        if (!fact || !openEvent) return openEventsErrors.throw('open_event_not_found')
+        const grants = await scopeContract.resolve(ctx, { em })
+        const actingRole = organiserRole(grants, fact, openEvent.organizerPersonIds)
+        if (!actingRole) return openEventsErrors.throw('open_event_not_found')
+        if (openEvent.cancelledAt || fact.status === 'cancelled') return openEventsErrors.throw('event_cancelled')
+        if (eventEnded(openEvent.eventEndsAt ?? null, now)) return openEventsErrors.throw('event_ended')
+        const categories = await em.find(OpenEventCategory, { ...scope, openEventId: openEvent.id, deletedAt: null })
+        const category = await checkEntryFields(input.entry, categories, openEvent, now)
+        const columns = entryColumns(scope, input.entry)
+        const existing = await em.findOne(OpenEventEntry, {
+          ...scope,
+          categoryId: category.id,
+          entrantKey: columns.entrantKey,
+          state: { $in: [...LIVE_STATES] },
+          deletedAt: null,
+        })
+        if (existing) return openEventsErrors.throw('entry_state_conflict')
+        await assertEntryCap(em, scope, openEvent.id)
+        const mail = await clubMailFacts(ctx.container, scope)
+        const row = em.create(OpenEventEntry, {
+          id: randomUUID(),
+          ...scope,
+          openEventId: openEvent.id,
+          ...columns,
+          state: 'accepted',
+          source: 'organiser',
+          locale: entrantLocale(input.locale, mail.locale),
+          // The entrant agreed by phone (REQ-OE09): recorded as the acknowledgement times.
+          rulesAcceptedAt: now,
+          privacyAcknowledgedAt: now,
+          informationTextChangedAt: openEvent.updatedAt,
+          confirmedAt: now,
+          decidedAt: now,
+          decidedByUserId: ctx.auth?.sub ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        em.persist(row)
+        await em.flush()
+        return { entity: row, actingRole, before: null, duplicate: false }
+      }),
+    )
   },
   buildLog: async ({ result }) => ({
     ...(await entryLog({

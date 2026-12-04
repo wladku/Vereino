@@ -232,8 +232,9 @@ export async function deleteEntries(
 
 /**
  * DD-OE14, R28: before the entries of an ended event go, each category keeps the counts of its entries
- * (`open_events_category_stats`, one row per category, replaced on a rerun); then the entries and their links are
- * deleted. Returns how many entries went.
+ * (`open_events_category_stats`, one row per category); then the entries and their links are deleted. A rerun adds
+ * to the row's counts: the entries it counted before were deleted in the same transaction, so it counts only entries
+ * it has not counted yet. Returns how many entries went.
  */
 export async function retireEventEntries(
   em: EntityManager,
