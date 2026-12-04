@@ -35,7 +35,11 @@ export function createDataExportContribution(): PersonDataExportContributor {
       const slotIds = [...new Set(signups.map((row) => row.slotId))]
       const slots =
         slotIds.length > 0
-          ? await em.find(DutySlot, { ...scope, id: { $in: slotIds } }, { fields: ['id', 'name', 'occurrenceId'] })
+          ? await em.find(
+              DutySlot,
+              { ...scope, id: { $in: slotIds } },
+              { fields: ['id', 'name', 'occurrenceId', 'clubEventId'] },
+            )
           : []
       const byId = new Map(slots.map((slot) => [slot.id, slot]))
       const rows = signups.map((row) => signupExportRow(row, byId.get(row.slotId) ?? null))

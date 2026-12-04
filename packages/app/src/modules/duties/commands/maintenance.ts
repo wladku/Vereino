@@ -1,7 +1,7 @@
 // The `duties` commands outside a member's or a coach's sheet (volunteer duty spec REQ-VD01, REQ-VD06, REQ-VD07,
 // REQ-VD08; #1126): the contacts reveal's audit entry, and the system reactions a job or a subscriber runs with the
 // club's trusted scope — duties switched off, a session cancelled, moved or with a new place, a series edited or
-// deleted, and the daily purge. Each is idempotent: it reads the current state and changes only what is still open.
+// deleted, a club event changed or cancelled (phase 5, REQ-VD16, #1130), and the daily purge. Each is idempotent: it reads the current state and changes only what is still open.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -9,7 +9,13 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { authorizeScoped } from '@/modules/foundation'
 import { DutySignup, DutySlot } from '../data/entities'
-import { activityEventSchema, contactsRevealSchema, jobSchema, sessionEventSchema } from '../data/validators'
+import {
+  activityEventSchema,
+  clubEventEventSchema,
+  contactsRevealSchema,
+  jobSchema,
+  sessionEventSchema,
+} from '../data/validators'
 import { retentionCutoff } from '../lib/rules'
 import type { DutiesScope } from '../services/directory'
 import { enqueueNotices, publishNotices, type DutyNotice } from '../services/notify'
@@ -17,6 +23,7 @@ import {
   closeWhileDisabled,
   endSlots,
   lockedOpenSlots,
+  reconcileWithEvents,
   reconcileWithSessions,
   tellVolunteers,
 } from '../services/reconcile'
@@ -162,15 +169,17 @@ const purgeCommand = systemCommand({
     const closed = await closeWhileDisabled(em, scope, now)
     const open = await lockedOpenSlots(em, scope, now)
     const reconciled = await reconcileWithSessions(ctx.container, em, scope, open, now)
+    // REQ-VD16: open slots on a club event as a whole checked against their events.
+    const events = await reconcileWithEvents(ctx.container, em, scope, open, now)
     return {
       counts: {
         deletedSlots: slots,
         deletedSignups: signups,
         closed: closed.slots,
-        cancelled: reconciled.cancelled,
+        cancelled: reconciled.cancelled + events.cancelled,
         shifted: reconciled.shifted,
       },
-      notices: [...closed.notices, ...reconciled.notices],
+      notices: [...closed.notices, ...reconciled.notices, ...events.notices],
     }
   },
 })
@@ -229,9 +238,22 @@ const activityChangedCommand = systemCommand({
   },
 })
 
+const clubEventChangedCommand = systemCommand({
+  id: 'duties.club_event.changed',
+  input: clubEventEventSchema,
+  labelKey: 'duties.audit.club_event.changed',
+  fallback: 'Check the duty slots of a changed or cancelled club event',
+  async run({ ctx, em, scope, parsed, now }) {
+    const slots = await lockedOpenSlots(em, scope, now, { clubEventId: parsed.clubEventId })
+    const reconciled = await reconcileWithEvents(ctx.container, em, scope, slots, now)
+    return { counts: { slots: slots.length, cancelled: reconciled.cancelled }, notices: reconciled.notices }
+  },
+})
+
 registerCommand(contactsRevealedCommand)
 registerCommand(reconcileDisabledCommand)
 registerCommand(purgeCommand)
 registerCommand(sessionCancelledCommand)
 registerCommand(sessionChangedCommand)
 registerCommand(activityChangedCommand)
+registerCommand(clubEventChangedCommand)

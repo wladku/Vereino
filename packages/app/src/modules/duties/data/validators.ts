@@ -9,6 +9,7 @@ import {
   CUTOFF_HOURS_MIN,
   NAME_MAX,
   NOTES_MAX,
+  SLOT_AUDIENCES,
 } from '../lib/rules'
 import {
   DURATION_MAX,
@@ -32,17 +33,27 @@ export const settingsUpdateSchema = z
   })
   .strict()
 
+/**
+ * A slot on a session (`occurrenceId`, audience `group` by default or `section`) or on a club event as a whole
+ * (`clubEventId`, audience `event`; phase 5, REQ-VD16): exactly one of the two ids. The audience is checked against
+ * the target in the command (400 `duties_audience_invalid`).
+ */
 export const createSlotSchema = z
   .object({
-    occurrenceId: z.uuid(),
+    occurrenceId: z.uuid().optional(),
+    clubEventId: z.uuid().optional(),
     name,
     startsAt: instant.optional(),
     endsAt: instant.optional(),
     capacity,
-    audience: z.enum(AUDIENCES).default('group'),
+    audience: z.enum(SLOT_AUDIENCES).optional(),
     notes: notes.optional(),
   })
   .strict()
+  .refine((input) => (input.occurrenceId === undefined) !== (input.clubEventId === undefined), {
+    message: 'Name exactly one of occurrenceId and clubEventId',
+    path: ['occurrenceId'],
+  })
 
 export const updateSlotSchema = z
   .object({
@@ -51,7 +62,7 @@ export const updateSlotSchema = z
     startsAt: instant.optional(),
     endsAt: instant.optional(),
     capacity: capacity.optional(),
-    audience: z.enum(AUDIENCES).optional(),
+    audience: z.enum(SLOT_AUDIENCES).optional(),
     notes: notes.optional(),
     updatedAt: z.string(),
   })
@@ -78,6 +89,10 @@ export const sessionEventSchema = z
 
 export const activityEventSchema = z
   .object({ activityId: z.uuid(), version: z.string().optional(), now: z.string().optional() })
+  .loose()
+
+export const clubEventEventSchema = z
+  .object({ clubEventId: z.uuid(), version: z.string().optional(), now: z.string().optional() })
   .loose()
 
 // Templates (phase 2, #1127; *Data Models* → `duties_templates`).

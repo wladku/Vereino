@@ -2,7 +2,9 @@
 // or assistant, a coordinator of its section or the club administrator — put duty slots on a planned session, edit
 // them while they are open (the number of people never below the sign-ups, an audience never narrowed past a
 // volunteer, a new window lifts the cut-off as a move and tells the volunteers) and cancel them (every active sign-up
-// `cancelled`, the volunteers told). Not undoable: they notify other families.
+// `cancelled`, the volunteers told). Not undoable: they notify other families. Phase 5 (REQ-VD16, #1130): a slot may sit
+// on a club event as a whole (`clubEventId`, audience `event`), managed by the event's coordinator, its window within
+// 12 h of the event's planned part sessions.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { dutiesErrors } from '../api/errors'
@@ -10,36 +12,40 @@ import { DutySlot } from '../data/entities'
 import { refreshSignupWindows } from '../data/queries'
 import { createSlotSchema, updateSlotSchema, versionedSchema } from '../data/validators'
 import { accessOf } from '../lib/eligibility'
-import { blankToNull, capacityBelowTaken, defaultWindow, slotOpen, windowProblem } from '../lib/rules'
+import { audienceFor, blankToNull, capacityBelowTaken, defaultWindow, slotOpen, windowProblem } from '../lib/rules'
 import { endSlots, tellVolunteers, activeSignupsOf } from '../services/reconcile'
-import { isSessionStaff, type SessionContext } from '../services/session'
 import {
   SLOT_RESOURCE_KIND,
   afterCommit,
   authorizeWrite,
   dutiesLog,
+  eventTarget,
   inWriteTransaction,
   lockedSlot,
   notify,
   prepareWrite,
-  sessionFor,
+  sessionTarget,
   slotSnapshot,
-  staffRole,
+  targetOfSlot,
   type DutiesCommandResult,
+  type SlotTarget,
   type WriteContext,
 } from './shared'
 
-function sessionWindow(context: SessionContext) {
-  return { startAt: new Date(context.session.startAt), endAt: new Date(context.session.endAt) }
-}
-
-/** 404 unless the caller is staff of the session (vocabulary *Staff of the session*). */
-async function assertStaff(
-  write: WriteContext,
-  context: SessionContext,
+/**
+ * 404 unless the caller manages the target's slots (vocabulary *Staff of the session*; for a club event as a whole its
+ * coordinator).
+ */
+async function assertManages(
+  target: SlotTarget,
   code: 'duties_session_not_found' | 'duties_slot_not_found',
 ): Promise<void> {
-  if (!isSessionStaff(write.grants, write.scope, context, write.personId)) return dutiesErrors.throw(code)
+  if (!target.manage) return dutiesErrors.throw(code)
+}
+
+/** The ids a slot event carries: the slot and its session or club event. */
+function slotEventPayload(slot: DutySlot) {
+  return { id: slot.id, occurrenceId: slot.occurrenceId ?? null, clubEventId: slot.clubEventId ?? null }
 }
 
 /** A slot the caller may manage, row-locked; another club's or an unknown one reads as missing. */
@@ -57,25 +63,32 @@ const createSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         input: createSlotSchema,
         resourceKind: SLOT_RESOURCE_KIND,
       })
-      const context = await sessionFor(ctx, write, parsed.occurrenceId, em, 'duties_session_not_found')
-      await assertStaff(write, context, 'duties_session_not_found')
-      const session = sessionWindow(context)
+      const target = parsed.clubEventId
+        ? await eventTarget(ctx, write, parsed.clubEventId, em, 'duties_session_not_found')
+        : await sessionTarget(ctx, write, parsed.occurrenceId ?? '', em, 'duties_session_not_found')
+      await assertManages(target, 'duties_session_not_found')
+      const audience = audienceFor(target.kind, parsed.audience)
+      if (!audience) return dutiesErrors.throw('duties_audience_invalid')
+      // An event without a planned part session has no window and takes no new slot.
+      const session = target.window
+      if (!session) return dutiesErrors.throw('duties_slot_closed')
       const fallback = defaultWindow(session)
       const window = {
         startsAt: parsed.startsAt ? new Date(parsed.startsAt) : fallback.startsAt,
         endsAt: parsed.endsAt ? new Date(parsed.endsAt) : fallback.endsAt,
       }
       if (windowProblem(window, session)) return dutiesErrors.throw('duties_window_invalid')
-      if (!slotOpen({ status: 'open', startsAt: window.startsAt }, context.session.status, write.now)) {
+      if (!slotOpen({ status: 'open', startsAt: window.startsAt }, target.status, write.now)) {
         return dutiesErrors.throw('duties_slot_closed')
       }
       const slot = em.create(DutySlot, {
         ...write.scope,
-        occurrenceId: context.session.id,
-        activityId: context.session.activityId,
-        groupId: context.session.groupId,
-        sectionId: context.session.sectionId,
-        audience: parsed.audience,
+        occurrenceId: target.session?.id ?? null,
+        clubEventId: target.kind === 'event' ? target.id : null,
+        activityId: target.session?.activityId ?? null,
+        groupId: target.session?.groupId ?? null,
+        sectionId: target.sectionId,
+        audience,
         name: parsed.name,
         notes: blankToNull(parsed.notes),
         startsAt: window.startsAt,
@@ -93,11 +106,11 @@ const createSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         status: slot.status,
         updatedAt: slot.updatedAt.toISOString(),
         scope: write.scope,
-        actingRole: staffRole(write, context.session),
+        actingRole: target.actingRole,
         before: null,
         after: slotSnapshot(slot),
         dispatchIds: [],
-        events: [{ id: 'duties.slot.created' as const, payload: { id: slot.id, occurrenceId: slot.occurrenceId } }],
+        events: [{ id: 'duties.slot.created' as const, payload: slotEventPayload(slot) }],
       }
     })
     await afterCommit(ctx, result)
@@ -119,17 +132,20 @@ const updateSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         expectedUpdatedAt: (input) => input.updatedAt,
       })
       const slot = entity as DutySlot
-      const context = await sessionFor(ctx, write, slot.occurrenceId, em, 'duties_slot_not_found')
-      await assertStaff(write, context, 'duties_slot_not_found')
-      if (!slotOpen(slot, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      const target = await targetOfSlot(ctx, write, slot, em, 'duties_slot_not_found')
+      await assertManages(target, 'duties_slot_not_found')
+      if (!slotOpen(slot, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const before = slotSnapshot(slot)
       if (parsed.capacity !== undefined) {
         if (capacityBelowTaken(parsed.capacity, slot.taken)) return dutiesErrors.throw('duties_capacity_below_taken')
         slot.capacity = parsed.capacity
       }
+      if (parsed.audience !== undefined && audienceFor(target.kind, parsed.audience) === null) {
+        return dutiesErrors.throw('duties_audience_invalid')
+      }
       if (parsed.audience !== undefined && parsed.audience !== slot.audience) {
         // Narrowing the audience never takes a place from a volunteer who would lose eligibility.
-        const circle = await context.audience(parsed.audience)
+        const circle = await target.audience(parsed.audience)
         const signups = await activeSignupsOf(em, write.scope, [slot.id])
         if (signups.some((row) => accessOf(circle, row.personId) !== 'eligible')) {
           return dutiesErrors.throw('duties_audience_excludes_volunteer')
@@ -144,7 +160,7 @@ const updateSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         window.startsAt.getTime() !== slot.startsAt.getTime() || window.endsAt.getTime() !== slot.endsAt.getTime()
       let notices: Awaited<ReturnType<typeof tellVolunteers>> = []
       if (windowChanged) {
-        if (windowProblem(window, sessionWindow(context))) return dutiesErrors.throw('duties_window_invalid')
+        if (!target.window || windowProblem(window, target.window)) return dutiesErrors.throw('duties_window_invalid')
         if (window.startsAt.getTime() <= write.now.getTime()) return dutiesErrors.throw('duties_slot_closed')
         slot.startsAt = window.startsAt
         slot.endsAt = window.endsAt
@@ -157,7 +173,7 @@ const updateSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
       if (parsed.notes !== undefined) slot.notes = blankToNull(parsed.notes)
       slot.updatedAt = write.now
       await em.flush()
-      const actingRole = staffRole(write, context.session)
+      const actingRole = target.actingRole
       const dispatchIds = await notify(ctx, em, write, actingRole, notices)
       return {
         kind: 'slot' as const,
@@ -169,7 +185,7 @@ const updateSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         before,
         after: slotSnapshot(slot),
         dispatchIds,
-        events: [{ id: 'duties.slot.updated' as const, payload: { id: slot.id, occurrenceId: slot.occurrenceId } }],
+        events: [{ id: 'duties.slot.updated' as const, payload: slotEventPayload(slot) }],
       }
     })
     await afterCommit(ctx, result)
@@ -191,14 +207,14 @@ const cancelSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         expectedUpdatedAt: (input) => input.updatedAt,
       })
       const slot = entity as DutySlot
-      const context = await sessionFor(ctx, write, slot.occurrenceId, em, 'duties_slot_not_found')
-      await assertStaff(write, context, 'duties_slot_not_found')
+      const target = await targetOfSlot(ctx, write, slot, em, 'duties_slot_not_found')
+      await assertManages(target, 'duties_slot_not_found')
       if (slot.status !== 'open') return dutiesErrors.throw('duties_invalid_transition')
-      if (!slotOpen(slot, context.session.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
+      if (!slotOpen(slot, target.status, write.now)) return dutiesErrors.throw('duties_slot_closed')
       const before = slotSnapshot(slot)
       const ended = await endSlots(em, write.scope, [slot], 'cancelled', 'cancelled', write.now, write.personId)
       await em.flush()
-      const actingRole = staffRole(write, context.session)
+      const actingRole = target.actingRole
       const dispatchIds = await notify(ctx, em, write, actingRole, ended.notices)
       return {
         kind: 'slot' as const,
@@ -210,7 +226,7 @@ const cancelSlotCommand: CommandHandler<Record<string, unknown>, DutiesCommandRe
         before,
         after: slotSnapshot(slot),
         dispatchIds,
-        events: [{ id: 'duties.slot.cancelled' as const, payload: { id: slot.id, occurrenceId: slot.occurrenceId } }],
+        events: [{ id: 'duties.slot.cancelled' as const, payload: slotEventPayload(slot) }],
       }
     })
     await afterCommit(ctx, result)
