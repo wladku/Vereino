@@ -72,6 +72,11 @@ Last filed: 2026-11-26
 | E37-S03 | [#1112](https://github.com/wladku/Vereino/issues/1112) | Phase 2: public sign-up with e-mail confirmation and the organiser's inbox | #1075 | E37-S02 | no |
 | E37-S04 | [#1113](https://github.com/wladku/Vereino/issues/1113) | Phase 3: entry fees as payments charges, cash and transfer recorded by the organiser | #1075 | E37-S03 | no |
 | E37-S05 | [#1114](https://github.com/wladku/Vereino/issues/1114) | Phase 4: start list, check-in and final standings | #1075 | E37-S04 | no |
+| E38 | [#1076](https://github.com/wladku/Vereino/issues/1076) | E38 — Push notifications in the installed web app (D-053) | — | — | no |
+| E38-S01 | [#1081](https://github.com/wladku/Vereino/issues/1081) | Spec: push notifications in the installed web app (D-053) | #1076 | — | no |
+| E38-S02 | [#1123](https://github.com/wladku/Vereino/issues/1123) | Phase 1: push subscriptions, preferences, delivery service and session changes | #1076 | E38-S01 | no |
+| E38-S03 | [#1124](https://github.com/wladku/Vereino/issues/1124) | Phase 2: pushes for messages, attendance requests and lifts; per-person cap and the Today card | #1076 | E38-S02 | no |
+| E38-S04 | [#1125](https://github.com/wladku/Vereino/issues/1125) | Phase 3: reminder pushes and the panel push page | #1076 | E38-S02 | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md
