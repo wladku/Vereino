@@ -39,6 +39,11 @@ export type SlotView = {
   canSignUp: boolean
   volunteers: VolunteerView[]
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  /**
+   * Phase 3 (REQ-VD11, #1128): the oldest swap request the caller may take over (eligible, not on the slot, the slot
+   * open); ids only, so a member's view still names nobody beyond "Anna K.".
+   */
+  takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
 
@@ -119,6 +124,8 @@ export async function readOccurrenceDuties(
       const own = signups.filter((row) => row.slotId === slot.id)
       const mine = personId ? own.find((row) => row.personId === personId) : undefined
       const open = slotOpen(slot, context.session.status, now)
+      const request = own.find((row) => row.status === 'swap_requested' && row.personId !== personId)
+      const mayTakeOver = open && !mine && accessBySlot.get(slot.id) === 'eligible'
       return {
         id: slot.id,
         name: slot.name,
@@ -157,6 +164,7 @@ export async function readOccurrenceDuties(
               updatedAt: mine.updatedAt.toISOString(),
             }
           : null,
+        takeOver: mayTakeOver && request ? { signupId: request.id, updatedAt: request.updatedAt.toISOString() } : null,
         updatedAt: slot.updatedAt.toISOString(),
       }
     }),

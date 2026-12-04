@@ -158,8 +158,21 @@ export function isSessionStaff(
   context: Pick<SessionContext, 'session' | 'rosterStaff'>,
   personId: string | null,
 ): boolean {
-  if (grantContaining(grants, MANAGE_KINDS, sessionTarget(scope, context.session)) !== null) return true
+  if (managesByGrant(grants, scope, context.session)) return true
   return personId !== null && context.rosterStaff.has(personId)
+}
+
+/**
+ * A coach grant of the session's group or the session, a coordinator grant of its section, or the club administrator:
+ * the staff check of the lists across sessions (the unfilled view, the row badge; phase 3, #1128), read from the slot's
+ * snapshots without loading each session's roster.
+ */
+export function managesByGrant(
+  grants: Scope,
+  scope: DutiesScope,
+  session: Pick<OccurrenceFact, 'id' | 'groupId' | 'sectionId'>,
+): boolean {
+  return grantContaining(grants, MANAGE_KINDS, sessionTarget(scope, session)) !== null
 }
 
 /** Vocabulary *Coordinator*: a coordinator grant of the section, or the club administrator. */

@@ -12,6 +12,10 @@ const events = [
   { id: 'duties.signup.created', label: 'Duty sign-up created', entity: 'signup', category: 'custom' },
   { id: 'duties.signup.withdrawn', label: 'Duty sign-up withdrawn', entity: 'signup', category: 'custom' },
   { id: 'duties.signup.released', label: 'Duty volunteer released', entity: 'signup', category: 'custom' },
+  // Phase 3 (#1128).
+  { id: 'duties.signup.swap_requested', label: 'Duty swap requested', entity: 'signup', category: 'custom' },
+  { id: 'duties.signup.swapped', label: 'Duty taken over', entity: 'signup', category: 'custom' },
+  { id: 'duties.slot.help_requested', label: 'Duty help requested', entity: 'slot', category: 'custom' },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'duties', events })

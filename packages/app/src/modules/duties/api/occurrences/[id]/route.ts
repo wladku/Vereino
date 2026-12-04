@@ -59,6 +59,10 @@ const slotSchema = z.object({
   canSignUp: z.boolean(),
   volunteers: z.array(volunteerSchema),
   mySignup: z.object({ id: z.uuid(), status: z.string(), afterCutoff: z.boolean(), updatedAt: z.string() }).nullable(),
+  takeOver: z
+    .object({ signupId: z.uuid(), updatedAt: z.string() })
+    .nullable()
+    .describe('A swap request the caller may take over (phase 3)'),
   updatedAt: z.string(),
 })
 

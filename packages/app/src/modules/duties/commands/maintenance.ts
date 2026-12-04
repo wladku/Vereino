@@ -1,5 +1,5 @@
 // The `duties` commands outside a member's or a coach's sheet (volunteer duty spec REQ-VD01, REQ-VD06, REQ-VD07,
-// REQ-VD08; #1126): the contacts reveal's audit entry, and the system reactions a job or a subscriber runs with the
+// REQ-VD08, REQ-VD12, REQ-VD13; #1126, #1128): the contacts reveal's audit entry, and the system reactions a job or a subscriber runs with the
 // club's trusted scope — duties switched off, a session cancelled, moved or with a new place, a series edited or
 // deleted, and the daily purge. Each is idempotent: it reads the current state and changes only what is still open.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -20,6 +20,7 @@ import {
   reconcileWithSessions,
   tellVolunteers,
 } from '../services/reconcile'
+import { dueTickNotices } from '../services/reminders'
 import { dutiesScope, inWriteTransaction } from './shared'
 
 // --- The contacts reveal's audit entry (REQ-VD06): ids only, written by the read route before the read ---
@@ -229,7 +230,20 @@ const activityChangedCommand = systemCommand({
   },
 })
 
+// Phase 3 (REQ-VD12, REQ-VD13; #1128): the 15-minute `duties:tick` — reminders and the "still unfilled" notice.
+const sendRemindersCommand = systemCommand({
+  id: 'duties.send_reminders',
+  input: jobSchema,
+  labelKey: 'duties.audit.send_reminders',
+  fallback: 'Send duty reminders',
+  async run({ ctx, em, scope, now }) {
+    const due = await dueTickNotices(ctx.container, em, scope, now)
+    return { counts: due.counts, notices: due.notices }
+  },
+})
+
 registerCommand(contactsRevealedCommand)
+registerCommand(sendRemindersCommand)
 registerCommand(reconcileDisabledCommand)
 registerCommand(purgeCommand)
 registerCommand(sessionCancelledCommand)

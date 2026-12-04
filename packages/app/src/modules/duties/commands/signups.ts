@@ -3,7 +3,6 @@
 // slot, no overlapping duties, never above the capacity), withdraws freely until the cut-off (409 `duties_after_cutoff`
 // after it in phase 1; a move lifts it), and the section's coordinator releases a volunteer, who is told. Not
 // undoable: they change what other families see.
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { dutiesErrors } from '../api/errors'
 import { DutySignup, type DutySlot } from '../data/entities'
@@ -17,6 +16,7 @@ import {
   SELF_ROLE,
   SIGNUP_RESOURCE_KIND,
   afterCommit,
+  assertNoOverlap,
   authorizeWrite,
   dutiesLog,
   inWriteTransaction,
@@ -31,24 +31,6 @@ import {
   type DutiesCommandResult,
   type WriteContext,
 } from './shared'
-
-/** 409 `duties_overlap` when the person holds an active sign-up whose window overlaps the slot's. */
-async function assertNoOverlap(em: EntityManager, write: WriteContext, personId: string, slot: DutySlot) {
-  const clash = await em.findOne(
-    DutySignup,
-    {
-      ...write.scope,
-      personId,
-      active: true,
-      deletedAt: null,
-      slotId: { $ne: slot.id },
-      slotStartsAt: { $lt: slot.endsAt },
-      slotEndsAt: { $gt: slot.startsAt },
-    },
-    { fields: ['id'] },
-  )
-  if (clash) return dutiesErrors.throw('duties_overlap')
-}
 
 function signupResult(
   write: WriteContext,

@@ -189,6 +189,24 @@ export async function lockedSignupWithSlot(
   return signup ? { signup, slot } : null
 }
 
+/** 409 `duties_overlap` when the person holds an active sign-up whose window overlaps the slot's. */
+export async function assertNoOverlap(em: EntityManager, write: WriteContext, personId: string, slot: DutySlot) {
+  const clash = await em.findOne(
+    DutySignup,
+    {
+      ...write.scope,
+      personId,
+      active: true,
+      deletedAt: null,
+      slotId: { $ne: slot.id },
+      slotStartsAt: { $lt: slot.endsAt },
+      slotEndsAt: { $gt: slot.startsAt },
+    },
+    { fields: ['id'] },
+  )
+  if (clash) return dutiesErrors.throw('duties_overlap')
+}
+
 /** Ids, statuses and times only: never the notes or a name of a person (the audit log keeps no free text). */
 export function slotSnapshot(row: DutySlot) {
   return {
@@ -225,6 +243,10 @@ export type DutiesCommandResult = {
   dispatchIds: string[]
   /** The slots a template application created (phase 2, #1127). */
   ids?: string[]
+  /** The people a help request went to (phase 3, #1128). */
+  recipientCount?: number
+  /** When the slot's next help request may go (phase 3, #1128). */
+  nextHelpRequestAt?: string | null
   events: Array<{ id: DutiesEventId; payload: Record<string, unknown> }>
 }
 

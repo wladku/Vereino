@@ -1,5 +1,5 @@
 // The e-mail templates of `duties` (foundation III P-31; volunteer duty spec *Events, Jobs, Notifications*, VD-D07;
-// #1126): one per notice, each sent with its in-app twin of the same notification type, transactional
+// #1126, #1128): one per notice, each sent with its in-app twin of the same notification type, transactional
 // (`optOut: 'never'`). The params name the slot, the activity and the slot's start, never a child, a phone or the notes.
 // On the dispatch worker's import graph: no `.tsx`.
 import * as React from 'react'
@@ -23,6 +23,17 @@ export const DUTIES_NOTICE_KINDS = [
   'disabled',
   // A volunteer left the club; the section's coordinators are told (REQ-VD08).
   'volunteer_left',
+  // Phase 3 (#1128). A volunteer asks for a replacement after the cut-off: the circle and the coordinators (REQ-VD11).
+  'swap_requested',
+  // Someone took the duty over: the volunteer they replaced and the coordinators (REQ-VD11).
+  'swapped',
+  // Reminders of a volunteer's duty: 18:00 the day before and 2 h before the start (REQ-VD12).
+  'reminder_day',
+  'reminder_soon',
+  // The slot still has free places 24 h before its start: the section's coordinators and the coach (REQ-VD13).
+  'unfilled',
+  // "Poproś o pomoc": the eligible people not on the slot (REQ-VD13).
+  'help_requested',
 ] as const
 export type DutiesNoticeKind = (typeof DUTIES_NOTICE_KINDS)[number]
 

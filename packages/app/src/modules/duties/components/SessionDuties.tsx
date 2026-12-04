@@ -2,20 +2,23 @@
 // The member "Duties" section of `/club/occurrences/[id]` (volunteer duty spec M-D1, REQ-VD03, REQ-VD04, REQ-VD05;
 // phase 1, #1126): every slot the caller may take or read with its window in the club zone, its free places or state
 // (open, full, cancelled, closed), the volunteers as "Anna K.", the notes, **Sign me up** (the first time in this
-// browser after the who-sees-what text, Q-VD04) and **Withdraw** until the cut-off (after it: "contact the
-// coordinator"). A minor participant reads the slots without actions. Nothing renders without `duties.use`, while
-// duties are off, for a session the caller may not read, or when it has no slots. Phone first (375 px).
+// browser after the who-sees-what text, Q-VD04) and **Withdraw** until the cut-off; after it **Ask for a swap**, and
+// an eligible person not on the slot sees **I'll take over** on a swap request (phase 3, REQ-VD11, #1128). A minor
+// participant reads the slots without actions. Nothing renders without `duties.use`, while duties are off, for a
+// session the caller may not read, or when it has no slots. Phone first (375 px).
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import {
   DUTIES_QUERY_KEY,
   DUTIES_USE_FEATURE,
   markPrivacySeen,
   privacySeen,
+  requestSwap,
   signUp,
+  takeOver,
   withdraw,
   type SlotView,
   type WriteOutcome,
@@ -32,7 +35,7 @@ import {
 } from './slot-parts'
 import { useClubTimeZone, useSessionDuties } from './use-session-duties'
 
-type Pending = { kind: 'privacy'; slot: SlotView } | { kind: 'withdraw'; slot: SlotView } | null
+type Pending = { kind: 'privacy' | 'withdraw' | 'swap' | 'takeOver'; slot: SlotView } | null
 
 export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
   const t = useT()
@@ -113,17 +116,39 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
               {slot.volunteers.length > 0 ? (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label={t('duties.club.volunteers')}>
                   {slot.volunteers.map((volunteer, index) => (
-                    <li key={`${volunteer.name}-${String(index)}`}>
+                    <li key={`${volunteer.name}-${String(index)}`} className="flex flex-wrap items-center gap-1">
                       {volunteer.mine ? t('duties.club.volunteerMine', { name: volunteer.name }) : volunteer.name}
+                      {volunteer.status === 'swap_requested' ? (
+                        <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               ) : null}
               {!data.minor && slot.mySignup && live ? (
-                slot.mySignup.afterCutoff ? (
-                  <p className="text-muted-foreground text-sm" data-testid="duties-after-cutoff">
-                    {t('duties.club.afterCutoff')}
+                slot.mySignup.status === 'swap_requested' ? (
+                  <p className="text-sm" data-testid="duties-swap-requested">
+                    {t('duties.club.swapRequested')}
                   </p>
+                ) : slot.mySignup.afterCutoff ? (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-muted-foreground text-sm" data-testid="duties-after-cutoff">
+                      {t('duties.club.afterCutoffSwap')}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 self-start"
+                      data-testid="duties-request-swap"
+                      aria-describedby={titleId}
+                      disabled={busy}
+                      onClick={() => {
+                        setPending({ kind: 'swap', slot })
+                      }}
+                    >
+                      {t('duties.club.requestSwap')}
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     type="button"
@@ -139,6 +164,20 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
                     {t('duties.club.withdraw')}
                   </Button>
                 )
+              ) : null}
+              {!data.minor && !slot.mySignup && slot.takeOver ? (
+                <Button
+                  type="button"
+                  className="min-h-11 self-start"
+                  data-testid="duties-take-over"
+                  aria-describedby={titleId}
+                  disabled={busy}
+                  onClick={() => {
+                    setPending({ kind: 'takeOver', slot })
+                  }}
+                >
+                  {t('duties.club.takeOver')}
+                </Button>
               ) : null}
               {!data.minor && !slot.mySignup && slot.canSignUp ? (
                 <Button
@@ -192,6 +231,38 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
           if (pending?.kind !== 'withdraw' || !pending.slot.mySignup) return
           const signup = pending.slot.mySignup
           void run(pending.slot, () => withdraw(signup.id, signup.updatedAt), t('duties.club.withdrawn'))
+        }}
+      />
+      <ConfirmDialog
+        open={pending?.kind === 'swap'}
+        title={t('duties.club.swapConfirm.title')}
+        text={pending?.kind === 'swap' ? t('duties.club.swapConfirm.text', { duty: pending.slot.name }) : ''}
+        confirmLabel={t('duties.club.requestSwap')}
+        confirmTestId="duties-request-swap-confirm"
+        busy={busy}
+        onClose={() => {
+          setPending(null)
+        }}
+        onConfirm={() => {
+          if (pending?.kind !== 'swap' || !pending.slot.mySignup) return
+          const signup = pending.slot.mySignup
+          void run(pending.slot, () => requestSwap(signup.id, signup.updatedAt), t('duties.club.swapSent'))
+        }}
+      />
+      <ConfirmDialog
+        open={pending?.kind === 'takeOver'}
+        title={t('duties.club.takeOverConfirm.title')}
+        text={pending?.kind === 'takeOver' ? t('duties.club.takeOverConfirm.text', { duty: pending.slot.name }) : ''}
+        confirmLabel={t('duties.club.takeOver')}
+        confirmTestId="duties-take-over-confirm"
+        busy={busy}
+        onClose={() => {
+          setPending(null)
+        }}
+        onConfirm={() => {
+          if (pending?.kind !== 'takeOver' || !pending.slot.takeOver) return
+          const request = pending.slot.takeOver
+          void run(pending.slot, () => takeOver(request.signupId, request.updatedAt), t('duties.club.tookOver'))
         }}
       />
     </section>
