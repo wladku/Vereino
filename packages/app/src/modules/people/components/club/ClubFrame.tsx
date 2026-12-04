@@ -116,7 +116,7 @@ export function ClubFrame({
   return (
     <MemberShell
       brand={{
-        name: profile?.club.shortName ?? t('people.club.title'),
+        name: profile?.club.shortName ?? profile?.club.name ?? t('people.club.title'),
         logoUrl: profile?.club.logoUrl,
         accent: profile?.club.accent ?? null,
       }}

@@ -137,5 +137,6 @@
   "foundation.errors.second_factor_reset_required": "Ta osoba loguje się przez Google jako drugi składnik. Usuń go przyciskiem „Zresetuj drugi składnik”.",
   "foundation.secondFactor.reset.unlinkGoogle": "Google jest drugim składnikiem tej osoby: „Odłącz Google” otwiera „Zresetuj drugi składnik”.",
   "foundation.secondFactor.reset.unlinkGoogleNoReset": "Google jest drugim składnikiem tej osoby. Usunąć go może tylko administrator z uprawnieniem do resetowania drugiego składnika.",
-  "foundation.secondFactor.profile.required": "Twoja rola loguje się przez Google albo hasłem i kodem z e-maila. Włącz weryfikację dwuetapową na swoim koncie Google."
+  "foundation.secondFactor.profile.required": "Twoja rola loguje się przez Google albo hasłem i kodem z e-maila. Włącz weryfikację dwuetapową na swoim koncie Google.",
+  "foundation.signedOut.roleChanged": "Twoja rola w klubie się zmieniła i wymaga teraz dodatkowego kroku logowania, dlatego nastąpiło wylogowanie. Zaloguj się ponownie."
 }

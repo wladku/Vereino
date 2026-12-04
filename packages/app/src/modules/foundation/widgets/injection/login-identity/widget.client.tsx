@@ -7,7 +7,7 @@
 // the page shows them (WCAG 2.4.3; a CSS `order` would move only the picture, not the Tab order). Any `?identity=` outcome
 // shows one sentence in the form's own error area (`aria-live="polite"`), so `unlinked`, `invalid` and `failed` read
 // the same (no enumeration). A `?second_factor=expired|use_google` sentence of the staff second factor (#736) shows in
-// the same area.
+// the same area, and so does the `?signed_out=role_changed` sentence of a session a role change ended (#1152).
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
@@ -16,6 +16,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import type { LoginFormWidgetContext } from '@open-mercato/core/modules/auth/frontend/login-injection'
 import type { IdentityProvider } from '../../../lib/identity'
+import { SIGNED_OUT_PARAM, parseSignedOutReason, type SignedOutReason } from '../../../lib/signed-out-reason'
 import { PROVIDER_NAMES, startUrl } from '../../../components/identity-client'
 import { ProviderMark } from '../../../components/ProviderMark'
 
@@ -24,6 +25,10 @@ const OUTCOMES = new Set(['unlinked', 'invalid', 'failed'])
 const SECOND_FACTOR_SENTENCES: Record<string, string> = {
   expired: 'foundation.secondFactor.login.expired',
   use_google: 'foundation.errors.second_factor_use_google',
+}
+/** #1152: the sentence of each `?signed_out=` reason (the platform's session refresh adds it). */
+const SIGNED_OUT_SENTENCES: Record<SignedOutReason, string> = {
+  role_changed: 'foundation.signedOut.roleChanged',
 }
 
 export default function LoginIdentityWidget({
@@ -72,10 +77,12 @@ export default function LoginIdentityWidget({
   }, [])
 
   const secondFactor = context.searchParams.get('second_factor')
+  const signedOut = parseSignedOutReason(context.searchParams.get(SIGNED_OUT_PARAM))
   React.useEffect(() => {
     if (outcome && OUTCOMES.has(outcome)) setError(t('foundation.identity.login.generic'))
     else if (secondFactor && SECOND_FACTOR_SENTENCES[secondFactor]) setError(t(SECOND_FACTOR_SENTENCES[secondFactor]))
-  }, [outcome, secondFactor, setError, t])
+    else if (signedOut) setError(t(SIGNED_OUT_SENTENCES[signedOut]))
+  }, [outcome, secondFactor, signedOut, setError, t])
 
   const anchor = <span ref={anchorRef} hidden />
   if (providers.length === 0 || !container) return anchor
