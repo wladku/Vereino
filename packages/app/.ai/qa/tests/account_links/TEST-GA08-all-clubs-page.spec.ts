@@ -73,7 +73,7 @@ async function signInAt(page: Page, origin: string, email: string, password: str
 }
 
 /** The member pages follow the club's default locale, so it is set together with the cookie (as ISSUE-483 does). */
-async function useLocale(page: Page, request: Parameters<typeof updateClubSettings>[0], locale: 'en' | 'pl') {
+async function setClubLocale(page: Page, request: Parameters<typeof updateClubSettings>[0], locale: 'en' | 'pl') {
   const settings = await updateClubSettings(request, clubA.club.adminToken, { defaultLocale: locale })
   expect(settings.status, JSON.stringify(settings.body)).toBe(200)
   await page.context().addCookies([{ name: 'locale', value: locale, url: clubA.origin }])
@@ -120,7 +120,7 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
   await signInAt(page, clubA.origin, email, guardian.password)
   const violations: Record<string, unknown> = {}
   for (const locale of ['pl', 'en'] as const) {
-    await useLocale(page, request, locale)
+    await setClubLocale(page, request, locale)
 
     // Today: the tile with B's things to do, the switcher with a dot on B; no refused call.
     const refusals = await refusalsWhile(page, clubA.origin, async () => {
