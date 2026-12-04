@@ -1,0 +1,54 @@
+# Push notifications (web push)
+
+Issues #1123 (E38-S02, phase 1) and #1124 (E38-S03, phase 2), spec [`2026-12-02-vereino-web-push-notifications.md`](../../.ai/specs/2026-12-02-vereino-web-push-notifications.md),
+decision D-053. Module `web_push`: a person turns push on per device in the installed web app (`/club/profile` →
+*Notifications*, or the one-time card on Today in the installed app); Vereino copies allow-listed in-app notifications
+(a session cancelled or moved; thread announcements and replies; attendance confirmation requests; lift notices) to the
+browsers' own push services with Web Push (RFC 8030, payload encrypted per RFC 8291, VAPID per RFC 8292). E-mail and
+in-app notifications do not change.
+
+| | |
+|---|---|
+| Switch | `VEREINO_WEB_PUSH=on`; anything else is off. Off: nothing can be subscribed or sent, the profile says push is unavailable, stored subscriptions stay |
+| Production | **off** until the privacy question Q-WP08 (lawyer) is answered; staging and the integration runner turn it on |
+| Keys | one VAPID pair per instance: Vault KV `secret/data/web_push_vapid` (fields `publicKey`, `privateKey`) with `VEREINO_KEY_STORE=vault`, else the sealed variables `VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY`; in Vault mode the variables serve until the Vault entry exists. Row in [`key-inventory.md`](../compliance/key-inventory.md) |
+| Subject | `VEREINO_WEB_PUSH_SUBJECT` (`mailto:` or `https:`), else `mailto:` `VEREINO_OPERATOR_CONTACT_EMAIL` |
+| Pacing | `VEREINO_WEB_PUSH_CLUB_SENDS_PER_SECOND` (default 10) per club and process |
+| Per-person cap | 6 non-urgent pushes per device in any rolling hour; the 7th is sent as one collapsed notice (tag and `Topic` `vereino-collapsed`), the rest are settled `collapsed`. Urgent pushes and the test push are never capped (phase 2, #1124) |
+| Categories | session changes, messages, attendance requests, lifts (offered only while the club has lifts on, read through `lifts.clubSwitch`); reminders follow in phase 3. Message, attendance and lift pushes carry the category's fixed text only |
+| Push services | only `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com` over https:443; no redirects, no proxy. `VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS=1` admits the integration stub (loopback http) and is refused on a deployed host by the boot check |
+
+## Setup (once per instance)
+
+1. Create the pair:
+   - Vault mode: `VAULT_TOKEN=<key-admin token> yarn mercato web_push vapid init` (keeps an existing pair; prints the
+     public key). The app token's policy `vereino-app` reads `secret/data/web_push_vapid` (`docker/vault/policies/`).
+   - Otherwise: `yarn mercato web_push vapid init` prints the two variable lines; store them as sealed variables of
+     app, worker and scheduler, then clear the terminal.
+2. `yarn mercato web_push vapid status` shows the switch, where the keys live and the public key (never the private one).
+3. Set `VEREINO_WEB_PUSH=on` (staging; production only after Q-WP08) and deploy.
+
+## Rotation (24 months or on a leak)
+
+`VAULT_TOKEN=<key-admin token> yarn mercato web_push vapid init --rotate` (or new variables), then a rolling deploy.
+Every device notices the new public key on its next app start and subscribes again; pushes in between fail and are
+retried until their TTL, then dropped.
+
+## Jobs and data
+
+| Job | When | What |
+|---|---|---|
+| queue `web-push-deliver` (worker `web_push:deliver`) | at once | sends one due row |
+| club job `web_push:sweep` | every 5 minutes | rows that waited for quiet hours or a retry (≤ 500 per club and run) |
+| club job `web_push:cleanup` | daily 03:40 | deletes subscriptions with 5 failures over 3 days or unconfirmed for 60 days, settles expired rows, deletes settled rows older than 30 days (Q-WP12) |
+
+A 404 or 410 from a push service deletes the subscription at once. A deleted user's devices, preferences and rows
+are deleted by the `auth.user.deleted` subscriber. The three tables (`web_push_subscriptions`,
+`web_push_preferences`, `web_push_deliveries`) are in `club_core export-club` and `delete-club`. Endpoints, keys and
+payloads are encrypted with the club's key. Problems of the club jobs show in `yarn mercato foundation club-jobs status`;
+per-row errors in `web_push_deliveries.last_error_code` (`http_<status>`, `no_answer`, `endpoint_not_allowed`).
+
+## Rollback
+
+Unset `VEREINO_WEB_PUSH`: no new pushes, the profile shows "unavailable", subscriptions stay. Removing the module from
+`src/modules.ts` stops everything; the service worker's handlers then simply receive nothing.

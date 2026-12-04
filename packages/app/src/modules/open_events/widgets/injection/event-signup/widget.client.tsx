@@ -3,11 +3,15 @@
 // the spot `vereino:public:event:actions` of `club_core`'s page; the context names the club and the event. Sessionless.
 // It shows whether sign-up is open (with the deadline in the club's zone), closed or cancelled, and each category with
 // its kind, birth years and fees, and "full" without any count (Q-OE05). It renders nothing while loading, on a 404
-// (no sign-up, not public) or on an error: no disabled block. The "Sign up" button comes with phase 2.
+// (no sign-up, not public) or on an error: no disabled block. While sign-up is open, a "Sign up" button leads to the
+// sign-up form (P-OE2, #1112); there is no disabled button otherwise.
 import * as React from 'react'
+import Link from 'next/link'
+import { Button } from '@open-mercato/ui/primitives/button'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
+import { signupPath } from '../../../lib/paths'
 import {
   birthYearsLabel,
   instantDateTimeLabel,
@@ -101,6 +105,13 @@ export default function EventSignupWidget({
             <CategoryLine key={category.id} category={category} />
           ))}
         </ul>
+      ) : null}
+      {board.signupState === 'open' ? (
+        <Button asChild className="h-auto min-h-11 max-w-full self-start whitespace-normal">
+          <Link href={signupPath(clubSlug, eventSlug)} data-testid="open-event-signup-button">
+            {t('open_events.public.signUp')}
+          </Link>
+        </Button>
       ) : null}
     </section>
   )

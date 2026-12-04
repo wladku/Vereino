@@ -7,7 +7,7 @@ import { startOAuthFake, type OAuthFake } from './_fixtures/google-fake'
 import { probeClearPassword } from './_fixtures/identity'
 
 // TEST-S04 (social sign-in spec; REQ-S01, REQ-S02; J-S01, J-S02; #566, #567), at 375 px: `/login` shows one button per
-// enabled provider (Google, then Facebook since phase 2) at least 44 px high after the password form; `?identity=unlinked|invalid|failed`
+// enabled provider (Google, then Facebook since phase 2) at least 44 px high after the password form, reached by Tab only after the password and "Forgot password?"; `?identity=unlinked|invalid|failed`
 // all show the same sentence in the form's polite alert area; a member connects Google from "Connected accounts" on
 // `/club/profile` (outcome announced) and then signs in with the keyboard on the Google button and reaches `/club`; for
 // a member whose only sign-in method is Google, "Disconnect" is disabled with the explanation. `/login` and
@@ -54,6 +54,20 @@ test('TEST-S04 the Google button, the generic sentence and connected accounts wo
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     const passwordBox = await page.locator('input[name="password"]').boundingBox()
     expect(box?.y ?? 0).toBeGreaterThan(passwordBox?.y ?? Number.POSITIVE_INFINITY)
+    // The Tab order follows the picture (WCAG 2.4.3): Tab from the e-mail lands on the password, and the provider
+    // buttons come after "Forgot password?" in the document, not between the e-mail and the password.
+    await page.locator('input[name="email"]').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('input[name="password"]')).toBeFocused()
+    expect(
+      await page.evaluate(() => {
+        const forgot = document.querySelector('form a[href="/reset"]')
+        const provider = document.querySelector('[data-testid="login-identity-google"]')
+        return Boolean(
+          forgot && provider && forgot.compareDocumentPosition(provider) & Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      }),
+    ).toBe(true)
     expect(
       await scanInColorSchemes(
         page,

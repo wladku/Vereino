@@ -10,8 +10,28 @@ const openEventFields = ['contact_name', 'contact_email', 'contact_phone'].map((
   encryptedField({ entityId: OPEN_EVENT_ENCRYPTION_ENTITY_ID, field }),
 )
 
+/**
+ * The entrant (the team's contact person or the child's guardian), the child's names and club, the note and the reject
+ * reason of an entry (phase 2, #1112; DD-OE06). `team_name` and `club_name` stay plain: they are published (REQ-OE14).
+ * The duplicate and data-subject keys are keyed hashes the module computes itself, so no field carries a hash sibling.
+ */
+export const ENTRY_ENCRYPTION_ENTITY_ID = 'open_events:open_event_entry'
+
+const entryFields = [
+  'contact_first_name',
+  'contact_last_name',
+  'contact_email',
+  'contact_phone',
+  'child_first_name',
+  'child_last_name',
+  'child_club_name',
+  'note',
+  'decision_reason',
+].map((field) => encryptedField({ entityId: ENTRY_ENCRYPTION_ENTITY_ID, field }))
+
 export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   { entityId: OPEN_EVENT_ENCRYPTION_ENTITY_ID, fields: openEventFields.map((field) => field.mapEntry) },
+  { entityId: ENTRY_ENCRYPTION_ENTITY_ID, fields: entryFields.map((field) => field.mapEntry) },
 ]
 
 export default defaultEncryptionMaps

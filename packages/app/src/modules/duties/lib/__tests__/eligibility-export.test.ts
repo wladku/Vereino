@@ -61,7 +61,7 @@ describe('signupExportRow', () => {
 
   it('belongs to the duties module and its RoPA activity', () => {
     expect(DUTIES_EXPORT_MODULE).toBe('duties')
-    expect(DUTIES_EXPORT_ACTIVITY).toBe('A20')
+    expect(DUTIES_EXPORT_ACTIVITY).toBe('A21')
   })
 })
 
