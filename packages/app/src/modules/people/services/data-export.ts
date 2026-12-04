@@ -54,6 +54,8 @@ export const DATA_EXPORT_CONTRIBUTOR_MODULES = [
   'enrolment',
   // The person's own lifts (parent lifts spec REQ-LF13, Q-LF12; #922).
   'lifts',
+  // The person's own duty sign-ups (volunteer duty spec REQ-VD08, Q-VD06a; #1126).
+  'duties',
 ] as const
 export type DataExportContributorModule = (typeof DATA_EXPORT_CONTRIBUTOR_MODULES)[number]
 

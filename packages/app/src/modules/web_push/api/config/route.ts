@@ -1,9 +1,11 @@
 // `GET /api/web_push/config` (web push spec REQ-WP02, REQ-WP11; #1123): whether push is available on this instance
-// (and why not), the public VAPID key the browser subscribes with, and the categories the profile shows.
+// (and why not), the public VAPID key the browser subscribes with, and the categories the profile shows: phase 2
+// (#1124) adds messages, attendance and — only while the club has lifts on — lifts; reminders come with phase 3.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
-import { PUSH_CATEGORIES } from '../../lib/categories'
+import { shownCategories } from '../../lib/categories'
+import { clubLiftsOn } from '../../services/directory'
 import { pushAvailability } from '../../services/vapid'
 import { NO_STORE, UNAUTHORIZED, UNAUTHORIZED_ERROR, ownContext } from '../shared'
 
@@ -11,18 +13,16 @@ export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['web_push.use'] },
 }
 
-/** Phase 1 pushes session changes only; the other categories are shown once their pushes ship (phases 2 and 3). */
-const SHOWN_CATEGORIES = PUSH_CATEGORIES.filter((category) => category === 'session_changes')
-
 export async function GET(request: Request): Promise<Response> {
   try {
     const own = await ownContext(request)
     if (!own) return UNAUTHORIZED()
     const availability = await pushAvailability()
+    const categories = shownCategories(await clubLiftsOn(own.ctx.container, own.scope))
     return Response.json(
       availability.available
-        ? { available: true, publicKey: availability.keys.publicKey, categories: SHOWN_CATEGORIES }
-        : { available: false, reason: availability.reason, categories: SHOWN_CATEGORIES },
+        ? { available: true, publicKey: availability.keys.publicKey, categories }
+        : { available: false, reason: availability.reason, categories },
       { headers: NO_STORE },
     )
   } catch (error: unknown) {

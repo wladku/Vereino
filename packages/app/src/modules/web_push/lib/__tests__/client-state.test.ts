@@ -3,7 +3,11 @@ import {
   base64UrlToBytes,
   deviceLocale,
   deviceSupport,
+  OFFER_SNOOZE_MS,
   isAppleMobile,
+  mayOfferForAccount,
+  mayOfferOnDevice,
+  offerSnoozed,
   pushViewState,
   sameServerKey,
 } from '../client-state'
@@ -50,5 +54,44 @@ describe('push client state (REQ-WP02)', () => {
     expect(deviceLocale('EN')).toBe('en')
     expect(deviceLocale('x')).toBeNull()
     expect(deviceLocale(undefined)).toBeNull()
+  })
+})
+
+describe('Today card (REQ-WP01; #1124)', () => {
+  const now = new Date('2026-12-03T18:00:00Z')
+  const recent = new Date(now.getTime() - OFFER_SNOOZE_MS + 60_000).toISOString()
+  const old = new Date(now.getTime() - OFFER_SNOOZE_MS).toISOString()
+
+  it('treats "Not now" as hiding the card for 30 days', () => {
+    expect(offerSnoozed(null, now)).toBe(false)
+    expect(offerSnoozed(undefined, now)).toBe(false)
+    expect(offerSnoozed('not a date', now)).toBe(false)
+    expect(offerSnoozed(recent, now)).toBe(true)
+    expect(offerSnoozed(old, now)).toBe(false)
+  })
+
+  it('offers only in the installed app, on a device with push, before the browser was asked', () => {
+    const device = {
+      support: 'supported' as const,
+      standalone: true,
+      permission: 'default' as const,
+      localDismissedAt: null,
+      now,
+    }
+    expect(mayOfferOnDevice(device)).toBe(true)
+    expect(mayOfferOnDevice({ ...device, standalone: false })).toBe(false)
+    expect(mayOfferOnDevice({ ...device, support: 'unsupported' })).toBe(false)
+    expect(mayOfferOnDevice({ ...device, permission: 'granted' })).toBe(false)
+    expect(mayOfferOnDevice({ ...device, permission: 'denied' })).toBe(false)
+    expect(mayOfferOnDevice({ ...device, localDismissedAt: recent })).toBe(false)
+  })
+
+  it('offers only while push is available, the browser has no subscription and no other device said "Not now"', () => {
+    const account = { available: true, subscribed: false, serverDismissedAt: null, now }
+    expect(mayOfferForAccount(account)).toBe(true)
+    expect(mayOfferForAccount({ ...account, available: false })).toBe(false)
+    expect(mayOfferForAccount({ ...account, subscribed: true })).toBe(false)
+    expect(mayOfferForAccount({ ...account, serverDismissedAt: recent })).toBe(false)
+    expect(mayOfferForAccount({ ...account, serverDismissedAt: old })).toBe(true)
   })
 })

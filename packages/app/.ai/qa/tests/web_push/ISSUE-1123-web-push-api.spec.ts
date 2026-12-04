@@ -24,7 +24,9 @@ test('ISSUE-1123-web-push-01 devices, preferences, test push and user deletion',
       '/api/web_push/config',
       anna,
     )
-    expect(config.body).toMatchObject({ available: true, categories: ['session_changes'] })
+    // Phase 2 (#1124) shows messages and attendance too; lifts only while the club has lifts on (off here).
+    expect(config.body).toMatchObject({ available: true })
+    expect(config.body?.categories).toEqual(['session_changes', 'messages', 'attendance'])
     expect(Buffer.from(String(config.body?.publicKey), 'base64url')).toHaveLength(65)
 
     // Subscribe, then the same endpoint again (app start): one row, confirmed.
