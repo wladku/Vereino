@@ -43,6 +43,10 @@ $ yarn guard           → no blocking findings
 
 No integration spec was added or changed, so no local integration run was needed. The PR's own CI run checks the plan (the acceptance criterion is every shard under 35 min).
 
+## First CI run of the PR (47284593286)
+
+All nine shards passed. Job times (start → end on a hosted runner): shard 1 35.8, shard 2 30.6, shard 3 35.1, shard 4 34.8, shard 5 35.5, shard 6 32.0, shard 7 30.1, shard 8 30.0, shard 9 29.0 min (mean 32.5, before the refresh 27–35). Shard 5 measured 29.6 min of tests against 25.1 planned, with every file about 20 % slower than in the table, so the spread comes from runner speed rather than the plan. The criterion "every shard under 35 min" missed narrowly on shards 1, 3 and 5. Ten shards (plan 22.3 min) would probably bring them under 35 min, but the issue says to raise the count only when the plan exceeds about 30 min, and one more shard costs runner capacity (`docs/ops/ci-runners.md`). Asked the owner which to choose.
+
 ## Open problems
 
 - The `ci.yml` comment says "about 23 min" and should say about 25. Update it after #1155 merges.
