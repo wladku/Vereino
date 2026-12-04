@@ -4,7 +4,14 @@
 // on app start. The routes are the caller's own; reads that may answer 403 by design never go through react-query.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { grantsFeature } from '@vereino/ui'
-import { base64UrlToBytes, deviceLocale, deviceSupport, sameServerKey, type DeviceSupport } from '../lib/client-state'
+import {
+  base64UrlToBytes,
+  deviceLocale,
+  deviceSupport,
+  mayConfirmOnPanel,
+  sameServerKey,
+  type DeviceSupport,
+} from '../lib/client-state'
 
 export type PushConfig = { available: boolean; reason?: string; publicKey?: string; categories: string[] }
 export type Device = { id: string; deviceLabel: string; createdAt: string; confirmedAt: string }
@@ -144,14 +151,24 @@ export async function unsubscribeThisDevice(): Promise<void> {
 
 /**
  * On app start (signed in, permission granted, a subscription in the browser): confirms it on the server, or — after a
- * key rotation — subscribes again with the new key. Silent: any refusal leaves things as they are.
+ * key rotation — subscribes again with the new key. Silent: any refusal leaves things as they are. With `ownOnly` (the
+ * panel pages, whose sign-out removes no subscription) it renews only a subscription this browser stored for the
+ * signed-in user, never creates one or takes over another user's (#1166 review).
  */
-export async function confirmThisDevice(): Promise<void> {
+export async function confirmThisDevice(options: { ownOnly?: boolean } = {}): Promise<void> {
   if (permissionState() !== 'granted') return
   const subscription = await currentSubscription()
   if (!subscription) return
   const config = await apiCall<PushConfig>('/api/web_push/config', { headers: SILENT_REFUSAL_HEADERS })
   if (!config.ok || !config.result?.available || !config.result.publicKey) return
+  if (options.ownOnly) {
+    const devices = await apiCall<{ items?: Device[] }>('/api/web_push/subscriptions', {
+      headers: SILENT_REFUSAL_HEADERS,
+    })
+    const ownIds =
+      devices.ok && Array.isArray(devices.result?.items) ? devices.result.items.map((device) => device.id) : null
+    if (!mayConfirmOnPanel(readCurrentDeviceId(), ownIds)) return
+  }
   if (sameServerKey(subscription.options.applicationServerKey, config.result.publicKey)) {
     await sendSubscription(subscription, true)
     return

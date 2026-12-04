@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signInBrowserContext } from '../_fixtures/auth'
-import { calendarDate } from '../_fixtures/club'
+import { getAuthToken, signInBrowserContext } from '../_fixtures/auth'
+import { calendarDate, call } from '../_fixtures/club'
 import {
   createCliClub,
   markCounted,
@@ -20,39 +20,61 @@ import { newDevice, payloadsFor, startPushStub } from '../_fixtures/web-push'
 // light and dark (no horizontal scroll, no console error); the administrator turns push on for this browser (the
 // permission only after the switch), sends a test, and then the club's pilot reminder (`pilot_register.pilot_ending`,
 // the daily job) arrives on that browser as a push with the generic reminder text, opening the club settings. A
-// blocked permission shows its own explanation and no switch. Headless Chromium has no push service: an init script
-// stands in for `PushManager` and the permission prompt.
+// blocked permission shows its own explanation and no switch. When the next person (another club's administrator) signs
+// in on the same browser, the panel's app-start confirm leaves the subscription with the administrator (#1166 review).
+// Headless Chromium has no push service: an init script stands in for `PushManager` and the permission prompt.
 test.describe.configure({ timeout: 600_000 })
 
 const ID = 'backend-profile-push'
 
+// The subscription and the permission live in `localStorage`, so they survive a navigation like a real browser's.
 function mockPush() {
   return ({ endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }) => {
     const counted = window as unknown as { __permissionAsks: number }
     counted.__permissionAsks = 0
-    let permission: NotificationPermission = 'default'
-    Object.defineProperty(Notification, 'permission', { get: () => permission, configurable: true })
+    const STORE = '__mockPush'
+    type Stored = { permission: NotificationPermission; key: number[] | null }
+    let state: Stored = { permission: 'default', key: null }
+    try {
+      state = { ...state, ...(JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Partial<Stored>) }
+    } catch {
+      // No storage on this document (about:blank): start fresh.
+    }
+    const save = () => {
+      try {
+        window.localStorage.setItem(STORE, JSON.stringify(state))
+      } catch {
+        // As above.
+      }
+    }
+    const subscription = (): PushSubscription | null =>
+      state.key === null
+        ? null
+        : ({
+            endpoint,
+            options: { applicationServerKey: new Uint8Array(state.key).buffer },
+            toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
+            unsubscribe: () => {
+              state.key = null
+              save()
+              return Promise.resolve(true)
+            },
+          } as unknown as PushSubscription)
+    Object.defineProperty(Notification, 'permission', { get: () => state.permission, configurable: true })
     Notification.requestPermission = () => {
       counted.__permissionAsks += 1
-      permission = 'granted'
-      return Promise.resolve(permission)
+      state.permission = 'granted'
+      save()
+      return Promise.resolve(state.permission)
     }
-    let current: unknown = null
     PushManager.prototype.getSubscription = function () {
-      return Promise.resolve(current as PushSubscription | null)
+      return Promise.resolve(subscription())
     }
     PushManager.prototype.subscribe = function (options?: PushSubscriptionOptionsInit) {
       const key = options?.applicationServerKey
-      current = {
-        endpoint,
-        options: { applicationServerKey: key instanceof Uint8Array ? key.buffer : key },
-        toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
-        unsubscribe: () => {
-          current = null
-          return Promise.resolve(true)
-        },
-      }
-      return Promise.resolve(current as PushSubscription)
+      state.key = key instanceof Uint8Array ? Array.from(key) : []
+      save()
+      return Promise.resolve(subscription() as PushSubscription)
     }
   }
 }
@@ -77,6 +99,7 @@ test('ISSUE-1125-web-push-08 the administrator turns push on in the panel and ge
   const stub = await startPushStub()
   const { token: operator } = await operatorSession(request)
   let club: CliClub | null = null
+  let otherClub: CliClub | null = null
   try {
     club = createCliClub('wp08')
     const admin = await signInWithNewPassword(request, club.adminUserId, club.email)
@@ -164,6 +187,24 @@ test('ISSUE-1125-web-push-08 the administrator turns push on in the panel and ge
     )
     expect(pushed).toMatchObject({ url: '/backend/club/settings', urgent: false })
     expect(errors).toEqual([])
+
+    // A shared office computer (#1166 review): the panel's sign-out removes no subscription, so the next person who
+    // signs in here must not take this browser's subscription over or get one of their own without turning push on.
+    otherClub = createCliClub('wp08b')
+    const otherAdmin = await signInWithNewPassword(request, otherClub.adminUserId, otherClub.email)
+    await page.request.post('/api/auth/logout')
+    await signInBrowserContext(page.request, otherClub.email, otherAdmin.password)
+    // The app-start confirm reads the config first on either path; any write it would make follows within moments.
+    const checked = page.waitForResponse((response) => response.url().includes('/api/web_push/config'))
+    await page.goto('/backend')
+    await checked
+    await page.waitForTimeout(3_000)
+    const otherToken = await getAuthToken(request, otherClub.email, otherAdmin.password)
+    const otherDevices = await call<{ total: number }>(request, 'GET', '/api/web_push/subscriptions', otherToken)
+    expect(otherDevices.body?.total).toBe(0)
+    const adminToken = await getAuthToken(request, club.email, admin.password)
+    const adminDevices = await call<{ total: number }>(request, 'GET', '/api/web_push/subscriptions', adminToken)
+    expect(adminDevices.body?.total).toBe(1)
     await context.close()
 
     // Notifications blocked in the browser: the explanation, no switch.
@@ -180,5 +221,6 @@ test('ISSUE-1125-web-push-08 the administrator turns push on in the panel and ge
   } finally {
     await stub.close()
     if (club) await removeCliClub(request, club)
+    if (otherClub) await removeCliClub(request, otherClub)
   }
 })
