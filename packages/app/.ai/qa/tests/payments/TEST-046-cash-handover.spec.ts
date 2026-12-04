@@ -407,13 +407,15 @@ test('TEST-046 treasurer: a finance-only role, menu and dashboard; handovers as 
       anchors.map((anchor) => anchor.getAttribute('href') ?? ''),
     )
     // The sidebar is the Finance group alone (the dashboard is the panel's home, `/backend`),
-    // in the mockup's order: cash to settle comes after order campaigns (#494).
+    // in the mockup's order: cash to settle comes after order campaigns (#494); online payment last (#1147).
     expect(hrefs).toEqual([
       '/backend/payments/fees',
       '/backend/payments/charges',
       '/backend/payments/bank',
       '/backend/payments/orders',
       '/backend/payments/cash-custody',
+      // The club's own Stripe keys (#1147, DD-43).
+      '/backend/payments/online',
     ])
     // The finance dashboard: the payment widgets the treasurer's features offer.
     await expect(page.getByTestId('payments-widget-overdue')).toBeVisible()
