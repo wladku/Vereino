@@ -1,9 +1,12 @@
 import { describe, expect, it } from '@jest/globals'
 import { PUSH_ALLOW_LIST } from '../categories'
 import {
+  COLLAPSED_COPY,
   GENERIC_COPY,
   TEST_COPY,
   cleanText,
+  collapsedCopy,
+  pushTopicKey,
   genericCopy,
   pushUrl,
   renderPushCopy,
@@ -75,5 +78,48 @@ describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
     }
     expect(serializePayload(base)).toContain('"v":1')
     expect(serializePayload({ ...base, body: 'x'.repeat(2000) })).toBeNull()
+  })
+})
+
+describe('phase 2 copy and topics (#1124)', () => {
+  it('renders the fixed texts of messages, attendance requests and lifts, whatever the variables', () => {
+    const variables = { ward: 'Jan Kowalski', name: 'Anna Nowak', activity: 'Żaki', body: 'See you at 5' }
+    const message = renderPushCopy(t, PUSH_ALLOW_LIST['communication.reply'], variables, 'en')
+    const attendance = renderPushCopy(t, PUSH_ALLOW_LIST['activities.guardian_confirmation_needed'], variables, 'en')
+    const lift = renderPushCopy(t, PUSH_ALLOW_LIST['lifts.agreed'], null, 'en')
+    expect(message).toEqual({ title: 'New message', body: 'You have a new message in Vereino' })
+    expect(attendance).toEqual({ title: 'Please answer', body: 'Confirm attendance at a session in Vereino' })
+    expect(lift).toEqual({ title: 'Lifts', body: 'There is news about a lift in Vereino' })
+    expect(JSON.stringify([message, attendance, lift])).not.toMatch(/Kowalski|Nowak|Żaki|See you/)
+  })
+
+  it('renders the collapsed notice', () => {
+    expect(collapsedCopy(t)).toEqual(COLLAPSED_COPY)
+  })
+
+  it('groups a session push by its session and any other by its source', () => {
+    const occurrence = '11111111-2222-4333-8444-555555555555'
+    expect(
+      pushTopicKey('session', {
+        sourceEntityType: 'activities:occurrence',
+        sourceEntityId: occurrence,
+        linkHref: '/x',
+      }),
+    ).toBe(occurrence)
+    expect(
+      pushTopicKey('session', {
+        sourceEntityType: 'lifts:agreed',
+        sourceEntityId: 'r1',
+        linkHref: `/club/occurrences/${occurrence.toUpperCase()}#lifts-title`,
+      }),
+    ).toBe(occurrence)
+    expect(pushTopicKey('session', { sourceEntityId: 'a1', linkHref: `/club/occurrences/${occurrence}` })).toBe(
+      occurrence,
+    )
+    expect(pushTopicKey('session', { sourceEntityId: 'a1', linkHref: `/club/occurrences/${occurrence}x` })).toBe('a1')
+    expect(pushTopicKey('session', { sourceEntityType: 'activities:occurrence', linkHref: '/club' })).toBeNull()
+    expect(pushTopicKey('session', {})).toBeNull()
+    expect(pushTopicKey('source', { sourceEntityId: 'm1', linkHref: `/club/occurrences/${occurrence}` })).toBe('m1')
+    expect(pushTopicKey('source', { sourceEntityId: '' })).toBeNull()
   })
 })

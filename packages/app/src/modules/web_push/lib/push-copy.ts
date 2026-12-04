@@ -29,10 +29,16 @@ const KEY = 'web_push.push'
 const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }>>> = {
   occurrenceCancelled: { title: 'Session cancelled', body: '{activity} · {date} {time}' },
   occurrenceMoved: { title: 'Session moved', body: '{activity} · now {to}' },
+  // Phase 2 (#1124): fixed texts without any parameter — no sender, no ward, no message text (DD-WP04, REQ-WP07).
+  message: { title: 'New message', body: 'You have a new message in Vereino' },
+  attendanceRequest: { title: 'Please answer', body: 'Confirm attendance at a session in Vereino' },
+  lift: { title: 'Lifts', body: 'There is news about a lift in Vereino' },
 }
 
 export const GENERIC_COPY = { title: 'Vereino', body: 'You have a new notification in Vereino' }
 export const TEST_COPY = { title: 'Vereino', body: 'Push notifications work' }
+/** The one notice that stands for the pushes over a person's hourly cap (REQ-WP09). */
+export const COLLAPSED_COPY = { title: 'Vereino', body: 'You have new notifications in Vereino' }
 
 /** One line of plain text: control characters removed, whitespace collapsed, cut to `max` characters. */
 export function cleanText(value: string, max: number): string {
@@ -95,6 +101,13 @@ export function testCopy(t: Translate): { title: string; body: string } {
   return { title: t(`${KEY}.test.title`, TEST_COPY.title), body: t(`${KEY}.test.body`, TEST_COPY.body) }
 }
 
+export function collapsedCopy(t: Translate): { title: string; body: string } {
+  return {
+    title: t(`${KEY}.collapsed.title`, COLLAPSED_COPY.title),
+    body: t(`${KEY}.collapsed.body`, COLLAPSED_COPY.body),
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
@@ -112,6 +125,24 @@ export function pushUrl(notification: {
     return `/club/occurrences/${String(notification.sourceEntityId)}`
   }
   return '/club'
+}
+
+const SESSION_PAGE = /^\/club\/occurrences\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i
+
+/**
+ * What a push's `Topic` and tag group by (`AllowListEntry.topic`): for `session` the session the notification is about —
+ * its source when that is a session, else the session page it links to (a lift or an attendance notice), else its own
+ * source; for `source` its own source. Null without any (the row's own id is the tag then).
+ */
+export function pushTopicKey(
+  group: 'session' | 'source',
+  notification: { linkHref?: string | null; sourceEntityType?: string | null; sourceEntityId?: string | null },
+): string | null {
+  const source = notification.sourceEntityId ? notification.sourceEntityId : null
+  if (group === 'source') return source
+  if (notification.sourceEntityType === 'activities:occurrence' && source) return source
+  const linked = SESSION_PAGE.exec(notification.linkHref ?? '')
+  return linked ? linked[1].toLowerCase() : source
 }
 
 /** The payload as sent, or null when it would exceed `PAYLOAD_MAX_BYTES` (never expected: every text is capped). */

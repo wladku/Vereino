@@ -6,6 +6,7 @@ import { LIFTS_EMAIL_TEMPLATES } from './emails/templates'
 import { LIFTS_CLUB_JOBS } from './lib/club-jobs'
 import { LIFTS_CLUB_TABLES } from './lib/club-tables'
 import notificationTypes from './notifications'
+import { LIFTS_CLUB_SWITCH, createClubSwitch } from './services/club-switch'
 import {
   LIFTS_DATA_EXPORT_CONTRIBUTOR,
   LIFTS_DEPARTURE_CONTRIBUTOR,
@@ -17,7 +18,8 @@ import {
  * `lifts` (parent lifts spec phase 1, #922): the daily club job (purge and the "lifts off" reconciliation), the club
  * offboarding contributor of its four tables, the notice e-mails and their in-app types (registered for every request
  * and job container, so the dispatch worker finds them), and the person data export and departure contributors
- * `people.dataExport.lifts` and `people.departure.lifts` (REQ-LF13), read by `people` with `hasRegistration`.
+ * `people.dataExport.lifts` and `people.departure.lifts` (REQ-LF13), read by `people` with `hasRegistration`, and the
+ * read-only club switch `lifts.clubSwitch` (web push spec phase 2, #1124), read by `web_push` the same way.
  */
 export function register(container: AppContainer) {
   declareClubJobs(LIFTS_CLUB_JOBS)
@@ -27,5 +29,6 @@ export function register(container: AppContainer) {
   container.register({
     [LIFTS_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution()).scoped(),
     [LIFTS_DEPARTURE_CONTRIBUTOR]: asFunction(() => createDepartureContribution(container)).scoped(),
+    [LIFTS_CLUB_SWITCH]: asFunction(() => createClubSwitch(container)).scoped(),
   })
 }
