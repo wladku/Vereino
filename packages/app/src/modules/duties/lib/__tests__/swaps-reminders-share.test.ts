@@ -112,6 +112,6 @@ describe('share text', () => {
   })
 
   it('has nothing to share when every slot is full', () => {
-    expect(buildShareText([{ ...slots[3] } as ShareSlot], lines)).toBeNull()
+    expect(buildShareText(slots.slice(3), lines)).toBeNull()
   })
 })

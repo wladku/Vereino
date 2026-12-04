@@ -303,6 +303,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
         </ul>
       )}
       <ShareDialog
+        key={share ?? 'closed'}
         text={share}
         onClose={() => {
           setShare(null)
@@ -318,10 +319,8 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
 /** The share text in a read-only field with **Copy**; the field stays selectable when the clipboard is refused. */
 function ShareDialog({ text, onClose, onCopied }: { text: string | null; onClose: () => void; onCopied: () => void }) {
   const t = useT()
+  // The page remounts the dialog for each text (`key`), so "Copied." never carries over to another session's text.
   const [copied, setCopied] = React.useState(false)
-  React.useEffect(() => {
-    setCopied(false)
-  }, [text])
   return (
     <Dialog
       open={text !== null}

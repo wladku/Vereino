@@ -224,6 +224,7 @@ export type SlotViewBody = {
   canSignUp: boolean
   volunteers: Array<{ name: string; mine: boolean; status: string; signupId?: string; updatedAt?: string }>
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
 
@@ -381,4 +382,68 @@ export function myDutiesSummary(request: APIRequestContext, token: string) {
     '/api/duties/my?summary=today',
     token,
   )
+}
+
+// Phase 3 (TEST-VD11…TEST-VD13; #1128): swap requests, take-overs, the tick, the unfilled view, help and counts.
+
+export function requestSwap(request: APIRequestContext, token: string, signupId: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'POST', `/api/duties/signups/${signupId}/swap-request`, token, {
+    data: { updatedAt },
+  })
+}
+
+export function takeOver(request: APIRequestContext, token: string, signupId: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'POST', `/api/duties/signups/${signupId}/take-over`, token, { data: { updatedAt } })
+}
+
+export function requestHelp(request: APIRequestContext, token: string, slotId: string) {
+  return call<DutiesBody & { recipientCount?: number; nextHelpRequestAt?: string | null; nextAt?: string }>(
+    request,
+    'POST',
+    `/api/duties/slots/${slotId}/help-request`,
+    token,
+    { data: {} },
+  )
+}
+
+export type UnfilledBody = {
+  slotId: string
+  occurrenceId: string
+  name: string
+  free: number
+  swapRequested: number
+  nextHelpRequestAt: string | null
+  canCoordinate: boolean
+}
+
+export function openDuties(request: APIRequestContext, token: string, query = '') {
+  return call<DutiesBody & { items: UnfilledBody[]; total: number }>(request, 'GET', `/api/duties/open${query}`, token)
+}
+
+export function freePlaceCounts(request: APIRequestContext, token: string, occurrenceIds: string[]) {
+  return call<DutiesBody & { items: Array<{ occurrenceId: string; freePlaces: number }> }>(
+    request,
+    'GET',
+    `/api/duties/counts?occurrenceIds=${occurrenceIds.join(',')}`,
+    token,
+  )
+}
+
+/** Runs the 15-minute duties tick for the club as of `now` (`yarn mercato duties tick --now`); its counts. */
+export function runDutiesTick(club: Club, mercatoCli: (args: string[]) => unknown, now: Date) {
+  return mercatoCli([
+    'duties',
+    'tick',
+    '--tenant',
+    club.tenant.tenantId,
+    '--org',
+    club.tenant.organizationId,
+    '--now',
+    now.toISOString(),
+  ]) as { reminders?: number; unfilled?: number }
+}
+
+/** How many duties notices of `type` a member received. */
+export async function dutyNoticeCount(request: APIRequestContext, token: string, type: string): Promise<number> {
+  return (await dutyNoticeTypes(request, token)).filter((item) => item === type).length
 }
