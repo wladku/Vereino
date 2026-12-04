@@ -45,7 +45,7 @@ No integration spec was added or changed, so no local integration run was needed
 
 ## First CI run of the PR (47284593286)
 
-All nine shards passed. Job times (start → end on a hosted runner): shard 1 35.8, shard 2 30.6, shard 3 35.1, shard 4 34.8, shard 5 35.5, shard 6 32.0, shard 7 30.1, shard 8 30.0, shard 9 29.0 min (mean 32.5, before the refresh 27–35). Shard 5 measured 29.6 min of tests against 25.1 planned, with every file about 20 % slower than in the table, so the spread comes from runner speed rather than the plan. The criterion "every shard under 35 min" missed narrowly on shards 1, 3 and 5. Ten shards (plan 22.3 min) would probably bring them under 35 min, but the issue says to raise the count only when the plan exceeds about 30 min, and one more shard costs runner capacity (`docs/ops/ci-runners.md`). Asked the owner which to choose.
+All nine shards passed. Job times (start → end on a hosted runner): shard 1 35.8, shard 2 30.6, shard 3 35.1, shard 4 34.8, shard 5 35.5, shard 6 32.0, shard 7 30.1, shard 8 30.0, shard 9 29.0 min (mean 32.5, before the refresh 27–35). Shard 5 measured 29.6 min of tests against 25.1 planned, with every file about 20 % slower than in the table, so the spread comes from runner speed rather than the plan. The criterion "every shard under 35 min" missed narrowly on shards 1, 3 and 5. Ten shards (plan 22.3 min) would probably bring them under 35 min, but the issue says to raise the count only when the plan exceeds about 30 min, and one more shard costs runner capacity (`docs/ops/ci-runners.md`). Asked the owner which to choose. No answer came, and the run was told to continue alone, so it kept nine shards, as the issue's rule says (plan ≤ 30 min). Jobs of 29–36 min stay far below the 90 min timeout of #1155.
 
 ## Open problems
 
@@ -53,4 +53,5 @@ All nine shards passed. Job times (start → end on a hosted runner): shard 1 35
 
 ## Next steps
 
-- Check the first CI run of the PR: every shard should be under 35 min. If one is not, go to ten shards.
+- If later `main` runs keep shard jobs above 35 min, raise the matrix to ten shards (`show 10`: 22.3 min). Update the comment above the job and the slot math in `docs/ops/ci-runners.md` in the same PR.
+- Refresh the table again once the four untimed specs (payments, web_push) have run on `main`.
