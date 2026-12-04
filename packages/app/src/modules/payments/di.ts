@@ -35,6 +35,7 @@ import { INVARIANTS_JOB_KEY, PAYMENTS_CLUB_JOBS } from './lib/club-jobs'
 import { reportInvariantsSweep } from './services/invariants'
 import { PAYMENTS_CLUB_TABLES } from './lib/club-tables'
 import { paymentsPilotSeedContributor } from './services/pilot-seed-contributor'
+import { PAYMENTS_ALL_CLUBS_CONTRIBUTOR, createPaymentsAllClubsContributor } from './services/all-clubs-contribution'
 
 /**
  * The online checkout's gateway provider (DD-42): the club's Stripe account, or — only in the ephemeral integration
@@ -103,6 +104,7 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, cashHandoverSettledTemplate)
   container.register({
     [PAYMENTS_ORDER_LINKS]: asValue(orderLinks),
+    [PAYMENTS_ALL_CLUBS_CONTRIBUTOR]: asValue(createPaymentsAllClubsContributor()),
     [PAYMENTS_CHARGE_SERVICE]: asValue(chargeService),
     // `groups.season.payments` (people life-cycle spec REQ-L08, #311): the season contributor `groups` reads with
     // `hasRegistration` — the fees of the rolled-over groups end and may be copied. Stateless: the caller's transaction.

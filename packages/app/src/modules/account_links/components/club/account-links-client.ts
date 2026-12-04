@@ -59,11 +59,11 @@ export const fetchLinkedClubs = () => call<{ clubs: LinkedClub[] }>(`${ACCOUNT_L
 
 export const fetchLinkingOffered = () => call<{ enabled: boolean }>(`${ACCOUNT_LINKS_API}/link-requests`)
 
-export const startSwitch = (targetMembershipId: string) =>
+export const startSwitch = (targetMembershipId: string, returnPath?: string) =>
   call<{ targetAddress: string }>(`${ACCOUNT_LINKS_API}/handoffs`, {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ targetMembershipId }),
+    body: JSON.stringify(returnPath ? { targetMembershipId, returnPath } : { targetMembershipId }),
   })
 
 export const requestLink = (invitationToken: string, originSlug: string) =>
@@ -89,3 +89,61 @@ export const redeemCode = (code: string) =>
     headers: JSON_HEADERS,
     body: JSON.stringify({ code }),
   })
+
+// --- "All clubs" (#1141) ---
+
+export type AllClubsClub = {
+  membershipId: string
+  name: string
+  shortName: string
+  accent: ClubAccent | null
+  current: boolean
+  state: 'ok' | 'unavailable'
+}
+
+export type AllClubsAction = {
+  kind: 'consents_missing' | 'attendance_undeclared' | 'charges_open' | 'messages_unread'
+  count: number
+  detail: string | null
+  dueDate: string | null
+  path: string
+}
+
+export type AllClubsActions = { clubs: Array<AllClubsClub & { items: AllClubsAction[] }> }
+
+export type AllClubsCalendarItem = {
+  membershipId: string
+  clubShortName: string
+  occurrenceId: string
+  title: string
+  startsAt: string
+  endsAt: string
+  timezone: string
+  personFirstName: string | null
+  cancelled: boolean
+  path: string
+}
+
+export type AllClubsCalendar = { from: string; to: string; clubs: AllClubsClub[]; items: AllClubsCalendarItem[] }
+
+export const fetchAllClubsActions = () => call<AllClubsActions>(`${ACCOUNT_LINKS_API}/all/actions`)
+
+export const fetchAllClubsCalendar = (from: string, to: string) =>
+  call<AllClubsCalendar>(
+    `${ACCOUNT_LINKS_API}/all/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+  )
+
+/**
+ * Opens `path` in the club of `membershipId`: the current club's page directly, another club's through a single-use
+ * switch code on its address (DD-GA04), where the person confirms with "Continue as …". False when no code came.
+ */
+export async function openInClub(club: { membershipId: string; current: boolean }, path: string): Promise<boolean> {
+  if (club.current) {
+    window.location.assign(path)
+    return true
+  }
+  const result = await startSwitch(club.membershipId, path)
+  if (!result.ok) return false
+  window.location.assign(result.value.targetAddress)
+  return true
+}

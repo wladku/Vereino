@@ -26,4 +26,14 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
   return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
 }
 
+/** The club fields of the "All clubs" answers (#1141): display data only, never an account id. */
+export const clubSchema = z.object({
+  membershipId: z.uuid(),
+  name: z.string(),
+  shortName: z.string(),
+  accent: z.object({ color: z.string(), foreground: z.string() }).nullable(),
+  current: z.boolean().describe('The club of the address the request reached'),
+  state: z.enum(['ok', 'unavailable']).describe('`unavailable`: this club could not be read now; the others could'),
+})
+
 export const codeSchema = z.object({ code: z.string().min(1).max(200) })
