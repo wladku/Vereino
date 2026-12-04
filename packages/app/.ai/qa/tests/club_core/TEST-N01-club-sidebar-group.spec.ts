@@ -140,6 +140,7 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/payments/bank', 'payments.bank.title'],
       ['/backend/payments/orders', 'payments.orders.title'],
       ['/backend/payments/cash-custody', 'payments.cashCustody.title'],
+      ['/backend/payments/online', 'payments.stripeKeys.title'],
     ],
   },
   {

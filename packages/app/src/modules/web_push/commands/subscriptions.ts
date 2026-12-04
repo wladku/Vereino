@@ -1,0 +1,224 @@
+// Commands of `web_push` (web push spec *API, Command, and Error Contracts*; REQ-WP01, REQ-WP03, REQ-WP04; #1123):
+// subscribe (upsert by endpoint), remove a device and change the preferences — each on the caller's own rows only,
+// in the session's tenant and organization, with an action-log entry (actor = the user). Ids only in the log, never an
+// endpoint or a key. The scope is the session's (`trustedScopeOf`) and the owner is `auth.sub`: there is no grant to
+// check, a row of another user answers like an unknown one.
+import { randomUUID } from 'node:crypto'
+import { UniqueConstraintViolationException } from '@mikro-orm/core'
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { hashForLookup } from '@open-mercato/shared/lib/encryption/aes'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
+import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { trustedScopeOf } from '@/modules/foundation'
+import { webPushErrors } from '../api/errors'
+import { PushPreference, PushSubscription } from '../data/entities'
+import { preferencesInputSchema, removeInputSchema, subscribeInputSchema } from '../data/validators'
+import { emitWebPushEvent } from '../events'
+import { defaultCategories, mergeCategories, storedCategories } from '../lib/categories'
+import { deviceLabel } from '../lib/delivery-rules'
+import { testEndpointsAllowed } from '../lib/endpoint-allow-list'
+import { DEFAULT_QUIET_HOURS, isValidWindow } from '../lib/quiet-hours'
+import { normalizedKeys, subscriptionProblem } from '../lib/subscription-input'
+import { preferencesView, type PreferencesView } from '../services/preferences'
+import { pushAvailability } from '../services/vapid'
+
+type Scope = { tenantId: string; organizationId: string }
+
+async function ownerOf(ctx: CommandRuntimeContext): Promise<{ scope: Scope; userId: string }> {
+  const scope = trustedScopeOf(ctx)
+  const userId = ctx.auth?.sub
+  if (!scope || !userId) return webPushErrors.throw('subscription_not_found')
+  return { scope, userId }
+}
+
+function emOf(ctx: CommandRuntimeContext): EntityManager {
+  return ctx.transactionalEm ?? ctx.container.resolve<EntityManager>('em').fork()
+}
+
+async function ensurePreferences(em: EntityManager, scope: Scope, userId: string): Promise<void> {
+  if (await em.findOne(PushPreference, { ...scope, userId })) return
+  try {
+    em.persist(
+      em.create(PushPreference, {
+        id: randomUUID(),
+        ...scope,
+        userId,
+        categories: defaultCategories(),
+        quietEnabled: DEFAULT_QUIET_HOURS.enabled,
+        quietStart: DEFAULT_QUIET_HOURS.start,
+        quietEnd: DEFAULT_QUIET_HOURS.end,
+      }),
+    )
+    await em.flush()
+  } catch (error: unknown) {
+    // Two devices subscribed at once: the other request created the row.
+    if (!(error instanceof UniqueConstraintViolationException)) throw error
+  }
+}
+
+type SubscribeResult = { scope: Scope; userId: string; id: string; created: boolean; moved: boolean }
+
+const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult> = {
+  id: 'web_push.subscriptions.upsert',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const { scope, userId } = await ownerOf(ctx)
+    if (!(await pushAvailability()).available) return webPushErrors.throw('push_unavailable')
+    const parsed = subscribeInputSchema.safeParse(rawInput)
+    if (!parsed.success) return webPushErrors.throw('invalid_subscription')
+    const input = parsed.data
+    const problem = subscriptionProblem(input.endpoint, input.keys, testEndpointsAllowed(process.env))
+    if (problem) return webPushErrors.throw(problem)
+    const keys = normalizedKeys(input.keys) as NonNullable<ReturnType<typeof normalizedKeys>>
+    const em = emOf(ctx)
+    const now = new Date()
+    const label = input.deviceLabel ?? deviceLabel(ctx.request?.headers.get('user-agent'))
+    const endpointHash = hashForLookup(input.endpoint)
+    const existing = await findOneWithDecryption(em, PushSubscription, { ...scope, endpointHash }, undefined, scope)
+    let result: SubscribeResult
+    if (existing) {
+      const moved = existing.userId !== userId
+      existing.userId = userId
+      existing.endpoint = input.endpoint
+      existing.p256dh = keys.p256dh
+      existing.auth = keys.auth
+      existing.deviceLabel = label
+      existing.locale = input.locale ?? existing.locale ?? null
+      existing.confirmedAt = now
+      existing.failureCount = 0
+      existing.firstFailureAt = null
+      await em.flush()
+      result = { scope, userId, id: existing.id, created: false, moved }
+    } else {
+      const row = em.create(PushSubscription, {
+        id: randomUUID(),
+        ...scope,
+        userId,
+        endpoint: input.endpoint,
+        endpointHash,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
+        deviceLabel: label,
+        locale: input.locale ?? null,
+        confirmedAt: now,
+      })
+      em.persist(row)
+      await em.flush()
+      result = { scope, userId, id: row.id, created: true, moved: false }
+    }
+    await ensurePreferences(em, scope, userId)
+    if (result.created || result.moved) {
+      await emitWebPushEvent('web_push.subscription.created', { id: result.id, userId, ...scope }, { persistent: true })
+    }
+    return result
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('web_push.audit.subscribe', 'Turn push notifications on for a device'),
+      resourceKind: 'web_push.subscription',
+      resourceId: result.id,
+      tenantId: result.scope.tenantId,
+      organizationId: result.scope.organizationId,
+      snapshotAfter: { userId: result.userId, created: result.created, moved: result.moved },
+    }
+  },
+}
+
+type RemoveResult = { scope: Scope; userId: string; id: string }
+
+const removeCommand: CommandHandler<Record<string, unknown>, RemoveResult> = {
+  id: 'web_push.subscriptions.remove',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const { scope, userId } = await ownerOf(ctx)
+    const parsed = removeInputSchema.safeParse(rawInput)
+    if (!parsed.success) return webPushErrors.throw('subscription_not_found')
+    const em = emOf(ctx)
+    const where = parsed.data.id
+      ? { ...scope, userId, id: parsed.data.id }
+      : { ...scope, userId, endpointHash: hashForLookup(parsed.data.endpoint ?? '') }
+    const row = await em.findOne(PushSubscription, where, { fields: ['id'] })
+    if (!row) return webPushErrors.throw('subscription_not_found')
+    await em.nativeDelete(PushSubscription, { ...scope, userId, id: row.id })
+    await emitWebPushEvent('web_push.subscription.removed', { id: row.id, userId, ...scope }, { persistent: true })
+    return { scope, userId, id: row.id }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('web_push.audit.remove', 'Remove a device from push notifications'),
+      resourceKind: 'web_push.subscription',
+      resourceId: result.id,
+      tenantId: result.scope.tenantId,
+      organizationId: result.scope.organizationId,
+      snapshotBefore: { userId: result.userId },
+    }
+  },
+}
+
+type PreferencesResult = { scope: Scope; userId: string; id: string; view: PreferencesView }
+
+const preferencesCommand: CommandHandler<Record<string, unknown>, PreferencesResult> = {
+  id: 'web_push.preferences.update',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const { scope, userId } = await ownerOf(ctx)
+    const parsed = preferencesInputSchema.safeParse(rawInput)
+    if (!parsed.success) return webPushErrors.throw('invalid_preferences')
+    const input = parsed.data
+    const em = emOf(ctx)
+    const row = await em.findOne(PushPreference, { ...scope, userId })
+    const current = preferencesView(row)
+    // Optimistic lock (REQ-WP04): the version the client read; no row yet = no version.
+    const expected = input.updatedAt ?? null
+    const stale = row
+      ? expected === null || new Date(expected).getTime() !== row.updatedAt.getTime()
+      : expected !== null
+    if (stale) return webPushErrors.throw('push_preferences_conflict')
+    const categories = input.categories
+      ? mergeCategories(storedCategories(current.categories), input.categories)
+      : storedCategories(current.categories)
+    if (!categories) return webPushErrors.throw('invalid_preferences')
+    const quietStart = input.quietStart ?? current.quietStart
+    const quietEnd = input.quietEnd ?? current.quietEnd
+    if (!isValidWindow(quietStart, quietEnd)) return webPushErrors.throw('invalid_preferences')
+    const target =
+      row ?? em.create(PushPreference, { id: randomUUID(), ...scope, userId, categories: defaultCategories() })
+    target.categories = categories
+    target.quietEnabled = input.quietEnabled ?? current.quietEnabled
+    target.quietStart = quietStart
+    target.quietEnd = quietEnd
+    if (input.offerDismissed !== undefined) target.offerDismissedAt = input.offerDismissed ? new Date() : null
+    target.updatedAt = new Date()
+    try {
+      em.persist(target)
+      await em.flush()
+    } catch (error: unknown) {
+      if (error instanceof UniqueConstraintViolationException) return webPushErrors.throw('push_preferences_conflict')
+      throw error
+    }
+    return { scope, userId, id: target.id, view: preferencesView(target) }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('web_push.audit.preferences', 'Change push notification preferences'),
+      resourceKind: 'web_push.preferences',
+      resourceId: result.id,
+      tenantId: result.scope.tenantId,
+      organizationId: result.scope.organizationId,
+      snapshotAfter: {
+        categories: result.view.categories,
+        quietEnabled: result.view.quietEnabled,
+        quietStart: result.view.quietStart,
+        quietEnd: result.view.quietEnd,
+      },
+    }
+  },
+}
+
+registerCommand(subscribeCommand)
+registerCommand(removeCommand)
+registerCommand(preferencesCommand)
