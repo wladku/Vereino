@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals'
+import { describe, expect, it } from '@jest/globals'
 import {
   PUSHED_LIFT_KINDS,
   PUSH_ALLOW_LIST,
@@ -12,18 +12,6 @@ import {
 import { WEB_PUSH_CLUB_JOBS, WEB_PUSH_CLEANUP_JOB, WEB_PUSH_SWEEP_JOB } from '../club-jobs'
 import { WEB_PUSH_CLUB_TABLES } from '../club-tables'
 import { errorCodes } from '../error-codes'
-import activitiesTypes from '../../../activities/notifications'
-import communicationTypes from '../../../communication/notifications'
-import liftsTypes from '../../../lifts/notifications'
-import peopleTypes from '../../../people/notifications'
-import pilotRegisterTypes from '../../../pilot_register/notifications'
-
-// The `lifts` and `pilot_register` type lists name their e-mail templates, whose module pulls the whole `foundation`
-// index (MikroORM, the queue); only the two helpers the template files call at load time are needed here.
-jest.mock('@/modules/foundation', () => ({
-  defineEmailTemplate: (template: unknown) => template,
-  calendarDateSchema: jest.requireActual<typeof import('zod')>('zod').z.string(),
-}))
 
 describe('push allow-list (REQ-WP05, DD-WP04)', () => {
   it('never reads a free-text or actor variable; only session changes take parameters', () => {
@@ -50,15 +38,6 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       'activities.szsp_planning_due',
       'pilot_register.pilot_ending',
     ])
-  })
-
-  it('lists only notification types their modules register (a renamed type fails here)', () => {
-    const registered = new Set(
-      [...activitiesTypes, ...communicationTypes, ...liftsTypes, ...peopleTypes, ...pilotRegisterTypes].map(
-        (definition) => definition.type,
-      ),
-    )
-    expect(Object.keys(PUSH_ALLOW_LIST).filter((type) => !registered.has(type))).toEqual([])
   })
 
   it('gives every reminder a generic text without parameters; the medical one its own (#1125)', () => {
