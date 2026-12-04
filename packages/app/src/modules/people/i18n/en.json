@@ -154,6 +154,8 @@
   "people.club.profile.language.description": "The app and your e-mails use this language. Club content, such as section names, stays in the club's language.",
   "people.club.profile.language.label": "Interface language",
   "people.club.profile.language.title": "Language",
+  "people.club.profile.theme.description": "Applies at once on this device. System follows your phone's light or dark setting.",
+  "people.club.profile.theme.title": "Appearance",
   "people.club.profile.password.change": "Change password",
   "people.club.profile.password.title": "Password",
   "people.club.profile.password.changed": "Your password has been changed. Use the new one the next time you sign in.",
