@@ -6,9 +6,8 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { resolveSupportedLocale } from '@open-mercato/shared/lib/i18n/locale'
-import { bareAddressKey, type DispatchService } from '@/modules/foundation'
+import { bareAddressKey, createClubNotificationBatch, type DispatchService } from '@/modules/foundation'
 import notificationTypes from '../notifications'
 import type { OpenEventsScope } from './directory'
 
@@ -97,6 +96,6 @@ export async function notifyOrganisers(
     linkHref: notice.linkHref,
     groupKey: notice.groupKey,
   })
-  await resolveNotificationService(container).createBatch(notification, scope)
+  await createClubNotificationBatch(container, notification, scope)
   return true
 }

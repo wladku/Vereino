@@ -14,7 +14,7 @@ import type { AwilixContainer } from 'awilix'
 import { createModuleQueue, type Queue } from '@open-mercato/queue'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { renderLocalized } from '@/modules/foundation'
+import { baseTitleKey, renderLocalized } from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
 import { COLLAPSED_TAG, capDecision, capWindowStart, type CapDecision } from '../lib/cap'
 import { allowListEntry, entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
@@ -138,7 +138,8 @@ export async function enqueueForNotification(
   if (!notification || !notification.organizationId || notification.recipientUserId !== event.recipientUserId) return []
   const listed = allowListEntry(notification.type)
   if (!listed) return []
-  const allowed = entryForTitleKey(listed, notification.titleKey)
+  // A linked person's title key carries the club variant's suffix (DD-GA12, #1143); the variant is chosen by the base.
+  const allowed = entryForTitleKey(listed, baseTitleKey(notification.titleKey))
   const scope = { tenantId: notification.tenantId, organizationId: notification.organizationId }
   const subscriptions = await findWithDecryption(
     em,
