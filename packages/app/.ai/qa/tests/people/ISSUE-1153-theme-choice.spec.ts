@@ -113,6 +113,11 @@ test('ISSUE-1153 members choose System, Light or Dark in the profile and the pan
           await expect(page.getByTestId('club-profile-theme')).toBeVisible()
         }),
       )
+      // Evidence for the pull request: the section at 375 px in the scheme the scan ended with (dark).
+      await testInfo.attach(`theme-section-${locale}-dark`, {
+        body: await page.getByTestId('club-profile-theme').screenshot(),
+        contentType: 'image/png',
+      })
     }
     expect(violations).toEqual({})
 
@@ -136,6 +141,11 @@ test('ISSUE-1153 members choose System, Light or Dark in the profile and the pan
     await openProfile(page)
     await expect(choice(page, 'light')).toBeChecked()
     await expectDark(page, false)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await testInfo.attach('theme-section-light', {
+      body: await page.getByTestId('club-profile-theme').screenshot(),
+      contentType: 'image/png',
+    })
   } finally {
     await club.cleanup()
   }

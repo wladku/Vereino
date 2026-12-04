@@ -21,8 +21,8 @@
 
 - `yarn generate` — ok; `yarn typecheck` — exit 0.
 - `yarn qa-texts:check` — 0 problems; eslint + prettier on changed files — clean.
-- `yarn test:integration:vereino --filter ISSUE-1153` — first run failed: `expect(locator).toBeChecked() failed … Expected: checked Received: unchecked` (ArrowDown step, see Decisions); after the fix: `1 passed (1.5m)`.
-- `yarn verify` — see the PR body.
+- `yarn test:integration:vereino --filter ISSUE-1153` — first run failed: `expect(locator).toBeChecked() failed … Expected: checked Received: unchecked` (ArrowDown step, see Decisions); after the fix: `1 passed (1.5m)`; rerun with section screenshots attached (pl/en dark, light): `1 passed (1.5m)`.
+- `yarn verify` — `[verify] all 25 step(s) passed`; `yarn guard` — no blocking findings.
 
 ## Files changed
 
