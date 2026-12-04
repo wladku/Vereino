@@ -32,6 +32,7 @@ import {
 export const SLOT_RESOURCE_KIND = 'duties.slot'
 export const SIGNUP_RESOURCE_KIND = 'duties.signup'
 export const SETTINGS_RESOURCE_KIND = 'duties.settings'
+export const TEMPLATE_RESOURCE_KIND = 'duties.template'
 
 /** Runs `phase` in one write transaction (the replay transaction when the command bus provides one). */
 export async function inWriteTransaction<T>(
@@ -52,8 +53,13 @@ export async function inWriteTransaction<T>(
       { transaction: true, label },
     )
   } catch (error: unknown) {
-    // The database backstops of *Proposed Solution* 4: one active sign-up per person and slot, `taken ≤ capacity`.
-    if (error instanceof UniqueConstraintViolationException) return dutiesErrors.throw('duties_already_signed_up')
+    // The database backstops of *Proposed Solution* 4: one active sign-up per person and slot, `taken ≤ capacity`; and
+    // one live template name per section (phase 2, #1127).
+    if (error instanceof UniqueConstraintViolationException) {
+      if (error.message.includes('duties_templates_name_unique'))
+        return dutiesErrors.throw('duties_template_name_taken')
+      return dutiesErrors.throw('duties_already_signed_up')
+    }
     if (error instanceof Error && error.message.includes('duties_slots_taken_check')) {
       return dutiesErrors.throw('duties_slot_full')
     }
@@ -307,7 +313,7 @@ export function signupSnapshot(row: DutySignup) {
 }
 
 export type DutiesCommandResult = {
-  kind: 'slot' | 'signup'
+  kind: 'slot' | 'signup' | 'template'
   id: string
   status: string
   updatedAt: string
@@ -316,6 +322,8 @@ export type DutiesCommandResult = {
   before: Record<string, unknown> | null
   after: Record<string, unknown> | null
   dispatchIds: string[]
+  /** The slots a template application created (phase 2, #1127). */
+  ids?: string[]
   events: Array<{ id: DutiesEventId; payload: Record<string, unknown> }>
 }
 
@@ -327,11 +335,17 @@ export async function afterCommit(ctx: CommandRuntimeContext, result: DutiesComm
   await publishNotices(ctx.container, result.scope, result.dispatchIds)
 }
 
+const RESOURCE_KINDS: Record<DutiesCommandResult['kind'], string> = {
+  slot: SLOT_RESOURCE_KIND,
+  signup: SIGNUP_RESOURCE_KIND,
+  template: TEMPLATE_RESOURCE_KIND,
+}
+
 export async function dutiesLog(result: DutiesCommandResult, labelKey: string, fallback: string) {
   const { translate } = await resolveTranslations()
   return {
     actionLabel: translate(labelKey, fallback),
-    resourceKind: result.kind === 'slot' ? SLOT_RESOURCE_KIND : SIGNUP_RESOURCE_KIND,
+    resourceKind: RESOURCE_KINDS[result.kind],
     resourceId: result.id,
     tenantId: result.scope.tenantId,
     organizationId: result.scope.organizationId,

@@ -1,6 +1,7 @@
 // duties records of the cross-club isolation guard (#628; volunteer duty spec REQ-VD08, #1126): the club switches duties
 // on, the coach of Żaki puts a duty slot on a session of Żaki's own and the guardian of Kuba (a child of Żaki) signs up;
-// phase 5 (REQ-VD16, #1130): a club event with a part for Żaki and a duty slot on the event as a whole.
+// the administrator prepares a duty template of the section (phase 2, #1127); phase 5 (REQ-VD16, #1130): a club event
+// with a part for Żaki and a duty slot on the event as a whole.
 import { addDays, safeDay, weekdayOf, zoneInstant } from '../activities'
 import type { ModuleSeed } from './seed'
 
@@ -43,6 +44,16 @@ export const seedDuties: ModuleSeed = async ({ seeded, api }) => {
   })
   refs.dutySignup = String(signup.body?.id)
   refs.dutySignupUpdatedAt = String(signup.body?.updatedAt)
+  const template = await api<Created>('POST', '/api/duties/templates', {
+    data: {
+      sectionId: refs.section,
+      name: 'Mecz domowy',
+      items: [{ name: 'Bufet', capacity: 2, startOffsetMinutes: -60, durationMinutes: 240, audience: 'group' }],
+    },
+    status: 201,
+  })
+  refs.dutyTemplate = String(template.body?.id)
+  refs.dutyTemplateUpdatedAt = String(template.body?.updatedAt)
   const event = await api<Created>('POST', '/api/activities/club-events', {
     data: { name: 'Turniej z dyżurami', sectionId: refs.section, placeId: refs.place },
     status: 201,

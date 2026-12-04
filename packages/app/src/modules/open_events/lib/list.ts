@@ -24,14 +24,18 @@ export function orderEvents<T extends DatedEvent>(events: readonly T[], now: Dat
 
 export type Page<T> = { items: T[]; total: number; page: number; pageSize: number; totalPages: number }
 
+/** The row offset of a 1-based `page`. */
+export function pageOffset(page: number, pageSize: number): number {
+  return (page - 1) * pageSize
+}
+
+/** A page whose `items` were already cut (by the database), with the `total` of the whole list. */
+export function pageFrom<T>(items: readonly T[], total: number, page: number, pageSize: number): Page<T> {
+  return { items: [...items], total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) }
+}
+
 /** One page of `items` (1-based `page`). */
 export function pageOf<T>(items: readonly T[], page: number, pageSize: number): Page<T> {
-  const start = (page - 1) * pageSize
-  return {
-    items: items.slice(start, start + pageSize),
-    total: items.length,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
-  }
+  const start = pageOffset(page, pageSize)
+  return pageFrom(items.slice(start, start + pageSize), items.length, page, pageSize)
 }

@@ -3,7 +3,8 @@
 // 1, #1126): the session's slots with full volunteer names; **Add a duty** and **Edit** in one sheet (name with a
 // counter, from–to on the session's date in the club zone, number of people, group or whole section, notes with a
 // counter; refusals at their fields), **Cancel** a slot naming how many volunteers are told, and for a coordinator of
-// the section **Release** a volunteer and **Show phones** (read only on that click: it writes the action log). Nothing
+// the section **Release** a volunteer and **Show phones** (read only on that click: it writes the action log); phase 2
+// (#1127) adds **From a template**, which adds every duty of a section template in one step. Nothing
 // renders without `duties.manage`, while duties are off or for a session the caller does not staff. Phone first.
 // Phase 5 (REQ-VD16, #1130): on a part of a club event, the event's coordinator also adds, edits and cancels slots on
 // the event as a whole (audience "whole event"), which show on every part's page.
@@ -48,6 +49,7 @@ import {
   slotState,
   type SlotProblem,
 } from './slot-parts'
+import { TemplateApplySheet } from './TemplateApplySheet'
 import { useClubTimeZone, useSessionDuties } from './use-session-duties'
 
 const FIELD_CLASS =
@@ -87,6 +89,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
   const timeZone = useClubTimeZone()
   const { gateOpen, view } = useSessionDuties(occurrenceId, DUTIES_MANAGE_FEATURE)
   const [sheet, setSheet] = React.useState<SheetState>(null)
+  const [templateSheet, setTemplateSheet] = React.useState(false)
   const [pending, setPending] = React.useState<Pending>(null)
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
@@ -150,17 +153,31 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
           {t('duties.staff.title')}
         </h2>
         {sessionOpen ? (
-          <Button
-            type="button"
-            className="min-h-11"
-            data-testid="duties-add-slot"
-            disabled={busy || !timeZone}
-            onClick={() => {
-              setSheet({ kind: 'create' })
-            }}
-          >
-            {t('duties.staff.add')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              data-testid="duties-from-template"
+              disabled={busy || !timeZone}
+              onClick={() => {
+                setTemplateSheet(true)
+              }}
+            >
+              {t('duties.templates.apply.open')}
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              data-testid="duties-add-slot"
+              disabled={busy || !timeZone}
+              onClick={() => {
+                setSheet({ kind: 'create' })
+              }}
+            >
+              {t('duties.staff.add')}
+            </Button>
+          </div>
         ) : null}
       </div>
       <p className="sr-only" aria-live="polite" data-testid="duties-staff-live">
@@ -313,6 +330,22 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
           void run(slot, () => release(signupId, updatedAt), t('duties.staff.released', { name: volunteer.name }))
         }}
       />
+      {templateSheet && timeZone ? (
+        <TemplateApplySheet
+          occurrenceId={data.session.id}
+          sessionStart={data.session.startAt}
+          timeZone={timeZone}
+          canCoordinate={data.canCoordinate}
+          onClose={() => {
+            setTemplateSheet(false)
+          }}
+          onApplied={async (message) => {
+            setTemplateSheet(false)
+            setAnnouncement(message)
+            await refresh()
+          }}
+        />
+      ) : null}
       {sheet && timeZone ? (
         <SlotSheet
           state={sheet}

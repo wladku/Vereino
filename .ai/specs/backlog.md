@@ -77,6 +77,13 @@ Last filed: 2026-11-26
 | E38-S02 | [#1123](https://github.com/wladku/Vereino/issues/1123) | Phase 1: push subscriptions, preferences, delivery service and session changes | #1076 | E38-S01 | no |
 | E38-S03 | [#1124](https://github.com/wladku/Vereino/issues/1124) | Phase 2: pushes for messages, attendance requests and lifts; per-person cap and the Today card | #1076 | E38-S02 | no |
 | E38-S04 | [#1125](https://github.com/wladku/Vereino/issues/1125) | Phase 3: reminder pushes and the panel push page | #1076 | E38-S02 | no |
+| E39 | [#1077](https://github.com/wladku/Vereino/issues/1077) | E39 — One guardian account across several clubs (D-054) | — | — | no |
+| E39-S01 | [#1082](https://github.com/wladku/Vereino/issues/1082) | Spec: one guardian account across several clubs (D-054) | #1077 | — | no |
+| E39-S02 | [#1139](https://github.com/wladku/Vereino/issues/1139) | Phase 1: link a second club by its invitation and switch between clubs | #1077 | E39-S01 | no |
+| E39-S03 | [#1140](https://github.com/wladku/Vereino/issues/1140) | Phase 2: one password kept in sync and social sign-in across linked clubs | #1077 | E39-S02 | no |
+| E39-S04 | [#1141](https://github.com/wladku/Vereino/issues/1141) | Phase 3: "Wszystkie kluby" combined calendar and what needs action | #1077 | E39-S02 | no |
+| E39-S05 | [#1142](https://github.com/wladku/Vereino/issues/1142) | Phase 4: merge an existing second account, and unlink | #1077 | E39-S02 | no |
+| E39-S06 | [#1143](https://github.com/wladku/Vereino/issues/1143) | Phase 5: club names in notifications | #1077 | E39-S02 | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md

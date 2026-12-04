@@ -35,6 +35,8 @@ export type MessagesProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     logoUrl: string | null
     accent?: { color: string; foreground: '#000000' | '#ffffff' } | null
   }
@@ -148,7 +150,7 @@ export function MessagesClubFrame({
   return (
     <MemberShell
       brand={{
-        name: profile?.club.shortName ?? t('communication.club.title'),
+        name: profile?.club.shortName ?? profile?.club.name ?? t('communication.club.title'),
         logoUrl: profile?.club.logoUrl ?? null,
         accent: profile?.club.accent ?? null,
       }}
