@@ -1,0 +1,52 @@
+# Run: refresh the integration shard duration plan (#1156)
+
+- **Trigger:** cezar run `9027513f-a579-4590-bdd7-c2c7b8348b98`, `cezar` label on #1156 (owner-filed, 2026-12-04).
+- **Skill:** `om-auto-fix-issue` (direct route: CI test-distribution data, no spec).
+- **Branch:** `fix/issue-1156-refresh-integration-shard-duration-plan`.
+- **Goal:** `packages/app/.ai/qa/shard-durations.json` reflects the current suite and `vereino-shard-plan.mjs show 9` plans no shard above about 30 min; otherwise raise the shard count.
+
+## Steps
+
+1. Duplicate guard: no other run of #1156 queued or running. Claimed #1156 (assignee, `in-progress`, claim comment).
+2. Picked the source run: CI run 47260508252 on `main` (8f5cc66e, `feat(activities): SZSP event type…`, 2026-12-04 03:37Z). It was the latest green push run that ran the shards (the two later green runs were docs-only). All nine `playwright-report-shard-N` artifacts were present, and the shard jobs took 27–35 min.
+3. Downloaded the nine artifacts into a private `mktemp -d` directory under `~/tmp`, then ran `update` on all nine `results.json`, then `show 9` and `show 10`.
+4. Measured what that run actually spent per shard under the old plan, which had promised 22.9 min each: 22.5, 24.9, 27.7, 23.0, 23.0, 28.9, 22.1, 23.8 and 27.3 min of tests (Playwright wall time 22.7–29.9 min).
+5. Added a recurrence note to the lesson `sharded-integration-suite-keeps-one-required-check`.
+
+## Decisions
+
+- **Nine shards stay.** The refreshed `show 9` plans 24.8 min for every shard, below the issue's threshold of about 30 min. `show 10` would plan 22.3 min. Job overhead (install, browser, production build) is about 5–6 min, so the shard jobs should take about 30–31 min.
+- **`ci.yml` not edited.** The matrix stays at nine. The comment above `integration-shard` still says "about 23 min of tests per shard" (now 24.8). PR #1155 (timeout 90 min, still open) edits the lines right below that comment, so I left `ci.yml` alone to avoid a conflict between the two PRs. The timeout stays whatever #1155 sets.
+- **Four newer specs are not in the table.** `payments/ISSUE-1147-club-stripe-keys`, `web_push/ISSUE-1123-web-push-{api,delivery,profile}` landed on `main` after run 47260508252. Until the next refresh they count as the mean file (about 31 s), as the planner is designed to do.
+
+## Files changed
+
+- `packages/app/.ai/qa/shard-durations.json`: 397 → 424 files, 223.3 min in total.
+- `.ai/lessons/sharded-integration-suite-keeps-one-required-check.md`: recurrence 2026-12-04.
+- This run log.
+
+## Commands and results
+
+```
+$ node packages/app/scripts/vereino-shard-plan.mjs show 9      # before (old table)
+shard 1/9 … 9/9: 22.9–23.0 min, 41–45 file(s)
+$ node packages/app/scripts/vereino-shard-plan.mjs update <9 × results.json>
+shard-plan: 424 file(s), 223.3 min in .ai/qa/shard-durations.json
+$ node packages/app/scripts/vereino-shard-plan.mjs show 9
+shard 1/9 … 9/9: 24.8 min each, 45–49 file(s)
+$ node packages/app/scripts/vereino-shard-plan.mjs show 10
+shard 1/10 … 10/10: 22.3–22.4 min, 40–43 file(s)
+$ yarn lessons:check   → valid
+$ yarn verify          → all 25 step(s) passed
+$ yarn guard           → no blocking findings
+```
+
+No integration spec was added or changed, so no local integration run was needed. The PR's own CI run checks the plan (the acceptance criterion is every shard under 35 min).
+
+## Open problems
+
+- The `ci.yml` comment says "about 23 min" and should say about 25. Update it after #1155 merges.
+
+## Next steps
+
+- Check the first CI run of the PR: every shard should be under 35 min. If one is not, go to ten shards.
