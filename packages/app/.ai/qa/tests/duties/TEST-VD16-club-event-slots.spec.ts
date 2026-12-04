@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { addDays, zoneInstant } from '../_fixtures/activities'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
+import { getAuthToken } from '../_fixtures/auth'
 import { call, createClub, mercato } from '../_fixtures/club'
 import { cancelClubEvent, clubEventId, partIds, readClubEvent } from '../_fixtures/club-events'
 import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
@@ -177,7 +178,13 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       }
     })
     await page.setViewportSize({ width: 375, height: 812 })
-    await signInBrowser(page, request, club, duties.coordinator.userId, duties.coordinator.email)
+    const coordinatorPassword = await signInBrowser(
+      page,
+      request,
+      club,
+      duties.coordinator.userId,
+      duties.coordinator.email,
+    )
     await page.goto(`/club/occurrences/${orlikiPage}`)
     const staff = page.getByTestId('duties-staff')
     await expect(staff).toBeVisible()
@@ -191,7 +198,7 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     await expect(staff.getByTestId('duties-slot-event')).toHaveCount(2)
 
     // A guardian of Żaki signs up for it from the Żaki part's page.
-    await switchBrowserUser(page, request, club, duties.g2.userId, duties.g2.email)
+    const g2Password = await switchBrowserUser(page, request, club, duties.g2.userId, duties.g2.email)
     await page.goto(`/club/occurrences/${zakiPage}`)
     const section = page.getByTestId('duties-session')
     await expect(section).toBeVisible()
@@ -217,7 +224,13 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       })
       expect(violations).toEqual({})
     }
-    await switchBrowserUser(page, request, club, duties.otherCoach.userId, duties.otherCoach.email)
+    const otherCoachPassword = await switchBrowserUser(
+      page,
+      request,
+      club,
+      duties.otherCoach.userId,
+      duties.otherCoach.email,
+    )
     for (const locale of ['en', 'pl'] as const) {
       await page
         .context()
@@ -232,6 +245,11 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       expect(violations).toEqual({})
     }
     expect(refused).toEqual([])
+
+    // The browser sign-ins ended these users' API tokens: take fresh ones.
+    duties.coordinator.token = await getAuthToken(request, duties.coordinator.email, coordinatorPassword)
+    duties.g2.token = await getAuthToken(request, duties.g2.email, g2Password)
+    duties.otherCoach.token = await getAuthToken(request, duties.otherCoach.email, otherCoachPassword)
 
     // Phase 3 on the event as a whole (#1128). The unfilled view: the coordinator's, under the event's name and linked
     // to the first part's page; not a part's coach's (they manage no event slot).
@@ -272,17 +290,20 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     expect(
       (await dbRow<{ status: string }>('select status from duties_signups where id = $1', [g1Kiosk.body?.id]))?.status,
     ).toBe('swapped')
-    // The tick 1 h before the start: the 2-hour reminder to the event's volunteers, "still unfilled" to the coordinator.
+    // The tick 1 h before the start: the 2-hour reminder to the event's volunteers; "still unfilled" for the empty
+    // Parking (event) and Stolik (Żaki part) slots goes to the coordinator, the event slot's not to a part's coach.
     const tick = runDutiesTick(club, mercato, new Date(new Date(zoneInstant(eventDay, '09:00')).getTime() - 3_600_000))
     expect(tick.reminders).toBe(3)
+    expect(tick.unfilled).toBe(2)
     for (const member of [duties.adult, duties.other, duties.g2]) {
       await expect
         .poll(async () => dutyNoticeCount(request, member.token, 'duties.reminder_soon'), { timeout: 30_000 })
         .toBe(1)
     }
     await expect
-      .poll(async () => dutyNoticeTypes(request, duties.coordinator.token), { timeout: 30_000 })
-      .toContain('duties.unfilled')
+      .poll(async () => dutyNoticeCount(request, duties.coordinator.token, 'duties.unfilled'), { timeout: 30_000 })
+      .toBe(2)
+    expect(await dutyNoticeCount(request, duties.otherCoach.token, 'duties.unfilled')).toBe(0)
 
     // Cancelling the club event cancels its slots and tells the volunteers.
     const before = await readClubEvent(request, admin, eventId)

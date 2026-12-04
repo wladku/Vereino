@@ -8,7 +8,7 @@ import type { CalendarDate } from '@vereino/core'
 import { DutySignup, type DutySlot } from '../data/entities'
 import type { AudienceCircle } from '../lib/eligibility'
 import type { SlotAudience } from '../lib/rules'
-import { clubDate, sectionCoordinators, type DutiesScope, type OccurrenceFact } from './directory'
+import { clubDate, personDirectory, sectionCoordinators, type DutiesScope, type OccurrenceFact } from './directory'
 
 /** The person ids holding a place on the slot (`proposed`, `confirmed`, `swap_requested`). */
 export async function peopleOnSlot(em: EntityManager, scope: DutiesScope, slotId: string): Promise<Set<string>> {
@@ -47,13 +47,19 @@ export function slotDay(
   return session ? session.occurrenceDate : clubDate(slot.startsAt, timeZone)
 }
 
-/** The coordinators of the slot's section on `day` (none for a slot on a whole-club event: it has no section). */
+/**
+ * The coordinators of the slot's section on `day`. A slot on a whole-club event has no section: the club's
+ * administrators manage it (`isEventCoordinator`), so they are told instead.
+ */
 export function slotCoordinators(
   container: AwilixContainer,
   scope: DutiesScope,
   day: CalendarDate,
-  slot: Pick<DutySlot, 'sectionId'>,
+  slot: Pick<DutySlot, 'sectionId' | 'clubEventId'>,
   em?: EntityManager,
 ): Promise<string[]> {
+  if (!slot.sectionId && slot.clubEventId) {
+    return personDirectory(container).roleHolderIdsOn(scope, 'club_admin', day, em)
+  }
   return sectionCoordinators(container, scope, slot.sectionId, day, em)
 }

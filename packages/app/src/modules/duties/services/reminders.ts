@@ -3,8 +3,9 @@
 // section's coordinators and the session's coach are told once when a slot still has free places 24 h before its start.
 // Every notice is keyed by the record and the slot's start (`duties:<kind>:<id>:<starts_at>`), so a tick that runs
 // again sends nothing twice and a moved slot is reminded again at its new time. A slot on a club event as a whole (phase
-// 5, #1130) counts while its event is planned with a planned part; its "still unfilled" notice goes to the event's section
-// coordinators and the coaches of its planned parts. Read-only: the caller enqueues.
+// 5, #1130) counts while its event is planned with a planned part; its "still unfilled" notice goes only to those who
+// manage it — the event's section coordinators, or the club administrators for a whole-club event — since a part's coach
+// can neither ask for help on it nor see it in the unfilled view. Read-only: the caller enqueues.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { DutySignup, DutySlot } from '../data/entities'
@@ -99,7 +100,7 @@ export async function dueTickNotices(
     const day = slotDay(slot.clubEventId ? null : (parts[0] ?? null), slot, timeZone)
     const coordinators = await slotCoordinators(container, scope, day, slot, em)
     const coaches: string[] = []
-    for (const session of parts) {
+    for (const session of slot.clubEventId ? [] : parts) {
       const roster = await rosterOn(container, scope, session.groupId, session.occurrenceDate, em)
       for (const entry of roster) if (entry.role === 'coach') coaches.push(entry.personId)
       if (session.coachPersonId) coaches.push(session.coachPersonId)
