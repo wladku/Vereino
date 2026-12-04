@@ -19,6 +19,7 @@
 // earlier wording" for a consent given before the change (DD-L11). Phase L8 (#310): a card before and after the
 // member's own 18th birthday, and each ward's lines "May have an own account" and "Turns 18 on {date}" (`WardNotices`).
 // Social sign-in (#566): below the password, `foundation`'s "Connected accounts" on the `vereino:club:profile:sign-in` spot.
+// Appearance (#1153): below the form, the theme choice System / Light / Dark (`ThemeSection`), applied at once.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -48,6 +49,7 @@ import { ConsentList, EarlierWording, useConsentLabel } from './ConsentList'
 import { OwnLifeCycleNotice, WardNotices } from './LifeCycleNotices'
 import { MedicalSection } from './MedicalSection'
 import { OwnConsentsSection } from './OwnConsentsSection'
+import { ThemeSection } from './ThemeSection'
 import {
   CHANGE_PASSWORD_HREF,
   CLUB_LEAVE_HREF,
@@ -601,6 +603,7 @@ export function ClubProfilePage() {
           <PasswordChangedNotice />
           <OwnLifeCycleNotice profile={profile} />
           <ProfileForm key={profile.person.updatedAt ?? profile.person.id} profile={profile} />
+          <ThemeSection />
           <OwnConsentsSection profile={profile} />
           {profile.medical ? (
             <MedicalSection
