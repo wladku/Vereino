@@ -97,7 +97,14 @@ self.addEventListener('notificationclick', (event) => {
       report,
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
         const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
-        if (open) return open.navigate(target).then((client) => (client || open).focus())
+        // navigate() rejects for a window this worker does not control (includeUncontrolled returns those): open a
+        // new window instead, so a tap always shows the page (#1136).
+        if (open) {
+          return open
+            .navigate(target)
+            .then((client) => (client || open).focus())
+            .catch(() => self.clients.openWindow(target))
+        }
         return self.clients.openWindow(target)
       }),
     ]),

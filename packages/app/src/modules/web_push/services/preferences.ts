@@ -15,7 +15,13 @@ export type PreferencesView = {
   updatedAt: string | null
 }
 
-export function preferencesView(row: PushPreference | null): PreferencesView {
+/** The stored fields a view is built from (a row, or the values a conditional update just wrote). */
+export type PreferenceFields = Pick<
+  PushPreference,
+  'categories' | 'quietEnabled' | 'quietStart' | 'quietEnd' | 'offerDismissedAt' | 'updatedAt'
+>
+
+export function preferencesView(row: PreferenceFields | null): PreferencesView {
   if (!row) {
     return {
       categories: defaultCategories(),

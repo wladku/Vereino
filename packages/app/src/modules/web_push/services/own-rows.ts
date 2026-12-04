@@ -56,13 +56,6 @@ export async function sendTestPush(
     scope,
   )
   if (!subscription) return webPushErrors.throw('subscription_not_found')
-  const recent = await em.count(PushDelivery, {
-    ...scope,
-    userId,
-    category: 'test',
-    createdAt: { $gt: new Date(now.getTime() - TEST_INTERVAL_MS) },
-  })
-  if (recent > 0) return webPushErrors.throw('test_rate_limited')
   const club = await clubFacts(container, scope)
   const copy = await renderLocalized(subscription.locale ?? club.locale, (t) =>
     testCopy((key, fallback) => t(key, fallback)),
@@ -77,19 +70,31 @@ export async function sendTestPush(
     tag: 'vereino-test',
     urgent: false,
   })
-  em.persist(
-    em.create(PushDelivery, {
-      id,
+  // #1136: the count and the insert run under one lock per user, so two quick taps cannot both pass the limit.
+  await em.transactional(async (tem) => {
+    await tem.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+      `web_push.test:${scope.organizationId}:${userId}`,
+    ])
+    const recent = await tem.count(PushDelivery, {
       ...scope,
-      subscriptionId,
       userId,
       category: 'test',
-      payload: payload as string,
-      notBefore: now,
-      expiresAt: new Date(now.getTime() + URGENT_TTL_SECONDS * 1000),
-    }),
-  )
-  await em.flush()
+      createdAt: { $gt: new Date(now.getTime() - TEST_INTERVAL_MS) },
+    })
+    if (recent > 0) return webPushErrors.throw('test_rate_limited')
+    tem.persist(
+      tem.create(PushDelivery, {
+        id,
+        ...scope,
+        subscriptionId,
+        userId,
+        category: 'test',
+        payload: payload as string,
+        notBefore: now,
+        expiresAt: new Date(now.getTime() + URGENT_TTL_SECONDS * 1000),
+      }),
+    )
+  })
   await queueRows(scope, [id])
   return id
 }
