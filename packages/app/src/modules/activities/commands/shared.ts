@@ -148,6 +148,22 @@ export function emitAfterCommit(
   return emitActivitiesEvent(eventId, { ...payload, ...scope }, { persistent: true, ...scope })
 }
 
+/**
+ * `activities.club_event.updated` (open tournaments spec DD-OE03, Q-OE03; #1111): a club event, one of its parts or a
+ * part's session changed. Ids only; `open_events` re-reads the event's facts (`activities.clubEventFacts`).
+ */
+export function emitClubEventUpdated(row: {
+  clubEventId: string
+  tenantId: string
+  organizationId: string
+}): Promise<void> {
+  return emitAfterCommit(
+    'activities.club_event.updated',
+    { tenantId: row.tenantId, organizationId: row.organizationId },
+    { id: row.clubEventId },
+  )
+}
+
 /** The session ids a series write touched, for the batched `activities.occurrence.generated` event. */
 export type SessionChanges = { createdIds: string[]; updatedIds: string[]; removedIds: string[] }
 

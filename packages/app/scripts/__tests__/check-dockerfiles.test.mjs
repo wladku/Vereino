@@ -13,6 +13,7 @@ import {
   parseFrom,
   parseInstructions,
   runCli,
+  runMountTypes,
   secretArgNames,
 } from '../../../../scripts/check-dockerfiles.mjs'
 
@@ -100,13 +101,25 @@ test('secretArgNames picks the names that look like secrets', () => {
 
 test('a secret passed as a build argument fails (#1056)', () => {
   assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nARG ENTERPRISE_TOKEN=\nRUN x\n${GOOD}`), [
-    'Dockerfile:2: build argument "ENTERPRISE_TOKEN" looks like a secret; pass it with RUN --mount=type=secret instead',
+    'Dockerfile:2: build argument "ENTERPRISE_TOKEN" looks like a secret; keep secrets out of the build and pass fetched sources with --build-context instead',
   ])
+  assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nARG ENTERPRISE_REF=\nRUN x\n${GOOD}`), [])
+})
+
+test('runMountTypes reads the type of each --mount flag before the command', () => {
+  assert.deepEqual(runMountTypes('--mount=type=secret,id=enterprise_token mkdir -p /x'), ['secret'])
+  assert.deepEqual(runMountTypes('--mount=type=cache,target=/root/.yarn --network=none yarn install'), ['cache'])
+  assert.deepEqual(runMountTypes('--mount=target=/src yarn build'), ['bind'])
+  assert.deepEqual(runMountTypes('echo --mount=type=secret'), [])
+})
+
+test('a RUN mount other than type=cache fails, because Railway rejects it', () => {
   assert.deepEqual(
-    checkDockerfile(
-      'Dockerfile',
-      `FROM ${PINNED} AS clone\nARG ENTERPRISE_REF=\nRUN --mount=type=secret,id=enterprise_token x\n${GOOD}`,
-    ),
+    checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nRUN --mount=type=secret,id=enterprise_token x\n${GOOD}`),
+    ['Dockerfile:2: RUN --mount=type=secret is not supported by Railway; only type=cache is allowed'],
+  )
+  assert.deepEqual(
+    checkDockerfile('Dockerfile', `FROM ${PINNED} AS build\nRUN --mount=type=cache,target=/root/.cache x\n${GOOD}`),
     [],
   )
 })
@@ -128,7 +141,10 @@ test('runCli exits 0 for a clean repository given by --root', () => {
   const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD })
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
-  assert.match(lines[0], /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments/)
+  assert.match(
+    lines[0],
+    /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts/,
+  )
 })
 
 test('runCli exits 1 listing every problem, reading the working directory without --root', () => {

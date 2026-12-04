@@ -718,7 +718,11 @@
       ]
     },
     "/api/activities/szsp/event-types": {
-      "GET": [{ "probe": "read" }],
+      "GET": [
+        { "probe": "read" },
+        { "probe": "read", "query": { "groupId": "$A:group" } },
+        { "probe": "foreign-ref", "query": { "groupId": "$B:group" } }
+      ],
       "POST": {
         "probe": "exempt",
         "why": "Adds an entry to the caller's own club's SZSP dictionary from its own fields; the parent is a code looked up in the caller's dictionary only, so the body names no record of club B. The dictionary is read back by the GET probe."

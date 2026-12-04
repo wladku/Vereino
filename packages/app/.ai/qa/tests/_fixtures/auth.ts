@@ -17,7 +17,7 @@ const capturePath =
   process.env.OM_TEST_EMAIL_CAPTURE_PATH?.trim() || path.join(os.tmpdir(), 'open-mercato-email-capture.jsonl')
 
 /** The subjects of every captured e-mail to `email`, oldest first. */
-function capturedSubjects(email: string): string[] {
+export function capturedSubjects(email: string): string[] {
   if (!fs.existsSync(capturePath)) return []
   return fs
     .readFileSync(capturePath, 'utf8')
@@ -90,9 +90,14 @@ export function capturedCount(email: string): number {
 }
 
 /** `POST /api/foundation/second-factor/verify` with the provisional token. */
-export async function postVerify(request: APIRequestContext, provisionalToken: string, code: string) {
+export async function postVerify(
+  request: APIRequestContext,
+  provisionalToken: string,
+  code: string,
+  headers: Record<string, string> = {},
+) {
   const response = await request.post(resolveUrl('/api/foundation/second-factor/verify'), {
-    headers: { Authorization: `Bearer ${provisionalToken}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${provisionalToken}`, 'Content-Type': 'application/json', ...headers },
     data: { code },
   })
   return { status: response.status(), body: await jsonOf(response) }

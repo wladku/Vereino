@@ -66,6 +66,12 @@ Last filed: 2026-11-26
 | E36-S04 | [#1128](https://github.com/wladku/Vereino/issues/1128) | Phase 3: swap requests, reminders, the unfilled view and help requests | #1074 | E36-S03 | no |
 | E36-S05 | [#1129](https://github.com/wladku/Vereino/issues/1129) | Phase 4: assignments with acceptance and the fairness view | #1074 | E36-S04 | no |
 | E36-S06 | [#1130](https://github.com/wladku/Vereino/issues/1130) | Phase 5: duty slots on a club event as a whole | #1074 | E36-S02 | no |
+| E37 | [#1075](https://github.com/wladku/Vereino/issues/1075) | E37 — Open tournaments and camps with external sign-up (D-052) | — | — | no |
+| E37-S01 | [#1080](https://github.com/wladku/Vereino/issues/1080) | Spec: open tournaments and camps with external sign-up (D-052) | #1075 | — | no |
+| E37-S02 | [#1111](https://github.com/wladku/Vereino/issues/1111) | Phase 1: open event set-up, categories, places and the public event block | #1075 | E37-S01 | no |
+| E37-S03 | [#1112](https://github.com/wladku/Vereino/issues/1112) | Phase 2: public sign-up with e-mail confirmation and the organiser's inbox | #1075 | E37-S02 | no |
+| E37-S04 | [#1113](https://github.com/wladku/Vereino/issues/1113) | Phase 3: entry fees as payments charges, cash and transfer recorded by the organiser | #1075 | E37-S03 | no |
+| E37-S05 | [#1114](https://github.com/wladku/Vereino/issues/1114) | Phase 4: start list, check-in and final standings | #1075 | E37-S04 | no |
 
 ## docs/ux-concept/README.md
 Backlog source: docs/ux-concept/README.md

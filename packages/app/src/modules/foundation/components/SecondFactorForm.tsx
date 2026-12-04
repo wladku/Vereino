@@ -63,6 +63,11 @@ export function SecondFactorForm({ emailHint }: { emailHint: string }) {
       setStatus({ kind: 'error', text: t('foundation.secondFactor.page.codeFormat') })
       return
     }
+    if (errorCode === 'second_factor_failures_limited') {
+      // The account reached the wrong-code cap (#1055): the challenge is over; the sentence says what happens next.
+      setStatus({ kind: 'error', text: t('foundation.errors.second_factor_failures_limited') })
+      return
+    }
     if (errorCode === 'second_factor_resend_limited') {
       if (answer?.nextResendAt) {
         setWait(Math.max(1, Math.ceil((Date.parse(answer.nextResendAt) - Date.now()) / 1000)))
