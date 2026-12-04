@@ -5,6 +5,7 @@ import {
   PUSH_CATEGORIES,
   allowListEntry,
   defaultCategories,
+  entryForTitleKey,
   mergeCategories,
   shownCategories,
   storedCategories,
@@ -21,6 +22,18 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       expect(entry.params).not.toContain('ward')
       if (entry.category !== 'session_changes') expect(entry.params).toEqual([])
     }
+  })
+
+  it('picks a variant by the notification title key, else keeps the entry (#1136)', () => {
+    const moved = PUSH_ALLOW_LIST['activities.occurrence_moved']
+    const restored = entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.restoredTitle')
+    expect(restored).toMatchObject({ category: 'session_changes', template: 'occurrenceRestored', sessionChange: true })
+    expect(restored.params).toEqual(['activity', 'date'])
+    expect(entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.title')).toBe(moved)
+    expect(entryForTitleKey(moved, 'toString')).toBe(moved)
+    expect(entryForTitleKey(moved, null)).toBe(moved)
+    const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled']
+    expect(entryForTitleKey(cancelled, 'activities.notifications.occurrenceMoved.restoredTitle')).toBe(cancelled)
   })
 
   it('lists the phase 1, 2 and 3 types in their categories (#1124, #1125)', () => {

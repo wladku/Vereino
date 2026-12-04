@@ -29,6 +29,7 @@ const KEY = 'web_push.push'
 const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }>>> = {
   occurrenceCancelled: { title: 'Session cancelled', body: '{activity} · {date} {time}' },
   occurrenceMoved: { title: 'Session moved', body: '{activity} · now {to}' },
+  occurrenceRestored: { title: 'Session takes place after all', body: '{activity} · {date}' },
   // Phase 2 (#1124): fixed texts without any parameter — no sender, no ward, no message text (DD-WP04, REQ-WP07).
   message: { title: 'New message', body: 'You have a new message in Vereino' },
   attendanceRequest: { title: 'Please answer', body: 'Confirm attendance at a session in Vereino' },

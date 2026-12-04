@@ -7,9 +7,11 @@
 // and `startInvitationLink` run the one read-only, index-backed lookup of `people_invitation_links.token_hash`
 // (`TokenLinkService.inspect` / `redeem`) and narrow every further query at once to the tenant and organization of the
 // found link. Nothing here logs, audits or stores the raw token.
+import { raw } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { User } from '@open-mercato/core/modules/auth/data/entities'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { clubOrigin, type CalendarDate } from '@vereino/core'
 import { accountView, endPasswordSetupLinks, passwordSetupLink, type TokenLinkService } from '@/modules/foundation'
@@ -178,6 +180,140 @@ export async function startInvitationLink(
   const { baseUrl } = await clubOfScope(container, scope, em)
   const setup = await passwordSetupLink(container, scope, link.userId, baseUrl)
   return { url: setup.url }
+}
+
+// --- Account links (guardian account spec *Reuse and Ownership Map*, DD-GA09; phase 1, #1139) ---
+// `account_links` reaches these through the DI service `people.accountLinkContribution` (`di.ts`), never by import.
+// `peekInvitationForLink` is a new caller of the Q-IL05 lookup (Q-GA01, applied on #1082, 2026-12-02): it runs only
+// on the invitation's own club address, inside `POST /api/account_links/link-requests`, and narrows at once.
+
+/** A valid invitation for a link: its club, link and invited user; ids only. */
+export type InvitationForLink = {
+  tenantId: string
+  organizationId: string
+  invitationLinkId: string
+  userId: string
+  personId: string
+}
+
+/** The validity of a known link, as `inspect` reads it (REQ-IL04). */
+async function linkValid(
+  container: AwilixContainer,
+  em: EntityManager,
+  link: InvitationLink,
+  now: Date,
+): Promise<boolean> {
+  const scope = { tenantId: link.tenantId, organizationId: link.organizationId }
+  const [today, person, account] = await Promise.all([
+    clubToday(container, scope, now, em),
+    em.findOne(Person, { id: link.personId, ...scope }, { fields: ['id', 'deletedAt', 'anonymizedAt', 'leftOn'] }),
+    accountView(container, scope, link.userId, em),
+  ])
+  const problem = invitationLinkProblem({
+    found: true,
+    expired: link.expiresAt.getTime() <= now.getTime() || Boolean(link.deletedAt),
+    revoked: Boolean(link.revokedAt),
+    personActive: personActive(person, today) && person?.id === link.personId,
+    accountState: account.state,
+  })
+  return problem === null
+}
+
+/**
+ * The invitation behind a raw token while it is valid, for "I already have an account in another club" on
+ * `/club/i/[token]`: the Q-IL05 lookup, spending nothing. Null for any invalid or unknown link.
+ */
+export async function peekInvitationForLink(
+  container: AwilixContainer,
+  rawToken: string,
+  now: Date = new Date(),
+): Promise<InvitationForLink | null> {
+  const em = container.resolve<EntityManager>('em').fork()
+  const inspected = await invitationLinkService(container).inspect(em, rawToken)
+  if (!inspected || inspected.state !== 'active') return null
+  const { link } = inspected.view
+  if (!(await linkValid(container, em, link, now))) return null
+  return {
+    tenantId: link.tenantId,
+    organizationId: link.organizationId,
+    invitationLinkId: link.id,
+    userId: link.userId,
+    personId: link.personId,
+  }
+}
+
+/** The invitation by its id in its club's scope while it is valid (the link confirmation re-checks it), or null. */
+export async function invitationForLink(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: ClubScope,
+  invitationLinkId: string,
+  now: Date = new Date(),
+): Promise<InvitationForLink | null> {
+  const link = await em.findOne(InvitationLink, { id: invitationLinkId, ...scope, deletedAt: null })
+  if (!link || !(await linkValid(container, em, link, now))) return null
+  return { ...scope, invitationLinkId: link.id, userId: link.userId, personId: link.personId }
+}
+
+/**
+ * Activates the invited user of a still valid invitation with `passwordHash` (the person's own hash from their first
+ * club, copied at the link with the person present; DD-GA06), in `em`'s transaction and the club's scope: the user gets
+ * the password, earlier password-setup links stop working and the invitation counts the use. Returns the user id, or
+ * null when the invitation is no longer valid or the user was activated meanwhile (nothing written then).
+ */
+export async function activateInvitedUserForLink(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: ClubScope,
+  invitationLinkId: string,
+  passwordHash: string,
+  now: Date = new Date(),
+): Promise<string | null> {
+  const invitation = await invitationForLink(container, em, scope, invitationLinkId, now)
+  if (!invitation) return null
+  const updated = await em.nativeUpdate(
+    User,
+    { id: invitation.userId, ...scope, deletedAt: null, passwordHash: null },
+    { passwordHash, updatedAt: now },
+  )
+  if (updated !== 1) return null
+  await endPasswordSetupLinks(em, scope, invitation.userId, now)
+  await em.nativeUpdate(
+    InvitationLink,
+    { id: invitationLinkId, ...scope },
+    { usedCount: raw('used_count + 1'), lastUsedAt: now, updatedAt: now },
+  )
+  return invitation.userId
+}
+
+/** The first name of the person linked to `userId` in the club (decrypted in memory), for "Continue as …". */
+export async function firstNameOfUser(em: EntityManager, scope: ClubScope, userId: string): Promise<string | null> {
+  const person = await findOneWithDecryption(em, Person, { userId, ...scope, deletedAt: null }, {}, scope)
+  return person?.firstName ?? null
+}
+
+/** DI token of the account-link contribution (`account_links` reads it with `hasRegistration`). */
+export const PEOPLE_ACCOUNT_LINK_CONTRIBUTION = 'people.accountLinkContribution'
+
+export type AccountLinkContribution = {
+  peekInvitationForLink(rawToken: string): Promise<InvitationForLink | null>
+  invitationForLink(em: EntityManager, scope: ClubScope, invitationLinkId: string): Promise<InvitationForLink | null>
+  activateInvitedUserForLink(
+    em: EntityManager,
+    scope: ClubScope,
+    invitationLinkId: string,
+    passwordHash: string,
+  ): Promise<string | null>
+  firstNameOfUser(em: EntityManager, scope: ClubScope, userId: string): Promise<string | null>
+}
+
+export function createAccountLinkContribution(container: AwilixContainer): AccountLinkContribution {
+  return {
+    peekInvitationForLink: (rawToken) => peekInvitationForLink(container, rawToken),
+    invitationForLink: (em, scope, id) => invitationForLink(container, em, scope, id),
+    activateInvitedUserForLink: (em, scope, id, hash) => activateInvitedUserForLink(container, em, scope, id, hash),
+    firstNameOfUser: (em, scope, userId) => firstNameOfUser(em, scope, userId),
+  }
 }
 
 export type PendingFamily = {

@@ -10,6 +10,7 @@ import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
 import { catalogueAuthRoles, gainsSecondFactorRequirement, sameRoleSet } from '@vereino/core'
 import { lockUserRoleSync } from '../data/queries'
+import { endLinkedSessions } from './session-policy'
 
 export { desiredRoles, rolesForAssignments } from '@vereino/core'
 
@@ -95,6 +96,10 @@ export async function syncAuthRoles(
   }
   // Staff second factor DD-2F10 (#736): a role that brings `foundation.second_factor.required` ends the user's sessions,
   // which were never challenged. Deleted in the same transaction, so a rolled-back role change keeps them.
-  if (gainsSecondFactorRequirement(current, roles)) await em.nativeDelete(Session, { user: userId })
+  if (gainsSecondFactorRequirement(current, roles)) {
+    await em.nativeDelete(Session, { user: userId })
+    // Guardian account spec BR-GA7 (#1139): the person's sessions in every linked club end too.
+    await endLinkedSessions(ctx.commandContext.container, em, userId, scope)
+  }
   return 'updated'
 }

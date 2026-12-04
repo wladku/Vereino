@@ -15,6 +15,7 @@
     "duties",
     "pilot_register",
     "open_events",
-    "web_push"
+    "web_push",
+    "account_links"
   ]
 }

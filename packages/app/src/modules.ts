@@ -116,6 +116,10 @@ enabledModules.push({ id: 'pilot_register', from: '@app' })
 // players from outside the club (open tournaments spec phase 1, DD-OE01, #1111; the module and its additive migrations
 // pre-approved by the owner on #1075, 2026-12-02).
 enabledModules.push({ id: 'open_events', from: '@app' })
+// `account_links` requires `club_core` and `people`: one guardian account across several clubs — a second club linked
+// through its personal invitation, and the club switcher (guardian account spec phase 1, D-054, #1139; the module and
+// its additive migrations pre-approved by the owner on #1077, 2026-12-02). Off until `VEREINO_ACCOUNT_LINKS` is set.
+enabledModules.push({ id: 'account_links', from: '@app' })
 
 // `web_push` requires `club_core` and reads `activities` through `activities.occurrenceFacts`: push notifications in
 // the installed web app (web push spec phase 1, D-053, #1123; the module and its migrations pre-approved by the owner
