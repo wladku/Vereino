@@ -7,12 +7,16 @@ export const errorCodes = [
   { code: 'duties_disabled', status: 404, messageKey: 'duties.errors.duties_disabled' },
   // An unknown session, one of another club, or one the caller may not read or manage.
   { code: 'duties_session_not_found', status: 404, messageKey: 'duties.errors.duties_session_not_found' },
+  // Phase 5: an unknown club event, one of another club, or one the caller is neither staff of nor in the audience of.
+  { code: 'duties_club_event_not_found', status: 404, messageKey: 'duties.errors.duties_club_event_not_found' },
   { code: 'duties_slot_not_found', status: 404, messageKey: 'duties.errors.duties_slot_not_found' },
   { code: 'duties_signup_not_found', status: 404, messageKey: 'duties.errors.duties_signup_not_found' },
   // REQ-VD03: a minor with an account sees the slots and writes nothing.
   { code: 'duties_minor_read_only', status: 403, messageKey: 'duties.errors.duties_minor_read_only' },
   // Vocabulary *Slot window*.
   { code: 'duties_window_invalid', status: 400, messageKey: 'duties.errors.duties_window_invalid' },
+  // Phase 5 (REQ-VD16): a session slot takes `group` or `section`, a slot on a club event as a whole `event` only.
+  { code: 'duties_audience_invalid', status: 400, messageKey: 'duties.errors.duties_audience_invalid' },
   // Vocabulary *Open slot*: cancelled, closed, its session not planned, or started.
   { code: 'duties_slot_closed', status: 409, messageKey: 'duties.errors.duties_slot_closed' },
   { code: 'duties_slot_full', status: 409, messageKey: 'duties.errors.duties_slot_full' },

@@ -8,9 +8,10 @@
 // so the caller shows the coded refusal next to the slot or the field it concerns.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { OWN_FORBIDDEN_HEADERS, grantsFeature, nullWhenForbidden } from '@vereino/ui'
-import type { Audience } from '../lib/rules'
+import type { SlotAudience } from '../lib/rules'
 
-export type { Audience }
+/** Every audience a slot shows: `group`, `section`, and `event` for a slot on a club event as a whole (phase 5). */
+export type Audience = SlotAudience
 
 export const DUTIES_QUERY_KEY = 'duties-occurrence'
 export const DUTIES_STATUS_QUERY_KEY = 'duties-status'
@@ -41,6 +42,8 @@ export type VolunteerView = {
 
 export type SlotView = {
   id: string
+  /** `event`: the slot sits on the club event as a whole and shows on every part's page (phase 5). */
+  target: 'session' | 'event'
   name: string
   startsAt: string
   endsAt: string
@@ -52,6 +55,10 @@ export type SlotView = {
   status: 'open' | 'cancelled'
   closed: boolean
   canSignUp: boolean
+  /** The caller may edit and cancel the slot. */
+  canEdit: boolean
+  /** The caller may release its volunteers and see their phones. */
+  canCoordinate: boolean
   volunteers: VolunteerView[]
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
   updatedAt: string
@@ -66,6 +73,15 @@ export type OccurrenceDuties = {
     activityName: string | null
     placeLabel: string | null
   }
+  /** The club event the session is a part of (phase 5); null otherwise. */
+  clubEvent: {
+    id: string
+    name: string
+    startAt: string | null
+    endAt: string | null
+    status: 'planned' | 'cancelled'
+    canManage: boolean
+  } | null
   cutoffHours: number
   minor: boolean
   canManage: boolean
@@ -169,8 +185,12 @@ export type SlotInput = {
   notes: string | null
 }
 
-export function createSlot(occurrenceId: string, input: SlotInput): Promise<WriteOutcome> {
-  return write('/api/duties/slots', 'POST', { occurrenceId, ...input })
+/** A new slot on the session, or with audience `event` on its club event as a whole (phase 5). */
+export function createSlot(
+  target: { occurrenceId: string } | { clubEventId: string },
+  input: SlotInput,
+): Promise<WriteOutcome> {
+  return write('/api/duties/slots', 'POST', { ...target, ...input })
 }
 
 export function updateSlot(slotId: string, input: SlotInput, updatedAt: string): Promise<WriteOutcome> {

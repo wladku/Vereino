@@ -386,7 +386,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -591,7 +591,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -635,6 +635,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "smallint"
+        },
+        "club_event_id": {
+          "name": "club_event_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "created_at": {
           "name": "created_at",
@@ -710,7 +727,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -812,7 +829,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -846,7 +863,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -1009,6 +1026,17 @@
         {
           "columnNames": [
             "organization_id",
+            "club_event_id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "duties_slots_org_club_event_idx",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "organization_id",
             "ends_at"
           ],
           "composite": true,
@@ -1084,6 +1112,11 @@
           "name": "duties_slots_taken_check",
           "expression": "taken >= 0 and taken <= capacity",
           "definition": "check (taken >= 0 and taken <= capacity)"
+        },
+        {
+          "name": "duties_slots_target_check",
+          "expression": "(occurrence_id is not null and club_event_id is null and activity_id is not null and group_id is not null and section_id is not null and audience in ('group', 'section')) or (occurrence_id is null and club_event_id is not null and activity_id is null and group_id is null and audience = 'event')",
+          "definition": "check ((occurrence_id is not null and club_event_id is null and activity_id is not null and group_id is not null and section_id is not null and audience in ('group', 'section')) or (occurrence_id is null and club_event_id is not null and activity_id is null and group_id is null and audience = 'event'))"
         }
       ],
       "triggers": [],

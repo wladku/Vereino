@@ -1,6 +1,7 @@
 // duties records of the cross-club isolation guard (#628; volunteer duty spec REQ-VD08, #1126): the club switches duties
-// on, the coach of Żaki puts a duty slot on a session of Żaki's own and the guardian of Kuba (a child of Żaki) signs up.
-import { addDays, safeDay, weekdayOf } from '../activities'
+// on, the coach of Żaki puts a duty slot on a session of Żaki's own and the guardian of Kuba (a child of Żaki) signs up;
+// phase 5 (REQ-VD16, #1130): a club event with a part for Żaki and a duty slot on the event as a whole.
+import { addDays, safeDay, weekdayOf, zoneInstant } from '../activities'
 import type { ModuleSeed } from './seed'
 
 type Created = { id?: string; updatedAt?: string }
@@ -42,4 +43,23 @@ export const seedDuties: ModuleSeed = async ({ seeded, api }) => {
   })
   refs.dutySignup = String(signup.body?.id)
   refs.dutySignupUpdatedAt = String(signup.body?.updatedAt)
+  const event = await api<Created>('POST', '/api/activities/club-events', {
+    data: { name: 'Turniej z dyżurami', sectionId: refs.section, placeId: refs.place },
+    status: 201,
+  })
+  refs.dutyClubEvent = String(event.body?.id)
+  const partDay = addDays(day, 1)
+  await api('POST', `/api/activities/club-events/${refs.dutyClubEvent}/parts`, {
+    data: {
+      title: 'Turniej Żaków',
+      groupId: refs.group,
+      startsAt: zoneInstant(partDay, '10:00'),
+      endsAt: zoneInstant(partDay, '12:00'),
+    },
+    status: 201,
+  })
+  await api('POST', '/api/duties/slots', {
+    data: { clubEventId: refs.dutyClubEvent, name: 'Kiosk', capacity: 2, audience: 'event' },
+    status: 201,
+  })
 }
