@@ -273,7 +273,7 @@ export {
 // The Vereino password check (#779): the reset-confirm route in front of the platform handler uses it.
 export { passwordRefusalError, refuseNewPassword } from './services/password-check'
 // The session of the device that changed its own password (#876): the app's `PUT /api/auth/profile` renews it.
-export { renewOwnSession } from './services/own-password'
+export { announceOwnPasswordChange, renewOwnSession } from './services/own-password'
 export { setSessionCookies } from './services/session-issuer'
 // Guardian account spec phase 1 (#1139): the optional strictest-role hook `account_links` registers (DD-GA07), the
 // session it issues on a club switch or link (the second-factor gate around it), and the staff-session check of the
@@ -285,6 +285,8 @@ export {
   type SessionPolicyScope,
 } from './services/session-policy'
 export { issueUserSession, type IssuedSession } from './services/session-issuer'
+// Guardian account spec phase 2 (#1140): the optional social sign-in mapping `account_links` registers.
+export { SOCIAL_SIGN_IN_TOKEN, type SocialSignInMapping } from './services/identity'
 export { withSecondFactorGate } from './services/second-factor/gate-entry'
 export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
 export { isStaffSessionForAuth } from './services/staff-session'

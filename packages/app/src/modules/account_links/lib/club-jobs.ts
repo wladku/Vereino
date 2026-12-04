@@ -6,6 +6,7 @@ export const ACCOUNT_LINKS_CLUB_JOBS: readonly ClubJobDeclaration[] = [
   {
     key: 'account_links:cleanup',
     schedule: { dailyAt: '04:30' },
-    description: 'Delete link codes used or expired 24 hours ago, and the account links of closed accounts.',
+    description:
+      'Delete link codes used or expired 24 hours ago and the account links of closed accounts; retry pending password syncs.',
   },
 ]

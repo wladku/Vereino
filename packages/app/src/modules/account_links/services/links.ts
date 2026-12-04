@@ -14,6 +14,7 @@ import { membershipInScope, membershipsOfAccount, ownMembership, type ClubScope 
 import { handoffAddress, orderClubs, planLink, slugFromClubAddress, type HandoffPurpose } from '../lib/rules'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
+import { passwordSyncedAtOf } from './password-sync'
 
 const PEOPLE_CONTRIBUTION = 'people.accountLinkContribution'
 
@@ -262,6 +263,13 @@ export type LinkedClub = {
   accent: ClubDisplay['accent']
   address: string | null
   current: boolean
+  /**
+   * Phase 2 (BR-GA8; #1140): whether this club's user has the same password as the caller's user (true for the
+   * current club). False while a copy is pending, and after a staff reset there, until the person's next own change.
+   */
+  passwordSynced: boolean
+  /** When this club's user last received (or, at the source, made) the person's own password change; null: none since the link. */
+  passwordSyncedAt: string | null
 }
 
 /**
@@ -273,11 +281,14 @@ export async function linkedClubs(container: AwilixContainer, scope: ClubScope, 
   const own = await ownMembership(em, scope, userId)
   if (!own) return []
   const rows = await membershipsOfAccount(em, own.accountId)
+  const ownHash = (await clubUser(em, scope, userId))?.passwordHash ?? null
   const clubs: LinkedClub[] = []
   for (const row of rows) {
     const current = row.id === own.id
-    if (!current && !(await clubUser(em, scopeOf(row), row.userId))) continue
+    const user = current ? null : await clubUser(em, scopeOf(row), row.userId)
+    if (!current && !user) continue
     const display = await clubDisplay(container, scopeOf(row), em)
+    const syncedAt = await passwordSyncedAtOf(em, row)
     clubs.push({
       membershipId: row.id,
       name: display.name,
@@ -285,6 +296,9 @@ export async function linkedClubs(container: AwilixContainer, scope: ClubScope, 
       accent: display.accent,
       address: display.origin,
       current,
+      // Only this boolean leaves: the hashes are compared here and never sent.
+      passwordSynced: current || (ownHash !== null && user?.passwordHash === ownHash),
+      passwordSyncedAt: syncedAt ? syncedAt.toISOString() : null,
     })
   }
   return clubs.length > 1 ? orderClubs(clubs) : []

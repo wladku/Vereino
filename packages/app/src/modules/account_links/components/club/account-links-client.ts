@@ -14,6 +14,9 @@ export type LinkedClub = {
   accent: ClubAccent | null
   address: string | null
   current: boolean
+  /** Phase 2 (#1140): whether that club's account has the same password as this one. */
+  passwordSynced: boolean
+  passwordSyncedAt: string | null
 }
 
 export type HandoffPeek = {

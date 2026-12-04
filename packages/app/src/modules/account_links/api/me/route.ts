@@ -1,7 +1,8 @@
 // `GET /api/account_links/me` — the clubs of the caller's own account, for the club switcher (guardian account spec
 // J-GA02, DD-GA11; #1139). Signed in with `account_links.use`; the account comes only from the session user's own row.
-// Empty for a single-club user. Each club carries only its display data (name, short name, colour, address) and the
-// membership id the switcher sends to `POST handoffs`; the account id never leaves. While the module is off it
+// Empty for a single-club user. Each club carries only its display data (name, short name, colour, address), the
+// membership id the switcher sends to `POST handoffs` and — phase 2, #1140 — its password state for the profile
+// section (`passwordSynced`, `passwordSyncedAt`); the account id and the hashes never leave. While the module is off it
 // answers an empty list (not 404), so the switcher on every member page stays silent.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -25,6 +26,8 @@ const meSchema = z.object({
       accent: accentSchema,
       address: z.string().nullable(),
       current: z.boolean(),
+      passwordSynced: z.boolean(),
+      passwordSyncedAt: z.string().nullable(),
     }),
   ),
 })
@@ -53,7 +56,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'The clubs of the own account',
       description:
-        'The clubs linked to the signed-in user’s own account, with their display data and the current club first; empty for a user with an account in one club only, and while account links are off.',
+        'The clubs linked to the signed-in user’s own account, with their display data, whether each club has the same password as this one and when the person’s own password change last reached it, and the current club first; empty for a user with an account in one club only, and while account links are off.',
       responses: [{ status: 200, description: 'The linked clubs', schema: meSchema }],
       errors: [
         { status: 401, description: 'Not signed in', schema: errorSchema },
