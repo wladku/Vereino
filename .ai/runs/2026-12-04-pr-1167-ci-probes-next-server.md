@@ -34,7 +34,7 @@ plain-Node loaders fail. The same mistake as #736 (lesson `module-files-loaded-b
 - `yarn typecheck` — passed.
 - `yarn lessons:check` — valid.
 - `yarn test:integration:vereino --filter TEST-S06` — 1 passed (failed in CI before).
-- `--filter TEST-GA06` (the PR's own test) — 1 passed; `--filter TEST-S02` — 1 passed (failed in CI before); `--filter TEST-N04` — see the PR comment.
+- `--filter TEST-GA06` (the PR's own test) — 1 passed; `--filter TEST-S02` — 1 passed (failed in CI before); `--filter TEST-N04` — 2 passed (failed in CI before).
 - `yarn verify` — all 25 steps passed; `yarn guard` — no blocking findings (warning: AGENTS.md changed, intended).
 
 ## Open / next
