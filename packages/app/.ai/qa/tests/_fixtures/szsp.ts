@@ -208,14 +208,15 @@ export type SzspEventTypeRow = {
   updatedAt: string | null
 }
 
-/** `GET /api/activities/szsp/event-types`: the club's SZSP dictionary. */
-export function szspEventTypes(request: APIRequestContext, token: string) {
-  return call<Coded & { items?: SzspEventTypeRow[]; seeded?: boolean; level?: string | null }>(
-    request,
-    'GET',
-    '/api/activities/szsp/event-types',
-    token,
-  )
+/**
+ * `GET /api/activities/szsp/event-types`: the club's SZSP dictionary; with `groupId` also whether that group is a team
+ * of the certified school (`schoolTeam`, #1108).
+ */
+export function szspEventTypes(request: APIRequestContext, token: string, groupId?: string) {
+  const query = groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''
+  return call<
+    Coded & { items?: SzspEventTypeRow[]; seeded?: boolean; level?: string | null; schoolTeam?: boolean | null }
+  >(request, 'GET', `/api/activities/szsp/event-types${query}`, token)
 }
 
 /** `POST /api/activities/szsp/event-types`: adds an entry. */
