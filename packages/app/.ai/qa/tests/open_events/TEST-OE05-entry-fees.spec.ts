@@ -7,6 +7,7 @@ import { create as createStructure, signInBrowser } from '../_fixtures/club-stru
 import { awaitEmails } from '../_fixtures/communication'
 import { signedInStaff } from '../_fixtures/groups'
 import {
+  type Category,
   childEntry,
   confirmedEntry,
   decideEntry,
@@ -67,7 +68,7 @@ test('TEST-OE05 entry fees are payments charges recorded by the organiser', asyn
       sectionId: section,
     })
     const piotr = await signedInStaff(request, club, { firstName: 'Piotr', lastName: 'Trener', role: 'coach' })
-    const teamCategory = {
+    const teamCategory: Category = {
       name: 'Rocznik 2016',
       kind: 'team',
       birthYearFrom: 2016,
@@ -76,7 +77,7 @@ test('TEST-OE05 entry fees are payments charges recorded by the organiser', asyn
       feeStandard: 15000,
       feePartner: 10000,
     }
-    const childCategory = {
+    const childCategory: Category = {
       name: 'Trening otwarty 2014–2016',
       kind: 'individual',
       birthYearFrom: 2014,
