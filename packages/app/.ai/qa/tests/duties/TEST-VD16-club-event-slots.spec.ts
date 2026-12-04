@@ -305,7 +305,7 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       .toBe(2)
     expect(await dutyNoticeCount(request, duties.otherCoach.token, 'duties.unfilled')).toBe(0)
 
-    // Cancelling the club event cancels its slots and tells the volunteers.
+    // Cancelling the club event cancels its slots and tells the volunteers (G1 handed the Kiosk place to the adult).
     const before = await readClubEvent(request, admin, eventId)
     const cancelled = await cancelClubEvent(request, admin, eventId, 'Brak sali', before.body?.updatedAt)
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
@@ -317,7 +317,7 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       )
       .toBe('cancelled')
     await expect
-      .poll(async () => dutyNoticeTypes(request, duties.g1.token), { timeout: 60_000 })
+      .poll(async () => dutyNoticeTypes(request, duties.adult.token), { timeout: 60_000 })
       .toContain('duties.cancelled')
   } finally {
     await club.cleanup()
