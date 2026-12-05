@@ -58,7 +58,7 @@ type BoardBody = {
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000'
 
-async function useLocale(page: Page, locale: 'en' | 'pl'): Promise<void> {
+async function setLocaleCookie(page: Page, locale: 'en' | 'pl'): Promise<void> {
   await page.context().addCookies([{ name: 'locale', value: locale, url: BASE_URL }])
 }
 
@@ -190,7 +190,7 @@ test('TEST-OE06 start list, check-in and final standings', async ({ page, reques
       await expect(teamBlock.getByTestId('open-checkin-row')).toHaveCount(2)
     }
     for (const locale of ['en', 'pl'] as const) {
-      await useLocale(page, locale)
+      await setLocaleCookie(page, locale)
       await page.goto(`/club/open-events/${event.clubEventId}/check-in`)
       await checkInReady()
       await expect(page.getByTestId('open-checkin-closed')).toHaveCount(0)
@@ -243,7 +243,7 @@ test('TEST-OE06 start list, check-in and final standings', async ({ page, reques
     await page.emulateMedia({ media: 'screen' })
 
     // --- M-OE6: Rafał numbers the teams and publishes the standings ---
-    await useLocale(page, 'en')
+    await setLocaleCookie(page, 'en')
     await page.goto(`/club/open-events/${event.clubEventId}/standings`)
     const standingsBlock = page.locator(`[data-testid="open-standings-category"][data-category-id="${teams}"]`)
     await expect(standingsBlock.getByTestId('open-standings-team')).toHaveCount(2)
@@ -321,7 +321,7 @@ test('TEST-OE06 start list, check-in and final standings', async ({ page, reques
     }
     const publicViolations: Record<string, unknown> = {}
     for (const locale of ['en', 'pl'] as const) {
-      await useLocale(page, locale)
+      await setLocaleCookie(page, locale)
       await page.goto(`/p/${event.clubSlug}/events/${event.eventSlug}`)
       await boardReady()
       await expect(page.getByTestId('open-event-board')).not.toContainText('Zosia')
