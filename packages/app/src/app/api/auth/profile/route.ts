@@ -8,9 +8,13 @@
 // of the user's sessions and its answer carries a JWT naming the deleted one, so the member (and the administrator on
 // the panel page) was signed out at the next request; `renewOwnSession` issues a fresh session for this device and
 // its cookies replace the platform's. Every other session stays ended. Without a session the platform's answer stays.
+//
+// #1140 (guardian account spec phase 2, DD-GA06, BR-GA8): after a successful change of the session user's own password
+// the route announces it (`foundation.password.self_changed`), and `account_links` copies the new hash into the
+// person's linked club accounts. Only this route announces: a staff reset or a password setup never does.
 import { NextResponse } from 'next/server'
 import { bootstrap } from '@/bootstrap-api'
-import { renewOwnSession, setSessionCookies } from '@/modules/foundation'
+import { announceOwnPasswordChange, renewOwnSession, setSessionCookies } from '@/modules/foundation'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { GET, PUT as profilePut } from '@open-mercato/core/modules/auth/api/profile/route'
@@ -49,6 +53,11 @@ export async function PUT(request: Request): Promise<Response> {
     if (issued) setSessionCookies(response, issued)
   } catch (error: unknown) {
     logger.warn('Session not renewed after the password change; the device signs in again', { err: error })
+  }
+  try {
+    await announceOwnPasswordChange(auth, new Date())
+  } catch (error: unknown) {
+    logger.warn('Own password change not announced; linked clubs keep the old password', { err: error })
   }
   return response
 }

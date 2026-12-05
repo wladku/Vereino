@@ -47,6 +47,8 @@ import {
 import { VENUE_ADDRESS_MAX, VENUE_NAME_MAX } from '../../lib/venue'
 import { sessionPerspectives } from '../../lib/member-session'
 import { ConflictList } from '../ConflictList'
+import { SzspTypeFields } from '../SzspTypeFields'
+import type { SzspSelection } from '../../lib/szsp-dictionary'
 import { OWN_FORBIDDEN_STATE, takesDeadline, type DeclarationKinds, type ScheduleConflict } from '../client-helpers'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import {
@@ -72,6 +74,17 @@ function useEditOptions() {
       return call.result
     },
   })
+}
+
+/** The session's length in minutes from the draft's start and end times (same day), for the SZSP warnings. */
+function draftMinutes(draft: SessionEditDraft): number | null {
+  const toMinutes = (value: string) => {
+    const match = /^(\d{2}):(\d{2})/.exec(value)
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null
+  }
+  const start = toMinutes(draft.startTime)
+  const end = toMinutes(draft.endTime)
+  return start === null || end === null ? null : end - start
 }
 
 type SaveAnswer = { code?: string; error?: string; conflicts?: unknown; notified?: number }
@@ -166,6 +179,11 @@ function EditForm({
   const [error, setError] = React.useState<string | null>(null)
   const [refusal, setRefusal] = React.useState<SessionEditRefusal | null>(null)
   const [pending, setPending] = React.useState(false)
+  // SZSP copy view spec phase 2 (#1021): the PZPN type and subtype of a school session, saved with the edit.
+  const szsp = entry.szsp ?? null
+  const [szspValue, setSzspValue] = React.useState<SzspSelection>(szsp?.session ?? { type: null, subtype: null })
+  const szspChanged =
+    szsp !== null && (szspValue.type !== szsp.session.type || szspValue.subtype !== szsp.session.subtype)
   // REQ-A07: the deadline for a `confirm` kind, and always when the session already has one.
   const deadlineShown =
     Boolean(occurrence.confirmBy) || takesDeadline(options.declarationKinds ?? null, occurrence.activityType)
@@ -218,7 +236,10 @@ function EditForm({
         apiCall<SaveAnswer>(`/api/activities/occurrences/${encodeURIComponent(occurrence.id)}`, {
           method: 'PATCH',
           headers: { ...(OWN_FORBIDDEN_STATE.headers as Record<string, string>), 'content-type': 'application/json' },
-          body: JSON.stringify(sessionEditBody(draft, initial, session, timeZone)),
+          body: JSON.stringify({
+            ...sessionEditBody(draft, initial, session, timeZone),
+            ...(szspChanged ? { szspEventType: szspValue.type, szspEventSubtype: szspValue.subtype } : {}),
+          }),
         }),
       )
     } catch (failure: unknown) {
@@ -469,6 +490,23 @@ function EditForm({
           <p id={`${id}-confirm-help`} className="text-muted-foreground text-sm">
             {t('activities.occurrences.fields.confirmBy.help')}
           </p>
+        </fieldset>
+      ) : null}
+      {szsp ? (
+        <fieldset className="flex flex-col gap-2" data-testid="club-edit-szsp">
+          <legend className="mb-1 text-sm font-medium">{t('activities.szsp.groupTitle')}</legend>
+          <p className="text-muted-foreground text-sm">{t('activities.szsp.groupHelp')}</p>
+          <SzspTypeFields
+            dictionary={szsp.dictionary}
+            value={szspValue}
+            onChange={setSzspValue}
+            inherited={szsp.series}
+            kind={szsp.kind}
+            durationMinutes={draftMinutes(draft)}
+            stored={szsp.session}
+            disabled={pending}
+            idPrefix="club-edit"
+          />
         </fieldset>
       ) : null}
       {conflicts ? <ConflictList conflicts={conflicts} linkSessions={false} /> : null}

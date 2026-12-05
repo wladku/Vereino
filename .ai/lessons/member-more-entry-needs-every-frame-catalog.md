@@ -1,11 +1,11 @@
 ---
-title: "A new member More entry needs its label in all seven frame catalogs and the exact More lists of E09-S04"
-modules: ["ui", "people", "groups", "activities", "payments", "facilities", "communication", "training"]
+title: "A new member More entry needs its label in every member frame catalog and the exact More lists of E09-S04"
+modules: ["ui", "people", "groups", "activities", "payments", "facilities", "communication", "training", "duties", "enrolment", "open_events", "account_links"]
 areas: ["backend-ui", "testing"]
 topics: ["member-nav", "more-menu", "i18n", "member-shell", "integration-tests", "react-hooks-lint"]
 ---
 
-# A new member More entry needs its label in all seven frame catalogs and the exact More lists of E09-S04
+# A new member More entry needs its label in every member frame catalog and the exact More lists of E09-S04
 
 **Context**: #868 added **Invitations** (`/club/invitations`, feature `people.invitations.share`) to the member bottom
 bar's More menu (`MEMBER_MORE_DESTINATIONS` in `packages/ui/src/member/member-nav.ts`). The same run's share dialog
@@ -24,6 +24,14 @@ locales), extend `MEMBER_SHELL_LABEL_KEYS` and the unit tests' label count, and 
 page). For a dialog that must call the server when it opens, issue through `useQuery` with `enabled: open`,
 `gcTime: 0` and mount the dialog only while open, and wrap a parent callback the effect calls in
 `React.useEffectEvent` — never a ref written during render.
+
+**Update (#1181)**: there are eleven member frames now (also `duties.member.nav`, `enrolment.club.nav`,
+`open_events.club.nav`, `account_links.club.nav`); find them with `grep -rln "memberShellLabels(" packages/app/src`.
+`enrolment` had missed `invitations` and `declarationShare` unnoticed because `src/__tests__/ui/member-nav-catalogs.test.ts`
+checked five frames only; it now checks all eleven, so a new frame joins its `FRAMES` list. An entry whose feature every
+member holds (`duties.use`) is gated by a club switch of the member profile instead (`clubSwitch` on
+`MemberDestination`, the profile's `dutiesEnabled` passed to `memberNav` by every frame); off by default, so E09-S04's
+exact lists do not change.
 
 **Applies to**: `packages/ui/src/member/member-nav.ts`, the `*ClubFrame.tsx` frames and their `i18n` catalogs,
 `packages/app/.ai/qa/tests/people/E09-S04-member-bottom-bar.spec.ts`, client dialogs under `packages/app/src/modules`.

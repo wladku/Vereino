@@ -44,7 +44,22 @@ export type CreateAccountInput = {
    * pass it; no route or command input exposes it. Default `true`.
    */
   sendInviteEmail?: boolean
+  /**
+   * With `sendInviteEmail: false` only: the actor of the audit entry the direct write leaves (#1051), a platform system
+   * actor reference `system:<who>` such as the shell command that creates the account. Default
+   * `system:foundation.accounts.create_invited`.
+   */
+  auditActor?: `system:${string}`
 }
+
+/** The audit entry of an account `createInvitedUser` writes (#1051); the platform command logs its own. */
+export const INVITED_ACCOUNT_AUDIT = {
+  commandId: 'foundation.accounts.create_invited',
+  resourceKind: 'auth.user',
+  defaultActor: 'system:foundation.accounts.create_invited',
+} as const
+
+type ActionLogWriter = { log(input: Record<string, unknown>, transactionalEm?: EntityManager): Promise<unknown> }
 
 export type CreateAccountResult = {
   userId: string
@@ -103,6 +118,7 @@ export async function createAccount(
  * or the invitation e-mail, so this writes the user the way the platform's own tenant setup (`setupInitialTenant`)
  * writes a first administrator: confirmed, no password (the invited state of `accountState`), the roles linked, no
  * reset token and no e-mail. The duplicate check is the command's: the e-mail anywhere in the tenant is `email_taken`.
+ * It writes the audit entry the command would have written (`INVITED_ACCOUNT_AUDIT`, actor `input.auditActor`; #1051).
  */
 async function createInvitedUser(
   input: CreateAccountInput,
@@ -136,6 +152,22 @@ async function createInvitedUser(
     tem.persist(user)
     for (const role of roles) tem.persist(tem.create(UserRole, { user, role, createdAt: new Date() }))
     await tem.flush()
+    // The platform audit entry `auth.users.create` would have written (#1051), in the same transaction: no account
+    // without its trace. Ids and role names only; no e-mail, password or token.
+    await ctx.container.resolve<ActionLogWriter>('actionLogService').log(
+      {
+        tenantId,
+        organizationId,
+        actorUserId: input.auditActor ?? INVITED_ACCOUNT_AUDIT.defaultActor,
+        commandId: INVITED_ACCOUNT_AUDIT.commandId,
+        actionLabel: 'Create invited user',
+        resourceKind: INVITED_ACCOUNT_AUDIT.resourceKind,
+        resourceId: user.id,
+        executionState: 'done',
+        snapshotAfter: { id: user.id, organizationId, tenantId, roles: roles.map((role) => role.name) },
+      },
+      tem,
+    )
     return { userId: user.id }
   })
 }
@@ -468,6 +500,28 @@ export async function passwordSetupLink(
     .flush()
   const base = baseUrl.replace(/\/+$/, '')
   return { url: withTenantHintUrl(`${base}/reset/${rawToken}`, user.tenantId), expiresAt: expiresAt.toISOString() }
+}
+
+/**
+ * Ends every unused password-setup link of the user `userId` in `em`'s transaction (#1054): the club withdrew the way
+ * the guardian was given to set the password — a personal invitation link already started is replaced by a newer one —
+ * so the 48-hour setup link started from it must stop working too. The rows carry no origin, so all unused ones of the
+ * user end (as each new setup link already does); the platform's "Resend invite" or a new link starts a fresh one. A
+ * user outside `scope` changes nothing. Returns how many rows ended.
+ */
+export async function endPasswordSetupLinks(
+  em: EntityManager,
+  scope: AccountScope,
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const user = await em.findOne(
+    User,
+    { id: userId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+    { fields: ['id'] },
+  )
+  if (!user) return 0
+  return em.nativeUpdate(PasswordReset, { user: user.id, usedAt: null }, { usedAt: now })
 }
 
 export type UpdateAccountInput = { email?: string; blocked?: boolean }

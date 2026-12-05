@@ -31,12 +31,16 @@ export type ClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     defaultLocale: string
     timezone: string
     logoUrl: string | null
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
   }
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
 }
 
 export type ClubProfileLoad = { status: 'ok'; profile: ClubProfile } | { status: 'not_linked' }
@@ -350,12 +354,17 @@ export type AcceptRequest = {
   guardianPersonId: string | null
   guardianBirthDate: string | null
   overLimit: boolean
+  /** The decider confirmed adding a guardian to a reused child that the guardian does not guard yet (#1053). */
+  confirmNewGuardian: boolean
   sendInvitation: boolean
   updatedAt: string
 }
 
+/** Why a reused person's invitation did not go to the typed address (#1053). */
+export type InvitationNote = 'stored_address' | 'no_stored_address' | null
+
 export type AcceptOutcome =
-  | { status: 'ok'; invitation: 'sent' | 'skipped' | 'failed' }
+  | { status: 'ok'; invitation: 'sent' | 'skipped' | 'failed'; invitationNote: InvitationNote }
   | { status: 'conflict' }
   | { status: 'not_found' }
   /** Refused input, a full group, an overlap or a missing grant: the sheet stays open and names the problem. */
@@ -363,32 +372,43 @@ export type AcceptOutcome =
   | { status: 'error' }
 
 /** The 409 codes the accept sheet answers itself; any other 409 is "changed by someone else". */
-const ACCEPT_REFUSALS = new Set(['group_full', 'participant_already_in_group', 'guardianship_duplicate'])
+const ACCEPT_REFUSALS = new Set([
+  'group_full',
+  'guardian_confirmation_required',
+  'participant_already_in_group',
+  'guardianship_duplicate',
+])
 
 export async function acceptApplication(id: string, request: AcceptRequest): Promise<AcceptOutcome> {
   let call
   try {
-    call = await apiCall<{ ok?: boolean; invitation?: 'sent' | 'skipped' | 'failed'; code?: string; field?: string }>(
-      `${APPLICATIONS_API}/${encodeURIComponent(id)}/accept`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          groupId: request.groupId,
-          startDay: request.startDay,
-          child: { personId: request.childPersonId },
-          guardian: { personId: request.guardianPersonId, birthDate: request.guardianBirthDate },
-          overLimit: request.overLimit,
-          sendInvitation: request.sendInvitation,
-          updatedAt: request.updatedAt,
-        }),
-      },
-    )
+    call = await apiCall<{
+      ok?: boolean
+      invitation?: 'sent' | 'skipped' | 'failed'
+      invitationNote?: InvitationNote
+      code?: string
+      field?: string
+    }>(`${APPLICATIONS_API}/${encodeURIComponent(id)}/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        groupId: request.groupId,
+        startDay: request.startDay,
+        child: { personId: request.childPersonId },
+        guardian: { personId: request.guardianPersonId, birthDate: request.guardianBirthDate },
+        overLimit: request.overLimit,
+        confirmNewGuardian: request.confirmNewGuardian,
+        sendInvitation: request.sendInvitation,
+        updatedAt: request.updatedAt,
+      }),
+    })
   } catch {
     return { status: 'error' }
   }
   const result = call.result
-  if (call.ok && result?.ok) return { status: 'ok', invitation: result.invitation ?? 'skipped' }
+  if (call.ok && result?.ok) {
+    return { status: 'ok', invitation: result.invitation ?? 'skipped', invitationNote: result.invitationNote ?? null }
+  }
   const code = result?.code ?? null
   if (call.status === 409 && code && ACCEPT_REFUSALS.has(code)) return { status: 'invalid', code, field: null }
   if (call.status === 409) return { status: 'conflict' }

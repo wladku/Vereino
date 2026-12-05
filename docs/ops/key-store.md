@@ -10,7 +10,7 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | What | one Vault node (`docker/vault/Dockerfile`, Vault 1.21 pinned by digest), Raft storage on a Railway volume |
 | Holds | one data-encryption key (DEK) per tenant at `secret/data/tenant_key_<tenantId>` (KV v2, field `key`) |
 | Reached by | app, worker and scheduler on the private network (`http://<vault private domain>:8200`), token policy `vereino-app` |
-| Unseal | automatic after every restart from two of three Shamir shares (DD-K09) |
+| Unseal | on Railway: automatic after every restart from two of three Shamir shares (DD-K09); on a host of Vereino's own: **by hand after every start**, the shares never on the host (VPS spec DD-H19, owner decision 2026-12-02, #1063) |
 | State of the rollout | **code of phases 2 and 3 landed** (#740): the fail-closed write guard (DD-K12), the `encryption-keys` commands, `delete-club` step 5, the Vault snapshot in the backup job, restored and decrypted by the automated backup drill `yarn test:backup` (#924); the integration tests run the app in `vault` mode against a Vault container. **Owner step left:** stand up Vault on staging and production (*Setup* below, phase 1 exit gate), then the cutover (*Cutover* below). No environment runs `VEREINO_KEY_STORE=vault` before its cutover |
 
 ## Files
@@ -20,13 +20,15 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 | `docker/vault/Dockerfile` | the service image: the official Vault image, `vault.hcl`, the entry script, the policies in `/vault/policies/` |
 | `docker/vault/vault.hcl` | Raft storage at `/vault/data/raft`, listener on `[::]:8200` without TLS (private network only, see *Security* below), mlock off |
 | `docker/vault/vereino-vault-entry.sh` | starts the server, waits for it, unseals it from `VAULT_UNSEAL_KEY_1` and `VAULT_UNSEAL_KEY_2` through the HTTP API (shares on stdin, never on a command line or in a log), then waits on the server |
-| `docker/vault/policies/vereino-app.hcl` | app, worker, scheduler: `create`, `read` on `secret/data/tenant_key_*`; no update, no delete (BR-K2) |
+| `docker/vault/policies/vereino-app.hcl` | app, worker, scheduler: `create`, `read` on `secret/data/tenant_key_*`; no update, no delete (BR-K2); `read` on `secret/data/web_push_vapid`, the VAPID pair of push ([`web-push.md`](web-push.md), #1123) |
 | `docker/vault/policies/vereino-snapshot.hcl` | backup job: `read` on `sys/storage/raft/snapshot` |
-| `docker/vault/policies/vereino-key-admin.hcl` | operator token (password manager only): import, inspect and delete tenant keys |
+| `docker/vault/policies/vereino-key-admin.hcl` | operator token (password manager only): import, inspect and delete tenant keys; create and rotate the VAPID pair (`web_push vapid init`) |
 
 The entry script prints one line per start, which the log filters of [`monitoring.md`](monitoring.md) match:
-`[vereino-vault] Vault is unsealed`, `… is not initialised …`, `… VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set …`,
-`… unsealing failed …`, `… did not answer within 60 s …`, `… the Vault server exited during start`.
+`[vereino-vault] Vault is unsealed`, `… is not initialised …`, `… no unseal shares set: Vault stays sealed until it is
+unsealed by hand …` (the normal start on a host of Vereino's own), `… only one of VAULT_UNSEAL_KEY_1 and
+VAULT_UNSEAL_KEY_2 is set …`, `… unsealing failed …`, `… did not answer within 60 s …`, `… the Vault server exited
+during start`.
 
 ## Setup of an environment (once; staging first, then production)
 
@@ -99,20 +101,59 @@ change as follows (a maintainer on the host, over the tailnet):
 5. **Tokens** — the same commands in that shell. The app token goes into `/etc/vereino/app.env` as `VAULT_TOKEN`
    (with `VEREINO_KEY_STORE=vault` and `VAULT_ADDR=http://vault:8200`) at the cutover; the snapshot token into
    `/etc/vereino/backup.env` as `BACKUP_VAULT_TOKEN`.
-6. **Auto-unseal** — shares 1 and 2 into `/etc/vereino/vault.env` (`VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2`; root,
-   0600, read by the Vault container only), then `sudo sh host-setup.sh` (it checks the mode). A container reads its
-   `env_file` only when it is created, and `docker restart` does not create it again: redeploy the serving release,
-   which recreates every service whose configuration changed, Vault included —
-   `sudo vereino-deploy deploy "$(sudo cat /var/lib/vereino/state/current)"` (on staging about a minute down).
+6. **No auto-unseal** — the shares never go onto the host (DD-H19): `/etc/vereino/vault.env` keeps
+   `VAULT_UNSEAL_KEY_1` and `VAULT_UNSEAL_KEY_2` **empty** (the file must exist, Compose reads it). All three shares
+   stay in the password managers only; the owner holds them and enters two after every start (*Unseal after a start*
+   below). If a share was ever written to `vault.env`, empty the file, rekey (*Rotation* → *Unseal shares*) and record
+   it in [`key-inventory.md`](../compliance/key-inventory.md).
 7. **Revoke the root token** — as above.
-8. **Exit check** — `sudo docker restart vereino-vault-1`; the log shows `[vereino-vault] Vault is unsealed` and
-   `sudo docker exec vereino-vault-1 vault status` shows `Sealed false`, `Storage Type raft`. Record the date in
-   [`key-inventory.md`](../compliance/key-inventory.md).
+8. **Exit check** — `sudo docker restart vereino-vault-1`; the log shows `[vereino-vault] no unseal shares set: Vault
+   stays sealed until it is unsealed by hand` and `vault status` shows `Sealed true`; the owner unseals it as
+   below and `sudo docker exec vereino-vault-1 vault status` shows `Sealed false`, `Storage Type raft`. Record the date
+   in [`key-inventory.md`](../compliance/key-inventory.md).
 
 Wherever this page says `railway ssh --service vault`, use `sudo docker exec -it vereino-vault-1 sh` on the host; for
 the app service (the `encryption-keys` commands), `sudo docker exec -it vereino-app-blue-1 sh` (or `-green-`, the slot
 `sudo vereino-deploy status` names). "Sealed Railway variable" means the secrets file of DD-H14 named above, and a
-change to one takes effect with the redeploy of step 6.
+change to one takes effect with a redeploy of the serving release
+(`sudo vereino-deploy deploy "$(sudo cat /var/lib/vereino/state/current)"`), which recreates every service whose
+configuration changed; a recreated Vault starts sealed.
+
+### Unseal after a start (VPS, DD-H19)
+
+Vault starts **sealed** after every host reboot, `docker restart` of the Vault container, crash restart, and every
+deploy that recreates it (a new Vault digest, or a changed `vault.env`). While sealed, the app keeps serving the keys
+it read in the last 15 minutes (*Fail-closed writes* below); after that, encrypted fields stay unreadable and saving
+them answers 503 `key_store_unavailable` in every club until Vault is unsealed. So:
+
+- **Planned restarts** (a host reboot of DD-H18, a Docker update, a production deploy whose release changes the Vault
+  digest — `sudo vereino-deploy status` before and after, or the deploy log line *recreating the worker; Vault and
+  Caddy only when their definition changed*) happen only while the owner is at hand to unseal within 15 minutes.
+- **Unplanned restarts** (a crash, cyber_Folks restarting the VM) are found by the sealed-Vault alert (*Alert* below)
+  and unsealed by the owner as soon as possible.
+
+Procedure (the owner, as a maintainer on the host over the tailnet; two of the three shares from the password
+manager):
+
+1. `sudo docker exec vereino-vault-1 vault status` — `Initialized true`, `Sealed true`. (`Initialized false` is a
+   lost or empty volume: stop and follow [`backups.md`](backups.md) → restore.)
+2. `sudo docker exec -it vereino-vault-1 vault operator unseal` — the CLI asks for a share without echoing it; paste
+   share 1. Run it again and paste share 2. Never pass a share as an argument (it lands in the shell history and in
+   `ps`) and never write it into a file on the host.
+3. `sudo docker exec vereino-vault-1 vault status` shows `Sealed false`. Nothing else restarts: the app's next key read
+   succeeds.
+4. Check that the app reaches it: `sudo docker exec -it vereino-app-blue-1 sh` (or `-green-`, the slot
+   `sudo vereino-deploy status` names), then `yarn mercato foundation encryption-keys status --all` (*Commands*
+   below): Vault healthy and every tenant `stored`.
+5. On production, note the start, the unseal time and the cause in the incident log ([`incident.md`](incident.md)) when
+   the restart was not planned.
+
+Alert (#1089): the host check reads Vault's seal every 5 minutes and, while Vault is initialised and sealed, logs
+`vereino.ops.host.vault.sealed` and pings the host heartbeat's `/fail` ([`monitoring.md`](monitoring.md) → *Host
+check*); the alert clears on the first run after the unseal. `vereino-deploy deploy` and `rollback` read it right after
+the switch: a sealed Vault is logged (`Vault is SEALED: unseal it within 15 minutes …`) and their JSON line carries
+`"vault":"sealed"` (otherwise `unsealed`, `uninitialized` or `unknown`), so whoever approved a production deploy that
+recreated Vault unseals it before the app's key cache expires.
 
 ## Root token for a task
 
@@ -134,7 +175,7 @@ vault token revoke -self
 | Barrier key (encrypts everything Vault stores) | every 12 months | root token for a task, then `vault operator rotate` | none: old terms stay readable by Vault, no DEK changes |
 | App token `vereino-app` | every 12 months, or at once when `encryption-keys status` warns 30 days before expiry | create a new token (step 5), set it on app, worker and scheduler, deploy (rolling), check, then `vault token revoke <old token accessor>` | none |
 | Snapshot and key-admin tokens | every 12 months | as the app token | none |
-| Unseal shares | when a share holder leaves or a share may have leaked | root token for a task, `vault operator rekey -init -key-shares=3 -key-threshold=2`, two shares; replace the two service variables and the password-manager entries | none (Vault stays unsealed) |
+| Unseal shares | when a share holder leaves or a share may have leaked | root token for a task, `vault operator rekey -init -key-shares=3 -key-threshold=2`, two shares; replace the two service variables (Railway; a host of Vereino's own has none) and the password-manager entries | none (Vault stays unsealed) |
 | Tenant DEKs | only on suspected compromise of a DEK | platform `mercato entities rotate-encryption-key`, club in maintenance (spec DD-K06c; integration credentials need re-entry) | the club's data, while it runs |
 
 Record every rotation in [`key-inventory.md`](../compliance/key-inventory.md) (*Rotation log*).
@@ -145,7 +186,10 @@ Record every rotation in [`key-inventory.md`](../compliance/key-inventory.md) (*
   WireGuard-encrypted (D-039). Recorded in the inventory as a decision to revisit with ASVS V12.3 (#735).
 - **Unseal shares next to Vault.** Two shares are sealed variables of the Vault service, so anyone who controls the
   Railway project can unseal it — the same trust boundary as today's `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (A-K03,
-  confirmed 2026-11-26). Railway two-factor sign-in (P-1a) protects it.
+  confirmed 2026-11-26). Railway two-factor sign-in (P-1a) protects it. On a host of Vereino's own the shares are
+  **not** on the host (VPS spec DD-H19, owner decision 2026-12-02, #1063): a stolen disk image, a copy of the volume
+  or of `/etc/vereino` does not unseal Vault; a maintainer with `sudo` on the running host can still reach an unsealed
+  Vault's memory, which the seal does not cover.
 - **Least privilege.** The app token cannot delete or overwrite a key; only the key-admin token, given to one shell
   run, can delete one (DD-K05).
 - **Fail-open writes.** In the installed platform a Vault fault makes writes of encrypted fields go out in plaintext

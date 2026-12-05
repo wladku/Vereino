@@ -1,6 +1,8 @@
 // Client-side helpers shared by the `activities` backend pages: row types as the API returns them, links, option
 // loaders for the selectors, wall-time and date formatting, the schedule summary of a rule and the reading of coded API
 // errors (the 409 conflict list, the 422 codes mapped to form fields). Authorization stays on the routes and commands.
+import type { SzspEntry } from '../lib/szsp-dictionary'
+import type { SessionSzspView } from './SzspSessionCard'
 import type { DataTableProps } from '@open-mercato/ui/backend/DataTable'
 import type { CrudFieldOption } from '@open-mercato/ui/backend/CrudForm'
 import type { StatusBadgeVariant } from '@open-mercato/ui/primitives/status-badge'
@@ -73,7 +75,13 @@ export type ActivityRow = {
 }
 
 /** `GET /api/activities/activities/{id}`: the activity with the role the caller reads it as. */
-export type ActivityDetail = ActivityRow & { actingRole: string }
+export type ActivityDetail = ActivityRow & {
+  actingRole: string
+  /** The series' SZSP pair and the club's dictionary when its group is a team of the certified school (#1021). */
+  szspEventType?: string | null
+  szspEventSubtype?: string | null
+  szspDictionary?: SzspEntry[] | null
+}
 
 /** The club event a part's activity or session belongs to (club events spec REQ-T03). */
 export type ClubEventRef = { id: string; name: string; publicPath: string | null }
@@ -132,6 +140,8 @@ export type SubstitutionHistoryEntry = {
 
 /** `GET /api/activities/occurrences/{id}`. */
 export type OccurrenceDetail = OccurrenceRow & {
+  /** The PZPN type of a school session (#1021); null or absent for any other session. */
+  szsp?: SessionSzspView | null
   sectionName: string | null
   opponentName: string | null
   invitedTeamNames: string[]

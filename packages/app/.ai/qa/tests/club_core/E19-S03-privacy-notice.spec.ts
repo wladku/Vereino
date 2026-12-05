@@ -66,6 +66,13 @@ test('E19-S03 default privacy notice in the page language, with a short version 
     for (const id of ['data', 'purposes', 'children', 'recipients', 'retention', 'rights', 'cookies', 'changes']) {
       await expect(page.getByTestId(`privacy-section-${id}`), id).toBeVisible()
     }
+    // The medical certificate validity date is a stated purpose and has its retention period (#1069).
+    await expect(page.getByTestId('privacy-section-purposes')).toContainText(
+      uiTextIn('en', 'club_core.privacy.purposes.item5'),
+    )
+    await expect(page.getByTestId('privacy-section-retention')).toContainText(
+      uiTextIn('en', 'club_core.privacy.retention.item5'),
+    )
     const kids = page.getByTestId('privacy-section-kids')
     await expect(kids.getByRole('heading', { level: 2 })).toHaveText(uiTextIn('en', 'club_core.privacy.kids.title'))
     await expect(kids).toContainText(uiTextIn('en', 'club_core.privacy.kids.lead1').replace('{club}', CLUB))

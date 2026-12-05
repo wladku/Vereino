@@ -37,12 +37,16 @@ export type ClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     defaultLocale: string
     timezone: string
     logoUrl: string | null
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
   }
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   isParticipant?: boolean
 }
 

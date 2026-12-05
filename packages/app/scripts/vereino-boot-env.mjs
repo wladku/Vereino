@@ -119,6 +119,12 @@ export const RATE_LIMIT_RULES = [
       'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
     when: (env) => onDeployedHost(env) && (env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION ?? '').trim() !== '',
   },
+  {
+    // Push (web push spec DD-WP06, #1123): the switch admits plain-http loopback push endpoints for the integration
+    // runner's stub; on a deployed host it would weaken the push-service allow-list.
+    problem: 'VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS must not be set on a deployed host (it admits test push endpoints)',
+    when: (env) => onDeployedHost(env) && (env.VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS ?? '').trim() !== '',
+  },
 ]
 
 /** @param {Record<string, string | undefined>} env */

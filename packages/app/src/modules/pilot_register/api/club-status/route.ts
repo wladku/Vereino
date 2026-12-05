@@ -7,6 +7,7 @@
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
+import { LAPSE_STAGES } from '../../lib/lapse'
 import { PILOT_STATUSES } from '../../lib/status'
 import { readClubStatus } from '../../services/register'
 import { NO_STORE, errorSchema } from '../shared'
@@ -39,7 +40,13 @@ const clubPilotSchema = z.object({
   banner: z
     .enum(['ending', 'ended'])
     .nullable()
-    .describe('`ending` while deciding, `ended` after the end without a decision; nothing is restricted'),
+    .describe('`ending` while deciding, `ended` after the end without a decision'),
+  lapseStage: z
+    .enum(LAPSE_STAGES)
+    .nullable()
+    .describe('Phase 4: the lapse after an end without a decision; null while the operator lapse switch is off'),
+  readOnlyFrom: date.describe('The first read-only day of a lapse (club time zone)'),
+  deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
 })
 
 export const openApi: OpenApiRouteDoc = {
@@ -49,7 +56,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: "Read the caller's club pilot dates",
       description:
-        "The free pilot of the caller's own club as the club administrator sees it in the settings and the panel banner: status, end date, first paid month, price guarantee and the operator's contact. `pilot` is null when the club has no counted pilot.",
+        "The free pilot of the caller's own club as the club administrator sees it in the settings and the panel banner: status, end date, first paid month, price guarantee, the operator's contact and (phase 4, lapse switch on) the lapse stage with its dates. `pilot` is null when the club has no counted pilot.",
       responses: [
         {
           status: 200,

@@ -24,6 +24,9 @@ export const DEPARTURE_CONTRIBUTOR_MODULES = [
   'enrolment',
   // Parent lifts (parent lifts spec REQ-LF13, Q-LF12; #922): a departure ends the person's future lifts; erasure deletes them.
   'lifts',
+  // Volunteer duties (volunteer duty spec REQ-VD08, Q-VD06a — default applied on #1079, 2026-12-03; #1126): a departure
+  // withdraws the person's future duties; erasure deletes their sign-ups.
+  'duties',
 ] as const
 export type DepartureContributorModule = (typeof DEPARTURE_CONTRIBUTOR_MODULES)[number]
 

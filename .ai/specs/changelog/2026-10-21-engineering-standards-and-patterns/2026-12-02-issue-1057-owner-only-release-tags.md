@@ -1,0 +1,1 @@
+| 2026-12-02 | #1057: a release tag `vX.Y.Z` is created by the owner on the merge commit of the release-please pull request (tag ruleset `v* tags: owner only`); release-please keeps only the release pull request and `CHANGELOG.md` (glossary *Release*, the delivery flow, EJ-05, the `release.yml` trigger row) |

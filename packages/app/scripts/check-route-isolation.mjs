@@ -7,6 +7,11 @@
 // must be bound, and an exemption or a non-default expected status must say why. A `library` probe (training outlines
 // spec phase 4, #685) addresses the shared outline library, which shows club A what club B published on purpose: it
 // must say why, may expect a 2xx, and the guard checks it for 5xx and for any club B data beyond the published entry.
+// A platform module that club roles reach (#1061: `translations`, whose `admin` defaults hand club administrators
+// `translations.*`) is guarded the same way: its inventory file names the installed package (`"platform":
+// "@open-mercato/core"`, file name = module id), and every route of `node_modules/<package>/src/modules/<id>/api` —
+// `route.ts` files and the method-directory handlers (`api/get/locales.ts` serves `GET /api/<id>/locales`) — must be
+// listed, so a platform upgrade that adds a route or a method fails until it is probed.
 // `--modules-root <dir>` checks another package's modules instead (the private Enterprise CI:
 // `--modules-root ../enterprise/src/modules`; rule in `modulesRootOption` of check-vereino-contracts.mjs): its routes
 // against the inventory of that package, `<package>/.ai/qa/tests/_fixtures/isolation/inventory/`, never this app's.
@@ -69,6 +74,53 @@ export function listRoutes({ appRoot = APP_ROOT, moduleIds = readVereinoModuleId
   return routes.sort((left, right) => left.url.localeCompare(right.url))
 }
 
+const METHOD_DIRS = new Set(HTTP_METHODS.map((method) => method.toLowerCase()))
+
+function walkSourceFiles(dir, found = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name !== '__tests__') walkSourceFiles(full, found)
+    } else if (/\.ts$/.test(entry.name) && !/\.(test|spec)\.ts$/.test(entry.name)) found.push(full)
+  }
+  return found
+}
+
+/**
+ * The API routes of the platform modules an inventory file declares (`{ id, package }`), read from the installed
+ * package source as `{ url, file, methods }`; a module without an API directory is a problem.
+ */
+export function listPlatformRoutes({ appRoot = APP_ROOT, platform = [] } = {}) {
+  const byUrl = new Map()
+  const errors = []
+  for (const { id, package: packageName } of platform) {
+    const moduleDir = path.join('node_modules', packageName, 'src', 'modules', id)
+    const apiDir = path.join(appRoot, moduleDir, 'api')
+    if (!fs.existsSync(apiDir)) {
+      errors.push(`${id}.json: platform module ${id} has no API in ${moduleDir.split(path.sep).join('/')}`)
+      continue
+    }
+    for (const file of walkSourceFiles(apiDir)) {
+      const segments = path.relative(apiDir, file).split(path.sep)
+      const methodDir = segments.length > 1 && METHOD_DIRS.has(segments[0]) ? segments[0] : null
+      if (!methodDir && segments.at(-1) !== 'route.ts') continue
+      const url = methodDir
+        ? `/api/${[id, ...segments.slice(1)].join('/').replace(/\.ts$/, '')}`
+        : `/api/${[id, ...segments.slice(0, -1)].join('/')}`
+      const methods = methodDir ? [methodDir.toUpperCase()] : exportedMethods(fs.readFileSync(file, 'utf8'))
+      const known = byUrl.get(url)
+      const merged = new Set([...(known?.methods ?? []), ...methods])
+      byUrl.set(url, {
+        url,
+        file: known?.file ?? path.relative(appRoot, file).split(path.sep).join('/'),
+        methods: HTTP_METHODS.filter((method) => merged.has(method)),
+      })
+    }
+  }
+  const routes = [...byUrl.values()].sort((left, right) => left.url.localeCompare(right.url))
+  return { routes, errors }
+}
+
 /** The `$A:`/`$B:` references anywhere inside a value. */
 export function referencesIn(value, found = []) {
   if (typeof value === 'string') {
@@ -87,7 +139,8 @@ const hasWhy = (probe) => typeof probe.why === 'string' && probe.why.trim().leng
 /** The shape problems of one probe of `url` `method` (an empty list when it is valid). */
 export function probeProblems(url, method, probe) {
   const label = `${method} ${url}`
-  if (probe === null || typeof probe !== 'object' || Array.isArray(probe)) return [`${label}: a probe must be an object`]
+  if (probe === null || typeof probe !== 'object' || Array.isArray(probe))
+    return [`${label}: a probe must be an object`]
   if (!PROBE_KINDS.includes(probe.probe)) {
     return [`${label}: unknown probe kind ${JSON.stringify(probe.probe)} (one of ${PROBE_KINDS.join(', ')})`]
   }
@@ -163,13 +216,20 @@ export function checkInventory({ routes, inventory }) {
 
 /**
  * The inventory: one JSON file per module in INVENTORY_DIR (`{ "routes": { "<url>": { "<METHOD>": probe | probe[] } } }`),
- * merged into one `routes` object. A URL listed by two files is a problem.
+ * merged into one `routes` object. A URL listed by two files is a problem. A file with `"platform": "<package>"` covers
+ * the platform module named by its file name; those modules come back in `platform`.
  */
 export function readInventory(appRoot = APP_ROOT) {
   const dir = path.join(appRoot, INVENTORY_DIR)
   const routes = {}
   const errors = []
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort() : []
+  const platform = []
+  const files = fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+    : []
   for (const name of files) {
     const parsed = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))
     const entries = parsed?.routes
@@ -177,12 +237,17 @@ export function readInventory(appRoot = APP_ROOT) {
       errors.push(`${name}: needs a "routes" object`)
       continue
     }
+    if (parsed.platform !== undefined) {
+      if (typeof parsed.platform === 'string' && /^@[\w.-]+\/[\w.-]+$/.test(parsed.platform)) {
+        platform.push({ id: name.replace(/\.json$/, ''), package: parsed.platform })
+      } else errors.push(`${name}: "platform" must name an installed package (@scope/name)`)
+    }
     for (const [url, entry] of Object.entries(entries)) {
       if (url in routes) errors.push(`${name}: ${url} is already listed by another inventory file`)
       else routes[url] = entry
     }
   }
-  return { routes, errors }
+  return { routes, errors, platform }
 }
 
 export function runCli({ argv, appRoot, moduleIds, log = console.log, error = console.error }) {
@@ -194,7 +259,12 @@ export function runCli({ argv, appRoot, moduleIds, log = console.log, error = co
     return 1
   }
   const root = option ?? { appRoot, moduleIds }
-  const result = checkInventory({ routes: listRoutes(root), inventory: readInventory(root.appRoot) })
+  const inventory = readInventory(root.appRoot)
+  const platformRoutes = listPlatformRoutes({ appRoot: root.appRoot, platform: inventory.platform })
+  const result = checkInventory({
+    routes: [...listRoutes(root), ...platformRoutes.routes],
+    inventory: { ...inventory, errors: [...inventory.errors, ...platformRoutes.errors] },
+  })
   if (argv.includes('--json')) {
     log(JSON.stringify(result, null, 2))
   } else {

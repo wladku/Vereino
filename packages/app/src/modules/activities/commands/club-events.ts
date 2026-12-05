@@ -28,6 +28,7 @@ import {
   activitiesLog,
   assertReferences,
   emitAfterCommit,
+  emitClubEventUpdated,
   inWriteTransaction,
   selfPersonId,
   trustedTenantId,
@@ -457,6 +458,7 @@ const updateClubEventCommand: CommandHandler<
     }
     // REQ-T05, REQ-A09: each moved part session is announced to its own audience, once.
     for (const session of result.moved) await emitSessionUpdated(session, result.changes.get(session.id) ?? null, actor)
+    await emitClubEventUpdated({ ...scopeOf(result.entity), clubEventId: result.entity.id })
     return {
       entity: result.entity,
       actingRole: result.actingRole,
@@ -503,6 +505,7 @@ const updateClubEventCommand: CommandHandler<
     await em.flush()
     const actor: Actor = { userId: ctx.auth?.sub ?? null, personId: selfPersonId(scope), actingRole }
     for (const session of moved) await emitSessionUpdated(session, changes.get(session.id) ?? null, actor)
+    await emitClubEventUpdated({ ...scopeOf(row), clubEventId: row.id })
   },
 }
 
@@ -576,6 +579,8 @@ const cancelClubEventCommand: CommandHandler<Record<string, unknown>, ClubEventC
         updatedAt: session.updatedAt.toISOString(),
       })
     }
+    // Open tournaments spec DD-OE03 (#1111): sign-up of the event closes at once.
+    await emitAfterCommit('activities.club_event.cancelled', scopeOf(result.entity), { id: result.entity.id })
     return {
       entity: result.entity,
       actingRole: result.actingRole,
@@ -628,6 +633,7 @@ const cancelClubEventCommand: CommandHandler<Record<string, unknown>, ClubEventC
         activityId: session.activityId,
       })
     }
+    await emitClubEventUpdated({ ...scopeOf(row), clubEventId: row.id })
   },
 }
 

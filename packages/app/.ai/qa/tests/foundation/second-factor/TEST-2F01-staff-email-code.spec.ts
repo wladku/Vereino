@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { DEFAULT_CREDENTIALS } from '@open-mercato/core/helpers/integration/auth'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import {
   capturedCount,
   completeSecondFactor,
@@ -23,6 +24,20 @@ test.describe.configure({ timeout: 240_000 })
 
 const LIMITED = { 'x-om-test-rate-limit': 'on' }
 const STAFF_API = '/api/foundation/identity/me'
+
+/** The `expires_at` of the session row named by the `sid` claim of `token`, in ms (#1177). */
+async function sessionExpiryOf(token: string): Promise<number> {
+  const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sid?: string }
+  expect(payload.sid).toBeTruthy()
+  return withClient(async (client) => {
+    const result = await client.query<{ expires_at: Date }>(
+      'select expires_at from sessions where id = $1 and deleted_at is null',
+      [payload.sid],
+    )
+    expect(result.rows).toHaveLength(1)
+    return new Date(result.rows[0].expires_at).getTime()
+  })
+}
 
 test('TEST-2F01 administrators, treasurers and the super-admin finish a password sign-in with the e-mailed code', async ({
   request,
@@ -110,9 +125,22 @@ test('TEST-2F01 administrators, treasurers and the super-admin finish a password
     const refreshExpires = Date.parse(/expires=([^;]+)/i.exec(refreshCookie?.value ?? '')?.[1] ?? '')
     expect(refreshExpires).toBeLessThanOrEqual(Date.now() + 8 * 60 * 60 * 1000 + 60_000)
     const fullToken = String(((await fullAnswer.json()) as Record<string, unknown>).token)
-    const activity = await call<{ staff?: boolean }>(api, 'POST', '/api/foundation/session/activity', fullToken)
+    // The session row carries the staff idle timeout from the moment `verify` issues it, before any activity report
+    // (#1177): the platform's 8-hour or "remember me" expiry never reaches the database.
+    const verifiedAt = Date.now()
+    const issuedExpiry = await sessionExpiryOf(fullToken)
+    const activity = await call<{ staff?: boolean; idleTimeoutSeconds?: number }>(
+      api,
+      'POST',
+      '/api/foundation/session/activity',
+      fullToken,
+    )
     expect(activity.status).toBe(200)
     expect(activity.body?.staff).toBe(true)
+    const idleMs = Number(activity.body?.idleTimeoutSeconds) * 1000
+    expect(idleMs).toBeGreaterThan(0)
+    expect(idleMs).toBeLessThan(8 * 60 * 60 * 1000)
+    expect(issuedExpiry).toBeLessThanOrEqual(verifiedAt + idleMs + 60_000)
 
     // (5) A fresh challenge with five wrong codes ends; the right code no longer helps.
     const locked = await challenged(api, treasurer.email, treasurer.password)

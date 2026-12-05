@@ -24,18 +24,21 @@ merge to main ─> CI green ─> deploy.yml image: build app (runner stage), vau
                  ghcr.io/wladku/vereino-*:sha-<commit>; attest each (build provenance signed by deploy.yml)
               └> deploy-staging: tailnet ─ ssh deploy@staging "deploy <digest>" ─> vereino-deploy
                  └> commit status vereino/deploy-staging = <digest>
-release tag vX.Y.Z ─> deploy-production: owner approves ─> wait for vereino/deploy-staging on the tag's commit
+release tag vX.Y.Z (owner only) ─> deploy-production: owner approves ─> wait for vereino/deploy-staging on the tag's commit
                  ─> same digest ─ ssh deploy@production "deploy <digest>"
 recovery (owner): deploy-production on the tag with allow_older ─> restage-staging: ssh deploy@staging
                  "deploy <sha-<commit> digest> --allow-older" ─> vereino/deploy-staging ─> deploy-production as above
 ```
 
-- `vereino-deploy` (on the host, root) verifies the build attestation of the app, Vault and backup digests, refuses a
-  release older than the serving one when called from CI, pulls, extracts the release's `deploy/vps`, migrates, starts
-  the new slot, waits for `/api/healthz`, switches Caddy and records `current`/`previous`. Any failure leaves the
-  previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
-- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that passes
-  the private token as a build secret, not a build argument (follow-up of DD-E12).
+- `vereino-deploy` (on the host, root) verifies the build attestation of the app, Vault and backup digests (signed by
+  `deploy.yml`, built from `refs/heads/main` on a GitHub-hosted runner; an image of any other branch or tag is refused,
+  #1058), refuses a release older than the serving one when called from CI, pulls, extracts the release's
+  `deploy/vps`, migrates, starts the new slot, waits for `/api/healthz`, switches Caddy and records
+  `current`/`previous`. Any failure leaves the previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
+- The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that adds
+  `build-args: ENTERPRISE_REF=<commit sha>` and `build-contexts: enterprise-source=<folder>` with the private package
+  fetched by the workflow (no secret enters the Docker build, which Railway also builds; `docs/ops/deploy.md` "Building
+  an Enterprise image").
 - `org.opencontainers.image.created` is the commit's time (UTC), so the downgrade check follows the order of `main`,
   also when an older commit is built again.
 
@@ -85,8 +88,8 @@ Tailscale (Q-H02 (a)), in the admin console of the team's tailnet:
   environment secret `TAILSCALE_AUTHKEY`; renew it before it expires (calendar entry).
 - [ ] Machines → the staging host → *Disable key expiry*, so it never drops off the tailnet.
 
-GHCR and GitHub: [`github-settings.md`](github-settings.md) section 10 (environments, reviewers, secrets, the variable
-`VPS_DEPLOY_ENABLED`, package visibility, the host's read-only token).
+GHCR and GitHub: [`github-settings.md`](github-settings.md) section 10 (the `v*` tag ruleset, environments, reviewers,
+secrets, the variable `VPS_DEPLOY_ENABLED`, package visibility, the host's read-only token).
 
 ## Host setup
 
@@ -163,7 +166,7 @@ random values with `openssl rand -hex 32`; never paste a value into a chat, an i
 | `postgres.env` | PostgreSQL | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (the same password as in `DATABASE_URL` of `app.env`) |
 | `redis.env` | Redis | `REDIS_PASSWORD` (the same as in `REDIS_URL`) |
 | `caddy.env` | Caddy | `VEREINO_ACME_EMAIL`, `VEREINO_TLS_ASK_SECRET` (the same as in `app.env`), `VEREINO_CADDY_ISSUER_OVERRIDE=` (empty) |
-| `vault.env` | Vault | `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` — empty until the Vault setup |
+| `vault.env` | Vault | `VAULT_UNSEAL_KEY_1=`, `VAULT_UNSEAL_KEY_2=` — **always empty**: the unseal shares never go onto the host; the owner enters them after every start (DD-H19, [`key-store.md`](key-store.md) → *Unseal after a start*) |
 | `backup.env` | nightly backup | phase 4; while empty the backup timer stays off |
 | `host-check.env` | host check | optional: `VEREINO_OPS_HOST_HEARTBEAT_URL` ([`monitoring.md`](monitoring.md)) |
 | `ghcr.token` | Docker, `gh` | the read-only GHCR token |
@@ -200,8 +203,9 @@ modes); a changed `app.env` takes effect with the next deploy.
   `vereino-vault-1`; the host's own in `journalctl` (30 days).
 - **A deploy by hand** (maintainer, e.g. after a failed CI run): `sudo vereino-deploy deploy sha256:<digest>`; an older
   digest needs `--allow-older` and is a rollback in all but name — prefer `rollback`.
-- **Production:** cut the release (`github-settings.md` section 7). The `Release` run dispatches `deploy-production`
-  on the new tag; the owner approves it in the release window (*Actions → the run → Review deployments*). It waits up
+- **Production:** cut the release (`github-settings.md` section 7): after the release pull request merges, the owner
+  creates the release `vX.Y.Z` on its merge commit (release-please creates no tag, and the tag ruleset lets only the
+  owner create one, #1057). The tag push starts `deploy-production`; the owner approves it in the release window (*Actions → the run → Review deployments*). It waits up
   to 75 minutes for the tag's commit to be deployed to staging and refuses a digest staging did not run.
 - **A release commit without a staging status** (#967): `CI` on `main` is never cancelled and runs every commit in a
   group of its own, so every green commit gets its `sha-<commit>` image. Its staging deploy can still be lost: a newer
@@ -265,6 +269,18 @@ sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # both "no
 sudo nft list ruleset                                                  # vereino_filter as above, Docker's and Tailscale's own tables
 ```
 
+The attestation pin (#1058): on the host, the serving release verifies only from `main`, and the same digest is
+refused for any other ref (`vps-smoke` checks the deploy script's refusals with a stub `gh`):
+
+```sh
+d=$(sudo vereino-deploy status | sed 's/.*"current":"\([^"]*\)".*/\1/')
+export GH_TOKEN=$(sudo cat /etc/vereino/ghcr.token)
+gh attestation verify oci://ghcr.io/wladku/vereino-app@$d --owner wladku \
+  --signer-workflow wladku/Vereino/.github/workflows/deploy.yml --source-ref refs/heads/main --deny-self-hosted-runners   # passes
+gh attestation verify oci://ghcr.io/wladku/vereino-app@$d --owner wladku \
+  --signer-workflow wladku/Vereino/.github/workflows/deploy.yml --source-ref refs/heads/feature                          # fails
+```
+
 From a machine **outside the tailnet**: `nmap -Pn -p- <public IPv4>` (and the IPv6 address) shows only `80/tcp` and
 `443/tcp` open; `ssh root@<public address>` times out. Inside the tailnet `ssh <login>@vereino-staging` works.
 
@@ -280,6 +296,8 @@ Record each item with its date in a run log (`.ai/runs/`):
   slot is stopped first and started again after the failure, so expect up to a minute of 502; under `overlap` it never
   stops); then `sudo sh host-setup.sh` (rewrites `deploy.conf`).
 - [ ] [Checks](#checks) pass, including the external port scan.
-- [ ] Vault set up and unsealing itself after `sudo docker restart vereino-vault-1` ([`key-store.md`](key-store.md)).
+- [ ] Vault set up, `vault.env` without shares, and sealed after `sudo docker restart vereino-vault-1` until the owner
+  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*); while it is sealed the next
+  `sudo vereino-deploy host-check` logs `vereino.ops.host.vault.sealed` and pings `/fail` (#1089).
 - [ ] DRILL-H02, the proxy depth behind Caddy: [`deploy.md`](deploy.md) → *Rate limits* steps 1–5 against
   `vps.staging.vereino.org`; `RATE_LIMIT_TRUST_PROXY_DEPTH` in `app.env` (expected `1`).

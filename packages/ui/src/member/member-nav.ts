@@ -28,6 +28,8 @@ export const CLUB_OUTLINES_HREF = '/club/training/outlines'
 export const CLUB_DECLARATION_SHARE_HREF = '/club/reports/declaration-share'
 /** The families with a pending account invitation a coach or coordinator shares links with (#868). */
 export const CLUB_INVITATIONS_HREF = '/club/invitations'
+/** The member's volunteer duties (volunteer duty spec, #1127); listed only while the club has duties on (#1181). */
+export const CLUB_DUTIES_HREF = '/club/duties'
 export const BACKEND_HREF = '/backend'
 /** The installed `auth` logout route: it revokes the session, clears the cookies and redirects to `/login`. */
 export const SIGN_OUT_ACTION = '/api/auth/logout'
@@ -57,6 +59,7 @@ export type MemberShellLabels = {
   outlines: string
   declarationShare: string
   invitations: string
+  duties: string
   backend: string
   signOut: string
   context: string
@@ -88,6 +91,7 @@ export const MEMBER_SHELL_LABEL_KEYS: readonly (keyof MemberShellLabels)[] = [
   'outlines',
   'declarationShare',
   'invitations',
+  'duties',
   'backend',
   'signOut',
   'context',
@@ -125,6 +129,17 @@ export type MemberDestination = {
   features: readonly string[]
   /** `false` while the page behind it is not built: the entry stays hidden whatever the grants (V-N04). */
   available: boolean
+  /**
+   * A club switch of the member profile the entry also needs: hidden while the switch is off or unknown, whatever the
+   * grants (every member holds `duties.use`, so the feature alone would list Duties at a club without duties; #1181).
+   */
+  clubSwitch?: keyof MemberClubSwitches
+}
+
+/** The club switches of the member profile that gate a More entry (#1181). */
+export type MemberClubSwitches = {
+  /** The profile's `dutiesEnabled`: the club has volunteer duties on. */
+  dutiesEnabled?: boolean
 }
 
 /** The fourth tab: Payments for an adult payer, otherwise Facilities, otherwise none. */
@@ -160,6 +175,8 @@ export const MEMBER_MORE_DESTINATIONS: readonly MemberDestination[] = [
   },
   // The families to invite with a personal link or QR code (personal invitation link spec REQ-IL02, #868).
   { href: CLUB_INVITATIONS_HREF, label: 'invitations', features: ['people.invitations.share'], available: true },
+  // The member's own duties and the open ones (volunteer duty spec, #1127), only at a club with duties on (#1181).
+  { href: CLUB_DUTIES_HREF, label: 'duties', features: ['duties.use'], available: true, clubSwitch: 'dutiesEnabled' },
 ]
 
 /** The fixed feature list the frames check once per session (`useMemberNavFeatures`). */
@@ -185,7 +202,7 @@ export type MemberNav = {
   more: { label: string; current: boolean; items: MemberNavItem[] }
 }
 
-export type MemberNavInput = {
+export type MemberNavInput = MemberClubSwitches & {
   pathname: string
   contexts: readonly string[]
   labels: MemberShellLabels
@@ -240,6 +257,7 @@ export function memberNav(input: MemberNavInput): MemberNav {
   for (const entry of MEMBER_MORE_DESTINATIONS) {
     if (!entry.available || !features || entry.href === extra?.href) continue
     if (!entry.features.some((feature) => features.includes(feature))) continue
+    if (entry.clubSwitch && input[entry.clubSwitch] !== true) continue
     items.push({ href: entry.href, label: labels[entry.label], current: !tabCurrent && under(pathname, entry.href) })
   }
   if (hasStaffContext(contexts)) items.push({ href: BACKEND_HREF, label: labels.backend, current: false })

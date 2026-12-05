@@ -6,7 +6,8 @@
 #   1. builds the `runner` stage once, the Vault and backup images, and derives three releases from the runner image:
 #      `a`, then `b` (built later, so newer), and `c`, whose pre-deploy step fails; pushes them to a registry container
 #      on a random loopback port and keeps them only there (so "refused before any pull" is visible);
-#   2. `environment=staging`: `deploy a` is refused before any pull (no build attestation);
+#   2. `environment=staging`: `deploy a` is refused before any pull (no build attestation), and so it is when `gh`
+#      holds an attestation of `deploy.yml` built on another branch or on a self-hosted runner (#1058);
 #   3. `environment=ci` (the only value that skips the attestation): `deploy a`; first setup and one club;
 #   4. HTTPS through Caddy (internal issuer, `local_certs`): a club host and the instance host answer 200, an unknown
 #      host fails the TLS handshake, the TLS gate is 404 from outside even with the right secret header;
@@ -85,9 +86,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The deploy script as CI calls it on a host: the forced command with the original SSH command.
+# The deploy script as CI calls it on a host: the forced command with the original SSH command. GH_PATH puts the stub
+# `gh` of step 2 first on the PATH.
 deploy_ci() {
-  SSH_ORIGINAL_COMMAND="$*" VEREINO_PREFIX="$PREFIX" GH_CONFIG_DIR="$WORK/gh" sh "$DEPLOY_SCRIPT" --from-ci
+  SSH_ORIGINAL_COMMAND="$*" VEREINO_PREFIX="$PREFIX" GH_CONFIG_DIR="$WORK/gh" PATH="${GH_PATH:-}$PATH" \
+    sh "$DEPLOY_SCRIPT" --from-ci
 }
 
 # Runs deploy_ci, keeps stderr in $WORK/<name>.log and stdout's JSON in $RESULT; returns the script's exit code.
@@ -206,11 +209,57 @@ pulled "$A" && fail "the unattested digest was pulled"
 [ -z "$(project_containers)" ] || fail "the refused deploy started containers"
 if run_deploy refused-command "sh -c id"; then fail "the forced command accepted an arbitrary command"; fi
 
+# A stub `gh` holding one attestation of every digest: signed by deploy.yml of wladku/Vereino, built on $STUB_REF by a
+# $STUB_RUNNER runner. It applies the checks of `gh attestation verify` to the flags it gets and records them, so a
+# deploy script that stops pinning the source ref or allowing only GitHub-hosted runners deploys these digests.
+mkdir -p "$WORK/bin"
+cat >"$WORK/bin/gh" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >>"$STUB_ARGS"
+[ "$1 $2" = "attestation verify" ] || exit 1
+shift 2
+owner="" workflow="" ref="" deny=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --owner) owner=$2; shift ;;
+    --signer-workflow) workflow=$2; shift ;;
+    --source-ref) ref=$2; shift ;;
+    --deny-self-hosted-runners | --deny-self-hosted-runners=true) deny=1 ;;
+  esac
+  shift
+done
+[ "$owner" = wladku ] && [ "$workflow" = wladku/Vereino/.github/workflows/deploy.yml ] || exit 1
+if [ -n "$ref" ] && [ "$ref" != "$STUB_REF" ]; then echo "source ref $STUB_REF is not $ref" >&2; exit 1; fi
+if [ "$deny" = 1 ] && [ "$STUB_RUNNER" != github-hosted ]; then echo "built on a $STUB_RUNNER runner" >&2; exit 1; fi
+exit 0
+STUB
+chmod 0755 "$WORK/bin/gh"
+export STUB_ARGS="$WORK/gh-args"
+refused_with_stub() {
+  # refused_with_stub <name> <ref> <runner>: deploy a must be refused at verify, before any pull.
+  : >"$STUB_ARGS"
+  if STUB_REF=$2 STUB_RUNNER=$3 GH_PATH="$WORK/bin:" run_deploy "$1" deploy "$A"; then
+    fail "staging deployed a digest attested on $2 by a $3 runner"
+  fi
+  [ "$(json_field "$RESULT" step)" = verify ] || fail "$1: the refusal was not at the verify step"
+  [ -s "$STUB_ARGS" ] || fail "$1: the deploy script did not ask gh to verify the attestation"
+  pulled "$A" && fail "$1: the refused digest was pulled"
+  [ -z "$(project_containers)" ] || fail "$1: the refused deploy started containers"
+  # The stub itself accepts the same request for an attestation of main from a GitHub-hosted runner.
+  STUB_REF=refs/heads/main STUB_RUNNER=github-hosted sh -c '"$0" $(head -n 1 "$STUB_ARGS")' "$WORK/bin/gh" \
+    || fail "$1: the stub gh refuses an attestation of main, so this check proves nothing"
+}
+refused_with_stub other-branch refs/heads/feature github-hosted
+refused_with_stub other-tag refs/tags/v9.9.9 github-hosted
+refused_with_stub self-hosted refs/heads/main self-hosted
+
 # ---- 3. ci: deploy a, first setup, one club ---------------------------------------------------------------------------
 
 set_conf ci
 run_deploy deploy-a deploy "$A" || fail "deploy a failed"
 [ "$(json_field "$RESULT" status)" = deployed ] || fail "deploy a did not report deployed"
+# Vault here is never initialised (no key-store setup), so the deploy reports it as such (#1089).
+[ "$(json_field "$RESULT" vault)" = uninitialized ] || fail "deploy a did not report Vault's state (got: $(json_field "$RESULT" vault))"
 
 # A one-off container of the app image on the `internal` network alone (PostgreSQL, Redis; no route out): the image
 # prepares Yarn at build time, so `yarn` runs without egress (#961).

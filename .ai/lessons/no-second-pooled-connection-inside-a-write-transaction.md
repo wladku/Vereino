@@ -51,7 +51,15 @@ transaction. A provider that must not abort the caller's transaction reads in a 
 same connection. ISSUE-836 sends 50 concurrent activity creates, manual charges and medical dates against
 `DB_POOL_MAX=20`.
 
-**Applies to**: `packages/app/src/modules/*/commands/**`, `foundation/services/authorize-scoped.ts`
+**Since #1177** the same fact covers a silent wrong result, not only a pool deadlock: the second-factor `verify` route
+issues its session inside the challenge lock's transaction, the platform's `authService.createSession` inserts the
+session row through the context-following request `em` (uncommitted), and `issueUserSession` narrowed the row
+through a plain `em.fork()`: the update ran on another connection, matched 0 rows, and the staff session kept the
+8-hour (or "remember me") expiry until the first activity report. A write that must reach a row created earlier in the
+caller's transaction forks with `{ keepTransactionContext: true }`; TEST-2F01 reads the `sessions` row right after
+verify.
+
+**Applies to**: `foundation/services/session-issuer.ts`, `packages/app/src/modules/*/commands/**`, `foundation/services/authorize-scoped.ts`
 (`prefetchSessionScope`), `foundation/services/scope-contract.ts`, `people/services/scope-service.ts`,
 `payments/commands/cash.ts` (`cashAcceptanceFacts`, `readConfirmations`), `payments/commands/group-charges.ts`
 (`groupChildFacts`). ISSUE-554 repeats ISSUE-549 with `notify: true`.

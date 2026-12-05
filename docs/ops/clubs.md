@@ -122,12 +122,34 @@ Send the administrator, in Polish and English as they prefer:
    are generated at 06:00 club time by the first daily run on or after the generation day (default the 1st) once the
    fees exist. A run before that (no fee schedules
    or members yet) records nothing, so the month is still generated once the fees are added (#666).
-7. **Coaches**: for each coach, the person record (from the import or `/backend/people/persons/create`) → **Roles**
+7. **Online payment**, if the club takes card or BLIK payments (club payments spec REQ-012b, DD-43; #1147). The
+   club uses its own Stripe account (D-022); the club administrator or the treasurer enters its keys on
+   **Finanse › Płatność online** (`/backend/payments/online`), never the operator:
+   - in the club's Stripe Dashboard choose test or live mode and copy the publishable key (`pk_…`) and the secret key
+     (`sk_…`) from *Developers › API keys*;
+   - under *Developers › Webhooks* add an endpoint with the address the page shows
+     (`https://<club host>/api/payment_gateways/webhook/stripe`) and the API version the page shows
+     (`2025-02-24.acacia`, the version Vereino pins; not Stripe's newer default), with the events
+     `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled` and
+     `payment_intent.requires_action`; reveal its signing secret (`whsec_…`);
+   - enter all three keys and **Check and save**. Vereino refuses keys of two modes, a malformed key and a secret key
+     Stripe does not accept; after saving the page shows only the mode and the last four characters. To rotate a key,
+     enter all three again. Each save is in the club's audit log, without any key;
+   - **Fees › Coaches and payments** then shows "Connected (test mode)" or "Connected (live mode)".
+
+   *Fallback, operator only* (a club that cannot sign in, an emergency): `yarn mercato gateway_stripe
+   configure-from-env --tenant <tenantId> --org <organizationId> --force` reads the keys from
+   `OM_INTEGRATION_STRIPE_PUBLISHABLE_KEY`, `OM_INTEGRATION_STRIPE_SECRET_KEY` and
+   `OM_INTEGRATION_STRIPE_WEBHOOK_SECRET` (and pins the same API version). **Never put a key on a command line or in
+   the shell history**: read each one with `read -rs OM_INTEGRATION_STRIPE_SECRET_KEY` (and the other two), `export`
+   them in that one shell, run the command, then `unset` them and close the shell. The fallback checks nothing
+   against Stripe and writes no club audit entry; tell the club to re-enter the keys in the panel afterwards.
+8. **Coaches**: for each coach, the person record (from the import or `/backend/people/persons/create`) → **Roles**
    → `coach` of their section or group; then **Account** → **Create account** with the coach's e-mail. The coach gets
    an invitation e-mail.
-8. **Publish the club page** when it is ready (`/backend/club/publication`): switch the page and the blocks on; it is
+9. **Publish the club page** when it is ready (`/backend/club/publication`): switch the page and the blocks on; it is
    then at the club address.
-9. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
+10. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
    close the club's onboarding issue with the date.
 
 ## A run that stopped halfway
@@ -250,7 +272,9 @@ A deleted club can be brought back from its archive with `restore-club` (`backup
 A coach who tests Vereino signs in to a club that already lives: a section, groups, fictional children with their
 guardians, a test coach and a test parent. One command prepares it after `create-club`
 (pilot club seed spec [`2026-11-30-vereino-pilot-club-seed.md`](../../.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md),
-#968); no administrator cookie, no SQL.
+#968); no administrator cookie, no SQL. Run it on a staging host (`VEREINO_ENVIRONMENT=staging` or Railway's
+`RAILWAY_ENVIRONMENT_NAME=staging`); against a local database prefix it with `OM_INTEGRATION_TEST=true`. Without one of
+these markers it refuses (`environment_refused`, below).
 
 ```bash
 yarn mercato club_core create-club --slug orly-testowo --name "Orły Testowo" --admin-email <the pilot coach's e-mail> \
@@ -321,7 +345,7 @@ Nothing is announced: the seed writes no notification, e-mail or push, and no me
 
 | Status / reason | Meaning |
 |---|---|
-| `refused` `environment_refused` | Not staging: it runs only when `VEREINO_ENVIRONMENT` or `RAILWAY_ENVIRONMENT_NAME` is `staging`, or neither is set (a developer machine, the tests). Production never; there is no override. |
+| `refused` `environment_refused` | No positive marker (`variable` and `value` name what it saw): it runs only when `VEREINO_ENVIRONMENT` or `RAILWAY_ENVIRONMENT_NAME` is `staging` (a staging host: the VPS Compose file sets `VEREINO_ENVIRONMENT`, Railway sets `RAILWAY_ENVIRONMENT_NAME`), or, with neither set, when `OM_INTEGRATION_TEST` is on (`true`, `1`, `yes`, `on`): the integration runner sets it, a local run passes it on the command line (`OM_INTEGRATION_TEST=true yarn mercato club_core seed-pilot …`, never in a deployed host's variables). A shell with no marker is refused (`variable` `OM_INTEGRATION_TEST`, #1050), so is any deployed-host variable that is not `staging`, whatever else is set. Production never; there is no override. |
 | `invalid` | A missing option, an unreadable or too large file (64 KB), or a profile problem; every problem is listed. |
 | `refused` `club_not_found` / `club_deleted` | No live club holds the slug. |
 | `refused` `seed_running` | Another run of the same club holds its 30-minute lease. |
@@ -350,7 +374,7 @@ A pilot club that must go is offboarded and deleted like any club (the ledger is
 
 Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
 the start, length, end, status and first paid month in an operator tenant outside every club
-(`.ai/specs/2026-12-01-vereino-pilot-register.md`, phases 1–2, #993, #994).
+(`.ai/specs/implemented/2026-12-01-vereino-pilot-register.md`, phases 1–2, #993, #994).
 
 **Once per instance:**
 
@@ -394,6 +418,29 @@ ended gets none. While deciding or without a decision the club administrator see
 club settings show the end date, the first paid month and the contact read-only. *No decision* restricts nothing.
 `yarn mercato pilot_register daily --tenant <id> --org <id>` runs the same steps for one club at once — the monthly
 snapshot first, then the status move and the reminder (its JSON line shows each step done or skipped); `foundation club-jobs status` shows the job's problems.
+
+**Lapse rule (phase 4, #1027; off by default).** Turn it on only after the owner's lawyer consultation (Q-PR09 on #983):
+set `VEREINO_PILOT_LAPSE_RULE=on` and restart. It acts on production only (or with the integration runner's allow
+flag). With it on, the daily job moves a counted club with *No decision* through three stages:
+
+1. **Grace** — from the first run after the end (never earlier; a club already past its end when the switch is turned
+   on gets its 14 days from that day): banner, in-app notice and e-mail to the club administrators, e-mail to
+   `VEREINO_OPERATOR_EMAIL`. Nothing is restricted.
+2. **Read-only** — 14 days later, for 90 days. The job records the club's offboarding notice (`club_core.clubs.offboard`,
+   90 days), so the club administrator can export the club from the notice in the panel. Every save answers 403
+   `club_read_only`; coaches, parents and every other user without `club_admin` get 403 `club_access_lapsed` from the
+   API and the message page `/club/lapsed` instead of the club. Notices at the start and 30 and 7 days before the
+   deletion date.
+3. **Due for deletion** — after the 90 days: the club stays read-only and is listed under **Operator › Pilots ›
+   Do usunięcia** and in `yarn mercato pilot_register lapse-status`. **Nothing is deleted automatically.** The club's
+   page shows the commands: run `yarn mercato club_core delete-club --slug <slug> --confirm <slug> --dry-run`, read what
+   it would delete, then run it without `--dry-run`; the row becomes *Ended*.
+
+*Mark as paid*, *Extend* or an Edit of the status to *Deciding* (or *Pilot*) clears the lapse, withdraws the
+offboarding notice and restores full access at once (*Mark as ended* clears the lapse and keeps the notice: the club is
+leaving). Unsetting the switch (and restarting) makes both guards inert at once and stops the stages; stored stages
+stay for the record and continue when the switch is turned on again. `lapse-status` prints the switch, the clubs per
+stage and the deletion commands.
 
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
 club's data.

@@ -6,6 +6,7 @@
 // them does not exist for the caller (404). Each item carries the declaration kind of its activity type, whether
 // declarations are still open, the concerned persons' declarations and what they may do, and — for a guardian under
 // `show_called_up_children = consented` — the names of the other called-up children whose guardians consented.
+import { sessionSzsp, type SessionSzsp } from './szsp-view'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
@@ -641,7 +642,7 @@ export async function readCalendarItem(
   as: CalendarItemPerspective,
   personId: string | undefined,
   now: Date = new Date(),
-): Promise<(CalendarEntry & { timeZone: string }) | null> {
+): Promise<(CalendarEntry & { timeZone: string; szsp?: SessionSzsp | null }) | null> {
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const row = await em.findOne(
     Occurrence,
@@ -653,7 +654,7 @@ export async function readCalendarItem(
   // The one session is read by its id; the window (its slot) only scopes the memberships and the roster.
   const window = { from: row.occurrenceDate, to: row.occurrenceDate }
   const { timeZone } = await attendanceSettings(ctx.container, scope)
-  let item: CalendarEntry | undefined
+  let item: (CalendarEntry & { szsp?: SessionSzsp | null }) | undefined
   if (as === 'coach' || as === 'coordinator') {
     // E10-S08 (#273): the coordinator reads the session of a section they coordinate (`as=coordinator` of the
     // calendar); any other session of the club answers 403 like the coach's.
@@ -676,6 +677,8 @@ export async function readCalendarItem(
       seriesSession: recurring,
       mayScore: showsScore(occurrence.activityType, occurrence, now),
       substitutions: await substitutionHistory(ctx.container, scope, row.id),
+      // SZSP copy view spec phase 2 (#1021): the PZPN type of a school session, for the coach's session edit.
+      szsp: await sessionSzsp(ctx.container, scope, row.id, em),
     }
   } else {
     const personIds = await memberPersons(grants, as, personId)

@@ -56,7 +56,8 @@ export async function signIn(
   marker: RoundTripEnd,
 ) {
   const container = await createRequestContainer()
-  const found = await findLinkForSignIn(container, provider, identity.subject)
+  // On a club's address a link of the person's other linked club signs in as this club's user (#1140).
+  const found = await findLinkForSignIn(container, provider, identity.subject, marker.club?.tenantId)
   const link = found && (!marker.club || found.tenantId === marker.club.tenantId) ? found : null
   // Staff second factor (DD-2F06; #736): a user holding the requirement signs in only with Google.
   if (

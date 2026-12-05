@@ -46,6 +46,7 @@ marked *digest* goes into the weekly review instead.
 | Disk above 85 % (PostgreSQL stops on a full disk) | host check: `vereino.ops.host.disk.critical`, `/fail` ping | as above | 5 min |
 | Memory above 75 % for a week (D-047 point 7) | host check: `vereino.ops.host.memory.high` (7-day average of used memory), `/fail` ping | as above, once 7 days of readings exist | 5 min after the average crosses |
 | A container killed for lack of memory | host check: `vereino.ops.host.oom` (the kernel's `oom_kill` counter grew), `/fail` ping | as above, for the run that sees it | 5 min |
+| Key store sealed on a host of Vereino's own (VPS spec DD-H19: no shares on the host, Vault starts sealed after every restart) | host check: `vereino.ops.host.vault.sealed` (Vault initialised and sealed), `/fail` ping; `vereino-deploy deploy` and `rollback` also log it and report `"vault":"sealed"` on their JSON line (#1089); unseal per [`key-store.md`](key-store.md) → *Unseal after a start* | a `/fail` ping alerts at once; repeats every 5 minutes while it holds | 5 min |
 | Host check cannot run or read its inputs | heartbeat `VEREINO_OPS_HOST_HEARTBEAT_URL` (no ping), `vereino.ops.host.check.failed` (`/fail` ping) | period 5 min + grace 10 min; `/fail` at once | 15 min |
 | Swap in use, reboot pending | host check: `vereino.ops.host.swap.used`, `vereino.ops.host.reboot.required` | *digest only* | — |
 | HTTP 5xx above 1 % for 5 minutes | no per-request log on the host (Caddy's access log is off, DD-H17) | *gap*; the health and page checks catch a broken app | — |
@@ -116,14 +117,16 @@ mounted read-only and its state in `/var/lib/vereino/host-check/state.json`. It 
 | Memory | `/proc/meminfo` (`MemTotal` − `MemAvailable`), averaged per hour, kept 7 days | 7-day average above 75 %, once 167 hours of readings exist | `vereino.ops.host.memory.high` | `/fail` |
 | Out-of-memory kills | `/proc/vmstat` `oom_kill` (host-wide; a reboot resets it) | grew since the last run | `vereino.ops.host.oom` | `/fail` |
 | Refusals of the TLS gate (DD-H05, #972) | app log lines `vereino.ops.tls.limited` of the slots `app-blue` and `app-green` since the last run | 3 or more | `vereino.ops.host.tls.limited` | `/fail` |
+| Vault's seal (DD-H19, #1089) | `vault status -format=json` of the `vault` service (`initialized`, `sealed` only) | initialised and sealed; an uninitialised Vault (before its setup) alerts nothing | `vereino.ops.host.vault.sealed` | `/fail` |
 | Swap | `/proc/meminfo` (`SwapTotal` − `SwapFree`) | 64 MB or more in use | `vereino.ops.host.swap.used` | none (digest) |
 | Pending reboot | `/run/reboot-required` on the host (unattended-upgrades installed a kernel or libc) | present | `vereino.ops.host.reboot.required` | none (digest) |
-| — | an input cannot be read or the state cannot be saved | — | `vereino.ops.host.check.failed` with a `reason` (`proc-unreadable`, `meminfo-unparsed`, `vmstat-unparsed`, `disk-unreadable`, `app-logs-unreadable`, `state-unwritable`), exit 1 | `/fail` |
+| — | an input cannot be read or the state cannot be saved | — | `vereino.ops.host.check.failed` with a `reason` (`proc-unreadable`, `meminfo-unparsed`, `vmstat-unparsed`, `disk-unreadable`, `app-logs-unreadable`, `vault-status-unreadable`, `state-unwritable`), exit 1 | `/fail` |
 | — | none of the above | — | `vereino.ops.host.ok` | `<url>` |
 
 Each run writes one JSON line per signal (or one `vereino.ops.host.ok`), each with the readings `diskPercent`,
 `memoryPercent`, `memoryWeekPercent` (once the week is covered), `swapUsedMb`, `oomKills` (new kills) and
-`tlsLimited` (refusals of the TLS gate since the last run), into the journal of `vereino-host-check.service`:
+`tlsLimited` (refusals of the TLS gate since the last run) and `vaultSealed` (once Vault's state is read), into the
+journal of `vereino-host-check.service`:
 
 ```json
 {"level":"warn","time":1796000000000,"name":"ops","signal":"vereino.ops.host.disk.high","msg":"Disk above 70 percent","diskPercent":72.4,"memoryPercent":48.1,"swapUsedMb":0,"oomKills":0}
@@ -147,6 +150,14 @@ days. A guest's address then waits for its certificate until the window frees (`
 done unless the refusals continue; then check in `docker logs vereino-caddy-1 --since 1h` which hosts Caddy asked for
 and that each is a real club.
 
+Vault's seal comes the same way: before each run `vereino-deploy host-check` asks the `vault` service
+(`docker compose exec -T vault vault status -format=json`) and writes only `initialized` and `sealed` to
+`/var/lib/vereino/host-check/vault-status.json` (or `#unreadable` when Vault gave no answer, e.g. its container is not
+running, which fails the check with `vault-status-unreadable`). While Vault is initialised and sealed every run alerts
+(`vereino.ops.host.vault.sealed`, `/fail`): Vault restarted (host reboot, crash, a deploy that recreated it) and holds
+no unseal shares on the host (DD-H19). The app keeps the keys it read in the last 15 minutes; unseal it now
+([`key-store.md`](key-store.md) → *Unseal after a start*). The alert clears on the next run after the unseal.
+
 The `/fail` suffix is the convention of Healthchecks.io and Better Stack heartbeats; with another vendor, check that
 it accepts a failure ping at `<url>/fail` before relying on it.
 
@@ -165,6 +176,7 @@ platform logger writes pino JSON with a numeric `level` (50 = error), so the fil
 | Memory high for a week | `vereino.ops.host.memory.high` | the same |
 | Out-of-memory kill | `vereino.ops.host.oom` | the same |
 | TLS gate refused new hosts in a run | `vereino.ops.host.tls.limited` | the same |
+| Vault sealed (DD-H19) | `vereino.ops.host.vault.sealed` | the same |
 | Host check could not run | `vereino.ops.host.check.failed` | the same |
 | Host healthy / digest items | `vereino.ops.host.ok`, `vereino.ops.host.swap.used`, `vereino.ops.host.reboot.required` | the same |
 | Health probe failed | `"[healthz] Infrastructure probe failed"` | `/api/healthz` (app slots) |
@@ -176,7 +188,8 @@ platform logger writes pino JSON with a numeric `level` (50 = error), so the fil
 | Payments invariants heartbeat not delivered | `"Payments invariants heartbeat ping failed"` | the same |
 | Scheduled or queued job failed | `"Job failed"`, `"Job exhausted all attempts"` | platform queue (worker) |
 | Error with a fingerprint | `"Application error reported"` | platform `reportError`; the line carries `error.code` = `<module>.<reason>` (S15.2) |
-| Key store sealed or down after a start | `"[vereino-vault] unsealing failed"`, `"[vereino-vault] VAULT_UNSEAL_KEY_1 or VAULT_UNSEAL_KEY_2 is not set"`, `"[vereino-vault] Vault did not answer"`, `"[vereino-vault] the Vault server exited"` | `docker/vault/vereino-vault-entry.sh` (Vault, [`key-store.md`](key-store.md)) |
+| Key store sealed or down after a start | `"[vereino-vault] unsealing failed"`, `"[vereino-vault] only one of VAULT_UNSEAL_KEY_1 and VAULT_UNSEAL_KEY_2 is set"`, `"[vereino-vault] Vault did not answer"`, `"[vereino-vault] the Vault server exited"` | `docker/vault/vereino-vault-entry.sh` (Vault, [`key-store.md`](key-store.md)) |
+| Key store sealed, waiting for the owner (the normal start on a host of Vereino's own, DD-H19; on Railway a missing auto-unseal) | `"[vereino-vault] no unseal shares set"` | the same |
 | Key store unsealed after a start | `"[vereino-vault] Vault is unsealed"` | the same |
 | TLS gate over its limit | `vereino.ops.tls.limited` | `GET /api/club_core/tls-ask` (app slots, DD-H05) |
 | Stripe webhook failures | `/api/payment_gateways/webhook/stripe` with an `error` level | app slots |

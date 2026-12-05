@@ -1,6 +1,6 @@
 ---
 title: "A record of another club answers 404, never 403, and every route has a cross-club probe"
-modules: ["foundation", "payments", "platform"]
+modules: ["foundation", "payments", "platform", "translations"]
 areas: ["module-data", "debugging", "testing"]
 topics: ["tenant-isolation", "authorize-scoped", "existence-leak", "route-inventory"]
 ---
@@ -28,6 +28,12 @@ A branch that adds routes and was opened before #628 landed fails `route-isolati
 `main` (#610): add the probes in the merge fix, not later. The probe engine follows redirects, so a route that
 redirects to an external provider (OAuth `start`, `link`) is exempt; records that only an OAuth round trip creates
 are seeded through the in-process fake of the module's own tests (`seed-foundation.ts` uses the Google fake).
+A platform module that club roles reach (enabled in `src/modules.ts`, features in the `admin`/`employee` defaults)
+gets an inventory file named after the module with `"platform": "<package>"` (#1061, `translations.json`); the check
+then lists its installed routes, so a platform upgrade that adds one fails until it is probed. A route keyed by an id
+the caller chooses (the translations upsert/delete) answers 2xx for any id, so it cannot be a `foreign-id` probe:
+probe it as a `read` with club B's id and add a `ModuleCheck` (`MODULE_CHECKS` in `seeds.ts`) that proves club B's
+record is unchanged after the probes.
 
 **Applies to**: `packages/app/src/modules/foundation/services/authorize-scoped.ts`, every module command with a
 `loadTarget`, create/update commands with id references, `packages/app/.ai/qa/tests/_fixtures/isolation/`.

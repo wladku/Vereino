@@ -44,6 +44,11 @@ describe('foundation error codes', () => {
         status: 429,
         messageKey: 'foundation.errors.second_factor_challenges_limited',
       },
+      {
+        code: 'second_factor_failures_limited',
+        status: 429,
+        messageKey: 'foundation.errors.second_factor_failures_limited',
+      },
       { code: 'second_factor_code_invalid', status: 400, messageKey: 'foundation.errors.second_factor_code_invalid' },
       {
         code: 'second_factor_challenge_expired',

@@ -19,6 +19,12 @@ export const errorCodes = [
   // Accepting (BR-J4, BR-J6, DD-J10, DD-J10a, DD-J11; phase 3, #800).
   { code: 'group_full', status: 409, messageKey: 'enrolment.errors.group_full' },
   { code: 'participant_already_in_group', status: 409, messageKey: 'enrolment.errors.participant_already_in_group' },
+  // #1053: a reused child gains a guardian it does not have yet only with the decider's explicit confirmation.
+  {
+    code: 'guardian_confirmation_required',
+    status: 409,
+    messageKey: 'enrolment.errors.guardian_confirmation_required',
+  },
   { code: 'start_day_invalid', status: 422, messageKey: 'enrolment.errors.start_day_invalid' },
   { code: 'accept_person_invalid', status: 422, messageKey: 'enrolment.errors.accept_person_invalid' },
   {

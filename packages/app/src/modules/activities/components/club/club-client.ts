@@ -7,6 +7,7 @@
 // (#273, REQ-A10): the section coordinator's perspective — the section calendar, the view lists and the Today counts
 // read from the sessions list `GET /api/activities/occurrences`, and the coordinator's sections from `club_core`'s
 // `GET /api/club_core/sections` (an HTTP read; `activities` never imports `club_core`).
+import type { SessionSzspView } from '../SzspSessionCard'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
@@ -90,6 +91,8 @@ export type ClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     defaultLocale: string
     timezone: string
     logoUrl: string | null
@@ -104,6 +107,8 @@ export type ClubProfile = {
   }
   /** Whether the person holds `payments.view_own` and is an adult (payments R10): the Payments tab (#258). */
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   /** An active participant membership today: with the wards, the member side of the acting context (spec N). */
   isParticipant?: boolean
 }
@@ -214,6 +219,8 @@ export type CalendarSummary = {
 }
 
 export type CalendarEntry = {
+  /** The PZPN type of a school session (SZSP copy view spec phase 2, #1021); the staff read only, null otherwise. */
+  szsp?: SessionSzspView | null
   occurrence: CalendarOccurrence
   declarationKind: DeclarationKind
   declarationsOpen: boolean
