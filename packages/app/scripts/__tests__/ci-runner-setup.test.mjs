@@ -328,7 +328,7 @@ test('the job-started hook admits only pushes and pull requests from the reposit
   assert.equal(noPayload.status, 1)
 })
 
-test('another instance\'s hook names its own repository', (t) => {
+test("another instance's hook names its own repository", (t) => {
   if (spawnSync('jq', ['--version']).status !== 0) {
     t.skip('jq is not installed')
     return
