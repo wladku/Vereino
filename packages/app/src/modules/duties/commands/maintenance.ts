@@ -1,5 +1,5 @@
 // The `duties` commands outside a member's or a coach's sheet (volunteer duty spec REQ-VD01, REQ-VD06, REQ-VD07,
-// REQ-VD08, REQ-VD12, REQ-VD13; #1126, #1128): the contacts reveal's audit entry, and the system reactions a job or a subscriber runs with the
+// REQ-VD08, REQ-VD12, REQ-VD13, REQ-VD14; #1126, #1128, #1129): the contacts reveal's audit entry, and the system reactions a job or a subscriber runs with the
 // club's trusted scope — duties switched off, a session cancelled, moved or with a new place, a series edited or
 // deleted, a club event changed or cancelled (phase 5, REQ-VD16, #1130), and the daily purge. Each is idempotent: it reads the current state and changes only what is still open.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -9,6 +9,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { authorizeScoped } from '@/modules/foundation'
 import { DutySignup, DutySlot } from '../data/entities'
+import { emitDutiesEvent, type DutiesEventId } from '../events'
 import {
   activityEventSchema,
   clubEventEventSchema,
@@ -27,6 +28,7 @@ import {
   reconcileWithSessions,
   tellVolunteers,
 } from '../services/reconcile'
+import { expireAssignments } from '../services/assignments'
 import { dueTickNotices } from '../services/reminders'
 import { dutiesScope, inWriteTransaction } from './shared'
 
@@ -90,7 +92,9 @@ export type SystemResult = {
   dispatchIds: string[]
 }
 
-type SystemRun = { counts: Record<string, number>; notices: DutyNotice[] }
+type SystemEvent = { id: DutiesEventId; payload: Record<string, unknown> }
+
+type SystemRun = { counts: Record<string, number>; notices: DutyNotice[]; events?: SystemEvent[] }
 
 function systemCommand<TSchema extends z.ZodType>(spec: {
   id: string
@@ -109,11 +113,11 @@ function systemCommand<TSchema extends z.ZodType>(spec: {
     id: spec.id,
     isUndoable: false,
     async execute(rawInput, ctx) {
-      const result = await inWriteTransaction(ctx, spec.id, async (em) => {
+      const result = await inWriteTransaction<SystemResult & { events: SystemEvent[] }>(ctx, spec.id, async (em) => {
         const { scope, parsed } = await authorizeJob(spec.input, rawInput, ctx, em)
         const stamp = (parsed as { now?: string }).now
         const now = stamp ? new Date(stamp) : new Date()
-        const { counts, notices } = await spec.run({ ctx, em, scope, parsed, now })
+        const { counts, notices, events } = await spec.run({ ctx, em, scope, parsed, now })
         await em.flush()
         const dispatchIds = await enqueueNotices(
           ctx.container,
@@ -122,10 +126,13 @@ function systemCommand<TSchema extends z.ZodType>(spec: {
           { userId: null, actingRole: 'system', personId: null },
           notices,
         )
-        return { scope, label: spec.id, counts, dispatchIds }
+        return { scope, label: spec.id, counts, dispatchIds, events: events ?? [] }
       })
+      for (const event of result.events) {
+        await emitDutiesEvent(event.id, { ...event.payload, ...result.scope }, { persistent: true, ...result.scope })
+      }
       await publishNotices(ctx.container, result.scope, result.dispatchIds)
-      return result
+      return { scope: result.scope, label: result.label, counts: result.counts, dispatchIds: result.dispatchIds }
     },
     async buildLog({ result }) {
       const { translate } = await resolveTranslations()
@@ -251,6 +258,19 @@ const sendRemindersCommand = systemCommand({
   },
 })
 
+// Phase 4 (REQ-VD14, VD-D05, #1129): the same tick ends the assignments nobody answered by their deadline (or by the
+// slot's start), frees their places and tells whoever assigned them.
+const expireAssignmentsCommand = systemCommand({
+  id: 'duties.expire_assignments',
+  input: jobSchema,
+  labelKey: 'duties.audit.expire_assignments',
+  fallback: 'End unanswered duty assignments',
+  async run({ em, scope, now }) {
+    const expired = await expireAssignments(em, scope, now)
+    return { counts: { expired: expired.signups.length }, notices: expired.notices, events: expired.events }
+  },
+})
+
 const clubEventChangedCommand = systemCommand({
   id: 'duties.club_event.changed',
   input: clubEventEventSchema,
@@ -265,6 +285,7 @@ const clubEventChangedCommand = systemCommand({
 
 registerCommand(contactsRevealedCommand)
 registerCommand(sendRemindersCommand)
+registerCommand(expireAssignmentsCommand)
 registerCommand(reconcileDisabledCommand)
 registerCommand(purgeCommand)
 registerCommand(sessionCancelledCommand)

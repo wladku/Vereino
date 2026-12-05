@@ -52,6 +52,7 @@ const myDutySchema = z.object({
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),
   afterCutoff: z.boolean(),
+  expiresAt: z.string().nullable().describe('When an assignment waiting for the answer lapses (phase 4)'),
   updatedAt: z.string(),
 })
 

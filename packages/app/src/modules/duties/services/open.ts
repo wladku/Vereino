@@ -38,6 +38,8 @@ export type UnfilledSlot = {
   audience: SlotAudience
   /** Volunteers who asked for a swap and still hold their place (Q-VD09: the coordinator sees them here). */
   swapRequested: number
+  /** Assignments waiting for the person's answer (phase 4, #1129); they hold their places meanwhile. */
+  assignmentsWaiting: number
   activityName: string | null
   placeLabel: string | null
   sessionStartAt: string
@@ -83,19 +85,23 @@ export async function readOpenSlots(
   )
   const managed = rows.filter((slot) => manages(grants, scope, slot))
   const swaps = new Map<string, number>()
+  const waiting = new Map<string, number>()
   if (managed.length > 0) {
     const requests = await em.find(
       DutySignup,
       {
         ...scope,
         slotId: { $in: managed.map((slot) => slot.id) },
-        status: 'swap_requested',
+        status: { $in: ['swap_requested', 'proposed'] },
         active: true,
         deletedAt: null,
       },
-      { fields: ['id', 'slotId'] },
+      { fields: ['id', 'slotId', 'status'] },
     )
-    for (const row of requests) swaps.set(row.slotId, (swaps.get(row.slotId) ?? 0) + 1)
+    for (const row of requests) {
+      const counts = row.status === 'proposed' ? waiting : swaps
+      counts.set(row.slotId, (counts.get(row.slotId) ?? 0) + 1)
+    }
   }
   const needing = managed.filter((slot) => slot.taken < slot.capacity || (swaps.get(slot.id) ?? 0) > 0)
   const occurrenceIds = [...new Set(needing.flatMap((slot) => (slot.occurrenceId ? [slot.occurrenceId] : [])))]
@@ -134,6 +140,7 @@ export async function readOpenSlots(
       free: freePlaces(slot.capacity, slot.taken),
       audience: slot.audience,
       swapRequested: swaps.get(slot.id) ?? 0,
+      assignmentsWaiting: waiting.get(slot.id) ?? 0,
       activityName: event ? event.name : session.activityName,
       placeLabel: session.placeLabel,
       sessionStartAt: session.startAt,

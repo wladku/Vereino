@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127, #1128, #1130). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127, #1128, #1129, #1130). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/duties/status": {
       "GET": {
@@ -228,6 +228,63 @@
           "roles": ["coach", "coordinator"],
           "query": {
             "occurrenceIds": "$B:dutyOccurrence"
+          }
+        }
+      ]
+    },
+    "/api/duties/slots/[id]/candidates": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        }
+      }
+    },
+    "/api/duties/slots/[id]/assign": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        },
+        "body": {
+          "personId": "$B:guardianPerson"
+        }
+      }
+    },
+    "/api/duties/signups/[id]/accept": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/signups/[id]/decline": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/fairness": {
+      "GET": [
+        {
+          "probe": "read",
+          "query": {
+            "sectionId": "$A:section"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "query": {
+            "sectionId": "$B:section"
           }
         }
       ]

@@ -1,4 +1,4 @@
-// The OpenAPI schemas of the duties views (volunteer duty spec M-D1, S-D1, REQ-VD11, REQ-VD16; #1126, #1128, #1130), shared by
+// The OpenAPI schemas of the duties views (volunteer duty spec M-D1, S-D1, REQ-VD11, REQ-VD14, REQ-VD16; #1126, #1128, #1129, #1130), shared by
 // `GET /api/duties/occurrences/{id}` and `GET /api/duties/club-events/{id}`.
 import { z } from 'zod'
 
@@ -27,7 +27,15 @@ export const slotSchema = z.object({
   canEdit: z.boolean(),
   canCoordinate: z.boolean(),
   volunteers: z.array(volunteerSchema),
-  mySignup: z.object({ id: z.uuid(), status: z.string(), afterCutoff: z.boolean(), updatedAt: z.string() }).nullable(),
+  mySignup: z
+    .object({
+      id: z.uuid(),
+      status: z.string(),
+      afterCutoff: z.boolean(),
+      expiresAt: z.string().nullable().describe('When an assignment waiting for the answer lapses (phase 4)'),
+      updatedAt: z.string(),
+    })
+    .nullable(),
   takeOver: z
     .object({ signupId: z.uuid(), updatedAt: z.string() })
     .nullable()

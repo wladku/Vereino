@@ -3,7 +3,8 @@
 // phase 1, #1126): every slot the caller may take or read with its window in the club zone, its free places or state
 // (open, full, cancelled, closed), the volunteers as "Anna K.", the notes, **Sign me up** (the first time in this
 // browser after the who-sees-what text, Q-VD04) and **Withdraw** until the cut-off; after it **Ask for a swap**, and
-// an eligible person not on the slot sees **I'll take over** on a swap request (phase 3, REQ-VD11, #1128). A minor
+// an eligible person not on the slot sees **I'll take over** on a swap request (phase 3, REQ-VD11, #1128); a person
+// staff assigned sees the assignment with its deadline, **Accept** and **Decline** (phase 4, REQ-VD14, #1129). A minor
 // participant reads the slots without actions. Nothing renders without `duties.use`, while duties are off, for a
 // session the caller may not read, or when it has no slots. Phone first (375 px).
 import * as React from 'react'
@@ -14,6 +15,8 @@ import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import {
   DUTIES_QUERY_KEY,
   DUTIES_USE_FEATURE,
+  acceptAssignment,
+  declineAssignment,
   markPrivacySeen,
   privacySeen,
   requestSwap,
@@ -24,6 +27,7 @@ import {
   type WriteOutcome,
 } from './duties-client'
 import {
+  AssignmentWaiting,
   CARD_CLASS,
   ConfirmDialog,
   SlotProblemText,
@@ -36,7 +40,7 @@ import {
 } from './slot-parts'
 import { useClubTimeZone, useSessionDuties } from './use-session-duties'
 
-type Pending = { kind: 'privacy' | 'withdraw' | 'swap' | 'takeOver'; slot: SlotView } | null
+type Pending = { kind: 'privacy' | 'withdraw' | 'swap' | 'takeOver' | 'decline'; slot: SlotView } | null
 
 export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
   const t = useT()
@@ -123,12 +127,30 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
                       {volunteer.status === 'swap_requested' ? (
                         <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
                       ) : null}
+                      {volunteer.status === 'proposed' ? (
+                        <StatusTag status="warning">{t('duties.club.state.assignmentWaiting')}</StatusTag>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               ) : null}
               {!data.minor && slot.mySignup && live ? (
-                slot.mySignup.status === 'swap_requested' ? (
+                slot.mySignup.status === 'proposed' ? (
+                  <AssignmentWaiting
+                    expiresAt={slot.mySignup.expiresAt}
+                    timeZone={timeZone}
+                    describedBy={titleId}
+                    busy={busy}
+                    onAccept={() => {
+                      const signup = slot.mySignup
+                      if (!signup) return
+                      void run(slot, () => acceptAssignment(signup.id, signup.updatedAt), t('duties.club.accepted'))
+                    }}
+                    onDecline={() => {
+                      setPending({ kind: 'decline', slot })
+                    }}
+                  />
+                ) : slot.mySignup.status === 'swap_requested' ? (
                   <p className="text-sm" data-testid="duties-swap-requested">
                     {t('duties.club.swapRequested')}
                   </p>
@@ -249,6 +271,22 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
           if (pending?.kind !== 'swap' || !pending.slot.mySignup) return
           const signup = pending.slot.mySignup
           void run(pending.slot, () => requestSwap(signup.id, signup.updatedAt), t('duties.club.swapSent'))
+        }}
+      />
+      <ConfirmDialog
+        open={pending?.kind === 'decline'}
+        title={t('duties.club.declineConfirm.title')}
+        text={pending?.kind === 'decline' ? t('duties.club.declineConfirm.text', { duty: pending.slot.name }) : ''}
+        confirmLabel={t('duties.club.decline')}
+        confirmTestId="duties-decline-confirm"
+        busy={busy}
+        onClose={() => {
+          setPending(null)
+        }}
+        onConfirm={() => {
+          if (pending?.kind !== 'decline' || !pending.slot.mySignup) return
+          const signup = pending.slot.mySignup
+          void run(pending.slot, () => declineAssignment(signup.id, signup.updatedAt), t('duties.club.declined'))
         }}
       />
       <ConfirmDialog
