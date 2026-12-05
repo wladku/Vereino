@@ -4,7 +4,9 @@
 // a swap, grouped by session, earliest first. Per slot **Ask for help** (to the eligible people not on it; disabled with
 // the time of the next one for 6 hours) and, for a coordinator of the section, **Show phones** (on the click only: it
 // writes the action log); per session **Copy text for the group chat** — names, windows and free places, never a
-// person (D09). The page checks `duties.manage` and the club switch before its first duties read. Phone first.
+// person (D09). Phase 4 (REQ-VD14, #1129): **Assign** picks an eligible person for a slot with free places, who must
+// accept; the slot shows how many assignments wait for an answer. The page checks `duties.manage` and the club switch
+// before its first duties read. Phone first.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,6 +31,7 @@ import {
   sessionDutiesHref,
   type UnfilledSlot,
 } from '../duties-client'
+import { AssignSheet } from '../AssignSheet'
 import { CARD_CLASS, ContactsBlock, type ContactsState } from '../slot-parts'
 import { DutiesClubFrame } from './DutiesClubFrame'
 
@@ -88,6 +91,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
   const [problems, setProblems] = React.useState<Record<string, Problem>>({})
   const [contacts, setContacts] = React.useState<Record<string, ContactsState>>({})
   const [share, setShare] = React.useState<string | null>(null)
+  const [assignFor, setAssignFor] = React.useState<UnfilledSlot | null>(null)
 
   if (granted.isLoading || enabled.isLoading || (open.isLoading && enabled.data === true)) {
     return <MemberSkeleton shape="rows" label={t('duties.club.loading')} />
@@ -264,6 +268,13 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
                                 {t('duties.open.swapRequested', { count: slot.swapRequested })}
                               </StatusTag>
                             ) : null}
+                            {slot.assignmentsWaiting > 0 ? (
+                              <span data-testid="duties-open-assignments-waiting">
+                                <StatusTag status="warning">
+                                  {t('duties.open.assignmentsWaiting', { count: slot.assignmentsWaiting })}
+                                </StatusTag>
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -277,6 +288,21 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
                               onClick={() => void askForHelp(slot)}
                             >
                               {t('duties.open.help')}
+                            </Button>
+                          ) : null}
+                          {slot.free > 0 ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11"
+                              data-testid="duties-assign"
+                              aria-describedby={titleId}
+                              disabled={busy !== null}
+                              onClick={() => {
+                                setAssignFor(slot)
+                              }}
+                            >
+                              {t('duties.assign.open')}
                             </Button>
                           ) : null}
                         </div>
@@ -306,6 +332,20 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
           })}
         </ul>
       )}
+      {assignFor ? (
+        <AssignSheet
+          slotId={assignFor.slotId}
+          slotName={assignFor.name}
+          onClose={() => {
+            setAssignFor(null)
+          }}
+          onAssigned={async (message) => {
+            setAssignFor(null)
+            setAnnouncement(message)
+            await refresh()
+          }}
+        />
+      ) : null}
       <ShareDialog
         key={share ?? 'closed'}
         text={share}

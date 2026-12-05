@@ -49,6 +49,16 @@ async function person(request: APIRequestContext, club: Club, input: Person): Pr
   })
 }
 
+/** A person of the club with a member account (phase 4: a second guardian of a child, TEST-VD15). */
+export async function dutiesMember(
+  request: APIRequestContext,
+  club: Club,
+  input: Person,
+  label: string,
+): Promise<DutiesMember> {
+  return member(request, club, input, label)
+}
+
 async function member(request: APIRequestContext, club: Club, input: Person, label: string): Promise<DutiesMember> {
   const personId = await person(request, club, input)
   const account = await memberAccount(request, club, personId, label)
@@ -228,7 +238,7 @@ export type SlotViewBody = {
   canEdit: boolean
   canCoordinate: boolean
   volunteers: Array<{ name: string; mine: boolean; status: string; signupId?: string; updatedAt?: string }>
-  mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  mySignup: { id: string; status: string; afterCutoff: boolean; expiresAt: string | null; updatedAt: string } | null
   takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
@@ -448,10 +458,60 @@ export function runDutiesTick(club: Club, mercatoCli: (args: string[]) => unknow
     club.tenant.organizationId,
     '--now',
     now.toISOString(),
-  ]) as { reminders?: number; unfilled?: number }
+  ]) as { reminders?: number; unfilled?: number; expired?: number }
 }
 
 /** How many duties notices of `type` a member received. */
 export async function dutyNoticeCount(request: APIRequestContext, token: string, type: string): Promise<number> {
   return (await dutyNoticeTypes(request, token)).filter((item) => item === type).length
+}
+
+// Phase 4 (TEST-VD14, TEST-VD15; #1129): assignments with acceptance and the fairness view.
+
+export function candidatesOf(request: APIRequestContext, token: string, slotId: string, q = '') {
+  return call<DutiesBody & { items: Array<{ personId: string; fullName: string; overlap: boolean }>; total: number }>(
+    request,
+    'GET',
+    `/api/duties/slots/${slotId}/candidates${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    token,
+  )
+}
+
+export function assign(request: APIRequestContext, token: string, slotId: string, personId: string) {
+  return call<DutiesBody & { expiresAt?: string | null }>(
+    request,
+    'POST',
+    `/api/duties/slots/${slotId}/assign`,
+    token,
+    {
+      data: { personId },
+    },
+  )
+}
+
+export function acceptAssignment(request: APIRequestContext, token: string, signupId: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'POST', `/api/duties/signups/${signupId}/accept`, token, { data: { updatedAt } })
+}
+
+export function declineAssignment(request: APIRequestContext, token: string, signupId: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'POST', `/api/duties/signups/${signupId}/decline`, token, { data: { updatedAt } })
+}
+
+export type FairnessBody = DutiesBody & {
+  items: Array<{
+    familyLabel: string
+    members: string[]
+    done: number
+    upcoming: number
+    swapped: number
+    released: number
+  }>
+  total: number
+  sectionId: string | null
+  period: { from: string; to: string }
+  sections: Array<{ id: string; name: string }>
+}
+
+export function fairnessOf(request: APIRequestContext, token: string, query = '') {
+  return call<FairnessBody>(request, 'GET', `/api/duties/fairness${query}`, token)
 }

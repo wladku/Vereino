@@ -7,7 +7,9 @@
 // (#1127) adds **From a template**, which adds every duty of a section template in one step. Nothing
 // renders without `duties.manage`, while duties are off or for a session the caller does not staff. Phone first.
 // Phase 5 (REQ-VD16, #1130): on a part of a club event, the event's coordinator also adds, edits and cancels slots on
-// the event as a whole (audience "whole event"), which show on every part's page.
+// the event as a whole (audience "whole event"), which show on every part's page. Phase 4 (REQ-VD14, #1129): **Assign**
+// on a slot with free places picks an eligible person, who must accept; until then they show as "waiting for an
+// answer".
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -50,6 +52,7 @@ import {
   type ContactsState,
   type SlotProblem,
 } from './slot-parts'
+import { AssignSheet } from './AssignSheet'
 import { TemplateApplySheet } from './TemplateApplySheet'
 import { useClubTimeZone, useSessionDuties } from './use-session-duties'
 
@@ -86,6 +89,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
   const { gateOpen, view } = useSessionDuties(occurrenceId, DUTIES_MANAGE_FEATURE)
   const [sheet, setSheet] = React.useState<SheetState>(null)
   const [templateSheet, setTemplateSheet] = React.useState(false)
+  const [assignFor, setAssignFor] = React.useState<SlotView | null>(null)
   const [pending, setPending] = React.useState<Pending>(null)
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
@@ -228,6 +232,11 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                               <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
                             </span>
                           ) : null}
+                          {volunteer.status === 'proposed' ? (
+                            <span data-testid="duties-staff-proposed">
+                              <StatusTag status="warning">{t('duties.club.state.assignmentWaiting')}</StatusTag>
+                            </span>
+                          ) : null}
                         </span>
                         {slot.canCoordinate &&
                         (state === 'open' || state === 'full') &&
@@ -258,6 +267,21 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                 ) : null}
                 {editable ? (
                   <div className="flex flex-wrap gap-2">
+                    {state === 'open' ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        data-testid="duties-assign"
+                        aria-describedby={titleId}
+                        disabled={busy}
+                        onClick={() => {
+                          setAssignFor(slot)
+                        }}
+                      >
+                        {t('duties.assign.open')}
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"
@@ -333,6 +357,20 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
           void run(slot, () => release(signupId, updatedAt), t('duties.staff.released', { name: volunteer.name }))
         }}
       />
+      {assignFor ? (
+        <AssignSheet
+          slotId={assignFor.id}
+          slotName={assignFor.name}
+          onClose={() => {
+            setAssignFor(null)
+          }}
+          onAssigned={async (message) => {
+            setAssignFor(null)
+            setAnnouncement(message)
+            await refresh()
+          }}
+        />
+      ) : null}
       {templateSheet && timeZone ? (
         <TemplateApplySheet
           occurrenceId={data.session.id}

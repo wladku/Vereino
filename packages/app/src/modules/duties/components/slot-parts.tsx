@@ -1,12 +1,14 @@
 'use client'
 // Pieces both "Duties" sections of a session page share (volunteer duty spec M-D1, S-D1; #1126): the slot's state tag
 // (open = success with "1 of 2 free", full = neutral, cancelled = destructive, closed = neutral calendar), its window in
-// the club zone, the coded refusal shown next to a slot (a version conflict offers a reload) and the confirm dialog.
+// the club zone, the coded refusal shown next to a slot (a version conflict offers a reload), the confirm dialog and
+// (phase 4, #1129) an assignment waiting for the caller's answer.
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag, formatTimeRange } from '@vereino/ui'
+import { calendarDateInZone } from '@vereino/core'
+import { StatusTag, formatClockTime, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import type { Contact, SlotView, WriteOutcome } from './duties-client'
 
@@ -211,5 +213,72 @@ export function EventSlotLine({ slot, eventName }: { slot: Pick<SlotView, 'targe
     <p className="text-muted-foreground text-sm" data-testid="duties-slot-event">
       {eventName ? t('duties.club.wholeEventNamed', { name: eventName }) : t('duties.club.wholeEvent')}
     </p>
+  )
+}
+
+/** "Sat 12 Dec, 10:00" in the club zone (the browser's own until the zone is known). */
+export function formatDeadline(iso: string, locale: string, timeZone: string | null): string {
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const at = new Date(iso)
+  return `${formatDayHeading(calendarDateInZone(at, zone), locale)}, ${formatClockTime(at, locale, zone)}`
+}
+
+/**
+ * Phase 4 (REQ-VD14, #1129): an assignment waiting for the caller's answer — staff picked them for the duty, the place is
+ * held until the deadline — with **Accept** and **Decline**; past the deadline it only says the time has passed.
+ */
+export function AssignmentWaiting({
+  expiresAt,
+  timeZone,
+  describedBy,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  expiresAt: string | null
+  timeZone: string | null
+  describedBy: string
+  busy: boolean
+  onAccept: () => void
+  onDecline: () => void
+}) {
+  const t = useT()
+  const locale = useLocale()
+  const lapsed = expiresAt !== null && Date.now() >= new Date(expiresAt).getTime()
+  return (
+    <div className="flex flex-col gap-2" data-testid="duties-assignment-waiting">
+      <p className="text-sm">
+        {lapsed
+          ? t('duties.club.assignmentLapsed')
+          : expiresAt
+            ? t('duties.club.assignmentWaiting', { time: formatDeadline(expiresAt, locale, timeZone) })
+            : t('duties.club.assignmentWaitingNoDeadline')}
+      </p>
+      {lapsed ? null : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            className="min-h-11"
+            data-testid="duties-accept"
+            aria-describedby={describedBy}
+            disabled={busy}
+            onClick={onAccept}
+          >
+            {t('duties.club.accept')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            data-testid="duties-decline"
+            aria-describedby={describedBy}
+            disabled={busy}
+            onClick={onDecline}
+          >
+            {t('duties.club.decline')}
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }

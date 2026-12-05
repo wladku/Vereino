@@ -3,7 +3,8 @@
 // that have not ended, each linking to its session — and "Looking for volunteers" — the open slots of the next 30 days
 // the caller may take, with one-tap **Sign me up** (the first time in this browser after the who-sees-what text,
 // Q-VD04) and **Show more**. Staff get a link to the unfilled view (phase 3, #1128), a coordinator to the section
-// templates. The page checks `duties.use` and the club switch before its first duties read; with duties off it says so
+// templates and the fairness view (phase 4, #1129). An assignment waiting for the caller's answer shows its deadline with
+// **Accept** and **Decline** (REQ-VD14). The page checks `duties.use` and the club switch before its first duties read; with duties off it says so
 // and reads nothing else. Phone first.
 import * as React from 'react'
 import Link from 'next/link'
@@ -14,6 +15,7 @@ import { calendarDateInZone } from '@vereino/core'
 import { MemberSkeleton, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import {
   DUTIES_COORDINATE_FEATURE,
+  DUTIES_FAIRNESS_HREF,
   DUTIES_FEATURE_QUERY_KEY,
   DUTIES_MY_QUERY_KEY,
   DUTIES_MANAGE_FEATURE,
@@ -23,6 +25,8 @@ import {
   DUTIES_STATUS_QUERY_KEY,
   DUTIES_TEMPLATES_HREF,
   DUTIES_USE_FEATURE,
+  acceptAssignment,
+  declineAssignment,
   dutiesEnabled,
   fetchMyDuties,
   holdsFeature,
@@ -32,8 +36,16 @@ import {
   signUp,
   type MyDuty,
   type OpenDuty,
+  type WriteOutcome,
 } from '../duties-client'
-import { CARD_CLASS, ConfirmDialog, SlotProblemText, problemOf, type SlotProblem } from '../slot-parts'
+import {
+  AssignmentWaiting,
+  CARD_CLASS,
+  ConfirmDialog,
+  SlotProblemText,
+  problemOf,
+  type SlotProblem,
+} from '../slot-parts'
 import { DutiesClubFrame } from './DutiesClubFrame'
 
 const PAGE_SIZE = 20
@@ -86,6 +98,7 @@ function Duties({ timeZone }: { timeZone: string }) {
     placeholderData: (previous) => previous,
   })
   const [pending, setPending] = React.useState<OpenDuty | null>(null)
+  const [declining, setDeclining] = React.useState<MyDuty | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
   const [problems, setProblems] = React.useState<Record<string, SlotProblem | null>>({})
@@ -134,6 +147,20 @@ function Duties({ timeZone }: { timeZone: string }) {
     }
   }
 
+  const answer = async (duty: MyDuty, action: () => Promise<WriteOutcome>, success: string) => {
+    setBusy(true)
+    setProblems((current) => ({ ...current, [duty.signupId]: null }))
+    try {
+      const outcome = await action()
+      if (outcome.ok) setAnnouncement(success)
+      else setProblems((current) => ({ ...current, [duty.signupId]: problemOf(outcome, t) }))
+    } finally {
+      setBusy(false)
+      setDeclining(null)
+      await refresh()
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -157,6 +184,15 @@ function Duties({ timeZone }: { timeZone: string }) {
               {t('duties.templates.title')}
             </Link>
           ) : null}
+          {coordinates.data === true ? (
+            <Link
+              href={DUTIES_FAIRNESS_HREF}
+              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
+              data-testid="duties-fairness-link"
+            >
+              {t('duties.fairness.title')}
+            </Link>
+          ) : null}
         </div>
       </div>
       <p className="sr-only" aria-live="polite" data-testid="duties-my-live">
@@ -173,7 +209,20 @@ function Duties({ timeZone }: { timeZone: string }) {
         ) : (
           <ul className="flex flex-col gap-2" aria-labelledby="duties-mine-title">
             {mine.map((duty) => (
-              <MineRow key={duty.signupId} duty={duty} timeZone={timeZone} />
+              <MineRow
+                key={duty.signupId}
+                duty={duty}
+                timeZone={timeZone}
+                busy={busy}
+                problem={problems[duty.signupId] ?? null}
+                onAccept={() =>
+                  void answer(duty, () => acceptAssignment(duty.signupId, duty.updatedAt), t('duties.club.accepted'))
+                }
+                onDecline={() => {
+                  setDeclining(duty)
+                }}
+                onReload={() => void refresh()}
+              />
             ))}
           </ul>
         )}
@@ -265,15 +314,56 @@ function Duties({ timeZone }: { timeZone: string }) {
           void doSignUp(pending)
         }}
       />
+      <ConfirmDialog
+        open={declining !== null}
+        title={t('duties.club.declineConfirm.title')}
+        text={declining ? t('duties.club.declineConfirm.text', { duty: declining.name }) : ''}
+        confirmLabel={t('duties.club.decline')}
+        confirmTestId="duties-decline-confirm"
+        busy={busy}
+        onClose={() => {
+          setDeclining(null)
+        }}
+        onConfirm={() => {
+          if (!declining) return
+          const duty = declining
+          void answer(duty, () => declineAssignment(duty.signupId, duty.updatedAt), t('duties.club.declined'))
+        }}
+      />
     </div>
   )
 }
 
-function MineRow({ duty, timeZone }: { duty: MyDuty; timeZone: string }) {
+function MineRow({
+  duty,
+  timeZone,
+  busy,
+  problem,
+  onAccept,
+  onDecline,
+  onReload,
+}: {
+  duty: MyDuty
+  timeZone: string
+  busy: boolean
+  problem: SlotProblem | null
+  onAccept: () => void
+  onDecline: () => void
+  onReload: () => void
+}) {
   const t = useT()
+  const titleId = `duties-mine-${duty.signupId}`
   return (
-    <li className={CARD_CLASS} data-testid="duties-mine-slot" data-slot-id={duty.slotId}>
-      <span className="font-medium">{duty.name}</span>
+    <li
+      className={CARD_CLASS}
+      data-testid="duties-mine-slot"
+      data-slot-id={duty.slotId}
+      data-status={duty.status}
+      aria-labelledby={titleId}
+    >
+      <span id={titleId} className="font-medium">
+        {duty.name}
+      </span>
       <When startsAt={duty.startsAt} endsAt={duty.endsAt} timeZone={timeZone} />
       <Link
         href={sessionDutiesHref(duty.occurrenceId)}
@@ -281,13 +371,23 @@ function MineRow({ duty, timeZone }: { duty: MyDuty; timeZone: string }) {
       >
         {sessionLabel(duty) || t('duties.my.session')}
       </Link>
-      {duty.status === 'swap_requested' ? (
+      {duty.status === 'proposed' ? (
+        <AssignmentWaiting
+          expiresAt={duty.expiresAt}
+          timeZone={timeZone}
+          describedBy={titleId}
+          busy={busy}
+          onAccept={onAccept}
+          onDecline={onDecline}
+        />
+      ) : duty.status === 'swap_requested' ? (
         <p className="text-sm" data-testid="duties-mine-swap-requested">
           {t('duties.club.swapRequested')}
         </p>
       ) : duty.afterCutoff ? (
         <p className="text-muted-foreground text-sm">{t('duties.my.afterCutoffSwap')}</p>
       ) : null}
+      <SlotProblemText problem={problem} onReload={onReload} />
     </li>
   )
 }
