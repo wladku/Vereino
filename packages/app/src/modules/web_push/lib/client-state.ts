@@ -99,3 +99,13 @@ export function mayOfferForAccount(input: {
 }): boolean {
   return input.available && !input.subscribed && !offerSnoozed(input.serverDismissedAt, input.now)
 }
+
+/**
+ * Whether the app-start confirm on a panel page may renew this browser's subscription (#1166 review): only when the
+ * id this browser stored at subscribe time is one of the signed-in user's own devices. The panel's sign-out (the
+ * platform's) removes no subscription, so on a shared office computer the next person would otherwise take over the
+ * previous user's subscription (or get a new one) without ever turning push on.
+ */
+export function mayConfirmOnPanel(storedId: string | null, ownDeviceIds: readonly string[] | null): boolean {
+  return storedId !== null && ownDeviceIds !== null && ownDeviceIds.includes(storedId)
+}

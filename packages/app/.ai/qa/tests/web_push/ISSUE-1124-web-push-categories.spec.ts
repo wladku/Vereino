@@ -58,7 +58,13 @@ test('ISSUE-1124-web-push-07 messages, attendance requests and lifts are pushed 
     await setPreferences(request, g1.token, { quietEnabled: false })
     const phone = newDevice(stub, 'phone')
     const phoneId = (await subscribe(request, g1.token, phone)).id
-    expect(await categoriesShown(request, g1.token)).toEqual(['session_changes', 'messages', 'attendance', 'lifts'])
+    expect(await categoriesShown(request, g1.token)).toEqual([
+      'session_changes',
+      'messages',
+      'attendance',
+      'lifts',
+      'reminders',
+    ])
     const categories = () => payloadsFor(stub, phone).map((payload) => payload.category)
 
     // An announcement to Żaki, then the administrator's reply in that thread: two pushes in "messages".
@@ -144,7 +150,7 @@ test('ISSUE-1124-web-push-07 messages, attendance requests and lifts are pushed 
 
     // Lifts off for the club: the category is no longer offered.
     await setLifts(request, club, false)
-    expect(await categoriesShown(request, g1.token)).toEqual(['session_changes', 'messages', 'attendance'])
+    expect(await categoriesShown(request, g1.token)).toEqual(['session_changes', 'messages', 'attendance', 'reminders'])
   } finally {
     await stub.close()
     await club.cleanup()

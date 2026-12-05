@@ -5,6 +5,7 @@ import {
   deviceSupport,
   OFFER_SNOOZE_MS,
   isAppleMobile,
+  mayConfirmOnPanel,
   mayOfferForAccount,
   mayOfferOnDevice,
   offerSnoozed,
@@ -93,5 +94,13 @@ describe('Today card (REQ-WP01; #1124)', () => {
     expect(mayOfferForAccount({ ...account, subscribed: true })).toBe(false)
     expect(mayOfferForAccount({ ...account, serverDismissedAt: recent })).toBe(false)
     expect(mayOfferForAccount({ ...account, serverDismissedAt: old })).toBe(true)
+  })
+
+  it('confirms on a panel page only a subscription this browser stored for the signed-in user (#1166)', () => {
+    expect(mayConfirmOnPanel('sub-a', ['sub-a', 'sub-b'])).toBe(true)
+    expect(mayConfirmOnPanel('sub-a', ['sub-b'])).toBe(false)
+    expect(mayConfirmOnPanel('sub-a', [])).toBe(false)
+    expect(mayConfirmOnPanel('sub-a', null)).toBe(false)
+    expect(mayConfirmOnPanel(null, ['sub-a'])).toBe(false)
   })
 })

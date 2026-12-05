@@ -1,6 +1,6 @@
 // `GET /api/web_push/config` (web push spec REQ-WP02, REQ-WP11; #1123): whether push is available on this instance
 // (and why not), the public VAPID key the browser subscribes with, and the categories the profile shows: phase 2
-// (#1124) adds messages, attendance and — only while the club has lifts on — lifts; reminders come with phase 3.
+// (#1124) adds messages, attendance and — only while the club has lifts on — lifts; phase 3 (#1125) adds reminders.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
