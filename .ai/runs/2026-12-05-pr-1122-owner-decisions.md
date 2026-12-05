@@ -25,7 +25,8 @@
 
 ## Commands and results
 
-- `yarn verify`: see the PR comment of this run.
+- `yarn verify`: all 25 steps passed (exit 0), including `spec-changelogs:check` and `spec-questions:check`.
+- `yarn guard`: no blocking findings.
 
 ## Next steps
 
