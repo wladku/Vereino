@@ -12,7 +12,6 @@ import { z } from 'zod'
 import { classifyOutboundError } from '@open-mercato/core/modules/communication_channels/lib/error-classification'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
 import { getNotificationType } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { AudienceReason } from '@vereino/core'
 import {
@@ -31,6 +30,7 @@ import {
   type LeaseSpec,
 } from '../data/queries'
 import { emitFoundationEvent } from '../events'
+import { createClubNotificationBatch } from './club-title'
 import {
   CLUB_EMAIL_SENDS_PER_SECOND,
   EMAIL_SENDS_PER_SECOND,
@@ -259,7 +259,8 @@ async function deliverInApp(
       // DD-M07: ids and generic keys only (the notifications tables are not encrypted); `channels: ['in_app']` on
       // every call, so an operator override that enables e-mail for the type never e-mails it a second time; the
       // dispatch id as `groupKey`, so a retried batch refreshes the notification instead of adding one.
-      await resolveNotificationService(container).createBatch(
+      await createClubNotificationBatch(
+        container,
         {
           ...buildBatchNotificationFromType(type, {
             recipientUserIds: batch,

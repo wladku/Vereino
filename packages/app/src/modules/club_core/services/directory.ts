@@ -114,12 +114,14 @@ export type ClubCoreDirectory = {
   /**
    * The live institutions of the organization by name, at most `INSTITUTION_OPTIONS_MAX`, optionally those whose name
    * contains `search`: the names-only option source of `GET /api/club_core/institutions/options` (people life-cycle
-   * spec REQ-L14, picker row 6).
+   * spec REQ-L14, picker row 6). `type` keeps the institutions of one type only (the partner clubs of an open event,
+   * institutions of type `club`; open tournaments spec DD-OE10, #1111).
    */
   institutionOptions(
     scope: ClubDirectoryScope,
     search?: string,
     em?: EntityManager,
+    type?: string,
   ): Promise<InstitutionDirectoryEntry[]>
   /** The live places of the organization among `ids`, by id (names, parent, capacity; contacts stay encrypted). */
   findPlaces(
@@ -231,11 +233,17 @@ export async function institutionOptions(
   em: EntityManager,
   scope: ClubDirectoryScope,
   search?: string,
+  type?: string,
 ): Promise<InstitutionDirectoryEntry[]> {
   const term = search?.trim()
   const rows = await em.find(
     Institution,
-    { ...scope, deletedAt: null, ...(term ? { name: { $ilike: `%${escapeLikePattern(term)}%` } } : {}) },
+    {
+      ...scope,
+      deletedAt: null,
+      ...(term ? { name: { $ilike: `%${escapeLikePattern(term)}%` } } : {}),
+      ...(type ? { type } : {}),
+    },
     { fields: ['id', 'name'], orderBy: { name: 'asc', id: 'asc' }, limit: INSTITUTION_OPTIONS_MAX },
   )
   return rows.map((row) => ({ id: row.id, name: row.name }))
@@ -405,7 +413,7 @@ export function createClubCoreDirectory(getEm: () => EntityManager): ClubCoreDir
     listSections: (scope, sectionIds, em) => listSections(em ?? getEm().fork(), scope, sectionIds),
     findInstitutions: (scope, ids, em) => findInstitutions(em ?? getEm().fork(), scope, ids),
     searchInstitutions: (scope, query, limit, em) => searchInstitutions(em ?? getEm().fork(), scope, query, limit),
-    institutionOptions: (scope, search, em) => institutionOptions(em ?? getEm().fork(), scope, search),
+    institutionOptions: (scope, search, em, type) => institutionOptions(em ?? getEm().fork(), scope, search, type),
     findPlaces: (scope, ids, em) => findPlaces(em ?? getEm().fork(), scope, ids),
     placeFamily: (scope, placeId, em) => placeFamily(em ?? getEm().fork(), scope, placeId),
     placeOptions: (scope, em) => placeOptions(em ?? getEm().fork(), scope),

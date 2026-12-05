@@ -91,6 +91,8 @@ export type ClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     defaultLocale: string
     timezone: string
     logoUrl: string | null
@@ -105,6 +107,8 @@ export type ClubProfile = {
   }
   /** Whether the person holds `payments.view_own` and is an adult (payments R10): the Payments tab (#258). */
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   /** An active participant membership today: with the wards, the member side of the acting context (spec N). */
   isParticipant?: boolean
 }

@@ -10,6 +10,7 @@ import {
   CLUB_OUTLINES_HREF,
   CLUB_DECLARATION_SHARE_HREF,
   CLUB_INVITATIONS_HREF,
+  CLUB_DUTIES_HREF,
   CLUB_FACILITY_TODAY_HREF,
   CLUB_GROUP_PAYMENTS_HREF,
   CLUB_GROUPS_HREF,
@@ -44,7 +45,7 @@ const currentOf = (pathname, overrides = {}) => {
 }
 
 test('reads every label from the module prefix, `label` for the navigation name', () => {
-  assert.equal(MEMBER_SHELL_LABEL_KEYS.length, 28)
+  assert.equal(MEMBER_SHELL_LABEL_KEYS.length, 29)
   assert.equal(labels.nav, 't:people.club.nav.label')
   assert.equal(labels.signOut, 't:people.club.nav.signOut')
   assert.equal(labels.acceptCash, 't:people.club.nav.acceptCash')
@@ -66,6 +67,7 @@ test('checks one fixed feature list: the Facilities tab and every built More ent
     'training.outlines.write',
     'activities.reports.view',
     'people.invitations.share',
+    'duties.use',
   ])
   assert.deepEqual(
     MEMBER_MORE_DESTINATIONS.map((entry) => entry.href),
@@ -81,6 +83,7 @@ test('checks one fixed feature list: the Facilities tab and every built More ent
       CLUB_OUTLINES_HREF,
       CLUB_DECLARATION_SHARE_HREF,
       CLUB_INVITATIONS_HREF,
+      CLUB_DUTIES_HREF,
     ],
   )
 })
@@ -225,6 +228,24 @@ test('Invitations is behind More for `people.invitations.share` (a coach or coor
     moreOf(nav({ contexts: ['self', 'guardian'], features: GUARDIAN })).includes(CLUB_INVITATIONS_HREF),
     false,
   )
+})
+
+test('Duties is behind More for `duties.use` only while the club has duties on, and current on its pages (#1181)', () => {
+  const member = ['duties.use']
+  assert.deepEqual(moreOf(nav({ contexts: ['self'], features: member, dutiesEnabled: true })), [
+    CLUB_PROFILE_HREF,
+    CLUB_DUTIES_HREF,
+  ])
+  assert.equal(nav({ features: member, dutiesEnabled: true }).more.items.at(-1).label, 't:people.club.nav.duties')
+  assert.deepEqual(moreOf(nav({ contexts: ['self'], features: member, dutiesEnabled: false })), [CLUB_PROFILE_HREF])
+  assert.deepEqual(moreOf(nav({ contexts: ['self'], features: member })), [CLUB_PROFILE_HREF])
+  assert.deepEqual(moreOf(nav({ contexts: ['self'], features: [], dutiesEnabled: true })), [CLUB_PROFILE_HREF])
+  assert.deepEqual(moreOf(nav({ contexts: ['self'], features: null, dutiesEnabled: true })), [CLUB_PROFILE_HREF])
+  const page = nav({ pathname: '/club/duties/open', features: member, dutiesEnabled: true })
+  assert.equal(page.more.current, true)
+  assert.equal(page.more.items.find((item) => item.href === CLUB_DUTIES_HREF)?.current, true)
+  const admin = nav({ contexts: ['self', 'club_admin'], features: ADMIN, dutiesEnabled: true })
+  assert.deepEqual(moreOf(admin).slice(-3), [CLUB_INVITATIONS_HREF, CLUB_DUTIES_HREF, BACKEND_HREF])
 })
 
 test('Club events is behind More for `activities.manage` (a coordinator) and current on its pages (REQ-T12, #380)', () => {

@@ -19,6 +19,8 @@ import {
   SECOND_FACTOR_PAGE,
   challengeLimit,
   emailHint,
+  failureCap,
+  failureCapApplies,
   hashCode,
   newChallengeId,
   newCode,
@@ -33,6 +35,7 @@ import {
   SecondFactorUnavailable,
   deleteChallenge,
   endPlatformSession,
+  readFailures,
   reportSecondFactor,
   sendCodeEmail,
   storeChallenge,
@@ -70,6 +73,23 @@ function googleEnabled(): boolean {
     identityProviderConfig('google', process.env, process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || null) !==
     null
   )
+}
+
+/**
+ * The refusal of an account over the wrong-code cap (DD-2F05, #1055): 429 `second_factor_failures_limited` with the
+ * time the window lets the next challenge in, as `retryAt` and `Retry-After`.
+ */
+export async function failuresLimitedRefusal(retryAt: number): Promise<NextResponse> {
+  const response = await secondFactorRefusal('second_factor_failures_limited', {
+    retryAt: new Date(retryAt).toISOString(),
+  })
+  response.headers.set('Retry-After', String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))))
+  return response
+}
+
+/** True when the wrong-code cap counts this request (always outside an opt-in integration run). */
+export function failureCapCounts(request: Request): boolean {
+  return failureCapApplies(process.env, request.headers.get('x-om-test-rate-limit'))
 }
 
 /** The hourly per-user cap: true when allowed; a limiter that could not count refuses (fail closed). */
@@ -144,6 +164,22 @@ export async function withSecondFactor(
     if (linked > 0) {
       await endPlatformSession(container, sid)
       return secondFactorRefusal('second_factor_use_google')
+    }
+  }
+
+  // The wrong-code cap (DD-2F05, #1055): an account with ten wrong codes in 24 hours gets no new challenge.
+  if (failureCapCounts(request)) {
+    let cap: ReturnType<typeof failureCap>
+    try {
+      cap = failureCap(await readFailures(container, sub, Date.now()))
+    } catch (error: unknown) {
+      await endPlatformSession(container, sid)
+      if (error instanceof SecondFactorUnavailable) return secondFactorRefusal('second_factor_unavailable')
+      throw error
+    }
+    if (cap.blocked) {
+      await endPlatformSession(container, sid)
+      return failuresLimitedRefusal(cap.retryAt)
     }
   }
 

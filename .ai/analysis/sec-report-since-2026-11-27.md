@@ -673,7 +673,7 @@ Catalog-only change (`people/i18n/en.json`, `pl.json`) plus a run log: the invit
 
 - **[recommended]** `om-auto-sec-report-pr pr:888` — the issuing and start flow whose texts changed here.
 - Check that the sheet's warning also appears in the coach's phone sheet (`/club/invitations`), not only in the panel.
-- `om-auto-sec-report-pr spec:.ai/specs/2026-11-26-vereino-invitation-link-and-qr.md` — the spec still speaks of guardians only.
+- `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-26-vereino-invitation-link-and-qr.md` — the spec still speaks of guardians only.
 
 ## PR #991 — feat(club_core): pilot club seed command, phase 1 (#968)
 <!-- sec-unit-status: complete -->
@@ -3082,7 +3082,7 @@ Tracked in #1048. Details withheld for private disclosure: this weakness is live
 
 - **[recommended]** `om-auto-sec-report-pr pr:888` after the withheld fix (#1048) lands.
 - Audit every flow that mints a platform `PasswordReset` (`foundation/services/accounts.ts`) for revocation on person departure, account block and link replacement — the minor above may recur.
-- `om-auto-sec-report-pr spec:.ai/specs/2026-11-26-vereino-invitation-link-and-qr.md` — re-review the spec's *Security* abuse cases against what was built.
+- `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-26-vereino-invitation-link-and-qr.md` — re-review the spec's *Security* abuse cases against what was built.
 
 ## PR #881 — docs(club_core): deleted club's queued jobs end on their own; TEST-M07 asserts cache entries (#850)
 <!-- sec-unit-status: complete -->

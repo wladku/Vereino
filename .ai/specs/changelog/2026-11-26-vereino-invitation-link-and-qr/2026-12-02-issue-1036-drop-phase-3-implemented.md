@@ -1,0 +1,1 @@
+| 2026-12-02 | Owner answered Q-IL03 **no** (#1036): an invitation link does not activate an account through Google; phase 3, REQ-IL06, TEST-IL06 and IL-AC-07 dropped (DD-S02 of the social sign-in spec unchanged); IL-AC-01…06 ticked with TEST-IL01…IL05 (#888, #998); status Implemented, spec moved to `implemented/` |

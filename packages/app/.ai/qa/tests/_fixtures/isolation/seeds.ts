@@ -12,9 +12,12 @@ import { seedPayments } from './seed-payments'
 import { seedPaymentsOrders } from './seed-payments-orders'
 import { seedEnrolment } from './seed-enrolment'
 import { seedLifts } from './seed-lifts'
+import { seedDuties } from './seed-duties'
+import { seedOpenEvents } from './seed-open_events'
 import { seedPeople } from './seed-people'
 import { seedTraining, seedTrainingLibrary } from './seed-training'
 import { checkTranslations, seedTranslations } from './seed-translations'
+import { seedWebPush } from './seed-web_push'
 
 export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   foundation: seedFoundation,
@@ -30,6 +33,9 @@ export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   'training-library': seedTrainingLibrary,
   enrolment: seedEnrolment,
   lifts: seedLifts,
+  duties: seedDuties,
+  open_events: seedOpenEvents,
+  web_push: seedWebPush,
   translations: seedTranslations,
 }
 

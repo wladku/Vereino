@@ -1,0 +1,1 @@
+| 2026-12-05 | #1181 (follow-up of #1138): REQ-VD10 adds the Duties entry behind More in the member bar, shown only while the club has duties on; `GET /api/people/me` gains the additive boolean `dutiesEnabled`, read through the optional DI contract `people.dutiesSwitch` that `duties` registers; ISSUE-1181 covers it |

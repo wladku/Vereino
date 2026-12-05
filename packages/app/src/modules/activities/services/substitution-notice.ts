@@ -7,7 +7,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
+import { createClubNotificationBatch } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { wallTimeInZone } from '../lib/activities-rules'
 import notificationTypes from '../notifications'
@@ -44,7 +44,8 @@ async function send(
     time: wallTimeInZone(occurrence.startAt, timeZone).slice(0, 5),
     coach: coach ? `${coach.firstName} ${coach.lastName}` : '',
   }
-  await resolveNotificationService(container).createBatch(
+  await createClubNotificationBatch(
+    container,
     buildBatchNotificationFromType(type, {
       recipientUserIds,
       sourceEntityType: 'activities:occurrence',

@@ -104,10 +104,27 @@ enabledModules.push({ id: 'enrolment', from: '@app' })
 // (parent lifts spec phase 1, LF-D01, #922; the module and its migrations approved by default on #919, 2026-11-28,
 // Q-LF01, Q-LF02).
 enabledModules.push({ id: 'lifts', from: '@app' })
+// `duties` requires `club_core`, `people` and `groups` and reads `activities` through `activities.occurrenceFacts`
+// (volunteer duty spec phase 1, VD-D01, #1126; the module and its additive migrations pre-approved by the owner on
+// #1074, 2026-12-02).
+enabledModules.push({ id: 'duties', from: '@app' })
 // `pilot_register` requires `club_core`: the operator's pilot register in its own operator scope (pilot register spec
 // phase 1, DD-PR01, DD-PR02, #993; the module, its tables and the operator scope approved by default on #984,
 // 2026-12-01, Q-PR01, Q-PR02).
 enabledModules.push({ id: 'pilot_register', from: '@app' })
+// `open_events` requires `activities`, `club_core` and `people`: sign-up settings of public club events for teams and
+// players from outside the club (open tournaments spec phase 1, DD-OE01, #1111; the module and its additive migrations
+// pre-approved by the owner on #1075, 2026-12-02).
+enabledModules.push({ id: 'open_events', from: '@app' })
+// `account_links` requires `club_core` and `people`: one guardian account across several clubs — a second club linked
+// through its personal invitation, and the club switcher (guardian account spec phase 1, D-054, #1139; the module and
+// its additive migrations pre-approved by the owner on #1077, 2026-12-02). Off until `VEREINO_ACCOUNT_LINKS` is set.
+enabledModules.push({ id: 'account_links', from: '@app' })
+
+// `web_push` requires `club_core` and reads `activities` through `activities.occurrenceFacts`: push notifications in
+// the installed web app (web push spec phase 1, D-053, #1123; the module and its migrations pre-approved by the owner
+// on #1076, 2026-12-02).
+enabledModules.push({ id: 'web_push', from: '@app' })
 
 // Vereino: the commercially licensed `@open-mercato/enterprise` package is not installed (ADR-023, ENG-Q-10, #466),
 // so its modules (`record_locks`, `system_status_overlays`, `sso`, `security`, `agent_orchestrator`) and the scaffold

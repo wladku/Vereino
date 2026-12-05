@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { readNotifications } from '../_fixtures/activities'
 import { getAuthToken } from '../_fixtures/auth'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { call, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import {
@@ -13,15 +14,16 @@ import {
   requestAction,
   sessionLifts,
 } from '../_fixtures/lifts'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-LF01 (parent lifts spec REQ-LF01, LF-D08, B-P1; #922): while lifts are off every lifts route answers 404
 // `lifts_disabled` and the profile offers no lifts consent; the administrator switches lifts on in the panel; with an
 // agreed lift and an open request, switching off asks for a confirmation naming the counts, then closes the open offer
-// and request, cancels the agreed lift and notifies both sides; the reconciliation is in the action log.
+// and request, cancels the agreed lift and notifies both sides; the reconciliation is in the action log. The settings
+// page with the switch is axe-clean in en and pl, light and dark, without overflow (#1035).
 test.describe.configure({ timeout: 600_000 })
 
-test('TEST-LF01 the administrator switches lifts on and off', async ({ page, request }) => {
+test('TEST-LF01 the administrator switches lifts on and off', async ({ page, request }, testInfo) => {
   const club = await createClub(request, 'test-lf01-club-switch')
   try {
     const lifts = await liftsClubFor(request, club, { liftsOn: false })
@@ -65,6 +67,33 @@ test('TEST-LF01 the administrator switches lifts on and off', async ({ page, req
     await expect
       .poll(async () => (await sessionLifts(request, lifts.g1.token, occurrence)).status, { timeout: 30_000 })
       .toBe(200)
+
+    // #1035: B-P1 in en and pl, light and dark.
+    const viewport = page.viewportSize()
+    for (const locale of ['en', 'pl'] as const) {
+      await page
+        .context()
+        .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
+      await page.goto('/backend/club/settings')
+      await expect(page.locator('html')).toHaveAttribute('lang', locale)
+      await expect(field).toBeChecked()
+      await expect(page.locator('[data-crud-field-id="liftsEnabled"]')).toContainText(
+        uiTextIn(locale, 'club_core.settings.fields.liftsEnabled'),
+      )
+      await expectNoPageOverflow(page)
+      if (viewport) await page.setViewportSize(viewport)
+      await prepareForAccessibilityScan(page)
+      const violations = await scanInColorSchemes(
+        page,
+        testInfo,
+        `/backend/club/settings lifts switch (${locale})`,
+        async () => {
+          await expect(field).toBeChecked()
+        },
+        { platformBaseline: true },
+      )
+      expect(violations).toEqual({})
+    }
 
     // An agreed lift and an open request.
     await readyToLift(request, lifts.g1.token, occurrence)

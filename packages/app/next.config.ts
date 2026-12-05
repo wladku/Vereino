@@ -222,6 +222,16 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         ],
       },
       {
+        // The account link and club switch page (`account_links`, guardian account spec DD-GA05, *Security*; #1139)
+        // carries a single-use handoff code in its path: no request from the page may carry it on as a referrer, and
+        // no cache may keep the page.
+        source: '/club/link/:code*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+      {
         // The request confirmation page carries the e-mailed token in its path: no browser may send it on as a
         // referrer, and no cache may keep the page (facilities spec DD-44, #125).
         source: '/p/:clubSlug/requests/verify/:token',
@@ -248,6 +258,15 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         // The application confirmation and status pages carry the e-mailed token in their path, like the request
         // confirmation (section sign-up form spec P-J3, P-J4, DD-J06, DD-J07; #799).
         source: '/p/:clubSlug/applications/:page(confirm|status)/:token',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+      {
+        // The open event entry confirmation and status pages carry the e-mailed token in their path too (open
+        // tournaments spec P-OE3, P-OE4, DD-OE07; #1112).
+        source: '/p/:clubSlug/entries/:page(confirm|status)/:token',
         headers: [
           { key: 'Referrer-Policy', value: 'no-referrer' },
           { key: 'Cache-Control', value: 'no-store' },

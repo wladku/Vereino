@@ -18,6 +18,7 @@ import {
   POSTGRES_INIT_SQL,
   SEEDED_ADMIN,
   buildAppEnv,
+  generateVapidPair,
   parseArgs,
   runEphemeral,
   runYarn,
@@ -75,6 +76,10 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
   assert.equal(env.VEREINO_OPERATOR_ORGANIZATION_ID, 'oo-1')
   assert.equal(env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION, '1')
   assert.equal(env.VEREINO_PILOT_LAPSE_RULE, 'on')
+  assert.equal(env.VEREINO_WEB_PUSH, 'on')
+  assert.equal(env.VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS, '1')
+  assert.equal(Buffer.from(env.VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY, 'base64url').length, 65)
+  assert.equal(Buffer.from(env.VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY, 'base64url').length, 32)
   assert.equal(env.VEREINO_OPERATOR_EMAIL, 'pilot-operator-copy@example.org')
   assert.equal(env.VEREINO_OPERATOR_CONTACT_EMAIL, 'pilot-contact@example.org')
   assert.equal(env.KEEP, '1')
@@ -585,4 +590,12 @@ test('runEphemeral start mode without --port stays on the default port', async (
     false,
   )
   assert.equal(deps.calls.find(([kind]) => kind === 'yarn')[2], 'http://127.0.0.1:5001')
+})
+
+test('generateVapidPair makes a P-256 pair in the browsers’ encoding (#1123)', () => {
+  const pair = generateVapidPair()
+  const point = Buffer.from(pair.publicKey, 'base64url')
+  assert.equal(point.length, 65)
+  assert.equal(point[0], 4)
+  assert.equal(Buffer.from(pair.privateKey, 'base64url').length, 32)
 })

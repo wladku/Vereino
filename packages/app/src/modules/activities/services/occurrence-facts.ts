@@ -4,13 +4,15 @@
 // sessions (DD-O07) and prints the header of an outline (M-O7); `enrolment` lists a group's next sessions for the
 // trial-session picker and reads the session of a trial participant (sign-up form spec DD-J12, #801); `lifts` reads who
 // counts as present on a session, and who has not answered yet, for the coach's Transport tab (parent lifts spec REQ-LF14,
-// #923, #974). Read only, for ids in the caller's tenant and
+// #923, #974); `duties` reads the part sessions of a club event for duty slots on the event as a whole (volunteer duty
+// spec REQ-VD16, Q-VD06b — default applied on #1079, 2026-12-03; #1130). Read only, for ids in the caller's tenant and
 // organization: an id of another club, a removed session or an unknown id is simply missing from the answer. The
 // consumer resolves the token with `hasRegistration`, so `activities` stays optional for it.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import { Activity, Attendance, Occurrence } from '../data/entities'
+import { Activity, Attendance, ClubEvent, ClubEventPart, Occurrence } from '../data/entities'
 import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
+import type { ClubEventStatus } from '../lib/club-events'
 import { awaitsAnswer, countsAsPresent } from '../lib/policy'
 import { attendanceSettings, findPlaces, type ActivitiesScope } from './directory'
 
@@ -88,6 +90,25 @@ export type OccurrenceFactsContract = {
     sessions: readonly { occurrenceId: string; participantIds: readonly string[] }[],
     em?: EntityManager,
   ): Promise<Map<string, AttendanceAnswers>>
+  /**
+   * The club event `clubEventId` with its part sessions (volunteer duty spec REQ-VD16, Q-VD06b; #1130), or null for a
+   * removed event, an unknown id or one of another club.
+   */
+  clubEventParts(scope: ActivitiesScope, clubEventId: string, em?: EntityManager): Promise<ClubEventPartsFact | null>
+}
+
+/**
+ * A club event with the sessions of its parts (volunteer duty spec REQ-VD16, Q-VD06b; #1130): the live parts with a club
+ * group, each through its one-off activity's session (planned and cancelled, removed ones left out), by start. An open
+ * part (no club group) has no session and is not listed.
+ */
+export type ClubEventPartsFact = {
+  id: string
+  name: string
+  /** Null for a whole-club event. */
+  sectionId: string | null
+  status: ClubEventStatus
+  sessions: OccurrenceFact[]
 }
 
 /** Who counts as present on a session and who has not answered yet (#974). */
@@ -217,6 +238,36 @@ export function createOccurrenceFacts(container: AwilixContainer): OccurrenceFac
         result.set(occurrence.id, { present, unanswered })
       }
       return result
+    },
+    async clubEventParts(scope, clubEventId, em) {
+      const reader = emOf(em)
+      const event = await reader.findOne(
+        ClubEvent,
+        { id: clubEventId, ...scope, deletedAt: null },
+        { fields: ['id', 'name', 'sectionId', 'status'] },
+      )
+      if (!event) return null
+      const parts = await reader.find(
+        ClubEventPart,
+        { ...scope, clubEventId: event.id, activityId: { $ne: null }, deletedAt: null },
+        { fields: ['id', 'activityId'] },
+      )
+      const activityIds = parts.flatMap((part) => (part.activityId ? [part.activityId] : []))
+      const rows =
+        activityIds.length > 0
+          ? await reader.find(
+              Occurrence,
+              { ...scope, activityId: { $in: activityIds }, deletedAt: null },
+              { orderBy: { startAt: 'asc', id: 'asc' } },
+            )
+          : []
+      return {
+        id: event.id,
+        name: event.name,
+        sectionId: event.sectionId ?? null,
+        status: event.status,
+        sessions: await toFacts(container, scope, reader, rows),
+      }
     },
     async declaredPresent(scope, sessions, em) {
       const answers = await contract.attendanceAnswers(scope, sessions, em)

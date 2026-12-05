@@ -5,7 +5,7 @@ import { createClub, mercato, type Club } from '../_fixtures/club'
 // Many-clubs spec TEST-M06 (spec REQ-M04, AC-M04, *Rollout*; issue #629 E22-S03): two clubs set up the old way, each with
 // its per-club schedules (`set-up-club` of `activities`, `payments`, `facilities`; `people` from `bootstrap-admin`).
 // - `retire-club-schedules --dry-run` changes nothing; `retire-club-schedules` leaves no per-club schedule of a
-//   declared job type and one system-scope sweep schedule per job type (21 rows, whatever the number of clubs), and a
+//   declared job type and one system-scope sweep schedule per job type (`SWEEP_SCHEDULES` rows, whatever the number of clubs), and a
 //   second run changes nothing.
 // - Every job type still runs for the club: with its job state due, one sweep of every type enqueues it and the
 //   module's worker finishes it without an error.
@@ -40,9 +40,11 @@ const CLUB_JOBS = [
  * Declared job types (the 17 above, `people:life-cycle`, `people:retention-sweep` and `people:medical-reminders` of
  * #682, `enrolment:expire-unconfirmed` and `enrolment:daily` of #799, `lifts:daily` of #922, `pilot_register:daily` of
  * #994, `activities:szsp-planning-reminders` of #1020, `activities:szsp-deadline-reminders` of #1022,
- * `activities:release-picture-files` of #1052) plus the dispatch sweep: one sweep schedule each.
+ * `activities:release-picture-files` of #1052, `open_events:expire-unconfirmed` and `open_events:daily` of #1112,
+ * `account_links:cleanup` of #1139, `duties:daily` of #1126, `duties:tick` of #1128, `web_push:sweep` and
+ * `web_push:cleanup` of #1123) plus the dispatch sweep: one sweep schedule each.
  */
-const SWEEP_SCHEDULES = 28
+const SWEEP_SCHEDULES = 35
 
 type RetireRun = { dryRun: boolean; jobs: Array<{ job: string; clubs: number; retired: number; rowsCreated: number }> }
 

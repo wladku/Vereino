@@ -597,3 +597,20 @@ export const orderLinkWriteSchema = z
 export const orderLinkRequestSchema = z
   .object({ email: z.email().max(254), clubSlug: z.string().trim().min(1).max(120) })
   .strict()
+
+// --- The club's own Stripe keys (club payments spec REQ-012b, DD-43; #1147) ---
+
+const stripeKeyInput = z.string().trim().min(1).max(255)
+
+/**
+ * `PUT /api/payments/stripe-keys`: all three keys, entered again on every change (write-only: the page never holds a
+ * stored key). The shape (`pk_`/`sk_` of one mode, `whsec_`) answers 422 `stripe_key_invalid` or
+ * `stripe_keys_mode_mismatch`; a key Stripe refuses answers 422 `stripe_account_unreachable`.
+ */
+export const stripeKeysSaveSchema = z
+  .object({
+    publishableKey: stripeKeyInput.describe('The publishable key, `pk_test_…` or `pk_live_…`'),
+    secretKey: stripeKeyInput.describe('The secret key of the same mode, `sk_test_…` or `sk_live_…`'),
+    webhookSecret: stripeKeyInput.describe("The webhook endpoint's signing secret, `whsec_…`"),
+  })
+  .strict()

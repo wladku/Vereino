@@ -30,13 +30,15 @@ recovery (owner): deploy-production on the tag with allow_older ─> restage-sta
                  "deploy <sha-<commit> digest> --allow-older" ─> vereino/deploy-staging ─> deploy-production as above
 ```
 
-- `vereino-deploy` (on the host, root) verifies the build attestation of the app, Vault and backup digests, refuses a
-  release older than the serving one when called from CI, pulls, extracts the release's `deploy/vps`, migrates, starts
-  the new slot, waits for `/api/healthz`, switches Caddy and records `current`/`previous`. Any failure leaves the
-  previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
+- `vereino-deploy` (on the host, root) verifies the build attestation of the app, Vault and backup digests (signed by
+  `deploy.yml`, built from `refs/heads/main` on a GitHub-hosted runner; an image of any other branch or tag is refused,
+  #1058), refuses a release older than the serving one when called from CI, pulls, extracts the release's
+  `deploy/vps`, migrates, starts the new slot, waits for `/api/healthz`, switches Caddy and records
+  `current`/`previous`. Any failure leaves the previous release serving and the job red. Its one-line JSON results are listed in `BACKWARD_COMPATIBILITY.md` §7.
 - The image is the public shape (no Enterprise overlay). A host that needs the overlay waits for a build that adds
-  `build-args: ENTERPRISE_REF=<commit sha>` and the build secret `secrets: enterprise_token=…` (the Dockerfile takes the
-  private token only as a BuildKit secret since #1056; `docs/ops/deploy.md` "Building an Enterprise image").
+  `build-args: ENTERPRISE_REF=<commit sha>` and `build-contexts: enterprise-source=<folder>` with the private package
+  fetched by the workflow (no secret enters the Docker build, which Railway also builds; `docs/ops/deploy.md` "Building
+  an Enterprise image").
 - `org.opencontainers.image.created` is the commit's time (UTC), so the downgrade check follows the order of `main`,
   also when an older commit is built again.
 
@@ -267,6 +269,18 @@ sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   # both "no
 sudo nft list ruleset                                                  # vereino_filter as above, Docker's and Tailscale's own tables
 ```
 
+The attestation pin (#1058): on the host, the serving release verifies only from `main`, and the same digest is
+refused for any other ref (`vps-smoke` checks the deploy script's refusals with a stub `gh`):
+
+```sh
+d=$(sudo vereino-deploy status | sed 's/.*"current":"\([^"]*\)".*/\1/')
+export GH_TOKEN=$(sudo cat /etc/vereino/ghcr.token)
+gh attestation verify oci://ghcr.io/wladku/vereino-app@$d --owner wladku \
+  --signer-workflow wladku/Vereino/.github/workflows/deploy.yml --source-ref refs/heads/main --deny-self-hosted-runners   # passes
+gh attestation verify oci://ghcr.io/wladku/vereino-app@$d --owner wladku \
+  --signer-workflow wladku/Vereino/.github/workflows/deploy.yml --source-ref refs/heads/feature                          # fails
+```
+
 From a machine **outside the tailnet**: `nmap -Pn -p- <public IPv4>` (and the IPv6 address) shows only `80/tcp` and
 `443/tcp` open; `ssh root@<public address>` times out. Inside the tailnet `ssh <login>@vereino-staging` works.
 
@@ -283,6 +297,7 @@ Record each item with its date in a run log (`.ai/runs/`):
   stops); then `sudo sh host-setup.sh` (rewrites `deploy.conf`).
 - [ ] [Checks](#checks) pass, including the external port scan.
 - [ ] Vault set up, `vault.env` without shares, and sealed after `sudo docker restart vereino-vault-1` until the owner
-  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*).
+  unseals it by hand ([`key-store.md`](key-store.md) → *Unseal after a start*); while it is sealed the next
+  `sudo vereino-deploy host-check` logs `vereino.ops.host.vault.sealed` and pings `/fail` (#1089).
 - [ ] DRILL-H02, the proxy depth behind Caddy: [`deploy.md`](deploy.md) → *Rate limits* steps 1–5 against
   `vps.staging.vereino.org`; `RATE_LIMIT_TRUST_PROXY_DEPTH` in `app.env` (expected `1`).

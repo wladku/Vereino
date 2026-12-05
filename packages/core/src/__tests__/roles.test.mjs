@@ -55,6 +55,19 @@ test('the catalogue holds the five phase 1 roles (Q17), the facility attendant, 
   assert.equal(roleCatalogue.club_admin.requiresScope, null)
 })
 
+test('the club administrator and the treasurer enter the club Stripe keys, nothing more of the gateway (#1147)', () => {
+  for (const role of ['club_admin', 'treasurer']) {
+    const features = roleCatalogue[role].features
+    assert.ok(features.includes('gateway_stripe.view'), role)
+    assert.ok(features.includes('gateway_stripe.configure'), role)
+    assert.equal(
+      features.some((feature) => feature.startsWith('payment_gateways.') || feature.startsWith('integrations.')),
+      false,
+      role,
+    )
+  }
+})
+
 test('the treasurer holds the finance features only (payments spec DD-33, #245)', () => {
   assert.deepEqual(roleCatalogue.treasurer.features, [
     'payments.view',
@@ -63,10 +76,21 @@ test('the treasurer holds the finance features only (payments spec DD-33, #245)'
     'payments.cash.record',
     'payments.cash.settle',
     'payments.orders.manage',
+    'gateway_stripe.view',
+    'gateway_stripe.configure',
     'dashboards.view',
     'foundation.second_factor.required',
   ])
-  for (const prefix of ['people.', 'groups.', 'activities.', 'club_core.', 'facilities.', 'communication.']) {
+  for (const prefix of [
+    'people.',
+    'groups.',
+    'activities.',
+    'club_core.',
+    'facilities.',
+    'communication.',
+    'payment_gateways.',
+    'integrations.',
+  ]) {
     assert.equal(
       roleCatalogue.treasurer.features.some((feature) => feature.startsWith(prefix)),
       false,
@@ -90,6 +114,9 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'activities.attendance.declare',
     'communication.view',
     'lifts.use',
+    'duties.use',
+    'web_push.use',
+    'account_links.use',
   ])
   // Parent lifts (#923): the coach and the coordinator see the Transport tab and the counts; a member does not.
   assert.ok(features.vereino_coach.includes('lifts.transport.view'))
@@ -97,6 +124,12 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
   assert.ok(!features.vereino_member.includes('lifts.transport.view'))
   // The administrator holds it too, so it may grant the coach and coordinator roles (TEST-005).
   assert.ok(features.vereino_club_admin.includes('lifts.transport.view'))
+  // Volunteer duties (#1126): the coach puts slots on sessions, the coordinator also releases and sees phones.
+  assert.ok(features.vereino_coach.includes('duties.manage'))
+  assert.ok(!features.vereino_coach.includes('duties.coordinate'))
+  assert.ok(features.vereino_coordinator.includes('duties.manage'))
+  assert.ok(features.vereino_coordinator.includes('duties.coordinate'))
+  assert.ok(features.vereino_club_admin.includes('duties.*'))
   // Social sign-in (#566): own identities follow `people.self`; the club administrator manages anyone's.
   assert.ok(features.vereino_coach.includes('foundation.identity.self'))
   assert.ok(features.vereino_club_admin.includes('foundation.identity.manage'))
