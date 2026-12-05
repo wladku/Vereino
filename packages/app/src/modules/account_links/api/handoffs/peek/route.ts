@@ -20,12 +20,15 @@ export const metadata = {
 const querySchema = z.object({ code: z.string().min(1).max(200) })
 
 const peekSchema = z.object({
-  purpose: z.enum(['link-request', 'link', 'switch']),
+  purpose: z.enum(['link-request', 'link', 'switch', 'merge']),
   firstName: z.string().nullable(),
   clubName: z.string(),
   clubShortName: z.string(),
   hostClubName: z.string().describe('The club whose address the page runs at'),
-  otherClubName: z.string().nullable().describe('The club a `link` or `switch` comes from; null for a `link-request`'),
+  otherClubName: z
+    .string()
+    .nullable()
+    .describe('The club a `link` or `switch` comes from; null for a `link-request` or `merge`'),
   signedIn: z.boolean().describe('Whether the request carries a session of the host club'),
 })
 

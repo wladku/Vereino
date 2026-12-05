@@ -20,6 +20,16 @@ export const errorCodes = [
   { code: 'conflict', status: 409, messageKey: 'account_links.errors.conflict' },
   { code: 'membership_not_found', status: 404, messageKey: 'account_links.errors.membership_not_found' },
   { code: 'return_path_invalid', status: 422, messageKey: 'account_links.errors.return_path_invalid' },
+  // Phase 4 (#1142, J-GA05, J-GA06): the receiving club's address names no other club; no open merge request for the
+  // session; one or both codes wrong (an attempt counted); five wrong attempts lock the request for 15 minutes (429:
+  // S6.7 has no 423, and the person may retry later); a request older than 15 minutes; an unlink without the row's
+  // version.
+  { code: 'merge_address_unknown', status: 404, messageKey: 'account_links.errors.merge_address_unknown' },
+  { code: 'merge_not_found', status: 404, messageKey: 'account_links.errors.merge_not_found' },
+  { code: 'merge_code_wrong', status: 400, messageKey: 'account_links.errors.merge_code_wrong' },
+  { code: 'merge_locked', status: 429, messageKey: 'account_links.errors.merge_locked' },
+  { code: 'merge_expired', status: 410, messageKey: 'account_links.errors.merge_expired' },
+  { code: 'version_required', status: 400, messageKey: 'account_links.errors.version_required' },
   // "All clubs" (#1141): the agenda's dates are not `YYYY-MM-DD`, inverted, or span more than 31 days.
   { code: 'range_invalid', status: 400, messageKey: 'account_links.errors.range_invalid' },
 ] as const satisfies ErrorCodeTable
