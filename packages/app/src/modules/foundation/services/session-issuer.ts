@@ -52,7 +52,10 @@ export async function issueUserSession(
     email: user.email,
     roles,
   })
-  const em = container.resolve<EntityManager>('em').fork()
+  // The second-factor `verify` route issues the session inside its challenge lock's transaction, and the platform's
+  // `createSession` writes the row through the context-following request `em` into that transaction. A plain fork
+  // starts outside it, cannot see the uncommitted row and narrows nothing (#1177): keep the transaction context.
+  const em = container.resolve<EntityManager>('em').fork({ keepTransactionContext: true })
   const staff = await limitStaffSessionAtSignIn(em, {
     sessionId: session.id,
     userId: user.id,
