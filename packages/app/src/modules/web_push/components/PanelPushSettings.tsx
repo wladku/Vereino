@@ -11,6 +11,7 @@ import { SwitchField } from '@open-mercato/ui/primitives/switch-field'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice } from '@vereino/ui'
+import { PushMessage } from './PushMessage'
 import { PUSH_STATE_TEXT, usePushSettings } from './use-push-settings'
 
 const ID = 'backend-profile-push'
@@ -38,8 +39,10 @@ export function PanelPushSettings() {
   )
 
   if (loadState.status === 'loading') return frame(<LoadingMessage label={t('web_push.profile.loading')} />)
+  // Only without `web_push.use`, which the page's own `requireFeatures` already refuses; kept as a guard with its own
+  // text, not the device state "unavailable", which says push is off on the instance (#1171).
   if (loadState.status === 'hidden') {
-    return frame(<Notice data-testid={`${ID}-state-unavailable`}>{t('web_push.profile.state.unavailable')}</Notice>)
+    return frame(<Notice data-testid={`${ID}-no-access`}>{t('web_push.panel.noAccess')}</Notice>)
   }
   if (loadState.status === 'error') {
     return frame(
@@ -87,15 +90,7 @@ export function PanelPushSettings() {
       ) : (
         <Notice data-testid={`${ID}-state-${state}`}>{t(PUSH_STATE_TEXT[state])}</Notice>
       )}
-      {message ? (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={message.kind === 'error' ? 'text-destructive text-sm' : 'text-sm'}
-          data-testid={`${ID}-message`}
-        >
-          {message.text}
-        </p>
-      ) : null}
+      <PushMessage message={message} testId={`${ID}-message`} />
       {preferences ? (
         <div className="flex flex-col gap-3 rounded-lg border p-4">
           <h2 className="text-base font-semibold">{t('web_push.profile.categoriesTitle')}</h2>

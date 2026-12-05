@@ -18,6 +18,7 @@
   "web_push.errors.test_rate_limited": "Poczekaj minutę przed kolejną próbą.",
   "web_push.panel.lead": "Włącz powiadomienia push w tej przeglądarce, aby dostawać skierowane do Ciebie przypomnienia i wiadomości także wtedy, gdy Vereino jest zamknięte. E-maile i powiadomienia w aplikacji działają bez zmian.",
   "web_push.panel.menu": "Powiadomienia push",
+  "web_push.panel.noAccess": "Nie masz dostępu do powiadomień push.",
   "web_push.panel.profile": "Profil",
   "web_push.panel.thisBrowser": "Powiadomienia push w tej przeglądarce",
   "web_push.panel.thisBrowserOff": "Wyłączone — włącz, a przeglądarka poprosi o zgodę.",
