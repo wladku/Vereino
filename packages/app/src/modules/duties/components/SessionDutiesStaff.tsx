@@ -7,7 +7,9 @@
 // (#1127) adds **From a template**, which adds every duty of a section template in one step. Nothing
 // renders without `duties.manage`, while duties are off or for a session the caller does not staff. Phone first.
 // Phase 5 (REQ-VD16, #1130): on a part of a club event, the event's coordinator also adds, edits and cancels slots on
-// the event as a whole (audience "whole event"), which show on every part's page.
+// the event as a whole (audience "whole event"), which show on every part's page. Phase 4 (REQ-VD14, #1129): **Assign**
+// on a slot with free places picks an eligible person, who must accept; until then they show as "waiting for an
+// answer".
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -15,7 +17,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone, zonedInstant } from '@vereino/core'
-import { MemberSkeleton, formatClockTime } from '@vereino/ui'
+import { MemberSkeleton, StatusTag, formatClockTime } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import {
   CAPACITY_MAX,
@@ -30,7 +32,6 @@ import {
   release,
   updateSlot,
   type Audience,
-  type Contact,
   type OccurrenceDuties,
   type SlotInput,
   type SlotView,
@@ -40,6 +41,7 @@ import {
 import {
   CARD_CLASS,
   ConfirmDialog,
+  ContactsBlock,
   EventSlotLine,
   SlotProblemText,
   SlotStateTag,
@@ -47,8 +49,10 @@ import {
   pluralForm,
   problemOf,
   slotState,
+  type ContactsState,
   type SlotProblem,
 } from './slot-parts'
+import { AssignSheet } from './AssignSheet'
 import { TemplateApplySheet } from './TemplateApplySheet'
 import { useClubTimeZone, useSessionDuties } from './use-session-duties'
 
@@ -57,7 +61,6 @@ const FIELD_CLASS =
 
 type SheetState = { kind: 'create' } | { kind: 'edit'; slot: SlotView } | null
 type Pending = { kind: 'cancel'; slot: SlotView } | { kind: 'release'; slot: SlotView; volunteer: VolunteerView } | null
-type ContactsState = { status: 'loading' } | { status: 'error' } | { status: 'ok'; items: Contact[] }
 
 /** `HH:mm` of an instant in the club zone, as a `<input type="time">` value. */
 function clockOf(iso: string, timeZone: string): string {
@@ -78,10 +81,6 @@ function windowOf(sessionStart: string, from: string, to: string, timeZone: stri
   return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }
 }
 
-function phoneHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
-}
-
 export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
   const t = useT()
   const locale = useLocale()
@@ -90,6 +89,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
   const { gateOpen, view } = useSessionDuties(occurrenceId, DUTIES_MANAGE_FEATURE)
   const [sheet, setSheet] = React.useState<SheetState>(null)
   const [templateSheet, setTemplateSheet] = React.useState(false)
+  const [assignFor, setAssignFor] = React.useState<SlotView | null>(null)
   const [pending, setPending] = React.useState<Pending>(null)
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
@@ -225,7 +225,19 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                         key={volunteer.signupId ?? `${volunteer.name}-${String(index)}`}
                         className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm"
                       >
-                        <span>{volunteer.name}</span>
+                        <span className="flex flex-wrap items-center gap-1">
+                          {volunteer.name}
+                          {volunteer.status === 'swap_requested' ? (
+                            <span data-testid="duties-staff-swap-requested">
+                              <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
+                            </span>
+                          ) : null}
+                          {volunteer.status === 'proposed' ? (
+                            <span data-testid="duties-staff-proposed">
+                              <StatusTag status="warning">{t('duties.club.state.assignmentWaiting')}</StatusTag>
+                            </span>
+                          ) : null}
+                        </span>
                         {slot.canCoordinate &&
                         (state === 'open' || state === 'full') &&
                         volunteer.signupId &&
@@ -255,6 +267,21 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                 ) : null}
                 {editable ? (
                   <div className="flex flex-wrap gap-2">
+                    {state === 'open' ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        data-testid="duties-assign"
+                        aria-describedby={titleId}
+                        disabled={busy}
+                        onClick={() => {
+                          setAssignFor(slot)
+                        }}
+                      >
+                        {t('duties.assign.open')}
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"
@@ -330,6 +357,20 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
           void run(slot, () => release(signupId, updatedAt), t('duties.staff.released', { name: volunteer.name }))
         }}
       />
+      {assignFor ? (
+        <AssignSheet
+          slotId={assignFor.id}
+          slotName={assignFor.name}
+          onClose={() => {
+            setAssignFor(null)
+          }}
+          onAssigned={async (message) => {
+            setAssignFor(null)
+            setAnnouncement(message)
+            await refresh()
+          }}
+        />
+      ) : null}
       {templateSheet && timeZone ? (
         <TemplateApplySheet
           occurrenceId={data.session.id}
@@ -366,66 +407,6 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
         />
       ) : null}
     </section>
-  )
-}
-
-function ContactsBlock({
-  state,
-  onShow,
-  describedBy,
-}: {
-  state: ContactsState | undefined
-  onShow: () => void
-  describedBy: string
-}) {
-  const t = useT()
-  if (!state || state.status === 'error') {
-    return (
-      <div className="flex flex-col gap-1">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 self-start"
-          data-testid="duties-show-phones"
-          aria-describedby={describedBy}
-          onClick={onShow}
-        >
-          {t('duties.staff.showPhones')}
-        </Button>
-        {state?.status === 'error' ? (
-          <p className="text-destructive text-sm" role="alert">
-            {t('duties.staff.phonesError')}
-          </p>
-        ) : null}
-      </div>
-    )
-  }
-  if (state.status === 'loading') {
-    return <p className="text-muted-foreground text-sm">{t('duties.staff.phonesLoading')}</p>
-  }
-  return (
-    <ul
-      className="flex flex-col gap-1 rounded-md border p-2"
-      data-testid="duties-contacts"
-      aria-label={t('duties.staff.phones')}
-    >
-      {state.items.map((contact) => (
-        <li key={contact.personId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{contact.fullName}</span>
-          {contact.shared && contact.phone ? (
-            <a
-              href={phoneHref(contact.phone)}
-              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
-              aria-label={t('duties.staff.callNamed', { name: contact.fullName, phone: contact.phone })}
-            >
-              {t('duties.staff.call')} {contact.phone}
-            </a>
-          ) : (
-            <span className="text-muted-foreground">{t('duties.staff.noPhoneConsent')}</span>
-          )}
-        </li>
-      ))}
-    </ul>
   )
 }
 

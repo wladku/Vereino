@@ -27,6 +27,7 @@ import {
 } from '../lib/rules'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
+import { passwordSyncedAtOf } from './password-sync'
 
 const PEOPLE_CONTRIBUTION = 'people.accountLinkContribution'
 
@@ -282,6 +283,13 @@ export type LinkedClub = {
   current: boolean
   /** The row's version, sent back by an unlink (phase 4, #1142). */
   updatedAt: string
+  /**
+   * Phase 2 (BR-GA8; #1140): whether this club's user has the same password as the caller's user (true for the
+   * current club). False while a copy is pending, and after a staff reset there, until the person's next own change.
+   */
+  passwordSynced: boolean
+  /** When this club's user last received (or, at the source, made) the person's own password change; null: none since the link. */
+  passwordSyncedAt: string | null
 }
 
 /** One club of the caller's account with its display data (`me` and "All clubs"). */
@@ -310,15 +318,22 @@ export async function clubsOfAccount(
   return clubs.length > 1 ? orderClubs(clubs) : []
 }
 
-/** `GET /api/account_links/me`: the clubs of the caller's own account (empty for a single-club user, DD-GA11). */
+/**
+ * `GET /api/account_links/me`: the clubs of the caller's own account (empty for a single-club user, DD-GA11), each
+ * with its password state (phase 2, BR-GA8; #1140), the other club's user read in that club's scope.
+ */
 export async function linkedClubs(container: AwilixContainer, scope: ClubScope, userId: string): Promise<LinkedClub[]> {
   const clubs = await clubsOfAccount(container, scope, userId)
+  if (clubs.length === 0) return []
   const em = forkEm(container)
+  const ownHash = (await clubUser(em, scope, userId))?.passwordHash ?? null
   const linked: LinkedClub[] = []
   for (const { row, current, display } of clubs) {
     // The row's version for an unlink (phase 4, #1142); a row deleted meanwhile is left out.
     const updatedAt = await membershipUpdatedAt(em, row)
     if (!updatedAt) continue
+    const user = current ? null : await clubUser(em, scopeOf(row), row.userId)
+    const syncedAt = await passwordSyncedAtOf(em, row)
     linked.push({
       membershipId: row.id,
       name: display.name,
@@ -327,6 +342,9 @@ export async function linkedClubs(container: AwilixContainer, scope: ClubScope, 
       address: display.origin,
       current,
       updatedAt: updatedAt.toISOString(),
+      // Only this boolean leaves: the hashes are compared here and never sent.
+      passwordSynced: current || (ownHash !== null && user?.passwordHash === ownHash),
+      passwordSyncedAt: syncedAt ? syncedAt.toISOString() : null,
     })
   }
   return linked.length > 1 ? linked : []

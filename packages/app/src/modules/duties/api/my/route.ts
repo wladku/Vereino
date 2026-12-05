@@ -52,6 +52,7 @@ const myDutySchema = z.object({
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),
   afterCutoff: z.boolean(),
+  expiresAt: z.string().nullable().describe('When an assignment waiting for the answer lapses (phase 4)'),
   updatedAt: z.string(),
 })
 
@@ -63,7 +64,7 @@ const openDutySchema = z.object({
   endsAt: z.string(),
   capacity: z.number().int(),
   free: z.number().int(),
-  audience: z.enum(['group', 'section']),
+  audience: z.enum(['group', 'section', 'event']),
   notes: z.string().nullable(),
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),

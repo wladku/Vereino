@@ -7,7 +7,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
+import { createClubNotificationBatch } from '@/modules/foundation'
 import { ClubEvent, ClubEventFile } from '../data/entities'
 import { CLUB_EVENT_PICTURE_KINDS, type ClubEventPictureKind } from '../lib/club-event-files'
 import { heldBackCount } from '../lib/public-pictures'
@@ -78,7 +78,8 @@ export async function notifyPicturesHeldBack(
     const recipientUserIds = [...new Set(userIds.values())].sort()
     if (recipientUserIds.length === 0) continue
     const variables = { event: clubEvent.name, count: String(byEvent.get(clubEvent.id) ?? 0) }
-    await resolveNotificationService(container).createBatch(
+    await createClubNotificationBatch(
+      container,
       buildBatchNotificationFromType(type, {
         recipientUserIds,
         sourceEntityType: 'activities:club_event',

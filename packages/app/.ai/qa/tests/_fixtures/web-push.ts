@@ -233,3 +233,59 @@ export function matchOf(request: APIRequestContext, push: PushClub, day = safeDa
     name,
   })
 }
+
+/**
+ * An init script standing in for `PushManager` and the permission prompt (headless Chromium has no push service;
+ * #1125, #1170). The subscription and the permission live in `localStorage`, so they survive a navigation like a real
+ * browser's; `window.__permissionAsks` counts the prompts.
+ */
+export function mockPush() {
+  return ({ endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }) => {
+    const counted = window as unknown as { __permissionAsks: number }
+    counted.__permissionAsks = 0
+    const STORE = '__mockPush'
+    type Stored = { permission: NotificationPermission; key: number[] | null }
+    let state: Stored = { permission: 'default', key: null }
+    try {
+      state = { ...state, ...(JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Partial<Stored>) }
+    } catch {
+      // No storage on this document (about:blank): start fresh.
+    }
+    const save = () => {
+      try {
+        window.localStorage.setItem(STORE, JSON.stringify(state))
+      } catch {
+        // As above.
+      }
+    }
+    const subscription = (): PushSubscription | null =>
+      state.key === null
+        ? null
+        : ({
+            endpoint,
+            options: { applicationServerKey: new Uint8Array(state.key).buffer },
+            toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
+            unsubscribe: () => {
+              state.key = null
+              save()
+              return Promise.resolve(true)
+            },
+          } as unknown as PushSubscription)
+    Object.defineProperty(Notification, 'permission', { get: () => state.permission, configurable: true })
+    Notification.requestPermission = () => {
+      counted.__permissionAsks += 1
+      state.permission = 'granted'
+      save()
+      return Promise.resolve(state.permission)
+    }
+    PushManager.prototype.getSubscription = function () {
+      return Promise.resolve(subscription())
+    }
+    PushManager.prototype.subscribe = function (options?: PushSubscriptionOptionsInit) {
+      const key = options?.applicationServerKey
+      state.key = key instanceof Uint8Array ? Array.from(key) : []
+      save()
+      return Promise.resolve(subscription() as PushSubscription)
+    }
+  }
+}

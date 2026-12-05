@@ -1,14 +1,16 @@
 'use client'
 // Pieces both "Duties" sections of a session page share (volunteer duty spec M-D1, S-D1; #1126): the slot's state tag
 // (open = success with "1 of 2 free", full = neutral, cancelled = destructive, closed = neutral calendar), its window in
-// the club zone, the coded refusal shown next to a slot (a version conflict offers a reload) and the confirm dialog.
+// the club zone, the coded refusal shown next to a slot (a version conflict offers a reload), the confirm dialog and
+// (phase 4, #1129) an assignment waiting for the caller's answer.
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag, formatTimeRange } from '@vereino/ui'
+import { calendarDateInZone } from '@vereino/core'
+import { StatusTag, formatClockTime, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
-import type { SlotView, WriteOutcome } from './duties-client'
+import type { Contact, SlotView, WriteOutcome } from './duties-client'
 
 export const CARD_CLASS = 'bg-card flex flex-col gap-2 rounded-lg border p-3'
 
@@ -132,6 +134,74 @@ export function ConfirmDialog({
   )
 }
 
+/** The coordinator's "Show phones" state of one slot (read only on the click: it writes the action log). */
+export type ContactsState = { status: 'loading' } | { status: 'error' } | { status: 'ok'; items: Contact[] }
+
+export function phoneHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`
+}
+
+/** **Show phones**, then the volunteers' full names with a call link, or "no consent to share the phone". */
+export function ContactsBlock({
+  state,
+  onShow,
+  describedBy,
+}: {
+  state: ContactsState | undefined
+  onShow: () => void
+  describedBy: string
+}) {
+  const t = useT()
+  if (!state || state.status === 'error') {
+    return (
+      <div className="flex flex-col gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 self-start"
+          data-testid="duties-show-phones"
+          aria-describedby={describedBy}
+          onClick={onShow}
+        >
+          {t('duties.staff.showPhones')}
+        </Button>
+        {state?.status === 'error' ? (
+          <p className="text-destructive text-sm" role="alert">
+            {t('duties.staff.phonesError')}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+  if (state.status === 'loading') {
+    return <p className="text-muted-foreground text-sm">{t('duties.staff.phonesLoading')}</p>
+  }
+  return (
+    <ul
+      className="flex flex-col gap-1 rounded-md border p-2"
+      data-testid="duties-contacts"
+      aria-label={t('duties.staff.phones')}
+    >
+      {state.items.map((contact) => (
+        <li key={contact.personId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{contact.fullName}</span>
+          {contact.shared && contact.phone ? (
+            <a
+              href={phoneHref(contact.phone)}
+              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
+              aria-label={t('duties.staff.callNamed', { name: contact.fullName, phone: contact.phone })}
+            >
+              {t('duties.staff.call')} {contact.phone}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">{t('duties.staff.noPhoneConsent')}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * Phase 5 (REQ-VD16): a slot on the club event as a whole says so — it shows on every part's page and takes the people
  * of every part's group.
@@ -143,5 +213,69 @@ export function EventSlotLine({ slot, eventName }: { slot: Pick<SlotView, 'targe
     <p className="text-muted-foreground text-sm" data-testid="duties-slot-event">
       {eventName ? t('duties.club.wholeEventNamed', { name: eventName }) : t('duties.club.wholeEvent')}
     </p>
+  )
+}
+
+/** "Sat 12 Dec, 10:00" in the club zone (the browser's own until the zone is known). */
+export function formatDeadline(iso: string, locale: string, timeZone: string | null): string {
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const at = new Date(iso)
+  return `${formatDayHeading(calendarDateInZone(at, zone), locale)}, ${formatClockTime(at, locale, zone)}`
+}
+
+/**
+ * Phase 4 (REQ-VD14, #1129): an assignment waiting for the caller's answer — staff picked them for the duty, the place is
+ * held until the deadline — with **Accept** and **Decline**.
+ */
+export function AssignmentWaiting({
+  expiresAt,
+  timeZone,
+  describedBy,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  expiresAt: string | null
+  timeZone: string | null
+  describedBy: string
+  busy: boolean
+  onAccept: () => void
+  onDecline: () => void
+}) {
+  const t = useT()
+  const locale = useLocale()
+  // Past the deadline the server refuses the answer (409 `duties_assignment_expired`) with its message, until the
+  // 15-minute tick ends the assignment.
+  return (
+    <div className="flex flex-col gap-2" data-testid="duties-assignment-waiting">
+      <p className="text-sm">
+        {expiresAt
+          ? t('duties.club.assignmentWaiting', { time: formatDeadline(expiresAt, locale, timeZone) })
+          : t('duties.club.assignmentWaitingNoDeadline')}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="min-h-11"
+          data-testid="duties-accept"
+          aria-describedby={describedBy}
+          disabled={busy}
+          onClick={onAccept}
+        >
+          {t('duties.club.accept')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          data-testid="duties-decline"
+          aria-describedby={describedBy}
+          disabled={busy}
+          onClick={onDecline}
+        >
+          {t('duties.club.decline')}
+        </Button>
+      </div>
+    </div>
   )
 }

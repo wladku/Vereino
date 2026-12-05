@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { DUTIES_CLUB_JOBS, DUTIES_DAILY_JOB } from '../club-jobs'
+import { DUTIES_CLUB_JOBS, DUTIES_DAILY_JOB, DUTIES_TICK_JOB } from '../club-jobs'
 import { DUTIES_CLUB_TABLES } from '../club-tables'
 import { DUTIES_EXPORT_ACTIVITY, DUTIES_EXPORT_MODULE, signupExportRow } from '../data-export'
 import { accessOf, composeAudience } from '../eligibility'
@@ -78,8 +78,9 @@ describe('module tables, jobs, error codes and limits', () => {
     expect(DUTIES_CLUB_TABLES).toEqual(['duties_settings', 'duties_slots', 'duties_signups', 'duties_templates'])
   })
 
-  it('declares the daily job', () => {
-    expect(DUTIES_CLUB_JOBS.map((job) => job.key)).toEqual([DUTIES_DAILY_JOB])
+  it('declares the daily job and the 15-minute tick', () => {
+    expect(DUTIES_CLUB_JOBS.map((job) => job.key)).toEqual([DUTIES_DAILY_JOB, DUTIES_TICK_JOB])
+    expect(DUTIES_CLUB_JOBS.find((job) => job.key === DUTIES_TICK_JOB)?.schedule).toEqual({ everyMinutes: 15 })
   })
 
   it('declares unique error codes under duties.errors', () => {

@@ -99,3 +99,31 @@ export function mayOfferForAccount(input: {
 }): boolean {
   return input.available && !input.subscribed && !offerSnoozed(input.serverDismissedAt, input.now)
 }
+
+/**
+ * Whether the app-start confirm on a panel page may renew this browser's subscription (#1166 review): only when the
+ * id this browser stored at subscribe time is one of the signed-in user's own devices. The panel's sign-out (the
+ * platform's) removes no subscription, so on a shared office computer the next person would otherwise take over the
+ * previous user's subscription (or get a new one) without ever turning push on.
+ */
+export function mayConfirmOnPanel(storedId: string | null, ownDeviceIds: readonly string[] | null): boolean {
+  return storedId !== null && ownDeviceIds !== null && ownDeviceIds.includes(storedId)
+}
+
+/** The platform's logout route, the target of the panel user menu's sign-out form. */
+export const LOGOUT_PATH = '/api/auth/logout'
+
+/**
+ * Whether a submitted form is the panel's sign-out (#1170): its resolved `action` (the absolute URL `form.action`
+ * returns) is this origin's logout route. The platform's user menu posts that form with no hook of its own, so the push
+ * client catches its submit to remove this device's subscription first.
+ */
+export function isSignOutFormAction(action: string | null | undefined, origin: string): boolean {
+  if (!action) return false
+  try {
+    const url = new URL(action, origin)
+    return url.origin === origin && url.pathname.replace(/\/+$/, '') === LOGOUT_PATH
+  } catch {
+    return false
+  }
+}

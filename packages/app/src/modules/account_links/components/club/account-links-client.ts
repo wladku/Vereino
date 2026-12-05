@@ -16,6 +16,9 @@ export type LinkedClub = {
   current: boolean
   /** The row's version, sent back by an unlink (phase 4). */
   updatedAt: string
+  /** Phase 2 (#1140): whether that club's account has the same password as this one. */
+  passwordSynced: boolean
+  passwordSyncedAt: string | null
 }
 
 export type HandoffPeek = {

@@ -27,6 +27,8 @@ This holds for a job set up from a module's `setup.ts` `seedDefaults` too, outsi
 in that spec before the first push.
 This recurred in #1123 (PR #1134): `web_push` declared `web_push:sweep` and `web_push:cleanup`, CI shard 5/9 failed
 with `Expected: 28, Received: 30`. Grep `lib/club-jobs.ts` diffs for a new job key before opening the PR.
+It recurred a third time in #1128 (PR #1165): `duties:tick` failed shard 8/9 with `Expected: 34, Received: 35`, so the
+rule is now in `AGENTS.md` (Always).
 
 **Applies to**: `packages/app/src/modules/*/services/club-setup.ts`, `*/cli.ts` `set-up-club`, the integration tests
 under `packages/app/.ai/qa/tests/{activities,payments,facilities,people}`.

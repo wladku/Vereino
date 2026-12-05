@@ -18,6 +18,7 @@ import { IdentityLink } from '../data/entities'
 import { emitFoundationEvent } from '../events'
 import { identityEventPayload } from './identity-links'
 import { issueUserSession, setSessionCookies } from './session-issuer'
+import { SOCIAL_SIGN_IN_TOKEN, type SocialSignInMapping } from './social-sign-in-mapping'
 import {
   HANDOFF_TTL_MS,
   STATE_COOKIE,
@@ -196,6 +197,12 @@ export type SignInLink = {
   tenantId: string
   organizationId: string
   provider: IdentityProvider
+  /**
+   * Guardian account spec phase 2 (#1140): the link sits on the person's account in another linked club, and `userId`,
+   * `tenantId` and `organizationId` name the user of the club whose address the sign-in started on. The identity link
+   * row (`id`) belongs to the other club, so the sign-in neither writes it nor emits its event.
+   */
+  viaLinkedClub?: true
 }
 
 /**
@@ -207,6 +214,12 @@ export async function findLinkForSignIn(
   container: AwilixContainer,
   provider: IdentityProvider,
   subject: string,
+  /**
+   * The club whose address the sign-in started on (DD-S07). When the link sits in another club, the optional
+   * `account_links.socialSignIn` mapping answers the person's linked user of this club (#1140), else the link is
+   * returned as found and the caller refuses it.
+   */
+  clubTenantId?: string,
 ): Promise<SignInLink | null> {
   const em = container.resolve<EntityManager>('em').fork()
   const link = await em.findOne(
@@ -215,13 +228,22 @@ export async function findLinkForSignIn(
     { fields: ['id', 'userId', 'tenantId', 'organizationId', 'provider'] },
   )
   if (!link) return null
-  return {
+  const found: SignInLink = {
     id: link.id,
     userId: link.userId,
     tenantId: link.tenantId,
     organizationId: link.organizationId,
     provider: link.provider,
   }
+  if (!clubTenantId || found.tenantId === clubTenantId || !container.hasRegistration(SOCIAL_SIGN_IN_TOKEN)) {
+    return found
+  }
+  // A failing mapping fails closed: the link stays of the other club, and the caller refuses it.
+  const mapped = await container
+    .resolve<SocialSignInMapping>(SOCIAL_SIGN_IN_TOKEN)
+    .userInClub(found, clubTenantId)
+    .catch(() => null)
+  return mapped ? { ...found, ...mapped, viaLinkedClub: true } : found
 }
 
 /**
@@ -275,13 +297,13 @@ export async function issueSession(
   const em = container.resolve<EntityManager>('em').fork()
   const user = await signInUser(em, link)
   if (!user) return null
-  const issued = await issueUserSession(container, user, link, { remember: false })
-  await em.nativeUpdate(
-    IdentityLink,
-    { id: link.id, tenantId: link.tenantId, organizationId: link.organizationId },
-    { lastSignedInAt: new Date() },
-  )
-  void emitFoundationEvent('foundation.identity.signed_in', identityEventPayload(link)).catch(() => undefined)
+  const scope = { tenantId: link.tenantId, organizationId: link.organizationId }
+  const issued = await issueUserSession(container, user, scope, { remember: false })
+  // A link of another linked club (#1140) is that club's row: this club neither writes it nor names it in an event.
+  if (!link.viaLinkedClub) {
+    await em.nativeUpdate(IdentityLink, { id: link.id, ...scope }, { lastSignedInAt: new Date() })
+    void emitFoundationEvent('foundation.identity.signed_in', identityEventPayload(link)).catch(() => undefined)
+  }
 
   const response = clubOrigin
     ? new NextResponse(null, { status: 303, headers: { Location: `${clubOrigin}${redirect}` } })

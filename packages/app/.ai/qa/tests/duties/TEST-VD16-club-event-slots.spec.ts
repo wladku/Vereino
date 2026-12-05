@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { addDays, zoneInstant } from '../_fixtures/activities'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
-import { call, createClub } from '../_fixtures/club'
+import { getAuthToken } from '../_fixtures/auth'
+import { call, createClub, mercato } from '../_fixtures/club'
 import { cancelClubEvent, clubEventId, partIds, readClubEvent } from '../_fixtures/club-events'
 import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
 import {
@@ -9,11 +10,19 @@ import {
   dbRow,
   dutiesClubFor,
   dutiesView,
+  dutyNoticeCount,
   dutyNoticeTypes,
   myDuties,
+  myDutiesSummary,
+  openDuties,
+  requestHelp,
+  requestSwap,
+  runDutiesTick,
+  setDuties,
   signUp,
   slotAs,
   slotOn,
+  takeOver,
   type SlotViewBody,
 } from '../_fixtures/duties'
 import { uiText } from '../_fixtures/ui-text'
@@ -21,10 +30,14 @@ import { uiText } from '../_fixtures/ui-text'
 // TEST-VD16 (volunteer duty spec REQ-VD16, VD-AC-16, phase 5; #1130): a club event with a part for Żaki and a part for
 // Orliki. The section's coordinator puts a "Kiosk" slot on the event as a whole (a coach of one part cannot; an event
 // slot takes no `group` audience); it shows on both part pages, to the guardians of either part's group, who both sign
-// up while a third finds it full; members see "Anna K.", the coordinator full names; the event's own view answers its
-// staff and audience. In the browser at 375 px the coordinator adds a second event slot from the Orliki part's page
-// and a guardian of Żaki signs up for it from the Żaki part's page; both sections are axe-clean in en and pl, light
-// and dark. Cancelling the club event cancels its slots and tells the volunteers.
+// up while a third finds it full; "Looking for volunteers" and the Today tile list the open event slot to both groups
+// (#1164); members see "Anna K.", the coordinator full names; the event's own view answers its staff and audience. In
+// the browser at 375 px the coordinator adds a second event slot from the Orliki part's page and a guardian of Żaki
+// signs up for it from the Żaki part's page; both sections are axe-clean in en and pl, light and dark. Phase 3 works
+// on the event as a whole (#1128): the unfilled view lists an event slot for its coordinator under the event's name,
+// the coordinator (not a part's coach) asks both groups for help, a volunteer asks for a swap after the cut-off and a
+// participant takes over, and the tick reminds the event's volunteers and tells the coordinator of a still unfilled
+// event slot. Cancelling the club event cancels its slots and tells the volunteers.
 test.describe.configure({ timeout: 720_000 })
 
 type ClubEventDutiesBody = {
@@ -118,8 +131,26 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       canCoordinate: false,
     })
 
+    // "Looking for volunteers" (/api/duties/my, #1164) lists the open event slot once to the people of either part's
+    // group, linked to their own group's part session, and the Today tile counts it.
+    for (const [member, partPage] of [
+      [duties.g1, zakiPage],
+      [duties.other, orlikiPage],
+    ] as const) {
+      const looking = await myDuties(request, member.token)
+      expect(looking.status, JSON.stringify(looking.body)).toBe(200)
+      const rows = looking.body?.open.items.filter((row) => row.slotId === kioskId) ?? []
+      expect(rows).toEqual([expect.objectContaining({ occurrenceId: partPage, name: 'Kiosk', free: 2 })])
+      const tile = await myDutiesSummary(request, member.token)
+      expect(tile.status, JSON.stringify(tile.body)).toBe(200)
+      expect(tile.body?.openCount).toBe(looking.body?.open.total)
+    }
+    const otherLooking = await myDuties(request, duties.other.token)
+    expect(otherLooking.body?.open.items.map((row) => row.slotId)).not.toContain(table.id)
+
     // Volunteers from both parts' groups; the third finds it full.
-    expect((await signUp(request, duties.g1.token, kioskId)).status).toBe(201)
+    const g1Kiosk = await signUp(request, duties.g1.token, kioskId)
+    expect(g1Kiosk.status, JSON.stringify(g1Kiosk.body)).toBe(201)
     expect((await signUp(request, duties.other.token, kioskId)).status).toBe(201)
     const full = await signUp(request, duties.g2.token, kioskId)
     expect(full.status, JSON.stringify(full.body)).toBe(409)
@@ -128,8 +159,8 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     expect(teen.status).toBe(403)
     expect(teen.body?.code).toBe('duties_minor_read_only')
 
-    // "My duties" (/api/duties/my, phase 2) lists an event slot sign-up with the event's first part session; event
-    // slots are no "Looking for volunteers" candidates there (those are selected by group and section).
+    // "My duties" (/api/duties/my, phase 2) lists an event slot sign-up with the event's first part session; a taken
+    // event slot leaves "Looking for volunteers".
     const mine = await myDuties(request, duties.other.token)
     expect(mine.status, JSON.stringify(mine.body)).toBe(200)
     expect(mine.body?.mine.find((row) => row.slotId === kioskId)).toMatchObject({
@@ -166,7 +197,13 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       }
     })
     await page.setViewportSize({ width: 375, height: 812 })
-    await signInBrowser(page, request, club, duties.coordinator.userId, duties.coordinator.email)
+    const coordinatorPassword = await signInBrowser(
+      page,
+      request,
+      club,
+      duties.coordinator.userId,
+      duties.coordinator.email,
+    )
     await page.goto(`/club/occurrences/${orlikiPage}`)
     const staff = page.getByTestId('duties-staff')
     await expect(staff).toBeVisible()
@@ -180,7 +217,7 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     await expect(staff.getByTestId('duties-slot-event')).toHaveCount(2)
 
     // A guardian of Żaki signs up for it from the Żaki part's page.
-    await switchBrowserUser(page, request, club, duties.g2.userId, duties.g2.email)
+    const g2Password = await switchBrowserUser(page, request, club, duties.g2.userId, duties.g2.email)
     await page.goto(`/club/occurrences/${zakiPage}`)
     const section = page.getByTestId('duties-session')
     await expect(section).toBeVisible()
@@ -206,7 +243,13 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       })
       expect(violations).toEqual({})
     }
-    await switchBrowserUser(page, request, club, duties.otherCoach.userId, duties.otherCoach.email)
+    const otherCoachPassword = await switchBrowserUser(
+      page,
+      request,
+      club,
+      duties.otherCoach.userId,
+      duties.otherCoach.email,
+    )
     for (const locale of ['en', 'pl'] as const) {
       await page
         .context()
@@ -222,7 +265,66 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     }
     expect(refused).toEqual([])
 
-    // Cancelling the club event cancels its slots and tells the volunteers.
+    // The browser sign-ins ended these users' API tokens: take fresh ones.
+    duties.coordinator.token = await getAuthToken(request, duties.coordinator.email, coordinatorPassword)
+    duties.g2.token = await getAuthToken(request, duties.g2.email, g2Password)
+    duties.otherCoach.token = await getAuthToken(request, duties.otherCoach.email, otherCoachPassword)
+
+    // Phase 3 on the event as a whole (#1128). The unfilled view: the coordinator's, under the event's name and linked
+    // to the first part's page; not a part's coach's (they manage no event slot).
+    const parking = await call<{ id?: string }>(request, 'POST', '/api/duties/slots', duties.coordinator.token, {
+      data: { clubEventId: eventId, name: 'Parking', capacity: 1 },
+    })
+    expect(parking.status, JSON.stringify(parking.body)).toBe(201)
+    const parkingId = String(parking.body?.id)
+    const unfilled = await openDuties(request, duties.coordinator.token)
+    expect(unfilled.status, JSON.stringify(unfilled.body)).toBe(200)
+    expect(unfilled.body?.items.find((row) => row.slotId === parkingId)).toMatchObject({
+      occurrenceId: zakiPage,
+      clubEventId: eventId,
+      activityName: 'Turniej Żaków i Orlików',
+      free: 1,
+    })
+    const coachOpen = await openDuties(request, duties.coach.token)
+    expect(coachOpen.body?.items.map((row) => row.slotId) ?? []).not.toContain(parkingId)
+    // Help: the coordinator asks the people of both parts' groups; a part's coach cannot.
+    const helpByCoach = await requestHelp(request, duties.coach.token, parkingId)
+    expect(helpByCoach.status, JSON.stringify(helpByCoach.body)).toBe(404)
+    const help = await requestHelp(request, duties.coordinator.token, parkingId)
+    expect(help.status, JSON.stringify(help.body)).toBe(200)
+    expect(help.body?.recipientCount).toBeGreaterThan(1)
+    for (const member of [duties.other, duties.g1]) {
+      await expect
+        .poll(async () => dutyNoticeTypes(request, member.token), { timeout: 30_000 })
+        .toContain('duties.help_requested')
+    }
+    // A swap after the cut-off (a week): the adult participant of Żaki takes over the Kiosk place of G1.
+    await setDuties(request, admin, { withdrawCutoffHours: 168 })
+    const asked = await requestSwap(request, duties.g1.token, String(g1Kiosk.body?.id), String(g1Kiosk.body?.updatedAt))
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200)
+    const offered = (await slotAs(request, duties.adult.token, orlikiPage, kioskId)).takeOver
+    expect(offered?.signupId).toBe(String(g1Kiosk.body?.id))
+    const taken = await takeOver(request, duties.adult.token, String(offered?.signupId), String(offered?.updatedAt))
+    expect(taken.status, JSON.stringify(taken.body)).toBe(201)
+    expect(
+      (await dbRow<{ status: string }>('select status from duties_signups where id = $1', [g1Kiosk.body?.id]))?.status,
+    ).toBe('swapped')
+    // The tick 1 h before the start: the 2-hour reminder to the event's volunteers; "still unfilled" for the empty
+    // Parking (event) and Stolik (Żaki part) slots goes to the coordinator, the event slot's not to a part's coach.
+    const tick = runDutiesTick(club, mercato, new Date(new Date(zoneInstant(eventDay, '09:00')).getTime() - 3_600_000))
+    expect(tick.reminders).toBe(3)
+    expect(tick.unfilled).toBe(2)
+    for (const member of [duties.adult, duties.other, duties.g2]) {
+      await expect
+        .poll(async () => dutyNoticeCount(request, member.token, 'duties.reminder_soon'), { timeout: 30_000 })
+        .toBe(1)
+    }
+    await expect
+      .poll(async () => dutyNoticeCount(request, duties.coordinator.token, 'duties.unfilled'), { timeout: 30_000 })
+      .toBe(2)
+    expect(await dutyNoticeCount(request, duties.otherCoach.token, 'duties.unfilled')).toBe(0)
+
+    // Cancelling the club event cancels its slots and tells the volunteers (G1 handed the Kiosk place to the adult).
     const before = await readClubEvent(request, admin, eventId)
     const cancelled = await cancelClubEvent(request, admin, eventId, 'Brak sali', before.body?.updatedAt)
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
@@ -234,7 +336,7 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       )
       .toBe('cancelled')
     await expect
-      .poll(async () => dutyNoticeTypes(request, duties.g1.token), { timeout: 60_000 })
+      .poll(async () => dutyNoticeTypes(request, duties.adult.token), { timeout: 60_000 })
       .toContain('duties.cancelled')
   } finally {
     await club.cleanup()

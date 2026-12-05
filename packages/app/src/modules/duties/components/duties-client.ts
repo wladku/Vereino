@@ -61,7 +61,10 @@ export type SlotView = {
   /** The caller may release its volunteers and see their phones. */
   canCoordinate: boolean
   volunteers: VolunteerView[]
-  mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  /** `expiresAt`: when an assignment waiting for the caller's answer lapses (phase 4). */
+  mySignup: { id: string; status: string; afterCutoff: boolean; expiresAt: string | null; updatedAt: string } | null
+  /** A swap request the caller may take over (phase 3, #1128). */
+  takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
 
@@ -308,6 +311,8 @@ export type MyDuty = {
   activityName: string | null
   placeLabel: string | null
   afterCutoff: boolean
+  /** When an assignment waiting for the caller's answer lapses (phase 4); null otherwise. */
+  expiresAt: string | null
   updatedAt: string
 }
 
@@ -339,4 +344,166 @@ export function fetchMyDuties(pageSize: number): Promise<MyDuties | null> {
 
 export function fetchMyDutiesSummary(): Promise<MyDutiesSummary | null> {
   return readOrNull<MyDutiesSummary>('/api/duties/my?summary=today')
+}
+
+// Phase 3 (#1128): swap requests and take-overs (M-D1), the unfilled view with help requests and the share text (S-D2),
+// and the row badge of the staff session list.
+
+export const DUTIES_OPEN_QUERY_KEY = 'duties-open'
+export const DUTIES_COUNTS_QUERY_KEY = 'duties-counts'
+export const DUTIES_OPEN_HREF = '/club/duties/open'
+
+export function requestSwap(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/swap-request`, 'POST', { updatedAt })
+}
+
+export function takeOver(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/take-over`, 'POST', { updatedAt })
+}
+
+export type HelpOutcome =
+  | { ok: true; recipientCount: number; nextHelpRequestAt: string | null }
+  | { ok: false; status: number; code: string | null; message: string | null; nextAt: string | null }
+
+/** "Ask for help" for a slot; a refusal within 6 hours carries `nextAt`. */
+export async function requestHelp(slotId: string): Promise<HelpOutcome> {
+  const call = await apiCall<{
+    recipientCount?: unknown
+    nextHelpRequestAt?: unknown
+    error?: unknown
+    code?: unknown
+    nextAt?: unknown
+  }>(`/api/duties/slots/${encodeURIComponent(slotId)}/help-request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
+    body: JSON.stringify({}),
+  })
+  const body = call.result
+  if (call.ok) {
+    return {
+      ok: true,
+      recipientCount: typeof body?.recipientCount === 'number' ? body.recipientCount : 0,
+      nextHelpRequestAt: typeof body?.nextHelpRequestAt === 'string' ? body.nextHelpRequestAt : null,
+    }
+  }
+  return {
+    ok: false,
+    status: call.status,
+    code: typeof body?.code === 'string' ? body.code : null,
+    message: typeof body?.error === 'string' ? body.error : null,
+    nextAt: typeof body?.nextAt === 'string' ? body.nextAt : null,
+  }
+}
+
+export type UnfilledSlot = {
+  slotId: string
+  /** The session the slot shows on (for a slot on a club event, its first planned part). */
+  occurrenceId: string
+  /** Set for a slot on a club event as a whole (phase 5). */
+  clubEventId: string | null
+  sectionId: string | null
+  name: string
+  startsAt: string
+  endsAt: string
+  capacity: number
+  free: number
+  audience: Audience
+  swapRequested: number
+  /** Assignments waiting for the person's answer (phase 4). */
+  assignmentsWaiting: number
+  activityName: string | null
+  placeLabel: string | null
+  sessionStartAt: string
+  lastHelpRequestAt: string | null
+  nextHelpRequestAt: string | null
+  canCoordinate: boolean
+}
+
+export type UnfilledPage = { items: UnfilledSlot[]; total: number; page: number; pageSize: number; totalPages: number }
+
+export function fetchOpenSlots(): Promise<UnfilledPage | null> {
+  return readOrNull<UnfilledPage>('/api/duties/open?pageSize=100')
+}
+
+export type FreePlaceCount = { occurrenceId: string; freePlaces: number }
+
+/** The row badge's batch: free places per session; `[]` when it cannot be read (the badge hides). */
+export async function fetchFreePlaceCounts(occurrenceIds: readonly string[]): Promise<FreePlaceCount[]> {
+  if (occurrenceIds.length === 0) return []
+  const params = new URLSearchParams({ occurrenceIds: occurrenceIds.join(',') })
+  const counts = await readOrNull<{ items?: FreePlaceCount[] }>(`/api/duties/counts?${params.toString()}`)
+  return counts?.items ?? []
+}
+
+// Phase 4 (#1129): assignments with acceptance (**Assign** in S-D1 and S-D2, **Accept** / **Decline** in M-D1 and M-D2)
+// and the coordinator's fairness view (S-D4).
+
+export const DUTIES_CANDIDATES_QUERY_KEY = 'duties-candidates'
+export const DUTIES_FAIRNESS_QUERY_KEY = 'duties-fairness'
+export const DUTIES_FAIRNESS_HREF = '/club/duties/fairness'
+
+export type Candidate = { personId: string; fullName: string; overlap: boolean }
+
+export type CandidatesPage = { items: Candidate[]; total: number; page: number; pageSize: number; totalPages: number }
+
+/** The eligible people not on the slot; null when the caller may not assign on it (or it no longer takes people). */
+export function fetchCandidates(slotId: string, q: string): Promise<CandidatesPage | null> {
+  const params = new URLSearchParams({ pageSize: '50' })
+  if (q.trim()) params.set('q', q.trim())
+  return readOrNull<CandidatesPage>(`/api/duties/slots/${encodeURIComponent(slotId)}/candidates?${params.toString()}`)
+}
+
+export function assign(slotId: string, personId: string): Promise<WriteOutcome> {
+  return write(`/api/duties/slots/${encodeURIComponent(slotId)}/assign`, 'POST', { personId })
+}
+
+export function acceptAssignment(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/accept`, 'POST', { updatedAt })
+}
+
+export function declineAssignment(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/decline`, 'POST', { updatedAt })
+}
+
+export type FairnessFamily = {
+  familyLabel: string
+  members: string[]
+  done: number
+  upcoming: number
+  swapped: number
+  released: number
+}
+
+export type FairnessView = {
+  items: FairnessFamily[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+  sectionId: string | null
+  period: { from: string; to: string }
+  sections: { id: string; name: string }[]
+}
+
+export type FairnessFilter = { sectionId: string | null; from: string | null; to: string | null }
+
+export type FairnessOutcome = { ok: true; view: FairnessView } | { ok: false; status: number; message: string | null }
+
+/** S-D4: one section's families in a period; a refused period (400) comes back with its message. */
+export async function fetchFairness(filter: FairnessFilter): Promise<FairnessOutcome> {
+  const params = new URLSearchParams({ pageSize: '500' })
+  if (filter.sectionId) params.set('sectionId', filter.sectionId)
+  if (filter.from && filter.to) {
+    params.set('from', filter.from)
+    params.set('to', filter.to)
+  }
+  const call = await apiCall<FairnessView & { error?: unknown }>(`/api/duties/fairness?${params.toString()}`, {
+    headers: OWN_FORBIDDEN_HEADERS,
+  })
+  if (call.ok && call.result) return { ok: true, view: call.result }
+  return {
+    ok: false,
+    status: call.status,
+    message: typeof call.result?.error === 'string' ? call.result.error : null,
+  }
 }

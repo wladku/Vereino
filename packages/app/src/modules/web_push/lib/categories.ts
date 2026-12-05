@@ -1,9 +1,9 @@
 // The push allow-list (web push spec *Domain Vocabulary* → Category, Allow-list; REQ-WP05, DD-WP04; #1123). Only an
 // in-app notification whose type is listed here is copied to a push; its lock-screen text comes from the entry's
 // template and the entry's closed list of parameters (`lib/push-copy.ts`). Phase 1 listed `session_changes`; phase 2
-// (#1124) adds `messages`, `attendance` and `lifts`, whose pushes carry no parameter (the category's generic text);
-// `reminders` follow in phase 3. Every category exists from the first day so a person's preferences are complete
-// (Q-WP07: all on).
+// (#1124) adds `messages`, `attendance` and `lifts`, phase 3 (#1125) `reminders`; their pushes carry no parameter (the
+// category's generic text; the medical reminder names neither the person nor the exam). Every category exists from the
+// first day so a person's preferences are complete (Q-WP07: all on).
 
 export const PUSH_CATEGORIES = ['session_changes', 'messages', 'attendance', 'lifts', 'reminders'] as const
 
@@ -70,6 +70,10 @@ function liftsEntries(): Record<string, AllowListEntry> {
   return entries
 }
 
+function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
+  return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
+}
+
 export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.occurrence_cancelled': {
     category: 'session_changes',
@@ -114,6 +118,12 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
     topic: 'session',
   },
   ...liftsEntries(),
+  // Phase 3 (#1125): the medical certificate reminders (`people`), the SZSP planning digest (`activities`) and the
+  // club's pilot reminder (`pilot_register`; not `operator_pilot_ending`, an e-mail to the operator).
+  'people.medical_expiring': reminder('medicalReminder'),
+  'people.medical_expired': reminder('medicalReminder'),
+  'activities.szsp_planning_due': reminder('reminder'),
+  'pilot_register.pilot_ending': reminder('reminder'),
 }
 
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */
@@ -162,10 +172,7 @@ export function storedCategories(value: unknown): PushCategories {
   return result
 }
 
-/**
- * The categories a person can choose in this club (`GET /api/web_push/config`): `lifts` only while the club has lifts
- * on, `reminders` once their pushes ship (phase 3).
- */
+/** The categories a person can choose in this club (`GET /api/web_push/config`): `lifts` only while the club has lifts on. */
 export function shownCategories(liftsEnabled: boolean): PushCategory[] {
-  return PUSH_CATEGORIES.filter((category) => category !== 'reminders' && (category !== 'lifts' || liftsEnabled))
+  return PUSH_CATEGORIES.filter((category) => category !== 'lifts' || liftsEnabled)
 }

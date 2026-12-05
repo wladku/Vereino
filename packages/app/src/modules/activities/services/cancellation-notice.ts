@@ -5,7 +5,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
+import { createClubNotificationBatch } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { cancellationCoordinatorIds, cancellingRole, type CancellingRole } from '@vereino/core'
 import {
@@ -123,7 +123,8 @@ export async function notifyOccurrenceCancelled(
   // R01: the body names who cancelled and in which role, one sentence per role so the role is translated too; an
   // event without the canceller (older than #139) keeps the type's body.
   const bodyKey = actor && role ? BODY_KEY_BY_ROLE[role] : null
-  await resolveNotificationService(container).createBatch(
+  await createClubNotificationBatch(
+    container,
     bodyKey ? { ...notification, bodyKey, body: bodyKey } : notification,
     scope,
   )

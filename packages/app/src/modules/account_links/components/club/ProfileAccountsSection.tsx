@@ -1,12 +1,14 @@
 'use client'
 // "Accounts in other clubs" on `/club/profile` (guardian account spec *UI* → profile section, J-GA05, J-GA06; phase 4,
-// #1142), on `people`'s spot `vereino:club:profile:sections`. A linked person sees the clubs of their account and
-// unlinks one after a confirmation (with the row's version: a 409 reloads the list); a person with an account in this
+// #1142), on `people`'s spot `vereino:club:profile:sections`. A linked person sees the clubs of their account with
+// each club's password state (phase 2, J-GA03, BR-GA8; #1140: the same password as here, with the time the person's
+// own change last reached the club, or not yet changed there — a copy still pending, or a staff reset in that club)
+// and unlinks one after a confirmation (with the row's version: a 409 reloads the list); a person with an account in this
 // club only starts merging it into an account they already have in another club, by that club's address. The section
 // renders nothing without `account_links.use` (checked before any other read, so a refusal never reaches the page)
 // and while account links are off.
 import * as React from 'react'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -34,6 +36,14 @@ async function load(): Promise<Load> {
   return linked.ok ? { status: 'ready', clubs: linked.value.clubs } : { status: 'error' }
 }
 
+function syncedDate(value: string | null, locale: string): string | null {
+  if (!value) return null
+  const time = new Date(value)
+  return Number.isNaN(time.getTime())
+    ? null
+    : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(time)
+}
+
 type Message = { tone: 'error' | 'info'; key: string }
 
 function mergeStartError(result: Extract<CallResult<unknown>, { ok: false }>): Message {
@@ -45,6 +55,7 @@ function mergeStartError(result: Extract<CallResult<unknown>, { ok: false }>): M
 
 export function ProfileAccountsSection() {
   const t = useT()
+  const locale = useLocale()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [state, setState] = React.useState<Load>({ status: 'loading' })
   const [message, setMessage] = React.useState<Message | null>(null)
@@ -121,14 +132,32 @@ export function ProfileAccountsSection() {
             {t('account_links.profile.single')}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2" data-testid="club-profile-accounts-list">
-            {others.map((club) => (
+          <>
+          <p className="text-muted-foreground text-sm">{t('account_links.profile.explain')}</p>
+          <ul className="flex flex-col gap-3" data-testid="club-profile-accounts-list">
+            {others.map((club) => {
+              const when = syncedDate(club.passwordSyncedAt, locale)
+              return (
               <li
                 key={club.membershipId}
-                className="flex min-h-11 items-center justify-between gap-2"
+                className="flex min-h-11 flex-wrap items-center justify-between gap-2"
                 data-testid="club-profile-accounts-club"
+                data-password-synced={club.passwordSynced ? 'true' : 'false'}
               >
-                <span className="text-sm font-medium">{club.name}</span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-sm font-medium">{club.name}</span>
+                  {club.passwordSynced ? (
+                    <span className="text-muted-foreground text-sm">
+                      {when
+                        ? t('account_links.profile.passwordSyncedAt', { date: when })
+                        : t('account_links.profile.passwordSame')}
+                    </span>
+                  ) : (
+                    <Notice>
+                      <p className="text-sm">{t('account_links.profile.passwordPending', { club: club.name })}</p>
+                    </Notice>
+                  )}
+                </div>
                 <Button
                   type="button"
                   variant="outline"
@@ -142,8 +171,10 @@ export function ProfileAccountsSection() {
                   {t('account_links.profile.unlink')}
                 </Button>
               </li>
-            ))}
+              )
+            })}
           </ul>
+          </>
         )}
         {message ? (
           message.tone === 'error' ? (

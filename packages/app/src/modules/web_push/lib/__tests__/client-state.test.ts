@@ -3,8 +3,11 @@ import {
   base64UrlToBytes,
   deviceLocale,
   deviceSupport,
+  isSignOutFormAction,
+  LOGOUT_PATH,
   OFFER_SNOOZE_MS,
   isAppleMobile,
+  mayConfirmOnPanel,
   mayOfferForAccount,
   mayOfferOnDevice,
   offerSnoozed,
@@ -93,5 +96,27 @@ describe('Today card (REQ-WP01; #1124)', () => {
     expect(mayOfferForAccount({ ...account, subscribed: true })).toBe(false)
     expect(mayOfferForAccount({ ...account, serverDismissedAt: recent })).toBe(false)
     expect(mayOfferForAccount({ ...account, serverDismissedAt: old })).toBe(true)
+  })
+
+  it('confirms on a panel page only a subscription this browser stored for the signed-in user (#1166)', () => {
+    expect(mayConfirmOnPanel('sub-a', ['sub-a', 'sub-b'])).toBe(true)
+    expect(mayConfirmOnPanel('sub-a', ['sub-b'])).toBe(false)
+    expect(mayConfirmOnPanel('sub-a', [])).toBe(false)
+    expect(mayConfirmOnPanel('sub-a', null)).toBe(false)
+    expect(mayConfirmOnPanel(null, ['sub-a'])).toBe(false)
+  })
+})
+
+describe('panel sign-out form (#1170)', () => {
+  const origin = 'https://club.example'
+  it("matches only this origin's logout route", () => {
+    expect(isSignOutFormAction(`${origin}${LOGOUT_PATH}`, origin)).toBe(true)
+    expect(isSignOutFormAction(`${origin}${LOGOUT_PATH}/`, origin)).toBe(true)
+    expect(isSignOutFormAction(LOGOUT_PATH, origin)).toBe(true)
+    expect(isSignOutFormAction(`https://other.example${LOGOUT_PATH}`, origin)).toBe(false)
+    expect(isSignOutFormAction(`${origin}/api/auth/locale`, origin)).toBe(false)
+    expect(isSignOutFormAction('', origin)).toBe(false)
+    expect(isSignOutFormAction(null, origin)).toBe(false)
+    expect(isSignOutFormAction('/x', 'not a url')).toBe(false)
   })
 })

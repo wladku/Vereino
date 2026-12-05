@@ -57,7 +57,13 @@ export type SlotView = {
   /** The caller may release its volunteers and see their phones (a coordinator of the slot's section). */
   canCoordinate: boolean
   volunteers: VolunteerView[]
-  mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  /** `expiresAt`: when an assignment waiting for the caller's answer lapses (phase 4, #1129); null otherwise. */
+  mySignup: { id: string; status: string; afterCutoff: boolean; expiresAt: string | null; updatedAt: string } | null
+  /**
+   * Phase 3 (REQ-VD11, #1128): the oldest swap request the caller may take over (eligible, not on the slot, the slot
+   * open); ids only, so a member's view still names nobody beyond "Anna K.".
+   */
+  takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
 
@@ -146,8 +152,13 @@ async function slotViews(
   return slots.map((slot) => {
     const reading = readings.get(slot.id) as SlotReading
     const own = signups.filter((row) => row.slotId === slot.id)
+    // An assignment the person has not accepted names them to staff and to themselves only (REQ-VD14: they never
+    // signed up); other members see the place as taken.
+    const shown = reading.staff ? own : own.filter((row) => row.status !== 'proposed' || row.personId === personId)
     const mine = personId ? own.find((row) => row.personId === personId) : undefined
     const open = slotOpen(slot, reading.targetStatus, now)
+    const request = own.find((row) => row.status === 'swap_requested' && row.personId !== personId)
+    const mayTakeOver = open && !mine && reading.access === 'eligible'
     return {
       id: slot.id,
       target: slot.clubEventId ? ('event' as const) : ('session' as const),
@@ -164,7 +175,7 @@ async function slotViews(
       canSignUp: open && !mine && slot.taken < slot.capacity && reading.access === 'eligible',
       canEdit: reading.canEdit,
       canCoordinate: reading.canCoordinate,
-      volunteers: own.map((row) => {
+      volunteers: shown.map((row) => {
         const person = persons.get(row.personId)
         const first = person?.firstName ?? ''
         const last = person?.lastName ?? ''
@@ -186,9 +197,11 @@ async function slotViews(
               signedUpAt: mine.createdAt,
               now,
             }),
+            expiresAt: mine.status === 'proposed' && mine.expiresAt ? mine.expiresAt.toISOString() : null,
             updatedAt: mine.updatedAt.toISOString(),
           }
         : null,
+      takeOver: mayTakeOver && request ? { signupId: request.id, updatedAt: request.updatedAt.toISOString() } : null,
       updatedAt: slot.updatedAt.toISOString(),
     }
   })

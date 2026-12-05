@@ -22,7 +22,7 @@ decorateScopedEntityBase({ PrimaryKey, Property })
 @Index({ name: 'account_links_memberships_account_idx', properties: ['accountId'] })
 @Index({ name: 'account_links_memberships_scope_idx', properties: ['tenantId', 'organizationId'] })
 export class Membership {
-  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'passwordSyncedAt'
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'passwordSyncedAt' | 'passwordFingerprint'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -48,9 +48,20 @@ export class Membership {
   @Property({ name: 'linked_via', type: 'text' })
   linkedVia!: LinkedVia
 
-  /** Set by the password sync of phase 2. */
+  /**
+   * Phase 2 (BR-GA8; #1140): the time of the person's own password change this club's user carries — set first on the
+   * row of the club where the person changed it, then on each club the copy reached.
+   */
   @Property({ name: 'password_synced_at', type: Date, nullable: true })
   passwordSyncedAt?: Date | null
+
+  /**
+   * Phase 2 (DD-GA06; #1140): the SHA-256 of the password hash the person set in that own change (never the hash). A
+   * copy, also a retry, is made only while the source user's hash still has this fingerprint: a staff reset or an
+   * e-mail reset at the source afterwards is never carried into another club.
+   */
+  @Property({ name: 'password_fingerprint', type: 'text', nullable: true })
+  passwordFingerprint?: string | null
 
   @Property({ name: 'created_at', type: Date, onCreate: () => new Date() })
   createdAt: Date = new Date()

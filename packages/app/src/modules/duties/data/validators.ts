@@ -72,6 +72,9 @@ export const versionedSchema = z.object({ id: z.uuid(), updatedAt: z.string() })
 
 export const signUpSchema = z.object({ id: z.uuid() }).strict()
 
+/** Phase 4 (REQ-VD14, #1129): staff assign `personId` to the slot `id`. */
+export const assignSchema = z.object({ id: z.uuid(), personId: z.uuid() }).strict()
+
 export const contactsRevealSchema = z
   .object({ slotId: z.uuid(), personIds: z.array(z.uuid()), actingRole: z.enum(['coordinator', 'club_admin']) })
   .strict()

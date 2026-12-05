@@ -1,6 +1,6 @@
 ---
 title: "Integration tests that move sessions to now must survive any weekday and hour, including the fixture's own series"
-modules: ["activities", "payments", "foundation"]
+modules: ["activities", "payments", "foundation", "web_push"]
 areas: ["testing"]
 topics: ["integration-tests", "time", "fixtures", "conflicts", "flaky"]
 ---
@@ -18,6 +18,8 @@ A third shape (TEST-L03, merge train of #387 on Wednesday 2026-11-18 at 17:22 cl
 A fourth shape (TEST-C14, PR #975 on 2026-11-30 at 23:13 UTC, 00:13 club time on 1 December): the test assumed the month migration B was applied in is the wall clock's month. The shard migrated at 23:46 club time in November and reached the step after midnight, so December was already the first automatic month and the job generated. A test that compares "now" with a boundary recorded at setup (a migration's `executed_at`, a creation time) runs the step at that boundary (`--now <executed_at>`), never at the clock.
 
 A fifth shape (#989, merge-train batch run of #969 that started 2026-11-30 at 23:32 club time): ISSUE-628 read club A's lists before seeding club B and again after it; across midnight `/api/facilities/today`, `/api/payments/cash` and others answered differently because "today" changed, not because of club B.
+
+A sixth shape (TEST-WP08, PR #1166 shard 8/9 on 2026-12-04 at 21:54 club time): the test waited for a non-urgent web push (the pilot reminder) for a user whose push preferences still had the default quiet hours (21:00–07:00 club time). In the evening the delivery was written with `not_before` 07:00, nothing was sent and the 90 s poll saw no push; the same test had passed at 17:54. Every web push test that expects a non-urgent push turns quiet hours off first (`setPreferences(request, token, { quietEnabled: false })`), unless quiet hours are what it tests.
 
 **Rule**: A fixture that places sessions relative to "now" must handle a conflict with the test's own data: retry with another window that keeps the test's meaning (`startNow` tries earlier, already-started windows; the check-off opens at the start and has no end). A test that reads the session back by day or week (calendar grids, "today" lists) passes `startNow(…, { sameDay: true })`, which cuts every window to today's club-zone date. Prove such a fix by forcing the collision or the bad hour once (a temporary first attempt in the colliding slot, or a fixed `now` passed to `startNowWindows`), not by waiting for the bad hour. Report a time-of-day failure with its window and rerun outside it before calling it unrelated. A test that relates two moments never reads the clock twice: run the step at a boundary the server also uses (TEST-C14 runs the job with `--now` at migration B's `executed_at`), or pass one fixed `now`; a before/after comparison of answers that may depend on "today" records the club-zone day of each read and compares only reads of the same day (`sameClubDay` in `_fixtures/isolation/probe.ts`).
 
