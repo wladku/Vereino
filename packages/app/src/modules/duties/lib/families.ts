@@ -57,10 +57,10 @@ export function familiesOf(facts: FamilyFacts): Family[] {
     // A minor nobody guards brings no one to do a duty.
     if (guardians.length === 0) continue
     for (const guardian of guardians) add(parents, guardian)
-    for (const guardian of guardians.slice(1)) union(parents, guardians[0] as string, guardian)
-    const list = wardsOf.get(guardians[0] as string) ?? []
+    for (const guardian of guardians.slice(1)) union(parents, guardians[0], guardian)
+    const list = wardsOf.get(guardians[0]) ?? []
     list.push(participant.personId)
-    wardsOf.set(guardians[0] as string, list)
+    wardsOf.set(guardians[0], list)
   }
   for (const volunteer of facts.volunteers) add(parents, volunteer)
   const families = new Map<string, Family>()
@@ -73,7 +73,7 @@ export function familiesOf(facts: FamilyFacts): Family[] {
   }
   return [...families.values()]
     .map((family) => ({ memberIds: [...family.memberIds].sort(), wardIds: [...new Set(family.wardIds)].sort() }))
-    .sort((a, b) => (a.memberIds[0] as string).localeCompare(b.memberIds[0] as string))
+    .sort((a, b) => a.memberIds[0].localeCompare(b.memberIds[0]))
 }
 
 export type DutyCounts = { done: number; upcoming: number; swapped: number; released: number }
@@ -106,7 +106,7 @@ export function familyCounts(families: readonly Family[], records: readonly Duty
   const counts = families.map(() => noDuties())
   for (const record of records) {
     const index = familyOf.get(record.personId)
-    if (index !== undefined) countDuty(counts[index] as DutyCounts, record, now)
+    if (index !== undefined) countDuty(counts[index], record, now)
   }
   return counts
 }

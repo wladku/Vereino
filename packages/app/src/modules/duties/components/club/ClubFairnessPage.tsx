@@ -23,8 +23,8 @@ import {
   holdsFeature,
   type FairnessFamily,
   type FairnessFilter,
-  type FairnessView,
 } from '../duties-client'
+import { periodOf } from '../../lib/season'
 import { CARD_CLASS } from '../slot-parts'
 import { DutiesClubFrame } from './DutiesClubFrame'
 
@@ -66,9 +66,8 @@ function Fairness() {
     retry: false,
     placeholderData: (previous) => previous,
   })
-  // A refused period keeps the last families on screen under the message.
-  const lastGood = React.useRef<FairnessView | null>(null)
-  if (view.data?.ok) lastGood.current = view.data.view
+  // A period the route would refuse (one bound, the end first, over 400 days) is caught here, before any read.
+  const [periodError, setPeriodError] = React.useState(false)
 
   if (granted.isLoading || (granted.data === true && enabled.isLoading)) {
     return <MemberSkeleton shape="rows" label={t('duties.fairness.loading')} />
@@ -89,29 +88,27 @@ function Fairness() {
   }
 
   const outcome = view.data
-  const loaded = outcome?.ok ? outcome.view : lastGood.current
+  const loaded = outcome?.ok ? outcome.view : null
   const period = draft ?? (loaded ? { from: loaded.period.from, to: loaded.period.to } : { from: '', to: '' })
-  const periodError = outcome && !outcome.ok && outcome.status === 400 ? outcome.message : null
 
   let body: React.ReactNode
   if (view.isLoading) body = <MemberSkeleton shape="rows" label={t('duties.fairness.loading')} />
-  else if (!outcome || (!outcome.ok && outcome.status !== 400)) {
+  else if (!outcome || !outcome.ok) {
     body = (
       <section className={CARD_CLASS} data-testid="duties-fairness-error">
-        <p className="text-sm">{t('duties.fairness.error')}</p>
+        <p className="text-sm">{outcome?.message ?? t('duties.fairness.error')}</p>
         <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => void view.refetch()}>
           {t('duties.club.retry')}
         </Button>
       </section>
     )
-  } else if (!loaded) body = null
-  else if (loaded.sections.length === 0) {
+  } else if (outcome.view.sections.length === 0) {
     body = (
       <p className="text-muted-foreground text-sm" data-testid="duties-fairness-no-sections">
         {t('duties.templates.noSections')}
       </p>
     )
-  } else if (loaded.items.length === 0) {
+  } else if (outcome.view.items.length === 0) {
     body = (
       <p className="text-muted-foreground text-sm" data-testid="duties-fairness-empty">
         {t('duties.fairness.empty')}
@@ -120,7 +117,7 @@ function Fairness() {
   } else {
     body = (
       <ul className="flex flex-col gap-2" aria-label={t('duties.fairness.families')} data-testid="duties-fairness-list">
-        {sorted(loaded.items, order, locale).map((family, index) => {
+        {sorted(outcome.view.items, order, locale).map((family, index) => {
           const titleId = `${id}-family-${String(index)}`
           const none = COUNT_KEYS.every((key) => family[key] === 0)
           return (
@@ -177,7 +174,11 @@ function Fairness() {
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          if (!period.from || !period.to) return
+          if (!periodOf(period.from, period.from, period.to)) {
+            setPeriodError(true)
+            return
+          }
+          setPeriodError(false)
           setFilter((current) => ({ ...current, from: period.from, to: period.to }))
         }}
       >
@@ -236,8 +237,13 @@ function Fairness() {
           </div>
         </div>
         {periodError ? (
-          <p id={`${id}-period-error`} className="text-destructive text-sm" role="alert">
-            {periodError}
+          <p
+            id={`${id}-period-error`}
+            className="text-destructive text-sm"
+            role="alert"
+            data-testid="duties-fairness-period-error"
+          >
+            {t('duties.errors.duties_period_invalid')}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
@@ -252,6 +258,7 @@ function Fairness() {
             disabled={view.isFetching}
             onClick={() => {
               setDraft(null)
+              setPeriodError(false)
               setFilter((current) => ({ ...current, from: null, to: null }))
             }}
           >

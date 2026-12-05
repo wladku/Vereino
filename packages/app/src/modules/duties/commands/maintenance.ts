@@ -132,8 +132,7 @@ function systemCommand<TSchema extends z.ZodType>(spec: {
         await emitDutiesEvent(event.id, { ...event.payload, ...result.scope }, { persistent: true, ...result.scope })
       }
       await publishNotices(ctx.container, result.scope, result.dispatchIds)
-      const { events: _events, ...summary } = result
-      return summary
+      return { scope: result.scope, label: result.label, counts: result.counts, dispatchIds: result.dispatchIds }
     },
     async buildLog({ result }) {
       const { translate } = await resolveTranslations()

@@ -80,20 +80,22 @@ export async function readCandidates(
         )
   const overlapping = new Set(busy.map((row) => row.personId))
   const needle = query.q ? folded(query.q.trim()) : ''
-  const items = ids
+  const sortKey = (personId: string) => {
+    const person = persons.get(personId)
+    return `${person?.lastName ?? ''} ${person?.firstName ?? ''}`
+  }
+  const items: Candidate[] = ids
     .filter((personId) => persons.has(personId))
+    .sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'pl') || a.localeCompare(b))
     .map((personId) => {
       const person = persons.get(personId)
       return {
         personId,
         fullName: fullName(person?.firstName ?? '', person?.lastName ?? ''),
-        sortKey: `${person?.lastName ?? ''} ${person?.firstName ?? ''}`,
         overlap: overlapping.has(personId),
       }
     })
     .filter((candidate) => needle.length === 0 || folded(candidate.fullName).includes(needle))
-    .sort((a, b) => a.sortKey.localeCompare(b.sortKey, 'pl') || a.personId.localeCompare(b.personId))
-    .map(({ sortKey: _sortKey, ...candidate }) => candidate)
   return pageOf(items, query.page, query.pageSize)
 }
 

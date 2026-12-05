@@ -43,7 +43,6 @@
   "duties.club.accept": "Accept",
   "duties.club.accepted": "You accepted the duty.",
   "duties.club.afterCutoffSwap": "Too late to withdraw. Ask for a swap: families of the group and the coordinator will see it. You stay on the duty until someone takes over.",
-  "duties.club.assignmentLapsed": "The time to answer this assignment has passed.",
   "duties.club.assignmentWaiting": "Staff assigned you this duty. Answer by {time}; without an answer the place is freed.",
   "duties.club.assignmentWaitingNoDeadline": "Staff assigned you this duty. Accept or decline it.",
   "duties.club.back": "Back",

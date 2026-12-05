@@ -225,7 +225,7 @@ export function formatDeadline(iso: string, locale: string, timeZone: string | n
 
 /**
  * Phase 4 (REQ-VD14, #1129): an assignment waiting for the caller's answer — staff picked them for the duty, the place is
- * held until the deadline — with **Accept** and **Decline**; past the deadline it only says the time has passed.
+ * held until the deadline — with **Accept** and **Decline**.
  */
 export function AssignmentWaiting({
   expiresAt,
@@ -244,41 +244,38 @@ export function AssignmentWaiting({
 }) {
   const t = useT()
   const locale = useLocale()
-  const lapsed = expiresAt !== null && Date.now() >= new Date(expiresAt).getTime()
+  // Past the deadline the server refuses the answer (409 `duties_assignment_expired`) with its message, until the
+  // 15-minute tick ends the assignment.
   return (
     <div className="flex flex-col gap-2" data-testid="duties-assignment-waiting">
       <p className="text-sm">
-        {lapsed
-          ? t('duties.club.assignmentLapsed')
-          : expiresAt
-            ? t('duties.club.assignmentWaiting', { time: formatDeadline(expiresAt, locale, timeZone) })
-            : t('duties.club.assignmentWaitingNoDeadline')}
+        {expiresAt
+          ? t('duties.club.assignmentWaiting', { time: formatDeadline(expiresAt, locale, timeZone) })
+          : t('duties.club.assignmentWaitingNoDeadline')}
       </p>
-      {lapsed ? null : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            className="min-h-11"
-            data-testid="duties-accept"
-            aria-describedby={describedBy}
-            disabled={busy}
-            onClick={onAccept}
-          >
-            {t('duties.club.accept')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            data-testid="duties-decline"
-            aria-describedby={describedBy}
-            disabled={busy}
-            onClick={onDecline}
-          >
-            {t('duties.club.decline')}
-          </Button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="min-h-11"
+          data-testid="duties-accept"
+          aria-describedby={describedBy}
+          disabled={busy}
+          onClick={onAccept}
+        >
+          {t('duties.club.accept')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          data-testid="duties-decline"
+          aria-describedby={describedBy}
+          disabled={busy}
+          onClick={onDecline}
+        >
+          {t('duties.club.decline')}
+        </Button>
+      </div>
     </div>
   )
 }

@@ -56,7 +56,7 @@ export async function readFairness(
     name: section.name,
   }))
   // A section the caller does not coordinate (or another club's) reads as unknown.
-  const sectionId = query.sectionId ?? sections[0]?.id ?? null
+  const sectionId = query.sectionId ?? (sections.length > 0 ? sections[0].id : null)
   if (query.sectionId && !sections.some((section) => section.id === query.sectionId)) {
     return dutiesErrors.throw('duties_section_not_found')
   }
@@ -107,10 +107,10 @@ export async function readFairness(
   const rows: FairnessFamily[] = families.map((family, index) => {
     const members = family.memberIds.map((id) => people.get(id)).filter((person) => person !== undefined)
     return {
-      ...(counts[index] as DutyCounts),
-      familyLabel: familyLabel(members.map((person) => ({ lastName: person.lastName ?? '' }))),
+      ...counts[index],
+      familyLabel: familyLabel(members.map((person) => ({ lastName: person.lastName }))),
       members: members
-        .map((person) => fullName(person.firstName ?? '', person.lastName ?? ''))
+        .map((person) => fullName(person.firstName, person.lastName))
         .sort((a, b) => a.localeCompare(b, 'pl')),
     }
   })
