@@ -113,7 +113,14 @@ export function DutiesClubFrame({
   // The same bar on every member page: one feature check per session, shared by the five frames (#258).
   const features = useMemberNavFeatures(apiCall)
   const nav = profile
-    ? memberNav({ pathname, contexts: profile.contexts, labels, paymentsVisible: profile.paymentsVisible, features })
+    ? memberNav({
+        pathname,
+        contexts: profile.contexts,
+        labels,
+        paymentsVisible: profile.paymentsVisible,
+        dutiesEnabled: profile.dutiesEnabled,
+        features,
+      })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
 
