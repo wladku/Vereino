@@ -122,9 +122,10 @@ test('TEST-VD14 an assignment holds a place until accepted, declined or expired,
     expect((await slotAs(request, coach.token, occurrence, slot.id)).free).toBe(1)
     await expect.poll(() => dutyNoticeCount(request, coach.token, 'duties.expired'), { timeout: 30_000 }).toBe(1)
     expect(runDutiesTick(club, mercato, new Date(cutoff + 2 * MINUTE)).expired).toBe(0)
-    expect(
-      (await acceptAssignment(request, adult.token, String(a3.body?.id), String(a3.body?.updatedAt))).body?.code,
-    ).toBe('duties_invalid_transition')
+    // The person can no longer answer it (the version they saw is gone with the assignment).
+    expect((await acceptAssignment(request, adult.token, String(a3.body?.id), String(a3.body?.updatedAt))).status).toBe(
+      409,
+    )
 
     // After the cut-off (a week): an assignment still waits 12 hours (the match is days away), then expires.
     await setDuties(request, club.adminToken, { withdrawCutoffHours: 168 })
