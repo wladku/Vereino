@@ -55,6 +55,9 @@ test('ISSUE-1152 the sign-in page says a role change ended the session; the head
     expect(clubName.length).toBeGreaterThan(0)
     await page.goto('/club')
     await expect(page.getByTestId('club-name')).toHaveText(clubName)
+    // Leave `/club` before the role change: a Today widget still loading would meet the ended session first, take the
+    // reason through its own refresh and clear the cookie, so the page load below would reach the plain `/login`.
+    await page.goto('about:blank')
 
     // (1) The coach is made treasurer: the role sync ends the session. The next page load reaches `/login` with the
     // reason, and the page says why in the form's message area.

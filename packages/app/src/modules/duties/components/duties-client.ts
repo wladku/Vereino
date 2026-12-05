@@ -62,6 +62,8 @@ export type SlotView = {
   canCoordinate: boolean
   volunteers: VolunteerView[]
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
+  /** A swap request the caller may take over (phase 3, #1128). */
+  takeOver: { signupId: string; updatedAt: string } | null
   updatedAt: string
 }
 
@@ -339,4 +341,91 @@ export function fetchMyDuties(pageSize: number): Promise<MyDuties | null> {
 
 export function fetchMyDutiesSummary(): Promise<MyDutiesSummary | null> {
   return readOrNull<MyDutiesSummary>('/api/duties/my?summary=today')
+}
+
+// Phase 3 (#1128): swap requests and take-overs (M-D1), the unfilled view with help requests and the share text (S-D2),
+// and the row badge of the staff session list.
+
+export const DUTIES_OPEN_QUERY_KEY = 'duties-open'
+export const DUTIES_COUNTS_QUERY_KEY = 'duties-counts'
+export const DUTIES_OPEN_HREF = '/club/duties/open'
+
+export function requestSwap(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/swap-request`, 'POST', { updatedAt })
+}
+
+export function takeOver(signupId: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/signups/${encodeURIComponent(signupId)}/take-over`, 'POST', { updatedAt })
+}
+
+export type HelpOutcome =
+  | { ok: true; recipientCount: number; nextHelpRequestAt: string | null }
+  | { ok: false; status: number; code: string | null; message: string | null; nextAt: string | null }
+
+/** "Ask for help" for a slot; a refusal within 6 hours carries `nextAt`. */
+export async function requestHelp(slotId: string): Promise<HelpOutcome> {
+  const call = await apiCall<{
+    recipientCount?: unknown
+    nextHelpRequestAt?: unknown
+    error?: unknown
+    code?: unknown
+    nextAt?: unknown
+  }>(`/api/duties/slots/${encodeURIComponent(slotId)}/help-request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
+    body: JSON.stringify({}),
+  })
+  const body = call.result
+  if (call.ok) {
+    return {
+      ok: true,
+      recipientCount: typeof body?.recipientCount === 'number' ? body.recipientCount : 0,
+      nextHelpRequestAt: typeof body?.nextHelpRequestAt === 'string' ? body.nextHelpRequestAt : null,
+    }
+  }
+  return {
+    ok: false,
+    status: call.status,
+    code: typeof body?.code === 'string' ? body.code : null,
+    message: typeof body?.error === 'string' ? body.error : null,
+    nextAt: typeof body?.nextAt === 'string' ? body.nextAt : null,
+  }
+}
+
+export type UnfilledSlot = {
+  slotId: string
+  /** The session the slot shows on (for a slot on a club event, its first planned part). */
+  occurrenceId: string
+  /** Set for a slot on a club event as a whole (phase 5). */
+  clubEventId: string | null
+  sectionId: string | null
+  name: string
+  startsAt: string
+  endsAt: string
+  capacity: number
+  free: number
+  audience: Audience
+  swapRequested: number
+  activityName: string | null
+  placeLabel: string | null
+  sessionStartAt: string
+  lastHelpRequestAt: string | null
+  nextHelpRequestAt: string | null
+  canCoordinate: boolean
+}
+
+export type UnfilledPage = { items: UnfilledSlot[]; total: number; page: number; pageSize: number; totalPages: number }
+
+export function fetchOpenSlots(): Promise<UnfilledPage | null> {
+  return readOrNull<UnfilledPage>('/api/duties/open?pageSize=100')
+}
+
+export type FreePlaceCount = { occurrenceId: string; freePlaces: number }
+
+/** The row badge's batch: free places per session; `[]` when it cannot be read (the badge hides). */
+export async function fetchFreePlaceCounts(occurrenceIds: readonly string[]): Promise<FreePlaceCount[]> {
+  if (occurrenceIds.length === 0) return []
+  const params = new URLSearchParams({ occurrenceIds: occurrenceIds.join(',') })
+  const counts = await readOrNull<{ items?: FreePlaceCount[] }>(`/api/duties/counts?${params.toString()}`)
+  return counts?.items ?? []
 }

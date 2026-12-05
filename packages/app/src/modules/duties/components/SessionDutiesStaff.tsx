@@ -15,7 +15,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone, zonedInstant } from '@vereino/core'
-import { MemberSkeleton, formatClockTime } from '@vereino/ui'
+import { MemberSkeleton, StatusTag, formatClockTime } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import {
   CAPACITY_MAX,
@@ -30,7 +30,6 @@ import {
   release,
   updateSlot,
   type Audience,
-  type Contact,
   type OccurrenceDuties,
   type SlotInput,
   type SlotView,
@@ -40,6 +39,7 @@ import {
 import {
   CARD_CLASS,
   ConfirmDialog,
+  ContactsBlock,
   EventSlotLine,
   SlotProblemText,
   SlotStateTag,
@@ -47,6 +47,7 @@ import {
   pluralForm,
   problemOf,
   slotState,
+  type ContactsState,
   type SlotProblem,
 } from './slot-parts'
 import { TemplateApplySheet } from './TemplateApplySheet'
@@ -57,7 +58,6 @@ const FIELD_CLASS =
 
 type SheetState = { kind: 'create' } | { kind: 'edit'; slot: SlotView } | null
 type Pending = { kind: 'cancel'; slot: SlotView } | { kind: 'release'; slot: SlotView; volunteer: VolunteerView } | null
-type ContactsState = { status: 'loading' } | { status: 'error' } | { status: 'ok'; items: Contact[] }
 
 /** `HH:mm` of an instant in the club zone, as a `<input type="time">` value. */
 function clockOf(iso: string, timeZone: string): string {
@@ -76,10 +76,6 @@ function windowOf(sessionStart: string, from: string, to: string, timeZone: stri
   let endsAt = zonedInstant(date, to, timeZone)
   if (endsAt.getTime() <= startsAt.getTime()) endsAt = zonedInstant(nextDate(date), to, timeZone)
   return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }
-}
-
-function phoneHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
 
 export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
@@ -225,7 +221,14 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                         key={volunteer.signupId ?? `${volunteer.name}-${String(index)}`}
                         className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm"
                       >
-                        <span>{volunteer.name}</span>
+                        <span className="flex flex-wrap items-center gap-1">
+                          {volunteer.name}
+                          {volunteer.status === 'swap_requested' ? (
+                            <span data-testid="duties-staff-swap-requested">
+                              <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
+                            </span>
+                          ) : null}
+                        </span>
                         {slot.canCoordinate &&
                         (state === 'open' || state === 'full') &&
                         volunteer.signupId &&
@@ -366,66 +369,6 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
         />
       ) : null}
     </section>
-  )
-}
-
-function ContactsBlock({
-  state,
-  onShow,
-  describedBy,
-}: {
-  state: ContactsState | undefined
-  onShow: () => void
-  describedBy: string
-}) {
-  const t = useT()
-  if (!state || state.status === 'error') {
-    return (
-      <div className="flex flex-col gap-1">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 self-start"
-          data-testid="duties-show-phones"
-          aria-describedby={describedBy}
-          onClick={onShow}
-        >
-          {t('duties.staff.showPhones')}
-        </Button>
-        {state?.status === 'error' ? (
-          <p className="text-destructive text-sm" role="alert">
-            {t('duties.staff.phonesError')}
-          </p>
-        ) : null}
-      </div>
-    )
-  }
-  if (state.status === 'loading') {
-    return <p className="text-muted-foreground text-sm">{t('duties.staff.phonesLoading')}</p>
-  }
-  return (
-    <ul
-      className="flex flex-col gap-1 rounded-md border p-2"
-      data-testid="duties-contacts"
-      aria-label={t('duties.staff.phones')}
-    >
-      {state.items.map((contact) => (
-        <li key={contact.personId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{contact.fullName}</span>
-          {contact.shared && contact.phone ? (
-            <a
-              href={phoneHref(contact.phone)}
-              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
-              aria-label={t('duties.staff.callNamed', { name: contact.fullName, phone: contact.phone })}
-            >
-              {t('duties.staff.call')} {contact.phone}
-            </a>
-          ) : (
-            <span className="text-muted-foreground">{t('duties.staff.noPhoneConsent')}</span>
-          )}
-        </li>
-      ))}
-    </ul>
   )
 }
 

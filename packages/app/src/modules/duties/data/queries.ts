@@ -27,3 +27,19 @@ export async function refreshSignupWindows(
     [window.startsAt, window.endsAt, slotId, scope.tenantId, scope.organizationId],
   )
 }
+
+/**
+ * Records a help request on a slot (phase 3, #1128; the 6-hour rule) with a targeted update that leaves `updated_at`
+ * alone, like `adjustTaken`: asking for help never makes the staff's next edit conflict. The caller holds the row lock.
+ */
+export async function markHelpRequested(
+  em: EntityManager,
+  scope: DutiesScope,
+  slotId: string,
+  at: Date,
+): Promise<void> {
+  await em.execute(
+    'update "duties_slots" set "last_help_request_at" = ? where "id" = ? and "tenant_id" = ? and "organization_id" = ?',
+    [at, slotId, scope.tenantId, scope.organizationId],
+  )
+}

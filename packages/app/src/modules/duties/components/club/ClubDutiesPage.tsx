@@ -2,8 +2,9 @@
 // `/club/duties` (volunteer duty spec M-D2, REQ-VD10, J-VD03; phase 2, #1127): "My duties" — the caller's own duties
 // that have not ended, each linking to its session — and "Looking for volunteers" — the open slots of the next 30 days
 // the caller may take, with one-tap **Sign me up** (the first time in this browser after the who-sees-what text,
-// Q-VD04) and **Show more**. A coordinator also gets a link to the section templates. The page checks `duties.use`
-// and the club switch before its first duties read; with duties off it says so and reads nothing else. Phone first.
+// Q-VD04) and **Show more**. Staff get a link to the unfilled view (phase 3, #1128), a coordinator to the section
+// templates. The page checks `duties.use` and the club switch before its first duties read; with duties off it says so
+// and reads nothing else. Phone first.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,7 +16,9 @@ import {
   DUTIES_COORDINATE_FEATURE,
   DUTIES_FEATURE_QUERY_KEY,
   DUTIES_MY_QUERY_KEY,
+  DUTIES_MANAGE_FEATURE,
   DUTIES_MY_SUMMARY_QUERY_KEY,
+  DUTIES_OPEN_HREF,
   DUTIES_QUERY_KEY,
   DUTIES_STATUS_QUERY_KEY,
   DUTIES_TEMPLATES_HREF,
@@ -61,6 +64,11 @@ function Duties({ timeZone }: { timeZone: string }) {
   const coordinates = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_COORDINATE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_COORDINATE_FEATURE),
+    retry: false,
+  })
+  const manages = useQuery({
+    queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_MANAGE_FEATURE],
+    queryFn: () => holdsFeature(DUTIES_MANAGE_FEATURE),
     retry: false,
   })
   const enabled = useQuery({
@@ -130,15 +138,26 @@ function Duties({ timeZone }: { timeZone: string }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{t('duties.my.title')}</h1>
-        {coordinates.data === true ? (
-          <Link
-            href={DUTIES_TEMPLATES_HREF}
-            className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
-            data-testid="duties-templates-link"
-          >
-            {t('duties.templates.title')}
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-4">
+          {manages.data === true ? (
+            <Link
+              href={DUTIES_OPEN_HREF}
+              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
+              data-testid="duties-open-link"
+            >
+              {t('duties.open.title')}
+            </Link>
+          ) : null}
+          {coordinates.data === true ? (
+            <Link
+              href={DUTIES_TEMPLATES_HREF}
+              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
+              data-testid="duties-templates-link"
+            >
+              {t('duties.templates.title')}
+            </Link>
+          ) : null}
+        </div>
       </div>
       <p className="sr-only" aria-live="polite" data-testid="duties-my-live">
         {announcement}
@@ -262,7 +281,13 @@ function MineRow({ duty, timeZone }: { duty: MyDuty; timeZone: string }) {
       >
         {sessionLabel(duty) || t('duties.my.session')}
       </Link>
-      {duty.afterCutoff ? <p className="text-muted-foreground text-sm">{t('duties.club.afterCutoff')}</p> : null}
+      {duty.status === 'swap_requested' ? (
+        <p className="text-sm" data-testid="duties-mine-swap-requested">
+          {t('duties.club.swapRequested')}
+        </p>
+      ) : duty.afterCutoff ? (
+        <p className="text-muted-foreground text-sm">{t('duties.my.afterCutoffSwap')}</p>
+      ) : null}
     </li>
   )
 }

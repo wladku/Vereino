@@ -40,6 +40,10 @@ export const errorCodes = [
   { code: 'duties_template_window_invalid', status: 400, messageKey: 'duties.errors.duties_template_window_invalid' },
   // Applying a template: the named item would start at or before now (`{item}`).
   { code: 'duties_template_item_started', status: 409, messageKey: 'duties.errors.duties_template_item_started' },
+  // Phase 3 (REQ-VD11, #1128): a swap is asked for only after the cut-off; before it the volunteer withdraws.
+  { code: 'duties_before_cutoff', status: 409, messageKey: 'duties.errors.duties_before_cutoff' },
+  // REQ-VD13: "Poproś o pomoc" at most once per slot every 6 hours (the body's `nextAt`: when the next one may go).
+  { code: 'duties_help_too_soon', status: 429, messageKey: 'duties.errors.duties_help_too_soon' },
   // Spec *Abuse and failure*: one account's writes over the per-user limit (`lib/write-limits.ts`).
   { code: 'duties_rate_limited', status: 429, messageKey: 'duties.errors.duties_rate_limited' },
 ] as const satisfies ErrorCodeTable

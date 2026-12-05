@@ -30,6 +30,7 @@ Route first; never probe unmatched context.
 - Use commands/`makeCrudRoute`/`CrudForm`/`DataTable`, DI/events/UMES; effects stay post-commit.
 - Put entities in `packages/app/src/modules/<id>/data/entities.ts`; API routes need per-method `metadata` + `openApi`.
 - A new table with a `tenant_id` column joins its module's `lib/club-tables.ts` list (registered with `registerClubDataContributor` in `di.ts`) in the same PR, also when its rows live only in a non-club tenant (library, operator register); otherwise `club_core export-club`/`delete-club` refuse at run time and no unit test or typecheck notices (lesson `new-tenant-table-joins-the-club-tables-list`; #610, #993).
+- A new club job key (`lib/club-jobs.ts`, or a job set up from `setup.ts`) raises `SWEEP_SCHEDULES` (and, for a `set-up-club` job, `CLUB_JOBS`) in `packages/app/.ai/qa/tests/foundation/ISSUE-629-retire-club-schedules.spec.ts` in the same PR; only that integration test notices (lesson `new-module-schedule-updates-set-up-club-tests`; #1134, #1146, #1165).
 - Editable records expose `updated_at`/`updatedAt`; custom update/delete clients send the version and surface 409s.
 - Run `yarn db:generate`, review scoped SQL/snapshot, and ask before applying it.
 - Run `yarn generate` after discovery files/`src/modules.ts`/routes/pages/events/widgets/agents/tools/workflows change.

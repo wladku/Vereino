@@ -8,7 +8,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, formatTimeRange } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
-import type { SlotView, WriteOutcome } from './duties-client'
+import type { Contact, SlotView, WriteOutcome } from './duties-client'
 
 export const CARD_CLASS = 'bg-card flex flex-col gap-2 rounded-lg border p-3'
 
@@ -129,6 +129,74 @@ export function ConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The coordinator's "Show phones" state of one slot (read only on the click: it writes the action log). */
+export type ContactsState = { status: 'loading' } | { status: 'error' } | { status: 'ok'; items: Contact[] }
+
+export function phoneHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`
+}
+
+/** **Show phones**, then the volunteers' full names with a call link, or "no consent to share the phone". */
+export function ContactsBlock({
+  state,
+  onShow,
+  describedBy,
+}: {
+  state: ContactsState | undefined
+  onShow: () => void
+  describedBy: string
+}) {
+  const t = useT()
+  if (!state || state.status === 'error') {
+    return (
+      <div className="flex flex-col gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 self-start"
+          data-testid="duties-show-phones"
+          aria-describedby={describedBy}
+          onClick={onShow}
+        >
+          {t('duties.staff.showPhones')}
+        </Button>
+        {state?.status === 'error' ? (
+          <p className="text-destructive text-sm" role="alert">
+            {t('duties.staff.phonesError')}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+  if (state.status === 'loading') {
+    return <p className="text-muted-foreground text-sm">{t('duties.staff.phonesLoading')}</p>
+  }
+  return (
+    <ul
+      className="flex flex-col gap-1 rounded-md border p-2"
+      data-testid="duties-contacts"
+      aria-label={t('duties.staff.phones')}
+    >
+      {state.items.map((contact) => (
+        <li key={contact.personId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{contact.fullName}</span>
+          {contact.shared && contact.phone ? (
+            <a
+              href={phoneHref(contact.phone)}
+              className="text-primary inline-flex min-h-11 items-center underline underline-offset-2"
+              aria-label={t('duties.staff.callNamed', { name: contact.fullName, phone: contact.phone })}
+            >
+              {t('duties.staff.call')} {contact.phone}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">{t('duties.staff.noPhoneConsent')}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 

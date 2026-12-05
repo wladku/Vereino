@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127, #1130). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the duties routes (#628, #1126, #1127, #1128, #1130). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/duties/status": {
       "GET": {
@@ -177,6 +177,60 @@
       "GET": {
         "probe": "read"
       }
+    },
+    "/api/duties/signups/[id]/swap-request": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/signups/[id]/take-over": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySignup"
+        },
+        "body": {
+          "updatedAt": "$B:dutySignupUpdatedAt"
+        }
+      }
+    },
+    "/api/duties/slots/[id]/help-request": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:dutySlot"
+        },
+        "body": {}
+      }
+    },
+    "/api/duties/open": {
+      "GET": {
+        "probe": "read"
+      }
+    },
+    "/api/duties/counts": {
+      "GET": [
+        {
+          "probe": "read",
+          "roles": ["coach", "coordinator"],
+          "query": {
+            "occurrenceIds": "$A:dutyOccurrence"
+          }
+        },
+        {
+          "probe": "read",
+          "roles": ["coach", "coordinator"],
+          "query": {
+            "occurrenceIds": "$B:dutyOccurrence"
+          }
+        }
+      ]
     }
   }
 }

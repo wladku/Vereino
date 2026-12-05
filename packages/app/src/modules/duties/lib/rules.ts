@@ -2,6 +2,7 @@
 // transition table, the slot window and its shift after a session move, capacity arithmetic, the overlap rule, the
 // withdrawal cut-off, the retention cutoff, the volunteers' names and the dispatch idempotency keys. Time is a parameter
 // (engineering standards S3.5).
+import { addCalendarDays, calendarDateInZone, zonedInstant } from '@vereino/core'
 
 export const SLOT_STATUSES = ['open', 'cancelled', 'closed'] as const
 export type SlotStatus = (typeof SLOT_STATUSES)[number]
@@ -63,13 +64,17 @@ export function isActiveStatus(status: string): boolean {
   return (ACTIVE_SIGNUP_STATUSES as readonly string[]).includes(status)
 }
 
-export type SignupAction = 'withdraw' | 'release' | 'cancel'
+export type SignupAction = 'withdraw' | 'release' | 'cancel' | 'request_swap' | 'swap'
 
 /** The statuses each action starts from; anything else is `duties_invalid_transition`. */
 export const SIGNUP_TRANSITIONS: Readonly<Record<SignupAction, { from: readonly SignupStatus[]; to: SignupStatus }>> = {
   withdraw: { from: ['confirmed'], to: 'withdrawn' },
   release: { from: ['proposed', 'confirmed', 'swap_requested'], to: 'released' },
   cancel: { from: ['proposed', 'confirmed', 'swap_requested'], to: 'cancelled' },
+  // Phase 3 (REQ-VD11, #1128): after the cut-off a volunteer asks for a swap (the place stays held); a take-over ends
+  // the request as `swapped`.
+  request_swap: { from: ['confirmed'], to: 'swap_requested' },
+  swap: { from: ['swap_requested'], to: 'swapped' },
 }
 
 /** The status an action leads to, or null when the sign-up's status does not allow it. */
@@ -207,4 +212,62 @@ export function noticeKey(kind: string, id: string, version: Date | string): str
  */
 export function sessionDutiesPath(occurrenceId: string | null): string {
   return occurrenceId ? `/club/occurrences/${occurrenceId}#duties` : '/club'
+}
+
+// --- Phase 3 (REQ-VD12, REQ-VD13; #1128): reminders, the "still unfilled" notice, help requests, the unfilled view ---
+
+/** Q-VD08: the day-before reminder goes at this club-zone time on the day before the duty; no club setting. */
+export const DAY_BEFORE_REMINDER_TIME = '18:00'
+/** The second reminder goes this many hours before the duty's start. */
+export const SOON_REMINDER_HOURS = 2
+/** The coordinators and the coach are told once when a slot is still unfilled this many hours before its start. */
+export const UNFILLED_NOTICE_HOURS = 24
+/** "Poproś o pomoc" goes at most once per slot in this many hours (429 `duties_help_too_soon`). */
+export const HELP_REQUEST_INTERVAL_HOURS = 6
+/** The unfilled view (S-D2) looks this many days ahead at most. */
+export const OPEN_VIEW_DAYS_MAX = 14
+/** How far ahead the 15-minute tick looks for slots: past the longest lead (18:00 the day before a late start). */
+export const TICK_LOOKAHEAD_HOURS = 36
+
+export type ReminderKind = 'reminder_day' | 'reminder_soon'
+
+/** The instant of the day-before reminder: 18:00 club time on the calendar day before the duty's club-zone date. */
+export function dayBeforeReminderAt(startsAt: Date, timeZone: string): Date {
+  const day = addCalendarDays(calendarDateInZone(startsAt, timeZone), -1)
+  return zonedInstant(day, DAY_BEFORE_REMINDER_TIME, timeZone)
+}
+
+export function soonReminderAt(startsAt: Date): Date {
+  return new Date(startsAt.getTime() - SOON_REMINDER_HOURS * HOUR)
+}
+
+/**
+ * The reminder a volunteer is due at `now`, or null: the 2-hour one from 2 h before the start until the start; the
+ * day-before one from 18:00 the day before until the 2-hour one takes over (a volunteer who joins late gets only what is
+ * still ahead). The dispatch key makes each go once per slot start.
+ */
+export function dueReminder(startsAt: Date, timeZone: string, now: Date): ReminderKind | null {
+  const at = now.getTime()
+  if (at >= startsAt.getTime()) return null
+  if (at >= soonReminderAt(startsAt).getTime()) return 'reminder_soon'
+  if (at >= dayBeforeReminderAt(startsAt, timeZone).getTime()) return 'reminder_day'
+  return null
+}
+
+/** True while a slot with free places is within 24 h of its start (the one "still unfilled" notice). */
+export function unfilledNoticeDue(slot: { startsAt: Date; capacity: number; taken: number }, now: Date): boolean {
+  const at = now.getTime()
+  const start = slot.startsAt.getTime()
+  return slot.taken < slot.capacity && at < start && at >= start - UNFILLED_NOTICE_HOURS * HOUR
+}
+
+/** The first instant a new help request for the slot may go (null: now). */
+export function nextHelpRequestAt(lastHelpRequestAt: Date | null): Date | null {
+  return lastHelpRequestAt ? new Date(lastHelpRequestAt.getTime() + HELP_REQUEST_INTERVAL_HOURS * HOUR) : null
+}
+
+/** True while the last help request for the slot is less than 6 h old. */
+export function helpTooSoon(lastHelpRequestAt: Date | null, now: Date): boolean {
+  const next = nextHelpRequestAt(lastHelpRequestAt)
+  return next !== null && now.getTime() < next.getTime()
 }

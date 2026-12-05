@@ -8,6 +8,9 @@ const SEVERITY: Partial<Record<DutiesNoticeKind, 'info' | 'warning' | 'success'>
   released: 'warning',
   disabled: 'warning',
   volunteer_left: 'warning',
+  swap_requested: 'warning',
+  unfilled: 'warning',
+  swapped: 'success',
 }
 
 /**
