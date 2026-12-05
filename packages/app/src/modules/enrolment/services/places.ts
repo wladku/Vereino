@@ -9,8 +9,8 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import type { CalendarDate } from '@vereino/core'
+import { createClubNotificationBatch } from '@/modules/foundation'
 import { Application } from '../data/entities'
 import { freedPlaceGroups, freedPlaceKey } from '../lib/accept'
 import notificationTypes from '../notifications'
@@ -31,7 +31,7 @@ async function notify(
     linkHref: input.linkHref,
     groupKey: input.groupKey,
   })
-  await resolveNotificationService(container).createBatch(notification, scope)
+  await createClubNotificationBatch(container, notification, scope)
   return true
 }
 
@@ -122,7 +122,7 @@ export async function announceTrialSessionCancelled(
     linkHref: `/club/applications/${input.applicationId}`,
     groupKey: `enrolment:trial_cancelled:${input.applicationId}`,
   })
-  await resolveNotificationService(container).createBatch(notification, scope)
+  await createClubNotificationBatch(container, notification, scope)
   return true
 }
 
