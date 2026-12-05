@@ -175,10 +175,12 @@ COPY packages/ui/package.json packages/ui/package.json
 # Root postinstall links framework sources for the agent guides; it must exist before yarn install
 COPY scripts/link-framework-sources.mjs scripts/link-framework-sources.mjs
 # Enterprise (DD-E12): the builder's patched app manifest and lockfile, and the package (manifest and sources). In a
-# public build the builder's manifest and lockfile are the ones copied above and `/enterprise-image` is empty.
+# public build the builder's manifest and lockfile are the ones copied above and `/enterprise-image` is empty. The
+# package is moved under `/app` (which `chown -R omuser` covers below), a move `dockerfiles:check` cannot follow, so its
+# copy names the owner itself: uid 1001 is `omuser` (#1184).
 COPY --from=builder /app/packages/app/package.json packages/app/package.json
 COPY --from=builder /app/yarn.lock yarn.lock
-COPY --from=builder /enterprise-image /enterprise-image
+COPY --from=builder --chown=1001:1001 /enterprise-image /enterprise-image
 RUN if [ -f /enterprise-image/package.json ]; then mv /enterprise-image packages/enterprise; else rmdir /enterprise-image; fi
 RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       sed \

@@ -24,7 +24,10 @@ which cannot read its configuration. CI checkouts (umask 022) never show it.
 `withCopyFilesToContainer`; in a Dockerfile `COPY --chmod=` or, builder-independent, `RUN chmod -R a+rX <dir>` before
 `USER`) when the image runs as a non-root user — also when the image has no `USER` line but its entrypoint drops to
 one (Vault's `docker-entrypoint.sh`, via `su-exec`). A copied directory keeps the checkout's `0700` too: an octal
-`COPY --chmod=0644` of a directory leaves it untraversable, so prefer `chmod -R a+rX` for directories. Promoted to an `AGENTS.md` rule after the third occurrence (#924). When a container
+`COPY --chmod=0644` of a directory leaves it untraversable, so prefer `chmod -R a+rX` for directories. Promoted to an `AGENTS.md` rule after the third occurrence (#924). After the fourth (#1110), `yarn dockerfiles:check` (a `yarn verify` step) fails on a `COPY`/`ADD` without
+`--chmod=`/`--chown=` in a stage whose last `USER` is non-root, unless a later root `RUN chmod`/`chown` names its
+destination (or, with `-R`, a directory above it) (#1184). It reads only the files in `DOCKERFILES`, cannot follow a
+`mv` or a variable path, and does not see images without a `USER` line (Vault): those still rely on this rule. When a container
 exits during its wait strategy, check the file modes before the configuration.
 
 **Applies to**: `packages/app/scripts/vereino-ephemeral-vault.mjs`, `docker/*/Dockerfile`, any Testcontainers setup.
