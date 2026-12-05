@@ -136,13 +136,16 @@ export async function subscribeThisDevice(publicKey: string): Promise<SubscribeO
   }
 }
 
-/** Turns push off for this device: the server row first, then the browser subscription. */
-export async function unsubscribeThisDevice(): Promise<void> {
+/**
+ * Turns push off for this device: the server row first, then the browser subscription. `silent` (the sign-out hook)
+ * keeps a refusal from redirecting the page that is about to sign out (#1170).
+ */
+export async function unsubscribeThisDevice(options: { silent?: boolean } = {}): Promise<void> {
   const subscription = await currentSubscription()
   if (!subscription) return
   await apiCall('/api/web_push/subscriptions', {
     method: 'DELETE',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(options.silent ? SILENT_REFUSAL_HEADERS : {}) },
     body: JSON.stringify({ endpoint: subscription.endpoint }),
   })
   await subscription.unsubscribe().catch(() => false)

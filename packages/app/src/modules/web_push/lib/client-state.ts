@@ -109,3 +109,21 @@ export function mayOfferForAccount(input: {
 export function mayConfirmOnPanel(storedId: string | null, ownDeviceIds: readonly string[] | null): boolean {
   return storedId !== null && ownDeviceIds !== null && ownDeviceIds.includes(storedId)
 }
+
+/** The platform's logout route, the target of the panel user menu's sign-out form. */
+export const LOGOUT_PATH = '/api/auth/logout'
+
+/**
+ * Whether a submitted form is the panel's sign-out (#1170): its resolved `action` (the absolute URL `form.action`
+ * returns) is this origin's logout route. The platform's user menu posts that form with no hook of its own, so the push
+ * client catches its submit to remove this device's subscription first.
+ */
+export function isSignOutFormAction(action: string | null | undefined, origin: string): boolean {
+  if (!action) return false
+  try {
+    const url = new URL(action, origin)
+    return url.origin === origin && url.pathname.replace(/\/+$/, '') === LOGOUT_PATH
+  } catch {
+    return false
+  }
+}

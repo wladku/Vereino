@@ -13,7 +13,7 @@ import {
   type CliClub,
 } from '../_fixtures/pilot-register'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
-import { newDevice, payloadsFor, setPreferences, startPushStub } from '../_fixtures/web-push'
+import { mockPush, newDevice, payloadsFor, setPreferences, startPushStub } from '../_fixtures/web-push'
 
 // Web push spec phase 3 (#1125). TEST-WP08 (REQ-WP12, J-WP06, WP-AC-12): the club administrator opens the user menu ›
 // "Push notifications" in the panel; `/backend/profile/push` shows its states at desktop and 375 px, in en and pl, in
@@ -26,58 +26,6 @@ import { newDevice, payloadsFor, setPreferences, startPushStub } from '../_fixtu
 test.describe.configure({ timeout: 600_000 })
 
 const ID = 'backend-profile-push'
-
-// The subscription and the permission live in `localStorage`, so they survive a navigation like a real browser's.
-function mockPush() {
-  return ({ endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }) => {
-    const counted = window as unknown as { __permissionAsks: number }
-    counted.__permissionAsks = 0
-    const STORE = '__mockPush'
-    type Stored = { permission: NotificationPermission; key: number[] | null }
-    let state: Stored = { permission: 'default', key: null }
-    try {
-      state = { ...state, ...(JSON.parse(window.localStorage.getItem(STORE) ?? '{}') as Partial<Stored>) }
-    } catch {
-      // No storage on this document (about:blank): start fresh.
-    }
-    const save = () => {
-      try {
-        window.localStorage.setItem(STORE, JSON.stringify(state))
-      } catch {
-        // As above.
-      }
-    }
-    const subscription = (): PushSubscription | null =>
-      state.key === null
-        ? null
-        : ({
-            endpoint,
-            options: { applicationServerKey: new Uint8Array(state.key).buffer },
-            toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
-            unsubscribe: () => {
-              state.key = null
-              save()
-              return Promise.resolve(true)
-            },
-          } as unknown as PushSubscription)
-    Object.defineProperty(Notification, 'permission', { get: () => state.permission, configurable: true })
-    Notification.requestPermission = () => {
-      counted.__permissionAsks += 1
-      state.permission = 'granted'
-      save()
-      return Promise.resolve(state.permission)
-    }
-    PushManager.prototype.getSubscription = function () {
-      return Promise.resolve(subscription())
-    }
-    PushManager.prototype.subscribe = function (options?: PushSubscriptionOptionsInit) {
-      const key = options?.applicationServerKey
-      state.key = key instanceof Uint8Array ? Array.from(key) : []
-      save()
-      return Promise.resolve(subscription() as PushSubscription)
-    }
-  }
-}
 
 async function setLocale(page: Page, locale: 'en' | 'pl') {
   const response = await page.request.post('/api/auth/locale', { data: { locale } })
