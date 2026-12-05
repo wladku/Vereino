@@ -42,6 +42,8 @@ export type GroupsClubProfile = {
   }
   /** Whether the person holds `payments.view_own` and is an adult (payments R10): the Payments tab (#258). */
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   /** An active participant membership today: with the wards, the member side of the acting context (spec N). */
   isParticipant?: boolean
 }
@@ -140,7 +142,14 @@ export function GroupsClubFrame({ children }: { children: (profile: GroupsClubPr
   // The same bar on every member page: one feature check per session, shared by the member frames (#258).
   const features = useMemberNavFeatures(apiCall)
   const nav = profile
-    ? memberNav({ pathname, contexts: profile.contexts, labels, paymentsVisible: profile.paymentsVisible, features })
+    ? memberNav({
+        pathname,
+        contexts: profile.contexts,
+        labels,
+        paymentsVisible: profile.paymentsVisible,
+        dutiesEnabled: profile.dutiesEnabled,
+        features,
+      })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
 

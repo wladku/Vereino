@@ -429,6 +429,7 @@
   "facilities.places.back": "Back to facilities",
   "facilities.places.notLinked": "Your account is not linked to a club member yet. Ask the club administrator to link it, or use the admin panel.",
   "facilities.places.noZones": "The facility has no zone rules — contact the administrator.",
+  "facilities.places.nav.duties": "Duties",
   "facilities.places.nav.label": "Member area",
   "facilities.places.nav.today": "Today",
   "facilities.places.nav.calendar": "Calendar",

@@ -51,6 +51,7 @@ import {
   type ClubConsentTexts,
   type ClubScope,
 } from './club-clock'
+import { clubDutiesEnabled } from './duties-switch'
 import { membershipContribution } from './membership-contribution'
 import { PEOPLE_PAYMENTS_GATE, type PaymentsGate } from './payments-gate'
 
@@ -150,6 +151,8 @@ export type MemberProfile = {
   paymentsVisible: boolean
   /** An active participant membership today (spec N, REQ-N07); always false without `groups`. */
   isParticipant: boolean
+  /** Whether the club has volunteer duties on (#1181): the member bar lists Duties only then; false without `duties`. */
+  dutiesEnabled: boolean
   /**
    * The member's own consents with their authors (people life-cycle spec REQ-L10, #309): only for a person aged 18 or
    * more with a known birth date; null otherwise (a minor's consents stay with the guardians).
@@ -419,6 +422,7 @@ export async function loadMemberProfile(ctx: CommandRuntimeContext, scope: ClubS
     },
     paymentsVisible: payments.access === 'allowed',
     isParticipant,
+    dutiesEnabled: await clubDutiesEnabled(ctx.container, scope),
     ownConsents,
     ownImagePublishable: ownConsents ? publishable.get(person.id) === true : null,
     consentTexts: await clubConsentTexts(ctx.container, scope),

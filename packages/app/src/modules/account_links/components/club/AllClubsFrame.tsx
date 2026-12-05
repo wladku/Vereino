@@ -39,6 +39,8 @@ export type MemberProfile = {
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
   }
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
 }
 
 type ProfileLoad = { status: 'ok'; profile: MemberProfile } | { status: 'not_linked' }
@@ -128,7 +130,14 @@ export function AllClubsFrame({ children }: { children: React.ReactNode }) {
   // The same bar on every member page: one feature check per session, shared by the member frames (#258).
   const features = useMemberNavFeatures(apiCall)
   const nav = profile
-    ? memberNav({ pathname, contexts: profile.contexts, labels, paymentsVisible: profile.paymentsVisible, features })
+    ? memberNav({
+        pathname,
+        contexts: profile.contexts,
+        labels,
+        paymentsVisible: profile.paymentsVisible,
+        dutiesEnabled: profile.dutiesEnabled,
+        features,
+      })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
 

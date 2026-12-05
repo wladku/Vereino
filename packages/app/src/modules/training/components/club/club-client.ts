@@ -45,6 +45,8 @@ export type ClubProfile = {
     accent: { color: string; foreground: '#000000' | '#ffffff' } | null
   }
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   isParticipant?: boolean
 }
 

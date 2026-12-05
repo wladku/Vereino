@@ -121,6 +121,8 @@ export type MemberProfile = {
     pzpnSchoolSectionIds?: string[]
   }
   paymentsVisible: boolean
+  /** The club has volunteer duties on: the member bar lists Duties behind More only then (#1181). */
+  dutiesEnabled?: boolean
   /** An active participant membership today: with the wards, the member side of the acting context (spec N). */
   isParticipant?: boolean
   /** An adult's own consents (people life-cycle spec REQ-L10, #309); null for a minor. */
