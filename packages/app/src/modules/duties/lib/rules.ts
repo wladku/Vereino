@@ -64,7 +64,7 @@ export function isActiveStatus(status: string): boolean {
   return (ACTIVE_SIGNUP_STATUSES as readonly string[]).includes(status)
 }
 
-export type SignupAction = 'withdraw' | 'release' | 'cancel' | 'request_swap' | 'swap'
+export type SignupAction = 'withdraw' | 'release' | 'cancel' | 'request_swap' | 'swap' | 'accept' | 'decline' | 'expire'
 
 /** The statuses each action starts from; anything else is `duties_invalid_transition`. */
 export const SIGNUP_TRANSITIONS: Readonly<Record<SignupAction, { from: readonly SignupStatus[]; to: SignupStatus }>> = {
@@ -75,6 +75,11 @@ export const SIGNUP_TRANSITIONS: Readonly<Record<SignupAction, { from: readonly 
   // the request as `swapped`.
   request_swap: { from: ['confirmed'], to: 'swap_requested' },
   swap: { from: ['swap_requested'], to: 'swapped' },
+  // Phase 4 (REQ-VD14, #1129): staff assign a person (`proposed`, the place held); the person accepts or declines, or the
+  // assignment expires unanswered.
+  accept: { from: ['proposed'], to: 'confirmed' },
+  decline: { from: ['proposed'], to: 'declined' },
+  expire: { from: ['proposed'], to: 'expired' },
 }
 
 /** The status an action leads to, or null when the sign-up's status does not allow it. */
@@ -270,4 +275,28 @@ export function nextHelpRequestAt(lastHelpRequestAt: Date | null): Date | null {
 export function helpTooSoon(lastHelpRequestAt: Date | null, now: Date): boolean {
   const next = nextHelpRequestAt(lastHelpRequestAt)
   return next !== null && now.getTime() < next.getTime()
+}
+
+// --- Phase 4 (REQ-VD14, VD-D10, Q-VD11; #1129): assignments with acceptance ---
+
+/** Q-VD11 (default applied 2026-12-03, #1079): an assignment made after the cut-off still waits this long. */
+export const ASSIGNMENT_WAIT_HOURS = 12
+
+/**
+ * VD-D10: an assignment expires at `min(slot start, max(cut-off, assigned + 12 h))` — at the cut-off when it was made
+ * well before it, 12 hours after it when made later, never after the slot starts.
+ */
+export function assignmentExpiresAt(input: { startsAt: Date; cutoffHours: number; assignedAt: Date }): Date {
+  const cutoff = cutoffAt(input.startsAt, input.cutoffHours).getTime()
+  const wait = input.assignedAt.getTime() + ASSIGNMENT_WAIT_HOURS * HOUR
+  return new Date(Math.min(input.startsAt.getTime(), Math.max(cutoff, wait)))
+}
+
+/** True once an unanswered assignment has expired: its own deadline, or the slot's start (a move may bring it closer). */
+export function assignmentExpired(assignment: { expiresAt: Date | null; slotStartsAt: Date }, now: Date): boolean {
+  const deadline = Math.min(
+    assignment.expiresAt ? assignment.expiresAt.getTime() : Number.POSITIVE_INFINITY,
+    assignment.slotStartsAt.getTime(),
+  )
+  return now.getTime() >= deadline
 }

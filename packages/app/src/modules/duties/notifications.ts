@@ -11,6 +11,9 @@ const SEVERITY: Partial<Record<DutiesNoticeKind, 'info' | 'warning' | 'success'>
   swap_requested: 'warning',
   unfilled: 'warning',
   swapped: 'success',
+  accepted: 'success',
+  declined: 'warning',
+  expired: 'warning',
 }
 
 /**

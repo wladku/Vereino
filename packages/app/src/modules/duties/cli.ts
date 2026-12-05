@@ -5,6 +5,7 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { SystemResult } from './commands/maintenance'
+import { DUTIES_TICK_COMMANDS } from './lib/club-jobs'
 
 function readOptions(argv: string[], names: readonly string[]): Record<string, string | undefined> {
   const options = Object.fromEntries(names.map((name) => [name, { type: 'string' as const }]))
@@ -14,7 +15,8 @@ function readOptions(argv: string[], names: readonly string[]): Record<string, s
 
 /**
  * `duties tick --tenant <id> --org <id> [--now <ISO instant>]` (REQ-VD12, REQ-VD13): runs the 15-minute duties tick now
- * — the same command the `duties:tick` club job dispatches (`duties.send_reminders`) — and prints its counts. `--now`
+ * — the same commands the `duties:tick` club job dispatches (`duties.expire_assignments`, then `duties.send_reminders`,
+ * #1129) — and prints their counts. `--now`
  * evaluates the reminders and the "still unfilled" notice as of another instant (an operator catching up; the
  * integration tests' clock).
  */
@@ -29,13 +31,16 @@ const tick: ModuleCli = {
       throw new Error('[internal] duties tick: invalid options')
     }
     const container = await createRequestContainer()
-    const { result } = await container
-      .resolve<CommandBus>('commandBus')
-      .execute<unknown, SystemResult>('duties.send_reminders', {
+    const bus = container.resolve<CommandBus>('commandBus')
+    const counts: Record<string, number> = {}
+    for (const commandId of DUTIES_TICK_COMMANDS) {
+      const { result } = await bus.execute<unknown, SystemResult>(commandId, {
         input: now ? { now } : {},
         ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
       })
-    process.stdout.write(`${JSON.stringify({ now: now ?? null, ...result.counts })}\n`)
+      Object.assign(counts, result.counts)
+    }
+    process.stdout.write(`${JSON.stringify({ now: now ?? null, ...counts })}\n`)
   },
 }
 

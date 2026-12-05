@@ -52,6 +52,7 @@ const itemSchema = z.object({
   free: z.number().int(),
   audience: z.enum(['group', 'section', 'event']),
   swapRequested: z.number().int(),
+  assignmentsWaiting: z.number().int().describe('Assignments waiting for the answer (phase 4)'),
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),
   sessionStartAt: z.string(),

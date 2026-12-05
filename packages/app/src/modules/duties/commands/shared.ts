@@ -346,6 +346,8 @@ export type DutiesCommandResult = {
   recipientCount?: number
   /** When the slot's next help request may go (phase 3, #1128). */
   nextHelpRequestAt?: string | null
+  /** When an assignment expires unanswered (phase 4, #1129). */
+  expiresAt?: string | null
   events: Array<{ id: DutiesEventId; payload: Record<string, unknown> }>
 }
 

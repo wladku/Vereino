@@ -47,6 +47,8 @@ export type MyDuty = {
   placeLabel: string | null
   /** The cut-off has passed: the volunteer can no longer withdraw on their own. */
   afterCutoff: boolean
+  /** When an assignment waiting for the caller's answer lapses (phase 4, #1129); null otherwise. */
+  expiresAt: string | null
   updatedAt: string
 }
 
@@ -199,6 +201,7 @@ async function collect(
         signedUpAt: signup.createdAt,
         now,
       }),
+      expiresAt: signup.status === 'proposed' && signup.expiresAt ? signup.expiresAt.toISOString() : null,
       updatedAt: signup.updatedAt.toISOString(),
     })
   }
