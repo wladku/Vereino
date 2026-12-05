@@ -182,7 +182,19 @@ describe('entryCounts (DD-OE14)', () => {
         { state: 'withdrawn', confirmedAt: at },
         { state: 'cancelled', confirmedAt: at },
       ]),
-    ).toEqual({ confirmed: 5, accepted: 1, rejected: 1, withdrawn: 1 })
+    ).toEqual({ confirmed: 5, accepted: 1, rejected: 1, withdrawn: 1, playersCheckedIn: 0 })
+  })
+
+  it('adds the players of the checked-in entries: a team its count, an individual entry one (#1114)', () => {
+    const at = new Date()
+    expect(
+      entryCounts([
+        { state: 'accepted', confirmedAt: at, kind: 'team', checkedInAt: at, checkedInPlayers: 9 },
+        { state: 'accepted', confirmedAt: at, kind: 'team', checkedInAt: at, checkedInPlayers: null },
+        { state: 'accepted', confirmedAt: at, kind: 'team', checkedInAt: null, checkedInPlayers: 7 },
+        { state: 'accepted', confirmedAt: at, kind: 'individual', checkedInAt: at },
+      ]).playersCheckedIn,
+    ).toBe(10)
   })
 })
 

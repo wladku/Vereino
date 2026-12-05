@@ -5,9 +5,22 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { ClubEventFact } from '../../activities/services/club-event-facts'
-import { OpenEvent, OpenEventCategory, OpenEventCategoryStats, OpenEventEntry } from '../data/entities'
+import {
+  OpenEvent,
+  OpenEventCategory,
+  OpenEventCategoryStats,
+  OpenEventEntry,
+  OpenEventStanding,
+} from '../data/entities'
 import { signupState, type SignupState } from '../lib/board'
-import { entryCounts, freedCategories, freedPlaceKey, signupAllowedOnInstance, waitingNumbers } from '../lib/entries'
+import {
+  entryCounts,
+  freedCategories,
+  freedPlaceKey,
+  signupAllowedOnInstance,
+  waitingNumbers,
+  type CountedEntry,
+} from '../lib/entries'
 import { clubEntriesHref, clubEntryHref } from '../lib/paths'
 import {
   clubEventFact,
@@ -228,7 +241,10 @@ export async function announceFreedPlaces(
   return announced
 }
 
-/** Deletes the entries among `ids` with their links (R27, R28, the operator's erasure); returns how many went. */
+/**
+ * Deletes the entries among `ids` with their links and their standings rows (R27, R28, the operator's erasure; phase 4,
+ * #1114); the check-in lives on the entry row and goes with it. Returns how many entries went.
+ */
 export async function deleteEntries(
   em: EntityManager,
   scope: OpenEventsScope,
@@ -236,12 +252,14 @@ export async function deleteEntries(
 ): Promise<number> {
   if (ids.length === 0) return 0
   await deleteLinksOf(em, scope, ids)
+  await em.nativeDelete(OpenEventStanding, { ...scope, entryId: { $in: [...ids] } })
   return em.nativeDelete(OpenEventEntry, { ...scope, id: { $in: [...ids] } })
 }
 
 /**
  * DD-OE14, R28: before the entries of an ended event go, each category keeps the counts of its entries
- * (`open_events_category_stats`, one row per category); then the entries and their links are deleted. A rerun adds
+ * (`open_events_category_stats`, one row per category; with the players checked in, #1114); then the entries, their
+ * links and their standings rows are deleted. A rerun adds
  * to the row's counts: the entries it counted before were deleted in the same transaction, so it counts only entries
  * it has not counted yet. Returns how many entries went.
  */
@@ -254,13 +272,19 @@ export async function retireEventEntries(
   const rows = await em.find(
     OpenEventEntry,
     { ...scope, openEventId },
-    { fields: ['id', 'categoryId', 'state', 'confirmedAt'] },
+    { fields: ['id', 'categoryId', 'state', 'confirmedAt', 'kind', 'checkedInAt', 'checkedInPlayers'] },
   )
   if (rows.length === 0) return 0
-  const byCategory = new Map<string, Array<{ state: string; confirmedAt: Date | null }>>()
+  const byCategory = new Map<string, CountedEntry[]>()
   for (const row of rows) {
     const list = byCategory.get(row.categoryId) ?? []
-    list.push({ state: row.state, confirmedAt: row.confirmedAt ?? null })
+    list.push({
+      state: row.state,
+      confirmedAt: row.confirmedAt ?? null,
+      kind: row.kind,
+      checkedInAt: row.checkedInAt ?? null,
+      checkedInPlayers: row.checkedInPlayers ?? null,
+    })
     byCategory.set(row.categoryId, list)
   }
   for (const [categoryId, list] of byCategory) {
@@ -271,6 +295,7 @@ export async function retireEventEntries(
       entriesAccepted: counts.accepted + (existing?.entriesAccepted ?? 0),
       entriesRejected: counts.rejected + (existing?.entriesRejected ?? 0),
       entriesWithdrawn: counts.withdrawn + (existing?.entriesWithdrawn ?? 0),
+      playersCheckedIn: counts.playersCheckedIn + (existing?.playersCheckedIn ?? 0),
       computedAt: at,
       updatedAt: at,
     }

@@ -166,6 +166,10 @@ export class OpenEventCategory extends ScopedEntityBase {
   expression: "fee_tier is null or fee_tier in ('standard', 'member', 'partner')",
 })
 @Check({ name: 'open_events_entries_fee_amount_check', expression: 'fee_amount is null or fee_amount >= 0' })
+@Check({
+  name: 'open_events_entries_checked_in_players_check',
+  expression: 'checked_in_players is null or checked_in_players between 1 and 60',
+})
 @Index({ name: 'open_events_entries_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 @Index({
   name: 'open_events_entries_org_event_category_state_idx',
@@ -209,6 +213,9 @@ export class OpenEventEntry extends ScopedEntityBase {
     | 'feeState'
     | 'feePaidAt'
     | 'chargeId'
+    | 'checkedInAt'
+    | 'checkedInPlayers'
+    | 'checkedInByUserId'
 
   @Property({ name: 'open_event_id', type: 'uuid' })
   openEventId!: string
@@ -334,6 +341,17 @@ export class OpenEventEntry extends ScopedEntityBase {
   /** The `payments_charges` row of the fee (scalar id, no relation). */
   @Property({ name: 'charge_id', type: 'uuid', nullable: true })
   chargeId?: string | null
+
+  /** M-OE4, REQ-OE13 (phase 4, #1114): when the organiser marked the entry arrived on the day; null = not arrived. */
+  @Property({ name: 'checked_in_at', type: Date, nullable: true })
+  checkedInAt?: Date | null
+
+  /** The players a team brought (teams only; an individual entry is one player). */
+  @Property({ name: 'checked_in_players', type: 'integer', nullable: true })
+  checkedInPlayers?: number | null
+
+  @Property({ name: 'checked_in_by_user_id', type: 'uuid', nullable: true })
+  checkedInByUserId?: string | null
 }
 
 const confirmationLinkColumns = tokenLinkColumns({ use: 'single' })
@@ -392,7 +410,7 @@ export class OpenEventEntryLink extends ScopedEntityBase {
 /**
  * The counts a category keeps after its entries are deleted (open tournaments spec DD-OE14, *Data Models* →
  * `open_events_category_stats`; #1112): written by the daily job just before it deletes the entries 30 days after the
- * event ends. Counts only, never a name. Phase 4 adds `players_checked_in`.
+ * event ends. Counts only, never a name. Phase 4 (#1114) adds `players_checked_in`.
  */
 @Entity({ tableName: 'open_events_category_stats' })
 @Index({ name: 'open_events_category_stats_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
@@ -402,7 +420,7 @@ export class OpenEventEntryLink extends ScopedEntityBase {
     'create unique index "open_events_category_stats_category_unique" on "open_events_category_stats" ("organization_id", "category_id") where deleted_at is null',
 })
 export class OpenEventCategoryStats extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps
+  [OptionalProps]?: ScopedEntityOptionalProps | 'playersCheckedIn'
 
   @Property({ name: 'category_id', type: 'uuid' })
   categoryId!: string
@@ -419,6 +437,42 @@ export class OpenEventCategoryStats extends ScopedEntityBase {
   @Property({ name: 'entries_withdrawn', type: 'integer' })
   entriesWithdrawn!: number
 
+  /** Phase 4 (#1114): the players of the checked-in entries (a team's count, one per individual entry). */
+  @Property({ name: 'players_checked_in', type: 'integer', default: 0 })
+  playersCheckedIn: number = 0
+
   @Property({ name: 'computed_at', type: Date })
   computedAt!: Date
+}
+
+/**
+ * The final standings of a team category (open tournaments spec *Data Models* → `open_events_standings`, BR-OE10,
+ * REQ-OE15, M-OE6; #1114): one row per placed accepted entry, places 1…n with ties allowed. `published_at` is set on
+ * every row of the category while the standings are published (the public block shows them by team name only).
+ * Individual categories have none (Q-OE09). Deleted with the entries 30 days after the event ends (R28, DD-OE14);
+ * `entry_id` and `category_id` are scalar ids.
+ */
+@Entity({ tableName: 'open_events_standings' })
+@Check({ name: 'open_events_standings_place_check', expression: 'place between 1 and 200' })
+@Index({ name: 'open_events_standings_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'open_events_standings_org_category_idx', properties: ['organizationId', 'categoryId'] })
+@Index({
+  name: 'open_events_standings_entry_unique',
+  expression:
+    'create unique index "open_events_standings_entry_unique" on "open_events_standings" ("organization_id", "entry_id") where deleted_at is null',
+})
+export class OpenEventStanding extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'publishedAt'
+
+  @Property({ name: 'category_id', type: 'uuid' })
+  categoryId!: string
+
+  @Property({ name: 'entry_id', type: 'uuid' })
+  entryId!: string
+
+  @Property({ name: 'place', type: 'integer' })
+  place!: number
+
+  @Property({ name: 'published_at', type: Date, nullable: true })
+  publishedAt?: Date | null
 }

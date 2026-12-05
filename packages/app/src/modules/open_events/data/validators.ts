@@ -6,6 +6,7 @@ import { ENTRY_LIMITS, normalizePhone } from '../lib/entries'
 import { FEE_STATES, FEE_TIERS } from '../lib/fees'
 import { CATEGORY_KINDS, SETUP_LIMITS } from '../lib/setup'
 import { ENTRY_STATES, ENTRY_TABS } from '../lib/states'
+import { MAX_PLACE } from '../lib/standings'
 
 /** A blank text becomes null (the form sends empty inputs as ''). */
 const optionalText = (max: number) =>
@@ -193,6 +194,36 @@ export const rejectEntrySchema = z
   .strict()
 
 export const withdrawForEntrantSchema = z.object({ id: z.uuid(), updatedAt: version }).strict()
+
+/** M-OE4 (#1114): "Arrived" with the players a team brought; `arrived: false` clears the check-in. */
+export const checkInSchema = z
+  .object({
+    id: z.uuid(),
+    arrived: z.boolean(),
+    players: z.number().int().min(ENTRY_LIMITS.playersMin).max(ENTRY_LIMITS.playersMax).nullable().optional(),
+    updatedAt: version,
+  })
+  .strict()
+
+/**
+ * M-OE6 (#1114, BR-OE10): the places of a team category's accepted entries (ties allowed, unplaced teams left out) and
+ * whether they are published. `updatedAt` is the version the standings were read at: null while the category has none.
+ */
+export const standingsSaveSchema = z
+  .object({
+    categoryId: z.uuid(),
+    places: z
+      .array(z.object({ entryId: z.uuid(), place: z.number().int().min(1).max(MAX_PLACE) }).strict())
+      .max(MAX_PLACE),
+    published: z.boolean(),
+    updatedAt: z.string().nullable(),
+  })
+  .strict()
+
+export type StandingsSaveInput = z.output<typeof standingsSaveSchema>
+
+/** M-OE5 (#1114): the start list as JSON, or (`format=csv`) as a CSV download. */
+export const startListQuerySchema = z.object({ format: z.enum(['json', 'csv']).default('json') }).loose()
 
 export const entryListQuerySchema = z
   .object({

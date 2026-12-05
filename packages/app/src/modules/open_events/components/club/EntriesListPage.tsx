@@ -7,6 +7,7 @@
 // loading skeleton, error with retry, not found (an event the caller does not organise), no access, an empty sentence
 // per tab. Phase 3 (#1113, DD-OE09): an accepted or closed entry's card shows its fee and fee state, and "Paid fees of
 // cancelled entries" lists the closed entries whose fee was paid (a refund is the treasurer's, by the club's rule).
+// Phase 4 (#1114): links to the start list (print page and CSV), the check-in and the final standings.
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -16,7 +17,7 @@ import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, browserTimeZone, useClubTimeZone } from '@vereino/ui'
-import { clubEntryHref } from '../../lib/paths'
+import { clubCheckInHref, clubEntryHref, clubStandingsHref, clubStartListPrintHref } from '../../lib/paths'
 import { AddEntrySheet, type AddEntryCategory } from './AddEntrySheet'
 import { EntryStateTag, EntryTabs, FIELD_CLASS, FeeStateTag, tierLabel, useDebounced } from './EntryParts'
 import { OpenEventsClubFrame } from './OpenEventsClubFrame'
@@ -242,6 +243,27 @@ function Entries({ clubEventId }: { clubEventId: string }) {
         data-testid="open-entries-setup-link"
       >
         {t('open_events.entries.list.setup')}
+      </Link>
+      <Link
+        href={clubStartListPrintHref(clubEventId)}
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        data-testid="open-entries-start-list-link"
+      >
+        {t('open_events.entries.list.startList')}
+      </Link>
+      <Link
+        href={clubCheckInHref(clubEventId)}
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        data-testid="open-entries-check-in-link"
+      >
+        {t('open_events.entries.list.checkIn')}
+      </Link>
+      <Link
+        href={clubStandingsHref(clubEventId)}
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        data-testid="open-entries-standings-link"
+      >
+        {t('open_events.entries.list.standings')}
       </Link>
     </div>
   )

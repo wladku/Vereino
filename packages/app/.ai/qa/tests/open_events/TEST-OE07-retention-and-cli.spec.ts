@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { zoneInstant } from '../_fixtures/activities'
-import { createClub, uniqueSuffix } from '../_fixtures/club'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
+import { call, createClub, uniqueSuffix } from '../_fixtures/club'
 import {
   confirmToken,
   confirmedEntry,
@@ -12,6 +13,7 @@ import {
   linkCount,
   openEventWithSignup,
   runOpenEventsJob,
+  standingsCount,
   statsRows,
   submitEntry,
   teamEntry,
@@ -23,7 +25,9 @@ import {
 // unconfirmed entry younger than 24 hours and deletes it after; the operator CLI `open_events entrant-data` finds an
 // entrant's entries by e-mail (decrypted) and with `--erase` deletes them and their links at once (the status link then
 // answers 410); the daily job keeps the entries until 30 days after the event ends, then writes the counts per category
-// (`open_events_category_stats`: confirmed, accepted, withdrawn — no name) and deletes every entry and link.
+// (`open_events_category_stats`: confirmed, accepted, withdrawn — no name) and deletes every entry and link. Phase 4
+// (#1114): the accepted team was checked in with 9 players and placed first in published standings; the counts keep
+// the 9 players checked in, and the standings rows go with the entries.
 test.describe.configure({ timeout: 360_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -79,6 +83,19 @@ test('TEST-OE07 retention of unconfirmed and ended entries, and the entrant data
     expect((await entryStatus(event.clubSlug, asked.statusToken)).status).toBe(410)
     expect((entrantData(club, asker) as { entries?: unknown[] }).entries).toEqual([])
 
+    // Phase 4 (#1114): the kept team arrived with 9 players and won; its standings are published.
+    await withClient(async (client) => {
+      await client.query(
+        `update open_events_entries set checked_in_at = now(), checked_in_players = 9 where organization_id = $1 and id = $2`,
+        [club.tenant.organizationId, kept?.id],
+      )
+    })
+    const standings = await call(request, 'PUT', `/api/open_events/categories/${category}/standings`, admin, {
+      data: { places: [{ entryId: kept?.id, place: 1 }], published: true, updatedAt: null },
+    })
+    expect(standings.status, JSON.stringify(standings.body)).toBe(200)
+    expect(await standingsCount(club)).toBe(1)
+
     // R28: kept until 30 days after the event ends, then counted and deleted.
     const end = new Date(zoneInstant(event.day, '16:00')).getTime()
     const early = runOpenEventsJob(club, 'daily', new Date(end + 29 * 86_400_000).toISOString())
@@ -94,8 +111,10 @@ test('TEST-OE07 retention of unconfirmed and ended entries, and the entrant data
         entries_confirmed: 2,
         entries_accepted: 1,
         entries_withdrawn: 1,
+        players_checked_in: 9,
       }),
     ])
+    expect(await standingsCount(club)).toBe(0)
     // A rerun deletes nothing more and keeps the counts.
     expect(runOpenEventsJob(club, 'daily', new Date(end + 32 * 86_400_000).toISOString()).retired).toBe(0)
     expect(await statsRows(club)).toHaveLength(1)

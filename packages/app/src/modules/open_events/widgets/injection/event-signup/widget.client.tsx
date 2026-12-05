@@ -4,7 +4,9 @@
 // It shows whether sign-up is open (with the deadline in the club's zone), closed or cancelled, and each category with
 // its kind, birth years and fees, and "full" without any count (Q-OE05). It renders nothing while loading, on a 404
 // (no sign-up, not public) or on an error: no disabled block. While sign-up is open, a "Sign up" button leads to the
-// sign-up form (P-OE2, #1112); there is no disabled button otherwise.
+// sign-up form (P-OE2, #1112); there is no disabled button otherwise. Phase 4 (#1114, REQ-OE14, REQ-OE15, BR-OE9,
+// BR-OE10): a team category lists its accepted teams by team and club name, an individual category says how many
+// signed up, and published final standings follow — never a person's or a child's name.
 import * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -56,7 +58,46 @@ function CategoryLine({ category }: { category: PublicBoardCategory }) {
         </span>
       </span>
       {category.full ? <StatusTag status="warning">{t('open_events.public.full')}</StatusTag> : null}
+      {category.teams && category.teams.length > 0 ? (
+        <p className="w-full text-sm break-words" data-testid="open-event-board-teams">
+          <span className="font-medium">{t('open_events.public.teams', { count: category.teams.length })}</span>{' '}
+          {category.teams.map(teamLabel).join(', ')}
+        </p>
+      ) : null}
+      {category.accepted ? (
+        <p className="text-muted-foreground w-full text-sm" data-testid="open-event-board-accepted">
+          {t('open_events.public.acceptedCount', { count: category.accepted })}
+        </p>
+      ) : null}
     </li>
+  )
+}
+
+const teamLabel = (team: { teamName: string; clubName: string | null }): string =>
+  team.clubName ? `${team.teamName} (${team.clubName})` : team.teamName
+
+/** REQ-OE15: the published standings of each team category, in place order (ties share a place). */
+function Standings({ categories }: { categories: readonly PublicBoardCategory[] }) {
+  const t = useT()
+  const placed = categories.filter((category) => category.standings && category.standings.length > 0)
+  if (placed.length === 0) return null
+  return (
+    <div className="flex flex-col gap-3 border-t pt-3" data-testid="open-event-board-standings">
+      <h3 className="font-semibold">{t('open_events.public.standings')}</h3>
+      {placed.map((category) => (
+        <div key={category.id} className="flex flex-col gap-1" data-category-id={category.id}>
+          <p className="text-sm font-medium break-words">{category.name}</p>
+          <ol className="flex flex-col text-sm" aria-label={category.name}>
+            {(category.standings ?? []).map((line) => (
+              <li key={`${String(line.place)}-${line.teamName}`} className="break-words">
+                <span className="tabular-nums">{t('open_events.public.place', { place: line.place })}</span>{' '}
+                {teamLabel(line)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -106,6 +147,7 @@ export default function EventSignupWidget({
           ))}
         </ul>
       ) : null}
+      <Standings categories={board.categories} />
       {board.signupState === 'open' ? (
         <Button asChild className="h-auto min-h-11 max-w-full self-start whitespace-normal">
           <Link href={signupPath(clubSlug, eventSlug)} data-testid="open-event-signup-button">

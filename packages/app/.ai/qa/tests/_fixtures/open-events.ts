@@ -350,22 +350,40 @@ export function ageEntries(club: Club, hours: number): Promise<void> {
   })
 }
 
-/** The stats rows of the club (DD-OE14). */
-export function statsRows(
-  club: Club,
-): Promise<{ category_id: string; entries_confirmed: number; entries_accepted: number; entries_withdrawn: number }[]> {
+/** The stats rows of the club (DD-OE14; `players_checked_in` since phase 4, #1114). */
+export function statsRows(club: Club): Promise<
+  {
+    category_id: string
+    entries_confirmed: number
+    entries_accepted: number
+    entries_withdrawn: number
+    players_checked_in: number
+  }[]
+> {
   return withClient(async (client) => {
     const { rows } = await client.query<{
       category_id: string
       entries_confirmed: number
       entries_accepted: number
       entries_withdrawn: number
+      players_checked_in: number
     }>(
-      `select category_id, entries_confirmed, entries_accepted, entries_withdrawn from open_events_category_stats
-        where organization_id = $1`,
+      `select category_id, entries_confirmed, entries_accepted, entries_withdrawn, players_checked_in
+         from open_events_category_stats where organization_id = $1`,
       [club.tenant.organizationId],
     )
     return rows
+  })
+}
+
+/** Counts the club's standings rows (phase 4, #1114). */
+export function standingsCount(club: Club): Promise<number> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{ count: string }>(
+      `select count(*) from open_events_standings where organization_id = $1`,
+      [club.tenant.organizationId],
+    )
+    return Number(rows[0]?.count ?? 0)
   })
 }
 

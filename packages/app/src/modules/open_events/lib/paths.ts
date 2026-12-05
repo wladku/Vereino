@@ -46,3 +46,29 @@ export function clubEntryHref(entryId: string): string {
 
 /** B-OE1. */
 export const BACKEND_ENTRIES_HREF = '/backend/open_events/entries'
+
+/** M-OE4 (#1114): the check-in of one club event, on the day. */
+export function clubCheckInHref(clubEventId: string): string {
+  return `/club/open-events/${segment(clubEventId)}/check-in`
+}
+
+/** M-OE5 (#1114): the start list's print page (the browser saves it as PDF). */
+export function clubStartListPrintHref(clubEventId: string): string {
+  return `/club/open-events/${segment(clubEventId)}/start-list/print`
+}
+
+/** M-OE6 (#1114): the final standings of the team categories of one club event. */
+export function clubStandingsHref(clubEventId: string): string {
+  return `/club/open-events/${segment(clubEventId)}/standings`
+}
+
+/** M-OE5 (#1114): the start list's API, JSON or the CSV download. */
+export function startListApi(clubEventId: string, format: 'json' | 'csv' = 'json'): string {
+  const base = `/api/open_events/events/${segment(clubEventId)}/start-list`
+  return format === 'csv' ? `${base}?format=csv` : base
+}
+
+/** M-OE6 (#1114): the standings API of one category. */
+export function standingsApi(categoryId: string): string {
+  return `/api/open_events/categories/${segment(categoryId)}/standings`
+}

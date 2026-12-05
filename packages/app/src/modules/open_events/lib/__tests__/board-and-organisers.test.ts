@@ -77,6 +77,7 @@ describe('module tables and error codes', () => {
       'open_events_confirmation_links',
       'open_events_entry_links',
       'open_events_category_stats',
+      'open_events_standings',
     ])
     expect(new Set(errorCodes.map((entry) => entry.code)).size).toBe(errorCodes.length)
   })
