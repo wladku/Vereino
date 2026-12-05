@@ -12,6 +12,7 @@ import { runOffboardingCli, OFFBOARDING_COMMANDS } from './services/offboarding-
 import { pilotSeedEnvironment } from './lib/pilot-seed/environment'
 import { parsePilotProfile, PILOT_PROFILE_MAX_BYTES } from './lib/pilot-seed/profile'
 import { runPilotSeed } from './services/pilot-seed'
+import { liveClubOrigins } from './services/store-app'
 
 function readOptions(argv: string[], names: readonly string[]): Record<string, string | undefined> {
   const options = Object.fromEntries(names.map((name) => [name, { type: 'string' as const }]))
@@ -177,11 +178,33 @@ const seedPilotCommand: ModuleCli = {
   },
 }
 
+/**
+ * `club_core list-origins [--json]` (Google Play spec DD-GP04, REQ-GP03; #1191): the origins of every live club on the
+ * configured club domain, one per line (or one JSON line `{ origins }` with `--json`), for the operator to refresh the store app's
+ * trusted origin list before a release. Shell only; prints origins only, never a tenant id. Prints nothing while no
+ * club domain is configured.
+ */
+const listOriginsCommand: ModuleCli = {
+  command: 'list-origins',
+  async run(argv) {
+    const { values } = parseArgs({ args: argv, options: { json: { type: 'boolean' } }, strict: false })
+    const origins = await liveClubOrigins(await createRequestContainer(), process.env)
+    if (values.json === true) process.stdout.write(`${JSON.stringify({ origins })}\n`)
+    else if (origins.length > 0) process.stdout.write(`${origins.join('\n')}\n`)
+  },
+}
+
 const offboardingCommands: ModuleCli[] = OFFBOARDING_COMMANDS.map((command) => ({
   command,
   run: (argv: string[]) => runOffboardingCli(command, argv),
 }))
 
-const commands: ModuleCli[] = [checkBookablePlace, createClubCommand, seedPilotCommand, ...offboardingCommands]
+const commands: ModuleCli[] = [
+  checkBookablePlace,
+  createClubCommand,
+  seedPilotCommand,
+  listOriginsCommand,
+  ...offboardingCommands,
+]
 
 export default commands

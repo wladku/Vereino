@@ -167,12 +167,14 @@ test('E31-S01 the manifest and icons of a club address, and Vereino elsewhere', 
     clubIcons.push(bytes)
   }
 
-  // The instance's own address and the shared one-club app name no club: Vereino's name, colour and mark.
+  // The instance's own address and the shared one-club app name no club: Vereino's name, colour and mark. The instance
+  // starts at the club finder, the store app's start URL (Google Play spec REQ-GP02, #1191).
   for (const base of [app.appUrl, app.bareUrl]) {
     const own = await manifestAt(base)
     expect(own.body).toMatchObject({
       name: 'Vereino',
-      start_url: '/club',
+      id: '/find-club',
+      start_url: '/find-club',
       display: 'standalone',
       theme_color: '#171717',
     })
