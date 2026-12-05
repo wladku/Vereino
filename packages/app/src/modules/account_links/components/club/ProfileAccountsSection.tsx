@@ -133,47 +133,47 @@ export function ProfileAccountsSection() {
           </p>
         ) : (
           <>
-          <p className="text-muted-foreground text-sm">{t('account_links.profile.explain')}</p>
-          <ul className="flex flex-col gap-3" data-testid="club-profile-accounts-list">
-            {others.map((club) => {
-              const when = syncedDate(club.passwordSyncedAt, locale)
-              return (
-              <li
-                key={club.membershipId}
-                className="flex min-h-11 flex-wrap items-center justify-between gap-2"
-                data-testid="club-profile-accounts-club"
-                data-password-synced={club.passwordSynced ? 'true' : 'false'}
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className="text-sm font-medium">{club.name}</span>
-                  {club.passwordSynced ? (
-                    <span className="text-muted-foreground text-sm">
-                      {when
-                        ? t('account_links.profile.passwordSyncedAt', { date: when })
-                        : t('account_links.profile.passwordSame')}
-                    </span>
-                  ) : (
-                    <Notice>
-                      <p className="text-sm">{t('account_links.profile.passwordPending', { club: club.name })}</p>
-                    </Notice>
-                  )}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={busy !== null}
-                  aria-busy={busy === club.membershipId}
-                  aria-label={t('account_links.profile.unlinkLabel', { club: club.name })}
-                  onClick={() => void unlink(club)}
-                  data-testid="club-profile-accounts-unlink"
-                >
-                  {t('account_links.profile.unlink')}
-                </Button>
-              </li>
-              )
-            })}
-          </ul>
+            <p className="text-muted-foreground text-sm">{t('account_links.profile.explain')}</p>
+            <ul className="flex flex-col gap-3" data-testid="club-profile-accounts-list">
+              {others.map((club) => {
+                const when = syncedDate(club.passwordSyncedAt, locale)
+                return (
+                  <li
+                    key={club.membershipId}
+                    className="flex min-h-11 flex-wrap items-center justify-between gap-2"
+                    data-testid="club-profile-accounts-club"
+                    data-password-synced={club.passwordSynced ? 'true' : 'false'}
+                  >
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-sm font-medium">{club.name}</span>
+                      {club.passwordSynced ? (
+                        <span className="text-muted-foreground text-sm">
+                          {when
+                            ? t('account_links.profile.passwordSyncedAt', { date: when })
+                            : t('account_links.profile.passwordSame')}
+                        </span>
+                      ) : (
+                        <Notice>
+                          <p className="text-sm">{t('account_links.profile.passwordPending', { club: club.name })}</p>
+                        </Notice>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy !== null}
+                      aria-busy={busy === club.membershipId}
+                      aria-label={t('account_links.profile.unlinkLabel', { club: club.name })}
+                      onClick={() => void unlink(club)}
+                      data-testid="club-profile-accounts-unlink"
+                    >
+                      {t('account_links.profile.unlink')}
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
           </>
         )}
         {message ? (
