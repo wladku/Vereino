@@ -10,11 +10,13 @@ import {
   handoffAddress,
   handoffCleanupCutoff,
   handoffTtlMs,
+  isPanelPath,
   orderClubs,
   planLink,
   returnPathOf,
   rowsToDelete,
   slugFromClubAddress,
+  switchLanding,
   slugFromHost,
   raisesRule,
   strictestRule,
@@ -106,11 +108,55 @@ describe('returnPathOf', () => {
     expect(returnPathOf('/club/calendar?week=2026-W49')).toEqual({ ok: true, path: '/club/calendar?week=2026-W49' })
   })
 
+  it('keeps a panel path (E39-S07, #1148)', () => {
+    expect(returnPathOf('/backend')).toEqual({ ok: true, path: '/backend' })
+    expect(returnPathOf('/backend/people')).toEqual({ ok: true, path: '/backend/people' })
+  })
+
   it('refuses another site, another area, traversal or a non-string', () => {
-    for (const value of ['//evil.example', 'https://evil.example/club', '/backend', '/club/../backend', '/clubx', 7]) {
+    const refused = [
+      '//evil.example',
+      'https://evil.example/club',
+      '/api/auth',
+      '/backendx',
+      '/club/../backend',
+      '/clubx',
+      7,
+    ]
+    for (const value of refused) {
       expect(returnPathOf(value)).toEqual({ ok: false })
     }
     expect(returnPathOf(`/club/${'a'.repeat(600)}`)).toEqual({ ok: false })
+  })
+})
+
+describe('isPanelPath', () => {
+  it('matches the panel and its pages only', () => {
+    expect(isPanelPath('/backend')).toBe(true)
+    expect(isPanelPath('/backend/')).toBe(true)
+    expect(isPanelPath('/backend/people')).toBe(true)
+    expect(isPanelPath('/backend?tab=1')).toBe(true)
+    expect(isPanelPath('/backendx')).toBe(false)
+    expect(isPanelPath('/club/backend')).toBe(false)
+  })
+})
+
+describe('switchLanding (E39-S07, #1148)', () => {
+  const STAFF = ['vereino_club_admin']
+  const MEMBER = ['vereino_member']
+
+  it('falls back without a return path', () => {
+    expect(switchLanding(null, STAFF, '/club')).toBe('/club')
+  })
+
+  it('keeps a member path for anyone', () => {
+    expect(switchLanding('/club/calendar', MEMBER, '/club')).toBe('/club/calendar')
+  })
+
+  it('keeps a panel path for a staff user of that club only', () => {
+    expect(switchLanding('/backend', STAFF, '/club')).toBe('/backend')
+    expect(switchLanding('/backend', MEMBER, '/club')).toBe('/club')
+    expect(switchLanding('/backend/people', [], '/club')).toBe('/club')
   })
 })
 

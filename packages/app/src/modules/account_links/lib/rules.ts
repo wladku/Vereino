@@ -88,17 +88,35 @@ export function slugFromHost(hostHeader: string | null | undefined, env: Env): s
   return label !== 'www' && LABEL_PATTERN.test(label) ? label : null
 }
 
-const RETURN_PATH_PATTERN = /^\/club(?:\/[A-Za-z0-9._~-]+)*\/?(?:\?[A-Za-z0-9._~=&%-]*)?$/
+const RETURN_PATH_PATTERN = /^\/(?:club|backend)(?:\/[A-Za-z0-9._~-]+)*\/?(?:\?[A-Za-z0-9._~=&%-]*)?$/
 
 /**
- * The return path of a switch (*Data Models*: an allow-listed `/club/...` path): `undefined`, `null` or `''` mean
- * none; a path under `/club` without `..`, `//` or a fragment is kept; anything else is `invalid` (the route answers
- * 422), so the code can never send the person to another site.
+ * The return path of a switch (*Data Models*: an allow-listed `/club/...` path, or since E39-S07 (#1148) a
+ * `/backend/...` path of the admin panel's switcher): `undefined`, `null` or `''` mean none; a path under `/club` or
+ * `/backend` without `..`, `//` or a fragment is kept; anything else is `invalid` (the route answers 422), so the code
+ * can never send the person to another site.
  */
 export function returnPathOf(value: unknown): { ok: true; path: string | null } | { ok: false } {
   if (value === undefined || value === null || value === '') return { ok: true, path: null }
   if (typeof value !== 'string' || value.length > 512 || value.includes('..')) return { ok: false }
   return RETURN_PATH_PATTERN.test(value) ? { ok: true, path: value } : { ok: false }
+}
+
+/** Whether a return path opens the admin panel (`/backend`, `/backend/...` or `/backend?...`). */
+export function isPanelPath(path: string): boolean {
+  return path === '/backend' || path.startsWith('/backend/') || path.startsWith('/backend?')
+}
+
+/**
+ * Where a redeemed switch lands (E39-S07, #1148): the switch's return path, or `fallback` when there is none. A panel
+ * path is kept only when the club's own user holds a staff role in that club (`isStaffAccount` of its own roles, never
+ * a role of another club, REQ-GA06); a member there lands on `fallback` (the member app) instead of a panel it cannot
+ * use.
+ */
+export function switchLanding(returnPath: string | null, roles: readonly string[], fallback: string): string {
+  if (!returnPath) return fallback
+  if (isPanelPath(returnPath) && !isStaffAccount(roles)) return fallback
+  return returnPath
 }
 
 /** The page that redeems a code on its club's address. */

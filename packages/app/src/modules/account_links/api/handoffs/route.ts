@@ -1,7 +1,8 @@
 // `POST /api/account_links/handoffs` — the club switcher (guardian account spec J-GA02, DD-GA04; #1139). Signed in with
 // `account_links.use`; the body names another membership of the caller's own account (from `GET me`). Answers 201
 // with that club's page and a single-use `switch` code valid for 60 seconds; 404 `membership_not_found` for any id
-// that is not a membership of the caller's account in another club (D-034).
+// that is not a membership of the caller's account in another club (D-034). The admin panel's switcher (E39-S07, #1148)
+// sends `returnPath: '/backend'`; the redeem keeps it only for a staff user of the other club.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
@@ -16,7 +17,12 @@ export const metadata = {
 
 const bodySchema = z.object({
   targetMembershipId: z.uuid(),
-  returnPath: z.string().max(512).nullable().optional().describe('A `/club/...` path to open in the other club'),
+  returnPath: z
+    .string()
+    .max(512)
+    .nullable()
+    .optional()
+    .describe('A `/club/...` path, or a `/backend/...` path of the admin panel, to open in the other club'),
 })
 
 export async function POST(request: Request): Promise<Response> {
