@@ -105,6 +105,8 @@
   "foundation.audit.secondFactor.reset": "Reset drugiego składnika",
   "foundation.secondFactor.email.subject": "Twój kod logowania do Vereino: {code}",
   "foundation.secondFactor.email.intro": "Użyj tego kodu, aby dokończyć logowanie do Vereino:",
+  "foundation.secondFactor.email.clubSubject": "Kod logowania do {club}: {code}",
+  "foundation.secondFactor.email.clubIntro": "Użyj tego kodu, aby dokończyć logowanie do klubu {club}:",
   "foundation.secondFactor.email.expiry": "Kod jest ważny 10 minut i można go użyć raz.",
   "foundation.secondFactor.email.ignore": "Jeśli to nie Ty próbujesz się zalogować, zmień hasło i powiadom administratora klubu.",
   "foundation.secondFactor.page.title": "Sprawdź pocztę",
