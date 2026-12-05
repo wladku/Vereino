@@ -6,7 +6,7 @@ import {
   tokenLinkColumns,
   type ScopedEntityOptionalProps,
 } from '@vereino/db'
-import type { FeeTier } from '../lib/fees'
+import type { FeeState, FeeTier } from '../lib/fees'
 import type { CategoryKind, PartnerClub } from '../lib/setup'
 import type { EntryKind, EntrySource, EntryState } from '../lib/states'
 
@@ -160,6 +160,12 @@ export class OpenEventCategory extends ScopedEntityBase {
   name: 'open_events_entries_players_check',
   expression: 'players_count is null or players_count between 1 and 60',
 })
+@Check({ name: 'open_events_entries_fee_state_check', expression: "fee_state in ('none', 'due', 'paid', 'cancelled')" })
+@Check({
+  name: 'open_events_entries_fee_tier_check',
+  expression: "fee_tier is null or fee_tier in ('standard', 'member', 'partner')",
+})
+@Check({ name: 'open_events_entries_fee_amount_check', expression: 'fee_amount is null or fee_amount >= 0' })
 @Index({ name: 'open_events_entries_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 @Index({
   name: 'open_events_entries_org_event_category_state_idx',
@@ -198,6 +204,11 @@ export class OpenEventEntry extends ScopedEntityBase {
     | 'childClubName'
     | 'note'
     | 'decisionReason'
+    | 'feeTier'
+    | 'feeAmount'
+    | 'feeState'
+    | 'feePaidAt'
+    | 'chargeId'
 
   @Property({ name: 'open_event_id', type: 'uuid' })
   openEventId!: string
@@ -301,6 +312,28 @@ export class OpenEventEntry extends ScopedEntityBase {
   /** The reject reason the entrant sees. */
   @Property({ name: 'decision_reason', type: 'text', nullable: true })
   decisionReason?: string | null
+
+  /** The tier the organiser confirmed on accept (DD-OE10, phase 3, #1113); the charge uses it. */
+  @Property({ name: 'fee_tier', type: 'text', nullable: true })
+  feeTier?: FeeTier | null
+
+  /** Minor units, fixed at acceptance from the category and the confirmed tier (BR-OE7). */
+  @Property({ name: 'fee_amount', type: 'integer', nullable: true })
+  feeAmount?: number | null
+
+  /**
+   * A cache of the fee's charge in `payments` (DD-OE09): `none` (no fee, or not accepted), `due`, `paid`, `cancelled`.
+   * `payments` keeps the money; this column only sorts and filters the organiser's lists.
+   */
+  @Property({ name: 'fee_state', type: 'text', default: 'none' })
+  feeState: FeeState = 'none'
+
+  @Property({ name: 'fee_paid_at', type: Date, nullable: true })
+  feePaidAt?: Date | null
+
+  /** The `payments_charges` row of the fee (scalar id, no relation). */
+  @Property({ name: 'charge_id', type: 'uuid', nullable: true })
+  chargeId?: string | null
 }
 
 const confirmationLinkColumns = tokenLinkColumns({ use: 'single' })

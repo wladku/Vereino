@@ -1,10 +1,11 @@
 'use client'
 // Small parts shared by the organiser's entries pages (open tournaments spec M-OE3, B-OE1; #1112): the state word as a
-// status tag (never the `brand` variant), the claimed fee tier, the role-based tabs New, Waiting list, Accepted and
-// Closed (arrow keys move between them), and a debounced search text.
+// status tag (never the `brand` variant), the claimed fee tier, the fee state as a status tag (#1113), the role-based
+// tabs New, Waiting list, Accepted and Closed (arrow keys move between them), and a debounced search text.
 import * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, type StatusTagStatus } from '@vereino/ui'
+import type { FeeState } from '../../lib/fees'
 import { ENTRY_TABS_ORDER, type EntryState, type EntryTab, type FeeTier } from './entries-client'
 
 const STATE_TAG: Readonly<Record<EntryState, StatusTagStatus>> = {
@@ -15,6 +16,24 @@ const STATE_TAG: Readonly<Record<EntryState, StatusTagStatus>> = {
   rejected: 'canceled',
   withdrawn: 'declined',
   cancelled: 'canceled',
+}
+
+const FEE_TAG: Readonly<Record<FeeState, StatusTagStatus>> = {
+  none: 'neutral',
+  due: 'warning',
+  paid: 'success',
+  cancelled: 'canceled',
+}
+
+/** The fee state of an entry (DD-OE09): to pay, paid or cancelled; nothing for an entry without a fee. */
+export function FeeStateTag({ state }: { state: FeeState }) {
+  const t = useT()
+  if (state === 'none') return null
+  return (
+    <span data-testid="open-entry-fee-state" data-fee-state={state}>
+      <StatusTag status={FEE_TAG[state]}>{t(`open_events.entries.feeState.${state}`)}</StatusTag>
+    </span>
+  )
 }
 
 export function EntryStateTag({ state }: { state: EntryState }) {

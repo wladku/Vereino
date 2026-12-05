@@ -3,7 +3,7 @@
 // Structural bounds only; the rules that need the club event (public, start, cancelled) live in `lib/setup.ts`.
 import { z } from 'zod'
 import { ENTRY_LIMITS, normalizePhone } from '../lib/entries'
-import { FEE_TIERS } from '../lib/fees'
+import { FEE_STATES, FEE_TIERS } from '../lib/fees'
 import { CATEGORY_KINDS, SETUP_LIMITS } from '../lib/setup'
 import { ENTRY_STATES, ENTRY_TABS } from '../lib/states'
 
@@ -163,9 +163,28 @@ export const entryEmailSchema = z.object({ email: entrantEmail }).strict()
 
 const version = z.string().optional()
 
+/** `feeTier` is the tier the organiser confirms (DD-OE10, #1113); without it the entrant's claim stands. */
 export const acceptEntrySchema = z
-  .object({ id: z.uuid(), overLimit: z.boolean().optional(), updatedAt: version })
+  .object({
+    id: z.uuid(),
+    feeTier: z.enum(FEE_TIERS).optional(),
+    overLimit: z.boolean().optional(),
+    updatedAt: version,
+  })
   .strict()
+
+/** "Paid in cash" / "Paid by transfer" (DD-OE09, #1113): the day the money arrived, in the club's calendar. */
+export const recordFeeSchema = z
+  .object({
+    id: z.uuid(),
+    method: z.enum(['cash', 'transfer']),
+    paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    updatedAt: version,
+  })
+  .strict()
+
+/** BR-OE8: the organiser cancels the fee of an entry withdrawn after the deadline. */
+export const cancelFeeSchema = z.object({ id: z.uuid(), updatedAt: version }).strict()
 
 export const waitEntrySchema = z.object({ id: z.uuid(), updatedAt: version }).strict()
 
@@ -183,6 +202,7 @@ export const entryListQuerySchema = z
     // An organiser never sees an entry before its e-mail is confirmed (REQ-OE05): `unconfirmed` is no filter value.
     state: z.enum(ENTRY_STATES).exclude(['unconfirmed']).optional(),
     feeTierClaim: z.enum(FEE_TIERS).optional(),
+    feeState: z.enum(FEE_STATES).optional(),
     q: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(200).default(50),

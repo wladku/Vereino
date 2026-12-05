@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { grantsFeature, nullWhenForbidden } from '@vereino/ui'
 import type { EntryFieldsInput } from '../../data/validators'
-import type { FeeTier } from '../../lib/fees'
+import type { FeeState, FeeTier } from '../../lib/fees'
 import type { EntryKind, EntryState, EntryTab } from '../../lib/states'
 import type {
   EntryCategorySummary,
@@ -37,6 +37,8 @@ export type EntryFilters = {
   tab?: EntryTab | null
   state?: EntryState | null
   feeTierClaim?: FeeTier | null
+  /** DD-OE09 (#1113): with `tab: 'closed'` and `paid`, the "Paid fees of cancelled entries" list. */
+  feeState?: FeeState | null
   q?: string
   page?: number
   pageSize?: number
@@ -49,6 +51,7 @@ export function entriesUrl(filters: EntryFilters): string {
   if (filters.tab) params.set('tab', filters.tab)
   if (filters.state) params.set('state', filters.state)
   if (filters.feeTierClaim) params.set('feeTierClaim', filters.feeTierClaim)
+  if (filters.feeState) params.set('feeState', filters.feeState)
   const q = filters.q?.trim()
   if (q) params.set('q', q)
   params.set('page', String(filters.page ?? 1))
@@ -186,7 +189,7 @@ export function decisionOutcome(call: {
 
 async function decide(
   id: string,
-  action: 'accept' | 'waiting' | 'reject' | 'withdraw',
+  action: 'accept' | 'waiting' | 'reject' | 'withdraw' | 'fee' | 'fee/cancel',
   body: Record<string, unknown>,
 ): Promise<DecisionOutcome> {
   let call
@@ -202,8 +205,33 @@ async function decide(
   return decisionOutcome(call)
 }
 
-export function acceptEntry(id: string, updatedAt: string, overLimit = false): Promise<DecisionOutcome> {
-  return decide(id, 'accept', overLimit ? { overLimit: true, updatedAt } : { updatedAt })
+/** Accepts with the tier the organiser confirmed (DD-OE10, #1113); `overLimit` once they confirmed beyond places. */
+export function acceptEntry(
+  id: string,
+  updatedAt: string,
+  overLimit = false,
+  feeTier: FeeTier | null = null,
+): Promise<DecisionOutcome> {
+  return decide(id, 'accept', {
+    updatedAt,
+    ...(overLimit ? { overLimit: true } : {}),
+    ...(feeTier ? { feeTier } : {}),
+  })
+}
+
+/** "Paid in cash" / "Paid by transfer" (DD-OE09, #1113): the day the money arrived. */
+export function recordFee(
+  id: string,
+  method: 'cash' | 'transfer',
+  paidOn: string,
+  updatedAt: string,
+): Promise<DecisionOutcome> {
+  return decide(id, 'fee', { method, paidOn, updatedAt })
+}
+
+/** BR-OE8: cancels the due fee of an entry withdrawn after the deadline. */
+export function cancelFee(id: string, updatedAt: string): Promise<DecisionOutcome> {
+  return decide(id, 'fee/cancel', { updatedAt })
 }
 
 export function waitEntry(id: string, updatedAt: string): Promise<DecisionOutcome> {

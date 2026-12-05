@@ -7,6 +7,9 @@
 // entry), **Reject** (reason required) while the entry is open, and **Withdraw for the entrant** (confirmation) while
 // it may be withdrawn. States: loading, not found (404, also an event the caller does not organise), no access, error
 // with retry, and "changed by someone else — reload" after a 409.
+// Phase 3 (#1113, DD-OE09, BR-OE8): the fee — the confirmed tier, the amount, to pay / paid / cancelled and the day it
+// was recorded — with **Paid in cash** and **Paid by transfer** while it is due, **Cancel fee** for an entry withdrawn
+// after the deadline, and a warning on a paid fee of a closed entry (a refund is the treasurer's, by the club's rule).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -15,8 +18,16 @@ import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, browserTimeZone, useClubTimeZone } from '@vereino/ui'
-import { AcceptSheet, RejectSheet, WithdrawSheet, type SheetSide } from './EntryDecisionSheets'
-import { EntryStateTag, tierLabel } from './EntryParts'
+import {
+  AcceptSheet,
+  CancelFeeSheet,
+  FeeSheet,
+  RejectSheet,
+  WithdrawSheet,
+  type SheetSide,
+} from './EntryDecisionSheets'
+import { EntryStateTag, FeeStateTag, tierLabel } from './EntryParts'
+import { moneyLabel } from './open-events-client'
 import {
   ENTRIES_QUERY_KEY,
   ENTRIES_SUMMARY_QUERY_KEY,
@@ -41,6 +52,8 @@ type Notice =
   | { kind: 'waiting'; number: number | null }
   | { kind: 'rejected' }
   | { kind: 'withdrawn' }
+  | { kind: 'feePaid' }
+  | { kind: 'feeCancelled' }
   | { kind: 'conflict' }
   | { kind: 'error' }
   | null
@@ -178,6 +191,39 @@ function Details({ entry }: { entry: EntryDetail }) {
         </div>
       </section>
 
+      {entry.fee.state !== 'none' || entry.fee.amount !== null ? (
+        <section aria-labelledby={`${base}-fee`} className="flex flex-col gap-3" data-testid="open-entry-fee">
+          <h2 id={`${base}-fee`} className="text-lg font-semibold">
+            {t('open_events.entries.fee.title')}
+          </h2>
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+            <Fact label={t('open_events.entries.fee.tier')}>
+              {entry.fee.tier ? tierLabel(t, entry.fee.tier) : empty}
+            </Fact>
+            <Fact label={t('open_events.entries.fee.amountLabel')}>
+              <span className="tabular-nums" data-testid="open-entry-fee-amount">
+                {entry.fee.amount
+                  ? moneyLabel(entry.fee.amount, entry.fee.currency, locale)
+                  : t('open_events.entries.fee.free')}
+              </span>
+            </Fact>
+            <Fact label={t('open_events.entries.fee.state')}>
+              {entry.fee.state === 'none' ? empty : <FeeStateTag state={entry.fee.state} />}
+            </Fact>
+            {entry.fee.paidAt ? (
+              <Fact label={t('open_events.entries.fee.recordedAt')}>
+                <span className="tabular-nums">{dateTime(entry.fee.paidAt)}</span>
+              </Fact>
+            ) : null}
+          </dl>
+          {entry.fee.paidAfterClose ? (
+            <Alert style="light" status="warning" data-testid="open-entry-fee-paid-after-close">
+              <AlertDescription>{t('open_events.entries.fee.paidAfterClose')}</AlertDescription>
+            </Alert>
+          ) : null}
+        </section>
+      ) : null}
+
       {entry.state === 'rejected' && entry.decisionReason ? (
         <section aria-labelledby={`${base}-reason`} className="flex flex-col gap-2">
           <h2 id={`${base}-reason`} className="text-lg font-semibold">
@@ -218,7 +264,9 @@ export function EntryView({ id, listHref, shell }: EntryViewProps) {
   const t = useT()
   const queryClient = useQueryClient()
   const query = useEntry(id)
-  const [sheet, setSheet] = React.useState<'accept' | 'reject' | 'withdraw' | null>(null)
+  const [sheet, setSheet] = React.useState<'accept' | 'reject' | 'withdraw' | 'cash' | 'transfer' | 'cancelFee' | null>(
+    null,
+  )
   const [waiting, setWaiting] = React.useState(false)
   const [notice, setNotice] = React.useState<Notice>(null)
   const side: SheetSide = shell === 'member' ? 'bottom' : 'right'
@@ -371,7 +419,7 @@ export function EntryView({ id, listHref, shell }: EntryViewProps) {
 
       <Details entry={entry} />
 
-      {canDecide || entry.canWithdraw ? (
+      {canDecide || entry.canWithdraw || entry.fee.canRecord || entry.fee.canCancel ? (
         <div className={barClass} role="group" aria-label={t('open_events.entries.detail.actions')}>
           {canDecide ? (
             <Button
@@ -410,6 +458,47 @@ export function EntryView({ id, listHref, shell }: EntryViewProps) {
               }}
             >
               {t('open_events.entries.actions.reject')}
+            </Button>
+          ) : null}
+          {entry.fee.canRecord ? (
+            <>
+              <Button
+                type="button"
+                className="min-h-11 flex-1 sm:flex-none"
+                data-testid="open-entry-fee-cash"
+                onClick={() => {
+                  setNotice(null)
+                  setSheet('cash')
+                }}
+              >
+                {t('open_events.entries.fee.cash.action')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 flex-1 sm:flex-none"
+                data-testid="open-entry-fee-transfer"
+                onClick={() => {
+                  setNotice(null)
+                  setSheet('transfer')
+                }}
+              >
+                {t('open_events.entries.fee.transfer.action')}
+              </Button>
+            </>
+          ) : null}
+          {entry.fee.canCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 flex-1 sm:flex-none"
+              data-testid="open-entry-fee-cancel"
+              onClick={() => {
+                setNotice(null)
+                setSheet('cancelFee')
+              }}
+            >
+              {t('open_events.entries.fee.cancel.action')}
             </Button>
           ) : null}
           {entry.canWithdraw ? (
@@ -468,6 +557,35 @@ export function EntryView({ id, listHref, shell }: EntryViewProps) {
           }}
           onOutcome={(outcome) => {
             handle(outcome, { kind: 'withdrawn' })
+          }}
+        />
+      ) : null}
+      {sheet === 'cash' || sheet === 'transfer' ? (
+        <FeeSheet
+          key={`fee-${sheet}-${entry.updatedAt}`}
+          entry={entry}
+          method={sheet}
+          open
+          side={side}
+          onOpenChange={(open) => {
+            if (!open) setSheet(null)
+          }}
+          onOutcome={(outcome) => {
+            handle(outcome, { kind: 'feePaid' })
+          }}
+        />
+      ) : null}
+      {sheet === 'cancelFee' ? (
+        <CancelFeeSheet
+          key={`fee-cancel-${entry.updatedAt}`}
+          entry={entry}
+          open
+          side={side}
+          onOpenChange={(open) => {
+            if (!open) setSheet(null)
+          }}
+          onOutcome={(outcome) => {
+            handle(outcome, { kind: 'feeCancelled' })
           }}
         />
       ) : null}

@@ -6,7 +6,7 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { EraseEntrantResult, RetentionJobResult } from './commands/entries'
-import { entrantEntries } from './services/entrant-data'
+import { entrantCharges, entrantEntries } from './services/entrant-data'
 
 function readOptions(argv: string[], names: readonly string[]): Record<string, string | undefined> {
   const options = Object.fromEntries(names.map((name) => [name, { type: 'string' as const }]))
@@ -43,11 +43,16 @@ function jobCli(command: 'expire-unconfirmed' | 'daily', commandId: string): Mod
   }
 }
 
+/** R1 (Q-OE10): why an erasure leaves the fee charges in `payments`. */
+const CHARGES_KEPT_NOTE =
+  'Entry fee charges stay in payments under R1 (accounting, Art. 17(3)(b)) with their encrypted payer label; never a child name.'
+
 /**
  * `open_events entrant-data --tenant <id> --org <id> --email <address> [--erase]` (REQ-OE16): a data subject request
  * of an entrant. Prints the address's entries in that club (found by the keyed `email_key`, decrypted) as JSON; with
  * `--erase` runs `open_events.entries.erase_entrant` (delete the entries and their links, erase the address's
- * deliveries) and prints its counts. Entry fees recorded in `payments` (phase 3) stay under R1 and are listed there.
+ * deliveries) and prints its counts. Entry fees recorded in `payments` stay under R1 (accounting, Art. 17(3)(b)): the
+ * listing names each entry's charge under `charges`, and the erasure prints `chargesKept` with a note.
  */
 const entrantDataCli: ModuleCli = {
   command: 'entrant-data',
@@ -69,11 +74,21 @@ const entrantDataCli: ModuleCli = {
           input: { email },
           ctx: jobCommandContext(container, scope),
         })
-      process.stdout.write(`${JSON.stringify({ deleted: result.deleted, deliveries: result.deliveries })}\n`)
+      process.stdout.write(
+        `${JSON.stringify({
+          deleted: result.deleted,
+          deliveries: result.deliveries,
+          chargesKept: result.chargesKept,
+          ...(result.chargesKept.length > 0 ? { note: CHARGES_KEPT_NOTE } : {}),
+        })}\n`,
+      )
       return
     }
     const entries = await entrantEntries(container, scope, email)
-    process.stdout.write(`${JSON.stringify({ entries, charges: [] })}\n`)
+    const charges = entrantCharges(entries)
+    process.stdout.write(
+      `${JSON.stringify({ entries, charges, ...(charges.length > 0 ? { note: CHARGES_KEPT_NOTE } : {}) })}\n`,
+    )
   },
 }
 

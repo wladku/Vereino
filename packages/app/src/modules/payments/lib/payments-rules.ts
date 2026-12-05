@@ -23,7 +23,11 @@ export type CoachFeeAccess = (typeof COACH_FEE_ACCESS)[number]
 export const CHARGE_STATUSES = ['open', 'partially_paid', 'paid', 'cancelled', 'forfeited'] as const
 export type ChargeStatus = (typeof CHARGE_STATUSES)[number]
 
-export const CHARGE_SOURCE_TYPES = ['fee', 'rental', 'order', 'manual'] as const
+/**
+ * Where a charge comes from. `event_entry` is the entry fee of an open event (open tournaments spec DD-OE09, Q-OE06;
+ * #1113): written by `payments.chargeService` for `open_events`, payable to the club, with a typed-in payer only.
+ */
+export const CHARGE_SOURCE_TYPES = ['fee', 'rental', 'order', 'manual', 'event_entry'] as const
 export type ChargeSourceType = (typeof CHARGE_SOURCE_TYPES)[number]
 
 /** The `period_label` of a one-off fee's charge: one charge per person in all, whatever month generates it. */
