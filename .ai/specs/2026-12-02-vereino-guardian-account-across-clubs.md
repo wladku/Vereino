@@ -132,7 +132,7 @@ only. Each further step works in one found club's scope with that club's own use
 | **DD-GA08** "Wszystkie kluby" via optional DI contributors per module, called once per club in that club's scope with that club's user id; each contributor re-checks the club user's features with `rbacService` in that tenant | Same pattern as `club_core.clubExport.<module>`; no module imports; a module without a contributor contributes nothing | One SQL query across tenants | A cross-tenant query is exactly what the isolation rule forbids |
 | **DD-GA09** Linking starts on the invited club's side (a link request bound to the invitation) and is confirmed on the origin club's address while signed in; the e-mails are compared by `email_hash` (global, deterministic `computeEmailHash`), never decrypted across tenants; the raw invitation token never leaves B's address | D-054 §4; the reusable invitation token is not carried into A's URLs and logs; no cross-tenant decryption | Send the invitation token to A and check it there | Spreads an activation credential across clubs and adds a new caller of the invitation lookup on A |
 | **DD-GA10** Merge of an existing second account: started on the joining club's address, continued through a `merge` handoff on the receiving club's address, where the merge request lives; both e-mails proven by 6-digit codes (the second-factor code mailer) | D-054 §4 "only by the user after proving both e-mails"; the request is reached only through its redeemed handoff, never by an id from the request | Password of the second account as proof | A password proves knowledge, not the mailbox |
-| **DD-GA11** The club switcher and "Wszystkie kluby" appear only when the account has ≥ 2 memberships; for everyone else the member pages are unchanged | Zero change for single-club users and their tests | Always show a switcher | Noise for the large majority |
+| **DD-GA11** The club switcher and "Wszystkie kluby" appear only when the account has ≥ 2 memberships; for everyone else the member pages are unchanged. E39-S07 (#1148, owner decision of 2026-12-03 on #1077): the same switcher, without "Wszystkie kluby" and the to-do dots, sits in the admin panel's top bar (spot `backend:topbar:actions`) and opens the other club's `/backend` | Zero change for single-club users and their tests | Always show a switcher | Noise for the large majority |
 | **DD-GA12** Club name in in-app titles for linked people only: a `{club}: ` prefix when the recipient's user has a membership row in its own club (BR-GA4 makes that equal to "≥ 2 clubs"); e-mails already carry it; push (D-053) carries it in its payload | Smallest change; no cross-club read; single-club guardians see no difference | Always prefix | Changes every existing notification text and test for no benefit |
 
 ## Domain Vocabulary and Business Rules
@@ -321,6 +321,7 @@ page is added.
 | `/club/i/[token]` (people, spot `vereino:club:invitation:actions`) | "Mam już konto w innym klubie", club address field | `POST /api/account_links/link-requests` | the page itself | member shell, `Button`, `Input` | loading, unknown address, expired, offline | REQ-GA01 |
 | `/club/link/[code]` (account_links) | confirm a link on A; "Kontynuuj jako …" on the target | `POST link-confirmations`, `POST handoffs/redeem` | `people/frontend/club/i/[token]` | member shell, confirmation card | redeeming, e-mail mismatch, expired, wrong club, second factor | REQ-GA01, REQ-GA02 |
 | Club switcher (spot `vereino:club:shell:header`) | list clubs, switch | `GET /api/account_links/me`, `POST /api/account_links/handoffs` | `ClubFrame` header | `Sheet`, club logo avatar | hidden for single-club, loading, error | REQ-GA02 |
+| Panel club switcher (spot `backend:topbar:actions`; E39-S07, #1148) | list clubs, switch to the other club's panel | `GET /api/account_links/me`, `POST /api/account_links/handoffs` with `returnPath: '/backend'` | admin panel top bar | `Popover`, club mark | hidden for single-club, error | REQ-GA02, REQ-GA06, REQ-GA07 |
 | `/club/all` (account_links) | combined actions and agenda | `GET /api/account_links/all/actions`, `/all/calendar` | `ClubCalendarPage` agenda | member shell, list, club chip | loading, empty ("Wszystko załatwione"), per-club error, offline | REQ-GA04 |
 | `/club/profile` section "Konta w innych klubach" (spot) | list clubs and password state, merge, unlink | `GET me`, `POST merges`, `POST merges/confirm`, `DELETE memberships/{id}` | profile sections | `CardSection`, confirm dialog, code input | loading, code wrong, locked, conflict 409 | REQ-GA03, REQ-GA05 |
 
@@ -382,7 +383,8 @@ page is added.
 `ScopedEntityBase` in the **target** club's scope + `tokenLinkColumns` (single use, ttl 60 s); `purpose` enum
 `link-request` / `link` / `switch` / `merge`; `source_user_id` uuid? and `source_tenant_id` uuid? (the club that
 issued it); `target_membership_id` uuid?; `invitation_link_id` uuid? (purposes `link-request` and `link`);
-`return_path` text? (an allow-listed `/club/...` path). Used and expired rows are deleted after 24 h by the daily club
+`return_path` text? (an allow-listed `/club/...` path, or a `/backend/...` path from the admin panel's switcher,
+E39-S07; the redeem keeps a `/backend` path only when the club's own user holds a staff role there, else `/club`). Used and expired rows are deleted after 24 h by the daily club
 job `account_links:cleanup`.
 
 ### `account_links_merge_requests` (new, phase 4)
@@ -488,6 +490,7 @@ two real clubs, so these tests create two clubs with the `create-club` fixtures 
 | TEST-GA08 | integration (browser) | G with two clubs, a single-club guardian | Today, switcher, `/club/all` in pl and en, light and dark, 375 px, axe | switcher only for G; chips carry text; axe clean; no 403/404 on Today (ISSUE-483) | REQ-GA02, REQ-GA04 |
 | TEST-GA09 | integration | accounts of one person in A and B with two e-mails | J-GA05 incl. 5 wrong codes; J-GA06 | merged into one account; B takes A's hash; locked after 5; unlink leaves both accounts usable and removes the last row (BR-GA4) | REQ-GA05 |
 | TEST-GA10 | integration | linked G and single-club H | create a message notification in B for G and H | G's in-app title starts with B's short name; H's unchanged | REQ-GA08 |
+| TEST-GA12 | integration (browser) | A and B; P administrator of both, linked; a single-club administrator of A; M a member of A and B, linked | E39-S07 (#1148): A's panel switcher by keyboard, light and dark; switch to B's panel; a `/backend` switch of M | switcher only for P, A marked current; B's second factor, then B's `/backend` with B's data only; A's audit log holds nothing of B; B records the sign-in; M lands on `/club`; a non-allow-listed return path answers 422 | REQ-GA02, REQ-GA06, REQ-GA07 |
 | TEST-GA11 | integration | A, B and C; G linked in all three, the account began in B | offboard and `delete-club` B; then the departure of G in C | B's rows gone; A and C still linked; after C's departure A has no row (BR-GA4) and no switcher; `export-club` A contains A's rows only | REQ-GA06 |
 
 Every new route gets probes in `.ai/qa/tests/_fixtures/isolation/inventory/account_links.json` (`read`, `foreign-id`
@@ -585,7 +588,7 @@ cover them.
 | Requirement | Journey / surface | Data/API/event contracts | Phase | Tests | Acceptance criterion |
 |---|---|---|---|---|---|
 | REQ-GA01 | J-GA01, `/club/i/[token]`, `/club/link/[code]` | memberships, handoffs, `link-requests`, `link-confirmations`, `redeem`, `linked` | 1 | TEST-GA01 | AC-GA01 |
-| REQ-GA02 | J-GA02, switcher | `me`, `handoffs`, `peek`, `redeem` | 1 | TEST-GA02, TEST-GA08 | AC-GA02 |
+| REQ-GA02 | J-GA02, switcher | `me`, `handoffs`, `peek`, `redeem` | 1 | TEST-GA02, TEST-GA08, TEST-GA12 | AC-GA02 |
 | REQ-GA03 | J-GA03, profile section | `foundation.password.self_changed`, sync subscriber, `socialSignIn` | 2 | TEST-GA06 | AC-GA03 |
 | REQ-GA04 | J-GA04, `/club/all` | `all/actions`, `all/calendar`, contributors | 3 | TEST-GA07, TEST-GA08 | AC-GA04 |
 | REQ-GA05 | J-GA05, J-GA06, profile section | merge requests, `merges`, `merges/confirm`, `DELETE memberships` | 4 | TEST-GA09 | AC-GA05 |

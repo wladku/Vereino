@@ -6,6 +6,9 @@
 // person confirms with "Continue as …". Opens on Enter or Space, Esc closes, the current club is marked. Phase 3
 // (#1141): the list ends with "All clubs" (`/club/all`), and when it opens it reads `all/actions` once to mark each
 // other club that has something to do with a dot (named in text for screen readers).
+// E39-S07 (#1148): the `panel` variant sits in the admin panel's top bar (spot `backend:topbar:actions`). It asks the
+// switch for the other club's `/backend` (the redeem lands a member there on `/club`), uses the panel's neutral colours
+// and leaves out the member app's "All clubs" link and the to-do dots.
 import * as React from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown, LayoutList } from 'lucide-react'
@@ -21,8 +24,19 @@ import {
   type LinkedClub,
 } from './account-links-client'
 
-export function ClubSwitcher() {
+export type ClubSwitcherVariant = 'club' | 'panel'
+
+/** The page a switch asks the other club for: the panel opens the other club's panel, the member header its default. */
+const RETURN_PATHS: Record<ClubSwitcherVariant, string | undefined> = { club: undefined, panel: '/backend' }
+
+const TRIGGER_CLASSES: Record<ClubSwitcherVariant, string> = {
+  club: 'text-club-accent-foreground hover:bg-club-accent-foreground/10 min-h-11 gap-1',
+  panel: 'min-h-11 gap-1',
+}
+
+export function ClubSwitcher({ variant = 'club' }: { variant?: ClubSwitcherVariant } = {}) {
   const t = useT()
+  const panel = variant === 'panel'
   const [clubs, setClubs] = React.useState<LinkedClub[]>([])
   const [busy, setBusy] = React.useState<string | null>(null)
   const [failed, setFailed] = React.useState(false)
@@ -44,7 +58,7 @@ export function ClubSwitcher() {
 
   // The dots: read once, when the list first opens; a failed read shows no dots.
   const opened = (open: boolean) => {
-    if (!open || needsAction !== null) return
+    if (panel || !open || needsAction !== null) return
     setNeedsAction(new Set())
     void fetchAllClubsActions().then((result) => {
       if (!result.ok) return
@@ -57,7 +71,7 @@ export function ClubSwitcher() {
     if (club.current) return
     setBusy(club.membershipId)
     setFailed(false)
-    const result = await startSwitch(club.membershipId)
+    const result = await startSwitch(club.membershipId, RETURN_PATHS[variant])
     if (result.ok) {
       window.location.assign(result.value.targetAddress)
       return
@@ -73,7 +87,7 @@ export function ClubSwitcher() {
           type="button"
           variant="ghost"
           size="sm"
-          className="text-club-accent-foreground hover:bg-club-accent-foreground/10 min-h-11 gap-1"
+          className={TRIGGER_CLASSES[variant]}
           data-testid="club-switcher"
         >
           <span>{t('account_links.switcher.open')}</span>
@@ -125,16 +139,18 @@ export function ClubSwitcher() {
             </li>
           ))}
         </ul>
-        <div className="mt-1 border-t pt-1">
-          <Link
-            href="/club/all"
-            className="hover:bg-accent focus-visible:focus-indicator flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-sm outline-none"
-            data-testid="club-switcher-all"
-          >
-            <LayoutList className="size-4" aria-hidden />
-            <span className="font-medium">{t('account_links.switcher.all')}</span>
-          </Link>
-        </div>
+        {panel ? null : (
+          <div className="mt-1 border-t pt-1">
+            <Link
+              href="/club/all"
+              className="hover:bg-accent focus-visible:focus-indicator flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-sm outline-none"
+              data-testid="club-switcher-all"
+            >
+              <LayoutList className="size-4" aria-hidden />
+              <span className="font-medium">{t('account_links.switcher.all')}</span>
+            </Link>
+          </div>
+        )}
         {failed ? (
           <p role="alert" className="text-destructive px-3 py-2 text-sm" data-testid="club-switcher-error">
             {t('account_links.switcher.error')}

@@ -3,11 +3,14 @@
 // The session goes through the same second-factor gate as a password sign-in, so a person holding a second-factor role
 // in any linked club passes the second factor here too (the gate asks `holdsSecondFactorRequirement`, which ORs in the
 // `foundation.sessionPolicy` hook), and a staff role in any linked club narrows the session to the staff idle timeout
-// (`issueUserSession`). Sessions stay per club address: nothing is shared across hosts.
+// (`issueUserSession`). Sessions stay per club address: nothing is shared across hosts. A switch from the admin
+// panel's switcher (E39-S07, #1148) returns to `/backend` only when the club's own user holds a staff role there
+// (`switchLanding`); a member there lands on `/club`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { NextResponse } from 'next/server'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
+import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
@@ -15,6 +18,7 @@ import { issueUserSession, jobCommandContext, setSessionCookies, withSecondFacto
 import { accountLinksErrors } from '../api/errors'
 import type { LinkResult } from '../commands/memberships'
 import type { ClubScope } from '../data/queries'
+import { switchLanding } from '../lib/rules'
 import { emitAccountLinksEvent } from '../events'
 import { inspectHandoff } from './handoffs'
 import { redeemSwitch } from './links'
@@ -81,13 +85,13 @@ export async function redeemHandoff(
   const em = container.resolve<EntityManager>('em').fork()
   const link = await inspectHandoff(container, em, rawCode, host, ['link', 'switch'])
   let userId: string
-  let redirect = LANDING_PATH
+  let returnPath: string | null = null
   if (link.purpose === 'link') {
     userId = await redeemLink(container, host, link.id)
   } else {
     const switched = await redeemSwitch(container, host, rawCode)
     userId = switched.userId
-    redirect = switched.returnPath ?? LANDING_PATH
+    returnPath = switched.returnPath ?? null
   }
   const user = await findOneWithDecryption(
     em.fork(),
@@ -97,6 +101,9 @@ export async function redeemHandoff(
     host,
   )
   if (!user || !user.isConfirmed) return accountLinksErrors.throw('handoff_expired')
+  // The roles of this club's own user in this club only (REQ-GA06), read only for a panel return path.
+  const roles = returnPath ? await container.resolve<AuthService>('authService').getUserRoles(user, host.tenantId) : []
+  const redirect = switchLanding(returnPath, roles, LANDING_PATH)
   return withSecondFactorGate(gateRequest, async () => {
     const issued = await issueUserSession(container, user, host, { remember: false })
     const response = NextResponse.json({ ok: true, token: issued.token, redirect })
