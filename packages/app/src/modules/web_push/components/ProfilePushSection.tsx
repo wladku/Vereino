@@ -10,6 +10,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, MemberSwitchField, Notice } from '@vereino/ui'
+import { PushMessage } from './PushMessage'
 import { PUSH_STATE_TEXT, usePushSettings } from './use-push-settings'
 
 export function ProfilePushSection() {
@@ -79,15 +80,7 @@ export function ProfilePushSection() {
       ) : (
         <Notice data-testid={`club-profile-push-state-${state}`}>{t(PUSH_STATE_TEXT[state])}</Notice>
       )}
-      {message ? (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={message.kind === 'error' ? 'text-destructive text-sm' : 'text-sm'}
-          data-testid="club-profile-push-message"
-        >
-          {message.text}
-        </p>
-      ) : null}
+      <PushMessage message={message} testId="club-profile-push-message" />
       {preferences ? (
         <div className="flex flex-col gap-2">
           <h3 className="text-base font-semibold">{t('web_push.profile.categoriesTitle')}</h3>

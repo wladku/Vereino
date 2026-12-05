@@ -112,7 +112,7 @@ test('ISSUE-1125-web-push-08 the administrator turns push on in the panel and ge
     const page = await context.newPage()
     const errors: string[] = []
     page.on('console', (message) => {
-      if (message.type() === 'error' && /web_push|push/i.test(message.text())) errors.push(message.text())
+      if (message.type() === 'error') errors.push(message.text())
     })
     await context.addInitScript(mockPush(), {
       endpoint: device.endpoint,
