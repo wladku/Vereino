@@ -6,7 +6,7 @@ import {
   tokenLinkColumns,
   type ScopedEntityOptionalProps,
 } from '@vereino/db'
-import type { HandoffPurpose, LinkedVia } from '../lib/rules'
+import type { HandoffPurpose, LinkedVia, MergeRequestState } from '../lib/rules'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
 
@@ -132,4 +132,58 @@ export class Handoff extends ScopedEntityBase {
   /** `switch`: an allow-listed `/club/...` path to open after the redeem. */
   @Property({ name: 'return_path', type: 'text', nullable: true })
   returnPath?: string | null
+}
+
+/**
+ * `account_links_merge_requests` (guardian account spec *Data Models*, J-GA05, DD-GA10; phase 4, #1142): the merge of
+ * an existing account of another club ("joining") into the account of the club where the codes are entered
+ * ("receiving"), stored in the receiving club's scope. It is reached only through the session of the receiving user
+ * who redeemed the `merge` code, never by an id from a request. Both codes are stored as hashes; five wrong attempts
+ * close it (`locked`), and it lives 15 minutes. Rows are deleted 24 hours after they end by `account_links:cleanup`.
+ */
+@Entity({ tableName: 'account_links_merge_requests' })
+@Index({ name: 'account_links_merge_requests_scope_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'account_links_merge_requests_receiving_idx', properties: ['receivingUserId', 'state'] })
+export class MergeRequest extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'attempts' | 'endedAt'
+
+  /** The receiving account, or a new one when the receiving user has no row yet (re-planned at the merge). */
+  @Property({ name: 'account_id', type: 'uuid' })
+  accountId!: string
+
+  /** The signed-in user of this club who redeemed the `merge` code. */
+  @Property({ name: 'receiving_user_id', type: 'uuid' })
+  receivingUserId!: string
+
+  /** The user of the other club who started the merge there. */
+  @Property({ name: 'joining_user_id', type: 'uuid' })
+  joiningUserId!: string
+
+  @Property({ name: 'joining_tenant_id', type: 'uuid' })
+  joiningTenantId!: string
+
+  @Property({ name: 'joining_organization_id', type: 'uuid' })
+  joiningOrganizationId!: string
+
+  /** HMAC of the code e-mailed to the receiving user, keyed with the request id. */
+  @Property({ name: 'code_receiving_hash', type: 'text' })
+  codeReceivingHash!: string
+
+  /** HMAC of the code e-mailed to the joining user, keyed with the request id. */
+  @Property({ name: 'code_joining_hash', type: 'text' })
+  codeJoiningHash!: string
+
+  /** Wrong attempts so far; the fifth closes the request (`locked`). */
+  @Property({ name: 'attempts', type: 'integer', default: 0 })
+  attempts: number = 0
+
+  @Property({ name: 'expires_at', type: Date })
+  expiresAt!: Date
+
+  @Property({ name: 'state', type: 'text' })
+  state!: MergeRequestState
+
+  /** When the request was merged, locked or replaced; null while it is open. */
+  @Property({ name: 'ended_at', type: Date, nullable: true })
+  endedAt?: Date | null
 }

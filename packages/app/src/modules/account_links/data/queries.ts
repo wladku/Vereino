@@ -51,6 +51,19 @@ export async function membershipInScope(
   return row ? rowOf(row) : null
 }
 
+/** The version (`updated_at`) of one row, read in its own club's scope; null when it is gone (phase 4, #1142). */
+export async function membershipUpdatedAt(
+  em: EntityManager,
+  row: Pick<MembershipRow, 'id' | 'tenantId' | 'organizationId'>,
+): Promise<Date | null> {
+  const found = await em.findOne(
+    Membership,
+    { id: row.id, tenantId: row.tenantId, organizationId: row.organizationId },
+    { fields: ['id', 'updatedAt'] },
+  )
+  return found?.updatedAt ?? null
+}
+
 /** The rows of a club whose ids are listed, in that club's scope. */
 export async function membershipsOfUsers(
   em: EntityManager,

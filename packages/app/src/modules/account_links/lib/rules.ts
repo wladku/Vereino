@@ -6,7 +6,7 @@ import { clubDomain, isStaffAccount } from '@vereino/core'
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/** The purposes of a handoff code (`merge` is phase 4). */
+/** The purposes of a handoff code (`merge`: phase 4, #1142). */
 export type HandoffPurpose = 'link-request' | 'link' | 'switch' | 'merge'
 
 /** How a club account joined its account. */
@@ -29,15 +29,15 @@ export function accountLinksEnabled(env: Env): boolean {
 export const HANDOFF_TTL_MS = 60_000
 
 /**
- * A `link-request` code lives 15 minutes: it carries the person to their first club's address, where they may first
- * have to sign in (and pass the second factor), before they confirm. It is no credential: it opens nothing without a
- * session of the first club, and the confirmation spends it.
+ * A `link-request` or `merge` code lives 15 minutes: it carries the person to their other club's address, where they
+ * may first have to sign in (and pass the second factor), before they confirm. It is no credential: it opens nothing
+ * without a session of that club, and the confirmation spends it.
  */
 export const LINK_REQUEST_TTL_MS = 15 * 60_000
 
 /** The time to live of a new code of `purpose`. */
 export function handoffTtlMs(purpose: HandoffPurpose): number {
-  return purpose === 'link-request' ? LINK_REQUEST_TTL_MS : HANDOFF_TTL_MS
+  return purpose === 'link-request' || purpose === 'merge' ? LINK_REQUEST_TTL_MS : HANDOFF_TTL_MS
 }
 
 /** Used and expired codes are deleted 24 hours later (Q-GA03, *Data Models*). */
@@ -171,4 +171,73 @@ export function strictestRule(standings: readonly LinkedStanding[]): SessionRule
 /** The other clubs of an account, as the switcher lists them: by club name, the current club first. */
 export function orderClubs<T extends { current: boolean; name: string }>(clubs: readonly T[]): T[] {
   return [...clubs].sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name))
+}
+
+// --- Merge of an existing second account (phase 4, J-GA05, DD-GA10; #1142) ---
+
+/** The states of a merge request: `open` until merged (`done`), or closed by five wrong attempts or a new request. */
+export type MergeRequestState = 'open' | 'done' | 'closed'
+
+/** A merge request and its codes live 15 minutes (*Data Models*). */
+export const MERGE_REQUEST_TTL_MS = 15 * 60_000
+
+/** Wrong attempts allowed per request; the fifth closes it (J-GA05 step 4, *Security*). */
+export const MERGE_MAX_ATTEMPTS = 5
+
+/** After five wrong attempts the person starts again after 15 minutes (J-GA05 step 4). */
+export const MERGE_LOCK_MS = 15 * 60_000
+
+/** `POST merges`: three merges started per user per day (*API*). */
+export const MERGE_DAILY_LIMIT = { points: 3, duration: 24 * 60 * 60, keyPrefix: 'account_links_merge_user' } as const
+
+/** A merge request as the rules read it. */
+export type MergeRequestView = {
+  state: MergeRequestState
+  attempts: number
+  expiresAt: Date
+  endedAt: Date | null
+}
+
+/** Whether a request was closed by the fifth wrong attempt. */
+export function mergeRequestLocked(request: MergeRequestView): boolean {
+  return request.state === 'closed' && request.attempts >= MERGE_MAX_ATTEMPTS
+}
+
+/**
+ * Where a request stands at `now`: `open` while codes may be entered, `locked` after five wrong attempts (for 15
+ * minutes after it closed, then `ended`), `expired` after its 15 minutes, `ended` once merged or replaced.
+ */
+export function mergeRequestStanding(request: MergeRequestView, now: Date): 'open' | 'locked' | 'expired' | 'ended' {
+  if (mergeRequestLocked(request)) {
+    const closedAt = request.endedAt ?? request.expiresAt
+    return closedAt.getTime() + MERGE_LOCK_MS > now.getTime() ? 'locked' : 'ended'
+  }
+  if (request.state !== 'open') return 'ended'
+  return request.expiresAt.getTime() > now.getTime() ? 'open' : 'expired'
+}
+
+export type MergeAttempt =
+  { outcome: 'merge' } | { outcome: 'wrong'; attempts: number; remaining: number; locked: boolean }
+
+/**
+ * One entry of both codes: both right merges; anything else counts one wrong attempt, and the fifth locks the request.
+ * A code that is not six digits counts as wrong too, so guessing never costs less than an attempt.
+ */
+export function mergeAttempt(input: { receivingOk: boolean; joiningOk: boolean; attempts: number }): MergeAttempt {
+  if (input.receivingOk && input.joiningOk) return { outcome: 'merge' }
+  const attempts = input.attempts + 1
+  const remaining = Math.max(0, MERGE_MAX_ATTEMPTS - attempts)
+  return { outcome: 'wrong', attempts, remaining, locked: remaining === 0 }
+}
+
+/** The `updatedAt` a client sent as the version of a row: a valid date, or null. */
+export function versionOf(value: unknown): Date | null {
+  if (typeof value !== 'string' || value.trim() === '') return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/** Whether a row's `updatedAt` still equals the version a client sent (millisecond precision). */
+export function versionMatches(updatedAt: Date, version: Date): boolean {
+  return updatedAt.getTime() === version.getTime()
 }
