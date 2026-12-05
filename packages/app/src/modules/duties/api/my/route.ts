@@ -63,7 +63,7 @@ const openDutySchema = z.object({
   endsAt: z.string(),
   capacity: z.number().int(),
   free: z.number().int(),
-  audience: z.enum(['group', 'section']),
+  audience: z.enum(['group', 'section', 'event']),
   notes: z.string().nullable(),
   activityName: z.string().nullable(),
   placeLabel: z.string().nullable(),
