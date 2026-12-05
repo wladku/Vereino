@@ -2,15 +2,24 @@
 // #1127): "My duties" — the caller's own active sign-ups on slots that have not ended — and "Looking for volunteers" —
 // the open slots of the next 30 days the caller may take and has not taken, each listed once. The caller's and their
 // wards' groups and sections come from `groups.directory.membershipsOf` over the 30 days; the slots are selected by
-// `group_id` / `section_id` and each is checked against its session's date in memory (`lib/my-duties.ts`).
+// `group_id` / `section_id` and each is checked against its session's date in memory (`lib/my-duties.ts`); a slot on a
+// club event as a whole is checked against its planned parts' groups (REQ-VD16, #1164).
 import type { FilterQuery } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { addCalendarDays, type Scope } from '@vereino/core'
 import { DutySignup, DutySlot } from '../data/entities'
-import { MY_DUTIES_DAYS, circleReach, eligibleFor, pageOf, type CircleFacts, type Page } from '../lib/my-duties'
-import { afterCutoff, freePlaces, type Audience } from '../lib/rules'
+import {
+  MY_DUTIES_DAYS,
+  circleReach,
+  eligibleFor,
+  eventPartFor,
+  pageOf,
+  type CircleFacts,
+  type Page,
+} from '../lib/my-duties'
+import { afterCutoff, freePlaces, type SlotAudience } from '../lib/rules'
 import {
   clubDate,
   clubEventParts,
@@ -18,6 +27,7 @@ import {
   findPersons,
   membershipsOf,
   sessionFacts,
+  type ClubEventPartsFact,
   type DutiesScope,
   type OccurrenceFact,
 } from './directory'
@@ -48,7 +58,8 @@ export type OpenDuty = {
   endsAt: string
   capacity: number
   free: number
-  audience: Audience
+  /** `event` for a slot on a club event as a whole (#1164). */
+  audience: SlotAudience
   notes: string | null
   activityName: string | null
   placeLabel: string | null
@@ -114,6 +125,9 @@ async function collect(
   const audienceFilter: FilterQuery<DutySlot>[] = []
   if (reach.groupIds.length > 0) audienceFilter.push({ audience: 'group', groupId: { $in: reach.groupIds } })
   if (reach.sectionIds.length > 0) audienceFilter.push({ audience: 'section', sectionId: { $in: reach.sectionIds } })
+  // A slot on a club event as a whole carries no group: every one of the window is read and kept when a planned part's
+  // group is the caller's or a ward's (REQ-VD16, #1164); club events are few, so the window holds few such slots.
+  if (reach.groupIds.length > 0) audienceFilter.push({ audience: 'event', clubEventId: { $ne: null } })
   const candidates: DutySlot[] =
     audienceFilter.length === 0
       ? []
@@ -124,8 +138,9 @@ async function collect(
           { orderBy: { startsAt: 'asc', name: 'asc', id: 'asc' } },
           scope,
         )
-  // Candidates are `group`/`section` slots, so always on a session; an own sign-up may sit on a club event as a whole
-  // (phase 5, #1130) and is shown with the event's first part session (its link leads to that part's session page).
+  // `group`/`section` candidates sit on a session; a slot on a club event as a whole (phase 5, #1130) is shown with one
+  // of the event's part sessions: an own sign-up with the first part, an open slot with the first planned part of the
+  // caller's (or a ward's) group (its link leads to that part's session page).
   const sessions = await sessionFacts(
     container,
     scope,
@@ -136,19 +151,31 @@ async function collect(
     ],
     em,
   )
-  const eventSessions = new Map<string, OccurrenceFact>()
+  const events = new Map<string, ClubEventPartsFact>()
   for (const clubEventId of new Set(
-    [...ownSlots.values()].flatMap((slot) => (slot.occurrenceId || !slot.clubEventId ? [] : [slot.clubEventId])),
+    [...ownSlots.values(), ...candidates].flatMap((slot) =>
+      slot.occurrenceId || !slot.clubEventId ? [] : [slot.clubEventId],
+    ),
   )) {
-    const first = (await clubEventParts(container, scope, clubEventId, em))?.sessions[0]
-    if (first) eventSessions.set(clubEventId, first)
+    const event = await clubEventParts(container, scope, clubEventId, em)
+    if (event) events.set(clubEventId, event)
   }
   const sessionOf = (slot: DutySlot): OccurrenceFact | undefined =>
     slot.occurrenceId
       ? sessions.get(slot.occurrenceId)
       : slot.clubEventId
-        ? eventSessions.get(slot.clubEventId)
+        ? events.get(slot.clubEventId)?.sessions[0]
         : undefined
+  const openSessionOf = (slot: DutySlot): OccurrenceFact | null => {
+    if (slot.audience === 'event') {
+      const event = slot.clubEventId ? events.get(slot.clubEventId) : undefined
+      return event && event.status === 'planned' ? eventPartFor(facts, event.sessions) : null
+    }
+    const session = slot.occurrenceId ? sessions.get(slot.occurrenceId) : undefined
+    if (!session || session.status !== 'planned' || !slot.groupId || !slot.sectionId) return null
+    const place = { audience: slot.audience, groupId: slot.groupId, sectionId: slot.sectionId }
+    return eligibleFor(facts, { ...place, date: session.occurrenceDate }) ? session : null
+  }
 
   const mine: MyDuty[] = []
   for (const signup of ownSignups) {
@@ -179,11 +206,9 @@ async function collect(
   const taken = new Set(ownSignups.map((row) => row.slotId))
   const open: OpenDuty[] = []
   for (const slot of candidates) {
-    const session = slot.occurrenceId ? sessions.get(slot.occurrenceId) : undefined
-    if (!session || session.status !== 'planned' || taken.has(slot.id) || slot.taken >= slot.capacity) continue
-    if (slot.audience === 'event' || !slot.groupId || !slot.sectionId) continue
-    const place = { audience: slot.audience, groupId: slot.groupId, sectionId: slot.sectionId }
-    if (!eligibleFor(facts, { ...place, date: session.occurrenceDate })) continue
+    if (taken.has(slot.id) || slot.taken >= slot.capacity) continue
+    const session = openSessionOf(slot)
+    if (!session) continue
     open.push({
       slotId: slot.id,
       occurrenceId: session.id,

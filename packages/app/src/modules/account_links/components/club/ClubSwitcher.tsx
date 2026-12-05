@@ -3,20 +3,30 @@
 // when the signed-in user's account has at least two clubs. It checks `account_links.use` first and reads `me` only
 // then (lesson `club-spot-widgets-hide-themselves-when-refused`); while the module is off `me` answers an empty list.
 // Choosing another club asks the current club for a one-time code and opens that club's address with it, where the
-// person confirms with "Continue as …". Opens on Enter or Space, Esc closes, the current club is marked.
+// person confirms with "Continue as …". Opens on Enter or Space, Esc closes, the current club is marked. Phase 3
+// (#1141): the list ends with "All clubs" (`/club/all`), and when it opens it reads `all/actions` once to mark each
+// other club that has something to do with a dot (named in text for screen readers).
 import * as React from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import Link from 'next/link'
+import { Check, ChevronDown, LayoutList } from 'lucide-react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@open-mercato/ui/primitives/popover'
 import { ClubAccentRoot } from '@vereino/ui'
-import { fetchLinkedClubs, mayUseAccountLinks, startSwitch, type LinkedClub } from './account-links-client'
+import {
+  fetchAllClubsActions,
+  fetchLinkedClubs,
+  mayUseAccountLinks,
+  startSwitch,
+  type LinkedClub,
+} from './account-links-client'
 
 export function ClubSwitcher() {
   const t = useT()
   const [clubs, setClubs] = React.useState<LinkedClub[]>([])
   const [busy, setBusy] = React.useState<string | null>(null)
   const [failed, setFailed] = React.useState(false)
+  const [needsAction, setNeedsAction] = React.useState<ReadonlySet<string> | null>(null)
 
   React.useEffect(() => {
     let cancelled = false
@@ -32,6 +42,17 @@ export function ClubSwitcher() {
 
   if (clubs.length < 2) return null
 
+  // The dots: read once, when the list first opens; a failed read shows no dots.
+  const opened = (open: boolean) => {
+    if (!open || needsAction !== null) return
+    setNeedsAction(new Set())
+    void fetchAllClubsActions().then((result) => {
+      if (!result.ok) return
+      const marked = result.value.clubs.filter((club) => !club.current && club.items.length > 0)
+      setNeedsAction(new Set(marked.map((club) => club.membershipId)))
+    })
+  }
+
   const choose = async (club: LinkedClub) => {
     if (club.current) return
     setBusy(club.membershipId)
@@ -46,7 +67,7 @@ export function ClubSwitcher() {
   }
 
   return (
-    <Popover>
+    <Popover onOpenChange={opened}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -79,7 +100,15 @@ export function ClubSwitcher() {
                   <span aria-hidden>{(club.shortName || club.name).slice(0, 2).toUpperCase()}</span>
                 </ClubAccentRoot>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium">{club.shortName || club.name}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium">{club.shortName || club.name}</span>
+                    {needsAction?.has(club.membershipId) ? (
+                      <span className="flex items-center" data-testid={`club-switcher-dot-${club.membershipId}`}>
+                        <span className="bg-status-warning-icon size-2 shrink-0 rounded-full" aria-hidden />
+                        <span className="sr-only">{t('account_links.switcher.needsAction')}</span>
+                      </span>
+                    ) : null}
+                  </span>
                   {club.name && club.name !== club.shortName ? (
                     <span className="text-muted-foreground truncate text-xs">{club.name}</span>
                   ) : null}
@@ -96,6 +125,16 @@ export function ClubSwitcher() {
             </li>
           ))}
         </ul>
+        <div className="mt-1 border-t pt-1">
+          <Link
+            href="/club/all"
+            className="hover:bg-accent focus-visible:focus-indicator flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-sm outline-none"
+            data-testid="club-switcher-all"
+          >
+            <LayoutList className="size-4" aria-hidden />
+            <span className="font-medium">{t('account_links.switcher.all')}</span>
+          </Link>
+        </div>
         {failed ? (
           <p role="alert" className="text-destructive px-3 py-2 text-sm" data-testid="club-switcher-error">
             {t('account_links.switcher.error')}

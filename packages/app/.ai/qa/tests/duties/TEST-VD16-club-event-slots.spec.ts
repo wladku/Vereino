@@ -13,6 +13,7 @@ import {
   dutyNoticeCount,
   dutyNoticeTypes,
   myDuties,
+  myDutiesSummary,
   openDuties,
   requestHelp,
   requestSwap,
@@ -29,13 +30,14 @@ import { uiText } from '../_fixtures/ui-text'
 // TEST-VD16 (volunteer duty spec REQ-VD16, VD-AC-16, phase 5; #1130): a club event with a part for Żaki and a part for
 // Orliki. The section's coordinator puts a "Kiosk" slot on the event as a whole (a coach of one part cannot; an event
 // slot takes no `group` audience); it shows on both part pages, to the guardians of either part's group, who both sign
-// up while a third finds it full; members see "Anna K.", the coordinator full names; the event's own view answers its
-// staff and audience. In the browser at 375 px the coordinator adds a second event slot from the Orliki part's page
-// and a guardian of Żaki signs up for it from the Żaki part's page; both sections are axe-clean in en and pl, light
-// and dark. Phase 3 works on the event as a whole (#1128): the unfilled view lists an event slot for its coordinator
-// under the event's name, the coordinator (not a part's coach) asks both groups for help, a volunteer asks for a swap
-// after the cut-off and a participant takes over, and the tick reminds the event's volunteers and tells the coordinator
-// of a still unfilled event slot. Cancelling the club event cancels its slots and tells the volunteers.
+// up while a third finds it full; "Looking for volunteers" and the Today tile list the open event slot to both groups
+// (#1164); members see "Anna K.", the coordinator full names; the event's own view answers its staff and audience. In
+// the browser at 375 px the coordinator adds a second event slot from the Orliki part's page and a guardian of Żaki
+// signs up for it from the Żaki part's page; both sections are axe-clean in en and pl, light and dark. Phase 3 works
+// on the event as a whole (#1128): the unfilled view lists an event slot for its coordinator under the event's name,
+// the coordinator (not a part's coach) asks both groups for help, a volunteer asks for a swap after the cut-off and a
+// participant takes over, and the tick reminds the event's volunteers and tells the coordinator of a still unfilled
+// event slot. Cancelling the club event cancels its slots and tells the volunteers.
 test.describe.configure({ timeout: 720_000 })
 
 type ClubEventDutiesBody = {
@@ -129,6 +131,23 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
       canCoordinate: false,
     })
 
+    // "Looking for volunteers" (/api/duties/my, #1164) lists the open event slot once to the people of either part's
+    // group, linked to their own group's part session, and the Today tile counts it.
+    for (const [member, partPage] of [
+      [duties.g1, zakiPage],
+      [duties.other, orlikiPage],
+    ] as const) {
+      const looking = await myDuties(request, member.token)
+      expect(looking.status, JSON.stringify(looking.body)).toBe(200)
+      const rows = looking.body?.open.items.filter((row) => row.slotId === kioskId) ?? []
+      expect(rows).toEqual([expect.objectContaining({ occurrenceId: partPage, name: 'Kiosk', free: 2 })])
+      const tile = await myDutiesSummary(request, member.token)
+      expect(tile.status, JSON.stringify(tile.body)).toBe(200)
+      expect(tile.body?.openCount).toBe(looking.body?.open.total)
+    }
+    const otherLooking = await myDuties(request, duties.other.token)
+    expect(otherLooking.body?.open.items.map((row) => row.slotId)).not.toContain(table.id)
+
     // Volunteers from both parts' groups; the third finds it full.
     const g1Kiosk = await signUp(request, duties.g1.token, kioskId)
     expect(g1Kiosk.status, JSON.stringify(g1Kiosk.body)).toBe(201)
@@ -140,8 +159,8 @@ test('TEST-VD16 a club event slot shows on every part and takes volunteers from 
     expect(teen.status).toBe(403)
     expect(teen.body?.code).toBe('duties_minor_read_only')
 
-    // "My duties" (/api/duties/my, phase 2) lists an event slot sign-up with the event's first part session; event
-    // slots are no "Looking for volunteers" candidates there (those are selected by group and section).
+    // "My duties" (/api/duties/my, phase 2) lists an event slot sign-up with the event's first part session; a taken
+    // event slot leaves "Looking for volunteers".
     const mine = await myDuties(request, duties.other.token)
     expect(mine.status, JSON.stringify(mine.body)).toBe(200)
     expect(mine.body?.mine.find((row) => row.slotId === kioskId)).toMatchObject({

@@ -285,6 +285,22 @@ export {
   type SessionPolicyScope,
 } from './services/session-policy'
 export { issueUserSession, type IssuedSession } from './services/session-issuer'
+// Guardian account spec phase 5 (#1143, DD-GA12): the club name in front of a linked person's in-app titles — every
+// Vereino notification is created through `createClubNotificationBatch`; `account_links` registers the optional hook.
+export {
+  CLUB_TITLE_SUFFIX,
+  CLUB_TITLE_VARIABLE,
+  baseTitleKey,
+  clubTitleKey,
+  type ClubTitlePrefix,
+} from './lib/club-title'
+export {
+  CLUB_TITLE_TOKEN,
+  clubTitlePrefix,
+  createClubNotificationBatch,
+  type ClubTitleHook,
+  type ClubTitleScope,
+} from './services/club-title'
 export { withSecondFactorGate } from './services/second-factor/gate-entry'
 export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
 export { isStaffSessionForAuth } from './services/staff-session'

@@ -2,7 +2,9 @@
 // /api/duties/my`; #1127): the groups and sections of the caller and their wards come from their memberships over the
 // next 30 days; a slot is the caller's to take when, on its session's date, the caller is an adult participant of the
 // slot's audience or a ward of theirs is a minor participant of it (vocabulary *Eligible*). Each slot is checked once,
-// so a guardian of two eligible groups sees it once. Pure; the service reads the facts through the contracts.
+// so a guardian of two eligible groups sees it once. A slot on a club event as a whole is the caller's through any
+// planned part whose group they (or a minor ward) participate in (REQ-VD16, #1164). Pure; the service reads the facts
+// through the contracts.
 import { isAdultOn, type CalendarDate } from '@vereino/core'
 import type { Audience } from './rules'
 
@@ -65,6 +67,28 @@ export function eligibleFor(facts: CircleFacts, slot: SlotPlace): boolean {
     if (membership.personId === facts.callerId) return adultOn(facts, membership.personId, slot.date)
     return wards.has(membership.personId) && !adultOn(facts, membership.personId, slot.date)
   })
+}
+
+export type EventPart = { groupId: string; sectionId: string; status: string; occurrenceDate: CalendarDate }
+
+/**
+ * The part session a slot on a club event as a whole is the caller's through (REQ-VD16: the people of every planned
+ * part's group on that part's date): the first planned part whose group the caller participates in as an adult or a
+ * ward of theirs as a minor; null when none is. `/club/duties` links the slot to that part's session page (#1164).
+ */
+export function eventPartFor<T extends EventPart>(facts: CircleFacts, parts: readonly T[]): T | null {
+  return (
+    parts.find(
+      (part) =>
+        part.status === 'planned' &&
+        eligibleFor(facts, {
+          audience: 'group',
+          groupId: part.groupId,
+          sectionId: part.sectionId,
+          date: part.occurrenceDate,
+        }),
+    ) ?? null
+  )
 }
 
 export type Page<T> = { items: T[]; total: number; page: number; pageSize: number; totalPages: number }

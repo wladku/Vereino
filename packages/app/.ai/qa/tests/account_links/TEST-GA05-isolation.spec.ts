@@ -15,8 +15,9 @@ import { assignRole, calendarDate, createStaff, getPerson, testEmailFor, birthDa
 import { create } from '../_fixtures/club-structure'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 
-// TEST-GA05 (guardian account spec REQ-GA06, AC-GA06 phase 1 part; #1139): with the guardian G linked between clubs A
-// and B, every staff role of A (administrator, coordinator, coach, treasurer) calls every phase 1 route at A's address.
+// TEST-GA05 (guardian account spec REQ-GA06, AC-GA06; #1139, combined routes #1141): with the guardian G linked between
+// clubs A and B, every staff role of A (administrator, coordinator, coach, treasurer) calls every `account_links` route
+// at A's address (the combined `all/actions` and `all/calendar` answer them empty).
 // No answer carries a marker of B (its tenant, organization, slug, membership or user), `me` lists only the caller's
 // own clubs (none), G's person record at A says nothing about B, a switch to G's B membership answers like an unknown
 // id, and a code of B never works on A's address.
@@ -42,7 +43,9 @@ test.afterAll(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
 })
 
-test('TEST-GA05 no staff role of club A learns anything of club B through the phase 1 routes', async ({ request }) => {
+test('TEST-GA05 no staff role of club A learns anything of club B through the account_links routes', async ({
+  request,
+}) => {
   const email = testEmailFor('Anna')
   const guardian = await memberWithPassword(request, clubA, email, 'Anna')
   const invitation = await invitationFor(request, clubB, email, 'Anna')
@@ -109,8 +112,15 @@ test('TEST-GA05 no staff role of club A learns anything of club B through the ph
       await at(request, 'GET', `${clubA.origin}/api/account_links/handoffs/peek?code=${encodeURIComponent(bCode)}`),
       await at(request, 'POST', `${clubA.origin}/api/account_links/handoffs/redeem`, { data: { code: bCode } }),
       await at(request, 'GET', `${clubA.origin}/api/account_links/link-requests`),
+      // Phase 3 (#1141): the combined views of a caller without links are empty.
+      await at(request, 'GET', `${clubA.origin}/api/account_links/all/actions`, { token }),
+      await at(request, 'GET', `${clubA.origin}/api/account_links/all/calendar`, { token }),
     ]
     expect(answers[0].body, role).toEqual({ clubs: [] })
+    expect(answers[6].status, role).toBe(200)
+    expect(answers[6].body, role).toEqual({ clubs: [] })
+    expect(answers[7].status, role).toBe(200)
+    expect(answers[7].body, role).toMatchObject({ clubs: [], items: [] })
     expect(answers[1].status, role).toBe(404)
     expect([403, 404], role).toContain(answers[2].status)
     expect(answers[3].status, role).toBe(404)

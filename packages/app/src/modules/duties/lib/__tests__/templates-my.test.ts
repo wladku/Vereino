@@ -8,7 +8,7 @@ import {
   templatePeople,
   type TemplateItem,
 } from '../templates'
-import { circleReach, eligibleFor, pageOf, type CircleFacts } from '../my-duties'
+import { circleReach, eligibleFor, eventPartFor, pageOf, type CircleFacts } from '../my-duties'
 
 const at = (iso: string) => new Date(iso)
 const session = { startAt: at('2026-12-12T10:00:00Z'), endAt: at('2026-12-12T12:00:00Z') }
@@ -142,6 +142,20 @@ describe('my duties', () => {
   it('leaves out a participant who is neither the caller nor a ward', () => {
     const stranger = facts({ wardIds: [] })
     expect(eligibleFor(stranger, { audience: 'group', groupId: 'g1', sectionId: 's1', date: '2026-12-12' })).toBe(false)
+  })
+
+  it('takes an event slot through the first planned part of the caller’s or a ward’s group (#1164)', () => {
+    const part = (id: string, groupId: string, status = 'planned', occurrenceDate = '2026-12-12') => ({
+      id,
+      groupId,
+      sectionId: 's1',
+      status,
+      occurrenceDate,
+    })
+    expect(eventPartFor(facts(), [part('p2', 'g2'), part('p1', 'g1'), part('p3', 'g3')])?.id).toBe('p1')
+    expect(eventPartFor(facts(), [part('p1', 'g1', 'cancelled'), part('p3', 'g3')])?.id).toBe('p3')
+    expect(eventPartFor(facts(), [part('p2', 'g2'), part('p3', 'g3', 'planned', '2026-12-20')])).toBeNull()
+    expect(eventPartFor(facts(), [])).toBeNull()
   })
 
   it('pages a list', () => {
