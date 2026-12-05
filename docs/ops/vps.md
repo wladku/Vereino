@@ -15,7 +15,8 @@ Tailscale; nothing on a host is changed by hand except the secrets files and the
 
 **State of the rollout:** the repository part of phase 3 landed (#955): `deploy.yml`, `host-setup.sh`, this page,
 [`github-settings.md`](github-settings.md) section 10. **Owner steps left:** O-1…O-4 below, then the
-[exit gate](#exit-gate-of-phase-3). Backups and monitoring on the host are phase 4 (`backups.md`, `monitoring.md`).
+[exit gate](#exit-gate-of-phase-3). Backups and monitoring on the host are phase 4 (`backups.md`, `monitoring.md`). Production follows
+[Production host (phase 6)](#production-host-phase-6).
 
 ## How a release reaches a host
 
@@ -301,3 +302,51 @@ Record each item with its date in a run log (`.ai/runs/`):
   `sudo vereino-deploy host-check` logs `vereino.ops.host.vault.sealed` and pings `/fail` (#1089).
 - [ ] DRILL-H02, the proxy depth behind Caddy: [`deploy.md`](deploy.md) → *Rate limits* steps 1–5 against
   `vps.staging.vereino.org`; `RATE_LIMIT_TRUST_PROXY_DEPTH` in `app.env` (expected `1`).
+
+## Production host (phase 6)
+
+VPS spec phase 6 (#1038): production runs on its own VPS, deployed only by approved release tags, restore drilled,
+**before the first real club data**. Every step below is an owner or maintainer action; agents prepare, never run
+them. Order matters: each step needs the one above it.
+
+1. **O-9 — the processor record** (owner; gates the purchase, Q-H08): cyber_Folks confirms the data centre in Poland,
+   the owner concludes the processing agreement (umowa powierzenia) and records the certifications held for the
+   service. The owner fills the three _(O-9: …)_ placeholders of row P-1 in
+   [`docs/compliance/processors.md`](../compliance/processors.md) and closes open item P-1c. A refusal stops here and
+   costs nothing.
+2. **Phase 5 exit gate** passed (#1037): staging serves the testers from its VPS and the Railway project is deleted.
+3. **O-10 — buy the production VPS** (Q-H01: ≥ 8 GB, vroot_JUMP! if confirmed, else vadmin_JUMP!; `overlap` needs it).
+4. **Host setup** as [above](#host-setup), with the production values: its own CI deploy key
+   (`-C vereino-ci-production`), `host.conf` with `environment=production` and `hostname=vereino-production` (the
+   strategy defaults to `overlap`), its own host auth key tagged `tag:vereino-production`, its own GHCR token
+   (`vereino-production-vps`). The secrets files get **new values**, none copied from staging
+   ([`deploy.md`](deploy.md) → *Lock down production*, L-4); `APP_URL=https://app.vereino.org`,
+   `NEXT_PUBLIC_APP_URL` the same, `VEREINO_CLUB_DOMAIN=vereino.org`. Then Vault ([`key-store.md`](key-store.md) →
+   *On a host of Vereino's own*) and the backups ([`backups.md`](backups.md) → *Owner setup*), with production's own
+   bucket key.
+5. **GitHub environment `production`** ([`github-settings.md`](github-settings.md) section 10): owner as required
+   reviewer, tag `v*` and branch `main`, the four secrets with the production host's values, `VPS_URL`.
+6. **O-11 — DNS** (TTL 300): `app.vereino.org`, `vereino.org` and `*.vereino.org` → the production VPS.
+7. **O-12 — the first production deploy:** cut a release (`github-settings.md` section 7) of a commit staging served;
+   the owner approves `deploy-production` in the release window. Then the one-time steps of [`deploy.md`](deploy.md) →
+   *First deploy of a new environment* in the app container, as in [First deploy](#first-deploy) step 3. Check
+   `https://app.vereino.org/api/healthz`, `node scripts/smoke.mjs https://app.vereino.org` with the smoke account,
+   and DRILL-H02 against production ([`deploy.md`](deploy.md) → *Rate limits*).
+8. **DRILL-H01 on production backups:** after the first nightly backup (the maintainers' demo club is enough data),
+   rebuild onto a scratch VPS ([`backups.md`](backups.md) → *Rebuilding a lost host*, without step 6: the DNS stays on
+   production), record the drill with its RTO in `docs/ops/restore-drills.md`, then delete the scratch VPS and remove
+   it from the tailnet.
+9. **Lock-down pass:** [`deploy.md`](deploy.md) → *Lock down production*, every item, recorded in
+   `.ai/runs/YYYY-MM-DD-production-lock-down.md`.
+
+### Exit gate of phase 6
+
+Record steps 3–9 with their dates in one run log (`.ai/runs/YYYY-MM-DD-production-host.md`): plan bought, release tag
+and digest deployed, who approved it, smoke result, DRILL-H01 measured RTO, lock-down pass. No secret, address with a
+password or token in it. Then tick AC-H10 (with the phase 5 half) and the phase 6 gate of the spec:
+
+- [ ] `processors.md` row P-1 holds the data centre, the processing agreement and the certifications (no _(O-9: …)_
+  placeholder left; P-1c closed).
+- [ ] A release deployed to production after the owner's approval; `sudo vereino-deploy status` shows it `current`.
+- [ ] DRILL-H01 on production backups passed, RTO ≤ 4 hours recorded.
+- [ ] The lock-down pass recorded, every item passing.
