@@ -459,6 +459,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "password_fingerprint": {
+          "name": "password_fingerprint",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "password_synced_at": {
           "name": "password_synced_at",
           "type": "timestamptz(6)",

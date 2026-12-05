@@ -27,7 +27,7 @@ function option(argv: string[], name: string): string | null {
 
 /**
  * `account_links cleanup --tenant <id> --org <id>`: runs the daily `account_links:cleanup` of one club now — the same
- * command the job dispatches — and prints its counts.
+ * command the job dispatches — and prints its counts (`passwords`: pending password syncs copied, #1140).
  */
 const cleanup: ModuleCli = {
   command: 'cleanup',
@@ -39,7 +39,9 @@ const cleanup: ModuleCli = {
       throw new Error('[internal] account_links cleanup: invalid options')
     }
     const result = await runCleanup(await createRequestContainer(), { tenantId, organizationId })
-    process.stdout.write(`${JSON.stringify({ handoffs: result.handoffs, memberships: result.memberships })}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ handoffs: result.handoffs, memberships: result.memberships, passwords: result.passwords })}\n`,
+    )
   },
 }
 

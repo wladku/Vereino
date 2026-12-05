@@ -152,3 +152,48 @@ export async function deleteLoneRows(em: EntityManager): Promise<MembershipRow[]
     accountId: row.account_id,
   }))
 }
+
+/** The password sync state of one row, in its own club's scope (guardian account spec BR-GA8; #1140). */
+export async function syncStateInScope(
+  em: EntityManager,
+  scope: ClubScope,
+  membershipId: string,
+): Promise<{
+  id: string
+  accountId: string
+  userId: string
+  passwordSyncedAt: Date | null
+  passwordFingerprint: string | null
+} | null> {
+  const row = await em.findOne(
+    Membership,
+    { id: membershipId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+    { fields: ['id', 'accountId', 'userId', 'passwordSyncedAt', 'passwordFingerprint'] },
+  )
+  return row
+    ? {
+        id: row.id,
+        accountId: row.accountId,
+        userId: row.userId,
+        passwordSyncedAt: row.passwordSyncedAt ?? null,
+        passwordFingerprint: row.passwordFingerprint ?? null,
+      }
+    : null
+}
+
+/**
+ * Records the own change one row's club user carries — its time and the fingerprint of its hash — in that row's club
+ * scope (BR-GA8, DD-GA06; #1140).
+ */
+export async function markPasswordSynced(
+  em: EntityManager,
+  scope: ClubScope,
+  membershipId: string,
+  sync: { at: Date; fingerprint: string },
+): Promise<void> {
+  await em.nativeUpdate(
+    Membership,
+    { id: membershipId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+    { passwordSyncedAt: sync.at, passwordFingerprint: sync.fingerprint, updatedAt: new Date() },
+  )
+}
