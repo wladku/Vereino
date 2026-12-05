@@ -33,7 +33,7 @@ export const RETIRED_TERMS = [
   { locale: 'pl', pattern: 'wnios', replacement: 'zgłoszenie', scope: everyKey },
   { locale: 'pl', pattern: 'zdarze', replacement: 'incydent', scope: (key) => key.startsWith('facilities.') },
   { locale: 'pl', pattern: 'stawk\\p{L}* najmu', replacement: 'cennik wynajmu', scope: everyKey },
-  { locale: 'pl', pattern: 'zamówieni\\p{L}* grupow', replacement: 'zbiórka zamówień', scope: everyKey },
+  { locale: 'pl', pattern: 'zamówieni\\p{L}* grupow', replacement: 'zamówienie klubowe', scope: everyKey },
   { locale: 'pl', pattern: 'niestawieni', replacement: 'nie stawił się', scope: everyKey },
   { locale: 'pl', pattern: 'obiekt', replacement: 'miejsce', scope: (key) => key.startsWith('club_core.places.') },
   { locale: 'pl', pattern: 'składk\\p{L}* i zniżk', replacement: 'Cenniki i zniżki', scope: everyKey },
