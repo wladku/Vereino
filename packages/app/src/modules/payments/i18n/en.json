@@ -977,7 +977,7 @@
   "payments.coach.cash.summary": "Cash with you: {amount} ({count} payments)",
   "payments.coach.cash.show": "Show receipts",
   "payments.coach.cash.hide": "Hide receipts",
-  "payments.coach.cash.help": "Hand this cash over to the treasurer; it is already credited to the parents.",
+  "payments.coach.cash.help": "Hand this cash over to the treasurer; it is already credited to the payers.",
   "payments.coach.cash.done": "Received {amount} in cash for {child} — receipt {receipt}",
   "payments.coach.cash.notify": "Send each payer an e-mail confirmation",
   "payments.coach.remind.action": "Send reminder",

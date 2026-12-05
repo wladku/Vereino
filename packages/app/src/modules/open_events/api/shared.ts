@@ -107,6 +107,14 @@ export const entryListItemSchema = z.object({
   title: z.string().describe("A team's name, or the child's name"),
   subtitle: z.string().nullable().describe("The team's club, or the child's birth year"),
   feeTierClaim: z.enum(['standard', 'member', 'partner']),
+  feeTier: z
+    .enum(['standard', 'member', 'partner'])
+    .nullable()
+    .describe('The tier the organiser confirmed on accept (#1113)'),
+  feeAmount: z.number().int().nullable().describe('Minor units fixed at acceptance'),
+  currency: z.string(),
+  feeState: z.enum(['none', 'due', 'paid', 'cancelled']),
+  paidAfterClose: z.boolean().describe('A closed entry whose fee was paid (DD-OE09)'),
   confirmedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   waitingNumber: z.number().int().nullable(),

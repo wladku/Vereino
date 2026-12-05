@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111, #1112; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111, #1112, #1113; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/open_events/events": {
       "GET": [
@@ -227,6 +227,30 @@
       }
     },
     "/api/open_events/entries/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/fee": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "method": "cash",
+          "paidOn": "2026-12-01",
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/entries/[id]/fee/cancel": {
       "POST": {
         "probe": "foreign-id",
         "params": {

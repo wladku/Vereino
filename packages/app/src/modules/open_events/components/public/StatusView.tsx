@@ -2,7 +2,8 @@
 // `/p/[clubSlug]/entries/status/[token]` — "Your entry" (open tournaments spec P-OE4, DD-OE07, REQ-OE06, BR-OE8;
 // #1112), as P-J4 of the section sign-up form: on load the page posts the token in the body (read only, spends nothing)
 // and shows the state in words, the event, the category, the team, the number on the waiting list, the reject reason
-// and the dates; while the entry may be withdrawn (before the event starts), "Withdraw entry" with a confirmation step.
+// and the dates, the fee fixed at acceptance with "to pay" / "paid" (#1113; nothing is paid online); while the entry
+// may be withdrawn (before the event starts), "Withdraw entry" with a confirmation step.
 // An expired, unknown or foreign link shows "the link no longer works" with "Send me a new link" (an e-mail field; the
 // answer is the same for any address). The token is never rendered or logged.
 import * as React from 'react'
@@ -17,6 +18,7 @@ import { StatusTag, type StatusTagStatus } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { entryEmailSchema } from '../../data/validators'
 import { publicEventPath } from '../../lib/paths'
+import { moneyLabel } from '../club/open-events-client'
 import {
   PUBLIC_LINK_CLASS,
   PublicOpenEventError,
@@ -178,6 +180,15 @@ function Details({ view }: { view: EntryStatus }) {
     rows.push(['closed', t('open_events.public.status.closedAt'), formatInstantDate(view.closedAt, locale)])
   }
   if (view.decisionReason) rows.push(['reason', t('open_events.public.status.reason'), view.decisionReason])
+  if (view.fee) {
+    rows.push([
+      'fee',
+      t('open_events.public.status.fee'),
+      t(`open_events.public.status.feeState.${view.fee.state}`, {
+        amount: moneyLabel(view.fee.amount, view.fee.currency, locale),
+      }),
+    ])
+  }
   return (
     <dl
       className="bg-card grid grid-cols-1 gap-x-4 gap-y-2 rounded-lg border p-4 text-sm sm:grid-cols-3"

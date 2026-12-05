@@ -138,8 +138,9 @@ contact person or a child's guardian from outside the club.
   with `yarn mercato open_events entrant-data --tenant <id> --org <id> --email <address> [--erase]`: without `--erase`
   it prints the entries (decrypted, as JSON) for an access answer; with `--erase` it deletes the entries and their links
   at once (as [`retention.md`](retention.md) R28, without waiting) and erases the address's deliveries by its hash
-  (`eraseAddressDeliveries`). Entry fees recorded in `payments` (phase 3) stay under R1 (art. 17(3)(b)) and are listed
-  there.
+  (`eraseAddressDeliveries`). Entry fees recorded in `payments` (#1113) stay under R1 (art. 17(3)(b)) with their
+  encrypted payer label (a team and its club, or the guardian — never the child): the listing names each entry's charge
+  under `charges`, and `--erase` prints the charges it kept as `chargesKept` with that note.
 - **Without the operator.** The entrant withdraws through the status link from the e-mail until the event starts (a
   new link can be requested with the same e-mail address); every entry is deleted 30 days after the event ends (R28),
   an unconfirmed one after 24 hours (R27).

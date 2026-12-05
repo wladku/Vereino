@@ -17,7 +17,12 @@
 // - `open_events.entries.cancel_for_event` (the club event was cancelled): open and accepted entries become `cancelled`
 //   and their entrants are e-mailed;
 // - `open_events.entries.expire_unconfirmed` / `daily` (club jobs, DD-OE13): R27, R28, freed places, dead links.
-// `submit`, `confirm`, `withdraw`, `add` and `accept` are not undoable; their logs drop the payload (`replayable: false`).
+// Entry fees (phase 3, DD-OE09, BR-OE7, BR-OE8; #1113): `accept` and `add` create the fee's `payments` charge in their
+// transaction; a withdrawal (until the deadline) and the event's cancellation cancel it, a paid one stays and the
+// organisers are told; `open_events.entries.record_fee` records cash or a transfer through `recordSourcePayment` and
+// `open_events.entries.cancel_fee` cancels by hand the fee of an entry withdrawn after the deadline.
+// `submit`, `confirm`, `withdraw`, `add`, `accept`, `record_fee` and `cancel_fee` are not undoable (a wrong payment is
+// reversed in `payments`); their logs drop the payload (`replayable: false`).
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -36,10 +41,12 @@ import { openEventsErrors } from '../api/errors'
 import { OpenEvent, OpenEventCategory, OpenEventConfirmationLink, OpenEventEntry } from '../data/entities'
 import {
   acceptEntrySchema,
+  cancelFeeSchema,
   entryAddSchema,
   entryEmailSchema,
   entrySubmitSchema,
   entryTokenSchema,
+  recordFeeSchema,
   rejectEntrySchema,
   waitEntrySchema,
   withdrawForEntrantSchema,
@@ -57,11 +64,18 @@ import {
   signupAllowedOnInstance,
   unconfirmedCutoff,
 } from '../lib/entries'
-import { tierClaimProblem } from '../lib/fees'
+import { acceptedFee, confirmedTierProblem, feeCancellable, feeRecordable, tierClaimProblem } from '../lib/fees'
 import { organiserRole } from '../lib/organisers'
 import { LIVE_STATES, entryTransitions, isDecidableState, isWithdrawableState, type EntryState } from '../lib/states'
 import { syncClubEvent } from '../services/club-event-sync'
-import { clubEventFact, clubMailFacts, publicSite, type OpenEventsScope } from '../services/directory'
+import {
+  clubEventFact,
+  clubMailFacts,
+  clubSettings,
+  clubToday,
+  publicSite,
+  type OpenEventsScope,
+} from '../services/directory'
 import {
   announceFreedPlaces,
   deleteEntries,
@@ -80,6 +94,13 @@ import {
   reissueConfirmationLink,
   reissueStatusLink,
 } from '../services/links'
+import {
+  cancelEntryCharge,
+  chargeAcceptedEntry,
+  closeEntryFee,
+  entryChargeService,
+  type ClosedFee,
+} from '../services/fees'
 import { enqueueEntrantMail, entrantLocale, publishDispatches } from '../services/mail'
 import {
   ENTRANT_ROLE,
@@ -422,7 +443,10 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
 
 // --- Withdraw (P-OE4) and withdraw for the entrant (M-OE3) ---
 
-/** Closes an entry as withdrawn and enqueues the entrant's e-mail; true when it held a place (a freed place). */
+/**
+ * Closes an entry as withdrawn, closes its fee (the charge is cancelled until the deadline, BR-OE8) and enqueues the
+ * entrant's e-mail; `heldPlace` when it held a place (a freed place).
+ */
 async function closeWithdrawn(
   ctx: CommandRuntimeContext,
   em: EntityManager,
@@ -430,9 +454,10 @@ async function closeWithdrawn(
   row: OpenEventEntry,
   input: { clubSlug: string | null; byOrganiser: boolean; now: Date },
   dispatchIds: Array<string | null>,
-): Promise<boolean> {
+): Promise<{ heldPlace: boolean; fee: ClosedFee }> {
   const heldPlace = row.state === 'accepted'
   await assertTransition(entryTransitions, row.state, 'withdrawn')
+  const openEvent = await em.findOne(OpenEvent, { id: row.openEventId, ...scope })
   row.state = 'withdrawn'
   row.waitingSince = null
   row.closedAt = input.now
@@ -441,10 +466,14 @@ async function closeWithdrawn(
     row.decidedAt = input.now
     row.decidedByUserId = ctx.auth?.sub ?? null
   }
+  const fee = await closeEntryFee(ctx, em, row, {
+    reason: 'withdrawn',
+    signupClosesAt: openEvent?.signupClosesAt ?? null,
+    now: input.now,
+  })
   await em.flush()
   await em.nativeDelete(OpenEventConfirmationLink, { ...scope, entryId: row.id })
   const contact = await decryptedEntry(em, scope, row.id)
-  const openEvent = await em.findOne(OpenEvent, { id: row.openEventId, ...scope })
   const category = await em.findOne(OpenEventCategory, { id: row.categoryId, ...scope })
   const mail = await clubMailFacts(ctx.container, scope)
   const clubSlug = input.clubSlug ?? mail.publicSlug
@@ -461,7 +490,7 @@ async function closeWithdrawn(
       }),
     )
   }
-  return heldPlace
+  return { heldPlace, fee }
 }
 
 const withdrawCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & { freedPlace: boolean }> = {
@@ -472,6 +501,7 @@ const withdrawCommand: CommandHandler<Record<string, unknown>, EntryCommandResul
     const scope = await clubScopeForToken(ctx, input.clubSlug)
     const now = new Date()
     const dispatchIds: Array<string | null> = []
+    let fee: ClosedFee = { afterCommit: null, paidKept: false }
     const result = await inWriteTransaction(ctx, 'open_events.entries.withdraw', async (em) => {
       const found = await entryLinks(ctx.container).redeem(em, input.token, { scope })
       if (!found) return foundationErrors.throw('token_link_expired')
@@ -485,7 +515,7 @@ const withdrawCommand: CommandHandler<Record<string, unknown>, EntryCommandResul
       const openEvent = await em.findOne(OpenEvent, { id: row.openEventId, ...scope })
       if (eventStarted(openEvent?.eventStartsAt ?? null, now)) return openEventsErrors.throw('event_started')
       const before = entrySnapshot(row)
-      const freedPlace = await closeWithdrawn(
+      const closed = await closeWithdrawn(
         ctx,
         em,
         scope,
@@ -493,10 +523,12 @@ const withdrawCommand: CommandHandler<Record<string, unknown>, EntryCommandResul
         { clubSlug: input.clubSlug, byOrganiser: false, now },
         dispatchIds,
       )
-      return { entity: row, actingRole: ENTRANT_ROLE, before, freedPlace }
+      fee = closed.fee
+      return { entity: row, actingRole: ENTRANT_ROLE, before, freedPlace: closed.heldPlace }
     })
+    await fee.afterCommit?.()
     await publishDispatches(ctx.container, scope, dispatchIds)
-    await afterWithdrawn(ctx, scope, result.entity, result.freedPlace, true)
+    await afterWithdrawn(ctx, scope, result.entity, result.freedPlace, true, fee.paidKept)
     return result
   },
   buildLog: async ({ result }) => ({
@@ -517,9 +549,11 @@ async function afterWithdrawn(
   row: OpenEventEntry,
   freedPlace: boolean,
   byEntrant: boolean,
+  paidKept: boolean,
 ): Promise<void> {
   await emitAfterCommit('open_events.entry.withdrawn', scope, { id: row.id })
   try {
+    if (paidKept) await noticePaidAfterCancel(ctx, scope, [row])
     if (byEntrant) {
       await noticeEntry(ctx.container, scope, {
         entryId: row.id,
@@ -544,12 +578,13 @@ const withdrawForEntrantCommand: CommandHandler<
     const input = withdrawForEntrantSchema.parse(rawInput)
     const now = new Date()
     const dispatchIds: Array<string | null> = []
+    let fee: ClosedFee = { afterCommit: null, paidKept: false }
     const result = await inWriteTransaction(ctx, 'open_events.entries.withdraw_for_entrant', async (em) => {
       const found = await organisedEntry(ctx, em, input.id)
       await assertVersion(found.entry, input.updatedAt)
       if (!isWithdrawableState(found.entry.state)) return openEventsErrors.throw('entry_state_conflict')
       const before = entrySnapshot(found.entry)
-      const freedPlace = await closeWithdrawn(
+      const closed = await closeWithdrawn(
         ctx,
         em,
         found.scope,
@@ -557,11 +592,13 @@ const withdrawForEntrantCommand: CommandHandler<
         { clubSlug: null, byOrganiser: true, now },
         dispatchIds,
       )
-      return { entity: found.entry, actingRole: found.actingRole, before, freedPlace }
+      fee = closed.fee
+      return { entity: found.entry, actingRole: found.actingRole, before, freedPlace: closed.heldPlace }
     })
     const scope = scopeOf(result.entity)
+    await fee.afterCommit?.()
     await publishDispatches(ctx.container, scope, dispatchIds)
-    await afterWithdrawn(ctx, scope, result.entity, result.freedPlace, false)
+    await afterWithdrawn(ctx, scope, result.entity, result.freedPlace, false, fee.paidKept)
     return result
   },
   buildLog: async ({ result }) => ({
@@ -663,6 +700,10 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
     const input = acceptEntrySchema.parse(rawInput)
     const now = new Date()
     const dispatchIds: Array<string | null> = []
+    const afterCommits: Array<() => Promise<void>> = []
+    // Read before the transaction opens (#549): the club's language and time zone for the fee's charge.
+    const trusted = trustedScopeOf(ctx)
+    const mail = trusted ? await clubMailFacts(ctx.container, trusted) : null
     const result = await inWriteTransaction(ctx, 'open_events.entries.accept', async (em) => {
       const found = await organisedEntry(ctx, em, input.id)
       await assertVersion(found.entry, input.updatedAt)
@@ -679,6 +720,9 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       if (acceptNeedsOverLimit(places, taken, input.overLimit === true)) {
         return openEventsErrors.throw('category_full')
       }
+      // DD-OE10: the organiser confirms or changes the claimed tier; the charge uses the confirmed one (BR-OE7).
+      const tier = input.feeTier ?? found.entry.feeTierClaim
+      if (confirmedTierProblem(found.entry.kind, tier)) return throwField('fee_tier_invalid', 'feeTier')
       const before = entrySnapshot(found.entry)
       await assertTransition(entryTransitions, found.entry.state, 'accepted')
       found.entry.state = 'accepted'
@@ -686,6 +730,25 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       found.entry.decidedAt = now
       found.entry.decidedByUserId = ctx.auth?.sub ?? null
       found.entry.updatedAt = now
+      const fee = acceptedFee(found.category, tier)
+      // The payer label is built from the decrypted contact, never from the stored (encrypted) columns.
+      const decrypted = await decryptedEntry(em, found.scope, found.entry.id)
+      if (!decrypted) return openEventsErrors.throw('entry_not_found')
+      const afterCharge = await chargeAcceptedEntry(ctx, em, {
+        row: found.entry,
+        decrypted,
+        tier,
+        amount: fee.amount,
+        facts: {
+          locale: mail?.locale ?? 'pl',
+          timeZone: mail?.timeZone ?? 'Europe/Warsaw',
+          eventName: found.fact.name,
+          categoryName: found.category.name,
+          eventStartsAt: found.openEvent.eventStartsAt ?? null,
+        },
+        now,
+      })
+      if (afterCharge) afterCommits.push(afterCharge)
       await em.flush()
       const openEvent = await decryptedOpenEvent(em, found.scope, found.openEvent.id)
       dispatchIds.push(
@@ -693,6 +756,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
           contactName: openEvent?.contactName ?? null,
           contactEmail: openEvent?.contactEmail ?? null,
           contactPhone: openEvent?.contactPhone ?? null,
+          fee: fee.amount > 0 ? { amount: fee.amount, currency: found.category.currency, tier } : null,
         }),
       )
       return {
@@ -703,6 +767,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       }
     })
     const scope = scopeOf(result.entity)
+    for (const afterCommit of afterCommits) await afterCommit()
     await publishDispatches(ctx.container, scope, dispatchIds)
     await emitAfterCommit('open_events.entry.decided', scope, { id: result.entity.id, decision: 'accepted' })
     return result
@@ -712,7 +777,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       result,
       labelKey: 'open_events.audit.entries.accept',
       fallback: 'Accept an entry',
-      context: { overLimit: result.overLimit },
+      context: { overLimit: result.overLimit, feeTier: result.entity.feeTier ?? null },
     })),
     replayable: false,
   }),
@@ -837,6 +902,139 @@ const rejectCommand: CommandHandler<Record<string, unknown>, EntryCommandResult>
   },
 }
 
+// --- Entry fees (M-OE3, DD-OE09, BR-OE8; #1113) ---
+
+export type RecordFeeResult = EntryCommandResult & { paymentId: string; amount: number; method: 'cash' | 'transfer' }
+
+/**
+ * `open_events.entries.record_fee`: "Paid in cash" / "Paid by transfer". The whole due fee is recorded as one payment
+ * through `payments.chargeService.recordSourcePayment` in this transaction; cash is held by the organiser who took it
+ * until their next cash handover (D-042). 409 `fee_not_due` without a due fee on a charge.
+ */
+const recordFeeCommand: CommandHandler<Record<string, unknown>, RecordFeeResult> = {
+  id: 'open_events.entries.record_fee',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const input = recordFeeSchema.parse(rawInput)
+    const now = new Date()
+    // The club's today, read before the transaction opens (#549): a payment is never dated in the future.
+    const trusted = trustedScopeOf(ctx)
+    const today = trusted ? clubToday(await clubSettings(ctx.container, trusted), now) : input.paidOn
+    let afterCommit: (() => Promise<void>) | null = null
+    const result = await inWriteTransaction(ctx, 'open_events.entries.record_fee', async (em) => {
+      const found = await organisedEntry(ctx, em, input.id)
+      await assertVersion(found.entry, input.updatedAt)
+      const charges = entryChargeService(ctx.container)
+      if (!charges || !feeRecordable({ feeState: found.entry.feeState, chargeId: found.entry.chargeId ?? null })) {
+        return openEventsErrors.throw('fee_not_due')
+      }
+      const before = entrySnapshot(found.entry)
+      const paid = await charges.recordSourcePayment(
+        em,
+        {
+          sourceType: 'event_entry',
+          sourceId: found.entry.id,
+          method: input.method,
+          paidOn: input.paidOn,
+          today,
+          recordedByUserId: ctx.auth?.sub ?? null,
+          recordedByPersonId: found.selfPersonId,
+        },
+        ctx,
+      )
+      afterCommit = paid.afterCommit
+      found.entry.feeState = 'paid'
+      found.entry.feePaidAt = now
+      found.entry.updatedAt = now
+      await em.flush()
+      return {
+        entity: found.entry,
+        actingRole: found.actingRole,
+        before,
+        paymentId: paid.paymentId,
+        amount: paid.amount,
+        method: input.method,
+      }
+    })
+    await (afterCommit as (() => Promise<void>) | null)?.()
+    return result
+  },
+  buildLog: async ({ result }) => ({
+    ...(await entryLog({
+      result,
+      labelKey: 'open_events.audit.entries.recordFee',
+      fallback: 'Record an entry fee',
+      context: { method: result.method, amount: result.amount, paymentId: result.paymentId },
+    })),
+    replayable: false,
+  }),
+}
+
+/**
+ * `open_events.entries.cancel_fee` (BR-OE8): the organiser cancels the due fee of an entry withdrawn after the
+ * deadline, by the club's own rule. 409 `fee_not_due` for any other entry or when money was recorded on the charge.
+ */
+const cancelFeeCommand: CommandHandler<Record<string, unknown>, EntryCommandResult> = {
+  id: 'open_events.entries.cancel_fee',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const input = cancelFeeSchema.parse(rawInput)
+    const now = new Date()
+    let afterCommit: (() => Promise<void>) | null = null
+    const result = await inWriteTransaction(ctx, 'open_events.entries.cancel_fee', async (em) => {
+      const found = await organisedEntry(ctx, em, input.id)
+      await assertVersion(found.entry, input.updatedAt)
+      const charges = entryChargeService(ctx.container)
+      const entry = found.entry
+      if (
+        !charges ||
+        !feeCancellable({ state: entry.state, feeState: entry.feeState, chargeId: entry.chargeId ?? null })
+      ) {
+        return openEventsErrors.throw('fee_not_due')
+      }
+      const before = entrySnapshot(entry)
+      const closed = await cancelEntryCharge(ctx, em, entry, charges)
+      if (entry.feeState !== 'cancelled') return openEventsErrors.throw('fee_not_due')
+      afterCommit = closed.afterCommit
+      entry.updatedAt = now
+      await em.flush()
+      return { entity: entry, actingRole: found.actingRole, before }
+    })
+    await (afterCommit as (() => Promise<void>) | null)?.()
+    return result
+  },
+  buildLog: async ({ result }) => ({
+    ...(await entryLog({ result, labelKey: 'open_events.audit.entries.cancelFee', fallback: 'Cancel an entry fee' })),
+    replayable: false,
+  }),
+}
+
+/** After entries closed: the charges' `payments` events, then one notice per paid fee kept (DD-OE09). */
+async function afterClosedFees(ctx: CommandRuntimeContext, scope: OpenEventsScope, fees: ClosedFees): Promise<void> {
+  for (const afterCommit of fees.afterCommits) await afterCommit()
+  try {
+    await noticePaidAfterCancel(ctx, scope, fees.paidKept)
+  } catch {
+    // The notice is a convenience; the entries page lists the paid fees of closed entries anyway.
+  }
+}
+
+/** Tells the organisers of each closed entry whose fee was paid (`open_events.paid_fee_after_cancel`). */
+async function noticePaidAfterCancel(
+  ctx: CommandRuntimeContext,
+  scope: OpenEventsScope,
+  rows: readonly OpenEventEntry[],
+): Promise<void> {
+  for (const row of rows) {
+    await noticeEntry(ctx.container, scope, {
+      entryId: row.id,
+      openEventId: row.openEventId,
+      categoryId: row.categoryId,
+      kind: 'paid_after_cancel',
+    })
+  }
+}
+
 // --- Added by hand (REQ-OE09, Q-OE13) ---
 
 const addCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & { duplicate: boolean }> = {
@@ -845,11 +1043,14 @@ const addCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & {
   async execute(rawInput, ctx) {
     const input = entryAddSchema.parse(rawInput)
     const now = new Date()
+    const trusted = trustedScopeOf(ctx)
+    const mail = trusted ? await clubMailFacts(ctx.container, trusted) : null
+    let afterCharge: (() => Promise<void>) | null = null
     // A concurrent identical entry passes the check below and loses at the live-entry index: the same 409.
-    return mappingLiveEntryConflict(() =>
+    const result = await mappingLiveEntryConflict(() =>
       inWriteTransaction(ctx, 'open_events.entries.add', async (em) => {
-        const scope = trustedScopeOf(ctx)
-        if (!scope) return openEventsErrors.throw('open_event_not_found')
+        const scope = trusted
+        if (!scope || !mail) return openEventsErrors.throw('open_event_not_found')
         const fact = await clubEventFact(ctx.container, scope, input.clubEventId, em)
         const openEvent = fact
           ? await em.findOne(
@@ -876,7 +1077,6 @@ const addCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & {
         })
         if (existing) return openEventsErrors.throw('entry_state_conflict')
         await assertEntryCap(em, scope, openEvent.id)
-        const mail = await clubMailFacts(ctx.container, scope)
         const row = em.create(OpenEventEntry, {
           id: randomUUID(),
           ...scope,
@@ -896,10 +1096,28 @@ const addCommand: CommandHandler<Record<string, unknown>, EntryCommandResult & {
           updatedAt: now,
         })
         em.persist(row)
+        // BR-OE7: an entry added by hand is accepted at once, so its fee (the claimed tier) is charged now.
+        afterCharge = await chargeAcceptedEntry(ctx, em, {
+          row,
+          // The typed-in columns, before any flush encrypts them.
+          decrypted: { ...columns },
+          tier: row.feeTierClaim,
+          amount: acceptedFee(category, row.feeTierClaim).amount,
+          facts: {
+            locale: mail.locale,
+            timeZone: mail.timeZone,
+            eventName: fact.name,
+            categoryName: category.name,
+            eventStartsAt: openEvent.eventStartsAt ?? null,
+          },
+          now,
+        })
         await em.flush()
         return { entity: row, actingRole, before: null, duplicate: false }
       }),
     )
+    await (afterCharge as (() => Promise<void>) | null)?.()
+    return result
   },
   buildLog: async ({ result }) => ({
     ...(await entryLog({
@@ -943,7 +1161,13 @@ async function authorizeSystem<TSchema extends z.ZodType>(
   }
 }
 
-/** Cancels the open and accepted entries of an open event and enqueues their e-mails; returns the ids. */
+/** What closing entries left to do after commit: the charges' events and the paid fees to tell the organisers of. */
+type ClosedFees = { afterCommits: Array<() => Promise<void>>; paidKept: OpenEventEntry[] }
+
+/**
+ * Cancels the open and accepted entries of an open event, cancels their unpaid fees (a paid one stays, DD-OE09) and
+ * enqueues their e-mails; returns the ids.
+ */
 async function cancelEntriesOf(
   ctx: CommandRuntimeContext,
   em: EntityManager,
@@ -951,6 +1175,7 @@ async function cancelEntriesOf(
   openEvent: OpenEvent,
   at: Date,
   dispatchIds: Array<string | null>,
+  fees: ClosedFees,
 ): Promise<string[]> {
   const rows = await em.find(
     OpenEventEntry,
@@ -964,6 +1189,9 @@ async function cancelEntriesOf(
     row.waitingSince = null
     row.closedAt = at
     row.updatedAt = at
+    const fee = await closeEntryFee(ctx, em, row, { reason: 'event_cancelled', signupClosesAt: null, now: at })
+    if (fee.afterCommit) fees.afterCommits.push(fee.afterCommit)
+    if (fee.paidKept) fees.paidKept.push(row)
   }
   await em.flush()
   const mail = await clubMailFacts(ctx.container, scope)
@@ -998,13 +1226,15 @@ const cancelForEventCommand: CommandHandler<Record<string, unknown>, CancelForEv
   isUndoable: false,
   async execute(rawInput, ctx) {
     const dispatchIds: Array<string | null> = []
+    const fees: ClosedFees = { afterCommits: [], paidKept: [] }
     const now = new Date()
     const { scope, ids } = await inWriteTransaction(ctx, 'open_events.entries.cancel_for_event', async (em) => {
       const { scope, parsed } = await authorizeSystem(cancelForEventSchema, rawInput, ctx, em)
       const openEvent = await em.findOne(OpenEvent, { ...scope, clubEventId: parsed.clubEventId, deletedAt: null })
       if (!openEvent?.cancelledAt) return { scope, ids: [] as string[] }
-      return { scope, ids: await cancelEntriesOf(ctx, em, scope, openEvent, now, dispatchIds) }
+      return { scope, ids: await cancelEntriesOf(ctx, em, scope, openEvent, now, dispatchIds, fees) }
     })
+    await afterClosedFees(ctx, scope, fees)
     await publishDispatches(ctx.container, scope, dispatchIds)
     for (const id of ids) await emitAfterCommit('open_events.entry.cancelled', scope, { id })
     return { cancelled: ids.length }
@@ -1069,6 +1299,7 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
     }
     const dispatchIds: Array<string | null> = []
     const cancelledIds: string[] = []
+    const fees: ClosedFees = { afterCommits: [], paidKept: [] }
     const result = await inWriteTransaction(ctx, 'open_events.entries.daily', async (em) => {
       const { scope, parsed } = await authorizeSystem(jobSchema, rawInput, ctx, em)
       const at = parsed.now ? new Date(parsed.now) : new Date()
@@ -1076,7 +1307,7 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
       // A cancellation the subscriber missed: the entries of a cancelled event are closed and e-mailed now.
       const cancelledEvents = await em.find(OpenEvent, { ...scope, deletedAt: null, cancelledAt: { $ne: null } })
       for (const openEvent of cancelledEvents) {
-        cancelledIds.push(...(await cancelEntriesOf(ctx, em, scope, openEvent, at, dispatchIds)))
+        cancelledIds.push(...(await cancelEntriesOf(ctx, em, scope, openEvent, at, dispatchIds, fees)))
       }
       let retired = 0
       for (const openEvent of await endedOpenEvents(em, scope, eventRetentionCutoff(at))) {
@@ -1094,6 +1325,7 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
       }
     })
     const { scope, value } = result
+    await afterClosedFees(ctx, scope, fees)
     await publishDispatches(ctx.container, scope, dispatchIds)
     for (const id of cancelledIds) await emitAfterCommit('open_events.entry.cancelled', scope, { id })
     try {
@@ -1109,12 +1341,18 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
 
 const eraseSchema = z.object({ email: z.string().trim().min(3).max(254) }).strict()
 
-export type EraseEntrantResult = OpenEventsScope & { deleted: number; deliveries: number; freedCategories: string[] }
+export type EraseEntrantResult = OpenEventsScope & {
+  deleted: number
+  deliveries: number
+  freedCategories: string[]
+  /** The `payments` charges of the erased entries, kept under R1 with their encrypted payer label. */
+  chargesKept: string[]
+}
 
 /**
  * `open_events.entries.erase_entrant` (operator only, job context): every entry of the address in the club is deleted
  * with its links at once (not 30 days after the event), and the deliveries sent to the address lose it
- * (`eraseAddressDeliveries`, the enrolment helper). Entry fees (phase 3) stay as `payments` charges under R1.
+ * (`eraseAddressDeliveries`, the enrolment helper). Entry fees stay as `payments` charges under R1 (`chargesKept`).
  */
 const eraseEntrantCommand: CommandHandler<Record<string, unknown>, EraseEntrantResult> = {
   id: 'open_events.entries.erase_entrant',
@@ -1125,8 +1363,10 @@ const eraseEntrantCommand: CommandHandler<Record<string, unknown>, EraseEntrantR
       const rows = await em.find(
         OpenEventEntry,
         { ...scope, emailKey: emailKey(scope, parsed.email) },
-        { fields: ['id', 'state', 'categoryId'] },
+        { fields: ['id', 'state', 'categoryId', 'chargeId'] },
       )
+      // R1: the fee charges stay in `payments` (accounting, Art. 17(3)(b)); the operator is told which.
+      const chargesKept = rows.flatMap((row) => (row.chargeId ? [row.chargeId] : []))
       const freed = [...new Set(rows.filter((row) => row.state === 'accepted').map((row) => row.categoryId))]
       const deleted = await deleteEntries(
         em,
@@ -1134,7 +1374,7 @@ const eraseEntrantCommand: CommandHandler<Record<string, unknown>, EraseEntrantR
         rows.map((row) => row.id),
       )
       const deliveries = await eraseAddressDeliveries(em, scope, parsed.email)
-      return { scope, value: { ...scope, deleted, deliveries, freedCategories: freed } }
+      return { scope, value: { ...scope, deleted, deliveries, freedCategories: freed, chargesKept } }
     })
     try {
       if (result.value.freedCategories.length > 0) {
@@ -1166,6 +1406,8 @@ registerCommand(acceptCommand)
 registerCommand(waitCommand)
 registerCommand(rejectCommand)
 registerCommand(addCommand)
+registerCommand(recordFeeCommand)
+registerCommand(cancelFeeCommand)
 registerCommand(cancelForEventCommand)
 registerCommand(expireUnconfirmedCommand)
 registerCommand(dailyCommand)

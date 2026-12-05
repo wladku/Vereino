@@ -70,7 +70,11 @@ export async function publishDispatches(
 }
 
 export type OrganiserNotice = {
-  type: 'open_events.entry_new' | 'open_events.place_freed' | 'open_events.entry_withdrawn'
+  type:
+    | 'open_events.entry_new'
+    | 'open_events.place_freed'
+    | 'open_events.entry_withdrawn'
+    | 'open_events.paid_fee_after_cancel'
   userIds: readonly string[]
   /** The event and the category; never a person's name. */
   variables: { event: string; category: string }

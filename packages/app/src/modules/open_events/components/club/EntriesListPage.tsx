@@ -5,7 +5,8 @@
 // and one card per entry — a team's name and club or a child's name and birth year, the claimed fee tier and the
 // confirmed date (the closing state and date on Closed). "Add entry" opens the hand-made entry (REQ-OE09). States:
 // loading skeleton, error with retry, not found (an event the caller does not organise), no access, an empty sentence
-// per tab.
+// per tab. Phase 3 (#1113, DD-OE09): an accepted or closed entry's card shows its fee and fee state, and "Paid fees of
+// cancelled entries" lists the closed entries whose fee was paid (a refund is the treasurer's, by the club's rule).
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -17,7 +18,7 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, browserTimeZone, useClubTimeZone } from '@vereino/ui'
 import { clubEntryHref } from '../../lib/paths'
 import { AddEntrySheet, type AddEntryCategory } from './AddEntrySheet'
-import { EntryStateTag, EntryTabs, FIELD_CLASS, tierLabel, useDebounced } from './EntryParts'
+import { EntryStateTag, EntryTabs, FIELD_CLASS, FeeStateTag, tierLabel, useDebounced } from './EntryParts'
 import { OpenEventsClubFrame } from './OpenEventsClubFrame'
 import {
   ENTRIES_QUERY_KEY,
@@ -31,7 +32,7 @@ import {
   type EntryListItem,
   type EntryTab,
 } from './entries-client'
-import { CLUB_OPEN_EVENTS_HREF, openEventSetupHref, useOpenEvent } from './open-events-client'
+import { CLUB_OPEN_EVENTS_HREF, moneyLabel, openEventSetupHref, useOpenEvent } from './open-events-client'
 
 function EntryCard({ item }: { item: EntryListItem }) {
   const t = useT()
@@ -79,8 +80,41 @@ function EntryCard({ item }: { item: EntryListItem }) {
         ) : date ? (
           <span className="text-muted-foreground text-sm">{t('open_events.entries.list.confirmedOn', { date })}</span>
         ) : null}
+        {item.feeState !== 'none' && item.feeAmount ? (
+          <span className="flex flex-wrap items-center gap-2 text-sm" data-testid="open-entries-fee">
+            <span className="tabular-nums">{moneyLabel(item.feeAmount, item.currency, locale)}</span>
+            <FeeStateTag state={item.feeState} />
+          </span>
+        ) : null}
       </Link>
     </li>
+  )
+}
+
+/** DD-OE09: the closed entries of the event whose fee was paid; nothing while there are none. */
+function PaidAfterClose({ clubEventId }: { clubEventId: string }) {
+  const t = useT()
+  const query = useEntries({ clubEventId, tab: 'closed', feeState: 'paid' })
+  const list = query.data?.status === 'ok' ? query.data.list : null
+  if (!list || list.items.length === 0) return null
+  return (
+    <section
+      aria-labelledby="open-entries-paid-after-close-heading"
+      className="flex flex-col gap-2"
+      data-testid="open-entries-paid-after-close"
+    >
+      <h2 id="open-entries-paid-after-close-heading" className="text-lg font-semibold">
+        {t('open_events.entries.list.paidAfterClose')}
+      </h2>
+      <Alert style="light" status="warning">
+        <AlertDescription>{t('open_events.entries.list.paidAfterCloseHelp')}</AlertDescription>
+      </Alert>
+      <ul className="flex flex-col gap-3">
+        {list.items.map((item) => (
+          <EntryCard key={item.id} item={item} />
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -304,6 +338,7 @@ function Entries({ clubEventId }: { clubEventId: string }) {
           </AlertDescription>
         </Alert>
       ) : null}
+      <PaidAfterClose clubEventId={clubEventId} />
       <CategoryChips
         categories={categories}
         categoryId={categoryId}
