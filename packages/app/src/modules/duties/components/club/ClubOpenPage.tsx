@@ -36,6 +36,8 @@ type SessionGroup = {
   /** The session's id, or for the slots on a club event as a whole the event's: they get their own heading. */
   key: string
   occurrenceId: string
+  /** Set for the card of a club event as a whole: its link goes to the first planned part's session page. */
+  clubEventId: string | null
   sessionStartAt: string
   activityName: string | null
   placeLabel: string | null
@@ -49,6 +51,7 @@ function bySession(items: readonly UnfilledSlot[]): SessionGroup[] {
     const group = groups.get(key) ?? {
       key,
       occurrenceId: slot.occurrenceId,
+      clubEventId: slot.clubEventId,
       sessionStartAt: slot.sessionStartAt,
       activityName: slot.activityName,
       placeLabel: slot.placeLabel,
@@ -207,6 +210,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
                 className="flex flex-col gap-2"
                 data-testid="duties-open-session"
                 data-occurrence-id={group.occurrenceId}
+                data-club-event-id={group.clubEventId ?? undefined}
                 aria-labelledby={headingId}
               >
                 <h2 id={headingId} className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">

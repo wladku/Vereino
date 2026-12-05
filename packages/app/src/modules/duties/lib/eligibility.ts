@@ -40,3 +40,39 @@ export function accessOf(circle: AudienceCircle, personId: string | null): SlotA
   if (circle.minors.has(personId)) return 'minor'
   return 'none'
 }
+
+/** A membership period of a person in a group (club-zone dates, `validTo` inclusive or open). */
+export type StaffMembership = {
+  groupId: string
+  role: string
+  validFrom: string
+  validTo: string | null
+}
+
+/** A session as the roster staff check reads it: its group, its club-zone date and its assigned coach. */
+export type StaffSession = { id: string; groupId: string; occurrenceDate: string; coachPersonId: string | null }
+
+/**
+ * The sessions among `sessions` whose roster staff `personId` is (vocabulary *Staff of the session*, the roster part): a
+ * coach or assistant of the session's group on its date, or the session's assigned coach. The lists across sessions
+ * (the unfilled view, the row badge; #1174) read it from one batch of the person's memberships instead of each roster.
+ */
+export function rosterStaffSessions(
+  personId: string | null,
+  memberships: readonly StaffMembership[],
+  sessions: readonly StaffSession[],
+): Set<string> {
+  const staffOf = new Set<string>()
+  if (!personId) return staffOf
+  const leads = memberships.filter((row) => row.role === 'coach' || row.role === 'assistant')
+  for (const session of sessions) {
+    const onRoster = leads.some(
+      (row) =>
+        row.groupId === session.groupId &&
+        row.validFrom <= session.occurrenceDate &&
+        (row.validTo === null || row.validTo >= session.occurrenceDate),
+    )
+    if (onRoster || session.coachPersonId === personId) staffOf.add(session.id)
+  }
+  return staffOf
+}

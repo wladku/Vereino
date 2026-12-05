@@ -37,7 +37,13 @@ export async function GET(request: Request): Promise<Response> {
     if (!parsed.success) {
       return Response.json({ error: 'Invalid query', details: parsed.error.issues }, { status: 400 })
     }
-    const body = await readFreePlaceCounts(caller.ctx.container, caller.scope, caller.grants, parsed.data.occurrenceIds)
+    const body = await readFreePlaceCounts(
+      caller.ctx.container,
+      caller.scope,
+      caller.grants,
+      caller.personId,
+      parsed.data.occurrenceIds,
+    )
     return Response.json(body, { headers: NO_STORE })
   } catch (error: unknown) {
     return errorResponse(error, 'duties.counts')

@@ -11,7 +11,7 @@ import { dutiesErrors } from '../api/errors'
 import { DutySignup, type DutySlot } from '../data/entities'
 import { markHelpRequested } from '../data/queries'
 import { signUpSchema, versionedSchema } from '../data/validators'
-import { accessOf } from '../lib/eligibility'
+import { accessOf, type SlotAccess } from '../lib/eligibility'
 import { afterCutoff, helpTooSoon, nextHelpRequestAt, slotOpen, transition } from '../lib/rules'
 import { slotCircle, slotCoordinators, slotDay } from '../services/circle'
 import { endSignup, slotRef } from '../services/reconcile'
@@ -32,6 +32,7 @@ import {
   slotSnapshot,
   targetOfSlot,
   type DutiesCommandResult,
+  type SlotTarget,
 } from './shared'
 
 const requestSwapCommand: CommandHandler<Record<string, unknown>, DutiesCommandResult> = {
@@ -116,27 +117,28 @@ const takeOverCommand: CommandHandler<Record<string, unknown>, DutiesCommandResu
   async execute(rawInput, ctx) {
     const result = await inWriteTransaction(ctx, 'duties.signups.take_over', async (em) => {
       const write = await prepareWrite(ctx, em)
-      let slot: DutySlot | null = null
+      type Eligible = { slot: DutySlot; target: SlotTarget; access: SlotAccess }
+      let loaded: Eligible | null = null
       const { entity } = await authorizeWrite<typeof versionedSchema, DutySignup>(ctx, em, rawInput, write, {
         input: versionedSchema,
         resourceKind: SIGNUP_RESOURCE_KIND,
         // The slot's row lock (taken first) serializes the take-overs: the second one finds the request `swapped`.
+        // Eligibility here, before the version check, so a person outside the slot's audience reads the request as
+        // unknown (404) whatever version they send, never 409 (#1174).
         loadTarget: async (input, txEm) => {
           const found = await lockedSignupWithSlot(txEm, write.scope, input.id)
-          if (!found) return null
-          slot = found.slot
+          if (!found || !write.personId) return null
+          const target = await targetOfSlot(ctx, write, found.slot, txEm, 'duties_signup_not_found')
+          const access = accessOf(await target.audience(found.slot.audience), write.personId)
+          if (access === 'none') return null
+          loaded = { slot: found.slot, target, access }
           return found.signup
         },
         expectedUpdatedAt: (input) => input.updatedAt,
       })
       const original = entity as DutySignup
-      const locked = slot as unknown as DutySlot
-      const personId = write.personId
-      if (!personId) return dutiesErrors.throw('duties_signup_not_found')
-      // Eligibility first, so a person outside the slot's audience reads the request as unknown (404).
-      const target = await targetOfSlot(ctx, write, locked, em, 'duties_signup_not_found')
-      const access = accessOf(await target.audience(locked.audience), personId)
-      if (access === 'none') return dutiesErrors.throw('duties_signup_not_found')
+      const { slot: locked, target, access } = loaded as unknown as Eligible
+      const personId = write.personId as string
       if (access === 'minor') return dutiesErrors.throw('duties_minor_read_only')
       const next = transition(original.status, 'swap')
       if (!next) return dutiesErrors.throw('duties_invalid_transition')

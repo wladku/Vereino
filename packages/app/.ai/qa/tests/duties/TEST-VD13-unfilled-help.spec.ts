@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { addDays } from '../_fixtures/activities'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub, mercato } from '../_fixtures/club'
 import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
@@ -13,6 +14,7 @@ import {
   signUp,
   slotOn,
 } from '../_fixtures/duties'
+import { createMatch } from '../_fixtures/lifts'
 import { uiText } from '../_fixtures/ui-text'
 
 // TEST-VD13 (volunteer duty spec REQ-VD13, VD-AC-13, S-D2; #1128): a match with two unfilled slots (Bufet for the team,
@@ -22,7 +24,8 @@ import { uiText } from '../_fixtures/ui-text'
 // `duties_help_too_soon`; another team's coach gets 404, a guardian 403. The unfilled view and the counts answer the
 // coach and the coordinator, not another team's coach. In the browser (375 px) the coordinator sees both slots on
 // `/club/duties/open` with Bufet's help request waiting, copies a share text that names no volunteer, and the coach's
-// session list shows "Dyżury: 2 wolnych miejsc"; the page is axe-clean in en and pl, light and dark.
+// session list shows "Dyżury: 2 wolnych miejsc"; the page is axe-clean in en and pl, light and dark. Another team's
+// coach assigned to a second Żaki match (roster staff without a grant, #1174) finds its slot in the view and the badge.
 test.describe.configure({ timeout: 600_000 })
 
 const HOUR = 3_600_000
@@ -158,6 +161,29 @@ test('TEST-VD13 coach and coordinator see unfilled slots, ask for help every 6 h
       expect(violations).toEqual({})
     }
     expect(refused).toEqual([])
+
+    // #1174: roster staff without a grant of the session — another team's coach assigned to a Żaki session — find its
+    // unfilled slot in the view and the badge, as they get its "still unfilled" notice; the first match stays hidden.
+    const friendly = await createMatch(request, club, {
+      groupId: duties.zaki,
+      placeId: duties.place,
+      coachPersonId: duties.otherCoach.personId,
+      day: addDays(duties.day, 1),
+      name: 'Sparing',
+    })
+    const kawa = await slotOn(request, duties.otherCoach.token, {
+      occurrenceId: friendly.occurrence,
+      name: 'Kawa',
+      capacity: 1,
+    })
+    const rosterView = await openDuties(request, duties.otherCoach.token)
+    expect(rosterView.status, JSON.stringify(rosterView.body)).toBe(200)
+    expect(rosterView.body?.items.map((row) => [row.slotId, row.occurrenceId, row.canCoordinate])).toEqual([
+      [kawa.id, friendly.occurrence, false],
+    ])
+    expect(
+      (await freePlaceCounts(request, duties.otherCoach.token, [occurrence, friendly.occurrence])).body?.items,
+    ).toEqual([{ occurrenceId: friendly.occurrence, freePlaces: 1 }])
   } finally {
     await club.cleanup()
   }

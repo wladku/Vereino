@@ -1,6 +1,7 @@
 // `GET /api/duties/open` (volunteer duty spec S-D2, REQ-VD13, Q-VD09; phase 3, #1128): the open slots of the coming days
 // (`days`, at most 14) that still have free places or a volunteer asking for a swap, on the sessions the caller manages
-// (coach of the group or the session, coordinator of the section, club administrator), earliest first. No names.
+// (coach of the group or the session, coordinator of the section, club administrator, or a coach or assistant on the
+// group's roster that day or the assigned coach; #1174), earliest first. No names.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
@@ -28,7 +29,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!parsed.success) {
       return Response.json({ error: 'Invalid query', details: parsed.error.issues }, { status: 400 })
     }
-    const body = await readOpenSlots(caller.ctx.container, caller.scope, caller.grants, {
+    const body = await readOpenSlots(caller.ctx.container, caller.scope, caller.grants, caller.personId, {
       sectionId: parsed.data.sectionId ?? null,
       days: parsed.data.days,
       page: parsed.data.page,

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import { DUTIES_CLUB_JOBS, DUTIES_DAILY_JOB, DUTIES_TICK_JOB } from '../club-jobs'
 import { DUTIES_CLUB_TABLES } from '../club-tables'
 import { DUTIES_EXPORT_ACTIVITY, DUTIES_EXPORT_MODULE, signupExportRow } from '../data-export'
-import { accessOf, composeAudience } from '../eligibility'
+import { accessOf, composeAudience, rosterStaffSessions } from '../eligibility'
 import { errorCodes } from '../error-codes'
 import { DUTIES_WRITES_PER_USER, dutiesWriteLimit, retryAfterFromHeader } from '../write-limits'
 
@@ -29,6 +29,36 @@ describe('composeAudience', () => {
     expect(accessOf(circle, 'kid')).toBe('minor')
     expect(accessOf(circle, 'stranger')).toBe('none')
     expect(accessOf(circle, null)).toBe('none')
+  })
+})
+
+describe('rosterStaffSessions', () => {
+  const sessions = [
+    { id: 's-coach', groupId: 'g1', occurrenceDate: '2026-12-10', coachPersonId: null },
+    { id: 's-assistant', groupId: 'g2', occurrenceDate: '2026-12-10', coachPersonId: null },
+    { id: 's-before', groupId: 'g1', occurrenceDate: '2026-12-01', coachPersonId: null },
+    { id: 's-after', groupId: 'g3', occurrenceDate: '2026-12-20', coachPersonId: null },
+    { id: 's-participant', groupId: 'g4', occurrenceDate: '2026-12-10', coachPersonId: null },
+    { id: 's-assigned', groupId: 'g9', occurrenceDate: '2026-12-10', coachPersonId: 'me' },
+    { id: 's-other', groupId: 'g9', occurrenceDate: '2026-12-10', coachPersonId: 'someone' },
+  ]
+  const memberships = [
+    { groupId: 'g1', role: 'coach', validFrom: '2026-12-05', validTo: null },
+    { groupId: 'g2', role: 'assistant', validFrom: '2026-12-01', validTo: '2026-12-10' },
+    { groupId: 'g3', role: 'coach', validFrom: '2026-12-01', validTo: '2026-12-15' },
+    { groupId: 'g4', role: 'participant', validFrom: '2026-12-01', validTo: null },
+  ]
+
+  it('finds the sessions where the person leads the group that day or is the assigned coach', () => {
+    expect([...rosterStaffSessions('me', memberships, sessions)].sort()).toEqual([
+      's-assigned',
+      's-assistant',
+      's-coach',
+    ])
+  })
+
+  it('finds nothing without a person', () => {
+    expect(rosterStaffSessions(null, memberships, sessions).size).toBe(0)
   })
 })
 
