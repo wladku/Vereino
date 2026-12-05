@@ -54,8 +54,25 @@
 
 ## Commands and results
 
-(filled in below as the run proceeds)
+- `yarn db:generate` — `open_events: generated Migration20261205223942_open_events.ts` (no database: the encryption
+  backfill check was skipped, `ECONNREFUSED`).
+- `npx jest src/modules/open_events/lib --coverage` — 8 suites, 66 tests passed; `open_events/lib` 100 % statements,
+  branches, functions and lines.
+- `yarn typecheck` — first run: `CheckInPage.tsx(356,32): error TS2322: Type '"info"' is not assignable to type
+  'AlertStatus | undefined'` → `information`; then green. `npx eslint src/modules/open_events` — two findings fixed
+  (an unnecessary assertion, the deprecated `React.FormEvent`).
+- `yarn route-isolation:check` — `385 route(s), 810 probe(s), 0 problem(s)`.
+- `yarn test:integration:vereino --filter TEST-OE06` — `1 passed (1.8m)` on the first run (with the A4 PDF of the
+  print page: two pages for two categories).
+- Regression, `--no-build`, one id per run: TEST-OE07 (extended) `1 passed`, TEST-OE01 `1 passed`, TEST-OE05
+  `1 passed`, TEST-OE04 `1 passed`, TEST-OE03 `1 passed`, `ISSUE-628-cross-club-isolation` `1 passed (3.7m)`.
+- `yarn verify` — first run failed at `lint`: `TEST-OE06-start-list-check-in-standings.spec.ts 193:13 error React Hook
+  "useLocale" may be executed more than once` (the test helper's name); renamed to `setLocaleCookie` (lesson
+  `test-helpers-never-start-with-use`); second run `all 25 step(s) passed`.
+- `yarn guard` — `No blocking findings.`
 
 ## Open problems / next steps
 
-- None known yet.
+- Q-OE11 (lawyer) still blocks production enablement (`OPEN_EVENTS_SIGNUP_PRODUCTION`), not this code.
+- Follow-up candidate carried from phase 3: refresh `fee_state` when a treasurer changes an `event_entry` charge
+  directly in `payments`.
