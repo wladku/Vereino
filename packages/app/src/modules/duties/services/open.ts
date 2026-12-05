@@ -1,19 +1,24 @@
 // The staff reads of phase 3 (volunteer duty spec S-D2, REQ-VD13, Q-VD09; #1128): the unfilled view — the open slots of
 // the coming days (at most 14) that still have free places or a volunteer asking for a swap, on the sessions the caller
-// manages (a coach grant of the group or the session, a coordinator grant of the section, the club administrator) —
-// and the row badge's free places per session. No names: the view counts people, the phones stay behind the logged
-// "Show phones" of a coordinator. A slot on a club event as a whole (phase 5, #1130) is listed for the event's coordinator
-// (the one who manages it) while the event is planned with a planned part, under the event's name and linked to its first
-// planned part's session page (it shows on every part's page); the row badge counts session slots only, so an event slot
-// is not counted once per part.
+// manages (vocabulary *Staff of the session*: a coach grant of the group or the session, a coordinator grant of the
+// section, the club administrator, or a coach or assistant on the group's roster that day or the assigned coach; the
+// roster part is read from one batch of the caller's memberships, #1174) — and the row badge's free places per session.
+// No names: the view counts people, the phones stay behind the logged "Show phones" of a coordinator. A slot on a club
+// event as a whole (phase 5, #1130) is listed for the event's coordinator (the one who manages it) while the event is
+// planned with a planned part, under the event's name and linked to its first planned part's session page (it shows on
+// every part's page); the row badge counts session slots only, so an event slot is not counted once per part (#1174).
+// An event slot's stored section is the event's: `activities` refuses a section change while the event has a live part
+// (`club_event_section_fixed`), and an event without a planned part has no open slot (`duties.club_event.changed`).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { Scope } from '@vereino/core'
 import { DutySignup, DutySlot } from '../data/entities'
 import { pageOf, type Page } from '../lib/my-duties'
+import { rosterStaffSessions } from '../lib/eligibility'
 import { freePlaces, nextHelpRequestAt, type SlotAudience } from '../lib/rules'
 import {
   clubEventParts,
+  membershipsOf,
   sessionFacts,
   type ClubEventPartsFact,
   type DutiesScope,
@@ -57,10 +62,53 @@ function sessionOf(slot: Pick<DutySlot, 'occurrenceId' | 'groupId' | 'sectionId'
   return { id: slot.occurrenceId ?? '', groupId: slot.groupId ?? '', sectionId: slot.sectionId ?? '' }
 }
 
-/** Staff of a session slot's session by grant; for a slot on a club event its coordinator. */
-function manages(grants: Scope, scope: DutiesScope, slot: DutySlot): boolean {
-  if (slot.clubEventId) return isSlotCoordinator(grants, scope, slot)
-  return slot.occurrenceId ? managesByGrant(grants, scope, sessionOf(slot)) : false
+/**
+ * The sessions among `sessions` the caller is roster staff of (a coach or assistant of the group that day, or the
+ * assigned coach), from one read of the caller's memberships over the sessions' dates; only the sessions their grants
+ * do not already cover are asked about.
+ */
+async function rosterStaffOf(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  personId: string | null,
+  sessions: readonly OccurrenceFact[],
+  em: EntityManager,
+): Promise<Set<string>> {
+  if (!personId || sessions.length === 0) return new Set<string>()
+  const dates = sessions.map((session) => session.occurrenceDate).sort()
+  const memberships = await membershipsOf(
+    container,
+    scope,
+    [personId],
+    { from: dates[0], to: dates[dates.length - 1] },
+    em,
+  )
+  return rosterStaffSessions(personId, memberships, sessions)
+}
+
+/** The session slots the caller manages: by grant (the slot's snapshots), else as roster staff of the session. */
+async function managedSessionSlots(
+  container: AwilixContainer,
+  scope: DutiesScope,
+  grants: Scope,
+  personId: string | null,
+  slots: readonly Pick<DutySlot, 'id' | 'occurrenceId' | 'groupId' | 'sectionId'>[],
+  sessions: ReadonlyMap<string, OccurrenceFact>,
+  em: EntityManager,
+): Promise<Set<string>> {
+  const managed = new Set<string>()
+  const ungranted = new Map<string, OccurrenceFact>()
+  for (const slot of slots) {
+    if (!slot.occurrenceId) continue
+    if (managesByGrant(grants, scope, sessionOf(slot))) managed.add(slot.id)
+    else {
+      const session = sessions.get(slot.occurrenceId)
+      if (session) ungranted.set(session.id, session)
+    }
+  }
+  const roster = await rosterStaffOf(container, scope, personId, [...ungranted.values()], em)
+  for (const slot of slots) if (slot.occurrenceId && roster.has(slot.occurrenceId)) managed.add(slot.id)
+  return managed
 }
 
 /** S-D2: one page of the unfilled slots of the coming `days` on the sessions the caller manages, earliest first. */
@@ -68,6 +116,7 @@ export async function readOpenSlots(
   container: AwilixContainer,
   scope: DutiesScope,
   grants: Scope,
+  personId: string | null,
   query: OpenQuery,
   now: Date = new Date(),
 ): Promise<Page<UnfilledSlot>> {
@@ -83,7 +132,13 @@ export async function readOpenSlots(
     },
     { orderBy: { startsAt: 'asc', name: 'asc', id: 'asc' } },
   )
-  const managed = rows.filter((slot) => manages(grants, scope, slot))
+  const occurrenceIds = [...new Set(rows.flatMap((slot) => (slot.occurrenceId ? [slot.occurrenceId] : [])))]
+  const sessions = await sessionFacts(container, scope, occurrenceIds, em)
+  const sessionManaged = await managedSessionSlots(container, scope, grants, personId, rows, sessions, em)
+  // A slot on a club event as a whole: its coordinator manages it.
+  const managed = rows.filter((slot) =>
+    slot.clubEventId ? isSlotCoordinator(grants, scope, slot) : sessionManaged.has(slot.id),
+  )
   const swaps = new Map<string, number>()
   const waiting = new Map<string, number>()
   if (managed.length > 0) {
@@ -104,8 +159,6 @@ export async function readOpenSlots(
     }
   }
   const needing = managed.filter((slot) => slot.taken < slot.capacity || (swaps.get(slot.id) ?? 0) > 0)
-  const occurrenceIds = [...new Set(needing.flatMap((slot) => (slot.occurrenceId ? [slot.occurrenceId] : [])))]
-  const sessions = await sessionFacts(container, scope, occurrenceIds, em)
   const events = new Map<string, ClubEventPartsFact>()
   for (const clubEventId of new Set(needing.flatMap((slot) => (slot.clubEventId ? [slot.clubEventId] : [])))) {
     const event = await clubEventParts(container, scope, clubEventId, em)
@@ -155,13 +208,15 @@ export async function readOpenSlots(
 export type SessionCount = { occurrenceId: string; freePlaces: number }
 
 /**
- * The row badge: the free places of the open, not yet started slots of each listed session the caller manages; a
- * session outside the caller's scope (or of another club) is left out, one without open slots too.
+ * The row badge: the free places of the open, not yet started slots of each listed session the caller manages (by
+ * grant, or as roster staff of the session; #1174); a session outside the caller's scope (or of another club) is left
+ * out, one without open slots too.
  */
 export async function readFreePlaceCounts(
   container: AwilixContainer,
   scope: DutiesScope,
   grants: Scope,
+  personId: string | null,
   occurrenceIds: readonly string[],
   now: Date = new Date(),
 ): Promise<{ items: SessionCount[] }> {
@@ -172,9 +227,18 @@ export async function readFreePlaceCounts(
     { ...scope, occurrenceId: { $in: [...occurrenceIds] }, status: 'open', deletedAt: null, startsAt: { $gt: now } },
     { fields: ['id', 'occurrenceId', 'groupId', 'sectionId', 'capacity', 'taken'] },
   )
+  const ungranted = [
+    ...new Set(
+      rows.flatMap((slot) =>
+        slot.occurrenceId && !managesByGrant(grants, scope, sessionOf(slot)) ? [slot.occurrenceId] : [],
+      ),
+    ),
+  ]
+  const sessions = personId ? await sessionFacts(container, scope, ungranted, em) : new Map<string, OccurrenceFact>()
+  const managed = await managedSessionSlots(container, scope, grants, personId, rows, sessions, em)
   const totals = new Map<string, number>()
   for (const slot of rows) {
-    if (!slot.occurrenceId || !managesByGrant(grants, scope, sessionOf(slot))) continue
+    if (!slot.occurrenceId || !managed.has(slot.id)) continue
     totals.set(slot.occurrenceId, (totals.get(slot.occurrenceId) ?? 0) + freePlaces(slot.capacity, slot.taken))
   }
   return {

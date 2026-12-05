@@ -72,6 +72,8 @@ test('TEST-VD11 a late volunteer asks for a swap and an eligible parent takes it
     expect(teen.status).toBe(403)
     expect(teen.body?.code).toBe('duties_minor_read_only')
     expect((await takeOver(request, duties.other.token, v.id, String(offered?.updatedAt))).status).toBe(404)
+    // #1174: a stale version does not tell an outsider that the request exists (404, not 409).
+    expect((await takeOver(request, duties.other.token, v.id, v.updatedAt)).status).toBe(404)
     expect((await takeOver(request, duties.g1.token, v.id, String(offered?.updatedAt))).body?.code).toBe(
       'duties_already_signed_up',
     )
