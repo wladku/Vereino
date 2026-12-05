@@ -180,6 +180,11 @@ const memberProfileSchema = z.object({
   }),
   paymentsVisible: z.boolean().describe('False for a minor (R10) and without payments.view_own'),
   isParticipant: z.boolean().describe('An active participant membership today; false without the groups module'),
+  dutiesEnabled: z
+    .boolean()
+    .describe(
+      'Whether the club has volunteer duties on; the member bar lists Duties only then (#1181). False without the duties module',
+    ),
   ownConsents: memberConsentsSchema
     .nullable()
     .describe(

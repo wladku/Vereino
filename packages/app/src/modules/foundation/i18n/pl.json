@@ -92,6 +92,12 @@
   "foundation.errors.second_factor_use_google": "Twoje konto loguje się przez Google. Użyj przycisku „Zaloguj przez Google”.",
   "foundation.errors.second_factor_unavailable": "Logowanie jest chwilowo niedostępne. Spróbuj ponownie za chwilę.",
   "foundation.errors.second_factor_challenges_limited": "Dla tego konta wysłano zbyt wiele kodów logowania. Spróbuj ponownie za godzinę.",
+  "foundation.errors.second_factor_failures_limited": "Dla tego konta wpisano zbyt wiele błędnych kodów logowania. Logowanie jest wstrzymane na maksymalnie 24 godziny; administrator klubu widzi to zdarzenie.",
+  "foundation.audit.secondFactor.failuresLimited": "Logowanie wstrzymane po błędnych kodach",
+  "foundation.secondFactor.capEmail.subject": "Logowanie do Vereino wstrzymane dla Twojego konta",
+  "foundation.secondFactor.capEmail.intro": "W ciągu 24 godzin dla Twojego konta {count} razy wpisano błędny kod logowania.",
+  "foundation.secondFactor.capEmail.paused": "Logowanie hasłem i kodem z e-maila jest wstrzymane na maksymalnie 24 godziny.",
+  "foundation.secondFactor.capEmail.action": "Jeśli to nie Ty, ktoś może znać Twoje hasło: zmień je, gdy tylko logowanie będzie możliwe, i powiadom administratora klubu.",
   "foundation.errors.second_factor_code_invalid": "Kod jest nieprawidłowy.",
   "foundation.errors.second_factor_challenge_expired": "Kod logowania wygasł. Zaloguj się ponownie.",
   "foundation.errors.second_factor_resend_limited": "Nie możesz jeszcze poprosić o kolejny kod.",
@@ -131,5 +137,6 @@
   "foundation.errors.second_factor_reset_required": "Ta osoba loguje się przez Google jako drugi składnik. Usuń go przyciskiem „Zresetuj drugi składnik”.",
   "foundation.secondFactor.reset.unlinkGoogle": "Google jest drugim składnikiem tej osoby: „Odłącz Google” otwiera „Zresetuj drugi składnik”.",
   "foundation.secondFactor.reset.unlinkGoogleNoReset": "Google jest drugim składnikiem tej osoby. Usunąć go może tylko administrator z uprawnieniem do resetowania drugiego składnika.",
-  "foundation.secondFactor.profile.required": "Twoja rola loguje się przez Google albo hasłem i kodem z e-maila. Włącz weryfikację dwuetapową na swoim koncie Google."
+  "foundation.secondFactor.profile.required": "Twoja rola loguje się przez Google albo hasłem i kodem z e-maila. Włącz weryfikację dwuetapową na swoim koncie Google.",
+  "foundation.signedOut.roleChanged": "Twoja rola w klubie się zmieniła i wymaga teraz dodatkowego kroku logowania, dlatego nastąpiło wylogowanie. Zaloguj się ponownie."
 }

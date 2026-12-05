@@ -9,6 +9,7 @@ import { TRAINING_CLUB_TABLES } from './lib/club-tables'
 import { TRAINING_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
 import { TRAINING_LIBRARY, createTrainingLibrary, type TrainingLibrary } from './services/library'
 import { trainingPilotSeedContributor } from './services/pilot-seed-contributor'
+import { TRAINING_OUTLINE_PRESENCE, createOutlinePresence } from './services/outline-presence'
 import { TRAINING_OUTLINE_TOPICS, createOutlineTopics } from './services/outline-topics'
 
 /**
@@ -17,7 +18,8 @@ import { TRAINING_OUTLINE_TOPICS, createOutlineTopics } from './services/outline
  * `club_core export-club` and `delete-club` (many clubs spec DD-M09). Phase 4 (#685): `trainingLibrary`, the only code
  * that reads or writes the library tenant (DD-O10); the departure contributor `people.departure.training` (erasure of
  * the person's name and rater rows in the library); and the club deletion's part outside the club's tenant (the club's
- * library entries and its coaches' ratings, uses and reports; many-clubs BR-M4, Q-O08).
+ * library entries and its coaches' ratings, uses and reports; many-clubs BR-M4, Q-O08). `trainingOutlinePresence`
+ * (SZSP copy view spec DD-SZ13, #1023): which sessions have an outline, for the SZSP outline reminder of `activities`.
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'training', TRAINING_CLUB_TABLES)
@@ -25,6 +27,7 @@ export function register(container: AppContainer) {
   registerPilotSeedContributor(container, trainingPilotSeedContributor)
   container.register({
     [TRAINING_OUTLINE_TOPICS]: asFunction(() => createOutlineTopics(container)).scoped(),
+    [TRAINING_OUTLINE_PRESENCE]: asFunction(() => createOutlinePresence(container)).scoped(),
     [TRAINING_LIBRARY]: asFunction(() => createTrainingLibrary(container)).scoped(),
     [TRAINING_DEPARTURE_CONTRIBUTOR]: asFunction(() => createDepartureContribution(container)).scoped(),
   })

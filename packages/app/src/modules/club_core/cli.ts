@@ -133,8 +133,8 @@ async function readProfile(path: string): Promise<{ text: string } | { problem: 
 /**
  * `club_core seed-pilot --slug <slug> --profile <path> [--dry-run]` (pilot club seed spec, #968): seeds a club that
  * `create-club` made with a fictional section, groups, children, guardians, coaches and two invited test accounts (no
- * e-mail is sent). Runs only on staging or on a machine without a deployed-host variable; refuses before reading the
- * profile anywhere else. Prints one JSON line: `seeded`, `unchanged` (a re-run, nothing written) or `dry-run` (the plan's
+ * e-mail is sent). Runs only on staging or with `OM_INTEGRATION_TEST` on (a developer machine, the integration runner;
+ * #1050); refuses before reading the profile anywhere else, a shell without any marker included. Prints one JSON line: `seeded`, `unchanged` (a re-run, nothing written) or `dry-run` (the plan's
  * counts) exit 0; `invalid`, `refused` and `incomplete` (a step failed; a re-run continues) exit 1 (`docs/ops/clubs.md`).
  */
 const seedPilotCommand: ModuleCli = {

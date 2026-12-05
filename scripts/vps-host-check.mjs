@@ -10,12 +10,17 @@
 //   - `<HOST_CHECK_STATE_DIR>/tls-limited.log`, written by `vereino-deploy` just before the run: the lines of the app
 //     slots' logs of the last 70 minutes (`docker compose logs --timestamps`) that carry the TLS gate's token
 //     `vereino.ops.tls.limited` (DD-H05, #972), or the single line `#unreadable` when the logs could not be read. A
-//     missing file (a host script one release older) counts nothing.
+//     missing file (a host script one release older) counts nothing;
+//   - `<HOST_CHECK_STATE_DIR>/vault-status.json`, written by `vereino-deploy` just before the run: Vault's
+//     `{"initialized":…,"sealed":…}` (DD-H19: no unseal shares on the host, so Vault starts sealed after every start;
+//     #1089), or the single line `#unreadable` when Vault gave no readable answer. A missing file (a host script one
+//     release older) alerts nothing.
 // It writes one `vereino.ops.host.*` JSON line per signal (or one `vereino.ops.host.ok`) and pings
 // VEREINO_OPS_HOST_HEARTBEAT_URL once per run: `<url>/fail` when an alert holds, `<url>` otherwise. Alerts (ping
 // `/fail`): disk above 70 % (`host.disk.high`) or 85 % (`host.disk.critical`), a 7-day memory average above 75 %
 // (`host.memory.high`, only once 7 days of readings exist), a new out-of-memory kill (`host.oom`), TLS_LIMITED_ALERT_COUNT
-// or more refusals of the TLS gate since the last run (`host.tls.limited`), and a check that
+// or more refusals of the TLS gate since the last run (`host.tls.limited`), an initialised Vault that is sealed
+// (`host.vault.sealed`), and a check that
 // cannot read its inputs or keep its state (`host.check.failed`). Digest only (a log line, never `/fail`): swap in use
 // (`host.swap.used`) and a pending reboot (`host.reboot.required`).
 // Exit 0 when the check ran (alerts travel by the ping), 1 when it could not (`host.check.failed`).
@@ -37,6 +42,8 @@ export const TLS_LIMITED_TOKEN = 'vereino.ops.tls.limited'
 /** The first line of `tls-limited.log` when `vereino-deploy` could not read the app logs. */
 export const TLS_LOG_UNREADABLE = '#unreadable'
 export const TLS_LOG_FILE = 'tls-limited.log'
+/** Vault's seal state, written by `vereino-deploy host-check` (#1089). */
+export const VAULT_STATUS_FILE = 'vault-status.json'
 const HOUR_MS = 60 * 60 * 1000
 export const DEFAULTS = { procDir: '/proc', diskPath: '/host/docker', stateDir: '/state' }
 
@@ -149,14 +156,31 @@ export function countTlsLimited(text, { since, until }) {
   return count
 }
 
+/**
+ * Vault's seal state from `vault-status.json`: `{ initialized, sealed }` with both booleans, or null for anything else
+ * (`#unreadable` included: it is no JSON).
+ */
+export function parseVaultStatus(text) {
+  let value
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!value || typeof value.initialized !== 'boolean' || typeof value.sealed !== 'boolean') return null
+  return { initialized: value.initialized, sealed: value.sealed }
+}
+
 /** The signals of one set of readings, alerts first; an empty list means healthy. */
-export function evaluate({ disk, memoryWeek, newOomKills, tlsLimited = 0, swapMb, rebootRequired }) {
+export function evaluate({ disk, memoryWeek, newOomKills, tlsLimited = 0, vault = null, swapMb, rebootRequired }) {
   const signals = []
   if (disk > DISK_CRITICAL_PERCENT) signals.push('host.disk.critical')
   else if (disk > DISK_HIGH_PERCENT) signals.push('host.disk.high')
   if (memoryWeek !== null && memoryWeek > MEMORY_WEEK_PERCENT) signals.push('host.memory.high')
   if (newOomKills > 0) signals.push('host.oom')
   if (tlsLimited >= TLS_LIMITED_ALERT_COUNT) signals.push('host.tls.limited')
+  // An uninitialised Vault is a host before its key-store setup (docs/ops/key-store.md), not an outage.
+  if (vault?.initialized && vault.sealed) signals.push('host.vault.sealed')
   if (swapMb >= SWAP_DIGEST_MB) signals.push('host.swap.used')
   if (rebootRequired) signals.push('host.reboot.required')
   return signals
@@ -220,7 +244,14 @@ function readInputs(config, { readFile, statfs }) {
     if (error.code !== 'ENOENT') return { reason: 'app-logs-unreadable' }
   }
   if (tlsLog !== null && tlsLog.split('\n')[0].trim() === TLS_LOG_UNREADABLE) return { reason: 'app-logs-unreadable' }
-  return { meminfo, oomKills: vmstat, disk, tlsLog }
+  let vault = null
+  try {
+    vault = parseVaultStatus(readFile(path.join(config.stateDir, VAULT_STATUS_FILE), 'utf8'))
+    if (!vault) return { reason: 'vault-status-unreadable' }
+  } catch (error) {
+    if (error.code !== 'ENOENT') return { reason: 'vault-status-unreadable' }
+  }
+  return { meminfo, oomKills: vmstat, disk, tlsLog, vault }
 }
 
 export async function main({
@@ -272,6 +303,7 @@ export async function main({
     swapUsedMb: swapUsedMb(inputs.meminfo),
     oomKills: next.newOomKills,
     tlsLimited,
+    vaultSealed: inputs.vault ? inputs.vault.sealed : undefined,
     stateReset: previous.reset || undefined,
   }
   const signals = evaluate({
@@ -279,6 +311,7 @@ export async function main({
     memoryWeek: next.memoryWeekPercent,
     newOomKills: next.newOomKills,
     tlsLimited,
+    vault: inputs.vault,
     swapMb: fields.swapUsedMb,
     rebootRequired: config.rebootRequired,
   })

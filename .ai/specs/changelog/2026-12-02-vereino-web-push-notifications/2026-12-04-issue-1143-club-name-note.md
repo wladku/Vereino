@@ -1,0 +1,1 @@
+| 2026-12-04 | Guardian account spec phase 5 (#1143) hands over the push payload note: linked people's in-app notifications carry the title key plus `WithClub` and the club's short name as `titleVariables.club`; the allow-list matches variants by the base key (`baseTitleKey`, applied in `services/outbox.ts`); putting the club in front of the push title stays with E38 |

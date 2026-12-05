@@ -1,0 +1,1 @@
+| 2026-12-02 | E37-S01 (#1080): Q-027 marked superseded for events by D-052; open tournaments, camps and open training days take sign-ups from outside the club in `2026-12-02-vereino-open-tournaments-external-sign-up.md` |

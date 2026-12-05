@@ -8,9 +8,8 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { cancellingRole, type CancellingRole } from '@vereino/core'
-import { renderLocalized } from '@/modules/foundation'
+import { createClubNotificationBatch, renderLocalized } from '@/modules/foundation'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { Activity, Occurrence } from '../data/entities'
 import {
@@ -119,7 +118,8 @@ async function send(
     titleVariables: input.variables,
     bodyVariables: input.variables,
   })
-  await resolveNotificationService(container).createBatch(
+  await createClubNotificationBatch(
+    container,
     { ...notification, titleKey: input.titleKey, title: input.titleKey, bodyKey: input.bodyKey, body: input.bodyKey },
     scope,
   )

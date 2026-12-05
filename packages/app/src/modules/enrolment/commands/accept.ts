@@ -19,6 +19,9 @@
 // coordinator included. Creating persons, guardianships and accounts stays a club administrator's write in `people`,
 // so after the section check the three `people` commands run in a server-only job context of the application's club
 // (`system_job`); no user gains that right outside this flow, and this command's audit entry names the decider.
+// A reused person (#1053): a guardian the reused child does not have yet is added only when the decider confirmed it
+// (`confirmNewGuardian`, 409 `guardian_confirmation_required`), and a reused invitee is invited only at the address the
+// club holds for them (`emailsOf`) — never at the one the applicant typed; without a stored address no invitation.
 // Not undoable: a mistake is corrected with the roster's End/Remove and the person screens (DD-J10).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import {
@@ -35,7 +38,14 @@ import type { PersonDirectory } from '../../people/services/person-directory'
 import { enrolmentErrors } from '../api/errors'
 import { Application } from '../data/entities'
 import { acceptSchema } from '../data/validators'
-import { acceptPlan, needsOverLimit, startDayValid } from '../lib/accept'
+import {
+  acceptPlan,
+  invitationAddress,
+  needsGuardianConfirmation,
+  needsOverLimit,
+  startDayValid,
+  type InvitationAddress,
+} from '../lib/accept'
 import { ageFitOf } from '../lib/age'
 import { applicationTransitions, isDecidableState } from '../lib/states'
 import {
@@ -65,7 +75,7 @@ const GROUPS_MEMBERSHIP_IMPORTER = 'groups.membershipImporter'
 
 type Ids = { id: string; tenantId: string; organizationId: string }
 
-/** What the invitation after the commit needs: the invitee and the address the applicant gave. */
+/** What the invitation after the commit needs: the invitee and its address (the stored one of a reused person). */
 type PendingInvitation = { personId: string; email: string }
 
 export type InvitationOutcome = 'sent' | 'skipped' | 'failed'
@@ -76,6 +86,8 @@ export type AcceptResult = ApplicationCommandResult & {
   guardianPersonId: string | null
   createdPersonIds: string[]
   invitation: InvitationOutcome
+  /** Why the invitation did not go to the typed address of a reused person (#1053); null otherwise. */
+  invitationNote: InvitationAddress['note']
 }
 
 type Written = {
@@ -203,6 +215,19 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
         return throwFieldError('accept_person_invalid', 'guardian')
       }
       const accounts = await directory(ctx).findUserIds(scope, reused, em)
+      // #1053: a guardian a reused child does not have yet needs the decider's confirmation.
+      const childGuardians = plan.participant.reuse
+        ? ((await directory(ctx).activeGuardians(scope, [plan.participant.reuse], today, em)).get(
+            plan.participant.reuse,
+          ) ?? [])
+        : []
+      if (
+        plan.guardian &&
+        needsGuardianConfirmation(plan.participant.reuse, plan.guardian.reuse, childGuardians) &&
+        input.confirmNewGuardian !== true
+      ) {
+        return enrolmentErrors.throw('guardian_confirmation_required')
+      }
 
       // The invitee needs a birth date for an account (`people.persons.create_account`); the form asks none of a
       // guardian, so the decider gives it on the sheet for a new guardian.
@@ -214,7 +239,14 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
             ? (existing.get(inviteeReuse)?.birthDate ?? null)
             : (input.guardian?.birthDate ?? null)
       const inviteeHasAccount = inviteeReuse ? accounts.has(inviteeReuse) : false
-      const invite = input.sendInvitation && !inviteeHasAccount
+      // #1053: a reused invitee only at the address the club holds for them.
+      const storedEmail = inviteeReuse
+        ? ((await directory(ctx).emailsOf(scope, [inviteeReuse], em)).get(inviteeReuse) ?? null)
+        : null
+      const address = invitationAddress(app.guardianEmail, inviteeReuse !== null, storedEmail)
+      const wantsInvitation = input.sendInvitation && !inviteeHasAccount
+      const invite = wantsInvitation && address.email !== null
+      const invitationNote = wantsInvitation ? address.note : null
       if (invite && !inviteeBirthDate) return throwFieldError('invitation_birth_date_required', 'guardianBirthDate')
 
       const bus = ctx.container.resolve<CommandBus>('commandBus')
@@ -303,7 +335,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       await em.flush()
       await cutStatusLinks(em, scope, row.id, now)
       const inviteeId = plan.invitee === 'guardian' ? guardianId : participantId
-      if (invite && inviteeId) written.invitation = { personId: inviteeId, email: app.guardianEmail }
+      if (invite && inviteeId && address.email) written.invitation = { personId: inviteeId, email: address.email }
       if (settings.publicSlug) {
         dispatchIds.push(
           await enqueueApplicantMail(ctx.container, em, scope, {
@@ -316,7 +348,8 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
               sectionName: (await sectionNames(ctx.container, scope, [row.sectionId], em)).get(row.sectionId) ?? '—',
               groupName: locked.name,
               startDay: input.startDay,
-              invitation: invite,
+              // The applicant hears of an invitation only when it goes to the address they gave (#1053).
+              invitation: invite && address.note === null,
             },
             email: app.guardianEmail,
             locale: applicantLocale(app.locale, settings.locale),
@@ -333,6 +366,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
         guardianPersonId: guardianId,
         createdPersonIds: written.persons.map((person) => person.id),
         invitation,
+        invitationNote,
       }
     })
     const scope = { tenantId: result.entity.tenantId, organizationId: result.entity.organizationId }

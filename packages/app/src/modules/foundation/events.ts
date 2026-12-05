@@ -48,6 +48,16 @@ const events = [
     category: 'custom',
   },
   { id: 'foundation.second_factor.reset', label: 'Second factor reset', entity: 'second_factor', category: 'custom' },
+  // Guardian account spec phase 2 (Q-GA08, DD-GA06; #1140): the signed-in person changed their own password through
+  // `PUT /api/auth/profile` — never a staff reset, a setup or an e-mail change. `{ id: userId, userId, tenantId,
+  // organizationId, changedAt }`: ids and the time the change answered (ISO), never a password or a hash. Delivered
+  // inline (not persistent); `account_links` copies the new hash into the person's linked club accounts.
+  {
+    id: 'foundation.password.self_changed',
+    label: 'Own password changed',
+    entity: 'user',
+    category: 'custom',
+  },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'foundation', events })

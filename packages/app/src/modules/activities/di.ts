@@ -11,7 +11,12 @@ import {
   registerPilotSeedContributor,
 } from '@/modules/foundation'
 import { DeclarationToken } from './data/entities'
-import { declarationLinkTemplate, szspPlanningDueTemplate } from './emails/templates'
+import {
+  declarationLinkTemplate,
+  szspLockDueTemplate,
+  szspOutlineDueTemplate,
+  szspPlanningDueTemplate,
+} from './emails/templates'
 import { DECLARATION_LINK_TTL_MS } from './lib/declaration-links'
 import notificationTypes from './notifications'
 import { activityAudienceProvider, occurrenceAudienceProvider } from './services/audience'
@@ -20,6 +25,7 @@ import { ACTIVITIES_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from
 import { ACTIVITIES_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
 import { publicPhotosOf } from './services/club-event-pictures'
 import { ACTIVITIES_GROUP_USAGE, groupUsage } from './services/group-usage'
+import { ACTIVITIES_CLUB_EVENT_FACTS, createClubEventFacts } from './services/club-event-facts'
 import { ACTIVITIES_OCCURRENCE_FACTS, createOccurrenceFacts } from './services/occurrence-facts'
 import { activitiesPilotSeedContributor } from './services/pilot-seed-contributor'
 import { ACTIVITIES_PLACE_SESSIONS, createPlaceSessions } from './services/place-sessions'
@@ -31,6 +37,10 @@ import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/se
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
 import { ACTIVITIES_CLUB_TABLES } from './lib/club-tables'
+import {
+  ACTIVITIES_ALL_CLUBS_CONTRIBUTOR,
+  createActivitiesAllClubsContributor,
+} from './services/all-clubs-contribution'
 
 /** The token `people` reads (`IMAGE_USAGE_TOKEN` in `people/services/image-history.ts`). */
 const ACTIVITIES_IMAGE_USAGE = 'people.imageUsage.activities'
@@ -88,8 +98,11 @@ export function register(container: AppContainer) {
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, declarationLinkTemplate)
   registerEmailTemplate(container, szspPlanningDueTemplate)
+  registerEmailTemplate(container, szspLockDueTemplate)
+  registerEmailTemplate(container, szspOutlineDueTemplate)
   container.register({
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
+    [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),
@@ -121,6 +134,9 @@ export function register(container: AppContainer) {
     // in the caller's organization, which `training` reads with `hasRegistration` (attach scope, the 72-hour lock,
     // series copies, the print header). Read only.
     [ACTIVITIES_OCCURRENCE_FACTS]: asFunction(() => createOccurrenceFacts(container)).scoped(),
+    // `activities.clubEventFacts` (open tournaments spec DD-OE03, Q-OE03; #1111): the facts of club events by id or
+    // public slug, with the span of their live parts, which `open_events` reads with `hasRegistration`. Read only.
+    [ACTIVITIES_CLUB_EVENT_FACTS]: asFunction(() => createClubEventFacts(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.

@@ -8,11 +8,17 @@ import { fileURLToPath } from 'node:url'
 import {
   checkDockerfile,
   checkRepository,
+  copyTarget,
   DOCKERFILES,
+  fixCovers,
   isRootUser,
   parseFrom,
   parseInstructions,
+  permissionFixes,
+  resolveImagePath,
   runCli,
+  runMountTypes,
+  secretArgNames,
 } from '../../../../scripts/check-dockerfiles.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -28,7 +34,7 @@ function tempRepo(files) {
   return dir
 }
 
-const GOOD = `FROM ${PINNED} AS builder\nRUN build\n\nFROM ${PINNED} AS runner\nCOPY --from=builder /a /a\nUSER node\nCMD ["x"]\n`
+const GOOD = `FROM ${PINNED} AS builder\nRUN build\n\nFROM ${PINNED} AS runner\nCOPY --from=builder --chmod=0644 /a /a\nUSER node\nCMD ["x"]\n`
 
 test('the repository Dockerfiles pass (pinned bases, non-root final stages)', () => {
   assert.deepEqual(checkRepository(REPO_ROOT), [])
@@ -86,6 +92,102 @@ test('a final stage without USER fails even when an earlier stage set one', () =
   ])
 })
 
+test('secretArgNames picks the names that look like secrets', () => {
+  assert.deepEqual(secretArgNames('ENTERPRISE_TOKEN='), ['ENTERPRISE_TOKEN'])
+  assert.deepEqual(secretArgNames('A=1 db_password B api_key=x PRIVATEKEY GH_SECRET=y'), [
+    'db_password',
+    'api_key',
+    'PRIVATEKEY',
+    'GH_SECRET',
+  ])
+  assert.deepEqual(secretArgNames('ENTERPRISE_REF= ENTERPRISE_REPO=wladku/vereino-enterprise'), [])
+})
+
+test('a secret passed as a build argument fails (#1056)', () => {
+  assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nARG ENTERPRISE_TOKEN=\nRUN x\n${GOOD}`), [
+    'Dockerfile:2: build argument "ENTERPRISE_TOKEN" looks like a secret; keep secrets out of the build and pass fetched sources with --build-context instead',
+  ])
+  assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nARG ENTERPRISE_REF=\nRUN x\n${GOOD}`), [])
+})
+
+test('runMountTypes reads the type of each --mount flag before the command', () => {
+  assert.deepEqual(runMountTypes('--mount=type=secret,id=enterprise_token mkdir -p /x'), ['secret'])
+  assert.deepEqual(runMountTypes('--mount=type=cache,target=/root/.yarn --network=none yarn install'), ['cache'])
+  assert.deepEqual(runMountTypes('--mount=target=/src yarn build'), ['bind'])
+  assert.deepEqual(runMountTypes('echo --mount=type=secret'), [])
+})
+
+test('a RUN mount other than type=cache fails, because Railway rejects it', () => {
+  assert.deepEqual(
+    checkDockerfile('Dockerfile', `FROM ${PINNED} AS clone\nRUN --mount=type=secret,id=enterprise_token x\n${GOOD}`),
+    ['Dockerfile:2: RUN --mount=type=secret is not supported by Railway; only type=cache is allowed'],
+  )
+  assert.deepEqual(
+    checkDockerfile('Dockerfile', `FROM ${PINNED} AS build\nRUN --mount=type=cache,target=/root/.cache x\n${GOOD}`),
+    [],
+  )
+})
+
+test('copyTarget reads the destination and whether a flag sets the mode or owner (#1184)', () => {
+  assert.deepEqual(copyTarget('a b ./dest/'), { hasMode: false, destination: './dest/' })
+  assert.deepEqual(copyTarget('--from=builder --chmod=0644 /a /a'), { hasMode: true, destination: '/a' })
+  assert.deepEqual(copyTarget('--chown=node:node x /x'), { hasMode: true, destination: '/x' })
+  assert.deepEqual(copyTarget('--link ["a b", "/c d"]'), { hasMode: false, destination: '/c d' })
+  assert.deepEqual(copyTarget('--from=builder'), { hasMode: false, destination: '' })
+})
+
+test('resolveImagePath resolves against the working directory and drops quotes and trailing slashes', () => {
+  assert.equal(resolveImagePath('/app', './scripts/'), '/app/scripts')
+  assert.equal(resolveImagePath('/app', '"/srv/x"'), '/srv/x')
+  assert.equal(resolveImagePath('/', "'a/../b'"), '/b')
+})
+
+test('permissionFixes lists the paths of each chmod and chown, skipping variables', () => {
+  assert.deepEqual(permissionFixes('adduser -D omuser && chown -R omuser:omuser /app', '/'), [
+    { path: '/app', recursive: true },
+  ])
+  assert.deepEqual(
+    permissionFixes('chmod 0644 a.hcl b ; chmod --recursive a+rX "$HOME" /p | sudo chmod -vR 1 c', '/w'),
+    [
+      { path: '/w/a.hcl', recursive: false },
+      { path: '/w/b', recursive: false },
+      { path: '/p', recursive: true },
+      { path: '/w/c', recursive: true },
+    ],
+  )
+  assert.deepEqual(permissionFixes('yarn install || echo chmodded', '/'), [])
+})
+
+test('fixCovers matches the destination itself, or a directory above it when recursive', () => {
+  assert.equal(fixCovers('/app/x', { path: '/app/x', recursive: false }), true)
+  assert.equal(fixCovers('/app/x', { path: '/app', recursive: false }), false)
+  assert.equal(fixCovers('/app/x', { path: '/app', recursive: true }), true)
+  assert.equal(fixCovers('/application', { path: '/app', recursive: true }), false)
+  assert.equal(fixCovers('/app', { path: '/', recursive: true }), true)
+})
+
+test('a COPY without a mode into a non-root stage fails unless a root RUN chmod or chown covers it (#1184)', () => {
+  const stage = (body) => checkDockerfile('Dockerfile', `FROM ${PINNED}\nWORKDIR /backup\n${body}`)
+  assert.deepEqual(stage('COPY a.mjs ./scripts/\nADD b /b\nUSER node\n'), [
+    'Dockerfile:3: COPY to "/backup/scripts" keeps the checkout\'s file mode, but the stage runs as USER node; add --chmod=/--chown= or a RUN chmod -R a+rX on it before USER',
+    'Dockerfile:4: ADD to "/b" keeps the checkout\'s file mode, but the stage runs as USER node; add --chmod=/--chown= or a RUN chmod -R a+rX on it before USER',
+  ])
+  assert.deepEqual(stage('COPY a.mjs ./scripts/\nRUN chmod -R a+rX /backup\nUSER node\n'), [])
+  assert.deepEqual(stage('COPY --chown=node:node a ./a\nCOPY --chmod=0755 b ./b\nUSER node\n'), [])
+  // A RUN as the non-root user cannot change root's files; switching back to root can.
+  assert.equal(stage('USER node\nCOPY a ./a\nRUN chmod -R a+rX /backup\n').length, 1)
+  assert.deepEqual(stage('USER node\nCOPY a ./a\nUSER root\nRUN chmod -R a+rX /backup\nUSER node\n'), [])
+  // A chmod before the COPY does not cover it.
+  assert.equal(stage('RUN chmod -R a+rX /backup\nCOPY a ./a\nUSER node\n').length, 1)
+  // Earlier stages that run as root may copy without a mode.
+  assert.deepEqual(checkDockerfile('Dockerfile', `FROM ${PINNED} AS build\nCOPY . .\n${GOOD}`), [])
+  // An earlier non-root stage is checked too.
+  assert.equal(
+    checkDockerfile('Dockerfile', `FROM ${PINNED} AS tool\nCOPY a /a\nUSER node\n${GOOD}`)[0],
+    'Dockerfile:2: COPY to "/a" keeps the checkout\'s file mode, but the stage runs as USER node; add --chmod=/--chown= or a RUN chmod -R a+rX on it before USER',
+  )
+})
+
 test('a file without FROM fails', () => {
   assert.deepEqual(checkDockerfile('Dockerfile', '# nothing\n'), ['Dockerfile: no FROM instruction'])
 })
@@ -103,7 +205,10 @@ test('runCli exits 0 for a clean repository given by --root', () => {
   const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD })
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
-  assert.match(lines[0], /2 Dockerfile\(s\) pinned by digest/)
+  assert.match(
+    lines[0],
+    /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user/,
+  )
 })
 
 test('runCli exits 1 listing every problem, reading the working directory without --root', () => {

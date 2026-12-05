@@ -2,25 +2,18 @@
 # digest together. The deployed `runner` stage runs as the non-root `omuser`; `yarn dockerfiles:check` (in `yarn verify`)
 # fails on an unpinned base or a root final stage.
 #
-# Vereino Enterprise (enterprise package spec DD-E12, #713): a build with the build argument `ENTERPRISE_REF` (a tag of
-# the private repository `ENTERPRISE_REPO`) and `ENTERPRISE_TOKEN` (a fine-grained read-only token for that one
-# repository, a Railway build variable) overlays `@vereino/enterprise` and builds with
-# `NEXT_PUBLIC_VEREINO_ENTERPRISE=true`. The clone happens in the stage below, which no other stage copies anything
-# from but the package sources, so the token never reaches the builder or the deployed image. Without `ENTERPRISE_REF`
-# that stage yields an empty folder and every other stage does exactly what it did before.
+# Vereino Enterprise (enterprise package spec DD-E12, #713, #1056): no secret ever enters this build. The private
+# package arrives as a named build context that replaces the `enterprise-source` stage below: the maintainer (or CI)
+# fetches `wladku/vereino-enterprise` at a full 40-character commit SHA outside Docker, with the read-only token on that
+# machine only, into `<dir>/enterprise` without `.git`, and builds with
+# `--build-context enterprise-source=<dir> --build-arg ENTERPRISE_REF=<that sha>` (`docs/ops/deploy.md`, "Building an
+# Enterprise image"). The builder then overlays `@vereino/enterprise` and builds with `NEXT_PUBLIC_VEREINO_ENTERPRISE=true`,
+# and refuses a build where the argument and the context disagree. The Dockerfile uses no `RUN --mount` other than
+# `type=cache`, because Railway rejects every other mount type (`yarn dockerfiles:check`). Without the context the stage
+# below yields an empty folder and every other stage does exactly what it did before.
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS enterprise-source
 
-ARG ENTERPRISE_REF=
-ARG ENTERPRISE_REPO=wladku/vereino-enterprise
-ARG ENTERPRISE_TOKEN=
-
-RUN mkdir -p /enterprise \
- && if [ -n "$ENTERPRISE_REF" ]; then \
-      apk add --no-cache git \
-      && git clone --quiet --depth 1 --branch "$ENTERPRISE_REF" \
-        "https://x-access-token:${ENTERPRISE_TOKEN}@github.com/${ENTERPRISE_REPO}.git" /enterprise \
-      && rm -rf /enterprise/.git; \
-    fi
+RUN mkdir -p /enterprise
 
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
 
@@ -45,9 +38,20 @@ COPY packages/db/package.json packages/db/package.json
 COPY packages/ui/package.json packages/ui/package.json
 # Root postinstall links framework sources for the agent guides; it must exist before yarn install
 COPY scripts/link-framework-sources.mjs scripts/link-framework-sources.mjs
-# The Enterprise overlay (DD-E12): the package from the clone stage (empty without `ENTERPRISE_REF`) and its script.
+# The Enterprise overlay (DD-E12): the package from the `enterprise-source` context (an empty folder without it) and its
+# script. `ENTERPRISE_REF` and the context must come together, and the ref must be a full commit SHA.
 COPY --from=enterprise-source /enterprise /enterprise-src
 COPY scripts/enterprise-overlay.mjs scripts/enterprise-overlay.mjs
+RUN if [ -n "$ENTERPRISE_REF" ]; then \
+      if ! printf '%s' "$ENTERPRISE_REF" | grep -Eq '^[0-9a-f]{40}$'; then \
+        echo "ENTERPRISE_REF must be a full 40-character commit SHA, got: $ENTERPRISE_REF" >&2; exit 1; \
+      fi; \
+      if [ ! -f /enterprise-src/package.json ]; then \
+        echo "ENTERPRISE_REF is set but no Enterprise sources reached the build (--build-context enterprise-source=<dir holding enterprise/>)" >&2; exit 1; \
+      fi; \
+    elif [ -f /enterprise-src/package.json ]; then \
+      echo "Enterprise sources reached the build without ENTERPRISE_REF; pass the commit SHA they were fetched at" >&2; exit 1; \
+    fi
 RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       sed \
         -e "s#http://localhost:#http://${OPEN_MERCATO_DOCKER_REGISTRY_HOST}:#g" \
@@ -171,10 +175,12 @@ COPY packages/ui/package.json packages/ui/package.json
 # Root postinstall links framework sources for the agent guides; it must exist before yarn install
 COPY scripts/link-framework-sources.mjs scripts/link-framework-sources.mjs
 # Enterprise (DD-E12): the builder's patched app manifest and lockfile, and the package (manifest and sources). In a
-# public build the builder's manifest and lockfile are the ones copied above and `/enterprise-image` is empty.
+# public build the builder's manifest and lockfile are the ones copied above and `/enterprise-image` is empty. The
+# package is moved under `/app` (which `chown -R omuser` covers below), a move `dockerfiles:check` cannot follow, so its
+# copy names the owner itself: uid 1001 is `omuser` (#1184).
 COPY --from=builder /app/packages/app/package.json packages/app/package.json
 COPY --from=builder /app/yarn.lock yarn.lock
-COPY --from=builder /enterprise-image /enterprise-image
+COPY --from=builder --chown=1001:1001 /enterprise-image /enterprise-image
 RUN if [ -f /enterprise-image/package.json ]; then mv /enterprise-image packages/enterprise; else rmdir /enterprise-image; fi
 RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       sed \

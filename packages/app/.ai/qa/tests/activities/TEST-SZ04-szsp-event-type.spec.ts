@@ -1,0 +1,310 @@
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import {
+  addDays,
+  createActivity,
+  getActivity,
+  getOccurrence,
+  moveOccurrence,
+  postActivity,
+} from '../_fixtures/activities'
+import { familyFor, sessionsOf } from '../_fixtures/attendance'
+import { calendarDate, type Club } from '../_fixtures/club'
+import { createClub } from '../_fixtures/club'
+import { signInBrowser } from '../_fixtures/club-structure'
+import {
+  addSzspEventType,
+  certifyClub,
+  mondayOf,
+  szspEventTypes,
+  szspList,
+  updateSzspEventType,
+  type SzspEventTypeRow,
+} from '../_fixtures/szsp'
+import { uiText } from '../_fixtures/ui-text'
+
+// SZSP copy view spec TEST-SZ04 (REQ-SZ05, REQ-SZ06, J-SZ03; owner decision on #1021): a silver club turns certification
+// on and gets the provisional SZSP dictionary; the club administrator adds a subtype and deactivates another (a stale
+// edit answers 409, a duplicate code 409, a coach 403). A training series carries a type and subtype of the dictionary
+// (an unknown or deactivated code answers 400); a single 2 h 30 match session proposes the match type (not billable)
+// with the "longer than 2 hours" warning. The coach files that match as a training in the form of a match: it stays in
+// its series, the view shows the session's type with the proposed topic "mecz kontrolny" and both warnings. A session
+// of a class group carries no SZSP facts. In the browser the coach's session edit shows the pickers and the warnings
+// (375 px), and the club settings list the dictionary. The series create form (#1108) offers the pickers for a team of the
+// school only (`schoolTeam` of the dictionary read; a group of another club 404) and saves the chosen pair (375 px).
+test.describe.configure({ timeout: 360_000 })
+test.use({ timezoneId: 'Europe/Warsaw' })
+
+async function oneSession(request: APIRequestContext, club: Club, activityId: string): Promise<string> {
+  const session = (await sessionsOf(request, club, activityId)).at(0)
+  if (!session) throw new Error(`[test] activity ${activityId} has no session`)
+  return session.id
+}
+
+function row(items: SzspEventTypeRow[] | undefined, code: string): SzspEventTypeRow {
+  const found = items?.find((item) => item.code === code)
+  if (!found) throw new Error(`[test] no SZSP entry ${code}`)
+  return found
+}
+
+test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types, kind defaults, warnings', async ({
+  page,
+  request,
+}) => {
+  const club = await createClub(request, 'test-sz04')
+  try {
+    const family = await familyFor(request, club)
+    const admin = club.adminToken
+    const today = calendarDate()
+    await certifyClub(request, club, 'silver', [family.academy])
+
+    // --- The dictionary: seeded when certification is turned on ---
+    await expect.poll(async () => (await szspEventTypes(request, admin)).body?.seeded, { timeout: 30_000 }).toBe(true)
+    const seeded = (await szspEventTypes(request, admin)).body
+    expect(seeded?.level).toBe('silver')
+    expect(row(seeded?.items, 'trening')).toMatchObject({ parentCode: null, kind: 'training', billable: true })
+    expect(row(seeded?.items, 'trening_mecz')).toMatchObject({ parentCode: 'trening', topic: 'gra wewnętrzna' })
+    expect(row(seeded?.items, 'mecz')).toMatchObject({ kind: 'match', billable: false })
+
+    // `groupId` (#1108): whether that group is a team of the school; a group unknown in the club answers 404.
+    expect((await szspEventTypes(request, admin)).body?.schoolTeam).toBeNull()
+    expect((await szspEventTypes(request, admin, family.zaki)).body?.schoolTeam).toBe(true)
+    expect((await szspEventTypes(request, admin, family.poolGroup)).body?.schoolTeam).toBe(false)
+    const strange = await szspEventTypes(request, admin, '00000000-0000-4000-8000-000000000000')
+    expect(strange.status).toBe(404)
+    expect(strange.body?.code).toBe('report_group_not_found')
+
+    // The coach neither reads (no `activities.view`) nor edits it.
+    expect((await szspEventTypes(request, family.coach.token)).status).toBe(403)
+    expect(
+      (await addSzspEventType(request, family.coach.token, { code: 'x', label: 'X', kind: 'training' })).status,
+    ).toBe(403)
+
+    // The administrator adds a subtype; a duplicate code 409, a subtype as parent 400.
+    const added = await addSzspEventType(request, admin, {
+      code: 'trening_bramkarski',
+      label: 'Trening bramkarski',
+      parentCode: 'trening',
+      kind: 'training',
+      billable: true,
+    })
+    expect(added.status, JSON.stringify(added.body)).toBe(201)
+    const duplicate = await addSzspEventType(request, admin, { code: 'mecz', label: 'Mecz 2', kind: 'match' })
+    expect(duplicate.status).toBe(409)
+    expect(duplicate.body?.code).toBe('szsp_entry_duplicate')
+    const badParent = await addSzspEventType(request, admin, {
+      code: 'pod_podtyp',
+      label: 'Podtyp podtypu',
+      parentCode: 'trening_mecz',
+      kind: 'training',
+    })
+    expect(badParent.status).toBe(400)
+    expect(badParent.body?.code).toBe('szsp_entry_parent_invalid')
+
+    // Deactivating an entry; a stale version answers 409.
+    const championship = row(seeded?.items, 'mecz_mistrzowski')
+    const deactivated = await updateSzspEventType(request, admin, String(championship.id), {
+      isActive: false,
+      updatedAt: championship.updatedAt,
+    })
+    expect(deactivated.status, JSON.stringify(deactivated.body)).toBe(200)
+    const stale = await updateSzspEventType(request, admin, String(championship.id), {
+      label: 'Mecz mistrzowski (stary)',
+      updatedAt: championship.updatedAt,
+    })
+    expect(stale.status, JSON.stringify(stale.body)).toBe(409)
+
+    // --- Series: the type and subtype of the dictionary; unknown or deactivated codes 400 ---
+    const day = addDays(mondayOf(today), 8)
+    const series = {
+      groupId: family.zaki,
+      name: 'Trening SZ04',
+      type: 'training',
+      placeId: family.pitch,
+      coachPersonId: family.coach.personId,
+      startsOn: day,
+      startTime: '17:00',
+      endTime: '18:30',
+    }
+    const unknown = await postActivity(request, admin, { ...series, szspEventType: 'brak' })
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(400)
+    expect(unknown.body?.code).toBe('szsp_type_unknown')
+    const inactive = await postActivity(request, admin, {
+      ...series,
+      szspEventType: 'mecz',
+      szspEventSubtype: 'mecz_mistrzowski',
+    })
+    expect(inactive.status, JSON.stringify(inactive.body)).toBe(400)
+    const training = await createActivity(request, admin, {
+      ...series,
+      szspEventType: 'trening',
+      szspEventSubtype: 'trening_bramkarski',
+    })
+    const trainingSession = await oneSession(request, club, training.id)
+    const trainingDetail = await getActivity(request, admin, training.id)
+    expect(trainingDetail.body).toMatchObject({ szspEventType: 'trening', szspEventSubtype: 'trening_bramkarski' })
+    expect(Array.isArray((trainingDetail.body as { szspDictionary?: unknown }).szspDictionary)).toBe(true)
+
+    // A single 2 h 30 match: the kind proposes the match type, not billable, with the 2-hour warning.
+    const match = await createActivity(request, admin, {
+      ...series,
+      name: 'Mecz SZ04',
+      type: 'match',
+      startsOn: addDays(day, 4),
+      startTime: '10:00',
+      endTime: '12:30',
+    })
+    const matchSession = await oneSession(request, club, match.id)
+    const query = { groupId: family.zaki, from: mondayOf(today), to: addDays(mondayOf(today), 20) }
+    const first = await szspList(request, family.coach.token, query)
+    expect(first.items.find((item) => item.occurrenceId === trainingSession)).toMatchObject({
+      type: 'trening',
+      typeLabel: 'Trening',
+      subtype: 'trening_bramkarski',
+      subtypeLabel: 'Trening bramkarski',
+      typeSource: 'series',
+      billable: true,
+      warnings: [],
+      topic: 'Trening SZ04',
+    })
+    expect(first.items.find((item) => item.occurrenceId === matchSession)).toMatchObject({
+      type: 'mecz',
+      subtype: null,
+      typeSource: 'default',
+      billable: false,
+      warnings: ['over_two_hours'],
+    })
+
+    // --- The coach files the match as a training in the form of a match (J-SZ03) ---
+    const before = await getOccurrence(request, admin, matchSession)
+    expect(before.status, JSON.stringify(before.body)).toBe(200)
+    const filed = await moveOccurrence(
+      request,
+      family.coach.token,
+      matchSession,
+      { szspEventType: 'trening', szspEventSubtype: 'trening_mecz' },
+      String(before.body?.updatedAt),
+    )
+    expect(filed.status, JSON.stringify(filed.body)).toBe(200)
+    const after = await getOccurrence(request, admin, matchSession)
+    expect(after.body).toMatchObject({
+      isDetached: false,
+      szsp: {
+        kind: 'match',
+        session: { type: 'trening', subtype: 'trening_mecz' },
+        typeSource: 'session',
+        billable: true,
+        warnings: ['match_as_training', 'over_two_hours'],
+      },
+    })
+    const second = await szspList(request, family.coach.token, query)
+    expect(second.items.find((item) => item.occurrenceId === matchSession)).toMatchObject({
+      typeLabel: 'Trening',
+      subtypeLabel: 'Trening w formie meczu',
+      typeSource: 'session',
+      topic: 'mecz kontrolny',
+      warnings: ['match_as_training', 'over_two_hours'],
+    })
+    const wrong = await moveOccurrence(
+      request,
+      admin,
+      matchSession,
+      { szspEventType: 'mecz', szspEventSubtype: 'trening_mecz' },
+      String(after.body?.updatedAt),
+    )
+    expect(wrong.status, JSON.stringify(wrong.body)).toBe(400)
+    expect(wrong.body?.code).toBe('szsp_type_unknown')
+
+    // A session of a class group (no school team): no SZSP facts.
+    const pool = await createActivity(request, admin, {
+      groupId: family.poolGroup,
+      name: 'Basen SZ04',
+      type: 'training',
+      placeId: family.poolPlace,
+      startsOn: day,
+      startTime: '08:00',
+      endTime: '09:00',
+    })
+    const poolSession = await oneSession(request, club, pool.id)
+    expect((await getOccurrence(request, admin, poolSession)).body).toMatchObject({ szsp: null })
+
+    // --- The browser: the coach's session edit at 375 px ---
+    page.setDefaultTimeout(30_000)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInBrowser(page, request, club, family.coach.userId, family.coach.email)
+    await page.goto(`/club/occurrences/${matchSession}/edit`)
+    const fieldset = page.getByTestId('club-edit-szsp')
+    await expect(fieldset).toBeVisible()
+    await expect(page.locator('[data-testid="club-edit-szsp-warning"][data-warning="match_as_training"]')).toBeVisible()
+    await page.getByTestId('club-edit-szsp-type').click()
+    await page.getByRole('option', { name: 'Mecz', exact: true }).click()
+    await expect(page.locator('[data-testid="club-edit-szsp-warning"][data-warning="match_as_training"]')).toHaveCount(
+      0,
+    )
+    await expect(page.getByTestId('club-edit-szsp-effective')).toContainText(uiText('activities.szsp.notBillable'))
+    await page.getByTestId('club-edit-submit').click()
+    await expect
+      .poll(
+        async () =>
+          ((await getOccurrence(request, admin, matchSession)).body as { szsp?: { type?: string } }).szsp?.type,
+      )
+      .toBe('mecz')
+    const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(noOverflow).toBe(true)
+
+    // --- The club settings list the dictionary for the administrator ---
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await signInBrowser(page, request, club, club.adminUserId, club.tenant.email)
+    await page.goto('/backend/club/settings')
+    const dictionary = page.getByTestId('szsp-dictionary')
+    await expect(dictionary).toBeVisible()
+    await expect(
+      dictionary.locator('[data-testid="szsp-dictionary-row"][data-code="trening_bramkarski"]'),
+    ).toBeVisible()
+    await expect(
+      dictionary
+        .locator('[data-testid="szsp-dictionary-row"][data-code="mecz_mistrzowski"]')
+        .getByTestId('szsp-dictionary-inactive'),
+    ).toBeVisible()
+
+    // --- The series create form (#1108) at 375 px: the pickers only for a team of the school ---
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/backend/activities/activities/create?groupId=${family.poolGroup}`)
+    await expect(page.locator('[data-crud-field-id="groupId"]')).toContainText('Basen')
+    await expect(page.getByTestId('activities-create-szsp')).toHaveCount(0)
+    await page.goto(`/backend/activities/activities/create?groupId=${family.zaki}`)
+    const createSzsp = page.getByTestId('activities-create-szsp')
+    await expect(createSzsp).toBeVisible()
+    await page.locator('[data-crud-field-id="name"] input').fill('Trening SZ04 nowy')
+    await page.getByTestId('activities-place-select').click()
+    await page.getByRole('option', { name: /Boisko A/ }).click()
+    await page.locator('[data-crud-field-id="startsOn"] input').fill(addDays(day, 1))
+    await page.locator('[data-crud-field-id="startTime"] input').fill('16:00')
+    await page.locator('[data-crud-field-id="endTime"] input').fill('18:30')
+    await page.getByTestId('activities-repeat-once').click()
+    await page.getByTestId('activities-form-szsp-type').click()
+    await page.getByRole('option', { name: 'Trening', exact: true }).click()
+    await page.getByTestId('activities-form-szsp-subtype').click()
+    await page.getByRole('option', { name: 'Trening bramkarski', exact: true }).click()
+    // 2 h 30: the warning shows, and never blocks saving.
+    await expect(
+      createSzsp.locator('[data-testid="activities-form-szsp-warning"][data-warning="over_two_hours"]'),
+    ).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.getByTestId('activities-preview-button').click()
+    await expect(page.getByTestId('activities-preview-clear')).toBeVisible()
+    await page.getByTestId('activities-create-submit').click()
+    await expect(page).toHaveURL(/\/backend\/activities\/occurrences/)
+    // The browser's session reads it back (signing in ended the administrator's API token).
+    const listed = await page.request.get('/api/activities/activities?pageSize=200')
+    const createdItems = ((await listed.json()) as { items?: { id: string; name: string }[] }).items ?? []
+    const createdId = createdItems.find((item) => item.name === 'Trening SZ04 nowy')?.id
+    if (!createdId) throw new Error('[test] the created series is not listed')
+    const createdDetail = await page.request.get(`/api/activities/activities/${createdId}`)
+    expect(await createdDetail.json()).toMatchObject({
+      szspEventType: 'trening',
+      szspEventSubtype: 'trening_bramkarski',
+    })
+  } finally {
+    await club.cleanup()
+  }
+})

@@ -1,6 +1,7 @@
 import { OptionalProps } from '@mikro-orm/core'
 import { Check, Entity, Index, Property, PrimaryKey } from '@mikro-orm/decorators/legacy'
 import { ScopedEntityBase, decorateScopedEntityBase, type ScopedEntityOptionalProps } from '@vereino/db'
+import type { LapseStage } from '../lib/lapse'
 import type { PilotStatus } from '../lib/status'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
@@ -11,13 +12,16 @@ decorateScopedEntityBase({ PrimaryKey, Property })
  * club is named by scalar ids (no relation) and a snapshot of its own identifiers (name, slug, time zone, locale; no
  * person's data, Q-PR05). `end_date` is stored for the list filters and recomputed on every change of the start or
  * the length. The note is encrypted (`encryption.ts`). Never soft-deleted: a deleted club's row stays `ended` with
- * `club_deleted_at` (the operator's business record). The reminder and decision columns are filled by phases 2–3.
+ * `club_deleted_at` (the operator's business record). The reminder and decision columns are filled by phases 2–3; the
+ * lapse columns by phase 4 (#1027), only while the operator switch `VEREINO_PILOT_LAPSE_RULE` is on.
  */
 @Entity({ tableName: 'pilot_register_pilots' })
 @Check({ name: 'pilot_register_pilots_length_check', expression: 'length_months between 1 and 36' })
 @Index({ name: 'pilot_register_pilots_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 @Index({ name: 'pilot_register_pilots_status_end_idx', properties: ['organizationId', 'status', 'endDate'] })
 @Index({ name: 'pilot_register_pilots_counted_idx', properties: ['organizationId', 'counted'] })
+// The guards find the restricted club of a request by its tenant (one club = one tenant) among the lapsed rows.
+@Index({ name: 'pilot_register_pilots_lapse_idx', properties: ['lapseStage', 'clubTenantId'] })
 @Index({
   name: 'pilot_register_pilots_club_org_unique',
   expression:
@@ -38,6 +42,12 @@ export class PilotRecord extends ScopedEntityBase {
     | 'clubDeletedAt'
     | 'reminder30SentAt'
     | 'reminder7SentAt'
+    | 'lapseStage'
+    | 'lapseStartedOn'
+    | 'lapseGraceNoticeSentAt'
+    | 'lapseReadOnlyNoticeSentAt'
+    | 'lapseDeletion30SentAt'
+    | 'lapseDeletion7SentAt'
     | 'note'
 
   @Property({ name: 'club_tenant_id', type: 'uuid' })
@@ -95,6 +105,26 @@ export class PilotRecord extends ScopedEntityBase {
 
   @Property({ name: 'reminder_7_sent_at', type: Date, nullable: true })
   reminder7SentAt?: Date | null
+
+  /** Phase 4 (#1027): `grace`, `read_only` or `due_for_deletion`; null without a lapse. Set by the daily job only. */
+  @Property({ name: 'lapse_stage', type: 'text', nullable: true })
+  lapseStage?: LapseStage | null
+
+  /** The grace start (`YYYY-MM-DD`, club time zone), at least the day after the end; the stage dates follow from it. */
+  @Property({ name: 'lapse_started_on', type: 'date', nullable: true })
+  lapseStartedOn?: string | null
+
+  @Property({ name: 'lapse_grace_notice_sent_at', type: Date, nullable: true })
+  lapseGraceNoticeSentAt?: Date | null
+
+  @Property({ name: 'lapse_read_only_notice_sent_at', type: Date, nullable: true })
+  lapseReadOnlyNoticeSentAt?: Date | null
+
+  @Property({ name: 'lapse_deletion_30_sent_at', type: Date, nullable: true })
+  lapseDeletion30SentAt?: Date | null
+
+  @Property({ name: 'lapse_deletion_7_sent_at', type: Date, nullable: true })
+  lapseDeletion7SentAt?: Date | null
 
   /** Free text up to 2000 characters, encrypted (it may name people). */
   @Property({ name: 'note', type: 'text', nullable: true })

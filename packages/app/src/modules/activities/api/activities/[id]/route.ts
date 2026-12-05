@@ -13,7 +13,8 @@ import {
 import { storedVenue } from '../../../lib/venue'
 import { clubEventRefs } from '../../../services/club-events'
 import { findActivity, nameMaps } from '../../../services/read'
-import { SCHEDULE_READ_KINDS, activityListItemSchema, errorSchema } from '../../shared'
+import { SCHEDULE_READ_KINDS, activityListItemSchema, errorSchema, szspEntrySchema } from '../../shared'
+import { seriesSzspDictionary } from '../../../services/szsp-view'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['activities.view'] },
@@ -21,7 +22,15 @@ export const metadata = {
 
 const paramsSchema = z.object({ id: z.uuid() })
 
-const responseSchema = activityListItemSchema.extend({ actingRole: z.string() })
+const responseSchema = activityListItemSchema.extend({
+  actingRole: z.string(),
+  szspEventType: z.string().nullable().describe('The series’ SZSP event type code (#1021); null = the kind’s default'),
+  szspEventSubtype: z.string().nullable(),
+  szspDictionary: z
+    .array(szspEntrySchema)
+    .nullable()
+    .describe('The club’s SZSP dictionary when the series’ group is a team of the certified school, else null'),
+})
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   try {
@@ -38,7 +47,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       sectionId: row.sectionId,
       groupId: row.groupId,
     })
-    const [names, clubEvents] = await Promise.all([
+    const [names, clubEvents, szspDictionary] = await Promise.all([
       nameMaps(ctx.container, scope, {
         groupIds: [row.groupId],
         sectionIds: [row.sectionId],
@@ -46,6 +55,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         personIds: row.defaultCoachPersonId ? [row.defaultCoachPersonId] : [],
       }),
       clubEventRefs(ctx.container, scope, row.clubEventId ? [row.id] : []),
+      seriesSzspDictionary(ctx.container, scope, row.groupId),
     ])
     return Response.json({
       id: row.id,
@@ -75,6 +85,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       isAway: row.isAway,
       clubEventId: row.clubEventId ?? null,
       clubEvent: clubEvents.get(row.id) ?? null,
+      szspEventType: row.szspEventType ?? null,
+      szspEventSubtype: row.szspEventSubtype ?? null,
+      szspDictionary,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       actingRole,

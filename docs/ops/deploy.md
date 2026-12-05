@@ -140,7 +140,7 @@ Also set per environment (not checked at boot, but the feature they serve fails 
 | `RATE_LIMIT_STRATEGY=redis` | the app's request limits (per route, per club) count in Redis, so every app replica shares them; with the default `memory` each process counts alone (many-clubs spec DD-M10, #633) |
 | `VEREINO_CLUB_RATE_LIMIT_POINTS`, `VEREINO_CLUB_RATE_LIMIT_DURATION` | optional; each club's budget of authenticated API requests, default 600 per 60 s; `0` points switch it off. Tune from the capacity report ([`capacity.md`](capacity.md)) |
 | `VEREINO_TLS_ASK_SECRET` | optional, sealed; only on a host of Vereino's own (VPS spec DD-H04, #944): the secret Caddy's internal site sends in `X-Vereino-Tls-Ask` when it asks `GET /api/club_core/tls-ask?domain=<host>` before it obtains a certificate on demand. The same value in the app's and Caddy's secrets files. Unset: the route answers 404 for every host, so Caddy issues no certificate. The route approves the host of `APP_URL`, the bare club domain, `www.` and every live club's address, at most 10 new hosts per hour and 40 per rolling 7 days (429 and the log line `vereino.ops.tls.limited` over it) |
-| `VEREINO_ENVIRONMENT` | optional; `staging` or `production` on a host of Vereino's own, set by its Compose file (VPS spec DD-H08, #944). Set, the boot check applies the rules it applies on Railway (`RAILWAY_ENVIRONMENT_NAME`): `RATE_LIMIT_STRATEGY` must be `redis`, `RATE_LIMIT_ENABLED=false`, `OM_INTEGRATION_TEST` and `OM_TEST_MODE` refuse to start, an unset proxy depth warns. Any other value refuses to start. Never set it locally |
+| `VEREINO_ENVIRONMENT` | optional; `staging` or `production` on a host of Vereino's own, set by its Compose file (VPS spec DD-H08, #944). Set, the boot check applies the rules it applies on Railway (`RAILWAY_ENVIRONMENT_NAME`): `RATE_LIMIT_STRATEGY` must be `redis`, `RATE_LIMIT_ENABLED=false`, `OM_INTEGRATION_TEST` and `OM_TEST_MODE` refuse to start, an unset proxy depth warns. Any other value refuses to start. Never set it locally. A staging host of its own needs `staging` here for `club_core seed-pilot` (a Railway staging service has `RAILWAY_ENVIRONMENT_NAME=staging`); without a marker the seed refuses (#1050, `docs/ops/clubs.md`) |
 | `VEREINO_HOME_CLUB_SLUG` | **deprecated**; the public slug of the one club of an instance without `VEREINO_CLUB_DOMAIN`, which `/` leads a guest to. Ignored once `VEREINO_CLUB_DOMAIN` is set; kept as the single-club fallback |
 | `VEREINO_INSTANCE_ID` | optional; the id of this deployment that Vereino Enterprise licence keys are bound to (one for the shared cloud, its own for each dedicated instance). See *Enterprise licence keys* below |
 | `VEREINO_LICENCE_KEYS`, `VEREINO_LICENCE_KEYS_FILE` | optional, sealed; the installed Enterprise licence keys. Unset: every Enterprise feature is off |
@@ -186,9 +186,9 @@ with the limiter key prefix only.
 
 ## Production release
 
-A release is a `vX.Y.Z` tag cut by the release pull request ([`github-settings.md`](github-settings.md), section 7;
-ADR-021). The code of a release reaches every club in one deploy; what can still be held back per club is behaviour,
-through a club setting (below).
+A release is a `vX.Y.Z` tag the owner creates on the merge commit of the release pull request
+([`github-settings.md`](github-settings.md), section 7; ADR-021; #1057). The code of a release reaches every club in one
+deploy; what can still be held back per club is behaviour, through a club setting (below).
 
 ### Stages: staging, the demo club, every club
 
@@ -269,7 +269,8 @@ at once; until then a new framework is out of scope (#634).
 Run it in order and record it in the release's GitHub release or its tracking issue. Stop and roll back on any red
 step after the deploy.
 
-1. [ ] The release pull request is green and merged; `vX.Y.Z` and its GitHub release exist.
+1. [ ] The release pull request is green and merged; the owner created `vX.Y.Z` and its GitHub release on its merge
+   commit and relabelled the pull request `autorelease: tagged`.
 2. [ ] Every migration in the release is an expand step, or a contract step whose expand step is already in production.
 3. [ ] Staging runs the tag (app and worker); `node scripts/smoke.mjs <staging-url>` passes.
 4. [ ] The release notes are walked on staging's demonstration club, in Polish and English.
@@ -619,11 +620,37 @@ new key added next to the old one; the key whose grace period ends last wins.
 
 ### Building an Enterprise image
 
-The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713). Set two Railway
-**build** variables on the service that should carry them: `ENTERPRISE_REF` (a tag of `wladku/vereino-enterprise`) and
-`ENTERPRISE_TOKEN` (a fine-grained, read-only token for that one repository, sealed); `ENTERPRISE_REPO` overrides the
-repository. The Dockerfile clones the tag in a stage of its own, so the token reaches neither the builder layers nor the
-deployed image, runs `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
+The image ships Enterprise modules only when it is built with the private package (spec DD-E12, #713, #1056). No secret
+ever enters the Docker build: Railway builds the same Dockerfile and accepts no `RUN --mount` but `type=cache`
+(`dockerfile invalid: … other mount types are not supported`, 2026-12-03), and a token inside a build would risk the
+image history, cache and provenance. The build takes two inputs:
+
+- the build argument `ENTERPRISE_REF`: the **full 40-character commit SHA** of `wladku/vereino-enterprise` that was
+  fetched (a tag or branch name is refused, so a moved tag cannot change what an image contains);
+- the named build context `enterprise-source`: a folder holding `enterprise/` with that commit's files and no `.git`. It
+  replaces the empty `enterprise-source` stage of the Dockerfile. The read-only token for that one repository is used
+  only to fetch it, on the machine that builds, never inside Docker.
+
+The builder refuses a build where the two disagree (`ENTERPRISE_REF is set but no Enterprise sources reached the build`,
+or sources without `ENTERPRISE_REF`).
+
+```bash
+# outside Docker; ENTERPRISE_TOKEN only in this shell
+SHA=<commit sha>; CTX="$(mktemp -d)"; git init -q "$CTX/enterprise"
+git -C "$CTX/enterprise" -c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$ENTERPRISE_TOKEN" | base64 | tr -d '\n')" \
+  fetch -q --depth 1 https://github.com/wladku/vereino-enterprise.git "$SHA"
+git -C "$CTX/enterprise" -c advice.detachedHead=false checkout -q FETCH_HEAD
+test "$(git -C "$CTX/enterprise" rev-parse HEAD)" = "$SHA" && rm -rf "$CTX/enterprise/.git"
+docker buildx build --target runner --build-arg ENTERPRISE_REF="$SHA" --build-context enterprise-source="$CTX" .
+```
+
+In GitHub Actions, `actions/checkout` fetches the private repository (`repository: wladku/vereino-enterprise`, `ref:` the
+SHA, `token: ${{ secrets.ENTERPRISE_TOKEN }}`, `persist-credentials: false`, a `path:` under the workspace that
+`.dockerignore` excludes), a step removes its `.git`, and `docker/build-push-action` gets `build-args: ENTERPRISE_REF=<sha>`
+and `build-contexts: enterprise-source=<the parent folder>`. Railway never builds an overlay image. Never put the token
+into an `ARG` or a `RUN --mount`: `yarn dockerfiles:check` fails on both.
+
+The builder copies the package sources from that context, runs `scripts/enterprise-overlay.mjs` (which fails when the package would change a third-party
 resolution in `yarn.lock`) and sets `NEXT_PUBLIC_VEREINO_ENTERPRISE=true` for the build and in the image. Without
 `ENTERPRISE_REF` the image is the public one. The server refuses to start when the switch, the installed package and the
 generated module registry disagree (`Refusing to start: NEXT_PUBLIC_VEREINO_ENTERPRISE is set but @vereino/enterprise is

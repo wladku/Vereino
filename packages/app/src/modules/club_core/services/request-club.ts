@@ -11,6 +11,7 @@ import { requestHost, sessionHostRedirect, type RequestHost } from '../lib/club-
 import { VEREINO_THEME_COLOR, webAppClubSlug, webAppThemeColor } from '../lib/web-app'
 import type { ClubCorePublicSite } from './public-site'
 import type { ClubCoreSettingsService } from './settings'
+import { webAppClub } from './web-app-club'
 
 const logger = createLogger('club_core.request-club')
 
@@ -47,17 +48,20 @@ export async function requestClub(): Promise<RequestClub> {
 /**
  * The browser's theme colour on the request's address (`<meta name="theme-color">`, #906): the club's colour while the
  * club publishes its page, the same rule and colour as the address's web app manifest (`services/web-app.ts`), else
- * Vereino's. Any failure answers with Vereino's colour, which names no club.
+ * Vereino's. Any failure answers with Vereino's colour, which names no club. The club is kept per slug for a short time
+ * (`services/web-app-club.ts`, #1060), so a page render on a club address runs no lookup of its own.
  */
 export async function requestThemeColor(): Promise<string> {
   const slug = webAppClubSlug(requestHost((await headers()).get('host'), process.env), process.env)
   if (!slug) return VEREINO_THEME_COLOR
   try {
-    const container = await requestContainer()
-    if (!container.hasRegistration('clubCorePublicSite')) return VEREINO_THEME_COLOR
-    const frame = await container.resolve<ClubCorePublicSite>('clubCorePublicSite').clubFrame(slug)
-    if (frame.status !== 'ok') return VEREINO_THEME_COLOR
-    return webAppThemeColor({ accentColor: frame.value.club.accent?.color ?? null })
+    const club = await webAppClub(slug, async () => {
+      const container = await requestContainer()
+      return container.hasRegistration('clubCorePublicSite')
+        ? container.resolve<ClubCorePublicSite>('clubCorePublicSite')
+        : null
+    })
+    return club ? webAppThemeColor({ accentColor: club.accentColor }) : VEREINO_THEME_COLOR
   } catch (error: unknown) {
     logger.warn('The theme colour of the request host could not be read', {
       errorName: error instanceof Error ? error.name : typeof error,

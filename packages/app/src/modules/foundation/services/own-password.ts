@@ -8,6 +8,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { emitFoundationEvent } from '../events'
 import { issueUserSession, type IssuedSession } from './session-issuer'
 
 /**
@@ -26,4 +27,26 @@ export async function renewOwnSession(
   const user = await findOneWithDecryption(em, User, { id: auth.sub, ...scope, deletedAt: null }, {}, scope)
   if (!user) return null
   return issueUserSession(container, user, scope, { remember: false })
+}
+
+/**
+ * Guardian account spec phase 2 (DD-GA06, BR-GA8; #1140): tells the linked club accounts of the signed-in user that
+ * the user changed their own password. Called by the profile route only after a successful change of the session
+ * user's own password, never for a staff reset, a setup or an e-mail change. `changedAt` is taken after the change
+ * and the session renewal answered: a later write to the user (a staff reset) is newer, so `account_links` copies the
+ * hash only while the user is unchanged since. Delivered inline: its subscriber runs before the answer leaves, and a
+ * failure is logged by the bus and retried by that module's daily club job.
+ */
+export async function announceOwnPasswordChange(
+  auth: { sub: string; tenantId?: string | null; orgId?: string | null },
+  changedAt: Date,
+): Promise<void> {
+  const tenantId = auth.tenantId ?? null
+  const organizationId = auth.orgId ?? null
+  if (!tenantId || !organizationId) return
+  await emitFoundationEvent(
+    'foundation.password.self_changed',
+    { id: auth.sub, userId: auth.sub, tenantId, organizationId, changedAt: changedAt.toISOString() },
+    { tenantId, organizationId },
+  )
 }

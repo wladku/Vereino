@@ -13,6 +13,8 @@ It happened again in PR #513 (#494): moving "Cash to settle" after "Order campai
 
 A third time in the same PR: #509 (#485) landed on `main` with ISSUE-485, which asserts the window title of `/backend/club/publication` as `club_core.publication.title`. PR #513 had changed that page's `pageTitleKey` to the short menu label `club_core.nav.publication`; its grep ran before ISSUE-485 existed, so the merge train failed `integration (shard 2/6)`.
 
+A new page counts too: PR #1135 (#1126) added `/backend/duties/settings` to the Club group (`pageOrder: 55`) and TEST-N01, which pins every item of the first six groups, failed `integration (shard 7/9)` on both attempts. A new `page.meta.ts` with an existing `pageGroupKey` adds an item to that group: grep the group key (`club_core.nav.group`) as well as hrefs.
+
 **Problem**: A failure that repeats on the Playwright retry with the same assertion is not a flake. Shards hide which older spec touches a changed element, so the author's focused run stays green while the full suite turns red only in the train.
 
 **Rule**: When a change alters when an element with a `data-testid` is shown, hidden or enabled, or moves, renames or reorders a menu item, or changes a page's `pageTitleKey`, run `grep -rn "<testid or href>" packages/app/.ai/qa/tests` and update every older assertion to the new contract (citing the spec line or issue) in the same PR, then run each touched test with `yarn test:integration:vereino --filter <ID>`. Repeat the grep after every merge of `main` into the PR: tests that arrive from `main` were written against the old contract. Classify a red shard as a flake only when the retry passed or the failure differs between attempts.

@@ -1,0 +1,37 @@
+{
+  "platform": "@open-mercato/core",
+  "routes": {
+    "/api/translations/locales": {
+      "GET": {
+        "probe": "read"
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Names no record: it replaces the supported-locale list of the session's tenant (`scope: { tenantId }` from the session), and a club is its own tenant in production. ISSUE-628's club B shares club A's tenant, so a probe could not tell club A's setting from club B's and would only change the shared setting mid-run (#1061)."
+      }
+    },
+    "/api/translations/[entityType]/[entityId]": {
+      "GET": [
+        {
+          "probe": "read",
+          "params": { "entityType": "people:person", "entityId": "$A:translatedPerson" }
+        },
+        {
+          "probe": "foreign-id",
+          "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" }
+        }
+      ],
+      "PUT": {
+        "probe": "read",
+        "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" },
+        "body": { "pl": { "note": "Sonda ISSUE-628" } },
+        "why": "The entity id is a key the caller chooses, not a record the route loads: a club B id answers 200 like any id and writes a row in club A's own tenant and organization. The answer must carry nothing of club B's translation, and the translations after-probe check proves club B's row kept its text (#1061)."
+      },
+      "DELETE": {
+        "probe": "read",
+        "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" },
+        "why": "The entity id is a key the caller chooses: a club B id answers 204 like any id and deletes only club A's own row for that key. The translations after-probe check proves club B's row still exists (#1061)."
+      }
+    }
+  }
+}

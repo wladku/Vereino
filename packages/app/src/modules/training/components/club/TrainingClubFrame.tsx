@@ -113,14 +113,21 @@ export function TrainingClubFrame({
   // The same bar on every member page: one feature check per session, shared by the five frames (#258).
   const features = useMemberNavFeatures(apiCall)
   const nav = profile
-    ? memberNav({ pathname, contexts: profile.contexts, labels, paymentsVisible: profile.paymentsVisible, features })
+    ? memberNav({
+        pathname,
+        contexts: profile.contexts,
+        labels,
+        paymentsVisible: profile.paymentsVisible,
+        dutiesEnabled: profile.dutiesEnabled,
+        features,
+      })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
 
   return (
     <MemberShell
       brand={{
-        name: profile?.club.shortName ?? t('training.club.title'),
+        name: profile?.club.shortName ?? profile?.club.name ?? t('training.club.title'),
         logoUrl: profile?.club.logoUrl ?? null,
         accent: profile?.club.accent ?? null,
       }}

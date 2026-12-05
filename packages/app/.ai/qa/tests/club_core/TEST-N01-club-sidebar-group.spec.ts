@@ -104,6 +104,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/club/places', 'club_core.places.title'],
       ['/backend/club/institutions', 'club_core.institutions.page.title'],
       ['/backend/club/settings', 'club_core.nav.settings'],
+      // Volunteer duties settings (B-D1 of the volunteer duty spec, panel → Club → Dyżury; #1126), pageOrder 55.
+      ['/backend/duties/settings', 'duties.nav.settings'],
       ['/backend/club/publication', 'club_core.nav.publication'],
     ],
   },
@@ -120,6 +122,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/groups/groups', 'groups.groups.title'],
       ['/backend/activities/activities', 'activities.activities.title'],
       ['/backend/activities/club-events', 'activities.clubEvents.title'],
+      // The entries of the open tournaments and camps (B-OE1, #1112), after the club events they belong to.
+      ['/backend/open_events/entries', 'open_events.backend.title'],
       ['/backend/activities/occurrences', 'activities.occurrences.title'],
       ['/backend/training/outlines', 'training.list.title'],
       ['/backend/activities/reports/coach-units', 'activities.reports.coachUnits.title'],
@@ -136,6 +140,7 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/payments/bank', 'payments.bank.title'],
       ['/backend/payments/orders', 'payments.orders.title'],
       ['/backend/payments/cash-custody', 'payments.cashCustody.title'],
+      ['/backend/payments/online', 'payments.stripeKeys.title'],
     ],
   },
   {

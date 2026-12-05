@@ -1,5 +1,6 @@
 // The daily steps of one club (`pilot_register:daily`; pilot register spec *Proposed Solution* 5, DD-PR05; #994, #995):
-// the monthly snapshot, the status move, then the reminder, each a system command with a job context in the club's own scope (so they log in the
+// the monthly snapshot, the status move, the reminder, then (phase 4, #1027; only while `VEREINO_PILOT_LAPSE_RULE` is
+// on) the lapse step and the lapse notice, each a system command with a job context in the club's own scope (so they log in the
 // operator scope and touch only that club's row). Used by the club job worker and by the shell command
 // `pilot_register daily`. Without the operator scope it logs `configuration_missing` and does nothing. A failure of the
 // snapshot (`groups` missing) throws before the status move, so the job records the problem and retries the whole day:
@@ -22,6 +23,8 @@ export type DailyResult =
       snapshot: DailyStep & { month: string | null; activePlayers: number | null; tierLabel: string | null }
       advance: DailyStep & { to: string | null }
       reminder: DailyStep & { days: number | null; recipients: number; operator: string | null }
+      lapse: DailyStep & { stage: string | null; startedOn: string | null; deleteAfter: string | null }
+      lapseNotice: DailyStep & { notice: string | null; recipients: number; operator: string | null }
     }
 
 async function step(container: AwilixContainer, club: ClubScope, command: string): Promise<PilotCommandResult> {
@@ -42,6 +45,8 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
   const snapshot = await step(container, club, 'pilot_register.pilots.record_snapshot')
   const advance = await step(container, club, 'pilot_register.pilots.advance_status')
   const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
+  const lapse = await step(container, club, 'pilot_register.pilots.advance_lapse')
+  const lapseNotice = await step(container, club, 'pilot_register.pilots.mark_lapse_notice_sent')
   return {
     status: 'ok',
     snapshot: {
@@ -58,6 +63,20 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       days: reminder.reminder?.days ?? null,
       recipients: reminder.reminder?.recipients ?? 0,
       operator: reminder.reminder?.operator ?? null,
+    },
+    lapse: {
+      done: lapse.row !== null,
+      skipped: lapse.skipped ?? null,
+      stage: lapse.lapse?.stage ?? null,
+      startedOn: lapse.lapse?.startedOn ?? null,
+      deleteAfter: lapse.lapse?.deleteAfter ?? null,
+    },
+    lapseNotice: {
+      done: lapseNotice.row !== null,
+      skipped: lapseNotice.skipped ?? null,
+      notice: lapseNotice.notice?.notice ?? null,
+      recipients: lapseNotice.notice?.recipients ?? 0,
+      operator: lapseNotice.notice?.operator ?? null,
     },
   }
 }

@@ -1,0 +1,146 @@
+import { describe, expect, it } from '@jest/globals'
+import { PUSH_ALLOW_LIST, entryForTitleKey } from '../categories'
+import {
+  COLLAPSED_COPY,
+  GENERIC_COPY,
+  TEST_COPY,
+  cleanText,
+  collapsedCopy,
+  pushTopicKey,
+  genericCopy,
+  pushUrl,
+  renderPushCopy,
+  serializePayload,
+  shortDate,
+  templateParams,
+  testCopy,
+  type Translate,
+} from '../push-copy'
+
+const t: Translate = (_key, fallback, params) =>
+  fallback.replace(/\{(\w+)\}/g, (_match, name: string) => params?.[name] ?? `{${name}}`)
+const cancelled = PUSH_ALLOW_LIST['activities.occurrence_cancelled']
+const moved = PUSH_ALLOW_LIST['activities.occurrence_moved']
+
+describe('lock-screen copy (REQ-WP07, DD-WP04)', () => {
+  it('renders the template from the allowed parameters only', () => {
+    const copy = renderPushCopy(
+      t,
+      cancelled,
+      { activity: 'Żaki 2018', date: '2026-12-03', time: '17:00', name: 'Jan Kowalski', reason: 'Anna is ill' },
+      'en',
+    )
+    expect(copy.title).toBe('Session cancelled')
+    expect(copy.body).toBe('Żaki 2018 · Thu, Dec 3 17:00')
+    expect(JSON.stringify(copy)).not.toMatch(/Kowalski|ill/)
+  })
+
+  it('falls back to the generic text when a parameter is missing or the template is unknown', () => {
+    expect(renderPushCopy(t, moved, { activity: 'Żaki' }, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, moved, null, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, { ...moved, template: 'none' }, { activity: 'x', to: 'y' }, 'en')).toEqual(GENERIC_COPY)
+    expect(renderPushCopy(t, moved, { activity: 'Żaki', to: 'Sat 17:00' }, 'en').body).toBe('Żaki · now Sat 17:00')
+  })
+
+  it('gives a restored session its own text without the staff-typed venue (#1136)', () => {
+    const restored = entryForTitleKey(moved, 'activities.notifications.occurrenceMoved.restoredTitle')
+    const copy = renderPushCopy(t, restored, { activity: 'Żaki', date: '2026-12-03', to: 'Hala przy ul. Leśnej' }, 'en')
+    expect(copy).toEqual({ title: 'Session takes place after all', body: 'Żaki · Thu, Dec 3' })
+  })
+
+  it('reads parameters as clean single lines', () => {
+    expect(templateParams(moved, { activity: '  a\n\tb ', to: 'x' }, 'en')).toEqual({ activity: 'a b', to: 'x' })
+    expect(templateParams(moved, { activity: ' ', to: 'x' }, 'en')).toBeNull()
+    expect(cleanText('x'.repeat(10), 5)).toBe('xxxx…')
+    expect(shortDate('tomorrow', 'en')).toBe('tomorrow')
+    expect(shortDate('2026-13-45', 'en')).toBe('2026-13-45')
+  })
+
+  it('has generic and test texts', () => {
+    expect(genericCopy(t)).toEqual(GENERIC_COPY)
+    expect(testCopy(t)).toEqual(TEST_COPY)
+  })
+
+  it('opens only a path of this origin', () => {
+    expect(pushUrl({ linkHref: '/club/messages' })).toBe('/club/messages')
+    expect(pushUrl({ linkHref: '//evil.test/x' })).toBe('/club')
+    expect(pushUrl({ linkHref: '/\\evil' })).toBe('/club')
+    const id = '0f8c9a3e-0000-4000-8000-000000000001'
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence', sourceEntityId: id })).toBe(`/club/occurrences/${id}`)
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence', sourceEntityId: 'x' })).toBe('/club')
+    expect(pushUrl({ sourceEntityType: 'activities:occurrence' })).toBe('/club')
+  })
+
+  it('serializes within 1 kB', () => {
+    const base = {
+      v: 1 as const,
+      id: 'd',
+      category: 'test' as const,
+      title: 't',
+      body: 'b',
+      url: '/',
+      tag: 'x',
+      urgent: false,
+    }
+    expect(serializePayload(base)).toContain('"v":1')
+    expect(serializePayload({ ...base, body: 'x'.repeat(2000) })).toBeNull()
+  })
+})
+
+describe('phase 2 copy and topics (#1124)', () => {
+  it('renders the fixed texts of messages, attendance requests and lifts, whatever the variables', () => {
+    const variables = { ward: 'Jan Kowalski', name: 'Anna Nowak', activity: 'Żaki', body: 'See you at 5' }
+    const message = renderPushCopy(t, PUSH_ALLOW_LIST['communication.reply'], variables, 'en')
+    const attendance = renderPushCopy(t, PUSH_ALLOW_LIST['activities.guardian_confirmation_needed'], variables, 'en')
+    const lift = renderPushCopy(t, PUSH_ALLOW_LIST['lifts.agreed'], null, 'en')
+    expect(message).toEqual({ title: 'New message', body: 'You have a new message in Vereino' })
+    expect(attendance).toEqual({ title: 'Please answer', body: 'Confirm attendance at a session in Vereino' })
+    expect(lift).toEqual({ title: 'Lifts', body: 'There is news about a lift in Vereino' })
+    expect(JSON.stringify([message, attendance, lift])).not.toMatch(/Kowalski|Nowak|Żaki|See you/)
+  })
+
+  it('renders the collapsed notice', () => {
+    expect(collapsedCopy(t)).toEqual(COLLAPSED_COPY)
+  })
+
+  it('groups a session push by its session and any other by its source', () => {
+    const occurrence = '11111111-2222-4333-8444-555555555555'
+    expect(
+      pushTopicKey('session', {
+        sourceEntityType: 'activities:occurrence',
+        sourceEntityId: occurrence,
+        linkHref: '/x',
+      }),
+    ).toBe(occurrence)
+    expect(
+      pushTopicKey('session', {
+        sourceEntityType: 'lifts:agreed',
+        sourceEntityId: 'r1',
+        linkHref: `/club/occurrences/${occurrence.toUpperCase()}#lifts-title`,
+      }),
+    ).toBe(occurrence)
+    expect(pushTopicKey('session', { sourceEntityId: 'a1', linkHref: `/club/occurrences/${occurrence}` })).toBe(
+      occurrence,
+    )
+    expect(pushTopicKey('session', { sourceEntityId: 'a1', linkHref: `/club/occurrences/${occurrence}x` })).toBe('a1')
+    expect(pushTopicKey('session', { sourceEntityType: 'activities:occurrence', linkHref: '/club' })).toBeNull()
+    expect(pushTopicKey('session', {})).toBeNull()
+    expect(pushTopicKey('source', { sourceEntityId: 'm1', linkHref: `/club/occurrences/${occurrence}` })).toBe('m1')
+    expect(pushTopicKey('source', { sourceEntityId: '' })).toBeNull()
+  })
+})
+
+describe('phase 3 reminder copy (#1125)', () => {
+  it('renders the fixed reminder texts; the medical one names neither the person nor the exam', () => {
+    const variables = { name: 'Jan Kowalski', date: '2026-12-31', exam: 'orzeczenie sportowe', week: '2026-12-07' }
+    const medical = renderPushCopy(t, PUSH_ALLOW_LIST['people.medical_expiring'], variables, 'en')
+    const expired = renderPushCopy(t, PUSH_ALLOW_LIST['people.medical_expired'], variables, 'en')
+    const szsp = renderPushCopy(t, PUSH_ALLOW_LIST['activities.szsp_planning_due'], variables, 'en')
+    const pilot = renderPushCopy(t, PUSH_ALLOW_LIST['pilot_register.pilot_ending'], null, 'en')
+    expect(medical).toEqual({ title: 'Reminder', body: 'You have a reminder about documents — open Vereino' })
+    expect(expired).toEqual(medical)
+    expect(szsp).toEqual({ title: 'Reminder', body: 'You have a reminder — open Vereino' })
+    expect(pilot).toEqual(szsp)
+    expect(JSON.stringify([medical, expired, szsp, pilot])).not.toMatch(/Kowalski|orzeczenie|2026|medical|exam/i)
+  })
+})

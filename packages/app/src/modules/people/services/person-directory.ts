@@ -11,6 +11,8 @@
 // person; `consentFlags.image` reads the same rule, so "no image consent" means the same thing everywhere. The parent
 // lifts spec (LF-D06, Q-LF12; #922) adds `liftsConsents` (who joined lifts, ids only) and `phonesOf`: the decrypted
 // phone of the counterpart of an agreed lift, which `lifts` authorizes (the agreed lift) and logs before it reads.
+// `emailsOf` (#1053) gives the decrypted e-mail of a person an enrolment acceptance reused, so that the account
+// invitation goes to the address the club holds, never to one an applicant typed.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { findEntityIdsBySearchTokens, type SearchTokenDatabase } from '@open-mercato/shared/lib/search/tokenLookup'
@@ -155,6 +157,11 @@ export type PersonDirectory = {
    * the counterpart of an agreed lift, after the consumer authorized and logged the read.
    */
   phonesOf(scope: ClubScope, ids: readonly string[], em?: EntityManager): Promise<Map<string, string>>
+  /**
+   * The decrypted e-mail of each live person among `ids` that has one, by id (#1053). Only for the account invitation
+   * after an enrolment acceptance reused an existing person: the invitation goes to the address the club holds.
+   */
+  emailsOf(scope: ClubScope, ids: readonly string[], em?: EntityManager): Promise<Map<string, string>>
 }
 
 /** The two consents a coach sees as flags beside a participant (REQ-L10). */
@@ -300,6 +307,23 @@ export async function phonesOf(
     scope,
   )
   return new Map(rows.flatMap((row) => (row.phone ? [[row.id, row.phone] as const] : [])))
+}
+
+export async function emailsOf(
+  em: EntityManager,
+  scope: ClubScope,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return new Map()
+  const rows = await findWithDecryption(
+    em,
+    Person,
+    { id: { $in: unique }, ...scope, deletedAt: null, anonymizedAt: null },
+    { fields: ['id', 'email'] },
+    scope,
+  )
+  return new Map(rows.flatMap((row) => (row.email ? [[row.id, row.email] as const] : [])))
 }
 
 export async function contactConsents(
@@ -557,5 +581,6 @@ export function createPersonDirectory(getEm: () => EntityManager): PersonDirecto
     imagePublishable: (scope, ids, today, em) => imagePublishable(em ?? getEm().fork(), scope, ids, today),
     liftsConsents: (scope, ids, em) => liftsConsents(em ?? getEm().fork(), scope, ids),
     phonesOf: (scope, ids, em) => phonesOf(em ?? getEm().fork(), scope, ids),
+    emailsOf: (scope, ids, em) => emailsOf(em ?? getEm().fork(), scope, ids),
   }
 }

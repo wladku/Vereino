@@ -3,3 +3,9 @@
 path "secret/data/tenant_key_*" {
   capabilities = ["create", "read"]
 }
+
+# The instance's VAPID key pair of push notifications (web push spec DD-WP05, Q-WP02 item 4; #1123): read only; the
+# operator writes it with `web_push vapid init` under the key-admin token.
+path "secret/data/web_push_vapid" {
+  capabilities = ["read"]
+}
