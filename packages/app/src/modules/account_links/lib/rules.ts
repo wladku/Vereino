@@ -168,6 +168,14 @@ export function strictestRule(standings: readonly LinkedStanding[]): SessionRule
   }
 }
 
+/**
+ * BR-GA7 for a merge (#1183): whether joining `other` makes the rule of `own` stricter — it brings the second-factor
+ * requirement or a staff session that `own` lacks. The sessions of a side whose rule a merge raises end at once.
+ */
+export function raisesRule(own: SessionRule, other: SessionRule): boolean {
+  return (other.secondFactorRequired && !own.secondFactorRequired) || (other.staff && !own.staff)
+}
+
 /** The other clubs of an account, as the switcher lists them: by club name, the current club first. */
 export function orderClubs<T extends { current: boolean; name: string }>(clubs: readonly T[]): T[] {
   return [...clubs].sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name))

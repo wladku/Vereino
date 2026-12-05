@@ -12,7 +12,7 @@ import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { SECOND_FACTOR_REQUIRED_FEATURE } from '@vereino/core'
 import type { LinkedSessionRule, SessionPolicy, SessionPolicyScope } from '@/modules/foundation'
 import { membershipsOfAccount, ownMembership } from '../data/queries'
-import { strictestRule, type LinkedStanding, type MembershipRow } from '../lib/rules'
+import { strictestRule, type LinkedStanding, type MembershipRow, type SessionRule } from '../lib/rules'
 import { clubUser } from './links'
 
 /** The other rows of the user's account, or none for an unlinked user. */
@@ -22,7 +22,10 @@ async function otherRows(em: EntityManager, userId: string, scope: SessionPolicy
   return (await membershipsOfAccount(em, own.accountId)).filter((row) => row.id !== own.id)
 }
 
-async function standingOf(container: AwilixContainer, em: EntityManager, row: MembershipRow): Promise<LinkedStanding> {
+/** One club user, named with its own club's scope. */
+export type ClubUserRef = { tenantId: string; organizationId: string; userId: string }
+
+async function standingOf(container: AwilixContainer, em: EntityManager, row: ClubUserRef): Promise<LinkedStanding> {
   const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
   if (!(await clubUser(em, scope, row.userId))) return { secondFactorRequired: false, roles: [] }
   const rbac = container.resolve<RbacService>('rbacService')
@@ -39,22 +42,34 @@ async function standingOf(container: AwilixContainer, em: EntityManager, row: Me
   return { secondFactorRequired, roles: links.map((link) => link.role.name) }
 }
 
+/** BR-GA7: the strictest rule of the given club users, each evaluated in its own club's scope. */
+export async function strictestRuleOf(
+  container: AwilixContainer,
+  em: EntityManager,
+  users: readonly ClubUserRef[],
+): Promise<SessionRule> {
+  const standings: LinkedStanding[] = []
+  for (const user of users) standings.push(await standingOf(container, em, user))
+  return strictestRule(standings)
+}
+
+/** Ends every session of the given club users, in `em`'s transaction. Returns the count. */
+export async function endSessionsOf(em: EntityManager, users: readonly ClubUserRef[]): Promise<number> {
+  let ended = 0
+  for (const user of users) ended += await em.nativeDelete(Session, { user: user.userId })
+  return ended
+}
+
 export function createSessionPolicy(container: AwilixContainer): SessionPolicy {
   return {
     async linkedRule(userId, scope): Promise<LinkedSessionRule> {
       const em = container.resolve<EntityManager>('em').fork()
       const rows = await otherRows(em, userId, scope)
       if (rows.length === 0) return { secondFactorRequired: false, staff: false }
-      const standings: LinkedStanding[] = []
-      for (const row of rows) standings.push(await standingOf(container, em, row))
-      return strictestRule(standings)
+      return strictestRuleOf(container, em, rows)
     },
     async endLinkedSessions(em, userId, scope) {
-      let ended = 0
-      for (const row of await otherRows(em, userId, scope)) {
-        ended += await em.nativeDelete(Session, { user: row.userId })
-      }
-      return ended
+      return endSessionsOf(em, await otherRows(em, userId, scope))
     },
   }
 }

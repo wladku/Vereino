@@ -64,6 +64,8 @@ to the existing account and the switcher moves between the two clubs.
   another club, nor gain any way into the person's other club accounts; the cross-club isolation guard proves it for
   every new route and the combined views.
 - **REQ-GA07** — Second factor and session rules follow the strictest club role the person holds in any linked club.
+  A merge of an existing second account that raises the strictest role of either side (second factor or staff
+  session) ends that side's sessions in every club it links, at once (#1183); a merge that raises neither leaves them.
 - **REQ-GA08** — Notifications to a linked person name the club they come from (in-app, e-mail, and push when D-053
   ships).
 
@@ -146,7 +148,7 @@ only. Each further step works in one found club's scope with that club's own use
 | BR-GA4 | A single-club person has **no** row. The first link creates two rows (`linked_via = origin` for the existing club, `invitation` or `merge` for the new one). When removing a row leaves one row, that row is removed too | commands, contributors | — |
 | BR-GA5 | Linking requires a signed-in user at the origin club, a live link request of the invited club bound to an unexpired invitation, and equal `email_hash` of the origin user and the invited user | link commands | 403 `account_links.email_mismatch`, nothing written |
 | BR-GA6 | A handoff code is single use, valid 60 s, bound to (purpose, source membership or user, target club) and redeemable only on its target club's address | `account_links_handoffs` | 404 for unknown or wrong host, 410 for expired or used |
-| BR-GA7 | Strictest role: second factor required ⇔ any linked club user holds `foundation.second_factor.required`; staff session ⇔ any linked club user's roles make `isStaffAccount` true | `foundation.sessionPolicy` hook | evaluated at sign-in and at every handoff redeem; a hook failure fails closed |
+| BR-GA7 | Strictest role: second factor required ⇔ any linked club user holds `foundation.second_factor.required`; staff session ⇔ any linked club user's roles make `isStaffAccount` true | `foundation.sessionPolicy` hook | evaluated at sign-in and at every handoff redeem; a hook failure fails closed; a merge that raises a side's rule ends that side's sessions in its transaction (#1183) |
 | BR-GA8 | Password sync: copied only by a self-service change of the person's own password, at link and at merge; never from a staff-started reset, setup or e-mail change | `account_links` subscriber on the self-service password route | a failed copy to one club leaves that club's old password and is retried by the club job; the profile shows "Hasło w klubie X nie zostało jeszcze zmienione" until it succeeds |
 | BR-GA9 | Combined views list only the caller's account; each club's part is computed with that club's user and that club's grants | `account_links` + contributors | a club whose contributor throws is shown as unavailable; the others still render |
 | BR-GA10 | Unlink deletes the caller's row (BR-GA4 applies); the unlinked club account keeps its password | unlink command | — |
@@ -431,6 +433,7 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
 | `account_links.membership.unlinked` / `.merged` | `account_links` | subscriber | confirmation e-mails | idempotent per membership / merge request |
 | `foundation.password.self_changed` | `foundation` (profile wrapper) | `account_links` subscriber (phase 2) | copy the new hash to every linked user, each in its club scope; set `password_synced_at` | idempotent (same hash); failures retried by `account_links:cleanup`'s sync step; audit per club |
 | `gainsSecondFactorRequirement` in one club | `foundation` | `foundation.sessionPolicy` hook | ends the person's sessions in every linked club | — |
+| `account_links.memberships.merge` raises a side's strictest role (`raisesRule`, #1183) | `account_links` | merge command | ends the sessions of that side's club users in the merge's transaction | rolled back with the merge |
 | daily club job `account_links:cleanup` | `account_links` (DD-M04 sweep) | — | deletes used/expired handoffs and ended merge requests older than 24 h; retries pending password syncs | sweep lease; per-club scope |
 | in-app notification create | modules' notification types | `foundation` `clubTitlePrefix` | `{club}: ` prefix for recipients with a membership row (phase 5) | own-club read only; failure → no prefix |
 | push (D-053, E38) | E38 | — | payload carries the club short name | coordinated with the E38 spec; no dependency for phases 1–4 |
@@ -453,7 +456,8 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
 - **Sensitive data:** no new personal-data columns. Codes are stored as hashes (P-10). E-mails are compared by
   `email_hash` only. Password hashes are copied between the person's own club users, never exposed or logged.
 - **Second factor and sessions:** BR-GA7; gaining a stricter role in any linked club ends the person's sessions in every
-  linked club.
+  linked club, and so does a merge that brings a stricter role to a side (the second factor or a staff session it
+  lacked; #1183).
 - **Abuse and failure modes:** handoff replay (single use, 60 s, host-bound); code theft from a URL (short-lived,
   single use, `Referrer-Policy: no-referrer` and `Cache-Control: no-store` on `/club/link/*`, as #1064 did for
   invitation pages); login CSRF with an attacker's own code (the "Kontynuuj jako …" tap names the account);

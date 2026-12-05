@@ -16,6 +16,7 @@ import {
   rowsToDelete,
   slugFromClubAddress,
   slugFromHost,
+  raisesRule,
   strictestRule,
   type MembershipRow,
 } from '../rules'
@@ -181,6 +182,22 @@ describe('strictestRule (BR-GA7)', () => {
       secondFactorRequired: false,
       staff: false,
     })
+  })
+})
+
+describe('raisesRule (BR-GA7 for a merge, #1183)', () => {
+  const rule = (secondFactorRequired: boolean, staff: boolean) => ({ secondFactorRequired, staff })
+  it('is true when the other side brings the second factor or a staff session the own side lacks', () => {
+    expect(raisesRule(rule(false, false), rule(true, false))).toBe(true)
+    expect(raisesRule(rule(false, false), rule(false, true))).toBe(true)
+    expect(raisesRule(rule(true, false), rule(true, true))).toBe(true)
+    expect(raisesRule(rule(false, true), rule(true, true))).toBe(true)
+  })
+  it('is false when the other side is not stricter', () => {
+    expect(raisesRule(rule(false, false), rule(false, false))).toBe(false)
+    expect(raisesRule(rule(true, true), rule(true, true))).toBe(false)
+    expect(raisesRule(rule(true, true), rule(false, false))).toBe(false)
+    expect(raisesRule(rule(true, false), rule(true, false))).toBe(false)
   })
 })
 
