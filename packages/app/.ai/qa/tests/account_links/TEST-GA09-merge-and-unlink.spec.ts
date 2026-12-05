@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
 import {
   at,
@@ -10,8 +11,8 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
-import { capturedCodes, capturedCount, capturedSubjects } from '../_fixtures/auth'
-import { testEmailFor } from '../_fixtures/club'
+import { capturedCodes, capturedCount, capturedSubjects, completeSecondFactor } from '../_fixtures/auth'
+import { assignRole, calendarDate, testEmailFor } from '../_fixtures/club'
 import { updateClubSettings } from '../_fixtures/members'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { uiTextIn } from '../_fixtures/ui-text'
@@ -22,7 +23,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // share it and B's account takes A's password hash. A linked account cannot start another merge; an unlink needs the
 // row's version and refuses another club's id. Unlinking from A's profile removes the link and the last row, and each
 // club account stays usable with its password. A second person's request locks after five wrong codes, also for a new
-// request. The profile section in both locales (the club's default locale), light and dark, without a blocking axe
+// request. A merge that raises the joining account's strictest role (BR-GA7: a treasurer at A, a guardian at B) ends
+// B's sessions at once and leaves A's, whose rule it does not raise (#1183). The profile section in both locales (the club's default locale), light and dark, without a blocking axe
 // violation.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
@@ -286,4 +288,66 @@ test('TEST-GA09 five wrong codes lock the merge request, also for a new request'
   expect(reopened.body?.code).toBe('merge_locked')
   expect(await membershipsOf([accountA.userId, accountB.userId])).toEqual([])
   expect(await passwordHashOf(accountB.userId)).not.toBe(await passwordHashOf(accountA.userId))
+})
+
+/** The live sessions of a user. */
+async function sessionCount(userId: string): Promise<number> {
+  return withClient(async (client) => {
+    const result = await client.query('select id from sessions where user_id = $1 and deleted_at is null', [userId])
+    return result.rows.length
+  })
+}
+
+test('TEST-GA09 a merge that raises the strictest role ends the sessions it makes stricter at once', async ({
+  request,
+}) => {
+  const emailA = testEmailFor('Dorota')
+  const emailB = testEmailFor('Dominika')
+  const accountA = await memberWithPassword(request, clubA, emailA, 'Dorota')
+  const accountB = await memberWithPassword(request, clubB, emailB, 'Dorota')
+  // A is the treasurer of club A (second factor, staff session); B is only a guardian in club B.
+  await assignRole(request, clubA.club.adminToken, {
+    personId: accountA.personId,
+    role: 'treasurer',
+    validFrom: calendarDate(0),
+  })
+  const sinceFactor = capturedCount(emailA)
+  const challenged = await tokenIn(request, emailA, accountA.password, clubA.tenantId)
+  expect(challenged.challenge).toBe(true)
+  const aToken = await completeSecondFactor(request, emailA, challenged.token, sinceFactor)
+  const bSignIn = await tokenIn(request, emailB, accountB.password, clubB.tenantId)
+  expect(bSignIn.challenge).toBe(false)
+  const bToken = bSignIn.token
+  expect(await sessionCount(accountB.userId)).toBeGreaterThan(0)
+  const aSessions = await sessionCount(accountA.userId)
+  expect(aSessions).toBeGreaterThan(0)
+
+  const started = await at<{ targetAddress: string }>(request, 'POST', `${clubB.origin}/api/account_links/merges`, {
+    token: bToken,
+    data: { receivingSlug: clubA.slug },
+  })
+  expect(started.status, JSON.stringify(started.body)).toBe(201)
+  const sinceA = capturedCount(emailA)
+  const sinceB = capturedCount(emailB)
+  const opened = await at(request, 'POST', `${clubA.origin}/api/account_links/merges/requests`, {
+    token: aToken,
+    data: { code: codeOf(String(started.body?.targetAddress)) },
+  })
+  expect(opened.status, JSON.stringify(opened.body)).toBe(201)
+  const confirmed = await at(request, 'POST', `${clubA.origin}/api/account_links/merges/confirm`, {
+    token: aToken,
+    data: { codeReceiving: await newestCode(emailA, sinceA), codeJoining: await newestCode(emailB, sinceB) },
+  })
+  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200)
+  expect((await membershipsOf([accountA.userId, accountB.userId])).length).toBe(2)
+
+  // B's rule became stricter: its sessions ended with the merge. A's rule did not change: its sessions stay.
+  expect(await sessionCount(accountB.userId)).toBe(0)
+  expect(await sessionCount(accountA.userId)).toBe(aSessions)
+  const bAfter = await at(request, 'GET', `${clubB.origin}/api/account_links/me`, { token: bToken })
+  expect(bAfter.status).toBe(401)
+  const aAfter = await at(request, 'GET', `${clubA.origin}/api/account_links/me`, { token: aToken })
+  expect(aAfter.status).toBe(200)
+  // Signing in at B now asks for the second factor.
+  expect((await tokenIn(request, emailB, accountA.password, clubB.tenantId)).challenge).toBe(true)
 })

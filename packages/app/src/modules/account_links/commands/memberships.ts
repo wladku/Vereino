@@ -35,11 +35,19 @@ import {
   ownMembership,
   type ClubScope,
 } from '../data/queries'
-import { mergeAttempt, mergeRequestStanding, planLink, versionMatches, type MembershipRow } from '../lib/rules'
+import {
+  mergeAttempt,
+  mergeRequestStanding,
+  planLink,
+  raisesRule,
+  versionMatches,
+  type MembershipRow,
+} from '../lib/rules'
 import { purgeHandoffs } from '../services/handoffs'
 import { purgeMergeRequests } from '../services/merge-requests'
 import { clubUser, peopleContribution } from '../services/links'
 import { removeRows } from '../services/removal'
+import { endSessionsOf, strictestRuleOf, type ClubUserRef } from '../services/session-policy'
 
 /** The trusted club of a job context (`jobCommandContext`); never a scope from the input. */
 function trustedClub(ctx: CommandRuntimeContext): ClubScope {
@@ -339,6 +347,15 @@ const mergeCommand: CommandHandler<unknown, MergeResult> = {
       if (locked.createOrigin !== first.createOrigin || locked.accountId !== first.accountId) {
         return accountLinksErrors.throw('conflict')
       }
+      // BR-GA7 (#1183): the rule of each side before the merge — the receiving account's clubs (or the receiving user
+      // alone) and the joining user — so the sessions of a side the merge makes stricter end below.
+      const receivingOwn = await ownMembership(em, club, receivingUser.id)
+      const receivingUsers: ClubUserRef[] = receivingOwn
+        ? await membershipsOfAccount(em, receivingOwn.accountId)
+        : [{ ...club, userId: receivingUser.id }]
+      const joiningUsers: ClubUserRef[] = [{ ...joining, userId: joiningUser.id }]
+      const receivingRule = await strictestRuleOf(ctx.container, em, receivingUsers)
+      const joiningRule = await strictestRuleOf(ctx.container, em, joiningUsers)
       // Q-GA04 (DD-GA06): the joining club account takes the receiving account's own password hash, written in the
       // joining club's scope. A receiving account without a password (social sign-in only) leaves it unchanged.
       if (receivingUser.passwordHash) {
@@ -369,6 +386,10 @@ const mergeCommand: CommandHandler<unknown, MergeResult> = {
       request.state = 'done'
       request.endedAt = now
       await em.flush()
+      // BR-GA7 (#1183): a side whose strictest role the merge raises (second factor, staff session) loses its sessions
+      // in every club at once, in this transaction, as a role gain does (`foundation` roles sync); none were challenged.
+      if (raisesRule(receivingRule, joiningRule)) await endSessionsOf(em, receivingUsers)
+      if (raisesRule(joiningRule, receivingRule)) await endSessionsOf(em, joiningUsers)
       const receivingMembershipId =
         receivingRow?.id ?? (await ownMembership(em, club, receivingUser.id))?.id ?? joiningRow.id
       return {
