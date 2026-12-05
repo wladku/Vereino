@@ -34,6 +34,8 @@ export type GroupsClubProfile = {
   locale: string
   club: {
     shortName: string | null
+    /** The club's full name: the member header shows it when there is no short name (#1152). */
+    name?: string | null
     timezone: string
     logoUrl: string | null
     accent?: { color: string; foreground: '#000000' | '#ffffff' } | null
@@ -145,7 +147,7 @@ export function GroupsClubFrame({ children }: { children: (profile: GroupsClubPr
   return (
     <MemberShell
       brand={{
-        name: profile?.club.shortName ?? t('groups.club.title'),
+        name: profile?.club.shortName ?? profile?.club.name ?? t('groups.club.title'),
         logoUrl: profile?.club.logoUrl ?? null,
         accent: profile?.club.accent ?? null,
       }}

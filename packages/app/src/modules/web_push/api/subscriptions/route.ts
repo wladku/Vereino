@@ -102,6 +102,12 @@ export const openApi: OpenApiRouteDoc = {
         { status: 400, description: '`invalid_subscription`, `endpoint_not_allowed`', schema: errorSchema },
         UNAUTHORIZED_ERROR,
         { status: 409, description: '`push_unavailable`', schema: errorSchema },
+        {
+          status: 429,
+          description:
+            'The club’s request budget is used up (`VEREINO_CLUB_RATE_LIMIT_POINTS` per window, applied to every authenticated request by the API dispatcher)',
+          schema: errorSchema,
+        },
       ],
     },
     DELETE: {

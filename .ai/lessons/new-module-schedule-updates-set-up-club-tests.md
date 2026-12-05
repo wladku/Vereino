@@ -22,6 +22,9 @@ wording), and run those tests locally in the same PR. Since #629 a per-club job 
 `lib/club-jobs.ts` (`dailyAt` local `HH:MM` or `everyMinutes`), set up through the foundation's `setUpClubJob` and
 wrapped in `clubJobWorker`; the foundation moves daily jobs on a time-zone change, so no module subscriber is needed.
 A new job type also adds a sweep schedule: update the counts in `foundation/ISSUE-629-retire-club-schedules.spec.ts` (`SWEEP_SCHEDULES`, `CLUB_JOBS`).
+This holds for a job set up from a module's `setup.ts` `seedDefaults` too, outside any `set-up-club` (missed in #1146:
+`account_links:cleanup` failed `integration (shard 5/9)` with `SWEEP_SCHEDULES` 28 instead of 29); grep the new job key
+in that spec before the first push.
 This recurred in #1123 (PR #1134): `web_push` declared `web_push:sweep` and `web_push:cleanup`, CI shard 5/9 failed
 with `Expected: 28, Received: 30`. Grep `lib/club-jobs.ts` diffs for a new job key before opening the PR.
 

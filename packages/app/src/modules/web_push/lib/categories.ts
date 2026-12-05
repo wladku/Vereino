@@ -21,6 +21,11 @@ export type AllowListEntry = {
   /** A session change: urgent when the session starts within 12 hours (`lib/urgency.ts`). */
   sessionChange: boolean
   /**
+   * Another template for the same type, chosen by the notification's `titleKey` (a key the sending module sets in
+   * code, never person-written text): a restored session is sent as `activities.occurrence_moved` with its own title.
+   */
+  variants?: Readonly<Record<string, { template: string; params: readonly string[] }>>
+  /**
    * What the push's `Topic` (and the notice's tag) groups by, so a newer push replaces an older one of the same group
    * (`lib/push-copy.ts` `pushTopicKey`): `session` = the session the notification is about (its source, or the session
    * page it links to); `source` = the notification's own source record (a message: the stored notification names no
@@ -79,6 +84,13 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
     params: ['activity', 'to'],
     sessionChange: true,
     topic: 'session',
+    // #1136: a restore reads "{activity} · {date}" — no `to`, so no staff-typed venue name.
+    variants: {
+      'activities.notifications.occurrenceMoved.restoredTitle': {
+        template: 'occurrenceRestored',
+        params: ['activity', 'date'],
+      },
+    },
   },
   'communication.reply': {
     category: 'messages',
@@ -107,6 +119,14 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */
 export function allowListEntry(type: string): AllowListEntry | null {
   return Object.prototype.hasOwnProperty.call(PUSH_ALLOW_LIST, type) ? PUSH_ALLOW_LIST[type] : null
+}
+
+/** The entry with the template and parameters of its variant for `titleKey`, or the entry itself. */
+export function entryForTitleKey(entry: AllowListEntry, titleKey: string | null | undefined): AllowListEntry {
+  const variants = entry.variants
+  if (!titleKey || !variants || !Object.prototype.hasOwnProperty.call(variants, titleKey)) return entry
+  const variant = variants[titleKey]
+  return { ...entry, template: variant.template, params: variant.params }
 }
 
 /** The categories of a new preferences row: all on (Q-WP07). */

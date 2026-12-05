@@ -12,11 +12,11 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { resolveNotificationService } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveSupportedLocale } from '@open-mercato/shared/lib/i18n/locale'
 import {
   bareAddressKey,
+  createClubNotificationBatch,
   createTokenLinkService,
   type DispatchService,
   type TokenLinkEntity,
@@ -198,6 +198,6 @@ export async function notifyApprovers(
     sourceEntityId: row.id,
     groupKey: `facilities:request:${row.id}`,
   })
-  await resolveNotificationService(container).createBatch(notification, scope)
+  await createClubNotificationBatch(container, notification, scope)
   return userIds.length
 }

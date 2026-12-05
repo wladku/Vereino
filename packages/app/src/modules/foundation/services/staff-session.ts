@@ -12,11 +12,13 @@
 // does. The writes touch only the platform's `sessions` row of the caller's own session (platform gap, reported
 // upstream: no session lifetime hook).
 import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
 import { Session } from '@open-mercato/core/modules/auth/data/entities'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { isStaffAccount, readStaffIdleMinutes, staffSessionExpiry } from '@vereino/core'
+import { linkedSessionRule } from './session-policy'
 
 /** The configured staff idle timeout in minutes (`VEREINO_STAFF_IDLE_MINUTES`, default 30). */
 export function staffIdleMinutes(): number {
@@ -24,14 +26,65 @@ export function staffIdleMinutes(): number {
 }
 
 /**
- * Narrows a new session to the staff idle timeout when the roles make the account a staff one. Returns whether it
- * did. The session must belong to `userId`.
+ * Whether a session is a staff one: the roles make the account a staff account, or (guardian account spec BR-GA7,
+ * #1139) a club account linked to the user's account is a staff account in its club. Throws when the linked rule
+ * cannot be read (the caller fails closed).
+ */
+export async function isStaffSession(
+  container: AwilixContainer | null | undefined,
+  input: {
+    userId: string
+    roles: readonly string[] | null | undefined
+    tenantId?: string | null
+    orgId?: string | null
+  },
+): Promise<boolean> {
+  if (isStaffAccount(input.roles)) return true
+  if (!container) return false
+  const rule = await linkedSessionRule(container, input.userId, {
+    tenantId: input.tenantId,
+    organizationId: input.orgId,
+  })
+  return rule.staff
+}
+
+/**
+ * `isStaffSession` for the signed-in user of a page: the layouts mount the activity reporter with it. When the linked
+ * rule cannot be read the reporter is mounted anyway — harmless, the activity route leaves a member session alone.
+ */
+export async function isStaffSessionForAuth(auth: AuthContext): Promise<boolean> {
+  if (!auth || auth.isApiKey || !auth.sub) return false
+  if (isStaffAccount(auth.roles)) return true
+  try {
+    return await isStaffSession(await createRequestContainer(), {
+      userId: auth.sub,
+      roles: auth.roles,
+      tenantId: auth.tenantId,
+      orgId: auth.orgId,
+    })
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Narrows a new session to the staff idle timeout when the session is a staff one (`isStaffSession`). Returns whether
+ * it did. The session must belong to `userId`.
  */
 export async function limitStaffSessionAtSignIn(
   em: EntityManager,
-  input: { sessionId: string; userId: string; roles: readonly string[]; now?: Date },
+  input: {
+    sessionId: string
+    userId: string
+    roles: readonly string[]
+    now?: Date
+    /** With the container and the session's club the linked club accounts count too (BR-GA7). */
+    container?: AwilixContainer
+    tenantId?: string | null
+    orgId?: string | null
+  },
 ): Promise<boolean> {
-  if (!isStaffAccount(input.roles)) return false
+  if (!(await isStaffSession(input.container, input))) return false
   const now = input.now ?? new Date()
   const expiresAt = staffSessionExpiry({ createdAt: now, now, idleMinutes: staffIdleMinutes() })
   await em.nativeUpdate(Session, { id: input.sessionId, user: input.userId, deletedAt: null }, { expiresAt })
@@ -58,9 +111,17 @@ export async function recordStaffActivity(
   em: EntityManager,
   auth: NonNullable<AuthContext>,
   now: Date = new Date(),
+  container?: AwilixContainer,
 ): Promise<StaffActivityResult | null> {
   const sessionId = typeof auth.sid === 'string' ? auth.sid : null
-  if (auth.isApiKey || !sessionId || !isStaffAccount(auth.roles)) return MEMBER_RESULT
+  if (auth.isApiKey || !sessionId) return MEMBER_RESULT
+  const staff = await isStaffSession(container, {
+    userId: auth.sub,
+    roles: auth.roles,
+    tenantId: auth.tenantId,
+    orgId: auth.orgId,
+  })
+  if (!staff) return MEMBER_RESULT
   const session = await findOneWithDecryption(em, Session, { id: sessionId, user: auth.sub, deletedAt: null })
   if (!session || session.expiresAt.getTime() <= now.getTime()) return null
   const expiresAt = staffSessionExpiryAt(session.createdAt, now)
@@ -73,5 +134,5 @@ export async function recordStaffActivityForRequest(
   auth: NonNullable<AuthContext>,
 ): Promise<StaffActivityResult | null> {
   const container = await createRequestContainer()
-  return recordStaffActivity(container.resolve<EntityManager>('em').fork(), auth)
+  return recordStaffActivity(container.resolve<EntityManager>('em').fork(), auth, new Date(), container)
 }

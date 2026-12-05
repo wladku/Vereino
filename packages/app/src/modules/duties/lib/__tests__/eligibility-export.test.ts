@@ -48,6 +48,7 @@ describe('signupExportRow', () => {
       slotId: 'sl-1',
       slotName: 'Kiosk',
       occurrenceId: 'o-1',
+      clubEventId: null,
       startsAt: '2026-12-12T09:00:00.000Z',
       endsAt: '2026-12-12T13:00:00.000Z',
       status: 'confirmed',
@@ -55,8 +56,15 @@ describe('signupExportRow', () => {
     })
   })
 
+  it('names the club event of a slot on the event as a whole', () => {
+    expect(signupExportRow(row, { name: 'Kiosk', occurrenceId: null, clubEventId: 'e-1' })).toMatchObject({
+      occurrenceId: null,
+      clubEventId: 'e-1',
+    })
+  })
+
   it('keeps the row when the slot is gone', () => {
-    expect(signupExportRow(row, null)).toMatchObject({ slotName: null, occurrenceId: null })
+    expect(signupExportRow(row, null)).toMatchObject({ slotName: null, occurrenceId: null, clubEventId: null })
   })
 
   it('belongs to the duties module and its RoPA activity', () => {
@@ -67,7 +75,7 @@ describe('signupExportRow', () => {
 
 describe('module tables, jobs, error codes and limits', () => {
   it('lists every table with a tenant id', () => {
-    expect(DUTIES_CLUB_TABLES).toEqual(['duties_settings', 'duties_slots', 'duties_signups'])
+    expect(DUTIES_CLUB_TABLES).toEqual(['duties_settings', 'duties_slots', 'duties_signups', 'duties_templates'])
   })
 
   it('declares the daily job', () => {

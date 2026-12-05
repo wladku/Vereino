@@ -8,9 +8,11 @@
 // so the caller shows the coded refusal next to the slot or the field it concerns.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { OWN_FORBIDDEN_HEADERS, grantsFeature, nullWhenForbidden } from '@vereino/ui'
-import type { Audience } from '../lib/rules'
+import type { SlotAudience } from '../lib/rules'
+import type { TemplateItem } from '../lib/templates'
 
-export type { Audience }
+/** Every audience a slot shows: `group`, `section`, and `event` for a slot on a club event as a whole (phase 5). */
+export type Audience = SlotAudience
 
 export const DUTIES_QUERY_KEY = 'duties-occurrence'
 export const DUTIES_STATUS_QUERY_KEY = 'duties-status'
@@ -41,6 +43,8 @@ export type VolunteerView = {
 
 export type SlotView = {
   id: string
+  /** `event`: the slot sits on the club event as a whole and shows on every part's page (phase 5). */
+  target: 'session' | 'event'
   name: string
   startsAt: string
   endsAt: string
@@ -52,6 +56,10 @@ export type SlotView = {
   status: 'open' | 'cancelled'
   closed: boolean
   canSignUp: boolean
+  /** The caller may edit and cancel the slot. */
+  canEdit: boolean
+  /** The caller may release its volunteers and see their phones. */
+  canCoordinate: boolean
   volunteers: VolunteerView[]
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
   updatedAt: string
@@ -66,6 +74,15 @@ export type OccurrenceDuties = {
     activityName: string | null
     placeLabel: string | null
   }
+  /** The club event the session is a part of (phase 5); null otherwise. */
+  clubEvent: {
+    id: string
+    name: string
+    startAt: string | null
+    endAt: string | null
+    status: 'planned' | 'cancelled'
+    canManage: boolean
+  } | null
   cutoffHours: number
   minor: boolean
   canManage: boolean
@@ -132,7 +149,11 @@ export type ValidationIssue = { path?: unknown[]; message?: string }
 export type WriteOutcome =
   { ok: true } | { ok: false; status: number; code: string | null; message: string | null; issues: ValidationIssue[] }
 
-async function write(path: string, method: 'POST' | 'PUT', body: Record<string, unknown>): Promise<WriteOutcome> {
+async function write(
+  path: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  body: Record<string, unknown>,
+): Promise<WriteOutcome> {
   const call = await apiCall<{ error?: unknown; code?: unknown; details?: unknown }>(path, {
     method,
     headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
@@ -169,8 +190,12 @@ export type SlotInput = {
   notes: string | null
 }
 
-export function createSlot(occurrenceId: string, input: SlotInput): Promise<WriteOutcome> {
-  return write('/api/duties/slots', 'POST', { occurrenceId, ...input })
+/** A new slot on the session, or with audience `event` on its club event as a whole (phase 5). */
+export function createSlot(
+  target: { occurrenceId: string } | { clubEventId: string },
+  input: SlotInput,
+): Promise<WriteOutcome> {
+  return write('/api/duties/slots', 'POST', { ...target, ...input })
 }
 
 export function updateSlot(slotId: string, input: SlotInput, updatedAt: string): Promise<WriteOutcome> {
@@ -207,4 +232,111 @@ export function markPrivacySeen(): void {
   } catch {
     // Private mode: the text shows again next time, which is harmless.
   }
+}
+
+// Phase 2 (#1127): templates (S-D3, **From a template** in S-D1) and the caller's duties (M-D2, M-D3).
+
+export const DUTIES_TEMPLATES_QUERY_KEY = 'duties-templates'
+export const DUTIES_MY_QUERY_KEY = 'duties-my'
+export const DUTIES_MY_SUMMARY_QUERY_KEY = 'duties-my-summary'
+export const DUTIES_COORDINATE_FEATURE = 'duties.coordinate'
+
+export const DUTIES_HREF = '/club/duties'
+export const DUTIES_TEMPLATES_HREF = '/club/duties/templates'
+
+/** The member session page with its "Duties" section. */
+export function sessionDutiesHref(occurrenceId: string): string {
+  return `/club/occurrences/${encodeURIComponent(occurrenceId)}#duties`
+}
+
+export { DURATION_MAX, DURATION_MIN, START_OFFSET_MAX, START_OFFSET_MIN, TEMPLATE_ITEMS_MAX } from '../lib/templates'
+export type { TemplateItem }
+
+export type TemplateView = {
+  id: string
+  sectionId: string
+  sectionName: string | null
+  name: string
+  items: TemplateItem[]
+  people: number
+  canEdit: boolean
+  updatedAt: string
+}
+
+export type TemplatesList = {
+  items: TemplateView[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+  sections: { id: string; name: string }[]
+}
+
+/** The templates of a session's section (the S-D1 sheet), or of every section the caller coordinates (S-D3). */
+export function fetchTemplates(filter: { occurrenceId?: string } = {}): Promise<TemplatesList | null> {
+  const params = new URLSearchParams({ pageSize: '100' })
+  if (filter.occurrenceId) params.set('occurrenceId', filter.occurrenceId)
+  return readOrNull<TemplatesList>(`/api/duties/templates?${params.toString()}`)
+}
+
+export type TemplateInput = { name: string; items: TemplateItem[] }
+
+export function createTemplate(sectionId: string, input: TemplateInput): Promise<WriteOutcome> {
+  return write('/api/duties/templates', 'POST', { sectionId, ...input })
+}
+
+export function updateTemplate(id: string, input: TemplateInput, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/templates/${encodeURIComponent(id)}`, 'PUT', { ...input, updatedAt })
+}
+
+export function deleteTemplate(id: string, updatedAt: string): Promise<WriteOutcome> {
+  return write(`/api/duties/templates/${encodeURIComponent(id)}`, 'DELETE', { updatedAt })
+}
+
+export function applyTemplate(occurrenceId: string, templateId: string): Promise<WriteOutcome> {
+  return write(`/api/duties/occurrences/${encodeURIComponent(occurrenceId)}/apply-template`, 'POST', { templateId })
+}
+
+export type MyDuty = {
+  signupId: string
+  slotId: string
+  occurrenceId: string
+  name: string
+  startsAt: string
+  endsAt: string
+  status: string
+  activityName: string | null
+  placeLabel: string | null
+  afterCutoff: boolean
+  updatedAt: string
+}
+
+export type OpenDuty = {
+  slotId: string
+  occurrenceId: string
+  name: string
+  startsAt: string
+  endsAt: string
+  capacity: number
+  free: number
+  audience: Audience
+  notes: string | null
+  activityName: string | null
+  placeLabel: string | null
+}
+
+export type MyDuties = {
+  cutoffHours: number
+  mine: MyDuty[]
+  open: { items: OpenDuty[]; total: number; page: number; pageSize: number; totalPages: number }
+}
+
+export type MyDutiesSummary = { next: MyDuty | null; openCount: number }
+
+export function fetchMyDuties(pageSize: number): Promise<MyDuties | null> {
+  return readOrNull<MyDuties>(`/api/duties/my?pageSize=${String(pageSize)}`)
+}
+
+export function fetchMyDutiesSummary(): Promise<MyDutiesSummary | null> {
+  return readOrNull<MyDutiesSummary>('/api/duties/my?summary=today')
 }

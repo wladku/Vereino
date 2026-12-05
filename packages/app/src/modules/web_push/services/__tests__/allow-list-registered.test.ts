@@ -31,4 +31,14 @@ describe('push allow-list ids', () => {
       else expect(read(owner, 'notifications.ts')).toContain(`type: '${type}'`)
     }
   })
+
+  it('name variant title keys that their module’s catalog still has (#1136)', () => {
+    for (const [type, entry] of Object.entries(PUSH_ALLOW_LIST)) {
+      const owner = type.slice(0, type.indexOf('.'))
+      const catalog = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', '..', '..', owner, 'i18n', 'en.json'), 'utf8'),
+      ) as Record<string, string>
+      for (const titleKey of Object.keys(entry.variants ?? {})) expect(catalog[titleKey]).toEqual(expect.any(String))
+    }
+  })
 })

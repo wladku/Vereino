@@ -109,8 +109,11 @@ export function topicFor(category: string, sourceId: string): string {
   return createHash('sha256').update(`${category}:${sourceId}`).digest('base64url').slice(0, 32)
 }
 
-/** A short device label from a user agent ("Android · Chrome"); the raw user agent is never stored. */
-export function deviceLabel(userAgent: string | null | undefined): string {
+/**
+ * A short device label from a user agent ("Android · Chrome"), or null when neither the system nor the browser is
+ * known (the command then takes the catalog's generic label); the raw user agent is never stored.
+ */
+export function deviceLabel(userAgent: string | null | undefined): string | null {
   const ua = userAgent ?? ''
   const system = /iPhone|iPad|iPod/.test(ua)
     ? /iPad/.test(ua)
@@ -137,5 +140,5 @@ export function deviceLabel(userAgent: string | null | undefined): string {
             ? 'Safari'
             : null
   const label = [system, browser].filter((part): part is string => part !== null).join(' · ')
-  return label === '' ? 'Browser' : label
+  return label === '' ? null : label
 }

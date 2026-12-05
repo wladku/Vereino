@@ -101,8 +101,15 @@ export async function runCommand(
   commandId: string,
   label: string,
   id: string | null,
-  notFound: 'duties_slot_not_found' | 'duties_signup_not_found',
+  notFound:
+    'duties_slot_not_found' | 'duties_signup_not_found' | 'duties_template_not_found' | 'duties_session_not_found',
   status = 200,
+  respond: (result: DutiesCommandResult) => Record<string, unknown> = (result) => ({
+    ok: true,
+    id: result.id,
+    status: result.status,
+    updatedAt: result.updatedAt,
+  }),
 ): Promise<Response> {
   try {
     const ctx = await commandContextForRequest(request)
@@ -117,7 +124,7 @@ export async function runCommand(
     const { result } = await ctx.container
       .resolve<CommandBus>('commandBus')
       .execute<unknown, DutiesCommandResult>(commandId, { input, ctx })
-    return Response.json({ ok: true, id: result.id, status: result.status, updatedAt: result.updatedAt }, { status })
+    return Response.json(respond(result), { status })
   } catch (error: unknown) {
     return errorResponse(error, label)
   }

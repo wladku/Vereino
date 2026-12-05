@@ -275,3 +275,32 @@ export { passwordRefusalError, refuseNewPassword } from './services/password-che
 // The session of the device that changed its own password (#876): the app's `PUT /api/auth/profile` renews it.
 export { renewOwnSession } from './services/own-password'
 export { setSessionCookies } from './services/session-issuer'
+// Guardian account spec phase 1 (#1139): the optional strictest-role hook `account_links` registers (DD-GA07), the
+// session it issues on a club switch or link (the second-factor gate around it), and the staff-session check of the
+// layouts.
+export {
+  SESSION_POLICY_TOKEN,
+  type LinkedSessionRule,
+  type SessionPolicy,
+  type SessionPolicyScope,
+} from './services/session-policy'
+export { issueUserSession, type IssuedSession } from './services/session-issuer'
+// Guardian account spec phase 5 (#1143, DD-GA12): the club name in front of a linked person's in-app titles — every
+// Vereino notification is created through `createClubNotificationBatch`; `account_links` registers the optional hook.
+export {
+  CLUB_TITLE_SUFFIX,
+  CLUB_TITLE_VARIABLE,
+  baseTitleKey,
+  clubTitleKey,
+  type ClubTitlePrefix,
+} from './lib/club-title'
+export {
+  CLUB_TITLE_TOKEN,
+  clubTitlePrefix,
+  createClubNotificationBatch,
+  type ClubTitleHook,
+  type ClubTitleScope,
+} from './services/club-title'
+export { withSecondFactorGate } from './services/second-factor/gate-entry'
+export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
+export { isStaffSessionForAuth } from './services/staff-session'

@@ -165,10 +165,12 @@ export async function dutiesClubFor(
 }
 
 export type SlotInput = {
-  occurrenceId: string
+  /** The session; phase 5 (#1130): or `clubEventId` for a slot on a club event as a whole. */
+  occurrenceId?: string
+  clubEventId?: string
   name: string
   capacity: number
-  audience?: 'group' | 'section'
+  audience?: 'group' | 'section' | 'event'
   startsAt?: string
   endsAt?: string
   notes?: string | null
@@ -211,6 +213,7 @@ export function release(request: APIRequestContext, token: string, signupId: str
 
 export type SlotViewBody = {
   id: string
+  target: 'session' | 'event'
   name: string
   startsAt: string
   endsAt: string
@@ -222,6 +225,8 @@ export type SlotViewBody = {
   status: string
   closed: boolean
   canSignUp: boolean
+  canEdit: boolean
+  canCoordinate: boolean
   volunteers: Array<{ name: string; mine: boolean; status: string; signupId?: string; updatedAt?: string }>
   mySignup: { id: string; status: string; afterCutoff: boolean; updatedAt: string } | null
   updatedAt: string
@@ -229,6 +234,7 @@ export type SlotViewBody = {
 
 export type DutiesViewBody = DutiesBody & {
   session: { id: string; startAt: string; endAt: string; status: string }
+  clubEvent: { id: string; name: string; startAt: string | null; endAt: string | null; canManage: boolean } | null
   cutoffHours: number
   minor: boolean
   canManage: boolean
@@ -301,4 +307,84 @@ export async function runDutiesDaily(club: Club, mercatoCli: (args: string[]) =>
     ),
   )
   mercatoCli(['foundation', 'club-jobs', 'sweep', '--job', 'duties:daily'])
+}
+
+// Phase 2 (TEST-VD09, TEST-VD10; #1127): templates and the caller's duties.
+
+export type TemplateItemInput = {
+  name: string
+  capacity: number
+  startOffsetMinutes: number
+  durationMinutes: number
+  audience: 'group' | 'section'
+  notes?: string | null
+}
+
+export function createTemplate(
+  request: APIRequestContext,
+  token: string,
+  data: { sectionId: string; name: string; items: TemplateItemInput[] },
+) {
+  return call<DutiesBody>(request, 'POST', '/api/duties/templates', token, { data })
+}
+
+export function updateTemplate(request: APIRequestContext, token: string, id: string, data: Record<string, unknown>) {
+  return call<DutiesBody>(request, 'PUT', `/api/duties/templates/${id}`, token, { data })
+}
+
+export function deleteTemplate(request: APIRequestContext, token: string, id: string, updatedAt: string) {
+  return call<DutiesBody>(request, 'DELETE', `/api/duties/templates/${id}`, token, { data: { updatedAt } })
+}
+
+export type TemplateBody = {
+  id: string
+  sectionId: string
+  name: string
+  items: TemplateItemInput[]
+  people: number
+  canEdit: boolean
+  updatedAt: string
+}
+
+export function listTemplates(request: APIRequestContext, token: string, query = '') {
+  return call<DutiesBody & { items: TemplateBody[]; total: number; sections: { id: string; name: string }[] }>(
+    request,
+    'GET',
+    `/api/duties/templates${query}`,
+    token,
+  )
+}
+
+export function applyTemplate(request: APIRequestContext, token: string, occurrenceId: string, templateId: string) {
+  return call<DutiesBody & { ids?: string[] }>(
+    request,
+    'POST',
+    `/api/duties/occurrences/${occurrenceId}/apply-template`,
+    token,
+    { data: { templateId } },
+  )
+}
+
+export type MyDutiesBody = DutiesBody & {
+  mine: Array<{ signupId: string; slotId: string; occurrenceId: string; name: string; status: string }>
+  open: {
+    items: Array<{ slotId: string; occurrenceId: string; name: string; free: number }>
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }
+}
+
+export function myDuties(request: APIRequestContext, token: string, query = '') {
+  return call<MyDutiesBody>(request, 'GET', `/api/duties/my${query}`, token)
+}
+
+export function myDutiesSummary(request: APIRequestContext, token: string) {
+  return call<DutiesBody & { next: { slotId: string; name: string } | null; openCount: number }>(
+    request,
+    'GET',
+    '/api/duties/my?summary=today',
+    token,
+  )
 }

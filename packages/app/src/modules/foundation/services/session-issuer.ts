@@ -53,7 +53,14 @@ export async function issueUserSession(
     roles,
   })
   const em = container.resolve<EntityManager>('em').fork()
-  const staff = await limitStaffSessionAtSignIn(em, { sessionId: session.id, userId: user.id, roles })
+  const staff = await limitStaffSessionAtSignIn(em, {
+    sessionId: session.id,
+    userId: user.id,
+    roles,
+    container,
+    tenantId: scope.tenantId,
+    orgId: scope.organizationId,
+  })
   void emitAuthEvent('auth.login.success', {
     id: user.id,
     email: user.email,

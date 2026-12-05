@@ -7,6 +7,10 @@ import notificationTypes from './notifications'
 import { COMMUNICATION_CLUB_TABLES } from './lib/club-tables'
 import { COMMUNICATION_DATA_EXPORT_CONTRIBUTOR, dataExportContribution } from './services/data-export-contribution'
 import { communicationPilotSeedContributor } from './services/pilot-seed-contributor'
+import {
+  COMMUNICATION_ALL_CLUBS_CONTRIBUTOR,
+  createCommunicationAllClubsContributor,
+} from './services/all-clubs-contribution'
 
 /**
  * The e-mail templates of `communication` (foundation III P-31): `communication.announcement`, `communication.reply`
@@ -31,5 +35,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, replyTemplate)
   registerEmailTemplate(container, sessionCancelledTemplate)
   registerEmailTemplate(container, sessionMovedTemplate)
-  container.register({ [COMMUNICATION_DATA_EXPORT_CONTRIBUTOR]: asValue(dataExportContribution) })
+  container.register({
+    [COMMUNICATION_DATA_EXPORT_CONTRIBUTOR]: asValue(dataExportContribution),
+    [COMMUNICATION_ALL_CLUBS_CONTRIBUTOR]: asValue(createCommunicationAllClubsContributor()),
+  })
 }

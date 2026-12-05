@@ -1,6 +1,8 @@
 // The system reconciliations of `duties` (volunteer duty spec REQ-VD01, REQ-VD02, REQ-VD07, *Transitions*; #1126):
 // ending a slot with its sign-ups (cancelled by staff or with its session, closed while duties are off), shifting a slot
-// after its session moved, and checking open slots against their sessions (series edits and deletes, the daily job).
+// after its session moved, and checking open slots against their sessions (series edits and deletes, the daily job);
+// phase 5 (REQ-VD16, #1130): checking open slots on a club event as a whole against the event — a removed or cancelled
+// event, or one left without a planned part session, cancels them. They keep their window when a part moves.
 // The caller owns the transaction, enqueues the returned notices and publishes them after the commit.
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -9,12 +11,17 @@ import { DutySignup, DutySlot } from '../data/entities'
 import { refreshSignupWindows } from '../data/queries'
 import type { DutiesNoticeKind } from '../emails/templates'
 import { ACTIVE_SIGNUP_STATUSES, shiftedWindow, type SignupStatus, type SlotStatus } from '../lib/rules'
-import { sessionFacts, type DutiesScope, type OccurrenceFact } from './directory'
+import { clubEventParts, sessionFacts, type DutiesScope, type OccurrenceFact } from './directory'
 import type { DutyNotice } from './notify'
 import { readSettings } from './session'
 
 export function slotRef(slot: DutySlot): DutyNotice['slot'] {
-  return { occurrenceId: slot.occurrenceId, name: slot.name, startsAt: slot.startsAt }
+  return {
+    occurrenceId: slot.occurrenceId ?? null,
+    clubEventId: slot.clubEventId ?? null,
+    name: slot.name,
+    startsAt: slot.startsAt,
+  }
 }
 
 /** The active sign-ups of the slots, row-locked (the slots are locked first by the caller). */
@@ -142,21 +149,48 @@ export async function reconcileWithSessions(
   slots: readonly DutySlot[],
   now: Date,
 ): Promise<{ notices: DutyNotice[]; cancelled: number; shifted: number }> {
-  if (slots.length === 0) return { notices: [], cancelled: 0, shifted: 0 }
-  const sessions = await sessionFacts(container, scope, [...new Set(slots.map((slot) => slot.occurrenceId))], em)
-  const gone = slots.filter((slot) => {
-    const session = sessions.get(slot.occurrenceId)
+  const ofSessions = slots.filter((slot) => slot.occurrenceId)
+  if (ofSessions.length === 0) return { notices: [], cancelled: 0, shifted: 0 }
+  const occurrenceIds = [...new Set(ofSessions.map((slot) => slot.occurrenceId as string))]
+  const sessions = await sessionFacts(container, scope, occurrenceIds, em)
+  const gone = ofSessions.filter((slot) => {
+    const session = sessions.get(slot.occurrenceId as string)
     return !session || session.status === 'cancelled'
   })
   const ended = await endSlots(em, scope, gone, 'cancelled', 'cancelled', now)
   const notices = [...ended.notices]
   let shifted = 0
-  for (const slot of slots.filter((row) => !gone.includes(row))) {
-    const moved = await shiftSlot(em, scope, slot, sessions.get(slot.occurrenceId) as OccurrenceFact, now)
+  for (const slot of ofSessions.filter((row) => !gone.includes(row))) {
+    const moved = await shiftSlot(em, scope, slot, sessions.get(slot.occurrenceId as string) as OccurrenceFact, now)
     if (slot.movedAt?.getTime() === now.getTime()) shifted += 1
     notices.push(...moved)
   }
   return { notices, cancelled: gone.length, shifted }
+}
+
+/**
+ * Checks open slots on a club event as a whole against their events (REQ-VD16; the `activities.club_event.*`
+ * subscribers and the daily job): a removed or cancelled event, or one with no planned part session left, cancels its
+ * slots and tells their volunteers. Idempotent: a cancelled slot is no longer open.
+ */
+export async function reconcileWithEvents(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: DutiesScope,
+  slots: readonly DutySlot[],
+  now: Date,
+): Promise<{ notices: DutyNotice[]; cancelled: number }> {
+  const ofEvents = slots.filter((slot) => slot.clubEventId)
+  if (ofEvents.length === 0) return { notices: [], cancelled: 0 }
+  const gone: DutySlot[] = []
+  for (const clubEventId of [...new Set(ofEvents.map((slot) => slot.clubEventId as string))]) {
+    const event = await clubEventParts(container, scope, clubEventId, em)
+    const live =
+      event !== null && event.status === 'planned' && event.sessions.some((session) => session.status === 'planned')
+    if (!live) gone.push(...ofEvents.filter((slot) => slot.clubEventId === clubEventId))
+  }
+  const ended = await endSlots(em, scope, gone, 'cancelled', 'cancelled', now)
+  return { notices: ended.notices, cancelled: gone.length }
 }
 
 /** The open slots that have not ended, row-locked, narrowed by `where`. */
