@@ -12,7 +12,12 @@
 //     a build argument stays in the image history, the build cache and the provenance record (#1056);
 //   - a `RUN --mount` is of any type but `cache`: Railway builds this Dockerfile and rejects every other mount type
 //     ("other mount types are not supported"), so a secret never enters the build at all; private sources come in
-//     as a named build context fetched outside Docker (enterprise package spec DD-E12).
+//     as a named build context fetched outside Docker (enterprise package spec DD-E12);
+//   - a `COPY` or `ADD` without `--chmod=` or `--chown=` lands in a stage that runs as a non-root user (its last `USER`)
+//     and no later `RUN chmod`/`chown` as root covers its destination (`-R` on the destination or a directory above it,
+//     or the destination itself): copied files keep the checkout's mode, `0600`/`0700` under umask 077 (cezar
+//     worktrees), and the image's user cannot read them; CI checkouts (umask 022) never show it (#1184, lesson
+//     `testcontainers-copy-keeps-checkout-file-mode`; four occurrences up to #1110).
 // Exits 0 when every file passes, 1 listing each problem.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -50,6 +55,62 @@ export function secretArgNames(args) {
     .split(/\s+/)
     .map((part) => part.split('=')[0])
     .filter((name) => SECRET_NAME_PATTERN.test(name))
+}
+
+/**
+ * @param {string} args the arguments of a `COPY` or `ADD` instruction (shell or JSON form)
+ * @returns {{ hasMode: boolean, destination: string }} whether a `--chmod=` or `--chown=` flag sets the mode or owner,
+ *   and the destination as written (the last argument)
+ */
+export function copyTarget(args) {
+  const tokens = args.trim().split(/\s+/)
+  const flagCount = tokens.findIndex((token) => !token.startsWith('--'))
+  const flags = flagCount < 0 ? tokens : tokens.slice(0, flagCount)
+  const hasMode = flags.some((flag) => flag.startsWith('--chmod=') || flag.startsWith('--chown='))
+  const rest = flagCount < 0 ? '' : tokens.slice(flagCount).join(' ')
+  const parts = rest.startsWith('[') ? JSON.parse(rest) : rest.split(' ')
+  return { hasMode, destination: String(parts[parts.length - 1]) }
+}
+
+/**
+ * @param {string} workdir the absolute working directory of the stage
+ * @param {string} target an absolute or relative path, optionally quoted
+ * @returns {string} the absolute, normalised path without a trailing slash
+ */
+export function resolveImagePath(workdir, target) {
+  return path.posix.resolve(workdir, target.replace(/^["']|["']$/g, ''))
+}
+
+/**
+ * @param {string} args the arguments of a `RUN` instruction
+ * @param {string} workdir the absolute working directory of the stage
+ * @returns {{ path: string, recursive: boolean }[]} the paths each `chmod` or `chown` command in it changes; a path
+ *   built from a variable is skipped, because the guard cannot resolve it
+ */
+export function permissionFixes(args, workdir) {
+  const fixes = []
+  for (const segment of args.split(/&&|\|\||;|\|/)) {
+    const tokens = segment.trim().split(/\s+/)
+    const commandIndex = tokens.findIndex((token) => token === 'chmod' || token === 'chown')
+    if (commandIndex < 0) continue
+    const operands = tokens.slice(commandIndex + 1)
+    const recursive = operands.some((token) => token === '--recursive' || /^-[A-Za-z]*R/.test(token))
+    const targets = operands.filter((token) => !token.startsWith('-')).slice(1)
+    for (const target of targets) {
+      if (!target.includes('$')) fixes.push({ path: resolveImagePath(workdir, target), recursive })
+    }
+  }
+  return fixes
+}
+
+/**
+ * @param {string} destination the absolute destination of a copy
+ * @param {{ path: string, recursive: boolean }} fix a path a `chmod` or `chown` changed
+ * @returns {boolean} whether the fix sets the mode or owner of the destination
+ */
+export function fixCovers(destination, fix) {
+  if (destination === fix.path) return true
+  return fix.recursive && (fix.path === '/' || destination.startsWith(`${fix.path}/`))
 }
 
 /**
@@ -106,8 +167,22 @@ export function checkDockerfile(file, source) {
   const stages = new Set()
   let finalStageUser = null
   let finalStageLine = 0
+  let workdir = '/'
+  /** @type {{ line: number, instruction: string, destination: string }[]} */
+  let unmodedCopies = []
+  const reportUnmodedCopies = () => {
+    if (finalStageUser === null || isRootUser(finalStageUser)) return
+    for (const copy of unmodedCopies) {
+      errors.push(
+        `${file}:${String(copy.line)}: ${copy.instruction} to "${copy.destination}" keeps the checkout's file mode, but the stage runs as USER ${finalStageUser.trim()}; add --chmod=/--chown= or a RUN chmod -R a+rX on it before USER`,
+      )
+    }
+  }
   for (const { line, instruction, args } of parseInstructions(source)) {
     if (instruction === 'FROM') {
+      reportUnmodedCopies()
+      workdir = '/'
+      unmodedCopies = []
       const { image, stage } = parseFrom(args)
       const isStageOrScratch = image.toLowerCase() === 'scratch' || stages.has(image.toLowerCase())
       if (!isStageOrScratch && !DIGEST_PATTERN.test(image)) {
@@ -118,6 +193,11 @@ export function checkDockerfile(file, source) {
       finalStageLine = line
     } else if (instruction === 'USER') {
       finalStageUser = args
+    } else if (instruction === 'WORKDIR') {
+      workdir = resolveImagePath(workdir, args.trim())
+    } else if (instruction === 'COPY' || instruction === 'ADD') {
+      const { hasMode, destination } = copyTarget(args)
+      if (!hasMode) unmodedCopies.push({ line, instruction, destination: resolveImagePath(workdir, destination) })
     } else if (instruction === 'ARG') {
       for (const name of secretArgNames(args)) {
         errors.push(`${file}:${String(line)}: build argument "${name}" looks like a secret; keep secrets out of the build and pass fetched sources with --build-context instead`)
@@ -128,8 +208,13 @@ export function checkDockerfile(file, source) {
           errors.push(`${file}:${String(line)}: RUN --mount=type=${type} is not supported by Railway; only type=cache is allowed`)
         }
       }
+      if (finalStageUser === null || isRootUser(finalStageUser)) {
+        const fixes = permissionFixes(args, workdir)
+        unmodedCopies = unmodedCopies.filter((copy) => !fixes.some((fix) => fixCovers(copy.destination, fix)))
+      }
     }
   }
+  reportUnmodedCopies()
   if (finalStageLine === 0) {
     errors.push(`${file}: no FROM instruction`)
   } else if (finalStageUser === null) {
@@ -167,7 +252,7 @@ export function runCli({
   const rootDir = rootIndex >= 0 && argv[rootIndex + 1] ? path.resolve(argv[rootIndex + 1]) : cwd
   const errors = checkRepository(rootDir)
   if (errors.length === 0) {
-    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root, no secret build arguments, only cache mounts`)
+    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user`)
     return 0
   }
   for (const message of errors) error(message)
