@@ -12,6 +12,7 @@ import {
   type ClubAtAddress,
 } from '../_fixtures/account-links'
 import { testEmailFor } from '../_fixtures/club'
+import { capturedEmails } from '../_fixtures/members'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { uiTextIn } from '../_fixtures/ui-text'
 
@@ -27,6 +28,14 @@ let app: ClubDomainApp
 let clubA: ClubAtAddress
 let clubB: ClubAtAddress
 const cleanups: Array<() => Promise<void>> = []
+
+/** The "account linked" e-mails (#1220) captured for `email`, in either locale. */
+function linkedMails(email: string, clubName: string) {
+  const subjects = (['en', 'pl'] as const).map((locale) =>
+    uiTextIn(locale, 'account_links.mail.linked.subject').replace('{club}', clubName),
+  )
+  return capturedEmails(email).filter((mail) => subjects.includes(mail.subject))
+}
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000)
@@ -120,6 +129,12 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   expect(toA.some((entry) => entry.includes(invitation.token))).toBe(false)
   // B's sign-in accepts the same password.
   expect((await tokenIn(request, email, guardian.password, clubB.tenantId)).status).toBe(200)
+  // Exactly one "account linked" e-mail, naming B (the club joined) and A, with no code or token in it (#1220).
+  await expect.poll(() => linkedMails(email, names.clubName).length, { timeout: 30_000 }).toBe(1)
+  const linkedMail = linkedMails(email, names.clubName)[0]
+  expect(linkedMail.text).toContain(names.clubName)
+  expect(linkedMail.text).toContain(names.hostClubName)
+  expect(linkedMail.text).not.toContain(invitation.token)
 
   // A different e-mail: refused at A, nothing written.
   const otherInvitation = await invitationFor(request, clubB, testEmailFor('Basia'), 'Basia')
@@ -141,6 +156,9 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   expect(mismatch.body?.code).toBe('email_mismatch')
   expect(await membershipsOf([otherInvitation.userId])).toEqual([])
   expect(await passwordHashOf(otherInvitation.userId)).toBeNull()
+  // A refused link sends no "account linked" e-mail, and the done one is not repeated.
+  expect(linkedMails(testEmailFor('Basia'), names.clubName)).toEqual([])
+  expect(linkedMails(email, names.clubName)).toHaveLength(1)
 
   // Signed out at A, the confirmation says to sign in to A first and names both clubs (QA of #1146, finding 2).
   const anonymousPeek = await at<{ signedIn: boolean; hostClubName: string }>(
