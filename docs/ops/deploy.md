@@ -637,8 +637,10 @@ or sources without `ENTERPRISE_REF`).
 ```bash
 # outside Docker; ENTERPRISE_TOKEN only in this shell
 SHA=<commit sha>; CTX="$(mktemp -d)"; git init -q "$CTX/enterprise"
-git -C "$CTX/enterprise" -c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$ENTERPRISE_TOKEN" | base64 | tr -d '\n')" \
-  fetch -q --depth 1 https://github.com/wladku/vereino-enterprise.git "$SHA"
+# The header reaches git through its environment, never an argument: `ps` shows every user a command line.
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader \
+  GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$ENTERPRISE_TOKEN" | base64 | tr -d '\n')" \
+  git -C "$CTX/enterprise" fetch -q --depth 1 https://github.com/wladku/vereino-enterprise.git "$SHA"
 git -C "$CTX/enterprise" -c advice.detachedHead=false checkout -q FETCH_HEAD
 test "$(git -C "$CTX/enterprise" rev-parse HEAD)" = "$SHA" && rm -rf "$CTX/enterprise/.git"
 docker buildx build --target runner --build-arg ENTERPRISE_REF="$SHA" --build-context enterprise-source="$CTX" .

@@ -22,6 +22,10 @@ that builds, at a full commit SHA (`git fetch --depth 1 <url> <sha>`, compare `g
 pass the folder as a named build context that replaces an empty stage of the same name (`--build-context
 <stage>=<dir>`). `yarn dockerfiles:check` fails on an `ARG` named like a secret and on any `RUN --mount` but
 `type=cache`. Check a Dockerfile change against Railway's builder before merging while staging deploys from Railway.
+The fetch outside Docker hands the token to git through its environment (`GIT_CONFIG_COUNT=1`,
+`GIT_CONFIG_KEY_0=http.extraHeader`, `GIT_CONFIG_VALUE_0=…`), never as `git -c …` or a URL: any user of a shared build
+machine reads a command line with `ps` (#1264). Every image `deploy.yml` builds is listed in `DOCKERFILES` of
+`scripts/check-dockerfiles.mjs`; the key store missed it until #1264.
 
 **Applies to**: `Dockerfile`, `docker/**/Dockerfile`, `scripts/check-dockerfiles.mjs`, `.github/workflows/deploy.yml`,
 `docs/ops/deploy.md`.
