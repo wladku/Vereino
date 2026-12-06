@@ -30,6 +30,18 @@ export function departureRequestLimits(input: { tenantId: string; callerPersonId
   return [{ config: { ...DEPARTURE_REQUESTS_PER_MEMBER }, key: `${input.tenantId}:${input.callerPersonId}` }]
 }
 
+/** Account deletions per member: 3 in an hour (Google Play spec *API* row `DELETE /api/people/me/account`; #1192). */
+export const ACCOUNT_DELETIONS_PER_MEMBER = {
+  points: 3,
+  duration: 3600,
+  keyPrefix: 'people_account_self_delete',
+} as const
+
+/** The limit of one member's account deletion attempt. */
+export function accountDeletionLimits(input: { tenantId: string; callerPersonId: string }): AccountLimit[] {
+  return [{ config: { ...ACCOUNT_DELETIONS_PER_MEMBER }, key: `${input.tenantId}:${input.callerPersonId}` }]
+}
+
 /**
  * True when an integration run asks for real limits on this request: the platform's opt-in for auth limits
  * (`OM_TEST_MODE=1`, `OM_TEST_AUTH_RATE_LIMIT_MODE=opt-in`, header `x-om-test-rate-limit: on`). Integration runs

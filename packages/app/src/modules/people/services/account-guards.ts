@@ -27,6 +27,20 @@ export async function assertNotLastClubAdmin(
   personId: string,
   today: CalendarDate,
 ): Promise<void> {
+  if (await isLastClubAdmin(em, container, scope, personId, today)) return peopleErrors.throw('last_club_admin')
+}
+
+/**
+ * Whether `personId` holds an active `club_admin` role and no other person of the club with an active `club_admin`
+ * role has an `active` account (the fact behind `last_club_admin`; also read by "Delete account", #1192).
+ */
+export async function isLastClubAdmin(
+  em: EntityManager,
+  container: AwilixContainer,
+  scope: ClubScope,
+  personId: string,
+  today: CalendarDate,
+): Promise<boolean> {
   const where = { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }
   const admins = await em.find(
     RoleAssignment,
@@ -34,9 +48,9 @@ export async function assertNotLastClubAdmin(
     { fields: ['id', 'personId', 'validFrom', 'validTo'] },
   )
   const activeAdminIds = new Set(admins.filter((row) => activeOn(row, today)).map((row) => row.personId))
-  if (!activeAdminIds.has(personId)) return
+  if (!activeAdminIds.has(personId)) return false
   activeAdminIds.delete(personId)
-  if (activeAdminIds.size === 0) return peopleErrors.throw('last_club_admin')
+  if (activeAdminIds.size === 0) return true
   const others = await em.find(
     Person,
     { ...where, id: { $in: [...activeAdminIds] }, userId: { $ne: null } },
@@ -44,9 +58,9 @@ export async function assertNotLastClubAdmin(
   )
   for (const other of others) {
     const account = await accountView(container, scope, other.userId, em)
-    if (account.state === 'active') return
+    if (account.state === 'active') return false
   }
-  return peopleErrors.throw('last_club_admin')
+  return true
 }
 
 /** 409 `account_has_purpose` while the person holds an active role, guardianship (either side) or membership. */

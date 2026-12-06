@@ -14,6 +14,10 @@ export const errorCodes = [
   // Personal invitation link spec REQ-IL04 (#868): every invalid cause of a guardian's link answers the same code.
   { code: 'invitation_link_invalid', status: 410, messageKey: 'people.errors.invitation_link_invalid' },
   { code: 'last_club_admin', status: 422, messageKey: 'people.errors.last_club_admin' },
+  // Google Play spec DD-GP06 (#1192): "Delete account" refused while the person holds cash of a cash handover (the
+  // response lists `blockers`), and a confirmation that is not the typed phrase.
+  { code: 'account_delete_blocked', status: 409, messageKey: 'people.errors.account_delete_blocked' },
+  { code: 'account_delete_confirm', status: 400, messageKey: 'people.errors.account_delete_confirm' },
   { code: 'account_has_purpose', status: 409, messageKey: 'people.errors.account_has_purpose' },
   // People life-cycle spec phase L3 (REQ-L13; #305): the panel's first administrator once the club has one (the
   // response names it), and a user who is not a user of the organization.

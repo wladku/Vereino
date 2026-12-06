@@ -4,6 +4,7 @@ import {
   DEPARTURE_REQUESTS_PER_MEMBER,
   RESEND_PER_ACCOUNT,
   RESEND_PER_ACTOR,
+  accountDeletionLimits,
   departureRequestLimits,
   resendLimits,
   retryAfterMinutes,
@@ -27,6 +28,14 @@ describe('departureRequestLimits (#306)', () => {
       { config: { points: 5, duration: 86400, keyPrefix: 'people_departure_request' }, key: 't:p' },
     ])
     expect(DEPARTURE_REQUESTS_PER_MEMBER.points).toBe(5)
+  })
+})
+
+describe('accountDeletionLimits (#1192)', () => {
+  it('limits a member to 3 account deletion attempts in an hour, keyed by tenant and person', () => {
+    expect(accountDeletionLimits({ tenantId: 't', callerPersonId: 'p' })).toEqual([
+      { config: { points: 3, duration: 3600, keyPrefix: 'people_account_self_delete' }, key: 't:p' },
+    ])
   })
 })
 
