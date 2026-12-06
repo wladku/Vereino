@@ -404,6 +404,15 @@ export const memberDepartureRequestSchema = z
 /** `DELETE /api/people/me/departure-requests/{batchId}`: the member withdraws their open request. */
 export const withdrawDepartureRequestSchema = z.object({ batchId: z.uuid() }).strict()
 
+/**
+ * `DELETE /api/people/me/account` (Google Play spec DD-GP06, #1192): the typed phrase and the erasure tick; the user,
+ * the person and the scope come only from the session. The phrase itself is checked by the command
+ * (`account_delete_confirm`).
+ */
+export const selfDeleteAccountSchema = z
+  .object({ confirm: z.string().max(20), requestErasure: z.boolean().default(false) })
+  .strict()
+
 /** `POST /api/people/departure-requests`: the administrator records a letter or the club's own decision. */
 export const recordDepartureRequestSchema = z
   .object({

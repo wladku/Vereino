@@ -7,7 +7,13 @@
 import type { AwilixContainer } from 'awilix'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { RateLimiterService } from '@open-mercato/shared/lib/ratelimit/service'
-import { departureRequestLimits, resendLimits, testLimiterRequested, type AccountLimit } from '../lib/account-limits'
+import {
+  accountDeletionLimits,
+  departureRequestLimits,
+  resendLimits,
+  testLimiterRequested,
+  type AccountLimit,
+} from '../lib/account-limits'
 
 let testLimiter: RateLimiterService | null = null
 
@@ -69,5 +75,17 @@ export function limitDepartureRequest(
   return consumeLimits(container, request, departureRequestLimits(input), {
     key: 'people.errors.departure_request_rate_limited',
     fallback: 'Too many requests to leave the club. Try again later.',
+  })
+}
+
+/** Null when the member may try to delete their account (3 in an hour, Google Play spec; #1192); otherwise the 429. */
+export function limitAccountDeletion(
+  container: AwilixContainer,
+  request: Request,
+  input: { tenantId: string; callerPersonId: string },
+): Promise<Response | null> {
+  return consumeLimits(container, request, accountDeletionLimits(input), {
+    key: 'people.errors.account_delete_rate_limited',
+    fallback: 'Too many attempts to delete the account. Try again later.',
   })
 }
