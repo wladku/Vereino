@@ -156,6 +156,23 @@ export function assetLinksStatement(env: Env): AssetLinksStatement | null {
 export const ASSET_LINKS_CACHE_CONTROL = 'public, max-age=3600'
 
 /**
+ * How long the answer "this club label names a live club" of the asset links route is kept per process (#1261), and
+ * how many labels at most: a new or deleted club shows within this time.
+ */
+export const ASSET_LINKS_HOST_TTL_MS = 15_000
+export const ASSET_LINKS_HOST_MAX_ENTRIES = 500
+
+/**
+ * Club-slug lookups one client may cause through the asset links route (#1261): cache misses per minute and client
+ * address. A label answered from the cache is not counted; over the limit the route answers 404 without a lookup.
+ */
+export const ASSET_LINKS_HOST_LOOKUP_LIMIT = {
+  points: 60,
+  duration: 60,
+  keyPrefix: 'club_core_asset_links_lookup',
+} as const
+
+/**
  * The origins of the given live club slugs (`club_core list-origins`, DD-GP04): sorted, without duplicates; slugs that
  * cannot be a club's address are skipped. Empty while no club domain is configured.
  */

@@ -11,7 +11,8 @@ import { publish, putSettings } from '../_fixtures/publication'
 // (`application/json`, cached for an hour) on the host of `APP_URL`, the bare club domain, `www.` and the address of
 // each live club — published or not —, and 404 on a foreign host, an unknown label and a deleted club's address. The
 // shared app runs without the variables and answers 404 (unset). `club_core list-origins --json` prints the origins of
-// the live clubs only (DD-GP04).
+// the live clubs only (DD-GP04). The club check is kept per label and limited per client (#1261): a repeated unknown
+// label runs one lookup, and a client over the limit gets 404 without a lookup.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 const PACKAGE = 'org.vereino.app'
@@ -20,7 +21,7 @@ const UPLOAD = Array.from({ length: 32 }, () => 'C3').join(':')
 
 let app: ClubDomainApp
 let clubGone: Club
-const slugs = { a: '', b: '', gone: '' }
+const slugs = { a: '', b: '', gone: '', fresh: '', refused: '' }
 const cleanups: Array<() => Promise<void>> = []
 
 async function clubWithSlug(request: APIRequestContext, label: string): Promise<{ club: Club; slug: string }> {
@@ -37,6 +38,9 @@ test.beforeAll(async ({ request }) => {
   app = await startClubDomainApp({
     VEREINO_ANDROID_PACKAGE: PACKAGE,
     VEREINO_ANDROID_CERT_SHA256: `${PLAY.toLowerCase()},${UPLOAD}`,
+    // The opt-in limiter (header `x-om-test-rate-limit: on`) counts the per-client lookup limit of #1261.
+    OM_TEST_MODE: '1',
+    OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in',
   })
   cleanups.push(() => app.stop())
   ;({ slug: slugs.a } = await clubWithSlug(request, 'gp01a'))
@@ -45,6 +49,9 @@ test.beforeAll(async ({ request }) => {
   // Club B keeps its address but no longer publishes its page: still a live club.
   expect((await putSettings(request, b.club.adminToken, { publication: { enabled: false } })).status).toBe(200)
   ;({ club: clubGone, slug: slugs.gone } = await clubWithSlug(request, 'gp01c'))
+  // Two live clubs no test asks for before the limit case (#1261), so their first check is a cache miss there.
+  ;({ slug: slugs.fresh } = await clubWithSlug(request, 'gp01d'))
+  ;({ slug: slugs.refused } = await clubWithSlug(request, 'gp01e'))
   // What `delete-club` leaves behind: the settings row as the slug's tombstone (BR-M4). Undone before the tenant cleanup.
   await withClient((client) =>
     client.query(`update club_core_club_settings set deleted_at = now() where tenant_id = $1`, [
@@ -112,4 +119,24 @@ test('TEST-GP01 the asset links statement answers on every known host and 404 el
   expect(origins).not.toContain(`https://${slugs.gone}.clubs.test`)
   expect(origins.every((origin) => /^https:\/\/[a-z0-9-]+\.clubs\.test$/.test(origin))).toBe(true)
   expect([...origins].sort()).toEqual(origins)
+})
+
+test('TEST-GP01 a repeated label is looked up once and a client over the limit gets 404 without a lookup (#1261)', async () => {
+  const counted = { 'x-om-test-rate-limit': 'on' }
+  const statusOf = async (host: string, headers: Record<string, string> = counted) =>
+    (await getWithHost(app.port, host, '/.well-known/assetlinks.json', headers)).status
+  const suffix = uniqueSuffix()
+  // One unknown label asked 70 times: the first request is a miss and counts, the other 69 come from the cache.
+  const repeated = `qa-repeat-${suffix}.${app.domain}`
+  for (let i = 0; i < 70; i += 1) expect(await statusOf(repeated), `repeat ${String(i)}`).toBe(404)
+  // 58 distinct unknown labels: 59 lookups so far, of the 60 per minute and client (`ASSET_LINKS_HOST_LOOKUP_LIMIT`).
+  for (let i = 0; i < 58; i += 1) expect(await statusOf(`qa-flood-${suffix}-${String(i)}.${app.domain}`)).toBe(404)
+  // The 60th lookup still runs: a live club answers the statement. Had the repeats counted, it would be refused.
+  expect(await statusOf(`${slugs.fresh}.${app.domain}`)).toBe(200)
+  // The 61st is refused without a lookup: a live club this client has not asked for answers 404 ...
+  expect(await statusOf(`${slugs.refused}.${app.domain}`)).toBe(404)
+  // ... while another client (here: uncounted) still gets its statement, and the refusal was not kept.
+  expect(await statusOf(`${slugs.refused}.${app.domain}`, {})).toBe(200)
+  // A club already kept is answered from the cache, not counted: still 200 for the client over the limit.
+  expect(await statusOf(`${slugs.fresh}.${app.domain}`)).toBe(200)
 })

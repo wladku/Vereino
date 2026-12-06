@@ -3,6 +3,9 @@
 import { describe, expect, it } from '@jest/globals'
 import { CLUB_DOMAIN_ENV } from '@vereino/core'
 import {
+  ASSET_LINKS_HOST_LOOKUP_LIMIT,
+  ASSET_LINKS_HOST_MAX_ENTRIES,
+  ASSET_LINKS_HOST_TTL_MS,
   CLUB_FINDER_PATH,
   TWA_QUERY_PARAM,
   assetLinksStatement,
@@ -156,6 +159,16 @@ describe('assetLinksStatement', () => {
     expect(
       assetLinksStatement({ VEREINO_ANDROID_PACKAGE: 'org.vereino.app', VEREINO_ANDROID_CERT_SHA256: `${PLAY},AB:CD` }),
     ).toBeNull()
+  })
+
+  it('keeps the host check a short time and limits its lookups per client (#1261)', () => {
+    expect(ASSET_LINKS_HOST_TTL_MS).toBe(15_000)
+    expect(ASSET_LINKS_HOST_MAX_ENTRIES).toBe(500)
+    expect(ASSET_LINKS_HOST_LOOKUP_LIMIT).toEqual({
+      points: 60,
+      duration: 60,
+      keyPrefix: 'club_core_asset_links_lookup',
+    })
   })
 })
 
