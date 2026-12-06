@@ -1,7 +1,8 @@
 // Commands of `web_push` (web push spec *API, Command, and Error Contracts*; REQ-WP01, REQ-WP03, REQ-WP04; #1123):
 // subscribe (upsert by endpoint), remove a device and change the preferences — each on the caller's own rows only,
 // in the session's tenant and organization, with an action-log entry (actor = the user). Ids only in the log, never an
-// endpoint or a key. The scope is the session's (`trustedScopeOf`) and the owner is `auth.sub`: there is no grant to
+// endpoint or a key: subscribe and remove log `replayable: false`, so the command bus keeps no redo input (their input
+// carries the endpoint and the keys; #1260). The scope is the session's (`trustedScopeOf`) and the owner is `auth.sub`: there is no grant to
 // check, a row of another user answers like an unknown one.
 import { randomUUID } from 'node:crypto'
 import { UniqueConstraintViolationException } from '@mikro-orm/core'
@@ -138,6 +139,8 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
       tenantId: result.scope.tenantId,
       organizationId: result.scope.organizationId,
       snapshotAfter: { userId: result.userId, created: result.created, moved: result.moved },
+      // No redo input: the raw input carries the endpoint and the keys (#1260).
+      replayable: false,
     }
   },
 }
@@ -170,6 +173,8 @@ const removeCommand: CommandHandler<Record<string, unknown>, RemoveResult> = {
       tenantId: result.scope.tenantId,
       organizationId: result.scope.organizationId,
       snapshotBefore: { userId: result.userId },
+      // No redo input: a removal by endpoint carries the endpoint (#1260).
+      replayable: false,
     }
   },
 }
