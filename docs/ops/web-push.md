@@ -15,6 +15,7 @@ in-app notifications do not change.
 | Subject | `VEREINO_WEB_PUSH_SUBJECT` (`mailto:` or `https:`), else `mailto:` `VEREINO_OPERATOR_CONTACT_EMAIL` |
 | Pacing | `VEREINO_WEB_PUSH_CLUB_SENDS_PER_SECOND` (default 10) per club and process |
 | Per-person cap | 6 non-urgent pushes per device in any rolling hour; the 7th is sent as one collapsed notice (tag and `Topic` `vereino-collapsed`), the rest are settled `collapsed`. Urgent pushes and the test push are never capped (phase 2, #1124) |
+| Devices per user | at most 10 per club (`MAX_DEVICES_PER_USER`, #1236): a new subscribe beyond it deletes the person's devices confirmed longest ago, never the new one. A device key that is not a point on P-256 is refused at subscribe (`invalid_subscription`) |
 | Categories | session changes, messages, attendance requests, lifts (offered only while the club has lifts on, read through `lifts.clubSwitch`), reminders (medical certificate, SZSP planning, pilot end; phase 3, #1125). Message, attendance, lift and reminder pushes carry the category's fixed text only; the medical reminder names neither the person nor the exam |
 | Panel | staff who work in the panel turn push on at `/backend/profile/push` (user menu › "Push notifications"); the same routes and preferences as the member profile. A browser subscribed there is confirmed on every panel page start, but only for the user who owns it: the next person who signs in on that browser neither takes the subscription over nor gets one without turning push on. Signing out through the panel's user menu removes this browser's subscription first, as the member shell's sign-out does (#1170); a session that ends any other way (expiry, a logout call without the menu) leaves it, and the next person's start does not renew it, so the daily cleanup deletes it after 60 days |
 | Push services | only `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com` over https:443; no redirects, no proxy. `VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS=1` admits the integration stub (loopback http) and is refused on a deployed host by the boot check |
@@ -44,11 +45,13 @@ retried until their TTL, then dropped.
 | club job `web_push:sweep` | every 5 minutes | rows that waited for quiet hours or a retry (≤ 500 per club and run) |
 | club job `web_push:cleanup` | daily 03:40 | deletes subscriptions with 5 failures over 3 days or unconfirmed for 60 days, settles expired rows, deletes settled rows older than 30 days (Q-WP12) |
 
-A 404 or 410 from a push service deletes the subscription at once. A deleted user's devices, preferences and rows
+A 404 or 410 from a push service deletes the subscription at once, and so does a stored device key no push can use
+(`keys_invalid`, #1236). Any other refusal before the request (`endpoint_not_allowed`, `request_invalid`, for example
+broken VAPID keys) counts as a failure of the subscription, so the 5-failures rule removes it, never all devices at once. A deleted user's devices, preferences and rows
 are deleted by the `auth.user.deleted` subscriber. The three tables (`web_push_subscriptions`,
 `web_push_preferences`, `web_push_deliveries`) are in `club_core export-club` and `delete-club`. Endpoints, keys and
 payloads are encrypted with the club's key. Problems of the club jobs show in `yarn mercato foundation club-jobs status`;
-per-row errors in `web_push_deliveries.last_error_code` (`http_<status>`, `no_answer`, `endpoint_not_allowed`).
+per-row errors in `web_push_deliveries.last_error_code` (`http_<status>`, `no_answer`, `endpoint_not_allowed`, `keys_invalid`, `request_invalid`).
 
 ## Rollback
 
