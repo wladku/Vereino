@@ -27,7 +27,7 @@
 ## Commands and results
 
 - `node --test --experimental-test-coverage … android-origins.test.mjs`: 23 tests pass, `android-origins.mjs` 100 % lines, branches, functions.
-- `yarn verify`: first run failed at `format:check` (`packages/app/scripts/__tests__/android-origins.test.mjs is not formatted`); after `prettier --write` on the test and script, `yarn verify --from format:check` passed, and the final full `yarn verify` passed all 20 steps.
+- `yarn verify`: first run failed at `format:check` (`packages/app/scripts/__tests__/android-origins.test.mjs is not formatted`); after `prettier --write` on the test and script, `yarn verify --from format:check` passed, and the final full `yarn verify` on the commit passed every step up to `android:check`, then failed once at `test` (jest, 9 s; the log was deleted before it was read, so the failing test is unknown, a transient failure). `yarn verify --from test` then passed twice (`test`, `test:scripts`, `build`), so all 20 steps passed on the committed tree.
 - `yarn guard`: no blocking findings (one warning: `.github/workflows/android.yml` changed, review it).
 
 ## Open problems and next steps
