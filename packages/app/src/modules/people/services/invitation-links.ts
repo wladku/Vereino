@@ -15,12 +15,13 @@ import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { clubOrigin, type CalendarDate } from '@vereino/core'
 import { accountView, endPasswordSetupLinks, passwordSetupLink, type TokenLinkService } from '@/modules/foundation'
-import { Guardianship, InvitationLink, Person } from '../data/entities'
+import { Guardianship, InvitationLink, Person, RoleAssignment } from '../data/entities'
 import {
   groupInReach,
   invitationLinkPath,
   invitationLinkProblem,
   pendingListReads,
+  shareActingRole,
   type InvitationLinkProblem,
   type ShareReach,
   type WardGroup,
@@ -97,6 +98,26 @@ export async function wardGroupsOf(
   if (wardIds.length === 0 || !contribution) return []
   const groups = await contribution.participantGroups(em, scope, { personIds: wardIds }, today)
   return groups.map((row) => ({ groupId: row.groupId, sectionId: row.sectionId }))
+}
+
+/**
+ * Whether the person holds a staff role (any role assignment: club administrator, coordinator, coach, facility
+ * operator, treasurer) that has not ended by `today` — current or starting later. A coach or coordinator never takes a
+ * link for such a person: activating the account would hand over that role (`shareActingRole`).
+ */
+export async function hasStaffRole(
+  em: EntityManager,
+  scope: ClubScope,
+  personId: string,
+  today: CalendarDate,
+): Promise<boolean> {
+  const count = await em.count(RoleAssignment, {
+    ...scope,
+    personId,
+    deletedAt: null,
+    $or: [{ validTo: null }, { validTo: { $gte: today } }],
+  })
+  return count > 0
 }
 
 /** A person is reachable while not deleted, not anonymized and not past their last day. */
@@ -334,6 +355,7 @@ export async function pendingFamilies(
   scope: ClubScope,
   rows: readonly ParticipantGroup[],
   today: CalendarDate,
+  reach: ShareReach = { kind: 'club' },
 ): Promise<PendingFamily[]> {
   const wardIds = [...new Set(rows.map((row) => row.personId))]
   if (wardIds.length === 0) return []
@@ -365,6 +387,11 @@ export async function pendingFamilies(
     if (!guardian?.userId || !personActive(guardian, today)) continue
     const account = await accountView(container, scope, guardian.userId, em)
     if (account.state !== 'invited') continue
+    // Only the families the caller may take a link for (the same rule as `people.persons.share_invitation`).
+    if (reach.kind !== 'club') {
+      const allWards = await wardGroupsOf(container, em, scope, guardian.id, today)
+      if (!shareActingRole(reach, allWards, await hasStaffRole(em, scope, guardian.id, today))) continue
+    }
     const wards = new Set(guardianships.filter((row) => row.guardianPersonId === guardianId).map((r) => r.wardPersonId))
     const children = rows
       .filter((row) => wards.has(row.personId) && personActive(byId.get(row.personId) ?? null, today))
@@ -408,5 +435,5 @@ export async function listPendingFamilies(
       rows.push(row)
     }
   }
-  return pendingFamilies(container, em, scope, rows, today)
+  return pendingFamilies(container, em, scope, rows, today, reach)
 }

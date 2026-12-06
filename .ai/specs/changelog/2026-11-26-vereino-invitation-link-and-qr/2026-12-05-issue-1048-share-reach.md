@@ -1,0 +1,1 @@
+| 2026-12-05 | #1048: IL-D03 narrowed — a coach or coordinator takes an invitation link (and sees the family in the pending list) only for a guardian whose every active ward is in their groups or sections and who holds no current or future staff role; the club administrator is unchanged; TEST-IL03 and the `shareActingRole` unit tests cover it |
