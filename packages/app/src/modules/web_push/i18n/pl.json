@@ -54,6 +54,7 @@
   "web_push.profile.title": "Powiadomienia",
   "web_push.push.attendanceRequest.body": "Potwierdź obecność na terminie w Vereino",
   "web_push.push.attendanceRequest.title": "Prośba o odpowiedź",
+  "web_push.push.clubTitle": "{club}: {title}",
   "web_push.push.collapsed.body": "Masz nowe powiadomienia w Vereino",
   "web_push.push.collapsed.title": "Vereino",
   "web_push.push.generic.body": "Masz nowe powiadomienie w Vereino",

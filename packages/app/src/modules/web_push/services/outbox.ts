@@ -14,7 +14,7 @@ import type { AwilixContainer } from 'awilix'
 import { createModuleQueue, type Queue } from '@open-mercato/queue'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { baseTitleKey, renderLocalized } from '@/modules/foundation'
+import { CLUB_TITLE_SUFFIX, CLUB_TITLE_VARIABLE, baseTitleKey, renderLocalized } from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
 import { COLLAPSED_TAG, capDecision, capWindowStart, type CapDecision } from '../lib/cap'
 import { allowListEntry, entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
@@ -37,6 +37,7 @@ import {
   collapsedCopy,
   pushTopicKey,
   pushUrl,
+  clubForTitle,
   renderPushCopy,
   serializePayload,
   type PushPayload,
@@ -167,11 +168,16 @@ export async function enqueueForNotification(
   const topic = topicKey ? topicFor(allowed.category, topicKey) : null
   const url = pushUrl(notification)
   const variables = { ...(notification.titleVariables ?? {}), ...(notification.bodyVariables ?? {}) }
+  // A linked person's push names the club too (D-054 §3, #1219); only the club variant's title key carries it.
+  const clubName = clubForTitle(notification.titleKey, notification.titleVariables, {
+    suffix: CLUB_TITLE_SUFFIX,
+    variable: CLUB_TITLE_VARIABLE,
+  })
   const written: { id: string; due: boolean }[] = []
   for (const subscription of fresh) {
     const locale = subscription.locale ?? club.locale
     const copy = await renderLocalized(locale, (t, resolved) =>
-      renderPushCopy((key, fallback, params) => t(key, fallback, params), allowed, variables, resolved),
+      renderPushCopy((key, fallback, params) => t(key, fallback, params), allowed, variables, resolved, clubName),
     )
     const row = em.create(PushDelivery, {
       id: randomUUID(),

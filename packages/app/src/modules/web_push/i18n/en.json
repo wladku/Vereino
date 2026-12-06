@@ -54,6 +54,7 @@
   "web_push.profile.title": "Notifications",
   "web_push.push.attendanceRequest.body": "Confirm attendance at a session in Vereino",
   "web_push.push.attendanceRequest.title": "Please answer",
+  "web_push.push.clubTitle": "{club}: {title}",
   "web_push.push.collapsed.body": "You have new notifications in Vereino",
   "web_push.push.collapsed.title": "Vereino",
   "web_push.push.generic.body": "You have a new notification in Vereino",
