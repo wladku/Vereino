@@ -20,4 +20,22 @@ if [ ! -d "packages/app/.mercato/generated" ]; then
   yarn generate
 fi
 
-exec yarn start
+# A stop requested by the platform ends the script with 0. Railway, and `docker compose stop` on the VPS, send SIGTERM
+# when a release is replaced. Open Mercato's `server start` 0.10.1 then reports the Next.js server's exit code 143 as
+# "exited unexpectedly" and exits non-zero, so every replaced Railway deployment was reported as crashed. Upstream
+# treats 143 during a stop as expected since 2026-11-29 (`isExpectedManagedExit` with `stopping`); this wrapper can go
+# once we run a release with that fix. Any other exit keeps its own status, so a real crash still fails and restarts.
+stopping=0
+child=''
+trap 'stopping=1; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true' TERM INT
+yarn start &
+child=$!
+status=0
+wait "$child" || status=$?
+if [ "$stopping" = 1 ]; then
+  # `wait` returns as soon as the trap runs; let the server finish its own shutdown first.
+  while kill -0 "$child" 2>/dev/null; do wait "$child" || true; done
+  echo '[vereino] Stopped on request (SIGTERM); exiting with 0.'
+  exit 0
+fi
+exit "$status"
