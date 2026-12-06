@@ -21,8 +21,9 @@ import {
 
 // TEST-OE04 (open tournaments spec phase 2, E37-S03 #1112; REQ-OE07, REQ-OE08, REQ-OE09, AC-OE04): organisers decide on
 // the phone. Rafał coordinates the event's section; the coach Piotr is named an organiser of the event; the coach Ola is
-// not. A category of 2 places takes confirmed team entries: accepting one, then two concurrent accepts of the last place
-// (one wins, the other 409 `category_full`); a confirmed entry to the full category goes to the waiting list as number 1,
+// not; the treasurer Beata, neither a coach nor a coordinator, cannot be named (422 `organiser_invalid`, #1218). A
+// category of 2 places takes confirmed team entries: accepting one, then two concurrent accepts of the last place (one
+// wins, the other 409 `category_full`); a confirmed entry to the full category goes to the waiting list as number 1,
 // the next as number 2; accepting beyond the places needs `overLimit`; a rejection carries its reason to the entrant; a
 // withdrawn accepted entry frees a place and the organisers are told once (the daily job does not repeat it that day);
 // no stored notice names a person or a team; an entry added by hand is accepted at once without an e-mail. Piotr decides
@@ -58,13 +59,12 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
       ],
     })
     const category = event.categories[0].id
-    // Rafał names Piotr an organiser (BR-OE5, DD-OE12).
-    const named = await saveOpenEvent(request, rafal.token, event.clubEventId, {
+    const organisers = (organizerPersonIds: string[]) => ({
       signupEnabled: true,
       signupClosesAt: event.signupClosesAt,
       contactName: 'Tomasz Organizator',
       partnerClubs: event.partnerClubs,
-      organizerPersonIds: [piotr.personId],
+      organizerPersonIds,
       categories: [
         {
           id: category,
@@ -78,7 +78,21 @@ test('TEST-OE04 organisers accept, wait-list, reject and add entries on the phon
       ],
       updatedAt: event.updatedAt,
     })
+    // A staff person who is neither a coach nor a coordinator (the treasurer Beata) cannot be named an organiser
+    // (`organiser_invalid`, #1218); the refused save changes nothing, so its version stays current.
+    const beata = await signedInStaff(request, club, { firstName: 'Beata', lastName: 'Skarbnik', role: 'treasurer' })
+    const treasurer = await saveOpenEvent(
+      request,
+      rafal.token,
+      event.clubEventId,
+      organisers([piotr.personId, beata.personId]),
+    )
+    expect(treasurer.status, JSON.stringify(treasurer.body)).toBe(422)
+    expect(treasurer.body?.code).toBe('organiser_invalid')
+    // Rafał names Piotr an organiser (BR-OE5, DD-OE12).
+    const named = await saveOpenEvent(request, rafal.token, event.clubEventId, organisers([piotr.personId]))
     expect(named.status, JSON.stringify(named.body)).toBe(200)
+    expect(named.body).toMatchObject({ openEvent: { organizerPersonIds: [piotr.personId] } })
 
     const teams = ['Alfa', 'Beta', 'Gamma', 'Delta'].map((name) => `${name} ${tag}`)
     const emails = new Map<string, string>()
