@@ -1,7 +1,7 @@
 # Open tournaments and camps: public sign-up, the organiser's phone view and recorded entry fees
 
 **Date**: 2026-12-02
-**Status**: In progress — epic E37 (#1075), story #1080, decision D-052; module and additive migrations pre-approved on #1075 (2026-12-02); Q-OE03 default applied and Q-OE06, Q-OE07, Q-OE10 answered by the owner on #1080 (2026-12-03); Q-OE11 (lawyer) blocks production enablement only
+**Status**: Implemented — all four phases built (#1111, #1112, #1113, #1114); epic E37 (#1075), story #1080, decision D-052; module and additive migrations pre-approved on #1075 (2026-12-02); Q-OE03 default applied and Q-OE06, Q-OE07, Q-OE10 answered by the owner on #1080 (2026-12-03); Q-OE11 (lawyer) blocks production enablement only
 
 > Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
 
@@ -620,23 +620,23 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
 
 Every criterion that names a phone or public page is checked at 375 px, in English and Polish, in light and dark mode.
 
-- [ ] **AC-OE01** — An organiser sets up sign-up with categories, places, fees, deadline and partner clubs for a public
+- [x] **AC-OE01** — An organiser sets up sign-up with categories, places, fees, deadline and partner clubs for a public
   club event, and the public page shows them (TEST-OE01).
-- [ ] **AC-OE02** — A team and a guardian sign up with exactly the fields of BR-OE1/BR-OE2; the birth year is checked
+- [x] **AC-OE02** — A team and a guardian sign up with exactly the fields of BR-OE1/BR-OE2; the birth year is checked
   against the category (TEST-OE02).
-- [ ] **AC-OE03** — Nothing reaches the organiser before the one-hour, one-time confirmation; the honeypot and the
+- [x] **AC-OE03** — Nothing reaches the organiser before the one-hour, one-time confirmation; the honeypot and the
   limits refuse abuse; the status link shows the state and withdraws; sign-up closes at the deadline (TEST-OE02,
   TEST-OE03).
-- [ ] **AC-OE04** — Organisers decide on the phone; categories have numbered waiting lists, freed places are announced
+- [x] **AC-OE04** — Organisers decide on the phone; categories have numbered waiting lists, freed places are announced
   once, and accepting beyond the places needs a confirmation (TEST-OE04).
-- [ ] **AC-OE05** — An accepted entry's fee is a charge in `payments` with the confirmed tier; cash and transfer are
+- [x] **AC-OE05** — An accepted entry's fee is a charge in `payments` with the confirmed tier; cash and transfer are
   recorded; withdrawal and cancellation cancel the charge (TEST-OE05).
-- [ ] **AC-OE06** — The start list exports as CSV and prints as PDF; check-in works on the phone; the public page shows
+- [x] **AC-OE06** — The start list exports as CSV and prints as PDF; check-in works on the phone; the public page shows
   team names, counts and standings and never a person's name (TEST-OE06).
-- [ ] **AC-OE07** — Unconfirmed entries go after 24 hours and entrant data 30 days after the event; the CLI and the
+- [x] **AC-OE07** — Unconfirmed entries go after 24 hours and entrant data 30 days after the event; the CLI and the
   compliance pack cover them (TEST-OE07).
-- [ ] **AC-OE08** — The cross-club isolation guard passes with every new route (TEST-OE08).
-- [ ] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green.
+- [x] **AC-OE08** — The cross-club isolation guard passes with every new route (TEST-OE08).
+- [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green.
 
 ## Final Compliance Report
 

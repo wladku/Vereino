@@ -12,6 +12,7 @@ import { signupAllowedOnInstance } from '../lib/entries'
 import { orderEvents, pageOf, type Page } from '../lib/list'
 import { namesOrganisers, organiserRole } from '../lib/organisers'
 import type { CategoryKind, PartnerClub } from '../lib/setup'
+import { hasPublishedStandings, publicResults, type PublicCategoryResults } from './public-results'
 import {
   clubEventFact,
   clubEventFacts,
@@ -240,7 +241,7 @@ export async function eventDetail(ctx: ReadContext, clubEventId: string): Promis
 
 // --- P-OE1: the public sign-up block ---
 
-export type PublicBoardCategory = Omit<CategoryView, 'id'> & { id: string; full: boolean }
+export type PublicBoardCategory = Omit<CategoryView, 'id'> & { id: string; full: boolean } & PublicCategoryResults
 
 export type PublicBoard = {
   signupState: SignupState
@@ -253,7 +254,9 @@ export type PublicBoard = {
  * The block of a published club event with sign-up switched on, or null (an unknown club, a club that publishes no
  * events, an unknown or non-public event, no sign-up settings or sign-up switched off — the block hides). Sessionless:
  * the club comes from the one slug lookup of `clubCorePublicSite` (D-024/D-026); every further read runs in its scope.
- * A category is full when its accepted entries reach its places (BR-OE4, phase 2).
+ * A category is full when its accepted entries reach its places (BR-OE4, phase 2). Phase 4 (#1114, BR-OE9, BR-OE10): a
+ * team category lists its accepted teams by team and club name and its published standings, an individual category
+ * the count of its accepted entries — never a person's name. Published standings keep the block after sign-up is off.
  */
 export async function publicBoard(
   container: AwilixContainer,
@@ -268,13 +271,17 @@ export async function publicBoard(
   const fact = (await clubEventFacts(container, scope, { slug: eventSlug }, em)).at(0)
   if (!fact?.isPublic) return null
   const row = (await openEventsOf(em, scope, [fact.id])).get(fact.id)
-  if (!row?.signupEnabled) return null
+  if (!row) return null
+  if (!row.signupEnabled && !(await hasPublishedStandings(em, scope, row.id))) return null
   const [categories, settings] = await Promise.all([categoriesOf(em, scope, row.id), clubSettings(container, scope)])
-  const taken = await acceptedCounts(
-    em,
-    scope,
-    categories.map((category) => category.id),
-  )
+  const [taken, results] = await Promise.all([
+    acceptedCounts(
+      em,
+      scope,
+      categories.map((category) => category.id),
+    ),
+    publicResults(em, scope, categories),
+  ])
   const state = signupState(
     {
       signupEnabled: row.signupEnabled,
@@ -292,6 +299,7 @@ export async function publicBoard(
     categories: categories.map((category) => ({
       ...categoryView(category),
       full: categoryFull(category.places ?? null, taken.get(category.id) ?? 0),
+      ...(results.get(category.id) ?? { teams: null, accepted: null, standings: null }),
     })),
   }
 }

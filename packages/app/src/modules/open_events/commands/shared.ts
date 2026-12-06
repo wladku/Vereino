@@ -127,6 +127,10 @@ export type EntrySnapshot = {
   feeTier: string | null
   feeAmount: number | null
   feeState: string
+  /** The check-in on the day (phase 4, #1114): when, how many players and by which user; no name. */
+  checkedInAt: string | null
+  checkedInPlayers: number | null
+  checkedInByUserId: string | null
   updatedAt: string
 }
 
@@ -148,6 +152,9 @@ export function entrySnapshot(row: OpenEventEntry): EntrySnapshot {
     feeTier: row.feeTier ?? null,
     feeAmount: row.feeAmount ?? null,
     feeState: row.feeState,
+    checkedInAt: iso(row.checkedInAt),
+    checkedInPlayers: row.checkedInPlayers ?? null,
+    checkedInByUserId: row.checkedInByUserId ?? null,
     updatedAt: row.updatedAt.toISOString(),
   }
 }

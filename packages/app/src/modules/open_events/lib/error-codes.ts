@@ -36,6 +36,10 @@ export const errorCodes = [
   { code: 'category_has_entries', status: 409, messageKey: 'open_events.errors.category_has_entries' },
   // Entry fees (phase 3, #1113; DD-OE09, BR-OE8): a fee that is not due on a charge takes no payment or cancellation.
   { code: 'fee_not_due', status: 409, messageKey: 'open_events.errors.fee_not_due' },
+  // The day and after (phase 4, #1114; REQ-OE13, BR-OE10): check-in from the day before the event until the day after
+  // it ends; standings of team categories only, places 1…n of accepted entries.
+  { code: 'check_in_closed', status: 409, messageKey: 'open_events.errors.check_in_closed' },
+  { code: 'standings_invalid', status: 422, messageKey: 'open_events.errors.standings_invalid' },
   {
     code: 'signup_not_allowed_on_instance',
     status: 422,

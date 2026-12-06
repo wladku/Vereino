@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111, #1112, #1113; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "$comment": "Cross-club isolation probes of the open_events routes (#628, #1111, #1112, #1113, #1114; open tournaments spec TEST-OE08). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/open_events/events": {
       "GET": [
@@ -264,6 +264,61 @@
     "/api/open_events/summary": {
       "GET": {
         "probe": "read"
+      }
+    },
+    "/api/open_events/entries/[id]/check-in": {
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEntry"
+        },
+        "body": {
+          "arrived": true,
+          "updatedAt": "$B:openEntryUpdatedAt"
+        }
+      }
+    },
+    "/api/open_events/events/[clubEventId]/start-list": {
+      "GET": [
+        {
+          "probe": "foreign-id",
+          "params": {
+            "clubEventId": "$B:openEventClubEvent"
+          }
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "clubEventId": "$B:openEventClubEvent"
+          },
+          "query": {
+            "format": "csv"
+          }
+        }
+      ]
+    },
+    "/api/open_events/categories/[id]/standings": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEventCategory"
+        }
+      },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:openEventCategory"
+        },
+        "body": {
+          "places": [
+            {
+              "entryId": "$B:openEntry",
+              "place": 1
+            }
+          ],
+          "published": true,
+          "updatedAt": null
+        }
       }
     }
   }

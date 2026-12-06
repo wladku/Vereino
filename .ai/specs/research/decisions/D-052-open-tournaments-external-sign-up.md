@@ -74,7 +74,7 @@ supersedes: CM Q-027 of the club management spec for events ("sign-ups and payme
 
 - The product brief: row D52.
 - CM Q-027 of `.ai/specs/2026-10-20-vereino-club-management.md` is marked superseded for events.
-- Epic E37 (#1075) and its spec `.ai/specs/2026-12-02-vereino-open-tournaments-external-sign-up.md` (#1080).
+- Epic E37 (#1075) and its spec `.ai/specs/implemented/2026-12-02-vereino-open-tournaments-external-sign-up.md` (#1080).
 
 **To change:** a superseding record approved by the owner.
 

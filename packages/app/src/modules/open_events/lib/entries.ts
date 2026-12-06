@@ -177,20 +177,36 @@ export function signupAllowedOnInstance(env: Env): boolean {
   return isTrue(env.OPEN_EVENTS_SIGNUP_PRODUCTION)
 }
 
-export type EntryCounts = { confirmed: number; accepted: number; rejected: number; withdrawn: number }
+export type EntryCounts = {
+  confirmed: number
+  accepted: number
+  rejected: number
+  withdrawn: number
+  playersCheckedIn: number
+}
+
+export type CountedEntry = {
+  state: string
+  confirmedAt: Date | null
+  kind?: string
+  checkedInAt?: Date | null
+  checkedInPlayers?: number | null
+}
 
 /**
  * DD-OE14: the counts `open_events_category_stats` keeps of a category's entries before they are deleted — every
- * confirmed entry (anything that left `unconfirmed`), and the accepted, rejected and withdrawn ones.
+ * confirmed entry (anything that left `unconfirmed`), the accepted, rejected and withdrawn ones, and (phase 4, #1114)
+ * the players of the checked-in entries: a team's checked-in players, one per individual entry.
  */
-export function entryCounts(rows: readonly { state: string; confirmedAt: Date | null }[]): EntryCounts {
-  const counts: EntryCounts = { confirmed: 0, accepted: 0, rejected: 0, withdrawn: 0 }
+export function entryCounts(rows: readonly CountedEntry[]): EntryCounts {
+  const counts: EntryCounts = { confirmed: 0, accepted: 0, rejected: 0, withdrawn: 0, playersCheckedIn: 0 }
   for (const row of rows) {
     if (row.state === 'unconfirmed') continue
     counts.confirmed += 1
     if (row.state === 'accepted') counts.accepted += 1
     if (row.state === 'rejected') counts.rejected += 1
     if (row.state === 'withdrawn') counts.withdrawn += 1
+    if (row.checkedInAt) counts.playersCheckedIn += row.kind === 'team' ? (row.checkedInPlayers ?? 0) : 1
   }
   return counts
 }

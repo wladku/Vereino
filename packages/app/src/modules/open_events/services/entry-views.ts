@@ -196,10 +196,10 @@ export type EntryCategorySummary = {
 
 export type EntryList = Page<EntryListItem> & { categories: EntryCategorySummary[] }
 
-type Organised = { fact: ClubEventFact; openEvent: OpenEvent; actingRole: ActingRole }
+export type Organised = { fact: ClubEventFact; openEvent: OpenEvent; actingRole: ActingRole }
 
 /** The open events of the club that the caller organises (BR-OE5), by open event id. */
-async function organisedEvents(
+export async function organisedEvents(
   ctx: ReadContext,
   em: EntityManager,
   clubEventId?: string,
