@@ -1,7 +1,7 @@
 # Vereino — facility season rentals and renter billing details (brief phase 5, follow-up)
 
 **Date**: 2026-12-06
-**Status**: Draft — spec story #1212 (owner decision 2026-12-06: start the spec only; nothing is built until the owner approves it). Migrations of phases 1 and 2 are Ask First and not approved (Q-SR10).
+**Status**: Ready for implementation — spec story #1212; approved by the owner on #1212 (2026-12-06): Q-SR01…Q-SR12 resolved with their recommended defaults, Q-SR04 clarified (staff may turn an outside club's request into a series), Q-SR10 Ask First approved (the two additive migrations and the additive contract changes; no new module, no new dependency).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -26,7 +26,7 @@ This spec covers only what phase 5 still lacks for **outside renters**. Every le
 1. **Season rentals (phase 1).** A regular renter, for example a company team every Tuesday 19:00–20:30 from September to June, is entered once as a **rental series**. The system expands the weekly pattern with the existing P-24 recurrence (`@vereino/core` `Recurrence`). Each date is checked against everything that already occupies the place, in one batched check. The series is saved as ordinary rentals that share a `series_id`. Every existing rule then applies per date unchanged: lifecycle, charge, payment deadline, R05 cancellation, cancellation link, closures and calendar display. The renter gets one e-mail per series instead of one per date. Staff can cancel the series from a chosen date onwards.
 2. **Renter billing details and the billing list (phase 2, independent of phase 1).** Vereino does **not** issue invoices. A rental's payee is the facility owner (DD-19, `payee: 'owner_institution'`), and in Poland issuing a VAT invoice now means KSeF. Instead, a rental or series can carry the renter's billing details (name, address, tax id, "needs an invoice"). Staff, or the renter on the public form, enter them. A monthly **billing list** (CSV) gives whoever issues the documents what they need: rentals per renter, dates, amounts, payment state and billing details.
 
-No new module and no new dependency. Both phases need additive migrations in `facilities`, which are Ask First (Q-SR10). The design uses only the fictional example club "Dev Academy" and its Orlik-type pitch (D-025).
+No new module and no new dependency. Both phases need additive migrations in `facilities`; the owner approved them (Q-SR10, 2026-12-06). The design uses only the fictional example club "Dev Academy" and its Orlik-type pitch (D-025).
 
 ## Problem Statement
 
@@ -52,7 +52,7 @@ Affected users: the club administrator and facility staff (`facilities.rentals.m
 
 ## Goals
 
-- **REQ-SR01** — Staff with `facilities.rentals.manage` enter a season rental: place, renter, weekdays, start time, units, first and last date, optional excluded dates. Before saving they see every date with its result: free, or the existing reason it cannot be booked (the `RentalIssueCode`s of `services/rental-slot.ts`: outside opening hours, zone not bookable for the category, closure or maintenance, club session or internal booking, another rental, entry ban, missing rate; plus a start in the past). A date that collides with an online request still on hold (`pending_approval`, which does not occupy) is free but carries the warning `pending_request`.
+- **REQ-SR01** — Staff with `facilities.rentals.manage` enter a season rental: place, renter, weekdays, start time, units, first and last date, optional excluded dates. Before saving they see every date with its result: free, or the existing reason it cannot be booked (the `RentalIssueCode`s of `services/rental-slot.ts`: outside opening hours, zone not bookable for the category, closure or maintenance, club session or internal booking, another rental, entry ban, missing rate; plus a start in the past). A date that collides with an online request still on hold (`pending_approval`, which does not occupy) is free but carries the warning `pending_request`. Only staff create a series (Q-SR04). Staff may turn an outside club's request into a series as the request asks: a phone call or e-mail, or a one-off online request (P-05) whose renter asks for the whole season. From the staff page of such a request, "Make a season series" opens the series form prefilled with the request's place, renter, weekday, start time and units (billing details too, once phase 2 is in); staff then decide the one-off request as usual (reject it, or keep it and exclude its date from the series).
 - **REQ-SR02** — Saving a series creates one ordinary rental per free date in one transaction under the occupancy lock (DD-43). Staff choose either "skip the dates that cannot be booked" (they become exception dates of the series) or nothing is saved. Each rental is quoted with the rate valid on its own date (season and lighting), gets its own charge when `payments` provides `chargeService` (DD-19, unchanged), and gets its own payment and cancellation deadlines.
 - **REQ-SR03** — Staff see a series: its pattern, renter, dates with status, total amount and amount still open. From the series they cancel every rental from a chosen date onwards. Each date follows the existing cancellation rule: `cancellationOutcome` against the date's stored `cancellation_deadline` (R05: by default 24 h before the start). The renter gets one e-mail listing the cancelled dates, not one per date.
 - **REQ-SR04** — A single date of a series behaves like any rental: confirm, cancel, move, no-show, cancellation link. Moving or cancelling it detaches nothing. It stays in the series and shows its own status. The staff rental page names its series and links to it.
@@ -64,7 +64,7 @@ Affected users: the club administrator and facility staff (`facilities.rentals.m
 
 - Issuing invoices, receipts or KSeF documents (Q-SR07). Vereino hands over billing data only.
 - Online payment for renters, recurring card payments and accounts for regular renters (N05; Q-SR02, Q-SR11).
-- An online request for a whole series by the renter on the public page (Q-SR04). The public form stays one-off; a regular renter asks by phone or e-mail and staff enter the series.
+- An online request for a whole series by the renter on the public page (Q-SR04). The public form stays one-off; a regular renter asks by phone, by e-mail or in a one-off request, and staff enter the series (REQ-SR01).
 - Season discounts or package prices (Q-SR03).
 - Editing a series' pattern in place. A changed pattern is "cancel from date X" plus a new series (DD-SR03).
 - Series of internal bookings. The club's own regular time already comes from `activities` series, and matches and one-offs from internal bookings.
@@ -203,6 +203,7 @@ Closest references: the B-24 Rentals page (`backend/facilities/rentals/page.tsx`
 | `/backend/facilities/rentals/series/create` | series form + date preview + save | `POST …/rental-series/quote`, `POST …/rental-series` | rental create dialog (B-24), `CrudForm` | `CrudForm` (place, renter pickers, weekday chips, time, units, dates), preview list of `StatusBadge` rows | loading, validation, per-date issue, conflict (409 re-check), success | REQ-SR01, REQ-SR02, REQ-SR06 |
 | `/backend/facilities/rentals/series/[id]` | pattern, renter, billing details, dates with status, totals; "Cancel from date" | `GET …/rental-series/{id}`, `POST …/{id}/cancel-from` | rental detail page | `Page`, sections, `DataTable` of dates, confirm dialog | loading, not found, error, conflict, permission denied | REQ-SR03, REQ-SR04 |
 | `/backend/facilities/rentals/[id]` (series card) | name and link the series | `GET /api/facilities/rentals` (`seriesId`) | same page | existing card | — | REQ-SR04 |
+| `/backend/facilities/rentals/[id]` (action "Make a season series" on a one-off request, Q-SR04) | open the series form prefilled from the request (`/backend/facilities/rentals/series/create?fromRental=<id>`; prefill read through the existing rental read, no new route) | existing `GET` rental read | same page | existing action bar | hidden without `facilities.rentals.manage` | REQ-SR01 |
 | rental and series forms, P-05 public request ("Invoice details" section, collapsed) | enter billing details | existing create and request routes + new fields | P-05 form | `CrudForm` group / public form fields (Tailwind) | validation (NIP) | REQ-SR06 |
 | `/backend/facilities/reports/owner` (tab "Billing list") | month picker, "needs an invoice" filter, list per renter, CSV | `GET …/reports/billing` | owner report | `DataTable`, export button | loading, empty, error, permission denied | REQ-SR07 |
 
@@ -277,7 +278,7 @@ Other rules:
 - `facilities_rental_series` joins `facilities/lib/club-tables.ts` in phase 1, so `club_core export-club` and `delete-club` cover it.
 - The new encrypted columns join `facilities/encryption.ts`.
 - Personal data: the series' renter and contact snapshot and the billing details (rental and series) join the existing person erasure (`person-erasure.ts`, `people.person.anonymized`), departure and data-export contributors, with tests. Billing details of an online request that ends `rejected`, `expired` or `superseded` are cleared by the command that moves it there (nothing was rented, nothing is billed).
-- Both migrations are additive and generated with `yarn db:generate`. They are Ask First (Q-SR10).
+- Both migrations are additive and generated with `yarn db:generate`. They were Ask First; the owner approved them (Q-SR10, 2026-12-06).
 
 ## API, Command, and Error Contracts
 
@@ -336,7 +337,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 
 ### Phase 1 — Season rentals
 
-- **Depends on:** owner approval of this spec and of its migration (Q-SR10); Q-SR03, Q-SR04, Q-SR05, Q-SR06, Q-SR08 and Q-SR12 answered or defaults accepted.
+- **Depends on:** nothing further: the spec, its migration (Q-SR10) and the defaults of Q-SR03…Q-SR06, Q-SR08 and Q-SR12 were approved by the owner on #1212 (2026-12-06).
 - **Outcome:** staff enter, see and cancel a renter's season. Each date is an ordinary rental.
 - **Why this order / value delivered:** the largest staff-time saving. Phase 2 does not need it.
 - **Deliverables:**
@@ -346,7 +347,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
   - the series snapshot in the erasure, departure and data-export contributors;
   - commands `facilities.rental_series.create` and `cancel_from`, routes and OpenAPI;
   - two e-mail templates (en, pl);
-  - pages: the Series tab, the create form, the series page and the rental series card;
+  - pages: the Series tab, the create form (with the `fromRental` prefill, Q-SR04), the series page, the rental series card and the "Make a season series" action;
   - the isolation inventory and seed.
 - **Independent slices / estimated commits:** (a) lib, pattern and check + unit tests; (b) entity, migration, commands, routes; (c) e-mails; (d) pages. About 4–6 commits.
 - **Requirements closed:** REQ-SR01–REQ-SR05.
@@ -356,7 +357,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 
 ### Phase 2 — Renter billing details and the billing list
 
-- **Depends on:** owner approval of this spec; Q-SR07 answered or default accepted; migration approval (Q-SR10). Not on phase 1: if phase 2 ships first, the billing columns go on `facilities_rentals` only and phase 1 adds them to the series table.
+- **Depends on:** nothing further: the spec, the Q-SR07 default and the migration (Q-SR10) were approved by the owner on #1212 (2026-12-06). Not on phase 1: if phase 2 ships first, the billing columns go on `facilities_rentals` only and phase 1 adds them to the series table.
 - **Outcome:** billing details travel with rentals, and a monthly billing list replaces phone and e-mail hand-offs.
 - **Why this order / value delivered:** second by value. It closes the "invoices" ask without KSeF. With phase 1 in place the list also names each rental's series.
 - **Deliverables:**
@@ -387,7 +388,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 
 ## Rollout, Migration, and Rollback
 
-- Migrations: two additive migrations (phase 1, phase 2), generated with `yarn db:generate` and reviewed for scope. Never applied against a dev or real database by an agent. They need the owner's approval before the commit (Ask First; Q-SR10).
+- Migrations: two additive migrations (phase 1, phase 2), generated with `yarn db:generate` and reviewed for scope. Never applied against a dev or real database by an agent. The owner approved both on #1212 (2026-12-06, Q-SR10); the reviewed SQL is still shown in each phase PR.
 - No feature flag. The new action is visible only with `facilities.rentals.manage`, and the clubs that do not rent see no change.
 - Rollback: the code rolls back by revert. The tables and columns stay (nullable, additive), and existing series dates remain valid one-off rentals with a dangling `series_id` that no screen reads after a revert.
 - Data: no backfill. Existing rentals stay without a series.
@@ -398,7 +399,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 |---|---|---|---|
 | A long transaction for 150 dates holds the club's occupancy lock | other occupancy writes for the club wait | DD-SR05 caps dates; DD-SR09 reads the window once instead of ~7 queries per date; TEST-SR02 records the create's duration | brief waits for the same club only |
 | A series takes a slot an online request is holding (`pending_approval` does not occupy) | the request's later approval fails with a conflict | the preview warns `pending_request`; staff decide before saving | staff may still override |
-| The club's own season plan arrives after renters booked its slots | club sessions collide with rented dates | existing behaviour: a session series edit flags the collision (`needs_reschedule`); Q-SR12 asks whether the club's plan should come first | depends on the club's process |
+| The club's own season plan arrives after renters booked its slots | club sessions collide with rented dates | existing behaviour: a session series edit flags the collision (`needs_reschedule`); Q-SR12 decided no extra gate (first come, first served) | depends on the club's process |
 | One charge per date gives the renter many payment lines | renter confusion | the confirmation lists one total; the billing list sums per month; Q-SR06 can move to a monthly charge later | accepted for 1.0 |
 | Billing data is personal data | privacy | encrypted columns, feature-gated reads, CSV never stored | data in the downloaded CSV is the reader's responsibility |
 | Rate missing for part of the season | some dates cannot be booked | the preview names `rental_rate_missing`; staff add the rate first | none |
@@ -426,26 +427,26 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table and mockup |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
 
-Verdict: `Blocked — owner approval of the spec and of the migrations (Q-SR10); Q-SR03…Q-SR08 and Q-SR12 await the owner or acceptance of their recommended defaults`.
+Verdict: `Ready — approved by the owner on #1212 (2026-12-06): every Open Question resolved, migrations approved (Q-SR10)`.
 
 ## Open Questions
 
-Each question has a recommended default. The owner may accept the defaults in one comment on the spec PR or #1212.
+All questions were resolved by the owner's decision on #1212 (2026-12-06): every recommended default accepted, Q-SR04 clarified, Q-SR10 approved.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-SR01 | Facility rules (brief Q04, spec Q-008): the pilot club's opening hours, zones, rates, payment deadline and season start. Do series wait for them? | the pilot club's accountable person (Q18 open) | no | **Recommended:** no. Build on the Orlik reference values already configured (R05, D30). Series use whatever rates and zones the club enters. Pending |
-| Q-SR02 | Online payment for renters (N05): change it for series? | Władek Kuć | no | **Recommended:** no. N05 stays; payment is a transfer to the owner's account. Pending |
-| Q-SR03 | Pricing: a season discount or package price for a series? | Władek Kuć | phase 1 | **Recommended:** no discount. Each date is priced by the rate valid on that date (the owner's regulations set rates, not the club). Pending |
-| Q-SR04 | Who may book a series: staff only, or also the renter online from the public page? | Władek Kuć | phase 1 | **Recommended:** staff with `facilities.rentals.manage` only. A public series request would hold up to 150 slots for 48 h each under R06; the renter phones or e-mails. Pending |
-| Q-SR05 | Cancellations: is cancelling the rest of a season per date by R05 (free > 24 h, late otherwise) enough, or does a season carry its own notice period or fee? | Władek Kuć (rules towards the owner: pilot club, Q04) | phase 1 | **Recommended:** per date by R05, no season-level fee. Pending |
-| Q-SR06 | Payment for a series: one charge per date (DD-19 unchanged) or one per month? | Władek Kuć | phase 1 | **Recommended:** one per date. A monthly charge needs a new `payments` contract; the billing list gives the monthly sum. Pending |
-| Q-SR07 | Invoices: should Vereino issue invoices or receipts for rentals (KSeF), or only hand over billing details and a billing list? | Władek Kuć | phase 2 | **Recommended:** hand over only (DD-SR07). The payee is the owner, and issuing would be a KSeF integration (Ask First). Pending |
-| Q-SR08 | Maximum series length? | Władek Kuć | phase 1 | **Recommended:** 300 days and 150 dates, one Orlik season (DD-SR05). Pending |
-| Q-SR09 | One spec for two independently deployable capabilities (series; billing), or two specs? | Władek Kuć | no | **Recommended:** one spec with two phases that do not depend on each other (either may ship first). Both answer the same renter ask of #1212. Pending |
-| Q-SR10 | **Ask First:** approve the additive migrations: phase 1 `facilities_rental_series` + `facilities_rentals.series_id`; phase 2 the billing columns on both tables. Also listed for the same yes: the additive contract changes (new routes, `seriesId` / `seriesBulk` on two rental events, optional billing fields on the public request body; non-breaking under `BACKWARD_COMPATIBILITY.md`). No new module, no new dependency | Władek Kuć | phases 1, 2 | Pending: nothing is built until approved |
-| Q-SR11 | Accounts for regular renters (N05, second part): reopen? | Władek Kuć | no | **Recommended:** no. Billing details are a snapshot per rental (DD-SR06). Pending |
-| Q-SR12 | Should the club's own season plan get first pick before renters' series are entered (for example series only after a "season open for renters" date per place)? | Władek Kuć | phase 1 | **Recommended:** no extra gate in 1.0. First come, first served, as for one-off rentals; collisions are flagged by the existing reschedule flag. Pending |
+| Q-SR01 | Facility rules (brief Q04, spec Q-008): the pilot club's opening hours, zones, rates, payment deadline and season start. Do series wait for them? | the pilot club's accountable person (Q18 open) | no | **Recommended:** no. Build on the Orlik reference values already configured (R05, D30). Series use whatever rates and zones the club enters. **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR02 | Online payment for renters (N05): change it for series? | Władek Kuć | no | **Recommended:** no. N05 stays; payment is a transfer to the owner's account. **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR03 | Pricing: a season discount or package price for a series? | Władek Kuć | phase 1 | **Recommended:** no discount. Each date is priced by the rate valid on that date (the owner's regulations set rates, not the club). **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR04 | Who may book a series: staff only, or also the renter online from the public page? | Władek Kuć | phase 1 | **Recommended:** staff with `facilities.rentals.manage` only. A public series request would hold up to 150 slots for 48 h each under R06; the renter phones or e-mails. **Accepted with a clarification** on #1212 (2026-12-06): only staff with `facilities.rentals.manage` create a series, and staff may turn an outside club's request (for example a one-off booking request) into a recurring series as the request asks (REQ-SR01, "Make a season series"). No public form to request a series |
+| Q-SR05 | Cancellations: is cancelling the rest of a season per date by R05 (free > 24 h, late otherwise) enough, or does a season carry its own notice period or fee? | Władek Kuć (rules towards the owner: pilot club, Q04) | phase 1 | **Recommended:** per date by R05, no season-level fee. **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR06 | Payment for a series: one charge per date (DD-19 unchanged) or one per month? | Władek Kuć | phase 1 | **Recommended:** one per date. A monthly charge needs a new `payments` contract; the billing list gives the monthly sum. **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR07 | Invoices: should Vereino issue invoices or receipts for rentals (KSeF), or only hand over billing details and a billing list? | Władek Kuć | phase 2 | **Recommended:** hand over only (DD-SR07). The payee is the owner, and issuing would be a KSeF integration (Ask First). **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR08 | Maximum series length? | Władek Kuć | phase 1 | **Recommended:** 300 days and 150 dates, one Orlik season (DD-SR05). **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR09 | One spec for two independently deployable capabilities (series; billing), or two specs? | Władek Kuć | no | **Recommended:** one spec with two phases that do not depend on each other (either may ship first). Both answer the same renter ask of #1212. **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR10 | **Ask First:** approve the additive migrations: phase 1 `facilities_rental_series` + `facilities_rentals.series_id`; phase 2 the billing columns on both tables. Also listed for the same yes: the additive contract changes (new routes, `seriesId` / `seriesBulk` on two rental events, optional billing fields on the public request body; non-breaking under `BACKWARD_COMPATIBILITY.md`). No new module, no new dependency | Władek Kuć | phases 1, 2 | **Approved** by the owner on #1212 (2026-12-06): both additive migrations and the additive contract changes may be built; no new module, no new dependency |
+| Q-SR11 | Accounts for regular renters (N05, second part): reopen? | Władek Kuć | no | **Recommended:** no. Billing details are a snapshot per rental (DD-SR06). **Accepted** by the owner on #1212 (2026-12-06) |
+| Q-SR12 | Should the club's own season plan get first pick before renters' series are entered (for example series only after a "season open for renters" date per place)? | Władek Kuć | phase 1 | **Recommended:** no extra gate in 1.0. First come, first served, as for one-off rentals; collisions are flagged by the existing reschedule flag. **Accepted** by the owner on #1212 (2026-12-06) |
 
 ## Changelog
 
