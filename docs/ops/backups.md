@@ -167,6 +167,23 @@ documents); the attachments volume `vereino_attachments` is saved every night wi
 5. When the environment switches to `VEREINO_KEY_STORE=vault`, add `BACKUP_VAULT_TOKEN` to `/etc/vereino/backup.env`,
    run the job once by hand and check for `backup.vault.succeeded`.
 
+## Staging drill key
+
+Owner decision of 2026-12-05 on #855. Staging holds only fictional pilot club data, so its drills use a separate age
+key pair whose private key may live on the build host; the rule "private key never on a host" stays for production.
+
+| | |
+|---|---|
+| Public key | `age10wc5n2cl4tn3x65j299kstk4e75cfqylc9clap8x5rs52q45k5msvzjcpg` |
+| Private key | `BACKUP_AGE_IDENTITY_STAGING` in `~wkuc/.config/vereino/railway-staging.env` on the build host (mode 600, next to the staging-only Railway token); public key also there as `BACKUP_AGE_RECIPIENT_STAGING` |
+| Used for | staging dumps only: the staging backup job's recipients file (`BACKUP_AGE_RECIPIENTS_FILE` pointing at a file with this key) and the staging restore drills |
+| Never | in `docker/backup/age-recipients.txt` (the image's default, shared with production) or in any production setting: a production dump must stay readable only with the owner's key |
+
+To restore a staging dump on the build host, write the private key into the drill's identity file
+(`printf '%s\n' "$BACKUP_AGE_IDENTITY_STAGING" > ~/drill/identity.txt`, `chmod 600`) and follow the drill below. A
+leaked staging key exposes staging copies only; rotate it by generating a new pair (`age-keygen` in the job image),
+replacing both variables and the staging recipients file, and deleting the staging copies encrypted to the old key.
+
 ## Restore drill (ENG-TEST-10)
 
 Run it after the first deploy (E4 exit gate) and then every quarter, with an agent if useful. The restore never
