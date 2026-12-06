@@ -17,6 +17,11 @@
 #     subordinate IDs, so Testcontainers and `docker build` never touch the system Docker socket;
 #   - $SLOTS slots `$INSTANCE-runner@<n>.service`, each an ephemeral runner with the labels self-hosted, Linux, X64 and
 #     $INSTANCE, in the slice of $CI_USER together with its rootless Docker, capped by $CPU_QUOTA and $MEMORY_MAX;
+#   - before every job, as root: a fresh slot directory with its own copy of Node and an empty HOME (`reset-slot`), so
+#     nothing a job writes reaches a later job's toolchain or caches;
+#   - a job-started hook (`job-started`, root-owned, outside any checkout) that refuses every job unless its event is a
+#     push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not a
+#     security boundary: a pull request runs its own copy of the workflow file;
 #   - a daily `$INSTANCE-prune.timer` that removes Docker images, containers and build cache older than two days.
 #
 # Settings (environment variables; the defaults are the values the runbook explains, and build the Vereino instance):
@@ -69,7 +74,7 @@ as_ci() {
   local uid
   uid="$(ci_uid)"
   runuser -u "$CI_USER" -- env HOME="$(ci_home)" XDG_RUNTIME_DIR="/run/user/$uid" \
-    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" PATH="$(ci_home)/.local/node/bin:/usr/local/bin:/usr/bin:/bin" "$@"
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" PATH="/usr/local/bin:/usr/bin:/bin" "$@"
 }
 
 check_host() {
@@ -243,8 +248,9 @@ install_rootless_docker() {
     | grep -q rootless || fail "the Docker daemon of $CI_USER is not rootless"
 }
 
-# Node from .nvmrc (or NODE_MAJOR), checked against nodejs.org's SHASUMS256.txt: a root-owned copy for the root steps below and a copy
-# the runner user owns, because `corepack enable` (the first CI step, before setup-node) writes into Node's bin dir.
+# Node from .nvmrc (or NODE_MAJOR), checked against nodejs.org's SHASUMS256.txt, as a root-owned copy. Each slot gets a
+# fresh copy of it before every job (`reset-slot`), because `corepack enable` (the first CI step, before setup-node)
+# writes into Node's bin dir.
 install_node() {
   local major index tarball sum tmp
   major="$(node_major)"
@@ -264,15 +270,9 @@ install_node() {
     echo "$tarball" > "$OPT_DIR/node/.tarball"
   fi
   rm -rf "$tmp"
-  local home
-  home="$(ci_home)"
-  if [ "$(cat "$home/.local/node/.tarball" 2>/dev/null)" != "$tarball" ]; then
-    rm -rf "$home/.local/node"
-    mkdir -p "$home/.local"
-    cp -a "$OPT_DIR/node" "$home/.local/node"
-    chown -R "$CI_USER:$CI_USER" "$home/.local"
-  fi
-  as_ci "$home/.local/node/bin/corepack" enable
+  # Jobs get their own copy of this Node in their slot before each job (`reset-slot`); the persistent copy under the
+  # runner user's home that earlier versions kept (and every job could rewrite) is removed.
+  rm -rf "$(ci_home)/.local/node"
 }
 
 # The system libraries of Playwright's Chromium (the hosted runner gets them from `--with-deps`, which needs sudo).
@@ -300,25 +300,12 @@ install_runner() {
     tar -xzf "$tmp/runner.tar.gz" -C "$release"
     rm -rf "$tmp"
   fi
-  local home uid
+  ln -sfn "$release" "$OPT_DIR/actions-runner"
+  local home
   home="$(ci_home)"
-  uid="$(ci_uid)"
-  for slot in $(seq 1 "$SLOTS"); do
-    local dir="$home/runners/$slot"
-    if [ "$(cat "$dir/.vereino-runner-version" 2>/dev/null)" != "$RUNNER_VERSION" ]; then
-      rm -rf "$dir"
-      mkdir -p "$dir"
-      cp -a "$release/." "$dir/"
-      echo "$RUNNER_VERSION" > "$dir/.vereino-runner-version"
-    fi
-    # The job environment: rootless Docker for Testcontainers, the user's Node first on PATH.
-    cat > "$dir/.env" <<EOF
-DOCKER_HOST=unix:///run/user/$uid/docker.sock
-XDG_RUNTIME_DIR=/run/user/$uid
-EOF
-    echo "$home/.local/node/bin:/usr/local/bin:/usr/bin:/bin" > "$dir/.path"
-    chown -R "$CI_USER:$CI_USER" "$home/runners"
-  done
+  mkdir -p "$home/runners"
+  chown "$CI_USER:$CI_USER" "$home/runners"
+  chmod 0750 "$home/runners"
 }
 
 # The directory of the GitHub token: root only.
@@ -357,7 +344,50 @@ config="\$(cat "\$file")"
 rm -f "\$file"
 exec ./run.sh --jitconfig "\$config"
 EOF
-  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot"
+  # Runs as root before each job: a fresh slot from the root-owned runner release and Node, an empty HOME, and the job
+  # environment. A job can change anything in its slot, but the next job starts from this again.
+  cat > "$LIBEXEC_DIR/reset-slot" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+slot="\$1"
+[[ "\$slot" =~ ^[1-9][0-9]*$ ]] || { echo "bad slot \$slot" >&2; exit 1; }
+home="\$(getent passwd "$CI_USER" | cut -d: -f6)"
+uid="\$(id -u "$CI_USER")"
+dir="\$home/runners/\$slot"
+rm -rf --one-file-system "\$dir"
+install -d -m 0750 -o "$CI_USER" -g "$CI_USER" "\$dir"
+cp -a "$OPT_DIR/actions-runner/." "\$dir/"
+cp -a "$OPT_DIR/node" "\$dir/.node"
+install -d -m 0700 "\$dir/home"
+cat > "\$dir/.env" <<ENV
+DOCKER_HOST=unix:///run/user/\$uid/docker.sock
+XDG_RUNTIME_DIR=/run/user/\$uid
+HOME=\$dir/home
+ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
+ENV
+echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
+chown -R "$CI_USER:$CI_USER" "\$dir"
+runuser -u "$CI_USER" -- env HOME="\$dir/home" PATH="\$dir/.node/bin:/usr/bin:/bin" "\$dir/.node/bin/corepack" enable
+EOF
+  # Runs as the runner user at the start of every job (ACTIONS_RUNNER_HOOK_JOB_STARTED). It is root-owned and lives
+  # outside any checkout, so a pull request cannot change it: only a push to $REPO, or a pull request whose head
+  # repository is $REPO, may run here. Anything else fails the job before its first step.
+  cat > "$LIBEXEC_DIR/job-started" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+deny() { echo "::error::self-hosted runner refused this job: \$1 (docs/ops/ci-runners.md)" >&2; exit 1; }
+[ "\${GITHUB_REPOSITORY:-}" = "$REPO" ] || deny "repository \${GITHUB_REPOSITORY:-unset}"
+[ -r "\${GITHUB_EVENT_PATH:-}" ] || deny "no event payload"
+case "\${GITHUB_EVENT_NAME:-}" in
+  push) ;;
+  pull_request)
+    head="\$(jq -r '.pull_request.head.repo.full_name // empty' "\$GITHUB_EVENT_PATH")"
+    [ "\$head" = "$REPO" ] || deny "pull request from \${head:-an unknown repository}"
+    ;;
+  *) deny "event \${GITHUB_EVENT_NAME:-unset}" ;;
+esac
+EOF
+  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started"
 }
 
 install_units() {
@@ -391,9 +421,11 @@ User=$CI_USER
 Group=$CI_USER
 Slice=user-$uid.slice
 WorkingDirectory=$home/runners/%i
-Environment=HOME=$home
+Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
+ExecStartPre=+$LIBEXEC_DIR/reset-slot %i
 ExecStartPre=+$LIBEXEC_DIR/jit-config %i
 ExecStart=$LIBEXEC_DIR/run-slot %i
 Restart=always

@@ -16,6 +16,7 @@ import {
   challengeKey,
   challengeLimit,
   challengeLockKey,
+  codeEmailCopy,
   codeMatches,
   displayCode,
   emailHint,
@@ -86,6 +87,43 @@ describe('codes', () => {
     expect(normalizeCode('48291a')).toBeNull()
     expect(normalizeCode(482913)).toBeNull()
     expect(displayCode('482913')).toBe('482 913')
+  })
+})
+
+describe('codeEmailCopy (#1195)', () => {
+  const translate = (key: string, fallback: string, params: Record<string, string | number> = {}) =>
+    `${key}|${Object.entries(params)
+      .map(([name, value]) => `${name}=${String(value)}`)
+      .join(',')}|${fallback}`
+
+  it('names the club in the subject and the intro', () => {
+    const copy = codeEmailCopy(translate, '482913', ' KS Victoria ')
+    expect(copy.subject).toBe(
+      'foundation.secondFactor.email.clubSubject|club=KS Victoria,code=482 913|Your sign-in code for {club}: {code}',
+    )
+    expect(copy.lines[0]).toBe(
+      'foundation.secondFactor.email.clubIntro|club=KS Victoria|Use this code to finish signing in to the club {club}:',
+    )
+    expect(copy.lines[1]).toBe('482 913')
+  })
+
+  it('keeps the Vereino wording without a club name', () => {
+    for (const club of [null, '', '   ']) {
+      const copy = codeEmailCopy(translate, '482913', club)
+      expect(copy.subject).toBe('foundation.secondFactor.email.subject|code=482 913|Your Vereino sign-in code: {code}')
+      expect(copy.lines[0]).toBe('foundation.secondFactor.email.intro||Use this code to finish signing in to Vereino:')
+    }
+  })
+
+  it('keeps the code, expiry and "not you" lines either way', () => {
+    const withClub = codeEmailCopy(translate, '482913', 'KS Victoria').lines.slice(1)
+    const without = codeEmailCopy(translate, '482913', null).lines.slice(1)
+    expect(withClub).toEqual(without)
+    expect(without).toEqual([
+      '482 913',
+      'foundation.secondFactor.email.expiry||The code is valid for 10 minutes and can be used once.',
+      'foundation.secondFactor.email.ignore||If you did not try to sign in, change your password and tell your club administrator.',
+    ])
   })
 })
 

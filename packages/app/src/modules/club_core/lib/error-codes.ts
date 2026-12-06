@@ -94,6 +94,10 @@ export const errorCodes = [
   // The tournament page P-T1 (club events spec REQ-T09, #381): an unknown slug, an event that is not public and one
   // without a live part answer the same 404.
   { code: 'public_club_event_not_found', status: 404, messageKey: 'club_core.errors.public_club_event_not_found' },
+  // The club finder (Google Play spec REQ-GP02, DD-GP02; #1191): a label that cannot be a club's address, and one that
+  // names no live club (or a lookup off the instance host) — the second answers like any unknown label.
+  { code: 'club_finder_label_invalid', status: 400, messageKey: 'club_core.errors.club_finder_label_invalid' },
+  { code: 'club_finder_not_found', status: 404, messageKey: 'club_core.errors.club_finder_not_found' },
 ] as const satisfies ErrorCodeTable
 
 export type ClubCoreErrorCode = (typeof errorCodes)[number]['code']

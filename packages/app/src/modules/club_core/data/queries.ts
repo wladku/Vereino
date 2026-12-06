@@ -88,6 +88,21 @@ export async function lookupClubByPublicSlug(
   return row ? { settingsId: row.id, tenantId: row.tenant_id, organizationId: row.organization_id } : null
 }
 
+/**
+ * The public slugs of every live club (Google Play spec DD-GP04, REQ-GP03; #1191), for the shell-only
+ * `club_core list-origins` only, never from a request: a cross-tenant listing approved as Q-GP04 on #1119 (`AGENTS.md`),
+ * like `listKeyStoreTenants`. A club is live while its settings row is not deleted and holds a public slug. Returns the
+ * slugs only — no tenant or organization id — sorted.
+ */
+export async function listLiveClubSlugs(em: EntityManager): Promise<string[]> {
+  const rows = await em.execute<{ public_slug: string }[]>(
+    `select public_slug from club_core_club_settings
+     where public_slug is not null and deleted_at is null
+     order by public_slug`,
+  )
+  return rows.map((row) => row.public_slug)
+}
+
 /** A club as the offboarding commands see it: its scope, its notice dates and, once deleted, its tombstone's date. */
 export type OffboardingClub = {
   settingsId: string

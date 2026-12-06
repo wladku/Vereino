@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation'
 import LoginPage from '@open-mercato/core/modules/auth/frontend/login'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { SignInClubHeader } from '@/modules/club_core/components/SignInClubHeader'
+import { TwaOtherClubLink } from '@/modules/club_core/components/TwaOtherClubLink'
+import { CLUB_FINDER_PATH, VEREINO_PRIVACY_PATH } from '@/modules/club_core/lib/store-app'
 import { signInTenantRedirect } from '@/modules/club_core/lib/club-host'
 import { SIGN_IN_CLUB_COOKIE, signInClub, type SignInClub } from '@/modules/club_core/lib/sign-in-club'
 import { requestClub } from '@/modules/club_core/services/request-club'
@@ -30,6 +32,11 @@ export default async function LoginRoutePage({ searchParams }: LoginRouteProps) 
     request.host.kind === 'club'
       ? { slug: request.host.slug, source: 'host' }
       : signInClub(query.club, (await cookies()).get(SIGN_IN_CLUB_COOKIE)?.value)
+  // Below the form: Vereino's privacy policy (Google Play spec REQ-GP05) and, inside the store app on a club's sign-in
+  // page, the club finder on the instance's address (REQ-GP11, #1191).
+  const { t } = await resolveTranslations()
+  const appUrl = (process.env.APP_URL ?? '').trim().replace(/\/+$/, '')
+  const finderHref = request.host.kind === 'club' && appUrl ? `${appUrl}${CLUB_FINDER_PATH}` : null
   return (
     <div className="flex min-h-svh flex-col">
       <SignInClubHeader club={club} />
@@ -40,6 +47,19 @@ export default async function LoginRoutePage({ searchParams }: LoginRouteProps) 
           <LoginPage />
         </Suspense>
       </div>
+      <nav
+        aria-label={t('club_core.signIn.linksLabel')}
+        className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 pb-6 text-sm"
+      >
+        {finderHref ? <TwaOtherClubLink href={finderHref} /> : null}
+        <a
+          href={`${appUrl}${VEREINO_PRIVACY_PATH}`}
+          className="text-muted-foreground hover:text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          data-testid="sign-in-vereino-privacy"
+        >
+          {t('club_core.signIn.vereinoPrivacy')}
+        </a>
+      </nav>
     </div>
   )
 }

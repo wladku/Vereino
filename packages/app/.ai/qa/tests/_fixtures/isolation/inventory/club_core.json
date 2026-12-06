@@ -139,6 +139,12 @@
         { "probe": "foreign-id", "params": { "id": "$A:publicPlace", "fileId": "$B:placeFile" } }
       ]
     },
+    "/api/club_core/club-finder": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Sessionless club finder on the instance address (Google Play spec REQ-GP02, Q-GP04 approved on #1119; #1191): it takes a typed public label, never an id, and answers only the deterministic origin of a live club or 404. It reads no record of any club beyond the public-slug yes or no and narrows to no tenant, so no club B record can be addressed; TEST-GP02 covers it."
+      }
+    },
     "/api/club_core/tls-ask": {
       "GET": {
         "probe": "exempt",

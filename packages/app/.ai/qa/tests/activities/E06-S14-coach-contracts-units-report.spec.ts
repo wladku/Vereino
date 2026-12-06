@@ -7,7 +7,7 @@ import { OPTIMISTIC_LOCK_HEADER, calendarDate, call, createClub, type Club } fro
 import { signInBrowser } from '../_fixtures/club-structure'
 import { signedInStaff } from '../_fixtures/groups'
 import { updateClubSettings } from '../_fixtures/members'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // Issue #96 (E06-S14; README B-07, B-16, More → My units; club spec REQ-008, REQ-021, AC-008, AC-021, TEST-013): this
 // month Marek leads one Żaki training, hands a second one over to Bartek (a substitution, R04) and leads an away
@@ -391,7 +391,9 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
     expect((await updateClubSettings(request, club.adminToken, { defaultLocale: 'pl' })).status).toBe(200)
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'Moje jednostki' })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: uiTextIn('pl', 'activities.club.units.title'), exact: true }),
+    ).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'pl')
     await expect(page.getByTestId('club-units-balance')).toHaveText('1')
     await page.getByTestId('club-units-month').waitFor()

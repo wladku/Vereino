@@ -1,4 +1,4 @@
-// `/club/lapsed` (pilot register spec *UI* → message page, REQ-PR12; #1027): "Pilot klubu zakończył się — skontaktuj się
+// `/club/lapsed` (pilot register spec *UI* → message page, REQ-PR12; #1027): "Pilotaż klubu zakończył się — skontaktuj się
 // z administratorem klubu", with the club's public contact phone (its own settings, read in the caller's club scope)
 // and sign-out. Phone first: one column, large touch targets, no other request from the browser (every club API answers
 // 403 to this user while the club is read-only).

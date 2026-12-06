@@ -337,3 +337,43 @@ export function emailHint(email: string): string {
 export function displayCode(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`
 }
+
+type CopyTranslate = (key: string, fallback: string, params?: Record<string, string | number>) => string
+
+/**
+ * The subject and lines of the code e-mail (#1195): the subject and the intro name the club the code is for (its
+ * public short name, as the member header shows it), so a person signing in to two clubs tells the codes apart; with
+ * no club name (a sign-in outside a club, or a club without a short name) they keep the Vereino wording. The code, the
+ * expiry and the "not you" lines are the same either way.
+ */
+export function codeEmailCopy(
+  translate: CopyTranslate,
+  code: string,
+  clubName: string | null,
+): { subject: string; lines: string[] } {
+  const club = clubName?.trim() || null
+  const shown = displayCode(code)
+  const subject = club
+    ? translate('foundation.secondFactor.email.clubSubject', 'Your sign-in code for {club}: {code}', {
+        club,
+        code: shown,
+      })
+    : translate('foundation.secondFactor.email.subject', 'Your Vereino sign-in code: {code}', { code: shown })
+  const intro = club
+    ? translate('foundation.secondFactor.email.clubIntro', 'Use this code to finish signing in to the club {club}:', {
+        club,
+      })
+    : translate('foundation.secondFactor.email.intro', 'Use this code to finish signing in to Vereino:')
+  return {
+    subject,
+    lines: [
+      intro,
+      shown,
+      translate('foundation.secondFactor.email.expiry', 'The code is valid for 10 minutes and can be used once.'),
+      translate(
+        'foundation.secondFactor.email.ignore',
+        'If you did not try to sign in, change your password and tell your club administrator.',
+      ),
+    ],
+  }
+}

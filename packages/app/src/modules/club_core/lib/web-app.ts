@@ -169,14 +169,21 @@ export type WebAppManifest = {
 /** The icons of the manifest: each manifest size as an `any` icon, then as a maskable one (#906). */
 const MANIFEST_ICON_PURPOSES: readonly WebAppIconPurpose[] = ['any', 'maskable']
 
-/** The web app manifest of an identity in a locale. */
-export function webAppManifest(identity: WebAppIdentity, lang: string): WebAppManifest {
+/**
+ * The web app manifest of an identity in a locale. `startUrl` (also its `id`) is `/club`, except on the instance host,
+ * where the store app starts at the club finder (Google Play spec DD-GP01, REQ-GP02; #1191).
+ */
+export function webAppManifest(
+  identity: WebAppIdentity,
+  lang: string,
+  startUrl: string = WEB_APP_START_URL,
+): WebAppManifest {
   return {
-    id: WEB_APP_START_URL,
+    id: startUrl,
     name: identity.name,
     short_name: identity.name,
     lang,
-    start_url: WEB_APP_START_URL,
+    start_url: startUrl,
     scope: '/',
     display: 'standalone',
     background_color: WEB_APP_BACKGROUND,

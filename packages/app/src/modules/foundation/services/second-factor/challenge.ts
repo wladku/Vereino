@@ -17,7 +17,7 @@ import {
   afterFailedCode,
   challengeKey,
   challengeLockKey,
-  displayCode,
+  codeEmailCopy,
   failedCodesKey,
   failedCodesLockKey,
   parseChallengeMarker,
@@ -204,26 +204,42 @@ async function sendMail(container: AwilixContainer, mail: Mail, step: string): P
   }
 }
 
+/** What the code e-mail reads of `club_core`'s settings service (optional, read with `hasRegistration`). */
+type ClubSettingsReader = {
+  get(scope: { tenantId: string; organizationId: string }): Promise<{ values: { shortName?: string | null } }>
+}
+
+/**
+ * The public short name of the club a sign-in is for (#1195), read in that club's own scope through `club_core`'s
+ * settings service, or null without one (a tenant with no club settings, such as the operator's, keeps "Vereino").
+ * A failed read is logged and answers null: the code still goes out.
+ */
+async function clubShortName(
+  container: AwilixContainer,
+  scope: { tenantId: string; organizationId: string },
+): Promise<string | null> {
+  if (!container.hasRegistration('clubCoreSettings')) return null
+  try {
+    const settings = await container.resolve<ClubSettingsReader>('clubCoreSettings').get(scope)
+    return settings.values.shortName ?? null
+  } catch (error: unknown) {
+    logger.warn('Club name lookup failed; the code e-mail names Vereino', { err: error })
+    return null
+  }
+}
+
 /**
  * Sends the code to the account's own address in the request's locale, synchronously with a 10 s timeout (the person
- * is waiting on the page). Throws `SecondFactorUnavailable` on a failure or a timeout; the caller ends the challenge.
+ * is waiting on the page). The subject and the intro name the club of the sign-in (#1195). Throws
+ * `SecondFactorUnavailable` on a failure or a timeout; the caller ends the challenge.
  */
 export async function sendCodeEmail(
   container: AwilixContainer,
   message: { to: string; code: string; tenantId: string; organizationId: string },
 ): Promise<void> {
   const { translate } = await resolveTranslations()
-  const code = displayCode(message.code)
-  const subject = translate('foundation.secondFactor.email.subject', 'Your Vereino sign-in code: {code}', { code })
-  const lines = [
-    translate('foundation.secondFactor.email.intro', 'Use this code to finish signing in to Vereino:'),
-    code,
-    translate('foundation.secondFactor.email.expiry', 'The code is valid for 10 minutes and can be used once.'),
-    translate(
-      'foundation.secondFactor.email.ignore',
-      'If you did not try to sign in, change your password and tell your club administrator.',
-    ),
-  ]
+  const club = await clubShortName(container, { tenantId: message.tenantId, organizationId: message.organizationId })
+  const { subject, lines } = codeEmailCopy(translate, message.code, club)
   await sendMail(container, { ...message, subject, lines }, 'email')
 }
 

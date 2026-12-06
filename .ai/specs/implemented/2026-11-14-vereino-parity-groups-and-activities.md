@@ -9,7 +9,7 @@ Sources: the parity audit of 2026-11-14 (`main` at `a312199`) against the clicka
 
 This spec is an addendum. It completes `.ai/specs/2026-10-20-vereino-club-management.md` (REQ-004…REQ-009, REQ-020, REQ-027, REQ-039, DD-43, J-002, J-003) and `.ai/specs/implemented/2026-10-27-vereino-foundation-messaging-primitives.md` (REQ-M07). It does not edit their bodies or change their status. What it supersedes there is listed under *Compatibility* in *Architecture and Data Flow* and recorded in one changelog entry per base spec. Ids carry the letter **A** (`REQ-A01`, `DD-A01`, `J-A01`, `TEST-A01`, `AC-A01`, `Q-A01`), so they never collide with the base specs' ids (D-028).
 
-Names follow the mockup (D-031 §2). The full Polish and English rename table is the **"Glossary (D-031 §2)"** of `.ai/specs/2026-11-14-vereino-parity-navigation-and-naming.md`; this spec cites it and does not repeat it. In this text an *activity* is the recurring series or a one-off event, a *session* is one meeting, and the *coach* is the person running it (Polish "Prowadzący" in the glossary).
+Names follow the mockup (D-031 §2). The full Polish and English rename table is the **"Glossary (D-031 §2)"** of `.ai/specs/implemented/2026-11-14-vereino-parity-navigation-and-naming.md`; this spec cites it and does not repeat it. In this text an *activity* is the recurring series or a one-off event, a *session* is one meeting, and the *coach* is the person running it (Polish "Prowadzący" in the glossary).
 
 ## TLDR
 
