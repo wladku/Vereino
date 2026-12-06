@@ -12,6 +12,7 @@ import { documentOf, exportPerson, section } from '../_fixtures/data-export'
 import {
   contactsOf,
   dbCount,
+  dbRow,
   dutiesClubFor,
   dutiesView,
   dutyNoticeTypes,
@@ -163,6 +164,92 @@ test('TEST-VD08 club B ids are unknown; departure, erasure, export and the 13-mo
     expect(await dbCount('select count(*) from duties_slots where id = $1', [recent.id])).toBe(1)
     expect(await dbCount('select count(*) from duties_signups where slot_id = $1', [recent.id])).toBe(1)
     expect(await dbCount('select count(*) from duties_slots where id = $1', [kiosk.id])).toBe(1)
+  } finally {
+    await club.cleanup()
+  }
+})
+
+// #1217 (*Transitions*, "Volunteer leaves the group or club"): a volunteer who left the slot's group without a departure
+// and a guardian whose guardianship of the group's child ended are reported to the section's coordinator by the next
+// daily job, once per sign-up; a guardian still eligible is not; the sign-ups stay as they were, and a rerun sends nothing.
+test('TEST-VD08 the daily job reports volunteers who lost eligibility once and keeps their sign-ups', async ({
+  request,
+}) => {
+  const club = await createClub(request, 'test-vd08-lost-eligibility')
+  try {
+    const duties = await dutiesClubFor(request, club)
+    const { occurrence } = duties
+    const kiosk = await slotOn(request, duties.coach.token, { occurrenceId: occurrence, name: 'Bufet', capacity: 3 })
+    const ids: Record<'adult' | 'g1' | 'g2', string> = { adult: '', g1: '', g2: '' }
+    for (const who of ['adult', 'g1', 'g2'] as const) {
+      const signed = await signUp(request, duties[who].token, kiosk.id)
+      expect(signed.status, JSON.stringify(signed.body)).toBe(201)
+      ids[who] = String(signed.body?.id)
+    }
+
+    // The adult participant leaves Żaki and the guardianship of g2's child ends — no departure of either.
+    await withClient(async (client) => {
+      await client.query(
+        `update groups_memberships set valid_to = current_date - 1 where person_id = $1 and group_id = $2 and valid_to is null`,
+        [duties.adult.personId, duties.zaki],
+      )
+      await client.query(
+        `update people_guardianships set valid_to = current_date - 1 where guardian_person_id = $1 and ward_person_id = $2`,
+        [duties.g2.personId, duties.c3],
+      )
+    })
+
+    const reported = () =>
+      withClient(async (client) =>
+        (
+          await client.query<{ source_id: string }>(
+            `select source_id from foundation_dispatches where organization_id = $1 and source_type = 'duties:volunteer_ineligible' order by source_id`,
+            [club.tenant.organizationId],
+          )
+        ).rows.map((row) => row.source_id),
+      )
+    const finishedAt = async () =>
+      (
+        await dbRow<{ at: string | null }>(
+          `select last_finished_at::text as at from foundation_club_jobs where organization_id = $1 and job_key = 'duties:daily'`,
+          [club.tenant.organizationId],
+        )
+      )?.at ?? ''
+
+    const beforeRun = await finishedAt()
+    await runDutiesDaily(club, mercato)
+    await expect.poll(finishedAt, { timeout: 60_000 }).not.toBe(beforeRun)
+    expect(await reported()).toEqual([ids.adult, ids.g2].sort())
+    await expect
+      .poll(
+        async () =>
+          (await dutyNoticeTypes(request, duties.coordinator.token)).filter(
+            (type) => type === 'duties.volunteer_ineligible',
+          ).length,
+        { timeout: 30_000 },
+      )
+      .toBe(2)
+
+    // The sign-ups stay as they were: the coordinator decides.
+    for (const id of Object.values(ids)) {
+      expect(
+        await dbCount(`select count(*) from duties_signups where id = $1 and status = 'confirmed' and active = true`, [
+          id,
+        ]),
+      ).toBe(1)
+    }
+    expect((await slotAs(request, duties.coordinator.token, occurrence, kiosk.id)).taken).toBe(3)
+
+    // A rerun reports nobody again.
+    const firstRun = await finishedAt()
+    await runDutiesDaily(club, mercato)
+    await expect.poll(finishedAt, { timeout: 60_000 }).not.toBe(firstRun)
+    expect(await reported()).toEqual([ids.adult, ids.g2].sort())
+    expect(
+      (await dutyNoticeTypes(request, duties.coordinator.token)).filter(
+        (type) => type === 'duties.volunteer_ineligible',
+      ),
+    ).toHaveLength(2)
   } finally {
     await club.cleanup()
   }
