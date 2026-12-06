@@ -5,7 +5,7 @@
 // so a guardian of two eligible groups sees it once. A slot on a club event as a whole is the caller's through any
 // planned part whose group they (or a minor ward) participate in (REQ-VD16, #1164). Pure; the service reads the facts
 // through the contracts.
-import { isAdultOn, type CalendarDate } from '@vereino/core'
+import { countsAsMinorOn, type CalendarDate } from '@vereino/core'
 import type { Audience } from './rules'
 
 /** The window of `/club/duties` and the Today tile: the next 30 days. */
@@ -39,8 +39,7 @@ function activeOn(membership: Membership, date: CalendarDate): boolean {
 }
 
 function adultOn(facts: CircleFacts, personId: string, date: CalendarDate): boolean {
-  const birthDate = facts.birthDates.get(personId)
-  return !birthDate || isAdultOn(birthDate, date)
+  return !countsAsMinorOn(facts.birthDates.get(personId), date)
 }
 
 /** The groups and sections the caller or a ward participates in somewhere in the window (the slots' prefilter). */

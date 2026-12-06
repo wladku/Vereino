@@ -22,6 +22,15 @@ export function isAdultOn(birthDate: CalendarDate, today: CalendarDate): boolean
   return ageOn(birthDate, today) >= ADULT_AGE
 }
 
+/**
+ * True for a person who is not known to be an adult on `today`: a minor, or a person with no birth date. The one rule
+ * for features that let an adult act alone and route a minor through a guardian (REQ-VD03 in `duties`, `lifts`,
+ * `activities`): an unknown age fails closed and never counts as an adult (#1237).
+ */
+export function countsAsMinorOn(birthDate: CalendarDate | null | undefined, today: CalendarDate): boolean {
+  return !birthDate || !isAdultOn(birthDate, today)
+}
+
 export type AccountAgePolicyInput = {
   readonly birthDate: CalendarDate
   /** Minimum age in completed years (`own_account_min_age`). */
