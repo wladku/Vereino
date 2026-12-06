@@ -20,15 +20,21 @@ import type { LinkResult } from '../commands/memberships'
 import type { ClubScope } from '../data/queries'
 import { switchLanding } from '../lib/rules'
 import { emitAccountLinksEvent } from '../events'
+import { clubDisplay } from './clubs'
 import { inspectHandoff } from './handoffs'
 import { redeemSwitch } from './links'
+import { emailOfUser, sendLinked } from './mails'
 
 const logger = createLogger('account_links.redeem')
 
 /** Where the person lands after a link or a switch without a return path. */
 export const LANDING_PATH = '/club'
 
-/** Runs the link command for a checked `link` code and emits `.linked` for each row it wrote, after the commit. */
+/**
+ * Runs the link command for a checked `link` code and, after the commit, emits `.linked` for each row it wrote and sends
+ * the joined club account one "account linked" e-mail (#1220). A refused link throws before either happens; the spent
+ * code makes a second redeem impossible, so the mail goes out once.
+ */
 async function redeemLink(container: AwilixContainer, host: ClubScope, handoffId: string): Promise<string> {
   const { result } = await container
     .resolve<CommandBus>('commandBus')
@@ -69,6 +75,13 @@ async function redeemLink(container: AwilixContainer, host: ClubScope, handoffId
   await Promise.all(emitted).catch((error: unknown) => {
     logger.warn('An account link event could not be emitted', { err: error })
   })
+  const em = container.resolve<EntityManager>('em').fork()
+  const [email, joined, from] = await Promise.all([
+    emailOfUser(em, host, result.userId),
+    clubDisplay(container, host, em),
+    clubDisplay(container, { tenantId: origin.tenantId, organizationId: origin.organizationId }, em),
+  ])
+  if (email) await sendLinked(container, { to: email, scope: host, clubName: joined.name, otherClubName: from.name })
   return result.userId
 }
 

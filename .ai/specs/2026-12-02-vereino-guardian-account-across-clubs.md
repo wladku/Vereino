@@ -431,7 +431,7 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
 
 | Trigger | Producer | Consumer | Side effect | Retry / idempotency / audit behavior |
 |---|---|---|---|---|
-| `account_links.membership.linked` | `account_links` | subscriber | e-mail "Konto połączone z klubem X" to the person (sender: the club joined) | dispatch idempotency key per membership id; audit in that club |
+| `account_links.membership.linked` (purpose `link`) | `account_links` | the redeem step after the commit (`services/redeem.ts`, #1220) | one e-mail "Konto połączone z klubem X" to the joined club account's address, in the person's language (sender: the club joined), naming that club and the club the account came from; no code or token | once: the spent `link` code cannot be redeemed again; a refused link sends none; a send failure is logged without the address |
 | `account_links.membership.unlinked` / `.merged` | `account_links` | subscriber | confirmation e-mails | idempotent per membership / merge request |
 | `foundation.password.self_changed` | `foundation` (profile wrapper) | `account_links` subscriber (phase 2) | copy the new hash to every linked user, each in its club scope; set `password_synced_at` | idempotent (same hash); failures retried by `account_links:cleanup`'s sync step; audit per club |
 | `gainsSecondFactorRequirement` in one club | `foundation` | `foundation.sessionPolicy` hook | ends the person's sessions in every linked club | — |
