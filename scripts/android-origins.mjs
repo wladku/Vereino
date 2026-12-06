@@ -1,0 +1,315 @@
+#!/usr/bin/env node
+// Trusted origins and build manifest of the Android app (Google Play spec DD-GP04, DD-GP05, REQ-GP03, REQ-GP10;
+// TEST-GP08; E40-S04 #1193).
+//
+//   node scripts/android-origins.mjs check [--root <repo-root>]
+//   node scripts/android-origins.mjs write --flavour production|staging --out <dir> [--version-code <n>]
+//        [--version-name <name>] [--icon-url <url>] [--root <repo-root>]
+//
+// The app is a Trusted Web Activity built with Bubblewrap from `android/twa-manifest.json`. A TWA opens full screen
+// only on the origins its package lists (no wildcard), and every club is its own origin (D-036), so the operator keeps
+// the list in `android/trusted-origins.json` (production) and `android/trusted-origins.staging.json` (staging),
+// refreshed from `yarn mercato club_core list-origins` before a release (docs/ops/android-release.md).
+//
+// `check` validates both lists, the base manifest and `android/released-versions.json`; it is the `android:check` step
+// of `yarn verify`. `write` validates the same and writes `<out>/twa-manifest.json` for one flavour: its package id,
+// host and names, the version, and `additionalTrustedOrigins` (every listed origin after the instance origin, sorted).
+// The release workflow (.github/workflows/android.yml) then generates the Gradle project from it with Bubblewrap and
+// builds the bundle. `write` prints `key=value` lines (package id, version code and name) for `$GITHUB_OUTPUT`.
+//
+// A list is valid when it is a JSON array of at most MAX_ORIGINS exact origins (`https://host`, lower case, no path,
+// query, fragment, port, user or wildcard), without duplicates, whose first entry is the flavour's instance origin and
+// whose other entries are one-label club origins under the instance's parent domain (never `app` itself).
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const BASE_MANIFEST = 'android/twa-manifest.json'
+export const RELEASED_VERSIONS = 'android/released-versions.json'
+export const RELEASE_PLEASE_MANIFEST = '.release-please-manifest.json'
+export const MAX_ORIGINS = 500
+/** Google Play's largest accepted version code. */
+export const MAX_VERSION_CODE = 2_100_000_000
+export const START_URL = '/find-club'
+export const FALLBACK_TYPE = 'customtabs'
+
+/** The two builds of the app (TEST-GP11: the staging build has its own package id and origin list). */
+export const FLAVOURS = {
+  production: {
+    originsFile: 'android/trusted-origins.json',
+    instanceOrigin: 'https://app.vereino.org',
+    packageId: 'org.vereino.app',
+    name: 'Vereino',
+    launcherName: 'Vereino',
+  },
+  staging: {
+    originsFile: 'android/trusted-origins.staging.json',
+    instanceOrigin: 'https://app.staging.vereino.org',
+    packageId: 'org.vereino.app.staging',
+    name: 'Vereino Staging',
+    launcherName: 'Vereino S',
+  },
+}
+
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const VERSION_NAME = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,49}$/
+
+/**
+ * Problems of one origin list for one flavour; an empty array means valid.
+ * @param {unknown} list
+ * @param {string} instanceOrigin
+ * @returns {string[]}
+ */
+export function validateOrigins(list, instanceOrigin) {
+  if (!Array.isArray(list)) return ['must be a JSON array of origins']
+  if (list.length === 0) return [`must start with the instance origin ${instanceOrigin}`]
+  const errors = []
+  if (list.length > MAX_ORIGINS) errors.push(`has ${String(list.length)} origins, at most ${String(MAX_ORIGINS)} allowed`)
+  if (list[0] !== instanceOrigin) errors.push(`first entry must be the instance origin ${instanceOrigin}`)
+  const parentDomain = new URL(instanceOrigin).hostname.split('.').slice(1).join('.')
+  const seen = new Set()
+  list.forEach((entry, index) => {
+    const where = `entry ${String(index + 1)}`
+    if (typeof entry !== 'string') {
+      errors.push(`${where}: must be a string`)
+      return
+    }
+    if (seen.has(entry)) errors.push(`${where}: duplicate ${entry}`)
+    seen.add(entry)
+    if (entry.includes('*')) {
+      errors.push(`${where}: wildcards are not allowed (${entry})`)
+      return
+    }
+    let url
+    try {
+      url = new URL(entry)
+    } catch {
+      errors.push(`${where}: not a URL (${entry})`)
+      return
+    }
+    if (url.protocol !== 'https:') {
+      errors.push(`${where}: must use https (${entry})`)
+      return
+    }
+    if (url.origin !== entry || url.port !== '') {
+      errors.push(`${where}: must be an exact origin without path, query, port or trailing slash (${entry})`)
+      return
+    }
+    if (index === 0) return
+    const host = url.hostname
+    const label = host.slice(0, host.length - parentDomain.length - 1)
+    if (!host.endsWith(`.${parentDomain}`) || !LABEL.test(label) || label === 'app') {
+      errors.push(`${where}: must be a club origin https://<club>.${parentDomain} (${entry})`)
+    }
+  })
+  return errors
+}
+
+/**
+ * Problems of the released versions file; an empty array means valid.
+ * @param {unknown} data
+ * @returns {string[]}
+ */
+export function validateReleasedVersions(data) {
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    return ['must be an object with one array per flavour']
+  }
+  const errors = []
+  for (const flavour of Object.keys(FLAVOURS)) {
+    const entries = /** @type {Record<string, unknown>} */ (data)[flavour]
+    if (!Array.isArray(entries)) {
+      errors.push(`${flavour}: must be an array`)
+      continue
+    }
+    let previous = 0
+    entries.forEach((entry, index) => {
+      const where = `${flavour} entry ${String(index + 1)}`
+      const code = entry?.versionCode
+      if (!Number.isInteger(code) || code < 1 || code > MAX_VERSION_CODE) {
+        errors.push(`${where}: versionCode must be an integer from 1 to ${String(MAX_VERSION_CODE)}`)
+        return
+      }
+      if (code <= previous) errors.push(`${where}: versionCode ${String(code)} must be greater than ${String(previous)}`)
+      previous = code
+      if (typeof entry.versionName !== 'string' || !VERSION_NAME.test(entry.versionName)) {
+        errors.push(`${where}: versionName must be a version such as 1.2.0`)
+      }
+      if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+        errors.push(`${where}: date must be YYYY-MM-DD`)
+      }
+    })
+  }
+  return errors
+}
+
+/**
+ * The highest version code recorded for a flavour, 0 when none (the file is validated first).
+ * @param {Record<string, { versionCode: number }[]>} released
+ * @param {string} flavour
+ */
+export function lastVersionCode(released, flavour) {
+  return released[flavour].reduce((max, entry) => Math.max(max, entry.versionCode), 0)
+}
+
+/**
+ * Problems of the committed base manifest; an empty array means valid.
+ * @param {unknown} manifest
+ * @returns {string[]}
+ */
+export function validateBaseManifest(manifest) {
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return ['must be a JSON object']
+  const m = /** @type {Record<string, unknown>} */ (manifest)
+  const errors = []
+  const production = FLAVOURS.production
+  if (m.packageId !== production.packageId) errors.push(`packageId must be ${production.packageId}`)
+  if (m.host !== new URL(production.instanceOrigin).hostname) {
+    errors.push(`host must be ${new URL(production.instanceOrigin).hostname}`)
+  }
+  if (m.startUrl !== START_URL) errors.push(`startUrl must be ${START_URL}`)
+  if (m.fallbackType !== FALLBACK_TYPE) errors.push(`fallbackType must be ${FALLBACK_TYPE} (DD-GP11)`)
+  if (typeof m.iconUrl !== 'string' || m.iconUrl === '') errors.push('iconUrl must be set')
+  if (Array.isArray(m.additionalTrustedOrigins) && m.additionalTrustedOrigins.length > 0) {
+    errors.push('additionalTrustedOrigins must stay empty here; the origins live in the trusted-origins files')
+  }
+  return errors
+}
+
+function readJson(rootDir, file, errors) {
+  const full = path.join(rootDir, file)
+  if (!fs.existsSync(full)) {
+    errors.push(`${file}: file not found`)
+    return undefined
+  }
+  try {
+    return JSON.parse(fs.readFileSync(full, 'utf8'))
+  } catch (cause) {
+    errors.push(`${file}: invalid JSON (${/** @type {Error} */ (cause).message})`)
+    return undefined
+  }
+}
+
+/**
+ * Reads and validates every input of the Android build.
+ * @param {string} rootDir
+ */
+export function loadInputs(rootDir) {
+  const errors = []
+  const base = readJson(rootDir, BASE_MANIFEST, errors)
+  if (base !== undefined) errors.push(...validateBaseManifest(base).map((e) => `${BASE_MANIFEST}: ${e}`))
+  const released = readJson(rootDir, RELEASED_VERSIONS, errors)
+  if (released !== undefined) errors.push(...validateReleasedVersions(released).map((e) => `${RELEASED_VERSIONS}: ${e}`))
+  /** @type {Record<string, string[]>} */
+  const origins = {}
+  for (const [flavour, config] of Object.entries(FLAVOURS)) {
+    const list = readJson(rootDir, config.originsFile, errors)
+    if (list === undefined) continue
+    const problems = validateOrigins(list, config.instanceOrigin)
+    errors.push(...problems.map((e) => `${config.originsFile}: ${e}`))
+    origins[flavour] = list
+  }
+  return { errors, base, released, origins }
+}
+
+/**
+ * The Bubblewrap manifest of one flavour.
+ * @param {Record<string, unknown>} base
+ * @param {keyof typeof FLAVOURS} flavour
+ * @param {string[]} origins validated list, instance origin first
+ * @param {{ versionCode: number, versionName: string, iconUrl?: string }} version
+ */
+export function buildManifest(base, flavour, origins, { versionCode, versionName, iconUrl }) {
+  const config = FLAVOURS[flavour]
+  const icon = iconUrl ?? base.iconUrl
+  return {
+    ...base,
+    packageId: config.packageId,
+    host: new URL(config.instanceOrigin).hostname,
+    name: config.name,
+    launcherName: config.launcherName,
+    startUrl: START_URL,
+    iconUrl: icon,
+    maskableIconUrl: base.maskableIconUrl === undefined ? undefined : icon,
+    appVersionCode: versionCode,
+    appVersion: versionName,
+    additionalTrustedOrigins: origins.slice(1).sort(),
+  }
+}
+
+function option(argv, name) {
+  const index = argv.indexOf(name)
+  return index >= 0 ? argv[index + 1] : undefined
+}
+
+/**
+ * @param {{ argv?: string[], cwd?: string, log?: (line: string) => void, error?: (line: string) => void }} [options]
+ * @returns {number}
+ */
+export function runCli({
+  argv = process.argv.slice(2),
+  cwd = process.cwd(),
+  log = (line) => console.log(line),
+  error = (line) => console.error(line),
+} = {}) {
+  const command = argv[0]
+  const rootArg = option(argv, '--root')
+  const rootDir = rootArg ? path.resolve(rootArg) : cwd
+  if (command !== 'check' && command !== 'write') {
+    error('usage: android-origins.mjs check | write --flavour production|staging --out <dir> [--version-code <n>]')
+    return 2
+  }
+  const { errors, base, released, origins } = loadInputs(rootDir)
+  if (command === 'check') {
+    if (errors.length === 0) {
+      const counts = Object.keys(FLAVOURS).map((f) => `${f} ${String(origins[f].length)} origin(s)`)
+      log(`android:check: ${counts.join(', ')}; base manifest and released versions valid`)
+      return 0
+    }
+    for (const message of errors) error(message)
+    error(`android:check: ${String(errors.length)} problem(s)`)
+    return 1
+  }
+
+  const flavour = option(argv, '--flavour')
+  const out = option(argv, '--out')
+  if (flavour === undefined || !Object.hasOwn(FLAVOURS, flavour)) {
+    errors.push(`--flavour must be one of: ${Object.keys(FLAVOURS).join(', ')}`)
+  }
+  if (!out) errors.push('--out <dir> is required')
+  const last = errors.length === 0 ? lastVersionCode(released, /** @type {string} */ (flavour)) : 0
+  const codeArg = option(argv, '--version-code')
+  const versionCode = codeArg === undefined ? last + 1 : Number(codeArg)
+  if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > MAX_VERSION_CODE) {
+    errors.push(`--version-code must be an integer from 1 to ${String(MAX_VERSION_CODE)}`)
+  } else if (versionCode <= last) {
+    errors.push(`--version-code ${String(versionCode)} must be greater than ${String(last)}, the last code in ${RELEASED_VERSIONS}`)
+  }
+  let versionName = option(argv, '--version-name')
+  if (versionName === undefined) {
+    const releasePlease = readJson(rootDir, RELEASE_PLEASE_MANIFEST, errors)
+    versionName = releasePlease?.['.']
+  }
+  if (typeof versionName !== 'string' || !VERSION_NAME.test(versionName)) {
+    errors.push('--version-name (or the version in .release-please-manifest.json) must be a version such as 1.2.0')
+  }
+  const iconUrl = option(argv, '--icon-url')
+  if (errors.length > 0) {
+    for (const message of errors) error(message)
+    error(`android-origins write: ${String(errors.length)} problem(s)`)
+    return 1
+  }
+  const key = /** @type {keyof typeof FLAVOURS} */ (flavour)
+  const manifest = buildManifest(base, key, origins[key], { versionCode, versionName: /** @type {string} */ (versionName), iconUrl })
+  const outDir = path.resolve(cwd, /** @type {string} */ (out))
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(path.join(outDir, 'twa-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  log(`package_id=${manifest.packageId}`)
+  log(`version_code=${String(versionCode)}`)
+  log(`version_name=${String(versionName)}`)
+  log(`trusted_origins=${String(origins[key].length)}`)
+  return 0
+}
+
+/* node:coverage ignore next 3 */
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = runCli()
+}

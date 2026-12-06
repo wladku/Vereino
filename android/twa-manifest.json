@@ -1,0 +1,40 @@
+{
+  "packageId": "org.vereino.app",
+  "host": "app.vereino.org",
+  "name": "Vereino",
+  "launcherName": "Vereino",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#171717",
+  "themeColorDark": "#171717",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#171717",
+  "navigationDividerColor": "#FFFFFF",
+  "navigationDividerColorDark": "#171717",
+  "backgroundColor": "#FFFFFF",
+  "enableNotifications": false,
+  "startUrl": "/find-club",
+  "iconUrl": "https://app.vereino.org/app-icon/512?v=mark",
+  "maskableIconUrl": "https://app.vereino.org/app-icon/maskable-512?v=mark",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./upload.keystore",
+    "alias": "upload"
+  },
+  "appVersionCode": 1,
+  "appVersion": "0.0.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
