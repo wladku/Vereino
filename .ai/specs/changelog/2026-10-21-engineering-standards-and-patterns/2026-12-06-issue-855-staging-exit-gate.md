@@ -1,0 +1,1 @@
+| 2026-12-06 | #855: ENG-TEST-08, -09/-10 (first restore drill), -11, -12 and -13 run on the Railway staging; ENG-AC-08/09/10 notes record the staging evidence and stay unticked: no production deploy exists yet, the owner still confirms the ENG-TEST-08 alert times, and the drill restored into a scratch database, not a sibling app. |
