@@ -155,6 +155,13 @@ describe('webAppManifest', () => {
   it("uses Vereino's colour without a club colour", () => {
     expect(webAppManifest(vereinoIdentity('Vereino'), 'en').theme_color).toBe(VEREINO_THEME_COLOR)
   })
+
+  it('starts at the given path, which is also its id (the club finder on the instance host, #1191)', () => {
+    const manifest = webAppManifest(vereinoIdentity('Vereino'), 'en', '/find-club')
+    expect(manifest.start_url).toBe('/find-club')
+    expect(manifest.id).toBe('/find-club')
+    expect(manifest.scope).toBe('/')
+  })
 })
 
 describe('theme colour and club slug', () => {

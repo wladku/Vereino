@@ -59,7 +59,7 @@ async function readClubLogo(
 }
 
 /** The public site in a request container of the API bootstrap, or null when it is not registered. */
-async function apiPublicSite(): Promise<{ container: AwilixContainer; site: ClubCorePublicSite } | null> {
+export async function apiPublicSite(): Promise<{ container: AwilixContainer; site: ClubCorePublicSite } | null> {
   // Route handlers, not pages, call this: the API bootstrap (as `src/app/api/healthz`). A page bootstrap here would
   // register the command loaders a second time when the API dispatcher bootstraps, and every API call would fail.
   const { bootstrap } = await import('@/bootstrap-api')
