@@ -1,7 +1,7 @@
 # One guardian account across several clubs
 
 **Date**: 2026-12-02
-**Status**: Ready for implementation (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077; Q-GA01 and Q-GA04 defaults applied on #1082 (2026-12-02), Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks production enablement only)
+**Status**: Implemented — all five phases and the panel switcher built (#1139, #1140, #1141, #1142, #1143, #1148), close-out #1209 (2026-12-06) (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077; Q-GA01 and Q-GA04 defaults applied on #1082 (2026-12-02), Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks production enablement only)
 
 ## TLDR
 
@@ -621,24 +621,44 @@ cover them.
 
 ## Acceptance Criteria
 
-- [ ] **AC-GA01** — A guardian of club A, invited by club B with the same e-mail and signed in at A, links B after one
+- [x] **AC-GA01** — A guardian of club A, invited by club B with the same e-mail and signed in at A, links B after one
   confirmation; B's account uses the same password; a different e-mail is refused and writes nothing.
-- [ ] **AC-GA02** — The linked guardian switches clubs from the header without signing in again; a used, expired or
+- [x] **AC-GA02** — The linked guardian switches clubs from the header without signing in again; a used, expired or
   wrong-host code is refused.
-- [ ] **AC-GA03** — The person's own password change works in every linked club, a staff-started reset changes only its
+- [x] **AC-GA03** — The person's own password change works in every linked club, a staff-started reset changes only its
   club, and social sign-in works at every linked club's address.
-- [ ] **AC-GA04** — "Wszystkie kluby" lists the guardian's and wards' sessions for 14 days and the open actions of
+- [x] **AC-GA04** — "Wszystkie kluby" lists the guardian's and wards' sessions for 14 days and the open actions of
   every linked club, each opening in its club; one failing club does not hide the others.
-- [ ] **AC-GA05** — Two existing accounts merge only after both e-mail codes; unlinking leaves each club's account
+- [x] **AC-GA05** — Two existing accounts merge only after both e-mail codes; unlinking leaves each club's account
   usable.
-- [ ] **AC-GA06** — No role of club A sees any club B marker, learns of a B membership, or signs in at B through any
+- [x] **AC-GA06** — No role of club A sees any club B marker, learns of a B membership, or signs in at B through any
   route or credential change; every new route has isolation probes.
-- [ ] **AC-GA07** — A person holding a second-factor role in any linked club passes the second factor at sign-in and at
+- [x] **AC-GA07** — A person holding a second-factor role in any linked club passes the second factor at sign-in and at
   every switch; staff session rules apply to all their sessions.
-- [ ] **AC-GA08** — A linked person's in-app notifications start with the club's short name.
-- [ ] Every listed surface uses the member shell, shared components and semantic tokens with loading, empty, error,
+- [x] **AC-GA08** — A linked person's in-app notifications start with the club's short name.
+- [x] Every listed surface uses the member shell, shared components and semantic tokens with loading, empty, error,
   conflict, keyboard, a11y, 375 px, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+
+## Close-out (2026-12-06, #1209)
+
+Every REQ-GA, BR-GA, AC-GA and TEST-GA id was checked against `main`. The module is `account_links`, the probes are in `inventory/account_links.json` (all 13 route methods), and TEST-GA01…GA12 are met, with three limits:
+
+- **TEST-GA05** relies on the single-club run of ISSUE-628 for club A's other routes. It does not probe `merges/*` as club A staff; TEST-GA09 covers the foreign-id `DELETE memberships`.
+- **TEST-GA04** checks the staff idle timeout on club A's session only.
+- **TEST-GA11** never runs `export-club`; see #1220.
+
+The remaining items:
+
+- **Follow-up (agent):** #1220, the "account linked" e-mail and the TEST-GA11 export assertion. The Events table lists that e-mail, but it was never built. The push half of REQ-GA08 (club name on the lock screen) is #1219 under E38.
+- **Waiting:** Q-GA02 (lawyer) blocks only turning `VEREINO_ACCOUNT_LINKS=1` on in production.
+- **Text that differs from the build.** The code wins:
+  - A leaving person's rows go through the subscriber `account-closed.ts` on `people.person.account_closed`, not a `people.departure.account_links` contributor.
+  - A `link-request` code lives 15 minutes; the other codes live 60 s.
+  - Columns added during the build: `host_tenant_id`/`host_organization_id` (handoffs), `password_fingerprint` (memberships), `joining_organization_id`/`ended_at` (merge requests).
+  - `all/actions` items are `{ kind, count, detail, dueDate, path }`, and `all/calendar` also answers `clubs[].state`.
+  - Pending invitations are not contributed to "Wszystkie kluby" (staff items).
+  - The isolation inventory uses `$B:guardianUser`.
 
 ## Final Compliance Report
 

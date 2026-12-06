@@ -638,6 +638,23 @@ Every criterion that names a phone or public page is checked at 375 px, in Engli
 - [x] **AC-OE08** — The cross-club isolation guard passes with every new route (TEST-OE08).
 - [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green.
 
+## Close-out (2026-12-06, #1209)
+
+The audit checked every REQ-OE, BR-OE, AC-OE and TEST-OE id against `main` (module `open_events`; TEST-OE08 through `inventory/open_events.json`, 22 routes) and confirmed `Implemented`.
+
+- **Follow-up (agent):** #1218. Two paths have no integration test:
+  - B-OE1 `/backend/open_events/entries` (only TEST-N01 checks its menu link);
+  - the 422 `organiser_invalid` refusal.
+- **TEST-OE02.** Only unit tests (`signupAllowedOnInstance`) cover the production flag `OPEN_EVENTS_SIGNUP_PRODUCTION`. The integration test does not switch it off.
+- **Waiting:**
+  - Q-OE11 (lawyer) blocks production enablement only.
+  - The owner may still override the defaults applied to Q-OE02, Q-OE03, Q-OE04, Q-OE05, Q-OE08, Q-OE09, Q-OE12, Q-OE13 and Q-OE14. The build follows each of them.
+- **Text that differs from the build** (the code wins):
+  - Two routes are missing from the API table: `GET /api/open_events/summary` (the Today tile) and `POST /api/open_events/entries/{id}/fee/cancel` (BR-OE8).
+  - Confirming after the deadline answers 410 `signup_closed_confirm`.
+  - The check-in window answers 409 `check_in_closed`.
+  - The build added the error codes `open_event_not_published`, `event_started`, `event_ended` and `category_has_entries`.
+
 ## Final Compliance Report
 
 | Check | Status | Evidence / resolution |
