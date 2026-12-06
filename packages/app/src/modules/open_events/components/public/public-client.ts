@@ -139,7 +139,8 @@ function fieldsOf(body: CodedBody | null): string[] {
 export async function submitEntry(clubSlug: string, eventSlug: string, body: EntryBody): Promise<SubmitOutcome> {
   const call = await post(`${publicEventApi(clubSlug, eventSlug)}/entries`, body)
   if (call.ok) return { status: 'sent' }
-  if (call.status === 404) return { status: 'closed' }
+  // A club whose pilot lapsed takes no new sign-ups (403 `club_unavailable`, #1233): shown as closed.
+  if (call.status === 404 || codeOf(call.result) === 'club_unavailable') return { status: 'closed' }
   if (call.status === 422 || call.status === 400) {
     return {
       status: 'invalid',

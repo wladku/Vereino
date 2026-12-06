@@ -3,6 +3,8 @@ import {
   GRACE_DAYS,
   LAPSED_PAGE_PATH,
   READ_ONLY_DAYS,
+  DATA_SUBJECT_RIGHTS_COMMANDS,
+  RIGHTS_PAGE_PATHS,
   apiPathAllowedWhileLapsed,
   deleteClubCommands,
   commandAllowedWhileReadOnly,
@@ -197,9 +199,46 @@ describe('the guards’ allow-lists (#1027)', () => {
     expect(apiPathAllowedWhileLapsed('/club_core/settings')).toBe(false)
   })
 
-  it('lets only the message page through', () => {
+  it('lets the data-subject rights through in every lapse stage (#1233, M-1)', () => {
+    for (const commandId of DATA_SUBJECT_RIGHTS_COMMANDS) {
+      expect(commandAllowedWhileReadOnly(commandId, {}, 'u-1')).toBe(true)
+      expect(commandAllowedWhileReadOnly(commandId, null, null)).toBe(true)
+    }
+    expect(DATA_SUBJECT_RIGHTS_COMMANDS).toEqual(
+      expect.arrayContaining([
+        'people.persons.set_own_consents',
+        'people.guardianships.set_consents',
+        'people.persons.update_self',
+        'people.departure_requests.file',
+        'people.persons.anonymize',
+      ]),
+    )
+    expect(commandAllowedWhileReadOnly('people.guardianships.create', {}, 'u-1')).toBe(false)
+    expect(commandAllowedWhileReadOnly('people.departure_requests.decline', {}, 'u-1')).toBe(false)
+  })
+
+  it('lets the member routes of the data-subject rights through, and nothing beside them (#1233, M-1)', () => {
+    expect(apiPathAllowedWhileLapsed('/people/me')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/me/consents')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/me/consents/p-1/image-history')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/me/consents/p-1/other')).toBe(false)
+    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests/batch-1')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1/consents')).toBe(true)
+    expect(apiPathAllowedWhileLapsed('/people/me/calendar')).toBe(false)
+    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests/batch-1/extra')).toBe(false)
+    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1')).toBe(false)
+    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1/consents/x')).toBe(false)
+    expect(apiPathAllowedWhileLapsed('/people/meetings')).toBe(false)
+  })
+
+  it('lets the message page and the pages of the data-subject rights through', () => {
     expect(LAPSED_PAGE_PATH).toBe('/club/lapsed')
+    expect(RIGHTS_PAGE_PATHS).toEqual(['/club/profile', '/club/profile/leave'])
     expect(pagePathAllowedWhileLapsed('/club/lapsed')).toBe(true)
+    expect(pagePathAllowedWhileLapsed('/club/profile')).toBe(true)
+    expect(pagePathAllowedWhileLapsed('/club/profile/leave')).toBe(true)
+    expect(pagePathAllowedWhileLapsed('/club/profile/password')).toBe(false)
     expect(pagePathAllowedWhileLapsed('/club')).toBe(false)
     expect(pagePathAllowedWhileLapsed('/backend')).toBe(false)
   })

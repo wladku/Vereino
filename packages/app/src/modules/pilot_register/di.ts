@@ -7,7 +7,7 @@ import { operatorPilotEnding, operatorPilotLapse, pilotEnding, pilotLapse } from
 import { PILOT_REGISTER_CLUB_JOBS } from './lib/club-jobs'
 import { PILOT_REGISTER_CLUB_TABLES } from './lib/club-tables'
 import notificationTypes from './notifications'
-import { lapseGuardsActive, lapsedApiRefusal } from './services/lapse'
+import { createPublicIntakeGuard, lapseGuardsActive, lapsedApiRefusal } from './services/lapse'
 
 /**
  * The request guard the API catch-all calls after authorization (`src/app/api/[...slug]/route.ts`, Vereino local patch
@@ -26,7 +26,8 @@ export type ApiRequestGuard = (call: {
  * the daily club job `pilot_register:daily` (the monthly snapshot, status moves, reminders and the lapse step), the
  * reminder and lapse e-mails with their in-app types (registered for every request and job container, so the dispatch
  * worker finds them), and — only while the lapse switch is on — the API request guard `apiRequestGuard`, which
- * refuses the users without `club_admin` of a club made read-only by its lapsed pilot.
+ * refuses the users without `club_admin` of a club made read-only by its lapsed pilot, and the optional service
+ * `pilotRegisterPublicIntake`, which the sessionless public intakes call to refuse such a club (#1233, M-2).
  */
 export function register(container: AppContainer) {
   declareClubJobs(PILOT_REGISTER_CLUB_JOBS)
@@ -38,6 +39,9 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, operatorPilotLapse)
   if (lapseGuardsActive()) {
     const guard: ApiRequestGuard = (call) => lapsedApiRefusal({ auth: call.auth, pathname: call.pathname, container })
-    container.register({ apiRequestGuard: asValue(guard) })
+    container.register({
+      apiRequestGuard: asValue(guard),
+      pilotRegisterPublicIntake: asValue(createPublicIntakeGuard(container)),
+    })
   }
 }

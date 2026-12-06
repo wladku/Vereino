@@ -173,6 +173,23 @@ async function requesterNames(em: EntityManager, scope: FacilitiesScope, id: str
   return row ? [row.renterDisplayName, row.contactName ?? ''] : []
 }
 
+/**
+ * The lapse refusal of a sessionless public intake (#1233, security report M-2): the optional service
+ * `pilotRegisterPublicIntake` of `pilot_register`, registered only while its lapse switch is on, answers 403
+ * `club_unavailable` for a club that is read-only or due for deletion, so no new person's data reaches it.
+ */
+async function assertClubTakesPublicData(
+  ctx: CommandRuntimeContext,
+  scope: { tenantId: string; organizationId: string },
+): Promise<void> {
+  if (!ctx.container.hasRegistration('pilotRegisterPublicIntake')) return
+  await ctx.container
+    .resolve<{ assertOpen(scope: { tenantId: string; organizationId: string }): Promise<void> }>(
+      'pilotRegisterPublicIntake',
+    )
+    .assertOpen(scope)
+}
+
 // --- Submit (P-04) ---
 
 const submitRequestCommand: CommandHandler<Record<string, unknown>, RentalCommandResult> = {
@@ -188,6 +205,7 @@ const submitRequestCommand: CommandHandler<Record<string, unknown>, RentalComman
     }
     const place = (found as Extract<typeof found, { status: 'ok' }>).value
     const scope = place.scope
+    await assertClubTakesPublicData(ctx, scope)
     if (!place.acceptsOnlineRequests) await facilitiesErrors.throw('requests_not_accepted')
     if (!input.regulationsAccepted) await throwFieldError('request_regulations_required', 'regulationsAccepted')
     const now = new Date()
@@ -284,6 +302,7 @@ const verifyRequestCommand: CommandHandler<Record<string, unknown>, VerifyReques
       const found = await links.peek(em, input.token)
       if (!found) return foundationErrors.throw('token_link_expired')
       const scope = { tenantId: found.tenantId, organizationId: found.organizationId }
+      await assertClubTakesPublicData(ctx, scope)
       await lockOccupancy(em, scope.organizationId)
       const redeemed = await links.redeem(em, input.token, { scope })
       if (!redeemed) return foundationErrors.throw('token_link_expired')
