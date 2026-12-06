@@ -43,6 +43,17 @@ describe('the provisional default dictionary', () => {
   it('proposes an active type for every session kind', () => {
     for (const kind of Object.keys(SZSP_KIND_DEFAULTS)) expect(szspKindDefault(index, kind)?.type).toBeTruthy()
   })
+
+  it('holds the event types of the SZSP calendar legend, in its order (#1016)', () => {
+    const types = sortedSzspEntries(SZSP_DEFAULT_DICTIONARY).filter((item) => item.parentCode === null)
+    expect(types.map((item) => item.label)).toEqual([
+      'Trening',
+      'Trening na pełnym obszarze (Junior C)',
+      'Mecz',
+      'Obóz sportowy',
+      'Wydarzenie zagraniczne',
+    ])
+  })
 })
 
 describe('sortedSzspEntries', () => {
@@ -50,7 +61,7 @@ describe('sortedSzspEntries', () => {
     const orphan: SzspEntry = { ...SZSP_DEFAULT_DICTIONARY[1], code: 'sierota', parentCode: 'brak', position: 1 }
     const shuffled = [orphan, ...[...SZSP_DEFAULT_DICTIONARY].reverse()]
     const sorted = sortedSzspEntries(shuffled).map((item) => item.code)
-    expect(sorted.slice(0, 4)).toEqual(['trening', 'trening_regularny', 'trening_mecz', 'mecz'])
+    expect(sorted.slice(0, 5)).toEqual(['trening', 'trening_regularny', 'trening_mecz', 'trening_pelny_obszar', 'mecz'])
     expect(sorted.at(-1)).toBe('sierota')
   })
 
@@ -66,6 +77,11 @@ describe('szspKindDefault', () => {
     expect(szspKindDefault(index, 'training')).toEqual({ type: 'trening', subtype: 'trening_regularny' })
     expect(szspKindDefault(index, 'sparring')).toEqual({ type: 'trening', subtype: 'trening_mecz' })
     expect(szspKindDefault(index, 'match')).toEqual({ type: 'mecz', subtype: null })
+  })
+
+  it('files a tournament as a match and proposes nothing for the kind other (SZSP has no such types)', () => {
+    expect(szspKindDefault(index, 'tournament')).toEqual({ type: 'mecz', subtype: null })
+    expect(szspKindDefault(index, 'other')).toBeNull()
   })
 
   it('proposes nothing for an unknown kind or a deactivated type, and drops a deactivated subtype', () => {
