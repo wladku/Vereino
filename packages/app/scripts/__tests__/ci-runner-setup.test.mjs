@@ -81,6 +81,7 @@ test('the defaults build the Vereino instance', () => {
   assert.equal(values.apparmor_profiles, 'vereino-ci-rootlesskit vereino-ci-browsers')
   assert.equal(values.node_major, fs.readFileSync(path.join(REPO_ROOT, '.nvmrc'), 'utf8').trim())
   assert.match(values.playwright_version, /^\d+\.\d+\.\d+$/)
+  assert.equal(values.hook_path, '/usr/bin:/bin')
 })
 
 test('INSTANCE derives every name; another instance must name its repository', () => {
@@ -103,6 +104,8 @@ test('INSTANCE derives every name; another instance must name its repository', (
     [{ SUBID_START: 'x' }, /SUBID_START must be/],
     [{ NODE_MAJOR: 'v24' }, /NODE_MAJOR must be/],
     [{ PLAYWRIGHT_VERSION: '1.58' }, /PLAYWRIGHT_VERSION must be/],
+    [{ HOOK_PATH: 'usr/bin' }, /HOOK_PATH must be/],
+    [{ HOOK_PATH: '/usr/bin:$(x)' }, /HOOK_PATH must be/],
   ]
   for (const [env, message] of cases) {
     const { status, stderr } = bash('check_settings', env)
@@ -169,6 +172,7 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
     'aa/vereino-ci-browsers',
     'aa/vereino-ci-rootlesskit',
     'libexec/jit-config',
+    'libexec/job-completed',
     'libexec/job-started',
     'libexec/reset-slot',
     'libexec/run-slot',
@@ -183,12 +187,14 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.match(unit, /^BindPaths=\/home\/vereino-ci$/m)
   assert.match(unit, /^Environment=HOME=\/home\/vereino-ci\/runners\/%i\/home$/m)
   assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started$/m)
+  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed$/m)
   // The slot is rebuilt as root before the JIT configuration is fetched.
   assert.ok(unit.indexOf('reset-slot %i') > 0 && unit.indexOf('reset-slot %i') < unit.indexOf('jit-config %i'))
   const reset = fs.readFileSync(path.join(dir, 'libexec/reset-slot'), 'utf8')
   assert.ok(reset.includes('rm -rf --one-file-system "$dir"'))
   assert.ok(reset.includes('cp -a "/opt/vereino-ci/node" "$dir/.node"'))
   assert.ok(reset.includes('HOME=$dir/home'))
+  assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed$/m)
   const jit = fs.readFileSync(path.join(dir, 'libexec/jit-config'), 'utf8')
   assert.ok(jit.includes(`--argjson labels '["self-hosted","Linux","X64","vereino-ci"]'`))
   assert.ok(jit.includes('[ -s "/etc/vereino-ci/github-token" ]'))
@@ -201,6 +207,7 @@ test('another instance writes only its own names', () => {
     'aa/other-ci-browsers',
     'aa/other-ci-rootlesskit',
     'libexec/jit-config',
+    'libexec/job-completed',
     'libexec/job-started',
     'libexec/reset-slot',
     'libexec/run-slot',
@@ -336,4 +343,124 @@ test("another instance's hook names its own repository", (t) => {
   const dir = render({ INSTANCE: 'other-ci', REPO: 'owner/repo' })
   assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'push' }, {}).status, 0)
   assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'wladku/Vereino', GITHUB_EVENT_NAME: 'push' }, {}).status, 1)
+})
+
+/**
+ * Renders the hooks with HOOK_PATH starting at a directory of stub `docker` and `ps` commands, and returns a runner of
+ * the job-completed hook. The stub `ps` shows the hook's parent chain as bash → Runner.Worker (pid 4242, started 100 s
+ * ago) → init, or no Runner.Worker with FAKE_NO_WORKER; the stub `docker` lists the containers `old` (created an hour
+ * ago) and `new` (created now), logs every call with its DOCKER_HOST and fails the commands named in FAKE_FAIL.
+ */
+function jobCompletedRunner() {
+  const stubs = tempDir({
+    'bin/ps': [
+      '#!/usr/bin/env bash',
+      'field="$2"; pid="$4"',
+      'case "$field" in',
+      '  comm=) [ "$pid" = 4242 ] && [ -z "${FAKE_NO_WORKER:-}" ] && echo Runner.Worker || echo bash ;;',
+      '  etimes=) echo "  100" ;;',
+      '  ppid=) if [ "$pid" = 4242 ]; then echo 1; elif [ -n "${FAKE_NO_WORKER:-}" ]; then echo 1; else echo " 4242"; fi ;;',
+      'esac',
+      '',
+    ].join('\n'),
+    'bin/docker': [
+      '#!/usr/bin/env bash',
+      'echo "$DOCKER_HOST $*" >> "$FAKE_LOG"',
+      'case " ${FAKE_FAIL:-} " in *" $1 "*) exit 1 ;; esac',
+      'case "$1" in',
+      '  ps) printf "old\\nnew\\n" ;;',
+      '  inspect) if [ "$4" = old ]; then date -u -d "1 hour ago" +%Y-%m-%dT%H:%M:%S.123456789Z; else date -u +%Y-%m-%dT%H:%M:%S.123456789Z; fi ;;',
+      'esac',
+      '',
+    ].join('\n'),
+    // A job could put its own docker first on PATH; the hook must not use it.
+    'job/docker': '#!/usr/bin/env bash\necho "job docker $*" >> "$FAKE_LOG"\n',
+  })
+  for (const name of ['bin/ps', 'bin/docker', 'job/docker']) fs.chmodSync(path.join(stubs, name), 0o755)
+  const dir = render({ HOOK_PATH: `${path.join(stubs, 'bin')}:/usr/bin:/bin` })
+  return (env) => {
+    const log = path.join(stubs, `log-${String(Math.random()).slice(2)}`)
+    fs.writeFileSync(log, '')
+    const result = spawnSync('bash', [path.join(dir, 'libexec/job-completed')], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${path.join(stubs, 'job')}:${process.env.PATH ?? '/usr/bin:/bin'}`,
+        DOCKER_HOST: 'unix:///job/chosen.sock',
+        FAKE_LOG: log,
+        ...env,
+      },
+    })
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      calls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean),
+    }
+  }
+}
+
+test('the job-completed hook leaves the Docker state of every job but a bot branch alone', () => {
+  const run = jobCompletedRunner()
+  for (const env of [
+    { GITHUB_EVENT_NAME: 'push', GITHUB_ACTOR: 'wladku' },
+    { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'fix/issue-1-renovate/x', GITHUB_ACTOR: 'wladku' },
+    { GITHUB_EVENT_NAME: 'push', GITHUB_ACTOR: 'merge-train[bot]' },
+    { GITHUB_ACTOR: 'renovatebot' },
+  ]) {
+    assert.deepEqual(run(env), { status: 0, stdout: '', stderr: '', calls: [] }, JSON.stringify(env))
+  }
+})
+
+test('after a bot-branch job the hook removes its containers, unused images, volumes, networks and build cache', () => {
+  const run = jobCompletedRunner()
+  const sock = `unix:///run/user/${String(process.getuid?.() ?? '')}/docker.sock`
+  const expected = [
+    `${sock} ps --all --quiet --no-trunc`,
+    `${sock} inspect --format {{.Created}} old`,
+    `${sock} inspect --format {{.Created}} new`,
+    `${sock} rm --force --volumes new`,
+    `${sock} image prune --all --force`,
+    `${sock} volume prune --all --force`,
+    `${sock} network prune --force`,
+    `${sock} builder prune --all --force`,
+  ]
+  for (const env of [
+    { GITHUB_HEAD_REF: 'renovate/docker-digests', GITHUB_ACTOR: 'renovate[bot]' },
+    { GITHUB_HEAD_REF: 'dependabot/npm_and_yarn/x' },
+    // A maintainer's rerun of a bot pull request still counts, and so does a bot actor on another branch.
+    { GITHUB_HEAD_REF: 'renovate/lock-file-maintenance', GITHUB_ACTOR: 'wladku', GITHUB_TRIGGERING_ACTOR: 'wladku' },
+    { GITHUB_HEAD_REF: 'chore/x', GITHUB_ACTOR: 'wladku', GITHUB_TRIGGERING_ACTOR: 'dependabot[bot]' },
+  ]) {
+    const result = run(env)
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(result.calls, expected, JSON.stringify(env))
+    assert.match(result.stdout, /bot-branch job removed: 1 container\(s\)/)
+  }
+})
+
+test('without its Runner.Worker the hook removes every container; a failed step fails the hook', () => {
+  const run = jobCompletedRunner()
+  const bot = { GITHUB_HEAD_REF: 'renovate/x' }
+  const orphan = run({ ...bot, FAKE_NO_WORKER: '1' })
+  assert.equal(orphan.status, 0, orphan.stderr)
+  assert.ok(
+    orphan.calls.some((call) => call.endsWith(' rm --force --volumes old new')),
+    orphan.calls.join('\n'),
+  )
+  const failing = run({ ...bot, FAKE_FAIL: 'ps image builder' })
+  assert.equal(failing.status, 1)
+  assert.match(failing.stderr, /::warning::Docker clean-up after this bot-branch job: cannot list the containers/)
+  assert.match(failing.stderr, /cannot remove the unused images/)
+  assert.match(failing.stderr, /cannot remove the build cache/)
+  assert.ok(
+    failing.calls.some((call) => call.endsWith(' volume prune --all --force')),
+    'the other steps still run',
+  )
+  assert.ok(!failing.calls.some((call) => call.includes(' rm ')))
+  const inspectFails = run({ ...bot, FAKE_FAIL: 'inspect rm volume network' })
+  assert.equal(inspectFails.status, 1)
+  assert.match(inspectFails.stderr, /cannot inspect container old/)
+  assert.doesNotMatch(inspectFails.stderr, /cannot remove the job's containers/)
+  assert.match(inspectFails.stderr, /cannot remove the unused volumes/)
+  assert.match(inspectFails.stderr, /cannot remove the unused networks/)
 })
