@@ -105,6 +105,8 @@
   "foundation.audit.secondFactor.reset": "Reset a second factor",
   "foundation.secondFactor.email.subject": "Your Vereino sign-in code: {code}",
   "foundation.secondFactor.email.intro": "Use this code to finish signing in to Vereino:",
+  "foundation.secondFactor.email.clubSubject": "Your sign-in code for {club}: {code}",
+  "foundation.secondFactor.email.clubIntro": "Use this code to finish signing in to the club {club}:",
   "foundation.secondFactor.email.expiry": "The code is valid for 10 minutes and can be used once.",
   "foundation.secondFactor.email.ignore": "If you did not try to sign in, change your password and tell your club administrator.",
   "foundation.secondFactor.page.title": "Check your e-mail",
