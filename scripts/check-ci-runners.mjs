@@ -15,6 +15,9 @@
 // every line of SETUP_ISOLATION is still there: the home and work directories of an instance's user stay closed to the
 // other instances, each slot sees no other home, and the audits that warn about an open home or a shared subordinate
 // ID range still run.
+// This check runs inside `yarn verify` of the same pull request it checks, so it catches honest mistakes only; it is not
+// a security boundary. The boundaries are outside the PR: the repository's fork-approval setting and the runner-side
+// job-started hook and per-job slot reset that SETUP_ISOLATION keeps in the setup script (docs/ops/ci-runners.md).
 // Exits 0 when every workflow and the setup script pass, 1 listing each problem.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -38,6 +41,9 @@ export const SETUP_ISOLATION = [
   { line: '[ "$uid" -ge 1000 ] || [[ "$home" == "$HOMES_DIR"/* ]] || continue', why: 'the home audit covers the other instances' },
   { line: '  audit_homes\n  audit_subids\n', why: 'install and status audit homes and subordinate ID ranges' },
   { line: 'start="${SUBID_START:-$(next_subid_start /etc/subuid /etc/subgid)}"', why: 'every instance gets its own subordinate IDs' },
+  { line: 'ExecStartPre=+$LIBEXEC_DIR/reset-slot %i', why: 'every job starts from a fresh slot, Node and HOME' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started', why: 'the runner refuses jobs from forks and untrusted events' },
+  { line: '[ "\\$head" = "$REPO" ] || deny', why: 'a pull request must come from the repository itself' },
 ]
 
 const SELF_HOSTED_MARKER = /self-hosted|vereino-ci/

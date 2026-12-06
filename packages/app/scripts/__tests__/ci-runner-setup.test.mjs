@@ -169,6 +169,8 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
     'aa/vereino-ci-browsers',
     'aa/vereino-ci-rootlesskit',
     'libexec/jit-config',
+    'libexec/job-started',
+    'libexec/reset-slot',
     'libexec/run-slot',
     'units/user-1234.slice.d/50-vereino-ci.conf',
     'units/vereino-ci-prune.service',
@@ -179,6 +181,14 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.match(unit, /^Description=Vereino CI runner slot %i \(ephemeral, one job per registration\)$/m)
   assert.match(unit, /^ProtectHome=tmpfs$/m)
   assert.match(unit, /^BindPaths=\/home\/vereino-ci$/m)
+  assert.match(unit, /^Environment=HOME=\/home\/vereino-ci\/runners\/%i\/home$/m)
+  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started$/m)
+  // The slot is rebuilt as root before the JIT configuration is fetched.
+  assert.ok(unit.indexOf('reset-slot %i') > 0 && unit.indexOf('reset-slot %i') < unit.indexOf('jit-config %i'))
+  const reset = fs.readFileSync(path.join(dir, 'libexec/reset-slot'), 'utf8')
+  assert.ok(reset.includes('rm -rf --one-file-system "$dir"'))
+  assert.ok(reset.includes('cp -a "/opt/vereino-ci/node" "$dir/.node"'))
+  assert.ok(reset.includes('HOME=$dir/home'))
   const jit = fs.readFileSync(path.join(dir, 'libexec/jit-config'), 'utf8')
   assert.ok(jit.includes(`--argjson labels '["self-hosted","Linux","X64","vereino-ci"]'`))
   assert.ok(jit.includes('[ -s "/etc/vereino-ci/github-token" ]'))
@@ -191,6 +201,8 @@ test('another instance writes only its own names', () => {
     'aa/other-ci-browsers',
     'aa/other-ci-rootlesskit',
     'libexec/jit-config',
+    'libexec/job-started',
+    'libexec/reset-slot',
     'libexec/run-slot',
     'units/other-ci-prune.service',
     'units/other-ci-prune.timer',
@@ -278,4 +290,50 @@ test('the script prints its usage without a command and runs nothing when source
   assert.equal(usage.status, 2)
   assert.match(usage.stdout, /scripts\/ci-runner-setup\.sh config/)
   assert.equal(bash('echo sourced').stdout, 'sourced\n')
+})
+
+/** Runs the rendered job-started hook with a GitHub job environment and an event payload. */
+function jobStarted(dir, env, payload) {
+  const event = path.join(dir, 'event.json')
+  fs.writeFileSync(event, JSON.stringify(payload))
+  const result = spawnSync('bash', [path.join(dir, 'libexec/job-started')], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', GITHUB_EVENT_PATH: event, ...env },
+  })
+  return { status: result.status, stderr: result.stderr }
+}
+
+test('the job-started hook admits only pushes and pull requests from the repository itself', (t) => {
+  if (spawnSync('jq', ['--version']).status !== 0) {
+    t.skip('jq is not installed')
+    return
+  }
+  const dir = render({})
+  const repo = 'wladku/Vereino'
+  const pr = (head) => ({ pull_request: { head: { repo: { full_name: head } } } })
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'push' }, {}).status, 0)
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'pull_request' }, pr(repo)).status, 0)
+  const fork = jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'pull_request' }, pr('someone/Vereino'))
+  assert.equal(fork.status, 1)
+  assert.match(fork.stderr, /refused this job: pull request from someone\/Vereino/)
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'pull_request' }, {}).status, 1)
+  for (const name of ['pull_request_target', 'workflow_dispatch', 'issue_comment', '']) {
+    assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: name }, pr(repo)).status, 1, name)
+  }
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'other/repo', GITHUB_EVENT_NAME: 'push' }, {}).status, 1)
+  const noPayload = spawnSync('bash', [path.join(dir, 'libexec/job-started')], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'push' },
+  })
+  assert.equal(noPayload.status, 1)
+})
+
+test("another instance's hook names its own repository", (t) => {
+  if (spawnSync('jq', ['--version']).status !== 0) {
+    t.skip('jq is not installed')
+    return
+  }
+  const dir = render({ INSTANCE: 'other-ci', REPO: 'owner/repo' })
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'push' }, {}).status, 0)
+  assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'wladku/Vereino', GITHUB_EVENT_NAME: 'push' }, {}).status, 1)
 })
