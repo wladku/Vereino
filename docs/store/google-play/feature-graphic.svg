@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <!-- Google Play feature graphic of the Vereino app (1024x500, DD-GP10, #1194). Source of feature-graphic.png:
+       regenerate the PNG after editing (docs/store/google-play/README.md). Text stays inside the centre safe zone;
+       Play may crop the edges and lays its own play button over the centre on some surfaces. -->
+  <rect width="1024" height="500" fill="#171717"/>
+  <g transform="translate(150 112) scale(7)">
+    <path d="M10.5 11H15.2L20 24.6L24.8 11H29.5L22.3 29H17.7L10.5 11Z" fill="#fafafa"/>
+  </g>
+  <text x="420" y="240" fill="#fafafa" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="88" font-weight="700">Vereino</text>
+  <text x="424" y="300" fill="#d4d4d4" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="400">Twój klub w telefonie</text>
+</svg>
