@@ -76,3 +76,19 @@ export function rosterStaffSessions(
   }
   return staffOf
 }
+
+/**
+ * The daily job's eligibility check (volunteer duty spec *Transitions*, "Volunteer leaves the group or club"; #1217): the
+ * active sign-ups whose person is no longer eligible for their slot — they left the slot's group or lost the
+ * guardianship of its child. `circleOf` gives the slot's audience now, or null when its target is unknown (the session
+ * and event reconciliations end those slots); such sign-ups are not reported.
+ */
+export function ineligibleSignups<T extends { personId: string; slotId: string }>(
+  signups: readonly T[],
+  circleOf: (slotId: string) => AudienceCircle | null,
+): T[] {
+  return signups.filter((signup) => {
+    const circle = circleOf(signup.slotId)
+    return circle !== null && accessOf(circle, signup.personId) !== 'eligible'
+  })
+}
