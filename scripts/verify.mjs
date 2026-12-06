@@ -37,6 +37,7 @@ export const STEPS = [
   { name: 'spec-questions:check', args: ['spec-questions:check'] },
   { name: 'dockerfiles:check', args: ['dockerfiles:check'] },
   { name: 'ci-runners:check', args: ['ci-runners:check'] },
+  { name: 'android:check', args: ['android:check'] },
   { name: 'vps-compose:check', args: ['vps-compose:check'] },
   { name: 'test', args: ['test'] },
   { name: 'test:scripts', args: ['test:scripts'] },
