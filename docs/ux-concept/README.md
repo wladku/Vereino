@@ -188,7 +188,7 @@ flowchart LR
 
 ### 3.1 Navigation
 
-This section follows *Menu structure* of [the navigation spec](../../.ai/specs/2026-11-14-vereino-parity-navigation-and-naming.md) (D-031 §1); where they differ, the spec wins.
+This section follows *Menu structure* of [the navigation spec](../../.ai/specs/implemented/2026-11-14-vereino-parity-navigation-and-naming.md) (D-031 §1); where they differ, the spec wins.
 
 **Panel sidebar (`/backend`).** Dashboard first, then six groups in this order. An item is shown when the user holds the page's feature; a group with no visible item is not rendered. A page that used to be a menu item of its own is now a tab of the item it belongs to; a strip with one visible tab is not rendered.
 

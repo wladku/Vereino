@@ -17,7 +17,7 @@ supersedes: D-030 point 2 (the treasurer hold) and its "Still held back" line, a
 
 **Why:** #118 gave the administrator B-33, and the owner chose to build the role now rather than wait for A02 to be checked with a real treasurer. A02 stays an accepted, untested risk (D-021).
 
-**Applied in:** `docs/ux-concept/README.md` §1 and §3.1; *Menu structure* of `.ai/specs/2026-11-14-vereino-parity-navigation-and-naming.md`; notes in D-030 and D-031.
+**Applied in:** `docs/ux-concept/README.md` §1 and §3.1; *Menu structure* of `.ai/specs/implemented/2026-11-14-vereino-parity-navigation-and-naming.md`; notes in D-030 and D-031.
 
 **To change:** a superseding record approved by the owner.
 

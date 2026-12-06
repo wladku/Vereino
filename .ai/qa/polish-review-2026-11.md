@@ -1,6 +1,6 @@
 # Polish wording review — menu, page titles, tabs, statuses and buttons (2026-11)
 
-Issue: #603 (AC-N11 of `.ai/specs/2026-11-14-vereino-parity-navigation-and-naming.md`, phase 3 exit gate). Owner decision of 2026-11-24 on #603: the owner reviews the Polish wording on this pull request; a follow-up applies the marked changes and ticks AC-N11 with this PR's link.
+Issue: #603 (AC-N11 of `.ai/specs/implemented/2026-11-14-vereino-parity-navigation-and-naming.md`, phase 3 exit gate). Owner decision of 2026-11-24 on #603: the owner reviews the Polish wording on this pull request; a follow-up applies the marked changes and ticks AC-N11 with this PR's link.
 
 ## How to review
 
