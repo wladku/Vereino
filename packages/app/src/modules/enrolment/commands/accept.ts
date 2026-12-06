@@ -20,7 +20,8 @@
 // so after the section check the three `people` commands run in a server-only job context of the application's club
 // (`system_job`); no user gains that right outside this flow, and this command's audit entry names the decider.
 // A reused person (#1053): a guardian the reused child does not have yet is added only when the decider confirmed it
-// (`confirmNewGuardian`, 409 `guardian_confirmation_required`), and a reused invitee is invited only at the address the
+// (`confirmNewGuardian`, 409 `guardian_confirmation_required`; #1234: also a new child attached to a reused guardian
+// whose stored e-mail is not the typed one), and a reused invitee is invited only at the address the
 // club holds for them (`emailsOf`) — never at the one the applicant typed; without a stored address no invitation.
 // Not undoable: a mistake is corrected with the roster's End/Remove and the person screens (DD-J10).
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -40,8 +41,9 @@ import { Application } from '../data/entities'
 import { acceptSchema } from '../data/validators'
 import {
   acceptPlan,
+  emailMatchesStored,
+  guardianConfirmation,
   invitationAddress,
-  needsGuardianConfirmation,
   needsOverLimit,
   startDayValid,
   type InvitationAddress,
@@ -215,23 +217,29 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
         return throwFieldError('accept_person_invalid', 'guardian')
       }
       const accounts = await directory(ctx).findUserIds(scope, reused, em)
-      // #1053: a guardian a reused child does not have yet needs the decider's confirmation.
+      const inviteeReuse = plan.invitee === 'guardian' ? (plan.guardian?.reuse ?? null) : plan.participant.reuse
+      // The addresses the club holds for the reused persons (#1053, #1234), read once.
+      const storedEmails =
+        reused.length > 0 ? await directory(ctx).emailsOf(scope, reused, em) : new Map<string, string>()
+      // #1053: a guardian a reused child does not have yet needs the decider's confirmation; #1234: so does a reused
+      // guardian gaining a new child when the typed e-mail is not the one the club holds.
       const childGuardians = plan.participant.reuse
         ? ((await directory(ctx).activeGuardians(scope, [plan.participant.reuse], today, em)).get(
             plan.participant.reuse,
           ) ?? [])
         : []
-      if (
-        plan.guardian &&
-        needsGuardianConfirmation(plan.participant.reuse, plan.guardian.reuse, childGuardians) &&
-        input.confirmNewGuardian !== true
-      ) {
-        return enrolmentErrors.throw('guardian_confirmation_required')
+      if (plan.guardian && input.confirmNewGuardian !== true) {
+        const guardianReuse = plan.guardian.reuse
+        const emailMatches = guardianReuse
+          ? emailMatchesStored(app.guardianEmail, storedEmails.get(guardianReuse) ?? null)
+          : false
+        if (guardianConfirmation(plan.participant.reuse, guardianReuse, childGuardians, emailMatches) !== null) {
+          return enrolmentErrors.throw('guardian_confirmation_required')
+        }
       }
 
       // The invitee needs a birth date for an account (`people.persons.create_account`); the form asks none of a
       // guardian, so the decider gives it on the sheet for a new guardian.
-      const inviteeReuse = plan.invitee === 'guardian' ? (plan.guardian?.reuse ?? null) : plan.participant.reuse
       const inviteeBirthDate =
         plan.invitee === 'participant'
           ? ((inviteeReuse ? existing.get(inviteeReuse)?.birthDate : app.participantBirthDate) ?? null)
@@ -240,9 +248,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
             : (input.guardian?.birthDate ?? null)
       const inviteeHasAccount = inviteeReuse ? accounts.has(inviteeReuse) : false
       // #1053: a reused invitee only at the address the club holds for them.
-      const storedEmail = inviteeReuse
-        ? ((await directory(ctx).emailsOf(scope, [inviteeReuse], em)).get(inviteeReuse) ?? null)
-        : null
+      const storedEmail = inviteeReuse ? (storedEmails.get(inviteeReuse) ?? null) : null
       const address = invitationAddress(app.guardianEmail, inviteeReuse !== null, storedEmail)
       const wantsInvitation = input.sendInvitation && !inviteeHasAccount
       const invite = wantsInvitation && address.email !== null

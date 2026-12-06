@@ -92,6 +92,8 @@ test('ISSUE-1053 a reused person keeps its own address and family', async ({ req
       groupId: zaki,
       startDay: today,
       guardian: { personId: ewa },
+      // #1234: a reused guardian whose stored e-mail is not the typed one needs the confirmation.
+      confirmNewGuardian: true,
       updatedAt: adaFresh.body?.updatedAt,
     })
     expect(adaAccepted.status, JSON.stringify(adaAccepted.body)).toBe(200)
@@ -146,6 +148,8 @@ test('ISSUE-1053 a reused person keeps its own address and family', async ({ req
       groupId: zaki,
       startDay: today,
       guardian: { personId: piotr },
+      // #1234: a reused guardian whose stored e-mail is not the typed one needs the confirmation.
+      confirmNewGuardian: true,
       updatedAt: janFresh.body?.updatedAt,
     })
     expect(janAccepted.status, JSON.stringify(janAccepted.body)).toBe(200)
