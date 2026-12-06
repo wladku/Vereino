@@ -79,16 +79,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/gateway@npm:4.0.154":
-  version: 4.0.154
-  resolution: "@ai-sdk/gateway@npm:4.0.154"
+"@ai-sdk/gateway@npm:4.0.160":
+  version: 4.0.160
+  resolution: "@ai-sdk/gateway@npm:4.0.160"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@ai-sdk/provider-utils": "npm:5.0.87"
     "@vercel/oidc": "npm:3.2.0"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/94bcb199ec18ba8b3dbe7aef99435c4212d1e9030780d11c4c7364bd66e66fd4f1d702f996ab94ac6aa4e7de2084d979e0ba111c7e46b5f512538eefaa6c08fb
+  checksum: 10c0/39ab52fba90c8621d8bbba3aea20956a7e7d964224f81bb97c9bbca99cca68ac143ab51df3243e80e83ed4d277d270dd30a3fcceda916d4cd56785b5d23993e1
   languageName: node
   linkType: hard
 
@@ -169,6 +169,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ai-sdk/provider-utils@npm:5.0.87":
+  version: 5.0.87
+  resolution: "@ai-sdk/provider-utils@npm:5.0.87"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/fad553bfa41ae33a28af5d985619c1ce6d593adc04856e87a0915706c2c15d5114d7ee50f702a940d817f3706bdfc8d03feaecbada1bbe782c2550603b7f7a0e
+  languageName: node
+  linkType: hard
+
 "@ai-sdk/provider@npm:4.0.28, @ai-sdk/provider@npm:^4.0.3":
   version: 4.0.28
   resolution: "@ai-sdk/provider@npm:4.0.28"
@@ -184,6 +198,15 @@ __metadata:
   dependencies:
     json-schema: "npm:^0.4.0"
   checksum: 10c0/295f1c7de00ed5308dc1729253fb20deef40659f3c2b2391d5cab43109352af5752b09ed5a52bea9de3cd96dce29c1af0b86189ccaa93edb103380ab0afb37e3
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider@npm:4.0.40":
+  version: 4.0.40
+  resolution: "@ai-sdk/provider@npm:4.0.40"
+  dependencies:
+    json-schema: "npm:^0.4.0"
+  checksum: 10c0/53aabead73f6eb03752550c46084d8097cdc1a43022bb3d6836713a01d3afaadcab80287e236ea31ae208c2b6c7b1e2212784a5f112faf1d9f6d1cb493c6d9c5
   languageName: node
   linkType: hard
 
@@ -10320,15 +10343,15 @@ __metadata:
   linkType: hard
 
 "ai@npm:^7.0.83":
-  version: 7.0.181
-  resolution: "ai@npm:7.0.181"
+  version: 7.0.187
+  resolution: "ai@npm:7.0.187"
   dependencies:
-    "@ai-sdk/gateway": "npm:4.0.154"
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
+    "@ai-sdk/gateway": "npm:4.0.160"
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@ai-sdk/provider-utils": "npm:5.0.87"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/47edff94f1387e491d1112d73db5a496db5c2058cb308b8531c2c7373c1672cd35f007124a98a40d23f15baabf435ad9372a9788682697e72a4b25c5a81396da
+  checksum: 10c0/984cecddb5f3af1292fa32948195bc3c101f5031c22a0de8b958b1571e6fbd867a4955f99023f7ee6c2e57abdcef78740ca26bde01a89bf276b6ca9aca18667e
   languageName: node
   linkType: hard
 
@@ -13562,7 +13585,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eventsource-parser@npm:^3.0.0, eventsource-parser@npm:^3.0.1, eventsource-parser@npm:^3.0.8":
+"eventsource-parser@npm:^3.0.0, eventsource-parser@npm:^3.0.1, eventsource-parser@npm:^3.0.8, eventsource-parser@npm:^3.1.1":
   version: 3.1.1
   resolution: "eventsource-parser@npm:3.1.1"
   checksum: 10c0/dd3236c61140587253dcaaf947de528ac0e7371caffdc53c77afaeee36a17661f00e251a6ea16af56c99be5ac138303e67b5d750630e7c41b02e3564e8ad8c44
