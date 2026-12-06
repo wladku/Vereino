@@ -14,6 +14,7 @@ club, as controller, adopts the records of processing, the DPIA and the data-sub
 | [`data-subject-requests.md`](data-subject-requests.md) | data-subject request procedure | draft |
 | [`asvs-checklist.md`](asvs-checklist.md) | OWASP ASVS 5.0 level 2 map (S8.1), per section; per requirement in [`asvs-requirements.md`](asvs-requirements.md) | refreshed 2026-11-25 (#742), awaiting the owner's approval |
 | [`key-inventory.md`](key-inventory.md) | key and secret inventory with rotation (ASVS V11.1, open item A-3; #740) | draft |
+| [`sec-report-since-2026-11-29.md`](sec-report-since-2026-11-29.md) (and [`.html`](sec-report-since-2026-11-29.html)) | security report over the merges from 2026-11-29 to 2026-12-06 (OWASP, redacted; #1208); earlier reports in `.ai/analysis/` | 2026-12-06, findings filed as #1222 and #1223 |
 | [`legal-verification.md`](legal-verification.md) | verified legal claims (S9.10) | awaiting the owner's acceptance |
 | privacy notices: the default notice at `/p/<club-slug>/privacy`, text in the `club_core.privacy.*` keys of `packages/app/src/modules/club_core/i18n/{pl,en}.json`, sections in `club_core/lib/privacy-notice.ts` | Polish, English, short version for children; shown while the club has set no privacy-policy address of its own (E19-S03, #469) | draft |
 
