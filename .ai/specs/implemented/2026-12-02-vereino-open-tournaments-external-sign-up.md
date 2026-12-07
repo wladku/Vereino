@@ -510,6 +510,7 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
 | TEST-OE06 | integration (375 px, print) | accepted entries in two categories | export CSV; open the print page; check in on the phone; publish standings | CSV columns and BOM; print page per category; check-in counts and unpaid marks; public board shows team names, counts and standings and no person name | REQ-OE12, REQ-OE13, REQ-OE14, REQ-OE15 |
 | TEST-OE07 | integration | entries in every state, clock moved | run both jobs; run the CLI with and without `--erase` | unconfirmed deleted after 24 h; after event end + 30 days entries, links, standings deleted, stats kept, the charge kept; CLI finds and erases by e-mail and reports the charges kept under R1 | REQ-OE16 |
 | TEST-OE08 | integration | `ISSUE-628-cross-club-isolation` with `inventory/open_events.json` | run | every route passes its cross-club probes | REQ-OE17 |
+| TEST-OE09 | integration (back office, en/pl, light/dark) | club administrator, two open events, an accepted standard team, a new partner team, a new member child | open B-OE1; filter by event and category, state, an empty state, fee tier; click a row; "Back to entries" | all confirmed entries listed; each filter narrows the rows; the filtered empty sentence; the row opens the entry's detail; axe clean | REQ-OE07 |
 
 ## Implementation Phases
 
@@ -583,7 +584,7 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
 | REQ-OE04 | J-OE03, P-OE2 | submit, BR-OE2, DD-OE05 | 2 | TEST-OE02 | AC-OE02 |
 | REQ-OE05 | P-OE2, P-OE3 | confirm, limits, honeypot, DD-OE07 | 2 | TEST-OE02, TEST-OE03 | AC-OE03 |
 | REQ-OE06 | P-OE4 | status, withdraw, resend-link | 2 | TEST-OE03 | AC-OE03 |
-| REQ-OE07 | J-OE04, M-OE1, M-OE3 | accept, wait, reject, BR-OE5 | 2 | TEST-OE04 | AC-OE04 |
+| REQ-OE07 | J-OE04, M-OE1, M-OE3 | accept, wait, reject, BR-OE5 | 2 | TEST-OE04, TEST-OE09 | AC-OE04 |
 | REQ-OE08 | J-OE04, M-OE3 | DD-OE08, BR-OE4, daily job | 2 | TEST-OE04 | AC-OE04 |
 | REQ-OE09 | M-OE3 | `open_events.entries.add` | 2 | TEST-OE04 | AC-OE04 |
 | REQ-OE10 | J-OE07 | BR-OE6, club event events | 2, 3 | TEST-OE03, TEST-OE05 | AC-OE03, AC-OE05 |
