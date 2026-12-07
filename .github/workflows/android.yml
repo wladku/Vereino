@@ -132,5 +132,7 @@ jobs:
         with:
           name: android-${{ inputs.flavour }}-${{ steps.build.outputs.version_code }}
           path: ${{ steps.build.outputs.aab }}
-          retention-days: 30
+          # The bundle carries the club origins and artifacts of a public repository are readable
+          # by any signed-in GitHub user: keep it one day only (owner decision on PR #1254; #1241).
+          retention-days: 1
           if-no-files-found: error

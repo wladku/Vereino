@@ -1,0 +1,1 @@
+| 2026-12-07 | Owner review on PR #1254 (#1241): the M-17 risk row names the Certificate Transparency exposure (each club host has its own certificate, so the club list is already public) and records the owner's acceptance; DD-GP05 keeps the release artifact 1 day; validation errors of `scripts/android-origins.mjs` name entry numbers only, never an origin |

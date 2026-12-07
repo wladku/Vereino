@@ -107,8 +107,10 @@ promoted beyond internal testing. The store listing, the Data safety answers, th
    `versionCode` = one more than the last code in Play Console (and in `android/released-versions.json`; the build
    refuses a code that is not higher). Approve the `google-play` environment. The version name is the web app's release
    version (`.release-please-manifest.json`).
-3. **Download** the artifact `android-production-<code>` (kept 30 days). The run summary says whether it is signed and
-   how many club origins it trusts; an unsigned bundle means the environment has no upload key secrets, and Play refuses
+3. **Download** the artifact `android-production-<code>` the same day: it is kept **1 day** only, because the bundle
+   carries the club origins and any signed-in GitHub user can download the artifacts of this public repository (owner
+   decision on PR #1254). If it expired, run the build again with the same `versionCode`. The run summary says whether
+   it is signed and how many club origins it trusts; an unsigned bundle means the environment has no upload key secrets, and Play refuses
    it; 0 club origins means `ANDROID_TRUSTED_ORIGINS` is not set (every club then opens with the address bar).
 4. **Upload** it in Play Console to *Testing → Internal testing*, add the testers, roll out. Promote to closed testing and
    production in Play Console after the checks below (production waits for Q-GP11 and Q-GP12, the lawyer).
@@ -150,7 +152,7 @@ On a real Android phone with Chrome, with screenshots for the pull request or th
 | Symptom | Cause and fix |
 |---|---|
 | The address bar shows on a listed origin | the origin's `/.well-known/assetlinks.json` is 404 or names other fingerprints: check `VEREINO_ANDROID_*` on that host and that the installed build's signing certificate (Play app signing for a Play install, the upload or staging key for a sideload) is listed |
-| The build fails at `android-origins write` | the club origins (`ANDROID_TRUSTED_ORIGINS`) or the version code are invalid; the message names the entry (entry 1 is the instance origin, so line *n* of the secret is entry *n + 1*) |
+| The build fails at `android-origins write` | the club origins (`ANDROID_TRUSTED_ORIGINS`) or the version code are invalid; the message names the entry number only, never the origin (entry 1 is the instance origin, so line *n* of the secret is entry *n + 1*) |
 | `yarn verify` fails at `android:check` with "club origins must not be committed" | someone added an `android/trusted-origins*` file; remove it from the pull request (and from its history before merging) and set the list as the environment secret instead |
 | Play refuses the upload: version code used | choose a higher code; Play never accepts a code twice |
 | Play refuses the upload: not signed / wrong key | the environment has no or another upload key; compare its SHA-256 with Play Console → *App integrity* → upload key |

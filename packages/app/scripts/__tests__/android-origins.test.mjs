@@ -93,7 +93,7 @@ test('validateOrigins refuses a non-array and an empty list', () => {
 test('validateOrigins refuses a list whose first entry is not the instance origin', () => {
   assert.deepEqual(validateOrigins(['https://orlik.vereino.org', PROD], PROD), [
     `first entry must be the instance origin ${PROD}`,
-    `entry 2: must be a club origin https://<club>.vereino.org (${PROD})`,
+    'entry 2: must be a club origin https://<club>.vereino.org',
   ])
 })
 
@@ -121,28 +121,28 @@ test('validateOrigins refuses http, paths, ports, wildcards, duplicates and fore
     PROD,
   )
   assert.deepEqual(errors, [
-    'entry 2: must use https (http://orlik.vereino.org)',
-    'entry 3: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org/)',
-    'entry 4: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org/club)',
-    'entry 5: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org:8443)',
-    'entry 6: must be an exact origin without path, query, port or trailing slash (https://ORLIK.vereino.org)',
-    'entry 7: wildcards are not allowed (https://*.vereino.org)',
-    'entry 8: not a URL (not a url)',
+    'entry 2: must use https',
+    'entry 3: must be an exact origin without path, query, port or trailing slash',
+    'entry 4: must be an exact origin without path, query, port or trailing slash',
+    'entry 5: must be an exact origin without path, query, port or trailing slash',
+    'entry 6: must be an exact origin without path, query, port or trailing slash',
+    'entry 7: wildcards are not allowed',
+    'entry 8: not a URL',
     'entry 9: must be a string',
-    'entry 10: must be a club origin https://<club>.vereino.org (https://evil.example.com)',
-    'entry 11: must be a club origin https://<club>.vereino.org (https://a.b.vereino.org)',
-    'entry 12: must be a club origin https://<club>.vereino.org (https://-bad.vereino.org)',
-    'entry 13: must be a club origin https://<club>.vereino.org (https://vereino.org)',
-    'entry 14: must be a club origin https://<club>.vereino.org (https://xvereino.org)',
-    'entry 15: must be a club origin https://<club>.vereino.org (https://app.vereino.org.evil.com)',
-    'entry 17: duplicate https://lech.vereino.org',
+    'entry 10: must be a club origin https://<club>.vereino.org',
+    'entry 11: must be a club origin https://<club>.vereino.org',
+    'entry 12: must be a club origin https://<club>.vereino.org',
+    'entry 13: must be a club origin https://<club>.vereino.org',
+    'entry 14: must be a club origin https://<club>.vereino.org',
+    'entry 15: must be a club origin https://<club>.vereino.org',
+    'entry 17: duplicate of entry 16',
   ])
 })
 
 test('validateOrigins refuses the instance origin listed again as a club', () => {
   assert.deepEqual(validateOrigins([PROD, PROD], PROD), [
-    `entry 2: duplicate ${PROD}`,
-    `entry 2: must be a club origin https://<club>.vereino.org (${PROD})`,
+    'entry 2: duplicate of entry 1',
+    'entry 2: must be a club origin https://<club>.vereino.org',
   ])
 })
 
@@ -306,9 +306,9 @@ test('loadClubOrigins puts the instance origin first and validates the clubs', (
   const bad = []
   loadClubOrigins(originsFile(root, `${PROD}\nhttps://evil.example.com\n`), 'production', bad)
   assert.deepEqual(bad, [
-    `--origins-file (entry 1 is the instance origin): entry 2: duplicate ${PROD}`,
-    `--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.vereino.org (${PROD})`,
-    '--origins-file (entry 1 is the instance origin): entry 3: must be a club origin https://<club>.vereino.org (https://evil.example.com)',
+    '--origins-file (entry 1 is the instance origin): entry 2: duplicate of entry 1',
+    `--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.vereino.org`,
+    '--origins-file (entry 1 is the instance origin): entry 3: must be a club origin https://<club>.vereino.org',
   ])
 
   const missing = []
@@ -501,7 +501,7 @@ test('runCli write stops on invalid inputs and uses the process defaults', () =>
   )
   assert.equal(
     c.err[0],
-    '--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.staging.vereino.org (https://evil.example.com)',
+    '--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.staging.vereino.org',
   )
   assert.equal(fs.existsSync(path.join(root, 'o')), false)
   assert.equal(runCli({ argv: ['check', '--root', REPO_ROOT] }), 0)

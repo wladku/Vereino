@@ -75,39 +75,41 @@ export function validateOrigins(list, instanceOrigin) {
     errors.push(`has ${String(list.length)} origins, at most ${String(MAX_ORIGINS)} allowed`)
   if (list[0] !== instanceOrigin) errors.push(`first entry must be the instance origin ${instanceOrigin}`)
   const parentDomain = new URL(instanceOrigin).hostname.split('.').slice(1).join('.')
-  const seen = new Set()
+  /** @type {Map<string, number>} */
+  const seen = new Map()
   list.forEach((entry, index) => {
     const where = `entry ${String(index + 1)}`
     if (typeof entry !== 'string') {
       errors.push(`${where}: must be a string`)
       return
     }
-    if (seen.has(entry)) errors.push(`${where}: duplicate ${entry}`)
-    seen.add(entry)
+    const first = seen.get(entry)
+    if (first === undefined) seen.set(entry, index + 1)
+    else errors.push(`${where}: duplicate of entry ${String(first)}`)
     if (entry.includes('*')) {
-      errors.push(`${where}: wildcards are not allowed (${entry})`)
+      errors.push(`${where}: wildcards are not allowed`)
       return
     }
     let url
     try {
       url = new URL(entry)
     } catch {
-      errors.push(`${where}: not a URL (${entry})`)
+      errors.push(`${where}: not a URL`)
       return
     }
     if (url.protocol !== 'https:') {
-      errors.push(`${where}: must use https (${entry})`)
+      errors.push(`${where}: must use https`)
       return
     }
     if (url.origin !== entry || url.port !== '') {
-      errors.push(`${where}: must be an exact origin without path, query, port or trailing slash (${entry})`)
+      errors.push(`${where}: must be an exact origin without path, query, port or trailing slash`)
       return
     }
     if (index === 0) return
     const host = url.hostname
     const label = host.slice(0, host.length - parentDomain.length - 1)
     if (!host.endsWith(`.${parentDomain}`) || !LABEL.test(label) || label === 'app') {
-      errors.push(`${where}: must be a club origin https://<club>.${parentDomain} (${entry})`)
+      errors.push(`${where}: must be a club origin https://<club>.${parentDomain}`)
     }
   })
   return errors
