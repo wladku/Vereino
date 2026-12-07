@@ -316,7 +316,8 @@ function CheckField({
             onToggle(field, event.target.checked)
           }}
         />
-        <Label htmlFor={id} className="leading-snug">
+        {/* The label fills the 44 px row, so a tap anywhere beside the checkbox toggles it (R05.1, #1268). */}
+        <Label htmlFor={id} className="flex-1 items-start self-stretch leading-snug">
           {label}
         </Label>
       </div>

@@ -1,8 +1,8 @@
 ---
 title: "A 44 px member target is the tappable box, not the drawn box: platform Switch, Input and Checkbox draw small hit areas inside larger frames"
-modules: ["platform", "people", "facilities", "communication", "activities", "payments"]
+modules: ["platform", "people", "facilities", "communication", "activities", "payments", "enrolment", "auth"]
 areas: ["backend-ui", "testing"]
-topics: ["accessibility", "touch-targets", "member-pages", "switch", "input", "playwright"]
+topics: ["accessibility", "touch-targets", "member-pages", "sign-in", "checkbox", "playwright"]
 ---
 
 # A 44 px member target is the tappable box, not the drawn box: platform Switch, Input and Checkbox draw small hit areas inside larger frames
@@ -11,6 +11,8 @@ topics: ["accessibility", "touch-targets", "member-pages", "switch", "input", "p
 
 **Problem**: Adding `min-h-11` to such a component's `className` grows the frame, not the tappable element, and an axe scan does not check target size. `min-h-11` with `inputClassName="self-stretch"` is still short: the wrapper's 1 px borders leave the inner input 42 px. E20-S12 measured only the pages it visited, so the guardian kit order form (`/club/orders/[campaignId]`, payments) kept 20 px inputs until TEST-083 found them (#548).
 
-**Rule**: On member pages, give a platform `Input` `className="h-12"` and `inputClassName="self-stretch"` (the inner input then fills 46 px of the 48 px field); put a switch row in `MemberSwitchField` (`@vereino/ui`), a radio or checkbox in a `<label htmlFor>` row with `min-h-11`; a heading link gets `inline-flex min-h-11 items-center`. Prove it with `undersizedTargets(page)` (hit area = the control's box or any of its labels), not by reading class names. Click a round control near its middle edge, not at a corner.
+A `min-h-11` row is not enough either when its `<label>` does not fill it (#1268): the public sign-up consents had a 44 px row with a 19 px label, the guardian's charge cards a label around the title only, and the sign-in page (`/login`, platform markup outside `/club`) kept a 13 px "Remember me", a 16 px eye button and a 40 px submit; E20-S12 never visited them.
 
-**Applies to**: every member page, including the ones E20-S12 does not visit — when a page gets a new `Input`, measure it in that page's own test; `packages/app/src/modules/*/components/club/**`, `packages/ui/src/member/**`, integration tests of member pages.
+**Rule**: On member pages, give a platform `Input` `className="h-12"` and `inputClassName="self-stretch"` (the inner input then fills 46 px of the 48 px field); put a switch row in `MemberSwitchField` (`@vereino/ui`), a radio or checkbox in a `<label htmlFor>` row with `min-h-11`; a heading link gets `inline-flex min-h-11 items-center`. Prove it with `undersizedTargets(page)` (hit area = the control's box or any of its labels), not by reading class names. Click a round control near its middle edge, not at a corner. The label must fill the row (`flex-1 self-stretch items-start` on a shadcn `Label`, or the whole card as the `<label>` with the title as the control's `aria-labelledby`); platform markup (`/login`) gets scoped rules in `globals.css` with negative margins that hand the extra size back (`ISSUE-1268` test).
+
+**Applies to**: every member page, the sign-in page and the public forms (`/p/**`), including the ones E20-S12 does not visit — when a page gets a new `Input`, measure it in that page's own test; `packages/app/src/modules/*/components/club/**`, `packages/ui/src/member/**`, integration tests of member pages.

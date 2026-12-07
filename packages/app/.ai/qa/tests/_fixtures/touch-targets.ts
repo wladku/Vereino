@@ -9,10 +9,12 @@ export const MIN_TARGET_PX = 44
  * interactive role or a tab stop. Its hit area is the larger of its own box and the box of any `<label>` of it (a tap
  * on the label activates the control). Not counted: disabled controls, visually hidden ones (≤ 1 px, e.g. the skip
  * link until focused), targets nested in another target (the outer one is measured), and links inside running text
- * (the WCAG "inline" exception). Half a pixel of rounding is tolerated.
+ * (the WCAG "inline" exception). Half a pixel of rounding is tolerated. `skip` (a CSS selector) leaves out targets a
+ * test does not own, e.g. text inputs or a header another test measures (#1268).
  */
-export async function undersizedTargets(page: Page, min = MIN_TARGET_PX): Promise<string[]> {
-  return page.evaluate((minimum) => {
+export async function undersizedTargets(page: Page, min = MIN_TARGET_PX, skip = ''): Promise<string[]> {
+  const options = { minimum: min, skipped: skip }
+  return page.evaluate(({ minimum, skipped }) => {
     const selector = [
       'a[href]',
       'button',
@@ -46,6 +48,7 @@ export async function undersizedTargets(page: Page, min = MIN_TARGET_PX): Promis
       if (style.visibility === 'hidden' || style.display === 'none') continue
       const rect = element.getBoundingClientRect()
       if (rect.width <= 1 || rect.height <= 1) continue
+      if (skipped && element.matches(skipped)) continue
       if (element.parentElement?.closest(selector)) continue
       if (inRunningText(element)) continue
       const labels = 'labels' in element ? Array.from((element as HTMLInputElement).labels ?? []) : []
@@ -59,5 +62,5 @@ export async function undersizedTargets(page: Page, min = MIN_TARGET_PX): Promis
       )
     }
     return found
-  }, min)
+  }, options)
 }
