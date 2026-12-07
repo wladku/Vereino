@@ -1,6 +1,6 @@
-// The e-mails of phase 4 (guardian account spec J-GA05, J-GA06, *Events, Jobs*; #1142): the merge codes, sent while
-// the person waits on the page (synchronously, 10 s timeout, through foundation's e-mail sender seam, like the second
-// factor's code), and the confirmations of a merge and an unlink. Each goes to one club user's own address, read in
+// The e-mails of the account links (guardian account spec J-GA01, J-GA05, J-GA06, *Events, Jobs*; #1142, #1220): the
+// merge codes, sent while the person waits on the page (synchronously, 10 s timeout, through foundation's e-mail sender
+// seam, like the second factor's code), and the confirmations of a link, a merge and an unlink. Each goes to one club user's own address, read in
 // that club's scope and decrypted in memory only; nothing here logs an address or a code. The code stands at the end of
 // the subject in the second factor's format (`482 913`), so a mail client shows it in the list.
 import React from 'react'
@@ -122,6 +122,38 @@ export async function sendMerged(
       ],
     },
     'merged',
+  )
+}
+
+/**
+ * A club joined the account by its invitation (J-GA01, spec *Events* "Konto połączone z klubem X"; #1220): to the
+ * joined club account's own address, sent by that club, naming it and the club the account came from. No code or token.
+ */
+export async function sendLinked(
+  container: AwilixContainer,
+  message: { to: string; scope: ClubScope; clubName: string; otherClubName: string },
+): Promise<void> {
+  const { translate } = await resolveTranslations()
+  const vars = { club: message.clubName, other: message.otherClubName }
+  await sendConfirmation(
+    container,
+    {
+      to: message.to,
+      scope: message.scope,
+      subject: translate('account_links.mail.linked.subject', 'Your account is now linked with {club}', vars),
+      lines: [
+        translate(
+          'account_links.mail.linked.body',
+          'Your account in {club} is now linked with your Vereino account in {other}. Both use the same password, and you can switch between the clubs from the club menu.',
+          vars,
+        ),
+        translate(
+          'account_links.mail.linked.ignore',
+          'If you did not link these accounts, change your password and tell your club administrator.',
+        ),
+      ],
+    },
+    'linked',
   )
 }
 
