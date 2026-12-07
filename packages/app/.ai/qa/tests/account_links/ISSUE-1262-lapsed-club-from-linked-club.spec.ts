@@ -136,7 +136,8 @@ test('ISSUE-1262 a lapsed club is unavailable in All clubs and takes no link, me
   // --- B lapses: read-only ---
   await setLapse(clubB, 'read_only')
   const gTokenB = (await tokenIn(request, email, guardian.password, clubB.tenantId)).token
-  const atB = await at(request, 'GET', `${clubB.origin}/api/people/me`, { token: gTokenB })
+  // A member route outside the data-subject rights (`/people/me` stays open during a lapse since #1233).
+  const atB = await at(request, 'GET', `${clubB.origin}/api/groups/member-groups`, { token: gTokenB })
   expect([atB.status, atB.body?.code]).toEqual([403, 'club_access_lapsed'])
 
   // All clubs from A: B unavailable, nothing of it read; A still answers.
