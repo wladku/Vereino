@@ -190,7 +190,7 @@ test('TEST-083 the coach checks off every participant and saves the attendance l
 
 // Defect (found by this test, 2026-11-22): on a 375 × 812 phone, a row's radio or its "Clear" button that receives
 // focus by Tab is scrolled only to the bottom edge of the viewport, where the sticky action bar
-// (`club-attendance-actions`, `sticky bottom-24`, ClubAttendancePage.tsx) covers it entirely — e.g. the radio at
+// (`club-attendance-actions`, sticky above the bottom navigation, ClubAttendancePage.tsx) covers it entirely — e.g. the radio at
 // 46,600 20×20 under the bar at 0,595 375×121 (WCAG 2.4.11 Focus Not Obscured). The page sets no `scroll-padding-bottom`
 // (or `scroll-margin-bottom` on the rows) for the bar. Un-fixme once the focused element stays clear of the bar (#547).
 test.fixme('TEST-083 the element focused by Tab on the attendance list is never hidden behind the sticky action bar', async ({

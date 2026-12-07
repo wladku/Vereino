@@ -518,7 +518,7 @@ function EditForm({
       ) : null}
       {/* On a phone the submit stays in view above the fixed bottom navigation (as the new-event form's bar). */}
       <div
-        className="bg-background sticky bottom-24 z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
+        className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
         data-testid="club-edit-actions"
       >
         <Button type="submit" className="min-h-11" disabled={pending} data-testid="club-edit-submit">
