@@ -1,5 +1,9 @@
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, test } from '@playwright/test'
+import JSZip from 'jszip'
 import { deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import {
@@ -18,7 +22,8 @@ import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain
 // TEST-GA11 (guardian account spec BR-GA11, BR-GA4, REQ-GA06; Q-GA03; #1139): G's account began in club B and links
 // clubs A and C too. `club_core delete-club` of B removes B's row and leaves A and C linked; then G's account in C
 // closes (a departure) and the club's cleanup removes C's row and — one row being left — A's row too: A shows no
-// other club. The dry run of the deletion counts nothing beyond B while A and C stay linked.
+// other club. The dry run of the deletion counts nothing beyond B while A and C stay linked. Before that,
+// `club_core export-club` of A carries A's own membership row only, none of B or C (#1220).
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 let app: ClubDomainApp
@@ -68,6 +73,15 @@ function clubCli(args: string[]): { exitCode: number | null; output: Record<stri
   return { exitCode: run.status, output: output ?? null }
 }
 
+/** The `account_links_memberships` rows of the `export-club` archive at `file`. */
+async function exportedMemberships(file: string): Promise<Record<string, unknown>[]> {
+  const zip = await JSZip.loadAsync(fs.readFileSync(file))
+  const entry = zip.file('data/account_links.json')
+  if (!entry) return []
+  const data = JSON.parse(await entry.async('string')) as { account_links_memberships?: Record<string, unknown>[] }
+  return data.account_links_memberships ?? []
+}
+
 test('TEST-GA11 a club deletion and a departure remove their rows and the rows they leave alone', async ({
   request,
 }) => {
@@ -86,6 +100,17 @@ test('TEST-GA11 a club deletion and a departure remove their rows and the rows t
     [inC.userId, 'invitation'],
   ])
   expect(new Set(before.map((row) => row.account_id)).size).toBe(1)
+
+  // `export-club` of A carries A's own row only: none of B's or C's rows of the same account (#1220).
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-ga11-'))
+  cleanups.push(() => fs.promises.rm(work, { recursive: true, force: true }))
+  const archive = path.join(work, `${clubA.slug}.zip`)
+  const exported = clubCli(['export-club', '--slug', clubA.slug, '--out', archive])
+  expect(exported.exitCode, JSON.stringify(exported.output)).toBe(0)
+  const exportedRows = await exportedMemberships(archive)
+  expect(exportedRows.map((row) => [row.user_id, row.tenant_id])).toEqual([[inA.userId, clubA.tenantId]])
+  expect(JSON.stringify(exportedRows)).not.toContain(guardian.userId)
+  expect(JSON.stringify(exportedRows)).not.toContain(inC.userId)
 
   // Club B leaves: its row goes with its tables; A and C keep two rows, so nothing beyond B is removed.
   expect(clubCli(['offboard-club', '--slug', clubB.slug]).output).toMatchObject({ status: 'offboarded' })

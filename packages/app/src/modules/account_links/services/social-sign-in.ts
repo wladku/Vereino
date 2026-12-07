@@ -3,6 +3,8 @@
 // as B's own user. Foundation's `findLinkForSignIn` found the link (D-027) and asks this mapping: it reads the link
 // user's own row in the link's club, runs the DD-GA03 read of the account's rows and answers the row of the club whose
 // address the sign-in started on — only when that club's user is live. Off while `VEREINO_ACCOUNT_LINKS` is off.
+// The answer never opens B's session by itself: foundation marks it `viaLinkedClub` and asks B's own proof, a one-time
+// code e-mailed to B's user's login address (DD-GA06, #1222).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { SocialSignInMapping } from '@/modules/foundation'

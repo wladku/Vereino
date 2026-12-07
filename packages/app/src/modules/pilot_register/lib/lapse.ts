@@ -157,8 +157,35 @@ export function lapseClearedBy(status: PilotStatus): boolean {
 export const LAPSED_PAGE_PATH = '/club/lapsed'
 
 /**
+ * The data-subject rights the club (the controller) must still honour in every lapse stage (#1233, security report
+ * M-1; GDPR art. 7(3), 16 and 17): withdrawing a consent (one's own, a guardian's for a ward, the administrator's on
+ * a person's behalf, a photo), correcting data (one's own profile, the administrator's correction of a person) and
+ * leaving or erasure (filing or withdrawing a departure request, the administrator recording and carrying out a
+ * departure or an erasure, erasing an applicant or an entrant). The guard only stops refusing them: every command still
+ * runs its own feature, grant and scope checks.
+ */
+export const DATA_SUBJECT_RIGHTS_COMMANDS: readonly string[] = [
+  // art. 7(3): withdrawing a consent
+  'people.persons.set_own_consents',
+  'people.guardianships.set_consents',
+  'people.persons.photo.remove',
+  // art. 16: rectification
+  'people.persons.update_self',
+  'people.persons.update',
+  // art. 17: leaving and erasure
+  'people.departure_requests.file',
+  'people.departure_requests.withdraw',
+  'people.departure_requests.record',
+  'people.persons.depart',
+  'people.persons.anonymize',
+  'enrolment.applications.erase_applicant',
+  'open_events.entries.erase_entrant',
+]
+
+/**
  * Commands a restricted club may still run: the register's own (the job, the operator), the club administrator's
- * export request and the actor's own profile update (a password or language change of one's own account).
+ * export request, the actor's own profile update (a password or language change of one's own account) and the
+ * data-subject rights (`DATA_SUBJECT_RIGHTS_COMMANDS`).
  */
 export function commandAllowedWhileReadOnly(
   commandId: string,
@@ -167,20 +194,45 @@ export function commandAllowedWhileReadOnly(
 ): boolean {
   if (commandId.startsWith('pilot_register.')) return true
   if (commandId === 'club_core.clubs.export_request') return true
+  if (DATA_SUBJECT_RIGHTS_COMMANDS.includes(commandId)) return true
   return commandId === 'auth.users.update' && actorId !== null && input?.id === actorId
 }
 
 /**
+ * The member routes of the data-subject rights (#1233, M-1), without `/api`: the own profile and its correction
+ * (`/people/me`), the own consents and a ward's image-consent history, the own departure and erasure requests, and a guardian's consents for a ward.
+ */
+const RIGHTS_API_PATHS: readonly RegExp[] = [
+  /^\/people\/me$/,
+  /^\/people\/me\/consents$/,
+  /^\/people\/me\/consents\/[^/]+\/image-history$/,
+  /^\/people\/me\/departure-requests(\/[^/]+)?$/,
+  /^\/people\/guardianships\/[^/]+\/consents$/,
+]
+
+/**
  * API paths (without `/api`) a user without `club_admin` of a restricted club may still call: sign-in, session and
- * sign-out (`/auth/…`) and the own profile (`/foundation/profile/…`).
+ * sign-out (`/auth/…`), the own profile (`/foundation/profile/…`) and the member routes of the data-subject rights.
  */
 export function apiPathAllowedWhileLapsed(pathname: string): boolean {
-  return pathname.startsWith('/auth/') || pathname === '/auth' || pathname.startsWith('/foundation/profile')
+  if (pathname.startsWith('/auth/') || pathname === '/auth' || pathname.startsWith('/foundation/profile')) return true
+  return RIGHTS_API_PATHS.some((pattern) => pattern.test(pathname))
 }
 
-/** Pages such a user may still open: the message page itself. */
+/**
+ * The member pages of the data-subject rights such a user may still open (#1233, M-1): the profile (own consents and
+ * own data, the list of wards), a ward's page (the guardian's consents for the ward: regulations, image, trips,
+ * medical) and the leave page (departure and erasure requests).
+ */
+export const RIGHTS_PAGE_PATTERNS: readonly RegExp[] = [
+  /^\/club\/profile$/,
+  /^\/club\/profile\/leave$/,
+  /^\/club\/wards\/[^/]+$/,
+]
+
+/** Pages such a user may still open: the message page itself and the pages of the data-subject rights. */
 export function pagePathAllowedWhileLapsed(pathname: string): boolean {
-  return pathname === LAPSED_PAGE_PATH
+  return pathname === LAPSED_PAGE_PATH || RIGHTS_PAGE_PATTERNS.some((pattern) => pattern.test(pathname))
 }
 
 /**

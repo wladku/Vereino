@@ -56,3 +56,15 @@ export function sourceStillOwn(
 ): boolean {
   return Boolean(passwordHash && fingerprint && passwordFingerprint(passwordHash) === fingerprint)
 }
+
+/**
+ * Whether the two club users still sign in with the same e-mail (DD-GA06, #1222): the link required equal e-mail
+ * hashes (BR-GA5), and a password is copied only while they still are equal, so a changed login e-mail on either side
+ * ends the sync until both match again.
+ */
+export function sameLoginEmail(
+  sourceEmailHash: string | null | undefined,
+  targetEmailHash: string | null | undefined,
+): boolean {
+  return Boolean(sourceEmailHash && targetEmailHash && sourceEmailHash === targetEmailHash)
+}

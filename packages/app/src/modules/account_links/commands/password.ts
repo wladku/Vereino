@@ -4,6 +4,8 @@
 // two rows by id, never a scope to trust: the target row must be of this club, and the source row — read in its own
 // club's scope — must belong to the same account. The hash is copied only while the source user's hash still has the
 // fingerprint of the own change (`sourceStillOwn`): a staff reset or e-mail reset at the source is never carried over.
+// It is copied only while both users still have the same login e-mail (`sameLoginEmail`, compared by `email_hash` as
+// the link compared them, BR-GA5; DD-GA06, #1222): after the e-mail of either user changed, each keeps its own password.
 // Copying
 // ends the target user's sessions, as the platform does for the user whose password changed. Not undoable: the next
 // own change re-syncs.
@@ -14,14 +16,14 @@ import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { z } from 'zod'
 import { markPasswordSynced, syncStateInScope, type ClubScope } from '../data/queries'
-import { sourceStillOwn, syncPending } from '../lib/password-sync'
+import { sameLoginEmail, sourceStillOwn, syncPending } from '../lib/password-sync'
 
 const copySchema = z.object({
   membershipId: z.uuid(),
   source: z.object({ membershipId: z.uuid(), tenantId: z.uuid(), organizationId: z.uuid() }),
 })
 
-export type CopyOutcome = 'copied' | 'already_synced' | 'source_changed' | 'not_linked'
+export type CopyOutcome = 'copied' | 'already_synced' | 'source_changed' | 'email_changed' | 'not_linked'
 
 export type CopyResult = ClubScope & { membershipId: string; outcome: CopyOutcome }
 
@@ -45,10 +47,15 @@ async function copyIn(em: EntityManager, club: ClubScope, input: z.infer<typeof 
   const fingerprint = source.passwordFingerprint
   if (!changedAt || !syncPending(target, source)) return 'already_synced'
   const [sourceUser, targetUser] = await Promise.all([
-    em.findOne(User, { id: source.userId, ...sourceScope, deletedAt: null }, { fields: ['id', 'passwordHash'] }),
-    em.findOne(User, { id: target.userId, ...club, deletedAt: null }, { fields: ['id', 'passwordHash'] }),
+    em.findOne(
+      User,
+      { id: source.userId, ...sourceScope, deletedAt: null },
+      { fields: ['id', 'passwordHash', 'emailHash'] },
+    ),
+    em.findOne(User, { id: target.userId, ...club, deletedAt: null }, { fields: ['id', 'passwordHash', 'emailHash'] }),
   ])
   if (!targetUser) return 'not_linked'
+  if (!sameLoginEmail(sourceUser?.emailHash, targetUser.emailHash)) return 'email_changed'
   if (!fingerprint || !sourceUser?.passwordHash || !sourceStillOwn(sourceUser.passwordHash, fingerprint)) {
     return 'source_changed'
   }

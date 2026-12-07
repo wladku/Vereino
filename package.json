@@ -59,6 +59,7 @@
     "dockerfiles:check": "node ./scripts/check-dockerfiles.mjs",
     "ci-runners:check": "node ./scripts/check-ci-runners.mjs",
     "android:check": "node ./scripts/android-origins.mjs check",
+    "store-listing:check": "node ./scripts/check-store-listing.mjs",
     "vps-compose:check": "node ./scripts/vps-compose-check.mjs",
     "secrets:check": "node ./scripts/check-secrets.mjs",
     "ops:mail-dns": "node ./scripts/check-mail-dns.mjs",

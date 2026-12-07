@@ -121,6 +121,20 @@ test('checkSetupScript names each isolation line that is gone', () => {
   assert.equal(checkSetupScript('').length, SETUP_ISOLATION.length)
 })
 
+test('checkSetupScript reports a setup that no longer cleans up after bot-branch jobs', () => {
+  const unhooked = SETUP_SOURCE.replace('Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=', 'Environment=UNUSED=')
+    .replace('renovate/*|dependabot/*) bot=yes', 'renovate/*) bot=yes')
+    .replace('docker builder prune --all --force', 'true')
+  assert.deepEqual(
+    checkSetupScript(unhooked).map((problem) => problem.slice(problem.lastIndexOf('(') + 1, -1)),
+    [
+      'the Docker state of a bot-branch job is removed when it ends',
+      'the job-completed hook recognises the dependency-bot branches',
+      'no build cache layer of a bot-branch job reaches a later build',
+    ],
+  )
+})
+
 test('checkRepository reads .yml and .yaml files and requires ci.yml and the setup script', () => {
   const good = tempRepo({
     [SETUP_SCRIPT]: SETUP_SOURCE,

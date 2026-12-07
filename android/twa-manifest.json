@@ -12,7 +12,7 @@
   "navigationDividerColor": "#FFFFFF",
   "navigationDividerColorDark": "#171717",
   "backgroundColor": "#FFFFFF",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/find-club",
   "iconUrl": "https://app.vereino.org/app-icon/512?v=mark",
   "maskableIconUrl": "https://app.vereino.org/app-icon/maskable-512?v=mark",

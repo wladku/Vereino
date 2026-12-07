@@ -24,6 +24,7 @@ import {
   shareActingRole,
   type InvitationLinkProblem,
   type ShareReach,
+  type ShareSubject,
   type WardGroup,
 } from '../lib/invitation-links'
 import { createContactResolver } from './audience'
@@ -74,14 +75,18 @@ export async function issueInvitationLink(
   return { rawToken: issued.rawToken, expiresAt: issued.link.expiresAt }
 }
 
-/** The live wards of a guardian on `today` with their participant groups (IL-D03). */
-export async function wardGroupsOf(
+/**
+ * What a guardian's account reaches on `today`, for the share scope (IL-D03): the active wards read from the
+ * guardian's active guardianships, each with its live participant groups (none when the ward is in no group, or when
+ * `groups` is not enabled), the guardian's own live participant groups, and whether the guardian holds a staff role.
+ */
+export async function shareSubjectOf(
   container: AwilixContainer,
   em: EntityManager,
   scope: ClubScope,
   guardianPersonId: string,
   today: CalendarDate,
-): Promise<WardGroup[]> {
+): Promise<ShareSubject> {
   const guardianships = await em.find(
     Guardianship,
     {
@@ -93,17 +98,33 @@ export async function wardGroupsOf(
     },
     { fields: ['id', 'wardPersonId'] },
   )
-  const wardIds = [...new Set(guardianships.map((row) => row.wardPersonId))]
+  const linkedIds = [...new Set(guardianships.map((row) => row.wardPersonId))]
+  const wardPersons =
+    linkedIds.length === 0
+      ? []
+      : await em.find(
+          Person,
+          { ...scope, id: { $in: linkedIds }, deletedAt: null },
+          { fields: ['id', 'deletedAt', 'anonymizedAt', 'leftOn'] },
+        )
+  const wardIds = wardPersons.filter((ward) => personActive(ward, today)).map((ward) => ward.id)
   const contribution = membershipContribution(container)
-  if (wardIds.length === 0 || !contribution) return []
-  const groups = await contribution.participantGroups(em, scope, { personIds: wardIds }, today)
-  return groups.map((row) => ({ groupId: row.groupId, sectionId: row.sectionId }))
+  const rows = contribution
+    ? await contribution.participantGroups(em, scope, { personIds: [...wardIds, guardianPersonId] }, today)
+    : []
+  const groupsOf = (personId: string): WardGroup[] =>
+    rows.filter((row) => row.personId === personId).map((row) => ({ groupId: row.groupId, sectionId: row.sectionId }))
+  return {
+    wards: wardIds.map((personId) => ({ personId, groups: groupsOf(personId) })),
+    ownGroups: groupsOf(guardianPersonId),
+    hasStaffRole: await hasStaffRole(em, scope, guardianPersonId, today),
+  }
 }
 
 /**
  * Whether the person holds a staff role (any role assignment: club administrator, coordinator, coach, facility
  * operator, treasurer) that has not ended by `today` — current or starting later. A coach or coordinator never takes a
- * link for such a person: activating the account would hand over that role (`shareActingRole`).
+ * link for such a person: activating the account would hand over that role (`shareActingRole`, `shareSubjectOf`).
  */
 export async function hasStaffRole(
   em: EntityManager,
@@ -389,8 +410,7 @@ export async function pendingFamilies(
     if (account.state !== 'invited') continue
     // Only the families the caller may take a link for (the same rule as `people.persons.share_invitation`).
     if (reach.kind !== 'club') {
-      const allWards = await wardGroupsOf(container, em, scope, guardian.id, today)
-      if (!shareActingRole(reach, allWards, await hasStaffRole(em, scope, guardian.id, today))) continue
+      if (!shareActingRole(reach, await shareSubjectOf(container, em, scope, guardian.id, today))) continue
     }
     const wards = new Set(guardianships.filter((row) => row.guardianPersonId === guardianId).map((r) => r.wardPersonId))
     const children = rows

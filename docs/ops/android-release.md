@@ -11,7 +11,7 @@ package configuration or Bubblewrap's target API level change.
 | Package | `org.vereino.app` (permanent once published, Q-GP05); staging build `org.vereino.app.staging` |
 | Start URL | `https://app.vereino.org/find-club` (staging `https://app.staging.vereino.org/find-club`) |
 | Fallback | Custom Tabs when the phone has no TWA browser (DD-GP11, Q-GP09) |
-| Notifications | off (`enableNotifications: false`) until phase 4 (E40-S05) |
+| Notifications | on (`enableNotifications: true`, phase 4, #1194): Chrome delegates D-053's web push of a trusted origin to the app, which shows Android 13+'s permission prompt and the notifications under the Vereino icon (DD-GP08); `android:check` refuses a manifest with it off |
 | Build tool | `@bubblewrap/cli` 1.28.1, run with `npx` only, never a yarn dependency (Q-GP02); JDK 17, Android SDK |
 | Workflow | [`.github/workflows/android.yml`](../../.github/workflows/android.yml): unsigned build check on pull requests, signed build on `workflow_dispatch` |
 | Upload | by hand in Play Console; no Play API key or service account in CI (DD-GP05, Q-GP06) |
@@ -57,11 +57,28 @@ parent domain (`https://<club>.vereino.org`, never `app`).
    and `ANDROID_UPLOAD_KEY_PASSWORD`. The staging environment gets its own key (a separate keystore made the same way).
 4. **Asset links.** Set on the host (`/etc/vereino/app.env`, [`vps.md`](vps.md)) and redeploy:
    - production: `VEREINO_ANDROID_PACKAGE=org.vereino.app`,
-     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>,<upload key SHA-256>` (Play Console → *App integrity*);
+     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>` (Play Console → *App integrity* → *App signing key
+     certificate*). Never add the upload key's fingerprint: every install from Play carries the app signing signature,
+     and a listed upload certificate would let anyone holding the upload key sideload a verified app for every club
+     origin (DD-GP03, #1239);
    - staging: `VEREINO_ANDROID_PACKAGE=org.vereino.app.staging`, `VEREINO_ANDROID_CERT_SHA256=<staging key SHA-256>`.
+     A build signed with an upload or staging key is tested on the staging package and staging hosts only.
 
    Check: `curl -s https://app.vereino.org/.well-known/assetlinks.json` and the same on one club host return the
-   statement with the package and both fingerprints.
+   statement with the package and exactly one fingerprint, the app signing one.
+
+## When to release
+
+A web release never needs an app release. Build a new app release when the icon, name, package configuration or the
+target API level change, and for the origin list (Q-GP10, owner decision on #1194, 2026-12-06): when **at least 5 % of
+live clubs** are missing from `android/trusted-origins.json`, or **monthly**, whichever comes first. A club newer than
+the last release still works in the app, with Chrome's slim address bar and its notifications shown as Chrome's
+(DD-GP01). To see the share, compare `yarn mercato club_core list-origins` on production with the committed list.
+
+The first release with notifications on (phase 4, #1194) also needs the device test with the allow and deny paths
+([`docs/store/google-play/device-test.md`](../store/google-play/device-test.md), TEST-GP11 J-GP05) before it is
+promoted beyond internal testing. The store listing, the Data safety answers, the demo club and the closed test are in
+[`docs/store/google-play/`](../store/google-play/README.md) and [`demo-club.md`](demo-club.md).
 
 ## Release
 
@@ -96,6 +113,9 @@ The script needs Node, `npx`, `python3` and network access to npm, Maven Central
 
 ## Device check (exit gate of phase 3, TEST-GP11 J-GP01 and J-GP02 part)
 
+The full protocol, including the notification checks of phase 4 (J-GP05), is
+[`docs/store/google-play/device-test.md`](../store/google-play/device-test.md).
+
 On a real Android phone with Chrome, with screenshots for the pull request or the issue:
 
 - [ ] GP-AC-01: the internal testing build opens `app.vereino.org/find-club` full screen (no address bar); nothing but
@@ -118,4 +138,4 @@ On a real Android phone with Chrome, with screenshots for the pull request or th
 
 - Each year: raise the pinned Bubblewrap (`scripts/android-build.sh`) when Google Play requires a newer target API level,
   build, test on a phone and release.
-- Release when at least 5 % of live clubs are missing from the list, or monthly, whichever comes first (Q-GP10 default).
+- Release when at least 5 % of live clubs are missing from the list, or monthly, whichever comes first (Q-GP10, owner decision on #1194; *When to release* above).

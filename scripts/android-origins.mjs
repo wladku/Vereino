@@ -167,6 +167,7 @@ export function validateBaseManifest(manifest) {
   }
   if (m.startUrl !== START_URL) errors.push(`startUrl must be ${START_URL}`)
   if (m.fallbackType !== FALLBACK_TYPE) errors.push(`fallbackType must be ${FALLBACK_TYPE} (DD-GP11)`)
+  if (m.enableNotifications !== true) errors.push('enableNotifications must be true (DD-GP08, phase 4)')
   if (typeof m.iconUrl !== 'string' || m.iconUrl === '') errors.push('iconUrl must be set')
   if (Array.isArray(m.additionalTrustedOrigins) && m.additionalTrustedOrigins.length > 0) {
     errors.push('additionalTrustedOrigins must stay empty here; the origins live in the trusted-origins files')

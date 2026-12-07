@@ -9,8 +9,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // policy `/privacy` and the account deletion page `/account-deletion` open without a session on the instance's own
 // address, in English and Polish, at 375 px, light and dark, without a blocking axe violation. Both name the publisher
 // and the operator's address from configuration; the policy leads to a club's own notice through the club finder
-// (typing club A opens A's notice on A's address); the deletion page's button leads through the finder to "Leave the
-// club" (until phase 2). A second app process runs with the club domain and the two configuration values.
+// (typing club A opens A's notice on A's address); the deletion page's button leads through the finder to "Delete
+// account" (phase 2, #1192). A second app process runs with the club domain and the two configuration values.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 const PUBLISHER = `QA Publisher ${uniqueSuffix()}`
@@ -93,10 +93,10 @@ test('TEST-GP03 the privacy policy and the account deletion page are public, in 
   await page.getByTestId('club-finder-label').press('Enter')
   await page.waitForURL(`${app.clubUrl(slug)}/p/${slug}/privacy`)
 
-  // "Sign in and delete your account" leads through the finder to "Leave the club" on A's address (phase 1).
+  // "Sign in and delete your account" leads through the finder to "Delete account" on A's address (phase 2, #1192).
   await page.goto(`${app.appUrl}/account-deletion`)
   await page.getByTestId('account-deletion-sign-in').click()
-  await expect(page).toHaveURL(`${app.appUrl}/find-club?next=${encodeURIComponent('/club/profile/leave')}`)
+  await expect(page).toHaveURL(`${app.appUrl}/find-club?next=${encodeURIComponent('/club/profile/delete-account')}`)
   await page.getByTestId('club-finder-label').fill(slug)
   await page.getByTestId('club-finder-label').press('Enter')
   await page.waitForURL((url) => url.origin === app.clubUrl(slug))

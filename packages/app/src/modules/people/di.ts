@@ -18,6 +18,7 @@ import {
   lifeCycleNoticeTemplates,
   accountAgeNoticeTemplates,
   medicalReminderTemplates,
+  accountSelfDeletedTemplates,
 } from './emails/templates'
 import notificationTypes from './notifications'
 import { clubAudienceProvider, createContactResolver, personsAudienceProvider } from './services/audience'
@@ -99,6 +100,8 @@ export function register(container: AppContainer) {
   for (const template of accountAgeNoticeTemplates) registerEmailTemplate(container, template)
   // Training outlines and medical expiry spec phase 1 (#682): the medical certificate reminders.
   for (const template of medicalReminderTemplates) registerEmailTemplate(container, template)
+  // Google Play spec DD-GP06 (#1192): "Delete account" — to the administrators and to the person (or the guardians).
+  for (const template of accountSelfDeletedTemplates) registerEmailTemplate(container, template)
   // Registrars run for every request and job container, so the services close over that container; the factories
   // take no parameters, which keeps them independent of CLASSIC parameter-name injection.
   const scopeService = asFunction(() => createPeopleScopeService(container)).scoped()

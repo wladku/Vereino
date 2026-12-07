@@ -250,6 +250,15 @@
     "/api/people/me/consents/[personId]/image-history": {
       "GET": { "probe": "foreign-id", "params": { "personId": "$B:memberPerson" } }
     },
+    "/api/people/me/account": {
+      "GET": {
+        "probe": "read"
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Takes no id: it deletes only the caller's own login, with the user, person and scope from the session; a probe would delete the probing user's account. TEST-GP06 calls it with a club A token on club B's address and finds club B unchanged."
+      }
+    },
     "/api/people/me/departure-requests": {
       "GET": {
         "probe": "read"

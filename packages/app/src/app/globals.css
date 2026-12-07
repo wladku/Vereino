@@ -801,6 +801,31 @@ input[type='radio'] {
   margin: -0.75rem;
 }
 
+/* The close "×" of dialogs and sheets (#1210; R05.1): the platform `DialogContent` renders a 16 × 16 px icon button
+   (`data-slot="dialog-close-button"`, `absolute right-4 top-4`) and `SheetContent` a 32 × 32 px one (its last child, no
+   slot). This gives each a 44 × 44 px hit area; the negative margins move the box out by the added half, so the icon
+   stays where it was. Check these rules when an upgrade changes `primitives/dialog` or `primitives/sheet`. */
+[data-slot="dialog-close-button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.875rem;
+}
+
+[data-slot="sheet-content"] > button.absolute:last-child {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.375rem;
+}
+
+/* The language select in the public header (#1210; R05.1): the platform `LanguageSwitcher` renders a `size="sm"`
+   `SelectTrigger` (32 px high). The header row already holds 44 px targets, so the trigger takes their height. */
+[data-testid="public-header-end"] [data-slot="select-trigger"] {
+  min-height: 2.75rem;
+}
+
 /* B-01 (#484): one heading above the tiles. The greeting (`BackendGreeting`) is the page heading, so the platform
    `DashboardScreen` title block ("Dashboard" and its subtitle) is hidden and its Customize button stays on the right.
    The selectors follow `ui/backend/dashboard/DashboardScreen.tsx` (root `div.space-y-6` > header row > title block);

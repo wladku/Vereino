@@ -1,11 +1,13 @@
 // `/club/lapsed` (pilot register spec *UI* → message page, REQ-PR12; #1027): "Pilotaż klubu zakończył się — skontaktuj się
 // z administratorem klubu", with the club's public contact phone (its own settings, read in the caller's club scope)
 // and sign-out. Phone first: one column, large touch targets, no other request from the browser (every club API answers
-// 403 to this user while the club is read-only).
+// 403 to this user while the club is read-only). The links to the profile and the leave page keep the data-subject
+// rights (consents, correction, departure and erasure) reachable in every lapse stage (#1233, security report M-1).
 import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import type { ClubCoreSettingsService } from '../../../../club_core/services/settings'
 
@@ -59,12 +61,37 @@ export default async function ClubLapsedPage() {
             </a>
           </Button>
         ) : null}
-        <form action="/api/auth/logout" method="POST">
-          <Button type="submit" variant="outline" className="text-foreground min-h-11 w-full">
-            {t('pilot_register.lapsedPage.signOut', 'Sign out')}
-          </Button>
-        </form>
       </section>
+      <section
+        className="border-border bg-card flex flex-col gap-4 rounded-lg border p-5"
+        aria-labelledby="pilot-lapsed-rights-title"
+        data-testid="pilot-lapsed-rights"
+      >
+        <h2 id="pilot-lapsed-rights-title" className="text-lg font-semibold">
+          {t('pilot_register.lapsedPage.rightsTitle', 'Your data')}
+        </h2>
+        <p className="text-base">
+          {t(
+            'pilot_register.lapsedPage.rightsBody',
+            'You can still see and correct your data, withdraw consents and ask to leave the club or to have your data erased.',
+          )}
+        </p>
+        <Button asChild variant="outline" className="text-foreground min-h-11 w-full">
+          <Link href="/club/profile" data-testid="pilot-lapsed-profile">
+            {t('pilot_register.lapsedPage.profile', 'Your data and consents')}
+          </Link>
+        </Button>
+        <Button asChild variant="outline" className="text-foreground min-h-11 w-full">
+          <Link href="/club/profile/leave" data-testid="pilot-lapsed-leave">
+            {t('pilot_register.lapsedPage.leave', 'Leave the club or erase your data')}
+          </Link>
+        </Button>
+      </section>
+      <form action="/api/auth/logout" method="POST">
+        <Button type="submit" variant="outline" className="text-foreground min-h-11 w-full">
+          {t('pilot_register.lapsedPage.signOut', 'Sign out')}
+        </Button>
+      </form>
     </main>
   )
 }

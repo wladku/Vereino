@@ -5,6 +5,7 @@
 // null when the push service did not answer.
 import { generateRequestDetails } from 'web-push'
 import { endpointAllowed, testEndpointsAllowed } from '../lib/endpoint-allow-list'
+import { isUsablePublicKey } from '../lib/subscription-input'
 import { vapidSubject, type VapidKeys } from '../lib/config'
 import { SEND_TIMEOUT_MS } from '../lib/delivery-rules'
 
@@ -12,7 +13,15 @@ export type SendTarget = { endpoint: string; p256dh: string; auth: string }
 
 export type SendOptions = { ttlSeconds: number; urgent: boolean; topic: string | null }
 
-export type SendResult = { status: number | null; refused?: 'endpoint_not_allowed' | 'request_invalid' }
+/**
+ * `keys_invalid`: the device's own key cannot encrypt a payload, so the subscription is dead (#1236);
+ * `request_invalid`: anything else the request builder refuses (for example the instance's VAPID keys), which is no
+ * fault of the device.
+ */
+export type SendResult = {
+  status: number | null
+  refused?: 'endpoint_not_allowed' | 'keys_invalid' | 'request_invalid'
+}
 
 export async function sendPush(
   target: SendTarget,
@@ -23,6 +32,7 @@ export async function sendPush(
 ): Promise<SendResult> {
   if (!endpointAllowed(target.endpoint, testEndpointsAllowed(env)))
     return { status: null, refused: 'endpoint_not_allowed' }
+  if (!isUsablePublicKey(target.p256dh)) return { status: null, refused: 'keys_invalid' }
   let details: ReturnType<typeof generateRequestDetails>
   try {
     details = generateRequestDetails(

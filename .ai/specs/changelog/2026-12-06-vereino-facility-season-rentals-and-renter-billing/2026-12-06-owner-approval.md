@@ -1,0 +1,1 @@
+| 2026-12-06 | Owner approval on #1212: Q-SR01…Q-SR12 resolved with their recommended defaults; Q-SR04 clarified (only staff create a series; staff may turn an outside club's request, such as a one-off booking request, into a series; no public series form); Q-SR10 Ask First approved (two additive migrations, additive contract changes); status Ready for implementation |

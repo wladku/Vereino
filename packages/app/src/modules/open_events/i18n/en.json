@@ -440,6 +440,8 @@
   "open_events.public.confirm.pageTitle": "Entry confirmation",
   "open_events.public.confirm.statusLink": "We e-mailed you a link where you can check the entry or withdraw it.",
   "open_events.public.confirm.title": "Confirm your entry",
+  "open_events.public.confirm.unavailable.text": "This club is not taking new data in Vereino at the moment, so the confirmation was not saved. Contact the club directly.",
+  "open_events.public.confirm.unavailable.title": "The club is not taking sign-ups at the moment",
   "open_events.public.confirm.used.text": "This entry has already been confirmed. The status link is in the e-mail.",
   "open_events.public.confirm.used.title": "Entry already confirmed",
   "open_events.public.confirm.waiting": "The category is full: your entry is number {number} on the waiting list.",

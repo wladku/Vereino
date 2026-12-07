@@ -1,9 +1,9 @@
 // `POST /api/account_links/handoffs/redeem` — "Continue as …" (guardian account spec DD-GA04, DD-GA05, BR-GA6, BR-GA7;
 // #1139). Sessionless; the code is found by the one system-scope lookup of the handoff hashes and accepted only on its
 // host club's address. A `link` code activates the invited account with the person's own password and writes the
-// links; a `switch` code needs a membership still in the same account. Both answer like a password sign-in on this
-// club's address: 200 with the session cookies and `redirect`, or the second-factor gate's `pending` answer when any
-// linked club requires the second factor. 404 for an unknown code or another club's address, 410 for an expired or
+// links; a `switch` code needs a membership still in the same account. Both answer the second-factor gate's `pending`
+// answer on this club's address: a one-time code goes to this club user's own login address, and the session is issued
+// only by `verify` (DD-GA06, #1222). 404 for an unknown code or another club's address, 410 for an expired or
 // used one. Rate-limited per client IP and per code. Never cached.
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -25,7 +25,7 @@ const signedInSchema = z.object({
   secondFactor: z
     .object({ method: z.string(), expiresAt: z.string(), emailHint: z.string() })
     .optional()
-    .describe('Present when the second factor is required'),
+    .describe('The pending e-mail code'),
 })
 
 export async function POST(request: Request): Promise<Response> {
@@ -55,9 +55,9 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: 'Redeem a link or switch code and sign in',
       description:
-        'Sessionless, on the address of the code’s club, after the person confirmed. Spends the code and signs the person in as this club’s own account, with the second factor when any of the person’s linked clubs requires it.',
+        'Sessionless, on the address of the code’s club, after the person confirmed. Spends the code and e-mails a one-time code to this club’s own account; the session is issued once that code is verified.',
       requestBody: { contentType: 'application/json', schema: codeSchema },
-      responses: [{ status: 200, description: 'Signed in, or the second factor is pending', schema: signedInSchema }],
+      responses: [{ status: 200, description: 'The e-mailed code is pending', schema: signedInSchema }],
       errors: [
         {
           status: 403,

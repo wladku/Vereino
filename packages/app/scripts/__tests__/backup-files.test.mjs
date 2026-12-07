@@ -238,7 +238,8 @@ test('filesTargetProblem allows a missing path or an empty directory only', (t) 
 async function runRestore(t, { args = [], respond = () => ({}), unpack, target: givenTarget } = {}) {
   const dir = tempDir(t)
   const identity = path.join(dir, 'identity.txt')
-  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1TEST')
+  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1TEST', { mode: 0o600 })
+  fs.chmodSync(identity, 0o600)
   const target = givenTarget?.(dir) ?? path.join(dir, 'restored-files')
   const out = []
   const errors = []
