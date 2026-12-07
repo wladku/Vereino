@@ -1,0 +1,1 @@
+| 2026-12-06 | Close-out #1209: every REQ-VD, VD-AC and TEST-VD id checked against `main`, all met; status Implemented, acceptance criteria ticked, spec moved to `implemented/`; Close-out section lists text that differs from the build; follow-up #1217 (daily report of volunteers who lost eligibility); Q-VD04 (lawyer) still blocks production enablement only |
