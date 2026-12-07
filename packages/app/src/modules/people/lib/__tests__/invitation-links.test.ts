@@ -9,6 +9,7 @@ import {
   pendingListReads,
   shareActingRole,
   shareReach,
+  type ShareSubject,
 } from '../invitation-links'
 
 describe('invitationLinkPath and the lifetime', () => {
@@ -46,38 +47,49 @@ describe('shareReach', () => {
 
 describe('shareActingRole', () => {
   const families = { kind: 'families', groupIds: ['g1'], sectionIds: ['s2'] } as const
-  it('names the administrator for any person, even without wards or with a staff role', () => {
-    expect(shareActingRole({ kind: 'club' }, [])).toBe('club_admin')
-    expect(shareActingRole({ kind: 'club' }, [{ groupId: 'g9', sectionId: 's9' }], true)).toBe('club_admin')
+  const g = (groupId: string, sectionId: string) => ({ groupId, sectionId })
+  const subject = (wards: { groupId: string; sectionId: string }[][], extra: Partial<ShareSubject> = {}) => ({
+    wards: wards.map((groups, index) => ({ personId: `w${String(index)}`, groups })),
+    ownGroups: [],
+    hasStaffRole: false,
+    ...extra,
+  })
+  it('names the administrator for any person, even without wards, with own groups or with a staff role', () => {
+    expect(shareActingRole({ kind: 'club' }, subject([]))).toBe('club_admin')
+    expect(
+      shareActingRole(
+        { kind: 'club' },
+        subject([[g('g9', 's9')], []], { ownGroups: [g('g9', 's9')], hasStaffRole: true }),
+      ),
+    ).toBe('club_admin')
   })
   it('names the coach for a child in a coached group, before the coordinator', () => {
-    expect(shareActingRole(families, [{ groupId: 'g1', sectionId: 's2' }])).toBe('coach')
-    expect(
-      shareActingRole(families, [
-        { groupId: 'g1', sectionId: 's1' },
-        { groupId: 'g8', sectionId: 's2' },
-      ]),
-    ).toBe('coach')
+    expect(shareActingRole(families, subject([[g('g1', 's2')]]))).toBe('coach')
+    expect(shareActingRole(families, subject([[g('g1', 's1')], [g('g8', 's2')]]))).toBe('coach')
   })
   it('names the coordinator for a child in a coordinated section', () => {
-    expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's2' }])).toBe('coordinator')
+    expect(shareActingRole(families, subject([[g('g9', 's2')]]))).toBe('coordinator')
   })
   it('refuses a guardian outside the reach, and every guardian without a reach', () => {
-    expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's9' }])).toBeNull()
-    expect(shareActingRole(families, [])).toBeNull()
-    expect(shareActingRole({ kind: 'none' }, [{ groupId: 'g1', sectionId: 's2' }])).toBeNull()
+    expect(shareActingRole(families, subject([[g('g9', 's9')]]))).toBeNull()
+    expect(shareActingRole(families, subject([]))).toBeNull()
+    expect(shareActingRole({ kind: 'none' }, subject([[g('g1', 's2')]]))).toBeNull()
   })
-  it('refuses a guardian with any other ward outside the reach', () => {
-    expect(
-      shareActingRole(families, [
-        { groupId: 'g1', sectionId: 's1' },
-        { groupId: 'g9', sectionId: 's9' },
-      ]),
-    ).toBeNull()
+  it('refuses a guardian with any other ward, or another group of the same ward, outside the reach', () => {
+    expect(shareActingRole(families, subject([[g('g1', 's1')], [g('g9', 's9')]]))).toBeNull()
+    expect(shareActingRole(families, subject([[g('g1', 's1'), g('g9', 's9')]]))).toBeNull()
+  })
+  it('requires every active ward to be in at least one live group', () => {
+    expect(shareActingRole(families, subject([[g('g1', 's2')], []]))).toBeNull()
+    expect(shareActingRole(families, subject([[]]))).toBeNull()
+  })
+  it('requires the guardian to hold no participant membership of their own, in or outside the reach', () => {
+    expect(shareActingRole(families, subject([[g('g1', 's2')]], { ownGroups: [g('g9', 's9')] }))).toBeNull()
+    expect(shareActingRole(families, subject([[g('g1', 's2')]], { ownGroups: [g('g1', 's2')] }))).toBeNull()
   })
   it('refuses a guardian who holds a staff role, for the coach and the coordinator', () => {
-    expect(shareActingRole(families, [{ groupId: 'g1', sectionId: 's2' }], true)).toBeNull()
-    expect(shareActingRole(families, [{ groupId: 'g9', sectionId: 's2' }], true)).toBeNull()
+    expect(shareActingRole(families, subject([[g('g1', 's2')]], { hasStaffRole: true }))).toBeNull()
+    expect(shareActingRole(families, subject([[g('g9', 's2')]], { hasStaffRole: true }))).toBeNull()
   })
 })
 
