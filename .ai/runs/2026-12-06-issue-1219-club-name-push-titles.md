@@ -1,7 +1,7 @@
 # Run: club name in front of linked people's push titles (#1219)
 
 - **Trigger:** cezar run `e436758f-048b-4ee5-9f02-392b4defd2cd` (workflow `vereino-issue`), label `cezar` on #1219 (E38-S05, D-054 §3), skill `om-auto-fix-issue`.
-- **Branch:** `feat/issue-1219-club-name-push-titles`. **Specs:** `.ai/specs/2026-12-02-vereino-web-push-notifications.md` (REQ-WP07, Proposed Solution item 3), `.ai/specs/2026-12-02-vereino-guardian-account-across-clubs.md` (REQ-GA08, DD-GA12). Epic #1076.
+- **Branch:** `feat/issue-1219-club-name-push-titles`. **Specs:** `.ai/specs/implemented/2026-12-02-vereino-web-push-notifications.md` (REQ-WP07, Proposed Solution item 3), `.ai/specs/implemented/2026-12-02-vereino-guardian-account-across-clubs.md` (REQ-GA08, DD-GA12). Epic #1076.
 
 ## Steps
 
@@ -22,7 +22,7 @@
 
 - `packages/app/src/modules/web_push/lib/push-copy.ts`, `lib/__tests__/push-copy.test.ts`, `services/outbox.ts`, `i18n/en.json`, `i18n/pl.json`
 - `packages/app/.ai/qa/tests/account_links/TEST-GA10-club-names-in-notifications.spec.ts`
-- `.ai/specs/2026-12-02-vereino-web-push-notifications.md`, `.ai/specs/changelog/2026-12-02-vereino-web-push-notifications/2026-12-06-issue-1219-club-name-push-titles.md`, `docs/ops/web-push.md`
+- `.ai/specs/implemented/2026-12-02-vereino-web-push-notifications.md`, `.ai/specs/changelog/2026-12-02-vereino-web-push-notifications/2026-12-06-issue-1219-club-name-push-titles.md`, `docs/ops/web-push.md`
 
 ## Commands and results
 
@@ -34,3 +34,9 @@
 ## Open problems / next steps
 
 - None known.
+
+## 2026-12-07 — re-merge of main (cezar run 69decfe4)
+
+- Trigger: the merge train marked PR #1228 `merge-train-conflict` after #1209, #1211, #1194 and #1208 landed.
+- `git merge origin/main` (detached HEAD at the PR head) merged without conflicts: #1224 had moved the web push and guardian account specs to `implemented/`, and git carried the PR's spec edit along with the rename. Links in this log now point to `implemented/`.
+- Checks after the merge are listed in the PR's result comment.

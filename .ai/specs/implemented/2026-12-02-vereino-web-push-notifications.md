@@ -1,7 +1,7 @@
 # Push notifications in the installed web app
 
 **Date**: 2026-12-02
-**Status**: Ready for implementation — recommended defaults applied on #1081 (2026-12-03 00:05, Q-WP01…Q-WP07, Q-WP09…Q-WP11; the owner may override); Q-WP12 answered by the owner on #1081 (2026-12-03); Q-WP08 (law) waits for the owner's lawyer consultation and blocks only production enablement
+**Status**: Implemented — all three phases built (#1123, #1124, #1125), close-out #1209 (2026-12-06); recommended defaults applied on #1081 (2026-12-03 00:05, Q-WP01…Q-WP07, Q-WP09…Q-WP11; the owner may override); Q-WP12 answered by the owner on #1081 (2026-12-03); Q-WP08 (law) waits for the owner's lawyer consultation and blocks only production enablement
 
 > Related: #1081 (this story, E38-S01), epic #1076 (E38), decision D-053 (`research/decisions/D-053-web-push-notifications.md`), D-045 and the installable web app (#873, #882: `packages/app/public/sw.js`, `club_core/components/WebAppClient.tsx`, `packages/ui/src/member/install-prompt.ts`), D-036 (one origin per club), D-029 (the club administrator works in the panel), D-034 (cross-club isolation), the key store spec (`2026-11-26-vereino-key-store-and-key-inventory.md`, #740; `docs/compliance/key-inventory.md`), the foundation messaging primitives (`implemented/2026-10-27-vereino-foundation-messaging-primitives.md`: `foundation_dispatches`, `foundation_deliveries`, `createClubSendRateLimiter` in `foundation/lib/dispatch-rules.ts`), the many-clubs spec (club jobs, DD-M07), the parent lifts spec (D-046, module `lifts`), the SZSP spec (D-050), the pilot register spec (D-048). Code read: the platform `notifications` module (`notifications.created` = `NOTIFICATION_EVENTS.CREATED`, emitted for every created or refreshed notification including `createBatch` and explicit `channels: ['in_app']`, payload `notificationId`, `recipientUserId`, `type`, `title`, `tenantId`, `organizationId`, consumed by the platform's own persistent `notifications:deliver`; not the browser live-update event `notifications.notification.created`; `subscribers/deliver-notification.js`; `notification-channels.js` already lists a `push` channel with no delivery strategy), `foundation/services/dispatch-worker.ts` (`deliverInApp` creates the platform notifications with `channels: ['in_app']`), `activities/subscribers/notify-occurrence-cancelled.ts` and `notify-occurrence-moved.ts` (direct in-app notifications), the notification types of `activities`, `communication`, `lifts`, `people` and `pilot_register` (`<module>/notifications.ts`), `people/components/club/ClubProfilePage.tsx` (spots `vereino:club:profile:sign-in`, `vereino:club:ward:groups`), `people/components/club/ClubTodayPage.tsx` (spot `vereino:club:today:sections`), `foundation/lib/club-job-due.ts` (`dailyAt`, `everyMinutes`), `foundation/lib/club-limits.ts`, `foundation/services/key-store.ts`. Identifiers: decisions `DD-WP01…`, requirements `REQ-WP01…`, journeys `J-WP01…`, tests `TEST-WP01…`, acceptance `WP-AC-01…`, questions `Q-WP01…`.
 
@@ -411,21 +411,40 @@ Before phase 1: Q-WP01 (dependency) and Q-WP02 (changes outside the module) answ
 
 ## Acceptance Criteria
 
-- [ ] **WP-AC-01** — On a supported device a signed-in person turns push on from the profile (or the one-time Today card); the permission is requested only after a tap; the device appears in the list.
-- [ ] **WP-AC-02** — Unsupported browser, iPhone/iPad outside the installed app, blocked permission and push off on the instance each show their own explanation and no broken button.
-- [ ] **WP-AC-03** — The person lists and removes own devices and sends a test push to the current one; another person's device id answers 404.
-- [ ] **WP-AC-04** — Category switches and quiet hours (default on, 21:00–7:00 club time) apply to all the person's devices; stale saves answer 409 with a reload.
-- [ ] **WP-AC-05** — Every in-app notification of an allow-listed type reaches each active device of its recipient once when its category is on; no other notification is pushed.
-- [ ] **WP-AC-06** — In quiet hours non-urgent pushes wait until the end and are dropped if read or older than 12 h; a cancellation or move of a session within 12 h is sent at once.
-- [ ] **WP-AC-07** — No push text contains a person's surname, health data or text written by a person; a tap opens the notification's own page after sign-in.
-- [ ] **WP-AC-08** — Pushes are encrypted (RFC 8291) and signed with VAPID (RFC 8292) using the instance key pair from the key store; endpoints outside the push-service allow-list are refused.
-- [ ] **WP-AC-09** — Sends are paced per club; a person gets at most six non-urgent pushes an hour, then one collapsed notice; urgent pushes are never collapsed.
-- [ ] **WP-AC-10** — A 404/410 deletes the subscription at once; repeated failures over 3 days or 60 days without confirmation delete it in the daily cleanup.
-- [ ] **WP-AC-11** — With `VEREINO_WEB_PUSH` unset nothing can be subscribed or sent and the profile says push is unavailable.
-- [ ] **WP-AC-12** — Staff in the panel turn push on at `/backend/profile/push` and receive the reminders addressed to them.
-- [ ] **WP-AC-13** — The three tables are in the club export and deletion; a deleted user's devices and preferences are gone; settled delivery rows are deleted after 30 days.
-- [ ] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive (desktop and 375 px), light-mode and dark-mode states, in en and pl.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **WP-AC-01** — On a supported device a signed-in person turns push on from the profile (or the one-time Today card); the permission is requested only after a tap; the device appears in the list.
+- [x] **WP-AC-02** — Unsupported browser, iPhone/iPad outside the installed app, blocked permission and push off on the instance each show their own explanation and no broken button.
+- [x] **WP-AC-03** — The person lists and removes own devices and sends a test push to the current one; another person's device id answers 404.
+- [x] **WP-AC-04** — Category switches and quiet hours (default on, 21:00–7:00 club time) apply to all the person's devices; stale saves answer 409 with a reload.
+- [x] **WP-AC-05** — Every in-app notification of an allow-listed type reaches each active device of its recipient once when its category is on; no other notification is pushed.
+- [x] **WP-AC-06** — In quiet hours non-urgent pushes wait until the end and are dropped if read or older than 12 h; a cancellation or move of a session within 12 h is sent at once.
+- [x] **WP-AC-07** — No push text contains a person's surname, health data or text written by a person; a tap opens the notification's own page after sign-in.
+- [x] **WP-AC-08** — Pushes are encrypted (RFC 8291) and signed with VAPID (RFC 8292) using the instance key pair from the key store; endpoints outside the push-service allow-list are refused.
+- [x] **WP-AC-09** — Sends are paced per club; a person gets at most six non-urgent pushes an hour, then one collapsed notice; urgent pushes are never collapsed.
+- [x] **WP-AC-10** — A 404/410 deletes the subscription at once; repeated failures over 3 days or 60 days without confirmation delete it in the daily cleanup.
+- [x] **WP-AC-11** — With `VEREINO_WEB_PUSH` unset nothing can be subscribed or sent and the profile says push is unavailable.
+- [x] **WP-AC-12** — Staff in the panel turn push on at `/backend/profile/push` and receive the reminders addressed to them.
+- [x] **WP-AC-13** — The three tables are in the club export and deletion; a deleted user's devices and preferences are gone; settled delivery rows are deleted after 30 days.
+- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive (desktop and 375 px), light-mode and dark-mode states, in en and pl.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+
+## Close-out (2026-12-06, #1209)
+
+Every REQ-WP, WP-AC and TEST-WP id was checked against `main` (module `web_push`; tests `packages/app/.ai/qa/tests/web_push/ISSUE-1123-*`, `ISSUE-1124-*`, `ISSUE-1125-*`, `ISSUE-1170-*`). All are met, with three notes:
+
+- **WP-AC-11 (push off on the instance).** It is built: `lib/config.ts`, `push_unavailable` and the `unavailable` client state. Only unit tests cover it, because the integration runner always starts with push on. TEST-WP01 and TEST-WP06 do not assert it.
+- **TEST-WP09.** The club export and delete part is covered by the generic TEST-M07 through `lib/club-tables.ts`.
+- **A tap on a push.** The tap that opens the page is built (`sw.js` `notificationclick`, `POST /api/web_push/clicks`). No browser test covers it.
+
+Status of the remaining items:
+
+- **Follow-up (agent):** #1219. Put the club's short name in front of linked people's push titles: the "Open for E38" sentence in Proposed Solution item 3, D-054 §3.
+- **Waiting:** Q-WP08 (lawyer). The owner's staging check on a real Android phone (phase exit gates) is also still open. Both block production enablement only.
+- **Text that differs from the build.** The code wins:
+  - A move's urgency uses the existing `activities.occurrenceFacts`, not a new `activitiesOccurrenceStart`.
+  - The preference conflict code is `push_preferences_conflict`, not `version_conflict`.
+  - The six-an-hour cap counts per device (subscription), not per person.
+  - `Topic` is set per message, not per thread.
+  - The CLI `web_push status` and the `people.departure.web_push` contributor were not built. The `auth.user.deleted` subscriber covers a leaving person.
 
 ## Final Compliance Report
 

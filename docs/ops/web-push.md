@@ -1,6 +1,6 @@
 # Push notifications (web push)
 
-Issues #1123 (E38-S02, phase 1) and #1124 (E38-S03, phase 2), spec [`2026-12-02-vereino-web-push-notifications.md`](../../.ai/specs/2026-12-02-vereino-web-push-notifications.md),
+Issues #1123 (E38-S02, phase 1) and #1124 (E38-S03, phase 2), spec [`2026-12-02-vereino-web-push-notifications.md`](../../.ai/specs/implemented/2026-12-02-vereino-web-push-notifications.md),
 decision D-053. Module `web_push`: a person turns push on per device in the installed web app (`/club/profile` →
 *Notifications*, or the one-time card on Today in the installed app); Vereino copies allow-listed in-app notifications
 (a session cancelled or moved; thread announcements and replies; attendance confirmation requests; lift notices) to the
