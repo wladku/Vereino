@@ -2,7 +2,7 @@
 
 - **Trigger:** cezar `vereino-issue` run `705800e9-0375-47d8-9489-d415978f0b5e`, skill `om-auto-fix-issue`.
 - **Issue:** #1220 (E39-S08, epic #1077, found by the close-out audit #1209), opened by the owner.
-- **Spec:** `.ai/specs/2026-12-02-vereino-guardian-account-across-clubs.md` (Events, TEST-GA01, TEST-GA11). The issue
+- **Spec:** `.ai/specs/implemented/2026-12-02-vereino-guardian-account-across-clubs.md` (Events, TEST-GA01, TEST-GA11). The issue
   names `implemented/`, but the spec still sits in `.ai/specs/`; left where it is.
 - **Branch:** `feat/issue-1220-account-linked-mail`.
 
@@ -31,7 +31,7 @@
 
 - `packages/app/src/modules/account_links/services/mails.ts`, `services/redeem.ts`, `i18n/en.json`, `i18n/pl.json`
 - `packages/app/.ai/qa/tests/account_links/TEST-GA01-link-second-club.spec.ts`, `TEST-GA11-club-deletion-and-departure.spec.ts`
-- `.ai/specs/2026-12-02-vereino-guardian-account-across-clubs.md`, its changelog file
+- `.ai/specs/implemented/2026-12-02-vereino-guardian-account-across-clubs.md`, its changelog file
 
 ## Commands and results
 
@@ -47,4 +47,14 @@
 
 ## Open problems / next steps
 
-- None. The spec still lives in `.ai/specs/` with its own status; this run did not change its lifecycle state.
+- None. This run did not change the spec's lifecycle state (#1224 later moved it to `implemented/`).
+
+## Follow-up run 2026-12-07 (om-auto-fix-pr on PR #1232)
+
+- Trigger: the PR conflicted with `main` again (`merge-train-conflict`). Worked on a detached HEAD at
+  `origin/feat/issue-1220-account-linked-mail`; merged `origin/main` (7a4a7c24) with a merge commit, no history rewrite.
+- The merge resolved through rename detection: #1224 moved the guardian account spec to `.ai/specs/implemented/`, and
+  this PR's spec edit (the *Events* row) followed it there. Fixed the two spec links above to the new path.
+- Review finding fixed: in `services/redeem.ts` the reads for the "account linked" mail (address, club names) ran after
+  the commit without a guard, so a failed read would answer a committed link with an error. They now sit in a
+  `try`/`catch` that only logs (no address), like the send itself.

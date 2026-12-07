@@ -75,13 +75,18 @@ async function redeemLink(container: AwilixContainer, host: ClubScope, handoffId
   await Promise.all(emitted).catch((error: unknown) => {
     logger.warn('An account link event could not be emitted', { err: error })
   })
-  const em = container.resolve<EntityManager>('em').fork()
-  const [email, joined, from] = await Promise.all([
-    emailOfUser(em, host, result.userId),
-    clubDisplay(container, host, em),
-    clubDisplay(container, { tenantId: origin.tenantId, organizationId: origin.organizationId }, em),
-  ])
-  if (email) await sendLinked(container, { to: email, scope: host, clubName: joined.name, otherClubName: from.name })
+  // The link is committed: a failed read for the mail must not turn it into an error response.
+  try {
+    const em = container.resolve<EntityManager>('em').fork()
+    const [email, joined, from] = await Promise.all([
+      emailOfUser(em, host, result.userId),
+      clubDisplay(container, host, em),
+      clubDisplay(container, { tenantId: origin.tenantId, organizationId: origin.organizationId }, em),
+    ])
+    if (email) await sendLinked(container, { to: email, scope: host, clubName: joined.name, otherClubName: from.name })
+  } catch (error: unknown) {
+    logger.warn('The account linked e-mail could not be prepared', { err: error })
+  }
   return result.userId
 }
 
