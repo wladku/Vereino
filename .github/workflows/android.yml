@@ -7,7 +7,8 @@
 # - workflow_dispatch on main by the owner: builds one flavour with the given version code in the GitHub environment
 #   `google-play` (production) or `google-play-staging` (staging), whose required reviewer is the owner. The club
 #   origins come from the environment's ANDROID_TRUSTED_ORIGINS secret, never from the public repository (DD-GP04,
-#   M-17, #1241); without it the bundle trusts only the instance origin and the run warns. With the
+#   M-17, #1241); without it the bundle trusts only the instance origin and the run warns. The run summary shows the
+#   list's date (its first line `# YYYY-MM-DD`) and warns when it is undated or older than one month (Q-GP10, #1296). With the
 #   environment's upload key secrets set the bundle is signed with the upload key; without them it stays unsigned and
 #   the run says so. The owner downloads the artifact and uploads it to Play Console by hand: no Play API credential in
 #   CI (Q-GP06, owner 2026-12-06). A follow-up pull request records the code in android/released-versions.json.
@@ -114,9 +115,12 @@ jobs:
           VERSION_NAME: ${{ steps.build.outputs.version_name }}
           SIGNED: ${{ steps.build.outputs.signed }}
           CLUB_ORIGINS: ${{ steps.build.outputs.club_origins }}
+          ORIGINS_DATE: ${{ steps.build.outputs.origins_date }}
+          ORIGINS_AGE: ${{ steps.build.outputs.origins_age }}
         run: |
+          # The secret's update time is not readable here; the date is the list's first line `# YYYY-MM-DD` (#1296).
           {
-            echo "Android $FLAVOUR: \`$PACKAGE_ID\` $VERSION_NAME, version code $VERSION_CODE, signed with the upload key: $SIGNED, trusted club origins: $CLUB_ORIGINS."
+            echo "Android $FLAVOUR: \`$PACKAGE_ID\` $VERSION_NAME, version code $VERSION_CODE, signed with the upload key: $SIGNED, trusted club origins: $CLUB_ORIGINS, club list dated: $ORIGINS_DATE."
             if [ "$SIGNED" != true ]; then
               echo ""
               echo "The upload key secrets of this environment are not set, so the bundle is unsigned and Play Console will refuse it (docs/ops/android-release.md)."
@@ -124,10 +128,22 @@ jobs:
             if [ "$CLUB_ORIGINS" = 0 ]; then
               echo ""
               echo "The ANDROID_TRUSTED_ORIGINS secret of this environment is empty, so every club opens with the address bar (docs/ops/android-release.md)."
+            elif [ "$ORIGINS_AGE" = stale ]; then
+              echo ""
+              echo "The club list in ANDROID_TRUSTED_ORIGINS is dated $ORIGINS_DATE, more than one month ago: clubs that joined since open with the address bar. Refresh it (release step 1) and run the build again (Q-GP10, docs/ops/android-release.md)."
+            elif [ "$ORIGINS_AGE" != fresh ]; then
+              echo ""
+              echo "The club list in ANDROID_TRUSTED_ORIGINS has no date line, so its age is unknown. Refresh it with the dated first line (release step 1, docs/ops/android-release.md)."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$SIGNED" != true ]; then echo "::warning::unsigned bundle: the environment has no upload key secrets"; fi
-          if [ "$CLUB_ORIGINS" = 0 ]; then echo "::warning::no club origins: the environment has no ANDROID_TRUSTED_ORIGINS secret"; fi
+          if [ "$CLUB_ORIGINS" = 0 ]; then
+            echo "::warning::no club origins: the environment has no ANDROID_TRUSTED_ORIGINS secret"
+          elif [ "$ORIGINS_AGE" = stale ]; then
+            echo "::warning::stale club origins: ANDROID_TRUSTED_ORIGINS is dated $ORIGINS_DATE, more than one month ago"
+          elif [ "$ORIGINS_AGE" != fresh ]; then
+            echo "::warning::undated club origins: ANDROID_TRUSTED_ORIGINS has no first line # YYYY-MM-DD"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-${{ inputs.flavour }}-${{ steps.build.outputs.version_code }}
