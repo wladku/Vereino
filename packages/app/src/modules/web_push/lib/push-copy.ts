@@ -22,6 +22,8 @@ export const PAYLOAD_MAX_BYTES = 1024
 const TITLE_MAX = 60
 const BODY_MAX = 160
 const PARAM_MAX = 80
+/** The club's short name in front of a linked person's title (D-054 §3): short enough to leave room for the text. */
+const CLUB_MAX = 24
 
 const KEY = 'web_push.push'
 
@@ -40,6 +42,8 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   medicalReminder: { title: 'Reminder', body: 'You have a reminder about documents — open Vereino' },
 }
 
+/** A linked person's title: the club's short name in front (D-054 §3). */
+export const CLUB_TITLE = '{club}: {title}'
 export const GENERIC_COPY = { title: 'Vereino', body: 'You have a new notification in Vereino' }
 export const TEST_COPY = { title: 'Vereino', body: 'Push notifications work' }
 /** The one notice that stands for the pushes over a person's hourly cap (REQ-WP09). */
@@ -79,20 +83,46 @@ export function templateParams(
   return params
 }
 
-/** The title and body of a push for an allow-listed notification, in the translator's language. */
+/**
+ * The club's short name for a linked person's push (guardian account spec DD-GA12, REQ-GA08; D-054 §3; #1219): read from
+ * the title variable `variable` only when the title key is the club variant (ends in `suffix`), cleaned like a parameter;
+ * null for every other notification, so an unlinked person's push stays as it was. `suffix` and `variable` are
+ * foundation's `CLUB_TITLE_SUFFIX` and `CLUB_TITLE_VARIABLE`.
+ */
+export function clubForTitle(
+  titleKey: string | null | undefined,
+  titleVariables: Record<string, unknown> | null | undefined,
+  marker: { suffix: string; variable: string },
+): string | null {
+  if (!titleKey || !titleKey.endsWith(marker.suffix)) return null
+  const raw = titleVariables?.[marker.variable]
+  if (typeof raw !== 'string') return null
+  const club = cleanText(raw, CLUB_MAX)
+  return club === '' ? null : club
+}
+
+/**
+ * The title and body of a push for an allow-listed notification, in the translator's language; with `club` (from
+ * `clubForTitle`) the title reads "{club}: {title}", cut to the same 60 characters so the club name always shows.
+ */
 export function renderPushCopy(
   t: Translate,
   entry: AllowListEntry,
   variables: Record<string, unknown> | null | undefined,
   locale: string,
+  club: string | null = null,
 ): { title: string; body: string } {
   const template = TEMPLATES[entry.template]
   const params = template ? templateParams(entry, variables, locale) : null
-  if (!template || !params) return genericCopy(t)
-  return {
-    title: cleanText(t(`${KEY}.${entry.template}.title`, template.title, params), TITLE_MAX),
-    body: cleanText(t(`${KEY}.${entry.template}.body`, template.body, params), BODY_MAX),
-  }
+  const copy =
+    !template || !params
+      ? genericCopy(t)
+      : {
+          title: cleanText(t(`${KEY}.${entry.template}.title`, template.title, params), TITLE_MAX),
+          body: cleanText(t(`${KEY}.${entry.template}.body`, template.body, params), BODY_MAX),
+        }
+  if (!club) return copy
+  return { ...copy, title: cleanText(t(`${KEY}.clubTitle`, CLUB_TITLE, { club, title: copy.title }), TITLE_MAX) }
 }
 
 export function genericCopy(t: Translate): { title: string; body: string } {
