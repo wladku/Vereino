@@ -6,7 +6,8 @@
 // existing schedule charges from the start day, no part-month reduction), the account invitation (on; off when the
 // person already has an account; a new guardian's birth date, which an account needs) and, for a full group, the
 // warning with "Accept beyond the limit". A reused child gaining a guardian it does not have yet shows a warning the
-// decider must confirm (#1053). Sends the `updatedAt` the page was read with; a refused input, a full group
+// decider must confirm (#1053), and so does a new child attached to an existing guardian whose stored e-mail is not
+// the typed one (#1234; a matching address shows as the candidate's `email` reason). Sends the `updatedAt` the page was read with; a refused input, a full group
 // or an overlap stays in the sheet, a 409 "changed by someone else" and a 404 go to the page.
 import * as React from 'react'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
@@ -17,7 +18,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
-import { needsGuardianConfirmation, needsOverLimit } from '../../lib/accept'
+import { guardianConfirmation, needsOverLimit } from '../../lib/accept'
 import {
   acceptApplication,
   calendarDateLabel,
@@ -162,7 +163,12 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
   const childGuardians = childId
     ? application.duplicates.filter((entry) => entry.wardIds.includes(childId)).map((entry) => entry.personId)
     : []
-  const asksGuardianConfirmation = child && needsGuardianConfirmation(childId, guardianId, childGuardians)
+  // #1234: the duplicate check found the guardian by the typed e-mail, so it is the address the club holds.
+  const guardianEmailMatches = guardianId
+    ? guardians.some((entry) => entry.personId === guardianId && entry.reason === 'email')
+    : false
+  const confirmation = child ? guardianConfirmation(childId, guardianId, childGuardians, guardianEmailMatches) : null
+  const asksGuardianConfirmation = confirmation !== null
 
   const submit = async () => {
     if (pending) return
@@ -368,10 +374,19 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
             />
           ) : null}
           {asksGuardianConfirmation ? (
-            <Alert style="light" status="warning" data-testid="enrolment-accept-new-guardian">
+            <Alert
+              style="light"
+              status="warning"
+              data-testid="enrolment-accept-new-guardian"
+              data-confirmation={confirmation}
+            >
               <AlertDescription>
                 <div className="flex flex-col gap-2">
-                  <span>{t('enrolment.club.accept.newGuardianWarning')}</span>
+                  <span>
+                    {confirmation === 'reused_guardian'
+                      ? t('enrolment.club.accept.reusedGuardianWarning')
+                      : t('enrolment.club.accept.newGuardianWarning')}
+                  </span>
                   <label className="flex min-h-11 items-center gap-2" htmlFor={`${id}-confirm-guardian`}>
                     <input
                       id={`${id}-confirm-guardian`}
