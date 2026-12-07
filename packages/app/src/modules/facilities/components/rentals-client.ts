@@ -71,6 +71,11 @@ export type RentalRow = {
   decisionReason: string | null
   needsReschedule: boolean
   notes: string | null
+  /** The billing details (#1244); null unless the caller is the club administrator. */
+  billingName: string | null
+  billingAddress: string | null
+  billingTaxId: string | null
+  needsInvoice: boolean
   createdAt: string | null
   updatedAt: string | null
   /** The owner institution the rental is paid to; null = the club's own account (#279). */
@@ -142,6 +147,10 @@ export type RentalCorrection = {
   notes: string | null
   renterType?: 'institution' | 'person'
   renterId?: string
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
 const STATUS_VARIANTS: Partial<Record<RentalStatus, StatusBadgeVariant>> = {

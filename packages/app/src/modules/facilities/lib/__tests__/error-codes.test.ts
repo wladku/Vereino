@@ -25,6 +25,7 @@ describe('facilities error codes', () => {
       'rental_not_started',
       'rental_closed',
       'rental_awaits_payment',
+      'billing_details_invalid',
       'booking_period_invalid',
       'booking_start_past',
       'booking_too_old',

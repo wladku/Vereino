@@ -14,6 +14,12 @@ import {
   MAINTENANCE_SCHEDULE_TYPES,
   MAINTENANCE_STATUSES,
 } from '../lib/maintenance'
+import {
+  BILLING_ADDRESS_MAX_LENGTH,
+  BILLING_MONTH_PATTERN,
+  BILLING_NAME_MAX_LENGTH,
+  BILLING_TAX_ID_MAX_LENGTH,
+} from '../lib/billing'
 import { RENTER_CATEGORIES } from '../lib/rates'
 import { RENTER_SEARCH_MAX, RENTER_SEARCH_MIN } from '../lib/renters'
 import {
@@ -175,6 +181,17 @@ export const rentalRateListQuerySchema = z.object({
 // --- Rentals (#122) ---
 
 /**
+ * The renter's billing details (season rentals spec REQ-SR06, #1244), all optional: the NIP checksum and "needs an
+ * invoice" with a name and an address are checked by the command (422 `billing_details_invalid` at the field).
+ */
+const billingShape = {
+  billingName: optionalText(BILLING_NAME_MAX_LENGTH),
+  billingAddress: optionalText(BILLING_ADDRESS_MAX_LENGTH),
+  billingTaxId: optionalText(BILLING_TAX_ID_MAX_LENGTH),
+  needsInvoice: z.boolean().optional(),
+}
+
+/**
  * `POST /api/facilities/rentals` (`facilities.rentals.create`, B-24 "New rental"): a staff entry after a phone call.
  * `renterId` names the institution or person for those renter types; an unregistered renter carries its name. The
  * units (1–4), the renter and the slot are checked by the command (422 / 409 with a code).
@@ -196,6 +213,7 @@ export const rentalCreateSchema = z
     /** "Rules accepted (by phone)": recorded with the time and the channel. */
     regulationsAccepted: z.boolean().default(false),
     notes: optionalText(2000),
+    ...billingShape,
   })
   .strict()
 
@@ -237,6 +255,7 @@ export const rentalUpdateSchema = z
     notes: optionalText(2000),
     renterType: z.enum(ENTRY_BAN_SUBJECT_TYPES).optional(),
     renterId: z.uuid().optional(),
+    ...billingShape,
   })
   .strict()
 
@@ -282,6 +301,7 @@ export const publicRequestSchema = z
     /** The language of the form; the e-mails are sent in it (the club's default when unsupported). */
     locale: z.string().max(10).optional(),
     website: z.string().max(500).optional(),
+    ...billingShape,
   })
   .strict()
 
@@ -443,6 +463,27 @@ export const ownerReportQuerySchema = z.object({
   to: calendarDateSchema,
   format: z.enum(['json', 'csv']).optional(),
 })
+
+/**
+ * `GET /api/facilities/reports/billing` (season rentals spec REQ-SR07; #1244): a month of the club zone (`YYYY-MM`),
+ * optionally only the renters that need an invoice, as JSON or CSV.
+ */
+export const billingReportQuerySchema = z.object({
+  month: z.string().regex(BILLING_MONTH_PATTERN),
+  needsInvoice: z.enum(['true', 'false']).optional(),
+  format: z.enum(['json', 'csv']).optional(),
+})
+
+/**
+ * `GET /api/facilities/renters/billing` (REQ-SR06 prefill): a registered renter, both fields or neither — without a
+ * renter the route only answers whether the caller may read billing details (200 or 403).
+ */
+export const renterBillingQuerySchema = z
+  .object({
+    renterType: z.enum(ENTRY_BAN_SUBJECT_TYPES).optional(),
+    renterId: z.uuid().optional(),
+  })
+  .refine((query) => (query.renterType === undefined) === (query.renterId === undefined))
 
 /**
  * `GET /api/facilities/reports/rented-hours` (REQ-038; #129): a period of club-zone dates, optionally one rented place,

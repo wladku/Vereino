@@ -98,6 +98,10 @@ export type RentalExportSource = Timestamps & {
   regulationsAcceptedVia?: string | null
   needsReschedule: boolean
   notes?: string | null
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
 /** A rental the subject took as a person renter (A8): the contact data decrypted, no token hash. */
@@ -132,6 +136,11 @@ export function rentalExportRow(row: RentalExportSource, subjectPersonId: string
     regulationsAcceptedVia: row.regulationsAcceptedVia ?? null,
     needsReschedule: row.needsReschedule,
     notes: row.notes ?? null,
+    // The renter's billing details (season rentals spec REQ-SR06, #1244).
+    billingName: row.billingName ?? null,
+    billingAddress: row.billingAddress ?? null,
+    billingTaxId: row.billingTaxId ?? null,
+    needsInvoice: row.needsInvoice ?? false,
     ...timestamps(row),
   }
 }

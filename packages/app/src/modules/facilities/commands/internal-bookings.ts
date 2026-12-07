@@ -17,6 +17,7 @@ import { hasKind, type GrantKind, type Scope } from '@vereino/core'
 import { advanceWhere, assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
 import { InternalBooking, Rental } from '../data/entities'
 import { internalBookingCancelSchema, internalBookingCreateSchema } from '../data/validators'
+import { NO_BILLING_DETAILS } from '../lib/billing'
 import {
   bookingInPast,
   bookingPeriodProblem,
@@ -209,7 +210,8 @@ const createInternalBookingCommand: CommandHandler<Record<string, unknown>, Inte
               },
               from: 'pending_approval',
               to: 'superseded',
-              set: { updatedAt: now, decidedAt: now, decidedByPersonId: personId },
+              // Nothing was rented, so nothing is billed: the guest's billing details go (REQ-SR06, #1244).
+              set: { updatedAt: now, decidedAt: now, decidedByPersonId: personId, ...NO_BILLING_DETAILS },
             })
           : []
       superseded = holds.filter((hold) => won.includes(hold.id)).map((hold) => ({ id: hold.id, placeId: hold.placeId }))
