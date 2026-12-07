@@ -400,8 +400,22 @@ export async function deliverRow(
   }
   const attempts = row.attempts + 1
   const finishedAt = now()
+  if (result.refused === 'keys_invalid') {
+    // #1236: the device's key cannot be used for any push — the subscription is dead, deleted at once as for 404/410.
+    await settle(em, scope, row.id, 'gone', finishedAt, { attempts, lastErrorCode: result.refused })
+    await em.nativeDelete(PushSubscription, { ...scope, id: subscription.id })
+    return 'gone'
+  }
   if (result.refused) {
+    // #1236: any other refusal counts against the subscription, so the daily cleanup's failure rule (5 over 3 days)
+    // removes a row that can never be sent instead of keeping it until the 60-day rule. Never deleted at once: an
+    // instance-wide fault (the VAPID keys) would otherwise delete every device.
     await settle(em, scope, row.id, 'failed', finishedAt, { attempts, lastErrorCode: result.refused })
+    await em.nativeUpdate(
+      PushSubscription,
+      { ...scope, id: subscription.id },
+      { failureCount: subscription.failureCount + 1, firstFailureAt: subscription.firstFailureAt ?? finishedAt },
+    )
     return 'failed'
   }
   const outcome = classifyResponse(result.status)
