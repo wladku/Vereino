@@ -169,20 +169,29 @@ documents); the attachments volume `vereino_attachments` is saved every night wi
 
 ## Staging drill key
 
-Owner decision of 2026-12-05 on #855. Staging holds only fictional pilot club data, so its drills use a separate age
-key pair whose private key may live on the build host; the rule "private key never on a host" stays for production.
+Staging dumps use their own age key pair, so a staging drill never needs the production key. Owner decision of
+2026-12-06 on #1240 (security finding M-15, #1223), reversing the 2026-12-05 decision on #855: the staging private
+key is kept like the production one, **never in the account that runs the autonomous agents**. That account reads
+untrusted issue and pull request text and holds the staging hosting token, and a staging dump can hold real contact
+data (each pilot club's first administrator is the pilot coach's own address, [`clubs.md`](clubs.md)).
 
 | | |
 |---|---|
-| Public key | `age10wc5n2cl4tn3x65j299kstk4e75cfqylc9clap8x5rs52q45k5msvzjcpg` |
-| Private key | `BACKUP_AGE_IDENTITY_STAGING` in `~wkuc/.config/vereino/railway-staging.env` on the build host (mode 600, next to the staging-only Railway token); public key also there as `BACKUP_AGE_RECIPIENT_STAGING` |
-| Used for | staging dumps only: the staging backup job's recipients file (`BACKUP_AGE_RECIPIENTS_FILE` pointing at a file with this key) and the staging restore drills |
+| Public key | the `age1…` line recorded here by the owner after the rotation on #1240; until then the 2026-12-05 key `age10wc5n2cl4tn3x65j299kstk4e75cfqylc9clap8x5rs52q45k5msvzjcpg`, retired: encrypt nothing new to it |
+| Private key | the password managers of the owner and the second person, as for the production key. Never in a file, environment file or variable of the agents' account on the build host, and never next to a hosting token |
+| Used for | staging dumps only: the staging backup job's recipients file (`BACKUP_AGE_RECIPIENTS_FILE` pointing at a file with this public key) and the staging restore drills |
 | Never | in `docker/backup/age-recipients.txt` (the image's default, shared with production) or in any production setting: a production dump must stay readable only with the owner's key |
 
-To restore a staging dump on the build host, write the private key into the drill's identity file
-(`printf '%s\n' "$BACKUP_AGE_IDENTITY_STAGING" > ~/drill/identity.txt`, `chmod 600`) and follow the drill below. A
-leaked staging key exposes staging copies only; rotate it by generating a new pair (`age-keygen` in the job image),
-replacing both variables and the staging recipients file, and deleting the staging copies encrypted to the old key.
+An agent may prepare a staging drill (build the image, start the scratch database, write the bucket file) and read
+its output, but it never handles the private key. The decryption runs in an account the agents do not use (the
+owner's own machine, or a separate account on the build host): there the owner writes the key from the password
+manager into the drill's identity file (`chmod 600`), runs step 4 of the drill below as that account, and deletes
+the file at once. `backup-restore.mjs` refuses an identity file that another account can read (any group or other
+permission bit), before it contacts the bucket.
+
+To rotate the key (also after any sign that it was read by an agent): generate a new pair with `age-keygen` on a
+trusted machine, store the private key in both password managers, replace the public key in the staging recipients
+file and in the table above through a pull request, and delete the staging copies encrypted to the old key.
 
 ## Restore drill (ENG-TEST-10)
 
@@ -199,13 +208,15 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
    ```
 
 3. Put the private key from the password manager into a file readable only by you, for example
-   `~/drill/identity.txt` (`chmod 600`), and the bucket variables into `~/drill/bucket.env`
+   `~/drill/identity.txt` (`chmod 600`; the restore refuses a key file another account can read), never in the
+   account that runs the autonomous agents ([*Staging drill key*](#staging-drill-key)), and the bucket variables into `~/drill/bucket.env`
    (`BACKUP_S3_BUCKET=…` one per line, the same values as in the host's `/etc/vereino/backup.env`; never copy the
    file itself off the host, it holds the database credential).
 4. Restore the newest daily copy (or a named one with `--object monthly/vereino-YYYY-MM.dump.age`):
 
    ```bash
-   docker run --rm --network backup-drill --env-file ~/drill/bucket.env -v ~/drill:/keys:ro vereino-backup \
+   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network backup-drill --env-file ~/drill/bucket.env \
+     -v ~/drill:/keys:ro vereino-backup \
      node scripts/backup-restore.mjs --identity /keys/identity.txt --target postgres://postgres:drill@drill-db:5432/postgres
    ```
 
@@ -225,7 +236,8 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
    and add `--vault-target`:
 
    ```bash
-   docker run --rm --network backup-drill --env-file ~/drill/bucket.env -v ~/drill:/keys:ro vereino-backup \
+   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network backup-drill --env-file ~/drill/bucket.env \
+     -v ~/drill:/keys:ro vereino-backup \
      node scripts/backup-restore.mjs --identity /keys/identity.txt --target postgres://postgres:drill@drill-db:5432/postgres \
      --vault-target http://drill-vault:8200
    ```
@@ -305,9 +317,11 @@ staging host's backups (spec phase 4 exit gate), and again for production before
      'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    ```
 
-4. Put the age identity from the password manager into `/root/restore/identity.txt` and the restore's two values
-   into `/root/restore/restore.env` (both root, mode 0600; `sudo` drops your shell's environment, so nothing is
-   passed with `-e`): `RESTORE_DATABASE_URL=` the app's `DATABASE_URL` from `/etc/vereino/app.env` (the database owner;
+4. Put the age identity from the password manager into `/root/restore/identity.txt`, owned by the app's user and
+   readable only by it (`sudo chown 1001:1001 /root/restore/identity.txt && sudo chmod 400 /root/restore/identity.txt`,
+   folder `/root/restore` mode 0711: the restore runs as uid 1001 and refuses a key file another account can read),
+   and the restore's two values into `/root/restore/restore.env` (root, mode 0600; `sudo` drops your shell's
+   environment, so nothing is passed with `-e`): `RESTORE_DATABASE_URL=` the app's `DATABASE_URL` from `/etc/vereino/app.env` (the database owner;
    the read-only backup role cannot restore), and `BACKUP_RESTORE_VAULT_TOKEN=` a token of the new, freshly initialised
    Vault ([`key-store.md`](key-store.md)). Then restore database, key store and files in one run, as the app's user
    (uid 1001) so the app can write into the attachments volume again (`hex` and `backup` as in step 5 of the drill):

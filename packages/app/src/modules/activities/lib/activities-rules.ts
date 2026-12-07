@@ -5,9 +5,9 @@
 import {
   addCalendarDays,
   calendarDateInZone,
+  countsAsMinorOn,
   defineTransitions,
   findOverlaps,
-  isAdultOn,
   occurrenceDates,
   type CalendarDate,
   type DateWindow,
@@ -289,7 +289,7 @@ export function cancellationPersonIds(audience: Omit<CancellationAudience, 'user
     persons.add(member.personId)
     if (member.role !== 'participant') continue
     const birthDate = audience.birthDates.get(member.personId) ?? null
-    if (birthDate !== null && isAdultOn(birthDate, audience.onDate)) continue
+    if (!countsAsMinorOn(birthDate, audience.onDate)) continue
     for (const guardian of audience.guardiansByWard.get(member.personId) ?? []) persons.add(guardian)
   }
   if (audience.coachPersonId !== null) persons.add(audience.coachPersonId)
