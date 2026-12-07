@@ -31,6 +31,7 @@ import {
 import { ALERT_FILTERS, matchesAlertFilter } from '../vereino-ops-signal.mjs'
 import {
   COUNTS_SQL,
+  identityModeProblem,
   main as restoreMain,
   parseArgs,
   parseCounts,
@@ -635,7 +636,8 @@ test('restore: tableCounts passes the target and returns counts', async () => {
 function restoreSetup(t) {
   const dir = tempDir(t)
   const identity = path.join(dir, 'key.txt')
-  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1')
+  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1', { mode: 0o600 })
+  fs.chmodSync(identity, 0o600)
   return { dir, identity, args: ['--identity', identity, '--target', 'postgres://local/restored'] }
 }
 
@@ -654,6 +656,27 @@ test('restore: missing bucket variables or identity file stop before any command
     1,
   )
   assert.match(absent.err[0], /Identity file not found/)
+  assert.equal(calls.length, 0)
+})
+
+test('restore: identityModeProblem names an identity other accounts can read, never on Windows', () => {
+  assert.equal(identityModeProblem(0o100600, 'linux'), null)
+  assert.equal(identityModeProblem(0o100400, 'linux'), null)
+  assert.equal(identityModeProblem(0o100644, 'linux'), 'mode 0644')
+  assert.equal(identityModeProblem(0o100640, 'linux'), 'mode 0640')
+  assert.equal(identityModeProblem(0o100604, 'darwin'), 'mode 0604')
+  assert.equal(identityModeProblem(0o100666, 'win32'), null)
+  assert.equal(identityModeProblem(0o100600), null)
+})
+
+test('restore: an identity file other accounts can read stops before the bucket is contacted (#1240)', async (t) => {
+  const { identity, args } = restoreSetup(t)
+  fs.chmodSync(identity, 0o644)
+  const { run, calls } = scriptedRun(() => ({}))
+  const io = messages()
+  assert.equal(await restoreMain({ args, env: BUCKET_ENV, run, platform: 'linux', ...io }), 1)
+  assert.match(io.err[0], /^Identity file .*key\.txt can be read by other accounts \(mode 06\d\d\): chmod 600 it/)
+  assert.match(io.err[0], /Nothing was downloaded\.$/)
   assert.equal(calls.length, 0)
 })
 
