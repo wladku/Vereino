@@ -1,0 +1,1 @@
+| 2026-12-06 | Initial draft (#1212): season rentals (rental series) and renter billing details with a monthly billing list as the follow-up to brief phase 5; Open Questions Q-SR01…Q-SR12 with recommended defaults; migrations Ask First (Q-SR10) |
