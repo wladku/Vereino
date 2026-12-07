@@ -17,7 +17,8 @@
 // ID range still run.
 // This check runs inside `yarn verify` of the same pull request it checks, so it catches honest mistakes only; it is not
 // a security boundary. The boundaries are outside the PR: the repository's fork-approval setting and the runner-side
-// job-started hook and per-job slot reset that SETUP_ISOLATION keeps in the setup script (docs/ops/ci-runners.md).
+// job-started hook, the per-job slot reset and the job-completed Docker clean-up after a bot-branch job (#1238) that
+// SETUP_ISOLATION keeps in the setup script (docs/ops/ci-runners.md).
 // Exits 0 when every workflow and the setup script pass, 1 listing each problem.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -44,6 +45,9 @@ export const SETUP_ISOLATION = [
   { line: 'ExecStartPre=+$LIBEXEC_DIR/reset-slot %i', why: 'every job starts from a fresh slot, Node and HOME' },
   { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started', why: 'the runner refuses jobs from forks and untrusted events' },
   { line: '[ "\\$head" = "$REPO" ] || deny', why: 'a pull request must come from the repository itself' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed', why: 'the Docker state of a bot-branch job is removed when it ends' },
+  { line: 'case "\\${GITHUB_HEAD_REF:-}" in renovate/*|dependabot/*) bot=yes ;; esac', why: 'the job-completed hook recognises the dependency-bot branches' },
+  { line: 'docker builder prune --all --force', why: 'no build cache layer of a bot-branch job reaches a later build' },
 ]
 
 const SELF_HOSTED_MARKER = /self-hosted|vereino-ci/
