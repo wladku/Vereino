@@ -23,5 +23,6 @@ export class Migration20261207131308_facilities extends Migration {
   override down(): void | Promise<void> {
     this.addSql(`drop index "facilities_rentals_org_series_idx";`)
     this.addSql(`alter table "facilities_rentals" drop column "series_id";`)
+    this.addSql(`drop table if exists "facilities_rental_series" cascade;`)
   }
 }

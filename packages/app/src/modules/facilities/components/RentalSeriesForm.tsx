@@ -220,7 +220,6 @@ export function RentalSeriesForm() {
       const result = await quoteSeries(pattern(), t('facilities.rentalSeries.errors.check'))
       setQuote(result)
       setSkip(false)
-      window.setTimeout(() => summaryRef.current?.focus(), 0)
     } catch (error: unknown) {
       setQuote(null)
       setProblem(codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.check')))
@@ -228,6 +227,11 @@ export function RentalSeriesForm() {
       setChecking(false)
     }
   }
+
+  // After each check the summary takes the focus, so a screen reader reads it first.
+  React.useEffect(() => {
+    if (quote) summaryRef.current?.focus()
+  }, [quote])
 
   const blocked = quote ? quote.dates.filter((date) => date.issues.length > 0) : []
   const canSave = quote !== null && quote.totals.free > 0 && (blocked.length === 0 || skip) && !saving
@@ -451,7 +455,6 @@ export function RentalSeriesForm() {
                   className="min-h-11 min-w-11"
                   variant={pressed ? 'default' : 'outline'}
                   aria-pressed={pressed}
-                  aria-label={t(`facilities.weekdays.long.${String(day)}`)}
                   disabled={busy}
                   data-testid={`facilities-series-weekday-${String(day)}`}
                   onClick={() => {
@@ -462,7 +465,8 @@ export function RentalSeriesForm() {
                     })
                   }}
                 >
-                  {t(`facilities.weekdays.short.${String(day)}`)}
+                  <span aria-hidden="true">{t(`facilities.weekdays.short.${String(day)}`)}</span>
+                  <span className="sr-only">{t(`facilities.weekdays.long.${String(day)}`)}</span>
                 </Button>
               )
             })}

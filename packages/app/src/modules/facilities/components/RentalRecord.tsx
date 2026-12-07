@@ -28,7 +28,7 @@ import { UNPAID_EXPIRY_REASON } from '../lib/rentals'
 import { RentalBadges } from './RentalsTable'
 import { facilityHref } from './club-facility/facility-client'
 import { useRentalActions } from './RentalRowActions'
-import { minorToAmount, placeLabel, usePlaceOptions, type Translate } from './facilities-client'
+import { minorToAmount, placeLabel, useFacilitiesManage, usePlaceOptions, type Translate } from './facilities-client'
 import {
   RENTALS_HREF,
   RENTALS_KEY,
@@ -239,6 +239,8 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
     await queryClient.invalidateQueries({ queryKey: [RENTALS_KEY] })
   }, [queryClient])
   const actions = useRentalActions({ places, onDone: refresh })
+  // Season series are the club administrator's (#1243).
+  const managesSeries = useFacilitiesManage()
   const load = query.data
   const rental = load?.status === 'ok' ? load.rental : null
   const withContact = rental ? CORRECTABLE_RENTAL_STATUSES.includes(rental.status) : false
@@ -281,7 +283,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
             </Button>
           ) : null}
           {/* Q-SR04: staff turn a one-off request into a season series as the renter asks (#1243). */}
-          {!phone && !rental.seriesId ? (
+          {!phone && managesSeries && !rental.seriesId ? (
             <Button asChild size="sm" variant="outline">
               <Link href={seriesFromRentalHref(rental.id)} data-testid="facilities-rental-record-make-series">
                 {t('facilities.rentalSeries.actions.fromRental')}
@@ -320,7 +322,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
       </header>
 
       {/* REQ-SR04: a date of a season series names its series (#1243). */}
-      {rental.seriesId && !phone ? (
+      {rental.seriesId && !phone && managesSeries ? (
         <p className="bg-card rounded-lg border p-3 text-sm" data-testid="facilities-rental-record-series">
           {t('facilities.rentalSeries.record.card')}{' '}
           <Link className="underline" href={seriesHref(rental.seriesId)}>

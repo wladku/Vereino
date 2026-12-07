@@ -27,7 +27,7 @@ import { chargeService, rentalChargeInputs } from '../services/charges'
 import { clubTimeZone } from '../services/directory'
 import { evaluateSeries } from '../services/rental-series'
 import {
-  PLACE_KINDS,
+  MANAGE_KINDS,
   assertPlaces,
   emitAfterCommit,
   existingPlaceSpec,
@@ -82,8 +82,8 @@ export function rentalSeriesSnapshot(row: RentalSeries, rentalIds: readonly stri
     renterCategory: row.renterCategory,
     recurrenceRule: row.recurrenceRule,
     exdates: row.exdates ?? null,
-    startsOn: String(row.startsOn),
-    endsOn: String(row.endsOn),
+    startsOn: row.startsOn,
+    endsOn: row.endsOn,
     startTime: row.startTime,
     units: row.units,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
@@ -104,7 +104,8 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
         {
           input: rentalSeriesCreateSchema,
           resourceKind: RENTAL_SERIES_RESOURCE_KIND,
-          allowedKinds: PLACE_KINDS,
+          // Series are the club administrator's (season rentals spec *Users, Permissions, and Scope*).
+          allowedKinds: MANAGE_KINDS,
           resolveTarget: (parsed, _entity, scope) => placeTarget({ id, ...scope, placeId: parsed.placeId }),
         },
         rawInput,
@@ -183,7 +184,7 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
         await em.flush()
         const inputs = await rentalChargeInputs(ctx.container, em, scope, rentals)
         for (const [index, row] of rentals.entries()) {
-          const charge = await charges.createForSource(em, inputs[index] as (typeof inputs)[number], ctx)
+          const charge = await charges.createForSource(em, inputs[index], ctx)
           row.chargeId = charge.chargeId
           afterCommit.push(charge.afterCommit)
         }
@@ -245,7 +246,12 @@ const cancelFromCommand: CommandHandler<Record<string, unknown>, RentalSeriesCan
       await lockForOccupancy(ctx, em)
       const authorized = await authorizeScoped(
         {
-          ...existingPlaceSpec(rentalSeriesCancelFromSchema, RENTAL_SERIES_RESOURCE_KIND, rowLoader(ctx, RentalSeries)),
+          ...existingPlaceSpec(
+            rentalSeriesCancelFromSchema,
+            RENTAL_SERIES_RESOURCE_KIND,
+            rowLoader(ctx, RentalSeries),
+            MANAGE_KINDS,
+          ),
           // Serialized on the occupancy lock: a second call finds nothing left (409), not a stale version.
           lock: 'none',
         },
@@ -265,7 +271,8 @@ const cancelFromCommand: CommandHandler<Record<string, unknown>, RentalSeriesCan
           deletedAt: null,
           seriesId: series.id,
           status: { $in: [...OCCUPYING_RENTAL_STATUSES] },
-          startsAt: { $gte: zonedInstant(fromDate, '00:00', timeZone) },
+          // Never a date that has already started: the lifecycle job closes it (DD-46).
+          startsAt: { $gte: zonedInstant(fromDate, '00:00', timeZone), $gt: now },
         },
         { orderBy: { startsAt: 'asc', id: 'asc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
       )

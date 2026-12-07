@@ -1,7 +1,7 @@
 // `/api/facilities/rental-series` (season rentals spec REQ-SR02, REQ-SR03, the series rows of *API, Command, and Error
 // Contracts*; #1243): `GET` lists the organization's season series for staff with `facilities.rentals.manage` — newest
-// first, by derived status (DD-SR10, filtered in SQL through the series' dates) and place, narrowed to the places whose
-// rentals the caller manages; no free-text search, because the renter's name is encrypted. `POST` runs
+// first, by derived status (DD-SR10, filtered in SQL through the series' dates) and place, for the club administrator
+// only (403 `scope_denied` otherwise, the facility attendant included); no free-text search, because the renter's name is encrypted. `POST` runs
 // `facilities.rental_series.create` and answers 201 with the series id and the ids of the rentals it created.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
@@ -9,7 +9,7 @@ import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import type { RentalSeriesCommandResult } from '../../commands/rental-series'
 import { rentalSeriesCreateSchema, rentalSeriesListQuerySchema } from '../../data/validators'
-import { rentalPlaceIds } from '../../lib/place-scope'
+import { managesSeries } from '../../lib/place-scope'
 import { listSeries } from '../../services/rental-series'
 import { errorSchema, rentalSeriesItemSchema } from '../shared'
 
@@ -24,8 +24,10 @@ export async function GET(request: Request): Promise<Response> {
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const query = rentalSeriesListQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams))
-    const places = rentalPlaceIds(await scopeContract.resolve(ctx), true)
-    const list = await listSeries(ctx.container, scope, query, places, new Date())
+    if (!managesSeries(await scopeContract.resolve(ctx))) {
+      return Response.json({ error: 'Forbidden', code: 'scope_denied' }, { status: 403 })
+    }
+    const list = await listSeries(ctx.container, scope, query, new Date())
     return Response.json(list, { headers: { 'cache-control': 'no-store' } })
   } catch (error: unknown) {
     return errorResponse(error, 'facilities.rental_series.list')

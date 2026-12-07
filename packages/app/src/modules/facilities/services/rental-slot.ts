@@ -15,13 +15,15 @@ import { EntryBan, Rental, RentalRate, ZoneRule } from '../data/entities'
 import { rentalRateShapeOf, zoneRuleShapeOf } from '../data/shapes'
 import type { RenterCategory } from '../lib/rates'
 import {
+  distinctEntries,
   judgeRentalSlot,
   slotsWindow,
+  windowChunks,
   type JudgedSlot,
   type SlotJudgement,
   type SlotWindowFacts,
 } from '../lib/rental-slot-judge'
-import { banActiveOn, type RentalAgreementTerms, type RenterType } from '../lib/rentals'
+import { banActiveOn, type OccupancyEntry, type RentalAgreementTerms, type RenterType } from '../lib/rentals'
 import { clubTimeZone, facilityAgreement, openingHours, placePayee, type FacilitiesScope } from './directory'
 import { occupancyEntries, placeFamilyIds } from './occupancy'
 
@@ -114,7 +116,12 @@ async function windowFacts(
   const timeZone = await clubTimeZone(container, scope, em)
   // One query after the other: a transactional EntityManager runs on one connection.
   const placeIds = await placeFamilyIds(container, scope, placeId, em)
-  const entries = await occupancyEntries(container, em, scope, placeId, window)
+  // Read in four-week parts: the session read of `activities` returns at most 2000 rows per call.
+  const parts: OccupancyEntry[] = []
+  for (const chunk of windowChunks(window)) {
+    parts.push(...(await occupancyEntries(container, em, scope, placeId, chunk)))
+  }
+  const entries = distinctEntries(parts)
   const held = await em.find(
     Rental,
     {
@@ -172,7 +179,7 @@ export async function assessRentalSlot(
   now: Date,
 ): Promise<SlotAssessment> {
   const [assessment] = await assessRentalSlots(container, em, scope, input, [input], now)
-  return assessment as SlotAssessment
+  return assessment
 }
 
 /** The quote route's read: the same assessment on a fresh EntityManager, outside any transaction and lock. */

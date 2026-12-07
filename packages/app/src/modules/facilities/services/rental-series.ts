@@ -2,8 +2,8 @@
 // - `evaluateSeries`: the pattern's dates in the club zone, each judged by the batched assessor against one window
 //   read — shared by the quote (nothing written) and the create command (under the occupancy lock);
 // - `listSeries` / `seriesDetail`: the staff reads of the series with their derived status (DD-SR10), the dates with
-//   their status, amount and charge state, and the totals. Reads are narrowed to the caller's organization and to the
-//   places whose rentals the caller manages (`rentalPlaceIds`).
+//   their status, amount and charge state, and the totals. Reads are narrowed to the caller's organization; the routes
+//   admit the club administrator only.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -101,8 +101,8 @@ export async function evaluateSeries(
     now,
   )
   const dates = expanded.dates.map((date, index) => {
-    const slot = slots[index] as (typeof slots)[number]
-    const result = judged[index] as (typeof judged)[number]
+    const slot = slots[index]
+    const result = judged[index]
     return {
       date,
       startsAt: slot.startsAt,
@@ -117,6 +117,16 @@ export async function evaluateSeries(
     }
   })
   return { rule: expanded.rule, timeZone, dates }
+}
+
+/** The quote route's read: the evaluation on a fresh EntityManager, outside any transaction and lock. */
+export function quoteSeriesDates(
+  container: AwilixContainer,
+  scope: FacilitiesScope,
+  input: SeriesInput,
+  now: Date,
+): Promise<SeriesEvaluation> {
+  return evaluateSeries(container, container.resolve<EntityManager>('em').fork(), scope, input, now)
 }
 
 /** The quote's totals: how many dates, how many free, and the amount of the free ones. */
@@ -226,21 +236,16 @@ export type SeriesListQuery = { page: number; pageSize: number; status?: SeriesS
 
 /**
  * The organization's series, newest first, filtered by the derived status in SQL (`active` = a date ahead that holds
- * its slot) and by place; `places` (null = every place) narrows them to the places the caller manages.
+ * its slot) and by place.
  */
 export async function listSeries(
   container: AwilixContainer,
   scope: FacilitiesScope,
   query: SeriesListQuery,
-  places: readonly string[] | null,
   now: Date,
 ): Promise<{ items: SeriesItem[]; total: number; page: number; pageSize: number; totalPages: number }> {
   const em = container.resolve<EntityManager>('em').fork()
   const where: Record<string, unknown> = { ...scope, deletedAt: null }
-  const placeFilter = [
-    ...(places !== null ? [{ placeId: { $in: [...places] } }] : []),
-    ...(query.placeId ? [{ placeId: query.placeId }] : []),
-  ]
   if (query.status) {
     const active = await activeSeriesIds(em, scope, now)
     if (query.status === 'active') where.id = { $in: active }
@@ -249,7 +254,7 @@ export async function listSeries(
       where.cancelledAt = query.status === 'cancelled' ? { $ne: null } : null
     }
   }
-  if (placeFilter.length > 0) where.$and = placeFilter
+  if (query.placeId) where.placeId = query.placeId
   const total = await em.count(RentalSeries, where)
   const decrypted = await findWithDecryption(
     em,
@@ -276,17 +281,16 @@ export async function listSeries(
   return { items, total, page: query.page, pageSize: query.pageSize, totalPages: Math.ceil(total / query.pageSize) }
 }
 
-/** One series with its dates and totals; null when it is not the organization's or not on the caller's places. */
+/** One series with its dates and totals; null when it is not the organization's. */
 export async function seriesDetail(
   ctx: CommandRuntimeContext,
   scope: FacilitiesScope,
   id: string,
-  places: readonly string[] | null,
   now: Date,
 ): Promise<SeriesDetail | null> {
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const row = await findOneWithDecryption(em, RentalSeries, { id, ...scope, deletedAt: null }, {}, scope)
-  if (!row || (places !== null && !places.includes(row.placeId))) return null
+  if (!row) return null
   const rentals = await em.find(
     Rental,
     { ...scope, deletedAt: null, seriesId: row.id },

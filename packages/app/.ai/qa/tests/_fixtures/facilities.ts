@@ -184,6 +184,8 @@ export type RentalItem = {
   decisionReason?: string | null
   payee?: { institutionId: string; name: string } | null
   chargeState?: string
+  /** The season series of the rental (#1243). */
+  seriesId?: string | null
 }
 
 export type RentalConflict = { kind: string; id: string; start: string; end: string }

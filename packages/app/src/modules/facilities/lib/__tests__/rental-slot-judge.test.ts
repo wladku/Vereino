@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { judgeRentalSlot, slotsWindow, type SlotWindowFacts } from '../rental-slot-judge'
+import { distinctEntries, judgeRentalSlot, slotsWindow, windowChunks, type SlotWindowFacts } from '../rental-slot-judge'
 import type { OccupancyEntry } from '../rentals'
 
 const PLACE = '00000000-0000-4000-8000-000000000001'
@@ -163,5 +163,26 @@ describe('slotsWindow', () => {
 
   it('reads a single slot with bad units as one unit', () => {
     expect(slotsWindow([{ startsAt: START, units: 7 }])?.end.toISOString()).toBe('2027-09-07T18:30:00.000Z')
+  })
+})
+
+describe('windowChunks and distinctEntries', () => {
+  it('splits a long window into four-week parts and keeps a short one whole', () => {
+    const start = new Date('2027-09-01T00:00:00.000Z')
+    const end = new Date('2027-11-01T00:00:00.000Z')
+    const chunks = windowChunks({ start, end })
+    expect(chunks.map((chunk) => chunk.start.toISOString())).toEqual([
+      '2027-09-01T00:00:00.000Z',
+      '2027-09-29T00:00:00.000Z',
+      '2027-10-27T00:00:00.000Z',
+    ])
+    expect(chunks.at(-1)?.end).toEqual(end)
+    expect(windowChunks({ start, end: new Date('2027-09-02T00:00:00.000Z') }, 7)).toHaveLength(1)
+    expect(windowChunks({ start, end: start })).toEqual([])
+  })
+
+  it('keeps each entry once by kind and id', () => {
+    const a = { id: '1', kind: 'session' }
+    expect(distinctEntries([a, { ...a }, { id: '1', kind: 'rental' }])).toEqual([a, { id: '1', kind: 'rental' }])
   })
 })

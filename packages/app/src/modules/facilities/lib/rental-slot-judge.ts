@@ -151,3 +151,30 @@ export function slotsWindow(
   const ends = slots.map((slot) => rentalEnd(slot.startsAt, unitsAllowed(slot.units) ? slot.units : 1).getTime())
   return { start: new Date(Math.min(...starts)), end: new Date(Math.max(...ends)) }
 }
+
+/** The days one occupancy read covers: the session read stops at 2000 rows, so a season is read in four-week parts. */
+export const OCCUPANCY_CHUNK_DAYS = 28
+
+/** `window` split into consecutive parts of at most `days` days (one part for a short window). */
+export function windowChunks(
+  window: { start: Date; end: Date },
+  days: number = OCCUPANCY_CHUNK_DAYS,
+): Array<{ start: Date; end: Date }> {
+  const step = days * 86_400_000
+  const chunks: Array<{ start: Date; end: Date }> = []
+  for (let at = window.start.getTime(); at < window.end.getTime(); at += step) {
+    chunks.push({ start: new Date(at), end: new Date(Math.min(at + step, window.end.getTime())) })
+  }
+  return chunks
+}
+
+/** The entries of several reads, each once (an entry spanning two parts is read twice). */
+export function distinctEntries<T extends { id: string; kind: string }>(entries: readonly T[]): T[] {
+  const seen = new Set<string>()
+  return entries.filter((entry) => {
+    const key = `${entry.kind}:${entry.id}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}

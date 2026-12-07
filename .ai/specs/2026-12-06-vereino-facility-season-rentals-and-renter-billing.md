@@ -1,7 +1,7 @@
 # Vereino — facility season rentals and renter billing details (brief phase 5, follow-up)
 
 **Date**: 2026-12-06
-**Status**: Ready for implementation — spec story #1212; approved by the owner on #1212 (2026-12-06): Q-SR01…Q-SR12 resolved with their recommended defaults, Q-SR04 clarified (staff may turn an outside club's request into a series), Q-SR10 Ask First approved (the two additive migrations and the additive contract changes; no new module, no new dependency).
+**Status**: In progress — spec story #1212; approved by the owner on #1212 (2026-12-06): Q-SR01…Q-SR12 resolved with their recommended defaults, Q-SR04 clarified (staff may turn an outside club's request into a series), Q-SR10 Ask First approved (the two additive migrations and the additive contract changes; no new module, no new dependency).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -128,8 +128,8 @@ This is the smallest platform-native answer:
 
 | Actor | Allowed outcomes | Scope rule | Required feature IDs |
 |---|---|---|---|
-| Club administrator, facility staff | preview, create, read and cancel series; enter and read billing details | own organization, as for rentals | `facilities.view` + `facilities.rentals.manage` |
-| Facility attendant | sees series dates on the calendar and Today like any rental (existing redaction); no series list, no billing details | places of their grant | `facilities.view` |
+| Club administrator | preview, create, read and cancel series; enter and read billing details | own organization, as for rentals; series need the club-wide `club_admin` grant (#1243) | `facilities.view` + `facilities.rentals.manage` |
+| Facility attendant | sees series dates on the calendar and Today like any rental (existing redaction); no series list, no billing details: every series route answers 403 `scope_denied` although the attendant holds `facilities.rentals.manage` for one-off rentals | places of their grant | `facilities.view` |
 | Report reader (administrator, treasurer) | billing list JSON and CSV | own organization | `facilities.reports.view` |
 | Renter (no account) | gets the series confirmation and cancellation e-mails; cancels one date through its existing link; enters billing details on the public one-off request form | the request's club only (D-024 slug lookup, unchanged) | none (sessionless, existing request route) |
 
@@ -203,7 +203,7 @@ Closest references: the B-24 Rentals page (`backend/facilities/rentals/page.tsx`
 | `/backend/facilities/rentals/series/create` | series form + date preview + save | `POST …/rental-series/quote`, `POST …/rental-series` | rental create dialog (B-24), `CrudForm` | `CrudForm` (place, renter pickers, weekday chips, time, units, dates), preview list of `StatusBadge` rows | loading, validation, per-date issue, conflict (409 re-check), success | REQ-SR01, REQ-SR02, REQ-SR06 |
 | `/backend/facilities/rentals/series/[id]` | pattern, renter, billing details, dates with status, totals; "Cancel from date" | `GET …/rental-series/{id}`, `POST …/{id}/cancel-from` | rental detail page | `Page`, sections, `DataTable` of dates, confirm dialog | loading, not found, error, conflict, permission denied | REQ-SR03, REQ-SR04 |
 | `/backend/facilities/rentals/[id]` (series card) | name and link the series | `GET /api/facilities/rentals` (`seriesId`) | same page | existing card | — | REQ-SR04 |
-| `/backend/facilities/rentals/[id]` (action "Make a season series" on a one-off request, Q-SR04) | open the series form prefilled from the request (`/backend/facilities/rentals/series/create?fromRental=<id>`; prefill read through the existing rental read, no new route) | existing `GET` rental read | same page | existing action bar | hidden without `facilities.rentals.manage` | REQ-SR01 |
+| `/backend/facilities/rentals/[id]` (action "Make a season series" on a one-off request, Q-SR04) | open the series form prefilled from the request (`/backend/facilities/rentals/series/create?fromRental=<id>`; prefill read through the existing rental read, no new route) | existing `GET` rental read | same page | existing action bar | hidden without the administrator's `facilities.manage` | REQ-SR01 |
 | rental and series forms, P-05 public request ("Invoice details" section, collapsed) | enter billing details | existing create and request routes + new fields | P-05 form | `CrudForm` group / public form fields (Tailwind) | validation (NIP) | REQ-SR06 |
 | `/backend/facilities/reports/owner` (tab "Billing list") | month picker, "needs an invoice" filter, list per renter, CSV | `GET …/reports/billing` | owner report | `DataTable`, export button | loading, empty, error, permission denied | REQ-SR07 |
 

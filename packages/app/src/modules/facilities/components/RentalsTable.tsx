@@ -34,7 +34,14 @@ import { useRentalActions } from './RentalRowActions'
 import { SlotDialog } from './slot/SlotDialog'
 import { RentalSeriesList } from './RentalSeriesList'
 import { SERIES_CREATE_HREF } from './rental-series-client'
-import { minorToAmount, placeLabel, usePlaceOptions, type TableColumns, type Translate } from './facilities-client'
+import {
+  minorToAmount,
+  placeLabel,
+  useFacilitiesManage,
+  usePlaceOptions,
+  type TableColumns,
+  type Translate,
+} from './facilities-client'
 import {
   REQUESTS_HREF,
   RENTALS_API,
@@ -201,6 +208,9 @@ export function RentalsTable() {
   // A new key per opening starts the dialog fresh.
   const [createKey, setCreateKey] = React.useState(0)
 
+  // Season series are the club administrator's (`facilities.manage`, the admin-only feature; #1243): the attendant,
+  // who also manages one-off rentals, sees neither the tab nor the action.
+  const managesSeries = useFacilitiesManage()
   const query = rentalListQuery(state)
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [RENTALS_KEY, 'list', query, state.page, scopeVersion],
@@ -213,7 +223,7 @@ export function RentalsTable() {
         ...query,
       }),
     // The Series tab lists the season series instead (#1243).
-    enabled: state.status !== 'series',
+    enabled: state.status !== 'series' || !managesSeries,
   })
 
   const refresh = React.useCallback(async () => {
@@ -310,11 +320,13 @@ export function RentalsTable() {
         {t('facilities.rentals.actions.create')}
       </Button>
       {/* A regular renter's season is entered once (season rentals spec REQ-SR01, #1243). */}
-      <Button asChild variant="outline">
-        <Link href={SERIES_CREATE_HREF} data-testid="facilities-rentals-create-series">
-          {t('facilities.rentalSeries.actions.create')}
-        </Link>
-      </Button>
+      {managesSeries ? (
+        <Button asChild variant="outline">
+          <Link href={SERIES_CREATE_HREF} data-testid="facilities-rentals-create-series">
+            {t('facilities.rentalSeries.actions.create')}
+          </Link>
+        </Button>
+      ) : null}
     </span>
   )
   const filtered = Boolean(state.view || state.placeId)
@@ -332,7 +344,7 @@ export function RentalsTable() {
         {/* The platform tabs primitives drop `data-testid`; the wrapper carries it, and tests pick a tab by role. */}
         <div className="overflow-x-auto" data-testid="facilities-rentals-tabs">
           <TabsList aria-label={t('facilities.rentals.tabs.label')}>
-            {RENTAL_LIST_STATUSES.map((value) => (
+            {RENTAL_LIST_STATUSES.filter((value) => value !== 'series' || managesSeries).map((value) => (
               <TabsTrigger key={value} value={value}>
                 {t(`facilities.rentals.tabs.${TAB_KEYS[value]}`)}
               </TabsTrigger>
@@ -340,7 +352,7 @@ export function RentalsTable() {
           </TabsList>
         </div>
         <TabsContent value={state.status} className="flex flex-col gap-4 pt-4">
-          {state.status === 'series' ? (
+          {state.status === 'series' && managesSeries ? (
             <RentalSeriesList createAction={createAction} />
           ) : (
             <>

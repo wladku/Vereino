@@ -12,11 +12,10 @@ import {
   scopeContract,
   trustedScopeOf,
 } from '@/modules/foundation'
-import type { EntityManager } from '@mikro-orm/postgresql'
-import { PLACE_KINDS, placeTarget } from '../../../commands/shared'
+import { MANAGE_KINDS, placeTarget } from '../../../commands/shared'
 import { rentalSeriesQuoteSchema } from '../../../data/validators'
 import { findPlaces } from '../../../services/directory'
-import { evaluateSeries, evaluationTotals } from '../../../services/rental-series'
+import { evaluationTotals, quoteSeriesDates } from '../../../services/rental-series'
 import { facilitiesErrors } from '../../errors'
 import { errorSchema, seriesQuoteDateSchema } from '../../shared'
 
@@ -41,16 +40,10 @@ export async function POST(request: Request): Promise<Response> {
     if (!ctx || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const input = rentalSeriesQuoteSchema.parse(await request.json().catch(() => ({})))
     const grants = await scopeContract.resolve(ctx)
-    await assertInScope(grants, PLACE_KINDS, placeTarget({ id: input.placeId, ...scope, placeId: input.placeId }))
+    await assertInScope(grants, MANAGE_KINDS, placeTarget({ id: input.placeId, ...scope, placeId: input.placeId }))
     const places = await findPlaces(ctx.container, scope, [input.placeId])
     if (!places.has(input.placeId)) await facilitiesErrors.throw('facilities_reference_invalid', { field: 'placeId' })
-    const evaluation = await evaluateSeries(
-      ctx.container,
-      ctx.container.resolve<EntityManager>('em').fork(),
-      scope,
-      input,
-      new Date(),
-    )
+    const evaluation = await quoteSeriesDates(ctx.container, scope, input, new Date())
     return Response.json(
       {
         timeZone: evaluation.timeZone,

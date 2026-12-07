@@ -46,6 +46,15 @@ export function rentalPlaceIds(grants: Scope, canManageRentals: boolean): string
   return grantedPlaceIds(grants, 'facility_operator')
 }
 
+/**
+ * True when the caller manages season series (season rentals spec *Users, Permissions, and Scope*; #1243): the club
+ * administrator's club-wide grant. The facility attendant, who also manages one-off rentals on their places, sees a
+ * series' dates on the calendar only.
+ */
+export function managesSeries(grants: Scope): boolean {
+  return grants.some((grant) => grant.kind === 'club_admin')
+}
+
 /** Whether `placeId` lies in a place list (null = every place). */
 export function inPlaces(placeIds: readonly string[] | null, placeId: string): boolean {
   return placeIds === null || placeIds.includes(placeId)

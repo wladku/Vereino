@@ -79,7 +79,7 @@ export async function rentalChargeInput(
   row: Rental,
 ): Promise<RentalChargeInput> {
   const [input] = await rentalChargeInputs(container, em, scope, [row])
-  return input as RentalChargeInput
+  return input
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   attendantPlaceIds,
   inPlaces,
   isBookablePlace,
+  managesSeries,
   optionPlaceIds,
   placeFamilyOf,
   rentalPlaceIds,
@@ -123,5 +124,13 @@ describe('placeFamilyOf', () => {
       { id: 'b', parentId: 'a' },
     ]
     expect([...placeFamilyOf(cycle, 'a')].sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('managesSeries', () => {
+  it('is the club administrator only (#1243)', () => {
+    expect(managesSeries([{ kind: 'club_admin' }] as never)).toBe(true)
+    expect(managesSeries([{ kind: 'facility_operator', ids: ['p1'] }] as never)).toBe(false)
+    expect(managesSeries([])).toBe(false)
   })
 })

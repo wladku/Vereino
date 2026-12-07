@@ -43,9 +43,7 @@ export type SeriesDates =
 
 /** ISO weekday 1 (Monday) … 7 (Sunday) → the RFC weekday; null outside 1–7. */
 export function rfcWeekday(isoWeekday: number): Weekday | null {
-  return Number.isInteger(isoWeekday) && isoWeekday >= 1 && isoWeekday <= 7
-    ? (WEEKDAYS[isoWeekday - 1] as Weekday)
-    : null
+  return Number.isInteger(isoWeekday) && isoWeekday >= 1 && isoWeekday <= 7 ? WEEKDAYS[isoWeekday - 1] : null
 }
 
 /** The RFC weekday → ISO weekday 1–7. */
