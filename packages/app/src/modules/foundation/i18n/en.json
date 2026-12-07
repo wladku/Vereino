@@ -62,7 +62,7 @@
   "foundation.identity.connect": "Connect {provider}",
   "foundation.identity.deletion.code": "Confirmation code: {code}",
   "foundation.identity.deletion.done": "Your request is complete: Vereino no longer keeps the connection to your Facebook account.",
-  "foundation.identity.deletion.rest": "Your club account itself stays. To sign in, use your e-mail and password; to have your account removed, contact your club.",
+  "foundation.identity.deletion.rest": "Your club account itself stays. To sign in, use your e-mail and password; to delete the account, sign in and open \"Delete account\" in your profile.",
   "foundation.identity.deletion.title": "Data deletion request",
   "foundation.identity.deletion.unknown": "Open the link Facebook gave you after your request, with its confirmation code.",
   "foundation.identity.disconnect": "Disconnect {provider}",

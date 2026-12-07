@@ -940,7 +940,7 @@
   "club_core.accountDeletion.steps.heading": "How to delete your account",
   "club_core.accountDeletion.steps.find": "Find your club by its address.",
   "club_core.accountDeletion.steps.signIn": "Sign in to your club.",
-  "club_core.accountDeletion.steps.leave": "On \"Leave the club\", ask the club to close your account and delete your data.",
+  "club_core.accountDeletion.steps.leave": "In your profile, open \"Delete account\", type the confirmation word and delete the account. You can also ask the club to delete your data.",
   "club_core.accountDeletion.signIn": "Sign in and delete your account",
   "club_core.accountDeletion.deleted.heading": "What is deleted",
   "club_core.accountDeletion.deleted.login": "Your sign-in to the club",
@@ -954,5 +954,10 @@
   "club_core.accountDeletion.contact.heading": "Cannot sign in?",
   "club_core.accountDeletion.contact.body": "Write to us and we will help you delete your account:",
   "club_core.accountDeletion.contact.club": "Contact your club, which can close your account.",
-  "club_core.accountDeletion.privacy": "Vereino privacy policy"
+  "club_core.accountDeletion.privacy": "Vereino privacy policy",
+  "club_core.accountDeleted.title": "The account was deleted",
+  "club_core.accountDeleted.body": "Your login to the club app was deleted and you are signed out. We sent a confirmation to your e-mail address.",
+  "club_core.accountDeleted.kept": "The club keeps its records as the law and its rules require. If you asked the club to delete your data, it will tell you its decision.",
+  "club_core.accountDeleted.finder": "Find a club",
+  "club_core.accountDeleted.more": "About deleting your account"
 }
