@@ -7,13 +7,16 @@
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import type { CalendarDate } from '@vereino/core'
 import { DutySignup, DutySlot } from '../data/entities'
 import { refreshSignupWindows } from '../data/queries'
 import type { DutiesNoticeKind } from '../emails/templates'
+import { ineligibleSignups, type AudienceCircle } from '../lib/eligibility'
 import { ACTIVE_SIGNUP_STATUSES, shiftedWindow, type SignupStatus, type SlotStatus } from '../lib/rules'
-import { clubEventParts, sessionFacts, type DutiesScope, type OccurrenceFact } from './directory'
+import { slotCoordinators, slotDay } from './circle'
+import { clubEventParts, clubTimeZone, sessionFacts, type DutiesScope, type OccurrenceFact } from './directory'
 import type { DutyNotice } from './notify'
-import { readSettings } from './session'
+import { loadClubEvent, loadSession, readSettings, type EventContext, type SessionContext } from './session'
 
 export function slotRef(slot: DutySlot): DutyNotice['slot'] {
   return {
@@ -251,4 +254,67 @@ export async function impactOf(
     { fields: ['personId'] },
   )
   return { futureSlots: slots.length, volunteers: new Set(signups.map((row) => row.personId)).size }
+}
+
+/**
+ * The daily job's eligibility check (volunteer duty spec *Transitions*, "Volunteer leaves the group or club"; #1217):
+ * each active sign-up on a future open slot is checked against the slot's audience now (the occurrence view's
+ * calculation). A person no longer eligible — they left the slot's group or lost the guardianship of its child without
+ * a departure — is reported to the slot's coordinators, once per sign-up (the notice is keyed by the sign-up and its
+ * creation), and never withdrawn: the coordinator decides (release). Reads only; locks nothing.
+ */
+export async function reportIneligibleVolunteers(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: DutiesScope,
+  slots: readonly DutySlot[],
+  now: Date,
+): Promise<{ notices: DutyNotice[]; reported: number }> {
+  const future = slots.filter((slot) => slot.status === 'open' && slot.startsAt.getTime() > now.getTime())
+  if (future.length === 0) return { notices: [], reported: 0 }
+  const settings = await readSettings(em, scope)
+  if (!settings.enabled) return { notices: [], reported: 0 }
+  const signups = await em.find(
+    DutySignup,
+    { ...scope, slotId: { $in: future.map((slot) => slot.id) }, active: true, deletedAt: null },
+    { orderBy: { createdAt: 'asc', id: 'asc' } },
+  )
+  if (signups.length === 0) return { notices: [], reported: 0 }
+  const timeZone = await clubTimeZone(container, scope, em)
+  const on = { cutoffHours: settings.withdrawCutoffHours, timeZone }
+  const slotById = new Map(future.map((slot) => [slot.id, slot]))
+  const sessions = new Map<string, Promise<SessionContext | null>>()
+  const events = new Map<string, Promise<EventContext | null>>()
+  const circles = new Map<string, AudienceCircle | null>()
+  const days = new Map<string, CalendarDate>()
+  for (const slotId of new Set(signups.map((row) => row.slotId))) {
+    const slot = slotById.get(slotId) as DutySlot
+    if (slot.clubEventId) {
+      const eventId = slot.clubEventId
+      if (!events.has(eventId)) events.set(eventId, loadClubEvent(container, scope, eventId, on, em, now))
+      const event = await events.get(eventId)
+      circles.set(slotId, event ? await event.audience() : null)
+      days.set(slotId, slotDay(null, slot, timeZone))
+      continue
+    }
+    const occurrenceId = slot.occurrenceId as string
+    if (!sessions.has(occurrenceId))
+      sessions.set(occurrenceId, loadSession(container, scope, occurrenceId, on, em, now))
+    const session = await sessions.get(occurrenceId)
+    circles.set(slotId, session && slot.audience !== 'event' ? await session.audience(slot.audience) : null)
+    days.set(slotId, slotDay(session?.session ?? null, slot, timeZone))
+  }
+  const lost = ineligibleSignups(signups, (slotId) => circles.get(slotId) ?? null)
+  const notices: DutyNotice[] = []
+  for (const signup of lost) {
+    const slot = slotById.get(signup.slotId) as DutySlot
+    notices.push({
+      kind: 'volunteer_ineligible',
+      recipients: await slotCoordinators(container, scope, days.get(slot.id) as CalendarDate, slot, em),
+      sourceId: signup.id,
+      version: signup.createdAt,
+      slot: slotRef(slot),
+    })
+  }
+  return { notices, reported: lost.length }
 }

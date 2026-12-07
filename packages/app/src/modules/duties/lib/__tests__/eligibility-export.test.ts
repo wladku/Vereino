@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import { DUTIES_CLUB_JOBS, DUTIES_DAILY_JOB, DUTIES_TICK_JOB } from '../club-jobs'
 import { DUTIES_CLUB_TABLES } from '../club-tables'
 import { DUTIES_EXPORT_ACTIVITY, DUTIES_EXPORT_MODULE, signupExportRow } from '../data-export'
-import { accessOf, composeAudience, rosterStaffSessions } from '../eligibility'
+import { accessOf, composeAudience, ineligibleSignups, rosterStaffSessions } from '../eligibility'
 import { errorCodes } from '../error-codes'
 import { DUTIES_WRITES_PER_USER, dutiesWriteLimit, retryAfterFromHeader } from '../write-limits'
 
@@ -29,6 +29,32 @@ describe('composeAudience', () => {
     expect(accessOf(circle, 'kid')).toBe('minor')
     expect(accessOf(circle, 'stranger')).toBe('none')
     expect(accessOf(circle, null)).toBe('none')
+  })
+})
+
+describe('ineligibleSignups', () => {
+  const circle = composeAudience({
+    participants: [
+      { personId: 'kid', adult: false },
+      { personId: 'adult', adult: true },
+    ],
+    guardiansOf: new Map([['kid', ['mum']]]),
+  })
+  const circles = new Map([['s1', circle]])
+  const circleOf = (slotId: string) => circles.get(slotId) ?? null
+
+  it('reports the people no longer eligible for their slot and keeps the eligible ones', () => {
+    const signups = [
+      { id: 'a', personId: 'mum', slotId: 's1' },
+      { id: 'b', personId: 'adult', slotId: 's1' },
+      { id: 'c', personId: 'dad', slotId: 's1' },
+      { id: 'd', personId: 'kid', slotId: 's1' },
+    ]
+    expect(ineligibleSignups(signups, circleOf).map((row) => row.id)).toEqual(['c', 'd'])
+  })
+
+  it('skips sign-ups whose slot has no known target', () => {
+    expect(ineligibleSignups([{ id: 'e', personId: 'stranger', slotId: 'gone' }], circleOf)).toEqual([])
   })
 })
 

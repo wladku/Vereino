@@ -23,6 +23,9 @@ export const DUTIES_NOTICE_KINDS = [
   'disabled',
   // A volunteer left the club; the section's coordinators are told (REQ-VD08).
   'volunteer_left',
+  // A volunteer is no longer eligible (left the slot's group or lost the guardianship of its child, no departure): the
+  // daily job tells the slot's coordinators once per sign-up and leaves the sign-up as it is (#1217).
+  'volunteer_ineligible',
   // Phase 3 (#1128). A volunteer asks for a replacement after the cut-off: the circle and the coordinators (REQ-VD11).
   'swap_requested',
   // Someone took the duty over: the volunteer they replaced and the coordinators (REQ-VD11).
