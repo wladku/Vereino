@@ -14,8 +14,10 @@ export const CLUB_FINDER_PATH = '/find-club'
 /** The Vereino privacy policy (REQ-GP05) and the public account deletion page (REQ-GP07). */
 export const VEREINO_PRIVACY_PATH = '/privacy'
 export const ACCOUNT_DELETION_PATH = '/account-deletion'
-/** Where "Sign in and delete the account" leads after the finder: "Leave the club" until phase 2 adds "Delete account". */
-export const ACCOUNT_DELETION_NEXT = '/club/profile/leave'
+/** Where "Sign in and delete the account" leads after the finder: "Delete account" on the profile (phase 2, #1192). */
+export const ACCOUNT_DELETION_NEXT = '/club/profile/delete-account'
+/** The signed-out page "Delete account" lands on after the login was deleted (#1192). */
+export const ACCOUNT_DELETED_PATH = '/account-deleted'
 /** The placeholder a `?next=` path may carry for the found club's public slug (`/p/{club}/privacy`). */
 export const FINDER_CLUB_PLACEHOLDER = '{club}'
 

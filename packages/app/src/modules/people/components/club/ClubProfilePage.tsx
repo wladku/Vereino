@@ -20,6 +20,7 @@
 // member's own 18th birthday, and each ward's lines "May have an own account" and "Turns 18 on {date}" (`WardNotices`).
 // Social sign-in (#566): below the password, `foundation`'s "Connected accounts" on the `vereino:club:profile:sign-in` spot.
 // Appearance (#1153): below the form, the theme choice System / Light / Dark (`ThemeSection`), applied at once.
+// Google Play spec REQ-GP06 (#1192): last, "Delete account" for every member, minors included.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -52,6 +53,7 @@ import { OwnConsentsSection } from './OwnConsentsSection'
 import { ThemeSection } from './ThemeSection'
 import {
   CHANGE_PASSWORD_HREF,
+  CLUB_DELETE_ACCOUNT_HREF,
   CLUB_LEAVE_HREF,
   MEMBER_PROFILE_API,
   MEMBER_PROFILE_QUERY_KEY,
@@ -594,6 +596,29 @@ function LeaveSection({ profile }: { profile: MemberProfile }) {
   )
 }
 
+/** "Delete account" (Google Play spec REQ-GP06, #1192): the link to `/club/profile/delete-account`, for every member. */
+function DeleteAccountSection() {
+  const t = useT()
+  return (
+    <section
+      aria-labelledby="club-profile-delete-account"
+      className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+    >
+      <h2 id="club-profile-delete-account" className="text-lg font-semibold">
+        {t('people.club.deleteAccount.title')}
+      </h2>
+      <p className="text-muted-foreground max-w-prose text-sm">{t('people.club.profile.deleteAccount.lead')}</p>
+      <Link
+        href={CLUB_DELETE_ACCOUNT_HREF}
+        className="text-primary inline-flex min-h-11 items-center text-sm underline"
+        data-testid="club-profile-delete-account"
+      >
+        {t('people.club.profile.deleteAccount.link')}
+      </Link>
+    </section>
+  )
+}
+
 export function ClubProfilePage() {
   // Keyed by the lock token: a saved or reloaded profile starts the form from the stored values.
   return (
@@ -628,6 +653,7 @@ export function ClubProfilePage() {
           <PasswordSection />
           <InjectionSpot spotId="vereino:club:profile:sign-in" context={{}} />
           <LeaveSection profile={profile} />
+          <DeleteAccountSection />
         </div>
       )}
     </ClubFrame>

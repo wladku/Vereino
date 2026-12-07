@@ -304,6 +304,50 @@ export const accountAgeReachedAdminTemplate = noticeTemplate<AccountAgeNoticePar
 })
 
 /** The 18th-birthday templates and the account-age templates, registered in `di.ts`. */
+// --- "Delete account" (Google Play spec DD-GP06, *Events* row `people.account.self_deleted`; #1192) ---
+
+export const ACCOUNT_SELF_DELETED_ADMIN_TEMPLATE = 'people.account_self_deleted_admin'
+export const ACCOUNT_SELF_DELETED_TEMPLATE = 'people.account_self_deleted'
+
+const selfDeletedAdminParams = z.object({ personId: z.uuid() }).strict()
+const selfDeletedParams = z.object({ personId: z.uuid(), name: z.string().min(1).max(200) }).strict()
+
+export type AccountSelfDeletedAdminParams = z.output<typeof selfDeletedAdminParams>
+export type AccountSelfDeletedParams = z.output<typeof selfDeletedParams>
+
+/** To the club administrators: no name or data in the body, only the link to the person card. */
+export const accountSelfDeletedAdminTemplate = noticeTemplate<AccountSelfDeletedAdminParams>({
+  id: ACCOUNT_SELF_DELETED_ADMIN_TEMPLATE,
+  params: selfDeletedAdminParams,
+  copy: (t) => ({
+    subject: t('people.email.accountSelfDeletedAdmin.subject', 'A person deleted their account'),
+    lead: t(
+      'people.email.accountSelfDeletedAdmin.lead',
+      'A person deleted their login to the club app. Their records stay with the club. Open the person card to see who it was and whether they asked to delete their data.',
+    ),
+  }),
+  actionLabel: (t) => t('people.email.accountSelfDeletedAdmin.action', 'Open the person card'),
+  link: personRecordLink,
+})
+
+/** To the person (the confirmation, at their contact address); for a minor the guardians get it instead. */
+export const accountSelfDeletedTemplate = noticeTemplate<AccountSelfDeletedParams>({
+  id: ACCOUNT_SELF_DELETED_TEMPLATE,
+  params: selfDeletedParams,
+  copy: (t, params) => ({
+    subject: t('people.email.accountSelfDeleted.subject', 'The account of {name} was deleted', { name: params.name }),
+    lead: t(
+      'people.email.accountSelfDeleted.lead',
+      'The login of {name} to the club app was deleted: the sessions, the Google or Facebook link and the notifications on the phones are gone. The club keeps its records (payments, attendance) as the law and its rules require. If this was not you, contact the club.',
+      { name: params.name },
+    ),
+  }),
+  actionLabel: (t) => t('people.email.accountSelfDeleted.action', 'Open the club page'),
+  link: () => '/',
+})
+
+export const accountSelfDeletedTemplates = [accountSelfDeletedAdminTemplate, accountSelfDeletedTemplate]
+
 export const lifeCycleNoticeTemplates = [
   turns18SoonTemplate,
   turns18SoonAdminTemplate,

@@ -14,12 +14,14 @@ import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain
 import { postThread, settledDeliveries } from '../_fixtures/communication'
 import { updateClubSettings } from '../_fixtures/members'
 import { uiTextIn } from '../_fixtures/ui-text'
+import { newDevice, payloadsFor, setPreferences, startPushStub, subscribe, type PushStub } from '../_fixtures/web-push'
 
 // TEST-GA10 (guardian account spec phase 5, DD-GA12, REQ-GA08, AC-GA08; #1143): club B's administrator sends one
 // message to G, a guardian whose B account is linked with club A, and to H, a guardian of B alone. G's in-app notice
 // carries the club title key with B's short name, so in both languages its title starts with "<short name>: "; H's
 // notice keeps the plain title key and no club variable (Q-GA06). A second app process runs with the club domain and
-// `VEREINO_ACCOUNT_LINKS=1` for the link; the message goes through the shared app and its dispatch worker.
+// `VEREINO_ACCOUNT_LINKS=1` for the link; the message goes through the shared app and its dispatch worker. The push
+// copy names the club too (D-054 §3, #1219): G's device gets "<short name>: <message title>", H's the plain title.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 const ANNOUNCEMENT = 'communication.announcement'
@@ -30,6 +32,7 @@ type StoredNotice = NotificationItem & { titleKey?: string | null }
 let app: ClubDomainApp
 let clubA: ClubAtAddress
 let clubB: ClubAtAddress
+let stub: PushStub
 const cleanups: Array<() => Promise<void>> = []
 
 test.beforeAll(async ({ request }) => {
@@ -40,6 +43,8 @@ test.beforeAll(async ({ request }) => {
   cleanups.push(() => clubA.club.cleanup())
   clubB = await clubAtAddress(request, app, 'ga10b')
   cleanups.push(() => clubB.club.cleanup())
+  stub = await startPushStub()
+  cleanups.push(() => stub.close())
 })
 
 test.afterAll(async () => {
@@ -79,6 +84,22 @@ test('TEST-GA10 a linked guardian’s notification titles start with the club’
   expect(linked.status, JSON.stringify(linked.body)).toBe(200)
   expect((await membershipsOf([guardian.userId, invitation.userId])).length).toBe(2)
   const single = await memberWithPassword(request, clubB, testEmailFor('Hanna'), 'Hanna')
+  const gToken = await tokenIn(request, email, guardian.password, clubB.tenantId)
+  expect(gToken.status).toBe(200)
+  const hToken = await tokenIn(request, single.email, single.password, clubB.tenantId)
+  expect(hToken.status).toBe(200)
+
+  // Both have the web app with push on in B, outside quiet hours whatever the time of the run.
+  const gPhone = newDevice(stub, 'g-phone')
+  const hPhone = newDevice(stub, 'h-phone')
+  for (const [token, device] of [
+    [gToken.token, gPhone],
+    [hToken.token, hPhone],
+  ] as const) {
+    await setPreferences(request, token, { quietEnabled: false })
+    const subscribed = await subscribe(request, token, device)
+    expect(subscribed.status, JSON.stringify(subscribed.body)).toBe(201)
+  }
 
   // B's administrator writes to both.
   const posted = await postThread(request, clubB.club.adminToken, {
@@ -92,8 +113,6 @@ test('TEST-GA10 a linked guardian’s notification titles start with the club’
   expect(delivered.filter((item) => item.channel === 'in_app').map((item) => item.status)).toEqual(['sent', 'sent'])
 
   // G at B: the club title key and B's short name.
-  const gToken = await tokenIn(request, email, guardian.password, clubB.tenantId)
-  expect(gToken.status).toBe(200)
   const gNotice = await noticeOf(request, gToken.token)
   expect(gNotice.titleKey).toBe(`${TITLE_KEY}WithClub`)
   expect(gNotice.titleVariables).toMatchObject({ club: shortName })
@@ -103,11 +122,20 @@ test('TEST-GA10 a linked guardian’s notification titles start with the club’
   }
 
   // H: the title as before, without the club.
-  const hToken = await tokenIn(request, single.email, single.password, clubB.tenantId)
-  expect(hToken.status).toBe(200)
   const hNotice = await noticeOf(request, hToken.token)
   expect(hNotice.titleKey).toBe(TITLE_KEY)
   expect(hNotice.titleVariables?.club).toBeUndefined()
+
+  // The lock screen: G's push starts with B's short name, H's push is the message category's text as before.
+  await expect.poll(() => payloadsFor(stub, gPhone).length, { timeout: 90_000, message: 'G’s push' }).toBe(1)
+  await expect.poll(() => payloadsFor(stub, hPhone).length, { timeout: 90_000, message: 'H’s push' }).toBe(1)
+  const messageTitle = uiTextIn('pl', 'web_push.push.message.title')
+  expect(payloadsFor(stub, gPhone)[0]).toMatchObject({ category: 'messages', title: `${shortName}: ${messageTitle}` })
+  expect(payloadsFor(stub, hPhone)[0]).toMatchObject({
+    category: 'messages',
+    title: messageTitle,
+    body: uiTextIn('pl', 'web_push.push.message.body'),
+  })
 
   // G's own club A got nothing from B's message.
   expect((await readNotifications(request, aToken)).some((item) => item.type === ANNOUNCEMENT)).toBe(false)
