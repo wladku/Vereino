@@ -26,6 +26,7 @@ import {
   lockedOpenSlots,
   reconcileWithEvents,
   reconcileWithSessions,
+  reportIneligibleVolunteers,
   tellVolunteers,
 } from '../services/reconcile'
 import { expireAssignments } from '../services/assignments'
@@ -179,6 +180,9 @@ const purgeCommand = systemCommand({
     const reconciled = await reconcileWithSessions(ctx.container, em, scope, open, now)
     // REQ-VD16: open slots on a club event as a whole checked against their events.
     const events = await reconcileWithEvents(ctx.container, em, scope, open, now)
+    // #1217 (*Transitions*): volunteers no longer eligible for a slot still open are reported to its coordinators,
+    // once per sign-up; their sign-ups stay as they are.
+    const ineligible = await reportIneligibleVolunteers(ctx.container, em, scope, open, now)
     return {
       counts: {
         deletedSlots: slots,
@@ -186,8 +190,9 @@ const purgeCommand = systemCommand({
         closed: closed.slots,
         cancelled: reconciled.cancelled + events.cancelled,
         shifted: reconciled.shifted,
+        ineligible: ineligible.reported,
       },
-      notices: [...closed.notices, ...reconciled.notices, ...events.notices],
+      notices: [...closed.notices, ...reconciled.notices, ...events.notices, ...ineligible.notices],
     }
   },
 })

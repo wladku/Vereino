@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto'
 import { describe, expect, it } from '@jest/globals'
-import { normalizedKeys, subscriptionProblem } from '../subscription-input'
+import { isUsablePublicKey, normalizedKeys, subscriptionProblem } from '../subscription-input'
 
 const ecdh = createECDH('prime256v1')
 ecdh.generateKeys()
@@ -19,6 +19,15 @@ describe('subscription input (REQ-WP08)', () => {
     const wrongFirst = Buffer.from(p256dh, 'base64url')
     wrongFirst[0] = 0x03
     expect(normalizedKeys({ p256dh: wrongFirst.toString('base64url'), auth })).toBeNull()
+  })
+
+  it('refuses a 65-byte key that is not a point on the curve (#1236)', () => {
+    const offCurve = Buffer.alloc(65, 0x01)
+    offCurve[0] = 0x04
+    const key = offCurve.toString('base64url')
+    expect(isUsablePublicKey(key)).toBe(false)
+    expect(isUsablePublicKey(p256dh)).toBe(true)
+    expect(normalizedKeys({ p256dh: key, auth })).toBeNull()
   })
 
   it('names the problem', () => {

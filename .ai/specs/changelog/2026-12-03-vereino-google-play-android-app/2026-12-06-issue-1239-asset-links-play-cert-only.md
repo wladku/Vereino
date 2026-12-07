@@ -1,0 +1,1 @@
+| 2026-12-06 | Security M-14 (#1239, refs #1223, #1208): DD-GP03 and the market reference now say production asset links list the Play app signing certificate only, never the upload certificate (owner decision of 2026-12-06 on #1223); env examples, the Android release runbook, the key inventory and TEST-GP01 follow |

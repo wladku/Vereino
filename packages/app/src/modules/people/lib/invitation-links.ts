@@ -1,6 +1,7 @@
 // Personal invitation links (personal invitation link spec REQ-IL02…REQ-IL05, IL-D03, IL-D04; #868): who may take a
 // guardian's link (the share scope), which families a staff member's list shows, and when a link still works. Pure:
-// the service reads the grants, the guardianships, the children's groups and the account, and decides here.
+// the service reads the grants, the guardianships, the children's and the guardian's groups and the account, and
+// decides here.
 import type { AccountState, ActingRole, Scope } from '@vereino/core'
 
 /** A link lives 7 days (Q-IL02, owner decision of 2026-11-26): a WhatsApp message is often read days later. */
@@ -35,24 +36,34 @@ export function shareReach(scope: Scope): ShareReach {
 export type WardGroup = { readonly groupId: string; readonly sectionId: string }
 
 /**
- * The acting role under which the reach covers a guardian whose active wards are in `wardGroups`, or null (404, as an
- * unknown id: IL-D04, D-034). The administrator covers any person of the club. A coach or coordinator covers a guardian
- * only when the guardian holds no staff role (current or future: `hasStaffRole`) and **every** active ward is in a
- * coached group or a coordinated section — the link activates the whole account, so it must not reach wards, payments
- * or grants outside the caller's own reach. The coach's grant is named when any ward is covered through a coached
- * group, as the narrower one.
+ * Everything the guardian's account reaches once activated, as the share scope weighs it: each active ward of the
+ * guardian's active guardianships with that ward's live participant groups on the day (empty when the ward is in no
+ * group), the guardian's own live participant groups, and whether the guardian holds a staff role (current or future).
  */
-export function shareActingRole(
-  reach: ShareReach,
-  wardGroups: readonly WardGroup[],
-  hasStaffRole = false,
-): ActingRole | null {
+export type ShareSubject = {
+  readonly wards: readonly { readonly personId: string; readonly groups: readonly WardGroup[] }[]
+  readonly ownGroups: readonly WardGroup[]
+  readonly hasStaffRole: boolean
+}
+
+/**
+ * The acting role under which the reach covers a guardian, or null (404, as an unknown id: IL-D04, D-034). The
+ * administrator covers any person of the club. A coach or coordinator covers a guardian only when the guardian holds
+ * no staff role and no participant membership of their own, has at least one active ward, and **every** active ward is
+ * in at least one live group and all of that ward's groups are coached groups or groups of coordinated sections — the
+ * link activates the whole account, so everything it reaches must lie in the caller's own reach. The coach's grant is
+ * named when any ward group is covered through a coached group, as the narrower one.
+ */
+export function shareActingRole(reach: ShareReach, subject: ShareSubject): ActingRole | null {
   if (reach.kind === 'club') return 'club_admin'
-  if (reach.kind === 'none' || hasStaffRole || wardGroups.length === 0) return null
-  const byGroup = (ward: WardGroup) => reach.groupIds.includes(ward.groupId)
-  const bySection = (ward: WardGroup) => reach.sectionIds.includes(ward.sectionId)
-  if (!wardGroups.every((ward) => byGroup(ward) || bySection(ward))) return null
-  return wardGroups.some(byGroup) ? 'coach' : 'coordinator'
+  if (reach.kind === 'none' || subject.hasStaffRole || subject.ownGroups.length > 0) return null
+  const { wards } = subject
+  if (wards.length === 0 || wards.some((ward) => ward.groups.length === 0)) return null
+  const groups = wards.flatMap((ward) => ward.groups)
+  const byGroup = (group: WardGroup) => reach.groupIds.includes(group.groupId)
+  const bySection = (group: WardGroup) => reach.sectionIds.includes(group.sectionId)
+  if (!groups.every((group) => byGroup(group) || bySection(group))) return null
+  return groups.some(byGroup) ? 'coach' : 'coordinator'
 }
 
 /**

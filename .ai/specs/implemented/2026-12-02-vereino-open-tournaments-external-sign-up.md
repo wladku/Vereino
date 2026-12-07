@@ -497,6 +497,17 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
   never change anything; uniform 202 answers never reveal whether an e-mail or team is known.
 - **Abuse.** Honeypot, per-IP limits, fail-closed per-e-mail limits, confirmation link, 24-hour deletion, a cap of 300
   open entries per event (422 `event_entry_cap`).
+  - **Accepted risk: unconfirmed entries count against the cap (security report M-6, #1223, #1242).** The cap counts
+    every live entry, `unconfirmed` included (`LIVE_STATES`), so entries nobody confirms can fill an event and the
+    public sign-up then answers `event_entry_cap` to real entrants until `open_events:expire-unconfirmed` deletes them
+    after 24 hours. The owner accepted the risk on 2026-12-06 (#1223, no code change now): the honeypot and the per-IP
+    and per-e-mail limits make such a fill slow, the 300 cap sits far above a real event's places, and the cap frees
+    itself within a day. The organiser does not see `unconfirmed` entries (M-OE3 lists confirmed ones only), so a
+    filled event shows up only as entrants who report the refusal, and the organiser's "Add entry" (REQ-OE09) meets the
+    same cap until the unconfirmed entries expire. Later mitigation, if it is seen in practice: count only confirmed entries (`new`,
+    `waiting`, `accepted`) against the cap and give `unconfirmed` entries a separate, smaller per-event cap of their
+    own (or a shorter expiry while the event is near its cap), so unconfirmed entries can no longer lock out confirmed
+    ones; the same check applies to every public sign-up form that counts unconfirmed rows against a quota.
 
 ## Integration Coverage
 
@@ -510,6 +521,7 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
 | TEST-OE06 | integration (375 px, print) | accepted entries in two categories | export CSV; open the print page; check in on the phone; publish standings | CSV columns and BOM; print page per category; check-in counts and unpaid marks; public board shows team names, counts and standings and no person name | REQ-OE12, REQ-OE13, REQ-OE14, REQ-OE15 |
 | TEST-OE07 | integration | entries in every state, clock moved | run both jobs; run the CLI with and without `--erase` | unconfirmed deleted after 24 h; after event end + 30 days entries, links, standings deleted, stats kept, the charge kept; CLI finds and erases by e-mail and reports the charges kept under R1 | REQ-OE16 |
 | TEST-OE08 | integration | `ISSUE-628-cross-club-isolation` with `inventory/open_events.json` | run | every route passes its cross-club probes | REQ-OE17 |
+| TEST-OE09 | integration (back office, en/pl, light/dark) | club administrator, two open events, an accepted standard team, a new partner team, a new member child | open B-OE1; filter by event and category, state, an empty state, fee tier; click a row; "Back to entries" | all confirmed entries listed; each filter narrows the rows; the filtered empty sentence; the row opens the entry's detail; axe clean | REQ-OE07 |
 
 ## Implementation Phases
 
@@ -583,7 +595,7 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
 | REQ-OE04 | J-OE03, P-OE2 | submit, BR-OE2, DD-OE05 | 2 | TEST-OE02 | AC-OE02 |
 | REQ-OE05 | P-OE2, P-OE3 | confirm, limits, honeypot, DD-OE07 | 2 | TEST-OE02, TEST-OE03 | AC-OE03 |
 | REQ-OE06 | P-OE4 | status, withdraw, resend-link | 2 | TEST-OE03 | AC-OE03 |
-| REQ-OE07 | J-OE04, M-OE1, M-OE3 | accept, wait, reject, BR-OE5 | 2 | TEST-OE04 | AC-OE04 |
+| REQ-OE07 | J-OE04, M-OE1, M-OE3 | accept, wait, reject, BR-OE5 | 2 | TEST-OE04, TEST-OE09 | AC-OE04 |
 | REQ-OE08 | J-OE04, M-OE3 | DD-OE08, BR-OE4, daily job | 2 | TEST-OE04 | AC-OE04 |
 | REQ-OE09 | M-OE3 | `open_events.entries.add` | 2 | TEST-OE04 | AC-OE04 |
 | REQ-OE10 | J-OE07 | BR-OE6, club event events | 2, 3 | TEST-OE03, TEST-OE05 | AC-OE03, AC-OE05 |
@@ -637,6 +649,23 @@ Every criterion that names a phone or public page is checked at 375 px, in Engli
   compliance pack cover them (TEST-OE07).
 - [x] **AC-OE08** — The cross-club isolation guard passes with every new route (TEST-OE08).
 - [x] Every affected API and UI path has self-contained integration coverage; `yarn verify` is green.
+
+## Close-out (2026-12-06, #1209)
+
+The audit checked every REQ-OE, BR-OE, AC-OE and TEST-OE id against `main` (module `open_events`; TEST-OE08 through `inventory/open_events.json`, 22 routes) and confirmed `Implemented`.
+
+- **Follow-up (agent):** #1218. Two paths have no integration test:
+  - B-OE1 `/backend/open_events/entries` (only TEST-N01 checks its menu link);
+  - the 422 `organiser_invalid` refusal.
+- **TEST-OE02.** Only unit tests (`signupAllowedOnInstance`) cover the production flag `OPEN_EVENTS_SIGNUP_PRODUCTION`. The integration test does not switch it off.
+- **Waiting:**
+  - Q-OE11 (lawyer) blocks production enablement only.
+  - The owner may still override the defaults applied to Q-OE02, Q-OE03, Q-OE04, Q-OE05, Q-OE08, Q-OE09, Q-OE12, Q-OE13 and Q-OE14. The build follows each of them.
+- **Text that differs from the build** (the code wins):
+  - Two routes are missing from the API table: `GET /api/open_events/summary` (the Today tile) and `POST /api/open_events/entries/{id}/fee/cancel` (BR-OE8).
+  - Confirming after the deadline answers 410 `signup_closed_confirm`.
+  - The check-in window answers 409 `check_in_closed`.
+  - The build added the error codes `open_event_not_published`, `event_started`, `event_ended` and `category_has_entries`.
 
 ## Final Compliance Report
 

@@ -61,6 +61,8 @@ A pending account invitation reaches a guardian only by e-mail, and the first pr
 | IL-D05 Audit the issue, not the copy | the server sees only issuing; copy and QR happen on the device from the same link | client-reported copy events | unverifiable, more noise |
 | IL-D06 QR rendered client-side from a small library in `@vereino/ui` | no third-party service (issue note); two consumers (#868, #869) | own QR encoder | Reed–Solomon and masking code to maintain for no gain |
 
+Note on IL-D03 (#1259): the active wards are read from the guardian's active guardianships, not from group rows — each must be in at least one live group, all of them in the caller's reach — and the guardian's own participant memberships count, so a coach or coordinator never takes the link of a guardian who is a participant.
+
 ## Domain Vocabulary and Business Rules
 
 | Term / invariant | Precise meaning or rule | Source of truth | Failure behavior |

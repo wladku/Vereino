@@ -940,7 +940,7 @@
   "club_core.accountDeletion.steps.heading": "Jak usunąć konto",
   "club_core.accountDeletion.steps.find": "Znajdź swój klub po jego adresie.",
   "club_core.accountDeletion.steps.signIn": "Zaloguj się do klubu.",
-  "club_core.accountDeletion.steps.leave": "Na stronie „Odejście z klubu” poproś klub o zamknięcie konta i usunięcie danych.",
+  "club_core.accountDeletion.steps.leave": "W profilu otwórz „Usuń konto”, wpisz słowo potwierdzenia i usuń konto. Możesz też poprosić klub o usunięcie swoich danych.",
   "club_core.accountDeletion.signIn": "Zaloguj się i usuń konto",
   "club_core.accountDeletion.deleted.heading": "Co zostanie usunięte",
   "club_core.accountDeletion.deleted.login": "Twoje logowanie do klubu",
@@ -954,5 +954,10 @@
   "club_core.accountDeletion.contact.heading": "Nie możesz się zalogować?",
   "club_core.accountDeletion.contact.body": "Napisz do nas, a pomożemy usunąć konto:",
   "club_core.accountDeletion.contact.club": "Skontaktuj się ze swoim klubem, który może zamknąć Twoje konto.",
-  "club_core.accountDeletion.privacy": "Polityka prywatności Vereino"
+  "club_core.accountDeletion.privacy": "Polityka prywatności Vereino",
+  "club_core.accountDeleted.title": "Konto zostało usunięte",
+  "club_core.accountDeleted.body": "Twoje logowanie do aplikacji klubu zostało usunięte i nastąpiło wylogowanie. Wysłaliśmy potwierdzenie na Twój adres e-mail.",
+  "club_core.accountDeleted.kept": "Klub zachowuje swoje dane tak, jak wymagają przepisy i jego zasady. Jeśli w klubie jest prośba o usunięcie Twoich danych, klub poinformuje Cię o decyzji.",
+  "club_core.accountDeleted.finder": "Znajdź klub",
+  "club_core.accountDeleted.more": "O usuwaniu konta"
 }

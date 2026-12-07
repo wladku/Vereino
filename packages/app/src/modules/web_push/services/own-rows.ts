@@ -14,7 +14,7 @@ import { queueRows } from './outbox'
 
 export type DeviceView = { id: string; deviceLabel: string; createdAt: string; confirmedAt: string }
 
-/** The user's devices, newest first (≤ 50; nobody has more). */
+/** The user's devices, newest first (at most `MAX_DEVICES_PER_USER` since #1236; 50 bounds older rows). */
 export async function listDevices(
   container: AwilixContainer,
   scope: WebPushScope,

@@ -1,0 +1,1 @@
+| 2026-12-06 | E37-S06 (#1218): close-out tests — TEST-OE09 added for the back-office entries table B-OE1 (filters by event, category, state and fee tier, the filtered empty sentence, a row opens the entry, en/pl, light/dark, axe); TEST-OE04 now asserts 422 `organiser_invalid` when the treasurer is named an organiser. No code change |

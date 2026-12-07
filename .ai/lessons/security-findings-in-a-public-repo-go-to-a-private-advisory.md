@@ -19,5 +19,7 @@ topics: ["security-report", "disclosure", "advisory"]
 - Before publishing, re-read the unit fragments for indirect hints (vector names, recommended lines) and reword them. The token-based disclosure check does not catch paraphrases. In the #1032 window report (2026-12-02) both withheld units still named the weakness in their vector tables ("delegated issuing scope", "runner trust boundary") and next steps after the token check passed.
 - "Medium or higher" in an owner's request means `minor` and above: the reports map blocker = critical, major = high, minor = medium.
 - When parallel analysts write the fragments, give them the exact finding heading shape (`### [Minor] A05 … — \`path:line\``) in the brief. In #1032 one batch wrote `### minor: …` headings, so counting by heading missed four findings; count from each fragment's summary line instead.
+- Run the disclosure check over the whole assembled report, not only over the fragment that holds the withheld finding. In the #1208 window report (2026-12-06), an analyst of another batch named the withheld finding's file in a next step of an unrelated PR. Only the token grep over the aggregate caught it.
+- For a high finding that needs an owner decision, label the detail-free issue `question` instead of `cezar`. List the medium findings in one table issue with an owner-decision column, so the owner can split out the ones an autonomous run may fix.
 
 **Applies to**: `om-auto-sec-report`, `om-auto-sec-report-pr`, `.ai/analysis/sec-report-*.md`, any run that files security findings for this repository.

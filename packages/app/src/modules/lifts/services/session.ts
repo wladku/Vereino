@@ -2,7 +2,7 @@
 // roster, the guardianships, the staff and the consents, and the club's zone. Read per request, never stored.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import { isAdultOn, type CalendarDate } from '@vereino/core'
+import { countsAsMinorOn, type CalendarDate } from '@vereino/core'
 import { liftsErrors } from '../api/errors'
 import { callerView, composeCircle, type CallerView, type Circle } from '../lib/circle'
 import {
@@ -35,9 +35,9 @@ export async function assertLiftsOn(
   return settings.timeZone
 }
 
-/** A person is a minor on `today` when their birth date says so; an unknown birth date counts as an adult. */
+/** A person is a minor on `today` unless known to be 18: an unknown birth date fails closed (#1237). */
 export function isMinorOn(birthDate: string | null | undefined, today: CalendarDate): boolean {
-  return Boolean(birthDate) && !isAdultOn(birthDate as string, today)
+  return countsAsMinorOn(birthDate, today)
 }
 
 /** The session and its circle; null for an unknown session (or one of another club). */

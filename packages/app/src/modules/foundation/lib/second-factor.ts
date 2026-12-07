@@ -30,6 +30,13 @@ export const FAILED_CODE_WINDOW_MS = 24 * 60 * 60 * 1000
 export const SECOND_FACTOR_METHOD = 'email_code'
 /** The page that asks for the code. */
 export const SECOND_FACTOR_PAGE = '/login/second-factor'
+/** The page's query for a code asked on a step into a linked club's account (DD-GA06, #1222): it explains why. */
+export const SECOND_FACTOR_CLUB_STEP = 'club'
+
+/** The code page: with `?step=club` when the code confirms a step into a linked club's account. */
+export function secondFactorPagePath(clubStep: boolean): string {
+  return clubStep ? `${SECOND_FACTOR_PAGE}?step=${SECOND_FACTOR_CLUB_STEP}` : SECOND_FACTOR_PAGE
+}
 /** The completion routes the platform's MFA-pending gate lets a provisional token reach (V-2F02). */
 export const SECOND_FACTOR_COMPLETION_ROUTES = [
   { path: '/api/foundation/second-factor/verify', methods: ['POST'] },

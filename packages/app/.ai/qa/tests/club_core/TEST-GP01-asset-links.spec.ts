@@ -7,7 +7,8 @@ import { publish, putSettings } from '../_fixtures/publication'
 
 // TEST-GP01 (Google Play spec phase 1, REQ-GP04, DD-GP03, BR-GP3, GP-AC-04; E40-S02 #1191): the Digital Asset Links
 // statement of the store app. A second app process on the same build and database runs with a club domain and the
-// package and two certificate fingerprints configured. `/.well-known/assetlinks.json` answers the same JSON statement
+// package and the production fingerprint configured: the Play app signing certificate only, never the upload
+// certificate (#1239). `/.well-known/assetlinks.json` answers the same JSON statement
 // (`application/json`, cached for an hour) on the host of `APP_URL`, the bare club domain, `www.` and the address of
 // each live club — published or not —, and 404 on a foreign host, an unknown label and a deleted club's address. The
 // shared app runs without the variables and answers 404 (unset). `club_core list-origins --json` prints the origins of
@@ -16,7 +17,6 @@ test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 const PACKAGE = 'org.vereino.app'
 const PLAY = Array.from({ length: 32 }, (_, index) => (index + 16).toString(16).toUpperCase()).join(':')
-const UPLOAD = Array.from({ length: 32 }, () => 'C3').join(':')
 
 let app: ClubDomainApp
 let clubGone: Club
@@ -36,7 +36,7 @@ test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000)
   app = await startClubDomainApp({
     VEREINO_ANDROID_PACKAGE: PACKAGE,
-    VEREINO_ANDROID_CERT_SHA256: `${PLAY.toLowerCase()},${UPLOAD}`,
+    VEREINO_ANDROID_CERT_SHA256: PLAY.toLowerCase(),
   })
   cleanups.push(() => app.stop())
   ;({ slug: slugs.a } = await clubWithSlug(request, 'gp01a'))
@@ -71,7 +71,7 @@ test('TEST-GP01 the asset links statement answers on every known host and 404 el
   const expected = [
     {
       relation: ['delegate_permission/common.handle_all_urls'],
-      target: { namespace: 'android_app', package_name: PACKAGE, sha256_cert_fingerprints: [PLAY, UPLOAD] },
+      target: { namespace: 'android_app', package_name: PACKAGE, sha256_cert_fingerprints: [PLAY] },
     },
   ]
   const known = [

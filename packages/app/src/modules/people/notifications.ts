@@ -63,6 +63,10 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/profile',
     actions: [],
   },
+  // Google Play spec DD-GP06 (#1192): a person deleted their own login (to the administrators, the person card) and the
+  // confirmation to the person or, for a minor, the guardians.
+  ...lifeCycleType('people.account_self_deleted_admin', 'accountSelfDeletedAdmin', 'user-x', '/backend/people/persons'),
+  ...lifeCycleType('people.account_self_deleted', 'accountSelfDeleted', 'user-x', '/club'),
   // Phase L8 (#310): the 18th birthday 30 days ahead and on the day, and the account age — a family version (the
   // guardians and the person) and the administrators' version linking to the "Needs attention" list.
   ...lifeCycleType('people.turns_18_soon', 'turns18Soon', 'calendar-clock', '/club/profile'),

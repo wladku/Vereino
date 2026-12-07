@@ -1,0 +1,1 @@
+| 2026-12-06 | #1242 (security report M-6, #1223, #1208): the *Abuse* bullet of Security records the accepted risk that `unconfirmed` entries count against the 300-entry cap per event, with the owner decision (no code change now) and the later mitigation (count confirmed entries only, a separate smaller cap for unconfirmed ones); docs only |
