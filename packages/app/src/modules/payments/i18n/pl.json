@@ -1164,6 +1164,7 @@
   "payments.errors.stripe_key_invalid": "To nie jest klucz Stripe tego rodzaju. Skopiuj go ponownie z panelu Stripe.",
   "payments.errors.stripe_keys_mode_mismatch": "Klucz publiczny i klucz tajny muszą być oba testowe albo oba produkcyjne.",
   "payments.errors.stripe_account_unreachable": "Stripe nie przyjął klucza tajnego albo nie odpowiada. Sprawdź klucz i spróbuj ponownie.",
+  "payments.errors.stripe_keys_rate_limited": "Zbyt wiele zapisów kluczy. Spróbuj ponownie później.",
   "payments.stripeKeys.title": "Płatność online",
   "payments.stripeKeys.loading": "Wczytywanie kluczy Stripe…",
   "payments.stripeKeys.errors.load": "Nie udało się wczytać kluczy Stripe.",

@@ -120,6 +120,7 @@ describe('payments vocabularies', () => {
       stripe_key_invalid: 422,
       stripe_keys_mode_mismatch: 422,
       stripe_account_unreachable: 422,
+      stripe_keys_rate_limited: 429,
     })
   })
 })
