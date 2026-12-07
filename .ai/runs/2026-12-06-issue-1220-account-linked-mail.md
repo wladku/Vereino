@@ -58,3 +58,7 @@
 - Review finding fixed: in `services/redeem.ts` the reads for the "account linked" mail (address, club names) ran after
   the commit without a guard, so a failed read would answer a committed link with an error. They now sit in a
   `try`/`catch` that only logs (no address), like the send itself.
+- Checks: `yarn typecheck`, `yarn typecheck:qa`: exit 0. `yarn verify`: all 26 steps passed. `yarn guard`: no
+  blocking findings. `yarn test:integration:vereino --filter TEST-GA01`: 1 passed (2.0m); `--filter TEST-GA11`: 1
+  passed (2.2m). A first GA01 run, started while `yarn verify` was rebuilding `.mercato/next` in the same worktree,
+  failed with `ChunkLoadError` (500 on `POST /api/people/persons`); run integration tests only after `verify` ends.
