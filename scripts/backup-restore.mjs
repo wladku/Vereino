@@ -19,6 +19,8 @@
 // (on a host: the attachments volume, mounted read-write; run as the app's user so the app can write there again): by
 // default the first `files/` archive dated on or after the dump's day, else the newest. It is downloaded and decrypted
 // before the database is contacted and unpacked after the database restore; its outcome is one JSON line.
+// The identity file must be private to the account that runs the restore (#1240): one that another account on the
+// host can read (any group or other permission bit) is refused before the bucket is contacted.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -208,6 +210,13 @@ async function forceSnapshot({ target, token, file, fetchImpl, timeoutMs }) {
   return { bytes: bytes.length }
 }
 
+// `mode 0644` when the identity file's permission bits let a group or other accounts in, else null. Windows has no
+// POSIX mode bits, so the check applies everywhere else only.
+export function identityModeProblem(mode, platform = process.platform) {
+  if (platform === 'win32' || (mode & 0o077) === 0) return null
+  return `mode ${(mode & 0o777).toString(8).padStart(4, '0')}`
+}
+
 function vaultLine(fields) {
   return JSON.stringify({ msg: fields.reason ? 'backup.vault.restore.failed' : 'backup.vault.restored', ...fields })
 }
@@ -221,6 +230,7 @@ export async function main({
   tmpDir = os.tmpdir(),
   fetchImpl = fetch,
   vaultTimeoutMs = VAULT_TIMEOUT_MS,
+  platform = process.platform,
 } = {}) {
   const options = parseArgs(args)
   if (options.error) {
@@ -245,6 +255,14 @@ export async function main({
   }
   if (!fs.existsSync(options.identity)) {
     logError(`Identity file not found: ${options.identity}`)
+    return 1
+  }
+  const modeProblem = identityModeProblem(fs.statSync(options.identity).mode, platform)
+  if (modeProblem) {
+    logError(
+      `Identity file ${options.identity} can be read by other accounts (${modeProblem}): chmod 600 it and run the ` +
+        'restore as its owner (docker run --user "$(id -u):$(id -g)"). Nothing was downloaded.',
+    )
     return 1
   }
   if (options.vaultTarget && missingVariables(env, [VAULT_TOKEN_VARIABLE]).length > 0) {

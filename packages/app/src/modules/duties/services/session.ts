@@ -5,7 +5,7 @@
 // `event` audience composed from every planned part's roster on that part's date.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import { grantContaining, isAdultOn, type CalendarDate, type GrantKind, type Scope } from '@vereino/core'
+import { countsAsMinorOn, grantContaining, type CalendarDate, type GrantKind, type Scope } from '@vereino/core'
 import { dutiesErrors } from '../api/errors'
 import { DutySettings } from '../data/entities'
 import { composeAudience, type AudienceCircle } from '../lib/eligibility'
@@ -55,9 +55,9 @@ export async function assertDutiesOn(
   return { cutoffHours: settings.withdrawCutoffHours, timeZone: await clubTimeZone(container, scope, em) }
 }
 
-/** A person is a minor on `date` when their birth date says so; an unknown birth date counts as an adult. */
+/** A person is a minor on `date` unless known to be 18: an unknown birth date fails closed (REQ-VD03, #1237). */
 export function isMinorOn(birthDate: string | null | undefined, date: CalendarDate): boolean {
-  return Boolean(birthDate) && !isAdultOn(birthDate as string, date)
+  return countsAsMinorOn(birthDate, date)
 }
 
 export type SessionContext = {

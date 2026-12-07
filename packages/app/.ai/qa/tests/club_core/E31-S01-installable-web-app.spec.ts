@@ -113,7 +113,8 @@ const cleanups: Array<() => Promise<void>> = []
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000)
-  app = await startClubDomainApp()
+  // The opt-in limiter (header `x-om-test-rate-limit: on`) counts the per-client slug lookup limit of #1235.
+  app = await startClubDomainApp({ OM_TEST_MODE: '1', OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in' })
   cleanups.push(() => app.stop())
   club = await createClub(request, 'e31s01')
   cleanups.push(() => club.cleanup())
@@ -342,6 +343,26 @@ test('E31-S01 Safari on an iPhone shows the Add to Home Screen hint once per dev
   await expect(page.getByTestId('club-bottom-bar')).toBeVisible()
   await expect(page.getByTestId('web-app-ios-hint')).toHaveCount(0)
   await page.context().close()
+})
+
+test('E31-S01 a flood of distinct slugs is limited per client and keeps a real club (#1235)', async () => {
+  const counted = { 'x-om-test-rate-limit': 'on' }
+  const manifestOf = async (base: string, headers: Record<string, string> = {}) =>
+    ((await (await fetch(`${base}/manifest.webmanifest`, { headers })).json()) as Manifest).name
+  // The real club is in the cache before the flood.
+  expect(await manifestOf(origin, counted)).toBe(name)
+  // Every distinct slug that names no club is a cache miss and counts; 60 per minute and client
+  // (`WEB_APP_CLUB_LOOKUP_LIMIT`), so the flood spends this client's limit.
+  const flood = uniqueSuffix()
+  for (let i = 0; i < 61; i += 1)
+    expect(await manifestOf(app.clubUrl(`qa-flood-${flood}-${String(i)}`), counted)).toBe('Vereino')
+  // A request the cache answers is not counted: the real club is still shown to this client while it is kept.
+  expect(await manifestOf(origin, counted)).toBe(name)
+  // Once the club is no longer kept (15 s, `WEB_APP_CLUB_TTL_MS`), the next lookup of this client is refused and
+  // answers with Vereino's identity; another client (here: uncounted) still gets the club.
+  await new Promise((resolve) => setTimeout(resolve, 16_000))
+  expect(await manifestOf(origin, counted)).toBe('Vereino')
+  expect(await manifestOf(origin)).toBe(name)
 })
 
 test('E31-S01 a club that stops publishing its page is installed as Vereino', async ({ request, page }) => {

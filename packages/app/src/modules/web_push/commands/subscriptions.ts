@@ -17,7 +17,7 @@ import { PushPreference, PushSubscription } from '../data/entities'
 import { preferencesInputSchema, removeInputSchema, subscribeInputSchema } from '../data/validators'
 import { emitWebPushEvent } from '../events'
 import { defaultCategories, mergeCategories, storedCategories } from '../lib/categories'
-import { deviceLabel } from '../lib/delivery-rules'
+import { deviceLabel, devicesOverLimit } from '../lib/delivery-rules'
 import { testEndpointsAllowed } from '../lib/endpoint-allow-list'
 import { DEFAULT_QUIET_HOURS, isValidWindow } from '../lib/quiet-hours'
 import { normalizedKeys, subscriptionProblem } from '../lib/subscription-input'
@@ -58,7 +58,30 @@ async function ensurePreferences(em: EntityManager, scope: Scope, userId: string
   }
 }
 
-type SubscribeResult = { scope: Scope; userId: string; id: string; created: boolean; moved: boolean }
+type SubscribeResult = {
+  scope: Scope
+  userId: string
+  id: string
+  created: boolean
+  moved: boolean
+  dropped: string[]
+}
+
+/**
+ * #1236 (security report M-7): a user keeps at most `MAX_DEVICES_PER_USER` devices; the ones confirmed longest ago
+ * are deleted when a new one arrives, never the new one. Their queued pushes settle `gone` at their next send.
+ */
+async function dropDevicesOverLimit(
+  em: EntityManager,
+  scope: Scope,
+  userId: string,
+  keepId: string,
+): Promise<string[]> {
+  const devices = await em.find(PushSubscription, { ...scope, userId }, { fields: ['id', 'confirmedAt', 'createdAt'] })
+  const dropped = devicesOverLimit(devices, keepId)
+  if (dropped.length > 0) await em.nativeDelete(PushSubscription, { ...scope, userId, id: { $in: dropped } })
+  return dropped
+}
 
 const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult> = {
   id: 'web_push.subscriptions.upsert',
@@ -95,7 +118,7 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
         firstFailureAt: null,
       })
       await em.flush()
-      return { scope, userId, id: existing.id, created: false, moved }
+      return { scope, userId, id: existing.id, created: false, moved, dropped: [] }
     }
     const findExisting = () => findOneWithDecryption(em, PushSubscription, { ...scope, endpointHash }, undefined, scope)
     const existing = await findExisting()
@@ -113,7 +136,7 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
       try {
         em.persist(row)
         await em.flush()
-        result = { scope, userId, id: row.id, created: true, moved: false }
+        result = { scope, userId, id: row.id, created: true, moved: false, dropped: [] }
       } catch (error: unknown) {
         // #1136: the same new endpoint arrived twice at once (app-start confirm and `pushsubscriptionchange`); the
         // other request inserted it, so this one drops its own row and confirms that one.
@@ -126,7 +149,11 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
     }
     await ensurePreferences(em, scope, userId)
     if (result.created || result.moved) {
+      result.dropped = await dropDevicesOverLimit(em, scope, userId, result.id)
       await emitWebPushEvent('web_push.subscription.created', { id: result.id, userId, ...scope }, { persistent: true })
+      for (const id of result.dropped) {
+        await emitWebPushEvent('web_push.subscription.removed', { id, userId, ...scope }, { persistent: true })
+      }
     }
     return result
   },
@@ -138,7 +165,12 @@ const subscribeCommand: CommandHandler<Record<string, unknown>, SubscribeResult>
       resourceId: result.id,
       tenantId: result.scope.tenantId,
       organizationId: result.scope.organizationId,
-      snapshotAfter: { userId: result.userId, created: result.created, moved: result.moved },
+      snapshotAfter: {
+        userId: result.userId,
+        created: result.created,
+        moved: result.moved,
+        droppedDeviceIds: result.dropped,
+      },
       // No redo input: the raw input carries the endpoint and the keys (#1260).
       replayable: false,
     }

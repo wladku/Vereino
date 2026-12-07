@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ADULT_AGE, accountAgePolicy, accountState, ageOn, isAdultOn } from '../account-policy.ts'
+import { ADULT_AGE, accountAgePolicy, accountState, ageOn, countsAsMinorOn, isAdultOn } from '../account-policy.ts'
 
 test('ageOn counts completed years', () => {
   assert.equal(ageOn('2011-10-27', '2026-10-26'), 14)
@@ -23,6 +23,14 @@ test('isAdultOn turns true on the 18th birthday', () => {
   assert.equal(ADULT_AGE, 18)
   assert.equal(isAdultOn('2008-10-27', '2026-10-26'), false)
   assert.equal(isAdultOn('2008-10-27', '2026-10-27'), true)
+})
+
+test('countsAsMinorOn: a minor or an unknown birth date is never an adult (#1237)', () => {
+  assert.equal(countsAsMinorOn('2008-10-27', '2026-10-26'), true)
+  assert.equal(countsAsMinorOn('2008-10-27', '2026-10-27'), false)
+  assert.equal(countsAsMinorOn(null, '2026-10-27'), true)
+  assert.equal(countsAsMinorOn(undefined, '2026-10-27'), true)
+  assert.equal(countsAsMinorOn('', '2026-10-27'), true)
 })
 
 test('accountAgePolicy compares the age with the threshold (TEST-F04 policy part)', () => {

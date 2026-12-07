@@ -4,6 +4,7 @@ import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import {
   at,
   clubAtAddress,
+  completeClubCode,
   invitationFor,
   linkThroughApi,
   memberWithPassword,
@@ -11,7 +12,8 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
-import { call, mercato, testEmailFor, uniqueSuffix } from '../_fixtures/club'
+import { capturedCount } from '../_fixtures/auth'
+import { assignRole, calendarDate, call, mercato, testEmailFor, uniqueSuffix } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { startOAuthFake, type OAuthFake } from '../foundation/identity/_fixtures/google-fake'
 import { STATE_COOKIE, cleanHttp, roundTrip, sessionJar } from '../foundation/identity/_fixtures/identity'
@@ -20,7 +22,9 @@ import { STATE_COOKIE, cleanHttp, roundTrip, sessionJar } from '../foundation/id
 // clubs A and B. G changes the own password at A and the new hash is at B at once; the profile state names B as synced.
 // The daily club job's retry copies a pending change, and never a later staff write at the source. B's administrator
 // resets B's password: it stays at B only, and the profile state names B as not synced. G signs in with Google at B's
-// address, with the Google link on A's user: the session is B's own user.
+// address, with the Google link on A's user: B asks its own e-mail code first (DD-GA06, #1222), then the session is
+// B's own user. After A's login e-mail changed, an own password change at A stays at A. When G holds a second-factor
+// role in B, the Google sign-in through A's link still asks B's code: it is no second factor for B.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 let app: ClubDomainApp
@@ -78,9 +82,30 @@ function rawGet(
 }
 
 /** The claims of a session JWT (its payload, not verified: the test only reads whom the club signed in). */
-function claimsOf(jwt: string): { sub?: string; tenantId?: string; orgId?: string } {
+function claimsOf(jwt: string): { sub?: string; tenantId?: string; orgId?: string; mfa_pending?: boolean } {
   const payload = decodeURIComponent(jwt).split('.')[1] ?? ''
   return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: string; tenantId?: string }
+}
+
+/** A Google sign-in at B's address for `subject` (the link sits on A's user): the hand-off's answer on B's address. */
+async function googleAtB(subject: string): Promise<{ status: number; location: string | null; token: string }> {
+  fake.next({ sub: subject })
+  const start = await rawGet(
+    `${clubB.origin}/api/foundation/identity/google/start?redirect=${encodeURIComponent('/club')}`,
+  )
+  expect(start.status).toBe(302)
+  const stateCookie = start.cookies[STATE_COOKIE]
+  const authorize = await rawGet(String(start.location))
+  const callback = await rawGet(String(authorize.location))
+  expect(callback.status).toBe(303)
+  const handoff = new URL(String(callback.location))
+  expect(handoff.origin).toBe(clubB.origin)
+  const accepted = await rawGet(handoff.toString(), `${STATE_COOKIE}=${stateCookie}`)
+  return {
+    status: accepted.status,
+    location: accepted.location,
+    token: decodeURIComponent(accepted.cookies.auth_token ?? ''),
+  }
 }
 
 type MeClub = { membershipId: string; current: boolean; passwordSynced: boolean; passwordSyncedAt: string | null }
@@ -109,7 +134,7 @@ async function forgetSyncAtB(bUserId: string, oldHash: string | null): Promise<v
   })
 }
 
-test('TEST-GA06 the own password change reaches every linked club; a staff reset stays; Google signs in at B', async ({
+test('TEST-GA06 the own password change reaches every linked club; a staff reset stays; Google at B asks B code', async ({
   request,
   playwright,
   baseURL,
@@ -189,23 +214,21 @@ test('TEST-GA06 the own password change reaches every linked club; a staff reset
   expect(cleanupClub(clubB).passwords).toBe(0)
   expect((await tokenIn(request, email, bReset, clubB.tenantId)).status).toBe(200)
 
-  // 5. Google at B's address, with the Google link on A's user: the session set on B's address is B's own user.
-  fake.next({ sub: subject })
-  const start = await rawGet(
-    `${clubB.origin}/api/foundation/identity/google/start?redirect=${encodeURIComponent('/club')}`,
-  )
-  expect(start.status).toBe(302)
-  const stateCookie = start.cookies[STATE_COOKIE]
-  const authorize = await rawGet(String(start.location))
-  const callback = await rawGet(String(authorize.location))
-  expect(callback.status).toBe(303)
-  const handoff = new URL(String(callback.location))
-  expect(handoff.origin).toBe(clubB.origin)
-  const accepted = await rawGet(handoff.toString(), `${STATE_COOKIE}=${stateCookie}`)
+  // 5. Google at B's address, with the Google link on A's user: B's code page first, with a token that opens nothing;
+  // B's code e-mailed to B's account then signs in B's own user.
+  const since = capturedCount(email)
+  const accepted = await googleAtB(subject)
   expect(accepted.status).toBe(303)
-  expect(accepted.location).toBe(`${clubB.origin}/club`)
-  expect(accepted.cookies.auth_token).toBeTruthy()
-  const claims = claimsOf(accepted.cookies.auth_token)
+  expect(accepted.location).toBe(`${clubB.origin}/login/second-factor?step=club`)
+  const pending = claimsOf(accepted.token)
+  expect(pending.sub).toBe(invitation.userId)
+  expect(pending.tenantId).toBe(clubB.tenantId)
+  expect(pending.mfa_pending).toBe(true)
+  const beforeCode = await at(request, 'GET', `${clubB.origin}/api/account_links/me`, { token: accepted.token })
+  expect(beforeCode.status).not.toBe(200)
+  const verified = await completeClubCode(request, clubB.origin, email, accepted.token, since)
+  expect(verified.redirect).toBe('/club')
+  const claims = claimsOf(verified.token)
   expect(claims.sub).toBe(invitation.userId)
   expect(claims.tenantId).toBe(clubB.tenantId)
   // A's identity link is A's row: the sign-in at B leaves it untouched.
@@ -217,4 +240,40 @@ test('TEST-GA06 the own password change reaches every linked club; a staff reset
     return result.rows[0]?.last_signed_in_at ?? null
   })
   expect(lastSignedIn).toBeNull()
+
+  // 6. A's staff change the login e-mail of A's user: an own password change at A afterwards stays at A, also after
+  // the club job's retry (DD-GA06).
+  const movedEmail = testEmailFor('Anna')
+  const moved = await call(request, 'PUT', '/api/auth/users', clubA.club.superToken, {
+    data: { id: guardian.userId, email: movedEmail },
+  })
+  expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+  const hashAtB = await passwordHashOf(invitation.userId)
+  token = (await tokenIn(request, movedEmail, ownPassword, clubA.tenantId)).token
+  const movedPassword = `Vereino-${uniqueSuffix()}-Gg7!`
+  const changedAfterMove = await at(request, 'PUT', `${clubA.origin}/api/auth/profile`, {
+    token,
+    data: { currentPassword: ownPassword, password: movedPassword },
+  })
+  expect(changedAfterMove.status, JSON.stringify(changedAfterMove.body)).toBe(200)
+  expect(await passwordHashOf(guardian.userId)).not.toBe(hashAtB)
+  expect(await passwordHashOf(invitation.userId)).toBe(hashAtB)
+  expect(cleanupClub(clubB).passwords).toBe(0)
+  expect(await passwordHashOf(invitation.userId)).toBe(hashAtB)
+  expect((await tokenIn(request, email, movedPassword, clubB.tenantId)).status).not.toBe(200)
+
+  // 7. G becomes B's treasurer (a second-factor role): Google through A's link still lands on B's code page with a
+  // pending token; the provider sign-in in A is no second factor for B.
+  await assignRole(request, clubB.club.adminToken, {
+    personId: invitation.personId,
+    role: 'treasurer',
+    validFrom: calendarDate(0),
+  })
+  const staffAttempt = await googleAtB(subject)
+  expect(staffAttempt.status).toBe(303)
+  expect(staffAttempt.location).toBe(`${clubB.origin}/login/second-factor?step=club`)
+  expect(claimsOf(staffAttempt.token).mfa_pending).toBe(true)
+  expect(
+    (await at(request, 'GET', `${clubB.origin}/api/account_links/me`, { token: staffAttempt.token })).status,
+  ).not.toBe(200)
 })

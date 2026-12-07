@@ -380,7 +380,10 @@ function AllClubsContent() {
   return (
     <div className="flex flex-col gap-6" data-testid="all-clubs-page">
       <div className="flex flex-col gap-1">
-        <Link href="/club" className="text-muted-foreground text-sm underline-offset-4 hover:underline">
+        <Link
+          href="/club"
+          className="text-muted-foreground focus-visible:focus-indicator inline-flex min-h-11 items-center self-start rounded-md text-sm underline-offset-4 outline-none hover:underline"
+        >
           {t('account_links.all.back')}
         </Link>
         <h1 className="text-xl font-semibold">{t('account_links.all.title')}</h1>

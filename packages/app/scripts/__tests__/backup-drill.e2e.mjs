@@ -105,8 +105,14 @@ function job(env, command = [], { flags: extra = [] } = {}) {
   ])
 }
 
-function restore(args, env = {}, options = {}) {
-  return job({ ...BUCKET, ...env }, ['node', 'scripts/backup-restore.mjs', ...args], options)
+// The restore runs as the host user, as a drill runs as the identity file's owner: the identity is private to that
+// account (mode 0600), and the restore refuses one other accounts can read (#1240).
+const HOST_USER = ['--user', `${String(process.getuid())}:${String(process.getgid())}`]
+
+function restore(args, env = {}, { flags = [] } = {}) {
+  return job({ ...BUCKET, HOME: '/tmp', ...env }, ['node', 'scripts/backup-restore.mjs', ...args], {
+    flags: [...HOST_USER, ...flags],
+  })
 }
 
 // A directory on the host the job container can read (the checkout may run with umask 077), removed after the run.
@@ -253,8 +259,8 @@ before(async () => {
   const right = keyPair()
   const wrong = keyPair()
   fs.writeFileSync(path.join(state.keysDir, 'recipients.txt'), `# drill\n${right.publicKey}\n`, { mode: 0o644 })
-  fs.writeFileSync(path.join(state.keysDir, 'identity.txt'), right.identity, { mode: 0o644 })
-  fs.writeFileSync(path.join(state.keysDir, 'wrong-identity.txt'), wrong.identity, { mode: 0o644 })
+  fs.writeFileSync(path.join(state.keysDir, 'identity.txt'), right.identity, { mode: 0o600 })
+  fs.writeFileSync(path.join(state.keysDir, 'wrong-identity.txt'), wrong.identity, { mode: 0o600 })
 
   const bucket = job(
     {
@@ -482,11 +488,10 @@ test('#956 the uploaded files are archived and come back byte for byte; a missin
   // The restore runs as the host user, as a host restore runs as the app's user, so the files belong to it.
   const restoreRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-drill-restore-'))
   state.dirs.push(restoreRoot)
-  const user = `${String(process.getuid())}:${String(process.getgid())}`
   const restored = restore(
     ['--identity', '/keys/identity.txt', '--target', urlOf('restored_files'), '--files-target', '/restore/files'],
-    { BACKUP_S3_PREFIX: FILES_PREFIX, HOME: '/tmp' },
-    { flags: ['--user', user, '-v', `${restoreRoot}:/restore`] },
+    { BACKUP_S3_PREFIX: FILES_PREFIX },
+    { flags: ['-v', `${restoreRoot}:/restore`] },
   )
   assert.equal(restored.code, 0, restored.stderr)
   const line = jsonLines(restored.stdout).find((entry) => entry.msg === 'backup.files.restored')
