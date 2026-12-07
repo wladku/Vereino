@@ -1,7 +1,7 @@
 # Volunteer duty sign-up: duty slots on sessions and club events, one-tap sign-up, swaps, reminders and a fairness view
 
 **Date**: 2026-12-02
-**Status**: Ready for implementation — epic E36 (#1074), story #1079, decision D-051; module and additive migrations pre-approved on #1074 (2026-12-02); Q-VD01…Q-VD03, Q-VD06a, Q-VD06b and Q-VD07…Q-VD11 defaults applied on #1079 (2026-12-03) and Q-VD05 answered by the owner on #1079 (2026-12-03); Q-VD04 (lawyer) blocks production enablement only
+**Status**: Implemented — all five phases built (#1126, #1127, #1128, #1129, #1130), close-out #1209 (2026-12-06); epic E36 (#1074), story #1079, decision D-051; module and additive migrations pre-approved on #1074 (2026-12-02); Q-VD01…Q-VD03, Q-VD06a, Q-VD06b and Q-VD07…Q-VD11 defaults applied on #1079 (2026-12-03) and Q-VD05 answered by the owner on #1079 (2026-12-03); Q-VD04 (lawyer) blocks production enablement only
 
 > Related: #1079 (this story, E36-S01), epic #1074, decision D51 (`research/decisions/D-051-volunteer-duty-sign-up.md`), N16 (superseded by D51), D09 (Vereino works alongside the group chat; share text), D29 (phone first except the club administrator), D46 and the parent lifts spec (`implemented/2026-11-28-vereino-parent-lifts.md`: the circle LF-D02, the club switch and its reconciliation LF-D08, phones only to who needs them LF-D06, "Anna K." through `publicPersonName`), DD-29 (public short names), N02 (no push), D-034 (club B ids answer 404, `ISSUE-628-cross-club-isolation`), the club events spec (`implemented/2026-11-18-vereino-club-events-with-parts.md`: a club event's parts are sessions), the many-clubs spec (club jobs in `foundation_club_jobs`). Code read: `activities/services/occurrence-facts.ts` (`OccurrenceFact`, `occurrences`, `upcomingSessionsOfGroup`), `activities/lib/activities-rules.ts` (`ACTIVITY_TYPES`, `EVENT_TYPES`), `activities/data/entities.ts` (`ClubEvent`, `ClubEventPart`), the spots `vereino:club:occurrence:member-sections`, `vereino:club:occurrence:sections`, `vereino:club:sessions:row-badges`, `vereino:club:today:sections`, `groups/services/group-directory.ts` (`rosterOn`, `listGroups`, `membershipsOf`), `people/services/person-directory.ts` (`activeGuardians`, `publicNames`, `phonesOf`, `sectionCoordinatorIdsOn`, `findUserIds`), `people/services/departure.ts` (`DEPARTURE_CONTRIBUTOR_MODULES`), `people/services/data-export.ts`, `lifts/**` (circle, notify, reconcile, club jobs, widgets, isolation inventory), `communication/README.md` (recipients through the foundation's `resolveAudience` / `resolveMembers`, delivery through its `dispatch`), `foundation/lib/club-job-due.ts` (`dailyAt`, `everyMinutes`), `packages/core/src/roles.ts`. Identifiers: decisions `VD-D01…`, requirements `REQ-VD01…`, journeys `J-VD01…`, tests `TEST-VD01…`, acceptance `VD-AC-01…`, questions `Q-VD01…`.
 
@@ -476,24 +476,39 @@ Additive migrations in `duties` only (phases 1, 2, 5). Nothing changes for a clu
 
 ## Acceptance Criteria
 
-- [ ] **VD-AC-01** — With duties off no surface shows and every duties route but `status` answers 404; the administrator switches on and off and sets the cut-off; off shows the impact, cancels future slots, notifies volunteers and is in the action log.
-- [ ] **VD-AC-02** — The session's coach and the section's coordinator create, edit and cancel slots with the window, capacity and audience rules; capacity never drops below the sign-ups; cancelling notifies.
-- [ ] **VD-AC-03** — Only eligible people and the session's staff see the slots; others get 404; a minor sees but cannot sign up.
-- [ ] **VD-AC-04** — One tap signs up; concurrent sign-ups never exceed the capacity; duplicates and overlaps are refused.
-- [ ] **VD-AC-05** — Withdrawal is free before the cut-off and refused after it until phase 3; the coordinator releases; a move lifts the cut-off.
-- [ ] **VD-AC-06** — Members see "Anna K.", staff full names, only the coordinator phones through a logged action.
-- [ ] **VD-AC-07** — Cancelled sessions cancel slots, moved ones shift them, place changes notify; slots close at their start.
-- [ ] **VD-AC-08** — Club B ids answer 404 on every duties route; departure, erasure, data export and club export/delete include duties; slots and sign-ups whose slot ended more than 13 months ago are deleted.
-- [ ] **VD-AC-09** — Templates per section apply to a session in one step as independent slots.
-- [ ] **VD-AC-10** — `/club/duties` and the Today tile show the member's duties and open slots at 375 px in both locales and themes.
-- [ ] **VD-AC-11** — After the cut-off a swap request reaches the circle and coordinator; a take-over swaps the volunteer in one step.
-- [ ] **VD-AC-12** — Each reminder (day before, 2 h before) arrives once, in app and by e-mail.
-- [ ] **VD-AC-13** — Coach and coordinator see unfilled slots, send help at most every 6 h per slot, copy a text without names; the session list shows free places.
-- [ ] **VD-AC-14** — An assignment holds a place until accepted, declined or expired at the cut-off, with notices.
-- [ ] **VD-AC-15** — The coordinator sees families with done, upcoming, swapped and released duties for the season, zero rows included; nobody else can.
-- [ ] **VD-AC-16** — A club event slot shows on every part and takes volunteers from all the parts' groups.
-- [ ] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **VD-AC-01** — With duties off no surface shows and every duties route but `status` answers 404; the administrator switches on and off and sets the cut-off; off shows the impact, cancels future slots, notifies volunteers and is in the action log.
+- [x] **VD-AC-02** — The session's coach and the section's coordinator create, edit and cancel slots with the window, capacity and audience rules; capacity never drops below the sign-ups; cancelling notifies.
+- [x] **VD-AC-03** — Only eligible people and the session's staff see the slots; others get 404; a minor sees but cannot sign up.
+- [x] **VD-AC-04** — One tap signs up; concurrent sign-ups never exceed the capacity; duplicates and overlaps are refused.
+- [x] **VD-AC-05** — Withdrawal is free before the cut-off and refused after it until phase 3; the coordinator releases; a move lifts the cut-off.
+- [x] **VD-AC-06** — Members see "Anna K.", staff full names, only the coordinator phones through a logged action.
+- [x] **VD-AC-07** — Cancelled sessions cancel slots, moved ones shift them, place changes notify; slots close at their start.
+- [x] **VD-AC-08** — Club B ids answer 404 on every duties route; departure, erasure, data export and club export/delete include duties; slots and sign-ups whose slot ended more than 13 months ago are deleted.
+- [x] **VD-AC-09** — Templates per section apply to a session in one step as independent slots.
+- [x] **VD-AC-10** — `/club/duties` and the Today tile show the member's duties and open slots at 375 px in both locales and themes.
+- [x] **VD-AC-11** — After the cut-off a swap request reaches the circle and coordinator; a take-over swaps the volunteer in one step.
+- [x] **VD-AC-12** — Each reminder (day before, 2 h before) arrives once, in app and by e-mail.
+- [x] **VD-AC-13** — Coach and coordinator see unfilled slots, send help at most every 6 h per slot, copy a text without names; the session list shows free places.
+- [x] **VD-AC-14** — An assignment holds a place until accepted, declined or expired at the cut-off, with notices.
+- [x] **VD-AC-15** — The coordinator sees families with done, upcoming, swapped and released duties for the season, zero rows included; nobody else can.
+- [x] **VD-AC-16** — A club event slot shows on every part and takes volunteers from all the parts' groups.
+- [x] Every listed surface uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+
+## Close-out (2026-12-06, #1209)
+
+Every REQ-VD, VD-AC and TEST-VD id was checked against `main` (module `duties`, tests in `packages/app/.ai/qa/tests/duties/`). All are met. TEST-VD08 leaves the club export and delete part to TEST-M07, which covers all four duties tables through `lib/club-tables.ts`.
+
+- **Follow-up (agent):** #1217. The daily job does not yet report volunteers who lost eligibility other than by a departure (Transitions table, row "Volunteer leaves the group or club").
+- **Waiting:** Q-VD04 (lawyer) blocks only switching duties on at real clubs.
+- **Text that differs from the build.** The code wins where this spec says otherwise:
+  - The phone reveal is logged in the action log (`duties.audit.contacts_revealed`), not through `auditedRead` (item 2, VD-D04).
+  - A stale version answers the platform's 409 `optimistic_lock_conflict`, not `version_conflict`.
+  - Template `items` are stored as encrypted JSON text, not `jsonb`.
+  - `GET /api/duties/templates` also takes `occurrenceId`.
+  - Reminder dispatch keys are `duties:reminder_day|reminder_soon:<signupId>:<starts_at>`.
+  - Error codes added during the build: `duties_audience_invalid`, `duties_club_event_not_found`, `duties_candidate_not_found`, `duties_assignment_expired`, `duties_period_invalid`, `duties_section_not_found`.
+  - The Non-goal "Building anything in this PR" and the Final Compliance verdict below describe the spec PR only.
 
 ## Final Compliance Report
 
