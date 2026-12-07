@@ -4,7 +4,7 @@
 // `guardian_confirm`, `guardian_only`) resolved group > away trip > activity type > club, the declaration status table,
 // the closing rule, the per-session summary each kind shows and the check-off window of actual attendance (#33). Time
 // is a parameter (S3.5); nothing here reads the database.
-import { defineTransitions, isAdultOn, type ActingRole, type CalendarDate } from '@vereino/core'
+import { countsAsMinorOn, defineTransitions, type ActingRole, type CalendarDate } from '@vereino/core'
 import type { ActivityType } from './activities-rules'
 
 // --- Vocabulary ---
@@ -151,7 +151,7 @@ export function resolvePolicy(policies: readonly PolicyRow[], subject: PolicySub
 
 /** A participant is a minor on the session date unless known to be 18 (an unknown birth date fails closed). */
 export function isMinorOn(birthDate: CalendarDate | null, onDate: CalendarDate): boolean {
-  return birthDate === null || !isAdultOn(birthDate, onDate)
+  return countsAsMinorOn(birthDate, onDate)
 }
 
 /** The declared value an `absence_only` kind refuses: a "yes" (422 `declaration_kind_absence_only`, D-026). */
