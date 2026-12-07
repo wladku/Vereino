@@ -28,6 +28,20 @@ const events = [
   { id: 'facilities.rental.no_show', label: 'Rental no-show recorded', entity: 'rental', category: 'custom' },
   { id: 'facilities.rental.done', label: 'Rental completed', entity: 'rental', category: 'custom' },
   { id: 'facilities.rental.updated', label: 'Rental updated', entity: 'rental', category: 'crud' },
+  // Season series (#1243): ids only; `cancelled` also names the cancelled dates and the action's id. The rental events
+  // of a series action carry `seriesId` and `seriesBulk` (DD-SR08).
+  {
+    id: 'facilities.rental_series.created',
+    label: 'Season rental entered',
+    entity: 'rental_series',
+    category: 'custom',
+  },
+  {
+    id: 'facilities.rental_series.cancelled',
+    label: 'Season rental cancelled from a date',
+    entity: 'rental_series',
+    category: 'custom',
+  },
   // Online requests (#125): ids only (DD-44: never the token).
   {
     id: 'facilities.rental.request_submitted',

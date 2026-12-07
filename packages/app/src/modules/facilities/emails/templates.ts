@@ -453,6 +453,252 @@ export const rentalCancelledTemplate = defineEmailTemplate<RentalCancelledParams
   link: (params) => placesPath(params),
 })
 
+// --- The season series e-mails (season rentals spec REQ-SR03, REQ-SR05, DD-SR08; #1243) ---
+// One e-mail per series action instead of one per date. The confirmation lists every date with its amount and its own
+// cancellation link: the raw tokens reach the template only through the delivery's secret (`ctx.secrets.links`, rental
+// id → token, DD-44), never as params. Without the club's public slug the dates carry no link and the club's phone
+// stands in.
+
+const seriesBase = {
+  seriesId: z.uuid(),
+  placeName: z.string().min(1).max(200),
+  timeZone: z.string().min(1).max(64),
+  clubSlug: z.string().min(1).max(120).nullable(),
+  currency: z.string().length(3),
+}
+
+const seriesConfirmedParams = z
+  .object({
+    ...seriesBase,
+    dates: z
+      .array(
+        z
+          .object({
+            rentalId: z.uuid(),
+            startsAt: z.iso.datetime({ offset: true }),
+            endsAt: z.iso.datetime({ offset: true }),
+            amount: z.number().int(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+    total: z.number().int(),
+    payeeName: z.string().max(200).nullable(),
+    bankAccount: z.string().max(64).nullable(),
+    paymentDeadlineDays: z.number().int().min(0),
+    rulesUrl: z.string().max(2000).nullable(),
+    clubPhone: z.string().max(64).nullable(),
+  })
+  .strict()
+
+export type RentalSeriesConfirmedParams = z.output<typeof seriesConfirmedParams>
+
+/** The cancellation link of one date: absolute, from the delivery's secret map; null without a token or a slug. */
+function dateCancelUrl(params: { clubSlug: string | null }, ctx: EmailRenderContext, rentalId: string): string | null {
+  const links = ctx.secrets.links
+  const token = links && typeof links === 'object' ? (links as Record<string, unknown>)[rentalId] : undefined
+  return typeof token === 'string' && params.clubSlug
+    ? `${ctx.appUrl}${rentalCancelPath(params.clubSlug, token)}`
+    : null
+}
+
+type SeriesLine = { text: string; href: string | null }
+
+function seriesConfirmedCopy(t: TranslateWithFallbackFn, params: RentalSeriesConfirmedParams, ctx: EmailRenderContext) {
+  const amount = (value: number) => formatAmount(value, params.currency, ctx.locale)
+  const withLinks = params.dates.some((date) => dateCancelUrl(params, ctx, date.rentalId) !== null)
+  const dates: SeriesLine[] = params.dates.map((date) => ({
+    text: t('facilities.email.rentalSeries.dateLine', '{slot}: {amount}', {
+      slot: formatSlot(new Date(date.startsAt), new Date(date.endsAt), params.timeZone, ctx.locale),
+      amount: amount(date.amount),
+    }),
+    href: dateCancelUrl(params, ctx, date.rentalId),
+  }))
+  return {
+    subject: t('facilities.email.rentalSeries.confirmedSubject', 'Your season booking: {place}, {count} dates', {
+      place: params.placeName,
+      count: String(params.dates.length),
+    }),
+    lead: t(
+      'facilities.email.rentalSeries.confirmedLead',
+      'The club has booked {place} for you on {count} dates. Each date is a booking of its own with its own payment.',
+      { place: params.placeName, count: String(params.dates.length) },
+    ),
+    dates,
+    lines: [
+      t('facilities.email.rentalSeries.total', 'Total for all dates: {amount}', { amount: amount(params.total) }),
+      params.bankAccount
+        ? t('facilities.email.requestApproved.account', 'Transfer to: {payee}, account {account}', {
+            payee: params.payeeName ?? ctx.clubName,
+            account: formatBankAccount(params.bankAccount),
+          })
+        : t(
+            'facilities.email.requestApproved.noAccount',
+            'The club will send you the account number for the transfer.',
+          ),
+      t('facilities.email.rentalSeries.paymentRule', 'Pay each date at the latest {days} days before it starts.', {
+        days: String(params.paymentDeadlineDays),
+      }),
+      t(
+        'facilities.email.rentalSeries.cancellationRule',
+        'Each date can be cancelled free of charge until 24 hours before it starts; a later cancellation forfeits the payment for that date.',
+      ),
+      params.rulesUrl
+        ? t('facilities.email.rental.rules', 'The rules of the facility: {url}', { url: params.rulesUrl })
+        : null,
+      withLinks
+        ? t('facilities.email.rentalSeries.cancelLinks', 'To cancel one date, use the link next to it.')
+        : params.clubPhone
+          ? t('facilities.email.rental.cancelPhone', 'To cancel, call the club: {phone}', { phone: params.clubPhone })
+          : t('facilities.email.rental.cancelContact', 'To cancel, contact the club.'),
+    ],
+  }
+}
+
+/** The dates as a list, each with its cancellation link when there is one. */
+function seriesDateList(t: TranslateWithFallbackFn, lines: readonly SeriesLine[]) {
+  return h(
+    'ul',
+    { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+    ...lines.map((line, index) =>
+      h(
+        'li',
+        { key: String(index), style: { margin: '0 0 4px' } },
+        line.text,
+        line.href
+          ? h(
+              'span',
+              null,
+              ' · ',
+              h('a', { href: line.href }, t('facilities.email.rentalSeries.cancelDate', 'Cancel this date')),
+            )
+          : null,
+      ),
+    ),
+  )
+}
+
+function seriesText(
+  t: TranslateWithFallbackFn,
+  lead: string,
+  dates: readonly SeriesLine[],
+  lines: ReadonlyArray<string | null>,
+): string {
+  const label = t('facilities.email.rentalSeries.cancelDate', 'Cancel this date')
+  const list = dates.map((line) => (line.href ? `- ${line.text} · ${label}: ${line.href}` : `- ${line.text}`))
+  return [lead, '', ...list, '', ...lines.filter((line): line is string => line !== null)].join('\n')
+}
+
+/** `facilities.rental_series_confirmed`: one confirmation per series with every date's link (REQ-SR05). */
+export const rentalSeriesConfirmedTemplate = defineEmailTemplate<RentalSeriesConfirmedParams>({
+  id: 'facilities.rental_series_confirmed',
+  notificationType: REQUEST_UPDATE_NOTIFICATION,
+  optOut: 'never',
+  params: seriesConfirmedParams,
+  subject: (t, params, ctx) => seriesConfirmedCopy(t, params, ctx).subject,
+  preheader: (t, params, ctx) => seriesConfirmedCopy(t, params, ctx).lead,
+  body: (t, params, ctx) => {
+    const copy = seriesConfirmedCopy(t, params, ctx)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      seriesDateList(t, copy.dates),
+      ...copy.lines
+        .filter((line): line is string => line !== null)
+        .map((line, index) => h('p', { key: `l${String(index)}`, style: { margin: '0 0 8px' } }, line)),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = seriesConfirmedCopy(t, params, ctx)
+    return seriesText(t, copy.lead, copy.dates, copy.lines)
+  },
+  actionLabel: (t) => t('facilities.email.request.action', 'Open the calendar'),
+  link: (params) => placesPath(params),
+})
+
+const seriesCancelledParams = z
+  .object({
+    ...seriesBase,
+    dates: z
+      .array(
+        z
+          .object({
+            rentalId: z.uuid(),
+            startsAt: z.iso.datetime({ offset: true }),
+            endsAt: z.iso.datetime({ offset: true }),
+            amount: z.number().int(),
+            outcome: z.enum(['free', 'late']),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict()
+
+export type RentalSeriesCancelledParams = z.output<typeof seriesCancelledParams>
+
+function seriesCancelledCopy(t: TranslateWithFallbackFn, params: RentalSeriesCancelledParams, ctx: EmailRenderContext) {
+  const dates: SeriesLine[] = params.dates.map((date) => {
+    const slot = formatSlot(new Date(date.startsAt), new Date(date.endsAt), params.timeZone, ctx.locale)
+    return {
+      text:
+        date.outcome === 'free'
+          ? t('facilities.email.rentalSeries.cancelledFree', '{slot}: cancelled free of charge', { slot })
+          : t(
+              'facilities.email.rentalSeries.cancelledLate',
+              '{slot}: cancelled late, the payment of {amount} is forfeited',
+              {
+                slot,
+                amount: formatAmount(date.amount, params.currency, ctx.locale),
+              },
+            ),
+      href: null,
+    }
+  })
+  const values = { place: params.placeName, count: String(params.dates.length) }
+  return {
+    subject: t(
+      'facilities.email.rentalSeries.cancelledSubject',
+      'Season booking cancelled: {place}, {count} dates',
+      values,
+    ),
+    lead: t(
+      'facilities.email.rentalSeries.cancelledLead',
+      'The club has cancelled {count} dates of your season booking of {place}.',
+      values,
+    ),
+    dates,
+  }
+}
+
+/** `facilities.rental_series_cancelled`: the dates one "cancel from date" cancelled, each free or late (REQ-SR03). */
+export const rentalSeriesCancelledTemplate = defineEmailTemplate<RentalSeriesCancelledParams>({
+  id: 'facilities.rental_series_cancelled',
+  notificationType: REQUEST_UPDATE_NOTIFICATION,
+  optOut: 'never',
+  params: seriesCancelledParams,
+  subject: (t, params, ctx) => seriesCancelledCopy(t, params, ctx).subject,
+  preheader: (t, params, ctx) => seriesCancelledCopy(t, params, ctx).lead,
+  body: (t, params, ctx) => {
+    const copy = seriesCancelledCopy(t, params, ctx)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, copy.lead),
+      seriesDateList(t, copy.dates),
+    )
+  },
+  text: (t, params, ctx) => {
+    const copy = seriesCancelledCopy(t, params, ctx)
+    return seriesText(t, copy.lead, copy.dates, [])
+  },
+  actionLabel: (t) => t('facilities.email.request.action', 'Open the calendar'),
+  link: (params) => placesPath(params),
+})
+
 // --- The maintenance reminder (#128) ---
 
 /** The in-app reminder of a maintenance task (REQ-022, DD-46): its id is the dispatch template of the daily job. */

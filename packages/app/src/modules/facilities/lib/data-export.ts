@@ -1,6 +1,6 @@
 // The `facilities` part of the person data export (person data export spec
 // `.ai/specs/implemented/2026-11-21-vereino-person-data-export.md`, DD-X03, DD-X06, *Contributor inventory* → `facilities`; #527,
-// phase X2): how the subject's rows are shown — their rentals as a person renter, the entry bans on them, the internal
+// phase X2): how the subject's rows are shown — their rentals and season series (#1243) as a person renter, the entry bans on them, the internal
 // bookings they made, their place maintainer rows and the incidents they reported (photos by metadata only). Another
 // person never appears by id: a staff actor is `{ relation: 'staff' }`, the subject acting on their own row is
 // `'subject'`. No row carries the verification token hash or a link token. Free text that may name other people is
@@ -11,6 +11,7 @@ export const FACILITIES_EXPORT_MODULE = 'facilities' as const
 /** The section tables, in the order the file lists them. */
 export const FACILITIES_EXPORT_TABLES = {
   rentals: 'facilities_rentals',
+  rentalSeries: 'facilities_rental_series',
   entryBans: 'facilities_entry_bans',
   internalBookings: 'facilities_internal_bookings',
   placeMaintainers: 'facilities_place_maintainers',
@@ -33,6 +34,7 @@ export const FACILITIES_OPERATION_ACTIVITY = 'A9' as const
 /** Free-text fields that may name other people (A-9), per section. */
 export const FACILITIES_REVIEW_FIELDS = {
   rentals: ['decisionReason', 'notes'],
+  rentalSeries: ['notes'],
   entryBans: ['reason'],
   internalBookings: ['purpose', 'cancelReason'],
   incidents: ['involved', 'description'],
@@ -98,6 +100,7 @@ export type RentalExportSource = Timestamps & {
   regulationsAcceptedVia?: string | null
   needsReschedule: boolean
   notes?: string | null
+  seriesId?: string | null
 }
 
 /** A rental the subject took as a person renter (A8): the contact data decrypted, no token hash. */
@@ -131,6 +134,49 @@ export function rentalExportRow(row: RentalExportSource, subjectPersonId: string
     regulationsAcceptedAt: iso(row.regulationsAcceptedAt),
     regulationsAcceptedVia: row.regulationsAcceptedVia ?? null,
     needsReschedule: row.needsReschedule,
+    notes: row.notes ?? null,
+    seriesId: row.seriesId ?? null,
+    ...timestamps(row),
+  }
+}
+
+export type RentalSeriesExportSource = Timestamps & {
+  id: string
+  placeId: string
+  renterDisplayName: string
+  renterCategory: string
+  contactName?: string | null
+  contactPhone?: string | null
+  contactEmail?: string | null
+  contactLocale?: string | null
+  recurrenceRule: string
+  exdates?: string | null
+  startsOn: string
+  endsOn: string
+  startTime: string
+  units: number
+  cancelledAt?: Date | null
+  notes?: string | null
+}
+
+/** A season series the subject rents as a person renter (A8, #1243): the pattern and the contact snapshot. */
+export function rentalSeriesExportRow(row: RentalSeriesExportSource, places: NameLookup) {
+  return {
+    id: row.id,
+    place: clubRecord(row.placeId, places),
+    renterDisplayName: row.renterDisplayName,
+    renterCategory: row.renterCategory,
+    contactName: row.contactName ?? null,
+    contactPhone: row.contactPhone ?? null,
+    contactEmail: row.contactEmail ?? null,
+    contactLocale: row.contactLocale ?? null,
+    recurrenceRule: row.recurrenceRule,
+    exdates: row.exdates ?? null,
+    startsOn: String(row.startsOn).slice(0, 10),
+    endsOn: String(row.endsOn).slice(0, 10),
+    startTime: row.startTime,
+    units: row.units,
+    cancelledAt: iso(row.cancelledAt),
     notes: row.notes ?? null,
     ...timestamps(row),
   }

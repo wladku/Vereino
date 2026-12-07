@@ -10,4 +10,7 @@ export const metadata = {
   id: 'facilities:rental-cancelled-email',
 }
 
-export default rentalMailHandler((container, scope, event) => sendCancelledMail(container, scope, event.id))
+// A "cancel from date" of a season series sends one e-mail for all its dates (`seriesBulk`, DD-SR08; #1243).
+export default rentalMailHandler((container, scope, event) =>
+  event.seriesBulk ? Promise.resolve(false) : sendCancelledMail(container, scope, event.id),
+)

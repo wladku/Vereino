@@ -77,6 +77,7 @@ export const { metadata, GET, POST, PUT } = makeCrudRoute({
       'decision_reason',
       'needs_reschedule',
       'notes',
+      'series_id',
       'tenant_id',
       'organization_id',
       'created_at',
@@ -99,6 +100,7 @@ export const { metadata, GET, POST, PUT } = makeCrudRoute({
       if (query.view) business.push(rentalViewWhere(query.view, new Date()) as Where)
       if (query.from) business.push({ starts_at: { $gte: query.from } })
       if (query.to) business.push({ starts_at: { $lt: query.to } })
+      if (query.seriesId) business.push({ series_id: query.seriesId })
       return { $and: [scopeWhere(scope, PLACE_KINDS, PLACE_COLUMNS), ...business] } as Where
     },
     transformItem: rentalListItem,

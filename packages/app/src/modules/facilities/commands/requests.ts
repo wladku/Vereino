@@ -72,6 +72,9 @@ async function throwRequestIssue(issues: readonly RentalIssue[]): Promise<void> 
     case 'maintenance_scheduled':
       // Planned facility work answers its own 409 to the guest too (TEST-049, D-024), without the kind.
       return facilitiesErrors.throw('maintenance_scheduled')
+    case 'rental_start_past':
+      // Not judged for a request (its own window rule applies), listed for the switch to stay exhaustive.
+      return throwFieldError('rental_start_past', 'startsAt')
     case 'place_closed':
     case 'rental_conflict':
     case 'entry_ban_active':
@@ -391,6 +394,7 @@ async function assertHoldActive(row: Rental, now: Date): Promise<void> {
 }
 
 const APPROVAL_ISSUE_FIELDS: Record<RentalIssue['code'], string> = {
+  rental_start_past: 'startsAt',
   rental_units_invalid: 'units',
   rental_rate_missing: 'renterCategory',
   place_closed: 'startsAt',

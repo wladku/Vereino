@@ -12,6 +12,13 @@ const payloadSchema = z.object({
   organizationId: z.uuid(),
   /** The id of one move (`facilities.rental.moved`), the key of its "moved" e-mail. */
   moveId: z.uuid().optional(),
+  /** The season series of the rental (#1243). */
+  seriesId: z.uuid().optional(),
+  /**
+   * Set only by the series commands (season rentals spec DD-SR08): the series sends one e-mail for all its dates, so
+   * the per-date summary and cancellation e-mails stay silent.
+   */
+  seriesBulk: z.boolean().optional(),
 })
 
 export type RentalMailEvent = z.output<typeof payloadSchema>

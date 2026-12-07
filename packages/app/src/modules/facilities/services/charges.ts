@@ -78,28 +78,48 @@ export async function rentalChargeInput(
   scope: FacilitiesScope,
   row: Rental,
 ): Promise<RentalChargeInput> {
+  const [input] = await rentalChargeInputs(container, em, scope, [row])
+  return input as RentalChargeInput
+}
+
+/**
+ * The charges of several rentals of one place (the dates of a season series, #1243): the club settings, the payee and
+ * the place are read once, the description rendered per date.
+ */
+export async function rentalChargeInputs(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: FacilitiesScope,
+  rows: readonly Rental[],
+): Promise<RentalChargeInput[]> {
+  const first = rows[0]
+  if (!first) return []
   const settings = await clubRequestSettings(container, scope, em)
-  const payee = await placePayee(container, scope, row.placeId, em)
-  const place = (await findPlaces(container, scope, [row.placeId], em)).get(row.placeId)
-  const description = await renderLocalized(settings.locale, (t, locale) =>
-    rentalChargeDescription(t, {
-      placeName: place?.name ?? '',
-      startsAt: row.startsAt,
-      endsAt: row.endsAt,
-      timeZone: settings.timeZone,
-      locale,
-    }),
-  )
-  return {
-    sourceType: 'rental',
-    sourceId: row.id,
-    payee: 'owner_institution',
-    payeeInstitutionId: payee?.institutionId ?? null,
-    payerInstitutionId: row.renterType === 'institution' ? (row.renterId ?? null) : null,
-    payerPersonId: row.renterType === 'person' ? (row.renterId ?? null) : null,
-    payerDisplayName: row.renterType === 'unregistered' ? row.renterDisplayName : null,
-    amount: row.amount,
-    dueDate: calendarDateInZone(row.paymentDeadline ?? row.startsAt, settings.timeZone),
-    description,
+  const payee = await placePayee(container, scope, first.placeId, em)
+  const place = (await findPlaces(container, scope, [first.placeId], em)).get(first.placeId)
+  const inputs: RentalChargeInput[] = []
+  for (const row of rows) {
+    const description = await renderLocalized(settings.locale, (t, locale) =>
+      rentalChargeDescription(t, {
+        placeName: place?.name ?? '',
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        timeZone: settings.timeZone,
+        locale,
+      }),
+    )
+    inputs.push({
+      sourceType: 'rental',
+      sourceId: row.id,
+      payee: 'owner_institution',
+      payeeInstitutionId: payee?.institutionId ?? null,
+      payerInstitutionId: row.renterType === 'institution' ? (row.renterId ?? null) : null,
+      payerPersonId: row.renterType === 'person' ? (row.renterId ?? null) : null,
+      payerDisplayName: row.renterType === 'unregistered' ? row.renterDisplayName : null,
+      amount: row.amount,
+      dueDate: calendarDateInZone(row.paymentDeadline ?? row.startsAt, settings.timeZone),
+      description,
+    })
   }
+  return inputs
 }

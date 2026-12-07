@@ -120,6 +120,7 @@ export function rentalListItem(row: Row) {
     decisionReason: text(row.decision_reason),
     needsReschedule: bool(row.needs_reschedule),
     notes: text(row.notes),
+    seriesId: text(row.series_id),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     // Set by `afterList` (`rental-facts.ts`, #279).
@@ -225,6 +226,7 @@ export const rentalListItemSchema = z.object({
   decisionReason: z.string().nullable().describe('The reason of a rejection or a cancellation'),
   needsReschedule: z.boolean(),
   notes: z.string().nullable(),
+  seriesId: z.string().nullable().describe('The season series the rental is a date of (#1243); null for a one-off'),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
   payee: z
@@ -274,4 +276,77 @@ export const rentalActionResponseSchema = z.object({
   id: z.uuid(),
   status: z.string(),
   updatedAt: z.string(),
+})
+
+// --- Season series (#1243) ---
+
+const seriesIssueSchema = z.object({
+  code: z.enum([
+    'rental_start_past',
+    'rental_units_invalid',
+    'rental_rate_missing',
+    'place_closed',
+    'maintenance_scheduled',
+    'zone_not_reservable',
+    'rental_conflict',
+    'entry_ban_active',
+  ]),
+  conflicts: z.array(conflictViewSchema).optional(),
+})
+
+/** One date of a series quote: free (no issues) with its amount, or the issues a save refuses it with. */
+export const seriesQuoteDateSchema = z.object({
+  date: z.string().describe('Club calendar date `YYYY-MM-DD`'),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  amount: z.number().int().nullable().describe('Minor units; null without a rate'),
+  cancellationDeadline: z.string(),
+  paymentDeadline: z.string(),
+  issues: z.array(seriesIssueSchema),
+  warnings: z.array(z.enum(['pending_request'])).describe('`pending_request`: an online request on hold overlaps'),
+})
+
+export const rentalSeriesItemSchema = z.object({
+  id: z.uuid(),
+  placeId: z.uuid(),
+  renterType: z.string(),
+  renterId: z.string().nullable(),
+  renterDisplayName: z.string(),
+  renterCategory: z.string(),
+  weekdays: z.array(z.number().int()).describe('ISO weekdays, 1 = Monday'),
+  interval: z.number().int(),
+  startTime: z.string(),
+  units: z.number().int(),
+  startsOn: z.string(),
+  endsOn: z.string(),
+  exdates: z.array(z.string()),
+  status: z.enum(['active', 'ended', 'cancelled']).describe('Derived from the dates (DD-SR10)'),
+  datesLeft: z.number().int().describe('Dates ahead that still hold their slot'),
+  cancelledAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const rentalSeriesDetailSchema = rentalSeriesItemSchema.extend({
+  contactName: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  notes: z.string().nullable(),
+  dates: z.array(
+    z.object({
+      rentalId: z.uuid(),
+      startsAt: z.string(),
+      endsAt: z.string(),
+      status: z.string(),
+      amount: z.number().int(),
+      chargeId: z.string().nullable(),
+      chargeState: z.enum(RENTAL_CHARGE_STATES),
+      cancellationDeadline: z.string().nullable(),
+      needsReschedule: z.boolean(),
+    }),
+  ),
+  totals: z.object({
+    total: z.number().int().describe('Minor units owed over the dates'),
+    open: z.number().int().describe('Minor units still awaiting payment'),
+  }),
 })

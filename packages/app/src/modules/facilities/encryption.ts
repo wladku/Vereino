@@ -12,6 +12,7 @@ export const INTERNAL_BOOKING_ENCRYPTION_ENTITY_ID = 'facilities:internal_bookin
 export const LOG_ENCRYPTION_ENTITY_ID = 'facilities:facility_log'
 export const INCIDENT_ENCRYPTION_ENTITY_ID = 'facilities:incident'
 export const MAINTENANCE_TASK_ENCRYPTION_ENTITY_ID = 'facilities:maintenance_task'
+export const RENTAL_SERIES_ENCRYPTION_ENTITY_ID = 'facilities:rental_series'
 
 const rentalFields = [
   'renter_display_name',
@@ -22,6 +23,11 @@ const rentalFields = [
   'decision_reason',
   'notes',
 ].map((field) => encryptedField({ entityId: RENTAL_ENCRYPTION_ENTITY_ID, field }))
+
+// #1243: the season series' renter and contact snapshot and its notes, as on a rental.
+const rentalSeriesFields = ['renter_display_name', 'contact_name', 'contact_phone', 'contact_email', 'notes'].map(
+  (field) => encryptedField({ entityId: RENTAL_SERIES_ENCRYPTION_ENTITY_ID, field }),
+)
 
 export const entryBanReason = encryptedField({ entityId: ENTRY_BAN_ENCRYPTION_ENTITY_ID, field: 'reason' })
 
@@ -48,6 +54,7 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   { entityId: LOG_ENCRYPTION_ENTITY_ID, fields: logFields.map((field) => field.mapEntry) },
   { entityId: INCIDENT_ENCRYPTION_ENTITY_ID, fields: incidentFields.map((field) => field.mapEntry) },
   { entityId: MAINTENANCE_TASK_ENCRYPTION_ENTITY_ID, fields: maintenanceFields.map((field) => field.mapEntry) },
+  { entityId: RENTAL_SERIES_ENCRYPTION_ENTITY_ID, fields: rentalSeriesFields.map((field) => field.mapEntry) },
 ]
 
 export default defaultEncryptionMaps

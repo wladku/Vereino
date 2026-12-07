@@ -258,6 +258,70 @@ export const rentalListQuerySchema = z.object({
   /** Rentals that start on or after `from` and before `to` (the attendant's rentals tab). */
   from: instantSchema.optional(),
   to: instantSchema.optional(),
+  /** The dates of one season series (#1243). */
+  seriesId: z.uuid().optional(),
+})
+
+// --- Season rental series (season rentals spec phase 1, REQ-SR01–REQ-SR03; #1243) ---
+// The shape only: the pattern rules (weekdays 1–7, every 1–4 weeks, 300 days, 150 dates) answer 422 codes from the
+// commands (`rental_series_pattern_invalid`, `rental_series_too_long`, `rental_series_empty`).
+
+const seriesPatternShape = {
+  placeId: z.uuid(),
+  renterCategory: z.enum(RENTER_CATEGORIES),
+  /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+  weekdays: z.array(z.number().int()).max(7),
+  /** Every n-th week (1–4). */
+  interval: z.number().int().default(1),
+  /** Club wall time `HH:MM`. */
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  units: z.number().int(),
+  startsOn: calendarDateSchema,
+  endsOn: calendarDateSchema,
+  /** Dates the pattern hits on which no rental is wanted. */
+  exdates: z.array(calendarDateSchema).max(400).default([]),
+}
+
+/** `POST /api/facilities/rental-series/quote`: every date with its result; nothing saved. */
+export const rentalSeriesQuoteSchema = z
+  .object({
+    ...seriesPatternShape,
+    renterType: z.enum(RENTER_TYPES).optional(),
+    renterId: z.uuid().nullable().optional(),
+  })
+  .strict()
+
+/** `POST /api/facilities/rental-series` (`facilities.rental_series.create`). */
+export const rentalSeriesCreateSchema = z
+  .object({
+    ...seriesPatternShape,
+    renterType: z.enum(RENTER_TYPES),
+    renterId: z.uuid().nullable().optional(),
+    renterDisplayName: optionalText(200),
+    /** The dates that cannot be booked and staff accepted to skip (DD-SR02); they become exceptions. */
+    skipDates: z.array(calendarDateSchema).max(400).default([]),
+    contactName: optionalText(200),
+    contactPhone: optionalText(50),
+    contactEmail: z.email().max(320).nullable().optional(),
+    purpose: optionalText(500),
+    requestedVia: z.enum(STAFF_REQUESTED_VIA).default('phone'),
+    regulationsAccepted: z.boolean().default(false),
+    notes: optionalText(2000),
+  })
+  .strict()
+
+/** `POST /api/facilities/rental-series/{id}/cancel-from` (`facilities.rental_series.cancel_from`). */
+export const rentalSeriesCancelFromSchema = z
+  .object({ id: z.uuid(), fromDate: calendarDateSchema, reason: optionalText(500) })
+  .strict()
+
+export const RENTAL_SERIES_STATUS_FILTERS = ['active', 'ended', 'cancelled'] as const
+
+export const rentalSeriesListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  status: z.enum(RENTAL_SERIES_STATUS_FILTERS).optional(),
+  placeId: z.uuid().optional(),
 })
 
 // --- Online requests (#125) ---
@@ -561,4 +625,6 @@ export const placeMaintainerListQuerySchema = z.object({
 export type RentalCreateInput = z.output<typeof rentalCreateSchema>
 export type PublicRequestInput = z.output<typeof publicRequestSchema>
 export type RentalQuoteInput = z.output<typeof rentalQuoteSchema>
+export type RentalSeriesQuoteInput = z.output<typeof rentalSeriesQuoteSchema>
+export type RentalSeriesCreateInput = z.output<typeof rentalSeriesCreateSchema>
 export type AvailabilityBulkInput = z.output<typeof availabilityBulkSchema>

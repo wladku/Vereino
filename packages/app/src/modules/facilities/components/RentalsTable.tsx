@@ -32,6 +32,8 @@ import {
 import { ListEmptyState } from './FacilitiesControls'
 import { useRentalActions } from './RentalRowActions'
 import { SlotDialog } from './slot/SlotDialog'
+import { RentalSeriesList } from './RentalSeriesList'
+import { SERIES_CREATE_HREF } from './rental-series-client'
 import { minorToAmount, placeLabel, usePlaceOptions, type TableColumns, type Translate } from './facilities-client'
 import {
   REQUESTS_HREF,
@@ -60,6 +62,7 @@ const TAB_KEYS: Record<RentalListStatus, string> = {
   active: 'active',
   pending_approval: 'awaiting_approval',
   all: 'all',
+  series: 'series',
 }
 
 /** The status badge and the "to be moved" flag of a rental. */
@@ -209,6 +212,8 @@ export function RentalsTable() {
         sortDir: state.status === 'all' ? 'desc' : 'asc',
         ...query,
       }),
+    // The Series tab lists the season series instead (#1243).
+    enabled: state.status !== 'series',
   })
 
   const refresh = React.useCallback(async () => {
@@ -293,16 +298,24 @@ export function RentalsTable() {
   })
 
   const createAction = (
-    <Button
-      type="button"
-      data-testid="facilities-rentals-create"
-      onClick={() => {
-        setCreateKey((current) => current + 1)
-        setCreateOpen(true)
-      }}
-    >
-      {t('facilities.rentals.actions.create')}
-    </Button>
+    <span className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        data-testid="facilities-rentals-create"
+        onClick={() => {
+          setCreateKey((current) => current + 1)
+          setCreateOpen(true)
+        }}
+      >
+        {t('facilities.rentals.actions.create')}
+      </Button>
+      {/* A regular renter's season is entered once (season rentals spec REQ-SR01, #1243). */}
+      <Button asChild variant="outline">
+        <Link href={SERIES_CREATE_HREF} data-testid="facilities-rentals-create-series">
+          {t('facilities.rentalSeries.actions.create')}
+        </Link>
+      </Button>
+    </span>
   )
   const filtered = Boolean(state.view || state.placeId)
   const empty = !isLoading && !error && (data?.items.length ?? 0) === 0
@@ -327,101 +340,107 @@ export function RentalsTable() {
           </TabsList>
         </div>
         <TabsContent value={state.status} className="flex flex-col gap-4 pt-4">
-          <div
-            role="group"
-            aria-label={t('facilities.rentals.views.label')}
-            className="flex flex-wrap items-center gap-2"
-            data-testid="facilities-rentals-views"
-          >
-            <span className="text-muted-foreground text-sm">{t('facilities.rentals.views.label')}</span>
-            {RENTAL_VIEWS.map((view) => (
-              <Button
-                key={view}
-                type="button"
-                size="sm"
-                variant={state.view === view ? 'default' : 'outline'}
-                aria-pressed={state.view === view}
-                data-testid={`facilities-rentals-view-${view}`}
-                onClick={() => {
-                  navigate({ view: state.view === view ? '' : view })
-                }}
-              >
-                {t(`facilities.rentals.views.${view}`)}
-              </Button>
-            ))}
-          </div>
-          {empty ? (
-            <ListEmptyState
-              title={t('facilities.rentals.emptyTitle')}
-              message={
-                state.view
-                  ? t(`facilities.rentals.views.empty.${state.view}`)
-                  : t(`facilities.rentals.empty.${TAB_KEYS[state.status]}`)
-              }
-              actions={createAction}
-              testId={`facilities-rentals-empty-${state.status}`}
-              onClearFilters={
-                filtered
-                  ? () => {
-                      navigate({ view: '', placeId: '' })
-                    }
-                  : undefined
-              }
-            />
+          {state.status === 'series' ? (
+            <RentalSeriesList createAction={createAction} />
           ) : (
-            <div className="relative max-w-full min-w-0 overflow-x-auto" data-testid="facilities-rentals-table">
-              {/* The table and its footer scroll inside this region at 320 px (the Polish footer line is wider). */}
-              <DataTable<RentalRow>
-                title={t('facilities.rentals.title')}
-                titleHeadingLevel={1}
-                entityId="facilities:rental"
-                extensionTableId="facilities.rentals"
-                actions={createAction}
-                columns={columns}
-                data={data?.items ?? []}
-                isLoading={isLoading}
-                error={
-                  error ? (
-                    <TableLoadError
-                      message={t('facilities.rentals.errors.load')}
-                      retryLabel={t('facilities.common.retry')}
-                      onRetry={() => void refetch()}
-                    />
-                  ) : null
-                }
-                filters={filterDefs}
-                filterValues={{ placeId: state.placeId }}
-                onFiltersApply={(values: FilterValues) => {
-                  const placeId: unknown = values.placeId
-                  navigate({ placeId: typeof placeId === 'string' ? placeId : '' })
-                }}
-                onFiltersClear={() => {
-                  navigate({ placeId: '' })
-                }}
-                onRowClick={(row: RentalRow) => {
-                  router.push(rentalHref(row.id))
-                }}
-                rowActions={(row: RentalRow) => {
-                  const items = rentalActions(row.status)
-                    .filter((action) => !VISIBLE_RENTAL_ACTIONS.includes(action))
-                    .map((action) => menuItem(row, action))
-                  return items.length > 0 ? (
-                    <span data-testid={`facilities-rental-actions-${row.id}`}>
-                      <RowActions items={items} />
-                    </span>
-                  ) : null
-                }}
-                pagination={{
-                  page: state.page,
-                  pageSize: PAGE_SIZE,
-                  total: data?.total ?? 0,
-                  totalPages: data?.totalPages ?? 0,
-                  onPageChange: (page: number) => {
-                    navigate({ page })
-                  },
-                }}
-              />
-            </div>
+            <>
+              <div
+                role="group"
+                aria-label={t('facilities.rentals.views.label')}
+                className="flex flex-wrap items-center gap-2"
+                data-testid="facilities-rentals-views"
+              >
+                <span className="text-muted-foreground text-sm">{t('facilities.rentals.views.label')}</span>
+                {RENTAL_VIEWS.map((view) => (
+                  <Button
+                    key={view}
+                    type="button"
+                    size="sm"
+                    variant={state.view === view ? 'default' : 'outline'}
+                    aria-pressed={state.view === view}
+                    data-testid={`facilities-rentals-view-${view}`}
+                    onClick={() => {
+                      navigate({ view: state.view === view ? '' : view })
+                    }}
+                  >
+                    {t(`facilities.rentals.views.${view}`)}
+                  </Button>
+                ))}
+              </div>
+              {empty ? (
+                <ListEmptyState
+                  title={t('facilities.rentals.emptyTitle')}
+                  message={
+                    state.view
+                      ? t(`facilities.rentals.views.empty.${state.view}`)
+                      : t(`facilities.rentals.empty.${TAB_KEYS[state.status]}`)
+                  }
+                  actions={createAction}
+                  testId={`facilities-rentals-empty-${state.status}`}
+                  onClearFilters={
+                    filtered
+                      ? () => {
+                          navigate({ view: '', placeId: '' })
+                        }
+                      : undefined
+                  }
+                />
+              ) : (
+                <div className="relative max-w-full min-w-0 overflow-x-auto" data-testid="facilities-rentals-table">
+                  {/* The table and its footer scroll inside this region at 320 px (the Polish footer line is wider). */}
+                  <DataTable<RentalRow>
+                    title={t('facilities.rentals.title')}
+                    titleHeadingLevel={1}
+                    entityId="facilities:rental"
+                    extensionTableId="facilities.rentals"
+                    actions={createAction}
+                    columns={columns}
+                    data={data?.items ?? []}
+                    isLoading={isLoading}
+                    error={
+                      error ? (
+                        <TableLoadError
+                          message={t('facilities.rentals.errors.load')}
+                          retryLabel={t('facilities.common.retry')}
+                          onRetry={() => void refetch()}
+                        />
+                      ) : null
+                    }
+                    filters={filterDefs}
+                    filterValues={{ placeId: state.placeId }}
+                    onFiltersApply={(values: FilterValues) => {
+                      const placeId: unknown = values.placeId
+                      navigate({ placeId: typeof placeId === 'string' ? placeId : '' })
+                    }}
+                    onFiltersClear={() => {
+                      navigate({ placeId: '' })
+                    }}
+                    onRowClick={(row: RentalRow) => {
+                      router.push(rentalHref(row.id))
+                    }}
+                    rowActions={(row: RentalRow) => {
+                      const items = rentalActions(row.status)
+                        .filter((action) => !VISIBLE_RENTAL_ACTIONS.includes(action))
+                        .map((action) => menuItem(row, action))
+                      return items.length > 0 ? (
+                        <span data-testid={`facilities-rental-actions-${row.id}`}>
+                          <RowActions items={items} />
+                        </span>
+                      ) : null
+                    }}
+                    pagination={{
+                      page: state.page,
+                      pageSize: PAGE_SIZE,
+                      total: data?.total ?? 0,
+                      totalPages: data?.totalPages ?? 0,
+                      onPageChange: (page: number) => {
+                        navigate({ page })
+                      },
+                    }}
+                  />
+                </div>
+              )}
+            </>
           )}
         </TabsContent>
       </Tabs>

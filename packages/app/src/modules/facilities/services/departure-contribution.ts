@@ -6,13 +6,13 @@
 // same person was assigned to the place again since. After the commit `facilities.place_maintainer.deleted` (undo:
 // `…created`) runs per row. The person's derived role follows through the `people` role sync, which the departure's own
 // `people.*` events start: a synchronous `people.roleSync` call here would wait on the departure's row locks.
-// `erase` (S9.6, #528) clears the contact snapshots of the person's rentals in the anonymisation's transaction, so its
+// `erase` (S9.6, #528) clears the contact snapshots of the person's rentals and season series (#1243) in the anonymisation's transaction, so its
 // audit entry names the table; the `facilities:person-anonymized` subscriber then sets the renter's display name.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { DepartureChange, DepartureContributor, DepartureSubject } from '../../people/services/departure'
 import { emitAfterCommit } from '../commands/shared'
-import { InternalBooking, PlaceMaintainer, Rental } from '../data/entities'
+import { InternalBooking, PlaceMaintainer, Rental, RentalSeries } from '../data/entities'
 import type { PlaceDirectoryEntry } from '../../club_core/services/directory'
 import { findPlaces } from './directory'
 
@@ -138,27 +138,35 @@ export function createDepartureContribution(container: AwilixContainer): Departu
       const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
       if ((await em.count(PlaceMaintainer, { ...scope, personId: subject.personId })) > 0) return true
       if ((await em.count(Rental, { ...scope, renterType: 'person', renterId: subject.personId })) > 0) return true
+      if ((await em.count(RentalSeries, { ...scope, renterType: 'person', renterId: subject.personId })) > 0)
+        return true
       return (await em.count(InternalBooking, { ...scope, bookedByPersonId: subject.personId })) > 0
     },
 
     async erase(em, subject) {
-      const rows = await em.nativeUpdate(
-        Rental,
-        {
-          tenantId: subject.tenantId,
-          organizationId: subject.organizationId,
-          renterType: 'person',
-          renterId: subject.personId,
-          $or: [
-            { contactName: { $ne: null } },
-            { contactPhone: { $ne: null } },
-            { contactEmail: { $ne: null } },
-            { contactLocale: { $ne: null } },
-          ],
-        },
-        { contactName: null, contactPhone: null, contactEmail: null, contactLocale: null, updatedAt: new Date() },
-      )
-      return { touched: [{ table: 'facilities_rentals', rows }], kept: [] }
+      const where = {
+        tenantId: subject.tenantId,
+        organizationId: subject.organizationId,
+        renterType: 'person' as const,
+        renterId: subject.personId,
+        $or: [
+          { contactName: { $ne: null } },
+          { contactPhone: { $ne: null } },
+          { contactEmail: { $ne: null } },
+          { contactLocale: { $ne: null } },
+        ],
+      }
+      const cleared = { contactName: null, contactPhone: null, contactEmail: null, contactLocale: null }
+      const rows = await em.nativeUpdate(Rental, where, { ...cleared, updatedAt: new Date() })
+      // The season series keep the same contact snapshot (#1243).
+      const seriesRows = await em.nativeUpdate(RentalSeries, where, { ...cleared, updatedAt: new Date() })
+      return {
+        touched: [
+          { table: 'facilities_rentals', rows },
+          { table: 'facilities_rental_series', rows: seriesRows },
+        ],
+        kept: [],
+      }
     },
   }
 }
