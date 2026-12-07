@@ -25,6 +25,7 @@ import {
   type HandoffPurpose,
   type MembershipRow,
 } from '../lib/rules'
+import { assertClubsWritable } from './club-lapse'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
 import { passwordSyncedAtOf } from './password-sync'
@@ -186,6 +187,8 @@ export async function confirmLink(
     return accountLinksErrors.throw('email_mismatch')
   }
   await assertLinkable(em, { origin, userId, invited, invitedUserId: invitation.userId })
+  // #1262: no link into a club restricted by its lapsed pilot; refused before the request is spent.
+  await assertClubsWritable(container, [origin, invited])
   const display = await clubDisplay(container, invited, em)
   if (!display.origin) return accountLinksErrors.throw('handoff_expired')
   const code = await em.transactional(async (tx) => {

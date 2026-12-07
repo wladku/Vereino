@@ -1,4 +1,4 @@
-import { asValue } from 'awilix'
+import { asFunction, asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
@@ -7,6 +7,7 @@ import { operatorPilotEnding, operatorPilotLapse, pilotEnding, pilotLapse } from
 import { PILOT_REGISTER_CLUB_JOBS } from './lib/club-jobs'
 import { PILOT_REGISTER_CLUB_TABLES } from './lib/club-tables'
 import notificationTypes from './notifications'
+import { ACCOUNT_LINKS_CLUB_LAPSE, createAccountLinksClubLapse } from './services/account-links-lapse'
 import { lapseGuardsActive, lapsedApiRefusal } from './services/lapse'
 
 /**
@@ -26,7 +27,9 @@ export type ApiRequestGuard = (call: {
  * the daily club job `pilot_register:daily` (the monthly snapshot, status moves, reminders and the lapse step), the
  * reminder and lapse e-mails with their in-app types (registered for every request and job container, so the dispatch
  * worker finds them), and — only while the lapse switch is on — the API request guard `apiRequestGuard`, which
- * refuses the users without `club_admin` of a club made read-only by its lapsed pilot.
+ * refuses the users without `club_admin` of a club made read-only by its lapsed pilot. The optional hook
+ * `account_links.clubLapse` (#1262) answers `account_links` the same rule for a linked club; it is inert while the
+ * switch is off.
  */
 export function register(container: AppContainer) {
   declareClubJobs(PILOT_REGISTER_CLUB_JOBS)
@@ -36,6 +39,7 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, operatorPilotEnding)
   registerEmailTemplate(container, pilotLapse)
   registerEmailTemplate(container, operatorPilotLapse)
+  container.register({ [ACCOUNT_LINKS_CLUB_LAPSE]: asFunction(() => createAccountLinksClubLapse(container)).scoped() })
   if (lapseGuardsActive()) {
     const guard: ApiRequestGuard = (call) => lapsedApiRefusal({ auth: call.auth, pathname: call.pathname, container })
     container.register({ apiRequestGuard: asValue(guard) })

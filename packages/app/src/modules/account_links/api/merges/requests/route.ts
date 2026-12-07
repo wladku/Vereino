@@ -49,6 +49,11 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 401, description: 'Not signed in', schema: errorSchema },
         {
+          status: 403,
+          description: '`club_read_only` — a club of the merge is read-only (its pilot lapsed)',
+          schema: errorSchema,
+        },
+        {
           status: 404,
           description: '`handoff_not_found` (unknown, or another club’s address) or `account_links_off`',
           schema: errorSchema,

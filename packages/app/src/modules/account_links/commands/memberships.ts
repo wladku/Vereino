@@ -16,6 +16,10 @@
 //   receiving user's own password hash (Q-GA04) in the joining club's scope, and writes the rows.
 // - `account_links.memberships.unlink` (phase 4, J-GA06, BR-GA10) — removes one row of the caller's own account at the
 //   version the caller saw, and the last remaining row (BR-GA4). The club accounts keep their passwords.
+//
+// Link, merge and unlink write into a club restricted by its lapsed pilot only through these commands, whose job
+// context has no user, so the pilot register's command interceptor lets them through: each asks the optional hook
+// `account_links.clubLapse` about every club it writes into and answers 403 `club_read_only` (#1262).
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -43,6 +47,7 @@ import {
   versionMatches,
   type MembershipRow,
 } from '../lib/rules'
+import { assertClubsWritable } from '../services/club-lapse'
 import { purgeHandoffs } from '../services/handoffs'
 import { purgeMergeRequests } from '../services/merge-requests'
 import { clubUser, peopleContribution } from '../services/links'
@@ -114,6 +119,8 @@ const linkCommand: CommandHandler<unknown, LinkResult> = {
         tenantId: code.sourceTenantId as string,
         organizationId: code.sourceOrganizationId as string,
       }
+      // #1262: a link writes into both clubs (the invited club's row and user; the origin club's row).
+      await assertClubsWritable(ctx.container, [club, origin])
       const invitation = await people.invitationForLink(em, club, code.invitationLinkId)
       const originUser = await clubUser(em, origin, code.sourceUserId)
       const invitedUser = invitation ? await clubUser(em, club, invitation.userId) : null
@@ -306,6 +313,11 @@ const mergeCommand: CommandHandler<unknown, MergeResult> = {
         : 'ended'
       if (!request || standing === 'ended') return { outcome: 'not_found' }
       if (standing === 'locked' || standing === 'expired') return { outcome: standing }
+      // #1262: a merge writes into both clubs (rows, the joining user's password); refused before any code is counted.
+      await assertClubsWritable(ctx.container, [
+        club,
+        { tenantId: request.joiningTenantId, organizationId: request.joiningOrganizationId },
+      ])
       const receivingCode = normalizeEmailCode(input.codeReceiving)
       const joiningCode = normalizeEmailCode(input.codeJoining)
       const attempt = mergeAttempt({
@@ -447,6 +459,11 @@ const unlinkCommand: CommandHandler<unknown, UnlinkResult> = {
         return accountLinksErrors.throw('conflict')
       }
       const removed = await removeRows(em, [target])
+      // #1262: refused (and rolled back with the transaction) when a removed row's club is restricted.
+      await assertClubsWritable(
+        ctx.container,
+        removed.map((row) => ({ tenantId: row.tenantId, organizationId: row.organizationId })),
+      )
       return { ...club, removed }
     })
   },
