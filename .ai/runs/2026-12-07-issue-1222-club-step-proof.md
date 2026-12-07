@@ -49,7 +49,12 @@
 
 ## Results
 
-(filled in at the end of the run)
+- `yarn test:integration:vereino --filter <ID>`, one id per run, all passed: TEST-GA06 (1 passed), TEST-GA02,
+  TEST-GA04, TEST-GA12, TEST-GA01 (1 passed each), TEST-GA08 (2 passed); unedited account-link tests that call the
+  link redeem: TEST-GA03, TEST-GA05, TEST-GA07, TEST-GA10, TEST-GA11 (exit 0 each).
+- `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings.
+- First full `yarn typecheck` failed only on missing `.mercato/generated` files of a fresh worktree; after
+  `yarn install` and `yarn generate` it passed.
 
 ## Open problems / next steps
 
