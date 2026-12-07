@@ -80,7 +80,7 @@ function IosInstallHint({ pathname }: { pathname: string | null }) {
   return (
     <aside
       aria-labelledby="web-app-ios-hint-title"
-      className="bg-card text-card-foreground fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-md items-start gap-3 rounded-lg border p-4 shadow-lg"
+      className="bg-card text-card-foreground fixed inset-x-3 bottom-(--member-nav-height) z-50 mx-auto mb-3 flex max-w-md items-start gap-3 rounded-lg border p-4 shadow-lg"
       data-testid="web-app-ios-hint"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1" aria-live="polite">

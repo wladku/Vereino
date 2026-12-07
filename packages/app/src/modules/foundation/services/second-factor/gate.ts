@@ -6,6 +6,9 @@
 // completion routes). Every refusal deletes the platform session first (fail closed, REQ-2F05). Phase 2 (#841, DD-2F06,
 // Q-2F01): a required user with a Google identity link must sign in with Google, so the password is refused with
 // `second_factor_use_google` while Google sign-in is enabled (with it disabled the e-mail code stays the way in).
+// Guardian account spec DD-GA06 (#1222): a sign-in into a linked club's user from another club (a club switch, a
+// link, a social sign-in through the other club's identity link) passes `{ stepUp: true }`: the e-mail code to that
+// club user's own login address is asked for every role, not only for a role that requires the second factor.
 import { NextResponse } from 'next/server'
 import { signJwt, verifyJwt } from '@open-mercato/shared/lib/auth/jwt'
 import { parseBooleanToken } from '@open-mercato/shared/lib/boolean'
@@ -16,7 +19,6 @@ import { identityProviderConfig } from '../../lib/identity'
 import {
   CHALLENGE_TTL_MS,
   SECOND_FACTOR_METHOD,
-  SECOND_FACTOR_PAGE,
   challengeLimit,
   emailHint,
   failureCap,
@@ -25,6 +27,7 @@ import {
   newChallengeId,
   newCode,
   provisionalTokenClaims,
+  secondFactorPagePath,
   readIssuedClaims,
   type ChallengeMarker,
 } from '../../lib/second-factor'
@@ -105,13 +108,22 @@ async function challengeAllowed(request: Request, userId: string): Promise<boole
   return result.allowed
 }
 
+export type SecondFactorGateOptions = {
+  /**
+   * A sign-in into a linked club's user from another club (DD-GA06, #1222): the e-mail code is asked whatever the
+   * user's roles. The Google rule (DD-2F06) still applies only to a user holding the requirement.
+   */
+  stepUp?: boolean
+}
+
 /**
  * Runs the platform's sign-in `handler` and applies the gate to its answer. A non-200 answer, and a 200 for a user
- * without the requirement, pass unchanged.
+ * without the requirement (unless `options.stepUp`), pass unchanged.
  */
 export async function withSecondFactor(
   request: Request,
   handler: (request: Request) => Promise<Response>,
+  options: SecondFactorGateOptions = {},
 ): Promise<Response> {
   const remember = await rememberOf(request.clone())
   const response = await handler(request)
@@ -140,7 +152,7 @@ export async function withSecondFactor(
     await endPlatformSession(container, sid)
     return secondFactorRefusal('second_factor_unavailable')
   }
-  if (!required) return response
+  if (!required && !options.stepUp) return response
 
   const issued = readIssuedClaims(payload)
   const email = typeof payload.email === 'string' ? payload.email : null
@@ -152,7 +164,7 @@ export async function withSecondFactor(
   }
 
   // Phase 2 (DD-2F06): a connected Google account is the only way in; the e-mail code would be the weaker path.
-  if (googleEnabled()) {
+  if (required && googleEnabled()) {
     let linked: number
     try {
       linked = await ownLinkCount(container, { tenantId: issued.tenantId, organizationId: issued.orgId }, sub, 'google')
@@ -231,7 +243,7 @@ export async function withSecondFactor(
   const answer = NextResponse.json({
     ok: true,
     token,
-    redirect: SECOND_FACTOR_PAGE,
+    redirect: secondFactorPagePath(options.stepUp === true),
     secondFactor: {
       method: SECOND_FACTOR_METHOD,
       expiresAt: new Date(marker.expiresAt).toISOString(),

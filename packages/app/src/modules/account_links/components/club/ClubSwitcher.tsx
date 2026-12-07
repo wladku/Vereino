@@ -29,8 +29,13 @@ export type ClubSwitcherVariant = 'club' | 'panel'
 /** The page a switch asks the other club for: the panel opens the other club's panel, the member header its default. */
 const RETURN_PATHS: Record<ClubSwitcherVariant, string | undefined> = { club: undefined, panel: '/backend' }
 
+// On the club header the trigger is a `link` button with its own colours: the `ghost` variant's hover
+// (`hover:text-accent-foreground`, `dark:hover:bg-accent/50`) put light text on the light club header in dark mode (axe
+// color-contrast, #1210), and a tap leaves the hover on until the next tap.
+const TRIGGER_VARIANTS: Record<ClubSwitcherVariant, 'link' | 'ghost'> = { club: 'link', panel: 'ghost' }
+
 const TRIGGER_CLASSES: Record<ClubSwitcherVariant, string> = {
-  club: 'text-club-accent-foreground hover:bg-club-accent-foreground/10 min-h-11 gap-1',
+  club: 'text-club-accent-foreground hover:bg-club-accent-foreground/10 min-h-11 gap-1 hover:no-underline',
   panel: 'min-h-11 gap-1',
 }
 
@@ -85,7 +90,7 @@ export function ClubSwitcher({ variant = 'club' }: { variant?: ClubSwitcherVaria
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant={TRIGGER_VARIANTS[variant]}
           size="sm"
           className={TRIGGER_CLASSES[variant]}
           data-testid="club-switcher"

@@ -291,7 +291,9 @@ export {
   type SessionPolicy,
   type SessionPolicyScope,
 } from './services/session-policy'
-export { issueUserSession, type IssuedSession } from './services/session-issuer'
+export { clearSessionCookies, issueUserSession, type IssuedSession } from './services/session-issuer'
+// Google Play spec DD-GP06 (#1192): "Delete account" shows whether the member has a Google/Facebook link.
+export { userLinkCount } from './services/identity-links'
 // Guardian account spec phase 2 (#1140): the optional social sign-in mapping `account_links` registers. Never re-export
 // from `services/identity` here: it imports `next/server`, and command/subscriber registries load this index outside
 // Next.js, where that import fails (every probe that loads the registries then exits 1).

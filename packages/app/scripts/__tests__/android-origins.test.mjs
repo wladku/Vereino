@@ -38,6 +38,7 @@ const BASE = {
   iconUrl: 'https://app.vereino.org/app-icon/512',
   maskableIconUrl: 'https://app.vereino.org/app-icon/maskable-512',
   fallbackType: 'customtabs',
+  enableNotifications: true,
   additionalTrustedOrigins: [],
   appVersionCode: 1,
 }
@@ -195,6 +196,7 @@ test('validateBaseManifest accepts the production base and lists each wrong fiel
       host: 'app.staging.vereino.org',
       startUrl: '/club',
       fallbackType: 'webview',
+      enableNotifications: false,
       iconUrl: '',
       additionalTrustedOrigins: ['https://orlik.vereino.org'],
     }),
@@ -203,6 +205,7 @@ test('validateBaseManifest accepts the production base and lists each wrong fiel
       'host must be app.vereino.org',
       'startUrl must be /find-club',
       'fallbackType must be customtabs (DD-GP11)',
+      'enableNotifications must be true (DD-GP08, phase 4)',
       'iconUrl must be set',
       'additionalTrustedOrigins must stay empty here; the origins live in the trusted-origins files',
     ],

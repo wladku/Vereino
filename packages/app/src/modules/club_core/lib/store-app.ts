@@ -14,8 +14,10 @@ export const CLUB_FINDER_PATH = '/find-club'
 /** The Vereino privacy policy (REQ-GP05) and the public account deletion page (REQ-GP07). */
 export const VEREINO_PRIVACY_PATH = '/privacy'
 export const ACCOUNT_DELETION_PATH = '/account-deletion'
-/** Where "Sign in and delete the account" leads after the finder: "Leave the club" until phase 2 adds "Delete account". */
-export const ACCOUNT_DELETION_NEXT = '/club/profile/leave'
+/** Where "Sign in and delete the account" leads after the finder: "Delete account" on the profile (phase 2, #1192). */
+export const ACCOUNT_DELETION_NEXT = '/club/profile/delete-account'
+/** The signed-out page "Delete account" lands on after the login was deleted (#1192). */
+export const ACCOUNT_DELETED_PATH = '/account-deleted'
 /** The placeholder a `?next=` path may carry for the found club's public slug (`/p/{club}/privacy`). */
 export const FINDER_CLUB_PLACEHOLDER = '{club}'
 
@@ -129,7 +131,7 @@ const SHA256_FINGERPRINT = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/
 
 /**
  * The statement for the configured package (`VEREINO_ANDROID_PACKAGE`) and certificate fingerprints
- * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated: the Play app signing and the upload certificate), or null while
+ * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated; production lists the Play app signing certificate only, #1239), or null while
  * either is unset or malformed — the route then answers 404 and the app shows Chrome's address bar (fail closed).
  */
 export function assetLinksStatement(env: Env): AssetLinksStatement | null {

@@ -4,6 +4,8 @@ import {
   at,
   clubAtAddress,
   codeOf,
+  completeClubCode,
+  enterClubCodeOnPage,
   invitationFor,
   linkThroughApi,
   memberWithPassword,
@@ -11,6 +13,7 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
+import { capturedCount } from '../_fixtures/auth'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
 import { testEmailFor } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
@@ -18,7 +21,9 @@ import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain
 // TEST-GA02 (guardian account spec J-GA02, REQ-GA02, BR-GA6, AC-GA02; #1139): a linked guardian switches A → B → A
 // from the header without signing in again; each address keeps its own session. A used code is refused (410), a code
 // on another club's address answers like an unknown one (404), an expired code is refused (410), and reading the code
-// for "Continue as …" spends nothing. `me` lists only the caller's own clubs; an unlinked member sees none.
+// for "Continue as …" spends nothing. `me` lists only the caller's own clubs; an unlinked member sees none. DD-GA06
+// (#1222): every switch asks for a one-time code e-mailed to B's account; until it is verified the person has no
+// session at B.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
 let app: ClubDomainApp
@@ -41,7 +46,7 @@ test.afterAll(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
 })
 
-test('TEST-GA02 a linked guardian switches clubs; used, foreign-host and expired codes are refused', async ({
+test('TEST-GA02 a linked guardian switches clubs with the club code; used, foreign-host and expired codes are refused', async ({
   page,
   request,
 }, testInfo) => {
@@ -101,9 +106,30 @@ test('TEST-GA02 a linked guardian switches clubs; used, foreign-host and expired
   }
   const wrongHost = await at(request, 'POST', `${clubA.origin}/api/account_links/handoffs/redeem`, { data: { code } })
   expect(wrongHost.status).toBe(404)
-  const redeemed = await at(request, 'POST', `${clubB.origin}/api/account_links/handoffs/redeem`, { data: { code } })
+  const since = capturedCount(email)
+  const redeemed = await at<{ token: string; redirect: string; secondFactor?: unknown }>(
+    request,
+    'POST',
+    `${clubB.origin}/api/account_links/handoffs/redeem`,
+    { data: { code } },
+  )
   expect(redeemed.status, JSON.stringify(redeemed.body)).toBe(200)
-  expect(redeemed.headers['set-cookie'] ?? '').toContain('auth_token=')
+  // A guardian without any second-factor role is asked for B's code too; the token it holds until then opens nothing.
+  expect(redeemed.body?.secondFactor).toBeTruthy()
+  expect(redeemed.body?.redirect).toBe('/login/second-factor?step=club')
+  const pendingToken = String(redeemed.body?.token)
+  const refused = await at(request, 'GET', `${clubB.origin}/api/account_links/me`, { token: pendingToken })
+  expect(refused.status).not.toBe(200)
+  const verified = await completeClubCode(request, clubB.origin, email, pendingToken, since)
+  expect(verified.redirect).toBe('/club')
+  const meAtB = await at<{ clubs: { current: boolean; address: string | null }[] }>(
+    request,
+    'GET',
+    `${clubB.origin}/api/account_links/me`,
+    { token: verified.token },
+  )
+  expect(meAtB.status, JSON.stringify(meAtB.body)).toBe(200)
+  expect(meAtB.body?.clubs.find((club) => club.current)?.address).toBe(clubB.origin)
   const replay = await at(request, 'POST', `${clubB.origin}/api/account_links/handoffs/redeem`, { data: { code } })
   expect(replay.status).toBe(410)
 
@@ -141,12 +167,16 @@ test('TEST-GA02 a linked guardian switches clubs; used, foreign-host and expired
   await page.getByTestId('club-switcher').click()
   await page.getByTestId(`club-switcher-club-${String(rowB?.id)}`).click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club/link/'))
+  const toB = capturedCount(email)
   await page.getByTestId('account-link-continue-button').click()
+  await enterClubCodeOnPage(page, clubB.origin, email, toB)
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname === '/club')
   await page.getByTestId('club-switcher').click()
   await page.getByTestId(`club-switcher-club-${String(rowA?.id)}`).click()
   await page.waitForURL((url) => url.origin === clubA.origin && url.pathname.startsWith('/club/link/'))
+  const toA = capturedCount(email)
   await page.getByTestId('account-link-continue-button').click()
+  await enterClubCodeOnPage(page, clubA.origin, email, toA)
   await page.waitForURL((url) => url.origin === clubA.origin && url.pathname === '/club')
 
   // Each address holds its own session; no cookie of B is set for A's host.

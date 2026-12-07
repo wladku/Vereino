@@ -1070,7 +1070,7 @@ function SetupForm({
         ) : null}
       </div>
 
-      <div className="bg-background sticky bottom-24 z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
+      <div className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
         <Button type="submit" className="min-h-11" data-testid="open-event-save" disabled={saving || cancelled}>
           {t(saving ? 'open_events.club.setup.saving' : 'open_events.club.setup.save')}
         </Button>

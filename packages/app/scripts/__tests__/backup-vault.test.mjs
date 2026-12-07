@@ -416,7 +416,8 @@ test('restore parseArgs reads the Vault options and refuses combinations that ma
 function restoreSetup(t) {
   const dir = tempDir(t)
   const identity = path.join(dir, 'key.txt')
-  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1')
+  fs.writeFileSync(identity, 'AGE-SECRET-KEY-1', { mode: 0o600 })
+  fs.chmodSync(identity, 0o600)
   return {
     dir,
     identity,

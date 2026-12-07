@@ -269,9 +269,13 @@ test('ISSUE-1123-web-push-05 sends are paced per club', async ({ request }) => {
   const stub = await startPushStub()
   try {
     const push = await pushClubFor(request, club)
+    // 15 sends of one club, spread over two users: one user keeps at most 10 devices (#1236).
     await setPreferences(request, push.guardian.token, { quietEnabled: false })
+    await setPreferences(request, push.coach.token, { quietEnabled: false })
     const devices = Array.from({ length: 15 }, (_, index) => newDevice(stub, `device-${String(index)}`))
-    for (const device of devices) await subscribe(request, push.guardian.token, device)
+    for (const [index, device] of devices.entries()) {
+      await subscribe(request, index < 10 ? push.guardian.token : push.coach.token, device)
+    }
     const match = await matchOf(request, push)
     await cancel(request, push, match.occurrence)
     await expect.poll(() => stub.requests.length, { timeout: 120_000 }).toBe(15)

@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@jest/globals'
 import { PUSH_ALLOW_LIST, entryForTitleKey } from '../categories'
 import {
+  CLUB_TITLE,
   COLLAPSED_COPY,
   GENERIC_COPY,
   TEST_COPY,
   cleanText,
+  clubForTitle,
   collapsedCopy,
   pushTopicKey,
   genericCopy,
@@ -142,5 +144,40 @@ describe('phase 3 reminder copy (#1125)', () => {
     expect(szsp).toEqual({ title: 'Reminder', body: 'You have a reminder — open Vereino' })
     expect(pilot).toEqual(szsp)
     expect(JSON.stringify([medical, expired, szsp, pilot])).not.toMatch(/Kowalski|orzeczenie|2026|medical|exam/i)
+  })
+})
+
+describe('club name for linked people (D-054 §3, DD-GA12; #1219)', () => {
+  const marker = { suffix: 'WithClub', variable: 'club' }
+
+  it('reads the club only from the club variant of a title key, cleaned like a parameter', () => {
+    const key = 'communication.notifications.reply.titleWithClub'
+    expect(clubForTitle(key, { club: '  KS\n Orzeł ' }, marker)).toBe('KS Orzeł')
+    expect(clubForTitle(key, { club: 'x'.repeat(40) }, marker)).toBe(`${'x'.repeat(23)}…`)
+    expect(clubForTitle('communication.notifications.reply.title', { club: 'KS Orzeł' }, marker)).toBeNull()
+    expect(clubForTitle(null, { club: 'KS Orzeł' }, marker)).toBeNull()
+    expect(clubForTitle(undefined, { club: 'KS Orzeł' }, marker)).toBeNull()
+    expect(clubForTitle(key, null, marker)).toBeNull()
+    expect(clubForTitle(key, { club: 7 }, marker)).toBeNull()
+    expect(clubForTitle(key, { club: ' \t ' }, marker)).toBeNull()
+  })
+
+  it('puts the club in front of the title within 60 characters and leaves everyone else unchanged', () => {
+    const variables = { activity: 'Żaki 2018', date: '2026-12-03', time: '17:00' }
+    const plain = renderPushCopy(t, cancelled, variables, 'en')
+    expect(renderPushCopy(t, cancelled, variables, 'en', null)).toEqual(plain)
+    const linked = renderPushCopy(t, cancelled, variables, 'en', 'KS Orzeł')
+    expect(linked).toEqual({ title: 'KS Orzeł: Session cancelled', body: plain.body })
+    expect(CLUB_TITLE).toBe('{club}: {title}')
+    expect(renderPushCopy(t, PUSH_ALLOW_LIST['communication.reply'], null, 'en', 'KS Orzeł').title).toBe(
+      'KS Orzeł: New message',
+    )
+    expect(renderPushCopy(t, moved, null, 'en', 'KS Orzeł')).toEqual({ ...GENERIC_COPY, title: 'KS Orzeł: Vereino' })
+    const wordy: Translate = (key, fallback, params) =>
+      t(key, key.endsWith('occurrenceCancelled.title') ? 'y'.repeat(60) : fallback, params)
+    const title = renderPushCopy(wordy, cancelled, variables, 'en', 'KS Orzeł').title
+    expect(title).toBe(`KS Orzeł: ${'y'.repeat(49)}…`)
+    expect(title.length).toBe(60)
+    expect(renderPushCopy(wordy, cancelled, variables, 'en').title).toBe('y'.repeat(60))
   })
 })
