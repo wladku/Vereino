@@ -56,6 +56,8 @@ export const RETIRED_TERMS = [
     replacement: 'prowadzący',
     scope: (key) => RUNS_IT_KEY.test(key),
   },
+  // One word for the attendance state "expected" on every screen: the coach's list says "Oczekiwany" (#1269).
+  { locale: 'pl', pattern: 'spodziewan', en: '\\bexpected\\b', replacement: 'oczekiwany', scope: everyKey },
   { locale: 'en', pattern: 'sparring', replacement: 'friendly', scope: everyKey },
   { locale: 'en', pattern: 'schedule', replacement: 'Classes', scope: navGroup },
   { locale: 'en', pattern: '^groups$', replacement: 'Classes', scope: navGroup },

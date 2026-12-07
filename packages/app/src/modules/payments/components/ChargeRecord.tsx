@@ -20,7 +20,7 @@ import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimi
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@open-mercato/ui/primitives/table'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MANUAL_PAYMENT_METHODS, OPEN_CHARGE_STATUSES, payerDisplayName } from '../lib/charge-ledger'
+import { formatDueDate, MANUAL_PAYMENT_METHODS, OPEN_CHARGE_STATUSES, payerDisplayName } from '../lib/charge-ledger'
 import type { ChargeStatus } from '../lib/payments-rules'
 import { AcceptCashButton } from './AcceptCashButton'
 import { AssignPayerDialog } from './AssignPayerDialog'
@@ -140,7 +140,7 @@ export function ChargeRecord({ id }: { id: string }) {
             {[
               personName(charge.person),
               charge.periodLabel === 'one_off' ? t('payments.fees.period.one_off') : charge.periodLabel,
-              t('payments.ledger.dueOn', { date: charge.dueDate ?? '' }),
+              t('payments.ledger.dueOn', { date: charge.dueDate ? formatDueDate(charge.dueDate, locale) : '' }),
             ]
               .filter(Boolean)
               .join(' · ')}
