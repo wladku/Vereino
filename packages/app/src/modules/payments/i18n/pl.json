@@ -920,6 +920,7 @@
   "payments.orders.link.expired.message": "Zamówienia przez ten link są zakończone. Zaloguj się do aplikacji klubu, aby zobaczyć zamówienie.",
   "payments.orders.link.notFound.title": "Nieprawidłowy link",
   "payments.orders.link.notFound.message": "Ten link nie działa. Sprawdź, czy skopiowano go w całości.",
+  "payments.orders.link.unavailable": "Ten klub nie przyjmuje teraz zamówień w Vereino, więc nic nie zostało zapisane. Skontaktuj się bezpośrednio z klubem.",
   "payments.orders.link.signIn": "Zaloguj się",
   "payments.orders.link.personalLink": "Osobisty link: {name}",
   "payments.orders.link.personalLinkText": "Link z e-maila — nie przekazuj go dalej. Możesz też zalogować się w aplikacji.",

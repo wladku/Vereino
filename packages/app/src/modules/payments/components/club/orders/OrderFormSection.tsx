@@ -226,6 +226,11 @@ export function OrderFormSection({
       await queryClient.invalidateQueries({ queryKey })
       return
     }
+    if (outcome.status === 403 && outcome.code === 'club_unavailable') {
+      // The club's pilot lapsed: it takes no order from a link (#1282); nothing was stored.
+      setProblems({ form: t('payments.orders.link.unavailable'), fields: {} })
+      return
+    }
     if (outcome.status === 403) {
       setProblems({ form: outcome.message ?? t('payments.orders.club.errors.forbidden'), fields: {} })
       return

@@ -4,6 +4,7 @@
 // Authorization stays on the routes and the commands.
 import { apiCall, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
+import { OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
 import type { CampaignStatus, ProductKind } from '../../../lib/order-campaigns'
 import type { ChildOrderState } from '../../../lib/orders'
 import type { TransferInstructions } from '../ClubPaymentsPage'
@@ -180,7 +181,8 @@ export async function sendOrderWrite(
   const send = () =>
     apiCall<ErrorBody>(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      // The form shows its own 403 (`scope_denied`, `club_unavailable`, …): the platform client must not throw on it.
+      headers: { 'Content-Type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
       body: JSON.stringify(body ?? {}),
     })
   const call = lockToken ? await withScopedApiRequestHeaders(buildOptimisticLockHeader(lockToken), send) : await send()
