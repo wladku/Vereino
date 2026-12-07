@@ -88,6 +88,16 @@ export function ConfirmView({ clubSlug, token }: { clubSlug: string; token: stri
         {clubLink}
       </>
     )
+  } else if (state.status === 'unavailable') {
+    body = (
+      <>
+        <Alert style="light" status="warning" data-testid="enrolment-confirm-unavailable">
+          <AlertTitle>{t('enrolment.public.confirm.unavailable.title')}</AlertTitle>
+          <AlertDescription>{t('enrolment.public.confirm.unavailable.text')}</AlertDescription>
+        </Alert>
+        {clubLink}
+      </>
+    )
   } else if (state.status === 'expired') {
     body = (
       <>

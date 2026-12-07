@@ -930,6 +930,8 @@
   "facilities.public.verify.expired.text": "This link has already been used or is more than 1 hour old. Submit the request again.",
   "facilities.public.verify.taken.title": "The slot was taken",
   "facilities.public.verify.taken.text": "The slot was taken in the meantime, so the request cannot go ahead. Choose another time in the calendar.",
+  "facilities.public.verify.unavailable.title": "The club is not taking requests at the moment",
+  "facilities.public.verify.unavailable.text": "This club is not taking new data in Vereino at the moment, so the request was not confirmed. Contact the club directly.",
   "facilities.public.verify.error": "The request could not be confirmed. Check your connection and try again.",
   "facilities.public.verify.places": "Back to the facilities",
   "facilities.public.verify.backToCalendar": "Back to the calendar",

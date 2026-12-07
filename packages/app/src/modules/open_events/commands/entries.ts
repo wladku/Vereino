@@ -30,6 +30,7 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
 import { z } from 'zod'
 import {
+  assertClubTakesPublicData,
   assertTransition,
   authorizeScoped,
   eraseAddressDeliveries,
@@ -235,6 +236,7 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     const target = await publicTarget(ctx.container, outer.clubSlug, outer.eventSlug, em, now)
     if (!target || target.state !== 'open') return openEventsErrors.throw('signup_closed')
     const { scope, openEvent } = target
+    await assertClubTakesPublicData(ctx.container, scope)
     const category = await checkEntryFields(input, target.categories, openEvent, now)
     const columns = entryColumns(scope, input)
     const mail = await clubMailFacts(ctx.container, scope)
@@ -340,6 +342,7 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
   async execute(rawInput, ctx) {
     const input = tokenInputSchema.parse(rawInput)
     const scope = await clubScopeForToken(ctx, input.clubSlug)
+    await assertClubTakesPublicData(ctx.container, scope)
     const mail = await clubMailFacts(ctx.container, scope)
     const now = new Date()
     const dispatchIds: Array<string | null> = []
