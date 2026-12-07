@@ -223,6 +223,9 @@ export function buildAppEnv({
     VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY: vapid.publicKey,
     VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY: vapid.privateKey,
     VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS: '1',
+    // Volunteer duties (#1263, Q-VD04): on, so the duties tests can switch a club on; ISSUE-1263 checks the off state
+    // on a second app process started without it.
+    VEREINO_DUTIES: 'on',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

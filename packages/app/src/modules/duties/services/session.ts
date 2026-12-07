@@ -9,7 +9,13 @@ import { grantContaining, isAdultOn, type CalendarDate, type GrantKind, type Sco
 import { dutiesErrors } from '../api/errors'
 import { DutySettings } from '../data/entities'
 import { composeAudience, type AudienceCircle } from '../lib/eligibility'
-import { DEFAULT_CUTOFF_HOURS, eventWindow, type Audience, type SessionWindow } from '../lib/rules'
+import {
+  DEFAULT_CUTOFF_HOURS,
+  dutiesInstanceEnabled,
+  eventWindow,
+  type Audience,
+  type SessionWindow,
+} from '../lib/rules'
 import {
   activeGuardians,
   clubDate,
@@ -24,13 +30,26 @@ import {
   type OccurrenceFact,
 } from './directory'
 
-export type DutiesSettingsValues = { enabled: boolean; withdrawCutoffHours: number; updatedAt: Date | null }
+export type DutiesSettingsValues = {
+  /** Whether duties work in the club: its own setting and the instance switch `VEREINO_DUTIES` (#1263). */
+  enabled: boolean
+  /** The club's own setting as stored, kept while the instance switch is off. */
+  stored: boolean
+  /** The instance switch: off, no club has duties and none can switch them on (Q-VD04). */
+  available: boolean
+  withdrawCutoffHours: number
+  updatedAt: Date | null
+}
 
-/** The club's duties settings; no row = off with the default cut-off (VD-D02). */
+/** The club's duties settings; no row = off with the default cut-off (VD-D02); off for every club without the switch. */
 export async function readSettings(em: EntityManager, scope: DutiesScope): Promise<DutiesSettingsValues> {
   const row = await em.findOne(DutySettings, { ...scope, deletedAt: null })
+  const stored = row?.enabled ?? false
+  const available = dutiesInstanceEnabled(process.env)
   return {
-    enabled: row?.enabled ?? false,
+    enabled: stored && available,
+    stored,
+    available,
     withdrawCutoffHours: row?.withdrawCutoffHours ?? DEFAULT_CUTOFF_HOURS,
     updatedAt: row?.updatedAt ?? null,
   }
@@ -43,7 +62,10 @@ export function readClubSettings(container: AwilixContainer, scope: DutiesScope)
 
 export type DutiesOn = { cutoffHours: number; timeZone: string }
 
-/** 404 `duties_disabled` while the club has duties off (REQ-VD01); the cut-off and the zone otherwise. */
+/**
+ * 404 `duties_disabled` while the club has duties off (REQ-VD01) or the instance switch is off (#1263); the cut-off and
+ * the zone otherwise.
+ */
 export async function assertDutiesOn(
   container: AwilixContainer,
   scope: DutiesScope,

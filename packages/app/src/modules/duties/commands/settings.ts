@@ -1,7 +1,8 @@
 // `duties.settings.update` (volunteer duty spec REQ-VD01, VD-D02; #1126): the club administrator switches duties on or
 // off and sets the withdrawal cut-off. The row is created on the first update and row-locked; switching off closes
 // every future open slot (its active sign-ups `cancelled`) and enqueues the volunteers' notices in the same transaction,
-// published after the commit. Undo restores the previous values; an undo that turns duties off is cleaned up by the
+// published after the commit. Without the instance switch `VEREINO_DUTIES` (#1263) switching on answers 409
+// `duties_unavailable`; switching off and the cut-off still save. Undo restores the previous values; an undo that turns duties off is cleaned up by the
 // daily job (`duties.purge_expired` repeats the reconciliation), and switching on again reopens nothing.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
@@ -10,8 +11,10 @@ import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { authorizeScoped, trustedScopeOf, type AuthorizeScopedSpec } from '@/modules/foundation'
+import { dutiesErrors } from '../api/errors'
 import { DutySettings } from '../data/entities'
 import { settingsUpdateSchema } from '../data/validators'
+import { dutiesInstanceEnabled } from '../lib/rules'
 import { emitDutiesEvent } from '../events'
 import type { DutiesScope } from '../services/directory'
 import { enqueueNotices, publishNotices } from '../services/notify'
@@ -92,6 +95,10 @@ const updateSettingsCommand: CommandHandler<Record<string, unknown>, DutiesSetti
           const row = authorized.entity
           if (!row) throw new Error('[internal] duties settings row missing after ensure')
           const parsed = authorized.parsed as z.output<typeof settingsUpdateSchema>
+          // #1263 (Q-VD04): without the instance switch no club switches duties on; off and the cut-off still save.
+          if (parsed.enabled === true && !dutiesInstanceEnabled(process.env)) {
+            return dutiesErrors.throw('duties_unavailable')
+          }
           const before = snapshot(row)
           const now = new Date()
           if (parsed.enabled !== undefined) row.enabled = parsed.enabled
