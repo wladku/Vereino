@@ -132,9 +132,14 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
     }
 
     // --- Prefill: only a registered renter; another renter without details answers null ---
-    const access = await call<{ billing: Billing | null }>(request, 'GET', '/api/facilities/renters/billing', admin)
+    const access = await call<{ billing: Billing | null; allowed: boolean }>(
+      request,
+      'GET',
+      '/api/facilities/renters/billing',
+      admin,
+    )
     expect(access.status, JSON.stringify(access.body)).toBe(200)
-    expect(access.body?.billing).toBeNull()
+    expect(access.body).toEqual({ billing: null, allowed: true })
     const prefill = await call<{ billing: Billing | null }>(
       request,
       'GET',
@@ -193,7 +198,17 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
     })
     const attendantWrite = await putRental(request, attendant.token, plainId, { billingName: 'Ktoś' })
     expect(attendantWrite.status, JSON.stringify(attendantWrite.body)).toBe(403)
-    const attendantPrefill = await call(request, 'GET', '/api/facilities/renters/billing', attendant.token)
+    // The access probe answers the attendant 200 `allowed: false` (no 403 in the console of a rental page, TEST-R13);
+    // naming a renter is refused.
+    const attendantProbe = await call(request, 'GET', '/api/facilities/renters/billing', attendant.token)
+    expect(attendantProbe.status, JSON.stringify(attendantProbe.body)).toBe(200)
+    expect(attendantProbe.body).toEqual({ billing: null, allowed: false })
+    const attendantPrefill = await call(
+      request,
+      'GET',
+      `/api/facilities/renters/billing?renterType=institution&renterId=${setup.neighbours}`,
+      attendant.token,
+    )
     expect(attendantPrefill.status).toBe(403)
     const attendantList = await billingList(request, attendant.token, month)
     expect(attendantList.status, 'the attendant has no `facilities.reports.view`').toBe(403)

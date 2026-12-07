@@ -1,0 +1,1 @@
+| 2026-12-07 | `GET /api/facilities/renters/billing` without a renter is the forms' access probe and answers 200 `{ billing: null, allowed }` to the facility attendant too (`allowed: false`) instead of 403, which logged a console error on every rental page (TEST-R13 on PR #1294); a named renter is still refused with 403 for a non-administrator. |

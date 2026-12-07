@@ -1,8 +1,9 @@
 'use client'
 // The client side of a renter's billing details (season rentals spec REQ-SR06, #1244): the form draft and its request
-// body, whether the caller may read and write them (only the club administrator — the route answers the facility
-// attendant 403, which resolves to "no" without the platform's "Access denied" toast, lesson
-// `query-error-with-403-status-raises-platform-toast`), and the prefill of a registered renter.
+// body, whether the caller may read and write them (only the club administrator: the route's access probe answers
+// `allowed: false` to the facility attendant with a 200, so the attendant's console stays free of a 403, TEST-R13; a
+// 403 for a caller without `facilities.rentals.manage` still resolves to "no" without the platform's "Access denied"
+// toast, lesson `query-error-with-403-status-raises-platform-toast`), and the prefill of a registered renter.
 import { useQuery } from '@tanstack/react-query'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
@@ -60,9 +61,11 @@ export function useBillingAccess(): boolean {
     retry: false,
     staleTime: 5 * 60_000,
     queryFn: () =>
-      nullWhenForbidden(() => readApiResultOrThrow<{ billing: null }>(RENTER_BILLING_URL, OWN_FORBIDDEN_STATE)),
+      nullWhenForbidden(() =>
+        readApiResultOrThrow<{ billing: null; allowed: boolean }>(RENTER_BILLING_URL, OWN_FORBIDDEN_STATE),
+      ),
   })
-  return query.data != null
+  return query.data?.allowed === true
 }
 
 /** The billing details of a registered renter's latest rental with any, or null. */

@@ -2,7 +2,9 @@
 // #1244): the billing details of a registered renter's (institution or person) latest rental with any, to prefill the
 // rental form. An unregistered renter is never prefilled (no id). Only the club administrator reads billing details
 // (403 `scope_denied` for the facility attendant); a renter of another club answers `{ billing: null }` like an unknown
-// one. Without a renter it answers `{ billing: null }`: the forms ask it once whether to show the billing section.
+// one. Without a renter it is the forms' access probe and answers 200 `{ billing: null, allowed }` to every caller with
+// `facilities.rentals.manage`: a 403 there would put a "Failed to load resource" error in the attendant's console on
+// every rental page (TEST-R13), whatever the client does with it.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
@@ -20,16 +22,18 @@ export async function GET(request: Request): Promise<Response> {
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    if (!billingDetailsAllowed(await scopeContract.resolve(ctx), true)) {
-      return Response.json({ error: 'Forbidden', code: 'scope_denied' }, { status: 403 })
-    }
     const parsed = renterBillingQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams))
     if (!parsed.success) {
       return Response.json({ error: 'Invalid query', code: 'renter_billing_query_invalid' }, { status: 400 })
     }
+    const allowed = billingDetailsAllowed(await scopeContract.resolve(ctx), true)
     const { renterType, renterId } = parsed.data
-    const billing = renterType && renterId ? await renterBilling(ctx.container, scope, { renterType, renterId }) : null
-    return Response.json({ billing }, { headers: { 'cache-control': 'private, no-store' } })
+    if (!renterType || !renterId) {
+      return Response.json({ billing: null, allowed }, { headers: { 'cache-control': 'private, no-store' } })
+    }
+    if (!allowed) return Response.json({ error: 'Forbidden', code: 'scope_denied' }, { status: 403 })
+    const billing = await renterBilling(ctx.container, scope, { renterType, renterId })
+    return Response.json({ billing, allowed }, { headers: { 'cache-control': 'private, no-store' } })
   } catch (error: unknown) {
     return errorResponse(error, 'facilities.renters.billing')
   }
@@ -42,13 +46,13 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Read the billing details of a registered renter’s latest rental, to prefill a rental form',
       description:
-        'Club administrator only. The details of the latest rental (by creation) of the institution or person that carries any billing detail; `billing: null` when none does, or the renter is unknown in the club. Without `renterType` and `renterId` (both or neither) it answers `billing: null`: a 200 tells a form to show the billing section.',
+        'Club administrator only. The details of the latest rental (by creation) of the institution or person that carries any billing detail; `billing: null` when none does, or the renter is unknown in the club. Without `renterType` and `renterId` (both or neither) it is the access probe: 200 `{ billing: null, allowed }` for every caller with `facilities.rentals.manage`, where `allowed` tells a form whether to show the billing section (false for the facility attendant).',
       query: renterBillingQuerySchema,
       responses: [
         {
           status: 200,
           description: 'The details, or null',
-          schema: z.object({ billing: billingDetailsSchema.nullable() }),
+          schema: z.object({ billing: billingDetailsSchema.nullable(), allowed: z.boolean() }),
         },
       ],
       errors: [
@@ -56,7 +60,8 @@ export const openApi: OpenApiRouteDoc = {
         { status: 401, description: 'Unauthorized', schema: errorSchema },
         {
           status: 403,
-          description: 'Without `facilities.rentals.manage`, or `scope_denied` (not the club administrator)',
+          description:
+            'Without `facilities.rentals.manage`, or `scope_denied` (a renter is named and the caller is not the club administrator)',
           schema: errorSchema,
         },
       ],
