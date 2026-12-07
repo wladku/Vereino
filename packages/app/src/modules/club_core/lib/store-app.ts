@@ -131,7 +131,7 @@ const SHA256_FINGERPRINT = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/
 
 /**
  * The statement for the configured package (`VEREINO_ANDROID_PACKAGE`) and certificate fingerprints
- * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated: the Play app signing and the upload certificate), or null while
+ * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated; production lists the Play app signing certificate only, #1239), or null while
  * either is unset or malformed — the route then answers 404 and the app shows Chrome's address bar (fail closed).
  */
 export function assetLinksStatement(env: Env): AssetLinksStatement | null {

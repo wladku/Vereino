@@ -57,11 +57,15 @@ parent domain (`https://<club>.vereino.org`, never `app`).
    and `ANDROID_UPLOAD_KEY_PASSWORD`. The staging environment gets its own key (a separate keystore made the same way).
 4. **Asset links.** Set on the host (`/etc/vereino/app.env`, [`vps.md`](vps.md)) and redeploy:
    - production: `VEREINO_ANDROID_PACKAGE=org.vereino.app`,
-     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>,<upload key SHA-256>` (Play Console → *App integrity*);
+     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>` (Play Console → *App integrity* → *App signing key
+     certificate*). Never add the upload key's fingerprint: every install from Play carries the app signing signature,
+     and a listed upload certificate would let anyone holding the upload key sideload a verified app for every club
+     origin (DD-GP03, #1239);
    - staging: `VEREINO_ANDROID_PACKAGE=org.vereino.app.staging`, `VEREINO_ANDROID_CERT_SHA256=<staging key SHA-256>`.
+     A build signed with an upload or staging key is tested on the staging package and staging hosts only.
 
    Check: `curl -s https://app.vereino.org/.well-known/assetlinks.json` and the same on one club host return the
-   statement with the package and both fingerprints.
+   statement with the package and exactly one fingerprint, the app signing one.
 
 ## When to release
 
