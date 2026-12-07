@@ -1,11 +1,13 @@
-// `POST /api/account_links/handoffs/redeem` (guardian account spec DD-GA04, DD-GA05, BR-GA6, BR-GA7; #1139): after
-// the "Continue as …" tap the host club spends a `link` or `switch` code and signs the person in as its own club user.
-// The session goes through the same second-factor gate as a password sign-in, so a person holding a second-factor role
-// in any linked club passes the second factor here too (the gate asks `holdsSecondFactorRequirement`, which ORs in the
-// `foundation.sessionPolicy` hook), and a staff role in any linked club narrows the session to the staff idle timeout
-// (`issueUserSession`). Sessions stay per club address: nothing is shared across hosts. A switch from the admin
-// panel's switcher (E39-S07, #1148) returns to `/backend` only when the club's own user holds a staff role there
-// (`switchLanding`); a member there lands on `/club`.
+// `POST /api/account_links/handoffs/redeem` (guardian account spec DD-GA04, DD-GA05, DD-GA06, BR-GA6, BR-GA7; #1139,
+// #1222): after the "Continue as …" tap the host club spends a `link` or `switch` code and signs the person in as its
+// own club user. The code alone never opens that user's session: the second-factor gate runs with `stepUp`, so every
+// redeem asks for a fresh one-time code e-mailed to this club user's own login address (DD-GA06), whatever the
+// person's roles, and only the verified code issues the session. A person holding a second-factor role in any linked
+// club keeps that club's rules too (the gate asks `holdsSecondFactorRequirement`, which ORs in the
+// `foundation.sessionPolicy` hook, and applies the Google rule of DD-2F06), and a staff role in any linked club
+// narrows the session to the staff idle timeout (`issueUserSession`). Sessions stay per club address: nothing is
+// shared across hosts. A switch from the admin panel's switcher (E39-S07, #1148) returns to `/backend` only when the
+// club's own user holds a staff role there (`switchLanding`); a member there lands on `/club`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { NextResponse } from 'next/server'
@@ -73,8 +75,9 @@ async function redeemLink(container: AwilixContainer, host: ClubScope, handoffId
 }
 
 /**
- * Redeems `rawCode` on the host club's address and answers the sign-in: 200 with the session cookies and `redirect`,
- * or the second-factor gate's `pending` answer. `gateRequest` is an unread copy of the request (the gate reads it).
+ * Redeems `rawCode` on the host club's address and answers the second-factor gate's `pending` answer: the e-mail code
+ * to this club user's own address, after which `verify` issues the session and goes to `redirect`. `gateRequest` is an
+ * unread copy of the request (the gate reads it).
  */
 export async function redeemHandoff(
   container: AwilixContainer,
@@ -104,10 +107,14 @@ export async function redeemHandoff(
   // The roles of this club's own user in this club only (REQ-GA06), read only for a panel return path.
   const roles = returnPath ? await container.resolve<AuthService>('authService').getUserRoles(user, host.tenantId) : []
   const redirect = switchLanding(returnPath, roles, LANDING_PATH)
-  return withSecondFactorGate(gateRequest, async () => {
-    const issued = await issueUserSession(container, user, host, { remember: false })
-    const response = NextResponse.json({ ok: true, token: issued.token, redirect })
-    setSessionCookies(response, issued)
-    return response
-  })
+  return withSecondFactorGate(
+    gateRequest,
+    async () => {
+      const issued = await issueUserSession(container, user, host, { remember: false })
+      const response = NextResponse.json({ ok: true, token: issued.token, redirect })
+      setSessionCookies(response, issued)
+      return response
+    },
+    { stepUp: true },
+  )
 }

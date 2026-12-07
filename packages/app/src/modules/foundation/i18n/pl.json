@@ -111,6 +111,7 @@
   "foundation.secondFactor.email.ignore": "Jeśli to nie Ty próbujesz się zalogować, zmień hasło i powiadom administratora klubu.",
   "foundation.secondFactor.page.title": "Sprawdź pocztę",
   "foundation.secondFactor.page.description": "Twoja rola loguje się z drugim składnikiem.",
+  "foundation.secondFactor.page.clubStepDescription": "Aby otworzyć swoje konto w tym klubie, potwierdź je kodem wysłanym na jego adres e-mail.",
   "foundation.secondFactor.page.sent": "Wysłaliśmy kod logowania na adres {email}.",
   "foundation.secondFactor.page.codeLabel": "Kod",
   "foundation.secondFactor.page.submit": "Zaloguj się",

@@ -38,6 +38,7 @@ import {
   resendDecision,
   providerCountsAsSecondFactor,
   secondFactorLoginPath,
+  secondFactorPagePath,
   SECOND_FACTOR_USE_GOOGLE_PATH,
   type ChallengeMarker,
 } from '../second-factor'
@@ -314,5 +315,10 @@ describe('providers and paths', () => {
     expect(providerCountsAsSecondFactor('facebook')).toBe(false)
     expect(secondFactorLoginPath('expired')).toBe('/login?second_factor=expired')
     expect(SECOND_FACTOR_USE_GOOGLE_PATH).toBe('/login?second_factor=use_google')
+  })
+
+  it('marks the code page of a step into a linked club (DD-GA06, #1222)', () => {
+    expect(secondFactorPagePath(false)).toBe('/login/second-factor')
+    expect(secondFactorPagePath(true)).toBe('/login/second-factor?step=club')
   })
 })
