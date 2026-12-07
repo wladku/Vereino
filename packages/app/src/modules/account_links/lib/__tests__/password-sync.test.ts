@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   changedAtOf,
   passwordFingerprint,
+  sameLoginEmail,
   sourceStillOwn,
   sourceUnchangedSince,
   syncPending,
@@ -86,5 +87,15 @@ describe('passwordFingerprint and sourceStillOwn (DD-GA06)', () => {
     expect(sourceStillOwn(null, passwordFingerprint(own))).toBe(false)
     expect(sourceStillOwn(own, null)).toBe(false)
     expect(sourceStillOwn(undefined, undefined)).toBe(false)
+  })
+})
+
+describe('sameLoginEmail (DD-GA06, #1222: a changed login e-mail ends the sync)', () => {
+  it('is true only for two equal, present e-mail hashes', () => {
+    expect(sameLoginEmail('hash-a', 'hash-a')).toBe(true)
+    expect(sameLoginEmail('hash-a', 'hash-b')).toBe(false)
+    expect(sameLoginEmail(null, 'hash-a')).toBe(false)
+    expect(sameLoginEmail('hash-a', undefined)).toBe(false)
+    expect(sameLoginEmail(null, null)).toBe(false)
   })
 })

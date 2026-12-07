@@ -4,8 +4,9 @@ import {
   acceptPlan,
   freedPlaceGroups,
   freedPlaceKey,
+  emailMatchesStored,
+  guardianConfirmation,
   invitationAddress,
-  needsGuardianConfirmation,
   needsOverLimit,
   reusableIds,
   seasonEnded,
@@ -97,11 +98,21 @@ describe('places (BR-J4, DD-J15)', () => {
 
 describe('a reused person (#1053)', () => {
   it('asks to confirm a guardian added to a reused child, unless the guardian already guards it', () => {
-    expect(needsGuardianConfirmation(null, null, [])).toBe(false)
-    expect(needsGuardianConfirmation(null, 'mum-1', [])).toBe(false)
-    expect(needsGuardianConfirmation('child-1', null, ['mum-1'])).toBe(true)
-    expect(needsGuardianConfirmation('child-1', 'dad-1', ['mum-1'])).toBe(true)
-    expect(needsGuardianConfirmation('child-1', 'mum-1', ['mum-1'])).toBe(false)
+    expect(guardianConfirmation(null, null, [], false)).toBeNull()
+    expect(guardianConfirmation('child-1', null, ['mum-1'], false)).toBe('new_guardian')
+    expect(guardianConfirmation('child-1', 'dad-1', ['mum-1'], true)).toBe('new_guardian')
+    expect(guardianConfirmation('child-1', 'mum-1', ['mum-1'], false)).toBeNull()
+  })
+
+  it('asks to confirm a reused guardian of a new child unless the typed e-mail is the stored one (#1234)', () => {
+    expect(guardianConfirmation(null, 'mum-1', [], false)).toBe('reused_guardian')
+    expect(guardianConfirmation(null, 'mum-1', [], true)).toBeNull()
+  })
+
+  it('matches a typed e-mail with the stored one, trimmed and case-insensitive; none never matches', () => {
+    expect(emailMatchesStored(' Anna@Example.test ', 'anna@example.test')).toBe(true)
+    expect(emailMatchesStored('eve@example.test', 'anna@example.test')).toBe(false)
+    expect(emailMatchesStored('anna@example.test', null)).toBe(false)
   })
 
   it('invites a new person at the typed address and a reused one only at the stored address', () => {

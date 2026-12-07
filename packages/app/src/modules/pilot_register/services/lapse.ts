@@ -7,17 +7,21 @@
 //
 // - `readOnlyRefusal`: the global command interceptor `pilot_register.lapse-read-only` (403 `club_read_only`) for a
 //   write by a signed-in user or API key of the club; the club's jobs and the operator's shell (no user) are not
-//   refused, so the export worker, the lapse step itself and `club_core delete-club` keep working.
+//   refused, so the export worker, the lapse step itself and `club_core delete-club` keep working. The data-subject
+//   rights (consent withdrawal, correction, departure and erasure; #1233, security report M-1) are never refused.
 // - `lapsedApiRefusal`: the request guard `apiRequestGuard` the API catch-all calls after authorization (Vereino local
-//   patch, #1027): any request of a user without `club_admin` → 403 `club_access_lapsed`, except sign-in, session and
-//   own-profile routes.
-// - `lapsedPageRedirect`: the `/club` and `/backend` page middleware: the same users go to the message page.
+//   patch, #1027): any request of a user without `club_admin` → 403 `club_access_lapsed`, except sign-in, session,
+//   own-profile routes and the member routes of the data-subject rights (#1233).
+// - `lapsedPageRedirect`: the `/club` and `/backend` page middleware: the same users go to the message page, except
+//   on the profile and leave pages (#1233).
+// - `createPublicIntakeGuard`: the optional service `pilotRegisterPublicIntake` the sessionless public intakes call
+//   once they have narrowed to a club; a restricted club answers 403 `club_unavailable` (#1233, security report M-2).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { jobCommandContext, scopeContract } from '@/modules/foundation'
+import { jobCommandContext, scopeContract, type PublicIntakeGuard } from '@/modules/foundation'
 import { pilotRegisterErrors } from '../api/errors'
 import { PilotRecord } from '../data/entities'
 import { clubSettingsIdOf } from '../data/queries'
@@ -124,10 +128,30 @@ export async function lapsedApiRefusal(call: RequestCall, env: Env = process.env
  * null to let the page render.
  */
 export async function lapsedPageRedirect(call: RequestCall, env: Env = process.env): Promise<string | null> {
-  if (!lapseGuardsActive(env)) return pagePathAllowedWhileLapsed(call.pathname) ? '/club' : null
+  const messagePage = call.pathname === LAPSED_PAGE_PATH
+  if (!lapseGuardsActive(env)) return messagePage ? '/club' : null
   const lapsed = await lapsedUser(call)
-  if (pagePathAllowedWhileLapsed(call.pathname)) return lapsed ? null : '/club'
+  if (messagePage) return lapsed ? null : '/club'
+  // The pages of the data-subject rights stay open to such a user (#1233, M-1).
+  if (pagePathAllowedWhileLapsed(call.pathname)) return null
   return lapsed ? LAPSED_PAGE_PATH : null
+}
+
+/**
+ * The optional DI service `pilotRegisterPublicIntake` (#1233, security report M-2; foundation `PUBLIC_INTAKE_SERVICE`,
+ * called through `assertClubTakesPublicData`), registered only while the guards act: the sessionless public flows that collect a new person's data (section applications and their confirmation,
+ * open event entries and their confirmation, facility rental requests and their verification) call it once they have
+ * narrowed to the club the slug or the token named, and a club that is read-only or due for deletion answers "club
+ * unavailable" instead of taking the data. It reads only the lapse stage of the row whose `club_tenant_id` is that
+ * club's tenant (`restrictedClubOf`).
+ */
+export function createPublicIntakeGuard(container: AwilixContainer): PublicIntakeGuard {
+  return {
+    async assertOpen(scope) {
+      const club = await restrictedClubOf(container, scope.tenantId)
+      if (club && club.organizationId === scope.organizationId) await pilotRegisterErrors.throw('club_unavailable')
+    },
+  }
 }
 
 export type OffboardingNoticeResult = { deleteAfter: string | null; changed: boolean } | null

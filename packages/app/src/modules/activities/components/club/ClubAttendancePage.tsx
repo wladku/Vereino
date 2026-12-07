@@ -476,11 +476,12 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           </p>
         </Notice>
       ) : null}
-      {/* Below `sm` the bar is sticky at `bottom-24` (6 rem): a focused control keeps the bar's height + 6.5 rem below it. */}
+      {/* Below `sm` the bar is sticky on the bottom navigation (`--member-nav-height`, #1266): a focused control keeps
+          the bar's height + the navigation's height + 0.5 rem below it. */}
       <section
         ref={listRef}
         aria-labelledby="club-attendance-list"
-        className="flex flex-col gap-3 max-sm:[&_button]:scroll-mb-[calc(var(--attendance-actions-height,0px)+6.5rem)]"
+        className="flex flex-col gap-3 max-sm:[&_button]:scroll-mb-[calc(var(--attendance-actions-height,0px)+var(--member-nav-height)+0.5rem)]"
       >
         <h2 id="club-attendance-list" className="text-lg font-semibold">
           {t('activities.club.attendance.list')}
@@ -564,7 +565,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
         // clears the navigation's 4 rem and a phone's safe area.
         <div
           ref={actionsRef}
-          className="bg-background sticky bottom-24 z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
+          className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
           data-testid="club-attendance-actions"
         >
           {list.rows.length > 0 ? (

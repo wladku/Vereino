@@ -501,7 +501,7 @@ function Payments() {
             // On a phone the summary and the button stay in view above the fixed bottom navigation (6 rem clears its
             // 4 rem and a phone's safe area), as the attendance page's actions do.
             <div
-              className="bg-card sticky bottom-24 z-30 flex flex-col gap-3 rounded-lg border p-4 shadow-sm sm:static sm:shadow-none"
+              className="bg-card sticky bottom-(--member-nav-height) z-30 flex flex-col gap-3 rounded-lg border p-4 shadow-sm sm:static sm:shadow-none"
               aria-live="polite"
               data-testid="club-payments-summary"
             >

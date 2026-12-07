@@ -2,6 +2,7 @@
 // administrator creates the account of a person: the age policy with the club's `own_account_min_age`, then the
 // platform account and invitation through the foundation's `createAccount` with the person's desired roles, then
 // `people_persons.user_id`, then `people.person.account_created`.
+import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
@@ -21,22 +22,25 @@ import {
   trustedScopeOf,
   updateAccount,
   type AccountView,
+  type TargetLock,
 } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
-import { Person } from '../data/entities'
-import { personAccountSchema, updateAccountSchema } from '../data/validators'
+import { DepartureRequest, Person } from '../data/entities'
+import { personAccountSchema, selfDeleteAccountSchema, updateAccountSchema } from '../data/validators'
 import { emitPeopleEvent } from '../events'
+import { erasureRequested, isAccountDeletePhrase } from '../lib/account-deletion'
+import { mayFileDepartureRequest, requesterKind } from '../lib/departure-rules'
 import { shareActingRole, shareReach } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
+import { accountDeletionBlockers } from '../services/account-deletion'
 import { assertAccountWithoutPurpose, assertNotLastClubAdmin } from '../services/account-guards'
 import { clubSettings } from '../services/club-clock'
 import {
   clubOfScope,
-  hasStaffRole,
   invitationLinkUrl,
   issueInvitationLink,
   personActive,
-  wardGroupsOf,
+  shareSubjectOf,
 } from '../services/invitation-links'
 import { inWriteTransaction, loadPersonLocked, personEvents, personIndexer, personTarget } from './shared'
 
@@ -209,7 +213,8 @@ export type ShareInvitationCommandResult = {
 
 /**
  * `people.persons.share_invitation`: the club administrator for any person of the club; a coach for an active guardian
- * of a child in a group they coach; a coordinator for one of a child in a section they coordinate (IL-D03). A person
+ * of a child in a group they coach; a coordinator for one of a child in a section they coordinate (IL-D03), and only
+ * when everything the account reaches is in their reach (`shareActingRole` on `shareSubjectOf`). A person
  * outside the caller's reach, gone or without an account answers 404 like an unknown id (IL-D04, D-034); an account
  * that is no longer invited 409 `invitation_not_pending`. Issues a link valid 7 days and revokes the person's earlier
  * links in the same transaction (REQ-IL05). The route applies the re-send limits first (IL-D02). Not undoable: the
@@ -232,10 +237,11 @@ const shareInvitationCommand: CommandHandler<Record<string, unknown>, ShareInvit
       const today = calendarDateInZone(new Date(), (await clubSettings(ctx.container, scope, em)).timezone)
       if (!person || !personActive(person, today)) return peopleErrors.throw('account_not_found')
       const reach = shareReach(await scopeContract.resolve(ctx, { em }))
-      const families = reach.kind === 'families'
-      const wards = families ? await wardGroupsOf(ctx.container, em, scope, person.id, today) : []
-      const staffRole = families ? await hasStaffRole(em, scope, person.id, today) : false
-      const actingRole = shareActingRole(reach, wards, staffRole)
+      const subject =
+        reach.kind === 'families'
+          ? await shareSubjectOf(ctx.container, em, scope, person.id, today)
+          : { wards: [], ownGroups: [], hasStaffRole: false }
+      const actingRole = shareActingRole(reach, subject)
       if (!actingRole || !person.userId) return peopleErrors.throw('account_not_found')
       const account = await accountView(ctx.container, scope, person.userId, em)
       if (account.state === 'none') return peopleErrors.throw('account_not_found')
@@ -387,6 +393,57 @@ const updateAccountCommand: CommandHandler<Record<string, unknown>, UpdateAccoun
   },
 }
 
+/**
+ * The deletion steps `people.persons.close_account` and `people.accounts.self_delete` share (Google Play spec DD-GP06,
+ * #1192): the platform user deleted through `auth.users.delete` (sessions, API tokens, role links, ACL and reset links;
+ * the `auth.user.deleted` subscribers delete the identity links and, with `web_push`, the push subscriptions), then
+ * in `label`'s transaction `user_id` cleared on the person, which stays with the club. `inTransaction` runs further
+ * writes of the caller in that same transaction. Emits the person's update and `people.person.account_closed`.
+ */
+async function deleteLoginAndUnlink<T>(
+  ctx: CommandRuntimeContext,
+  target: { personId: string; tenantId: string; organizationId: string; userId: string },
+  label: string,
+  inTransaction?: (em: EntityManager, person: Person) => Promise<T>,
+): Promise<T | undefined> {
+  await closeAccount(ctx, target.userId)
+
+  const unlinked = await inWriteTransaction(ctx, label, async (em) => {
+    const person = await findOneWithDecryption(
+      em,
+      Person,
+      { id: target.personId, tenantId: target.tenantId, organizationId: target.organizationId, deletedAt: null },
+      { lockMode: LockMode.PESSIMISTIC_WRITE },
+      { tenantId: target.tenantId, organizationId: target.organizationId },
+    )
+    if (!person) return null
+    if (person.userId === target.userId) person.userId = null
+    person.updatedAt = new Date()
+    const extra = inTransaction ? await inTransaction(em, person) : undefined
+    return { person, extra }
+  })
+  if (unlinked) {
+    await emitCrudSideEffects({
+      dataEngine: ctx.container.resolve<DataEngine>('dataEngine'),
+      action: 'updated',
+      entity: unlinked.person,
+      identifiers: {
+        id: unlinked.person.id,
+        tenantId: unlinked.person.tenantId,
+        organizationId: unlinked.person.organizationId,
+      },
+      events: personEvents,
+      indexer: personIndexer,
+    })
+  }
+  await emitPeopleEvent(
+    'people.person.account_closed',
+    { id: target.personId, tenantId: target.tenantId, organizationId: target.organizationId, userId: target.userId },
+    { persistent: true, tenantId: target.tenantId, organizationId: target.organizationId },
+  )
+  return unlinked?.extra
+}
+
 export type CloseAccountCommandResult = {
   personId: string
   tenantId: string
@@ -412,36 +469,7 @@ const closeAccountCommand: CommandHandler<Record<string, unknown>, CloseAccountC
       return target
     })
 
-    await closeAccount(ctx, target.userId)
-
-    const unlinked = await inWriteTransaction(ctx, 'people.persons.close_account.unlink', async (em) => {
-      const person = await findOneWithDecryption(
-        em,
-        Person,
-        { id: target.personId, tenantId: target.tenantId, organizationId: target.organizationId, deletedAt: null },
-        { lockMode: LockMode.PESSIMISTIC_WRITE },
-        { tenantId: target.tenantId, organizationId: target.organizationId },
-      )
-      if (!person) return null
-      if (person.userId === target.userId) person.userId = null
-      person.updatedAt = new Date()
-      return person
-    })
-    if (unlinked) {
-      await emitCrudSideEffects({
-        dataEngine: ctx.container.resolve<DataEngine>('dataEngine'),
-        action: 'updated',
-        entity: unlinked,
-        identifiers: { id: unlinked.id, tenantId: unlinked.tenantId, organizationId: unlinked.organizationId },
-        events: personEvents,
-        indexer: personIndexer,
-      })
-    }
-    await emitPeopleEvent(
-      'people.person.account_closed',
-      { id: target.personId, tenantId: target.tenantId, organizationId: target.organizationId, userId: target.userId },
-      { persistent: true, tenantId: target.tenantId, organizationId: target.organizationId },
-    )
+    await deleteLoginAndUnlink(ctx, target, 'people.persons.close_account.unlink')
     return {
       personId: target.personId,
       tenantId: target.tenantId,
@@ -465,7 +493,169 @@ const closeAccountCommand: CommandHandler<Record<string, unknown>, CloseAccountC
   },
 }
 
+// Google Play spec DD-GP06, REQ-GP06, J-GP03 (E40-S03, #1192): "Delete account" — a member closes their own login in
+// this club. Unlike `close_account` there is no purpose check (a guardian keeps a guardianship), so the person, the
+// guardianships, the role history, attendance and payments stay with the club; with the tick an adult files a
+// departure request with erasure, which the club decides (DD-L06).
+
+export type SelfDeleteAccountCommandResult = {
+  personId: string
+  tenantId: string
+  organizationId: string
+  userId: string
+  /** The departure request the tick filed (a new one), or the open request it marked for erasure; null without. */
+  erasureBatchId: string | null
+  erasureRequestCreated: boolean
+  minor: boolean
+  actingRole: ActingRole
+}
+
+/** The person linked to the session's user, row-locked; 404 `person_not_linked` without one. */
+async function loadOwnPersonLocked(em: EntityManager, ctx: CommandRuntimeContext, lock: TargetLock): Promise<Person> {
+  const scope = trustedScopeOf(ctx)
+  const userId = ctx.auth?.sub
+  const person =
+    scope && userId ? await findOneWithDecryption(em, Person, { userId, ...scope, deletedAt: null }, lock, scope) : null
+  if (!person) return peopleErrors.throw('person_not_linked')
+  return person
+}
+
+/**
+ * The erasure request of a deletion, in the unlink's transaction: an open request of the person gets "also delete the
+ * data" (one open request per subject), otherwise a new one is filed (`requester_kind = self`).
+ */
+async function fileErasureRequest(em: EntityManager, person: Person): Promise<{ batchId: string; created: boolean }> {
+  const scope = { tenantId: person.tenantId, organizationId: person.organizationId }
+  const open = await em.findOne(DepartureRequest, {
+    ...scope,
+    subjectPersonId: person.id,
+    status: 'open',
+    deletedAt: null,
+  })
+  if (open) {
+    open.erasureRequested = true
+    open.updatedAt = new Date()
+    return { batchId: open.batchId, created: false }
+  }
+  const batchId = randomUUID()
+  em.persist(
+    em.create(DepartureRequest, {
+      id: randomUUID(),
+      ...scope,
+      batchId,
+      subjectPersonId: person.id,
+      requestedByPersonId: person.id,
+      requesterKind: requesterKind(person.id, person.id),
+      requestedLastDay: null,
+      erasureRequested: true,
+      note: null,
+    }),
+  )
+  return { batchId, created: true }
+}
+
+/**
+ * `people.accounts.self_delete`: the session's own person and user only (no id in the input). The typed phrase first
+ * (400 `account_delete_confirm`), then every blocker in one read: the club's last active administrator (422
+ * `last_club_admin`), cash of a cash handover held (409 `account_delete_blocked` with `blockers`); only then the login
+ * is deleted, and the erasure request (adults, when ticked) is filed with the unlink, so a refused deletion files
+ * nothing. Not undoable: a deleted login cannot be restored; the club can invite the person again.
+ */
+const selfDeleteAccountCommand: CommandHandler<Record<string, unknown>, SelfDeleteAccountCommandResult> = {
+  id: 'people.accounts.self_delete',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const input = selfDeleteAccountSchema.parse(rawInput)
+    if (!isAccountDeletePhrase(input.confirm)) return peopleErrors.throw('account_delete_confirm', { field: 'confirm' })
+    const userId = ctx.auth?.sub
+    if (!userId) return foundationErrors.throw('scope_denied')
+    const target = await inWriteTransaction(ctx, 'people.accounts.self_delete.check', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: selfDeleteAccountSchema,
+          resourceKind: RESOURCE_KIND,
+          allowedKinds: ['self'],
+          loadTarget: (_parsed, txEm, lock) => loadOwnPersonLocked(txEm, ctx, lock),
+          resolveTarget: (_parsed, entity) => personTarget(entity as Person),
+          lock: 'none',
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const person = authorized.entity as Person
+      const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+      const today = await clubToday(ctx, em, scope)
+      const blockers = await accountDeletionBlockers(em, ctx.container, scope, person.id, today)
+      if (blockers.includes('last_club_admin')) return peopleErrors.throw('last_club_admin')
+      if (blockers.length > 0) return peopleErrors.throw('account_delete_blocked', { blockers })
+      const adult = mayFileDepartureRequest(person.birthDate, today)
+      return {
+        personId: person.id,
+        ...scope,
+        userId,
+        adult,
+        erasure: erasureRequested(input.requestErasure, adult),
+        actingRole: authorized.actingRole,
+      }
+    })
+
+    const filed = await deleteLoginAndUnlink(ctx, target, 'people.accounts.self_delete.unlink', (em, person) =>
+      target.erasure ? fileErasureRequest(em, person) : Promise.resolve(null),
+    )
+
+    await emitPeopleEvent(
+      'people.account.self_deleted',
+      // `id` is this deletion's own id: the notices are keyed by it (a person invited again may delete again).
+      { id: randomUUID(), tenantId: target.tenantId, organizationId: target.organizationId, personId: target.personId },
+      { persistent: true, tenantId: target.tenantId, organizationId: target.organizationId },
+    )
+    if (filed?.created) {
+      await emitPeopleEvent(
+        'people.departure_request.created',
+        {
+          id: filed.batchId,
+          tenantId: target.tenantId,
+          organizationId: target.organizationId,
+          batchId: filed.batchId,
+          subjectPersonIds: [target.personId],
+        },
+        { persistent: true, tenantId: target.tenantId, organizationId: target.organizationId },
+      )
+    }
+    return {
+      personId: target.personId,
+      tenantId: target.tenantId,
+      organizationId: target.organizationId,
+      userId: target.userId,
+      erasureBatchId: filed?.batchId ?? null,
+      erasureRequestCreated: filed?.created ?? false,
+      minor: !target.adult,
+      actingRole: target.actingRole,
+    }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('people.audit.accounts.self_delete', 'Delete own account'),
+      resourceKind: RESOURCE_KIND,
+      resourceId: result.personId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      relatedResourceKind: 'auth.user',
+      relatedResourceId: result.userId,
+      context: {
+        actingRole: result.actingRole,
+        minor: result.minor,
+        erasureBatchId: result.erasureBatchId,
+        erasureRequestCreated: result.erasureRequestCreated,
+      },
+    }
+  },
+}
+
 registerCommand(resendInvitationCommand)
 registerCommand(shareInvitationCommand)
 registerCommand(updateAccountCommand)
 registerCommand(closeAccountCommand)
+registerCommand(selfDeleteAccountCommand)

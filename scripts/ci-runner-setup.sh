@@ -22,6 +22,8 @@
 #   - a job-started hook (`job-started`, root-owned, outside any checkout) that refuses every job unless its event is a
 #     push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not a
 #     security boundary: a pull request runs its own copy of the workflow file;
+#   - a job-completed hook (`job-completed`, root-owned) that, after a job of a dependency-bot branch (`renovate/*`,
+#     `dependabot/*`), removes the Docker state that job left in the shared rootless daemon (#1238);
 #   - a daily `$INSTANCE-prune.timer` that removes Docker images, containers and build cache older than two days.
 #
 # Settings (environment variables; the defaults are the values the runbook explains, and build the Vereino instance):
@@ -44,6 +46,9 @@ SUBID_START="${SUBID_START:-}"
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 NODE_MAJOR="${NODE_MAJOR:-}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-}"
+# The PATH the job-completed hook runs with (where `docker` and `ps` live). It is written into the hook, so a job cannot
+# put its own `docker` in front of it.
+HOOK_PATH="${HOOK_PATH:-/usr/bin:/bin}"
 RUNNER_VERSION="${RUNNER_VERSION:-2.338.2}"
 RUNNER_SHA256="${RUNNER_SHA256:-baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40}"
 
@@ -98,6 +103,8 @@ check_settings() {
   [ -z "$NODE_MAJOR" ] || [[ "$NODE_MAJOR" =~ ^[1-9][0-9]*$ ]] || fail "NODE_MAJOR must be a major version (e.g. 24)"
   [ -z "$PLAYWRIGHT_VERSION" ] || [[ "$PLAYWRIGHT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
     || fail "PLAYWRIGHT_VERSION must be a version like 1.58.2"
+  [[ "$HOOK_PATH" =~ ^/[A-Za-z0-9_./-]*(:/[A-Za-z0-9_./-]*)*$ ]] \
+    || fail "HOOK_PATH must be a list of absolute directories separated by :"
 }
 
 # The first free block of $SUBID_COUNT subordinate IDs at or above $SUBID_FLOOR in the given subuid/subgid files
@@ -364,6 +371,7 @@ DOCKER_HOST=unix:///run/user/\$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/\$uid
 HOME=\$dir/home
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
+ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
 ENV
 echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
 chown -R "$CI_USER:$CI_USER" "\$dir"
@@ -387,7 +395,54 @@ case "\${GITHUB_EVENT_NAME:-}" in
   *) deny "event \${GITHUB_EVENT_NAME:-unset}" ;;
 esac
 EOF
-  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started"
+  # Runs as the runner user at the end of every job (ACTIONS_RUNNER_HOOK_JOB_COMPLETED), root-owned like job-started.
+  # All slots share one rootless Docker daemon, and only the slot directory is rebuilt before a job. A dependency-bot
+  # branch runs newly published third-party code, so after its job this removes what the job left in that daemon:
+  # every container created since the job started, then every unused image, tag, volume and network and the build
+  # cache, so no later job (a push to the base branch included) uses an image or a cache layer that job planted
+  # (#1238). Other jobs keep their images for the next one. PATH and DOCKER_HOST are written here, not taken from the
+  # job, and the branch and actor come from the runner's GITHUB_* variables, which a job step cannot change.
+  cat > "$LIBEXEC_DIR/job-completed" <<EOF
+#!/usr/bin/env bash
+set -uo pipefail
+export PATH="$HOOK_PATH"
+export DOCKER_HOST="unix:///run/user/\$(id -u)/docker.sock"
+bot=
+case "\${GITHUB_HEAD_REF:-}" in renovate/*|dependabot/*) bot=yes ;; esac
+case " \${GITHUB_ACTOR:-} \${GITHUB_TRIGGERING_ACTOR:-} " in *" renovate[bot] "*|*" dependabot[bot] "*) bot=yes ;; esac
+[ -n "\$bot" ] || exit 0
+failed=0
+warn() { echo "::warning::Docker clean-up after this bot-branch job: \$1 (docs/ops/ci-runners.md)" >&2; failed=1; }
+# The job started with the runner's Runner.Worker process; when it is not found, every container counts as the job's.
+since=0
+pid=\$\$
+while [[ "\$pid" =~ ^[0-9]+$ ]] && [ "\$pid" -gt 1 ]; do
+  if [ "\$(ps -o comm= -p "\$pid" | tr -d ' ')" = Runner.Worker ]; then
+    age="\$(ps -o etimes= -p "\$pid" | tr -d ' ')"
+    [[ "\$age" =~ ^[0-9]+$ ]] && since=\$(( \$(date +%s) - age - 5 ))
+    break
+  fi
+  pid="\$(ps -o ppid= -p "\$pid" | tr -d ' ')"
+done
+ids=()
+containers="\$(docker ps --all --quiet --no-trunc)" || warn "cannot list the containers"
+for id in \$containers; do
+  created="\$(docker inspect --format '{{.Created}}' "\$id")" || { warn "cannot inspect container \$id"; continue; }
+  at="\$(date -d "\$created" +%s 2>/dev/null)" || at=0
+  [ "\$at" -lt "\$since" ] || ids+=("\$id")
+done
+if [ "\${#ids[@]}" -gt 0 ]; then
+  docker rm --force --volumes "\${ids[@]}" >/dev/null || warn "cannot remove the job's containers"
+fi
+docker image prune --all --force >/dev/null || warn "cannot remove the unused images"
+docker volume prune --all --force >/dev/null || warn "cannot remove the unused volumes"
+docker network prune --force >/dev/null || warn "cannot remove the unused networks"
+docker builder prune --all --force >/dev/null || warn "cannot remove the build cache"
+echo "Docker state of this bot-branch job removed: \${#ids[@]} container(s), unused images, volumes, networks, build cache"
+exit "\$failed"
+EOF
+  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started" \
+    "$LIBEXEC_DIR/job-completed"
 }
 
 install_units() {
@@ -425,6 +480,7 @@ Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
 Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
 ExecStartPre=+$LIBEXEC_DIR/reset-slot %i
 ExecStartPre=+$LIBEXEC_DIR/jit-config %i
 ExecStart=$LIBEXEC_DIR/run-slot %i
@@ -578,6 +634,7 @@ caps=CPUQuota=$CPU_QUOTA MemoryHigh=$MEMORY_HIGH MemoryMax=$MEMORY_MAX TasksMax=
 apparmor_profiles=$INSTANCE-rootlesskit $INSTANCE-browsers
 node_major=$(node_major)
 playwright_version=$(playwright_version)
+hook_path=$HOOK_PATH
 EOF
 }
 
