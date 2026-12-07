@@ -100,6 +100,12 @@ export async function ownLinkCount(
   return em.count(IdentityLink, { ...scope, userId, provider, deletedAt: null })
 }
 
+/** How many links of any provider the user has in `scope` ("Delete account" lists the Google/Facebook link, #1192). */
+export async function userLinkCount(container: AwilixContainer, scope: IdentityScope, userId: string): Promise<number> {
+  const em = container.resolve<EntityManager>('em').fork()
+  return em.count(IdentityLink, { ...scope, userId, deletedAt: null })
+}
+
 /** The user a link of `scope` belongs to, or null (the unlink route's feature gate). */
 export async function linkOwner(container: AwilixContainer, scope: IdentityScope, id: string): Promise<string | null> {
   const em = container.resolve<EntityManager>('em').fork()

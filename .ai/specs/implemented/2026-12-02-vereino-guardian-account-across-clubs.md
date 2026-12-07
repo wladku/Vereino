@@ -1,7 +1,7 @@
 # One guardian account across several clubs
 
 **Date**: 2026-12-02
-**Status**: Ready for implementation (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077; Q-GA01 and Q-GA04 defaults applied on #1082 (2026-12-02), Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks production enablement only)
+**Status**: Implemented — all five phases and the panel switcher built (#1139, #1140, #1141, #1142, #1143, #1148), close-out #1209 (2026-12-06) (D-054, epic E39 #1077, spec story #1082; the owner pre-approved one new module and its additive migrations on #1077; Q-GA01 and Q-GA04 defaults applied on #1082 (2026-12-02), Q-GA03 answered by the owner (2026-12-03); Q-GA02 (lawyer) blocks production enablement only)
 
 ## TLDR
 
@@ -100,7 +100,8 @@ only. Each further step works in one found club's scope with that club's own use
   its invited user with a copy of A's password hash, writes both membership rows and signs the person in at B.
 - **Switching (phase 1).** Sessions stay per club address. The switcher asks the current club for a one-time handoff
   code for the target membership and opens the target address with it; after a "Kontynuuj jako …" tap the target club
-  redeems the code (single use, 60 s, host-bound) and issues a session for its own user.
+  redeems the code (single use, 60 s, host-bound) and e-mails a one-time code to its own user's login address; the
+  session is issued only after that code is verified (DD-GA06, owner decision of 2026-12-07 on #1222).
 - **Strictest role (phase 1).** At sign-in and at every handoff redeem the second factor is required when any linked
   user holds `foundation.second_factor.required` in its club, and the staff idle timeout applies when any linked user
   is staff (`isStaffAccount`). Foundation asks `account_links` through an optional DI hook, so foundation never imports
@@ -127,7 +128,7 @@ only. Each further step works in one found club's scope with that club's own use
 | **DD-GA03** One new system-scope read: `membershipsOfAccount(accountId)` on `account_links_memberships.account_id`, returning `id`, `tenant_id`, `organization_id`, `user_id`, `is_origin` only. The `accountId` always comes from a membership row read in one club's scope for a user resolved there: the session user, the user a sign-in in progress has authenticated, or the subject of a command or contributor running in that club | Needed for every cross-club step; same shape as the DD-M07 sweep reads (ids and scope only) and D-027 (one key, narrows at once) | Find the other clubs by e-mail hash across `users` | An e-mail match is exactly the implicit linking D-054 forbids; it would also find accounts the person never linked |
 | **DD-GA04** Switching = one-time handoff code issued on the source address and redeemed on the target address (`createTokenLinkService`, single use, 60 s), then `issueUserSession` for the target club's user | Session cookies stay per club host; nothing is shared across subdomains; the redeem checks host club = the code's club | A cookie on the parent domain `.VEREINO_CLUB_DOMAIN` | Every club's address would receive every other club's session cookie; one compromised club page could read it |
 | **DD-GA05** The redeem routes are sessionless and do one system-scope lookup of the code hash (the P-10 `peek`/`redeem` pattern); the page asks "Kontynuuj jako {imię} w {klub}" before redeeming | The target address has no session yet; the confirmation tap stops a login-CSRF link (an attacker's own code sent to a victim) | Pass the session token in the URL; redeem without a tap | Leaks a long-lived credential into history and logs; a silent redeem signs a victim into the attacker's account |
-| **DD-GA06** Each club user keeps its own password hash; `account_links` copies the hash into every linked user (each write in that user's club scope) at link, at merge, and after a self-service password change; a staff-started reset or setup changes that club's user only and is never copied | "Sign in once with one password" without delegation: no club's staff can, through its own user, open the person's account in another club; the platform login, reset and second-factor gate stay untouched | Delegate sign-in at B to the password of a primary user in A | Club A's administrator could reset A's password or change its e-mail and then sign in as the person at B, including a staff role there (review finding C1) |
+| **DD-GA06** Each club user keeps its own password hash; `account_links` copies the hash into every linked user (each write in that user's club scope) at link, at merge, and after a self-service password change; a staff-started reset or setup changes that club's user only and is never copied. A self-service change is copied only while both club users still have the same login e-mail (`email_hash`, as compared at the link, BR-GA5). Every step from one club into the person's linked user of another club — the redeem of a `link` or `switch` code (including the admin panel's switch) and a social sign-in through the identity link of another club — needs a fresh proof from the target club itself: a one-time code e-mailed to the target user's own login address (the staff second-factor code, `withSecondFactor` with `stepUp`), for every role; a provider sign-in that arrived through another club's link never counts as the target club's second factor (owner decision of 2026-12-07 on #1222) | "Sign in once with one password" without delegation: no club's staff can, through its own user, open the person's account in another club; the platform login, reset and second-factor gate stay untouched | Delegate sign-in at B to the password of a primary user in A | Club A's administrator could reset A's password or change its e-mail and then sign in as the person at B, including a staff role there (review finding C1) |
 | **DD-GA07** Strictest role through an optional DI hook `foundation.sessionPolicy` that `account_links` registers; foundation's `holdsSecondFactorRequirement` and staff-session rule OR in the hook's answer; a hook error fails closed | Foundation stays free of `account_links` imports; without the module the rule is unchanged | Copy the requirement into every linked user's roles | Would change another club's roles and its audit trail |
 | **DD-GA08** "Wszystkie kluby" via optional DI contributors per module, called once per club in that club's scope with that club's user id; each contributor re-checks the club user's features with `rbacService` in that tenant | Same pattern as `club_core.clubExport.<module>`; no module imports; a module without a contributor contributes nothing | One SQL query across tenants | A cross-tenant query is exactly what the isolation rule forbids |
 | **DD-GA09** Linking starts on the invited club's side (a link request bound to the invitation) and is confirmed on the origin club's address while signed in; the e-mails are compared by `email_hash` (global, deterministic `computeEmailHash`), never decrypted across tenants; the raw invitation token never leaves B's address | D-054 §4; the reusable invitation token is not carried into A's URLs and logs; no cross-tenant decryption | Send the invitation token to A and check it there | Spreads an activation credential across clubs and adds a new caller of the invitation lookup on A |
@@ -268,9 +269,9 @@ A session → GET /api/account_links/all/calendar|actions
 1. On Today of A, the header shows A's logo with a chevron (only for accounts with ≥ 2 memberships).
 2. Tap → a sheet lists her clubs (logo, name, a dot when something needs action — phase 3) and "Wszystkie kluby"
    (phase 3).
-3. Tap Arabeska → B's address → "Kontynuuj jako Anna" → B's Today. A's session stays valid in its own tab.
-4. **Failures:** she holds a second-factor role in any linked club → the existing second-factor screen at the
-   redeem; B's club was deleted → the sheet no longer lists it (BR-GA11).
+3. Tap Arabeska → B's address → "Kontynuuj jako Anna" → the code page (a one-time code e-mailed to her B account,
+   DD-GA06) → B's Today. A's session stays valid in its own tab.
+4. **Failures:** she holds a second-factor role in any linked club → that club's rules apply at the code page too; B's club was deleted → the sheet no longer lists it (BR-GA11).
 
 ### Journey J-GA03 — One password (phase 2)
 
@@ -280,7 +281,7 @@ A session → GET /api/account_links/all/calendar|actions
 3. B's administrator starts a password reset for her B account: it changes only B's account; her next own change of
    the password makes them equal again.
 4. She signs in with Google at B's address while her Google link sits on her A account: she gets a session for her B
-   account (second factor per BR-GA7).
+   account once she enters the code e-mailed to her B account (DD-GA06; the Google sign-in at A is no proof for B).
 
 ### Journey J-GA04 — "Wszystkie kluby" (phase 3)
 
@@ -411,7 +412,7 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
 | `POST` | `/api/account_links/link-confirmations` | auth + `account_links.use` (origin club address) | `{ code }` | 201 `{ targetAddress }` (handoff `link`) | 403 `email_mismatch`, 404/410 code, 409 `club_already_linked` / `already_linked` | REQ-GA01 |
 | `POST` | `/api/account_links/handoffs` | auth + `account_links.use` | `{ targetMembershipId, returnPath? }` | 201 `{ targetAddress }` | 404 when the target is not a membership of the caller's account | REQ-GA02 |
 | `GET` | `/api/account_links/handoffs/peek` | **sessionless**; host = the code's club | `code` (`link-request`, `link`, `switch`, `merge`) | `{ purpose, firstName, clubName, clubShortName, hostClubName, otherClubName, signedIn }` for the "Kontynuuj jako …" page and the confirmation (names the club of the address and the club the person comes from; `signedIn` = a session of the host club); spends nothing | 404/410 | REQ-GA02 |
-| `POST` | `/api/account_links/handoffs/redeem` | **sessionless**; host = the code's club | `{ code }` | 200 + session cookies, or the existing second-factor `pending` answer; `account_links.membership.linked` for purpose `link` | 404 unknown / wrong host, 410 expired or used; per-IP + per-club limit (DD-M10) | REQ-GA01, REQ-GA02, REQ-GA07 |
+| `POST` | `/api/account_links/handoffs/redeem` | **sessionless**; host = the code's club | `{ code }` | 200 with the second-factor `pending` answer (a one-time code to this club user's own address, for every role; the session follows the verified code, DD-GA06); `account_links.membership.linked` for purpose `link` | 404 unknown / wrong host, 410 expired or used; per-IP + per-club limit (DD-M10) | REQ-GA01, REQ-GA02, REQ-GA07 |
 | `GET` | `/api/account_links/me` | auth + `account_links.use` | — | `{ clubs: [{ membershipId, shortName, name, logoUrl, accent, address, current, passwordSynced, updatedAt }] }` (empty for a single-club user; `updatedAt` is the row's version an unlink sends, phase 4) | 401/403 | REQ-GA02, REQ-GA03 |
 | `GET` | `/api/account_links/all/actions` | auth + `account_links.use` | — | `{ clubs: [{ membershipId, shortName, accent, state: 'ok' \| 'unavailable', items: [{ kind, count, label, path }] }] }` | 401/403 | REQ-GA04 |
 | `GET` | `/api/account_links/all/calendar` | auth + `account_links.use` | `from`, `to` (≤ 31 days) | `{ items: [{ membershipId, clubShortName, occurrenceId, title, startsAt, endsAt, timezone, personFirstName, path }] }` | 400 range | REQ-GA04 |
@@ -431,7 +432,7 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
 
 | Trigger | Producer | Consumer | Side effect | Retry / idempotency / audit behavior |
 |---|---|---|---|---|
-| `account_links.membership.linked` | `account_links` | subscriber | e-mail "Konto połączone z klubem X" to the person (sender: the club joined) | dispatch idempotency key per membership id; audit in that club |
+| `account_links.membership.linked` (purpose `link`) | `account_links` | the redeem step after the commit (`services/redeem.ts`, #1220) | one e-mail "Konto połączone z klubem X" to the joined club account's address, in the person's language (sender: the club joined), naming that club and the club the account came from; no code or token | once: the spent `link` code cannot be redeemed again; a refused link sends none; a send failure is logged without the address |
 | `account_links.membership.unlinked` / `.merged` | `account_links` | subscriber | confirmation e-mails | idempotent per membership / merge request |
 | `foundation.password.self_changed` | `foundation` (profile wrapper) | `account_links` subscriber (phase 2) | copy the new hash to every linked user, each in its club scope; set `password_synced_at` | idempotent (same hash); failures retried by `account_links:cleanup`'s sync step; audit per club |
 | `gainsSecondFactorRequirement` in one club | `foundation` | `foundation.sessionPolicy` hook | ends the person's sessions in every linked club | — |
@@ -446,8 +447,16 @@ off (404) while `VEREINO_ACCOUNT_LINKS` is unset.
   role-name checks. Contributors re-check the club user's features in their own tenant (a guardian who lost the
   guardian role in B sees nothing from B).
 - **No credential delegation (DD-GA06).** Each club's sign-in checks only that club's user. Club A's staff can change
-  A's account (reset, e-mail) but that never opens the person's account at B: staff-started changes are not copied, and
-  the switcher requires a live session of the person.
+  A's account (reset, e-mail) but that never opens the person's account at B: staff-started changes are not copied, a
+  self-service password change is copied only while both users keep the same login e-mail, and the switcher requires
+  a live session of the person.
+- **A proof per cross-club step (DD-GA06, owner decision of 2026-12-07 on #1222).** A session or an identity of one club
+  never opens the person's account in another club by itself. Every redeem of a `link` or `switch` code and every social
+  sign-in through another club's identity link asks the target club's own proof: a fresh one-time code e-mailed to the
+  target user's login address, whatever the person's roles; until it is verified the person holds only the provisional
+  token, which the platform refuses everywhere but the two completion routes. A provider sign-in arriving through
+  another club's link is never the target club's second factor; the target club's own rules (the second factor, the
+  Google rule of DD-2F06, the wrong-code cap) apply on top.
 - **Tenant isolation:** the system-scope reads listed under *Users* return ids and scope only. No existing route widens.
   No admin route lists `account_links` rows; a club's export contains its own rows as opaque ids. Events carry one
   club's ids. Every write outside the request's club runs in that club's scope with its own audit entry.
@@ -621,24 +630,44 @@ cover them.
 
 ## Acceptance Criteria
 
-- [ ] **AC-GA01** — A guardian of club A, invited by club B with the same e-mail and signed in at A, links B after one
+- [x] **AC-GA01** — A guardian of club A, invited by club B with the same e-mail and signed in at A, links B after one
   confirmation; B's account uses the same password; a different e-mail is refused and writes nothing.
-- [ ] **AC-GA02** — The linked guardian switches clubs from the header without signing in again; a used, expired or
+- [x] **AC-GA02** — The linked guardian switches clubs from the header without signing in again; a used, expired or
   wrong-host code is refused.
-- [ ] **AC-GA03** — The person's own password change works in every linked club, a staff-started reset changes only its
+- [x] **AC-GA03** — The person's own password change works in every linked club, a staff-started reset changes only its
   club, and social sign-in works at every linked club's address.
-- [ ] **AC-GA04** — "Wszystkie kluby" lists the guardian's and wards' sessions for 14 days and the open actions of
+- [x] **AC-GA04** — "Wszystkie kluby" lists the guardian's and wards' sessions for 14 days and the open actions of
   every linked club, each opening in its club; one failing club does not hide the others.
-- [ ] **AC-GA05** — Two existing accounts merge only after both e-mail codes; unlinking leaves each club's account
+- [x] **AC-GA05** — Two existing accounts merge only after both e-mail codes; unlinking leaves each club's account
   usable.
-- [ ] **AC-GA06** — No role of club A sees any club B marker, learns of a B membership, or signs in at B through any
+- [x] **AC-GA06** — No role of club A sees any club B marker, learns of a B membership, or signs in at B through any
   route or credential change; every new route has isolation probes.
-- [ ] **AC-GA07** — A person holding a second-factor role in any linked club passes the second factor at sign-in and at
+- [x] **AC-GA07** — A person holding a second-factor role in any linked club passes the second factor at sign-in and at
   every switch; staff session rules apply to all their sessions.
-- [ ] **AC-GA08** — A linked person's in-app notifications start with the club's short name.
-- [ ] Every listed surface uses the member shell, shared components and semantic tokens with loading, empty, error,
+- [x] **AC-GA08** — A linked person's in-app notifications start with the club's short name.
+- [x] Every listed surface uses the member shell, shared components and semantic tokens with loading, empty, error,
   conflict, keyboard, a11y, 375 px, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+
+## Close-out (2026-12-06, #1209)
+
+Every REQ-GA, BR-GA, AC-GA and TEST-GA id was checked against `main`. The module is `account_links`, the probes are in `inventory/account_links.json` (all 13 route methods), and TEST-GA01…GA12 are met, with three limits:
+
+- **TEST-GA05** relies on the single-club run of ISSUE-628 for club A's other routes. It does not probe `merges/*` as club A staff; TEST-GA09 covers the foreign-id `DELETE memberships`.
+- **TEST-GA04** checks the staff idle timeout on club A's session only.
+- **TEST-GA11** never runs `export-club`; see #1220.
+
+The remaining items:
+
+- **Follow-up (agent):** #1220, the "account linked" e-mail and the TEST-GA11 export assertion. The Events table lists that e-mail, but it was never built. The push half of REQ-GA08 (club name on the lock screen) is #1219 under E38.
+- **Waiting:** Q-GA02 (lawyer) blocks only turning `VEREINO_ACCOUNT_LINKS=1` on in production.
+- **Text that differs from the build.** The code wins:
+  - A leaving person's rows go through the subscriber `account-closed.ts` on `people.person.account_closed`, not a `people.departure.account_links` contributor.
+  - A `link-request` code lives 15 minutes; the other codes live 60 s.
+  - Columns added during the build: `host_tenant_id`/`host_organization_id` (handoffs), `password_fingerprint` (memberships), `joining_organization_id`/`ended_at` (merge requests).
+  - `all/actions` items are `{ kind, count, detail, dueDate, path }`, and `all/calendar` also answers `clubs[].state`.
+  - Pending invitations are not contributed to "Wszystkie kluby" (staff items).
+  - The isolation inventory uses `$B:guardianUser`.
 
 ## Final Compliance Report
 
@@ -672,6 +701,7 @@ of 2026-12-03 left them standing.
 | Q-GA06 | Club name in in-app notifications for linked people only (DD-GA12), or for everyone? Recommended: linked only. | Władek Kuć | no | default applied: linked only |
 | Q-GA07 | Who may link: every member and staff role (each as their own person), with "Wszystkie kluby" covering member and guardian items only? Recommended: yes — no credential is delegated (DD-GA06) and the strictest role applies. | Władek Kuć | no | default applied |
 | Q-GA08 | Additive changes to other modules (people helpers and spots; foundation DI hook, title helper and one event; contributors in activities, payments, communication, people) count as additive under `BACKWARD_COMPATIBILITY.md`, not a contract change? Recommended: additive. | Władek Kuć | no | default applied: additive |
+| Q-GA09 | What proof does a step from one club into the person's linked account of another club need (switch, link redeem, social sign-in through another club's identity link)? | Władek Kuć | no | **resolved 2026-12-07** — owner decision on #1222: a fresh one-time code e-mailed to the target club user's own login address on every such step, for every role; a self-service password change is copied only while both users keep the same login e-mail (DD-GA06) |
 
 ## Changelog
 

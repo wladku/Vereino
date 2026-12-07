@@ -3,6 +3,7 @@ import {
   at,
   clubAtAddress,
   clubFamily,
+  enterClubCodeOnPage,
   invitationFor,
   linkThroughApi,
   memberWithPassword,
@@ -11,6 +12,7 @@ import {
   type ClubAtAddress,
 } from '../_fixtures/account-links'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { capturedCount } from '../_fixtures/auth'
 import { testEmailFor } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { updateClubSettings } from '../_fixtures/members'
@@ -155,14 +157,16 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
   expect(violations).toEqual({})
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
 
-  // A session of B opens in B: the switch, "Continue", then the session's page there.
+  // A session of B opens in B: the switch, "Continue", B's code (DD-GA06), then the session's page there.
   await page.goto(`${clubA.origin}/club/all`)
   await page
     .getByTestId('all-clubs-agenda-item')
     .and(page.locator(`[data-club="${String(rowB?.id)}"]`))
     .click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club/link/'))
+  const since = capturedCount(email)
   await page.getByTestId('account-link-continue-button').click()
+  await enterClubCodeOnPage(page, clubB.origin, email, since)
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname === `/club/occurrences/${wardB.sessionId}`)
 
   // A single-club guardian: no tile, no switcher, no refused call; `/club/all` sends them to Today.

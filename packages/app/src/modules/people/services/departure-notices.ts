@@ -5,12 +5,16 @@
 // through the guardians). Each key is the "sent" marker, so a redelivered event sends nothing twice.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveMembers, type DispatchService } from '@/modules/foundation'
 import {
+  ACCOUNT_SELF_DELETED_ADMIN_TEMPLATE,
+  ACCOUNT_SELF_DELETED_TEMPLATE,
   DEPARTURE_CONFIRMED_TEMPLATE,
   DEPARTURE_REQUEST_DECLINED_TEMPLATE,
   DEPARTURE_REQUEST_RECEIVED_TEMPLATE,
 } from '../emails/templates'
+import { Person } from '../data/entities'
 import { roleHolderIdsOn } from './person-directory'
 import { clubToday, type ClubScope } from './club-clock'
 
@@ -102,4 +106,47 @@ export function notifyDepartureConfirmed(
     source: { module: 'people', type: 'people:person', id: departure.personIds[0] },
     idempotencyKey: `people:departure:${departure.departureId}`,
   })
+}
+
+/**
+ * A person deleted their own login ("Delete account", Google Play spec DD-GP06; #1192): the club administrators are
+ * told (no name in the message, a link to the person card), and the person gets the confirmation at the contact
+ * address their record keeps; a minor's guardians get it instead (the audience reaches a minor through them). Keyed by
+ * the deletion's id, so a redelivered event sends nothing twice. The administrators' count first, then the person's.
+ */
+export async function notifyAccountSelfDeleted(
+  container: AwilixContainer,
+  scope: ClubScope,
+  deletion: { deletionId: string; personId: string },
+): Promise<{ admins: number; person: number }> {
+  const em = container.resolve<EntityManager>('em').fork()
+  const admins = (await roleHolderIdsOn(em, scope, 'club_admin', await clubToday(container, scope))).filter(
+    (id) => id !== deletion.personId,
+  )
+  const source = { module: 'people', type: 'people:person', id: deletion.personId }
+  const adminCount = await send(container, scope, {
+    template: ACCOUNT_SELF_DELETED_ADMIN_TEMPLATE,
+    params: { personId: deletion.personId },
+    personIds: admins,
+    source,
+    idempotencyKey: `people:account-self-deleted-admin:${deletion.deletionId}`,
+  })
+  const person = await findOneWithDecryption(
+    em,
+    Person,
+    { id: deletion.personId, ...scope, deletedAt: null },
+    { fields: ['id', 'firstName', 'lastName'] },
+    scope,
+  )
+  const name = person ? `${person.firstName} ${person.lastName}`.trim() : ''
+  const personCount = name
+    ? await send(container, scope, {
+        template: ACCOUNT_SELF_DELETED_TEMPLATE,
+        params: { personId: deletion.personId, name },
+        personIds: [deletion.personId],
+        source,
+        idempotencyKey: `people:account-self-deleted:${deletion.deletionId}`,
+      })
+    : 0
+  return { admins: adminCount, person: personCount }
 }

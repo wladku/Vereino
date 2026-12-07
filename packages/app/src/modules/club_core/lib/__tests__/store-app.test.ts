@@ -152,6 +152,14 @@ describe('assetLinksStatement', () => {
     ])
   })
 
+  it('trusts only the Play app signing certificate in the production configuration (#1239)', () => {
+    const statement = assetLinksStatement({
+      VEREINO_ANDROID_PACKAGE: 'org.vereino.app',
+      VEREINO_ANDROID_CERT_SHA256: PLAY,
+    })
+    expect(statement?.[0]?.target.sha256_cert_fingerprints).toEqual([PLAY])
+  })
+
   it('is null while unset or malformed (fail closed)', () => {
     expect(assetLinksStatement({})).toBeNull()
     expect(assetLinksStatement({ VEREINO_ANDROID_PACKAGE: 'org.vereino.app' })).toBeNull()

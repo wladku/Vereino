@@ -96,7 +96,7 @@ test('TEST-GA04 a second-factor role in any linked club applies at sign-in, at e
   )
   expect(redeemed.status, JSON.stringify(redeemed.body)).toBe(200)
   expect(redeemed.body?.secondFactor).toBeTruthy()
-  expect(redeemed.body?.redirect).toBe('/login/second-factor')
+  expect(redeemed.body?.redirect).toBe('/login/second-factor?step=club')
 
   // G holds a full session at B; when A grants G a second-factor role, G's B sessions end.
   const bSince = capturedCount(email)
