@@ -5,6 +5,7 @@ import {
   WEB_APP_CLUB_MAX_UNKNOWN_ENTRIES,
   WEB_APP_CLUB_TTL_MS,
   createSlugCache,
+  processSlugCache,
 } from '../slug-cache'
 
 describe('createSlugCache (#1060)', () => {
@@ -162,5 +163,28 @@ describe('createSlugCache under a flood of distinct slugs (#1235)', () => {
     await settle()
     expect(cache.knownSize()).toBe(1)
     expect(cache.size()).toBe(2)
+  })
+})
+
+describe('processSlugCache (#1297)', () => {
+  const options = { ttlMs: 1000, maxEntries: 2 }
+
+  it('creates one cache per key and holder and hands the same one out again', async () => {
+    const holder = {}
+    const key = Symbol('a')
+    const first = processSlugCache<string>(key, options, holder)
+    await first.read('a', () => Promise.resolve('A'), 0)
+    const again = processSlugCache<string>(key, { ttlMs: 1, maxEntries: 1 }, holder)
+    expect(again).toBe(first)
+    expect(processSlugCache<string>(Symbol('b'), options, holder)).not.toBe(first)
+    expect(processSlugCache<string>(key, options, {})).not.toBe(first)
+  })
+
+  it('keeps the cache on globalThis by default', () => {
+    const key = Symbol.for('vereino.club_core.slugCacheTest')
+    const cache = processSlugCache<string>(key, options)
+    expect(Reflect.get(globalThis, key)).toBe(cache)
+    expect(processSlugCache<string>(key, options)).toBe(cache)
+    Reflect.deleteProperty(globalThis, key)
   })
 })

@@ -16,7 +16,7 @@ import {
   WEB_APP_CLUB_MAX_ENTRIES,
   WEB_APP_CLUB_MAX_UNKNOWN_ENTRIES,
   WEB_APP_CLUB_TTL_MS,
-  createSlugCache,
+  processSlugCache,
   type SlugCache,
 } from '../lib/slug-cache'
 import { publicLogoVersion } from '../lib/web-app'
@@ -29,13 +29,11 @@ const logger = createLogger('club_core.web-app-club')
 const STORE = Symbol.for('vereino.club_core.webAppClubs.v2')
 
 function store(): SlugCache<WebAppClub | null> {
-  const holder = globalThis as { [STORE]?: SlugCache<WebAppClub | null> }
-  holder[STORE] ??= createSlugCache<WebAppClub | null>({
+  return processSlugCache<WebAppClub | null>(STORE, {
     ttlMs: WEB_APP_CLUB_TTL_MS,
     maxEntries: WEB_APP_CLUB_MAX_ENTRIES,
     maxUnknownEntries: WEB_APP_CLUB_MAX_UNKNOWN_ENTRIES,
   })
-  return holder[STORE]
 }
 
 /**
