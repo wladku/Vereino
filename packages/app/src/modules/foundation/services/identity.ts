@@ -281,6 +281,25 @@ async function signInUser(em: EntityManager, link: SignInLink): Promise<User | n
 }
 
 /**
+ * The sign-in answer of a link of another linked club (#1140, DD-GA06, #1222), for the second-factor gate to wrap with
+ * `stepUp`: a JSON 200 with the session's token and the landing path, which the gate turns into the e-mail code to
+ * this club user's own login address (the provider sign-in in the other club is no proof for this club). 404 when the
+ * user is gone or blocked. The identity link row is the other club's: it is neither written nor named in an event.
+ */
+export async function linkedClubSignInAnswer(
+  container: AwilixContainer,
+  link: SignInLink,
+  redirect: string,
+): Promise<NextResponse> {
+  const em = container.resolve<EntityManager>('em').fork()
+  const user = await signInUser(em, link)
+  if (!user) return NextResponse.json({ ok: false }, { status: 404 })
+  const scope = { tenantId: link.tenantId, organizationId: link.organizationId }
+  const issued = await issueUserSession(container, user, scope, { remember: false })
+  return NextResponse.json({ ok: true, token: issued.token, redirect })
+}
+
+/**
  * Signs the link's user in through the link-free issuer (`session-issuer.ts`, the platform's `login.ts` without
  * "remember me"; V-S01): a session, the JWT, the `auth_token` and `session_token` cookies on the redirect,
  * `last_login_at` and the platform's `auth.login.success` event. Then `last_signed_in_at` and

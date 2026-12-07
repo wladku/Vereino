@@ -6,11 +6,11 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { expect, type APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { addDays, createActivity } from './activities'
 import { sessionsOf } from './attendance'
-import { postLogin, textOf } from './auth'
+import { capturedCodes, postLogin, textOf, waitForCode } from './auth'
 import {
   APP_ROOT,
   birthDateTurning,
@@ -177,6 +177,54 @@ export async function linkThroughApi(
     `${invited.origin}/api/account_links/handoffs/redeem`,
     { data: { code: codeOf(String(confirmed.body?.targetAddress)) } },
   )
+}
+
+/**
+ * Completes the one-time code of a step into a linked club's account (DD-GA06, #1222): verifies the newest code
+ * e-mailed to `email` after `since` on that club's own address `origin` (the challenge lives in the process that
+ * answered the step), trying each newer code once. Returns the full token and the landing path.
+ */
+export async function completeClubCode(
+  request: APIRequestContext,
+  origin: string,
+  email: string,
+  provisionalToken: string,
+  since: number,
+): Promise<{ token: string; redirect: string }> {
+  const tried = new Set<string>()
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    for (const code of capturedCodes(email, since)) {
+      if (tried.has(code)) continue
+      tried.add(code)
+      const answer = await at<{ token?: string; redirect?: string }>(
+        request,
+        'POST',
+        `${origin}/api/foundation/second-factor/verify`,
+        { token: provisionalToken, data: { code } },
+      )
+      if (answer.status === 200 && typeof answer.body?.token === 'string') {
+        return { token: answer.body.token, redirect: answer.body.redirect ?? '' }
+      }
+      expect(answer.status, JSON.stringify(answer.body)).toBe(400)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`[internal] no usable club code for ${email} in the e-mail capture`)
+}
+
+/**
+ * In the browser after "Continue as …" on club address `origin`: waits for the code page there, types the code
+ * e-mailed to `email` after `since` and waits until the page left `/login`.
+ */
+export async function enterClubCodeOnPage(page: Page, origin: string, email: string, since: number): Promise<void> {
+  await page.waitForURL((url) => url.origin === origin && url.pathname === '/login/second-factor', {
+    timeout: 30_000,
+  })
+  const field = page.getByTestId('second-factor-code')
+  await field.fill(await waitForCode(email, since))
+  await field.press('Enter')
+  await page.waitForURL((url) => url.origin === origin && !url.pathname.startsWith('/login'), { timeout: 30_000 })
 }
 
 export type MembershipRow = { id: string; tenant_id: string; user_id: string; account_id: string; linked_via: string }

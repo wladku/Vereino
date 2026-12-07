@@ -4,6 +4,7 @@ import {
   at,
   clubAtAddress,
   codeOf,
+  enterClubCodeOnPage,
   invitationFor,
   memberWithPassword,
   membershipsOf,
@@ -11,6 +12,7 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
+import { capturedCount } from '../_fixtures/auth'
 import { testEmailFor } from '../_fixtures/club'
 import { capturedEmails } from '../_fixtures/members'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
@@ -108,13 +110,15 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   await page.getByTestId('account-link-confirm-button').click()
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club/link/'))
 
-  // At B: "Continue as Anna" signs the person in as B's own account.
+  // At B: "Continue as Anna", then the code e-mailed to B's account (DD-GA06), signs the person in as B's own account.
   const continuePanel = page.getByTestId('account-link-continue')
   await expect(continuePanel).toHaveAttribute('data-purpose', 'link')
   await expect(continuePanel).toContainText('Anna')
   // The shared-password sentence names the club the password comes from (QA of #1146, finding 4).
   await expect(continuePanel).toContainText(names.hostClubName)
+  const since = capturedCount(email)
   await page.getByTestId('account-link-continue-button').click()
+  await enterClubCodeOnPage(page, clubB.origin, email, since)
   await page.waitForURL((url) => url.origin === clubB.origin && url.pathname.startsWith('/club'))
   await expect(page.getByTestId('club-name')).toBeVisible()
 
