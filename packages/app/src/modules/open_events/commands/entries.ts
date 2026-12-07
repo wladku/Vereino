@@ -30,6 +30,7 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
 import { z } from 'zod'
 import {
+  assertClubTakesPublicData,
   assertTransition,
   authorizeScoped,
   eraseAddressDeliveries,
@@ -217,23 +218,6 @@ async function assertEntryCap(em: EntityManager, scope: OpenEventsScope, openEve
   if (count >= EVENT_ENTRY_CAP) await openEventsErrors.throw('event_entry_cap')
 }
 
-/**
- * The lapse refusal of a sessionless public intake (#1233, security report M-2): the optional service
- * `pilotRegisterPublicIntake` of `pilot_register`, registered only while its lapse switch is on, answers 403
- * `club_unavailable` for a club that is read-only or due for deletion, so no new person's data reaches it.
- */
-async function assertClubTakesPublicData(
-  ctx: CommandRuntimeContext,
-  scope: { tenantId: string; organizationId: string },
-): Promise<void> {
-  if (!ctx.container.hasRegistration('pilotRegisterPublicIntake')) return
-  await ctx.container
-    .resolve<{ assertOpen(scope: { tenantId: string; organizationId: string }): Promise<void> }>(
-      'pilotRegisterPublicIntake',
-    )
-    .assertOpen(scope)
-}
-
 // --- Submit (P-OE2) ---
 
 export type SubmitResult = EntryCommandResult & { created: boolean }
@@ -252,7 +236,7 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     const target = await publicTarget(ctx.container, outer.clubSlug, outer.eventSlug, em, now)
     if (!target || target.state !== 'open') return openEventsErrors.throw('signup_closed')
     const { scope, openEvent } = target
-    await assertClubTakesPublicData(ctx, scope)
+    await assertClubTakesPublicData(ctx.container, scope)
     const category = await checkEntryFields(input, target.categories, openEvent, now)
     const columns = entryColumns(scope, input)
     const mail = await clubMailFacts(ctx.container, scope)
@@ -358,7 +342,7 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
   async execute(rawInput, ctx) {
     const input = tokenInputSchema.parse(rawInput)
     const scope = await clubScopeForToken(ctx, input.clubSlug)
-    await assertClubTakesPublicData(ctx, scope)
+    await assertClubTakesPublicData(ctx.container, scope)
     const mail = await clubMailFacts(ctx.container, scope)
     const now = new Date()
     const dispatchIds: Array<string | null> = []

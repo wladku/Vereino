@@ -220,14 +220,19 @@ export function apiPathAllowedWhileLapsed(pathname: string): boolean {
 }
 
 /**
- * The member pages of the data-subject rights such a user may still open (#1233, M-1): the profile (own consents,
- * a ward's consents, own data) and the leave page (departure and erasure requests).
+ * The member pages of the data-subject rights such a user may still open (#1233, M-1): the profile (own consents and
+ * own data, the list of wards), a ward's page (the guardian's consents for the ward: regulations, image, trips,
+ * medical) and the leave page (departure and erasure requests).
  */
-export const RIGHTS_PAGE_PATHS: readonly string[] = ['/club/profile', '/club/profile/leave']
+export const RIGHTS_PAGE_PATTERNS: readonly RegExp[] = [
+  /^\/club\/profile$/,
+  /^\/club\/profile\/leave$/,
+  /^\/club\/wards\/[^/]+$/,
+]
 
 /** Pages such a user may still open: the message page itself and the pages of the data-subject rights. */
 export function pagePathAllowedWhileLapsed(pathname: string): boolean {
-  return pathname === LAPSED_PAGE_PATH || RIGHTS_PAGE_PATHS.includes(pathname)
+  return pathname === LAPSED_PAGE_PATH || RIGHTS_PAGE_PATTERNS.some((pattern) => pattern.test(pathname))
 }
 
 /**

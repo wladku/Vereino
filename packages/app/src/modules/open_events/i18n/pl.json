@@ -440,6 +440,8 @@
   "open_events.public.confirm.pageTitle": "Potwierdzenie zgłoszenia",
   "open_events.public.confirm.statusLink": "Wysłaliśmy e-mailem link, pod którym sprawdzisz zgłoszenie lub je wycofasz.",
   "open_events.public.confirm.title": "Potwierdź zgłoszenie",
+  "open_events.public.confirm.unavailable.text": "Ten klub nie przyjmuje teraz nowych danych w Vereino, więc potwierdzenie nie zostało zapisane. Skontaktuj się bezpośrednio z klubem.",
+  "open_events.public.confirm.unavailable.title": "Klub nie przyjmuje teraz zgłoszeń",
   "open_events.public.confirm.used.text": "To zgłoszenie zostało już potwierdzone. Link do statusu znajdziesz w e-mailu.",
   "open_events.public.confirm.used.title": "Zgłoszenie już potwierdzone",
   "open_events.public.confirm.waiting": "Kategoria jest pełna: zgłoszenie ma numer {number} na liście oczekujących.",

@@ -177,6 +177,13 @@ export {
   sessionlessSubjectAllowed,
   withAccountEmailLimit,
 } from './services/sessionless-limits'
+export {
+  PUBLIC_INTAKE_SERVICE,
+  assertClubTakesPublicData,
+  type PublicIntakeContainer,
+  type PublicIntakeGuard,
+  type PublicIntakeScope,
+} from './lib/public-intake'
 export { watchRateLimitStore } from './services/rate-limit-store-watch'
 export {
   desiredRoles,

@@ -4,7 +4,7 @@ import {
   LAPSED_PAGE_PATH,
   READ_ONLY_DAYS,
   DATA_SUBJECT_RIGHTS_COMMANDS,
-  RIGHTS_PAGE_PATHS,
+  RIGHTS_PAGE_PATTERNS,
   apiPathAllowedWhileLapsed,
   deleteClubCommands,
   commandAllowedWhileReadOnly,
@@ -234,10 +234,15 @@ describe('the guards’ allow-lists (#1027)', () => {
 
   it('lets the message page and the pages of the data-subject rights through', () => {
     expect(LAPSED_PAGE_PATH).toBe('/club/lapsed')
-    expect(RIGHTS_PAGE_PATHS).toEqual(['/club/profile', '/club/profile/leave'])
+    expect(RIGHTS_PAGE_PATTERNS).toHaveLength(3)
     expect(pagePathAllowedWhileLapsed('/club/lapsed')).toBe(true)
     expect(pagePathAllowedWhileLapsed('/club/profile')).toBe(true)
     expect(pagePathAllowedWhileLapsed('/club/profile/leave')).toBe(true)
+    // A ward's page holds the guardian's consents for the ward (the review of #1255).
+    expect(pagePathAllowedWhileLapsed('/club/wards/p-1')).toBe(true)
+    expect(pagePathAllowedWhileLapsed('/club/wards')).toBe(false)
+    expect(pagePathAllowedWhileLapsed('/club/wards/p-1/edit')).toBe(false)
+    expect(pagePathAllowedWhileLapsed('/club/profile/leave/x')).toBe(false)
     expect(pagePathAllowedWhileLapsed('/club/profile/password')).toBe(false)
     expect(pagePathAllowedWhileLapsed('/club')).toBe(false)
     expect(pagePathAllowedWhileLapsed('/backend')).toBe(false)

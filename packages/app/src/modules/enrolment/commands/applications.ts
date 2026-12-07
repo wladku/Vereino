@@ -21,7 +21,7 @@ import { LockMode } from '@mikro-orm/core'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { z } from 'zod'
-import { assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
+import { assertClubTakesPublicData, assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
 import { enrolmentErrors } from '../api/errors'
 import { Application, ApplicationLink, ConfirmationLink } from '../data/entities'
 import { applicationSubmitSchema, emailBodySchema, rejectSchema, tokenBodySchema, waitSchema } from '../data/validators'
@@ -133,23 +133,6 @@ export async function sectionNameOf(
   return (await sectionNames(ctx.container, scope, [sectionId], em)).get(sectionId) ?? '—'
 }
 
-/**
- * The lapse refusal of a sessionless public intake (#1233, security report M-2): the optional service
- * `pilotRegisterPublicIntake` of `pilot_register`, registered only while its lapse switch is on, answers 403
- * `club_unavailable` for a club that is read-only or due for deletion, so no new person's data reaches it.
- */
-async function assertClubTakesPublicData(
-  ctx: CommandRuntimeContext,
-  scope: { tenantId: string; organizationId: string },
-): Promise<void> {
-  if (!ctx.container.hasRegistration('pilotRegisterPublicIntake')) return
-  await ctx.container
-    .resolve<{ assertOpen(scope: { tenantId: string; organizationId: string }): Promise<void> }>(
-      'pilotRegisterPublicIntake',
-    )
-    .assertOpen(scope)
-}
-
 // --- Submit (P-J2) ---
 
 export type SubmitResult = ApplicationCommandResult & { created: boolean }
@@ -169,7 +152,7 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     }
     const { frame, section } = found.value
     const scope: EnrolmentScope = { tenantId: frame.tenantId, organizationId: frame.organizationId }
-    await assertClubTakesPublicData(ctx, scope)
+    await assertClubTakesPublicData(ctx.container, scope)
     const settings = await enrolmentSettings(ctx.container, scope)
     const now = new Date()
     const today = clubDay(settings, now)
@@ -300,7 +283,7 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
   async execute(rawInput, ctx) {
     const input = confirmSchema.parse(rawInput)
     const scope = await clubScopeForToken(ctx, input.clubSlug)
-    await assertClubTakesPublicData(ctx, scope)
+    await assertClubTakesPublicData(ctx.container, scope)
     const settings = await enrolmentSettings(ctx.container, scope)
     const now = new Date()
     const today = clubDay(settings, now)

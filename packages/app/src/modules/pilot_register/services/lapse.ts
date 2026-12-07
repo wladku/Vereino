@@ -21,7 +21,7 @@ import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { jobCommandContext, scopeContract } from '@/modules/foundation'
+import { jobCommandContext, scopeContract, type PublicIntakeGuard } from '@/modules/foundation'
 import { pilotRegisterErrors } from '../api/errors'
 import { PilotRecord } from '../data/entities'
 import { clubSettingsIdOf } from '../data/queries'
@@ -137,15 +137,9 @@ export async function lapsedPageRedirect(call: RequestCall, env: Env = process.e
   return lapsed ? LAPSED_PAGE_PATH : null
 }
 
-/** The refusal of a sessionless public intake (#1233, M-2): 403 `club_unavailable`. */
-export type PublicIntakeGuard = {
-  /** Throws 403 `club_unavailable` when the club is read-only or due for deletion; returns otherwise. */
-  assertOpen(scope: ClubScope): Promise<void>
-}
-
 /**
- * The optional DI service `pilotRegisterPublicIntake` (#1233, security report M-2), registered only while the guards
- * act: the sessionless public flows that collect a new person's data (section applications and their confirmation,
+ * The optional DI service `pilotRegisterPublicIntake` (#1233, security report M-2; foundation `PUBLIC_INTAKE_SERVICE`,
+ * called through `assertClubTakesPublicData`), registered only while the guards act: the sessionless public flows that collect a new person's data (section applications and their confirmation,
  * open event entries and their confirmation, facility rental requests and their verification) call it once they have
  * narrowed to the club the slug or the token named, and a club that is read-only or due for deletion answers "club
  * unavailable" instead of taking the data. It reads only the lapse stage of the row whose `club_tenant_id` is that

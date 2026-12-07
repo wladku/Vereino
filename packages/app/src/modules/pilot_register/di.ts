@@ -2,7 +2,12 @@ import { asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { declareClubJobs, registerClubDataContributor, registerEmailTemplate } from '@/modules/foundation'
+import {
+  PUBLIC_INTAKE_SERVICE,
+  declareClubJobs,
+  registerClubDataContributor,
+  registerEmailTemplate,
+} from '@/modules/foundation'
 import { operatorPilotEnding, operatorPilotLapse, pilotEnding, pilotLapse } from './emails/templates'
 import { PILOT_REGISTER_CLUB_JOBS } from './lib/club-jobs'
 import { PILOT_REGISTER_CLUB_TABLES } from './lib/club-tables'
@@ -41,7 +46,7 @@ export function register(container: AppContainer) {
     const guard: ApiRequestGuard = (call) => lapsedApiRefusal({ auth: call.auth, pathname: call.pathname, container })
     container.register({
       apiRequestGuard: asValue(guard),
-      pilotRegisterPublicIntake: asValue(createPublicIntakeGuard(container)),
+      [PUBLIC_INTAKE_SERVICE]: asValue(createPublicIntakeGuard(container)),
     })
   }
 }

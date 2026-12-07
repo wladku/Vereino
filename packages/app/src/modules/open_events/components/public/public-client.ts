@@ -182,6 +182,8 @@ export type ConfirmOutcome =
   /** The deadline passed before the confirmation (`signup_closed_confirm`); the entry is gone. */
   | { status: 'closed' }
   | { status: 'too_many'; retryAfter: number | null }
+  /** The club's pilot lapsed: it takes no new person's data (403 `club_unavailable`, #1233). */
+  | { status: 'unavailable' }
   | { status: 'failed' }
 
 /** Spends the e-mailed token, sent in the body (never in a URL the server logs). */
@@ -200,6 +202,7 @@ export async function confirmEntry(clubSlug: string, token: string): Promise<Con
   if (call.status === 410 && code === 'signup_closed_confirm') return { status: 'closed' }
   if (call.status === 410 || call.status === 400 || call.status === 404) return { status: 'expired' }
   if (call.status === 429) return { status: 'too_many', retryAfter: retryAfterOf(call.response) }
+  if (code === 'club_unavailable') return { status: 'unavailable' }
   return { status: 'failed' }
 }
 

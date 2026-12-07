@@ -315,6 +315,8 @@
   "enrolment.public.confirm.pageTitle": "Application confirmation",
   "enrolment.public.confirm.statusLink": "We e-mailed you a link where you can check the status of the application or withdraw it.",
   "enrolment.public.confirm.title": "Confirm your application",
+  "enrolment.public.confirm.unavailable.text": "This club is not taking new data in Vereino at the moment, so the confirmation was not saved. Contact the club directly.",
+  "enrolment.public.confirm.unavailable.title": "The club is not taking sign-ups at the moment",
   "enrolment.public.confirm.used.text": "This application has already been confirmed. See the e-mail with your status link.",
   "enrolment.public.confirm.used.title": "Already confirmed",
   "enrolment.public.confirm.waiting": "The group is full: you are number {number} on the waiting list.",

@@ -102,6 +102,16 @@ export function ConfirmView({ clubSlug, token }: { clubSlug: string; token: stri
         {clubLink}
       </>
     )
+  } else if (state.status === 'unavailable') {
+    body = (
+      <>
+        <Alert style="light" status="warning" data-testid="open-event-confirm-unavailable">
+          <AlertTitle>{t('open_events.public.confirm.unavailable.title')}</AlertTitle>
+          <AlertDescription>{t('open_events.public.confirm.unavailable.text')}</AlertDescription>
+        </Alert>
+        {clubLink}
+      </>
+    )
   } else if (state.status === 'closed') {
     body = (
       <>

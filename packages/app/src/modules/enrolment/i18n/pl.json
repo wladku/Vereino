@@ -315,6 +315,8 @@
   "enrolment.public.confirm.pageTitle": "Potwierdzenie zgłoszenia",
   "enrolment.public.confirm.statusLink": "Wysłaliśmy e-mailem link, pod którym sprawdzisz status zgłoszenia lub je wycofasz.",
   "enrolment.public.confirm.title": "Potwierdź zgłoszenie",
+  "enrolment.public.confirm.unavailable.text": "Ten klub nie przyjmuje teraz nowych danych w Vereino, więc potwierdzenie nie zostało zapisane. Skontaktuj się bezpośrednio z klubem.",
+  "enrolment.public.confirm.unavailable.title": "Klub nie przyjmuje teraz zgłoszeń",
   "enrolment.public.confirm.used.text": "To zgłoszenie zostało już potwierdzone. Link do statusu znajdziesz w e-mailu.",
   "enrolment.public.confirm.used.title": "Zgłoszenie już potwierdzone",
   "enrolment.public.confirm.waiting": "Grupa jest pełna: jesteś na liście oczekujących z numerem {number}.",

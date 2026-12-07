@@ -144,6 +144,16 @@ export function RequestVerifyView({ clubSlug, token }: { clubSlug: string; token
         <BackToPlaces clubSlug={clubSlug} />
       </>
     )
+  } else if (outcome.status === 'unavailable') {
+    body = (
+      <>
+        <Alert style="light" status="warning" data-testid="public-verify-unavailable">
+          <AlertTitle>{t('facilities.public.verify.unavailable.title')}</AlertTitle>
+          <AlertDescription>{t('facilities.public.verify.unavailable.text')}</AlertDescription>
+        </Alert>
+        <BackToPlaces clubSlug={clubSlug} />
+      </>
+    )
   } else if (outcome.status === 'expired' || outcome.status === 'taken') {
     body = (
       <>
