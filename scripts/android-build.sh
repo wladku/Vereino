@@ -6,8 +6,11 @@
 # Needs JAVA_HOME (JDK 17), ANDROID_HOME (Android SDK), Node, npx and python3. Run from the repository root; used by
 # .github/workflows/android.yml and by an operator who wants to build by hand (docs/ops/android-release.md).
 #
-# 1. `scripts/android-origins.mjs write` validates the origin list and writes the flavour's twa-manifest.json into the
-#    work directory (without a version code: the next code after android/released-versions.json, a build check only).
+# 1. `scripts/android-origins.mjs write` writes the flavour's twa-manifest.json into the work directory (without a
+#    version code: the next code after android/released-versions.json, a build check only). With
+#    ANDROID_TRUSTED_ORIGINS_FILE set (a file of club origins, one per line, written by the release workflow from the
+#    environment's ANDROID_TRUSTED_ORIGINS secret) it validates them and trusts them too; without it the app trusts only
+#    the instance origin. The club list is never a repository file (DD-GP04, M-17, #1241).
 # 2. Bubblewrap (pinned, run with npx; never a yarn dependency, Q-GP02) generates the Gradle project from it. The icon
 #    comes from android/icons/ through a local HTTP server bound to 127.0.0.1, so the build needs no live Vereino host.
 # 3. Gradle builds the release bundle.
@@ -47,6 +50,7 @@ server_pid=$!
 
 args=(write --flavour "$flavour" --out "$work" --icon-url "http://127.0.0.1:$port/icon-512.png")
 if [ -n "$version_code" ]; then args+=(--version-code "$version_code"); fi
+if [ -n "${ANDROID_TRUSTED_ORIGINS_FILE:-}" ]; then args+=(--origins-file "$ANDROID_TRUSTED_ORIGINS_FILE"); fi
 node "$repo/scripts/android-origins.mjs" "${args[@]}" | tee -a "$outputs"
 # shellcheck disable=SC1090
 source <(grep -E '^(package_id|version_code|version_name)=' "$outputs")
