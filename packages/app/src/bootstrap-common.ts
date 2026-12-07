@@ -27,6 +27,7 @@ import { notificationTypes } from '@/.mercato/generated/notifications.generated'
 import { registerMessageTypes } from '@open-mercato/core/modules/messages/lib/message-types-registry'
 import { registerMessageObjectTypes } from '@open-mercato/core/modules/messages/lib/message-objects-registry'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
+import { withoutEmailChannel } from '@/modules/foundation/lib/platform-notification-channels'
 import { runBootstrapRegistrations } from '@/.mercato/generated/bootstrap-registrations.generated'
 import { allCodeWorkflows } from '@/.mercato/generated/workflows.generated'
 import { registerCodeWorkflows } from '@open-mercato/core/modules/workflows/lib/code-registry'
@@ -35,7 +36,9 @@ applyModuleOverridesFromEnabledModules(enabledModules)
 registerEventModuleConfigs(eventModuleConfigs)
 registerMessageTypes(messageTypes, { replace: true })
 registerMessageObjectTypes(messageObjectTypes, { replace: true })
-registerNotificationTypes(notificationTypes, { replace: true })
+// The platform's password and role notices stay in-app only: no English "Open Mercato" e-mail with
+// panel links next to the localized reset e-mail (#1267, owner decision option 2).
+registerNotificationTypes(withoutEmailChannel(notificationTypes), { replace: true })
 registerCodeWorkflows(allCodeWorkflows)
 runBootstrapRegistrations()
 
