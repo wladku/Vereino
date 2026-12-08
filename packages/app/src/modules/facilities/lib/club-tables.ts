@@ -14,4 +14,5 @@ export const FACILITIES_CLUB_TABLES: readonly string[] = [
   'facilities_maintenance_tasks',
   'facilities_place_maintainers',
   'facilities_rental_links',
+  'facilities_rental_series',
 ]

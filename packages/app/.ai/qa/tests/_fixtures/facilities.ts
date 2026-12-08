@@ -184,6 +184,8 @@ export type RentalItem = {
   decisionReason?: string | null
   payee?: { institutionId: string; name: string } | null
   chargeState?: string
+  /** The season series of the rental (#1243). */
+  seriesId?: string | null
   // Since #1244 (season rentals spec phase 2): null unless the caller is the club administrator.
   billingName?: string | null
   billingAddress?: string | null

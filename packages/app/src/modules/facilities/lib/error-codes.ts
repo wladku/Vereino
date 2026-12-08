@@ -37,6 +37,21 @@ export const errorCodes = [
   // A direct confirm of a rental whose charge is still open or partly paid: the payment is recorded on the charge in
   // `payments`, which confirms the rental (facilities parity spec DD-R09, #285). The body carries `chargeId`.
   { code: 'rental_awaits_payment', status: 409, messageKey: 'facilities.errors.rental_awaits_payment' },
+  // Season series (season rentals spec phase 1, #1243): the pattern (422), a date taken or refused under the lock
+  // that staff did not skip (409, the body lists the dates), and a "cancel from date" with nothing left (409).
+  {
+    code: 'rental_series_pattern_invalid',
+    status: 422,
+    messageKey: 'facilities.errors.rental_series_pattern_invalid',
+  },
+  { code: 'rental_series_too_long', status: 422, messageKey: 'facilities.errors.rental_series_too_long' },
+  { code: 'rental_series_empty', status: 422, messageKey: 'facilities.errors.rental_series_empty' },
+  { code: 'rental_series_conflict', status: 409, messageKey: 'facilities.errors.rental_series_conflict' },
+  {
+    code: 'rental_series_nothing_to_cancel',
+    status: 409,
+    messageKey: 'facilities.errors.rental_series_nothing_to_cancel',
+  },
   // A renter's billing details (season rentals spec REQ-SR06, #1244): an invalid NIP, or "needs an invoice" without a
   // name or an address. The body names the field.
   { code: 'billing_details_invalid', status: 422, messageKey: 'facilities.errors.billing_details_invalid' },

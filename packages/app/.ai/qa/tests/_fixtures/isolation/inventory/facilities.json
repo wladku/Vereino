@@ -314,6 +314,64 @@
         "headers": { "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z" }
       }
     },
+    "/api/facilities/rental-series": {
+      "GET": [{ "probe": "read" }, { "probe": "read", "query": { "placeId": "$B:place" } }],
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "placeId": "$B:place",
+          "renterType": "unregistered",
+          "renterDisplayName": "Probe",
+          "renterCategory": "external_commercial",
+          "weekdays": [3],
+          "interval": 1,
+          "startTime": "10:00",
+          "units": 1,
+          "startsOn": "$A:facilityDay",
+          "endsOn": "$A:facilityDay"
+        }
+      }
+    },
+    "/api/facilities/rental-series/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:rentalSeries" } }
+    },
+    "/api/facilities/rental-series/[id]/cancel-from": {
+      "POST": { "probe": "foreign-id", "params": { "id": "$B:rentalSeries" }, "body": { "fromDate": "$A:facilityDay" } }
+    },
+    "/api/facilities/rental-series/quote": {
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "placeId": "$B:place",
+            "renterCategory": "external_commercial",
+            "weekdays": [3],
+            "interval": 1,
+            "startTime": "10:00",
+            "units": 1,
+            "startsOn": "$A:facilityDay",
+            "endsOn": "$A:facilityDay"
+          }
+        },
+        {
+          "probe": "read",
+          "body": {
+            "placeId": "$A:place",
+            "renterType": "institution",
+            "renterId": "$B:institution",
+            "renterCategory": "external_commercial",
+            "weekdays": [3],
+            "interval": 1,
+            "startTime": "10:00",
+            "units": 1,
+            "startsOn": "$A:facilityDay",
+            "endsOn": "$A:facilityDay"
+          },
+          "roles": ["admin"],
+          "why": "A renter of another club only feeds the entry-ban check of the series quote: the answer must carry no club B data and no issue that tells club B's renter is banned."
+        }
+      ]
+    },
     "/api/facilities/rentals": {
       "GET": [
         { "probe": "read" },

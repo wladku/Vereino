@@ -18,7 +18,8 @@ import {
 import { facilitiesErrors } from '../api/errors'
 import { emitFacilitiesEvent, type FacilitiesEventId } from '../events'
 import type { FacilitiesErrorCode } from '../lib/error-codes'
-import { findPlaces, type FacilitiesScope } from '../services/directory'
+import { findPlaces, institutionNames, personNames, type FacilitiesScope } from '../services/directory'
+import type { RenterType } from '../lib/rentals'
 
 /** The facility rules are written by the club administrator only. */
 export const MANAGE_KINDS: readonly GrantKind[] = ['club_admin']
@@ -176,6 +177,31 @@ export async function assertPlaces(
   const places = await findPlaces(ctx.container, scope, placeIds, em)
   const missing = placeIds.filter((placeId) => !places.has(placeId))
   if (missing.length > 0) await throwFieldError('facilities_reference_invalid', 'placeId', { placeIds: missing })
+}
+
+/** The renter fields of a rental or season series entry (#122, #1243). */
+export type RenterInput = { renterType: RenterType; renterId?: string | null; renterDisplayName?: string | null }
+
+/** The renter's name: the institution's or person's name for a registered renter, the typed name otherwise (422). */
+export async function renterName(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: FacilitiesScope,
+  parsed: RenterInput,
+): Promise<string> {
+  if (parsed.renterType === 'unregistered') {
+    const name = parsed.renterDisplayName?.trim()
+    if (!name) await throwFieldError('rental_renter_invalid', 'renterDisplayName')
+    return name as string
+  }
+  if (!parsed.renterId) return throwFieldError('rental_renter_invalid', 'renterId')
+  const names =
+    parsed.renterType === 'institution'
+      ? await institutionNames(ctx.container, scope, [parsed.renterId], em)
+      : await personNames(ctx.container, scope, [parsed.renterId], em)
+  const name = names.get(parsed.renterId)
+  if (!name) return throwFieldError('rental_renter_invalid', 'renterId')
+  return name
 }
 
 /** Emits a `facilities.*` event after commit, persistent, with the trusted scope next to the ids-only payload. */

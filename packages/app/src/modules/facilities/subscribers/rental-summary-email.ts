@@ -10,6 +10,7 @@ export const metadata = {
   id: 'facilities:rental-summary-email',
 }
 
+// A date of a season series is summarized by the series' one confirmation (`seriesBulk`, DD-SR08; #1243).
 export default rentalMailHandler((container, scope, event) =>
-  sendTermsMail(container, scope, event.id, { kind: 'summary' }),
+  event.seriesBulk ? Promise.resolve(false) : sendTermsMail(container, scope, event.id, { kind: 'summary' }),
 )

@@ -47,6 +47,15 @@ export function rentalPlaceIds(grants: Scope, canManageRentals: boolean): string
 }
 
 /**
+ * True when the caller manages season series (season rentals spec *Users, Permissions, and Scope*; #1243): the club
+ * administrator's club-wide grant. The facility attendant, who also manages one-off rentals on their places, sees a
+ * series' dates on the calendar only.
+ */
+export function managesSeries(grants: Scope): boolean {
+  return grants.some((grant) => grant.kind === 'club_admin')
+}
+
+/**
  * Whether the caller reads and writes renters' billing details (season rentals spec REQ-SR06, *Security*; #1244): only
  * a manager of every club place (the club administrator), never the facility attendant, whose rental management is
  * limited to their places.

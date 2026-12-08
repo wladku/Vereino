@@ -1,48 +1,33 @@
 // The checks of a rental slot (facilities spec glossary *Booking (external rental)*, *Slot occupancy*; REQ-013, B-24
-// validation; #122), shared by the quote (`POST /api/facilities/rentals/quote`, nothing saved), the staff entry and the
-// move. In order: the units, the rate of the place for the renter category on the date, a closure or the opening
-// hours (`place_closed`), a planned maintenance window (`maintenance_scheduled`, #128), the zone (`zone_not_reservable`), the other occupancy (`rental_conflict`) and the renter's
-// entry ban (`entry_ban_active`). The commands throw the first issue; the quote lists them all next to the amount and
-// the deadlines. The payment deadline follows the management agreement with the place's owner in force on the day of
-// entry (facilities parity spec DD-R10, REQ-R07; #284), else the 3-day default. Every read uses the caller's EntityManager, so under the occupancy lock (DD-43) the result stands
-// until the commit.
+// validation; #122), shared by the quote (`POST /api/facilities/rentals/quote`, nothing saved), the staff entry, the
+// move and every date of a season series (season rentals spec DD-SR09; #1243). `assessRentalSlots` reads what a window
+// of slots on one place needs once — the occupancy of the place family, the online requests on hold, the opening
+// hours, the zone rules, the rates, the renter's entry bans and the management agreement — and the pure
+// `judgeRentalSlot` (`lib/rental-slot-judge.ts`) judges each slot; `assessRentalSlot` is its one-slot case. The
+// commands throw the first issue; the quotes list them all next to the amount and the deadlines. The payment deadline
+// follows the management agreement with the place's owner in force on the day of entry (facilities parity spec DD-R10,
+// REQ-R07; #284), else the 3-day default. Every read uses the caller's EntityManager, so under the occupancy lock
+// (DD-43) the result stands until the commit.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone, type CalendarDate } from '@vereino/core'
-import { EntryBan, RentalRate, ZoneRule } from '../data/entities'
+import { EntryBan, Rental, RentalRate, ZoneRule } from '../data/entities'
 import { rentalRateShapeOf, zoneRuleShapeOf } from '../data/shapes'
-import { quoteRate, type RenterCategory } from '../lib/rates'
+import type { RenterCategory } from '../lib/rates'
 import {
-  banActiveOn,
-  localSlotOf,
-  occupancyConflictCode,
-  paymentDeadlineDays,
-  quoteRental,
-  rentalEnd,
-  slotReservable,
-  slotWithinOpeningHours,
-  unitsAllowed,
-  type OccupancyEntry,
-  type RentalAgreementTerms,
-  type RenterType,
-} from '../lib/rentals'
-import { dayZoneSegments } from '../lib/zones'
+  distinctEntries,
+  judgeRentalSlot,
+  slotsWindow,
+  windowChunks,
+  type JudgedSlot,
+  type SlotJudgement,
+  type SlotWindowFacts,
+} from '../lib/rental-slot-judge'
+import { banActiveOn, type OccupancyEntry, type RentalAgreementTerms, type RenterType } from '../lib/rentals'
 import { clubTimeZone, facilityAgreement, openingHours, placePayee, type FacilitiesScope } from './directory'
 import { occupancyEntries, placeFamilyIds } from './occupancy'
 
-export type RentalIssueCode =
-  | 'rental_units_invalid'
-  | 'rental_rate_missing'
-  | 'place_closed'
-  | 'maintenance_scheduled'
-  | 'zone_not_reservable'
-  | 'rental_conflict'
-  | 'entry_ban_active'
-
-/** A conflicting entry as staff see it (ids and times; names stay on the calendar). */
-export type ConflictView = { kind: OccupancyEntry['kind']; id: string; start: string; end: string }
-
-export type RentalIssue = { code: RentalIssueCode; conflicts?: ConflictView[] }
+export type { ConflictView, RentalIssue, RentalIssueCode, RentalWarningCode } from '../lib/rental-slot-judge'
 
 export type SlotInput = {
   placeId: string
@@ -55,18 +40,27 @@ export type SlotInput = {
   ignoreIds?: readonly string[]
 }
 
-export type SlotAssessment = {
-  endsAt: Date
-  amount: number | null
-  rateId: string | null
-  appliedCategory: RenterCategory | null
-  cancellationDeadline: Date
-  paymentDeadline: Date
-  issues: RentalIssue[]
-}
+export type SlotAssessment = SlotJudgement
 
-function conflictView(entry: OccupancyEntry): ConflictView {
-  return { kind: entry.kind, id: entry.id, start: entry.start.toISOString(), end: entry.end.toISOString() }
+/** The renter of a window read: a registered one is checked against its entry bans. */
+export type SlotRenter = Pick<SlotInput, 'renterType' | 'renterId'>
+
+/** The renter's entry bans on the place, its ancestors and its descendants; none for an unregistered renter. */
+async function renterBans(
+  em: EntityManager,
+  scope: FacilitiesScope,
+  placeIds: readonly string[],
+  renter: SlotRenter,
+): Promise<EntryBan[]> {
+  if (!renter.renterId || (renter.renterType !== 'institution' && renter.renterType !== 'person')) return []
+  return em.find(EntryBan, {
+    ...scope,
+    deletedAt: null,
+    subjectType: renter.renterType,
+    subjectId: renter.renterId,
+    placeId: { $in: [...placeIds] },
+    revokedAt: null,
+  })
 }
 
 /**
@@ -83,14 +77,7 @@ export async function renterBanned(
 ): Promise<boolean> {
   if (!input.renterId || (input.renterType !== 'institution' && input.renterType !== 'person')) return false
   const placeIds = await placeFamilyIds(container, scope, input.placeId, em)
-  const bans = await em.find(EntryBan, {
-    ...scope,
-    deletedAt: null,
-    subjectType: input.renterType,
-    subjectId: input.renterId,
-    placeId: { $in: placeIds },
-    revokedAt: null,
-  })
+  const bans = await renterBans(em, scope, placeIds, input)
   return bans.some((ban) =>
     banActiveOn({ startsOn: ban.startsOn, endsOn: ban.endsOn ?? null, revokedAt: ban.revokedAt ?? null }, date),
   )
@@ -112,7 +99,78 @@ export async function rentalAgreement(
   return payee ? facilityAgreement(container, scope, payee.institutionId, on, em) : null
 }
 
-/** Every issue of the slot plus the quote (amount and deadlines); the units issue stops the occupancy checks. */
+/**
+ * Everything the slots of one place and renter are judged against, read once for the window they span: the
+ * occupancy of the place family, the online requests on hold there, the opening hours, the zone rules and rates of
+ * the place, the renter's bans and the agreement in force today.
+ */
+async function windowFacts(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: FacilitiesScope,
+  placeId: string,
+  renter: SlotRenter,
+  window: { start: Date; end: Date },
+  now: Date,
+): Promise<SlotWindowFacts> {
+  const timeZone = await clubTimeZone(container, scope, em)
+  // One query after the other: a transactional EntityManager runs on one connection.
+  const placeIds = await placeFamilyIds(container, scope, placeId, em)
+  // Read in four-week parts: the session read of `activities` returns at most 2000 rows per call.
+  const parts: OccupancyEntry[] = []
+  for (const chunk of windowChunks(window)) {
+    parts.push(...(await occupancyEntries(container, em, scope, placeId, chunk)))
+  }
+  const entries = distinctEntries(parts)
+  const held = await em.find(
+    Rental,
+    {
+      ...scope,
+      deletedAt: null,
+      placeId: { $in: placeIds },
+      status: 'pending_approval',
+      startsAt: { $lt: window.end },
+      endsAt: { $gt: window.start },
+    },
+    { fields: ['id', 'startsAt', 'endsAt'] },
+  )
+  const hours = (await openingHours(container, scope, [placeId], em)).get(placeId) ?? null
+  const rules = await em.find(ZoneRule, { ...scope, deletedAt: null, placeId })
+  const rates = await em.find(RentalRate, { ...scope, deletedAt: null, placeId })
+  const bans = await renterBans(em, scope, placeIds, renter)
+  const agreement = await rentalAgreement(container, em, scope, placeId, calendarDateInZone(now, timeZone))
+  return {
+    placeId,
+    timeZone,
+    entries,
+    heldRequests: held.map((row) => ({ id: row.id, start: row.startsAt, end: row.endsAt })),
+    hours,
+    zoneRules: rules.map(zoneRuleShapeOf),
+    rates: rates.map(rentalRateShapeOf),
+    bans: bans.map((ban) => ({ startsOn: ban.startsOn, endsOn: ban.endsOn ?? null, revokedAt: ban.revokedAt ?? null })),
+    agreement,
+  }
+}
+
+/**
+ * The batched check (DD-SR09): every slot of one place and renter judged against one window read, in the order
+ * given. About ten queries for any number of slots, instead of about seven per slot.
+ */
+export async function assessRentalSlots(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: FacilitiesScope,
+  place: { placeId: string } & SlotRenter,
+  slots: readonly JudgedSlot[],
+  now: Date,
+): Promise<SlotAssessment[]> {
+  const window = slotsWindow(slots)
+  if (!window) return []
+  const facts = await windowFacts(container, em, scope, place.placeId, place, window, now)
+  return slots.map((slot) => judgeRentalSlot(facts, slot, now))
+}
+
+/** Every issue of the slot plus the quote (amount and deadlines): the one-slot case of `assessRentalSlots`. */
 export async function assessRentalSlot(
   container: AwilixContainer,
   em: EntityManager,
@@ -120,58 +178,8 @@ export async function assessRentalSlot(
   input: SlotInput,
   now: Date,
 ): Promise<SlotAssessment> {
-  const issues: RentalIssue[] = []
-  const unitsOk = unitsAllowed(input.units)
-  if (!unitsOk) issues.push({ code: 'rental_units_invalid' })
-  const units = unitsOk ? input.units : 1
-  const endsAt = rentalEnd(input.startsAt, units)
-  const timeZone = await clubTimeZone(container, scope, em)
-  const slot = localSlotOf(input.startsAt, endsAt, timeZone)
-
-  const rates = await em.find(RentalRate, { ...scope, deletedAt: null, placeId: input.placeId })
-  const rate = quoteRate(rates.map(rentalRateShapeOf), input.placeId, input.renterCategory, slot.date)
-  if (!rate) issues.push({ code: 'rental_rate_missing' })
-  const agreement = await rentalAgreement(container, em, scope, input.placeId, calendarDateInZone(now, timeZone))
-  const quote = quoteRental(input.startsAt, units, rate?.pricePer90 ?? 0, now, paymentDeadlineDays(agreement))
-
-  if (unitsOk) {
-    const entries = await occupancyEntries(
-      container,
-      em,
-      scope,
-      input.placeId,
-      { start: input.startsAt, end: endsAt },
-      input.ignoreIds ?? [],
-    )
-    const closures = entries.filter((entry) => entry.kind === 'closure')
-    const hours = (await openingHours(container, scope, [input.placeId], em)).get(input.placeId) ?? null
-    if (closures.length > 0 || !slotWithinOpeningHours(hours, slot)) {
-      issues.push({ code: 'place_closed', ...(closures.length > 0 ? { conflicts: closures.map(conflictView) } : {}) })
-    } else {
-      // A planned maintenance window blocks the slot like a closure (#128), ahead of the zone.
-      const works = entries.filter((entry) => entry.kind === 'maintenance')
-      if (works.length > 0) issues.push({ code: 'maintenance_scheduled', conflicts: works.map(conflictView) })
-      const rules = await em.find(ZoneRule, { ...scope, deletedAt: null, placeId: input.placeId })
-      if (!slotReservable(dayZoneSegments(rules.map(zoneRuleShapeOf), slot.date), slot)) {
-        issues.push({ code: 'zone_not_reservable' })
-      }
-      const others = entries.filter((entry) => entry.kind !== 'closure' && entry.kind !== 'maintenance')
-      if (occupancyConflictCode(others) === 'rental_conflict') {
-        issues.push({ code: 'rental_conflict', conflicts: others.map(conflictView) })
-      }
-    }
-  }
-  if (await renterBanned(container, em, scope, input, slot.date)) issues.push({ code: 'entry_ban_active' })
-
-  return {
-    endsAt,
-    amount: rate ? quote.amount : null,
-    rateId: rate?.id ?? null,
-    appliedCategory: rate?.renterCategory ?? null,
-    cancellationDeadline: quote.cancellationDeadline,
-    paymentDeadline: quote.paymentDeadline,
-    issues,
-  }
+  const [assessment] = await assessRentalSlots(container, em, scope, input, [input], now)
+  return assessment
 }
 
 /** The quote route's read: the same assessment on a fresh EntityManager, outside any transaction and lock. */

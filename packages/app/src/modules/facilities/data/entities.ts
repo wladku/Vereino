@@ -147,6 +147,7 @@ export class RentalRate extends ScopedEntityBase {
 @Index({ name: 'facilities_rentals_org_place_start_idx', properties: ['organizationId', 'placeId', 'startsAt'] })
 @Index({ name: 'facilities_rentals_org_status_hold_idx', properties: ['organizationId', 'status', 'holdExpiresAt'] })
 @Index({ name: 'facilities_rentals_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'facilities_rentals_org_series_idx', properties: ['organizationId', 'seriesId'] })
 export class Rental extends ScopedEntityBase {
   [OptionalProps]?:
     | ScopedEntityOptionalProps
@@ -172,6 +173,7 @@ export class Rental extends ScopedEntityBase {
     | 'regulationsAcceptedVia'
     | 'needsReschedule'
     | 'notes'
+    | 'seriesId'
     | 'billingName'
     | 'billingAddress'
     | 'billingTaxId'
@@ -283,8 +285,113 @@ export class Rental extends ScopedEntityBase {
   @Property({ name: 'notes', type: 'text', nullable: true })
   notes?: string | null
 
+  /** The season series the rental is a date of (season rentals spec DD-SR01; #1243); null for a one-off rental. */
+  @Property({ name: 'series_id', type: 'uuid', nullable: true })
+  seriesId?: string | null
+
   // The renter's billing details (season rentals spec REQ-SR06, DD-SR06; #1244): a snapshot handed over in the monthly
   // billing list; Vereino issues no invoices (DD-SR07). Name, address and tax id are encrypted at rest.
+
+  @Property({ name: 'billing_name', type: 'text', nullable: true })
+  billingName?: string | null
+
+  @Property({ name: 'billing_address', type: 'text', nullable: true })
+  billingAddress?: string | null
+
+  /** A Polish NIP, 10 digits without separators. */
+  @Property({ name: 'billing_tax_id', type: 'text', nullable: true })
+  billingTaxId?: string | null
+
+  @Property({ name: 'needs_invoice', type: 'boolean', default: false })
+  needsInvoice: boolean = false
+}
+
+/**
+ * A season rental series (season rentals spec *Data Models* → `facilities_rental_series`, DD-SR01, DD-SR05, DD-SR10;
+ * #1243): a renter's weekly pattern on one place between a first and a last date. Its dates are ordinary rentals with
+ * its `series_id`; the series holds the pattern (the P-24 RRULE subset with a required `UNTIL`, and the `EXDATE` line
+ * of the skipped and excluded dates), the start time, the units and a snapshot of the renter and the contact. Its
+ * status is derived from its rentals on read; `cancelled_at` records a "cancel from date" that left nothing. The
+ * renter's name, the contact data and the notes are encrypted at rest (`encryption.ts`).
+ */
+@Entity({ tableName: 'facilities_rental_series' })
+@Index({ name: 'facilities_rental_series_org_place_start_idx', properties: ['organizationId', 'placeId', 'startsOn'] })
+@Index({ name: 'facilities_rental_series_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class RentalSeries extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'renterId'
+    | 'contactName'
+    | 'contactPhone'
+    | 'contactEmail'
+    | 'contactLocale'
+    | 'exdates'
+    | 'cancelledAt'
+    | 'notes'
+    | 'billingName'
+    | 'billingAddress'
+    | 'billingTaxId'
+    | 'needsInvoice'
+
+  @Property({ name: 'place_id', type: 'uuid' })
+  placeId!: string
+
+  @Property({ name: 'renter_type', type: 'text' })
+  renterType!: RenterType
+
+  /** A `club_core` institution or a `people` person, by id; null for an unregistered renter. */
+  @Property({ name: 'renter_id', type: 'uuid', nullable: true })
+  renterId?: string | null
+
+  @Property({ name: 'renter_display_name', type: 'text' })
+  renterDisplayName!: string
+
+  @Property({ name: 'renter_category', type: 'text' })
+  renterCategory!: RenterCategory
+
+  @Property({ name: 'contact_name', type: 'text', nullable: true })
+  contactName?: string | null
+
+  @Property({ name: 'contact_phone', type: 'text', nullable: true })
+  contactPhone?: string | null
+
+  @Property({ name: 'contact_email', type: 'text', nullable: true })
+  contactEmail?: string | null
+
+  @Property({ name: 'contact_locale', type: 'text', nullable: true })
+  contactLocale?: string | null
+
+  /** The RRULE value (`FREQ=WEEKLY;…;UNTIL=…`). */
+  @Property({ name: 'recurrence_rule', type: 'text' })
+  recurrenceRule!: string
+
+  /** The `EXDATE:…` line of the skipped and excluded dates; null without exceptions. */
+  @Property({ name: 'exdates', type: 'text', nullable: true })
+  exdates?: string | null
+
+  /** `YYYY-MM-DD`, the first date (club zone). */
+  @Property({ name: 'starts_on', type: 'date' })
+  startsOn!: string
+
+  /** `YYYY-MM-DD`, the last date (`UNTIL`, inclusive). */
+  @Property({ name: 'ends_on', type: 'date' })
+  endsOn!: string
+
+  /** `HH:MM`, the club wall time each date starts at. */
+  @Property({ name: 'start_time', type: 'text' })
+  startTime!: string
+
+  @Property({ name: 'units', type: 'smallint' })
+  units!: number
+
+  @Property({ name: 'cancelled_at', type: Date, nullable: true })
+  cancelledAt?: Date | null
+
+  @Property({ name: 'notes', type: 'text', nullable: true })
+  notes?: string | null
+
+  // The renter's billing details (season rentals spec REQ-SR06, DD-SR06): a snapshot each date of the series copies
+  // when it is saved. Name, address and tax id are encrypted at rest.
 
   @Property({ name: 'billing_name', type: 'text', nullable: true })
   billingName?: string | null

@@ -71,6 +71,8 @@ export type RentalRow = {
   decisionReason: string | null
   needsReschedule: boolean
   notes: string | null
+  /** The season series the rental is a date of (#1243); null for a one-off rental. */
+  seriesId?: string | null
   /** The billing details (#1244); null unless the caller is the club administrator. */
   billingName: string | null
   billingAddress: string | null

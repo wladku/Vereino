@@ -59,7 +59,7 @@ export function rentalLinks(container: AwilixContainer): RentalLinkService {
   return container.resolve<RentalLinkService>(FACILITIES_RENTAL_LINKS)
 }
 
-function dispatchService(container: AwilixContainer): DispatchService {
+export function dispatchService(container: AwilixContainer): DispatchService {
   return container.resolve<DispatchService>(DISPATCH)
 }
 
@@ -67,7 +67,11 @@ function dispatchService(container: AwilixContainer): DispatchService {
  * Replaces the rental's cancellation link with a new one in `em`'s transaction and answers the raw token; null when
  * the rental has started or lies beyond the link's time to live (the e-mail then names the club's phone).
  */
-async function reissueCancelLink(container: AwilixContainer, em: EntityManager, row: Rental): Promise<string | null> {
+export async function reissueCancelLink(
+  container: AwilixContainer,
+  em: EntityManager,
+  row: Rental,
+): Promise<string | null> {
   const expiresAt = rentalLinkExpiry(row.startsAt, new Date())
   if (!expiresAt) return null
   const scope = { tenantId: row.tenantId, organizationId: row.organizationId }

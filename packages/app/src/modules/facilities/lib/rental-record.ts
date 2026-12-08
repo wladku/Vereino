@@ -108,8 +108,11 @@ export function rentalChargeDescription(
 
 // --- The B-24 address (`/backend/facilities/rentals?status=&view=&place=&page=`) ---
 
-/** The B-24 tabs as the address names them (the mockup's `?status=`); Active is the default. */
-export const RENTAL_LIST_STATUSES = ['active', 'pending_approval', 'all'] as const
+/**
+ * The B-24 tabs as the address names them (the mockup's `?status=`); Active is the default. `series` lists the season
+ * series instead of the rentals (#1243).
+ */
+export const RENTAL_LIST_STATUSES = ['active', 'pending_approval', 'all', 'series'] as const
 export type RentalListStatus = (typeof RENTAL_LIST_STATUSES)[number]
 
 export type RentalListUrlState = {

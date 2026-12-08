@@ -12,6 +12,7 @@ import {
   internalBookingExportRow,
   placeMaintainerExportRow,
   rentalExportRow,
+  rentalSeriesExportRow,
 } from '../data-export'
 
 const SUBJECT = 'person-subject'
@@ -55,6 +56,7 @@ const RENTAL = {
   regulationsAcceptedVia: 'online',
   needsReschedule: false,
   notes: 'Keys at the desk',
+  seriesId: 'series-1',
   billingName: 'Jan Kowalski',
   billingAddress: 'ul. Przykładowa 1, 00-001 Warszawa',
   billingTaxId: '1234563218',
@@ -87,6 +89,7 @@ describe('facilities data export', () => {
     expect(FACILITIES_EXPORT_MODULE).toBe('facilities')
     expect(Object.values(FACILITIES_EXPORT_TABLES)).toEqual([
       'facilities_rentals',
+      'facilities_rental_series',
       'facilities_entry_bans',
       'facilities_internal_bookings',
       'facilities_place_maintainers',
@@ -142,6 +145,7 @@ describe('facilities data export', () => {
       regulationsAcceptedVia: 'online',
       needsReschedule: false,
       notes: 'Keys at the desk',
+      seriesId: 'series-1',
       billingName: 'Jan Kowalski',
       billingAddress: 'ul. Przykładowa 1, 00-001 Warszawa',
       billingTaxId: '1234563218',
@@ -192,12 +196,98 @@ describe('facilities data export', () => {
       regulationsAcceptedAt: null,
       regulationsAcceptedVia: null,
       notes: null,
+      seriesId: null,
       billingName: null,
       billingAddress: null,
       billingTaxId: null,
       needsInvoice: false,
       createdAt: null,
       updatedAt: null,
+    })
+  })
+
+  it('shows a season series with its pattern and contact snapshot (#1243)', () => {
+    const row = rentalSeriesExportRow(
+      {
+        id: 'series-1',
+        placeId: 'place-1',
+        renterDisplayName: 'Jan Kowalski',
+        renterCategory: 'member',
+        contactName: 'Jan Kowalski',
+        contactPhone: '+48 600 000 000',
+        contactEmail: 'jan@example.test',
+        contactLocale: 'pl',
+        recurrenceRule: 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270629',
+        exdates: 'EXDATE:20261229',
+        startsOn: '2026-09-08',
+        endsOn: '2027-06-29',
+        startTime: '19:00',
+        units: 1,
+        cancelledAt: new Date('2027-02-10T12:00:00.000Z'),
+        notes: 'Company team',
+        billingName: 'Firma Sp. z o.o.',
+        billingAddress: 'ul. Sportowa 2, 00-002 Warszawa',
+        billingTaxId: '1234563218',
+        needsInvoice: true,
+        createdAt: CREATED,
+        updatedAt: UPDATED,
+      },
+      PLACES,
+    )
+    expect(row).toEqual({
+      id: 'series-1',
+      place: { id: 'place-1', name: 'Hala A' },
+      renterDisplayName: 'Jan Kowalski',
+      renterCategory: 'member',
+      contactName: 'Jan Kowalski',
+      contactPhone: '+48 600 000 000',
+      contactEmail: 'jan@example.test',
+      contactLocale: 'pl',
+      recurrenceRule: 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270629',
+      exdates: 'EXDATE:20261229',
+      startsOn: '2026-09-08',
+      endsOn: '2027-06-29',
+      startTime: '19:00',
+      units: 1,
+      cancelledAt: '2027-02-10T12:00:00.000Z',
+      notes: 'Company team',
+      billingName: 'Firma Sp. z o.o.',
+      billingAddress: 'ul. Sportowa 2, 00-002 Warszawa',
+      billingTaxId: '1234563218',
+      needsInvoice: true,
+      createdAt: '2026-10-01T08:00:00.000Z',
+      updatedAt: '2026-10-02T08:00:00.000Z',
+    })
+    expect(idsIn(row)).toEqual([])
+    expect(
+      rentalSeriesExportRow(
+        {
+          id: 'series-2',
+          placeId: 'place-gone',
+          renterDisplayName: 'Jan',
+          renterCategory: 'member',
+          recurrenceRule: 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270629',
+          startsOn: '2026-09-08',
+          endsOn: '2027-06-29',
+          startTime: '19:00',
+          units: 2,
+        },
+        PLACES,
+      ),
+    ).toMatchObject({
+      place: { id: 'place-gone', name: null },
+      contactName: null,
+      contactPhone: null,
+      contactEmail: null,
+      contactLocale: null,
+      exdates: null,
+      cancelledAt: null,
+      notes: null,
+      billingName: null,
+      billingAddress: null,
+      billingTaxId: null,
+      needsInvoice: false,
+      createdAt: null,
     })
   })
 
