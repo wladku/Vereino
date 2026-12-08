@@ -52,14 +52,6 @@ async function load(): Promise<PushSettingsLoad> {
   return { status: 'ready', data: { config, state, devices, preferences, currentId: readCurrentDeviceId() } }
 }
 
-/** The explanation shown instead of the device switch, per state. */
-export const PUSH_STATE_TEXT: Record<Exclude<PushViewState, 'on' | 'off'>, string> = {
-  unavailable: 'web_push.profile.state.unavailable',
-  unsupported: 'web_push.profile.state.unsupported',
-  ios_not_installed: 'web_push.profile.state.iosNotInstalled',
-  denied: 'web_push.profile.state.denied',
-}
-
 export function usePushSettings() {
   const t = useT()
   const [loadState, setLoadState] = React.useState<PushSettingsLoad>({ status: 'loading' })

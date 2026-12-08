@@ -40,6 +40,7 @@
   "web_push.profile.retry": "Try again",
   "web_push.profile.saveFailed": "The settings could not be saved. Try again.",
   "web_push.profile.state.denied": "Notifications are blocked in this browser's settings. Allow notifications for this site in the browser or system settings, then come back here.",
+  "web_push.profile.state.deniedStoreApp": "Notifications are blocked for the Vereino app. Allow notifications for Vereino in your phone's app settings, then come back here.",
   "web_push.profile.state.iosNotInstalled": "On an iPhone or iPad notifications work only in the installed app: tap Share → Add to Home Screen, then open Vereino from the icon.",
   "web_push.profile.state.unavailable": "Push notifications are not available yet. You keep getting notifications in the app and by e-mail.",
   "web_push.profile.state.unsupported": "This browser cannot receive push notifications. Use Chrome, Edge, Firefox or Safari, or the installed app.",

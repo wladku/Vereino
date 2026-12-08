@@ -166,6 +166,14 @@ test('ISSUE-1123-web-push-06 the profile section turns push on, saves preference
     await expect(denied.getByTestId('club-profile-push-state-denied')).toHaveText(
       uiText('web_push.profile.state.denied'),
     )
+    // The same block inside the Android store app (the TWA flag of this tab, #1300) names the app's settings instead.
+    await blocked.page.evaluate(() => {
+      sessionStorage.setItem('vereino.twa', '1')
+    })
+    const deniedInApp = await openProfile(blocked.page)
+    await expect(deniedInApp.getByTestId('club-profile-push-state-denied')).toHaveText(
+      uiText('web_push.profile.state.deniedStoreApp'),
+    )
     await blocked.page.context().close()
   } finally {
     await stub.close()

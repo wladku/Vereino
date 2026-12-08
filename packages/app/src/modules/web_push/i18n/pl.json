@@ -40,6 +40,7 @@
   "web_push.profile.retry": "Spróbuj ponownie",
   "web_push.profile.saveFailed": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
   "web_push.profile.state.denied": "Powiadomienia są zablokowane w ustawieniach przeglądarki. Zezwól na powiadomienia dla tej strony w ustawieniach przeglądarki lub systemu i wróć tutaj.",
+  "web_push.profile.state.deniedStoreApp": "Powiadomienia są zablokowane dla aplikacji Vereino. Zezwól na powiadomienia dla Vereino w ustawieniach aplikacji w telefonie i wróć tutaj.",
   "web_push.profile.state.iosNotInstalled": "Na iPhonie i iPadzie powiadomienia działają tylko w zainstalowanej aplikacji: Udostępnij → Do ekranu początkowego, potem otwórz Vereino z ikony.",
   "web_push.profile.state.unavailable": "Powiadomienia push nie są jeszcze dostępne. Powiadomienia w aplikacji i e-maile działają jak dotąd.",
   "web_push.profile.state.unsupported": "Ta przeglądarka nie obsługuje powiadomień push. Użyj Chrome, Edge, Firefoksa lub Safari albo zainstalowanej aplikacji.",

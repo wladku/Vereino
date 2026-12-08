@@ -1,0 +1,1 @@
+| 2026-12-08 | #1300: J-GP (deny path) — inside the store app the denied push state names the phone's settings of the Vereino app (`web_push.profile.state.deniedStoreApp`, chosen by the TWA flag shared through `MemberStoreAppContext` of `@vereino/ui`); the link into Android's settings is dropped, a web page cannot open them |

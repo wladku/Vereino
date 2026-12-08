@@ -11,9 +11,13 @@ import {
   mayOfferForAccount,
   mayOfferOnDevice,
   offerSnoozed,
+  PUSH_STATE_TEXT,
+  pushStateText,
   pushViewState,
   sameServerKey,
 } from '../client-state'
+import en from '../../i18n/en.json'
+import pl from '../../i18n/pl.json'
 
 const facts = {
   hasServiceWorker: true,
@@ -118,5 +122,21 @@ describe('panel sign-out form (#1170)', () => {
     expect(isSignOutFormAction('', origin)).toBe(false)
     expect(isSignOutFormAction(null, origin)).toBe(false)
     expect(isSignOutFormAction('/x', 'not a url')).toBe(false)
+  })
+})
+
+describe('push state text (#1300)', () => {
+  it('names the app settings for a blocked permission inside the store app only', () => {
+    expect(pushStateText('denied', true)).toBe('web_push.profile.state.deniedStoreApp')
+    expect(pushStateText('denied', false)).toBe('web_push.profile.state.denied')
+    expect(pushStateText('unsupported', true)).toBe(PUSH_STATE_TEXT.unsupported)
+    expect(pushStateText('unavailable', false)).toBe('web_push.profile.state.unavailable')
+  })
+
+  it('has every state text in the en and pl catalogs', () => {
+    const keys = [...Object.values(PUSH_STATE_TEXT), pushStateText('denied', true)]
+    for (const catalog of [en, pl] as Array<Record<string, string>>) {
+      for (const key of keys) expect(typeof catalog[key]).toBe('string')
+    }
   })
 })

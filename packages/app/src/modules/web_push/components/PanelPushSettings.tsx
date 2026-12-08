@@ -10,14 +10,16 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { SwitchField } from '@open-mercato/ui/primitives/switch-field'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { Notice } from '@vereino/ui'
+import { Notice, useInStoreApp } from '@vereino/ui'
 import { PushMessage } from './PushMessage'
-import { PUSH_STATE_TEXT, usePushSettings } from './use-push-settings'
+import { pushStateText } from '../lib/client-state'
+import { usePushSettings } from './use-push-settings'
 
 const ID = 'backend-profile-push'
 
 export function PanelPushSettings() {
   const t = useT()
+  const inStoreApp = useInStoreApp()
   const locale = useLocale()
   const { loadState, busy, message, reload, toggleDevice, save, test, remove } = usePushSettings()
 
@@ -88,7 +90,7 @@ export function PanelPushSettings() {
           ) : null}
         </div>
       ) : (
-        <Notice data-testid={`${ID}-state-${state}`}>{t(PUSH_STATE_TEXT[state])}</Notice>
+        <Notice data-testid={`${ID}-state-${state}`}>{t(pushStateText(state, inStoreApp))}</Notice>
       )}
       <PushMessage message={message} testId={`${ID}-message`} />
       {preferences ? (
