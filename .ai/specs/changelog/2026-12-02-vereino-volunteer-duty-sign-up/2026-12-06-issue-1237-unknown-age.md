@@ -1,0 +1,1 @@
+| 2026-12-06 | #1237 (security M-8 of #1208, refs #1223): REQ-VD03 reads "adult participant" as a person known to be 18 on the date; a participant with no birth date is treated as a minor (not eligible alone, the guardians are, read-only with an account). One shared rule `countsAsMinorOn` in `@vereino/core`, used by `duties`, `lifts` and `activities` |

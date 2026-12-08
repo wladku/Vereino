@@ -1,5 +1,5 @@
 // Unit tests for the Android trusted origins and build manifest script `scripts/android-origins.mjs`
-// (Google Play spec TEST-GP08, DD-GP04, DD-GP05; #1193).
+// (Google Play spec TEST-GP08, DD-GP04, DD-GP05; #1193; security finding M-17, #1241).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -11,8 +11,12 @@ import {
   buildManifest,
   FLAVOURS,
   lastVersionCode,
+  loadClubOrigins,
   loadInputs,
   MAX_ORIGINS,
+  ORIGINS_SECRET,
+  parseClubOrigins,
+  publicOriginFiles,
   MAX_VERSION_CODE,
   RELEASE_PLEASE_MANIFEST,
   RELEASED_VERSIONS,
@@ -38,6 +42,7 @@ const BASE = {
   iconUrl: 'https://app.vereino.org/app-icon/512',
   maskableIconUrl: 'https://app.vereino.org/app-icon/maskable-512',
   fallbackType: 'customtabs',
+  enableNotifications: true,
   additionalTrustedOrigins: [],
   appVersionCode: 1,
 }
@@ -45,8 +50,7 @@ const BASE = {
 function fixture({
   base = BASE,
   released = { production: [], staging: [] },
-  production = [PROD, 'https://orlik.vereino.org'],
-  staging = [STAGING],
+  committed = {},
   releasePlease = { '.': '1.4.0' },
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'android-origins-'))
@@ -58,10 +62,16 @@ function fixture({
   }
   write(BASE_MANIFEST, base)
   write(RELEASED_VERSIONS, released)
-  write(FLAVOURS.production.originsFile, production)
-  write(FLAVOURS.staging.originsFile, staging)
+  for (const [file, value] of Object.entries(committed)) write(file, value)
   write(RELEASE_PLEASE_MANIFEST, releasePlease)
   return root
+}
+
+/** A club origin file outside the repository fixture, as the release workflow writes it from the secret. */
+function originsFile(root, text) {
+  const file = path.join(root, 'club-origins.txt')
+  fs.writeFileSync(file, text)
+  return file
 }
 
 function capture() {
@@ -83,7 +93,7 @@ test('validateOrigins refuses a non-array and an empty list', () => {
 test('validateOrigins refuses a list whose first entry is not the instance origin', () => {
   assert.deepEqual(validateOrigins(['https://orlik.vereino.org', PROD], PROD), [
     `first entry must be the instance origin ${PROD}`,
-    `entry 2: must be a club origin https://<club>.vereino.org (${PROD})`,
+    'entry 2: must be a club origin https://<club>.vereino.org',
   ])
 })
 
@@ -111,28 +121,28 @@ test('validateOrigins refuses http, paths, ports, wildcards, duplicates and fore
     PROD,
   )
   assert.deepEqual(errors, [
-    'entry 2: must use https (http://orlik.vereino.org)',
-    'entry 3: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org/)',
-    'entry 4: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org/club)',
-    'entry 5: must be an exact origin without path, query, port or trailing slash (https://orlik.vereino.org:8443)',
-    'entry 6: must be an exact origin without path, query, port or trailing slash (https://ORLIK.vereino.org)',
-    'entry 7: wildcards are not allowed (https://*.vereino.org)',
-    'entry 8: not a URL (not a url)',
+    'entry 2: must use https',
+    'entry 3: must be an exact origin without path, query, port or trailing slash',
+    'entry 4: must be an exact origin without path, query, port or trailing slash',
+    'entry 5: must be an exact origin without path, query, port or trailing slash',
+    'entry 6: must be an exact origin without path, query, port or trailing slash',
+    'entry 7: wildcards are not allowed',
+    'entry 8: not a URL',
     'entry 9: must be a string',
-    'entry 10: must be a club origin https://<club>.vereino.org (https://evil.example.com)',
-    'entry 11: must be a club origin https://<club>.vereino.org (https://a.b.vereino.org)',
-    'entry 12: must be a club origin https://<club>.vereino.org (https://-bad.vereino.org)',
-    'entry 13: must be a club origin https://<club>.vereino.org (https://vereino.org)',
-    'entry 14: must be a club origin https://<club>.vereino.org (https://xvereino.org)',
-    'entry 15: must be a club origin https://<club>.vereino.org (https://app.vereino.org.evil.com)',
-    'entry 17: duplicate https://lech.vereino.org',
+    'entry 10: must be a club origin https://<club>.vereino.org',
+    'entry 11: must be a club origin https://<club>.vereino.org',
+    'entry 12: must be a club origin https://<club>.vereino.org',
+    'entry 13: must be a club origin https://<club>.vereino.org',
+    'entry 14: must be a club origin https://<club>.vereino.org',
+    'entry 15: must be a club origin https://<club>.vereino.org',
+    'entry 17: duplicate of entry 16',
   ])
 })
 
 test('validateOrigins refuses the instance origin listed again as a club', () => {
   assert.deepEqual(validateOrigins([PROD, PROD], PROD), [
-    `entry 2: duplicate ${PROD}`,
-    `entry 2: must be a club origin https://<club>.vereino.org (${PROD})`,
+    'entry 2: duplicate of entry 1',
+    'entry 2: must be a club origin https://<club>.vereino.org',
   ])
 })
 
@@ -195,6 +205,7 @@ test('validateBaseManifest accepts the production base and lists each wrong fiel
       host: 'app.staging.vereino.org',
       startUrl: '/club',
       fallbackType: 'webview',
+      enableNotifications: false,
       iconUrl: '',
       additionalTrustedOrigins: ['https://orlik.vereino.org'],
     }),
@@ -203,8 +214,9 @@ test('validateBaseManifest accepts the production base and lists each wrong fiel
       'host must be app.vereino.org',
       'startUrl must be /find-club',
       'fallbackType must be customtabs (DD-GP11)',
+      'enableNotifications must be true (DD-GP08, phase 4)',
       'iconUrl must be set',
-      'additionalTrustedOrigins must stay empty here; the origins live in the trusted-origins files',
+      `additionalTrustedOrigins must stay empty here; the club origins are a release input (${ORIGINS_SECRET})`,
     ],
   )
 })
@@ -240,15 +252,11 @@ test('buildManifest applies the flavour, the version and the sorted club origins
 })
 
 test('loadInputs reports missing and invalid files', () => {
-  const root = fixture({ base: '{ not json', production: null, staging: [STAGING, 'http://x.staging.vereino.org'] })
+  const root = fixture({ base: '{ not json', released: null })
   const { errors } = loadInputs(root)
-  assert.equal(errors.length, 3)
+  assert.equal(errors.length, 2)
   assert.match(errors[0], /^android\/twa-manifest\.json: invalid JSON/)
-  assert.equal(errors[1], 'android/trusted-origins.json: file not found')
-  assert.equal(
-    errors[2],
-    'android/trusted-origins.staging.json: entry 2: must use https (http://x.staging.vereino.org)',
-  )
+  assert.equal(errors[1], 'android/released-versions.json: file not found')
 
   const wrong = loadInputs(fixture({ base: { ...BASE, startUrl: '/' }, released: { production: [] } }))
   assert.deepEqual(wrong.errors, [
@@ -257,25 +265,104 @@ test('loadInputs reports missing and invalid files', () => {
   ])
 })
 
-test('the committed Android inputs pass the check', () => {
+test('loadInputs refuses every committed club origin list (M-17)', () => {
+  const root = fixture({
+    committed: {
+      'android/trusted-origins.json': [PROD, 'https://orlik.vereino.org'],
+      'android/trusted-origins.staging.json': [STAGING],
+      'android/trusted-origins.txt': 'https://orlik.vereino.org\n',
+    },
+  })
+  assert.deepEqual(publicOriginFiles(root), [
+    'android/trusted-origins.json',
+    'android/trusted-origins.staging.json',
+    'android/trusted-origins.txt',
+  ])
+  const { errors } = loadInputs(root)
+  assert.equal(errors.length, 3)
+  for (const message of errors) {
+    assert.match(message, new RegExp(`club origins must not be committed \\(DD-GP04\\).*${ORIGINS_SECRET}`))
+  }
+  assert.deepEqual(publicOriginFiles(path.join(root, 'nowhere')), [])
+})
+
+test('parseClubOrigins reads one origin per line and skips blank lines', () => {
+  assert.deepEqual(parseClubOrigins(' https://orlik.vereino.org \r\n\n\nhttps://ks-1.vereino.org\n'), [
+    'https://orlik.vereino.org',
+    'https://ks-1.vereino.org',
+  ])
+  assert.deepEqual(parseClubOrigins(''), [])
+})
+
+test('loadClubOrigins puts the instance origin first and validates the clubs', () => {
+  const root = fixture()
+  const errors = []
+  assert.deepEqual(loadClubOrigins(originsFile(root, 'https://victoria.staging.vereino.org\n'), 'staging', errors), [
+    STAGING,
+    'https://victoria.staging.vereino.org',
+  ])
+  assert.deepEqual(errors, [])
+
+  const bad = []
+  loadClubOrigins(originsFile(root, `${PROD}\nhttps://evil.example.com\n`), 'production', bad)
+  assert.deepEqual(bad, [
+    '--origins-file (entry 1 is the instance origin): entry 2: duplicate of entry 1',
+    `--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.vereino.org`,
+    '--origins-file (entry 1 is the instance origin): entry 3: must be a club origin https://<club>.vereino.org',
+  ])
+
+  const missing = []
+  assert.deepEqual(loadClubOrigins(path.join(root, 'none.txt'), 'production', missing), [PROD])
+  assert.deepEqual(missing, ['--origins-file: file not found'])
+})
+
+test('the committed Android inputs pass the check and hold no club origin', () => {
   const c = capture()
   assert.equal(runCli({ argv: ['check'], cwd: REPO_ROOT, log: c.log, error: c.error }), 0)
   assert.deepEqual(c.err, [])
-  assert.match(c.out[0], /^android:check: production \d+ origin\(s\), staging \d+ origin\(s\)/)
+  assert.match(c.out[0], /^android:check: base manifest and released versions valid; no committed club origins/)
+  assert.deepEqual(publicOriginFiles(REPO_ROOT), [])
 })
 
 test('runCli check fails with each problem and refuses an unknown command', () => {
   const c = capture()
-  const root = fixture({ production: ['https://orlik.vereino.org'] })
+  const root = fixture({ committed: { 'android/trusted-origins.json': [PROD] } })
   assert.equal(runCli({ argv: ['check', '--root', root], log: c.log, error: c.error }), 1)
-  assert.deepEqual(c.err, [
-    `android/trusted-origins.json: first entry must be the instance origin ${PROD}`,
-    'android:check: 1 problem(s)',
-  ])
+  assert.equal(c.err.length, 2)
+  assert.match(c.err[0], /^android\/trusted-origins\.json: club origins must not be committed/)
+  assert.equal(c.err[1], 'android:check: 1 problem(s)')
   const u = capture()
   assert.equal(runCli({ argv: [], log: u.log, error: u.error }), 2)
   assert.match(u.err[0], /^usage:/)
   assert.equal(runCli({ argv: ['nope'], log: u.log, error: u.error }), 2)
+})
+
+test('runCli check-origins validates a club origin file without printing it', () => {
+  const root = fixture()
+  const file = originsFile(root, 'https://orlik.vereino.org\nhttps://lech.vereino.org\n')
+  const c = capture()
+  assert.equal(
+    runCli({ argv: ['check-origins', '--flavour', 'production', '--origins-file', file], log: c.log, error: c.error }),
+    0,
+  )
+  assert.deepEqual(c.out, ['android:check-origins: production 2 club origin(s) valid'])
+  assert.deepEqual(c.err, [])
+
+  const bad = capture()
+  assert.equal(
+    runCli({ argv: ['check-origins', '--flavour', 'staging', '--origins-file', file], log: bad.log, error: bad.error }),
+    1,
+  )
+  assert.equal(bad.err.length, 3)
+  assert.equal(bad.err[2], 'android:check-origins: 2 problem(s)')
+
+  const none = capture()
+  assert.equal(runCli({ argv: ['check-origins', '--flavour', 'beta'], log: none.log, error: none.error }), 1)
+  assert.deepEqual(none.err, [
+    '--flavour must be one of: production, staging',
+    '--origins-file <path> is required',
+    'android:check-origins: 2 problem(s)',
+  ])
 })
 
 test('runCli write writes the flavour manifest with the next version code and the release version', () => {
@@ -283,15 +370,40 @@ test('runCli write writes the flavour manifest with the next version code and th
     released: { production: [{ versionCode: 4, versionName: '1.3.0', date: '2026-12-10' }], staging: [] },
   })
   const out = path.join(root, 'out')
+  const file = originsFile(root, 'https://orlik.vereino.org\n')
+  const c = capture()
+  assert.equal(
+    runCli({
+      argv: ['write', '--flavour', 'production', '--out', out, '--origins-file', file],
+      cwd: root,
+      log: c.log,
+      error: c.error,
+    }),
+    0,
+  )
+  assert.deepEqual(c.out, [
+    'package_id=org.vereino.app',
+    'version_code=5',
+    'version_name=1.4.0',
+    'trusted_origins=2',
+    'club_origins=1',
+  ])
+  const written = JSON.parse(fs.readFileSync(path.join(out, 'twa-manifest.json'), 'utf8'))
+  assert.equal(written.appVersionCode, 5)
+  assert.deepEqual(written.additionalTrustedOrigins, ['https://orlik.vereino.org'])
+})
+
+test('runCli write without --origins-file trusts only the instance origin', () => {
+  const root = fixture()
+  const out = path.join(root, 'out')
   const c = capture()
   assert.equal(
     runCli({ argv: ['write', '--flavour', 'production', '--out', out], cwd: root, log: c.log, error: c.error }),
     0,
   )
-  assert.deepEqual(c.out, ['package_id=org.vereino.app', 'version_code=5', 'version_name=1.4.0', 'trusted_origins=2'])
+  assert.deepEqual(c.out.slice(3), ['trusted_origins=1', 'club_origins=0'])
   const written = JSON.parse(fs.readFileSync(path.join(out, 'twa-manifest.json'), 'utf8'))
-  assert.equal(written.appVersionCode, 5)
-  assert.deepEqual(written.additionalTrustedOrigins, ['https://orlik.vereino.org'])
+  assert.deepEqual(written.additionalTrustedOrigins, [])
 })
 
 test('runCli write takes an explicit version code, name and icon', () => {
@@ -375,13 +487,26 @@ test('runCli write refuses a missing flavour, output, a bad code and a bad versi
 })
 
 test('runCli write stops on invalid inputs and uses the process defaults', () => {
-  const root = fixture({ staging: ['https://evil.example.com'] })
+  const root = fixture()
   const c = capture()
+  const file = originsFile(root, 'https://evil.example.com\n')
   assert.equal(
-    runCli({ argv: ['write', '--flavour', 'staging', '--out', 'o'], cwd: root, log: c.log, error: c.error }),
+    runCli({
+      argv: ['write', '--flavour', 'staging', '--out', 'o', '--origins-file', file],
+      cwd: root,
+      log: c.log,
+      error: c.error,
+    }),
     1,
   )
-  assert.equal(c.err[0], `android/trusted-origins.staging.json: first entry must be the instance origin ${STAGING}`)
+  assert.equal(
+    c.err[0],
+    '--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.staging.vereino.org',
+  )
+  assert.equal(fs.existsSync(path.join(root, 'o')), false)
   assert.equal(runCli({ argv: ['check', '--root', REPO_ROOT] }), 0)
-  assert.equal(runCli({ argv: ['check', '--root', root] }), 1)
+  assert.equal(
+    runCli({ argv: ['check', '--root', fixture({ committed: { 'android/trusted-origins.json': [PROD] } })] }),
+    1,
+  )
 })

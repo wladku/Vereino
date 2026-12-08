@@ -21,7 +21,7 @@ import { LockMode } from '@mikro-orm/core'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { z } from 'zod'
-import { assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
+import { assertClubTakesPublicData, assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
 import { enrolmentErrors } from '../api/errors'
 import { Application, ApplicationLink, ConfirmationLink } from '../data/entities'
 import { applicationSubmitSchema, emailBodySchema, rejectSchema, tokenBodySchema, waitSchema } from '../data/validators'
@@ -152,6 +152,7 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     }
     const { frame, section } = found.value
     const scope: EnrolmentScope = { tenantId: frame.tenantId, organizationId: frame.organizationId }
+    await assertClubTakesPublicData(ctx.container, scope)
     const settings = await enrolmentSettings(ctx.container, scope)
     const now = new Date()
     const today = clubDay(settings, now)
@@ -282,6 +283,7 @@ const confirmCommand: CommandHandler<Record<string, unknown>, ConfirmResult> = {
   async execute(rawInput, ctx) {
     const input = confirmSchema.parse(rawInput)
     const scope = await clubScopeForToken(ctx, input.clubSlug)
+    await assertClubTakesPublicData(ctx.container, scope)
     const settings = await enrolmentSettings(ctx.container, scope)
     const now = new Date()
     const today = clubDay(settings, now)

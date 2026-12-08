@@ -54,7 +54,7 @@ export default async function LoginRoutePage({ searchParams }: LoginRouteProps) 
         {finderHref ? <TwaOtherClubLink href={finderHref} /> : null}
         <a
           href={`${appUrl}${VEREINO_PRIVACY_PATH}`}
-          className="text-muted-foreground hover:text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           data-testid="sign-in-vereino-privacy"
         >
           {t('club_core.signIn.vereinoPrivacy')}

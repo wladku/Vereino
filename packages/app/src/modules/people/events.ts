@@ -35,6 +35,15 @@ const events = [
     category: 'lifecycle',
   },
   { id: 'people.person.departed', label: 'Person left the club', entity: 'person', category: 'lifecycle' },
+  // Google Play spec DD-GP06 (#1192): a member deleted their own login in this club ("Delete account"). Payload
+  // `{ id, tenantId, organizationId, personId }` (`id` = the deletion's own id; ids only: no name, no e-mail); the
+  // administrators are told.
+  {
+    id: 'people.account.self_deleted',
+    label: 'Member deleted their account',
+    entity: 'person',
+    category: 'lifecycle',
+  },
   // Training outlines and medical expiry spec (#682): the medical certificate date was set, changed or cleared (ids only).
   {
     id: 'people.person.medical_updated',

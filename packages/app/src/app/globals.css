@@ -788,6 +788,55 @@ input[type='radio'] {
   min-height: 0;
 }
 
+/* Sign-in touch targets (R05.1, #1268): every control of the platform form gets a 44 × 44 px hit area. The password's
+   eye button (16 px icon) and the "Remember me" label (one 16 px line) grow around the same content; their negative
+   margins hand the extra size back, so the form does not move (the eye button reaches the field's border, the label
+   stays inside the gaps around it). The forgot-password link does the same; the submit and the outline buttons of the
+   tenant banner and "Go to Dashboard" are 44 px high. The selectors follow the platform's `auth/frontend/login.tsx` and
+   the `PasswordInput` primitive (`data-slot="password-input-wrapper"`, `px-3`); check these rules when an upgrade
+   changes that markup. */
+.vereino-login-body [data-slot="password-input-wrapper"] > button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-block: -0.875rem;
+  margin-inline: -0.875rem -0.75rem;
+}
+
+.vereino-login-body form label:has(> input[name="remember"]) {
+  min-height: 2.75rem;
+  margin-block: -0.75rem -1rem;
+}
+
+.vereino-login-body form a[href="/reset"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-block: -0.875rem;
+}
+
+.vereino-login-body form > button[type="submit"],
+.vereino-login-body form > .rounded-md > button[type="button"],
+.vereino-login-body [data-testid="login-return-dashboard"] > a {
+  min-height: 2.75rem;
+}
+
+/* The platform `AuthFooter` below the sign-in page (#1268; R05.1; it shows only on `/login` and `/onboarding`): its
+   "Terms" and "Privacy" links (one 12 px text line) get a 44 × 44 px hit area whose negative margins keep the footer's
+   height, and its `LanguageSwitcher` (a `size="sm"` `SelectTrigger`, 32 px) takes 44 px. Scoped to the sign-in page;
+   check these rules when an upgrade changes `ui/frontend/AuthFooter.tsx` or `LanguageSwitcher.tsx`. */
+body:has(.vereino-login-body) footer nav > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-block: -0.875rem;
+}
+
+body:has(.vereino-login-body) footer [data-slot="select-trigger"] {
+  min-height: 2.75rem;
+}
+
 /* The toast's "Dismiss" button (E20-S12, #491; R05.1): the platform's `FlashMessages` renders an `Alert` whose dismiss
    button (`data-slot="alert-dismiss"`) is a 20 × 20 px icon. This gives it a 44 × 44 px hit area around the same icon;
    the negative margins hand the extra size back, so the toast's layout does not move. Check this rule when an upgrade
@@ -799,6 +848,31 @@ input[type='radio'] {
   min-width: 2.75rem;
   min-height: 2.75rem;
   margin: -0.75rem;
+}
+
+/* The close "×" of dialogs and sheets (#1210; R05.1): the platform `DialogContent` renders a 16 × 16 px icon button
+   (`data-slot="dialog-close-button"`, `absolute right-4 top-4`) and `SheetContent` a 32 × 32 px one (its last child, no
+   slot). This gives each a 44 × 44 px hit area; the negative margins move the box out by the added half, so the icon
+   stays where it was. Check these rules when an upgrade changes `primitives/dialog` or `primitives/sheet`. */
+[data-slot="dialog-close-button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.875rem;
+}
+
+[data-slot="sheet-content"] > button.absolute:last-child {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.375rem;
+}
+
+/* The language select in the public header (#1210; R05.1): the platform `LanguageSwitcher` renders a `size="sm"`
+   `SelectTrigger` (32 px high). The header row already holds 44 px targets, so the trigger takes their height. */
+[data-testid="public-header-end"] [data-slot="select-trigger"] {
+  min-height: 2.75rem;
 }
 
 /* B-01 (#484): one heading above the tiles. The greeting (`BackendGreeting`) is the page heading, so the platform

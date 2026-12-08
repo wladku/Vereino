@@ -31,7 +31,8 @@ import {
   type PublicLoad,
 } from './public-client'
 
-const LINK_CLASS = 'inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-6'
+const LINK_CLASS =
+  'inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-4 sm:min-h-6 sm:min-w-0'
 
 /** "Sat, 21 Nov" for one day, "Sat, 21 Nov – Sun, 29 Nov" for several. */
 export function useEventDates(dateFrom: string, dateTo: string): string {

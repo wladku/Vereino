@@ -38,6 +38,7 @@ export const STEPS = [
   { name: 'dockerfiles:check', args: ['dockerfiles:check'] },
   { name: 'ci-runners:check', args: ['ci-runners:check'] },
   { name: 'android:check', args: ['android:check'] },
+  { name: 'store-listing:check', args: ['store-listing:check'] },
   { name: 'vps-compose:check', args: ['vps-compose:check'] },
   { name: 'test', args: ['test'] },
   { name: 'test:scripts', args: ['test:scripts'] },

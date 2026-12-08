@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   MAX_ATTEMPTS,
+  MAX_DEVICES_PER_USER,
   classifyResponse,
   daysBefore,
   deviceLabel,
+  devicesOverLimit,
   expiryOf,
   isDeadSubscription,
   nextAttemptAt,
@@ -61,6 +63,25 @@ describe('push outbox rules (REQ-WP06, REQ-WP10)', () => {
     expect(isDeadSubscription({ ...failing, firstFailureAt: new Date(now.getTime() - DAY) }, now)).toBe(false)
     expect(isDeadSubscription({ ...failing, firstFailureAt: null }, now)).toBe(false)
     expect(daysBefore(now, 30).getTime()).toBe(now.getTime() - 30 * DAY)
+  })
+
+  it('keeps at most 10 devices per user, the new one and the latest confirmed (#1236)', () => {
+    expect(MAX_DEVICES_PER_USER).toBe(10)
+    const device = (id: string, confirmedDaysAgo: number, createdDaysAgo = 100) => ({
+      id,
+      confirmedAt: new Date(now.getTime() - confirmedDaysAgo * DAY),
+      createdAt: new Date(now.getTime() - createdDaysAgo * DAY),
+    })
+    const devices = Array.from({ length: 11 }, (_, i) => device(`d${String(i)}`, i))
+    // The new device (d10, confirmed longest ago here only to show it is always kept) and the 9 latest stay.
+    expect(devicesOverLimit(devices, 'd10')).toEqual(['d9'])
+    expect(devicesOverLimit(devices, 'd0')).toEqual(['d10'])
+    expect(devicesOverLimit(devices.slice(0, 10), 'd0')).toEqual([])
+    // Same confirmation time: the older creation goes first.
+    const tied = [device('new', 0), device('a', 5, 10), device('b', 5, 20)]
+    expect(devicesOverLimit(tied, 'new', 2)).toEqual(['b'])
+    expect(devicesOverLimit(tied, 'new', 1)).toEqual(['a', 'b'])
+    expect(devicesOverLimit(tied, 'new', 0)).toEqual(['a', 'b'])
   })
 
   it('makes a short URL-safe topic', () => {

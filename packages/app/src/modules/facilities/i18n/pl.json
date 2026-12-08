@@ -930,6 +930,8 @@
   "facilities.public.verify.expired.text": "Ten link został już użyty albo minęła od jego wysłania ponad godzina. Złóż zgłoszenie ponownie.",
   "facilities.public.verify.taken.title": "Termin został zajęty",
   "facilities.public.verify.taken.text": "Termin został w międzyczasie zajęty, więc zgłoszenie nie może zostać rozpatrzone. Wybierz inny termin w kalendarzu.",
+  "facilities.public.verify.unavailable.title": "Klub nie przyjmuje teraz zgłoszeń",
+  "facilities.public.verify.unavailable.text": "Ten klub nie przyjmuje teraz nowych danych w Vereino, więc zgłoszenie nie zostało potwierdzone. Skontaktuj się bezpośrednio z klubem.",
   "facilities.public.verify.error": "Nie udało się potwierdzić zgłoszenia. Sprawdź połączenie i spróbuj ponownie.",
   "facilities.public.verify.places": "Wróć do obiektów",
   "facilities.public.verify.backToCalendar": "Wróć do kalendarza",

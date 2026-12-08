@@ -1,8 +1,7 @@
 // `/account-deletion` — "Deleting your account in the Vereino app" (Google Play spec REQ-GP07, J-GP04, GP-AC-08;
 // #1191): the public page the store's Data safety form links. It names the app and its publisher, explains what is
 // deleted and what the club keeps, leads through the club finder to the person's club ("Sign in and delete the
-// account"; until phase 2 adds "Delete account" that is "Leave the club", where the club is asked to delete the account
-// and data) and names the operator's address for a person who cannot sign in. Static and sessionless; the publisher's
+// account", which opens "Delete account" on the profile, phase 2, #1192) and names the operator's address for a person who cannot sign in. Static and sessionless; the publisher's
 // name and the address come from configuration only (D-055 §5).
 import Link from 'next/link'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'

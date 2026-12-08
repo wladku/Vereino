@@ -338,6 +338,8 @@ describe('people error codes', () => {
       ['invitation_not_pending', 409],
       ['invitation_link_invalid', 410],
       ['last_club_admin', 422],
+      ['account_delete_blocked', 409],
+      ['account_delete_confirm', 400],
       ['account_has_purpose', 409],
       ['club_admin_exists', 409],
       ['user_not_in_organization', 404],

@@ -4,7 +4,9 @@
 // outline of the club. `view=mine` lists the caller's own outlines attached nowhere (the ones to copy into a session),
 // `sessions` the session outlines, `series` the series outlines. A session's outline is read-only 72 hours after the
 // session's end (409 `outline_locked`); a session or an activity has at most one outline (409 `outline_exists`).
-// `part` keeps the outlines with at least one exercise in that part (M-O5's part filter; #847).
+// `part` keeps the outlines with at least one exercise in that part (M-O5's part filter; #847). `sortField=sessionDate`
+// lists the session outlines from today on first (the next one first), then the past ones (the most recent first), then
+// the others (the last changed first); every order ends with the id, so two loads agree (#1270).
 import { z } from 'zod'
 import { escapeLikePattern } from '@open-mercato/shared/lib/db/escapeLikePattern'
 import { makeCrudRoute, type CrudCtx } from '@open-mercato/shared/lib/crud/factory'
@@ -20,6 +22,8 @@ import {
   OUTLINE_COLUMNS,
   OUTLINE_ENTITY_ID,
   attachOutlineNames,
+  orderBySessionDate,
+  type OutlineListPayload,
   createdResponseSchema,
   outlineListItem,
   outlineListItemSchema,
@@ -32,6 +36,45 @@ type OutlineListQuery = z.infer<typeof outlineListQuerySchema>
 const NO_ROW: Where = { id: { $exists: false } } as Where
 
 const rawBodySchema = z.object({}).loose()
+
+const LIST_FIELDS = [
+  'id',
+  'topic',
+  'age_category',
+  'language',
+  'duration_minutes',
+  'author_person_id',
+  'group_id',
+  'activity_id',
+  'occurrence_id',
+  'source_outline_id',
+  'tenant_id',
+  'organization_id',
+  'created_at',
+  'updated_at',
+]
+
+async function outlineListFilters(query: OutlineListQuery, ctx: CrudCtx): Promise<Where> {
+  const scope = await scopeContract.resolve(ctx)
+  const business: Where[] = []
+  if (query.view === 'mine') {
+    business.push({ author_person_id: selfPersonId(scope) ?? '00000000-0000-0000-0000-000000000000' })
+    business.push({ occurrence_id: null }, { activity_id: null })
+  } else if (query.view === 'sessions') {
+    business.push({ occurrence_id: { $ne: null } })
+  } else if (query.view === 'series') {
+    business.push({ activity_id: { $ne: null } })
+  }
+  if (query.occurrenceId) business.push({ occurrence_id: query.occurrenceId })
+  if (query.activityId) business.push({ activity_id: query.activityId })
+  if (query.ageCategory) business.push({ age_category: query.ageCategory })
+  if (query.search) business.push({ topic: { $ilike: `%${escapeLikePattern(query.search)}%` } })
+  if (query.part) {
+    const ids = await outlinesWithPart(ctx, query.part)
+    business.push(ids.length > 0 ? ({ id: { $in: ids } } as Where) : NO_ROW)
+  }
+  return { $and: [scopeWhere(scope, OUTLINE_KINDS, OUTLINE_COLUMNS), ...business] } as Where
+}
 
 export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
   metadata: {
@@ -50,50 +93,22 @@ export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
   list: {
     schema: outlineListQuerySchema,
     entityId: OUTLINE_ENTITY_ID,
-    fields: [
-      'id',
-      'topic',
-      'age_category',
-      'language',
-      'duration_minutes',
-      'author_person_id',
-      'group_id',
-      'activity_id',
-      'occurrence_id',
-      'source_outline_id',
-      'tenant_id',
-      'organization_id',
-      'created_at',
-      'updated_at',
-    ],
-    sortFieldMap: { topic: 'topic', createdAt: 'created_at', updatedAt: 'updated_at' },
+    fields: LIST_FIELDS,
+    // `sessionDate` is ordered after the query by `orderBySessionDate` (#1270); the query itself keeps `updated_at`.
+    sortFieldMap: { topic: 'topic', createdAt: 'created_at', updatedAt: 'updated_at', sessionDate: 'updated_at' },
+    tiebreakSortField: 'id',
     export: { enabled: false },
     disableListCache: true,
-    buildFilters: async (query: OutlineListQuery, ctx: CrudCtx): Promise<Where> => {
-      const scope = await scopeContract.resolve(ctx)
-      const business: Where[] = []
-      if (query.view === 'mine') {
-        business.push({ author_person_id: selfPersonId(scope) ?? '00000000-0000-0000-0000-000000000000' })
-        business.push({ occurrence_id: null }, { activity_id: null })
-      } else if (query.view === 'sessions') {
-        business.push({ occurrence_id: { $ne: null } })
-      } else if (query.view === 'series') {
-        business.push({ activity_id: { $ne: null } })
-      }
-      if (query.occurrenceId) business.push({ occurrence_id: query.occurrenceId })
-      if (query.activityId) business.push({ activity_id: query.activityId })
-      if (query.ageCategory) business.push({ age_category: query.ageCategory })
-      if (query.search) business.push({ topic: { $ilike: `%${escapeLikePattern(query.search)}%` } })
-      if (query.part) {
-        const ids = await outlinesWithPart(ctx, query.part)
-        business.push(ids.length > 0 ? ({ id: { $in: ids } } as Where) : NO_ROW)
-      }
-      return { $and: [scopeWhere(scope, OUTLINE_KINDS, OUTLINE_COLUMNS), ...business] } as Where
-    },
+    buildFilters: outlineListFilters,
     transformItem: outlineListItem,
   },
   hooks: {
-    afterList: attachOutlineNames,
+    afterList: async (payload: OutlineListPayload, ctx: CrudCtx & { query: OutlineListQuery }) => {
+      if (ctx.query.sortField === 'sessionDate') {
+        await orderBySessionDate(payload, ctx, await outlineListFilters(ctx.query, ctx), LIST_FIELDS)
+      }
+      await attachOutlineNames(payload, ctx)
+    },
   },
   actions: {
     create: {

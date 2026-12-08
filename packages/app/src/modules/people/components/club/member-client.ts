@@ -12,6 +12,8 @@ export { BACKEND_HREF, CLUB_HOME_HREF, CLUB_PROFILE_HREF } from '@vereino/ui'
 export { MEMBER_PASSWORD_HREF as CHANGE_PASSWORD_HREF } from '../../lib/member-rules'
 /** The member's request to leave the club (people life-cycle spec REQ-L03, #306). */
 export const CLUB_LEAVE_HREF = '/club/profile/leave'
+/** "Delete account" (Google Play spec DD-GP06, #1192). */
+export const CLUB_DELETE_ACCOUNT_HREF = '/club/profile/delete-account'
 
 export type SelfConsent = { granted: boolean; at: string | null }
 export type WardConsentKind = 'regulations' | 'image' | 'trips'

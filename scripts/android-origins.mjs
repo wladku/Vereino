@@ -1,25 +1,30 @@
 #!/usr/bin/env node
 // Trusted origins and build manifest of the Android app (Google Play spec DD-GP04, DD-GP05, REQ-GP03, REQ-GP10;
-// TEST-GP08; E40-S04 #1193).
+// TEST-GP08; E40-S04 #1193; security finding M-17, #1241).
 //
 //   node scripts/android-origins.mjs check [--root <repo-root>]
-//   node scripts/android-origins.mjs write --flavour production|staging --out <dir> [--version-code <n>]
-//        [--version-name <name>] [--icon-url <url>] [--root <repo-root>]
+//   node scripts/android-origins.mjs check-origins --flavour production|staging --origins-file <path>
+//   node scripts/android-origins.mjs write --flavour production|staging --out <dir> [--origins-file <path>]
+//        [--version-code <n>] [--version-name <name>] [--icon-url <url>] [--root <repo-root>]
 //
 // The app is a Trusted Web Activity built with Bubblewrap from `android/twa-manifest.json`. A TWA opens full screen
-// only on the origins its package lists (no wildcard), and every club is its own origin (D-036), so the operator keeps
-// the list in `android/trusted-origins.json` (production) and `android/trusted-origins.staging.json` (staging),
-// refreshed from `yarn mercato club_core list-origins` before a release (docs/ops/android-release.md).
+// only on the origins its package lists (no wildcard), and every club is its own origin (D-036). The club origins are a
+// private release input, never a repository file (DD-GP04, M-17): the operator saves the output of
+// `yarn mercato club_core list-origins` (one club origin per line) as the `ANDROID_TRUSTED_ORIGINS` secret of the
+// release environment, and the release workflow hands it to `write` as `--origins-file` (docs/ops/android-release.md).
 //
-// `check` validates both lists, the base manifest and `android/released-versions.json`; it is the `android:check` step
-// of `yarn verify`. `write` validates the same and writes `<out>/twa-manifest.json` for one flavour: its package id,
-// host and names, the version, and `additionalTrustedOrigins` (every listed origin after the instance origin, sorted).
-// The release workflow (.github/workflows/android.yml) then generates the Gradle project from it with Bubblewrap and
-// builds the bundle. `write` prints `key=value` lines (package id, version code and name) for `$GITHUB_OUTPUT`.
+// `check` validates the base manifest and `android/released-versions.json`, and refuses any committed
+// `android/trusted-origins*` file; it is the `android:check` step of `yarn verify`. `check-origins` validates one club
+// origin file for a flavour without printing it (the operator's check before setting the secret). `write` validates
+// the same and writes `<out>/twa-manifest.json` for one flavour: its package id, host and names, the version, and
+// `additionalTrustedOrigins` (the club origins, sorted; none without `--origins-file`). The release workflow
+// (.github/workflows/android.yml) then generates the Gradle project from it with Bubblewrap and builds the bundle.
+// `write` prints `key=value` lines (package id, version code and name, origin counts) for `$GITHUB_OUTPUT`, never an
+// origin.
 //
-// A list is valid when it is a JSON array of at most MAX_ORIGINS exact origins (`https://host`, lower case, no path,
-// query, fragment, port, user or wildcard), without duplicates, whose first entry is the flavour's instance origin and
-// whose other entries are one-label club origins under the instance's parent domain (never `app` itself).
+// A list is valid when it has at most MAX_ORIGINS exact origins (`https://host`, lower case, no path, query, fragment,
+// port, user or wildcard), without duplicates, whose first entry is the flavour's instance origin (added by the script)
+// and whose other entries are one-label club origins under the instance's parent domain (never `app` itself).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,19 +36,21 @@ export const MAX_ORIGINS = 500
 /** Google Play's largest accepted version code. */
 export const MAX_VERSION_CODE = 2_100_000_000
 export const START_URL = '/find-club'
+/** Committed club origin lists are refused (M-17): any file in `android/` whose name starts with this. */
+export const PUBLIC_ORIGINS_PREFIX = 'trusted-origins'
+/** The release environment's secret that holds the club origins, one per line (DD-GP04). */
+export const ORIGINS_SECRET = 'ANDROID_TRUSTED_ORIGINS'
 export const FALLBACK_TYPE = 'customtabs'
 
 /** The two builds of the app (TEST-GP11: the staging build has its own package id and origin list). */
 export const FLAVOURS = {
   production: {
-    originsFile: 'android/trusted-origins.json',
     instanceOrigin: 'https://app.vereino.org',
     packageId: 'org.vereino.app',
     name: 'Vereino',
     launcherName: 'Vereino',
   },
   staging: {
-    originsFile: 'android/trusted-origins.staging.json',
     instanceOrigin: 'https://app.staging.vereino.org',
     packageId: 'org.vereino.app.staging',
     name: 'Vereino Staging',
@@ -64,42 +71,45 @@ export function validateOrigins(list, instanceOrigin) {
   if (!Array.isArray(list)) return ['must be a JSON array of origins']
   if (list.length === 0) return [`must start with the instance origin ${instanceOrigin}`]
   const errors = []
-  if (list.length > MAX_ORIGINS) errors.push(`has ${String(list.length)} origins, at most ${String(MAX_ORIGINS)} allowed`)
+  if (list.length > MAX_ORIGINS)
+    errors.push(`has ${String(list.length)} origins, at most ${String(MAX_ORIGINS)} allowed`)
   if (list[0] !== instanceOrigin) errors.push(`first entry must be the instance origin ${instanceOrigin}`)
   const parentDomain = new URL(instanceOrigin).hostname.split('.').slice(1).join('.')
-  const seen = new Set()
+  /** @type {Map<string, number>} */
+  const seen = new Map()
   list.forEach((entry, index) => {
     const where = `entry ${String(index + 1)}`
     if (typeof entry !== 'string') {
       errors.push(`${where}: must be a string`)
       return
     }
-    if (seen.has(entry)) errors.push(`${where}: duplicate ${entry}`)
-    seen.add(entry)
+    const first = seen.get(entry)
+    if (first === undefined) seen.set(entry, index + 1)
+    else errors.push(`${where}: duplicate of entry ${String(first)}`)
     if (entry.includes('*')) {
-      errors.push(`${where}: wildcards are not allowed (${entry})`)
+      errors.push(`${where}: wildcards are not allowed`)
       return
     }
     let url
     try {
       url = new URL(entry)
     } catch {
-      errors.push(`${where}: not a URL (${entry})`)
+      errors.push(`${where}: not a URL`)
       return
     }
     if (url.protocol !== 'https:') {
-      errors.push(`${where}: must use https (${entry})`)
+      errors.push(`${where}: must use https`)
       return
     }
     if (url.origin !== entry || url.port !== '') {
-      errors.push(`${where}: must be an exact origin without path, query, port or trailing slash (${entry})`)
+      errors.push(`${where}: must be an exact origin without path, query, port or trailing slash`)
       return
     }
     if (index === 0) return
     const host = url.hostname
     const label = host.slice(0, host.length - parentDomain.length - 1)
     if (!host.endsWith(`.${parentDomain}`) || !LABEL.test(label) || label === 'app') {
-      errors.push(`${where}: must be a club origin https://<club>.${parentDomain} (${entry})`)
+      errors.push(`${where}: must be a club origin https://<club>.${parentDomain}`)
     }
   })
   return errors
@@ -129,7 +139,8 @@ export function validateReleasedVersions(data) {
         errors.push(`${where}: versionCode must be an integer from 1 to ${String(MAX_VERSION_CODE)}`)
         return
       }
-      if (code <= previous) errors.push(`${where}: versionCode ${String(code)} must be greater than ${String(previous)}`)
+      if (code <= previous)
+        errors.push(`${where}: versionCode ${String(code)} must be greater than ${String(previous)}`)
       previous = code
       if (typeof entry.versionName !== 'string' || !VERSION_NAME.test(entry.versionName)) {
         errors.push(`${where}: versionName must be a version such as 1.2.0`)
@@ -167,9 +178,12 @@ export function validateBaseManifest(manifest) {
   }
   if (m.startUrl !== START_URL) errors.push(`startUrl must be ${START_URL}`)
   if (m.fallbackType !== FALLBACK_TYPE) errors.push(`fallbackType must be ${FALLBACK_TYPE} (DD-GP11)`)
+  if (m.enableNotifications !== true) errors.push('enableNotifications must be true (DD-GP08, phase 4)')
   if (typeof m.iconUrl !== 'string' || m.iconUrl === '') errors.push('iconUrl must be set')
   if (Array.isArray(m.additionalTrustedOrigins) && m.additionalTrustedOrigins.length > 0) {
-    errors.push('additionalTrustedOrigins must stay empty here; the origins live in the trusted-origins files')
+    errors.push(
+      `additionalTrustedOrigins must stay empty here; the club origins are a release input (${ORIGINS_SECRET})`,
+    )
   }
   return errors
 }
@@ -189,7 +203,22 @@ function readJson(rootDir, file, errors) {
 }
 
 /**
- * Reads and validates every input of the Android build.
+ * Committed club origin lists in `android/` (M-17: the club list never enters the public repository).
+ * @param {string} rootDir
+ * @returns {string[]}
+ */
+export function publicOriginFiles(rootDir) {
+  const dir = path.join(rootDir, 'android')
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.startsWith(PUBLIC_ORIGINS_PREFIX))
+    .sort()
+    .map((name) => `android/${name}`)
+}
+
+/**
+ * Reads and validates the committed inputs of the Android build.
  * @param {string} rootDir
  */
 export function loadInputs(rootDir) {
@@ -197,17 +226,47 @@ export function loadInputs(rootDir) {
   const base = readJson(rootDir, BASE_MANIFEST, errors)
   if (base !== undefined) errors.push(...validateBaseManifest(base).map((e) => `${BASE_MANIFEST}: ${e}`))
   const released = readJson(rootDir, RELEASED_VERSIONS, errors)
-  if (released !== undefined) errors.push(...validateReleasedVersions(released).map((e) => `${RELEASED_VERSIONS}: ${e}`))
-  /** @type {Record<string, string[]>} */
-  const origins = {}
-  for (const [flavour, config] of Object.entries(FLAVOURS)) {
-    const list = readJson(rootDir, config.originsFile, errors)
-    if (list === undefined) continue
-    const problems = validateOrigins(list, config.instanceOrigin)
-    errors.push(...problems.map((e) => `${config.originsFile}: ${e}`))
-    origins[flavour] = list
+  if (released !== undefined)
+    errors.push(...validateReleasedVersions(released).map((e) => `${RELEASED_VERSIONS}: ${e}`))
+  for (const file of publicOriginFiles(rootDir)) {
+    errors.push(
+      `${file}: club origins must not be committed (DD-GP04); delete the file and keep the list in the ${ORIGINS_SECRET} secret of the release environment`,
+    )
   }
-  return { errors, base, released, origins }
+  return { errors, base, released }
+}
+
+/**
+ * The club origins of a release input: one origin per line, blank lines and surrounding spaces ignored (the output
+ * of `club_core list-origins`).
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function parseClubOrigins(text) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+/**
+ * Reads one club origin file and returns the flavour's full list (instance origin first). Problems go to `errors`
+ * without quoting the file's content beyond the offending entry.
+ * @param {string} file
+ * @param {keyof typeof FLAVOURS} flavour
+ * @param {string[]} errors
+ * @returns {string[]}
+ */
+export function loadClubOrigins(file, flavour, errors) {
+  const instanceOrigin = FLAVOURS[flavour].instanceOrigin
+  if (!fs.existsSync(file)) {
+    errors.push('--origins-file: file not found')
+    return [instanceOrigin]
+  }
+  const list = [instanceOrigin, ...parseClubOrigins(fs.readFileSync(file, 'utf8'))]
+  const problems = validateOrigins(list, instanceOrigin)
+  errors.push(...problems.map((e) => `--origins-file (entry 1 is the instance origin): ${e}`))
+  return list
 }
 
 /**
@@ -253,15 +312,46 @@ export function runCli({
   const command = argv[0]
   const rootArg = option(argv, '--root')
   const rootDir = rootArg ? path.resolve(rootArg) : cwd
-  if (command !== 'check' && command !== 'write') {
-    error('usage: android-origins.mjs check | write --flavour production|staging --out <dir> [--version-code <n>]')
+  if (command !== 'check' && command !== 'check-origins' && command !== 'write') {
+    error(
+      'usage: android-origins.mjs check | check-origins --flavour production|staging --origins-file <path>' +
+        ' | write --flavour production|staging --out <dir> [--origins-file <path>] [--version-code <n>]',
+    )
     return 2
   }
-  const { errors, base, released, origins } = loadInputs(rootDir)
+  const flavour = option(argv, '--flavour')
+  const originsArg = option(argv, '--origins-file')
+  const flavourErrors = []
+  if (flavour === undefined || !Object.hasOwn(FLAVOURS, flavour)) {
+    flavourErrors.push(`--flavour must be one of: ${Object.keys(FLAVOURS).join(', ')}`)
+  }
+  const key = /** @type {keyof typeof FLAVOURS} */ (flavour)
+  /** The flavour's full list: the instance origin, then the club origins of `--origins-file` when given. */
+  const readOrigins = (errors) => {
+    if (flavourErrors.length > 0) return []
+    if (!originsArg) return [FLAVOURS[key].instanceOrigin]
+    return loadClubOrigins(path.resolve(cwd, originsArg), key, errors)
+  }
+
+  if (command === 'check-origins') {
+    const errors = [...flavourErrors]
+    if (!originsArg) errors.push('--origins-file <path> is required')
+    const origins = readOrigins(errors)
+    if (errors.length === 0) {
+      log(`android:check-origins: ${flavour} ${String(origins.length - 1)} club origin(s) valid`)
+      return 0
+    }
+    for (const message of errors) error(message)
+    error(`android:check-origins: ${String(errors.length)} problem(s)`)
+    return 1
+  }
+
+  const { errors, base, released } = loadInputs(rootDir)
   if (command === 'check') {
     if (errors.length === 0) {
-      const counts = Object.keys(FLAVOURS).map((f) => `${f} ${String(origins[f].length)} origin(s)`)
-      log(`android:check: ${counts.join(', ')}; base manifest and released versions valid`)
+      log(
+        `android:check: base manifest and released versions valid; no committed club origins (${ORIGINS_SECRET} is a release input)`,
+      )
       return 0
     }
     for (const message of errors) error(message)
@@ -269,19 +359,18 @@ export function runCli({
     return 1
   }
 
-  const flavour = option(argv, '--flavour')
   const out = option(argv, '--out')
-  if (flavour === undefined || !Object.hasOwn(FLAVOURS, flavour)) {
-    errors.push(`--flavour must be one of: ${Object.keys(FLAVOURS).join(', ')}`)
-  }
+  errors.push(...flavourErrors)
   if (!out) errors.push('--out <dir> is required')
-  const last = errors.length === 0 ? lastVersionCode(released, /** @type {string} */ (flavour)) : 0
+  const last = errors.length === 0 ? lastVersionCode(released, key) : 0
   const codeArg = option(argv, '--version-code')
   const versionCode = codeArg === undefined ? last + 1 : Number(codeArg)
   if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > MAX_VERSION_CODE) {
     errors.push(`--version-code must be an integer from 1 to ${String(MAX_VERSION_CODE)}`)
   } else if (versionCode <= last) {
-    errors.push(`--version-code ${String(versionCode)} must be greater than ${String(last)}, the last code in ${RELEASED_VERSIONS}`)
+    errors.push(
+      `--version-code ${String(versionCode)} must be greater than ${String(last)}, the last code in ${RELEASED_VERSIONS}`,
+    )
   }
   let versionName = option(argv, '--version-name')
   if (versionName === undefined) {
@@ -291,21 +380,26 @@ export function runCli({
   if (typeof versionName !== 'string' || !VERSION_NAME.test(versionName)) {
     errors.push('--version-name (or the version in .release-please-manifest.json) must be a version such as 1.2.0')
   }
+  const origins = readOrigins(errors)
   const iconUrl = option(argv, '--icon-url')
   if (errors.length > 0) {
     for (const message of errors) error(message)
     error(`android-origins write: ${String(errors.length)} problem(s)`)
     return 1
   }
-  const key = /** @type {keyof typeof FLAVOURS} */ (flavour)
-  const manifest = buildManifest(base, key, origins[key], { versionCode, versionName: /** @type {string} */ (versionName), iconUrl })
+  const manifest = buildManifest(base, key, origins, {
+    versionCode,
+    versionName: /** @type {string} */ (versionName),
+    iconUrl,
+  })
   const outDir = path.resolve(cwd, /** @type {string} */ (out))
   fs.mkdirSync(outDir, { recursive: true })
   fs.writeFileSync(path.join(outDir, 'twa-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   log(`package_id=${manifest.packageId}`)
   log(`version_code=${String(versionCode)}`)
   log(`version_name=${String(versionName)}`)
-  log(`trusted_origins=${String(origins[key].length)}`)
+  log(`trusted_origins=${String(origins.length)}`)
+  log(`club_origins=${String(origins.length - 1)}`)
   return 0
 }
 

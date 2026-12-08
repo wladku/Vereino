@@ -68,18 +68,31 @@ export function acceptPlan(
   return { plan: { participant: { reuse: participantId }, guardian: { reuse: guardianId }, invitee: 'guardian' } }
 }
 
+/** Why the guardianship an acceptance would add needs the decider's explicit confirmation (null: it needs none). */
+export type GuardianConfirmation = 'new_guardian' | 'reused_guardian' | null
+
 /**
- * #1053: the guardianship an acceptance would add to a reused child (an existing person) needs the decider's explicit
- * confirmation, unless the chosen guardian already guards the child. An applicant who knows a child's name and birth
- * date could otherwise become its guardian with one click on the possible duplicate.
+ * The guardianship an acceptance would add needs the decider's explicit confirmation (`confirmNewGuardian`):
+ * - `new_guardian` (#1053): a reused child (an existing person) gains a guardian it does not have yet. An applicant who
+ *   knows a child's name and birth date could otherwise become its guardian with one click on the possible duplicate.
+ * - `reused_guardian` (#1234): a new child is attached to a reused guardian (an existing adult) whose stored e-mail is
+ *   not the typed one (or who has none). An applicant who knows an adult's name and phone could otherwise give a child
+ *   to a stranger's account and make them its payer. A sibling whose guardian typed the address the club holds needs
+ *   no confirmation (`guardianEmailMatches`).
  */
-export function needsGuardianConfirmation(
+export function guardianConfirmation(
   participantReuse: string | null,
   guardianReuse: string | null,
   activeGuardianIds: readonly string[],
-): boolean {
-  if (participantReuse === null) return false
-  return guardianReuse === null || !activeGuardianIds.includes(guardianReuse)
+  guardianEmailMatches: boolean,
+): GuardianConfirmation {
+  if (participantReuse === null) return guardianReuse !== null && !guardianEmailMatches ? 'reused_guardian' : null
+  return guardianReuse === null || !activeGuardianIds.includes(guardianReuse) ? 'new_guardian' : null
+}
+
+/** #1234: the typed e-mail is the one the club holds for the person (trimmed, case-insensitive); none never matches. */
+export function emailMatchesStored(typed: string, stored: string | null): boolean {
+  return stored !== null && normalizedEmail(stored) === normalizedEmail(typed)
 }
 
 /** Where the account invitation goes, and why not to the typed address when it does not (#1053). */
@@ -101,9 +114,7 @@ function normalizedEmail(value: string): string {
 export function invitationAddress(typed: string, reused: boolean, stored: string | null): InvitationAddress {
   if (!reused) return { email: typed, note: null }
   if (!stored) return { email: null, note: 'no_stored_address' }
-  return normalizedEmail(stored) === normalizedEmail(typed)
-    ? { email: stored, note: null }
-    : { email: stored, note: 'stored_address' }
+  return emailMatchesStored(typed, stored) ? { email: stored, note: null } : { email: stored, note: 'stored_address' }
 }
 
 /** BR-J4 with DD-J10a: accepting into a full group needs the decider's explicit "beyond the limit". */

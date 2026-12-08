@@ -194,7 +194,7 @@ function PasswordForm() {
             <p>{generalProblem}</p>
           </Alert>
         ) : null}
-        <div className="bg-background sticky bottom-16 z-10 -mx-4 border-t px-4 py-3 sm:bottom-0">
+        <div className="bg-background sticky bottom-(--member-nav-height) z-10 -mx-4 border-t px-4 py-3">
           <Button type="submit" className="min-h-11 w-full" disabled={busy} data-testid="club-password-save">
             {t('people.club.password.save')}
           </Button>

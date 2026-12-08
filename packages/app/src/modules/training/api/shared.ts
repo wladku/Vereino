@@ -1,8 +1,11 @@
 // Shared pieces of the `training` routes: the error and response schemas, the list item and its names (#683).
 import { z } from 'zod'
 import type { CrudCtx } from '@open-mercato/shared/lib/crud/factory'
+import { isIdsParamProvided, mergeIdFilter, parseIdsParam } from '@open-mercato/shared/lib/crud/ids'
+import { SortDir, type QueryEngine, type Where } from '@open-mercato/shared/lib/query/types'
 import { OUTLINE_LANGUAGES } from '../lib/outline'
-import { findGroups, findOccurrences, findPersons, type TrainingScope } from '../services/directory'
+import { pageOfIds, sessionOrderedIds } from '../lib/outline-order'
+import { clubToday, findGroups, findOccurrences, findPersons, type TrainingScope } from '../services/directory'
 import { outlinesWithPart as clubOutlinesWithPart } from '../services/outline-view'
 
 export const OUTLINE_ENTITY_ID = 'training:outline'
@@ -88,6 +91,83 @@ export async function outlinesWithPart(ctx: CrudCtx, part: string): Promise<stri
   const scope = trustedScope(ctx)
   if (!scope) return []
   return clubOutlinesWithPart(ctx.container, scope, part)
+}
+
+/** Above this many matching outlines the list keeps the last-change order instead of reading every key (#1270). */
+export const SESSION_ORDER_MAX_ROWS = 5000
+
+export type OutlineListPayload = { items?: unknown[]; total?: number; page?: number; pageSize?: number }
+type SessionOrderQuery = { sortField?: string; page?: number; pageSize?: number; ids?: string }
+
+/**
+ * `sortField=sessionDate` (#1270): the session's day lives in `activities` (read through its facts service, DD-O07a),
+ * so the database cannot order by it. This reads the id, session and last change of every outline the list's own
+ * filters match (the same `filters` and the same tenant and organization scope as the list query), orders them with
+ * `sessionOrderedIds` for the club's today and replaces the page's items with that page of the order. `total` is
+ * unchanged: the same filters count the same rows.
+ */
+export async function orderBySessionDate(
+  payload: OutlineListPayload,
+  ctx: CrudCtx & { query: SessionOrderQuery },
+  filters: Where,
+  fields: string[],
+): Promise<void> {
+  const scope = trustedScope(ctx)
+  const tenantId = ctx.auth?.tenantId
+  const total = payload.total ?? 0
+  if (ctx.query.sortField !== 'sessionDate' || !scope || !tenantId || total === 0) return
+  if (total > SESSION_ORDER_MAX_ROWS) return
+  const where = mergeIdFilter(filters, parseIdsParam(ctx.query.ids), {
+    idsParamProvided: isIdsParamProvided(ctx.query.ids),
+  })
+  const engine = ctx.container.resolve<QueryEngine>('queryEngine')
+  const base = {
+    tenantId,
+    organizationId: ctx.selectedOrganizationId ?? undefined,
+    organizationIds: ctx.organizationIds ?? undefined,
+    withDeleted: false,
+  }
+  const keys = await engine.query<Row>(OUTLINE_ENTITY_ID, {
+    ...base,
+    fields: ['id', 'occurrence_id', 'updated_at'],
+    filters: where,
+    sort: [{ field: 'id', dir: SortDir.Asc }],
+    page: { page: 1, pageSize: SESSION_ORDER_MAX_ROWS },
+  })
+  const occurrenceIds = [
+    ...new Set(keys.items.flatMap((row) => (text(row.occurrence_id) ? [String(row.occurrence_id)] : []))),
+  ]
+  const [sessions, today] = await Promise.all([
+    findOccurrences(ctx.container, scope, occurrenceIds),
+    clubToday(ctx.container, scope),
+  ])
+  const ordered = sessionOrderedIds(
+    keys.items.map((row) => {
+      const occurrenceId = text(row.occurrence_id)
+      return {
+        id: String(row.id),
+        sessionDate: occurrenceId ? (sessions.get(occurrenceId)?.occurrenceDate ?? null) : null,
+        updatedAt: iso(row.updated_at),
+      }
+    }),
+    today,
+  )
+  const pageIds = pageOfIds(ordered, payload.page ?? ctx.query.page ?? 1, payload.pageSize ?? ctx.query.pageSize ?? 50)
+  if (pageIds.length === 0) {
+    payload.items = []
+    return
+  }
+  const rows = await engine.query<Row>(OUTLINE_ENTITY_ID, {
+    ...base,
+    fields,
+    filters: { $and: [where, { id: { $in: pageIds } }] } as Where,
+    page: { page: 1, pageSize: pageIds.length },
+  })
+  const byId = new Map(rows.items.map((row) => [String(row.id), outlineListItem(row)]))
+  payload.items = pageIds.flatMap((id) => {
+    const item = byId.get(id)
+    return item ? [item] : []
+  })
 }
 
 /** The author's and the group's names and the session's day of the listed outlines. */

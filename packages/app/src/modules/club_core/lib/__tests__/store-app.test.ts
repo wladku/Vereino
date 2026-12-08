@@ -3,6 +3,9 @@
 import { describe, expect, it } from '@jest/globals'
 import { CLUB_DOMAIN_ENV } from '@vereino/core'
 import {
+  ASSET_LINKS_HOST_LOOKUP_LIMIT,
+  ASSET_LINKS_HOST_MAX_ENTRIES,
+  ASSET_LINKS_HOST_TTL_MS,
   CLUB_FINDER_PATH,
   TWA_QUERY_PARAM,
   assetLinksStatement,
@@ -149,6 +152,14 @@ describe('assetLinksStatement', () => {
     ])
   })
 
+  it('trusts only the Play app signing certificate in the production configuration (#1239)', () => {
+    const statement = assetLinksStatement({
+      VEREINO_ANDROID_PACKAGE: 'org.vereino.app',
+      VEREINO_ANDROID_CERT_SHA256: PLAY,
+    })
+    expect(statement?.[0]?.target.sha256_cert_fingerprints).toEqual([PLAY])
+  })
+
   it('is null while unset or malformed (fail closed)', () => {
     expect(assetLinksStatement({})).toBeNull()
     expect(assetLinksStatement({ VEREINO_ANDROID_PACKAGE: 'org.vereino.app' })).toBeNull()
@@ -156,6 +167,16 @@ describe('assetLinksStatement', () => {
     expect(
       assetLinksStatement({ VEREINO_ANDROID_PACKAGE: 'org.vereino.app', VEREINO_ANDROID_CERT_SHA256: `${PLAY},AB:CD` }),
     ).toBeNull()
+  })
+
+  it('keeps the host check a short time and limits its lookups per client (#1261)', () => {
+    expect(ASSET_LINKS_HOST_TTL_MS).toBe(15_000)
+    expect(ASSET_LINKS_HOST_MAX_ENTRIES).toBe(500)
+    expect(ASSET_LINKS_HOST_LOOKUP_LIMIT).toEqual({
+      points: 60,
+      duration: 60,
+      keyPrefix: 'club_core_asset_links_lookup',
+    })
   })
 })
 

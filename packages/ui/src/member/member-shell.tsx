@@ -129,6 +129,8 @@ function BottomBar({
   onSignOut?: () => void
   Link: React.ComponentType<MemberLinkProps>
 }) {
+  // Its height (border + `py-1` + `min-h-14` tabs + safe-area inset) is `--member-nav-height` in the app's
+  // `vereino-tokens.css`, which the sticky action bars of `/club` pages sit on (#1266): change both together.
   return (
     <nav
       aria-label={navLabel}

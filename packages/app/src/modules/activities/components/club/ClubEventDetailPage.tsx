@@ -338,7 +338,7 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
       {event.pictures ? <ClubEventPicturesBlock event={event} onChanged={refresh} /> : null}
       {editable ? (
         <div
-          className="bg-background sticky bottom-24 z-30 -mx-4 flex flex-col gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
+          className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-col gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
           data-testid="club-event-member-actions"
         >
           <Button asChild className="min-h-11 w-full">

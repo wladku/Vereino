@@ -108,7 +108,12 @@ export const sessionChangesSchema = z
 export const outlineListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
-  sortField: z.enum(['topic', 'createdAt', 'updatedAt']).optional(),
+  sortField: z
+    .enum(['topic', 'createdAt', 'updatedAt', 'sessionDate'])
+    .optional()
+    .describe(
+      '`sessionDate`: the session outlines from today (club calendar) on, the next first, then the past ones, the most recent first, then the others by last change; `sortDir` does not apply (#1270)',
+    ),
   sortDir: z.enum(['asc', 'desc']).optional(),
   ids: z.string().optional(),
   view: z.enum(['all', 'mine', 'sessions', 'series']).optional(),
