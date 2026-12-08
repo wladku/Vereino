@@ -53,6 +53,22 @@ are deleted by the `auth.user.deleted` subscriber. The three tables (`web_push_s
 payloads are encrypted with the club's key. Problems of the club jobs show in `yarn mercato foundation club-jobs status`;
 per-row errors in `web_push_deliveries.last_error_code` (`http_<status>`, `no_answer`, `endpoint_not_allowed`, `keys_invalid`, `request_invalid`).
 
+## One-off: endpoints and keys in old audit entries (#1287)
+
+Before #1271 the action-log entries of turning push on for a device and removing it kept the command input (the push
+endpoint and the `p256dh`/`auth` keys, encrypted with the club's key) as their redo payload. The owner decided on
+#1260 (2026-12-07) to clear it; the entries themselves (who, when, which command) stay.
+
+Run once on each environment (staging, production), by the operator only, after a release that contains #1271:
+
+1. `yarn mercato web_push audit-cleanup` — a dry run: prints `{"mode":"dry-run","entries":…,"withPayload":…,"cleared":0}`
+   (counts only, never an endpoint or a key) and changes nothing.
+2. `yarn mercato web_push audit-cleanup --apply` — clears the payload of those entries in every club of the database
+   and prints the same counts with `cleared`.
+3. Run the dry run again: `withPayload` is `0`. Running `--apply` again is harmless (idempotent).
+
+Agents never run this against a real or dev database.
+
 ## Rollback
 
 Unset `VEREINO_WEB_PUSH`: no new pushes, the profile shows "unavailable", subscriptions stay. Removing the module from

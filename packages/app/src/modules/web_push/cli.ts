@@ -3,7 +3,10 @@
 // `init` prints outside Vault mode (for the operator to store and then delete from the terminal).
 // - `vapid init [--rotate]`: a new key pair in Vault (kept when one exists, unless `--rotate`), or the variable lines.
 // - `vapid status`: the switch, where the keys live and the public key.
+// - `audit-cleanup [--apply]`: the one-off clean-up of endpoints and keys in old action-log entries (#1287).
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
+import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { auditCleanup } from './services/audit-cleanup'
 import { vapidInit, vapidStatus } from './services/vapid'
 
 const USAGE = 'Usage: mercato web_push vapid <init [--rotate]|status>'
@@ -29,6 +32,26 @@ const vapid: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [vapid]
+const AUDIT_CLEANUP_USAGE = 'Usage: mercato web_push audit-cleanup [--apply]'
+
+/**
+ * `web_push audit-cleanup [--apply]` (#1287, owner decision on #1260): clears the stored command payload (endpoint and
+ * keys) of the action-log entries of subscribing and removing a device written before #1271. A dry run by default;
+ * idempotent; prints counts only, never an endpoint or a key. Run once per environment by the operator.
+ */
+const auditCleanupCommand: ModuleCli = {
+  command: 'audit-cleanup',
+  async run(argv) {
+    const apply = argv.includes('--apply')
+    if (argv.some((arg) => arg !== '--apply')) {
+      process.stderr.write(`${AUDIT_CLEANUP_USAGE}\n`)
+      throw new Error('[internal] web_push audit-cleanup: invalid options')
+    }
+    const report = await auditCleanup(await createRequestContainer(), apply)
+    process.stdout.write(`${JSON.stringify(report)}\n`)
+  },
+}
+
+const commands: ModuleCli[] = [vapid, auditCleanupCommand]
 
 export default commands
