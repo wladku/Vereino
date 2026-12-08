@@ -24,6 +24,11 @@ recovery from archived WAL is not built: Q-H04), and the RPO and RTO in this fil
   `scripts/backup-restore.mjs`, `scripts/backup-common.mjs`, the host check `scripts/vps-host-check.mjs`
   ([`monitoring.md`](monitoring.md#host-check)) and the dependency-free operations-signal helper
   `packages/app/scripts/vereino-ops-signal.mjs` of the E18-S04 alerts. No application code, no npm dependency.
+  **Its build context is `docker/backup` itself** (`docker build docker/backup`; on Railway the service's Root
+  Directory, #1328): the scripts are mirrored byte for byte into `docker/backup/scripts/` and
+  `docker/backup/packages/app/scripts/`. Edit only the originals, then run `node scripts/check-dockerfiles.mjs --write`
+  and commit the mirrors with them; `dockerfiles:check` in `yarn verify` fails on a stale mirror or on a `COPY` of a
+  file outside `docker/backup`.
 - **Dump** (`scripts/backup-dump.mjs`): `pg_dump` streams straight into `age`, so the unencrypted dump never touches a
   disk; the ciphertext is uploaded with `rclone`, the first copy of a month is uploaded a second time as the monthly
   copy, and copies beyond 30 daily and 12 monthly are deleted. Only files named `vereino-…dump.age` in `daily/` and
@@ -39,6 +44,8 @@ recovery from archived WAL is not built: Q-H04), and the RPO and RTO in this fil
   mounts the attachments volume read-only at `/attachments`. The database credential never leaves the host, and
   GitHub never holds it. The job runs once and exits; a failed run is not retried (the alert fires, the next night
   tries again). By hand: `sudo systemctl start vereino-backup.service`, then `journalctl -u vereino-backup -n 50`.
+  A Railway project runs the same image as a cron service instead: Root Directory `docker/backup`, settings in
+  [`deploy.md`](deploy.md#railway-service-settings) (the `backup` row).
 
 ### Variables of the backup job
 
@@ -202,7 +209,7 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
 2. Build the job image and start an empty PostgreSQL 17 on a private Docker network:
 
    ```bash
-   docker build -t vereino-backup -f docker/backup/Dockerfile .
+   docker build -t vereino-backup docker/backup
    docker network create backup-drill
    docker run -d --name drill-db --network backup-drill -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg17-trixie
    ```

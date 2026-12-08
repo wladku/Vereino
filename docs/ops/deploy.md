@@ -41,9 +41,23 @@ to `.railway/railway.ts` is a later change.
 |---|---|---|
 | **app** | this repository, branch `main` | Dockerfile path `Dockerfile`; pre-deploy `sh ./scripts/railway-predeploy.sh`; start `sh ./scripts/railway-start.sh`; health check `/api/healthz`, timeout 60 s; restart on failure, 3 retries; a public domain |
 | **worker** | this repository, branch `main` | Dockerfile path `Dockerfile`; start `sh ./scripts/railway-worker.sh`; restart on failure, 3 retries; no public domain |
-| **backup** (production only) | this repository, branch `main` | Dockerfile path `docker/backup/Dockerfile`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
+| **backup** (production only) | this repository, branch `main` | Root Directory `docker/backup`, Dockerfile path empty, watch paths `/docker/backup/**`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
 | **PostgreSQL** | image `pgvector/pgvector:pg17-trixie` | volume at `/var/lib/postgresql/data`; `PGDATA=/var/lib/postgresql/data/pg17-data`; no public TCP proxy (L-1) |
 | **Redis** | Railway's Redis template | volume at `/data`; start command in *Redis* below; no public TCP proxy (L-1) |
+
+**A Dockerfile outside the repository root.** On this project a *Dockerfile path* (or `RAILWAY_DOCKERFILE_PATH`) that
+names another file than the root `Dockerfile` does not select it: the service builds the app's root `Dockerfile`
+(the `vault` service, #1326; a drill service with `docker/backup/Dockerfile`, lesson
+`railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead (API:
+`serviceInstanceUpdate` with `{"rootDirectory":"docker/backup"}`), with the Dockerfile path left empty and no
+`RAILWAY_DOCKERFILE_PATH` variable: Railway then uploads only that directory and builds the `Dockerfile` in it, and
+the repository root's `Dockerfile` and `railway.toml` are not in the upload. Its `COPY` lines therefore name files
+inside that directory only. `docker/backup` holds byte-for-byte mirrors of the scripts the backup image needs
+(`scripts/backup-*.mjs`, `scripts/vps-host-check.mjs`, `packages/app/scripts/vereino-ops-signal.mjs`); after changing
+one of them run `node scripts/check-dockerfiles.mjs --write`, and `dockerfiles:check` (in `yarn verify`) fails on a
+stale mirror or a `COPY` source outside the directory (#1328). Build it locally the same way:
+`docker build docker/backup`. After the first deploy check the build log (`railway logs --build`): it installs
+`postgresql17-client`, `age` and `rclone` and never runs the app's `yarn` build stages.
 
 Every service runs in **EU West** (`europe-west4-drams3a`, Amsterdam). A new service may start in US East; move it
 before it holds data: `railway service scale --service <name> --environment <env> europe-west4-drams3a=1 iad=0` (a

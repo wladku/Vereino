@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Dockerfile guard for the deployed images (engineering standards S14.8, ENG-08; issue #463).
 //
-//   node scripts/check-dockerfiles.mjs [--root <repo-root>]
+//   node scripts/check-dockerfiles.mjs [--root <repo-root>] [--write]
 //
 // For every Dockerfile in DOCKERFILES it fails when
 //   - a `FROM` names an image that is not pinned by digest (`image:tag@sha256:<64 hex>`; Renovate's `docker:pinDigests`
@@ -20,6 +20,12 @@
 //     or the destination itself): copied files keep the checkout's mode, `0600`/`0700` under umask 077 (cezar
 //     worktrees), and the image's user cannot read them; CI checkouts (umask 022) never show it (#1184, lesson
 //     `testcontainers-copy-keeps-checkout-file-mode`; four occurrences up to #1110).
+// For every self-contained build root in BUILD_ROOTS (a directory Railway builds as its Root Directory, #1328) it also
+// fails when
+//   - a `COPY`/`ADD` source of its Dockerfile is not a file or directory inside that directory (Railway uploads only
+//     that directory, so a file from elsewhere is missing from the build);
+//   - a mirrored copy differs from its source in the repository (or is missing). `--write` rewrites every copy from its
+//     source first: `node scripts/check-dockerfiles.mjs --write` after changing a mirrored script.
 // Exits 0 when every file passes, 1 listing each problem.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -40,7 +46,27 @@ export const DOCKERFILES = ['Dockerfile', 'docker/backup/Dockerfile', 'docker/va
  */
 export const ROOT_FINAL_STAGES = Object.freeze({ 'docker/vault/Dockerfile': 'vault' })
 
-const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/
+/**
+ * Self-contained build roots: the Dockerfile, the directory that is its build context (`docker build <dir>`; Railway:
+ * Root Directory `<dir>`), and the repository files it needs, mirrored byte for byte at the same relative path inside
+ * that directory. On Railway a Dockerfile path other than the root `Dockerfile` builds the app image instead (#1326,
+ * #1328), so the backup job image is built from its own directory.
+ * @type {Readonly<Record<string, { dir: string, mirrors: readonly string[] }>>}
+ */
+export const BUILD_ROOTS = Object.freeze({
+  'docker/backup/Dockerfile': Object.freeze({
+    dir: 'docker/backup',
+    mirrors: Object.freeze([
+      'scripts/backup-common.mjs',
+      'scripts/backup-dump.mjs',
+      'scripts/backup-restore.mjs',
+      'scripts/vps-host-check.mjs',
+      'packages/app/scripts/vereino-ops-signal.mjs',
+    ]),
+  }),
+})
+
+const DIGEST_PATTERN =/@sha256:[0-9a-f]{64}$/
 
 const SECRET_NAME_PATTERN = /TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY/i
 
@@ -84,6 +110,84 @@ export function copyTarget(args) {
   const rest = flagCount < 0 ? '' : tokens.slice(flagCount).join(' ')
   const parts = rest.startsWith('[') ? JSON.parse(rest) : rest.split(' ')
   return { hasMode, destination: String(parts[parts.length - 1]) }
+}
+
+/**
+ * @param {string} args the arguments of a `COPY` or `ADD` instruction (shell or JSON form)
+ * @returns {string[]} the sources it reads from the build context, without quotes or a trailing `/`; none for a copy
+ *   from a stage or image (`--from=`) and no URL of an `ADD`
+ */
+export function contextSources(args) {
+  const tokens = args.trim().split(/\s+/)
+  const flagCount = tokens.findIndex((token) => !token.startsWith('--'))
+  const flags = flagCount < 0 ? tokens : tokens.slice(0, flagCount)
+  if (flagCount < 0 || flags.some((flag) => flag.startsWith('--from='))) return []
+  const rest = tokens.slice(flagCount).join(' ')
+  const parts = rest.startsWith('[') ? JSON.parse(rest) : rest.split(' ')
+  return parts
+    .slice(0, -1)
+    .map((part) => String(part).replace(/^["']|["']$/g, '').replace(/\/+$/, ''))
+    .filter((source) => !/^[a-z]+:\/\//i.test(source))
+}
+
+/**
+ * @param {string} rootDir the repository root
+ * @param {Readonly<Record<string, { dir: string, mirrors: readonly string[] }>>} [buildRoots]
+ * @returns {string[]} the problems found: a context source outside the build root, a missing or stale mirror
+ */
+export function checkBuildRoots(rootDir, buildRoots = BUILD_ROOTS) {
+  const errors = []
+  for (const [file, { dir, mirrors }] of Object.entries(buildRoots)) {
+    const fullPath = path.join(rootDir, file)
+    if (!fs.existsSync(fullPath)) {
+      errors.push(`${file}: file not found`)
+      continue
+    }
+    for (const { line, instruction, args } of parseInstructions(fs.readFileSync(fullPath, 'utf8'))) {
+      if (instruction !== 'COPY' && instruction !== 'ADD') continue
+      for (const source of contextSources(args)) {
+        const resolved = path.posix.normalize(source)
+        if (resolved.startsWith('../') || resolved === '..' || !fs.existsSync(path.join(rootDir, dir, resolved))) {
+          errors.push(`${file}:${String(line)}: ${instruction} source "${source}" is not inside the build root ${dir}/ (Railway uploads only that directory)`)
+        }
+      }
+    }
+    for (const mirror of mirrors) {
+      const copy = `${dir}/${mirror}`
+      const sourcePath = path.join(rootDir, mirror)
+      const copyPath = path.join(rootDir, copy)
+      if (!fs.existsSync(sourcePath)) {
+        errors.push(`${mirror}: file not found (mirrored into ${dir}/)`)
+      } else if (!fs.existsSync(copyPath) || !fs.readFileSync(copyPath).equals(fs.readFileSync(sourcePath))) {
+        errors.push(`${copy}: differs from ${mirror}; run node scripts/check-dockerfiles.mjs --write`)
+      }
+    }
+  }
+  return errors
+}
+
+/**
+ * Rewrites every mirrored copy of a build root from its source (a missing source is left to the check to report).
+ * @param {string} rootDir the repository root
+ * @param {Readonly<Record<string, { dir: string, mirrors: readonly string[] }>>} [buildRoots]
+ * @returns {string[]} the copies that changed
+ */
+export function writeBuildRootMirrors(rootDir, buildRoots = BUILD_ROOTS) {
+  const written = []
+  for (const { dir, mirrors } of Object.values(buildRoots)) {
+    for (const mirror of mirrors) {
+      const sourcePath = path.join(rootDir, mirror)
+      if (!fs.existsSync(sourcePath)) continue
+      const copy = `${dir}/${mirror}`
+      const copyPath = path.join(rootDir, copy)
+      const content = fs.readFileSync(sourcePath)
+      if (fs.existsSync(copyPath) && fs.readFileSync(copyPath).equals(content)) continue
+      fs.mkdirSync(path.dirname(copyPath), { recursive: true })
+      fs.writeFileSync(copyPath, content)
+      written.push(copy)
+    }
+  }
+  return written
 }
 
 /**
@@ -268,9 +372,12 @@ export function runCli({
 } = {}) {
   const rootIndex = argv.indexOf('--root')
   const rootDir = rootIndex >= 0 && argv[rootIndex + 1] ? path.resolve(argv[rootIndex + 1]) : cwd
-  const errors = checkRepository(rootDir)
+  if (argv.includes('--write')) {
+    for (const copy of writeBuildRootMirrors(rootDir)) log(`dockerfiles:check: wrote ${copy}`)
+  }
+  const errors = [...checkRepository(rootDir), ...checkBuildRoots(rootDir)]
   if (errors.length === 0) {
-    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user`)
+    log(`dockerfiles:check: ${String(DOCKERFILES.length)} Dockerfile(s) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user; ${String(Object.keys(BUILD_ROOTS).length)} build root(s) self-contained with current mirrors`)
     return 0
   }
   for (const message of errors) error(message)

@@ -6,8 +6,11 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
+  BUILD_ROOTS,
+  checkBuildRoots,
   checkDockerfile,
   checkRepository,
+  contextSources,
   copyTarget,
   DOCKERFILES,
   fixCovers,
@@ -20,6 +23,7 @@ import {
   runCli,
   runMountTypes,
   secretArgNames,
+  writeBuildRootMirrors,
 } from '../../../../scripts/check-dockerfiles.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -39,6 +43,8 @@ const GOOD = `FROM ${PINNED} AS builder\nRUN build\n\nFROM ${PINNED} AS runner\n
 
 test('the repository Dockerfiles pass (pinned bases, non-root final stages)', () => {
   assert.deepEqual(checkRepository(REPO_ROOT), [])
+  // The backup build root is self-contained and its mirrors match their sources (#1328).
+  assert.deepEqual(checkBuildRoots(REPO_ROOT), [])
 })
 
 test('parseInstructions joins continuations and drops comments and blank lines', () => {
@@ -234,14 +240,127 @@ test('checkRepository reports a missing file and checks the listed ones', () => 
   assert.deepEqual(DOCKERFILES, ['Dockerfile', 'docker/backup/Dockerfile', 'docker/vault/Dockerfile'])
 })
 
+/** A repository whose backup build root copies one mirrored script and one file of its own. */
+function backupRepo(mirrorContent = 'x\n') {
+  const backup = `FROM ${PINNED}\nCOPY scripts/a.mjs ./scripts/\nCOPY age.txt ./docker/backup/age.txt\nRUN chmod -R a+rX /backup\nUSER node\n`
+  const files = {
+    Dockerfile: GOOD,
+    'docker/backup/Dockerfile': backup,
+    'docker/vault/Dockerfile': GOOD,
+    'docker/backup/age.txt': 'age1\n',
+    'scripts/a.mjs': 'x\n',
+  }
+  if (mirrorContent !== null) files['docker/backup/scripts/a.mjs'] = mirrorContent
+  return tempRepo(files)
+}
+
+const ROOTS = { 'docker/backup/Dockerfile': { dir: 'docker/backup', mirrors: ['scripts/a.mjs'] } }
+
+test('the backup image builds from its own directory with the scripts it needs mirrored (#1328)', () => {
+  assert.deepEqual(Object.keys(BUILD_ROOTS), ['docker/backup/Dockerfile'])
+  assert.equal(BUILD_ROOTS['docker/backup/Dockerfile'].dir, 'docker/backup')
+  assert.deepEqual(BUILD_ROOTS['docker/backup/Dockerfile'].mirrors, [
+    'scripts/backup-common.mjs',
+    'scripts/backup-dump.mjs',
+    'scripts/backup-restore.mjs',
+    'scripts/vps-host-check.mjs',
+    'packages/app/scripts/vereino-ops-signal.mjs',
+  ])
+})
+
+test('contextSources lists what a COPY or ADD reads from the build context', () => {
+  assert.deepEqual(contextSources('a b ./c/'), ['a', 'b'])
+  assert.deepEqual(contextSources('--chmod=0644 "dir/" /x'), ['dir'])
+  assert.deepEqual(contextSources('["a b", "c"]'), ['a b'])
+  assert.deepEqual(contextSources('--from=builder /a /a'), [])
+  assert.deepEqual(contextSources('--chown=node'), [])
+  assert.deepEqual(contextSources('https://example.test/x.tgz local.txt /x'), ['local.txt'])
+})
+
+test('checkBuildRoots passes a self-contained build root with current mirrors', () => {
+  assert.deepEqual(checkBuildRoots(backupRepo(), ROOTS), [])
+})
+
+test('checkBuildRoots reports a stale or missing mirror and a missing source', () => {
+  assert.deepEqual(checkBuildRoots(backupRepo('old\n'), ROOTS), [
+    'docker/backup/scripts/a.mjs: differs from scripts/a.mjs; run node scripts/check-dockerfiles.mjs --write',
+  ])
+  assert.deepEqual(checkBuildRoots(backupRepo(null), ROOTS), [
+    'docker/backup/Dockerfile:2: COPY source "scripts/a.mjs" is not inside the build root docker/backup/ (Railway uploads only that directory)',
+    'docker/backup/scripts/a.mjs: differs from scripts/a.mjs; run node scripts/check-dockerfiles.mjs --write',
+  ])
+  const dir = backupRepo()
+  fs.rmSync(path.join(dir, 'scripts/a.mjs'))
+  assert.deepEqual(checkBuildRoots(dir, ROOTS), ['scripts/a.mjs: file not found (mirrored into docker/backup/)'])
+})
+
+test('checkBuildRoots reports a COPY source outside the build root and a missing Dockerfile', () => {
+  const dir = backupRepo()
+  const dockerfile = path.join(dir, 'docker/backup/Dockerfile')
+  fs.writeFileSync(
+    dockerfile,
+    `FROM ${PINNED}\nADD ../../scripts/a.mjs /x\nCOPY .. /y\nCOPY --from=b /z /z\nUSER node\n`,
+  )
+  assert.deepEqual(checkBuildRoots(dir, ROOTS), [
+    'docker/backup/Dockerfile:2: ADD source "../../scripts/a.mjs" is not inside the build root docker/backup/ (Railway uploads only that directory)',
+    'docker/backup/Dockerfile:3: COPY source ".." is not inside the build root docker/backup/ (Railway uploads only that directory)',
+  ])
+  fs.rmSync(dockerfile)
+  assert.deepEqual(checkBuildRoots(dir, ROOTS), ['docker/backup/Dockerfile: file not found'])
+})
+
+test('writeBuildRootMirrors rewrites only stale or missing copies and skips a missing source', () => {
+  const dir = backupRepo(null)
+  assert.deepEqual(writeBuildRootMirrors(dir, ROOTS), ['docker/backup/scripts/a.mjs'])
+  assert.equal(fs.readFileSync(path.join(dir, 'docker/backup/scripts/a.mjs'), 'utf8'), 'x\n')
+  assert.deepEqual(writeBuildRootMirrors(dir, ROOTS), [])
+  fs.writeFileSync(path.join(dir, 'scripts/a.mjs'), 'y\n')
+  assert.deepEqual(writeBuildRootMirrors(dir, ROOTS), ['docker/backup/scripts/a.mjs'])
+  fs.rmSync(path.join(dir, 'scripts/a.mjs'))
+  assert.deepEqual(writeBuildRootMirrors(dir, ROOTS), [])
+  // Without an argument it reads the repository's build roots; the checkout is current, so nothing changes.
+  assert.deepEqual(writeBuildRootMirrors(REPO_ROOT), [])
+})
+
+/** A temporary repository holding the real backup build root and its mirrors, copied from this checkout. */
+function realBackupRepo() {
+  const { dir, mirrors } = BUILD_ROOTS['docker/backup/Dockerfile']
+  const files = { Dockerfile: GOOD, 'docker/vault/Dockerfile': GOOD }
+  for (const file of [
+    'docker/backup/Dockerfile',
+    'docker/backup/age-recipients.txt',
+    ...mirrors,
+    ...mirrors.map((m) => `${dir}/${m}`),
+  ]) {
+    files[file] = fs.readFileSync(path.join(REPO_ROOT, file))
+  }
+  return tempRepo(files)
+}
+
 test('runCli exits 0 for a clean repository given by --root', () => {
-  const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD, 'docker/vault/Dockerfile': GOOD })
+  const dir = realBackupRepo()
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
   assert.match(
     lines[0],
-    /3 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user/,
+    /3 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user; 1 build root\(s\) self-contained with current mirrors/,
   )
+})
+
+test('runCli --write refreshes a stale mirror before checking (#1328)', () => {
+  const dir = realBackupRepo()
+  const stale = 'docker/backup/scripts/backup-dump.mjs'
+  fs.writeFileSync(path.join(dir, stale), '// stale\n')
+  const errors = []
+  assert.equal(runCli({ argv: ['--root', dir], log: () => {}, error: (line) => errors.push(line) }), 1)
+  assert.deepEqual(errors, [
+    `${stale}: differs from scripts/backup-dump.mjs; run node scripts/check-dockerfiles.mjs --write`,
+    'dockerfiles:check: 1 problem(s)',
+  ])
+  const lines = []
+  assert.equal(runCli({ argv: ['--root', dir, '--write'], log: (line) => lines.push(line), error: () => {} }), 0)
+  assert.equal(lines[0], `dockerfiles:check: wrote ${stale}`)
+  assert.equal(lines.length, 2)
 })
 
 test('runCli exits 1 listing every problem, reading the working directory without --root', () => {
@@ -252,7 +371,8 @@ test('runCli exits 1 listing every problem, reading the working directory withou
     'Dockerfile: the final stage runs as root (USER root)',
     'docker/backup/Dockerfile: file not found',
     'docker/vault/Dockerfile: file not found',
-    'dockerfiles:check: 3 problem(s)',
+    'docker/backup/Dockerfile: file not found',
+    'dockerfiles:check: 4 problem(s)',
   ])
 })
 
