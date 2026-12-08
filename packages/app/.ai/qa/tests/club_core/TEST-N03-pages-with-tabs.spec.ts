@@ -81,6 +81,8 @@ const PAGES: TabbedPage[] = [
         name: uiText('facilities.reports.tabs.rentedHours', { exact: true }),
         path: '/backend/facilities/reports/rented-hours',
       },
+      // The billing list (season rentals spec REQ-SR07, #1244).
+      { name: uiText('facilities.reports.tabs.billing', { exact: true }), path: '/backend/facilities/reports/billing' },
     ],
     alias: { tab: 'rented-hours', path: '/backend/facilities/reports/rented-hours' },
   },
@@ -137,6 +139,7 @@ test('TEST-N03 five admin pages with tabs: two clicks, tab routes, ?tab= aliases
       '/backend/facilities/bans',
       '/backend/facilities/maintenance',
       '/backend/facilities/reports/rented-hours',
+      '/backend/facilities/reports/billing',
     ]) {
       await expect(sidebar.locator(`a[href="${hidden}"]`)).toHaveCount(0)
     }

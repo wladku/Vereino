@@ -2,7 +2,7 @@
 // booking availability, a rate) and public (with the club's `places_calendar` and `online_requests` blocks), and on
 // one Wednesday at least 8 days ahead an unregistered phone rental, an internal booking and a held online request,
 // a closure the day after and a maintenance window on the Saturday; an entry ban, an incident with a photo, today's
-// facility log and a place maintainer.
+// facility log and a place maintainer. The phone rental carries billing details (#1244).
 import { expect } from '@playwright/test'
 import { addDays, safeDay, zoneInstant } from '../activities'
 import { uniqueSuffix } from '../club'
@@ -108,10 +108,17 @@ export const seedFacilities: ModuleSeed = async ({ request, seeded, api, admin }
       contactPhone: '600 000 001',
       requestedVia: 'phone',
       regulationsAccepted: true,
+      // Billing details (#1244): what the billing list and the renter prefill must never show another club.
+      billingName: `Gość Telefoniczny ${seeded.label} sp. z o.o.`,
+      billingAddress: 'ul. Przykładowa 1, 00-001 Warszawa',
+      billingTaxId: '1234563218',
+      needsInvoice: true,
     },
     status: 201,
   })
   refs.rental = String(rental.body?.id)
+  refs.billingMonth = day.slice(0, 7)
+  seeded.markers.push(`Gość Telefoniczny ${seeded.label} sp. z o.o.`)
   const booking = await api<{ id: string }>('POST', '/api/facilities/internal-bookings', {
     data: {
       placeId: place,

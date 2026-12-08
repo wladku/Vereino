@@ -6,13 +6,14 @@
 // same person was assigned to the place again since. After the commit `facilities.place_maintainer.deleted` (undo:
 // `…created`) runs per row. The person's derived role follows through the `people` role sync, which the departure's own
 // `people.*` events start: a synchronous `people.roleSync` call here would wait on the departure's row locks.
-// `erase` (S9.6, #528) clears the contact snapshots of the person's rentals in the anonymisation's transaction, so its
+// `erase` (S9.6, #528) clears the contact snapshots and (#1244) the billing details of the person's rentals in the anonymisation's transaction, so its
 // audit entry names the table; the `facilities:person-anonymized` subscriber then sets the renter's display name.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { DepartureChange, DepartureContributor, DepartureSubject } from '../../people/services/departure'
 import { emitAfterCommit } from '../commands/shared'
 import { InternalBooking, PlaceMaintainer, Rental } from '../data/entities'
+import { NO_BILLING_DETAILS } from '../lib/billing'
 import type { PlaceDirectoryEntry } from '../../club_core/services/directory'
 import { findPlaces } from './directory'
 
@@ -154,9 +155,21 @@ export function createDepartureContribution(container: AwilixContainer): Departu
             { contactPhone: { $ne: null } },
             { contactEmail: { $ne: null } },
             { contactLocale: { $ne: null } },
+            // The billing details (season rentals spec REQ-SR06, #1244).
+            { billingName: { $ne: null } },
+            { billingAddress: { $ne: null } },
+            { billingTaxId: { $ne: null } },
+            { needsInvoice: true },
           ],
         },
-        { contactName: null, contactPhone: null, contactEmail: null, contactLocale: null, updatedAt: new Date() },
+        {
+          contactName: null,
+          contactPhone: null,
+          contactEmail: null,
+          contactLocale: null,
+          ...NO_BILLING_DETAILS,
+          updatedAt: new Date(),
+        },
       )
       return { touched: [{ table: 'facilities_rentals', rows }], kept: [] }
     },

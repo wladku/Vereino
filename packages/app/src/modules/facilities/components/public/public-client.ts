@@ -178,6 +178,11 @@ export type PublicRequestBody = {
   regulationsAccepted: boolean
   locale: string
   website: string
+  // The optional billing details (season rentals spec REQ-SR06, #1244).
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
 /**

@@ -37,6 +37,9 @@ export const errorCodes = [
   // A direct confirm of a rental whose charge is still open or partly paid: the payment is recorded on the charge in
   // `payments`, which confirms the rental (facilities parity spec DD-R09, #285). The body carries `chargeId`.
   { code: 'rental_awaits_payment', status: 409, messageKey: 'facilities.errors.rental_awaits_payment' },
+  // A renter's billing details (season rentals spec REQ-SR06, #1244): an invalid NIP, or "needs an invoice" without a
+  // name or an address. The body names the field.
+  { code: 'billing_details_invalid', status: 422, messageKey: 'facilities.errors.billing_details_invalid' },
   // Internal bookings (glossary *Internal booking*, REQ-023, M-11 validation; #123). An occupied slot answers
   // `rental_conflict` with the list (club spec), a closure or the opening hours `place_closed`.
   { code: 'booking_period_invalid', status: 422, messageKey: 'facilities.errors.booking_period_invalid' },

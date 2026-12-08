@@ -55,6 +55,10 @@ const RENTAL = {
   regulationsAcceptedVia: 'online',
   needsReschedule: false,
   notes: 'Keys at the desk',
+  billingName: 'Jan Kowalski',
+  billingAddress: 'ul. Przykładowa 1, 00-001 Warszawa',
+  billingTaxId: '1234563218',
+  needsInvoice: true,
   createdAt: CREATED,
   updatedAt: UPDATED,
 }
@@ -138,6 +142,10 @@ describe('facilities data export', () => {
       regulationsAcceptedVia: 'online',
       needsReschedule: false,
       notes: 'Keys at the desk',
+      billingName: 'Jan Kowalski',
+      billingAddress: 'ul. Przykładowa 1, 00-001 Warszawa',
+      billingTaxId: '1234563218',
+      needsInvoice: true,
       createdAt: '2026-10-01T08:00:00.000Z',
       updatedAt: '2026-10-02T08:00:00.000Z',
     })
@@ -184,6 +192,10 @@ describe('facilities data export', () => {
       regulationsAcceptedAt: null,
       regulationsAcceptedVia: null,
       notes: null,
+      billingName: null,
+      billingAddress: null,
+      billingTaxId: null,
+      needsInvoice: false,
       createdAt: null,
       updatedAt: null,
     })

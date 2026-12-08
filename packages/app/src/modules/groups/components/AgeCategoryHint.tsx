@@ -25,6 +25,11 @@ export function useAgeCategoryRange(entryId: string | null, seasonId: string | n
     queryFn: () => fetchAgeCategoryRanges(seasonId),
     enabled: entryId !== null,
     staleTime: 60_000,
+    // The organization switcher announces its scope once after the page mounts, which bumps `scopeVersion`. Keeping
+    // the same season's list meanwhile keeps the lookup ready, so the public tab's form does not unmount and drop
+    // what the user already typed (TEST-J01 lost its "0" this way on CI).
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === (seasonId ?? '') ? previous : undefined,
   })
   if (!entryId) return { ready: true, row: null, list: null }
   if (query.isPending && query.fetchStatus !== 'idle') return { ready: false, row: null, list: null }

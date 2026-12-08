@@ -21,6 +21,10 @@ const rentalFields = [
   'purpose',
   'decision_reason',
   'notes',
+  // #1244: the renter's billing details (season rentals spec REQ-SR06).
+  'billing_name',
+  'billing_address',
+  'billing_tax_id',
 ].map((field) => encryptedField({ entityId: RENTAL_ENCRYPTION_ENTITY_ID, field }))
 
 export const entryBanReason = encryptedField({ entityId: ENTRY_BAN_ENCRYPTION_ENTITY_ID, field: 'reason' })

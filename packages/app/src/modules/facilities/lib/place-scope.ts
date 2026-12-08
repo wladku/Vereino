@@ -46,6 +46,15 @@ export function rentalPlaceIds(grants: Scope, canManageRentals: boolean): string
   return grantedPlaceIds(grants, 'facility_operator')
 }
 
+/**
+ * Whether the caller reads and writes renters' billing details (season rentals spec REQ-SR06, *Security*; #1244): only
+ * a manager of every club place (the club administrator), never the facility attendant, whose rental management is
+ * limited to their places.
+ */
+export function billingDetailsAllowed(grants: Scope, canManageRentals: boolean): boolean {
+  return rentalPlaceIds(grants, canManageRentals) === null
+}
+
 /** Whether `placeId` lies in a place list (null = every place). */
 export function inPlaces(placeIds: readonly string[] | null, placeId: string): boolean {
   return placeIds === null || placeIds.includes(placeId)

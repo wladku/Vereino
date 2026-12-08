@@ -6,6 +6,7 @@ import {
   optionPlaceIds,
   placeFamilyOf,
   rentalPlaceIds,
+  billingDetailsAllowed,
 } from '../place-scope'
 
 describe('attendantPlaceIds', () => {
@@ -123,5 +124,13 @@ describe('placeFamilyOf', () => {
       { id: 'b', parentId: 'a' },
     ]
     expect([...placeFamilyOf(cycle, 'a')].sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('billingDetailsAllowed (#1244)', () => {
+  it('allows the club administrator and refuses the attendant and a caller without the rentals feature', () => {
+    expect(billingDetailsAllowed([{ kind: 'club_admin' }], true)).toBe(true)
+    expect(billingDetailsAllowed([{ kind: 'facility_operator', ids: ['hall'] }], true)).toBe(false)
+    expect(billingDetailsAllowed([{ kind: 'club_admin' }], false)).toBe(false)
   })
 })

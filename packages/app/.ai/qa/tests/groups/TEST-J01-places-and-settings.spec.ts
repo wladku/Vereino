@@ -221,10 +221,30 @@ test('TEST-J01 group places and the switches, the application settings, "x / lim
     admin = await getAuthToken(request, club.tenant.email, password)
     club.adminToken = admin
     await page.context().addCookies([{ name: 'locale', value: 'en', url: BASE_URL }])
+    // The session's first backend page has no organization cookies to seed its scope from (lesson
+    // `admin-lists-load-once-scope-seed`): the switcher's first answer bumps the scope version and loads the team's
+    // age-category lookup again. On a slow CI runner that answer came after the "0" was typed, the public form
+    // remounted and Save sent no limit (#1294). Hold the answer back to make that order certain.
+    let releaseSwitcher: () => void = () => undefined
+    const switcherHeld = new Promise<void>((resolve) => {
+      releaseSwitcher = resolve
+    })
+    await page.route('**/api/directory/organization-switcher**', async (route) => {
+      await switcherHeld
+      await route.continue()
+    })
     await page.goto(`/backend/groups/groups/${zaki}?tab=public`)
     const limitInput = page.locator('[data-crud-field-id="placesLimit"] input')
     await expect(limitInput).toBeVisible()
     await limitInput.fill('0')
+    // The switcher answers now; the lookup loads again under the real scope and the typed value stays.
+    const scopedLookup = page.waitForResponse(
+      (response) => response.url().includes('/api/groups/age-categories?') && response.ok(),
+    )
+    releaseSwitcher()
+    await scopedLookup
+    await expect(limitInput).toHaveValue('0')
+    await page.unroute('**/api/directory/organization-switcher**')
     const saveGroup = page.getByRole('button', { name: uiText('groups.common.save', { exact: true }) }).first()
     await saveGroup.click()
     await expect(page.locator('[data-crud-field-id="placesLimit"]')).toContainText(
