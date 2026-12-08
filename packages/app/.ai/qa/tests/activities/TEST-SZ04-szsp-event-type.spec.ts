@@ -268,22 +268,25 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
 
     // --- The series create form (#1108) at 375 px: the pickers only for a team of the school ---
     await page.setViewportSize({ width: 375, height: 812 })
+    // A direct load streams the form in a hidden `<div hidden id="S:0">` after `</main>` until React reveals it
+    // (#1338): scope the form's locators to the page's main element so that copy never counts.
+    const main = page.locator('#main-content')
     await page.goto(`/backend/activities/activities/create?groupId=${family.poolGroup}`)
-    await expect(page.locator('[data-crud-field-id="groupId"]')).toContainText('Basen')
-    await expect(page.getByTestId('activities-create-szsp')).toHaveCount(0)
+    await expect(main.locator('[data-crud-field-id="groupId"]')).toContainText('Basen')
+    await expect(main.getByTestId('activities-create-szsp')).toHaveCount(0)
     await page.goto(`/backend/activities/activities/create?groupId=${family.zaki}`)
-    const createSzsp = page.getByTestId('activities-create-szsp')
+    const createSzsp = main.getByTestId('activities-create-szsp')
     await expect(createSzsp).toBeVisible()
-    await page.locator('[data-crud-field-id="name"] input').fill('Trening SZ04 nowy')
-    await page.getByTestId('activities-place-select').click()
+    await main.locator('[data-crud-field-id="name"] input').fill('Trening SZ04 nowy')
+    await main.getByTestId('activities-place-select').click()
     await page.getByRole('option', { name: /Boisko A/ }).click()
-    await page.locator('[data-crud-field-id="startsOn"] input').fill(addDays(day, 1))
-    await page.locator('[data-crud-field-id="startTime"] input').fill('16:00')
-    await page.locator('[data-crud-field-id="endTime"] input').fill('18:30')
-    await page.getByTestId('activities-repeat-once').click()
-    await page.getByTestId('activities-form-szsp-type').click()
+    await main.locator('[data-crud-field-id="startsOn"] input').fill(addDays(day, 1))
+    await main.locator('[data-crud-field-id="startTime"] input').fill('16:00')
+    await main.locator('[data-crud-field-id="endTime"] input').fill('18:30')
+    await main.getByTestId('activities-repeat-once').click()
+    await main.getByTestId('activities-form-szsp-type').click()
     await page.getByRole('option', { name: 'Trening', exact: true }).click()
-    await page.getByTestId('activities-form-szsp-subtype').click()
+    await main.getByTestId('activities-form-szsp-subtype').click()
     await page.getByRole('option', { name: 'Trening bramkarski', exact: true }).click()
     // 2 h 30: the warning shows, and never blocks saving.
     await expect(
