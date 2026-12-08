@@ -23,11 +23,12 @@ import {
 import { uiText } from '../_fixtures/ui-text'
 
 // SZSP copy view spec TEST-SZ04 (REQ-SZ05, REQ-SZ06, J-SZ03; owner decision on #1021): a silver club turns certification
-// on and gets the provisional SZSP dictionary; the club administrator adds a subtype and deactivates another (a stale
-// edit answers 409, a duplicate code 409, a coach 403). A training series carries a type and subtype of the dictionary
-// (an unknown or deactivated code answers 400); a single 2 h 30 match session proposes the match type (not billable)
-// with the "longer than 2 hours" warning. The coach files that match as a training in the form of a match: it stays in
-// its series, the view shows the session's type with the proposed topic "mecz kontrolny" and both warnings. A session
+// on and gets the default SZSP dictionary (the subtypes of PZPN's manuals, #1342); the club administrator adds a subtype
+// and deactivates another (a stale edit answers 409, a duplicate code 409, a coach 403). A training series carries a
+// type and subtype of the dictionary (an unknown or deactivated code answers 400); a single 2 h 30 match session proposes
+// the match type (not billable) with the "longer than 2 hours" warning. The coach files that match as an ordinary
+// training: it stays in its series, the view shows the session's type and both warnings; as an internal game ("Mecz" /
+// "gra wewnętrzna") it proposes that topic, is not billable and has no `match_as_training` warning. A session
 // of a class group carries no SZSP facts. In the browser the coach's session edit shows the pickers and the warnings
 // (375 px), and the club settings list the dictionary. The series create form (#1108) offers the pickers for a team of the
 // school only (`schoolTeam` of the dictionary read; a group of another club 404) and saves the chosen pair (375 px).
@@ -62,8 +63,15 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const seeded = (await szspEventTypes(request, admin)).body
     expect(seeded?.level).toBe('silver')
     expect(row(seeded?.items, 'trening')).toMatchObject({ parentCode: null, kind: 'training', billable: true })
-    expect(row(seeded?.items, 'trening_mecz')).toMatchObject({ parentCode: 'trening', topic: 'gra wewnętrzna' })
+    expect(row(seeded?.items, 'trening_zwykly')).toMatchObject({ parentCode: 'trening', label: 'Trening zwykły' })
+    expect(row(seeded?.items, 'mecz_gra_wewnetrzna')).toMatchObject({
+      parentCode: 'mecz',
+      kind: 'match',
+      billable: false,
+      topic: 'gra wewnętrzna',
+    })
     expect(row(seeded?.items, 'mecz')).toMatchObject({ kind: 'match', billable: false })
+    expect(seeded?.items?.filter((item) => item.parentCode !== null)).toHaveLength(13)
 
     // `groupId` (#1108): whether that group is a team of the school; a group unknown in the club answers 404.
     expect((await szspEventTypes(request, admin)).body?.schoolTeam).toBeNull()
@@ -81,8 +89,8 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
 
     // The administrator adds a subtype; a duplicate code 409, a subtype as parent 400.
     const added = await addSzspEventType(request, admin, {
-      code: 'trening_bramkarski',
-      label: 'Trening bramkarski',
+      code: 'trening_wlasny',
+      label: 'Trening własny klubu',
       parentCode: 'trening',
       kind: 'training',
       billable: true,
@@ -94,7 +102,7 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const badParent = await addSzspEventType(request, admin, {
       code: 'pod_podtyp',
       label: 'Podtyp podtypu',
-      parentCode: 'trening_mecz',
+      parentCode: 'trening_zwykly',
       kind: 'training',
     })
     expect(badParent.status).toBe(400)
@@ -137,11 +145,11 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const training = await createActivity(request, admin, {
       ...series,
       szspEventType: 'trening',
-      szspEventSubtype: 'trening_bramkarski',
+      szspEventSubtype: 'trening_wlasny',
     })
     const trainingSession = await oneSession(request, club, training.id)
     const trainingDetail = await getActivity(request, admin, training.id)
-    expect(trainingDetail.body).toMatchObject({ szspEventType: 'trening', szspEventSubtype: 'trening_bramkarski' })
+    expect(trainingDetail.body).toMatchObject({ szspEventType: 'trening', szspEventSubtype: 'trening_wlasny' })
     expect(Array.isArray((trainingDetail.body as { szspDictionary?: unknown }).szspDictionary)).toBe(true)
 
     // A single 2 h 30 match: the kind proposes the match type, not billable, with the 2-hour warning.
@@ -159,8 +167,8 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     expect(first.items.find((item) => item.occurrenceId === trainingSession)).toMatchObject({
       type: 'trening',
       typeLabel: 'Trening',
-      subtype: 'trening_bramkarski',
-      subtypeLabel: 'Trening bramkarski',
+      subtype: 'trening_wlasny',
+      subtypeLabel: 'Trening własny klubu',
       typeSource: 'series',
       billable: true,
       warnings: [],
@@ -174,14 +182,14 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
       warnings: ['over_two_hours'],
     })
 
-    // --- The coach files the match as a training in the form of a match (J-SZ03) ---
+    // --- The coach files the match as an ordinary training (J-SZ03): SZSP would reject a league match there ---
     const before = await getOccurrence(request, admin, matchSession)
     expect(before.status, JSON.stringify(before.body)).toBe(200)
     const filed = await moveOccurrence(
       request,
       family.coach.token,
       matchSession,
-      { szspEventType: 'trening', szspEventSubtype: 'trening_mecz' },
+      { szspEventType: 'trening', szspEventSubtype: 'trening_zwykly' },
       String(before.body?.updatedAt),
     )
     expect(filed.status, JSON.stringify(filed.body)).toBe(200)
@@ -190,7 +198,7 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
       isDetached: false,
       szsp: {
         kind: 'match',
-        session: { type: 'trening', subtype: 'trening_mecz' },
+        session: { type: 'trening', subtype: 'trening_zwykly' },
         typeSource: 'session',
         billable: true,
         warnings: ['match_as_training', 'over_two_hours'],
@@ -199,20 +207,48 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const second = await szspList(request, family.coach.token, query)
     expect(second.items.find((item) => item.occurrenceId === matchSession)).toMatchObject({
       typeLabel: 'Trening',
-      subtypeLabel: 'Trening w formie meczu',
+      subtypeLabel: 'Trening zwykły',
       typeSource: 'session',
-      topic: 'mecz kontrolny',
+      topic: 'Mecz SZ04',
       warnings: ['match_as_training', 'over_two_hours'],
     })
     const wrong = await moveOccurrence(
       request,
       admin,
       matchSession,
-      { szspEventType: 'mecz', szspEventSubtype: 'trening_mecz' },
+      { szspEventType: 'mecz', szspEventSubtype: 'trening_zwykly' },
       String(after.body?.updatedAt),
     )
     expect(wrong.status, JSON.stringify(wrong.body)).toBe(400)
     expect(wrong.body?.code).toBe('szsp_type_unknown')
+
+    // As an internal game (a subtype of "Mecz" in SZSP): its topic, not billable, no `match_as_training`.
+    const internal = await moveOccurrence(
+      request,
+      admin,
+      matchSession,
+      { szspEventType: 'mecz', szspEventSubtype: 'mecz_gra_wewnetrzna' },
+      String(after.body?.updatedAt),
+    )
+    expect(internal.status, JSON.stringify(internal.body)).toBe(200)
+    const third = await szspList(request, family.coach.token, query)
+    expect(third.items.find((item) => item.occurrenceId === matchSession)).toMatchObject({
+      typeLabel: 'Mecz',
+      subtypeLabel: 'Jednostka treningowa w formie meczu (gra wewnętrzna)',
+      topic: 'gra wewnętrzna',
+      billable: false,
+      warnings: ['over_two_hours'],
+    })
+    // Back to the ordinary training for the coach's edit below.
+    const internalSaved = await getOccurrence(request, admin, matchSession)
+    const back = await moveOccurrence(
+      request,
+      admin,
+      matchSession,
+      { szspEventType: 'trening', szspEventSubtype: 'trening_zwykly' },
+      String(internalSaved.body?.updatedAt),
+    )
+    expect(back.status, JSON.stringify(back.body)).toBe(200)
 
     // A session of a class group (no school team): no SZSP facts.
     const pool = await createActivity(request, admin, {
@@ -257,9 +293,7 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     await page.goto('/backend/club/settings')
     const dictionary = page.getByTestId('szsp-dictionary')
     await expect(dictionary).toBeVisible()
-    await expect(
-      dictionary.locator('[data-testid="szsp-dictionary-row"][data-code="trening_bramkarski"]'),
-    ).toBeVisible()
+    await expect(dictionary.locator('[data-testid="szsp-dictionary-row"][data-code="trening_wlasny"]')).toBeVisible()
     await expect(
       dictionary
         .locator('[data-testid="szsp-dictionary-row"][data-code="mecz_mistrzowski"]')
@@ -284,7 +318,7 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     await page.getByTestId('activities-form-szsp-type').click()
     await page.getByRole('option', { name: 'Trening', exact: true }).click()
     await page.getByTestId('activities-form-szsp-subtype').click()
-    await page.getByRole('option', { name: 'Trening bramkarski', exact: true }).click()
+    await page.getByRole('option', { name: 'Trening własny klubu', exact: true }).click()
     // 2 h 30: the warning shows, and never blocks saving.
     await expect(
       createSzsp.locator('[data-testid="activities-form-szsp-warning"][data-warning="over_two_hours"]'),
@@ -302,7 +336,7 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const createdDetail = await page.request.get(`/api/activities/activities/${createdId}`)
     expect(await createdDetail.json()).toMatchObject({
       szspEventType: 'trening',
-      szspEventSubtype: 'trening_bramkarski',
+      szspEventSubtype: 'trening_wlasny',
     })
   } finally {
     await club.cleanup()
