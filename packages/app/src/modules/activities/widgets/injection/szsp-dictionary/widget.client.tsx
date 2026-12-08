@@ -4,18 +4,25 @@
 // code, "training" or "match", "not billable" and "inactive" — and one form to add an entry or edit one. Entries are
 // never deleted, only deactivated, because sessions keep their code. The list shows only while the club holds a PZPN
 // certification level; a refused or failed read renders nothing (the settings form above stays usable).
+// "Update to the new default" (#1306, J-SZ06 step 4): for the club administrator of a seeded club whose list differs
+// from the current default, a button opens a dialog that previews the four groups (added, renamed or changed, removed,
+// kept and marked); nothing changes until they confirm. A stale preview (409) reloads it in place. Entries the update
+// keeps carry "Not in the current default" or "Your change kept" in the list.
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
+import { errorCodeOf } from '@vereino/core'
 import { StatusTag, nullWhenForbidden } from '@vereino/ui'
+import { DialogContent } from '@/components/ui/dialog'
 import { SZSP_URL } from '../../../lib/szsp'
 import type { SzspEntry, SzspEventKind } from '../../../lib/szsp-dictionary'
 
@@ -25,6 +32,28 @@ type DictionaryPage = { items: Row[]; seeded: boolean; level: string | null; def
 
 const API = '/api/activities/szsp/event-types'
 const QUERY_KEY = ['activities-szsp-event-types']
+const UPDATE_API = `${API}/default-update`
+const UPDATE_QUERY_KEY = ['activities-szsp-event-types-default-update']
+
+type PlanEntry = Pick<SzspEntry, 'code' | 'label' | 'parentCode' | 'kind' | 'billable' | 'topic' | 'isActive'>
+
+type KeptEntry = PlanEntry & {
+  inCurrentDefault: boolean
+  changedByClub: boolean
+  usage: { series: number; sessions: number } | null
+  hasSubtypes: boolean
+}
+
+type UpdatePreview = {
+  offered: boolean
+  seeded: boolean
+  version: string
+  fingerprint: string
+  added: PlanEntry[]
+  changed: { code: string; from: PlanEntry; to: PlanEntry }[]
+  removed: PlanEntry[]
+  kept: KeptEntry[]
+}
 const NO_PARENT = '__type'
 
 type Draft = {
@@ -200,6 +229,176 @@ function EntryForm({
   )
 }
 
+function PlanLine({ item, children }: { item: PlanEntry; children?: React.ReactNode }) {
+  const t = useT()
+  return (
+    <li className="flex flex-col gap-1 py-2" data-testid="szsp-default-update-entry" data-code={item.code}>
+      <span className="text-sm font-medium">{item.label}</span>
+      <span className="text-muted-foreground text-xs">
+        {item.code} · {t(`activities.szsp.dictionary.kind.${item.kind}`)}
+        {item.parentCode ? ` · ${t('activities.szsp.defaultUpdate.subtypeOf', { parent: item.parentCode })}` : ''}
+      </span>
+      {children}
+    </li>
+  )
+}
+
+function PlanGroup({
+  group,
+  count,
+  children,
+}: {
+  group: 'added' | 'changed' | 'removed' | 'kept'
+  count: number
+  children: React.ReactNode
+}) {
+  const t = useT()
+  if (count === 0) return null
+  return (
+    <section
+      className="flex flex-col"
+      data-testid={`szsp-default-update-${group}`}
+      aria-labelledby={`szsp-du-${group}`}
+    >
+      <h3 id={`szsp-du-${group}`} className="text-sm font-semibold">
+        {t(`activities.szsp.defaultUpdate.groups.${group}`, { count })}
+      </h3>
+      <ul className="flex flex-col divide-y">{children}</ul>
+    </section>
+  )
+}
+
+function KeptMarks({ item }: { item: KeptEntry }) {
+  const t = useT()
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {item.inCurrentDefault ? null : (
+        <StatusTag status="warning">{t('activities.szsp.defaultUpdate.notInDefault')}</StatusTag>
+      )}
+      {item.changedByClub ? <StatusTag status="info">{t('activities.szsp.defaultUpdate.changeKept')}</StatusTag> : null}
+      {item.usage ? (
+        <span className="text-muted-foreground text-xs">
+          {t('activities.szsp.defaultUpdate.usedBy', {
+            series: item.usage.series,
+            sessions: item.usage.sessions,
+          })}
+        </span>
+      ) : null}
+      {item.hasSubtypes ? (
+        <span className="text-muted-foreground text-xs">{t('activities.szsp.defaultUpdate.hasSubtypes')}</span>
+      ) : null}
+    </span>
+  )
+}
+
+function DefaultUpdateDialog({
+  open,
+  preview,
+  loading,
+  failed,
+  pending,
+  onRetry,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean
+  preview: UpdatePreview | null
+  loading: boolean
+  failed: boolean
+  pending: boolean
+  onRetry: () => void
+  onConfirm: () => void
+  onClose: () => void
+}) {
+  const t = useT()
+  let body: React.ReactNode
+  if (loading && !preview) {
+    body = (
+      <div role="status" aria-busy="true" className="bg-muted h-24 animate-pulse rounded-lg">
+        <span className="sr-only">{t('activities.szsp.defaultUpdate.loading')}</span>
+      </div>
+    )
+  } else if (failed || !preview) {
+    body = (
+      <div role="alert" className="flex flex-col items-start gap-2" data-testid="szsp-default-update-error">
+        <p className="text-sm">{t('activities.szsp.defaultUpdate.errors.load')}</p>
+        <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
+          {t('activities.szsp.defaultUpdate.retry')}
+        </Button>
+      </div>
+    )
+  } else if (!preview.offered) {
+    body = (
+      <p className="text-sm" data-testid="szsp-default-update-none">
+        {t('activities.szsp.defaultUpdate.nothing')}
+      </p>
+    )
+  } else {
+    body = (
+      <div className="flex flex-col gap-4">
+        <PlanGroup group="added" count={preview.added.length}>
+          {preview.added.map((item) => (
+            <PlanLine key={item.code} item={item} />
+          ))}
+        </PlanGroup>
+        <PlanGroup group="changed" count={preview.changed.length}>
+          {preview.changed.map(({ code, from, to }) => (
+            <PlanLine key={code} item={to}>
+              <span className="text-muted-foreground text-xs">
+                {t('activities.szsp.defaultUpdate.wasLabel', { label: from.label })}
+              </span>
+            </PlanLine>
+          ))}
+        </PlanGroup>
+        <PlanGroup group="removed" count={preview.removed.length}>
+          {preview.removed.map((item) => (
+            <PlanLine key={item.code} item={item} />
+          ))}
+        </PlanGroup>
+        <PlanGroup group="kept" count={preview.kept.length}>
+          {preview.kept.map((item) => (
+            <PlanLine key={item.code} item={item}>
+              <KeptMarks item={item} />
+            </PlanLine>
+          ))}
+        </PlanGroup>
+      </div>
+    )
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !pending) onClose()
+      }}
+    >
+      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg" data-testid="szsp-default-update-dialog">
+        <DialogHeader>
+          <DialogTitle>{t('activities.szsp.defaultUpdate.title')}</DialogTitle>
+          <DialogDescription>
+            {t('activities.szsp.defaultUpdate.description', { version: preview?.version ?? '' })}
+          </DialogDescription>
+        </DialogHeader>
+        {body}
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={pending}>
+            {t('activities.common.cancel')}
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={onConfirm}
+            disabled={pending || loading || !preview?.offered}
+            data-testid="szsp-default-update-confirm"
+          >
+            {pending ? t('activities.common.saving') : t('activities.szsp.defaultUpdate.confirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function SzspDictionarySection() {
   const t = useT()
   const queryClient = useQueryClient()
@@ -207,9 +406,20 @@ export default function SzspDictionarySection() {
     queryKey: QUERY_KEY,
     queryFn: () => nullWhenForbidden(() => readApiResultOrThrow<DictionaryPage>(API)),
   })
+  const seeded = query.data?.seeded === true && query.data.level !== null
+  const update = useQuery({
+    queryKey: UPDATE_QUERY_KEY,
+    queryFn: () => nullWhenForbidden(() => readApiResultOrThrow<UpdatePreview>(UPDATE_API)),
+    enabled: seeded,
+  })
   const [draft, setDraft] = React.useState<Draft | null>(null)
   const [pending, setPending] = React.useState(false)
-  const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+  const [updateOpen, setUpdateOpen] = React.useState(false)
+  const reload = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: UPDATE_QUERY_KEY }),
+    ])
 
   if (query.isLoading) {
     return (
@@ -245,6 +455,40 @@ export default function SzspDictionarySection() {
     }
   }
 
+  const applyUpdate = async (preview: UpdatePreview) => {
+    setPending(true)
+    try {
+      const call = await apiCall(UPDATE_API, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ version: preview.version, fingerprint: preview.fingerprint }),
+      })
+      if (call.ok) {
+        flash(t('activities.szsp.defaultUpdate.done'), 'success')
+        setUpdateOpen(false)
+      } else if (call.status === 409) {
+        const code = errorCodeOf(call.result)
+        flash(
+          t(
+            code === 'szsp_default_update_none'
+              ? 'activities.errors.szsp_default_update_none'
+              : 'activities.errors.szsp_default_update_stale',
+          ),
+          'warning',
+        )
+      } else {
+        flash(t('activities.szsp.defaultUpdate.errors.apply'), 'error')
+      }
+      await reload()
+    } catch {
+      flash(t('activities.szsp.defaultUpdate.errors.apply'), 'error')
+    } finally {
+      setPending(false)
+    }
+  }
+  const preview = update.data ?? null
+  const marks = new Map((preview?.kept ?? []).map((item) => [item.code, item]))
+
   const submit = (current: Draft) => {
     const fields = {
       label: current.label.trim(),
@@ -279,6 +523,24 @@ export default function SzspDictionarySection() {
         <p className="text-muted-foreground text-sm" data-testid="szsp-dictionary-provisional">
           {t('activities.szsp.dictionary.provisional', { version: page.defaultVersion })}
         </p>
+        {preview?.offered ? (
+          <div className="border-border bg-muted/40 mt-2 flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center">
+            <p className="flex-1 text-sm">{t('activities.szsp.defaultUpdate.hint')}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={pending}
+              onClick={() => {
+                setUpdateOpen(true)
+                void queryClient.invalidateQueries({ queryKey: UPDATE_QUERY_KEY })
+              }}
+              data-testid="szsp-default-update-open"
+            >
+              {t('activities.szsp.defaultUpdate.open')}
+            </Button>
+          </div>
+        ) : null}
       </div>
       <ul className="flex flex-col divide-y" data-testid="szsp-dictionary-list">
         {rows.map((row) => (
@@ -302,6 +564,16 @@ export default function SzspDictionarySection() {
                   {t('activities.szsp.dictionary.inactive')}
                 </StatusTag>
               )}
+              {marks.get(row.code)?.inCurrentDefault === false ? (
+                <StatusTag status="warning" data-testid="szsp-dictionary-not-in-default">
+                  {t('activities.szsp.defaultUpdate.notInDefault')}
+                </StatusTag>
+              ) : null}
+              {marks.get(row.code)?.changedByClub ? (
+                <StatusTag status="info" data-testid="szsp-dictionary-change-kept">
+                  {t('activities.szsp.defaultUpdate.changeKept')}
+                </StatusTag>
+              ) : null}
               {row.id ? (
                 <>
                   <Button
@@ -346,6 +618,20 @@ export default function SzspDictionarySection() {
           </li>
         ))}
       </ul>
+      <DefaultUpdateDialog
+        open={updateOpen}
+        preview={preview}
+        loading={update.isFetching}
+        failed={update.isError}
+        pending={pending}
+        onRetry={() => void update.refetch()}
+        onConfirm={() => {
+          if (preview) void applyUpdate(preview)
+        }}
+        onClose={() => {
+          setUpdateOpen(false)
+        }}
+      />
       {draft ? (
         <EntryForm
           draft={draft}

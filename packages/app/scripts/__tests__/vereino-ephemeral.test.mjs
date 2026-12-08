@@ -68,7 +68,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
     databaseUrl: 'postgres://db',
     port: 6001,
     stateDir: '/tmp/state',
-    baseEnv: { KEEP: '1', NODE_ENV: 'development' },
+    baseEnv: { KEEP: '1', NODE_ENV: 'development', AUTH_TOKEN_SECRET: 'exported-elsewhere' },
     secret: 'test-secret',
     library: { tenantId: 't-1', organizationId: 'o-1', raterSecret: 'r-1' },
     operator: { tenantId: 'ot-1', organizationId: 'oo-1' },
@@ -93,6 +93,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
   assert.equal(env.BASE_URL, 'http://127.0.0.1:6001')
   assert.equal(env.DATABASE_URL, 'postgres://db')
   assert.equal(env.JWT_SECRET, 'test-secret')
+  assert.equal(env.AUTH_TOKEN_SECRET, 'test-secret')
   assert.equal(env.OM_INIT_ADMIN_PASSWORD, SEEDED_ADMIN.password)
   assert.equal(env.OM_ENABLE_ENTERPRISE_MODULES, 'false')
   assert.equal(env.OM_PASSWORD_MIN_LENGTH, '12')
@@ -107,6 +108,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
 test('buildAppEnv defaults to the process environment and a random secret', () => {
   const env = buildAppEnv({ databaseUrl: 'postgres://db', port: 1, stateDir: '/tmp' })
   assert.equal(env.JWT_SECRET.length, 64)
+  assert.equal(env.AUTH_TOKEN_SECRET, env.JWT_SECRET)
   assert.match(env.OM_INIT_SUPERADMIN_PASSWORD, /^qa-superadmin-[0-9a-f]{32}$/)
   assert.match(env.VEREINO_LIBRARY_TENANT_ID, /^[0-9a-f-]{36}$/)
   assert.equal(env.VEREINO_LIBRARY_RATER_SECRET.length, 64)
