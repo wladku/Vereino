@@ -137,54 +137,59 @@ function ChargeRow({
   const name = charge.person ? `${charge.person.firstName} ${charge.person.lastName}` : null
   return (
     <li
-      className="bg-card flex items-start gap-3 rounded-lg border p-4"
+      className="bg-card rounded-lg border"
       data-testid="club-charge"
       data-charge-id={charge.id}
       data-payable={charge.payable ? 'true' : 'false'}
     >
-      <input
-        id={inputId}
-        type="checkbox"
-        className="mt-1 size-5 shrink-0"
-        checked={selected}
-        disabled={!charge.payable || disabled}
-        aria-describedby={hint ? `${inputId}-hint` : undefined}
-        onChange={() => {
-          onToggle(charge.id)
-        }}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <label htmlFor={inputId} className="font-semibold break-words">
-          {charge.description}
-        </label>
-        <span className="text-muted-foreground text-sm">
-          {[name, charge.periodLabel, t('payments.club.charges.due', { date: formatDate(charge.dueDate, locale) })]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-        {charge.discountAmount > 0 ? (
-          <span className="text-muted-foreground text-sm" data-testid="club-charge-discount">
-            {charge.discountName
-              ? t('payments.club.charges.discountNamed', {
-                  name: charge.discountName,
-                  amount: formatZloty(charge.discountAmount),
-                })
-              : t('payments.club.charges.discount', { amount: formatZloty(charge.discountAmount) })}
+      {/* The whole card is the checkbox's label, so a tap anywhere on it toggles the charge (R05.1, #1268); the
+          checkbox keeps the charge's title as its name and the rest of the card does not join it. */}
+      <label htmlFor={inputId} className="flex items-start gap-3 p-4">
+        <input
+          id={inputId}
+          type="checkbox"
+          className="mt-1 size-5 shrink-0"
+          checked={selected}
+          disabled={!charge.payable || disabled}
+          aria-labelledby={`${inputId}-title`}
+          aria-describedby={hint ? `${inputId}-hint` : undefined}
+          onChange={() => {
+            onToggle(charge.id)
+          }}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span id={`${inputId}-title`} className="font-semibold break-words">
+            {charge.description}
           </span>
-        ) : null}
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{formatZloty(charge.remaining)}</span>
-          {charge.overdue ? <StatusTag status="error">{t('payments.club.charges.overdue')}</StatusTag> : null}
-          {charge.status === 'partially_paid' ? (
-            <StatusTag status="warning">{t('payments.club.charges.status.partially_paid')}</StatusTag>
+          <span className="text-muted-foreground text-sm">
+            {[name, charge.periodLabel, t('payments.club.charges.due', { date: formatDate(charge.dueDate, locale) })]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+          {charge.discountAmount > 0 ? (
+            <span className="text-muted-foreground text-sm" data-testid="club-charge-discount">
+              {charge.discountName
+                ? t('payments.club.charges.discountNamed', {
+                    name: charge.discountName,
+                    amount: formatZloty(charge.discountAmount),
+                  })
+                : t('payments.club.charges.discount', { amount: formatZloty(charge.discountAmount) })}
+            </span>
+          ) : null}
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{formatZloty(charge.remaining)}</span>
+            {charge.overdue ? <StatusTag status="error">{t('payments.club.charges.overdue')}</StatusTag> : null}
+            {charge.status === 'partially_paid' ? (
+              <StatusTag status="warning">{t('payments.club.charges.status.partially_paid')}</StatusTag>
+            ) : null}
+          </span>
+          {hint ? (
+            <span id={`${inputId}-hint`} className="text-muted-foreground text-sm" data-testid="club-charge-hint">
+              {hint}
+            </span>
           ) : null}
         </span>
-        {hint ? (
-          <span id={`${inputId}-hint`} className="text-muted-foreground text-sm" data-testid="club-charge-hint">
-            {hint}
-          </span>
-        ) : null}
-      </div>
+      </label>
     </li>
   )
 }
@@ -501,7 +506,7 @@ function Payments() {
             // On a phone the summary and the button stay in view above the fixed bottom navigation (6 rem clears its
             // 4 rem and a phone's safe area), as the attendance page's actions do.
             <div
-              className="bg-card sticky bottom-24 z-30 flex flex-col gap-3 rounded-lg border p-4 shadow-sm sm:static sm:shadow-none"
+              className="bg-card sticky bottom-(--member-nav-height) z-30 flex flex-col gap-3 rounded-lg border p-4 shadow-sm sm:static sm:shadow-none"
               aria-live="polite"
               data-testid="club-payments-summary"
             >

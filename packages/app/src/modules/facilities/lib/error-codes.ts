@@ -52,6 +52,9 @@ export const errorCodes = [
     status: 409,
     messageKey: 'facilities.errors.rental_series_nothing_to_cancel',
   },
+  // A renter's billing details (season rentals spec REQ-SR06, #1244): an invalid NIP, or "needs an invoice" without a
+  // name or an address. The body names the field.
+  { code: 'billing_details_invalid', status: 422, messageKey: 'facilities.errors.billing_details_invalid' },
   // Internal bookings (glossary *Internal booking*, REQ-023, M-11 validation; #123). An occupied slot answers
   // `rental_conflict` with the list (club spec), a closure or the opening hours `place_closed`.
   { code: 'booking_period_invalid', status: 422, messageKey: 'facilities.errors.booking_period_invalid' },

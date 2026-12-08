@@ -134,9 +134,13 @@ describe('my duties', () => {
     expect(eligibleFor(grown, { audience: 'group', groupId: 'g1', sectionId: 's1', date: '2026-12-12' })).toBe(false)
   })
 
-  it('treats an unknown birth date as an adult (a caller without one participates)', () => {
-    const caller = facts({ birthDates: new Map(), wardIds: [] })
-    expect(eligibleFor(caller, { audience: 'group', groupId: 'g3', sectionId: 's2', date: '2026-12-12' })).toBe(true)
+  it('never treats an unknown birth date as an adult (REQ-VD03, #1237)', () => {
+    const slot = { audience: 'group', groupId: 'g3', sectionId: 's2', date: '2026-12-12' } as const
+    // A participating caller without a birth date is not eligible as an adult participant…
+    expect(eligibleFor(facts({ birthDates: new Map(), wardIds: [] }), slot)).toBe(false)
+    // …and a ward without one still makes the guardian eligible, as for a minor.
+    const ward = facts({ birthDates: new Map([['parent', '1985-01-01']]) })
+    expect(eligibleFor(ward, { audience: 'group', groupId: 'g1', sectionId: 's1', date: '2026-12-12' })).toBe(true)
   })
 
   it('leaves out a participant who is neither the caller nor a ward', () => {

@@ -1,0 +1,1 @@
+| 2026-12-07 | #1287 (owner decision on #1260): one-off operator command `web_push audit-cleanup [--apply]` clears the redo payload (endpoint and keys) of subscribe/remove action-log entries written before #1271; dry run by default, counts only; integration test ISSUE-1287-web-push-audit-cleanup; `docs/ops/web-push.md` |

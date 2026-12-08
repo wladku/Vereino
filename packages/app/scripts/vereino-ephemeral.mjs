@@ -20,7 +20,14 @@ import { startKeyStore } from './vereino-ephemeral-vault.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
 import { SHARD_ENV } from './vereino-shard-plan.mjs'
 
-export const DEFAULT_POSTGRES_IMAGE = 'pgvector/pgvector:pg17-trixie'
+// Images are pinned by digest: on the self-hosted runners every job shares one Docker daemon, so a tag another job
+// re-tagged would otherwise be used (#1238). The PostgreSQL digest is the one deploy/vps/compose.yml runs; Renovate does
+// not read this file, so move both together.
+export const DEFAULT_POSTGRES_IMAGE =
+  'pgvector/pgvector:pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7'
+/** Testcontainers' Ryuk (it holds the Docker socket), at the version testcontainers 12 asks for. */
+export const DEFAULT_RYUK_IMAGE =
+  'testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0'
 export const DEFAULT_PORT = 5001
 /** Ports tried when no --port is given: DEFAULT_PORT and the next PORT_RANGE_SIZE - 1. */
 export const PORT_RANGE_SIZE = 999
@@ -223,6 +230,9 @@ export function buildAppEnv({
     VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY: vapid.publicKey,
     VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY: vapid.privateKey,
     VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS: '1',
+    // Volunteer duties (#1263, Q-VD04): on, so the duties tests can switch a club on; ISSUE-1263 checks the off state
+    // on a second app process started without it.
+    VEREINO_DUTIES: 'on',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',
@@ -241,7 +251,9 @@ export function buildAppEnv({
   }
 }
 
-export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontainers }) {
+export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontainers, env = process.env }) {
+  // Read by testcontainers when it starts Ryuk with the first container of this process.
+  env.RYUK_CONTAINER_IMAGE ||= DEFAULT_RYUK_IMAGE
   const { GenericContainer, Wait } = testcontainers ?? (await import('testcontainers'))
   const container = await new GenericContainer(image)
     .withEnvironment({ POSTGRES_DB: 'vereino_test', POSTGRES_USER: 'vereino', POSTGRES_PASSWORD: 'secret' })

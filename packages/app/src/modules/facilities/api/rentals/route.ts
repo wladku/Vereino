@@ -78,6 +78,10 @@ export const { metadata, GET, POST, PUT } = makeCrudRoute({
       'needs_reschedule',
       'notes',
       'series_id',
+      'billing_name',
+      'billing_address',
+      'billing_tax_id',
+      'needs_invoice',
       'tenant_id',
       'organization_id',
       'created_at',
@@ -150,12 +154,12 @@ export const openApi = buildOpenApi({
     schema: rentalCreateSchema,
     responseSchema: createResponseSchema,
     description:
-      'Enters an external rental taken by phone, e-mail or in person (club administrator): 1–4 units of 90 minutes in a `reservable_paid` zone of the place, free of sessions, other rentals and closures, for a renter without an active entry ban; stored as `requested` with the amount from the rate and the payment and free-cancellation deadlines (with `payments`, the charge in the same transaction). Errors: 400 invalid input, 403 `scope_denied`, 409 `zone_not_reservable` / `rental_conflict` (with `conflicts`, each with its place and the label staff see: the activity, the renter, the booking purpose and booker, the closure reason) / `place_closed` / `entry_ban_active`, 422 `rental_units_invalid` / `rental_rate_missing` / `rental_renter_invalid` / `facilities_reference_invalid`.',
+      'Enters an external rental taken by phone, e-mail or in person (club administrator): 1–4 units of 90 minutes in a `reservable_paid` zone of the place, free of sessions, other rentals and closures, for a renter without an active entry ban; stored as `requested` with the amount from the rate and the payment and free-cancellation deadlines (with `payments`, the charge in the same transaction). Errors: 400 invalid input, 403 `scope_denied`, 409 `zone_not_reservable` / `rental_conflict` (with `conflicts`, each with its place and the label staff see: the activity, the renter, the booking purpose and booker, the closure reason) / `place_closed` / `entry_ban_active`, 422 `rental_units_invalid` / `rental_rate_missing` / `rental_renter_invalid` / `facilities_reference_invalid` / `billing_details_invalid` (an invalid NIP, or `needsInvoice` without a name and an address). Billing details (#1244) are written by the club administrator only (403 `scope_denied` for the facility attendant).',
   },
   update: {
     schema: rentalUpdateSchema,
     responseSchema: updateResponseSchema,
     description:
-      'Corrects a rental (DD-R08): the contact, the purpose and the notes; `renterType` + `renterId` assign a registered institution or person to an unregistered rental (its name becomes the name of the record; the entry-ban check runs). The contact, the purpose and the renter only while the rental is `requested` or `confirmed`, the notes in every status; the slot and the amount never change here. Undoable. Send the lock token in the platform optimistic-lock header. Errors: 400 invalid input, 403 `scope_denied`, 404, 409 `rental_closed` / `entry_ban_active` / stale version, 422 `rental_renter_invalid`.',
+      'Corrects a rental (DD-R08): the contact, the purpose and the notes; `renterType` + `renterId` assign a registered institution or person to an unregistered rental (its name becomes the name of the record; the entry-ban check runs). Since #1244 also the billing details (club administrator only, 403 `scope_denied` otherwise). The contact, the purpose and the renter only while the rental is `requested` or `confirmed`, the notes and the billing details in every status; the slot and the amount never change here. Undoable. Send the lock token in the platform optimistic-lock header. Errors: 400 invalid input, 403 `scope_denied`, 404, 409 `rental_closed` / `entry_ban_active` / stale version, 422 `rental_renter_invalid` / `billing_details_invalid`.',
   },
 })

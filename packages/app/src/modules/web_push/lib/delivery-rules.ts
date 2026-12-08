@@ -97,6 +97,27 @@ export function isDeadSubscription(
   )
 }
 
+/**
+ * The most devices one user keeps in one club (#1236, security report M-7): a new subscribe beyond it drops the
+ * devices confirmed longest ago, so every notification writes and queues at most this many delivery rows.
+ */
+export const MAX_DEVICES_PER_USER = 10
+
+/**
+ * The ids of a user's devices to drop so that at most `max` stay, the one just subscribed (`keepId`) always among
+ * them: the devices confirmed longest ago go first (creation time breaks a tie).
+ */
+export function devicesOverLimit(
+  devices: ReadonlyArray<{ id: string; confirmedAt: Date; createdAt: Date }>,
+  keepId: string,
+  max: number = MAX_DEVICES_PER_USER,
+): string[] {
+  const others = devices
+    .filter((device) => device.id !== keepId)
+    .sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime() || b.createdAt.getTime() - a.createdAt.getTime())
+  return others.slice(Math.max(0, max - 1)).map((device) => device.id)
+}
+
 export function daysBefore(now: Date, days: number): Date {
   return new Date(now.getTime() - days * DAY_MS)
 }

@@ -18,8 +18,9 @@ describe('rental correction (DD-R08)', () => {
     expect(correctionClosed('confirmed', ['purpose'])).toBe(false)
   })
 
-  it('allows only the notes in any other status', () => {
+  it('allows only the notes and the billing details in any other status', () => {
     expect(correctionClosed('done', ['notes'])).toBe(false)
+    expect(correctionClosed('no_show', ['notes', 'billing'])).toBe(false)
     expect(correctionClosed('cancelled_free', [])).toBe(false)
     expect(correctionClosed('done', ['notes', 'contactPhone'])).toBe(true)
     expect(correctionClosed('pending_approval', ['renter'])).toBe(true)

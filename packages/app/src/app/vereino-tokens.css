@@ -18,3 +18,13 @@
   --club-accent: var(--primary);
   --club-accent-foreground: var(--primary-foreground);
 }
+
+/*
+ * Member bottom navigation height (#1266): the fixed bar of `MemberShell` (`BottomBar` in @vereino/ui
+ * `member/member-shell.tsx`) is its top border (1px), `py-1` (0.5rem) and the `min-h-14` tabs (3.5rem), plus the
+ * safe-area inset it pads at the bottom (34px on an iPhone, 0 on most Android phones). Sticky action bars on `/club`
+ * pages sit on it with `bottom-(--member-nav-height)`; change both together. Pure spacing, theme-invariant.
+ */
+:root {
+  --member-nav-height: calc(4rem + 1px + env(safe-area-inset-bottom));
+}

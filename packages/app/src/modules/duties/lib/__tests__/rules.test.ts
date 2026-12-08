@@ -6,6 +6,8 @@ import {
   capacityBelowTaken,
   cutoffAt,
   defaultWindow,
+  DUTIES_ENV,
+  dutiesInstanceEnabled,
   eventWindow,
   freePlaces,
   fullName,
@@ -23,6 +25,22 @@ import {
 
 const at = (iso: string) => new Date(iso)
 const session = { startAt: at('2026-12-12T10:00:00Z'), endAt: at('2026-12-12T12:00:00Z') }
+
+describe('the instance switch (#1263)', () => {
+  it('is on only for a true token, case and spaces ignored', () => {
+    expect(DUTIES_ENV).toBe('VEREINO_DUTIES')
+    for (const value of ['1', 'true', 'yes', 'on', ' ON ', 'True']) {
+      expect(dutiesInstanceEnabled({ VEREINO_DUTIES: value })).toBe(true)
+    }
+  })
+
+  it('is off when unset, empty or anything else', () => {
+    expect(dutiesInstanceEnabled({})).toBe(false)
+    for (const value of ['', '0', 'false', 'off', 'no', 'enabled']) {
+      expect(dutiesInstanceEnabled({ VEREINO_DUTIES: value })).toBe(false)
+    }
+  })
+})
 
 describe('statuses and transitions', () => {
   it('counts proposed, confirmed and swap_requested as active', () => {

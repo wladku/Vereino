@@ -15,6 +15,7 @@ import {
   oauthFakeEnv,
   isShard,
   DEFAULT_POSTGRES_IMAGE,
+  DEFAULT_RYUK_IMAGE,
   POSTGRES_INIT_SQL,
   SEEDED_ADMIN,
   buildAppEnv,
@@ -78,6 +79,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
   assert.equal(env.VEREINO_PILOT_LAPSE_RULE, 'on')
   assert.equal(env.VEREINO_WEB_PUSH, 'on')
   assert.equal(env.VEREINO_WEB_PUSH_ALLOW_TEST_ENDPOINTS, '1')
+  assert.equal(env.VEREINO_DUTIES, 'on')
   assert.equal(Buffer.from(env.VEREINO_WEB_PUSH_VAPID_PUBLIC_KEY, 'base64url').length, 65)
   assert.equal(Buffer.from(env.VEREINO_WEB_PUSH_VAPID_PRIVATE_KEY, 'base64url').length, 32)
   assert.equal(env.VEREINO_OPERATOR_EMAIL, 'pilot-operator-copy@example.org')
@@ -193,7 +195,7 @@ function fakeTestcontainers(calls) {
 
 test('startDatabase starts PostgreSQL with the extensions and returns its URL', async () => {
   const calls = []
-  const database = await startDatabase({ image: 'pg:test', testcontainers: fakeTestcontainers(calls) })
+  const database = await startDatabase({ image: 'pg:test', testcontainers: fakeTestcontainers(calls), env: {} })
   assert.equal(database.databaseUrl, 'postgres://vereino:secret@localhost:55432/vereino_test')
   assert.deepEqual(calls[0], ['image', 'pg:test'])
   assert.equal(calls.find(([kind]) => kind === 'copy')[1][0].content, POSTGRES_INIT_SQL)
@@ -204,15 +206,28 @@ test('startDatabase starts PostgreSQL with the extensions and returns its URL', 
 
 test('startDatabase defaults to the pgvector PostgreSQL 17 image', async () => {
   const calls = []
-  await startDatabase({ testcontainers: fakeTestcontainers(calls) })
+  await startDatabase({ testcontainers: fakeTestcontainers(calls), env: {} })
   assert.deepEqual(calls[0], ['image', DEFAULT_POSTGRES_IMAGE])
+})
+
+test('the database and Ryuk images are pinned by digest unless the caller names its own Ryuk image (#1238)', async () => {
+  const digest = /^[a-z0-9./-]+:[a-z0-9.-]+@sha256:[0-9a-f]{64}$/
+  assert.match(DEFAULT_POSTGRES_IMAGE, digest)
+  assert.match(DEFAULT_RYUK_IMAGE, digest)
+  assert.ok(DEFAULT_POSTGRES_IMAGE.startsWith('pgvector/pgvector:pg17-trixie@'))
+  const env = {}
+  await startDatabase({ testcontainers: fakeTestcontainers([]), env })
+  assert.equal(env.RYUK_CONTAINER_IMAGE, DEFAULT_RYUK_IMAGE)
+  const own = { RYUK_CONTAINER_IMAGE: 'mirror/ryuk@sha256:abc' }
+  await startDatabase({ testcontainers: fakeTestcontainers([]), env: own })
+  assert.equal(own.RYUK_CONTAINER_IMAGE, 'mirror/ryuk@sha256:abc')
 })
 
 test('startDatabase loads the testcontainers package by default', async (context) => {
   const calls = []
   const mocked = context.mock.module('testcontainers', { namedExports: fakeTestcontainers(calls) })
   try {
-    const database = await startDatabase({})
+    const database = await startDatabase({ env: {} })
     assert.equal(database.databaseUrl, 'postgres://vereino:secret@localhost:55432/vereino_test')
   } finally {
     mocked.restore()

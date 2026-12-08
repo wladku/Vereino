@@ -131,7 +131,7 @@ const SHA256_FINGERPRINT = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/
 
 /**
  * The statement for the configured package (`VEREINO_ANDROID_PACKAGE`) and certificate fingerprints
- * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated: the Play app signing and the upload certificate), or null while
+ * (`VEREINO_ANDROID_CERT_SHA256`, comma-separated; production lists the Play app signing certificate only, #1239), or null while
  * either is unset or malformed — the route then answers 404 and the app shows Chrome's address bar (fail closed).
  */
 export function assetLinksStatement(env: Env): AssetLinksStatement | null {
@@ -156,6 +156,23 @@ export function assetLinksStatement(env: Env): AssetLinksStatement | null {
 
 /** The asset links answer is the same on every known host for an hour (DD-GP03). */
 export const ASSET_LINKS_CACHE_CONTROL = 'public, max-age=3600'
+
+/**
+ * How long the answer "this club label names a live club" of the asset links route is kept per process (#1261), and
+ * how many labels at most: a new or deleted club shows within this time.
+ */
+export const ASSET_LINKS_HOST_TTL_MS = 15_000
+export const ASSET_LINKS_HOST_MAX_ENTRIES = 500
+
+/**
+ * Club-slug lookups one client may cause through the asset links route (#1261): cache misses per minute and client
+ * address. A label answered from the cache is not counted; over the limit the route answers 404 without a lookup.
+ */
+export const ASSET_LINKS_HOST_LOOKUP_LIMIT = {
+  points: 60,
+  duration: 60,
+  keyPrefix: 'club_core_asset_links_lookup',
+} as const
 
 /**
  * The origins of the given live club slugs (`club_core list-origins`, DD-GP04): sorted, without duplicates; slugs that

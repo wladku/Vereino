@@ -363,7 +363,7 @@ export function EntryView({ id, listHref, shell }: EntryViewProps) {
   const canWait = canDecide && entry.state === 'new'
   const barClass =
     shell === 'member'
-      ? 'bg-background sticky bottom-24 z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0'
+      ? 'bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0'
       : 'bg-background sticky bottom-0 z-30 flex flex-wrap gap-2 border-t py-3'
 
   return (

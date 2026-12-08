@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { familyFor } from '../_fixtures/attendance'
-import { assignRole, calendarDate, createClub } from '../_fixtures/club'
+import { assignRole, birthDateTurning, calendarDate, createClub, createPerson } from '../_fixtures/club'
+import { addMembership } from '../_fixtures/groups'
 import { invitedGuardianOf, pendingFamilies, takeLink } from '../_fixtures/invitation-links'
 import { createGuardianship } from '../_fixtures/people'
 
@@ -10,6 +11,8 @@ import { createGuardianship } from '../_fixtures/people'
 // another coach yields an empty list; the administrator of another club gets 404; an active account answers 409.
 // The coach and the coordinator of Żaki never reach an invited guardian who holds a staff role, or one with another
 // child outside their groups and sections: both are absent from their list and 404, while the administrator takes both.
+// The same holds for a guardian with another active child in no group at all, and for a guardian who is a participant
+// of a group themself (wards are read from the guardianships; the guardian's own memberships count).
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-IL03 staff outside the child’s group, members and other clubs cannot take a family’s link', async ({
@@ -70,16 +73,53 @@ test('TEST-IL03 staff outside the child’s group, members and other clubs canno
       consents: { regulations: true },
       validFrom: calendarDate(-30),
     })
+    // An invited guardian of a Żaki child who also guards a child that is in no group: not for Żaki's staff.
+    const ungroupedWard = await invitedGuardianOf(request, club, family.other.child.personId, {
+      firstName: 'Zofia',
+      lastName: 'Bezgrupy',
+    })
+    const ungroupedChild = await createPerson(request, club.adminToken, {
+      firstName: 'Olek',
+      lastName: 'Bezgrupy',
+      birthDate: birthDateTurning(9),
+    })
+    await createGuardianship(request, club.adminToken, {
+      guardianPersonId: ungroupedWard.personId,
+      wardPersonId: ungroupedChild,
+      isPrimaryPayer: false,
+      consents: { regulations: true },
+      validFrom: calendarDate(-30),
+    })
+    // An invited guardian of a Żaki child who is a participant of a group themself: not for Żaki's staff, wherever
+    // the group is (Żaki itself, or the pool group).
+    const ownMemberships = []
+    for (const [firstName, groupId] of [
+      ['Ewa', family.zaki],
+      ['Jan', family.poolGroup],
+    ] as const) {
+      const participant = await invitedGuardianOf(request, club, family.other.child.personId, {
+        firstName,
+        lastName: 'Uczestnik',
+      })
+      await addMembership(request, club.adminToken, {
+        groupId,
+        personId: participant.personId,
+        role: 'participant',
+        validFrom: calendarDate(-30),
+      })
+      ownMemberships.push(participant)
+    }
+    const refusedTargets = [withRole, twoSections, ungroupedWard, ...ownMemberships]
     for (const staff of [family.coach, family.academyCoordinator]) {
       const list = await pendingFamilies(request, staff.token)
       expect(list.status, JSON.stringify(list.body)).toBe(200)
-      for (const target of [withRole, twoSections]) {
+      for (const target of refusedTargets) {
         expect(list.body?.items?.some((item) => item.personId === target.personId)).toBe(false)
         const refused = await takeLink(request, staff.token, target.personId)
         expect(refused.status, JSON.stringify(refused.body)).toBe(404)
       }
     }
-    for (const target of [withRole, twoSections]) {
+    for (const target of refusedTargets) {
       const allowed = await takeLink(request, club.adminToken, target.personId)
       expect(allowed.status, JSON.stringify(allowed.body)).toBe(200)
     }

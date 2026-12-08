@@ -18,7 +18,8 @@
 // undoable command is `facilities.rentals.update` (facilities parity spec DD-R08, REQ-R05; #279): it corrects the
 // contact, the purpose and the notes, and assigns a registered renter (institution or person, ban-checked) to an
 // unregistered rental — while the rental is `requested` or `confirmed`; the notes also later (409 `rental_closed`).
-// Money and the slot never change here. Staff commands run for the club administrator and, within their places, the
+// Money and the slot never change here. Since #1244 an entry and a correction also carry the renter's billing details
+// (season rentals spec REQ-SR06): only the club administrator writes them, a correction in every status. Staff commands run for the club administrator and, within their places, the
 // facility attendant (`PLACE_KINDS`, #126): a create or a move names a place of the caller's grant (403
 // `scope_denied` otherwise).
 import { randomUUID } from 'node:crypto'
@@ -28,7 +29,7 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { z } from 'zod'
-import { calendarDateInZone, type ActingRole } from '@vereino/core'
+import { calendarDateInZone, type ActingRole, type Scope } from '@vereino/core'
 import {
   advanceWhere,
   assertInScope,
@@ -47,6 +48,14 @@ import {
   rentalMoveSchema,
   rentalUpdateSchema,
 } from '../data/validators'
+import {
+  billingDetailsDiffer,
+  hasBillingInput,
+  resolveBillingDetails,
+  type BillingDetails,
+  type BillingInput,
+} from '../lib/billing'
+import { billingDetailsAllowed } from '../lib/place-scope'
 import { rentalCancellable } from '../lib/rental-links'
 import {
   awaitsPayment,
@@ -173,6 +182,34 @@ async function throwFirstIssue(
   await throwFieldError(first.code, ISSUE_FIELDS[first.code], conflicts ? { conflicts } : {})
 }
 
+/** A rental's billing snapshot (REQ-SR06). */
+export function billingDetailsOf(row: Rental): BillingDetails {
+  return {
+    billingName: row.billingName ?? null,
+    billingAddress: row.billingAddress ?? null,
+    billingTaxId: row.billingTaxId ?? null,
+    needsInvoice: row.needsInvoice,
+  }
+}
+
+/**
+ * The billing details after `input` is applied to `current` (season rentals spec REQ-SR06, #1244), or null when the
+ * input names no billing field. `grants` is the staff caller's scope: only the club administrator writes billing
+ * details (403 `scope_denied` for the facility attendant); null for the guest of a public request. An invalid NIP or
+ * "needs an invoice" without a name or an address answers 422 `billing_details_invalid` at the field.
+ */
+export async function billingFromInput(
+  current: BillingDetails,
+  input: BillingInput,
+  grants: Scope | null,
+): Promise<BillingDetails | null> {
+  if (!hasBillingInput(input)) return null
+  if (grants && !billingDetailsAllowed(grants, true)) await foundationErrors.throw('scope_denied')
+  const resolved = resolveBillingDetails(current, input)
+  if (!resolved.ok) return throwFieldError('billing_details_invalid', resolved.field)
+  return resolved.details
+}
+
 async function emitRental(row: Rental, event: string, extra: Record<string, unknown> = {}): Promise<void> {
   await emitAfterCommit(
     `facilities.rental.${event}` as Parameters<typeof emitAfterCommit>[0],
@@ -204,6 +241,11 @@ const createRentalCommand: CommandHandler<Record<string, unknown>, RentalCommand
       const { parsed, tenantId, organizationId } = authorized
       const scope = { tenantId, organizationId }
       await assertPlaces(ctx, em, scope, [parsed.placeId])
+      const billing = await billingFromInput(
+        { billingName: null, billingAddress: null, billingTaxId: null, needsInvoice: false },
+        parsed,
+        authorized.scope,
+      )
       const name = await renterName(ctx, em, scope, parsed)
       const startsAt = new Date(parsed.startsAt)
       if (!startAllowed(startsAt, now)) await throwFieldError('rental_start_past', 'startsAt')
@@ -248,6 +290,7 @@ const createRentalCommand: CommandHandler<Record<string, unknown>, RentalCommand
         regulationsAcceptedAt: parsed.regulationsAccepted ? now : null,
         regulationsAcceptedVia: parsed.regulationsAccepted ? parsed.requestedVia : null,
         notes: parsed.notes ?? null,
+        ...(billing ?? {}),
       })
       em.persist(row)
       // DD-19: with `payments` the charge is written in this transaction; a throw rolls the rental back with it.
@@ -569,7 +612,7 @@ export type RentalCorrectionSnapshot = RentalSnapshot & {
   contactEmail: string | null
   purpose: string | null
   notes: string | null
-}
+} & BillingDetails
 
 export type RentalUpdateResult = FacilitiesCommandResult<Rental, RentalCorrectionSnapshot>
 
@@ -582,6 +625,7 @@ export function rentalCorrectionSnapshot(row: Rental): RentalCorrectionSnapshot 
     contactEmail: row.contactEmail ?? null,
     purpose: row.purpose ?? null,
     notes: row.notes ?? null,
+    ...billingDetailsOf(row),
   }
 }
 
@@ -691,9 +735,12 @@ const updateRentalCommand: CommandHandler<Record<string, unknown>, RentalUpdateR
         ...(parsed.renterType !== undefined ? { renterType: parsed.renterType } : {}),
         ...(parsed.renterId !== undefined ? { renterId: parsed.renterId } : {}),
       })
+      const current = billingDetailsOf(row)
+      const billing = await billingFromInput(current, parsed, authorized.scope)
+      if (billing && billingDetailsDiffer(current, billing)) fields.push('billing')
       if (correctionClosed(row.status, fields)) await facilitiesErrors.throw('rental_closed', { status: row.status })
       if (fields.includes('renter')) await assignRenter(ctx, em, row, parsed)
-      Object.assign(row, texts)
+      Object.assign(row, texts, billing ?? {})
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before }
     })
@@ -715,7 +762,7 @@ const updateRentalCommand: CommandHandler<Record<string, unknown>, RentalUpdateR
     const before = logEntry.snapshotBefore as RentalCorrectionSnapshot | null | undefined
     if (!before?.id) throw new Error('[internal] missing rental snapshot for undo')
     const row = await authorizeRentalReplay(ctx, before.id)
-    // The undo follows the rule of the correction: a rental that left its slot keeps all but its notes.
+    // The undo follows the rule of the correction: a rental that left its slot keeps all but its notes and billing.
     if (correctionClosed(row.status, differingFields(correctionValues(row), before))) {
       await facilitiesErrors.throw('rental_closed', { status: row.status })
     }
@@ -723,6 +770,13 @@ const updateRentalCommand: CommandHandler<Record<string, unknown>, RentalUpdateR
     row.renterId = before.renterId
     row.renterDisplayName = before.renterDisplayName
     for (const field of TEXT_FIELDS) row[field] = before[field]
+    // A snapshot logged before #1244 has no billing fields: the details stay as they are.
+    if ('needsInvoice' in before) {
+      row.billingName = before.billingName
+      row.billingAddress = before.billingAddress
+      row.billingTaxId = before.billingTaxId
+      row.needsInvoice = before.needsInvoice
+    }
     row.updatedAt = new Date()
     await (ctx.transactionalEm as EntityManager).flush()
     await emitRental(row, 'updated')

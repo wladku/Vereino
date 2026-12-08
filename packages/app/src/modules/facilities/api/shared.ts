@@ -121,6 +121,11 @@ export function rentalListItem(row: Row) {
     needsReschedule: bool(row.needs_reschedule),
     notes: text(row.notes),
     seriesId: text(row.series_id),
+    // Cleared by `afterList` for a caller other than the club administrator (`rental-facts.ts`, #1244).
+    billingName: text(row.billing_name),
+    billingAddress: text(row.billing_address),
+    billingTaxId: text(row.billing_tax_id),
+    needsInvoice: bool(row.needs_invoice),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     // Set by `afterList` (`rental-facts.ts`, #279).
@@ -151,6 +156,14 @@ export function entryBanListItem(row: Row) {
 }
 
 export const errorSchema = z.object({ error: z.string(), code: z.string().optional() }).loose()
+
+/** A renter's billing details (season rentals spec REQ-SR06, #1244). */
+export const billingDetailsSchema = z.object({
+  billingName: z.string().nullable(),
+  billingAddress: z.string().nullable(),
+  billingTaxId: z.string().nullable().describe('A Polish NIP, ten digits'),
+  needsInvoice: z.boolean(),
+})
 
 export const updateResponseSchema = z.object({ ok: z.literal(true), id: z.uuid(), updatedAt: z.string() })
 
@@ -227,6 +240,13 @@ export const rentalListItemSchema = z.object({
   needsReschedule: z.boolean(),
   notes: z.string().nullable(),
   seriesId: z.string().nullable().describe('The season series the rental is a date of (#1243); null for a one-off'),
+  billingName: z
+    .string()
+    .nullable()
+    .describe('Billing details (#1244): null unless the caller is the club administrator'),
+  billingAddress: z.string().nullable(),
+  billingTaxId: z.string().nullable().describe('A Polish NIP, ten digits'),
+  needsInvoice: z.boolean(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
   payee: z

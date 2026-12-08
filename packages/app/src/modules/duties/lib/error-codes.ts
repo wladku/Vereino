@@ -5,6 +5,8 @@ import type { ErrorCodeTable } from '@vereino/core'
 export const errorCodes = [
   // REQ-VD01: while the club has duties off, every duties route but `status` answers like an unknown one.
   { code: 'duties_disabled', status: 404, messageKey: 'duties.errors.duties_disabled' },
+  // #1263 (Q-VD04): `enabled: true` while the instance switch `VEREINO_DUTIES` is off; the settings say why.
+  { code: 'duties_unavailable', status: 409, messageKey: 'duties.errors.duties_unavailable' },
   // An unknown session, one of another club, or one the caller may not read or manage.
   { code: 'duties_session_not_found', status: 404, messageKey: 'duties.errors.duties_session_not_found' },
   // Phase 5: an unknown club event, one of another club, or one the caller is neither staff of nor in the audience of.

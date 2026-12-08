@@ -174,6 +174,10 @@ export class Rental extends ScopedEntityBase {
     | 'needsReschedule'
     | 'notes'
     | 'seriesId'
+    | 'billingName'
+    | 'billingAddress'
+    | 'billingTaxId'
+    | 'needsInvoice'
 
   @Property({ name: 'place_id', type: 'uuid' })
   placeId!: string
@@ -284,6 +288,22 @@ export class Rental extends ScopedEntityBase {
   /** The season series the rental is a date of (season rentals spec DD-SR01; #1243); null for a one-off rental. */
   @Property({ name: 'series_id', type: 'uuid', nullable: true })
   seriesId?: string | null
+
+  // The renter's billing details (season rentals spec REQ-SR06, DD-SR06; #1244): a snapshot handed over in the monthly
+  // billing list; Vereino issues no invoices (DD-SR07). Name, address and tax id are encrypted at rest.
+
+  @Property({ name: 'billing_name', type: 'text', nullable: true })
+  billingName?: string | null
+
+  @Property({ name: 'billing_address', type: 'text', nullable: true })
+  billingAddress?: string | null
+
+  /** A Polish NIP, 10 digits without separators. */
+  @Property({ name: 'billing_tax_id', type: 'text', nullable: true })
+  billingTaxId?: string | null
+
+  @Property({ name: 'needs_invoice', type: 'boolean', default: false })
+  needsInvoice: boolean = false
 }
 
 /**

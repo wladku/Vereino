@@ -37,11 +37,10 @@ import { assertAccountWithoutPurpose, assertNotLastClubAdmin } from '../services
 import { clubSettings } from '../services/club-clock'
 import {
   clubOfScope,
-  hasStaffRole,
   invitationLinkUrl,
   issueInvitationLink,
   personActive,
-  wardGroupsOf,
+  shareSubjectOf,
 } from '../services/invitation-links'
 import { inWriteTransaction, loadPersonLocked, personEvents, personIndexer, personTarget } from './shared'
 
@@ -214,7 +213,8 @@ export type ShareInvitationCommandResult = {
 
 /**
  * `people.persons.share_invitation`: the club administrator for any person of the club; a coach for an active guardian
- * of a child in a group they coach; a coordinator for one of a child in a section they coordinate (IL-D03). A person
+ * of a child in a group they coach; a coordinator for one of a child in a section they coordinate (IL-D03), and only
+ * when everything the account reaches is in their reach (`shareActingRole` on `shareSubjectOf`). A person
  * outside the caller's reach, gone or without an account answers 404 like an unknown id (IL-D04, D-034); an account
  * that is no longer invited 409 `invitation_not_pending`. Issues a link valid 7 days and revokes the person's earlier
  * links in the same transaction (REQ-IL05). The route applies the re-send limits first (IL-D02). Not undoable: the
@@ -237,10 +237,11 @@ const shareInvitationCommand: CommandHandler<Record<string, unknown>, ShareInvit
       const today = calendarDateInZone(new Date(), (await clubSettings(ctx.container, scope, em)).timezone)
       if (!person || !personActive(person, today)) return peopleErrors.throw('account_not_found')
       const reach = shareReach(await scopeContract.resolve(ctx, { em }))
-      const families = reach.kind === 'families'
-      const wards = families ? await wardGroupsOf(ctx.container, em, scope, person.id, today) : []
-      const staffRole = families ? await hasStaffRole(em, scope, person.id, today) : false
-      const actingRole = shareActingRole(reach, wards, staffRole)
+      const subject =
+        reach.kind === 'families'
+          ? await shareSubjectOf(ctx.container, em, scope, person.id, today)
+          : { wards: [], ownGroups: [], hasStaffRole: false }
+      const actingRole = shareActingRole(reach, subject)
       if (!actingRole || !person.userId) return peopleErrors.throw('account_not_found')
       const account = await accountView(ctx.container, scope, person.userId, em)
       if (account.state === 'none') return peopleErrors.throw('account_not_found')

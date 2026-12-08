@@ -4,6 +4,21 @@
 // (engineering standards S3.5).
 import { addCalendarDays, calendarDateInZone, zonedInstant } from '@vereino/core'
 
+/**
+ * The instance switch (Q-VD04, #1263): duties work on an instance only while `VEREINO_DUTIES` is set to a true token.
+ * Off, duties are inactive for every club whatever its own setting says, and no club can switch them on; a club's
+ * stored setting is kept and takes effect again once the switch is set. Production keeps it off until the lawyer
+ * answers Q-VD04; staging and the integration runner turn it on.
+ */
+export const DUTIES_ENV = 'VEREINO_DUTIES'
+
+const TRUE_TOKENS = new Set(['1', 'true', 'yes', 'on'])
+
+/** Whether the instance switch is on (`1`, `true`, `yes` or `on`, case and spaces ignored; anything else is off). */
+export function dutiesInstanceEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  return TRUE_TOKENS.has((env[DUTIES_ENV] ?? '').trim().toLowerCase())
+}
+
 export const SLOT_STATUSES = ['open', 'cancelled', 'closed'] as const
 export type SlotStatus = (typeof SLOT_STATUSES)[number]
 

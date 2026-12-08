@@ -497,6 +497,17 @@ slug and club B's event slug → 404, club B's token → 410; member routes with
   never change anything; uniform 202 answers never reveal whether an e-mail or team is known.
 - **Abuse.** Honeypot, per-IP limits, fail-closed per-e-mail limits, confirmation link, 24-hour deletion, a cap of 300
   open entries per event (422 `event_entry_cap`).
+  - **Accepted risk: unconfirmed entries count against the cap (security report M-6, #1223, #1242).** The cap counts
+    every live entry, `unconfirmed` included (`LIVE_STATES`), so entries nobody confirms can fill an event and the
+    public sign-up then answers `event_entry_cap` to real entrants until `open_events:expire-unconfirmed` deletes them
+    after 24 hours. The owner accepted the risk on 2026-12-06 (#1223, no code change now): the honeypot and the per-IP
+    and per-e-mail limits make such a fill slow, the 300 cap sits far above a real event's places, and the cap frees
+    itself within a day. The organiser does not see `unconfirmed` entries (M-OE3 lists confirmed ones only), so a
+    filled event shows up only as entrants who report the refusal, and the organiser's "Add entry" (REQ-OE09) meets the
+    same cap until the unconfirmed entries expire. Later mitigation, if it is seen in practice: count only confirmed entries (`new`,
+    `waiting`, `accepted`) against the cap and give `unconfirmed` entries a separate, smaller per-event cap of their
+    own (or a shorter expiry while the event is near its cap), so unconfirmed entries can no longer lock out confirmed
+    ones; the same check applies to every public sign-up form that counts unconfirmed rows against a quota.
 
 ## Integration Coverage
 

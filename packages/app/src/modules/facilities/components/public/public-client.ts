@@ -178,6 +178,11 @@ export type PublicRequestBody = {
   regulationsAccepted: boolean
   locale: string
   website: string
+  // The optional billing details (season rentals spec REQ-SR06, #1244).
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
 /**
@@ -260,6 +265,8 @@ export type VerifyOutcome =
   /** `placeSlug`: the place's public calendar to go back to; null while it has none. */
   | { status: 'taken'; placeSlug: string | null }
   | { status: 'too_many' }
+  /** The club's pilot lapsed: it takes no new requests (403 `club_unavailable`, #1233). */
+  | { status: 'unavailable' }
   | { status: 'failed' }
 
 /** Confirms a request with the e-mailed token, sent in the body (never in a URL the server logs). */
@@ -277,6 +284,7 @@ export async function verifyPublicRequest(token: string): Promise<VerifyOutcome>
     return { status: 'taken', placeSlug: typeof placeSlug === 'string' && placeSlug ? placeSlug : null }
   }
   if (call.status === 429) return { status: 'too_many' }
+  if ((call.result as { code?: unknown } | null)?.code === 'club_unavailable') return { status: 'unavailable' }
   return { status: 'failed' }
 }
 

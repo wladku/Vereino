@@ -22,6 +22,10 @@ const rentalFields = [
   'purpose',
   'decision_reason',
   'notes',
+  // #1244: the renter's billing details (season rentals spec REQ-SR06).
+  'billing_name',
+  'billing_address',
+  'billing_tax_id',
 ].map((field) => encryptedField({ entityId: RENTAL_ENCRYPTION_ENTITY_ID, field }))
 
 // #1243: the season series' renter and contact snapshot and its notes, as on a rental.

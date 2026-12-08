@@ -12,6 +12,8 @@
 // history and no "Decide" link (both are the administrator's), and for a rental with a charge its charge state and no
 // "Confirm payment": the administrator records the payment (DD-R09). On the administrator's page "Confirm payment" of a
 // rental whose charge is unpaid opens that charge on B-22, where the payment is recorded and confirms the rental (#285).
+// For the club administrator the form has an "Invoice details" group (season rentals spec REQ-SR06, #1244): the
+// renter's billing details, writable in every status (a rental is billed after it ends); never on the phone variant.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -23,7 +25,9 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { BILLING_ADDRESS_MAX_LENGTH, BILLING_NAME_MAX_LENGTH, BILLING_TAX_ID_MAX_LENGTH } from '../lib/billing'
 import { CORRECTABLE_RENTAL_STATUSES } from '../lib/rental-record'
+import { billingBody, billingDraftOf, useBillingAccess } from './billing-client'
 import { UNPAID_EXPIRY_REASON } from '../lib/rentals'
 import { RentalBadges } from './RentalsTable'
 import { facilityHref } from './club-facility/facility-client'
@@ -63,21 +67,35 @@ type CorrectionValues = {
   contactEmail: string
   purpose: string
   notes: string
+  billingName: string
+  billingAddress: string
+  billingTaxId: string
+  needsInvoice: boolean
 }
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-/** The `PUT` body of the form values: the renter record only when one was chosen. */
+/** The `PUT` body of the form values: the renter record only when one was chosen, the billing details when shown. */
 function correctionOf(
   values: Partial<CorrectionValues>,
   withContact: boolean,
+  withBilling: boolean,
 ): RentalCorrection | { notes: string | null } {
-  if (!withContact) return { notes: text(values.notes) }
+  const billing = withBilling
+    ? billingBody({
+        billingName: values.billingName ?? '',
+        billingAddress: values.billingAddress ?? '',
+        billingTaxId: values.billingTaxId ?? '',
+        needsInvoice: values.needsInvoice === true,
+      })
+    : {}
+  if (!withContact) return { notes: text(values.notes), ...billing }
   const renterType = values.renterType
   const renterId = text(values.renterId)
   return {
+    ...billing,
     contactName: text(values.contactName),
     contactPhone: text(values.contactPhone),
     contactEmail: text(values.contactEmail),
@@ -134,8 +152,33 @@ function RenterPicker({
   )
 }
 
-function useCorrectionForm(t: Translate, withContact: boolean, withRenter: boolean) {
-  const fields = React.useMemo<CrudField[]>(() => {
+function billingFields(t: Translate): CrudField[] {
+  return [
+    {
+      id: 'billingName',
+      label: t('facilities.billing.fields.name'),
+      type: 'text',
+      maxLength: BILLING_NAME_MAX_LENGTH,
+    },
+    {
+      id: 'billingAddress',
+      label: t('facilities.billing.fields.address'),
+      type: 'textarea',
+      maxLength: BILLING_ADDRESS_MAX_LENGTH,
+    },
+    {
+      id: 'billingTaxId',
+      label: t('facilities.billing.fields.taxId'),
+      type: 'text',
+      maxLength: BILLING_TAX_ID_MAX_LENGTH,
+      description: t('facilities.billing.fields.taxId.help'),
+    },
+    { id: 'needsInvoice', label: t('facilities.billing.fields.needsInvoice'), type: 'checkbox' },
+  ]
+}
+
+function useCorrectionForm(t: Translate, withContact: boolean, withRenter: boolean, withBilling: boolean) {
+  const renterFields = React.useMemo<CrudField[]>(() => {
     const notes: CrudField = {
       id: 'notes',
       label: t('facilities.rentals.fields.notes'),
@@ -181,16 +224,29 @@ function useCorrectionForm(t: Translate, withContact: boolean, withRenter: boole
       notes,
     ]
   }, [t, withContact, withRenter])
+  const invoiceFields = React.useMemo(() => (withBilling ? billingFields(t) : []), [t, withBilling])
+  const fields = React.useMemo(() => [...renterFields, ...invoiceFields], [renterFields, invoiceFields])
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
       {
         id: 'renter',
         title: t('facilities.rentals.record.sections.renter'),
         column: 1,
-        fields: fields.map((field) => field.id),
+        fields: renterFields.map((field) => field.id),
       },
+      ...(invoiceFields.length > 0
+        ? [
+            {
+              id: 'billing',
+              title: t('facilities.billing.fields.section'),
+              description: t('facilities.billing.fields.help'),
+              column: 1 as const,
+              fields: invoiceFields.map((field) => field.id),
+            },
+          ]
+        : []),
     ],
-    [t, fields],
+    [t, renterFields, invoiceFields],
   )
   return { fields, groups }
 }
@@ -245,7 +301,9 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
   const rental = load?.status === 'ok' ? load.rental : null
   const withContact = rental ? CORRECTABLE_RENTAL_STATUSES.includes(rental.status) : false
   const withRenter = !phone && withContact && rental?.renterType === 'unregistered'
-  const form = useCorrectionForm(t, withContact, withRenter)
+  const billingAccess = useBillingAccess()
+  const withBilling = !phone && billingAccess
+  const form = useCorrectionForm(t, withContact, withRenter, withBilling)
 
   if (query.isLoading) return <LoadingMessage label={t('facilities.rentals.record.loading')} />
   if (query.error) return <ErrorMessage label={t('facilities.rentals.record.errors.load')} />
@@ -375,10 +433,14 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
                 contactEmail: rental.contactEmail ?? '',
                 purpose: rental.purpose ?? '',
                 notes: rental.notes ?? '',
+                ...billingDraftOf(rental),
               }}
               submitLabel={t('facilities.rentals.record.save')}
               onSubmit={async (values) => {
-                await updateCrud('facilities/rentals', { id: rental.id, ...correctionOf(values, withContact) })
+                await updateCrud('facilities/rentals', {
+                  id: rental.id,
+                  ...correctionOf(values, withContact, withBilling),
+                })
                 flash(t('facilities.rentals.record.saved'), 'success')
                 await refresh()
               }}

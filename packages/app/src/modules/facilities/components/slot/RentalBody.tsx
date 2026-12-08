@@ -5,7 +5,9 @@
 // the contact (a picked renter fills the empty contact fields with their last contact), the purpose, the notes, how
 // the rental was taken and the rules accepted. The live quote is asked on every change of place, start, units,
 // category or renter, and its issues are shown at their fields before saving; a refused save does the same, and a
-// 409 `rental_conflict` lists the colliding entries by name in the dialog.
+// 409 `rental_conflict` lists the colliding entries by name in the dialog. For the club administrator an "Invoice
+// details" section (season rentals spec REQ-SR06, #1244) carries the renter's billing details; picking a registered
+// renter fills an empty section from that renter's latest rental with billing details.
 import * as React from 'react'
 import { LookupSelect, type LookupSelectItem } from '@open-mercato/ui/backend/inputs'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -19,6 +21,17 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { RENTER_CATEGORIES } from '../../lib/rates'
 import { MAX_RENTAL_UNITS, MIN_RENTAL_UNITS, STAFF_REQUESTED_VIA, type RenterType } from '../../lib/rentals'
+import { BillingFields } from '../BillingFields'
+import {
+  BILLING_FIELDS,
+  EMPTY_BILLING_DRAFT,
+  billingBody,
+  billingDraftEmpty,
+  billingDraftOf,
+  renterBillingPrefill,
+  useBillingAccess,
+  type BillingField,
+} from '../billing-client'
 import { codedMessage, errorMessage, minorToAmount, textOrNull } from '../facilities-client'
 import { QuotePanel } from '../RentalQuotePanel'
 import { FIELD_OF_ISSUE, FieldIssues, issuesByField, type IssueMessage, type RentalField } from '../rental-issues'
@@ -77,6 +90,10 @@ export function RentalBody({
   const [accepted, setAccepted] = React.useState(false)
   const [saveIssues, setSaveIssues] = React.useState<QuoteIssue[]>([])
   const [missing, setMissing] = React.useState<Set<RentalField>>(new Set())
+  const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
+  const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
+  const billingAllowed = useBillingAccess()
+  const billingTouched = React.useRef(false)
   const found = React.useRef(new Map<string, RenterOption>())
 
   const renterType: RenterType = registered ? (renter?.renterType ?? 'institution') : 'unregistered'
@@ -126,6 +143,16 @@ export function RentalBody({
     if (!category && option.lastCategory && (RENTER_CATEGORIES as readonly string[]).includes(option.lastCategory)) {
       setCategory(option.lastCategory)
     }
+    // A registered renter fills an untouched, empty billing section from their latest rental (REQ-SR06).
+    const registeredId = option.renterType !== 'unregistered' ? option.renterId : null
+    if (billingAllowed && registeredId && option.renterType !== 'unregistered' && billingDraftEmpty(billing)) {
+      const type = option.renterType
+      void renterBillingPrefill(type, registeredId)
+        .then((details) => {
+          if (details && !billingTouched.current) setBilling(billingDraftOf(details))
+        })
+        .catch(() => undefined)
+    }
   }
 
   const validate = (): boolean => {
@@ -165,6 +192,7 @@ export function RentalBody({
             requestedVia: via,
             regulationsAccepted: accepted,
             notes: textOrNull(notes),
+            ...(billingAllowed && !billingDraftEmpty(billing) ? billingBody(billing) : {}),
           }),
         },
         { errorMessage: t('facilities.rentals.errors.save') },
@@ -181,6 +209,12 @@ export function RentalBody({
       )
     } catch (error: unknown) {
       const issue = issueOfError(error)
+      const billingField = (error as { field?: unknown } | null)?.field
+      if (errorCodeOf(error) === 'billing_details_invalid' && BILLING_FIELDS.some((field) => field === billingField)) {
+        setBillingErrors({ [billingField as BillingField]: t(`facilities.billing.errors.${String(billingField)}`) })
+        report.problem(t('facilities.errors.billing_details_invalid'))
+        return
+      }
       const conflicts = bookingConflicts({ conflicts: (error as { conflicts?: unknown } | null)?.conflicts })
       if (errorCodeOf(error) === 'rental_conflict' && conflicts.length > 0) {
         // The colliding entries by name (labelled by the command, #277).
@@ -464,6 +498,21 @@ export function RentalBody({
           })}
         </Label>
       </div>
+
+      {billingAllowed ? (
+        <BillingFields
+          value={billing}
+          disabled={disabled}
+          errors={billingErrors}
+          testIdPrefix="facilities-rental"
+          onChange={(next, field) => {
+            billingTouched.current = true
+            setBilling(next)
+            setBillingErrors((current) => ({ ...current, [field]: undefined }))
+            report.problem(null)
+          }}
+        />
+      ) : null}
 
       <div aria-live="polite">
         <QuotePanel

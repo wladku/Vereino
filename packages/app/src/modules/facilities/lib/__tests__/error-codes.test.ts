@@ -30,6 +30,7 @@ describe('facilities error codes', () => {
       'rental_series_empty',
       'rental_series_conflict',
       'rental_series_nothing_to_cancel',
+      'billing_details_invalid',
       'booking_period_invalid',
       'booking_start_past',
       'booking_too_old',

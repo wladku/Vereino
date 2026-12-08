@@ -210,14 +210,18 @@ export function lockedOpenSlots(
   )
 }
 
-/** REQ-VD01: while duties are off, every future open slot is closed and its volunteers told. */
+/**
+ * REQ-VD01: while the club has duties off, every future open slot is closed and its volunteers told. Only the club's
+ * own setting counts: the instance switch (#1263) makes duties inactive without closing anything, so a club's slots and
+ * sign-ups are there again once the switch is set.
+ */
 export async function closeWhileDisabled(
   em: EntityManager,
   scope: DutiesScope,
   now: Date,
 ): Promise<{ notices: DutyNotice[]; slots: number; volunteers: number }> {
   const settings = await readSettings(em, scope)
-  if (settings.enabled) return { notices: [], slots: 0, volunteers: 0 }
+  if (settings.stored) return { notices: [], slots: 0, volunteers: 0 }
   const slots = await em.find(
     DutySlot,
     { ...scope, status: 'open', startsAt: { $gt: now }, deletedAt: null },

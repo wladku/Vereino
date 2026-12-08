@@ -75,7 +75,7 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: 'Request a booking of a public place',
       description:
-        'Sessionless (REQ-024). 1–4 units of 90 minutes in a `reservable_paid` zone of a place that takes online requests, free of sessions, rentals, club bookings, closures and other confirmed requests. `website` is a honeypot (leave it empty). Stores the request as `pending_verification` and e-mails a confirmation link valid for 1 hour; the response never carries it. Rate-limited per client IP and per e-mail address.',
+        'Sessionless (REQ-024). 1–4 units of 90 minutes in a `reservable_paid` zone of a place that takes online requests, free of sessions, rentals, club bookings, closures and other confirmed requests. `website` is a honeypot (leave it empty). Stores the request as `pending_verification` and e-mails a confirmation link valid for 1 hour; the response never carries it. Rate-limited per client IP and per e-mail address. Optional billing details (`billingName`, `billingAddress`, `billingTaxId` — a Polish NIP —, `needsInvoice`, which needs a name and an address) travel with the request and are cleared when it ends without a rental (#1244).',
       requestBody: { contentType: 'application/json', schema: publicRequestSchema },
       responses: [{ status: 202, description: 'The confirmation e-mail is on its way', schema: acceptedSchema }],
       errors: [
@@ -94,7 +94,7 @@ export const openApi: OpenApiRouteDoc = {
         {
           status: 422,
           description:
-            '`request_zone_invalid`, `request_regulations_required`, `request_refused` (honeypot), `rental_units_invalid`, `rental_rate_missing`, `rental_start_past`',
+            '`request_zone_invalid`, `request_regulations_required`, `request_refused` (honeypot), `rental_units_invalid`, `rental_rate_missing`, `rental_start_past`, `billing_details_invalid` (with `field`)',
           schema: publicErrorSchema,
         },
         { status: 429, description: 'Too many requests (per IP or per e-mail)', schema: publicErrorSchema },

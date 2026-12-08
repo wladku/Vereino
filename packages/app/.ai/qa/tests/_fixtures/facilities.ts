@@ -186,6 +186,11 @@ export type RentalItem = {
   chargeState?: string
   /** The season series of the rental (#1243). */
   seriesId?: string | null
+  // Since #1244 (season rentals spec phase 2): null unless the caller is the club administrator.
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
 export type RentalConflict = { kind: string; id: string; start: string; end: string }

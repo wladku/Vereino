@@ -23,21 +23,32 @@ package configuration or Bubblewrap's target API level change.
 | File | Holds |
 |---|---|
 | `android/twa-manifest.json` | the Bubblewrap manifest of the production app: package, host, start URL, colours, icon, fallback, notifications. The version and the trusted origins are not kept here |
-| `android/trusted-origins.json` | the production origins the app trusts: `https://app.vereino.org` first, then every live club origin |
-| `android/trusted-origins.staging.json` | the same for the staging build: `https://app.staging.vereino.org` first |
 | `android/released-versions.json` | every version code uploaded to Play, per flavour (`versionCode`, `versionName`, `date`); a new build must use a higher code |
 | `android/icons/icon-512.png` | the club-neutral Vereino icon (`/app-icon/512` of the instance host), the source of the launcher, splash and adaptive icons |
-| `scripts/android-origins.mjs` | validates the lists, the base manifest and the released versions (`yarn android:check`, a step of `yarn verify`) and writes one flavour's build manifest |
+| `scripts/android-origins.mjs` | validates the base manifest and the released versions and refuses any committed `android/trusted-origins*` file (`yarn android:check`, a step of `yarn verify`); validates a club origin file (`check-origins`) and writes one flavour's build manifest |
 | `scripts/android-build.sh` | the build: manifest → Bubblewrap project → Gradle bundle → optional signing |
 
 The Gradle project is not committed: `scripts/android-build.sh` generates it from these inputs with the pinned
-Bubblewrap at every build, so changing the origin list is a one-file pull request and the build never drifts from the
-manifest (a deviation from DD-GP12's "generated project committed", recorded in the spec changelog of #1193). The icon is
+Bubblewrap at every build, so the build never drifts from the manifest (a deviation from DD-GP12's "generated project committed", recorded in the spec changelog of #1193). The icon is
 served to Bubblewrap from `android/icons/` on `127.0.0.1`, so a build needs no live Vereino host.
 
-A list is valid when it is a JSON array of at most 500 exact origins (`https://host`, lower case, no path, port, query or
-wildcard), without duplicates, the instance origin first, every other entry a one-label club origin under the instance's
-parent domain (`https://<club>.vereino.org`, never `app`).
+### The club origins are a private release input
+
+The app trusts the instance origin (`https://app.vereino.org`, staging `https://app.staging.vereino.org`) and every club
+origin listed at the release (DD-GP01). The club list is never committed to this public repository (DD-GP04, security
+finding M-17, #1241): it is the secret `ANDROID_TRUSTED_ORIGINS` of the release environment (`google-play`, staging
+`google-play-staging`), holding the output of `yarn mercato club_core list-origins` as it is, one club origin per line.
+`yarn android:check` fails on any file `android/trusted-origins*`, and `.gitignore` keeps such a file out of a commit.
+The release job writes the secret to a file only the runner user can read and passes it to the build; the pull-request
+build has no secret and trusts only the instance origin.
+
+The list still ends up inside the signed bundle (Android reads it from the package), so anyone who installs the app
+from Play can extract it. That residual risk is accepted (DD-GP04): the repository and its history never hold it, and a
+club newer than the release is not in it.
+
+A club list is valid when it has at most 499 exact club origins (500 with the instance origin; `https://host`, lower
+case, no path, port, query or wildcard), without duplicates, each a one-label club origin under the instance's parent
+domain (`https://<club>.vereino.org`, never `app` and never the instance origin itself).
 
 ## One-time setup (owner)
 
@@ -54,22 +65,29 @@ parent domain (`https://<club>.vereino.org`, never `app`).
 3. **GitHub environments.** *Settings → Environments*: create `google-play` and `google-play-staging`, each with the
    owner as required reviewer and *Deployment branches* limited to `main`. Add the secrets
    `ANDROID_UPLOAD_KEYSTORE_B64` (the `.b64` content), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`
-   and `ANDROID_UPLOAD_KEY_PASSWORD`. The staging environment gets its own key (a separate keystore made the same way).
+   and `ANDROID_UPLOAD_KEY_PASSWORD`, and `ANDROID_TRUSTED_ORIGINS` (the club origins, release step 1). The staging
+   environment gets its own key (a separate keystore made the same way) and its own club origins.
 4. **Asset links.** Set on the host (`/etc/vereino/app.env`, [`vps.md`](vps.md)) and redeploy:
    - production: `VEREINO_ANDROID_PACKAGE=org.vereino.app`,
-     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>,<upload key SHA-256>` (Play Console → *App integrity*);
+     `VEREINO_ANDROID_CERT_SHA256=<Play app signing SHA-256>` (Play Console → *App integrity* → *App signing key
+     certificate*). Never add the upload key's fingerprint: every install from Play carries the app signing signature,
+     and a listed upload certificate would let anyone holding the upload key sideload a verified app for every club
+     origin (DD-GP03, #1239);
    - staging: `VEREINO_ANDROID_PACKAGE=org.vereino.app.staging`, `VEREINO_ANDROID_CERT_SHA256=<staging key SHA-256>`.
+     A build signed with an upload or staging key is tested on the staging package and staging hosts only.
 
    Check: `curl -s https://app.vereino.org/.well-known/assetlinks.json` and the same on one club host return the
-   statement with the package and both fingerprints.
+   statement with the package and exactly one fingerprint, the app signing one.
 
 ## When to release
 
 A web release never needs an app release. Build a new app release when the icon, name, package configuration or the
 target API level change, and for the origin list (Q-GP10, owner decision on #1194, 2026-12-06): when **at least 5 % of
-live clubs** are missing from `android/trusted-origins.json`, or **monthly**, whichever comes first. A club newer than
-the last release still works in the app, with Chrome's slim address bar and its notifications shown as Chrome's
-(DD-GP01). To see the share, compare `yarn mercato club_core list-origins` on production with the committed list.
+live clubs** are missing from the last release's club origins (`ANDROID_TRUSTED_ORIGINS`), or **monthly**, whichever
+comes first. A club newer than the last release still works in the app, with Chrome's slim address bar and its
+notifications shown as Chrome's (DD-GP01). To see the share, compare the number of lines of
+`yarn mercato club_core list-origins` on production with the `club_origins` count in the summary of the last release
+run (the secret cannot be read back, and the list is never committed; #1241).
 
 The first release with notifications on (phase 4, #1194) also needs the device test with the allow and deny paths
 ([`docs/store/google-play/device-test.md`](../store/google-play/device-test.md), TEST-GP11 J-GP05) before it is
@@ -78,17 +96,22 @@ promoted beyond internal testing. The store listing, the Data safety answers, th
 
 ## Release
 
-1. **Refresh the origins.** On the production host run `yarn mercato club_core list-origins` (shell only; prints the
-   origins of live clubs, never a tenant id) and put the result into `android/trusted-origins.json` after
-   `https://app.vereino.org`. For staging do the same on staging into `android/trusted-origins.staging.json`. Open a
-   pull request; `yarn verify` (`android:check`) validates the lists and the `Android` workflow builds both flavours
-   unsigned.
-2. **Build.** After the merge: *Actions → Android → Run workflow* on `main`, flavour `production` (or `staging`),
+1. **Refresh the origins (owner, never in a pull request).** On the production host run
+   `yarn mercato club_core list-origins > "$HOME/club-origins.txt"` (shell only; prints the origins of live clubs, never
+   a tenant id), copy the file to the owner's machine outside any checkout, check it with
+   `node scripts/android-origins.mjs check-origins --flavour production --origins-file <file>` (prints only the count
+   or the wrong entries), then set it: `gh secret set ANDROID_TRUSTED_ORIGINS --env google-play < <file>`. Delete both
+   copies. For staging do the same on staging with `--flavour staging` and `--env google-play-staging`. Nothing is
+   committed; skip this step when no club joined or left since the last release.
+2. **Build.** *Actions → Android → Run workflow* on `main`, flavour `production` (or `staging`),
    `versionCode` = one more than the last code in Play Console (and in `android/released-versions.json`; the build
    refuses a code that is not higher). Approve the `google-play` environment. The version name is the web app's release
    version (`.release-please-manifest.json`).
-3. **Download** the artifact `android-production-<code>` (kept 30 days). The run summary says whether it is signed; an
-   unsigned bundle means the environment has no upload key secrets, and Play refuses it.
+3. **Download** the artifact `android-production-<code>` the same day: it is kept **1 day** only, because the bundle
+   carries the club origins and any signed-in GitHub user can download the artifacts of this public repository (owner
+   decision on PR #1254). If it expired, run the build again with the same `versionCode`. The run summary says whether
+   it is signed and how many club origins it trusts; an unsigned bundle means the environment has no upload key secrets, and Play refuses
+   it; 0 club origins means `ANDROID_TRUSTED_ORIGINS` is not set (every club then opens with the address bar).
 4. **Upload** it in Play Console to *Testing → Internal testing*, add the testers, roll out. Promote to closed testing and
    production in Play Console after the checks below (production waits for Q-GP11 and Q-GP12, the lawyer).
 5. **Record** the code in a follow-up pull request: append `{ "versionCode": <code>, "versionName": "<name>", "date":
@@ -105,6 +128,9 @@ scripts/android-build.sh staging "$(mktemp -d)"          # unsigned, next versio
 scripts/android-build.sh production "$(mktemp -d)" 7     # version code 7; signed when the ANDROID_UPLOAD_* variables are set
 ```
 
+Set `ANDROID_TRUSTED_ORIGINS_FILE=<file of club origins>` (outside the checkout) to trust the clubs too; without it the
+bundle trusts only the instance origin.
+
 The script needs Node, `npx`, `python3` and network access to npm, Maven Central and Google's Maven repository.
 
 ## Device check (exit gate of phase 3, TEST-GP11 J-GP01 and J-GP02 part)
@@ -116,7 +142,7 @@ On a real Android phone with Chrome, with screenshots for the pull request or th
 
 - [ ] GP-AC-01: the internal testing build opens `app.vereino.org/find-club` full screen (no address bar); nothing but
       the splash is native.
-- [ ] GP-AC-03: a club in `trusted-origins.json` opens from the finder without an address bar; a club not in the list
+- [ ] GP-AC-03: a club in the release's `ANDROID_TRUSTED_ORIGINS` opens from the finder without an address bar; a club not in the list
       opens with Chrome's slim address bar and still works (sign-in, Today).
 - [ ] "Inny klub?" on a club's sign-in page returns to the finder; the install entry of the web app is hidden.
 - [ ] Without Chrome (or with Chrome disabled) the app opens in a Custom Tab.
@@ -126,7 +152,8 @@ On a real Android phone with Chrome, with screenshots for the pull request or th
 | Symptom | Cause and fix |
 |---|---|
 | The address bar shows on a listed origin | the origin's `/.well-known/assetlinks.json` is 404 or names other fingerprints: check `VEREINO_ANDROID_*` on that host and that the installed build's signing certificate (Play app signing for a Play install, the upload or staging key for a sideload) is listed |
-| The build fails at `android-origins write` | the list or the version code is invalid; the message names the entry |
+| The build fails at `android-origins write` | the club origins (`ANDROID_TRUSTED_ORIGINS`) or the version code are invalid; the message names the entry number only, never the origin (entry 1 is the instance origin, so line *n* of the secret is entry *n + 1*) |
+| `yarn verify` fails at `android:check` with "club origins must not be committed" | someone added an `android/trusted-origins*` file; remove it from the pull request (and from its history before merging) and set the list as the environment secret instead |
 | Play refuses the upload: version code used | choose a higher code; Play never accepts a code twice |
 | Play refuses the upload: not signed / wrong key | the environment has no or another upload key; compare its SHA-256 with Play Console → *App integrity* → upload key |
 

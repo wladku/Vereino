@@ -15,16 +15,21 @@ export const RENTAL_CORRECTION_FIELDS = [
   'purpose',
   'notes',
   'renter',
+  // The billing details (season rentals spec REQ-SR06, #1244): a rental is billed after it ends, so they stay writable.
+  'billing',
 ] as const
 export type RentalCorrectionField = (typeof RENTAL_CORRECTION_FIELDS)[number]
 
+/** The fields a correction may write in every status: the notes and the billing details. */
+const ALWAYS_CORRECTABLE: readonly RentalCorrectionField[] = ['notes', 'billing']
+
 /**
- * True when a correction of `fields` is refused in `status` (409 `rental_closed`): any field but the notes needs a
- * rental that still holds its slot (`requested` or `confirmed`); the notes may be written in every status.
+ * True when a correction of `fields` is refused in `status` (409 `rental_closed`): any field but the notes and the
+ * billing details needs a rental that still holds its slot (`requested` or `confirmed`).
  */
 export function correctionClosed(status: RentalStatus, fields: readonly RentalCorrectionField[]): boolean {
   if (CORRECTABLE_RENTAL_STATUSES.includes(status)) return false
-  return fields.some((field) => field !== 'notes')
+  return fields.some((field) => !ALWAYS_CORRECTABLE.includes(field))
 }
 
 /** The B-24 perspectives (`?view=`): "Do przeniesienia" and "Nieopłacone po terminie". */

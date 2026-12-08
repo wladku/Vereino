@@ -27,7 +27,14 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { z } from 'zod'
 import { calendarDateInZone } from '@vereino/core'
-import { advanceWhere, assertTransition, authorizeScoped, foundationErrors, lockOccupancy } from '@/modules/foundation'
+import {
+  advanceWhere,
+  assertClubTakesPublicData,
+  assertTransition,
+  authorizeScoped,
+  foundationErrors,
+  lockOccupancy,
+} from '@/modules/foundation'
 import { facilitiesErrors } from '../api/errors'
 import { EntryBan, Rental } from '../data/entities'
 import { publicRequestSchema, requestApproveSchema, requestRejectSchema, requestVerifySchema } from '../data/validators'
@@ -40,7 +47,8 @@ import { requestPlace } from '../services/public-schedule'
 import { publicPlaceSlug } from '../services/request-queue'
 import { enqueueVerificationMail, publishDispatch, requestLinks, requestLocale } from '../services/requests'
 import { assessRentalSlot, type RentalIssue } from '../services/rental-slot'
-import { RENTAL_RESOURCE_KIND, rentalSnapshot, type RentalCommandResult } from './rentals'
+import { NO_BILLING_DETAILS } from '../lib/billing'
+import { RENTAL_RESOURCE_KIND, billingFromInput, rentalSnapshot, type RentalCommandResult } from './rentals'
 import {
   emitAfterCommit,
   existingSpec,
@@ -191,8 +199,11 @@ const submitRequestCommand: CommandHandler<Record<string, unknown>, RentalComman
     }
     const place = (found as Extract<typeof found, { status: 'ok' }>).value
     const scope = place.scope
+    await assertClubTakesPublicData(ctx.container, scope)
     if (!place.acceptsOnlineRequests) await facilitiesErrors.throw('requests_not_accepted')
     if (!input.regulationsAccepted) await throwFieldError('request_regulations_required', 'regulationsAccepted')
+    // The guest's optional billing details (season rentals spec REQ-SR06, #1244), checked before the slot.
+    const billing = await billingFromInput(NO_BILLING_DETAILS, input, null)
     const now = new Date()
     const startsAt = new Date(input.startsAt)
     if (!startAllowed(startsAt, now)) await throwFieldError('rental_start_past', 'startsAt')
@@ -238,6 +249,7 @@ const submitRequestCommand: CommandHandler<Record<string, unknown>, RentalComman
           status: 'pending_verification',
           regulationsAcceptedAt: now,
           regulationsAcceptedVia: 'online_form',
+          ...(billing ?? {}),
         } as never,
         scope,
       )
@@ -287,6 +299,7 @@ const verifyRequestCommand: CommandHandler<Record<string, unknown>, VerifyReques
       const found = await links.peek(em, input.token)
       if (!found) return foundationErrors.throw('token_link_expired')
       const scope = { tenantId: found.tenantId, organizationId: found.organizationId }
+      await assertClubTakesPublicData(ctx.container, scope)
       await lockOccupancy(em, scope.organizationId)
       const redeemed = await links.redeem(em, input.token, { scope })
       if (!redeemed) return foundationErrors.throw('token_link_expired')
@@ -512,6 +525,8 @@ const rejectRequestCommand: CommandHandler<Record<string, unknown>, RentalComman
       await assertTransition(rentalTransitions, row.status, 'rejected')
       await assertHoldActive(row, now)
       row.status = 'rejected'
+      // Nothing was rented, so nothing is billed: the guest's billing details go (REQ-SR06).
+      Object.assign(row, NO_BILLING_DETAILS)
       row.decisionReason = authorized.parsed.reason
       row.decidedByPersonId = authorized.scope.find((grant) => grant.kind === 'self')?.ids?.[0] ?? null
       row.decidedAt = now
@@ -575,7 +590,8 @@ const expireRequestsCommand: CommandHandler<Record<string, unknown>, ExpireReque
         where: { ...trusted, deletedAt: null, holdExpiresAt: { $lte: at } },
         from: 'pending_approval',
         to: 'expired',
-        set: { updatedAt: at },
+        // Nothing was rented, so nothing is billed: the guest's billing details go (REQ-SR06, #1244).
+        set: { updatedAt: at, ...NO_BILLING_DETAILS },
       })
       const purged = await em.nativeDelete(Rental, {
         ...trusted,

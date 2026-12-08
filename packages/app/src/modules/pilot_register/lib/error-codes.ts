@@ -21,6 +21,9 @@ export const errorCodes = [
   { code: 'club_read_only', status: 403, messageKey: 'pilot_register.errors.club_read_only' },
   // … and any request of a user without the `club_admin` grant of such a club.
   { code: 'club_access_lapsed', status: 403, messageKey: 'pilot_register.errors.club_access_lapsed' },
+  // … and a sessionless public flow (application, entry, rental request) that would take a new person's data into
+  // such a club (#1233, security report M-2).
+  { code: 'club_unavailable', status: 403, messageKey: 'pilot_register.errors.club_unavailable' },
 ] as const satisfies ErrorCodeTable
 
 export type PilotRegisterErrorCode = (typeof errorCodes)[number]['code']

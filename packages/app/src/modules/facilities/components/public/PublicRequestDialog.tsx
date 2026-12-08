@@ -7,6 +7,8 @@
 // rates and is marked approximate, and "valid only after administrator approval" is shown before anything is sent.
 // Sent: "Check your inbox — confirm within 1 hour". A slot taken in the meantime (409) says so and refreshes the month;
 // a refused field (422) shows its message next to the field. No session: the request goes through `public-client`.
+// An optional "Invoice details" section (season rentals spec REQ-SR06, #1244) carries the billing details; Vereino
+// issues no invoices, the club hands them on with the monthly billing list.
 import * as React from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Notice } from '@vereino/ui'
@@ -43,6 +45,14 @@ import {
   type PublicSlot,
 } from './public-client'
 import { DialogContent } from '@/components/ui/dialog'
+import { BillingFields } from '../BillingFields'
+import {
+  BILLING_FIELDS,
+  EMPTY_BILLING_DRAFT,
+  billingBody,
+  billingDraftEmpty,
+  type BillingField,
+} from '../billing-client'
 
 type PublicCategory = PublicRequestBody['renterCategory']
 
@@ -105,6 +115,8 @@ export function PublicRequestDialog({
   const [purpose, setPurpose] = React.useState('')
   const [accepted, setAccepted] = React.useState(false)
   const [website, setWebsite] = React.useState('')
+  const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
+  const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
   const [errors, setErrors] = React.useState<Partial<Record<RequestField, string>>>({})
   const [problem, setProblem] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
@@ -162,6 +174,7 @@ export function PublicRequestDialog({
         regulationsAccepted: accepted,
         locale,
         website,
+        ...(billingDraftEmpty(billing) ? {} : billingBody(billing)),
       })
       if (outcome.status === 'sent') {
         setPhase('sent')
@@ -176,7 +189,10 @@ export function PublicRequestDialog({
           ? t(`facilities.errors.${outcome.code}`, t('facilities.public.request.errors.check'))
           : t('facilities.public.request.errors.check')
         const field = outcome.field as RequestField | null
-        if (field && field in FIELD_IDS) setErrors((current) => ({ ...current, [field]: message }))
+        const billingField = BILLING_FIELDS.find((entry) => entry === outcome.field)
+        if (billingField) {
+          setBillingErrors({ [billingField]: t(`facilities.billing.errors.${billingField}`) })
+        } else if (field && field in FIELD_IDS) setErrors((current) => ({ ...current, [field]: message }))
         setProblem(message)
       } else if (outcome.status === 'too_many') {
         setProblem(t('facilities.public.request.errors.tooMany'))
@@ -434,6 +450,18 @@ export function PublicRequestDialog({
               />
               <FieldError id={errorId('purpose')} message={errors.purpose} />
             </div>
+
+            <BillingFields
+              value={billing}
+              disabled={pending}
+              errors={billingErrors}
+              testIdPrefix="public-request"
+              onChange={(next, field) => {
+                setBilling(next)
+                setBillingErrors((current) => ({ ...current, [field]: undefined }))
+                setProblem(null)
+              }}
+            />
 
             <div
               className="bg-muted/50 flex flex-col gap-1 rounded-md border p-3 text-sm"

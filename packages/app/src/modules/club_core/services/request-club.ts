@@ -8,12 +8,21 @@ import { clubOrigin } from '@vereino/core'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { requestHost, sessionHostRedirect, type RequestHost } from '../lib/club-host'
+import {
+  WEB_APP_CLUB_MAX_ENTRIES,
+  WEB_APP_CLUB_MAX_UNKNOWN_ENTRIES,
+  WEB_APP_CLUB_TTL_MS,
+  processSlugCache,
+  type SlugCache,
+} from '../lib/slug-cache'
 import { VEREINO_THEME_COLOR, webAppClubSlug, webAppThemeColor } from '../lib/web-app'
 import type { ClubCorePublicSite } from './public-site'
 import type { ClubCoreSettingsService } from './settings'
 import { webAppClub } from './web-app-club'
 
 const logger = createLogger('club_core.request-club')
+
+const HOST_CLUBS = Symbol.for('vereino.club_core.hostClubs.v1')
 
 export type HostClub = { tenantId: string; organizationId: string; published: boolean }
 
@@ -26,16 +35,34 @@ async function requestContainer(): Promise<AwilixContainer> {
 }
 
 /**
+ * The host's club per slug (#1297), kept like the web app identity (`services/web-app-club.ts`, #1060) for
+ * `WEB_APP_CLUB_TTL_MS` in a store of its own: it holds unpublished clubs too and their tenant, which the public
+ * identity never does. A failed lookup is not kept; no per-client limit applies (a refusal here would change the
+ * session redirects, #1249).
+ */
+function hostClubs(): SlugCache<HostClub | null> {
+  return processSlugCache<HostClub | null>(HOST_CLUBS, {
+    ttlMs: WEB_APP_CLUB_TTL_MS,
+    maxEntries: WEB_APP_CLUB_MAX_ENTRIES,
+    maxUnknownEntries: WEB_APP_CLUB_MAX_UNKNOWN_ENTRIES,
+  })
+}
+
+/**
  * What the request's host names and, on a club's address, that club (null when the label names no club or the lookup
- * fails — the caller then treats the host as naming no club, which never grants anything).
+ * fails — the caller then treats the host as naming no club, which never grants anything). The club is kept per slug
+ * for a short time (`hostClubs`), so a stream of page renders on one address runs one lookup per window; a change to
+ * the club (published, read-only, deleted) shows within that window.
  */
 export async function requestClub(): Promise<RequestClub> {
   const host = requestHost((await headers()).get('host'), process.env)
   if (host.kind !== 'club') return { host, hostClub: null }
   try {
-    const container = await requestContainer()
-    if (!container.hasRegistration('clubCorePublicSite')) return { host, hostClub: null }
-    const hostClub = await container.resolve<ClubCorePublicSite>('clubCorePublicSite').clubForHost(host.slug)
+    const hostClub = await hostClubs().read(host.slug, async () => {
+      const container = await requestContainer()
+      if (!container.hasRegistration('clubCorePublicSite')) return null
+      return container.resolve<ClubCorePublicSite>('clubCorePublicSite').clubForHost(host.slug)
+    })
     return { host, hostClub }
   } catch (error: unknown) {
     logger.warn('The club of the request host could not be read', {

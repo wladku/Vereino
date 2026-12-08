@@ -241,7 +241,7 @@ export function ownerReportEmpty(report: OwnerReport): boolean {
 }
 
 /** Grosz as a plain decimal with two places (`199000` → `1990.00`). */
-function groszToDecimal(grosz: number): string {
+export function groszToDecimal(grosz: number): string {
   const sign = grosz < 0 ? '-' : ''
   const absolute = Math.abs(grosz)
   return `${sign}${String(Math.floor(absolute / 100))}.${String(absolute % 100).padStart(2, '0')}`

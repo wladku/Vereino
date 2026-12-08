@@ -4,6 +4,7 @@
 // `people.personDirectory` (both required modules, so a missing registration fails closed).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { calendarDateInZone } from '@vereino/core'
 import type { ActivityFact, OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type { GroupDirectory, GroupDirectoryEntry } from '../../groups/services/group-directory'
@@ -133,6 +134,17 @@ export function findPublicNames(
 ): Promise<Map<string, string>> {
   assertRegistered(container, PEOPLE_PERSON_DIRECTORY)
   return container.resolve<PersonDirectory>(PEOPLE_PERSON_DIRECTORY).publicNames(scope, ids, em)
+}
+
+/** Today in the club's time zone (`ClubSettings.timezone`), as a `YYYY-MM-DD` calendar day. */
+export async function clubToday(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  now: Date = new Date(),
+): Promise<string> {
+  assertRegistered(container, CLUB_CORE_SETTINGS)
+  const { values } = await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope)
+  return calendarDateInZone(now, values.timezone)
 }
 
 /** The club's widest outline library level (`ClubSettings.outlineLibraryMaxVisibility`, B-O1, BR-O4). */

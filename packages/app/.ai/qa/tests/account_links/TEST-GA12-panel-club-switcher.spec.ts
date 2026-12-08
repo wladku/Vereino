@@ -4,6 +4,7 @@ import {
   at,
   clubAtAddress,
   codeOf,
+  completeClubCode,
   invitationFor,
   linkThroughApi,
   memberWithPassword,
@@ -232,14 +233,17 @@ test('TEST-GA12 a panel switch into a club where the person is only a member lan
   })
   expect(issued.status, JSON.stringify(issued.body)).toBe(201)
 
-  // B's own user holds no staff role in B: the redeem sends it to the member app.
-  const redeemed = await at<{ redirect?: string; secondFactor?: unknown }>(
+  // B's own user holds no staff role in B: the redeem asks for B's code (DD-GA06), then sends it to the member app.
+  const since = capturedCount(email)
+  const redeemed = await at<{ token?: string; redirect?: string; secondFactor?: unknown }>(
     request,
     'POST',
     `${clubB.origin}/api/account_links/handoffs/redeem`,
     { data: { code: codeOf(String(issued.body?.targetAddress)) } },
   )
   expect(redeemed.status, JSON.stringify(redeemed.body)).toBe(200)
-  expect(redeemed.body?.secondFactor).toBeFalsy()
-  expect(redeemed.body?.redirect).toBe('/club')
+  expect(redeemed.body?.secondFactor).toBeTruthy()
+  expect(redeemed.body?.redirect).toBe('/login/second-factor?step=club')
+  const verified = await completeClubCode(request, clubB.origin, email, String(redeemed.body?.token), since)
+  expect(verified.redirect).toBe('/club')
 })
