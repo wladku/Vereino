@@ -54,3 +54,11 @@ The staging `vault` service on Railway built the app's root `Dockerfile` althoug
 
 - The owner sets the staging `vault` service to the documented settings and checks the build log (out of scope here).
 - #1328: how a Railway `backup` service gets its image.
+
+## Follow-up pass (vereino-pr, 2026-12-08, gate FAILURE)
+
+- CI run 48073058780, job `gate` failed in 10 s before any step: the self-hosted runner's job hooks
+  (`/usr/local/libexec/vereino-ci/job-started`, `job-completed`) were rejected as "not a valid path to a script".
+  That is runner infrastructure (being reworked in #1336), not this change; every other CI run on `main` and
+  other branches was stuck queued at the same time.
+- Branch was 0 commits behind `main`; no merge, no code change. This entry is pushed to start a fresh CI run.
