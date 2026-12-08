@@ -35,6 +35,11 @@ type PageWithMetadata = {
   generateMetadata?: (props: { params: Record<string, string | string[]>; searchParams: SearchParams }) => Promise<Metadata | null>
 }
 
+/**
+ * Registers the DI registrars, entities and modules of this process (idempotent). Every page render and metadata
+ * call runs it before anything resolves a container: a sessionless module page (invitation link, public club page)
+ * builds its own request container, and on the first request after a start nothing else has bootstrapped yet (#1314).
+ */
 async function ensureServerBootstrap() {
   const { bootstrap } = await import('@/bootstrap')
   bootstrap()
@@ -64,6 +69,7 @@ export async function generateMetadata({ params, searchParams }: FrontendParams)
   if (!match) {
     return {}
   }
+  await ensureServerBootstrap()
 
   const routeMetadata = await resolveLocalizedTitleMetadata({
     title: match.route.title,
@@ -88,7 +94,6 @@ async function publicClubName(params: Record<string, unknown>): Promise<string |
   const clubSlug = text(params.clubSlug)
   if (!clubSlug) return null
   try {
-    await ensureServerBootstrap()
     const container = await createRequestContainer()
     if (!container.hasRegistration('clubCorePublicSite')) return null
     const site = container.resolve<ClubCorePublicSite>('clubCorePublicSite')
@@ -121,6 +126,7 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
   const pathname = '/' + (p.slug?.join('/') ?? '')
   const match = findRouteManifestMatch(getFrontendRouteManifests(), pathname)
   if (!match) return notFound()
+  await ensureServerBootstrap()
 
   // Many clubs spec phase 3 (DD-M03, #631): with `VEREINO_CLUB_DOMAIN` set, a public club page opened anywhere but at its
   // club's address moves there, and the platform's reset pages, which stay on `APP_URL` for now, move back to it.
@@ -142,7 +148,6 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
     if (!customerAuth) {
       redirect(`/${orgSlug}/portal/login`)
     }
-    await ensureServerBootstrap()
     const portalContainer = await createRequestContainer()
     const em = portalContainer.resolve('em') as EntityManager
     const org = orgSlug
@@ -174,7 +179,6 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
   let container: Awaited<ReturnType<typeof createRequestContainer>> | null = null
   const ensureContainer = async () => {
     if (!container) {
-      await ensureServerBootstrap()
       container = await createRequestContainer()
     }
     return container

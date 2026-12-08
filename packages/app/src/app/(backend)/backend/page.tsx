@@ -5,8 +5,10 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
 import { BackendGreeting } from '@/components/BackendGreeting'
+import { bootstrap } from '@/bootstrap'
 
 export default async function BackendIndex() {
+  bootstrap() // idempotent; the first request after a start may land here (#1314)
   const auth = await getAuthFromCookies()
   if (!auth) redirect('/api/auth/session/refresh?redirect=/backend')
   let container: Awaited<ReturnType<typeof createRequestContainer>> | null = null
