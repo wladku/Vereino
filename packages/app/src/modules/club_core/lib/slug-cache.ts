@@ -1,5 +1,6 @@
 // A short-lived, bounded in-memory cache of one public read per club slug (#1060). The sessionless web app routes
-// (`manifest.webmanifest`, `app-icon/[size]`) and the theme colour of every page on a club address run the public slug
+// (`manifest.webmanifest`, `app-icon/[size]`), the theme colour of every page on a club address and the host's club of
+// the server pages (`requestClub()`, #1297) run the public slug
 // lookup (D-024/D-026) on each request; with this cache a slug is looked up at most once per window and process,
 // however many requests name it. Concurrent misses of one slug share one load; a load that fails is not kept, so the
 // next request tries again. Pure: no I/O, the caller passes the clock and the loader.
@@ -55,6 +56,20 @@ function makeRoom<T>(bucket: Map<string, Entry<T>>, max: number): void {
     if (bucket.size < max) break
     bucket.delete(oldest)
   }
+}
+
+/**
+ * The one cache of the process kept under `key` (a `Symbol.for` name) on `holder` (`globalThis` by default), created
+ * with `options` on first use, so the API routes and the page layouts of one process share it.
+ */
+export function processSlugCache<T>(
+  key: symbol,
+  options: SlugCacheOptions<T>,
+  holder: object = globalThis,
+): SlugCache<T> {
+  const slots = holder as { [key: symbol]: SlugCache<T> | undefined }
+  slots[key] ??= createSlugCache<T>(options)
+  return slots[key]
 }
 
 export function createSlugCache<T>(options: SlugCacheOptions<T>): SlugCache<T> {
