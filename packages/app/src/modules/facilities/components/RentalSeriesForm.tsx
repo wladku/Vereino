@@ -9,6 +9,10 @@
 // collapsed "Invoice details" section (REQ-SR06) carries the renter's billing details, which every date copies; picking a
 // registered renter fills an untouched, empty section from their latest rental with billing details. It does not
 // change the dates, so editing it keeps the check.
+// Required fields (#1331, the reference form of the rule): each shows `*` and `aria-required`, and the form says once
+// what the star means. "Check dates" with a missing or wrong field lists the problems at the top (links to the fields),
+// marks each field (`aria-invalid`, red border, the message under it through `aria-describedby`) and moves the focus to
+// the first one; the marks follow the typing. A 422 that names a field of the pattern shows at that field as well.
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -24,7 +28,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { StatusTag } from '@vereino/ui'
+import {
+  ErrorSummary,
+  FIELD_GROUP_ATTRIBUTE,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  StatusTag,
+  fieldErrorId,
+  fieldProblemProps,
+  focusField,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { RENTER_CATEGORIES } from '../lib/rates'
 import { MAX_RENTAL_UNITS, MIN_RENTAL_UNITS, STAFF_REQUESTED_VIA, type RenterType } from '../lib/rentals'
 import { isoWeekdayOf, SERIES_MAX_INTERVAL } from '../lib/rental-series'
@@ -66,6 +83,22 @@ const INTERVALS = Array.from({ length: SERIES_MAX_INTERVAL }, (_, index) => inde
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]
 
 type StaffVia = (typeof STAFF_REQUESTED_VIA)[number]
+
+/** The fields of the form that can carry a problem, in the order they appear. */
+type ProblemField = 'place' | 'renter' | 'category' | 'weekdays' | 'time' | 'from' | 'to' | 'exdate'
+
+/** The field of the form a 422 of the series routes names (`field` of the error body). */
+const SERVER_FIELDS: Record<string, ProblemField> = {
+  placeId: 'place',
+  renterId: 'renter',
+  renterDisplayName: 'renter',
+  renterCategory: 'category',
+  weekdays: 'weekdays',
+  startTime: 'time',
+  startsOn: 'from',
+  endsOn: 'to',
+  exdates: 'exdate',
+}
 
 type FormState = {
   placeId: string
@@ -156,6 +189,9 @@ export function RentalSeriesForm() {
   const [checking, setChecking] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  // A failed check turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
+  const [serverProblem, setServerProblem] = React.useState<{ field: ProblemField; message: string } | null>(null)
   const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
   const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
   const billingTouched = React.useRef(false)
@@ -203,6 +239,7 @@ export function RentalSeriesForm() {
     setQuote(null)
     setSkip(false)
     setProblem(null)
+    setServerProblem(null)
   }
 
   const renterType: RenterType = form.registered ? (form.renter?.renterType ?? 'institution') : 'unregistered'
@@ -223,25 +260,83 @@ export function RentalSeriesForm() {
     exdates: form.exdates,
   })
 
-  const complete =
-    Boolean(form.placeId && form.category && form.startTime && form.startsOn && form.endsOn) &&
-    form.weekdays.length > 0 &&
-    (form.registered ? form.renter !== null : form.renterName.trim().length > 0)
+  const fieldIds: Record<ProblemField, string> = {
+    place: `${ids}-place`,
+    renter: form.registered ? `${ids}-renter` : `${ids}-renter-name`,
+    category: `${ids}-category`,
+    weekdays: `${ids}-weekdays`,
+    time: `${ids}-time`,
+    from: `${ids}-from`,
+    to: `${ids}-to`,
+    exdate: `${ids}-exdate`,
+  }
+
+  /** What the form itself finds missing or wrong, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => {
+    const found: Array<[ProblemField, string | false]> = [
+      ['place', !form.placeId && 'place'],
+      ['renter', (form.registered ? form.renter === null : form.renterName.trim().length === 0) && 'renter'],
+      ['category', !form.category && 'category'],
+      ['weekdays', form.weekdays.length === 0 && 'weekdays'],
+      ['time', !form.startTime && 'startTime'],
+      ['from', !form.startsOn && 'startsOn'],
+      ['to', !form.endsOn ? 'endsOn' : Boolean(form.startsOn) && form.endsOn < form.startsOn && 'endsBeforeStart'],
+    ]
+    return found.flatMap(([field, key]) =>
+      key ? [{ fieldId: fieldIds[field], message: t(`facilities.rentalSeries.required.${key}`) }] : [],
+    )
+  }
+
+  const problems: FieldProblem[] = (() => {
+    const own = attempted ? ownProblems() : []
+    if (!serverProblem) return own
+    const fieldId = fieldIds[serverProblem.field]
+    if (own.some((entry) => entry.fieldId === fieldId)) return own
+    const order = Object.values(fieldIds)
+    return [...own, { fieldId, message: serverProblem.message }].sort(
+      (a, b) => order.indexOf(a.fieldId) - order.indexOf(b.fieldId),
+    )
+  })()
+
+  /** The ARIA of a required field: required, and invalid and described by its message when it has a problem. */
+  const requiredProps = (field: ProblemField) => ({
+    'aria-required': true as const,
+    ...fieldProblemProps(problems, fieldIds[field]),
+  })
+
+  /** The message under a field. */
+  const fieldError = (field: ProblemField) => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(problems, fieldIds[field])}
+      data-testid={`facilities-series-${field}-error`}
+    />
+  )
+
+  /** The red frame of a group without a native invalid style (the renter picker, the weekday chips). */
+  const groupFrame = (field: ProblemField) =>
+    problemOf(problems, fieldIds[field]) ? 'border-destructive rounded-md border p-2' : ''
 
   const check = async () => {
-    if (!complete) {
-      setProblem(t('facilities.rentalSeries.errors.incomplete'))
+    const missing = ownProblems()
+    if (missing.length > 0) {
+      setAttempted(true)
+      setServerProblem(null)
+      setProblem(null)
+      focusFirstProblem(missing)
       return
     }
     setChecking(true)
     setProblem(null)
+    setServerProblem(null)
     try {
       const result = await quoteSeries(pattern(), t('facilities.rentalSeries.errors.check'))
       setQuote(result)
       setSkip(false)
     } catch (error: unknown) {
       setQuote(null)
-      setProblem(codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.check')))
+      const message = codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.check'))
+      if (!showAtField(error, message)) setProblem(message)
     } finally {
       setChecking(false)
     }
@@ -251,6 +346,24 @@ export function RentalSeriesForm() {
   React.useEffect(() => {
     if (quote) summaryRef.current?.focus()
   }, [quote])
+
+  /** A coded 422 that names a field of the pattern shows at that field and takes the focus (#1331). */
+  function showAtField(error: unknown, message: string): boolean {
+    const named = (error as { field?: unknown } | null)?.field
+    const field = typeof named === 'string' ? SERVER_FIELDS[named] : undefined
+    if (!field || !codedMessage(error, t)) return false
+    setServerProblem({ field, message })
+    pendingFocus.current = fieldIds[field]
+    return true
+  }
+
+  // The field a 422 named takes the focus once the request is over: while it runs, the inputs are disabled.
+  const pendingFocus = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (checking || saving || !pendingFocus.current) return
+    focusField(pendingFocus.current)
+    pendingFocus.current = null
+  }, [checking, saving, serverProblem])
 
   const blocked = quote ? quote.dates.filter((date) => date.issues.length > 0) : []
   const canSave = quote !== null && quote.totals.free > 0 && (blocked.length === 0 || skip) && !saving
@@ -296,7 +409,8 @@ export function RentalSeriesForm() {
         setBillingErrors({ [field]: t(`facilities.billing.errors.${field}`) })
         setProblem(t('facilities.errors.billing_details_invalid'))
       } else {
-        setProblem(codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.save')))
+        const message = codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.save'))
+        if (!showAtField(error, message)) setProblem(message)
       }
     } finally {
       setSaving(false)
@@ -350,9 +464,18 @@ export function RentalSeriesForm() {
           void check()
         }}
       >
+        <ErrorSummary
+          title={t('foundation.forms.problemsTitle')}
+          problems={problems}
+          data-testid="facilities-series-problems"
+        />
+        <RequiredNote text={t('foundation.forms.requiredNote')} />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-place`}>{t('facilities.fields.place')}</Label>
+            <Label htmlFor={`${ids}-place`}>
+              {t('facilities.fields.place')}
+              <RequiredMark />
+            </Label>
             <Select
               value={form.placeId}
               disabled={busy}
@@ -360,7 +483,7 @@ export function RentalSeriesForm() {
                 change({ placeId: next })
               }}
             >
-              <SelectTrigger id={`${ids}-place`} data-testid="facilities-series-place">
+              <SelectTrigger id={`${ids}-place`} data-testid="facilities-series-place" {...requiredProps('place')}>
                 <SelectValue placeholder={t('facilities.rentalSeries.fields.placeChoose')} />
               </SelectTrigger>
               <SelectContent>
@@ -371,11 +494,23 @@ export function RentalSeriesForm() {
                 ))}
               </SelectContent>
             </Select>
+            {fieldError('place')}
           </div>
           <div className="flex flex-col gap-1">
             {form.registered ? (
-              <div className="flex flex-col gap-1" data-testid="facilities-series-renter-search">
-                <Label>{t('facilities.slot.renter')}</Label>
+              <div
+                id={`${ids}-renter`}
+                {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
+                role="group"
+                aria-labelledby={`${ids}-renter-label`}
+                aria-describedby={problemOf(problems, fieldIds.renter) ? fieldErrorId(fieldIds.renter) : undefined}
+                className={['flex flex-col gap-1', groupFrame('renter')].filter(Boolean).join(' ')}
+                data-testid="facilities-series-renter-search"
+              >
+                <Label id={`${ids}-renter-label`}>
+                  {t('facilities.slot.renter')}
+                  <RequiredMark srLabel={t('foundation.forms.required')} />
+                </Label>
                 <LookupSelect
                   value={renterItem}
                   onChange={chooseRenter}
@@ -401,19 +536,24 @@ export function RentalSeriesForm() {
               </div>
             ) : (
               <>
-                <Label htmlFor={`${ids}-renter-name`}>{t('facilities.rentals.fields.renterName')}</Label>
+                <Label htmlFor={`${ids}-renter-name`}>
+                  {t('facilities.rentals.fields.renterName')}
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={`${ids}-renter-name`}
                   value={form.renterName}
                   maxLength={200}
                   disabled={busy}
                   data-testid="facilities-series-renter-name"
+                  {...requiredProps('renter')}
                   onChange={(event) => {
                     change({ renterName: event.target.value })
                   }}
                 />
               </>
             )}
+            {fieldError('renter')}
             <div>
               <Button
                 type="button"
@@ -434,7 +574,10 @@ export function RentalSeriesForm() {
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-category`}>{t('facilities.rates.fields.category')}</Label>
+            <Label htmlFor={`${ids}-category`}>
+              {t('facilities.rates.fields.category')}
+              <RequiredMark />
+            </Label>
             <Select
               value={form.category}
               disabled={busy}
@@ -442,7 +585,11 @@ export function RentalSeriesForm() {
                 change({ category: next })
               }}
             >
-              <SelectTrigger id={`${ids}-category`} data-testid="facilities-series-category">
+              <SelectTrigger
+                id={`${ids}-category`}
+                data-testid="facilities-series-category"
+                {...requiredProps('category')}
+              >
                 <SelectValue placeholder={t('facilities.rentals.fields.category.choose')} />
               </SelectTrigger>
               <SelectContent>
@@ -453,6 +600,7 @@ export function RentalSeriesForm() {
                 ))}
               </SelectContent>
             </Select>
+            {fieldError('category')}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${ids}-units`}>{t('facilities.rentals.fields.units')}</Label>
@@ -477,9 +625,20 @@ export function RentalSeriesForm() {
           </div>
         </div>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium">{t('facilities.rentalSeries.fields.weekdays')}</legend>
-          <div className="flex flex-wrap gap-2" data-testid="facilities-series-weekdays">
+        <fieldset
+          id={`${ids}-weekdays`}
+          {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
+          aria-describedby={problemOf(problems, fieldIds.weekdays) ? fieldErrorId(fieldIds.weekdays) : undefined}
+          className="flex flex-col gap-2"
+        >
+          <legend className="text-sm font-medium">
+            {t('facilities.rentalSeries.fields.weekdays')}
+            <RequiredMark srLabel={t('foundation.forms.required')} />
+          </legend>
+          <div
+            className={['flex flex-wrap gap-2', groupFrame('weekdays')].filter(Boolean).join(' ')}
+            data-testid="facilities-series-weekdays"
+          >
             {WEEKDAYS.map((day) => {
               const pressed = form.weekdays.includes(day)
               return (
@@ -506,6 +665,7 @@ export function RentalSeriesForm() {
               )
             })}
           </div>
+          {fieldError('weekdays')}
         </fieldset>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
@@ -533,43 +693,58 @@ export function RentalSeriesForm() {
             </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-time`}>{t('facilities.rentalSeries.fields.startTime')}</Label>
+            <Label htmlFor={`${ids}-time`}>
+              {t('facilities.rentalSeries.fields.startTime')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${ids}-time`}
               type="time"
               value={form.startTime}
               disabled={busy}
               data-testid="facilities-series-start-time"
+              {...requiredProps('time')}
               onChange={(event) => {
                 change({ startTime: event.target.value.slice(0, 5) })
               }}
             />
+            {fieldError('time')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-from`}>{t('facilities.rentalSeries.fields.startsOn')}</Label>
+            <Label htmlFor={`${ids}-from`}>
+              {t('facilities.rentalSeries.fields.startsOn')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${ids}-from`}
               type="date"
               value={form.startsOn}
               disabled={busy}
               data-testid="facilities-series-starts-on"
+              {...requiredProps('from')}
               onChange={(event) => {
                 change({ startsOn: event.target.value })
               }}
             />
+            {fieldError('from')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-to`}>{t('facilities.rentalSeries.fields.endsOn')}</Label>
+            <Label htmlFor={`${ids}-to`}>
+              {t('facilities.rentalSeries.fields.endsOn')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${ids}-to`}
               type="date"
               value={form.endsOn}
               disabled={busy}
               data-testid="facilities-series-ends-on"
+              {...requiredProps('to')}
               onChange={(event) => {
                 change({ endsOn: event.target.value })
               }}
             />
+            {fieldError('to')}
           </div>
         </div>
 
@@ -583,6 +758,7 @@ export function RentalSeriesForm() {
               value={exdate}
               disabled={busy}
               data-testid="facilities-series-exdate"
+              {...fieldProblemProps(problems, fieldIds.exdate)}
               onChange={(event) => {
                 setExdate(event.target.value)
               }}
@@ -602,6 +778,7 @@ export function RentalSeriesForm() {
               {t('facilities.rentalSeries.actions.addExdate')}
             </Button>
           </div>
+          {fieldError('exdate')}
           {form.exdates.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label={t('facilities.rentalSeries.fields.exdates')}>
               {form.exdates.map((date) => (

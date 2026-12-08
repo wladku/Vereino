@@ -1,6 +1,7 @@
 // The model behind `ErrorSummary` and `FieldErrorMessage` (R04.1–R04.3 of `docs/ux-concept/references.md`; #490): a
 // member or public form keeps its submit button enabled, and a submit with missing or wrong input lists every problem
-// at the top of the form, shows the same text under the field and moves the focus to the first field to fix.
+// at the top of the form, shows the same text under the field and moves the focus to the first field to fix. #1331
+// extends it to every form of the app (panel, member and public pages) and to groups of inputs.
 
 /** One problem of a form: the `id` of the field to fix and the message, already translated. */
 export type FieldProblem = { fieldId: string; message: string }
@@ -31,13 +32,35 @@ export function fieldProblemProps(
   }
 }
 
-type FocusRoot = { getElementById: (id: string) => { focus: () => void } | null }
+/** A focusable element; `scrollIntoView` and `querySelector` exist on every DOM element, not on the test fakes. */
+type Focusable = {
+  focus: (options?: { preventScroll?: boolean }) => void
+  scrollIntoView?: (options?: { block?: 'center' | 'nearest' }) => void
+}
+type FocusTarget = Focusable & {
+  getAttribute?: (name: string) => string | null
+  querySelector?: (selector: string) => Focusable | null
+}
+type FocusRoot = { getElementById: (id: string) => FocusTarget | null }
 
-/** Moves the focus to the field with the given `id`; false when the page has no such field (or no document). */
+/** The attribute that marks a group of inputs (weekday chips, a radio group, a picker without an `id` of its own). */
+export const FIELD_GROUP_ATTRIBUTE = 'data-field-group'
+
+const GROUP_FOCUSABLE =
+  'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * Moves the focus to the field with the given `id`, scrolled to the middle of the screen so a sticky header on a
+ * phone does not cover it; false when the page has no such field (or no document). A group (an element carrying
+ * `FIELD_GROUP_ATTRIBUTE`, such as a fieldset of weekday buttons) passes the focus to its first enabled control.
+ */
 export function focusField(fieldId: string, root: FocusRoot | undefined = globalThis.document): boolean {
   const field = root?.getElementById(fieldId)
   if (!field) return false
-  field.focus()
+  const isGroup = field.getAttribute?.(FIELD_GROUP_ATTRIBUTE) != null
+  const target = (isGroup ? field.querySelector?.(GROUP_FOCUSABLE) : null) ?? field
+  target.scrollIntoView?.({ block: 'center' })
+  target.focus({ preventScroll: true })
   return true
 }
 
