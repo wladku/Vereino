@@ -329,7 +329,10 @@ install_package_manager() {
   log "provisioning ${manager%%+*} in $OPT_DIR/corepack"
   tmp="$(mktemp -d)"
   jq -n --arg manager "$manager" '{packageManager: $manager}' > "$tmp/package.json"
-  (cd "$tmp" && COREPACK_HOME="$tmp/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 "$OPT_DIR/node/bin/corepack" install) >/dev/null
+  # corepack starts with `#!/usr/bin/env node`, and sudo's secure_path has no Node: the provisioned Node goes first on
+  # PATH, as for npx below, or install stops with `env: 'node': No such file or directory` (#1336).
+  (cd "$tmp" && PATH="$OPT_DIR/node/bin:$PATH" COREPACK_HOME="$tmp/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    "$OPT_DIR/node/bin/corepack" install) >/dev/null
   echo "$manager" > "$tmp/corepack/.package-manager"
   chmod -R a+rX,go-w "$tmp/corepack"
   rm -rf "${OPT_DIR:?}/corepack"

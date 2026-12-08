@@ -420,6 +420,34 @@ test('install_package_manager fills the root-owned corepack cache once per pinne
   assert.equal(fs.existsSync(path.join(opt, 'corepack')), false)
 })
 
+test("install_package_manager runs corepack with the provisioned Node when root's PATH has none (#1336)", () => {
+  const opt = tempDir({
+    // Like the real one, the corepack stub needs `node` from PATH; the stub Node runs it as a shell script.
+    'node/bin/corepack': [
+      '#!/usr/bin/env node',
+      'echo "corepack $*" >> "$CALLS"',
+      'mkdir -p "$COREPACK_HOME/v1/yarn/4.17.1" && echo release > "$COREPACK_HOME/v1/yarn/4.17.1/yarn.js"',
+    ].join('\n'),
+    'node/bin/node': ['#!/usr/bin/env bash', 'echo "node $(basename "$1")" >> "$CALLS"', 'exec bash "$@"'].join('\n'),
+  })
+  fs.chmodSync(path.join(opt, 'node/bin/corepack'), 0o755)
+  fs.chmodSync(path.join(opt, 'node/bin/node'), 0o755)
+  const calls = path.join(opt, 'calls')
+  // sudo's secure_path: no Node anywhere on it.
+  const securePath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+  assert.notEqual(spawnSync('bash', ['-c', 'command -v node'], { env: { PATH: securePath } }).status, 0)
+  const result = bash('OPT_DIR="$OPT"; install_package_manager', {
+    PATH: securePath,
+    OPT: opt,
+    CALLS: calls,
+    PACKAGE_MANAGER: 'yarn@4.17.1',
+    REPO_ROOT: tempDir(),
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(fs.readFileSync(calls, 'utf8'), 'node corepack\ncorepack install\n')
+  assert.equal(fs.readFileSync(path.join(opt, 'corepack/.package-manager'), 'utf8'), 'yarn@4.17.1\n')
+})
+
 test('create_slot_dirs makes one directory per slot, owned by the runner user, mode 0750', () => {
   const home = tempDir()
   const user = os.userInfo().username
