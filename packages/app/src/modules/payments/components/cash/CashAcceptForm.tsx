@@ -17,6 +17,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorMessage, formatMoney, fromGrosz, personName, toGrosz } from '../client-helpers'
 import { cashSelection, type CashOrigin } from '../../lib/cash'
+import { formatDueDate } from '../../lib/charge-ledger'
 import {
   CASH_QUERY_KEY,
   recordCash,
@@ -323,7 +324,7 @@ export function CashAcceptForm({
                   </span>
                   <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
                     {item.person ? <span>{personName(item.person)}</span> : null}
-                    <span>{t('payments.ledger.dueOn', { date: item.dueDate })}</span>
+                    <span>{t('payments.ledger.dueOn', { date: formatDueDate(item.dueDate, locale) })}</span>
                     {item.remaining < item.amountDue ? (
                       <span>{t('payments.cash.ofAmount', { amount: formatMoney(item.amountDue, locale) })}</span>
                     ) : null}

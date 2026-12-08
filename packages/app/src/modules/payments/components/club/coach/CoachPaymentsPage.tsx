@@ -22,6 +22,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorMessage, formatMoney, fromGrosz, personName, toGrosz, type Translate } from '../../client-helpers'
+import { formatDueDate } from '../../../lib/charge-ledger'
 import { coachPaymentsHref, readCoachPaymentsUrl, type CoachPaymentsUrlState } from '../../../lib/group-charges'
 import { PaymentsClubFrame } from '../PaymentsClubFrame'
 import { CashHandoverSection } from './CashHandoverSection'
@@ -308,7 +309,7 @@ function ChargeRow({
         </span>
       </span>
       <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-        <span>{t('payments.ledger.dueOn', { date: charge.dueDate })}</span>
+        <span>{t('payments.ledger.dueOn', { date: formatDueDate(charge.dueDate, locale) })}</span>
         {statusBadge(charge, t)}
         {charge.kind === 'fee' && !charge.collectible && charge.remaining > 0 && charge.payerPersonId ? (
           <span data-testid="coach-charge-view-only">{t('payments.coach.viewOnly')}</span>
