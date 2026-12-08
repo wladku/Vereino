@@ -1,13 +1,13 @@
 ---
 title: "Platform rate limits need a measured proxy depth in production and the opt-in limiter in tests"
-modules: ["foundation", "platform"]
+modules: ["foundation", "platform", "payments"]
 areas: ["testing", "module-data", "debugging"]
-topics: ["rate-limit", "proxy-depth", "integration-tests", "railway"]
+topics: ["rate-limit", "proxy-depth", "integration-tests", "railway", "per-user-limit"]
 ---
 
 # Platform rate limits need a measured proxy depth in production and the opt-in limiter in tests
 
-**Context**: #738 (2026-11-25). The platform limiter (`@open-mercato/shared/lib/ratelimit`) defaults to
+**Context**: #738 (2026-11-25); per-user limits added on #1265 (2026-12-06). The platform limiter (`@open-mercato/shared/lib/ratelimit`) defaults to
 `RATE_LIMIT_TRUST_PROXY_DEPTH=0` and `RATE_LIMIT_STRATEGY=memory`. With depth 0, `getClientIp()` returns null and every
 client falls into the one fallback key `global`: the sign-in limit of 20 per minute per client became 20 per minute for
 the whole instance behind Railway's proxy. With `memory` the counters reset on every deploy. In the integration runner
@@ -28,6 +28,12 @@ counters and logs nothing.
 - Test a limit with that header and a key unique to the run (a fresh e-mail or token); a per-client key is `global` in
   the runner and stays spent across Playwright retries, so assert "a 429 within N + 1 attempts" there, not "exactly the
   N + 1st".
+- `metadata.rateLimit` is keyed only by client address (plus the club slug of a public route), also on an
+  authenticated route. A limit per user (a save that calls a third party with caller-chosen secrets, #1265) is counted
+  in the handler with `enforceSessionlessLimits` and a key built from the trusted scope (`<tenantId>:<userId>`), before
+  the command runs; keep the address limit in the metadata looser so the per-user answer (its own error code) shows
+  first. Several test cases of one route share the `global` address counter: keep the counted requests of all attempts,
+  retry included, under the address limit.
 
 **Applies to**: `packages/app/src/modules/*/api/**` sessionless routes, `src/app/api/[...slug]/route.ts`,
 `src/app/api/auth/**`, `scripts/vereino-boot-env.mjs`, `packages/app/.ai/qa/tests/**`.

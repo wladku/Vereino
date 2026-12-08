@@ -114,6 +114,8 @@ export const errorCodes = [
   { code: 'stripe_key_invalid', status: 422, messageKey: 'payments.errors.stripe_key_invalid' },
   { code: 'stripe_keys_mode_mismatch', status: 422, messageKey: 'payments.errors.stripe_keys_mode_mismatch' },
   { code: 'stripe_account_unreachable', status: 422, messageKey: 'payments.errors.stripe_account_unreachable' },
+  // Saving the keys asks Stripe about the secret key, so it is limited per user (#1265).
+  { code: 'stripe_keys_rate_limited', status: 429, messageKey: 'payments.errors.stripe_keys_rate_limited' },
 ] as const satisfies ErrorCodeTable
 
 export type PaymentsErrorCode = (typeof errorCodes)[number]['code']
