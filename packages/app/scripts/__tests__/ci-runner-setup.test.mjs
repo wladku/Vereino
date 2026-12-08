@@ -190,7 +190,15 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed$/m)
   // The slot is rebuilt as root before the JIT configuration is fetched.
   assert.ok(unit.indexOf('reset-slot %i') > 0 && unit.indexOf('reset-slot %i') < unit.indexOf('jit-config %i'))
+  // systemd changes to the working directory before every ExecStartPre: a missing one must not stop reset-slot (#1336).
+  assert.match(unit, /^WorkingDirectory=-\/home\/vereino-ci\/runners\/%i$/m)
   const reset = fs.readFileSync(path.join(dir, 'libexec/reset-slot'), 'utf8')
+  // reset-slot deletes the directory it was started in, so it leaves it before anything else and enters the new one
+  // before Node runs (#1336).
+  assert.match(reset, /^set -euo pipefail\ncd \/\n/m)
+  assert.ok(reset.indexOf('cd "$dir"\nrunuser') > reset.indexOf('install -d -m 0750'))
+  const run = fs.readFileSync(path.join(dir, 'libexec/run-slot'), 'utf8')
+  assert.match(run, /^cd "\/home\/vereino-ci\/runners\/\$1"$/m)
   assert.ok(reset.includes('rm -rf --one-file-system "$dir"'))
   assert.ok(reset.includes('cp -a "/opt/vereino-ci/node" "$dir/.node"'))
   assert.ok(reset.includes('HOME=$dir/home'))
@@ -199,6 +207,53 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.ok(jit.includes(`--argjson labels '["self-hosted","Linux","X64","vereino-ci"]'`))
   assert.ok(jit.includes('[ -s "/etc/vereino-ci/github-token" ]'))
   assert.ok(jit.includes('"https://api.github.com/repos/wladku/Vereino/actions/runners/generate-jitconfig"'))
+})
+
+test('create_slot_dirs makes one directory per slot, owned by the runner user, mode 0750', () => {
+  const home = tempDir()
+  const user = os.userInfo().username
+  fs.mkdirSync(path.join(home, 'runners', '2'), { recursive: true, mode: 0o755 })
+  const { status, stderr } = bash('create_slot_dirs "$HOME_DIR"', { HOME_DIR: home, SLOTS: '3', CI_USER: user })
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(fs.readdirSync(path.join(home, 'runners')).sort(), ['1', '2', '3'])
+  for (const slot of ['1', '2', '3']) {
+    const stat = fs.statSync(path.join(home, 'runners', slot))
+    assert.equal(stat.mode & 0o777, 0o750, slot)
+    assert.equal(stat.uid, os.userInfo().uid, slot)
+  }
+})
+
+/** Runs cmd_start with a token file and a systemctl that fails for the slots in `failing`. */
+function start(failing, slots = '4') {
+  const dir = tempDir({ token: 'secret' })
+  return bash(
+    [
+      'stat() { echo "root 600"; }',
+      'systemctl() { echo "$*" >> "$OUT/calls"; case " $FAILING " in *" ${3#vereino-ci-runner@} "*) return 1 ;; esac; }',
+      'cmd_start',
+    ].join('\n'),
+    {
+      OUT: dir,
+      TOKEN_FILE: path.join(dir, 'token'),
+      SLOTS: slots,
+      FAILING: failing.map((n) => `${n}.service`).join(' '),
+    },
+  )
+}
+
+test('start brings up every slot', () => {
+  const result = start([])
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /started 4 slot\(s\)/)
+})
+
+test('start goes on after a slot that fails, names each failed one and fails at the end', () => {
+  const result = start([1, 3])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /slot 1 did not start; see: journalctl -u vereino-ci-runner@1 -n 50/)
+  assert.match(result.stdout, /slot 3 did not start; see: journalctl -u vereino-ci-runner@3 -n 50/)
+  assert.doesNotMatch(result.stdout, /slot [24] did not start/)
+  assert.match(result.stderr, /ERROR: 2 of 4 slot\(s\) started; failed: 1 3/)
 })
 
 test('another instance writes only its own names', () => {

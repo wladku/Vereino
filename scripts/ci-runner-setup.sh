@@ -237,7 +237,7 @@ EOF
 rootlesskit_profile_elsewhere() {
   local file
   for file in "$APPARMOR_DIR"/*; do
-    [ -f "$file" ] && [ "$file" != "$APPARMOR_DIR/$INSTANCE-rootlesskit" ] || continue
+    if [ ! -f "$file" ] || [ "$file" = "$APPARMOR_DIR/$INSTANCE-rootlesskit" ]; then continue; fi
     grep -qE '^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+/usr/bin/rootlesskit[[:space:]]' "$file" && return 0
   done
   return 1
@@ -313,6 +313,17 @@ install_runner() {
   mkdir -p "$home/runners"
   chown "$CI_USER:$CI_USER" "$home/runners"
   chmod 0750 "$home/runners"
+  create_slot_dirs "$home"
+}
+
+# One directory per slot under <home>/runners, owned by the runner user, mode 0750. `reset-slot` rebuilds a slot's
+# directory before every job; creating them here too means a unit never depends on an earlier start for its working
+# directory (#1336).
+create_slot_dirs() {
+  local home="$1" slot
+  for slot in $(seq 1 "$SLOTS"); do
+    install -d -m 0750 -o "$CI_USER" -g "$CI_USER" "$home/runners/$slot"
+  done
 }
 
 # The directory of the GitHub token: root only.
@@ -342,20 +353,24 @@ curl -fsS -X POST -H @"\$headers" -d "\$body" \\
   | jq -er .encoded_jit_config > "$RUN_DIR/slot-\$slot.jit"
 chown "$CI_USER:$CI_USER" "$RUN_DIR/slot-\$slot.jit"
 EOF
-  # Runs as the runner user: takes the configuration (single use), deletes it, runs one job.
+  # Runs as the runner user: takes the configuration (single use), deletes it, runs one job from its slot directory.
   cat > "$LIBEXEC_DIR/run-slot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(ci_home)/runners/\$1"
 file="$RUN_DIR/slot-\$1.jit"
 config="\$(cat "\$file")"
 rm -f "\$file"
 exec ./run.sh --jitconfig "\$config"
 EOF
   # Runs as root before each job: a fresh slot from the root-owned runner release and Node, an empty HOME, and the job
-  # environment. A job can change anything in its slot, but the next job starts from this again.
+  # environment. A job can change anything in its slot, but the next job starts from this again. systemd starts it in
+  # the slot directory it deletes, so it leaves that directory first: a process whose working directory was removed
+  # cannot start Node (`uv_cwd` ENOENT, #1336).
   cat > "$LIBEXEC_DIR/reset-slot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+cd /
 slot="\$1"
 [[ "\$slot" =~ ^[1-9][0-9]*$ ]] || { echo "bad slot \$slot" >&2; exit 1; }
 home="\$(getent passwd "$CI_USER" | cut -d: -f6)"
@@ -375,6 +390,7 @@ ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
 ENV
 echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
 chown -R "$CI_USER:$CI_USER" "\$dir"
+cd "\$dir"
 runuser -u "$CI_USER" -- env HOME="\$dir/home" PATH="\$dir/.node/bin:/usr/bin:/bin" "\$dir/.node/bin/corepack" enable
 EOF
   # Runs as the runner user at the start of every job (ACTIONS_RUNNER_HOOK_JOB_STARTED). It is root-owned and lives
@@ -475,7 +491,9 @@ Type=simple
 User=$CI_USER
 Group=$CI_USER
 Slice=user-$uid.slice
-WorkingDirectory=$home/runners/%i
+# The leading "-": systemd changes to this directory before every ExecStartPre, also the "+" ones, and a slot whose
+# directory is missing (deleted by hand, or a disk clean-up) must still reach reset-slot, which rebuilds it (#1336).
+WorkingDirectory=-$home/runners/%i
 Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
@@ -531,13 +549,15 @@ EOF
 # Rootless Docker runs outside the slots' namespaces, so a job could mount any path its user can read into a
 # container. Every home must therefore be closed to "others": the people's homes (uid 1000 and above) and the homes
 # under /home of system users, which include every runner instance's home with its runner work directories, so no
-# instance reads another one's checkouts, caches or Docker data. Takes the passwd file (default /etc/passwd).
+# instance reads another one's checkouts, caches or Docker data. Takes the passwd file (default /etc/passwd; the unit
+# tests pass their own).
+# shellcheck disable=SC2120
 audit_homes() {
   local passwd="${1:-/etc/passwd}" open=0
   while IFS=: read -r name _ uid _ _ home _; do
     [[ "$uid" =~ ^[0-9]+$ ]] || continue
     [ "$uid" -ge 1000 ] || [[ "$home" == "$HOMES_DIR"/* ]] || continue
-    [ "$name" != nobody ] && [ -d "$home" ] || continue
+    if [ "$name" = nobody ] || [ ! -d "$home" ]; then continue; fi
     if [ $(( 0$(stat -c '%a' "$home") & 07 )) -ne 0 ]; then
       log "WARNING: $home is open to other users ($(stat -c '%a' "$home")); run: chmod o-rwx $home"
       open=1
@@ -583,7 +603,17 @@ cmd_install() {
 cmd_start() {
   [ -s "$TOKEN_FILE" ] || fail "no GitHub token in $TOKEN_FILE (docs/ops/ci-runners.md)"
   [ "$(stat -c '%U %a' "$TOKEN_FILE")" = "root 600" ] || fail "$TOKEN_FILE must be owned by root with mode 0600"
-  for slot in $(seq 1 "$SLOTS"); do systemctl enable --now "$INSTANCE-runner@$slot.service" >/dev/null; done
+  local slot failed=()
+  # One slot that cannot start does not stop the others; each failed one is named with where to read why (#1336).
+  for slot in $(seq 1 "$SLOTS"); do
+    if ! systemctl enable --now "$INSTANCE-runner@$slot.service" >/dev/null; then
+      log "WARNING: slot $slot did not start; see: journalctl -u $INSTANCE-runner@$slot -n 50"
+      failed+=("$slot")
+    fi
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    fail "$(( SLOTS - ${#failed[@]} )) of $SLOTS slot(s) started; failed: ${failed[*]} (docs/ops/ci-runners.md, Start the runners)"
+  fi
   log "started $SLOTS slot(s); they appear in GitHub under Settings > Actions > Runners while they wait for a job"
 }
 

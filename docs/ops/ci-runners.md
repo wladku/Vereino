@@ -142,6 +142,18 @@ sudo scripts/ci-runner-setup.sh start
 
 Within a minute, *Settings → Actions → Runners* lists 12 idle runners named `<host>-<slot>-<epoch>` with the labels `self-hosted`, `Linux`, `X64` and `vereino-ci`. If none appears: `journalctl -u 'vereino-ci-runner@1' -n 50`.
 
+`start` tries every slot: a slot that does not start is named with its `journalctl` command, the others still start, and `start` then exits 1 with the list of failed slots.
+
+**After `status=200/CHDIR` or `uv_cwd` … `ENOENT` on an older install (#1336).** Before the fix a slot unit could fail on its first start with `Failed at step CHDIR spawning …/reset-slot` (its working directory did not exist yet) and, once the directory existed, with `process.cwd failed … uv_cwd` from `corepack enable` (`reset-slot` deleted the directory it was running in); `start` also stopped after the first failing slot. On a machine installed before the fix, pull the fixed checkout and run:
+
+```bash
+sudo scripts/ci-runner-setup.sh install                 # rewrites reset-slot, run-slot and the unit, creates runners/1..12
+sudo systemctl reset-failed 'vereino-ci-runner@*'       # clears the failed state and the start limit of every slot
+sudo scripts/ci-runner-setup.sh start
+```
+
+A `cd /` added by hand to `/usr/local/libexec/vereino-ci/reset-slot` as a workaround is overwritten by `install`, which is intended.
+
 ### 4. Switch CI over
 
 *Settings → Secrets and variables → Actions → Variables → New repository variable*: `CI_SELF_HOSTED` = `true`. The next CI run sends its heavy jobs to the runners; open a job's log and check *Set up job* names a runner `<host>-<slot>-…`.
