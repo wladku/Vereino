@@ -19,10 +19,11 @@
 #     $INSTANCE, in the slice of $CI_USER together with its rootless Docker, capped by $CPU_QUOTA and $MEMORY_MAX;
 #   - before every job, as root: a fresh slot directory with its own copy of Node and an empty HOME (`reset-slot`), so
 #     nothing a job writes reaches a later job's toolchain or caches;
-#   - a job-started hook (`job-started`, root-owned, outside any checkout) that refuses every job unless its event is a
-#     push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not a
-#     security boundary: a pull request runs its own copy of the workflow file;
-#   - a job-completed hook (`job-completed`, root-owned) that, after a job of a dependency-bot branch (`renovate/*`,
+#   - a job-started hook (`job-started.sh`, root-owned, outside any checkout) that refuses every job unless its event is
+#     a push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not
+#     a security boundary: a pull request runs its own copy of the workflow file. The runner runs a hook only from a
+#     path ending in .sh, .ps1 or .js, so both hooks keep the .sh (#1336);
+#   - a job-completed hook (`job-completed.sh`, root-owned) that, after a job of a dependency-bot branch (`renovate/*`,
 #     `dependabot/*`), removes the Docker state that job left in the shared rootless daemon (#1238);
 #   - a daily `$INSTANCE-prune.timer` that removes Docker images, containers and build cache older than two days.
 #
@@ -332,8 +333,14 @@ install_token_dir() {
   chmod 0700 "$(dirname "$TOKEN_FILE")"
 }
 
+# The job hooks of an install before #1336 had no extension, which the runner refuses: it fails every job before its
+# first step. The new hooks end in .sh; the old files go, so nothing can name them any more.
+LEGACY_HOOKS=(job-started job-completed)
+
 install_helpers() {
   mkdir -p "$LIBEXEC_DIR"
+  local legacy
+  for legacy in "${LEGACY_HOOKS[@]}"; do rm -f "${LIBEXEC_DIR:?}/$legacy"; done
   # Runs as root before each slot starts: one JIT runner configuration from GitHub, readable by the runner user only.
   cat > "$LIBEXEC_DIR/jit-config" <<EOF
 #!/usr/bin/env bash
@@ -385,8 +392,8 @@ cat > "\$dir/.env" <<ENV
 DOCKER_HOST=unix:///run/user/\$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/\$uid
 HOME=\$dir/home
-ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
-ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
+ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
+ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 ENV
 echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
 chown -R "$CI_USER:$CI_USER" "\$dir"
@@ -396,7 +403,7 @@ EOF
   # Runs as the runner user at the start of every job (ACTIONS_RUNNER_HOOK_JOB_STARTED). It is root-owned and lives
   # outside any checkout, so a pull request cannot change it: only a push to $REPO, or a pull request whose head
   # repository is $REPO, may run here. Anything else fails the job before its first step.
-  cat > "$LIBEXEC_DIR/job-started" <<EOF
+  cat > "$LIBEXEC_DIR/job-started.sh" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 deny() { echo "::error::self-hosted runner refused this job: \$1 (docs/ops/ci-runners.md)" >&2; exit 1; }
@@ -418,7 +425,7 @@ EOF
   # cache, so no later job (a push to the base branch included) uses an image or a cache layer that job planted
   # (#1238). Other jobs keep their images for the next one. PATH and DOCKER_HOST are written here, not taken from the
   # job, and the branch and actor come from the runner's GITHUB_* variables, which a job step cannot change.
-  cat > "$LIBEXEC_DIR/job-completed" <<EOF
+  cat > "$LIBEXEC_DIR/job-completed.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
 export PATH="$HOOK_PATH"
@@ -457,8 +464,8 @@ docker builder prune --all --force >/dev/null || warn "cannot remove the build c
 echo "Docker state of this bot-branch job removed: \${#ids[@]} container(s), unused images, volumes, networks, build cache"
 exit "\$failed"
 EOF
-  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started" \
-    "$LIBEXEC_DIR/job-completed"
+  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started.sh" \
+    "$LIBEXEC_DIR/job-completed.sh"
 }
 
 install_units() {
@@ -497,8 +504,8 @@ WorkingDirectory=-$home/runners/%i
 Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
-Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
-Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 ExecStartPre=+$LIBEXEC_DIR/reset-slot %i
 ExecStartPre=+$LIBEXEC_DIR/jit-config %i
 ExecStart=$LIBEXEC_DIR/run-slot %i
@@ -579,6 +586,31 @@ audit_subids() {
   return 0
 }
 
+# The runner runs ACTIONS_RUNNER_HOOK_JOB_STARTED and _COMPLETED only from a path ending in .sh, .ps1 or .js, and fails
+# every job before its first step otherwise (#1336). Warns about each file that still names another hook path (the
+# runner unit, a slot's .env written before the last install) and about an extensionless hook left in LIBEXEC_DIR.
+# Takes the runner unit (default the installed one) and the runners directory (default none: no slot is checked).
+audit_hooks() {
+  local unit="${1:-$UNIT_DIR/$INSTANCE-runner@.service}" runners="${2:-}" file legacy bad=0
+  local files=("$unit")
+  [ -z "$runners" ] || files+=("$runners"/*/.env)
+  for file in "${files[@]}"; do
+    [ -f "$file" ] || continue
+    if awk -F= '/^(Environment=)?ACTIONS_RUNNER_HOOK_JOB_(STARTED|COMPLETED)=/ && $NF !~ /\.(sh|ps1|js)$/ { bad = 1 }
+        END { exit !bad }' "$file"; then
+      log "WARNING: $file names a job hook without .sh, .ps1 or .js (every job fails); rerun install, restart the slots"
+      bad=1
+    fi
+  done
+  for legacy in "${LEGACY_HOOKS[@]}"; do
+    if [ -e "$LIBEXEC_DIR/$legacy" ]; then
+      log "WARNING: $LIBEXEC_DIR/$legacy is the hook of an older install; rerun install"
+      bad=1
+    fi
+  done
+  return "$bad"
+}
+
 cmd_install() {
   check_host
   install_packages
@@ -593,6 +625,7 @@ cmd_install() {
   install_units
   audit_homes
   audit_subids
+  audit_hooks || true
   if [ -s "$TOKEN_FILE" ]; then
     log "installed; start the slots with: sudo $0 start"
   else
@@ -630,6 +663,9 @@ cmd_status() {
   if id "$CI_USER" >/dev/null 2>&1; then
     systemctl show "user-$(ci_uid).slice" -p CPUQuotaPerSecUSec -p MemoryHigh -p MemoryMax -p MemoryCurrent -p TasksMax
     as_ci env DOCKER_HOST="unix:///run/user/$(ci_uid)/docker.sock" docker info --format 'rootless docker: {{.SecurityOptions}}' || true
+    audit_hooks "$UNIT_DIR/$INSTANCE-runner@.service" "$(ci_home)/runners" || true
+  else
+    audit_hooks || true
   fi
   audit_homes
   audit_subids

@@ -43,9 +43,9 @@ export const SETUP_ISOLATION = [
   { line: '  audit_homes\n  audit_subids\n', why: 'install and status audit homes and subordinate ID ranges' },
   { line: 'start="${SUBID_START:-$(next_subid_start /etc/subuid /etc/subgid)}"', why: 'every instance gets its own subordinate IDs' },
   { line: 'ExecStartPre=+$LIBEXEC_DIR/reset-slot %i', why: 'every job starts from a fresh slot, Node and HOME' },
-  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started', why: 'the runner refuses jobs from forks and untrusted events' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh', why: 'the runner refuses jobs from forks and untrusted events' },
   { line: '[ "\\$head" = "$REPO" ] || deny', why: 'a pull request must come from the repository itself' },
-  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed', why: 'the Docker state of a bot-branch job is removed when it ends' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh', why: 'the Docker state of a bot-branch job is removed when it ends' },
   { line: 'case "\\${GITHUB_HEAD_REF:-}" in renovate/*|dependabot/*) bot=yes ;; esac', why: 'the job-completed hook recognises the dependency-bot branches' },
   { line: 'docker builder prune --all --force', why: 'no build cache layer of a bot-branch job reaches a later build' },
 ]

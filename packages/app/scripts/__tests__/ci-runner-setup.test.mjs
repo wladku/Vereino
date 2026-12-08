@@ -172,8 +172,8 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
     'aa/vereino-ci-browsers',
     'aa/vereino-ci-rootlesskit',
     'libexec/jit-config',
-    'libexec/job-completed',
-    'libexec/job-started',
+    'libexec/job-completed.sh',
+    'libexec/job-started.sh',
     'libexec/reset-slot',
     'libexec/run-slot',
     'units/user-1234.slice.d/50-vereino-ci.conf',
@@ -186,8 +186,8 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.match(unit, /^ProtectHome=tmpfs$/m)
   assert.match(unit, /^BindPaths=\/home\/vereino-ci$/m)
   assert.match(unit, /^Environment=HOME=\/home\/vereino-ci\/runners\/%i\/home$/m)
-  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started$/m)
-  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed$/m)
+  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started\.sh$/m)
+  assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed\.sh$/m)
   // The slot is rebuilt as root before the JIT configuration is fetched.
   assert.ok(unit.indexOf('reset-slot %i') > 0 && unit.indexOf('reset-slot %i') < unit.indexOf('jit-config %i'))
   // systemd changes to the working directory before every ExecStartPre: a missing one must not stop reset-slot (#1336).
@@ -202,11 +202,65 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.ok(reset.includes('rm -rf --one-file-system "$dir"'))
   assert.ok(reset.includes('cp -a "/opt/vereino-ci/node" "$dir/.node"'))
   assert.ok(reset.includes('HOME=$dir/home'))
-  assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed$/m)
+  assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started\.sh$/m)
+  assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed\.sh$/m)
   const jit = fs.readFileSync(path.join(dir, 'libexec/jit-config'), 'utf8')
   assert.ok(jit.includes(`--argjson labels '["self-hosted","Linux","X64","vereino-ci"]'`))
   assert.ok(jit.includes('[ -s "/etc/vereino-ci/github-token" ]'))
   assert.ok(jit.includes('"https://api.github.com/repos/wladku/Vereino/actions/runners/generate-jitconfig"'))
+})
+
+test('every job hook path the runner reads ends in .sh, and a reinstall removes the extensionless hooks (#1336)', () => {
+  const dir = render({}, { 'libexec/job-started': 'old\n', 'libexec/job-completed': 'old\n' })
+  const files = listFiles(path.join(dir, 'libexec'))
+  assert.ok(!files.includes('job-started') && !files.includes('job-completed'), files.join(' '))
+  assert.ok(files.includes('job-started.sh') && files.includes('job-completed.sh'), files.join(' '))
+  const unit = fs.readFileSync(path.join(dir, 'units/vereino-ci-runner@.service'), 'utf8')
+  const reset = fs.readFileSync(path.join(dir, 'libexec/reset-slot'), 'utf8')
+  const hookLines = (text) => text.split('\n').filter((line) => /ACTIONS_RUNNER_HOOK_JOB_/.test(line))
+  // Runner 2.338.2 refuses a hook path without .sh, .ps1 or .js and fails every job before its first step.
+  assert.equal(hookLines(unit).length, 2)
+  assert.equal(hookLines(reset).length, 2)
+  for (const line of [...hookLines(unit), ...hookLines(reset)]) {
+    assert.match(line, /=\S+\/libexec\/job-(started|completed)\.sh$/, line)
+    assert.ok(fs.existsSync(path.join(dir, 'libexec', path.basename(line.split('=').pop()))), line)
+  }
+  // The unit and the slot's .env name the same hooks.
+  assert.deepEqual(
+    hookLines(unit).map((line) => line.replace(/^Environment=/, '')),
+    hookLines(reset),
+  )
+})
+
+test('audit_hooks warns about an extensionless hook in the unit, a slot .env or LIBEXEC_DIR', () => {
+  const fresh = render({})
+  const unit = path.join(fresh, 'units/vereino-ci-runner@.service')
+  // The script sets LIBEXEC_DIR itself, so the test sets it after sourcing (the host's own install is never read).
+  const audit = (env) =>
+    bash('LIBEXEC_DIR="$LIB"; audit_hooks "$UNIT" "$RUNNERS"', { LIB: path.join(fresh, 'libexec'), ...env })
+  const clean = audit({ UNIT: unit, RUNNERS: path.join(fresh, 'runners') })
+  assert.deepEqual(clean, { status: 0, stdout: '', stderr: '' })
+
+  const old = tempDir({
+    'unit.service': 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/libexec/vereino-ci/job-started\n',
+    'runners/1/.env': 'HOME=/x\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/libexec/vereino-ci/job-completed\n',
+    'runners/2/.env': 'ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/libexec/vereino-ci/job-completed.sh\n',
+    'libexec/job-started': 'old\n',
+  })
+  const result = audit({
+    UNIT: path.join(old, 'unit.service'),
+    RUNNERS: path.join(old, 'runners'),
+    LIB: path.join(old, 'libexec'),
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /unit\.service names a job hook without \.sh, \.ps1 or \.js/)
+  assert.match(result.stdout, /runners\/1\/\.env names a job hook without/)
+  assert.doesNotMatch(result.stdout, /runners\/2/)
+  assert.match(result.stdout, /libexec\/job-started is the hook of an older install; rerun install/)
+  assert.doesNotMatch(result.stdout, /job-completed is the hook/)
+  // Without a runners directory only the unit is read; a missing unit is no finding.
+  const unitOnly = audit({ UNIT: path.join(old, 'missing.service'), RUNNERS: '' })
+  assert.deepEqual(unitOnly, { status: 0, stdout: '', stderr: '' })
 })
 
 test('create_slot_dirs makes one directory per slot, owned by the runner user, mode 0750', () => {
@@ -262,8 +316,8 @@ test('another instance writes only its own names', () => {
     'aa/other-ci-browsers',
     'aa/other-ci-rootlesskit',
     'libexec/jit-config',
-    'libexec/job-completed',
-    'libexec/job-started',
+    'libexec/job-completed.sh',
+    'libexec/job-started.sh',
     'libexec/reset-slot',
     'libexec/run-slot',
     'units/other-ci-prune.service',
@@ -358,7 +412,7 @@ test('the script prints its usage without a command and runs nothing when source
 function jobStarted(dir, env, payload) {
   const event = path.join(dir, 'event.json')
   fs.writeFileSync(event, JSON.stringify(payload))
-  const result = spawnSync('bash', [path.join(dir, 'libexec/job-started')], {
+  const result = spawnSync('bash', [path.join(dir, 'libexec/job-started.sh')], {
     encoding: 'utf8',
     env: { PATH: process.env.PATH ?? '/usr/bin:/bin', GITHUB_EVENT_PATH: event, ...env },
   })
@@ -383,7 +437,7 @@ test('the job-started hook admits only pushes and pull requests from the reposit
     assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: name }, pr(repo)).status, 1, name)
   }
   assert.equal(jobStarted(dir, { GITHUB_REPOSITORY: 'other/repo', GITHUB_EVENT_NAME: 'push' }, {}).status, 1)
-  const noPayload = spawnSync('bash', [path.join(dir, 'libexec/job-started')], {
+  const noPayload = spawnSync('bash', [path.join(dir, 'libexec/job-started.sh')], {
     encoding: 'utf8',
     env: { PATH: process.env.PATH ?? '/usr/bin:/bin', GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: 'push' },
   })
@@ -436,7 +490,7 @@ function jobCompletedRunner() {
   return (env) => {
     const log = path.join(stubs, `log-${String(Math.random()).slice(2)}`)
     fs.writeFileSync(log, '')
-    const result = spawnSync('bash', [path.join(dir, 'libexec/job-completed')], {
+    const result = spawnSync('bash', [path.join(dir, 'libexec/job-completed.sh')], {
       encoding: 'utf8',
       env: {
         PATH: `${path.join(stubs, 'job')}:${process.env.PATH ?? '/usr/bin:/bin'}`,
