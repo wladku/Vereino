@@ -5,6 +5,7 @@
 // "Only renters who need an invoice" filters it, "Download CSV" gives the same list to whoever issues the documents
 // for the place's owner. Vereino issues no invoices. Phone-first: the table turns into cards below `md`.
 import * as React from 'react'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -16,9 +17,10 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { StatusTag, useClubToday } from '@vereino/ui'
-import type { BillingList, BillingListItem } from '../lib/billing'
+import { rentalsBySeries, type BillingList, type BillingListItem, type BillingListRental } from '../lib/billing'
 import { presetPeriod, shiftPeriod } from '../lib/owner-report'
 import { codedMessage, type TableColumns, type Translate } from './facilities-client'
+import { seriesHref } from './rental-series-client'
 import { rentalStatusLabel, rentalStatusVariant, slotLabel } from './rentals-client'
 
 function reportUrl(query: { month: string; needsInvoice: boolean; format?: 'csv' }): string {
@@ -61,6 +63,72 @@ function BillingDetailsCell({ item, t }: { item: BillingListItem; t: Translate }
   )
 }
 
+function RentalLines({
+  rentals,
+  list,
+  t,
+  money,
+}: {
+  rentals: BillingListRental[]
+  list: BillingList
+  t: Translate
+  money: (value: number) => string
+}) {
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {rentals.map((rental) => (
+        <li key={rental.id} className="flex flex-wrap items-center gap-2">
+          <span className="whitespace-nowrap tabular-nums">{slotLabel(rental.start, rental.end, list.timeZone)}</span>
+          <span className="tabular-nums">{money(rental.amount)}</span>
+          <StatusTag status={rentalStatusVariant(rental.status)}>{rentalStatusLabel(t, rental.status)}</StatusTag>
+          <StatusTag status={rental.paid ? 'success' : 'warning'}>
+            {t(rental.paid ? 'facilities.billing.list.paid' : 'facilities.billing.list.open')}
+          </StatusTag>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** An item's rentals; with a season series among them, grouped under the series they are dates of (#1302). */
+function RentalsCell({
+  item,
+  list,
+  t,
+  money,
+}: {
+  item: BillingListItem
+  list: BillingList
+  t: Translate
+  money: (value: number) => string
+}) {
+  const groups = rentalsBySeries(item.rentals)
+  if (groups.every((group) => !group.series))
+    return <RentalLines rentals={item.rentals} list={list} t={t} money={money} />
+  return (
+    <div className="flex flex-col gap-2">
+      {groups.map((group) => (
+        <div key={group.series?.id ?? 'one-off'} className="flex flex-col gap-1">
+          {group.series ? (
+            <Link
+              className="text-sm font-medium underline"
+              href={seriesHref(group.series.id)}
+              data-testid="billing-list-series"
+            >
+              {group.series.startsOn && group.series.endsOn
+                ? t('facilities.billing.list.series', { from: group.series.startsOn, to: group.series.endsOn })
+                : t('facilities.rentalSeries.record.pageTitle')}
+            </Link>
+          ) : (
+            <span className="text-sm font-medium">{t('facilities.billing.list.oneOff')}</span>
+          )}
+          <RentalLines rentals={group.rentals} list={list} t={t} money={money} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function columns(t: Translate, locale: string, list: BillingList): TableColumns<BillingListItem> {
   const money = (value: number) => formatMoney(value, list.currency, locale)
   return [
@@ -87,22 +155,7 @@ function columns(t: Translate, locale: string, list: BillingList): TableColumns<
       header: t('facilities.billing.list.columns.rentals'),
       enableSorting: false,
       meta: { priority: 2 },
-      cell: ({ row }) => (
-        <ul className="flex flex-col gap-1 text-sm">
-          {row.original.rentals.map((rental) => (
-            <li key={rental.id} className="flex flex-wrap items-center gap-2">
-              <span className="whitespace-nowrap tabular-nums">
-                {slotLabel(rental.start, rental.end, list.timeZone)}
-              </span>
-              <span className="tabular-nums">{money(rental.amount)}</span>
-              <StatusTag status={rentalStatusVariant(rental.status)}>{rentalStatusLabel(t, rental.status)}</StatusTag>
-              <StatusTag status={rental.paid ? 'success' : 'warning'}>
-                {t(rental.paid ? 'facilities.billing.list.paid' : 'facilities.billing.list.open')}
-              </StatusTag>
-            </li>
-          ))}
-        </ul>
-      ),
+      cell: ({ row }) => <RentalsCell item={row.original} list={list} t={t} money={money} />,
     },
     {
       id: 'total',

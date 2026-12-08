@@ -146,6 +146,8 @@
   "facilities.billing.list.paid": "Zapłacono",
   "facilities.billing.list.open": "Do zapłaty",
   "facilities.billing.list.paidOpen": "zapłacono {paid} · do zapłaty {open}",
+  "facilities.billing.list.series": "Wynajem sezonowy {from} – {to}",
+  "facilities.billing.list.oneOff": "Wynajmy jednorazowe",
   "facilities.zones.description": "Tygodniowe strefy miejsc według regulaminu obiektu. Gdy reguły się nakładają, wygrywa wyższy priorytet.",
   "facilities.zones.empty": "Nie ma jeszcze reguł stref.",
   "facilities.zones.actions.create": "Dodaj regułę strefy",

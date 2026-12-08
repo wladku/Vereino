@@ -146,6 +146,8 @@
   "facilities.billing.list.paid": "Paid",
   "facilities.billing.list.open": "Open",
   "facilities.billing.list.paidOpen": "paid {paid} · open {open}",
+  "facilities.billing.list.series": "Season rental {from} – {to}",
+  "facilities.billing.list.oneOff": "One-off rentals",
   "facilities.zones.description": "Weekly zones of the places, taken from the facility regulations. Where rules overlap, the higher priority wins.",
   "facilities.zones.empty": "No zone rules yet.",
   "facilities.zones.actions.create": "Add zone rule",
