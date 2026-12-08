@@ -1515,6 +1515,7 @@
   "facilities.rentalSeries.record.title": "Wynajem sezonowy: {renter}",
   "facilities.rentalSeries.record.back": "Wróć do wynajmów sezonowych",
   "facilities.rentalSeries.record.notFound": "Ten wynajem sezonowy nie istnieje albo nie masz do niego dostępu.",
+  "facilities.rentalSeries.record.denied": "Nie możesz otworzyć tego wynajmu sezonowego: dotyczy obiektu spoza Twoich obowiązków.",
   "facilities.rentalSeries.record.dates": "Terminy ({count})",
   "facilities.rentalSeries.record.card": "Ten wynajem jest terminem wynajmu sezonowego.",
   "facilities.rentalSeries.record.open": "Otwórz wynajem sezonowy",
