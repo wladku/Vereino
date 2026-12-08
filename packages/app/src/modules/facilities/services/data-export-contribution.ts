@@ -2,7 +2,7 @@
 // `.ai/specs/implemented/2026-11-21-vereino-person-data-export.md`, DD-X01, DD-X03, DD-X06, *Contributor inventory* → `facilities`;
 // #527, phase X2): `people` declares the contract (`people/services/data-export.ts`) and reads it with
 // `hasRegistration`; `facilities` registers it in `di.ts` under `people.dataExport.facilities`. The sections are the
-// subject's rentals as a person renter, the entry bans on them as a person, the internal bookings they made, their place
+// subject's rentals and season series (#1243) as a person renter, the entry bans on them as a person, the internal bookings they made, their place
 // maintainer rows and the incidents they reported (photos by metadata only); the rows where they only acted as staff
 // are counted per table. Every query filters by the subject's tenant and organization and skips deleted rows; the
 // encrypted columns are read with `findWithDecryption`. Place and section names come from `club_core`'s directory.
@@ -20,6 +20,7 @@ import {
   MaintenanceTask,
   PlaceMaintainer,
   Rental,
+  RentalSeries,
 } from '../data/entities'
 import {
   FACILITIES_ACTOR_TABLES,
@@ -33,6 +34,7 @@ import {
   internalBookingExportRow,
   placeMaintainerExportRow,
   rentalExportRow,
+  rentalSeriesExportRow,
 } from '../lib/data-export'
 import { findPlaces, findSections } from './directory'
 
@@ -105,6 +107,14 @@ export function createDataExportContribution(container: AwilixContainer): Person
           bookedByPersonId: { $ne: personId },
         }),
       ])
+      // The season series the subject rents as a person (#1243), after the parallel reads.
+      const series = await findWithDecryption(
+        em,
+        RentalSeries,
+        { ...live, renterType: 'person', renterId: personId },
+        { orderBy: { startsOn: 'asc', id: 'asc' } },
+        scope,
+      )
       const incidentIds = incidents.map((row) => row.id)
       const photos =
         incidentIds.length > 0
@@ -117,6 +127,7 @@ export function createDataExportContribution(container: AwilixContainer): Person
       const placeIds = [
         ...new Set([
           ...rentals.map((row) => row.placeId),
+          ...series.map((row) => row.placeId),
           ...bans.map((row) => row.placeId),
           ...bookings.map((row) => row.placeId),
           ...maintainers.map((row) => row.placeId),
@@ -139,6 +150,14 @@ export function createDataExportContribution(container: AwilixContainer): Person
             portable: true,
             reviewFields: [...FACILITIES_REVIEW_FIELDS.rentals],
             rows: rentals.map((row) => rentalExportRow(row, personId, places)),
+          },
+          {
+            module: FACILITIES_EXPORT_MODULE,
+            table: FACILITIES_EXPORT_TABLES.rentalSeries,
+            activity: FACILITIES_RENTALS_ACTIVITY,
+            portable: true,
+            reviewFields: [...FACILITIES_REVIEW_FIELDS.rentalSeries],
+            rows: series.map((row) => rentalSeriesExportRow(row, places)),
           },
           {
             module: FACILITIES_EXPORT_MODULE,

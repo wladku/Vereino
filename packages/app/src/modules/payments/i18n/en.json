@@ -1165,6 +1165,7 @@
   "payments.errors.stripe_key_invalid": "This is not a Stripe key of this kind. Copy it again from the Stripe Dashboard.",
   "payments.errors.stripe_keys_mode_mismatch": "The publishable key and the secret key must both be test keys or both be live keys.",
   "payments.errors.stripe_account_unreachable": "Stripe did not accept the secret key, or could not be reached. Check the key and try again.",
+  "payments.errors.stripe_keys_rate_limited": "Too many key saves. Try again later.",
   "payments.stripeKeys.title": "Online payment",
   "payments.stripeKeys.loading": "Loading the Stripe keys…",
   "payments.stripeKeys.errors.load": "The Stripe keys could not be loaded.",

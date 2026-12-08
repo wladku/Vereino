@@ -57,6 +57,11 @@ export const openApi: OpenApiRouteDoc = {
       responses: [{ status: 201, description: 'The page on the receiving club’s address', schema: addressSchema }],
       errors: [
         { status: 401, description: 'Not signed in', schema: errorSchema },
+        {
+          status: 403,
+          description: '`club_read_only` — a club of the merge is read-only (its pilot lapsed)',
+          schema: errorSchema,
+        },
         { status: 404, description: '`merge_address_unknown` or `account_links_off`', schema: errorSchema },
         { status: 409, description: '`already_linked` — this account is already linked', schema: errorSchema },
         { status: 429, description: 'Three merges started today', schema: z.object({ error: z.string() }) },

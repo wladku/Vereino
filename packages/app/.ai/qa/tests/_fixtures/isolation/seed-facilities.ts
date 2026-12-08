@@ -1,6 +1,7 @@
 // facilities records of the cross-club isolation guard (#628): the base pitch made rentable (a training zone rule,
 // booking availability, a rate) and public (with the club's `places_calendar` and `online_requests` blocks), and on
-// one Wednesday at least 8 days ahead an unregistered phone rental, an internal booking and a held online request,
+// one Wednesday at least 8 days ahead an unregistered phone rental, an internal booking and a held online request
+// (and a one-date season series a week later, #1243),
 // a closure the day after and a maintenance window on the Saturday; an entry ban, an incident with a photo, today's
 // facility log and a place maintainer. The phone rental carries billing details (#1244).
 import { expect } from '@playwright/test'
@@ -117,6 +118,25 @@ export const seedFacilities: ModuleSeed = async ({ request, seeded, api, admin }
     status: 201,
   })
   refs.rental = String(rental.body?.id)
+  // A season series (#1243): one Wednesday a week after, by an unregistered renter.
+  const seriesDay = addDays(day, 7)
+  const series = await api<{ id: string }>('POST', '/api/facilities/rental-series', {
+    data: {
+      placeId: place,
+      renterType: 'unregistered',
+      renterDisplayName: 'Najemca Sezonowy',
+      renterCategory: 'external_commercial',
+      weekdays: [3],
+      interval: 1,
+      startTime: '10:00',
+      units: 1,
+      startsOn: seriesDay,
+      endsOn: seriesDay,
+      requestedVia: 'phone',
+    },
+    status: 201,
+  })
+  refs.rentalSeries = String(series.body?.id)
   refs.billingMonth = day.slice(0, 7)
   seeded.markers.push(`Gość Telefoniczny ${seeded.label} sp. z o.o.`)
   const booking = await api<{ id: string }>('POST', '/api/facilities/internal-bookings', {

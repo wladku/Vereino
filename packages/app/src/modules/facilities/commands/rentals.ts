@@ -91,6 +91,7 @@ import {
   lockForOccupancy,
   rowLoader,
   placeTarget,
+  renterName,
   throwFieldError,
   type FacilitiesCommandResult,
 } from './shared'
@@ -151,6 +152,7 @@ export function rentalSnapshot(row: Rental): RentalSnapshot {
 
 /** The field a slot issue is shown at in the rental form. */
 const ISSUE_FIELDS: Record<RentalIssue['code'], string> = {
+  rental_start_past: 'startsAt',
   rental_units_invalid: 'units',
   rental_rate_missing: 'renterCategory',
   place_closed: 'startsAt',
@@ -178,30 +180,6 @@ async function throwFirstIssue(
     ? await labelConflicts(ctx.container, em, scope, placeId, first.conflicts, now)
     : null
   await throwFieldError(first.code, ISSUE_FIELDS[first.code], conflicts ? { conflicts } : {})
-}
-
-type RentalCreateParsed = z.output<typeof rentalCreateSchema>
-
-/** The renter's name: the institution's or person's name for a registered renter, the typed name otherwise (422). */
-async function renterName(
-  ctx: CommandRuntimeContext,
-  em: EntityManager,
-  scope: FacilitiesScope,
-  parsed: RentalCreateParsed,
-): Promise<string> {
-  if (parsed.renterType === 'unregistered') {
-    const name = parsed.renterDisplayName?.trim()
-    if (!name) await throwFieldError('rental_renter_invalid', 'renterDisplayName')
-    return name as string
-  }
-  if (!parsed.renterId) return throwFieldError('rental_renter_invalid', 'renterId')
-  const names =
-    parsed.renterType === 'institution'
-      ? await institutionNames(ctx.container, scope, [parsed.renterId], em)
-      : await personNames(ctx.container, scope, [parsed.renterId], em)
-  const name = names.get(parsed.renterId)
-  if (!name) return throwFieldError('rental_renter_invalid', 'renterId')
-  return name
 }
 
 /** A rental's billing snapshot (REQ-SR06). */

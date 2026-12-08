@@ -14,6 +14,8 @@ import {
   maintenanceDueTemplate,
   rentalCancelledTemplate,
   rentalMovedTemplate,
+  rentalSeriesCancelledTemplate,
+  rentalSeriesConfirmedTemplate,
   rentalSummaryTemplate,
   requestEmailTemplates,
   rescheduleRenterTemplate,
@@ -60,6 +62,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, rentalSummaryTemplate)
   registerEmailTemplate(container, rentalMovedTemplate)
   registerEmailTemplate(container, rentalCancelledTemplate)
+  registerEmailTemplate(container, rentalSeriesConfirmedTemplate)
+  registerEmailTemplate(container, rentalSeriesCancelledTemplate)
   registerEmailTemplate(container, maintenanceDueTemplate)
   registerEmailTemplate(container, maintenanceDuePlannerTemplate)
   registerEmailTemplate(container, banRequestTemplate)

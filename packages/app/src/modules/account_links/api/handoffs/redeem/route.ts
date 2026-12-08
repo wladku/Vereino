@@ -59,7 +59,11 @@ export const openApi: OpenApiRouteDoc = {
       requestBody: { contentType: 'application/json', schema: codeSchema },
       responses: [{ status: 200, description: 'The e-mailed code is pending', schema: signedInSchema }],
       errors: [
-        { status: 403, description: '`email_mismatch`', schema: errorSchema },
+        {
+          status: 403,
+          description: '`email_mismatch`, `club_read_only` (a club of the link is read-only)',
+          schema: errorSchema,
+        },
         { status: 404, description: '`handoff_not_found` or `account_links_off`', schema: errorSchema },
         { status: 409, description: '`already_linked`, `club_already_linked`, `conflict`', schema: errorSchema },
         { status: 410, description: '`handoff_expired` — expired or used', schema: errorSchema },

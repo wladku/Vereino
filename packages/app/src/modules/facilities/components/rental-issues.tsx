@@ -8,6 +8,7 @@ import { conflictLabel, type QuoteIssue } from './rentals-client'
 /** The field a coded issue belongs to (shown next to it); unknown codes go to the dialog. */
 export const FIELD_OF_ISSUE: Partial<Record<string, RentalField>> = {
   facilities_reference_invalid: 'place',
+  rental_start_past: 'start',
   rental_units_invalid: 'units',
   rental_rate_missing: 'category',
   rental_renter_invalid: 'renter',
