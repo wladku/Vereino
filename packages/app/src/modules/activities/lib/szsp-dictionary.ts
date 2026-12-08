@@ -1,14 +1,16 @@
 // The SZSP event type and subtype dictionary (SZSP copy view spec phase 2, REQ-SZ05, REQ-SZ06; owner decision on #1021,
 // 2026-12-02, which resolves Q-SZ01): PZPN's SZSP files every session under an event type and subtype, and a wrong one
-// loses the coach-pay hours. SZSP's real picker has not been seen yet, so each certified club keeps its own dictionary
-// (`activities_szsp_event_types`), edited by the club administrator and seeded from the provisional default below. When
-// screenshots of SZSP's picker arrive, only this default (and its version) changes.
+// loses the coach-pay hours. Each certified club keeps its own dictionary (`activities_szsp_event_types`), edited by the
+// club administrator and seeded from the provisional default below. The types follow the legend of SZSP's calendar
+// (owner decision on #1016, 2026-12-06: Q-SZ01 partly answered); the subtypes ("Dodaj wydarzenie" dialog) and which
+// types count for coach pay are still unseen, so they stay provisional. When they arrive, only this default (and its
+// version) changes.
 //
 // Pure and safe for the client bundle: the forms and the view share the effective type, the proposed topic, the
 // billable flag and the rejection warnings.
 
 /** The version of the provisional default; bump it when the default set changes (seasonal recheck, risk row). */
-export const SZSP_DICTIONARY_VERSION = '2026-12-02-provisional'
+export const SZSP_DICTIONARY_VERSION = '2026-12-06-provisional'
 
 /** How SZSP treats an entry: a training (counts for coach pay when billable) or a match. */
 export const SZSP_EVENT_KINDS = ['training', 'match'] as const
@@ -33,17 +35,22 @@ export type SzspEntry = {
   position: number
 }
 
-/** The provisional default every club is seeded with when it turns certification on (Q-SZ01: not yet SZSP's own). */
+/**
+ * The provisional default every club is seeded with when it turns certification on. The types are the event types of
+ * SZSP's calendar legend, in its order and wording (Q-SZ01, #1016); the legend's other entries ("Wydarzenie z
+ * uwagami", "Wydarzenie zablokowane", "Wydarzenie się nie odbyło / zostało odwołane") are states of an entry, not types.
+ * The subtypes and the billable flags are still Vereino's guess.
+ */
 export const SZSP_DEFAULT_DICTIONARY: readonly SzspEntry[] = [
   entry('trening', 'Trening', null, true, 'training', null, 10),
   entry('trening_regularny', 'Trening regularny', 'trening', true, 'training', null, 20),
   entry('trening_mecz', 'Trening w formie meczu', 'trening', true, 'training', 'gra wewnętrzna', 30),
+  entry('trening_pelny_obszar', 'Trening na pełnym obszarze (Junior C)', null, true, 'training', null, 35),
   entry('mecz', 'Mecz', null, false, 'match', null, 40),
   entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
   entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
-  entry('turniej', 'Turniej', null, false, 'match', null, 70),
-  entry('oboz', 'Obóz', null, false, 'training', null, 80),
-  entry('inne', 'Inne', null, false, 'training', null, 90),
+  entry('oboz', 'Obóz sportowy', null, false, 'training', null, 80),
+  entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
 ]
 
 function entry(
@@ -65,15 +72,15 @@ export type SzspSelection = { type: string | null; subtype: string | null }
  * The type and subtype the session kind proposes (REQ-SZ05: a training proposes a regular training, a sparring a
  * training in the form of a match), with the kind's own topic for an entry that proposes one ("sparing"; a match the
  * coach files as a training is a control match, J-SZ03). Applied only while the codes are active in the club's
- * dictionary.
+ * dictionary. SZSP has no tournament type, so a tournament proposes a match; the kind `other` proposes nothing (the
+ * coach chooses the type).
  */
 export const SZSP_KIND_DEFAULTS: Readonly<Record<string, SzspSelection>> = {
   training: { type: 'trening', subtype: 'trening_regularny' },
   sparring: { type: 'trening', subtype: 'trening_mecz' },
   match: { type: 'mecz', subtype: null },
-  tournament: { type: 'turniej', subtype: null },
+  tournament: { type: 'mecz', subtype: null },
   camp: { type: 'oboz', subtype: null },
-  other: { type: 'inne', subtype: null },
 }
 
 /** The kind's topic replacing an entry's generic topic (D-050 §2: "sparing", "mecz kontrolny"). */
