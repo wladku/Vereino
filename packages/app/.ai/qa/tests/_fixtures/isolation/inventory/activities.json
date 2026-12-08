@@ -728,6 +728,13 @@
         "why": "Adds an entry to the caller's own club's SZSP dictionary from its own fields; the parent is a code looked up in the caller's dictionary only, so the body names no record of club B. The dictionary is read back by the GET probe."
       }
     },
+    "/api/activities/szsp/event-types/default-update": {
+      "GET": [{ "probe": "read" }],
+      "POST": {
+        "probe": "exempt",
+        "why": "Applies the preview to the caller's own club's SZSP dictionary; the body is only the default version and a fingerprint of the caller's own rows, so it names no record of club B. The preview is read back by the GET probe."
+      }
+    },
     "/api/activities/szsp/event-types/[id]": {
       "PUT": [
         {

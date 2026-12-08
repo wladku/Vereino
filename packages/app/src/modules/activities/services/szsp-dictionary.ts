@@ -3,11 +3,18 @@
 // seed runs when the club turns certification on) reads the provisional default, so every reader sees the same
 // dictionary the club will get; the first edit seeds it before it writes.
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { SzspEventType } from '../data/entities'
 import { activitiesErrors } from '../api/errors'
 import {
   SZSP_DEFAULT_DICTIONARY,
+  SZSP_DEFAULT_HISTORY,
+  SZSP_DICTIONARY_VERSION,
+  szspDefaultUpdateOffered,
+  szspDefaultUpdatePlan,
+  type SzspCodeUsage,
+  type SzspDefaultUpdatePlan,
+  type SzspDefaultVersion,
   isAllowedSzspSelection,
   nextSzspSelection,
   sortedSzspEntries,
@@ -19,6 +26,20 @@ import type { AwilixContainer } from 'awilix'
 import { clubPzpnSchool, type ActivitiesScope } from './directory'
 
 export type SzspDictionaryRow = SzspEntry & { id: string; updatedAt: string }
+
+/** The entry fields of a dictionary row as the routes answer it (without its id and version). */
+function szspEntryOfRow(row: SzspDictionaryRow): SzspEntry {
+  return {
+    code: row.code,
+    label: row.label,
+    parentCode: row.parentCode,
+    billable: row.billable,
+    kind: row.kind,
+    topic: row.topic,
+    isActive: row.isActive,
+    position: row.position,
+  }
+}
 
 export function szspEntryOf(row: SzspEventType): SzspEntry {
   return {
@@ -118,6 +139,76 @@ export async function readSzspDictionaryPage(
     items: (await szspDictionary(em, scope)).map((item) => ({ ...item, id: null, updatedAt: null })),
     seeded: false,
   }
+}
+
+/**
+ * How many live series and sessions of the club store each SZSP code, as type or subtype; cancelled and past sessions
+ * count (#1306: a used entry is never removed). Reads through the tenant and organization indexes.
+ */
+export async function szspUsedCodes(em: EntityManager, scope: ActivitiesScope): Promise<Map<string, SzspCodeUsage>> {
+  const rows: { code: string; series: number; sessions: number }[] = await em.execute(
+    `select code, sum(series)::int as series, sum(sessions)::int as sessions from (
+       select szsp_event_type as code, 1 as series, 0 as sessions from "activities_activities"
+        where tenant_id = ? and organization_id = ? and deleted_at is null and szsp_event_type is not null
+       union all
+       select szsp_event_subtype, 1, 0 from "activities_activities"
+        where tenant_id = ? and organization_id = ? and deleted_at is null and szsp_event_subtype is not null
+       union all
+       select szsp_event_type, 0, 1 from "activities_occurrences"
+        where tenant_id = ? and organization_id = ? and deleted_at is null and szsp_event_type is not null
+       union all
+       select szsp_event_subtype, 0, 1 from "activities_occurrences"
+        where tenant_id = ? and organization_id = ? and deleted_at is null and szsp_event_subtype is not null
+     ) used group by code`,
+    Array.from({ length: 4 }, () => [scope.tenantId, scope.organizationId]).flat(),
+  )
+  return new Map(rows.map((row) => [row.code, { series: row.series, sessions: row.sessions }]))
+}
+
+/** The version of the club's live rows the preview showed: a hash of their ids and `updatedAt`, in id order. */
+export function szspDictionaryFingerprint(rows: readonly Pick<SzspDictionaryRow, 'id' | 'updatedAt'>[]): string {
+  const material = [...rows]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((row) => `${row.id}@${row.updatedAt}`)
+    .join('\n')
+  return createHash('sha256').update(material).digest('hex')
+}
+
+export type SzspDefaultUpdate = {
+  plan: SzspDefaultUpdatePlan
+  rows: SzspDictionaryRow[]
+  seeded: boolean
+  offered: boolean
+  version: string
+  fingerprint: string
+}
+
+/**
+ * The plan of "Update to the new default" for the club (#1306) on `em`: offered only to a seeded club whose list differs
+ * from the current default beyond kept entries. The command calls it inside its transaction after locking the rows.
+ */
+export async function szspDefaultUpdate(em: EntityManager, scope: ActivitiesScope): Promise<SzspDefaultUpdate> {
+  const rows = await szspDictionaryRows(em, scope)
+  const usage = await szspUsedCodes(em, scope)
+  const current: SzspDefaultVersion = { version: SZSP_DICTIONARY_VERSION, entries: SZSP_DEFAULT_DICTIONARY }
+  const seeded = rows.length > 0
+  const plan = szspDefaultUpdatePlan(rows.map(szspEntryOfRow), SZSP_DEFAULT_HISTORY, current, usage)
+  return {
+    plan,
+    rows,
+    seeded,
+    offered: seeded && szspDefaultUpdateOffered(plan),
+    version: current.version,
+    fingerprint: szspDictionaryFingerprint(rows),
+  }
+}
+
+/** `GET /api/activities/szsp/event-types/default-update`: the preview, read outside any transaction. */
+export async function readSzspDefaultUpdate(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+): Promise<SzspDefaultUpdate> {
+  return szspDefaultUpdate(container.resolve<EntityManager>('em').fork(), scope)
 }
 
 /** Seeds the club's dictionary while it holds a PZPN certification level (the settings subscriber, #1021). */

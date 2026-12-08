@@ -111,6 +111,19 @@ export function formatZloty(grosz: number): string {
   return `${sign}${whole}${cents === 0 ? '' : ',' + String(cents).padStart(2, '0')} zł`
 }
 
+/**
+ * A calendar day (`YYYY-MM-DD`, such as a charge's due date) in the user's locale: medium date style ("10 gru 2026"),
+ * or day and month only with `short` ("10.12"). Every member screen shows due dates this way, never the raw value
+ * (#1269); anything that is not a day is returned as given.
+ */
+export function formatDueDate(value: string, locale: string, short = false): string {
+  const date = new Date(`${value}T12:00:00Z`)
+  const style: Intl.DateTimeFormatOptions = short
+    ? { day: 'numeric', month: 'numeric', timeZone: 'UTC' }
+    : { dateStyle: 'medium', timeZone: 'UTC' }
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, style).format(date)
+}
+
 // --- B-21 perspectives ---
 
 /**
