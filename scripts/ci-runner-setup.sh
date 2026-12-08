@@ -18,7 +18,10 @@
 #   - $SLOTS slots `$INSTANCE-runner@<n>.service`, each an ephemeral runner with the labels self-hosted, Linux, X64 and
 #     $INSTANCE, in the slice of $CI_USER together with its rootless Docker, capped by $CPU_QUOTA and $MEMORY_MAX;
 #   - before every job, as root: a fresh slot directory with its own copy of Node and an empty HOME (`reset-slot`), so
-#     nothing a job writes reaches a later job's toolchain or caches;
+#     nothing a job writes reaches a later job's toolchain or caches; the HOME holds only a copy of the corepack cache
+#     with the target repository's pinned package manager, so no job downloads it (#1336);
+#   - each slot sees no home but its user's, and no runtime directory under /run/user but its user's, which holds the
+#     rootless Docker socket (#1336);
 #   - a job-started hook (`job-started.sh`, root-owned, outside any checkout) that refuses every job unless its event is
 #     a push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not
 #     a security boundary: a pull request runs its own copy of the workflow file. The runner runs a hook only from a
@@ -47,6 +50,10 @@ SUBID_START="${SUBID_START:-}"
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 NODE_MAJOR="${NODE_MAJOR:-}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-}"
+# The package manager corepack provisions in the root-owned cache every slot gets a copy of: the `packageManager` of
+# $REPO_ROOT/package.json unless PACKAGE_MANAGER is set (skipped when neither exists). 12 slots that each downloaded it
+# at the start of every job failed with connect timeouts (#1336).
+PACKAGE_MANAGER="${PACKAGE_MANAGER:-}"
 # The PATH the job-completed hook runs with (where `docker` and `ps` live). It is written into the hook, so a job cannot
 # put its own `docker` in front of it.
 HOOK_PATH="${HOOK_PATH:-/usr/bin:/bin}"
@@ -54,6 +61,10 @@ HOOK_PATH="${HOOK_PATH:-/usr/bin:/bin}"
 # The PATH of every job, relative to its slot directory: the slot's own Node first. `run-slot` exports it (the runner's
 # run.sh ignores the slot's `.path`, #1336) and `reset-slot` writes it to `.path` for the runner's own tools.
 SLOT_PATH=".node/bin:/usr/local/bin:/usr/bin:/bin"
+
+# Yarn's network settings for every job (#1336): 12 slots installing at once with Yarn's default of 50 parallel
+# requests each timed out connecting to the registry. Fewer requests per job, a longer timeout and more retries.
+JOB_YARN_ENV=(YARN_NETWORK_CONCURRENCY=16 YARN_HTTP_TIMEOUT=120000 YARN_HTTP_RETRY=5)
 
 RUNNER_VERSION="${RUNNER_VERSION:-2.338.2}"
 RUNNER_SHA256="${RUNNER_SHA256:-baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40}"
@@ -158,6 +169,20 @@ playwright_version() {
   version="$(grep -oE '"@playwright/test": *"[^"]+"' "$manifest" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
   [ -n "$version" ] || fail "no @playwright/test version in $manifest: set PLAYWRIGHT_VERSION"
   echo "$version"
+}
+
+# The package manager to provision: PACKAGE_MANAGER, else `packageManager` of the target repository's package.json
+# (name@version, optionally +sha<n>.<hex>, which corepack verifies); empty when neither is there.
+package_manager() {
+  local manager="$PACKAGE_MANAGER" manifest="$REPO_ROOT/package.json"
+  if [ -z "$manager" ]; then
+    [ -f "$manifest" ] || return 0
+    manager="$(grep -oE '"packageManager": *"[^"]*"' "$manifest" | head -n1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
+    [ -n "$manager" ] || return 0
+  fi
+  [[ "$manager" =~ ^[a-z]+@[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+sha[0-9]+\.[0-9a-f]+)?$ ]] \
+    || fail "packageManager $manager is not name@x.y.z[+sha<n>.<hex>]: set PACKAGE_MANAGER"
+  echo "$manager"
 }
 
 install_packages() {
@@ -288,6 +313,30 @@ install_node() {
   rm -rf "$(ci_home)/.local/node"
 }
 
+# The pinned package manager in a root-owned corepack cache ($OPT_DIR/corepack). `reset-slot` copies it into each
+# slot's empty HOME (corepack's default cache, ~/.cache/node/corepack), so `corepack enable` and setup-node's
+# `yarn --version` find it there and never download it; 12 slots fetching it at once failed with connect timeouts
+# (#1336). A repository that changes its packageManager reruns install; until then its jobs download the new one.
+install_package_manager() {
+  local manager tmp
+  manager="$(package_manager)"
+  if [ -z "$manager" ]; then
+    log "no PACKAGE_MANAGER and no packageManager in $REPO_ROOT/package.json: skipping the corepack cache"
+    rm -rf "${OPT_DIR:?}/corepack"
+    return 0
+  fi
+  [ "$(cat "$OPT_DIR/corepack/.package-manager" 2>/dev/null)" != "$manager" ] || return 0
+  log "provisioning ${manager%%+*} in $OPT_DIR/corepack"
+  tmp="$(mktemp -d)"
+  jq -n --arg manager "$manager" '{packageManager: $manager}' > "$tmp/package.json"
+  (cd "$tmp" && COREPACK_HOME="$tmp/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 "$OPT_DIR/node/bin/corepack" install) >/dev/null
+  echo "$manager" > "$tmp/corepack/.package-manager"
+  chmod -R a+rX,go-w "$tmp/corepack"
+  rm -rf "${OPT_DIR:?}/corepack"
+  mv "$tmp/corepack" "$OPT_DIR/corepack"
+  rm -rf "$tmp"
+}
+
 # The system libraries of Playwright's Chromium (the hosted runner gets them from `--with-deps`, which needs sudo).
 install_browser_libraries() {
   local version
@@ -397,10 +446,15 @@ install -d -m 0750 -o "$CI_USER" -g "$CI_USER" "\$dir"
 cp -a "$OPT_DIR/actions-runner/." "\$dir/"
 cp -a "$OPT_DIR/node" "\$dir/.node"
 install -d -m 0700 "\$dir/home"
+if [ -d "$OPT_DIR/corepack" ]; then
+  install -d -m 0700 "\$dir/home/.cache" "\$dir/home/.cache/node"
+  cp -a "$OPT_DIR/corepack" "\$dir/home/.cache/node/corepack"
+fi
 cat > "\$dir/.env" <<ENV
 DOCKER_HOST=unix:///run/user/\$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/\$uid
 HOME=\$dir/home
+$(printf '%s\n' "${JOB_YARN_ENV[@]}")
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
 ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 ENV
@@ -515,6 +569,7 @@ Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
 Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
 Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
+$(printf 'Environment=%s\n' "${JOB_YARN_ENV[@]}")
 ExecStartPre=+$LIBEXEC_DIR/reset-slot %i
 ExecStartPre=+$LIBEXEC_DIR/jit-config %i
 ExecStart=$LIBEXEC_DIR/run-slot %i
@@ -522,8 +577,11 @@ Restart=always
 RestartSec=10
 TimeoutStopSec=120
 # The job sees its own home only: the other homes (the owner's, the sandboxes, the Cezar state) are hidden.
+# ProtectHome=tmpfs also hides /run/user (and /root), so the runner user's own runtime directory, which holds its
+# rootless Docker socket (DOCKER_HOST), is bound back in; the other users' runtime directories stay hidden (#1336).
 ProtectHome=tmpfs
 BindPaths=$home
+BindPaths=/run/user/$uid
 PrivateTmp=yes
 ProtectSystem=full
 ProtectKernelTunables=yes
@@ -620,6 +678,36 @@ audit_hooks() {
   return "$bad"
 }
 
+# ProtectHome=tmpfs hides /run/user: a runner unit without `BindPaths=/run/user/<uid>` leaves every job without the
+# rootless Docker socket (`dial unix /run/user/<uid>/docker.sock: no such file or directory`, #1336). Warns when the
+# runner unit (default the installed one; a missing unit is no finding) lacks that line for uid (default $CI_USER's).
+audit_runtime_dir() {
+  local unit="${1:-$UNIT_DIR/$INSTANCE-runner@.service}" uid="${2:-}"
+  [ -f "$unit" ] || return 0
+  [ -n "$uid" ] || uid="$(ci_uid)"
+  grep -qx "BindPaths=/run/user/$uid" "$unit" && return 0
+  log "WARNING: $unit does not bind /run/user/$uid (jobs see no Docker socket); rerun install, restart the slots"
+  return 1
+}
+
+# Looks into the mount namespace of every running slot for the rootless Docker socket and names each slot that does
+# not see it. Takes the uid (default $CI_USER's).
+audit_slot_sockets() {
+  local uid="${1:-}" unit pid bad=0 seen=0
+  [ -n "$uid" ] || uid="$(ci_uid)"
+  for unit in $(systemctl list-units --plain --no-legend --state=active "$INSTANCE-runner@*.service" | awk '{print $1}'); do
+    pid="$(systemctl show -p MainPID --value "$unit")"
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
+    seen=$((seen + 1))
+    if ! nsenter -t "$pid" -m test -S "/run/user/$uid/docker.sock"; then
+      log "WARNING: $unit sees no /run/user/$uid/docker.sock; rerun install, then stop, reset-failed and start"
+      bad=1
+    fi
+  done
+  [ "$bad" -ne 0 ] || [ "$seen" -eq 0 ] || log "Docker socket: seen by all $seen running slot(s)"
+  return "$bad"
+}
+
 cmd_install() {
   check_host
   install_packages
@@ -627,6 +715,7 @@ cmd_install() {
   install_apparmor
   install_rootless_docker
   install_node
+  install_package_manager
   install_browser_libraries
   install_runner
   install_token_dir
@@ -635,6 +724,7 @@ cmd_install() {
   audit_homes
   audit_subids
   audit_hooks || true
+  audit_runtime_dir || true
   if [ -s "$TOKEN_FILE" ]; then
     log "installed; start the slots with: sudo $0 start"
   else
@@ -673,6 +763,8 @@ cmd_status() {
     systemctl show "user-$(ci_uid).slice" -p CPUQuotaPerSecUSec -p MemoryHigh -p MemoryMax -p MemoryCurrent -p TasksMax
     as_ci env DOCKER_HOST="unix:///run/user/$(ci_uid)/docker.sock" docker info --format 'rootless docker: {{.SecurityOptions}}' || true
     audit_hooks "$UNIT_DIR/$INSTANCE-runner@.service" "$(ci_home)/runners" || true
+    audit_runtime_dir || true
+    audit_slot_sockets || true
   else
     audit_hooks || true
   fi
@@ -709,6 +801,7 @@ caps=CPUQuota=$CPU_QUOTA MemoryHigh=$MEMORY_HIGH MemoryMax=$MEMORY_MAX TasksMax=
 apparmor_profiles=$INSTANCE-rootlesskit $INSTANCE-browsers
 node_major=$(node_major)
 playwright_version=$(playwright_version)
+package_manager=$(package_manager)
 hook_path=$HOOK_PATH
 EOF
 }

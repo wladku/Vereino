@@ -82,6 +82,8 @@ test('the defaults build the Vereino instance', () => {
   assert.equal(values.node_major, fs.readFileSync(path.join(REPO_ROOT, '.nvmrc'), 'utf8').trim())
   assert.match(values.playwright_version, /^\d+\.\d+\.\d+$/)
   assert.equal(values.hook_path, '/usr/bin:/bin')
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'))
+  assert.equal(values.package_manager, manifest.packageManager)
 })
 
 test('INSTANCE derives every name; another instance must name its repository', () => {
@@ -185,6 +187,13 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.match(unit, /^Description=Vereino CI runner slot %i \(ephemeral, one job per registration\)$/m)
   assert.match(unit, /^ProtectHome=tmpfs$/m)
   assert.match(unit, /^BindPaths=\/home\/vereino-ci$/m)
+  // ProtectHome=tmpfs also hides /run/user: only the runner user's runtime directory, with its rootless Docker socket,
+  // is bound back in, never /run/user as a whole (#1336).
+  assert.deepEqual(unit.match(/^Bind(ReadOnly)?Paths=.*$/gm), [
+    'BindPaths=/home/vereino-ci',
+    'BindPaths=/run/user/1234',
+  ])
+  assert.match(unit, /^Environment=DOCKER_HOST=unix:\/\/\/run\/user\/1234\/docker\.sock$/m)
   assert.match(unit, /^Environment=HOME=\/home\/vereino-ci\/runners\/%i\/home$/m)
   assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started\.sh$/m)
   assert.match(unit, /^Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed\.sh$/m)
@@ -204,6 +213,14 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.ok(reset.includes('HOME=$dir/home'))
   assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_STARTED=.*\/libexec\/job-started\.sh$/m)
   assert.match(reset, /^ACTIONS_RUNNER_HOOK_JOB_COMPLETED=.*\/libexec\/job-completed\.sh$/m)
+  // The pinned package manager comes from the root-owned corepack cache, before the slot is handed to its user (#1336).
+  assert.ok(reset.includes('cp -a "/opt/vereino-ci/corepack" "$dir/home/.cache/node/corepack"'))
+  assert.ok(reset.indexOf('/opt/vereino-ci/corepack') < reset.indexOf('chown -R'))
+  // Yarn's network settings reach the job twice, like DOCKER_HOST: from the unit and from the slot's .env (#1336).
+  for (const setting of ['YARN_NETWORK_CONCURRENCY=16', 'YARN_HTTP_TIMEOUT=120000', 'YARN_HTTP_RETRY=5']) {
+    assert.match(unit, new RegExp(`^Environment=${setting}$`, 'm'))
+    assert.match(reset, new RegExp(`^${setting}$`, 'm'))
+  }
   const jit = fs.readFileSync(path.join(dir, 'libexec/jit-config'), 'utf8')
   assert.ok(jit.includes(`--argjson labels '["self-hosted","Linux","X64","vereino-ci"]'`))
   assert.ok(jit.includes('[ -s "/etc/vereino-ci/github-token" ]'))
@@ -297,6 +314,110 @@ test('audit_hooks warns about an extensionless hook in the unit, a slot .env or 
   // Without a runners directory only the unit is read; a missing unit is no finding.
   const unitOnly = audit({ UNIT: path.join(old, 'missing.service'), RUNNERS: '' })
   assert.deepEqual(unitOnly, { status: 0, stdout: '', stderr: '' })
+})
+
+test('audit_runtime_dir warns about a runner unit that hides the Docker socket (#1336)', () => {
+  const fresh = render({})
+  const old = tempDir({ 'unit.service': 'ProtectHome=tmpfs\nBindPaths=/home/vereino-ci\n# BindPaths=/run/user/1234\n' })
+  const audit = (unit) => bash('audit_runtime_dir "$UNIT" 1234', { UNIT: unit })
+  assert.deepEqual(audit(path.join(fresh, 'units/vereino-ci-runner@.service')), { status: 0, stdout: '', stderr: '' })
+  const result = audit(path.join(old, 'unit.service'))
+  assert.equal(result.status, 1)
+  assert.match(
+    result.stdout,
+    /unit\.service does not bind \/run\/user\/1234 \(jobs see no Docker socket\); rerun install/,
+  )
+  // A missing unit is no finding; without a uid the instance user's is taken.
+  assert.deepEqual(audit(path.join(old, 'missing.service')), { status: 0, stdout: '', stderr: '' })
+  const byUser = bash('ci_uid() { echo 1234; }; audit_runtime_dir "$UNIT"', {
+    UNIT: path.join(fresh, 'units/vereino-ci-runner@.service'),
+  })
+  assert.equal(byUser.status, 0, byUser.stdout)
+})
+
+/** Runs audit_slot_sockets with three running slots whose namespaces see the socket unless listed in `blind`. */
+function slotSockets(blind, uidArg = '1234') {
+  return bash(
+    [
+      'systemctl() {',
+      '  case "$1" in',
+      '    list-units) printf "%s loaded active running x\\n" $UNITS ;;',
+      '    show) case "$5" in *@1.service) echo 101 ;; *@2.service) echo 102 ;; *@3.service) echo 0 ;; esac ;;',
+      '  esac',
+      '}',
+      'nsenter() { echo "$*" >> "$OUT/calls"; case " $BLIND " in *" $2 "*) return 1 ;; esac; }',
+      'ci_uid() { echo 1234; }',
+      `audit_slot_sockets ${uidArg}`,
+    ].join('\n'),
+    {
+      OUT: tempDir(),
+      UNITS: 'vereino-ci-runner@1.service vereino-ci-runner@2.service vereino-ci-runner@3.service',
+      BLIND: blind.join(' '),
+    },
+  )
+}
+
+test('audit_slot_sockets names each running slot that does not see the Docker socket (#1336)', () => {
+  const clean = slotSockets([])
+  assert.equal(clean.status, 0, clean.stdout)
+  // Slot 3 has no main process (between two jobs) and is not counted.
+  assert.match(clean.stdout, /Docker socket: seen by all 2 running slot\(s\)/)
+  const blind = slotSockets(['102'], '')
+  assert.equal(blind.status, 1)
+  assert.match(blind.stdout, /vereino-ci-runner@2\.service sees no \/run\/user\/1234\/docker\.sock/)
+  assert.doesNotMatch(blind.stdout, /runner@1\.service sees no|seen by all/)
+  const none = bash('systemctl() { :; }; audit_slot_sockets 1234')
+  assert.deepEqual(none, { status: 0, stdout: '', stderr: '' })
+})
+
+test('package_manager takes PACKAGE_MANAGER or the packageManager of the target repository', () => {
+  const sha = `sha512.${'ab'.repeat(64)}`
+  const pinned = tempDir({ 'package.json': `{\n  "name": "x",\n  "packageManager": "yarn@4.17.1+${sha}"\n}\n` })
+  const none = tempDir({ 'package.json': '{ "name": "x" }' })
+  const bad = tempDir({ 'package.json': '{ "packageManager": "yarn@latest" }' })
+  assert.equal(bash('package_manager', { REPO_ROOT: pinned }).stdout, `yarn@4.17.1+${sha}\n`)
+  assert.equal(bash('package_manager', { REPO_ROOT: none, PACKAGE_MANAGER: 'pnpm@9.1.0' }).stdout, 'pnpm@9.1.0\n')
+  assert.deepEqual(bash('package_manager', { REPO_ROOT: none }), { status: 0, stdout: '', stderr: '' })
+  assert.deepEqual(bash('package_manager', { REPO_ROOT: tempDir() }), { status: 0, stdout: '', stderr: '' })
+  assert.match(bash('package_manager', { REPO_ROOT: bad }).stderr, /packageManager yarn@latest is not name@x\.y\.z/)
+  const injected = bash('package_manager', { REPO_ROOT: none, PACKAGE_MANAGER: 'yarn@4.17.1;id' })
+  assert.equal(injected.status, 1)
+})
+
+test('install_package_manager fills the root-owned corepack cache once per pinned release (#1336)', () => {
+  const opt = tempDir({
+    // A corepack stub: `install` puts the release named in ./package.json into COREPACK_HOME, as corepack does.
+    'node/bin/corepack': [
+      '#!/usr/bin/env bash',
+      'echo "$*" >> "$CALLS"',
+      'manager="$(grep -oE \'yarn@[0-9.]+\' package.json)"',
+      'mkdir -p "$COREPACK_HOME/v1/yarn/${manager#yarn@}" && echo release > "$COREPACK_HOME/v1/yarn/${manager#yarn@}/yarn.js"',
+    ].join('\n'),
+  })
+  fs.chmodSync(path.join(opt, 'node/bin/corepack'), 0o755)
+  const calls = path.join(opt, 'calls')
+  const run = (manager) =>
+    bash('OPT_DIR="$OPT"; install_package_manager', {
+      OPT: opt,
+      CALLS: calls,
+      PACKAGE_MANAGER: manager,
+      REPO_ROOT: tempDir(),
+    })
+  const first = run('yarn@4.17.1')
+  assert.equal(first.status, 0, first.stderr)
+  assert.match(first.stdout, /provisioning yarn@4\.17\.1 in .*\/corepack/)
+  assert.equal(fs.readFileSync(path.join(opt, 'corepack/v1/yarn/4.17.1/yarn.js'), 'utf8'), 'release\n')
+  assert.equal(fs.readFileSync(path.join(opt, 'corepack/.package-manager'), 'utf8'), 'yarn@4.17.1\n')
+  assert.equal(fs.statSync(path.join(opt, 'corepack/v1/yarn/4.17.1/yarn.js')).mode & 0o777, 0o644)
+  // The same release again downloads nothing; a new one replaces the cache.
+  assert.deepEqual(run('yarn@4.17.1'), { status: 0, stdout: '', stderr: '' })
+  assert.equal(fs.readFileSync(calls, 'utf8'), 'install\n')
+  assert.equal(run('yarn@4.18.0').status, 0)
+  assert.deepEqual(fs.readdirSync(path.join(opt, 'corepack/v1/yarn')), ['4.18.0'])
+  // Without a package manager the cache goes, so no slot gets a stale release.
+  const skipped = run('')
+  assert.match(skipped.stdout, /skipping the corepack cache/)
+  assert.equal(fs.existsSync(path.join(opt, 'corepack')), false)
 })
 
 test('create_slot_dirs makes one directory per slot, owned by the runner user, mode 0750', () => {
