@@ -5,6 +5,7 @@ import { awaitEmails } from '../_fixtures/communication'
 import { listRentals } from '../_fixtures/facilities'
 import { publicPitch } from '../_fixtures/public-places'
 import { signInBrowserContext } from '../_fixtures/auth'
+import { MIN_TARGET_PX, undersizedTargets } from '../_fixtures/touch-targets'
 
 // Issue #125 (E08-S05), facilities spec P-04, P-05, B-25, J-007, TEST-039: a guest on a phone (375 px) opens the
 // public month of the pitch, presses "Request a booking" on the bookable 13:00–16:00 stretch and sees "Valid only after
@@ -18,6 +19,25 @@ test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
 type QueueBody = { items?: Array<{ id: string; renterDisplayName: string }> }
+
+/**
+ * #1325 (R05.1): at 375 px the rules consent of the open dialog has a hit area of at least 44 × 44 px (its label fills
+ * the 44 px row), and a tap on the far end of its row ticks it. Leaves the box unticked.
+ */
+async function expectRulesConsentTarget(page: Page) {
+  const dialog = page.getByTestId('public-request-dialog')
+  const consent = dialog.getByTestId('public-request-regulations')
+  await expect(consent).toBeVisible()
+  const small = await undersizedTargets(page)
+  expect(small.filter((entry) => entry.includes('[public-request-regulations]'))).toEqual([])
+  const label = dialog.locator(`label[for="${String(await consent.getAttribute('id'))}"]`)
+  const box = await label.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET_PX - 0.5)
+  await label.click({ position: { x: Math.max(1, (box?.width ?? 2) - 2), y: Math.max(1, (box?.height ?? 2) - 2) } })
+  await expect(consent).toHaveAttribute('data-state', 'checked')
+  await consent.click()
+  await expect(consent).toHaveAttribute('data-state', 'unchecked')
+}
 
 async function setGuestLocale(page: Page, locale: 'en' | 'pl') {
   const response = await page.request.post('/api/auth/locale', { data: { locale } })
@@ -43,6 +63,18 @@ test('TEST-039 request UI: P-04 dialog at 375 px, e-mail link to P-05, B-25 queu
     })
     await prepareForAccessibilityScan(page)
     await page.setViewportSize({ width: 375, height: 812 })
+
+    // #1325: the rules consent is a 44 px target in Polish too.
+    await setGuestLocale(page, 'pl')
+    await page.goto(`/p/${slug}/places/${setup.placeSlug}?month=${setup.month}`)
+    await page
+      .getByTestId(`public-schedule-day-${setup.day}`)
+      .getByTestId(`public-request-open-${setup.day}-1300`)
+      .click()
+    await expectRulesConsentTarget(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('public-request-dialog')).toBeHidden()
+
     await setGuestLocale(page, 'en')
 
     // P-04: the bookable stretch of the fixture's Wednesday offers a request (the list on a phone).
@@ -74,6 +106,7 @@ test('TEST-039 request UI: P-04 dialog at 375 px, e-mail link to P-05, B-25 queu
     expect(violations).toEqual({})
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
     await expectNoPageOverflow(page)
+    await expectRulesConsentTarget(page)
 
     // The form: a client-side check first (nothing filled), then the real values.
     await dialog.getByTestId('public-request-submit').click()
