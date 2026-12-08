@@ -26,7 +26,7 @@ import type { BillingDetails } from '../lib/billing'
 import type { RentalIssue, RentalWarningCode } from '../lib/rental-slot-judge'
 import { OCCUPYING_RENTAL_STATUSES, type RenterType, type RentalStatus } from '../lib/rentals'
 import { chargeService } from './charges'
-import { clubTimeZone, type FacilitiesScope } from './directory'
+import { clubRequestSettings, clubTimeZone, type FacilitiesScope } from './directory'
 import { assessRentalSlots } from './rental-slot'
 
 /** The field each pattern error is shown at in the series form. */
@@ -178,6 +178,8 @@ export type SeriesDetail = SeriesItem &
     contactEmail: string | null
     notes: string | null
     dates: SeriesDateItem[]
+    /** The club currency of the amounts (#1310). */
+    currency: string
     totals: { total: number; open: number }
   }
 
@@ -325,6 +327,7 @@ export async function seriesDetail(
     billingTaxId: row.billingTaxId ?? null,
     needsInvoice: row.needsInvoice,
     dates,
+    currency: (await clubRequestSettings(ctx.container, scope, em)).currency,
     totals: seriesTotals(dates),
   }
 }

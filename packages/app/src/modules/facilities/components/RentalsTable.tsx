@@ -17,7 +17,7 @@ import { RowActions, type RowActionItem } from '@open-mercato/ui/backend/RowActi
 import { fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import {
@@ -34,8 +34,8 @@ import { useRentalActions } from './RentalRowActions'
 import { SlotDialog } from './slot/SlotDialog'
 import { RentalSeriesList } from './RentalSeriesList'
 import { SERIES_CREATE_HREF } from './rental-series-client'
+import { formatMoney, formatRentalSlot } from '../lib/display-format'
 import {
-  minorToAmount,
   placeLabel,
   useFacilitiesManage,
   usePlaceOptions,
@@ -55,7 +55,6 @@ import {
   rentalHref,
   rentalStatusLabel,
   rentalStatusVariant,
-  slotLabel,
   useRentalTimeZone,
   type RentalAction,
   type RentalRow,
@@ -85,11 +84,11 @@ export function RentalBadges({ row, t }: { row: Pick<RentalRow, 'status' | 'need
 }
 
 /** The amount with its payee and the charge state ("rental register" for a rental without a charge, DD-R09). */
-export function RentalAmount({ row, t }: { row: RentalRow; t: Translate }) {
+export function RentalAmount({ row, t, locale }: { row: RentalRow; t: Translate; locale: string }) {
   return (
     <span className="flex flex-col items-start gap-1">
       <span className="tabular-nums">
-        {row.amount === null ? t('facilities.common.empty') : minorToAmount(row.amount)}
+        {row.amount === null ? t('facilities.common.empty') : formatMoney(row.amount, row.currency, locale)}
       </span>
       <span className="text-muted-foreground text-xs">{payeeLabel(t, row.payee)}</span>
       <StatusTag status={chargeStateVariant(row.chargeState)}>
@@ -103,6 +102,7 @@ function buildColumns(
   t: Translate,
   names: Map<string, string>,
   timeZone: string,
+  locale: string,
   buttons: (row: RentalRow) => React.ReactNode,
 ): TableColumns<RentalRow> {
   const empty = t('facilities.common.empty')
@@ -115,7 +115,7 @@ function buildColumns(
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-medium whitespace-nowrap tabular-nums">
-            {slotLabel(row.original.startsAt, row.original.endsAt, timeZone)}
+            {formatRentalSlot(row.original.startsAt, row.original.endsAt, timeZone, locale)}
           </span>
           <span className="text-muted-foreground text-xs">
             {t('facilities.rentals.units.label', { units: row.original.units, minutes: row.original.units * 90 })}
@@ -168,7 +168,7 @@ function buildColumns(
       header: t('facilities.rentals.columns.amount'),
       enableSorting: false,
       meta: { priority: 3 },
-      cell: ({ row }) => <RentalAmount row={row.original} t={t} />,
+      cell: ({ row }) => <RentalAmount row={row.original} t={t} locale={locale} />,
     },
     {
       id: 'status',
@@ -189,6 +189,7 @@ function buildColumns(
 
 export function RentalsTable() {
   const t = useT()
+  const locale = useLocale()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -290,8 +291,8 @@ export function RentalsTable() {
   )
 
   const columns = React.useMemo(
-    () => buildColumns(t, places.names, timeZone, buttons),
-    [t, places.names, timeZone, buttons],
+    () => buildColumns(t, places.names, timeZone, locale, buttons),
+    [t, places.names, timeZone, locale, buttons],
   )
   const filterDefs = React.useMemo<FilterDef[]>(
     () => [{ id: 'placeId', label: t('facilities.fields.place'), type: 'select', options: places.options }],

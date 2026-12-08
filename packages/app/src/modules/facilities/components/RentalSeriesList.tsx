@@ -7,8 +7,9 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, TableLoadError } from '@vereino/ui'
+import { formatCalendarDate } from '../lib/display-format'
 import { ListEmptyState } from './FacilitiesControls'
 import { placeLabel, usePlaceOptions, type TableColumns, type Translate } from './facilities-client'
 import {
@@ -22,7 +23,7 @@ import {
 
 const PAGE_SIZE = 20
 
-function buildColumns(t: Translate, names: Map<string, string>): TableColumns<SeriesRow> {
+function buildColumns(t: Translate, names: Map<string, string>, locale: string): TableColumns<SeriesRow> {
   return [
     {
       id: 'renter',
@@ -50,7 +51,7 @@ function buildColumns(t: Translate, names: Map<string, string>): TableColumns<Se
       meta: { priority: 4 },
       cell: ({ row }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {row.original.startsOn} – {row.original.endsOn}
+          {formatCalendarDate(row.original.startsOn, locale)} – {formatCalendarDate(row.original.endsOn, locale)}
         </span>
       ),
     },
@@ -77,6 +78,7 @@ function buildColumns(t: Translate, names: Map<string, string>): TableColumns<Se
 
 export function RentalSeriesList({ createAction }: { createAction: React.ReactNode }) {
   const t = useT()
+  const locale = useLocale()
   const router = useRouter()
   const places = usePlaceOptions()
   const [page, setPage] = React.useState(1)
@@ -84,7 +86,7 @@ export function RentalSeriesList({ createAction }: { createAction: React.ReactNo
     queryKey: [SERIES_KEY, 'list', page],
     queryFn: () => fetchSeriesList({ page: String(page), pageSize: String(PAGE_SIZE) }),
   })
-  const columns = React.useMemo(() => buildColumns(t, places.names), [t, places.names])
+  const columns = React.useMemo(() => buildColumns(t, places.names, locale), [t, places.names, locale])
   const empty = !isLoading && !error && (data?.items.length ?? 0) === 0
 
   if (empty) {

@@ -72,6 +72,7 @@ export type SeriesDetail = SeriesRow &
     contactEmail: string | null
     notes: string | null
     dates: SeriesDate[]
+    currency: string
     totals: { total: number; open: number }
   }
 
@@ -90,6 +91,7 @@ export type SeriesQuoteDate = {
 
 export type SeriesQuote = {
   timeZone: string
+  currency: string
   dates: SeriesQuoteDate[]
   totals: { dates: number; free: number; amount: number }
 }

@@ -367,7 +367,7 @@
   "facilities.rentals.columns.slot": "Slot",
   "facilities.rentals.columns.renter": "Renter",
   "facilities.rentals.columns.source": "Source",
-  "facilities.rentals.columns.amount": "Amount (PLN)",
+  "facilities.rentals.columns.amount": "Amount",
   "facilities.rentals.columns.status": "Status",
   "facilities.rentals.units.label": "{units} × 90 min",
   "facilities.rentals.units.option": "{units} × 90 min ({minutes} min)",

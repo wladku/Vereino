@@ -17,11 +17,12 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { FIELD_OF_ISSUE, FieldIssues, issuesByField } from './rental-issues'
 import { QuotePanel } from './RentalQuotePanel'
-import { codedMessage, errorMessage, instantLabel, minorToAmount, type Translate } from './facilities-client'
+import { formatMoney, formatRentalInstant, formatRentalSlot } from '../lib/display-format'
+import { codedMessage, errorMessage, type Translate } from './facilities-client'
 import {
   cancellationIsLate,
   clubDateOf,
@@ -29,7 +30,6 @@ import {
   clubTimeOf,
   issueOfError,
   runRentalAction,
-  slotLabel,
   useRentalQuote,
   useRentalTimeZone,
   type QuoteInput,
@@ -67,12 +67,13 @@ async function refusal(
 
 function RentalSummary({ row, placeName }: { row: RentalRow; placeName: string }) {
   const t = useT()
+  const locale = useLocale()
   const timeZone = useRentalTimeZone()
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
       <div className="flex flex-col">
         <dt className="text-muted-foreground">{t('facilities.rentals.columns.slot')}</dt>
-        <dd className="tabular-nums">{slotLabel(row.startsAt, row.endsAt, timeZone)}</dd>
+        <dd className="tabular-nums">{formatRentalSlot(row.startsAt, row.endsAt, timeZone, locale)}</dd>
       </div>
       <div className="flex flex-col">
         <dt className="text-muted-foreground">{t('facilities.fields.place')}</dt>
@@ -85,7 +86,7 @@ function RentalSummary({ row, placeName }: { row: RentalRow; placeName: string }
       <div className="flex flex-col">
         <dt className="text-muted-foreground">{t('facilities.rentals.columns.amount')}</dt>
         <dd className="tabular-nums">
-          {row.amount === null ? t('facilities.common.empty') : minorToAmount(row.amount)}
+          {row.amount === null ? t('facilities.common.empty') : formatMoney(row.amount, row.currency, locale)}
         </dd>
       </div>
     </dl>
@@ -106,6 +107,8 @@ export function CancelRentalDialog({
   onDone: () => Promise<void>
 }) {
   const t = useT()
+  const locale = useLocale()
+  const timeZone = useRentalTimeZone()
   const reasonId = React.useId()
   // The moment the dialog opened decides what it promises; the server decides again on confirmation.
   const [openedAt] = React.useState(() => new Date())
@@ -113,7 +116,7 @@ export function CancelRentalDialog({
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
   const late = cancellationIsLate(row.cancellationDeadline, openedAt)
-  const deadline = instantLabel(row.cancellationDeadline)
+  const deadline = formatRentalInstant(row.cancellationDeadline, timeZone, locale)
 
   const close = () => {
     onOpenChange(false)

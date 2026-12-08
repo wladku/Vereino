@@ -14,7 +14,7 @@ import {
 } from '@/modules/foundation'
 import { MANAGE_KINDS, placeTarget } from '../../../commands/shared'
 import { rentalSeriesQuoteSchema } from '../../../data/validators'
-import { findPlaces } from '../../../services/directory'
+import { clubRequestSettings, findPlaces } from '../../../services/directory'
 import { evaluationTotals, quoteSeriesDates } from '../../../services/rental-series'
 import { facilitiesErrors } from '../../errors'
 import { errorSchema, seriesQuoteDateSchema } from '../../shared'
@@ -25,6 +25,7 @@ export const metadata = {
 
 const responseSchema = z.object({
   timeZone: z.string(),
+  currency: z.string().describe('The club currency of the amounts (ISO 4217, #1310)'),
   dates: z.array(seriesQuoteDateSchema),
   totals: z.object({
     dates: z.number().int(),
@@ -44,9 +45,11 @@ export async function POST(request: Request): Promise<Response> {
     const places = await findPlaces(ctx.container, scope, [input.placeId])
     if (!places.has(input.placeId)) await facilitiesErrors.throw('facilities_reference_invalid', { field: 'placeId' })
     const evaluation = await quoteSeriesDates(ctx.container, scope, input, new Date())
+    const { currency } = await clubRequestSettings(ctx.container, scope)
     return Response.json(
       {
         timeZone: evaluation.timeZone,
+        currency,
         dates: evaluation.dates.map((date) => ({
           date: date.date,
           startsAt: date.startsAt.toISOString(),
