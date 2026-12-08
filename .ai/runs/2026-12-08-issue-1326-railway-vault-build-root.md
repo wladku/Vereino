@@ -45,7 +45,10 @@ The staging `vault` service on Railway built the app's root `Dockerfile` althoug
 - `docker build -q -t vereino-vault-1326:test docker/vault` → built; in the image `vault version` = `Vault v1.21.4`,
   `/vault/config/vault.hcl` 0644, entry script 0755, three policies 0644.
 - `yarn lessons:check` → valid.
-- `yarn test:backup` and `yarn verify`: see the PR body.
+- `yarn test:backup` → 6 pass, 0 fail (builds the backup image, starts the pinned Vault with the repo's files).
+- `yarn verify` → all 27 steps passed (incl. `dockerfiles:check`, `test`, `test:scripts`, `build`).
+- `yarn guard` → no blocking findings (warning: `.github/workflows/deploy.yml` changed, review it).
+- `yarn test:integration:vereino --filter TEST-K01` → 1 passed (1.6 min); Vault container from `docker/vault`.
 
 ## Open problems / next steps
 
