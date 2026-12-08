@@ -1,6 +1,7 @@
 // `POST /api/people/persons/{id}/account/invitation` — `people.persons.resend_invitation` (people life-cycle spec
-// REQ-L01, DD-L01; #303): 200 `{ sentAt, warning? }`; 404 without an account; 409 `invitation_not_pending`; 429 with
-// `Retry-After` after 3 re-sends of the account in 5 minutes or 20 of the administrator in an hour.
+// REQ-L01, DD-L01; #303): 200 `{ sentAt, warning? }`; 403 `origin_rejected` from a host other than the app's or the
+// club's own address (#1329); 404 without an account; 409 `invitation_not_pending`; 429 with `Retry-After` after 3
+// re-sends of the account in 5 minutes or 20 of the administrator in an hour.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -45,7 +46,7 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: "Send the person's invitation again",
       description:
-        'Only while the account is invited (no password, never signed in). Sends a new password-setup link valid 60 minutes; earlier links stay valid until they expire. `warning: invite_email_failed` means the e-mail failed and the action stays available. At most 3 re-sends per account in 5 minutes and 20 per administrator in an hour (429 with `Retry-After`).',
+        'Only while the account is invited (no password, never signed in). Sends a new password-setup link valid 60 minutes, at the club’s own address when it has one; earlier links stay valid until they expire. `warning: invite_email_failed` means the e-mail failed and the action stays available. At most 3 re-sends per account in 5 minutes and 20 per administrator in an hour (429 with `Retry-After`).',
       responses: [
         {
           status: 200,
@@ -54,7 +55,12 @@ export const openApi: OpenApiRouteDoc = {
         },
       ],
       errors: [
-        { status: 403, description: 'scope_denied', schema: errorSchema },
+        {
+          status: 403,
+          description:
+            "scope_denied; origin_rejected (the request's host is neither the app's address nor the club's own one)",
+          schema: errorSchema,
+        },
         { status: 404, description: 'Not found, account_not_found', schema: errorSchema },
         { status: 409, description: 'invitation_not_pending', schema: errorSchema },
         {

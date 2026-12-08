@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
+import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
@@ -148,6 +149,21 @@ async function invitationLocale(
   return localeForPerson(person, settings.defaultLocale)
 }
 
+/**
+ * The new login e-mail is already saved when the invitation follows it, so a request host the link check refuses
+ * (403 `origin_rejected`, #1329) leaves only the e-mail warning, as a failed send does.
+ */
+function originRejectedAsWarning(error: unknown): { warning: 'invite_email_failed' } {
+  if (isCrudHttpError(error) && error.body.code === 'origin_rejected') return { warning: 'invite_email_failed' }
+  throw error
+}
+
+/** The base of the re-sent link: the club's own address, else `APP_URL` (many clubs spec REQ-M03; #1329). */
+async function invitationLinkBase(ctx: CommandRuntimeContext, scope: { tenantId: string; organizationId: string }) {
+  const club = await clubOfScope(ctx.container, { tenantId: scope.tenantId, organizationId: scope.organizationId })
+  return club.baseUrl
+}
+
 export type ResendInvitationCommandResult = {
   personId: string
   tenantId: string
@@ -171,7 +187,13 @@ const resendInvitationCommand: CommandHandler<Record<string, unknown>, ResendInv
       if (authorized.target.account.state !== 'invited') return peopleErrors.throw('invitation_not_pending')
       return authorized
     })
-    const sent = await resendInvitation(ctx, target, target.userId, await invitationLocale(ctx, target, person))
+    const sent = await resendInvitation(
+      ctx,
+      target,
+      target.userId,
+      await invitationLocale(ctx, target, person),
+      await invitationLinkBase(ctx, target),
+    )
     return {
       personId: target.personId,
       tenantId: target.tenantId,
@@ -343,7 +365,13 @@ const updateAccountCommand: CommandHandler<Record<string, unknown>, UpdateAccoun
     // An invited account follows its new address at once (J-L01 step 3); a failed e-mail is a warning only.
     const resent =
       prepared.email && target.account.state === 'invited' && prepared.blocked !== true
-        ? await resendInvitation(ctx, target, target.userId, await invitationLocale(ctx, target, updated))
+        ? await resendInvitation(
+            ctx,
+            target,
+            target.userId,
+            await invitationLocale(ctx, target, updated),
+            await invitationLinkBase(ctx, target),
+          ).catch(originRejectedAsWarning)
         : null
     const account = await accountView(ctx.container, target, target.userId)
 
