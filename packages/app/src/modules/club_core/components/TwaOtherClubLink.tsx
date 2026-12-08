@@ -10,7 +10,7 @@ export function TwaOtherClubLink({ href }: { href: string }) {
   return (
     <a
       href={href}
-      className="text-primary font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
       data-testid="twa-other-club"
     >
       {t('club_core.twa.otherClub')}
