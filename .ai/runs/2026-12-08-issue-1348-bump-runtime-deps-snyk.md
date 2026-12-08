@@ -27,8 +27,9 @@
 - Lockfile: `undici` 7.30.4 and 8.14.1 only; `domutils` 3.2.2 (`htmlparser2` 8 under other parents, not flagged) and 4.1.2; `dom-serializer` 3.2.0; `sanitize-html` 2.18.2 only; `vite` 8.4.1; `react-email` 6.11.18.
 - `yarn npm audit --all --recursive --severity high`: 21 findings, all `tar` 7.5.24 via `node-gyp` 13.1.0 (out of scope).
 - Smoke (`packages/app`, node ESM): `safeOutboundFetch('https://example.com/')` → 200 through the pinned undici `Agent`; `http://127.0.0.1:1/` → `UnsafeOutboundUrlError`; `https://expired.badssl.com/` → `CERT_HAS_EXPIRED`; `sanitizeHtml` strips `onclick`, `<script>`, `javascript:`; 20 000 nested `<div>` sanitised in 48 ms.
-- `yarn verify`: see the PR.
-- Integration: see the PR.
+- `yarn verify`: `all 27 step(s) passed` (exit 0).
+- `yarn test:integration:vereino --filter TEST-037` (club page blocks): `2 passed (2.1m)`; `--filter TEST-M06` (announcements): `1 passed (1.6m)`.
+- `yarn guard`: 9 blocking findings, all expected for this issue: 7 new `resolutions` keys (the fix the issue asks for) and 2 new lock packages, both optional platform binaries of `vite` 8.4.1 / `rolldown` 1.3.4 (`@rolldown/binding-wasm32-wasi`, `napi-windows-process-start-time`, Windows-only, by Vite maintainer sapphi-red). Stopped for the owner's `guard-approved` per SDLC.md.
 
 ## Open problems / next steps
 
