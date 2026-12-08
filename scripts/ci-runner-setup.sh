@@ -50,6 +50,11 @@ PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-}"
 # The PATH the job-completed hook runs with (where `docker` and `ps` live). It is written into the hook, so a job cannot
 # put its own `docker` in front of it.
 HOOK_PATH="${HOOK_PATH:-/usr/bin:/bin}"
+
+# The PATH of every job, relative to its slot directory: the slot's own Node first. `run-slot` exports it (the runner's
+# run.sh ignores the slot's `.path`, #1336) and `reset-slot` writes it to `.path` for the runner's own tools.
+SLOT_PATH=".node/bin:/usr/local/bin:/usr/bin:/bin"
+
 RUNNER_VERSION="${RUNNER_VERSION:-2.338.2}"
 RUNNER_SHA256="${RUNNER_SHA256:-baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40}"
 
@@ -361,10 +366,14 @@ curl -fsS -X POST -H @"\$headers" -d "\$body" \\
 chown "$CI_USER:$CI_USER" "$RUN_DIR/slot-\$slot.jit"
 EOF
   # Runs as the runner user: takes the configuration (single use), deletes it, runs one job from its slot directory.
+  # The job's PATH is set here: `run.sh` never reads the slot's `.path` (only the runner's own service wrapper
+  # `bin/runsvc.sh` does), so without this export every step ran with systemd's default PATH, which lacks the slot's
+  # Node, and the first step failed with `corepack: command not found` (#1336).
   cat > "$LIBEXEC_DIR/run-slot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(ci_home)/runners/\$1"
+export PATH="\$PWD/$SLOT_PATH"
 file="$RUN_DIR/slot-\$1.jit"
 config="\$(cat "\$file")"
 rm -f "\$file"
@@ -395,7 +404,7 @@ HOME=\$dir/home
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
 ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 ENV
-echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
+echo "\$dir/$SLOT_PATH" > "\$dir/.path"
 chown -R "$CI_USER:$CI_USER" "\$dir"
 cd "\$dir"
 runuser -u "$CI_USER" -- env HOME="\$dir/home" PATH="\$dir/.node/bin:/usr/bin:/bin" "\$dir/.node/bin/corepack" enable

@@ -210,6 +210,42 @@ test('the default instance writes the Vereino units, helpers and profiles', () =
   assert.ok(jit.includes('"https://api.github.com/repos/wladku/Vereino/actions/runners/generate-jitconfig"'))
 })
 
+test("run-slot puts the slot's own Node first on the job's PATH, which run.sh never takes from .path (#1336)", () => {
+  // A slot as reset-slot leaves it: the runner's run.sh (a stub printing what a job step would see), the slot's Node
+  // with corepack, and the JIT configuration run-slot takes.
+  const home = tempDir({
+    'runners/3/run.sh': '#!/usr/bin/env bash\necho "args=$*"\necho "path=$PATH"\ncommand -v corepack\n',
+    'runners/3/.node/bin/corepack': '#!/usr/bin/env bash\n',
+    'run/slot-3.jit': 'encoded-config',
+  })
+  for (const name of ['runners/3/run.sh', 'runners/3/.node/bin/corepack']) fs.chmodSync(path.join(home, name), 0o755)
+  const out = tempDir()
+  const { status, stderr } = bash(
+    [
+      'set -euo pipefail',
+      'LIBEXEC_DIR="$OUT/libexec"; RUN_DIR="$HOMEDIR/run"',
+      'ci_home() { echo "$HOMEDIR"; }',
+      'install_helpers',
+    ].join('\n'),
+    { OUT: out, HOMEDIR: home },
+  )
+  assert.equal(status, 0, stderr)
+  // systemd's default PATH, as the unit has no Environment=PATH: no corepack on it.
+  const result = spawnSync('bash', [path.join(out, 'libexec/run-slot'), '3'], {
+    encoding: 'utf8',
+    env: { PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const slot = path.join(home, 'runners/3')
+  assert.match(result.stdout, /^args=--jitconfig encoded-config$/m)
+  assert.equal(result.stdout.match(/^path=(.*)$/m)?.[1], `${slot}/.node/bin:/usr/local/bin:/usr/bin:/bin`)
+  assert.match(result.stdout, new RegExp(`^${slot}/\\.node/bin/corepack$`, 'm'))
+  assert.equal(fs.existsSync(path.join(home, 'run/slot-3.jit')), false)
+  // reset-slot writes the same PATH to the slot's .path.
+  const reset = fs.readFileSync(path.join(out, 'libexec/reset-slot'), 'utf8')
+  assert.ok(reset.includes('echo "$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "$dir/.path"'))
+})
+
 test('every job hook path the runner reads ends in .sh, and a reinstall removes the extensionless hooks (#1336)', () => {
   const dir = render({}, { 'libexec/job-started': 'old\n', 'libexec/job-completed': 'old\n' })
   const files = listFiles(path.join(dir, 'libexec'))
