@@ -33,3 +33,11 @@ Make the guardian's Today/session pages use the same word as the coach's attenda
 ## Open problems / next steps
 
 None.
+
+## Follow-up run 2026-12-08: merge `main` again (PR #1279, `merge-train-conflict`)
+
+- Trigger: PR #1279 was `CONFLICTING` after #1268 (#1283) rewrote the guardian charge card in `ClubPaymentsPage.tsx` (the whole card became the checkbox's label).
+- Worked on a detached HEAD at `origin/fix/issue-1269-expected-word-due-dates`, merged `origin/main` (no force-push, no rewritten history).
+- Conflict resolution: kept main's label-wrapped card structure as is and applied this PR's one change inside it (`formatDate` → `formatDueDate` for the due date); the campaign card's `formatDueDate` merged cleanly.
+- `yarn generate` + `yarn typecheck`: pass. `npx jest src/modules/payments`: 26 suites, 432 tests pass. `node --test scripts/__tests__/check-glossary.test.mjs`: 15/15 pass.
+- Integration (local, Testcontainers): `ISSUE-1268` 1 passed (1.6 min), `J-002` 1 passed (1.7 min), `E07-S03` 1 passed (1.8 min).
