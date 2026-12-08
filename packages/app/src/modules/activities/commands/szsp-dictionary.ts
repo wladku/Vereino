@@ -5,18 +5,22 @@
 // the provisional default first when the club has no dictionary yet, so the first edit never starts from an empty
 // list. Club administrator only (`club_admin` grant, club-wide target); the update is versioned by `updated_at` (409
 // when stale) and undoable.
+import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { authorizeScoped, type TargetLock } from '@/modules/foundation'
 import type { ActingRole } from '@vereino/core'
 import { activitiesErrors } from '../api/errors'
 import { SzspEventType } from '../data/entities'
-import { szspEventTypeCreateSchema, szspEventTypeUpdateSchema } from '../data/validators'
-import { szspEntryError, type SzspEntry } from '../lib/szsp-dictionary'
-import { seedSzspDictionary, szspDictionary, szspEntryOf } from '../services/szsp-dictionary'
+import { szspDefaultUpdateApplySchema, szspEventTypeCreateSchema, szspEventTypeUpdateSchema } from '../data/validators'
+import { szspEntryError, type SzspDefaultUpdatePlan, type SzspEntry } from '../lib/szsp-dictionary'
+import { seedSzspDictionary, szspDefaultUpdate, szspDictionary, szspEntryOf } from '../services/szsp-dictionary'
 import { activitiesLog, inWriteTransaction, trustedTenantId } from './shared'
 
 export const SZSP_EVENT_TYPE_RESOURCE_KIND = 'activities.szsp_event_type'
+
+/** The club's whole dictionary as one audited resource (its id is the club's organization id), #1306. */
+export const SZSP_DICTIONARY_RESOURCE_KIND = 'activities.szsp_dictionary'
 
 const ADMIN_KINDS = ['club_admin'] as const
 
@@ -175,6 +179,99 @@ const updateCommand: CommandHandler<Record<string, unknown>, SzspEventTypeComman
   },
 }
 
+/** The club's dictionary as the audit log keeps it before and after "Update to the new default". */
+export type SzspDictionarySnapshot = { version: string; entries: SzspEventTypeSnapshot[] }
+
+export type SzspDefaultUpdateCommandResult = {
+  entity: { id: string; tenantId: string; organizationId: string }
+  actingRole: ActingRole
+  before: SzspDictionarySnapshot
+  after: SzspDictionarySnapshot
+  plan: SzspDefaultUpdatePlan
+}
+
+/**
+ * `activities.szsp_event_types.update_default` (#1306, REQ-SZ12): brings a seeded club's dictionary to the current
+ * default as its preview showed it — inserts the missing entries, rewrites the fields of entries still equal to an
+ * earlier default, soft-deletes the unused unchanged entries the default dropped — and leaves the club's own entries,
+ * its changes and every used entry as they are. The rows are locked and the plan recomputed in the transaction; a
+ * default version or row fingerprint other than the preview's answers 409 `szsp_default_update_stale` and changes
+ * nothing. One action-log entry with the dictionary before and after; not undoable (the administrator edits back).
+ */
+const updateDefaultCommand: CommandHandler<Record<string, unknown>, SzspDefaultUpdateCommandResult> = {
+  id: 'activities.szsp_event_types.update_default',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    return inWriteTransaction(ctx, 'activities.szsp_event_types.update_default', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: szspDefaultUpdateApplySchema,
+          resourceKind: SZSP_DICTIONARY_RESOURCE_KIND,
+          allowedKinds: ADMIN_KINDS,
+          resolveTarget: (_parsed, _entity, scope) => clubTarget(scope.organizationId, scope),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+      const locked = await em.find(
+        SzspEventType,
+        { ...scope, deletedAt: null },
+        { lockMode: LockMode.PESSIMISTIC_WRITE, orderBy: { id: 'asc' } },
+      )
+      const update = await szspDefaultUpdate(em, scope)
+      if (update.version !== authorized.parsed.version || update.fingerprint !== authorized.parsed.fingerprint) {
+        return activitiesErrors.throw('szsp_default_update_stale')
+      }
+      if (!update.offered) return activitiesErrors.throw('szsp_default_update_none')
+      const byCode = new Map(locked.map((row) => [row.code, row]))
+      const before = { version: update.version, entries: locked.map(snapshotOf) }
+      const now = new Date()
+      for (const item of update.plan.added) {
+        em.persist(em.create(SzspEventType, { ...scope, ...item, createdAt: now, updatedAt: now }))
+      }
+      for (const { to } of update.plan.changed) {
+        const row = byCode.get(to.code) as SzspEventType
+        row.label = to.label
+        row.parentCode = to.parentCode
+        row.billable = to.billable
+        row.kind = to.kind
+        row.topic = to.topic
+        row.position = to.position
+        row.updatedAt = now
+      }
+      for (const item of update.plan.removed) {
+        const row = byCode.get(item.code) as SzspEventType
+        row.deletedAt = now
+        row.updatedAt = now
+      }
+      await em.flush()
+      const after = await em.find(SzspEventType, { ...scope, deletedAt: null }, { orderBy: { id: 'asc' } })
+      return {
+        entity: { id: scope.organizationId, ...scope },
+        actingRole: authorized.actingRole,
+        before,
+        after: { version: update.version, entries: after.map(snapshotOf) },
+        plan: update.plan,
+      }
+    })
+  },
+  buildLog: ({ result }) =>
+    activitiesLog({
+      result,
+      resourceKind: SZSP_DICTIONARY_RESOURCE_KIND,
+      labelKey: 'activities.audit.szsp.eventTypes.updateDefault',
+      fallback: 'Update the SZSP event types to the new default',
+      after: result.after,
+      context: {
+        added: result.plan.added.map((item) => item.code),
+        changed: result.plan.changed.map(({ to }) => to.code),
+        removed: result.plan.removed.map((item) => item.code),
+      },
+    }),
+}
+
 /** The entry of an undo or redo, re-authorized for the club administrator in the replay transaction. */
 async function replayEntry(ctx: CommandRuntimeContext, id: string | null | undefined): Promise<SzspEventType> {
   const em = ctx.transactionalEm
@@ -202,3 +299,4 @@ async function replayEntry(ctx: CommandRuntimeContext, id: string | null | undef
 
 registerCommand(createCommand)
 registerCommand(updateCommand)
+registerCommand(updateDefaultCommand)

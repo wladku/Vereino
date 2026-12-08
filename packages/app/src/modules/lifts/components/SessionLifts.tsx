@@ -14,7 +14,16 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import {
+  FieldErrorMessage,
+  fieldProblemProps,
+  focusFirstProblem,
+  MemberSkeleton,
+  Notice,
+  problemOf,
+  StatusTag,
+  type FieldProblem,
+} from '@vereino/ui'
 import { DialogContent, SheetContent } from '@/components/ui/dialog'
 import { chatSummary } from '../lib/summary'
 import {
@@ -48,10 +57,17 @@ import {
   type SessionLifts as SessionLiftsData,
   type WriteOutcome,
 } from './lifts-client'
+import { missingSheetFields, refusalText, type SheetField } from '../lib/sheet-fields'
 
 const FIELD_CLASS =
   'border-input bg-background focus-visible:ring-ring min-h-11 w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:outline-none'
 const CARD_CLASS = 'bg-card flex flex-col gap-2 rounded-lg border p-3'
+
+/** The text of a refused write: the server's translated message for a coded refusal, else a catalog text (#1308). */
+function refusalMessage(outcome: Exclude<WriteOutcome, { ok: true }>, t: ReturnType<typeof useT>): string {
+  const text = refusalText(outcome)
+  return 'message' in text ? text.message : t(text.key)
+}
 
 type SheetState =
   | { kind: 'offer'; direction: Direction | 'both' }
@@ -112,7 +128,7 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
       } else if (outcome.code === 'lifts_notice_required') {
         flash(t('lifts.errors.lifts_notice_required'), 'error')
       } else {
-        flash(outcome.message ?? t('lifts.section.writeError'), 'error')
+        flash(refusalMessage(outcome, t), 'error')
       }
       return outcome
     } finally {
@@ -756,7 +772,7 @@ function NoticeDialog({
               void acknowledgeNotice(version)
                 .then(async (outcome) => {
                   if (outcome.ok) await onAccepted()
-                  else flash(outcome.message ?? t('lifts.section.writeError'), 'error')
+                  else flash(refusalMessage(outcome, t), 'error')
                 })
                 .finally(() => {
                   setPending(false)
@@ -774,7 +790,7 @@ function NoticeDialog({
 function FieldError({ id, message }: { id: string; message: string | null }) {
   if (!message) return null
   return (
-    <p id={id} className="text-destructive text-sm" role="alert">
+    <p id={id} className="text-destructive text-sm" role="alert" data-testid="lifts-sheet-problem">
       {message}
     </p>
   )
@@ -827,6 +843,7 @@ function LiftSheet({
     setPlace((current) => (current.trim() === '' || current === previous ? placeFor(dir, offerId) : current))
   }
   const [problem, setProblem] = React.useState<string | null>(null)
+  const [fieldProblems, setFieldProblems] = React.useState<FieldProblem[]>([])
   const offersFor = (dir: Direction, passengers: number) =>
     data.offers.filter((offer) => !offer.mine && offer.direction === dir && offer.freeSeats >= Math.max(1, passengers))
 
@@ -838,8 +855,37 @@ function LiftSheet({
     send: 'lifts.sheet.sendTitle',
   }[state.kind]
 
+  const fieldNeeds = {
+    place: needsOfferFields || state.kind === 'request',
+    time: needsOfferFields,
+    returnTime: state.kind === 'offer' && direction === 'both',
+  }
+  const fieldIds: Record<SheetField, string> = {
+    place: `${id}-place`,
+    time: `${id}-time`,
+    returnTime: `${id}-return-time`,
+  }
+  const fieldErrorKeys: Record<SheetField, string> = {
+    place: 'lifts.sheet.placeRequired',
+    time: 'lifts.sheet.timeRequired',
+    returnTime: 'lifts.sheet.returnTimeRequired',
+  }
+  const clearProblem = (field: SheetField) => {
+    setFieldProblems((current) => current.filter((entry) => entry.fieldId !== fieldIds[field]))
+  }
+
   const submit = async () => {
     setProblem(null)
+    // #1308: a required field left empty is named at the field and no request goes out.
+    const empty = missingSheetFields({ place, time, returnTime }, fieldNeeds).map((field) => ({
+      fieldId: fieldIds[field],
+      message: t(fieldErrorKeys[field]),
+    }))
+    setFieldProblems(empty)
+    if (empty.length > 0) {
+      focusFirstProblem(empty)
+      return
+    }
     let outcome: WriteOutcome
     if (state.kind === 'offer') {
       outcome = await onSubmit(
@@ -890,12 +936,13 @@ function LiftSheet({
       setProblem(
         outcome.code === 'lifts_seats_full' && state.kind === 'request'
           ? t('lifts.sheet.seatsGone')
-          : (outcome.message ?? t('lifts.section.writeError')),
+          : refusalMessage(outcome, t),
       )
     }
   }
 
   const problemId = `${id}-problem`
+  const formId = `${id}-form`
   return (
     <Sheet
       open
@@ -914,6 +961,8 @@ function LiftSheet({
           <SheetDescription>{t('lifts.sheet.placeHint')}</SheetDescription>
         </SheetHeader>
         <form
+          id={formId}
+          noValidate
           className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-2"
           aria-describedby={problem ? problemId : undefined}
           onSubmit={(event) => {
@@ -1027,11 +1076,17 @@ function LiftSheet({
                 value={place}
                 maxLength={PICKUP_PLACE_MAX}
                 required
-                aria-describedby={`${id}-place-hint`}
+                {...fieldProblemProps(fieldProblems, fieldIds.place, `${id}-place-hint`)}
                 data-testid="lifts-field-place"
                 onChange={(event) => {
                   setPlace(event.target.value)
+                  clearProblem('place')
                 }}
+              />
+              <FieldErrorMessage
+                fieldId={fieldIds.place}
+                message={problemOf(fieldProblems, fieldIds.place)}
+                data-testid="lifts-field-place-error"
               />
               <p id={`${id}-place-hint`} className="text-muted-foreground text-xs">
                 {t('lifts.sheet.placeCount', { count: place.length, max: PICKUP_PLACE_MAX })}
@@ -1047,10 +1102,17 @@ function LiftSheet({
                 className={FIELD_CLASS}
                 value={time}
                 required
+                {...fieldProblemProps(fieldProblems, fieldIds.time)}
                 data-testid="lifts-field-time"
                 onChange={(event) => {
                   setTime(event.target.value)
+                  clearProblem('time')
                 }}
+              />
+              <FieldErrorMessage
+                fieldId={fieldIds.time}
+                message={problemOf(fieldProblems, fieldIds.time)}
+                data-testid="lifts-field-time-error"
               />
             </div>
           ) : null}
@@ -1063,10 +1125,17 @@ function LiftSheet({
                 className={FIELD_CLASS}
                 value={returnTime}
                 required
+                {...fieldProblemProps(fieldProblems, fieldIds.returnTime)}
                 data-testid="lifts-field-return-time"
                 onChange={(event) => {
                   setReturnTime(event.target.value)
+                  clearProblem('returnTime')
                 }}
+              />
+              <FieldErrorMessage
+                fieldId={fieldIds.returnTime}
+                message={problemOf(fieldProblems, fieldIds.returnTime)}
+                data-testid="lifts-field-return-time-error"
               />
             </div>
           ) : null}
@@ -1101,11 +1170,11 @@ function LiftSheet({
             {t('lifts.actions.cancel')}
           </Button>
           <Button
-            type="button"
+            type="submit"
+            form={formId}
             className="min-h-11 w-full sm:w-auto"
             data-testid="lifts-sheet-submit"
             disabled={busy}
-            onClick={() => void submit()}
           >
             {t(
               state.kind === 'offer'

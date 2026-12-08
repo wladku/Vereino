@@ -526,13 +526,13 @@ test('J-002 training with declaration and attendance on a fresh tenant, without 
         await expect(item).toContainText(time)
         await expect(item).toContainText(place)
         await expect(item).toContainText(section)
-        await expect(item).toContainText(/Jaś: (Expected|Spodziewany)/)
+        await expect(item).toContainText(new RegExp(`Jaś: ${uiText('activities.club.declaration.expected').source}`))
       }
 
       // Both use `absence_only`: "Report absence" for the Thursday class; the Tuesday training needs no answer.
       await poolClass.getByRole('button', { name: /^(Report absence|Zgłoś nieobecność) — Jaś$/ }).click()
-      await expect(poolClass).toContainText(/Jaś: (Absent|Nieobecny)/)
-      await expect(training).toContainText(/Jaś: (Expected|Spodziewany)/)
+      await expect(poolClass).toContainText(new RegExp(`Jaś: ${uiText('activities.club.declaration.absent').source}`))
+      await expect(training).toContainText(new RegExp(`Jaś: ${uiText('activities.club.declaration.expected').source}`))
 
       const week = await calendarItems(
         request,

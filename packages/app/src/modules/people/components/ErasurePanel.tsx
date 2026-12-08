@@ -154,8 +154,11 @@ export function AnonymiseAction({ person, onDone }: { person: PersonDetail; onDo
     setReasons([])
   }
 
+  // Until the recorded requests have loaded, a submit would send no request and be refused as `request_missing`.
+  const waiting = busy || requests.isLoading || !lastName.trim()
+
   const submit = async () => {
-    if (busy || !lastName.trim()) return
+    if (waiting) return
     setBusy(true)
     setMismatch(false)
     setReasons([])
@@ -277,7 +280,7 @@ export function AnonymiseAction({ person, onDone }: { person: PersonDetail; onDo
             <Button
               type="button"
               variant="destructive"
-              disabled={busy || !lastName.trim()}
+              disabled={waiting}
               onClick={() => void submit()}
               data-testid="people-erasure-anonymise-confirm"
             >
