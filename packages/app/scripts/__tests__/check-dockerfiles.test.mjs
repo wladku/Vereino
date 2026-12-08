@@ -16,6 +16,7 @@ import {
   parseInstructions,
   permissionFixes,
   resolveImagePath,
+  ROOT_FINAL_STAGES,
   runCli,
   runMountTypes,
   secretArgNames,
@@ -188,6 +189,38 @@ test('a COPY without a mode into a non-root stage fails unless a root RUN chmod 
   )
 })
 
+test('the key store Dockerfile is checked; its root final stage is allowed only there and only without USER (#1264)', () => {
+  const VAULT = 'docker/vault/Dockerfile'
+  assert.ok(DOCKERFILES.includes(VAULT))
+  assert.deepEqual(ROOT_FINAL_STAGES, { [VAULT]: 'vault' })
+  const vault = `FROM hashicorp/vault:1.21@${DIGEST}\nCOPY --chmod=0644 vault.hcl /vault/config/vault.hcl\nENTRYPOINT ["x"]\n`
+  assert.deepEqual(checkDockerfile(VAULT, vault), [])
+  // The same file anywhere else still needs a non-root USER.
+  assert.deepEqual(checkDockerfile('docker/backup/Dockerfile', vault), [
+    'docker/backup/Dockerfile:1: the final stage sets no USER, so the image runs as root',
+  ])
+  // An explicit USER root is not covered by the exception.
+  assert.deepEqual(checkDockerfile(VAULT, `${vault}USER root\n`), [
+    `${VAULT}: the final stage runs as root (USER root)`,
+  ])
+  // The other rules apply to the key store image: digest pin, secret ARG, mount type.
+  assert.deepEqual(checkDockerfile(VAULT, vault.replace(`@${DIGEST}`, '')), [
+    `${VAULT}:1: base image "hashicorp/vault:1.21" is not pinned by digest (use <image>:<tag>@sha256:<digest>)`,
+  ])
+  assert.deepEqual(checkDockerfile(VAULT, `${vault}ARG VAULT_TOKEN\n`), [
+    `${VAULT}:4: build argument "VAULT_TOKEN" looks like a secret; keep secrets out of the build and pass fetched sources with --build-context instead`,
+  ])
+  assert.deepEqual(checkDockerfile(VAULT, `${vault}RUN --mount=type=secret,id=t x\n`), [
+    `${VAULT}:4: RUN --mount=type=secret is not supported by Railway; only type=cache is allowed`,
+  ])
+  // Copies are checked for the user the entrypoint drops to (#1110).
+  assert.deepEqual(checkDockerfile(VAULT, vault.replace('--chmod=0644 ', '')), [
+    `${VAULT}:2: COPY to "/vault/config/vault.hcl" keeps the checkout's file mode, but the stage runs as USER vault; add --chmod=/--chown= or a RUN chmod -R a+rX on it before USER`,
+  ])
+  // A file without FROM is still reported as such.
+  assert.deepEqual(checkDockerfile(VAULT, '# nothing\n'), [`${VAULT}: no FROM instruction`])
+})
+
 test('a file without FROM fails', () => {
   assert.deepEqual(checkDockerfile('Dockerfile', '# nothing\n'), ['Dockerfile: no FROM instruction'])
 })
@@ -198,16 +231,16 @@ test('checkRepository reports a missing file and checks the listed ones', () => 
     'Dockerfile: the final stage runs as root (USER root)',
     'docker/missing/Dockerfile: file not found',
   ])
-  assert.deepEqual(DOCKERFILES, ['Dockerfile', 'docker/backup/Dockerfile'])
+  assert.deepEqual(DOCKERFILES, ['Dockerfile', 'docker/backup/Dockerfile', 'docker/vault/Dockerfile'])
 })
 
 test('runCli exits 0 for a clean repository given by --root', () => {
-  const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD })
+  const dir = tempRepo({ Dockerfile: GOOD, 'docker/backup/Dockerfile': GOOD, 'docker/vault/Dockerfile': GOOD })
   const lines = []
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
   assert.match(
     lines[0],
-    /2 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user/,
+    /3 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user/,
   )
 })
 
@@ -218,7 +251,8 @@ test('runCli exits 1 listing every problem, reading the working directory withou
   assert.deepEqual(errors, [
     'Dockerfile: the final stage runs as root (USER root)',
     'docker/backup/Dockerfile: file not found',
-    'dockerfiles:check: 2 problem(s)',
+    'docker/vault/Dockerfile: file not found',
+    'dockerfiles:check: 3 problem(s)',
   ])
 })
 

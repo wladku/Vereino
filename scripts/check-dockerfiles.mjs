@@ -7,7 +7,9 @@
 //   - a `FROM` names an image that is not pinned by digest (`image:tag@sha256:<64 hex>`; Renovate's `docker:pinDigests`
 //     keeps the tag and moves the digest), unless it names an earlier build stage or `scratch`;
 //   - the final stage (the image that is deployed) runs as root: no `USER` in that stage (the base images default to
-//     root), or a last `USER` of `root` or uid `0`;
+//     root), or a last `USER` of `root` or uid `0`; the one exception is a file in ROOT_FINAL_STAGES whose final stage
+//     sets no `USER` because its entrypoint starts as root and drops to the listed user (the copy-mode rule below then
+//     checks that stage for that user);
 //   - an `ARG` is named like a secret (`…TOKEN…`, `…SECRET…`, `…PASSWORD…`, `…PASSWD…`, `…API_KEY…`, `…PRIVATE_KEY…`):
 //     a build argument stays in the image history, the build cache and the provenance record (#1056);
 //   - a `RUN --mount` is of any type but `cache`: Railway builds this Dockerfile and rejects every other mount type
@@ -23,8 +25,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** The Dockerfiles of the images Vereino deploys (the app and the backup job), relative to the repository root. */
-export const DOCKERFILES = ['Dockerfile', 'docker/backup/Dockerfile']
+/**
+ * The Dockerfiles of the images Vereino deploys (the app, the backup job and the key store that
+ * `.github/workflows/deploy.yml` builds), relative to the repository root.
+ */
+export const DOCKERFILES = ['Dockerfile', 'docker/backup/Dockerfile', 'docker/vault/Dockerfile']
+
+/**
+ * Dockerfiles whose final stage may set no `USER`, with the user its entrypoint drops to. The key store starts as root
+ * so its entry script can chown the volume Railway mounts as root, then the upstream `docker-entrypoint.sh` of
+ * hashicorp/vault runs the server as `vault` (#1264). An explicit `USER root` still fails, and every other file keeps
+ * the non-root rule.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const ROOT_FINAL_STAGES = Object.freeze({ 'docker/vault/Dockerfile': 'vault' })
 
 const DIGEST_PATTERN = /@sha256:[0-9a-f]{64}$/
 
@@ -213,6 +227,10 @@ export function checkDockerfile(file, source) {
         unmodedCopies = unmodedCopies.filter((copy) => !fixes.some((fix) => fixCovers(copy.destination, fix)))
       }
     }
+  }
+  const dropsTo = Object.hasOwn(ROOT_FINAL_STAGES, file) ? ROOT_FINAL_STAGES[file] : null
+  if (finalStageLine !== 0 && finalStageUser === null && dropsTo !== null) {
+    finalStageUser = dropsTo
   }
   reportUnmodedCopies()
   if (finalStageLine === 0) {
