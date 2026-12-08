@@ -9,6 +9,7 @@ import {
   amountDueOf,
   cancelRefusal,
   csvCell,
+  formatDueDate,
   formatZloty,
   isOverdue,
   paidTotal,
@@ -121,6 +122,18 @@ describe('formatZloty', () => {
     expect(formatZloty(123456)).toBe('1 234,56 zł')
     expect(formatZloty(100000000)).toBe('1 000 000 zł')
     expect(formatZloty(-5000)).toBe('-50 zł')
+  })
+})
+
+describe('formatDueDate', () => {
+  it('writes a day in the locale, in medium style or day and month only', () => {
+    expect(formatDueDate('2026-12-10', 'pl')).toBe('10 gru 2026')
+    expect(formatDueDate('2026-12-10', 'en')).toBe('Dec 10, 2026')
+    expect(formatDueDate('2026-12-10', 'pl', true)).toBe('10.12')
+  })
+
+  it('returns a value that is not a day as given', () => {
+    expect(formatDueDate('soon', 'pl')).toBe('soon')
   })
 })
 

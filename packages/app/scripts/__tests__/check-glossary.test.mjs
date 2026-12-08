@@ -66,9 +66,10 @@ test('the rules are the ones of the spec, per locale', () => {
     'obiekty',
     SESSION_PAIR,
     'trener',
+    'spodziewan',
   ])
   assert.deepEqual(byLocale('en'), ['sparring', 'schedule', '^groups$', 'messages', 'payments', 'facilities'])
-  assert.equal(RETIRED_TERMS.length, 20)
+  assert.equal(RETIRED_TERMS.length, 21)
 })
 
 test('findRetiredTerms finds every pattern in its scope, case-insensitively', () => {
@@ -176,6 +177,8 @@ test('findRetiredTerms applies a term pair only where the English value of the k
     'activities.club.nav.contextCoach': 'jako trener',
     'activities.fields.coach': 'Trener',
     'activities.missing.english.coach': 'Trener',
+    'activities.club.declaration.expected': 'Spodziewany',
+    'activities.club.weather.hint': 'Spodziewany deszcz',
   }
   const english = {
     'activities.club.edit.title': 'Edit session',
@@ -189,6 +192,8 @@ test('findRetiredTerms applies a term pair only where the English value of the k
     'people.roles.role.coach': 'Coach',
     'activities.club.nav.contextCoach': 'as coach',
     'activities.fields.coach': { one: 'not a string' },
+    'activities.club.declaration.expected': 'Expected',
+    'activities.club.weather.hint': 'Rain likely',
   }
   assert.deepEqual(patterns(findRetiredTerms('pl.json', catalog, polish, english)), [
     ['activities.club.edit.title', SESSION_PAIR],
@@ -196,6 +201,7 @@ test('findRetiredTerms applies a term pair only where the English value of the k
     ['activities.clubEvents.part.columns.coach', 'trener'],
     ['activities.clubEvents.part.changeCoach', 'trener'],
     ['people.leaving.handOver.unassigned', 'trener'],
+    ['activities.club.declaration.expected', 'spodziewan'],
   ])
   // Without the English catalog no pair applies.
   assert.deepEqual(findRetiredTerms('pl.json', catalog, polish), [])
