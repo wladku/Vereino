@@ -322,8 +322,11 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
   const placeName = placeLabel(t, places.names, rental.placeId)
   const awaitsPayment = phone && rental.chargeId !== null
   const available = rentalActions(rental.status).filter((action) => !(awaitsPayment && action === 'confirm'))
+  // On the attendant's phone every action is 44 px high (R05.1, #1311; the form's save button via `globals.css`); the
+  // panel keeps `sm`.
+  const actionClass = phone ? 'min-h-11' : undefined
   return (
-    <div className="flex flex-col gap-4" data-testid="facilities-rental-record">
+    <div className="flex flex-col gap-4" data-testid="facilities-rental-record" data-variant={variant}>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold break-words" data-testid="facilities-rental-record-renter-name">
@@ -356,7 +359,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
             const chargeId = action === 'confirm' ? chargeAwaitingPayment(rental) : null
             // A rental with an unpaid charge is confirmed by its payment: the button opens the charge (DD-R09).
             return chargeId ? (
-              <Button key={action} asChild size="sm" variant="outline">
+              <Button key={action} asChild size="sm" variant="outline" className={actionClass}>
                 <Link href={chargeHref(chargeId)} data-testid={`facilities-rental-record-${action}`}>
                   {label}
                 </Link>
@@ -366,6 +369,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
                 key={action}
                 type="button"
                 size="sm"
+                className={actionClass}
                 variant={action === 'cancel' || action === 'noShow' ? 'destructive-outline' : 'outline'}
                 data-testid={`facilities-rental-record-${action}`}
                 onClick={() => {
