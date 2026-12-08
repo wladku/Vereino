@@ -21,6 +21,7 @@ import { assertTransition, authorizeScoped } from '@/modules/foundation'
 import { facilitiesErrors } from '../api/errors'
 import { Rental, RentalSeries } from '../data/entities'
 import { rentalSeriesCancelFromSchema, rentalSeriesCreateSchema } from '../data/validators'
+import { NO_BILLING_DETAILS, resolveBillingDetails } from '../lib/billing'
 import { datesFrom, datesToCreate, refusedDates, withExdates } from '../lib/rental-series'
 import { cancellationDeadline, cancellationOutcome, OCCUPYING_RENTAL_STATUSES, rentalTransitions } from '../lib/rentals'
 import { chargeService, rentalChargeInputs } from '../services/charges'
@@ -116,6 +117,11 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
       const scope = { tenantId, organizationId }
       await assertPlaces(ctx, em, scope, [parsed.placeId])
       const name = await renterName(ctx, em, scope, parsed)
+      // The renter's billing details (REQ-SR06): a series is the club administrator's, who also writes billing details,
+      // so only the values are checked (422 `billing_details_invalid` at the field). Every date copies the snapshot.
+      const resolvedBilling = resolveBillingDetails(NO_BILLING_DETAILS, parsed)
+      if (!resolvedBilling.ok) await throwFieldError('billing_details_invalid', resolvedBilling.field)
+      const billing = resolvedBilling.ok ? resolvedBilling.details : NO_BILLING_DETAILS
       const renterId = parsed.renterType === 'unregistered' ? null : (parsed.renterId ?? null)
       const evaluation = await evaluateSeries(ctx.container, em, scope, { ...parsed, renterId }, now)
       const skip = new Set(parsed.skipDates)
@@ -148,6 +154,7 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
         startTime: parsed.startTime,
         units: parsed.units,
         notes: parsed.notes ?? null,
+        ...billing,
       })
       em.persist(series)
       const rentals = created.map((date) =>
@@ -175,6 +182,7 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
           regulationsAcceptedAt: parsed.regulationsAccepted ? now : null,
           regulationsAcceptedVia: parsed.regulationsAccepted ? parsed.requestedVia : null,
           seriesId: id,
+          ...billing,
         }),
       )
       for (const row of rentals) em.persist(row)

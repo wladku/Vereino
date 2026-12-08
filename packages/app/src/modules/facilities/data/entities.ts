@@ -328,6 +328,10 @@ export class RentalSeries extends ScopedEntityBase {
     | 'exdates'
     | 'cancelledAt'
     | 'notes'
+    | 'billingName'
+    | 'billingAddress'
+    | 'billingTaxId'
+    | 'needsInvoice'
 
   @Property({ name: 'place_id', type: 'uuid' })
   placeId!: string
@@ -385,6 +389,22 @@ export class RentalSeries extends ScopedEntityBase {
 
   @Property({ name: 'notes', type: 'text', nullable: true })
   notes?: string | null
+
+  // The renter's billing details (season rentals spec REQ-SR06, DD-SR06): a snapshot each date of the series copies
+  // when it is saved. Name, address and tax id are encrypted at rest.
+
+  @Property({ name: 'billing_name', type: 'text', nullable: true })
+  billingName?: string | null
+
+  @Property({ name: 'billing_address', type: 'text', nullable: true })
+  billingAddress?: string | null
+
+  /** A Polish NIP, 10 digits without separators. */
+  @Property({ name: 'billing_tax_id', type: 'text', nullable: true })
+  billingTaxId?: string | null
+
+  @Property({ name: 'needs_invoice', type: 'boolean', default: false })
+  needsInvoice: boolean = false
 }
 
 /**

@@ -352,6 +352,10 @@ export const rentalSeriesDetailSchema = rentalSeriesItemSchema.extend({
   contactPhone: z.string().nullable(),
   contactEmail: z.string().nullable(),
   notes: z.string().nullable(),
+  billingName: z.string().nullable().describe("The renter's billing details (REQ-SR06), copied to every date"),
+  billingAddress: z.string().nullable(),
+  billingTaxId: z.string().nullable().describe('A Polish NIP, ten digits'),
+  needsInvoice: z.boolean(),
   dates: z.array(
     z.object({
       rentalId: z.uuid(),

@@ -22,6 +22,7 @@ import {
   seriesTotals,
   type SeriesStatus,
 } from '../lib/rental-series'
+import type { BillingDetails } from '../lib/billing'
 import type { RentalIssue, RentalWarningCode } from '../lib/rental-slot-judge'
 import { OCCUPYING_RENTAL_STATUSES, type RenterType, type RentalStatus } from '../lib/rentals'
 import { chargeService } from './charges'
@@ -170,14 +171,15 @@ export type SeriesItem = {
   updatedAt: string
 }
 
-export type SeriesDetail = SeriesItem & {
-  contactName: string | null
-  contactPhone: string | null
-  contactEmail: string | null
-  notes: string | null
-  dates: SeriesDateItem[]
-  totals: { total: number; open: number }
-}
+export type SeriesDetail = SeriesItem &
+  BillingDetails & {
+    contactName: string | null
+    contactPhone: string | null
+    contactEmail: string | null
+    notes: string | null
+    dates: SeriesDateItem[]
+    totals: { total: number; open: number }
+  }
 
 /** The `EXDATE` line of a stored series as dates. */
 function storedExdates(row: RentalSeries): CalendarDate[] {
@@ -317,6 +319,11 @@ export async function seriesDetail(
     contactPhone: row.contactPhone ?? null,
     contactEmail: row.contactEmail ?? null,
     notes: row.notes ?? null,
+    // The renter's billing details (REQ-SR06); the route answers the club administrator only.
+    billingName: row.billingName ?? null,
+    billingAddress: row.billingAddress ?? null,
+    billingTaxId: row.billingTaxId ?? null,
+    needsInvoice: row.needsInvoice,
     dates,
     totals: seriesTotals(dates),
   }

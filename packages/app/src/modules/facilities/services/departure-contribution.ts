@@ -6,8 +6,8 @@
 // same person was assigned to the place again since. After the commit `facilities.place_maintainer.deleted` (undo:
 // `…created`) runs per row. The person's derived role follows through the `people` role sync, which the departure's own
 // `people.*` events start: a synchronous `people.roleSync` call here would wait on the departure's row locks.
-// `erase` (S9.6, #528) clears the contact snapshots and (#1244) the billing details of the person's rentals, and the
-// contact snapshots of their season series (#1243), in the anonymisation's transaction, so its
+// `erase` (S9.6, #528) clears the contact snapshots and (#1244) the billing details of the person's rentals and season
+// series (#1243) in the anonymisation's transaction, so its
 // audit entry names the table; the `facilities:person-anonymized` subscriber then sets the renter's display name.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
@@ -152,34 +152,31 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         renterType: 'person' as const,
         renterId: subject.personId,
       }
-      const contactSet = [
-        { contactName: { $ne: null } },
-        { contactPhone: { $ne: null } },
-        { contactEmail: { $ne: null } },
-        { contactLocale: { $ne: null } },
-      ]
-      const cleared = { contactName: null, contactPhone: null, contactEmail: null, contactLocale: null }
-      const rows = await em.nativeUpdate(
-        Rental,
-        {
-          ...scope,
-          $or: [
-            ...contactSet,
-            // The billing details (season rentals spec REQ-SR06, #1244).
-            { billingName: { $ne: null } },
-            { billingAddress: { $ne: null } },
-            { billingTaxId: { $ne: null } },
-            { needsInvoice: true },
-          ],
-        },
-        { ...cleared, ...NO_BILLING_DETAILS, updatedAt: new Date() },
-      )
-      // The season series keep the same contact snapshot (#1243); they hold no billing details.
-      const seriesRows = await em.nativeUpdate(
-        RentalSeries,
-        { ...scope, $or: contactSet },
-        { ...cleared, updatedAt: new Date() },
-      )
+      const where = {
+        ...scope,
+        $or: [
+          { contactName: { $ne: null } },
+          { contactPhone: { $ne: null } },
+          { contactEmail: { $ne: null } },
+          { contactLocale: { $ne: null } },
+          // The billing details (season rentals spec REQ-SR06, #1244).
+          { billingName: { $ne: null } },
+          { billingAddress: { $ne: null } },
+          { billingTaxId: { $ne: null } },
+          { needsInvoice: true },
+        ],
+      }
+      const cleared = {
+        contactName: null,
+        contactPhone: null,
+        contactEmail: null,
+        contactLocale: null,
+        ...NO_BILLING_DETAILS,
+        updatedAt: new Date(),
+      }
+      const rows = await em.nativeUpdate(Rental, where, cleared)
+      // The season series keep the same contact and billing snapshot (#1243).
+      const seriesRows = await em.nativeUpdate(RentalSeries, where, cleared)
       return {
         touched: [
           { table: 'facilities_rentals', rows },

@@ -5,7 +5,10 @@
 // the dates to leave out, the contact and how the rental was taken. "Check dates" asks the series quote: every date
 // with its result, the summary first (announced through `aria-live`), each issue as text. "Save season" stays disabled
 // until the dates are checked and every date that cannot be booked is skipped; any change clears the check. A 409 on
-// save checks again and keeps the input. `?fromRental=<id>` prefills the form from a one-off request (Q-SR04).
+// save checks again and keeps the input. `?fromRental=<id>` prefills the form from a one-off request (Q-SR04). The
+// collapsed "Invoice details" section (REQ-SR06) carries the renter's billing details, which every date copies; picking a
+// registered renter fills an untouched, empty section from their latest rental with billing details. It does not
+// change the dates, so editing it keeps the check.
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -36,6 +39,16 @@ import {
   type RentalRow,
 } from './rentals-client'
 import { renterKey, searchRenters, type RenterOption } from './slot/slot-client'
+import { BillingFields } from './BillingFields'
+import {
+  BILLING_FIELDS,
+  EMPTY_BILLING_DRAFT,
+  billingBody,
+  billingDraftEmpty,
+  billingDraftOf,
+  renterBillingPrefill,
+  type BillingField,
+} from './billing-client'
 import {
   SERIES_KEY,
   createSeries,
@@ -143,6 +156,9 @@ export function RentalSeriesForm() {
   const [checking, setChecking] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
+  const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
+  const billingTouched = React.useRef(false)
   const found = React.useRef(new Map<string, RenterOption>())
   const summaryRef = React.useRef<HTMLHeadingElement>(null)
   const fromRental = searchParams?.get('fromRental') ?? null
@@ -155,7 +171,10 @@ export function RentalSeriesForm() {
     void fetchCrudList<RentalRow>(RENTALS_API, { id: fromRental, pageSize: 1 })
       .then((data) => {
         const row = data.items?.[0]
-        if (!cancelled && row) setForm((current) => ({ ...current, ...prefillOf(row, timeZone) }))
+        if (cancelled || !row) return
+        setForm((current) => ({ ...current, ...prefillOf(row, timeZone) }))
+        // The request's billing details too (Q-SR04, REQ-SR06).
+        if (!billingTouched.current) setBilling(billingDraftOf(row))
       })
       .catch(() => {
         if (!cancelled) setProblem(t('facilities.rentalSeries.errors.prefill'))
@@ -255,6 +274,7 @@ export function RentalSeriesForm() {
           requestedVia: form.via,
           regulationsAccepted: form.accepted,
           notes: textOrNull(form.notes),
+          ...(billingDraftEmpty(billing) ? {} : billingBody(billing)),
         },
         t('facilities.rentalSeries.errors.save'),
       )
@@ -268,6 +288,13 @@ export function RentalSeriesForm() {
         const dates = seriesConflictDates(error).map((entry) => entry.date)
         await check()
         setProblem(t('facilities.rentalSeries.errors.conflict', { dates: dates.join(', ') }))
+      } else if (
+        errorCodeOf(error) === 'billing_details_invalid' &&
+        BILLING_FIELDS.some((field) => field === (error as { field?: unknown } | null)?.field)
+      ) {
+        const field = (error as { field: BillingField }).field
+        setBillingErrors({ [field]: t(`facilities.billing.errors.${field}`) })
+        setProblem(t('facilities.errors.billing_details_invalid'))
       } else {
         setProblem(codedMessage(error, t) ?? errorMessage(error, t('facilities.rentalSeries.errors.save')))
       }
@@ -288,6 +315,14 @@ export function RentalSeriesForm() {
   const chooseRenter = (key: string | null) => {
     const option = key ? (found.current.get(key) ?? null) : null
     const contact = option?.lastContact
+    // A registered renter fills an untouched, empty billing section from their latest rental (REQ-SR06).
+    if (option && option.renterType !== 'unregistered' && option.renterId && billingDraftEmpty(billing)) {
+      void renterBillingPrefill(option.renterType, option.renterId)
+        .then((details) => {
+          if (details && !billingTouched.current) setBilling(billingDraftOf(details))
+        })
+        .catch(() => undefined)
+    }
     change({
       renter: option,
       ...(contact && !form.contactName && contact.name ? { contactName: contact.name } : {}),
@@ -689,6 +724,19 @@ export function RentalSeriesForm() {
             }}
           />
         </div>
+
+        <BillingFields
+          value={billing}
+          disabled={busy}
+          errors={billingErrors}
+          testIdPrefix="facilities-series"
+          onChange={(next, field) => {
+            billingTouched.current = true
+            setBilling(next)
+            setDirty(true)
+            setBillingErrors((current) => ({ ...current, [field]: undefined }))
+          }}
+        />
 
         <div className="flex items-center gap-2">
           <Checkbox

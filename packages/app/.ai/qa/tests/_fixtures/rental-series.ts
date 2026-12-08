@@ -149,3 +149,24 @@ export async function seriesIdsOf(rentalIds: readonly string[]): Promise<Map<str
     return new Map(rows.map((row) => [row.id, row.series_id]))
   })
 }
+
+/** The stored billing columns of a series, straight from the table (REQ-SR06: name, address and tax id encrypted). */
+export async function seriesBillingColumns(seriesId: string): Promise<{
+  billing_name: string | null
+  billing_address: string | null
+  billing_tax_id: string | null
+  needs_invoice: boolean
+}> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{
+      billing_name: string | null
+      billing_address: string | null
+      billing_tax_id: string | null
+      needs_invoice: boolean
+    }>(
+      'select billing_name, billing_address, billing_tax_id, needs_invoice from facilities_rental_series where id = $1',
+      [seriesId],
+    )
+    return rows[0]
+  })
+}

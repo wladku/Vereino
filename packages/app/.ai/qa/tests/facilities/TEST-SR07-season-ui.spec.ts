@@ -9,7 +9,8 @@ import { uiText } from '../_fixtures/ui-text'
 
 // Issue #1243, season rentals spec phase 1, TEST-SR07 (REQ-SR01–REQ-SR04, J-SR01, J-SR02, D-029): the administrator
 // enters a season on a phone (375 px, Polish): B-24's Series tab is empty, "New season rental" opens the form, the
-// weekday chip is a toggle, "Check dates" lists every date with its issue as text, "Save season" waits until the
+// weekday chip is a toggle, the collapsed "Invoice details" take the renter's billing details (REQ-SR06, shown again
+// on the series page), "Check dates" lists every date with its issue as text, "Save season" waits until the
 // blocked date is skipped; a date booked in the meantime answers 409, the form checks again and keeps the input; the
 // saved series opens its page, and "Cancel from date" cancels the rest after saying how many dates are free. The
 // English pass reads the list. No console errors besides the expected 409; axe finds nothing blocking.
@@ -74,6 +75,11 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     await page.getByTestId('facilities-series-starts-on').fill(first)
     await page.getByTestId('facilities-series-ends-on').fill(addDays(first, 21))
     await page.getByTestId('facilities-series-contact-phone').fill('600 000 009')
+    // The collapsed "Invoice details" section (REQ-SR06): every date copies what is typed here.
+    await page.getByTestId('facilities-series-billing').locator('summary').click()
+    await page.getByTestId('facilities-series-billing-name').fill('FC Example Amateurs sp. z o.o.')
+    await page.getByTestId('facilities-series-billing-address').fill('ul. Boiskowa 3, 00-003 Warszawa')
+    await page.getByTestId('facilities-series-billing-needs-invoice').click()
     await page.getByTestId('facilities-series-check').click()
 
     // Four dates: the closed one says why, as text; saving waits for the skip.
@@ -110,6 +116,7 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     )
     await expect(page.getByTestId('facilities-series-dates').locator('li')).toHaveCount(2)
     await expect(page.getByTestId('facilities-series-total')).toContainText('500')
+    await expect(page.getByTestId('facilities-series-billing')).toContainText('FC Example Amateurs sp. z o.o.')
     expect(await scanBlockingViolations(page, testInfo, { platformBaseline: true })).toEqual([])
 
     // J-SR02: "Cancel from date" from the first date: both dates, free of charge.

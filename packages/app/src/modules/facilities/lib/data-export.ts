@@ -166,9 +166,16 @@ export type RentalSeriesExportSource = Timestamps & {
   units: number
   cancelledAt?: Date | null
   notes?: string | null
+  billingName?: string | null
+  billingAddress?: string | null
+  billingTaxId?: string | null
+  needsInvoice?: boolean
 }
 
-/** A season series the subject rents as a person renter (A8, #1243): the pattern and the contact snapshot. */
+/**
+ * A season series the subject rents as a person renter (A8, #1243): the pattern, the contact snapshot and the billing
+ * details (REQ-SR06).
+ */
 export function rentalSeriesExportRow(row: RentalSeriesExportSource, places: NameLookup) {
   return {
     id: row.id,
@@ -187,6 +194,10 @@ export function rentalSeriesExportRow(row: RentalSeriesExportSource, places: Nam
     units: row.units,
     cancelledAt: iso(row.cancelledAt),
     notes: row.notes ?? null,
+    billingName: row.billingName ?? null,
+    billingAddress: row.billingAddress ?? null,
+    billingTaxId: row.billingTaxId ?? null,
+    needsInvoice: row.needsInvoice ?? false,
     ...timestamps(row),
   }
 }

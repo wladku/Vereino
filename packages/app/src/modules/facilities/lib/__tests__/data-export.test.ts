@@ -225,6 +225,10 @@ describe('facilities data export', () => {
         units: 1,
         cancelledAt: new Date('2027-02-10T12:00:00.000Z'),
         notes: 'Company team',
+        billingName: 'Firma Sp. z o.o.',
+        billingAddress: 'ul. Sportowa 2, 00-002 Warszawa',
+        billingTaxId: '1234563218',
+        needsInvoice: true,
         createdAt: CREATED,
         updatedAt: UPDATED,
       },
@@ -247,6 +251,10 @@ describe('facilities data export', () => {
       units: 1,
       cancelledAt: '2027-02-10T12:00:00.000Z',
       notes: 'Company team',
+      billingName: 'Firma Sp. z o.o.',
+      billingAddress: 'ul. Sportowa 2, 00-002 Warszawa',
+      billingTaxId: '1234563218',
+      needsInvoice: true,
       createdAt: '2026-10-01T08:00:00.000Z',
       updatedAt: '2026-10-02T08:00:00.000Z',
     })
@@ -275,6 +283,10 @@ describe('facilities data export', () => {
       exdates: null,
       cancelledAt: null,
       notes: null,
+      billingName: null,
+      billingAddress: null,
+      billingTaxId: null,
+      needsInvoice: false,
       createdAt: null,
     })
   })

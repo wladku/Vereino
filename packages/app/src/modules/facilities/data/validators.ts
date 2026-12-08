@@ -326,6 +326,8 @@ export const rentalSeriesCreateSchema = z
     requestedVia: z.enum(STAFF_REQUESTED_VIA).default('phone'),
     regulationsAccepted: z.boolean().default(false),
     notes: optionalText(2000),
+    /** The renter's billing details (REQ-SR06), copied to every date of the series. */
+    ...billingShape,
   })
   .strict()
 

@@ -28,9 +28,19 @@ const rentalFields = [
   'billing_tax_id',
 ].map((field) => encryptedField({ entityId: RENTAL_ENCRYPTION_ENTITY_ID, field }))
 
-// #1243: the season series' renter and contact snapshot and its notes, as on a rental.
-const rentalSeriesFields = ['renter_display_name', 'contact_name', 'contact_phone', 'contact_email', 'notes'].map(
-  (field) => encryptedField({ entityId: RENTAL_SERIES_ENCRYPTION_ENTITY_ID, field }),
+// #1243: the season series' renter and contact snapshot, its notes and its billing details (REQ-SR06), as on a rental.
+const RENTAL_SERIES_ENCRYPTED_COLUMNS = [
+  'renter_display_name',
+  'contact_name',
+  'contact_phone',
+  'contact_email',
+  'notes',
+  'billing_name',
+  'billing_address',
+  'billing_tax_id',
+] as const
+const rentalSeriesFields = RENTAL_SERIES_ENCRYPTED_COLUMNS.map((field) =>
+  encryptedField({ entityId: RENTAL_SERIES_ENCRYPTION_ENTITY_ID, field }),
 )
 
 export const entryBanReason = encryptedField({ entityId: ENTRY_BAN_ENCRYPTION_ENTITY_ID, field: 'reason' })

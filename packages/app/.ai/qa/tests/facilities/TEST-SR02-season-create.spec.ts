@@ -11,6 +11,7 @@ import {
   firstTuesday,
   postSeries,
   readSeries,
+  seriesBillingColumns,
   seriesBody,
   seriesCounts,
   seriesIdsOf,
@@ -23,7 +24,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // and nothing is written; saved with the closed date skipped, three ordinary `requested` rentals share the series id,
 // each with its own amount, deadlines and charge, and the closed date becomes an exception of the series. The renter
 // gets exactly one e-mail — no per-date summary, as the rental events carry `seriesBulk` — listing the three dates
-// with their own cancellation links; one link cancels its own date only.
+// with their own cancellation links; one link cancels its own date only. The renter's billing details (REQ-SR06) are
+// checked (an invalid NIP answers 422 at the field), stored encrypted on the series and copied to every date.
 test.describe.configure({ timeout: 400_000 })
 
 /** The longest fixed part of a Polish catalog text (the club's language, which a staff entry's e-mails use). */
@@ -62,8 +64,20 @@ test('TEST-SR02 series create: all-or-nothing with skips, one rental per date, o
     expect(refused.body?.dates).toEqual([{ date: closed, issues: ['place_closed'] }])
     expect(await seriesCounts(club.tenant.organizationId)).toEqual(before)
 
+    // Billing details (REQ-SR06): an invalid NIP is refused at the field, nothing written.
+    const billing = {
+      billingName: 'Firma Sezonowa sp. z o.o.',
+      billingAddress: 'ul. Sportowa 2, 00-002 Warszawa',
+      billingTaxId: 'PL 123-456-32-18',
+      needsInvoice: true,
+    }
+    const badNip = await postSeries(request, admin, { ...body, skipDates: [closed], ...billing, billingTaxId: '123' })
+    expect(badNip.status, JSON.stringify(badNip.body)).toBe(422)
+    expect(badNip.body?.code).toBe('billing_details_invalid')
+    expect(await seriesCounts(club.tenant.organizationId)).toEqual(before)
+
     // Skipped: three rentals, one series.
-    const created = await postSeries(request, admin, { ...body, skipDates: [closed] })
+    const created = await postSeries(request, admin, { ...body, skipDates: [closed], ...billing })
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     const seriesId = String(created.body?.id)
     const rentalIds = created.body?.rentalIds ?? []
@@ -77,6 +91,8 @@ test('TEST-SR02 series create: all-or-nothing with skips, one rental per date, o
       expect(row.status).toBe('requested')
       expect(row.amount).toBe(25_000)
       expect(row.seriesId).toBe(seriesId)
+      // Every date carries the series' billing details, so the billing list finds it.
+      expect(row).toMatchObject({ ...billing, billingTaxId: '1234563218' })
       expect(starts).toContain(row.startsAt)
       // R05: free cancellation up to 24 h before; the payment deadline 3 days before (no agreement).
       expect(Date.parse(String(row.cancellationDeadline))).toBe(Date.parse(row.startsAt) - 24 * 3_600_000)
@@ -87,6 +103,17 @@ test('TEST-SR02 series create: all-or-nothing with skips, one rental per date, o
     expect(series.status, JSON.stringify(series.body)).toBe(200)
     expect(series.body).toMatchObject({ status: 'active', exdates: [closed], datesLeft: 3 })
     expect(series.body?.totals).toEqual({ total: 75_000, open: 75_000 })
+    expect(series.body).toMatchObject({ ...billing, billingTaxId: '1234563218' })
+    const stored = await seriesBillingColumns(seriesId)
+    expect(stored.needs_invoice).toBe(true)
+    for (const [column, plain] of [
+      [stored.billing_name, billing.billingName],
+      [stored.billing_address, billing.billingAddress],
+      [stored.billing_tax_id, '1234563218'],
+    ] as const) {
+      expect(column, 'an encrypted column holds ciphertext').toBeTruthy()
+      expect(column).not.toBe(plain)
+    }
 
     // One e-mail for the series, no per-date summary; every date with its own link.
     const mail = await latestEmail(renter, pl('facilities.email.rentalSeries.confirmedSubject'))

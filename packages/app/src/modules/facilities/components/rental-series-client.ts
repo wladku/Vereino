@@ -3,6 +3,7 @@
 // Authorization stays on the routes and commands.
 import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import type { StatusBadgeVariant } from '@open-mercato/ui/primitives/status-badge'
+import type { BillingDetails } from '../lib/billing'
 import type { RentalChargeState } from '../lib/rental-record'
 import type { RentalStatus } from '../lib/rentals'
 import type { Translate } from './facilities-client'
@@ -64,14 +65,15 @@ export type SeriesDate = {
   needsReschedule: boolean
 }
 
-export type SeriesDetail = SeriesRow & {
-  contactName: string | null
-  contactPhone: string | null
-  contactEmail: string | null
-  notes: string | null
-  dates: SeriesDate[]
-  totals: { total: number; open: number }
-}
+export type SeriesDetail = SeriesRow &
+  BillingDetails & {
+    contactName: string | null
+    contactPhone: string | null
+    contactEmail: string | null
+    notes: string | null
+    dates: SeriesDate[]
+    totals: { total: number; open: number }
+  }
 
 export type SeriesList = { items: SeriesRow[]; total: number; page: number; pageSize: number; totalPages: number }
 

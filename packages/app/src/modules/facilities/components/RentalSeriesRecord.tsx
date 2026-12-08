@@ -1,7 +1,7 @@
 'use client'
 // `/backend/facilities/rentals/series/[id]` — a season series (season rentals spec REQ-SR03, REQ-SR04, J-SR02, the
-// series page row of *UI and Interaction Contracts*; #1243): the pattern, the renter and contact, the derived status,
-// the total and the amount still open, and every date with its status and charge state, each opening its rental page.
+// series page row of *UI and Interaction Contracts*; #1243): the pattern, the renter and contact, the billing details
+// (REQ-SR06), the derived status, the total and the amount still open, and every date with its status and charge state, each opening its rental page.
 // "Cancel from date" asks for the first date to cancel, says how many dates are free and how many late, and cancels
 // them in one action; the renter gets one e-mail. A second staff member's cancel that finds nothing left answers 409.
 import * as React from 'react'
@@ -181,6 +181,21 @@ export function RentalSeriesRecord({ id }: { id: string }) {
           <div className="sm:col-span-2">
             <dt className="text-muted-foreground text-xs">{t('facilities.rentals.fields.notes')}</dt>
             <dd className="whitespace-pre-line">{series.notes}</dd>
+          </div>
+        ) : null}
+        {series.billingName || series.billingAddress || series.billingTaxId || series.needsInvoice ? (
+          <div className="sm:col-span-2" data-testid="facilities-series-billing">
+            <dt className="text-muted-foreground text-xs">{t('facilities.billing.list.columns.billing')}</dt>
+            <dd>
+              {[
+                series.billingName,
+                series.billingAddress,
+                series.billingTaxId ? t('facilities.billing.list.taxId', { taxId: series.billingTaxId }) : null,
+                series.needsInvoice ? t('facilities.billing.list.needsInvoice') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </dd>
           </div>
         ) : null}
       </dl>
