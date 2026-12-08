@@ -7,10 +7,13 @@
 //
 // No session. The club check is the D-024/D-026 public-slug lookup through `clubCorePublicSite.isKnownHost` (this
 // request-time caller approved as Q-GP04 on #1119, `AGENTS.md`): only a yes or no, nothing read further, no tenant
-// narrowed. The statement names only the configured package and fingerprints.
+// narrowed. The statement names only the configured package and fingerprints. The check runs through the per-slug cache
+// and the per-client lookup limit of `club_core/services/asset-links-host.ts` (#1261): a repeated label is answered from
+// the cache, and a client over the limit gets 404 without a lookup.
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { requestHost } from '@/modules/club_core/lib/club-host'
 import { ASSET_LINKS_CACHE_CONTROL, assetLinksStatement } from '@/modules/club_core/lib/store-app'
+import { assetLinksHost } from '@/modules/club_core/services/asset-links-host'
 import { apiPublicSite } from '@/modules/club_core/services/web-app'
 
 export const dynamic = 'force-dynamic'
@@ -28,8 +31,8 @@ export async function GET(request: Request): Promise<Response> {
   if (host.kind === 'unknown') return empty(404)
   if (host.kind === 'club') {
     try {
-      const found = await apiPublicSite()
-      if (!found || !(await found.site.isKnownHost(host.slug))) return empty(404)
+      const answer = await assetLinksHost(request, host.slug, async () => (await apiPublicSite())?.site ?? null)
+      if (answer !== 'known') return empty(404)
     } catch (error: unknown) {
       logger.warn('The asset links host check failed; answered 503', {
         errorName: error instanceof Error ? error.name : typeof error,

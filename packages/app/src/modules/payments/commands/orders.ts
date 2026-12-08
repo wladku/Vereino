@@ -15,6 +15,9 @@
 // campaign's groups 403 `order_child_not_in_campaign`; another family's child 403 `scope_denied`. A copy of a placed
 // or changed order goes to the contact address after the commit. None is undoable — an undo would have to reverse a
 // charge somebody may already be paying — and each is audited (a link's raw token never reaches the audit log).
+// While the pilot lapse rule is on, a link write in a club that is read-only or due for deletion answers 403
+// `club_unavailable` before its transaction opens and stores nothing (#1282; the session's writes are refused by the
+// `pilot_register.lapse-read-only` interceptor).
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -23,7 +26,7 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { ActingRole, GrantKind, ScopeTarget } from '@vereino/core'
-import { authorizeScoped, contactResolver, type DispatchService } from '@/modules/foundation'
+import { assertClubTakesPublicData, authorizeScoped, contactResolver, type DispatchService } from '@/modules/foundation'
 import { paymentsErrors } from '../api/errors'
 import { Charge, Checkout, Order, OrderCampaign, OrderLine, type OrderProduct } from '../data/entities'
 import { orderCancelSchema, orderPlaceSchema, orderUpdateSchema } from '../data/validators'
@@ -122,10 +125,27 @@ async function throwFieldError(code: PaymentsErrorCode, field: string, details?:
 /**
  * The session's payer, resolved before the write transaction: the payments gate and the scope provider read on their
  * own pooled connections, which a command must not wait for while its transaction holds one (#728, #549). Null for a
- * token command, whose link is redeemed inside the transaction.
+ * token command, whose link is redeemed inside the transaction; before that, the link's club must still take data from
+ * a link (`linkClubTakesData`).
  */
 async function sessionPayer(ctx: CommandRuntimeContext, token: string | undefined): Promise<Payer | null> {
-  return token === undefined ? payerOf(ctx) : null
+  if (token === undefined) return payerOf(ctx)
+  await linkClubTakesData(ctx, token)
+  return null
+}
+
+/**
+ * Refuses a link write in a club made read-only by its lapsed pilot (403 `club_unavailable`, #1282; the foundation's
+ * public intake check, as the enrolment, open event and facility intakes run it, #1233). The link is only inspected
+ * here, on its own connection before the transaction opens (it spends nothing); an unknown, expired or used link is left to the redemption, which
+ * answers it as before.
+ */
+async function linkClubTakesData(ctx: CommandRuntimeContext, token: string): Promise<void> {
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const found = await orderLinkService(ctx.container).inspect(em, token)
+  if (found?.state !== 'active') return
+  const { tenantId, organizationId } = found.view
+  await assertClubTakesPublicData(ctx.container, { tenantId, organizationId })
 }
 
 /** The writer of a command: the payer of the session, or — with a `token` — the redeemed link's guardian. */

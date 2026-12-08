@@ -920,6 +920,7 @@
   "payments.orders.link.expired.message": "Orders through this link are over. Sign in to the club app to see your order.",
   "payments.orders.link.notFound.title": "Invalid link",
   "payments.orders.link.notFound.message": "This link does not work. Check that you copied all of it.",
+  "payments.orders.link.unavailable": "This club is not taking orders in Vereino at the moment, so nothing was saved. Contact the club directly.",
   "payments.orders.link.signIn": "Sign in",
   "payments.orders.link.personalLink": "Personal link: {name}",
   "payments.orders.link.personalLinkText": "Link from an e-mail — do not pass it on. You can also sign in to the app.",

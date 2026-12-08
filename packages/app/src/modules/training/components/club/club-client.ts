@@ -2,7 +2,7 @@
 // (`GET /api/people/me`, the same query key as `people`'s pages), the outline list and one outline, and the writes —
 // create, update (with the lock token), delete, attach, ensure-copy and the images. Authorization stays on the routes
 // and commands.
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import type { OutlineLanguage, OutlinePart, OutlineParts } from '../../lib/outline'
@@ -100,14 +100,20 @@ export type OutlineListFilters = {
 export const OUTLINES_QUERY_KEY = 'training-outlines'
 export const OUTLINE_QUERY_KEY = 'training-outline'
 
+/** Views that hold session outlines list by session date, the next session first; the others by last change (#1270). */
+export function outlinesSortField(view: OutlineListView | undefined): 'sessionDate' | 'updatedAt' {
+  return view === 'sessions' || view === 'all' || view === undefined ? 'sessionDate' : 'updatedAt'
+}
+
 export function outlinesUrl(
-  filters: Partial<OutlineListFilters> & { occurrenceId?: string; pageSize?: number },
+  filters: Partial<OutlineListFilters> & { occurrenceId?: string; pageSize?: number; page?: number },
 ): string {
   const params = new URLSearchParams({
-    sortField: 'updatedAt',
+    sortField: outlinesSortField(filters.view),
     sortDir: 'desc',
     pageSize: String(filters.pageSize ?? 50),
   })
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   if (filters.view && filters.view !== 'all') params.set('view', filters.view)
   if (filters.search) params.set('search', filters.search)
   if (filters.ageCategory) params.set('ageCategory', filters.ageCategory)
@@ -116,14 +122,38 @@ export function outlinesUrl(
   return `/api/training/outlines?${params.toString()}`
 }
 
+type OutlinePage = { items: OutlineListItem[]; total: number; page: number; totalPages: number }
+
+async function fetchOutlinePage(filters: Partial<OutlineListFilters> & { page?: number }): Promise<OutlinePage> {
+  const call = await apiCall<{ items?: OutlineListItem[]; total?: number; page?: number; totalPages?: number }>(
+    outlinesUrl(filters),
+  )
+  if (!call.ok || !call.result) throw new Error(String(call.status))
+  return {
+    items: call.result.items ?? [],
+    total: call.result.total ?? 0,
+    page: call.result.page ?? filters.page ?? 1,
+    totalPages: call.result.totalPages ?? 1,
+  }
+}
+
 export function useOutlines(filters: OutlineListFilters) {
   return useQuery({
     queryKey: [OUTLINES_QUERY_KEY, filters],
     queryFn: async (): Promise<{ items: OutlineListItem[]; total: number }> => {
-      const call = await apiCall<{ items?: OutlineListItem[]; total?: number }>(outlinesUrl(filters))
-      if (!call.ok || !call.result) throw new Error(String(call.status))
-      return { items: call.result.items ?? [], total: call.result.total ?? 0 }
+      const { items, total } = await fetchOutlinePage(filters)
+      return { items, total }
     },
+  })
+}
+
+/** The outline list page by page: "Show more" loads the next page while one is left (#1270). */
+export function useOutlinePages(filters: OutlineListFilters) {
+  return useInfiniteQuery({
+    queryKey: [OUTLINES_QUERY_KEY, 'pages', filters],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchOutlinePage({ ...filters, page: pageParam }),
+    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   })
 }
 
