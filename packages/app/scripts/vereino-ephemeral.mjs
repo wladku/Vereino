@@ -178,6 +178,11 @@ export function buildAppEnv({
     NEXT_PUBLIC_APP_URL: baseUrl,
     PLATFORM_PORTAL_BASE_URL: baseUrl,
     JWT_SECRET: secret,
+    // The token-hash secret (#1303): `hashAuthToken` takes `AUTH_TOKEN_SECRET` before `AUTH_SECRET`, `NEXTAUTH_SECRET`
+    // and `JWT_SECRET`. The app also loads `packages/app/.env`, whose `AUTH_SECRET` would outrank `JWT_SECRET` there
+    // while the Playwright process (no `.env`) hashes with `JWT_SECRET`; set here, dotenv never overrides it, so the
+    // app and the fixtures hash tokens alike (lesson `local-env-auth-secret-breaks-token-hash-lookups`).
+    AUTH_TOKEN_SECRET: secret,
     CACHE_STRATEGY: 'sqlite',
     CACHE_SQLITE_PATH: path.join(stateDir, 'cache.sqlite'),
     QUEUE_STRATEGY: 'local',
