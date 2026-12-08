@@ -12,18 +12,9 @@ import { authorizeScoped, type TargetLock } from '@/modules/foundation'
 import type { ActingRole } from '@vereino/core'
 import { activitiesErrors } from '../api/errors'
 import { SzspEventType } from '../data/entities'
-import {
-  szspDefaultUpdateApplySchema,
-  szspEventTypeCreateSchema,
-  szspEventTypeUpdateSchema,
-} from '../data/validators'
+import { szspDefaultUpdateApplySchema, szspEventTypeCreateSchema, szspEventTypeUpdateSchema } from '../data/validators'
 import { szspEntryError, type SzspDefaultUpdatePlan, type SzspEntry } from '../lib/szsp-dictionary'
-import {
-  seedSzspDictionary,
-  szspDefaultUpdate,
-  szspDictionary,
-  szspEntryOf,
-} from '../services/szsp-dictionary'
+import { seedSzspDictionary, szspDefaultUpdate, szspDictionary, szspEntryOf } from '../services/szsp-dictionary'
 import { activitiesLog, inWriteTransaction, trustedTenantId } from './shared'
 
 export const SZSP_EVENT_TYPE_RESOURCE_KIND = 'activities.szsp_event_type'

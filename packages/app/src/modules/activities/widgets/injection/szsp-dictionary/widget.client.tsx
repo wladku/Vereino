@@ -255,7 +255,11 @@ function PlanGroup({
   const t = useT()
   if (count === 0) return null
   return (
-    <section className="flex flex-col" data-testid={`szsp-default-update-${group}`} aria-labelledby={`szsp-du-${group}`}>
+    <section
+      className="flex flex-col"
+      data-testid={`szsp-default-update-${group}`}
+      aria-labelledby={`szsp-du-${group}`}
+    >
       <h3 id={`szsp-du-${group}`} className="text-sm font-semibold">
         {t(`activities.szsp.defaultUpdate.groups.${group}`, { count })}
       </h3>
@@ -368,7 +372,7 @@ function DefaultUpdateDialog({
         if (!next && !pending) onClose()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="szsp-default-update-dialog">
+      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg" data-testid="szsp-default-update-dialog">
         <DialogHeader>
           <DialogTitle>{t('activities.szsp.defaultUpdate.title')}</DialogTitle>
           <DialogDescription>

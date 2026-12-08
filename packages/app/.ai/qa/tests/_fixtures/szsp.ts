@@ -242,15 +242,96 @@ export function updateSzspEventType(
 
 /** The first published SZSP default (`2026-12-02-provisional`, #1029), as clubs certified before #1245 were seeded. */
 export const SZSP_FIRST_DEFAULT: readonly Omit<SzspEventTypeRow, 'id' | 'updatedAt'>[] = [
-  { code: 'trening', label: 'Trening', parentCode: null, billable: true, kind: 'training', topic: null, isActive: true, position: 10 },
-  { code: 'trening_regularny', label: 'Trening regularny', parentCode: 'trening', billable: true, kind: 'training', topic: null, isActive: true, position: 20 },
-  { code: 'trening_mecz', label: 'Trening w formie meczu', parentCode: 'trening', billable: true, kind: 'training', topic: 'gra wewnętrzna', isActive: true, position: 30 },
-  { code: 'mecz', label: 'Mecz', parentCode: null, billable: false, kind: 'match', topic: null, isActive: true, position: 40 },
-  { code: 'mecz_ligowy', label: 'Mecz ligowy', parentCode: 'mecz', billable: false, kind: 'match', topic: null, isActive: true, position: 50 },
-  { code: 'mecz_mistrzowski', label: 'Mecz mistrzowski', parentCode: 'mecz', billable: false, kind: 'match', topic: null, isActive: true, position: 60 },
-  { code: 'turniej', label: 'Turniej', parentCode: null, billable: false, kind: 'match', topic: null, isActive: true, position: 70 },
-  { code: 'oboz', label: 'Obóz', parentCode: null, billable: false, kind: 'training', topic: null, isActive: true, position: 80 },
-  { code: 'inne', label: 'Inne', parentCode: null, billable: false, kind: 'training', topic: null, isActive: true, position: 90 },
+  {
+    code: 'trening',
+    label: 'Trening',
+    parentCode: null,
+    billable: true,
+    kind: 'training',
+    topic: null,
+    isActive: true,
+    position: 10,
+  },
+  {
+    code: 'trening_regularny',
+    label: 'Trening regularny',
+    parentCode: 'trening',
+    billable: true,
+    kind: 'training',
+    topic: null,
+    isActive: true,
+    position: 20,
+  },
+  {
+    code: 'trening_mecz',
+    label: 'Trening w formie meczu',
+    parentCode: 'trening',
+    billable: true,
+    kind: 'training',
+    topic: 'gra wewnętrzna',
+    isActive: true,
+    position: 30,
+  },
+  {
+    code: 'mecz',
+    label: 'Mecz',
+    parentCode: null,
+    billable: false,
+    kind: 'match',
+    topic: null,
+    isActive: true,
+    position: 40,
+  },
+  {
+    code: 'mecz_ligowy',
+    label: 'Mecz ligowy',
+    parentCode: 'mecz',
+    billable: false,
+    kind: 'match',
+    topic: null,
+    isActive: true,
+    position: 50,
+  },
+  {
+    code: 'mecz_mistrzowski',
+    label: 'Mecz mistrzowski',
+    parentCode: 'mecz',
+    billable: false,
+    kind: 'match',
+    topic: null,
+    isActive: true,
+    position: 60,
+  },
+  {
+    code: 'turniej',
+    label: 'Turniej',
+    parentCode: null,
+    billable: false,
+    kind: 'match',
+    topic: null,
+    isActive: true,
+    position: 70,
+  },
+  {
+    code: 'oboz',
+    label: 'Obóz',
+    parentCode: null,
+    billable: false,
+    kind: 'training',
+    topic: null,
+    isActive: true,
+    position: 80,
+  },
+  {
+    code: 'inne',
+    label: 'Inne',
+    parentCode: null,
+    billable: false,
+    kind: 'training',
+    topic: null,
+    isActive: true,
+    position: 90,
+  },
 ]
 
 const DICTIONARY_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'szsp-dictionary-probe', 'probe.mjs')
@@ -267,7 +348,9 @@ export function resetSzspDictionary(club: Club, entries: readonly Omit<SzspEvent
   )
   const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
   if (run.status !== 0 || !last.startsWith('{')) {
-    throw new Error(`[internal] the SZSP dictionary probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`)
+    throw new Error(
+      `[internal] the SZSP dictionary probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+    )
   }
 }
 

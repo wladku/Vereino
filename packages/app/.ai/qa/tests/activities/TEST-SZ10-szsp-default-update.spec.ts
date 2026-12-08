@@ -213,9 +213,9 @@ test('TEST-SZ10 SZSP dictionary: update to the new default with preview, confirm
     for (const group of ['added', 'changed', 'removed', 'kept']) {
       await expect(dialog.getByTestId(`szsp-default-update-${group}`)).toBeVisible()
     }
-    await expect(
-      dialog.getByTestId('szsp-default-update-kept').locator('[data-code="turniej"]'),
-    ).toContainText(uiText('activities.szsp.defaultUpdate.notInDefault'))
+    await expect(dialog.getByTestId('szsp-default-update-kept').locator('[data-code="turniej"]')).toContainText(
+      uiText('activities.szsp.defaultUpdate.notInDefault'),
+    )
     await expect(dialog.getByTestId('szsp-default-update-kept').locator('[data-code="mecz"]')).toContainText(
       uiText('activities.szsp.defaultUpdate.changeKept'),
     )

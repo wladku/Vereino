@@ -145,10 +145,7 @@ export async function readSzspDictionaryPage(
  * How many live series and sessions of the club store each SZSP code, as type or subtype; cancelled and past sessions
  * count (#1306: a used entry is never removed). Reads through the tenant and organization indexes.
  */
-export async function szspUsedCodes(
-  em: EntityManager,
-  scope: ActivitiesScope,
-): Promise<Map<string, SzspCodeUsage>> {
+export async function szspUsedCodes(em: EntityManager, scope: ActivitiesScope): Promise<Map<string, SzspCodeUsage>> {
   const rows: { code: string; series: number; sessions: number }[] = await em.execute(
     `select code, sum(series)::int as series, sum(sessions)::int as sessions from (
        select szsp_event_type as code, 1 as series, 0 as sessions from "activities_activities"

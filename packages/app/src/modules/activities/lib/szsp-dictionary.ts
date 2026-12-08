@@ -348,8 +348,7 @@ export function szspDefaultUpdatePlan(
 ): SzspDefaultUpdatePlan {
   const clubCodes = new Set(club.map((item) => item.code))
   const target = szspIndex(current.entries)
-  const published = (code: string) =>
-    history.flatMap((version) => version.entries.filter((item) => item.code === code))
+  const published = (code: string) => history.flatMap((version) => version.entries.filter((item) => item.code === code))
   const plan: SzspDefaultUpdatePlan = {
     added: current.entries.filter((item) => !clubCodes.has(item.code)),
     changed: [],
