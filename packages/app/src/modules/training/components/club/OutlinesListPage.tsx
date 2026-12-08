@@ -3,6 +3,7 @@
 // "My outlines" (own outlines attached nowhere — the ones to copy into a session), "Sessions" (session outlines) and
 // "All" the caller's grants admit (own, the groups they coach, the sections they coordinate, the club for the
 // administrator); filters by topic text, age category and part (an outline with exercises in it; #847); "New outline". States: loading, error with retry, empty.
+// "Sessions" and "All" list by session date, the next session first; "Show more" loads the next page (#1270).
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -17,7 +18,7 @@ import { LIBRARY_HREF } from './library-client'
 import {
   newOutlineHref,
   outlineHref,
-  useOutlines,
+  useOutlinePages,
   type OutlineListFilters,
   type OutlineListItem,
   type OutlineListView,
@@ -71,7 +72,9 @@ function Outlines() {
     part: '',
   })
   const [search, setSearch] = React.useState('')
-  const query = useOutlines(filters)
+  const query = useOutlinePages(filters)
+  const items = query.data?.pages.flatMap((page) => page.items) ?? []
+  const total = query.data?.pages[0]?.total ?? 0
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setFilters((current) => (current.search === search.trim() ? current : { ...current, search: search.trim() }))
@@ -95,7 +98,7 @@ function Outlines() {
         }
       />
     )
-  } else if (query.data.items.length === 0) {
+  } else if (items.length === 0) {
     body = (
       <p className="text-muted-foreground" data-testid="training-outlines-empty">
         {t(
@@ -107,11 +110,36 @@ function Outlines() {
     )
   } else {
     body = (
-      <ul className="flex flex-col gap-3" data-testid="training-outlines">
-        {query.data.items.map((item) => (
-          <OutlineCard key={item.id} item={item} />
-        ))}
-      </ul>
+      <>
+        <ul className="flex flex-col gap-3" data-testid="training-outlines">
+          {items.map((item) => (
+            <OutlineCard key={item.id} item={item} />
+          ))}
+        </ul>
+        {query.hasNextPage || query.isFetchNextPageError ? (
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-muted-foreground text-sm" data-testid="training-outlines-count">
+              {t('training.list.count', { shown: items.length, total })}
+            </p>
+            {query.isFetchNextPageError ? (
+              <p role="alert" className="text-destructive text-sm">
+                {t('training.list.errors.more')}
+              </p>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full sm:w-auto"
+              disabled={query.isFetchingNextPage}
+              aria-busy={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+              data-testid="training-outlines-more"
+            >
+              {t('training.list.more')}
+            </Button>
+          </div>
+        ) : null}
+      </>
     )
   }
 
