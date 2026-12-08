@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   SZSP_CODE_PATTERN,
   SZSP_DEFAULT_DICTIONARY,
+  SZSP_DEFAULT_HISTORY,
   SZSP_DICTIONARY_VERSION,
   SZSP_KIND_DEFAULTS,
   effectiveSzspSelection,
@@ -10,6 +11,8 @@ import {
   nextSzspSelection,
   sortedSzspEntries,
   szspBillable,
+  szspDefaultUpdateOffered,
+  szspDefaultUpdatePlan,
   szspEntryError,
   szspIndex,
   szspKindDefault,
@@ -295,5 +298,93 @@ describe('nextSzspSelection', () => {
       type: 'trening',
       subtype: 'trening_mecz',
     })
+  })
+})
+
+// TEST-SZ10 (#1306): "Update to the new default" — the published defaults and the plan.
+describe('the published default history', () => {
+  it('lists every version oldest first, ends with the current default and keeps valid entries', () => {
+    expect(SZSP_DEFAULT_HISTORY.map((item) => item.version)).toEqual(['2026-12-02-provisional', SZSP_DICTIONARY_VERSION])
+    expect(SZSP_DEFAULT_HISTORY.at(-1)?.entries).toBe(SZSP_DEFAULT_DICTIONARY)
+    for (const version of SZSP_DEFAULT_HISTORY) {
+      const codes = version.entries.map((item) => item.code)
+      expect(new Set(codes).size).toBe(codes.length)
+      expect(codes.every((code) => SZSP_CODE_PATTERN.test(code))).toBe(true)
+    }
+  })
+})
+
+describe('szspDefaultUpdatePlan', () => {
+  const [first, current] = SZSP_DEFAULT_HISTORY as [
+    (typeof SZSP_DEFAULT_HISTORY)[number],
+    (typeof SZSP_DEFAULT_HISTORY)[number],
+  ]
+  const seededFirst = sortedSzspEntries(first.entries)
+  const codes = (items: readonly SzspEntry[]) => items.map((item) => item.code)
+  const noUsage = new Map<string, { series: number; sessions: number }>()
+
+  it('adds, renames, removes the unused and keeps the used entries of a club seeded with the first default', () => {
+    const usage = new Map([['turniej', { series: 0, sessions: 1 }]])
+    const plan = szspDefaultUpdatePlan(seededFirst, SZSP_DEFAULT_HISTORY, current, usage)
+    expect(codes(plan.added)).toEqual(['trening_pelny_obszar', 'wydarzenie_zagraniczne'])
+    expect(plan.changed.map(({ from, to }) => [from.label, to.label])).toEqual([['Obóz', 'Obóz sportowy']])
+    expect(codes(plan.removed)).toEqual(['inne'])
+    expect(plan.kept).toEqual([
+      {
+        entry: expect.objectContaining({ code: 'turniej' }),
+        inCurrentDefault: false,
+        changedByClub: false,
+        usage: { series: 0, sessions: 1 },
+        hasSubtypes: false,
+      },
+    ])
+    expect(szspDefaultUpdateOffered(plan)).toBe(true)
+  })
+
+  it('keeps the club’s own changes and ignores its own codes', () => {
+    const club = seededFirst.map((item) => {
+      if (item.code === 'mecz') return { ...item, label: 'Mecz (PZPN)' }
+      if (item.code === 'inne') return { ...item, label: 'Inne zajęcia' }
+      return item
+    })
+    club.push({ ...first.entries[0], code: 'nasz_typ', label: 'Nasz typ', position: 200 })
+    const plan = szspDefaultUpdatePlan(club, SZSP_DEFAULT_HISTORY, current, noUsage)
+    expect(codes(plan.removed)).toEqual(['turniej'])
+    expect(plan.kept.map((item) => [item.entry.code, item.inCurrentDefault, item.changedByClub])).toEqual([
+      ['mecz', true, true],
+      ['inne', false, true],
+    ])
+  })
+
+  it('treats deactivation as the club’s switch, not a change', () => {
+    const club = seededFirst.map((item) => (item.code === 'oboz' || item.code === 'inne' ? { ...item, isActive: false } : item))
+    const plan = szspDefaultUpdatePlan(club, SZSP_DEFAULT_HISTORY, current, noUsage)
+    expect(plan.changed.map(({ from }) => [from.code, from.isActive])).toEqual([['oboz', false]])
+    expect(codes(plan.removed)).toEqual(['turniej', 'inne'])
+  })
+
+  it('keeps a dropped type while a subtype the update keeps points to it', () => {
+    const club = [...seededFirst, { ...first.entries[0], code: 'inne_x', label: 'Inne X', parentCode: 'inne', position: 95 }]
+    const plan = szspDefaultUpdatePlan(sortedSzspEntries(club), SZSP_DEFAULT_HISTORY, current, noUsage)
+    expect(codes(plan.removed)).toEqual(['turniej'])
+    expect(plan.kept).toEqual([
+      {
+        entry: expect.objectContaining({ code: 'inne' }),
+        inCurrentDefault: false,
+        changedByClub: false,
+        usage: null,
+        hasSubtypes: true,
+      },
+    ])
+  })
+
+  it('offers nothing to a club already on the current default or with only kept entries left', () => {
+    expect(szspDefaultUpdateOffered(szspDefaultUpdatePlan(sortedSzspEntries(current.entries), SZSP_DEFAULT_HISTORY, current, noUsage))).toBe(false)
+    const turniej = first.entries.find((item) => item.code === 'turniej') as SzspEntry
+    const afterUpdate = sortedSzspEntries([...current.entries, turniej])
+    const usage = new Map([['turniej', { series: 1, sessions: 0 }]])
+    const plan = szspDefaultUpdatePlan(afterUpdate, SZSP_DEFAULT_HISTORY, current, usage)
+    expect(szspDefaultUpdateOffered(plan)).toBe(false)
+    expect(plan.kept.map((item) => item.entry.code)).toEqual(['turniej'])
   })
 })
