@@ -22,6 +22,7 @@ import { MergeRequest } from '../data/entities'
 import { membershipsOfAccount, ownMembership, type ClubScope } from '../data/queries'
 import { emitAccountLinksEvent, type AccountLinksEventId } from '../events'
 import { MERGE_REQUEST_TTL_MS, handoffAddress, planLink, slugFromClubAddress } from '../lib/rules'
+import { assertClubsWritable } from './club-lapse'
 import { clubDisplay, clubForSlug } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
 import { clubUser } from './links'
@@ -78,6 +79,8 @@ export async function startMerge(
 ): Promise<{ targetAddress: string }> {
   const receiving = await clubForSlug(container, slugFromClubAddress(receivingAddress, process.env))
   if (!receiving || receiving.tenantId === joining.tenantId) return accountLinksErrors.throw('merge_address_unknown')
+  // #1262: no merge out of or into a club restricted by its lapsed pilot.
+  await assertClubsWritable(container, [joining, receiving])
   const em = forkEm(container)
   if (await ownMembership(em, joining, userId)) return accountLinksErrors.throw('already_linked')
   const display = await clubDisplay(container, receiving, em)
@@ -119,6 +122,8 @@ export async function openMergeRequest(
   const joining = scopeOf(code)
   const joiningUserId = code.sourceUserId
   if (!joiningUserId || joining.tenantId === receiving.tenantId) return accountLinksErrors.throw('handoff_not_found')
+  // #1262: no merge into a club restricted by its lapsed pilot; refused before any code is spent or sent.
+  await assertClubsWritable(container, [receiving, joining])
   const now = new Date()
   if (await mergeLocked(em, receiving, { receivingUserId: userId, joiningUserId }, now)) {
     return accountLinksErrors.throw('merge_locked')

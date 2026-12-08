@@ -48,7 +48,8 @@ export const openApi: OpenApiRouteDoc = {
         { status: 401, description: 'Not signed in', schema: errorSchema },
         {
           status: 403,
-          description: '`email_mismatch` — the invitation is for another e-mail address',
+          description:
+            '`email_mismatch` — the invitation is for another e-mail address; `club_read_only` — a club of the link is read-only (its pilot lapsed)',
           schema: errorSchema,
         },
         { status: 404, description: '`handoff_not_found` or `account_links_off`', schema: errorSchema },

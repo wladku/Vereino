@@ -3,7 +3,8 @@
 // modules' optional contributors `account_links.allClubs.<module>` run once, in that club's trusted scope, as that
 // club's own user, in a request container of their own — so a club's part is computed with that club's grants and
 // features (a guardian who lost the role in a club sees nothing of it there), and nothing cached for one club reaches
-// another. A club whose contributor fails is answered as `unavailable`; the other clubs still answer. Answers carry
+// another. A club whose contributor fails is answered as `unavailable`; the other clubs still answer. So is a club
+// restricted by its lapsed pilot when the club's own user holds no `club_admin` there (#1262): nothing of it is read. Answers carry
 // each club's display data and the caller's own items only; `account_id` never leaves.
 import type { AwilixContainer } from 'awilix'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -24,6 +25,7 @@ import {
   type AllClubsWindow,
 } from '../lib/all-clubs'
 import type { MembershipRow } from '../lib/rules'
+import { clubReadRefused } from './club-lapse'
 import { clubsOfAccount, type AccountClub } from './links'
 
 const logger = createLogger('account_links').child({ component: 'all-clubs' })
@@ -117,6 +119,23 @@ async function perClub<T>(club: AccountClub, label: string, read: () => Promise<
   }
 }
 
+/**
+ * Reads one club as its own subject; null (unavailable) when the read throws or the pilot register refuses the club's
+ * user while the club is lapsed (#1262) — then no contributor runs.
+ */
+async function readClub<T>(
+  club: AccountClub,
+  label: string,
+  now: Date,
+  read: (subject: AllClubsSubject) => Promise<T>,
+): Promise<T | null> {
+  return perClub(club, label, async () => {
+    const subject = await subjectOf(club.row, now)
+    if (await clubReadRefused(subject.ctx.container, subject.scope, subject.userId)) return null
+    return read(subject)
+  })
+}
+
 export type AllClubsActionsAnswer = { clubs: Array<AllClubsClub & { items: AllClubsAction[] }> }
 
 /** `GET /api/account_links/all/actions`: what needs action in each club of the caller's own account. */
@@ -129,8 +148,7 @@ export async function allClubsActions(
   const clubs = await clubsOfAccount(container, scope, userId)
   const answers = await Promise.all(
     clubs.map(async (club) => {
-      const items = await perClub(club, 'actions', async () => {
-        const subject = await subjectOf(club.row, now)
+      const items = await readClub(club, 'actions', now, async (subject) => {
         const lists = await Promise.all(
           contributorsOf(subject.ctx.container).map(async (contributor) =>
             contributor.actions ? checkedList(await contributor.actions(subject), actionOf) : [],
@@ -164,8 +182,7 @@ export async function allClubsCalendar(
   const clubs = await clubsOfAccount(container, scope, userId)
   const answers = await Promise.all(
     clubs.map(async (club) => {
-      const entries = await perClub(club, 'calendar', async () => {
-        const subject = await subjectOf(club.row, now)
+      const entries = await readClub(club, 'calendar', now, async (subject) => {
         const lists = await Promise.all(
           contributorsOf(subject.ctx.container).map(async (contributor) =>
             contributor.calendar ? checkedList(await contributor.calendar(subject, window), calendarEntryOf) : [],

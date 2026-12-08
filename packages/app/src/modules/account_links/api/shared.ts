@@ -33,7 +33,11 @@ export const clubSchema = z.object({
   shortName: z.string(),
   accent: z.object({ color: z.string(), foreground: z.string() }).nullable(),
   current: z.boolean().describe('The club of the address the request reached'),
-  state: z.enum(['ok', 'unavailable']).describe('`unavailable`: this club could not be read now; the others could'),
+  state: z
+    .enum(['ok', 'unavailable'])
+    .describe(
+      '`unavailable`: this club could not be read now, or it is read-only after its pilot lapsed and the caller is no club administrator there; the others could',
+    ),
 })
 
 export const codeSchema = z.object({ code: z.string().min(1).max(200) })

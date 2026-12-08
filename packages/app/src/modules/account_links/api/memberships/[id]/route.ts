@@ -54,6 +54,11 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 400, description: '`version_required`', schema: errorSchema },
         { status: 401, description: 'Not signed in', schema: errorSchema },
+        {
+          status: 403,
+          description: '`club_read_only` — a club of the unlink is read-only (its pilot lapsed)',
+          schema: errorSchema,
+        },
         { status: 404, description: '`membership_not_found` or `account_links_off`', schema: errorSchema },
         { status: 409, description: '`conflict` — the row changed since it was read', schema: errorSchema },
       ],
