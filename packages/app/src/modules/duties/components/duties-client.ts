@@ -95,7 +95,13 @@ export type OccurrenceDuties = {
 
 export type Contact = { personId: string; fullName: string; phone: string | null; shared: boolean }
 
-export type DutiesSettings = { enabled: boolean; withdrawCutoffHours: number; updatedAt: string | null }
+/** `enabled`: the club's own setting; `available`: the instance switch `VEREINO_DUTIES` (#1263). */
+export type DutiesSettings = {
+  enabled: boolean
+  available: boolean
+  withdrawCutoffHours: number
+  updatedAt: string | null
+}
 
 export type DutiesImpact = { futureSlots: number; volunteers: number }
 

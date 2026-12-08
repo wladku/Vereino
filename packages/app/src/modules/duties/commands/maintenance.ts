@@ -17,7 +17,7 @@ import {
   jobSchema,
   sessionEventSchema,
 } from '../data/validators'
-import { retentionCutoff } from '../lib/rules'
+import { dutiesInstanceEnabled, retentionCutoff } from '../lib/rules'
 import type { DutiesScope } from '../services/directory'
 import { enqueueNotices, publishNotices, type DutyNotice } from '../services/notify'
 import {
@@ -97,11 +97,20 @@ type SystemEvent = { id: DutiesEventId; payload: Record<string, unknown> }
 
 type SystemRun = { counts: Record<string, number>; notices: DutyNotice[]; events?: SystemEvent[] }
 
+/**
+ * Without the instance switch (#1263) duties are inactive: a reaction changes nothing and tells nobody (its counts say
+ * `inactive: 1`), unless it declares `runsWithoutSwitch` (the daily purge, whose retention step always runs). What it
+ * skipped is caught up once the switch is set: the daily job reconciles open slots with their sessions and events, and
+ * the tick ends overdue assignments.
+ */
+const INACTIVE_RUN: SystemRun = { counts: { inactive: 1 }, notices: [] }
+
 function systemCommand<TSchema extends z.ZodType>(spec: {
   id: string
   input: TSchema
   labelKey: string
   fallback: string
+  runsWithoutSwitch?: boolean
   run: (args: {
     ctx: CommandRuntimeContext
     em: EntityManager
@@ -118,7 +127,8 @@ function systemCommand<TSchema extends z.ZodType>(spec: {
         const { scope, parsed } = await authorizeJob(spec.input, rawInput, ctx, em)
         const stamp = (parsed as { now?: string }).now
         const now = stamp ? new Date(stamp) : new Date()
-        const { counts, notices, events } = await spec.run({ ctx, em, scope, parsed, now })
+        const active = spec.runsWithoutSwitch === true || dutiesInstanceEnabled(process.env)
+        const { counts, notices, events } = active ? await spec.run({ ctx, em, scope, parsed, now }) : INACTIVE_RUN
         await em.flush()
         const dispatchIds = await enqueueNotices(
           ctx.container,
@@ -166,7 +176,8 @@ const purgeCommand = systemCommand({
   input: jobSchema,
   labelKey: 'duties.audit.purge_expired',
   fallback: 'Delete old duty slots and reconcile open ones',
-  async run({ ctx, em, scope, now }) {
+  runsWithoutSwitch: true,
+  async run({ ctx, em, scope, now }): Promise<SystemRun> {
     // Q-VD05: slots and their sign-ups are deleted 13 months after the slot ended.
     const cutoff = retentionCutoff(now)
     const old = (await em.find(DutySlot, { ...scope, endsAt: { $lt: cutoff } }, { fields: ['id'] })).map(
@@ -174,6 +185,10 @@ const purgeCommand = systemCommand({
     )
     const signups = old.length > 0 ? await em.nativeDelete(DutySignup, { ...scope, slotId: { $in: old } }) : 0
     const slots = old.length > 0 ? await em.nativeDelete(DutySlot, { ...scope, id: { $in: old } }) : 0
+    // #1263: without the instance switch only the retention step runs; the reconciliation waits for the switch.
+    if (!dutiesInstanceEnabled(process.env)) {
+      return { counts: { deletedSlots: slots, deletedSignups: signups, inactive: 1 }, notices: [] }
+    }
     // REQ-VD01: the "duties off" reconciliation; REQ-VD07: open slots checked against their sessions.
     const closed = await closeWhileDisabled(em, scope, now)
     const open = await lockedOpenSlots(em, scope, now)

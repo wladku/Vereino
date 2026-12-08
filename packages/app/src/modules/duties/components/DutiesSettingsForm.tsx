@@ -4,7 +4,9 @@
 // the volunteer notice needs the lawyer's approval before real use (Q-VD04). The lock token is the settings'
 // `updatedAt`. Switching duties off first reads `GET /api/duties/impact` and asks for a confirmation naming the future
 // slots it cancels and the volunteers it tells; a 409 offers a reload. The form's own save button carries the test id
-// (the platform footer has none), so the form is embedded without its header and footer actions.
+// (the platform footer has none), so the form is embedded without its header and footer actions. Without the instance
+// switch `VEREINO_DUTIES` (`available: false`, #1263, Q-VD04) the switch is hidden, a notice says why and shows the
+// club's saved setting, and a save sends only the cut-off.
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -116,16 +118,22 @@ export function DutiesSettingsForm() {
     [t],
   )
 
+  const available = settings?.available !== false
+  const shownFields = React.useMemo(
+    () => (available ? fields : fields.filter((field) => field.id !== 'enabled')),
+    [available, fields],
+  )
+
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
       {
         id: 'duties',
         title: t('duties.settings.groups.duties'),
         column: 1,
-        fields: ['enabled', 'withdrawCutoffHours'],
+        fields: available ? ['enabled', 'withdrawCutoffHours'] : ['withdrawCutoffHours'],
       },
     ],
-    [t],
+    [available, t],
   )
 
   if (error) return <ErrorMessage label={t('duties.settings.errors.load')} />
@@ -157,6 +165,19 @@ export function DutiesSettingsForm() {
   return (
     <div className="flex flex-col gap-4" data-testid="duties-settings">
       <h1 className="text-2xl font-semibold">{t('duties.settings.title')}</h1>
+      {available ? null : (
+        <Notice data-testid="duties-settings-unavailable">
+          <div className="flex max-w-prose flex-col gap-1">
+            <p className="font-medium">{t('duties.settings.unavailable.title')}</p>
+            <p>{t('duties.settings.unavailable.text')}</p>
+            <p>
+              {t('duties.settings.unavailable.stored', {
+                state: t(settings.enabled ? 'duties.settings.on' : 'duties.settings.off'),
+              })}
+            </p>
+          </div>
+        </Notice>
+      )}
       <Notice data-testid="duties-settings-legal-note">
         <p className="max-w-prose">{t('duties.settings.legalNote')}</p>
       </Notice>
@@ -174,7 +195,7 @@ export function DutiesSettingsForm() {
           formId={FORM_ID}
           embedded
           hideFooterActions
-          fields={fields}
+          fields={shownFields}
           groups={groups}
           initialValues={{
             enabled: settings.enabled,
@@ -188,7 +209,7 @@ export function DutiesSettingsForm() {
               throw createCrudFormError(message, { withdrawCutoffHours: message })
             }
             const enabled = values.enabled
-            if (settings.enabled && !enabled) {
+            if (available && settings.enabled && !enabled) {
               const confirmed = await askOff(await readImpact())
               if (!confirmed) return
             }
@@ -198,12 +219,12 @@ export function DutiesSettingsForm() {
                 method: 'PUT',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
-                  enabled,
+                  ...(available ? { enabled } : {}),
                   withdrawCutoffHours: hours,
                   ...(settings.updatedAt ? { updatedAt: settings.updatedAt } : {}),
                 }),
               })
-              if (call.status === 409) {
+              if (call.status === 409 && call.result?.code !== 'duties_unavailable') {
                 setConflict(true)
                 throw createCrudFormError(t('duties.settings.errors.conflict'), {}, { status: 409 })
               }
