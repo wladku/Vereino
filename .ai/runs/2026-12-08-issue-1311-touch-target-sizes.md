@@ -51,7 +51,8 @@ no visual change beyond the larger hit areas (R05.1, E20-S12 #491).
   `packages/app/.ai/qa/test-results/html` (gitignored artifacts of the test run: `react-hooks/rules-of-hooks` in
   `defaultSettingsView-*.js`); report removed, resumed with `yarn verify --from lint`: failed at `ds:check`
   (`RentalRecord.tsx:422:62 [arbitrary-tailwind] Use the design-system scale instead of arbitrary Tailwind values.`);
-  replaced by the scoped CSS rule, ISSUE-1311 re-run and `yarn verify --from ds:check`: all 20 steps passed; then one full `yarn verify` run: see the PR.
+  replaced by the scoped CSS rule, ISSUE-1311 re-run and `yarn verify --from ds:check`: all 20 steps passed; then one full `yarn verify` run: `all 27 step(s) passed`.
+- Older tests of the touched screens, one id per run: TEST-OE02, TEST-GP07, TEST-SZ02, TEST-R13 — each `1 passed`.
 - `yarn guard`: "No blocking findings."
 
 ## Open problems / next steps
