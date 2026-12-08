@@ -2,9 +2,11 @@
 // "Do SZSP" list, the planned marks and the daily planning reminders — shared by TEST-SZ01…TEST-SZ03; phase 2 (#1021)
 // adds the club's SZSP event type dictionary (TEST-SZ04); phase 3 (#1022) adds the attendance in SZSP's terms, the
 // copied mark, the override and the hourly lock reminders (TEST-SZ05, SZ06); phase 4 (#1023) the outline part of the
-// hourly job (TEST-SZ07).
+// hourly job (TEST-SZ07). #1306 adds "Update to the new default" of the dictionary (TEST-SZ10).
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
 import { expect, type APIRequestContext } from '@playwright/test'
-import { call, mercato, type Club } from './club'
+import { APP_ROOT, call, mercato, type Club } from './club'
 import { updateClubSettings } from './members'
 
 export type SzspItem = {
@@ -236,4 +238,78 @@ export function updateSzspEventType(
   return call<Coded & { updatedAt?: string }>(request, 'PUT', `/api/activities/szsp/event-types/${id}`, token, {
     data,
   })
+}
+
+/** The first published SZSP default (`2026-12-02-provisional`, #1029), as clubs certified before #1245 were seeded. */
+export const SZSP_FIRST_DEFAULT: readonly Omit<SzspEventTypeRow, 'id' | 'updatedAt'>[] = [
+  { code: 'trening', label: 'Trening', parentCode: null, billable: true, kind: 'training', topic: null, isActive: true, position: 10 },
+  { code: 'trening_regularny', label: 'Trening regularny', parentCode: 'trening', billable: true, kind: 'training', topic: null, isActive: true, position: 20 },
+  { code: 'trening_mecz', label: 'Trening w formie meczu', parentCode: 'trening', billable: true, kind: 'training', topic: 'gra wewnętrzna', isActive: true, position: 30 },
+  { code: 'mecz', label: 'Mecz', parentCode: null, billable: false, kind: 'match', topic: null, isActive: true, position: 40 },
+  { code: 'mecz_ligowy', label: 'Mecz ligowy', parentCode: 'mecz', billable: false, kind: 'match', topic: null, isActive: true, position: 50 },
+  { code: 'mecz_mistrzowski', label: 'Mecz mistrzowski', parentCode: 'mecz', billable: false, kind: 'match', topic: null, isActive: true, position: 60 },
+  { code: 'turniej', label: 'Turniej', parentCode: null, billable: false, kind: 'match', topic: null, isActive: true, position: 70 },
+  { code: 'oboz', label: 'Obóz', parentCode: null, billable: false, kind: 'training', topic: null, isActive: true, position: 80 },
+  { code: 'inne', label: 'Inne', parentCode: null, billable: false, kind: 'training', topic: null, isActive: true, position: 90 },
+]
+
+const DICTIONARY_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'szsp-dictionary-probe', 'probe.mjs')
+
+/** Replaces the club's SZSP dictionary rows with `entries` (`szsp-dictionary-probe/probe.mjs`, TEST-SZ10). */
+export function resetSzspDictionary(club: Club, entries: readonly Omit<SzspEventTypeRow, 'id' | 'updatedAt'>[]): void {
+  const run = spawnSync(
+    process.execPath,
+    [
+      DICTIONARY_PROBE,
+      JSON.stringify({ tenantId: club.tenant.tenantId, organizationId: club.tenant.organizationId, entries }),
+    ],
+    { cwd: APP_ROOT, env: process.env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 300_000 },
+  )
+  const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+  if (run.status !== 0 || !last.startsWith('{')) {
+    throw new Error(`[internal] the SZSP dictionary probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`)
+  }
+}
+
+export type SzspPlanEntry = Omit<SzspEventTypeRow, 'id' | 'updatedAt' | 'position'>
+
+export type SzspDefaultUpdatePreview = {
+  offered: boolean
+  seeded: boolean
+  version: string
+  fingerprint: string
+  added: SzspPlanEntry[]
+  changed: { code: string; from: SzspPlanEntry; to: SzspPlanEntry }[]
+  removed: SzspPlanEntry[]
+  kept: (SzspPlanEntry & {
+    inCurrentDefault: boolean
+    changedByClub: boolean
+    usage: { series: number; sessions: number } | null
+    hasSubtypes: boolean
+  })[]
+}
+
+/** `GET /api/activities/szsp/event-types/default-update`: the preview of "Update to the new default" (#1306). */
+export function szspDefaultUpdatePreview(request: APIRequestContext, token: string) {
+  return call<Coded & Partial<SzspDefaultUpdatePreview>>(
+    request,
+    'GET',
+    '/api/activities/szsp/event-types/default-update',
+    token,
+  )
+}
+
+/** `POST /api/activities/szsp/event-types/default-update`: applies the preview read as `version` and `fingerprint`. */
+export function applySzspDefaultUpdate(
+  request: APIRequestContext,
+  token: string,
+  data: { version: string; fingerprint: string },
+) {
+  return call<Coded & { ok?: boolean; added?: number; changed?: number; removed?: number; kept?: number }>(
+    request,
+    'POST',
+    '/api/activities/szsp/event-types/default-update',
+    token,
+    { data },
+  )
 }

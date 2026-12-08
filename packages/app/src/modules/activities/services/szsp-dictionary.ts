@@ -9,6 +9,7 @@ import { activitiesErrors } from '../api/errors'
 import {
   SZSP_DEFAULT_DICTIONARY,
   SZSP_DEFAULT_HISTORY,
+  SZSP_DICTIONARY_VERSION,
   szspDefaultUpdateOffered,
   szspDefaultUpdatePlan,
   type SzspCodeUsage,
@@ -25,6 +26,20 @@ import type { AwilixContainer } from 'awilix'
 import { clubPzpnSchool, type ActivitiesScope } from './directory'
 
 export type SzspDictionaryRow = SzspEntry & { id: string; updatedAt: string }
+
+/** The entry fields of a dictionary row as the routes answer it (without its id and version). */
+function szspEntryOfRow(row: SzspDictionaryRow): SzspEntry {
+  return {
+    code: row.code,
+    label: row.label,
+    parentCode: row.parentCode,
+    billable: row.billable,
+    kind: row.kind,
+    topic: row.topic,
+    isActive: row.isActive,
+    position: row.position,
+  }
+}
 
 export function szspEntryOf(row: SzspEventType): SzspEntry {
   return {
@@ -178,14 +193,9 @@ export type SzspDefaultUpdate = {
 export async function szspDefaultUpdate(em: EntityManager, scope: ActivitiesScope): Promise<SzspDefaultUpdate> {
   const rows = await szspDictionaryRows(em, scope)
   const usage = await szspUsedCodes(em, scope)
-  const current = SZSP_DEFAULT_HISTORY[SZSP_DEFAULT_HISTORY.length - 1] as SzspDefaultVersion
+  const current: SzspDefaultVersion = { version: SZSP_DICTIONARY_VERSION, entries: SZSP_DEFAULT_DICTIONARY }
   const seeded = rows.length > 0
-  const plan = szspDefaultUpdatePlan(
-    rows.map(({ id: _id, updatedAt: _updatedAt, ...item }) => item),
-    SZSP_DEFAULT_HISTORY,
-    current,
-    usage,
-  )
+  const plan = szspDefaultUpdatePlan(rows.map(szspEntryOfRow), SZSP_DEFAULT_HISTORY, current, usage)
   return {
     plan,
     rows,
