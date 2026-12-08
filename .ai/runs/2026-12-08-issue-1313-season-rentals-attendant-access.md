@@ -21,7 +21,13 @@
 
 ## Commands and results
 
-See the PR body for the final evidence (unit tests, `yarn verify`, integration runs of TEST-SR06, TEST-SR07, TEST-SR09).
+- `yarn typecheck` — pass; `yarn generate` — pass.
+- `npx jest src/modules/facilities/lib/__tests__/place-scope.test.ts` — 15 passed.
+- `yarn test:integration:vereino --filter TEST-SR06` — 1 passed (1.6m).
+- `yarn test:integration:vereino --filter TEST-SR09` — 1 passed (1.5m), first run.
+- `yarn test:integration:vereino --filter TEST-SR07` — 1 passed (1.6m).
+- `yarn guard` — no blocking findings.
+- `yarn verify` — all 27 steps passed.
 
 ## Open problems / next steps
 
