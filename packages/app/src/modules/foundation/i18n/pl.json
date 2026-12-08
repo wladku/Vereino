@@ -22,7 +22,7 @@
   "foundation.email.action": "Otwórz w Vereino",
   "foundation.email.footer": "Tę wiadomość wysłał {club} za pośrednictwem Vereino.",
   "foundation.email.preferences": "Zarządzaj ustawieniami e-maili",
-  "foundation.email.reason.coach": "Otrzymujesz tę wiadomość, ponieważ prowadzisz zajęcia w {club}.",
+  "foundation.email.reason.coach": "Otrzymujesz tę wiadomość, ponieważ prowadzisz zajęcia w klubie {club}.",
   "foundation.email.reason.direct": "Otrzymujesz tę wiadomość, ponieważ {club} napisał do Ciebie.",
   "foundation.email.reason.guardian": "Otrzymujesz tę wiadomość, ponieważ jesteś opiekunem członka {club}.",
   "foundation.email.reason.participant": "Otrzymujesz tę wiadomość, ponieważ jesteś członkiem {club}.",

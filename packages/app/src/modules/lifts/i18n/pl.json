@@ -189,7 +189,7 @@
   "lifts.sheet.targetOffer": "{name}, {time} (wolne: {free})",
   "lifts.sheet.time": "Godzina zbiórki",
   "lifts.sheet.withMyOffer": "W ramach Twojej oferty: {time}, {place}.",
-  "lifts.status.agreed": "Uzgodniony",
+  "lifts.status.agreed": "Uzgodniona",
   "lifts.status.needsConfirmation": "Termin się zmienił, potwierdź",
   "lifts.summary.copied": "Skopiowano.",
   "lifts.summary.copyFailed": "Nie udało się skopiować podsumowania.",
