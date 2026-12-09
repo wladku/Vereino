@@ -33,6 +33,11 @@
 6. Public shape: `yarn test:scripts` (975 pass, 0 fail, `verify.mjs` and `check-forbidden-packages.mjs` at 100 %),
    `yarn forbidden-packages:check`, `yarn format:check`, `yarn spec-changelogs:check` pass.
 7. Pushed the private branch and opened the private PR; opened this PR; reported on #853 without code excerpts.
+8. First private CI run failed at the public `yarn install --immutable` (YN0028): the workflow had checked the
+   package out into `packages/enterprise` before the install, so Yarn saw a new workspace (locally the copy came after
+   the install). Fixed: checkout beside the tree, move into `packages/` after the install. Second run: install, overlay
+   lockfile check and `yarn verify --overlay` up to `di-commands:check` pass on GitHub; it stops at
+   `forbidden-packages:check` as expected until this PR is on `main`.
 
 ## Decisions
 
