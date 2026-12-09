@@ -35,13 +35,7 @@ import { SlotDialog } from './slot/SlotDialog'
 import { RentalSeriesList } from './RentalSeriesList'
 import { SERIES_CREATE_HREF } from './rental-series-client'
 import { formatMoney, formatRentalSlot } from '../lib/display-format'
-import {
-  placeLabel,
-  useRentalsManage,
-  usePlaceOptions,
-  type TableColumns,
-  type Translate,
-} from './facilities-client'
+import { placeLabel, useRentalsManage, usePlaceOptions, type TableColumns, type Translate } from './facilities-client'
 import {
   REQUESTS_HREF,
   RENTALS_API,
