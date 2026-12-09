@@ -36,9 +36,14 @@ Two people take part: the owner and the second person who holds the backup `age`
 Every value marked *secret* below goes straight into both password managers and nowhere else (no chat, no issue, no
 terminal history: run the commands in the service shell, which keeps no history after the session).
 
-1. **Service.** In the Railway project add a service from this repository: *Settings → Build → Dockerfile path*
-   `docker/vault/Dockerfile`; *Settings → Networking*: **no public domain** (private network only); *Deploy → Restart
-   policy*: always. Add a volume mounted at `/vault/data` (1 GB is plenty). Variable
+1. **Service.** In the Railway project add a service from this repository: *Settings → Source → Root Directory*
+   `docker/vault` (API: `serviceInstanceUpdate` with `{"rootDirectory":"docker/vault"}`); leave *Dockerfile path*
+   empty and set no `RAILWAY_DOCKERFILE_PATH` variable; *Watch paths* `/docker/vault/**`, so a commit elsewhere does
+   not restart the key store. Railway then uploads only that directory and builds its `Dockerfile` (the image copies
+   its files relative to it). A *Dockerfile path* of `docker/vault/Dockerfile` alone does **not** work on this
+   project: Railway built the app's root `Dockerfile` four times (#1326); see [`deploy.md`](deploy.md#railway-service-settings).
+   Check the build log (`railway logs --build`): it pulls `hashicorp/vault`, never `node:24-alpine`.
+   *Settings → Networking*: **no public domain** (private network only); *Deploy → Restart policy*: always. Add a volume mounted at `/vault/data` (1 GB is plenty). Variable
    `VAULT_API_ADDR=http://${{RAILWAY_PRIVATE_DOMAIN}}:8200`. Railway **volume backups of this volume stay off**
    (DD-K10): the nightly Vault snapshot is the backup, and a volume backup would keep deleted keys longer than 30 days.
    Name the service `vault`, so its private domain is `vault.railway.internal`.

@@ -152,7 +152,7 @@ REGISTRY="localhost:$REGISTRY_PORT/vereino"
 for _ in $(seq 1 30); do curl -fs "http://localhost:$REGISTRY_PORT/v2/" >/dev/null && break; sleep 1; done
 
 log "building the Vault and backup images"
-docker build -q -f docker/vault/Dockerfile -t "$REGISTRY/vereino-vault:smoke" . >/dev/null
+docker build -q -t "$REGISTRY/vereino-vault:smoke" docker/vault >/dev/null
 docker build -q -f docker/backup/Dockerfile -t "$REGISTRY/vereino-backup:smoke" . >/dev/null
 VAULT_DIGEST="$(push_digest "$REGISTRY/vereino-vault:smoke")"
 BACKUP_DIGEST="$(push_digest "$REGISTRY/vereino-backup:smoke")"

@@ -68,7 +68,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
     databaseUrl: 'postgres://db',
     port: 6001,
     stateDir: '/tmp/state',
-    baseEnv: { KEEP: '1', NODE_ENV: 'development' },
+    baseEnv: { KEEP: '1', NODE_ENV: 'development', AUTH_TOKEN_SECRET: 'exported-elsewhere' },
     secret: 'test-secret',
     library: { tenantId: 't-1', organizationId: 'o-1', raterSecret: 'r-1' },
     operator: { tenantId: 'ot-1', organizationId: 'oo-1' },
@@ -93,6 +93,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
   assert.equal(env.BASE_URL, 'http://127.0.0.1:6001')
   assert.equal(env.DATABASE_URL, 'postgres://db')
   assert.equal(env.JWT_SECRET, 'test-secret')
+  assert.equal(env.AUTH_TOKEN_SECRET, 'test-secret')
   assert.equal(env.OM_INIT_ADMIN_PASSWORD, SEEDED_ADMIN.password)
   assert.equal(env.OM_ENABLE_ENTERPRISE_MODULES, 'false')
   assert.equal(env.OM_PASSWORD_MIN_LENGTH, '12')
@@ -107,6 +108,7 @@ test('buildAppEnv points the app at the database and pins test-only values', () 
 test('buildAppEnv defaults to the process environment and a random secret', () => {
   const env = buildAppEnv({ databaseUrl: 'postgres://db', port: 1, stateDir: '/tmp' })
   assert.equal(env.JWT_SECRET.length, 64)
+  assert.equal(env.AUTH_TOKEN_SECRET, env.JWT_SECRET)
   assert.match(env.OM_INIT_SUPERADMIN_PASSWORD, /^qa-superadmin-[0-9a-f]{32}$/)
   assert.match(env.VEREINO_LIBRARY_TENANT_ID, /^[0-9a-f-]{36}$/)
   assert.equal(env.VEREINO_LIBRARY_RATER_SECRET.length, 64)
@@ -202,6 +204,31 @@ test('startDatabase starts PostgreSQL with the extensions and returns its URL', 
   assert.equal(calls.find(([kind]) => kind === 'wait')[1].times, 2)
   await database.stop()
   assert.deepEqual(calls.at(-1), ['stop'])
+})
+
+test('startDatabase starts PostgreSQL again when the shared rootless Docker hands out a taken host port (#1351)', async () => {
+  const calls = []
+  const testcontainers = fakeTestcontainers(calls)
+  const start = testcontainers.GenericContainer.prototype.start
+  let starts = 0
+  testcontainers.GenericContainer.prototype.start = async function () {
+    starts += 1
+    if (starts === 1) {
+      throw new Error(
+        'driver failed programming external connectivity: listen tcp4 0.0.0.0:32796: bind: address already in use',
+      )
+    }
+    return start.call(this)
+  }
+  const logs = []
+  const database = await startDatabase({
+    testcontainers,
+    env: {},
+    retry: { sleep: async () => {}, log: (line) => logs.push(line) },
+  })
+  assert.equal(starts, 2)
+  assert.equal(database.databaseUrl, 'postgres://vereino:secret@localhost:55432/vereino_test')
+  assert.match(logs[0], /PostgreSQL: host port taken/)
 })
 
 test('startDatabase defaults to the pgvector PostgreSQL 17 image', async () => {

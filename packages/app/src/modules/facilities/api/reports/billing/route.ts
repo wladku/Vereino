@@ -1,6 +1,6 @@
 // `GET /api/facilities/reports/billing` (season rentals spec the billing list row of *API*; REQ-SR07, DD-SR07; #1244):
 // the monthly billing list — the rentals owed in a month of the club zone (confirmed, done, cancelled late, no-show)
-// per renter, with their amounts, payment state and the renter's billing details — as JSON or (`format=csv`) as a CSV
+// per renter (an unregistered renter's season series as one item, #1302), with their amounts, payment state and the renter's billing details — as JSON or (`format=csv`) as a CSV
 // file generated on demand and never stored. Vereino issues no invoices; whoever issues them for the place's owner
 // gets this list. Read-only; `facilities.reports.view` (the club administrator through `facilities.*`, the treasurer).
 import { z } from 'zod'
@@ -56,6 +56,14 @@ const rentalSchema = z.object({
   status: z.enum(RENTAL_STATUSES),
   chargeState: z.enum(RENTAL_CHARGE_STATES).describe('`none` without a charge (or without `payments`)'),
   paid: z.boolean().describe('The charge is paid; without a charge, the rental is confirmed or done (rental register)'),
+  series: z
+    .object({
+      id: z.uuid(),
+      startsOn: z.string().nullable().describe('`YYYY-MM-DD`, the first date of the series (club zone)'),
+      endsOn: z.string().nullable().describe('`YYYY-MM-DD`, the last date of the series (club zone)'),
+    })
+    .nullable()
+    .describe('The season series the rental is a date of; null for a one-off rental'),
 })
 
 const responseSchema = z.object({
@@ -64,7 +72,11 @@ const responseSchema = z.object({
   currency: z.string(),
   items: z.array(
     z.object({
-      key: z.string().describe('`institution:<id>`, `person:<id>`, or `rental:<id>` for an unregistered renter'),
+      key: z
+        .string()
+        .describe(
+          '`institution:<id>`, `person:<id>`, or for an unregistered renter `series:<id>` (a season series) or `rental:<id>`',
+        ),
       renter: z.object({ type: z.enum(RENTER_TYPES), id: z.uuid().nullable(), name: z.string() }),
       billing: billingDetailsSchema.nullable().describe('The details of the renter’s latest rental with any'),
       rentals: z.array(rentalSchema),
@@ -84,7 +96,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Read the billing list of a month, as JSON or CSV',
       description:
-        'The rentals that start in the month (club zone) and are owed — confirmed, done, cancelled late or no-show — per renter: one item per registered institution or person, one per unregistered renter’s rental. Each item carries the billing details of the renter’s latest rental with any, the rentals with amount, charge state and whether they are paid, and the total, paid and open sums (minor units). `needsInvoice=true` keeps the renters whose details ask for an invoice. `format=csv` answers a UTF-8 CSV file with one line per rental. Vereino issues no invoices.',
+        'The rentals that start in the month (club zone) and are owed — confirmed, done, cancelled late or no-show — per renter: one item per registered institution or person, one per unregistered renter’s season series or one-off rental. Each rental names its season series. Each item carries the billing details of the renter’s latest rental with any, the rentals with amount, charge state and whether they are paid, and the total, paid and open sums (minor units). `needsInvoice=true` keeps the renters whose details ask for an invoice. `format=csv` answers a UTF-8 CSV file with one line per rental (its season series in `series_id` and `series_period`). Vereino issues no invoices.',
       query: billingReportQuerySchema,
       responses: [
         {

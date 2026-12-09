@@ -13,8 +13,9 @@
 //     there behind this guard's back).
 // And for the runner setup SETUP_SCRIPT, which can build several runner instances (one per repository) on one machine,
 // every line of SETUP_ISOLATION is still there: the home and work directories of an instance's user stay closed to the
-// other instances, each slot sees no other home, and the audits that warn about an open home or a shared subordinate
-// ID range still run.
+// other instances, each slot sees no other home and no other user's runtime directory under /run/user (only its own,
+// which holds its rootless Docker socket), and the audits that warn about an open home or a shared subordinate ID range
+// still run; and no line binds /run/user as a whole into a slot (SETUP_FORBIDDEN).
 // This check runs inside `yarn verify` of the same pull request it checks, so it catches honest mistakes only; it is not
 // a security boundary. The boundaries are outside the PR: the repository's fork-approval setting and the runner-side
 // job-started hook, the per-job slot reset and the job-completed Docker clean-up after a bot-branch job (#1238) that
@@ -39,15 +40,27 @@ export const SETUP_ISOLATION = [
   { line: 'chmod 0700 "$(dirname "$TOKEN_FILE")"', why: 'the GitHub token directory is root only' },
   { line: 'ProtectHome=tmpfs', why: 'a slot sees no other home' },
   { line: 'BindPaths=$home', why: "a slot sees its own instance's home only" },
+  {
+    line: 'BindPaths=/run/user/$uid\n',
+    why: "a slot reaches its own user's rootless Docker socket, which ProtectHome=tmpfs hides with the rest of /run/user (#1336)",
+  },
   { line: '[ "$uid" -ge 1000 ] || [[ "$home" == "$HOMES_DIR"/* ]] || continue', why: 'the home audit covers the other instances' },
   { line: '  audit_homes\n  audit_subids\n', why: 'install and status audit homes and subordinate ID ranges' },
   { line: 'start="${SUBID_START:-$(next_subid_start /etc/subuid /etc/subgid)}"', why: 'every instance gets its own subordinate IDs' },
   { line: 'ExecStartPre=+$LIBEXEC_DIR/reset-slot %i', why: 'every job starts from a fresh slot, Node and HOME' },
-  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started', why: 'the runner refuses jobs from forks and untrusted events' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh', why: 'the runner refuses jobs from forks and untrusted events' },
   { line: '[ "\\$head" = "$REPO" ] || deny', why: 'a pull request must come from the repository itself' },
-  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed', why: 'the Docker state of a bot-branch job is removed when it ends' },
+  { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh', why: 'the Docker state of a bot-branch job is removed when it ends' },
   { line: 'case "\\${GITHUB_HEAD_REF:-}" in renovate/*|dependabot/*) bot=yes ;; esac', why: 'the job-completed hook recognises the dependency-bot branches' },
   { line: 'docker builder prune --all --force', why: 'no build cache layer of a bot-branch job reaches a later build' },
+]
+
+/** Lines SETUP_SCRIPT must not have, each with what it would break. */
+export const SETUP_FORBIDDEN = [
+  {
+    pattern: /^Bind(ReadOnly)?Paths=-?\/run\/user\/?(\s|$)/m,
+    why: "binding /run/user as a whole shows a slot every user's runtime directory; bind /run/user/$uid only",
+  },
 ]
 
 const SELF_HOSTED_MARKER = /self-hosted|vereino-ci/
@@ -124,9 +137,14 @@ export function checkWorkflow(file, source) {
  * @returns {string[]} the problems found
  */
 export function checkSetupScript(source) {
-  return SETUP_ISOLATION.filter(({ line }) => !source.includes(line)).map(
+  const missing = SETUP_ISOLATION.filter(({ line }) => !source.includes(line)).map(
     ({ line, why }) => `${SETUP_SCRIPT}: missing \`${line.trim().replace(/\n\s*/g, '; ')}\` (${why})`,
   )
+  const forbidden = SETUP_FORBIDDEN.flatMap(({ pattern, why }) => {
+    const match = pattern.exec(source)
+    return match ? [`${SETUP_SCRIPT}: \`${match[0].trim()}\` is not allowed (${why})`] : []
+  })
+  return [...missing, ...forbidden]
 }
 
 /**

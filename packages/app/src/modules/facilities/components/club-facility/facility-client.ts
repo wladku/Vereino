@@ -38,6 +38,11 @@ export function clubRentalHref(id: string): string {
   return `${CLUB_FACILITY_HREF}/rentals/${encodeURIComponent(id)}`
 }
 
+/** A season series on the phone (season rentals spec REQ-SR03, REQ-SR04; #1313). */
+export function clubSeriesHref(id: string): string {
+  return `${CLUB_FACILITY_HREF}/rentals/series/${encodeURIComponent(id)}`
+}
+
 export const TODAY_URL = '/api/facilities/today'
 export const LOGS_URL = '/api/facilities/logs'
 export const INCIDENTS_URL = '/api/facilities/incidents'
