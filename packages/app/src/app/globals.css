@@ -875,6 +875,13 @@ body:has(.vereino-login-body) footer [data-slot="select-trigger"] {
   min-height: 2.75rem;
 }
 
+/* The attendant's rental page (#1311; R05.1): the phone variant of `RentalRecord` renders the platform `CrudForm`, whose
+   footer "Save changes" button is 36 px high and takes no class. On the phone every button of that form is 44 px high;
+   the panel (`data-variant="panel"`) keeps the platform size. Check this rule when an upgrade changes `FormActionButtons`. */
+[data-testid="facilities-rental-record"][data-variant="phone"] [data-testid="facilities-rental-record-form"] button {
+  min-height: 2.75rem;
+}
+
 /* B-01 (#484): one heading above the tiles. The greeting (`BackendGreeting`) is the page heading, so the platform
    `DashboardScreen` title block ("Dashboard" and its subtitle) is hidden and its Customize button stays on the right.
    The selectors follow `ui/backend/dashboard/DashboardScreen.tsx` (root `div.space-y-6` > header row > title block);

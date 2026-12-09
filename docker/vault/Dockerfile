@@ -4,12 +4,14 @@
 # three Shamir shares (VAULT_UNSEAL_KEY_1, VAULT_UNSEAL_KEY_2: sealed variables of this service only). Setup, policies,
 # tokens, rotation and monitoring: docs/ops/key-store.md. Base image pinned by digest (S14.2); bump tag and digest
 # together.
+# Build context is this directory (`docker build docker/vault`; Railway: Root Directory `docker/vault`), not the
+# repository root: Railway built the root `Dockerfile` for a service whose Dockerfile path named this file (#1326).
 FROM hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
 
-COPY docker/vault/vault.hcl /vault/config/vault.hcl
+COPY vault.hcl /vault/config/vault.hcl
 # Policies for the setup shell (docs/ops/key-store.md); outside /vault/config, which the server loads as config.
-COPY docker/vault/policies/ /vault/policies/
-COPY docker/vault/vereino-vault-entry.sh /usr/local/bin/vereino-vault-entry.sh
+COPY policies/ /vault/policies/
+COPY vereino-vault-entry.sh /usr/local/bin/vereino-vault-entry.sh
 # COPY keeps the checkout's file modes: a checkout made with umask 077 would leave the config and policies unreadable for
 # the `vault` user the server drops to (`open /vault/config/vault.hcl: permission denied`, #1110). The build runs as root.
 RUN chmod 0644 /vault/config/vault.hcl \

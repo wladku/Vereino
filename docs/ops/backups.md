@@ -226,7 +226,7 @@ contacts a database before the dump has been decrypted, so a wrong key changes n
    production one), initialised with one throw-away share:
 
    ```bash
-   docker build -t vereino-vault -f docker/vault/Dockerfile .
+   docker build -t vereino-vault docker/vault
    docker run -d --name drill-vault --network backup-drill -e VAULT_API_ADDR=http://drill-vault:8200 vereino-vault
    docker exec drill-vault vault operator init -key-shares=1 -key-threshold=1   # prints the share and a root token
    docker exec -it drill-vault vault operator unseal                            # paste the share at the prompt

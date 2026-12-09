@@ -15,6 +15,7 @@ import {
   SELF_HOSTED_JOBS,
   SELF_HOSTED_RUNS_ON,
   SELF_HOSTED_WORKFLOW,
+  SETUP_FORBIDDEN,
   SETUP_ISOLATION,
   SETUP_SCRIPT,
 } from '../../../../scripts/check-ci-runners.mjs'
@@ -133,6 +134,20 @@ test('checkSetupScript reports a setup that no longer cleans up after bot-branch
       'no build cache layer of a bot-branch job reaches a later build',
     ],
   )
+})
+
+test("checkSetupScript requires the bind of the runner user's runtime directory and refuses all of /run/user (#1336)", () => {
+  const unbound = SETUP_SOURCE.replace('BindPaths=/run/user/$uid\n', '')
+  assert.deepEqual(checkSetupScript(unbound), [
+    `${SETUP_SCRIPT}: missing \`BindPaths=/run/user/$uid\` (${SETUP_ISOLATION[5].why})`,
+  ])
+  assert.match(SETUP_ISOLATION[5].why, /rootless Docker socket/)
+  for (const wide of ['BindPaths=/run/user', 'BindPaths=/run/user/', 'BindReadOnlyPaths=-/run/user ']) {
+    const opened = SETUP_SOURCE.replace('BindPaths=/run/user/$uid\n', `BindPaths=/run/user/$uid\n${wide}\n`)
+    assert.deepEqual(checkSetupScript(opened), [
+      `${SETUP_SCRIPT}: \`${wide.trim()}\` is not allowed (${SETUP_FORBIDDEN[0].why})`,
+    ])
+  }
 })
 
 test('checkRepository reads .yml and .yaml files and requires ci.yml and the setup script', () => {

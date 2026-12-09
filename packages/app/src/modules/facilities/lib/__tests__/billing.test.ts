@@ -4,6 +4,8 @@ import {
   billingDetailsDiffer,
   billingList,
   billingListCsv,
+  rentalsBySeries,
+  seriesPeriod,
   billingMonthWindow,
   hasBillingDetails,
   hasBillingInput,
@@ -107,6 +109,7 @@ function rental(overrides: Partial<BilledRental>): BilledRental {
     amount: 12000,
     status: 'done',
     chargeState: 'none',
+    series: null,
     ...NO_BILLING_DETAILS,
     ...overrides,
   }
@@ -193,10 +196,66 @@ describe('billingList (REQ-SR07)', () => {
       OPTIONS,
     )
     expect(billingListCsv(list).split('\r\n')).toEqual([
-      'renter,renter_type,billing_name,billing_address,billing_tax_id,needs_invoice,date,from,to,place,units,amount,currency,status,charge_state,paid',
-      'Amateurs,unregistered,,,,no,2028-02-01,19:00,20:30,Pitch,1,120.00,PLN,confirmed,open,no',
-      `FC Example,institution,'=cmd|calc,"Główna 1, Kraków",,yes,2028-02-01,19:00,20:30,Pitch,1,120.00,PLN,done,none,yes`,
+      'renter,renter_type,billing_name,billing_address,billing_tax_id,needs_invoice,date,from,to,place,units,amount,currency,status,charge_state,paid,series_id,series_period',
+      'Amateurs,unregistered,,,,no,2028-02-01,19:00,20:30,Pitch,1,120.00,PLN,confirmed,open,no,,',
+      `FC Example,institution,'=cmd|calc,"Główna 1, Kraków",,yes,2028-02-01,19:00,20:30,Pitch,1,120.00,PLN,done,none,yes,,`,
       '',
     ])
+  })
+
+  describe('season series (#1302)', () => {
+    const season = { id: 's1', startsOn: '2028-01-10', endsOn: '2028-06-26' }
+    const unregistered = { renterType: 'unregistered' as const, renterId: null, renterDisplayName: 'Amateurs' }
+    const seriesRows = [
+      rental({ id: 'u1', ...unregistered, series: season, chargeState: 'open' }),
+      rental({
+        id: 'u2',
+        ...unregistered,
+        series: season,
+        start: new Date('2028-02-08T18:00:00Z'),
+        end: new Date('2028-02-08T19:30:00Z'),
+        chargeState: 'paid',
+      }),
+      rental({ id: 'u3', ...unregistered, status: 'confirmed' }),
+      rental({ id: 'r1', series: { id: 's2', startsOn: null, endsOn: null } }),
+      rental({ id: 'r2', start: new Date('2028-02-02T18:00:00Z'), end: new Date('2028-02-02T19:30:00Z') }),
+    ]
+
+    it("keeps an unregistered renter's series as one item and names the series of every rental", () => {
+      const list = billingList(seriesRows, OPTIONS)
+      expect(list.items.map((item) => item.key)).toEqual(['rental:u3', 'series:s1', 'institution:inst-1'])
+      expect(list.items[1].rentals.map((item) => [item.id, item.series?.id])).toEqual([
+        ['u1', 's1'],
+        ['u2', 's1'],
+      ])
+      expect(list.items[1]).toMatchObject({ total: 24000, paid: 12000, open: 12000 })
+      expect(list.items[2].rentals.map((item) => [item.id, item.series])).toEqual([
+        ['r1', { id: 's2', startsOn: null, endsOn: null }],
+        ['r2', null],
+      ])
+    })
+
+    it('groups an item’s rentals per series in the order they first appear', () => {
+      const [, , registered] = billingList(seriesRows, OPTIONS).items
+      expect(
+        rentalsBySeries(registered.rentals).map((group) => [group.series?.id ?? null, group.rentals.map((r) => r.id)]),
+      ).toEqual([
+        ['s2', ['r1']],
+        [null, ['r2']],
+      ])
+      expect(rentalsBySeries([])).toEqual([])
+    })
+
+    it('writes the series id and period in the CSV', () => {
+      expect(seriesPeriod(season)).toBe('2028-01-10/2028-06-26')
+      expect(seriesPeriod({ id: 's2', startsOn: '2028-01-10', endsOn: null })).toBe('')
+      expect(seriesPeriod(null)).toBe('')
+      const lines = billingListCsv(billingList(seriesRows, OPTIONS)).split('\r\n')
+      expect(lines[2]).toBe(
+        'Amateurs,unregistered,,,,no,2028-02-01,19:00,20:30,Pitch,1,120.00,PLN,done,open,no,s1,2028-01-10/2028-06-26',
+      )
+      expect(lines[5]).toBe('FC Example,institution,,,,no,2028-02-02,19:00,20:30,Pitch,1,120.00,PLN,done,none,yes,,')
+      expect(lines[4]).toMatch(/,s2,$/)
+    })
   })
 })
