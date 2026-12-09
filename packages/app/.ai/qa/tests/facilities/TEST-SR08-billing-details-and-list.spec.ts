@@ -27,7 +27,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // written and read only by the club administrator (the facility attendant gets 403 and sees none), in the person's data
 // export, erased with the person and cleared when an online request is rejected. The monthly billing list groups the
 // owed rentals per registered renter (an unregistered renter's rental is its own row), filters by "needs an invoice",
-// downloads as CSV with a neutralized formula, and its tab works at 375 px in Polish and English.
+// downloads as CSV with a neutralized formula, and its tab works at 375 px in Polish and English: one card per renter
+// below `md`, the table from `md` (#1309).
 test.describe.configure({ timeout: 420_000 })
 
 const NIP = '1234563218'
@@ -356,7 +357,23 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
       await expect(page.getByTestId('billing-list-export')).toHaveAttribute('href', /needsInvoice=true&format=csv/)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, 'no horizontal scroll at 375 px').toBeLessThanOrEqual(1)
+      // #1309: below `md` one card per renter with the billing details, each rental and the totals; no table.
+      const card = page.getByTestId('billing-list-card')
+      await expect(card).toHaveCount(1)
+      await expect(card).toBeVisible()
+      await expect(card).toContainText('KS Sąsiedzi')
+      await expect(card).toContainText(uiTextIn(locale, 'facilities.billing.list.columns.billing'))
+      await expect(card).toContainText(uiTextIn(locale, 'facilities.billing.list.columns.rentals'))
+      await expect(card.getByTestId('billing-list-total')).toBeVisible()
+      await expect(card.locator('li').first()).toBeVisible()
+      await expect(page.getByTestId('billing-list-table')).toBeHidden()
+      expect(await card.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
     }
+    // From `md` the table is unchanged and the cards are gone.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(page.getByTestId('billing-list-table')).toBeVisible()
+    await expect(page.getByTestId('billing-list-table')).toContainText('KS Sąsiedzi')
+    await expect(page.getByTestId('billing-list-card')).toBeHidden()
     expect(consoleErrors).toEqual([])
   } finally {
     await club.cleanup()
