@@ -1,20 +1,21 @@
 # Vereino — grant settlement: costs assigned to grants and the settlement statement (E41, D-056)
 
 **Date**: 2026-12-08
-**Status**: Draft — spec story #1345 (epic #1344, decision D-056). Waits for the owner's answers to the Open Questions and the Ask First approvals (Q-G01, Q-G12, Q-G13) on the spec PR.
+**Status**: Ready for implementation (phases 1–3) — spec story #1345 (epic #1344, decision D-056); owner decision of 2026-12-09 on #1344: Enterprise module (Q-G01), Ask First Q-G12 approved, Q-G13 refused (phase 4 dropped), every other question answered with its recommended default. Building waits for the private repository `wladku/vereino-enterprise` (#853, owner step).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
 ## TLDR
 
-D-056 (owner, 2026-12-08) makes grant settlement a Vereino module. This spec designs it.
+D-056 (owner, 2026-12-08) makes grant settlement a Vereino module. This spec designs it. The owner decided on 2026-12-09 (#1344) that it is a **Vereino Enterprise** feature: the module lives in the private package `@vereino/enterprise` (repository `wladku/vereino-enterprise`, `.ai/specs/2026-11-23-vereino-enterprise-package.md`), not in the public AGPL repository, and works only for a club whose licence key names it (DD-G13).
 
-- **What is built:** a new module `grant_settlement` with four parts:
+- **What is built:** a new Enterprise module `grant_settlement`, behind the licence gate `enterpriseFeatures`, with four parts:
   - a **grant register**: source, programme, agreement, amount, own contribution, period, sections and groups, budget lines;
   - a **cost register**: the club's cost documents (invoice, bill, contract, payroll), with a photo or scan;
   - **assignments**: a cost, or a part of it, goes to one or more grants and budget lines, as grant money or as own contribution. The same amount can never be claimed twice;
-  - a **statement** per grant for the settlement report: budget against spent per line, own contribution, the list of documents, and the participants and attendance of the grant's groups in its period. Export as CSV and as a print page (PDF through the browser); XLSX only if a new dependency is approved.
-- **Who benefits:** the club administrator and the treasurer, who settle grants today in spreadsheets and by hand-written notes on invoices; the coordinator, who needs the attendance part.
+  - a **statement** per grant for the settlement report: budget against spent per line, own contribution, the list of documents, and the participants and attendance of the grant's groups in its period. Export as CSV and as a print page (PDF through the browser); no XLSX (Q-G13 refused the dependency).
+- **Where it lives:** everything of the module (entities, migrations, commands, routes, pages, i18n, unit and integration tests, isolation inventory) is in `wladku/vereino-enterprise`. The public repository gains only the generic hooks it already offers Enterprise modules (the module id in the `modules.ts` switch block, DD-E03 of the Enterprise spec) and, in phase 3, the generic `activities` read service. Public CI stays green without the private repository.
+- **Who benefits:** in clubs with an Enterprise licence for grant settlement, the club administrator and the treasurer, who settle grants today in spreadsheets and by hand-written notes on invoices; the coordinator, who needs the attendance part.
 - **What is reused:** sessions and attendance (`activities`), sections and groups (`club_core`, `groups`), people (`people`), file storage (`attachments`), audit and undo (commands), the many-clubs isolation (D-034) and the club data export and deletion (`foundation` club tables).
 - **What Vereino does not have today:** any record of the club's costs. `payments` holds money coming in (charges, payments, incoming transfers; bank debits are skipped on import). So the cost register is new.
 - **Smallest coherent outcome (phase 1):** a club registers a grant with its budget lines, enters its costs and assigns them, and cannot claim one amount twice.
@@ -56,7 +57,7 @@ D-056 (owner, 2026-12-08) makes grant settlement a Vereino module. This spec des
 - **REQ-G07** — The statement exports as CSV and as a print page that saves as PDF.
 - **REQ-G08** — For each cost, Vereino gives the text to write on the original document ("financed from …"), per grant, so the description matches the register.
 - **REQ-G09** — The statement shows the participants and attendance of the grant's sections and groups within its period: sessions held, participants, attendances, per group; a named list only when the grant needs it (Q-G06).
-- **REQ-G10** — The statement exports as XLSX (only if Q-G13 approves a dependency).
+- **REQ-G10** — ~~The statement exports as XLSX (only if Q-G13 approves a dependency).~~ **Dropped** (owner, 2026-12-09, #1344): Q-G13 refused the dependency; CSV and print cover the export (REQ-G07).
 - **REQ-G11** — A grant marked as submitted locks its assignments and budget. Reopening needs the club administrator and a reason, and is audited.
 - **REQ-G12** — Every grant table is scoped to one club, answers another club's ids as unknown (404), and is included in the club's data export and deletion.
 - **REQ-G13** — Non-cash own contribution (volunteer work, in-kind) is recorded per grant with a value and a description, and counted in the statement (scope per Q-G05).
@@ -74,14 +75,14 @@ D-056 (owner, 2026-12-08) makes grant settlement a Vereino module. This spec des
 
 ## Proposed Solution
 
-One new module `grant_settlement` owns grants, budget lines, costs, assignments and non-cash contributions. Everything that must stay consistent with the double-claim rule (a cost and all its assignments) lives in this module, so one transaction can enforce it.
+One new Enterprise module `grant_settlement` in the private package `@vereino/enterprise` (`src/modules/grant_settlement/` of `wladku/vereino-enterprise`) owns grants, budget lines, costs, assignments and non-cash contributions. Everything that must stay consistent with the double-claim rule (a cost and all its assignments) lives in this module, so one transaction can enforce it. It is an ordinary Open Mercato module under the Enterprise spec's DD-E08 (same `AGENTS.md` rules; imports only `@vereino/core`, `@vereino/ui`, the `foundation` public helpers and `@open-mercato/*`), registered only in an overlay build (DD-E03), and every route and page checks the ACL feature **and** the licence feature `grant_settlement` through `enterpriseFeatures` (DD-G13).
 
 1. **Grant register (phase 1).** A CrudForm page per grant with its budget lines below it. A grant names the sections and groups it funds (ids of `club_core` sections and `groups` groups, chosen in pickers).
 2. **Cost register (phase 1).** A CrudForm page per cost with a photo or scan in the private `attachments` partition. A duplicate key stops the same document from being entered twice.
 3. **Assignments (phase 1).** On the cost page, a list of parts: grant, budget line, funding (grant or own contribution), amount. Saving replaces the whole list in one command that locks the cost row, checks the rules and writes the parts. The page shows "free to assign" for the cost, and for each grant and line the amount still free.
 4. **Statement (phase 2).** A read-only page per grant with three tabs (budget, documents, participants). CSV export from the same route with `format=csv`. A print page in the layout of the outline print page (`training`), which the browser saves as PDF. A status action "Mark as submitted" locks the grant.
-5. **Participants and attendance (phase 3).** `activities` registers a read service in DI that returns, for given groups and a date range, the sessions held and the attendances per person. `grant_settlement` resolves it as an optional dependency (no ORM relation across modules).
-6. **XLSX (phase 4, optional).** Only if the owner approves a spreadsheet dependency (Q-G13).
+5. **Participants and attendance (phase 3).** `activities` (public core) registers a generic read service in DI that returns, for given groups and a date range, the sessions held and the attendances per person; it names no grant and any module may use it. `grant_settlement` resolves it as an optional dependency (no ORM relation across modules).
+6. ~~**XLSX (phase 4, optional).**~~ **Dropped** (Q-G13 refused, 2026-12-09): no spreadsheet dependency; CSV and print only.
 
 How this closes the problem: the double claim is blocked at the one place where a cost's parts are written; the statement is built from the same rows, so the report and the register cannot disagree; attendance comes from Vereino instead of being retyped.
 
@@ -98,10 +99,10 @@ How this closes the problem: the double claim is blocked at the one place where 
 | **DD-G07** **Duplicate guard:** a cost with the same issuer key (hash of the normalised tax id, or of the normalised name when there is no tax id), document number and issue date already exists → 409 `grant_settlement_cost_duplicate` with the existing cost's id | Entering one invoice twice is the simplest way to claim it twice | Unique constraint only | Kept as well: a unique index on (`tenant_id`, `organization_id`, `issuer_key`, `document_number_normalized`, `issue_date`) backs the command check |
 | **DD-G08** Assignments are saved as a **whole list per cost** with the cost's `updatedAt` (optimistic lock) | One request, one transaction, one audit entry; the UI edits a cost's split as a whole | One route per part | Many small writes make the sum check and undo harder |
 | **DD-G09** A grant has the statuses `active`, `submitted`, `closed`, `cancelled`. `submitted` and `closed` lock its budget lines and every assignment to it; reopening (`submitted` → `active`) needs `grant_settlement.manage` and a reason | After a report is sent, a silent change to it is the second way to lose a grant | No lock | A treasurer may edit an old cost without seeing that it was settled |
-| **DD-G10** Export as CSV and a print page; XLSX only with an approved dependency (Q-G13) | CSV opens in every spreadsheet; the print page follows `training`'s outline print page and needs no PDF library | A server-side PDF library | A new dependency for a layout the browser already prints |
+| **DD-G10** Export as CSV and a print page; no XLSX (Q-G13 refused the dependency, 2026-12-09) | CSV opens in every spreadsheet; the print page follows `training`'s outline print page and needs no PDF library | A server-side PDF library | A new dependency for a layout the browser already prints |
 | **DD-G11** The statement's attendance comes from an `activities` read service in DI (`activitiesAttendanceSummary`), resolved as optional; no entity of `activities` is imported | AGENTS.md forbids cross-module ORM relations; one read service keeps the attendance rules (what counts as held, present) in `activities` | A SQL view across modules | Couples two modules' tables and bypasses the scope and encryption helpers |
 | **DD-G12** The participants tab shows **counts by default** (participants, sessions, attendances per group; age bands if birth dates exist); a named list (first name, last name, birth year, attendances) only when the grant has `participant_list_required = true` (Q-G06) | Data minimisation: most reports ask for the number of participants; some agreements ask for a list | Always a named list | More personal data leaves Vereino than the report needs (lawyer list) |
-| **DD-G13** Grant settlement is **core**, not Enterprise (Q-G01, recommended) | Settling a public grant is a club's legal duty; DD-E09 rule (2) of the Enterprise spec keeps legal duties in the core; the clubs of A11 are small | Enterprise, as the Enterprise spec's boundary table lists it | If the owner chooses Enterprise, the module moves to `packages/enterprise` and this spec gains the licence-check steps of that spec |
+| **DD-G13** Grant settlement is **Enterprise**, not core (Q-G01, owner decision 2026-12-09 on #1344). The module `grant_settlement` lives in the private package `@vereino/enterprise` (repository `wladku/vereino-enterprise`, Enterprise spec DD-E01) and nothing of it goes into `wladku/Vereino`: (1) **registration** only through the `modules.ts` switch block (`NEXT_PUBLIC_VEREINO_ENTERPRISE`, Enterprise spec DD-E03), in a form that keeps the public `enterprise-overlay` job, which builds with the fixture package and not the private one, green (DD-E11; settled in the phase 1 public PR, for example an id-only stub module in the fixture); (2) **licence gate**: licence feature id `grant_settlement`; every route and page has `requireFeatures` (ACL, who) and the gate (whether): `off` → 404 like an unknown route and no menu item; `read_only` (expired key, DD-E07) → every read, the statement and the CSV and print export keep working, every command and write route throws `enterprise_feature_read_only` (409) through `assertWritable`; (3) **role features** in the module's own `setup.ts` `defaultRoleFeatures` on the `vereino_*` auth roles, not in the public `@vereino/core` `roleCatalogue`; (4) **tests, isolation inventory and seed** in the private repository, run by its CI in the overlay shape against public `main` (Enterprise spec phase 2); (5) **public CI** stays green without the private repository: no public file imports `@vereino/enterprise` outside the switch markers (`forbidden-packages:check`, DD-E10) | The owner does not want this module in the public AGPL repository, where it could be copied. This is an **explicit owner exception to DD-E09 (2)** of the Enterprise spec (no legal duty behind a key) for this one module; the Enterprise spec's boundary table already lists grant settlement as Enterprise and stays as it is. The legal side is softened by DD-E07: a club whose key expires keeps reading and exporting everything it stored | Core, as this spec first recommended (DD-E09 (2): settling a public grant is a club's legal duty) | Owner decision: the module must not be public. The public core keeps the club's data access and export duties (GDPR export, `export-club`), which the Enterprise module joins through `registerClubDataContributor` |
 | **DD-G14** Pages are in the panel (`/backend/grant-settlement/**`) and work at 375 px; the treasurer's phone flow is the cost page with a camera input (D-029) | The treasurer already works in the panel's Finance group on the phone (D-037); the statement and the register are desk work of the club administrator (D-029's exception) | A member-side page under `/club` | Would be a second UI for the same records and a new route family for the treasurer |
 
 ## Domain Vocabulary and Business Rules
@@ -148,19 +149,23 @@ Features (`grant_settlement/acl.ts`):
 
 Scope: `tenantId` and `organizationId` come only from the authenticated session (`makeCrudRoute` and command context). No route takes scope from the payload. No system-scope operation is added. The participants tab reads `activities` through its read service in the same scope.
 
+Licence (DD-G13): the features above decide **who**; the club's licence feature `grant_settlement` decides **whether**. `enterpriseFeatures.stateOf({ tenantId }, 'grant_settlement')` is read in the session's tenant: `off` → every route answers 404 and the menu items are hidden; `read_only` → reads and exports only; `on` → everything the ACL allows. The features are seeded by the module's own `setup.ts` (`defaultRoleFeatures` on `vereino_club_admin`, `vereino_treasurer`, `vereino_coordinator`), so the public role catalogue never names them.
+
 ## Reuse and Ownership Map
 
 | Capability | Reuse / extend / app-own | Existing module or new module | Integration seam | Why |
 |---|---|---|---|---|
-| Grants, lines, costs, assignments, contributions | app-owned | `grant_settlement` (new) | — | one invariant (DD-G01) |
+| Grants, lines, costs, assignments, contributions | Enterprise-owned | `grant_settlement` (new, in `@vereino/enterprise`, private repository `wladku/vereino-enterprise`) | — | one invariant (DD-G01); not public (DD-G13) |
+| Licence check | reuse | `foundation` `enterpriseFeatures` (public gate, Enterprise spec DD-E06, DD-E07) | `stateOf`, `isEnabled`, `assertWritable` with feature `grant_settlement` | DD-G13 |
+| Module registration | reuse | public `modules.ts` switch block (Enterprise spec DD-E03) and overlay build (DD-E02, DD-E12) | module id between the `enterprise-switch` markers | the only public line that names the module |
 | Sections and groups funded by a grant | reuse | `club_core`, `groups` | ids + their existing option sources (pickers) | source of truth stays there |
-| Sessions held and attendance | reuse | `activities` | new DI read service `activitiesAttendanceSummary` (optional) | DD-G11 |
+| Sessions held and attendance | reuse | `activities` (public core) | new generic DI read service `activitiesAttendanceSummary` (optional; names no grant; a protected contract once the private package depends on it) | DD-G11 |
 | Participant names and birth year | reuse | `people` | read through the `activities` service result (person ids) and `people`'s existing display read | no copy of personal data |
 | Document photos and the agreement file | reuse | `attachments` | private partition, feature-gated read | existing pattern of `payments` bank imports |
 | Audit and undo | reuse | commands (`action_logs`) | `registerCommand` | S-standards |
-| Club data export and deletion | reuse | `foundation` | `registerClubDataContributor` + `lib/club-tables.ts` | REQ-G12 |
-| Cross-club isolation | reuse | `ISSUE-628` | inventory `grant_settlement.json` + seed | D-034 |
-| Treasurer's role catalogue | extend | `@vereino/core` `roleCatalogue` | features added to roles | Q-G07 |
+| Club data export and deletion | reuse | `foundation` (public helper from `@/modules/foundation`) | `registerClubDataContributor` + the module's `lib/club-tables.ts` | REQ-G12 |
+| Cross-club isolation | reuse | `ISSUE-628` probes, run by the private repository's CI in the overlay shape | inventory `grant_settlement.json` + seed in the package (`.ai/qa/tests/_fixtures/isolation/inventory/`, as the fixture's `enterprise_demo.json`) | D-034 |
+| Role features | reuse | the module's own `setup.ts` `defaultRoleFeatures` on the `vereino_*` auth roles | no change to the public `@vereino/core` `roleCatalogue` | Q-G07, DD-G13 |
 | Coach pay as costs (PZPN coach-hours grant, D-050) | not in v1 | `activities` coach units report | a cost of kind `payroll` entered by hand; later maybe prefilled | Q-G16 |
 | Incoming payments (fees) | not reused in v1 | `payments` | — | Q-G15 |
 
@@ -176,10 +181,13 @@ administrator     -> /backend/grant-settlement/grants/{id}/statement -> GET /api
                                                              -> (phase 3) DI activitiesAttendanceSummary(groups, from, to)
 ```
 
-- **Module boundaries:** all rows that the double-claim rule touches live in `grant_settlement`. `activities` keeps attendance rules and exposes one read service. No other module writes grant tables.
-- **Extension points:** a menu group entry in the Finance group; the `activities` DI service; `registerClubDataContributor`. No installed page is changed.
-- **Alternatives considered:** a spreadsheet import of costs (rejected for v1: the phone path is the gap; Q-G17 keeps it open); tables inside `payments` (DD-G01).
-- **Compatibility:** additive only. No existing route, event, table or page changes, except the additive `activities` DI service and the role catalogue gaining features.
+Every route above first passes the ACL feature check and the licence gate (`enterpriseFeatures`, feature `grant_settlement`); every command calls `assertWritable` before it writes (DD-G13).
+
+- **Where the code lives:** `grant_settlement` is a module of the private package `@vereino/enterprise` (`wladku/vereino-enterprise`, `src/modules/grant_settlement/`). The cloud build copies the package into `packages/enterprise` at a pinned commit (Enterprise spec DD-E02, DD-E12) and registers the module through the `modules.ts` switch (DD-E03). A public build, a contributor's checkout and every public CI job run without it and stay green; the public `enterprise-overlay` job keeps using the fixture package (DD-E11).
+- **Module boundaries:** all rows that the double-claim rule touches live in `grant_settlement`. `activities` keeps attendance rules and exposes one generic read service. No other module writes grant tables. Nothing in the public repository imports `@vereino/enterprise` (DD-E10).
+- **Extension points:** a menu group entry in the Finance group; the `activities` DI service; `registerClubDataContributor`; `enterpriseFeatures`. No installed page is changed.
+- **Alternatives considered:** a spreadsheet import of costs (rejected for v1: the phone path is the gap; Q-G17 keeps it open); tables inside `payments` (DD-G01); a core module (DD-G13, overruled by the owner).
+- **Compatibility:** additive only. In the public repository: the module id in the `modules.ts` switch block (and what the public `enterprise-overlay` job needs to stay green) and, in phase 3, the additive `activities` DI service. Everything else is new code in the private package.
 
 ## User Journeys
 
@@ -381,7 +389,7 @@ Rows are replaced as a set by the assign command (hard delete + insert inside th
 | `value` | int (grosz), required | — | no | > 0 |
 | `attachment_ids` | uuid[] (json), default [] | — | files private | evidence (for example a volunteer agreement) |
 
-Retention: rows stay until the club deletes them or leaves; Q-G10 asks how long they must be kept. Migrations: one additive migration in phase 1 (four tables), one in phase 2 (contributions) — both Ask First (Q-G12).
+Retention: rows stay until the club deletes them or leaves; Q-G10 asks how long they must be kept. Migrations: one additive migration in phase 1 (four tables), one in phase 2 (contributions), both in the module's `migrations/` folder in the private package and applied only by an overlay build — approved by the owner on 2026-12-09 (Q-G12, #1344).
 
 ## API, Command, and Error Contracts
 
@@ -398,10 +406,10 @@ Retention: rows stay until the club deletes them or leaves; Q-G10 asks how long 
 | `PUT` | `/api/grant_settlement/costs/{id}/assignments` (cmd `grant_settlement.costs.assign`) | `costs.manage` | `{ updatedAt, parts: [{ grantId, budgetLineId, funding, amount, note? }] }` | 200 + `{ items, freeAmount, warnings[] }` + `grant_settlement.cost.assigned` | 409 stale, 422 `grant_settlement_cost_overassigned`, 422 `grant_settlement_award_exceeded`, 422 `grant_settlement_cost_outside_period`, 422 `grant_settlement_cost_net_missing`, 409 `grant_settlement_grant_locked`, 404 unknown grant or line | REQ-G04 |
 | `GET` | `/api/grant_settlement/grants/{id}/statement` | view | `format=json|csv` | JSON statement or CSV file | 404 | REQ-G06, G07 |
 | `GET` | `/api/grant_settlement/grants/{id}/participants` | view | `format=json|csv`, `named=true` (only if `participant_list_required`) | aggregates, or the named list (audited read) | 404, 409 `grant_settlement_participant_list_off` | REQ-G09 |
-| `GET` | `/api/grant_settlement/grants/{id}/statement.xlsx` | view | — | XLSX file | 404 | REQ-G10 (phase 4) |
+| ~~`GET`~~ | ~~`/api/grant_settlement/grants/{id}/statement.xlsx`~~ | — | — | **dropped** (Q-G13 refused, 2026-12-09); not built | — | ~~REQ-G10~~ |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/grant_settlement/contributions` (`makeCrudRoute`) | view / `grants.manage` | `grantId`; entry fields | list / 201 / 200 | 409 locked, 409 stale | REQ-G13 |
 
-Every route has per-method `metadata` and `openApi`. Error codes are declared in `grant_settlement/lib/error-codes.ts` and thrown from `api/errors.ts` (S6.7). Every route joins the isolation inventory; a club B id answers 404. CSV cells that start with `=`, `+`, `-` or `@` are prefixed with `'` (formula injection), as the existing CSV helpers do.
+Every route has per-method `metadata` and `openApi`, `requireFeatures` and the licence gate (DD-G13): with the licence feature `grant_settlement` `off` every route answers 404 like an unknown route; with it `read_only` every `POST`, `PUT` and `DELETE` and every command answers 409 `enterprise_feature_read_only` (`enterpriseFeatures.assertWritable`), while the `GET` routes and the CSV export keep working. Error codes are declared in `grant_settlement/lib/error-codes.ts` and thrown from `api/errors.ts` (S6.7). Every route joins the isolation inventory; a club B id answers 404. CSV cells that start with `=`, `+`, `-` or `@` are prefixed with `'` (formula injection), as the existing CSV helpers do.
 
 Assign command, step by step (DD-G04):
 
@@ -449,55 +457,65 @@ No jobs, notifications or schedules in v1 (so no change to `SWEEP_SCHEDULES` or 
 | TEST-G11 | integration (API) | grant for group G, period March; sessions in February, March, April; attendances; a group not in the grant | read participants | only March sessions of G counted; distinct participants and attendances correct; cancelled sessions excluded | REQ-G09 |
 | TEST-G12 | integration (API) | grant with `participant_list_required` false, then true | `named=true` | 409 when off; list with names and birth year when on; audit entry for the read | REQ-G09 |
 | TEST-G13 | integration (CLI) | club with grant rows and files | `club_core export-club`, `delete-club` | export contains the grant tables; deletion leaves none; no refusal for unlisted tables | REQ-G12 |
-| TEST-G14 | integration (API) | grant with parts | download XLSX | sheets for budget and documents with the same totals (phase 4 only) | REQ-G10 |
+| ~~TEST-G14~~ | — | — | — | **dropped** with phase 4 (Q-G13 refused, 2026-12-09) | ~~REQ-G10~~ |
+| TEST-G15 | integration (API, overlay) | club A with the licence feature `grant_settlement` `on`, club B without a key, club C with an expired key past its grace days | read and write every route as each club's administrator | A: as the ACL allows; B: 404 on every route, no Grants or Costs menu item; C: every read and the CSV export 200, every write 409 `enterprise_feature_read_only` | REQ-G12, DD-G13 |
 
 Unit tests (100 % lines, branches, functions): `lib/allocation.ts` (eligible amount, free amounts, both sums, warnings, period rules), `lib/statement.ts` (aggregation), `lib/csv.ts` (escaping), `lib/document-description.ts`, `lib/issuer-key.ts` (normalisation), `lib/grant-status.ts` (transitions).
 
+Where the tests run (DD-G13): the unit tests, TEST-G01…TEST-G13 and TEST-G15 live in the private repository and run in its CI in the overlay shape against public `main` (Enterprise spec phase 2), with the same 100 % coverage rule for the module's `lib/`. The default public integration run never sees them. Only the phase 3 `activities` read service has its unit tests in the public repository.
+
 ## Implementation Phases
+
+Phases 1–3 are built in the private repository `wladku/vereino-enterprise`; phase 4 is dropped. **No phase starts before that repository exists and Cezar has access to it** (#853, the owner's step; Enterprise spec phase 2). Until then no E41 code is written in the public repository. Each phase ships as a pull request in the private repository; a phase that also needs a public line (the phase 1 registration, the phase 3 `activities` service) ships that line as its own small public PR, with public CI green without the package. The phase 1 registration lands in step with the private PR: no overlay build may name a module that its pinned package commit (`ENTERPRISE_REF`, Enterprise spec DD-E12) lacks, because `yarn generate` then cannot import it (DD-E03). The phase 3 `activities` service merges first, since nothing public depends on the private PR.
 
 ### Phase 1 — Grant register, cost register and the double-claim block
 
-- **Depends on:** the owner's yes on Q-G01 (core), Q-G12 (new module and the phase 1 migration) and answers (or accepted defaults) to Q-G02, Q-G03, Q-G07, Q-G09.
+- **Depends on:** the private repository `wladku/vereino-enterprise` with its CI (#853, Enterprise spec phase 2). The owner's answers are in (2026-12-09, #1344): Q-G01 Enterprise, Q-G12 approved, Q-G02, Q-G07, Q-G09 defaults, Q-G03 default until the lawyer answers.
 - **Outcome:** a club registers grants with budget lines, enters costs on a phone, assigns them, and cannot claim an amount twice.
 - **Why this order / value delivered:** the double-claim block is the risk that loses a whole grant; the register is needed by everything after it.
 - **Deliverables:**
-  - module `grant_settlement` (`index.ts`, `acl.ts`, `di.ts`, `setup.ts` with role features, `i18n/en.json`, `i18n/pl.json`), listed in `src/modules.ts` and `vereino-modules.json`;
+  - module `grant_settlement` in the private package (`src/modules/grant_settlement/`: `index.ts`, `acl.ts`, `di.ts`, `setup.ts` with `defaultRoleFeatures` on the `vereino_*` roles, `i18n/en.json`, `i18n/pl.json`);
+  - public PR (generic hook only): the module id in the `modules.ts` switch block, plus whatever keeps the public `enterprise-overlay` job green with the fixture package (for example an id-only stub module in the fixture); no other public file names the module;
+  - licence gate on every route, page and command (`enterpriseFeatures`, feature `grant_settlement`; DD-G13);
   - entities and one migration: grants, budget lines, costs, assignments; encryption map; `lib/club-tables.ts`;
   - `lib/` allocation, issuer key, grant status, error codes (unit tests 100 %);
   - commands and routes: grants, budget lines, copy lines, status, costs, assignments, grant options;
   - pages: grants list and form (with lines), costs list and form (with parts editor and description text);
-  - menu items in the Finance group; isolation inventory and seed.
-- **Independent slices / estimated commits:** (a) module skeleton, entities, migration, lib + unit tests; (b) grant commands, routes, pages; (c) cost commands, assignment command, routes; (d) cost pages and the phone flow; (e) isolation inventory. About 5–7 commits.
+  - menu items in the Finance group (hidden when the licence feature is `off`); isolation inventory and seed in the package.
+- **Independent slices / estimated commits:** (0) public registration PR; (a) module skeleton, licence gate, entities, migration, lib + unit tests; (b) grant commands, routes, pages; (c) cost commands, assignment command, routes; (d) cost pages and the phone flow; (e) isolation inventory. About 6–8 commits.
 - **Requirements closed:** REQ-G01–REQ-G05, REQ-G08, REQ-G11 (lock and reopen), REQ-G12.
-- **Tests:** TEST-G01–TEST-G09, TEST-G13.
-- **Validation:** `yarn generate`, `yarn db:generate` (review the SQL), `yarn verify`, `yarn test:integration:vereino --filter TEST-G01` … one id per run.
-- **Exit gate:** J-G01, J-G02 and J-G03 pass on the example club in the browser at 375 px and on desktop, pl and en, light and dark; `ISSUE-628` green with the new inventory; `export-club` and `delete-club` cover the tables.
+- **Tests:** TEST-G01–TEST-G09, TEST-G13, TEST-G15.
+- **Validation:** in the overlay shape (private package in `packages/enterprise`, `node scripts/enterprise-overlay.mjs`): `yarn generate`, `yarn db:generate` (review the SQL), `yarn verify`, the module checks with `--modules-root`, `yarn test:integration:vereino --filter TEST-G01` … one id per run; in the public shape: `yarn verify` green without the package.
+- **Exit gate:** J-G01, J-G02 and J-G03 pass on the example club in the browser at 375 px and on desktop, pl and en, light and dark; `ISSUE-628` green with the new inventory; `export-club` and `delete-club` cover the tables; a staging overlay image shows the module only for the licensed staging tenant; public CI green without the private repository.
 
 ### Phase 2 — Statement, export and non-cash contribution
 
-- **Depends on:** phase 1 exit gate; Q-G05 (non-cash) answered; Q-G12 approval of the contributions migration.
+- **Depends on:** phase 1 exit gate. Q-G05 answered (default, 2026-12-09) and the contributions migration approved (Q-G12).
 - **Outcome:** the administrator reads the statement, exports CSV, prints it as PDF and submits the grant.
 - **Why this order / value delivered:** the report is what the funder sees; it needs phase 1's rows.
 - **Deliverables:** `services/statement.ts` + `lib/statement.ts`, `lib/csv.ts`; statement route (JSON + CSV); statement page (budget and documents tabs); print page; contributions entity, migration, CRUD and section on the grant page; "Mark as submitted" on the statement.
 - **Independent slices / estimated commits:** (a) lib + statement route; (b) statement and print pages; (c) contributions. About 3–4 commits.
 - **Requirements closed:** REQ-G06, REQ-G07, REQ-G13.
 - **Tests:** TEST-G10.
-- **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-G10`.
+- **Validation:** overlay shape: `yarn verify`, `yarn test:integration:vereino --filter TEST-G10`; public `yarn verify` green without the package.
 - **Exit gate:** J-G04 passes; the statement of a sample grant is checked by the owner against one real past settlement report (Q-G08) before phase 2 is called done.
 
 ### Phase 3 — Participants and attendance in the statement
 
-- **Depends on:** phase 2 exit gate; Q-G06 answered (and the lawyer list's answer on the named list, or the named list left off).
+- **Depends on:** phase 2 exit gate. Q-G06 answered with its default (2026-12-09) until the lawyer answers; the named list stays behind the per-grant switch, and the information text to guardians follows the lawyer list's answer.
 - **Outcome:** the statement shows sessions, participants and attendances of the grant's groups in its period; the named list where the grant requires it.
 - **Why this order / value delivered:** the attendance part reuses Vereino's data and saves retyping; it carries the most privacy questions, so it comes after the money part works.
-- **Deliverables:** `activities` read service `activitiesAttendanceSummary` (DI, unit-tested pure part in `activities/lib/`); participants route (JSON + CSV, audited named read); participants tab; isolation inventory entries.
-- **Independent slices / estimated commits:** (a) `activities` service + unit tests; (b) route and tab. About 2–3 commits.
+- **Deliverables:** public PR: the generic `activities` read service `activitiesAttendanceSummary` (DI, unit-tested pure part in `activities/lib/`, `BACKWARD_COMPATIBILITY.md` row; it names no grant); private PR: participants route (JSON + CSV, audited named read); participants tab; isolation inventory entries.
+- **Independent slices / estimated commits:** (a) public: `activities` service + unit tests; (b) private: route and tab. About 2–3 commits.
 - **Requirements closed:** REQ-G09.
 - **Tests:** TEST-G11, TEST-G12.
-- **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-G11`, then `--filter TEST-G12`.
+- **Validation:** public PR: `yarn verify`; private PR, overlay shape: `yarn verify`, `yarn test:integration:vereino --filter TEST-G11`, then `--filter TEST-G12`.
 - **Exit gate:** J-G05 passes for a coordinator and an administrator; the named list stays off unless the grant switch is on.
 
-### Phase 4 — XLSX export (only if Q-G13 is approved)
+### Phase 4 — XLSX export — **dropped**
+
+**Dropped** (owner, 2026-12-09, #1344): Q-G13 refused the new dependency; the export is CSV plus print (REQ-G07). REQ-G10, TEST-G14 and AC-G07 are dropped with it. The plan below is kept only as the record of what was proposed; it is not built.
+
 
 - **Depends on:** phase 2 exit gate; the owner's yes on Q-G13 (a dependency, licence checked by `licenses:check`).
 - **Outcome:** the statement downloads as an XLSX file with budget, documents and (after phase 3) participants sheets.
@@ -522,17 +540,17 @@ Unit tests (100 % lines, branches, functions): `lib/allocation.ts` (eligible amo
 | REQ-G07 | J-G04, CSV and print | statement route `format=csv`, print page | 2 | TEST-G10 | AC-G05 |
 | REQ-G08 | J-G02, description text | `GET …/assignments` `description` | 1 | TEST-G09 | AC-G04 |
 | REQ-G09 | J-G05, participants tab | participants route, `activitiesAttendanceSummary` | 3 | TEST-G11, TEST-G12 | AC-G06 |
-| REQ-G10 | J-G04, XLSX button | `statement.xlsx` | 4 | TEST-G14 | AC-G07 |
+| ~~REQ-G10~~ | — | — | dropped (Q-G13) | ~~TEST-G14~~ | ~~AC-G07~~ |
 | REQ-G11 | J-G04 submit and reopen | status command | 1 | TEST-G06 | AC-G08 |
-| REQ-G12 | all | club tables, isolation inventory | 1 | TEST-G08, TEST-G13 | AC-G09 |
+| REQ-G12 | all | club tables, isolation inventory, licence gate | 1 | TEST-G08, TEST-G13, TEST-G15 | AC-G09, AC-G10 |
 | REQ-G13 | J-G04, contributions section | `grant_settlement_contributions` | 2 | TEST-G10 | AC-G05 |
 
 ## Rollout, Migration, and Rollback
 
-- **Migrations:** phase 1 one additive migration (four new tables), phase 2 one additive migration (contributions). Generated with `yarn db:generate`, reviewed, and applied only after the owner's yes (Q-G12). No existing table changes.
-- **Setup:** `setup.ts` adds the features to the administrator, treasurer and coordinator roles of every club (existing clubs through the role catalogue update path used by earlier modules).
-- **Feature flag:** none; the menu items appear with the features. A club that does not settle grants sees empty lists.
-- **Rollback:** remove the module from `src/modules.ts` (pages, routes and menus disappear; tables stay untouched). The migrations are reversible (drop tables) but dropping deletes club data, so rollback keeps the tables.
+- **Migrations:** phase 1 one additive migration (four new tables), phase 2 one additive migration (contributions), in the private package. Generated with `yarn db:generate` in the overlay shape and reviewed; approved by the owner on 2026-12-09 (Q-G12, #1344). They run only on an instance built with the package (shared cloud, dedicated instances); a public build never creates the tables. No existing table changes.
+- **Setup:** the module's `setup.ts` adds the features to the administrator, treasurer and coordinator roles of every club (existing clubs through the same role-feature path the core modules use; checked in phase 1), never through the public role catalogue.
+- **Feature flag:** the licence feature `grant_settlement` per tenant (Enterprise spec DD-E04, DD-E05): a club sees the menu items only when its key names the feature and the ACL allows it. An expired key leaves the club's grant data readable and exportable (`read_only`, DD-E07).
+- **Rollback:** remove the module id from the `modules.ts` switch block, or build without the package (pages, routes and menus disappear; tables stay untouched); for one club, remove the feature from its licence key. The migrations are reversible (drop tables) but dropping deletes club data, so rollback keeps the tables.
 - **Observability:** the refusal counts of the double-claim rule in the logs (code only, no amounts or names).
 
 ## Risks and Tradeoffs
@@ -546,7 +564,9 @@ Unit tests (100 % lines, branches, functions): `lib/allocation.ts` (eligible amo
 | Named participant lists leak children's data | GDPR breach | counts by default, switch per grant, audited read, no PESEL | export files leave Vereino by design |
 | A leaving club deletes documents it must keep | legal duty breached | the export before deletion contains everything; Q-G10 | depends on the lawyer's answer |
 | The decision was made without the D-018 evidence (A10) | the module solves the wrong problem | phase 1 first (the double-claim block has standalone value); revisit after the first real settlement | accepted by the owner (D-056) |
-| Core vs Enterprise flips later | moving a module between packages | Q-G01 answered before phase 1 | — |
+| Enterprise holds a club's legal duty (owner exception to DD-E09 (2)) | a club that stops paying cannot settle a grant it already started | DD-E07: an expired key keeps every read, the statement and the export (`read_only`); `export-club` includes every grant table; TEST-G15 | the club needs a key to enter new costs |
+| The private repository does not exist yet | phases 1–3 cannot start | #853 (owner step); no E41 code is written in the public repository meanwhile | schedule depends on the owner |
+| The public `enterprise-overlay` job breaks when `modules.ts` names a module the fixture lacks | public CI red | the phase 1 public PR keeps that job green with the fixture (DD-G13) | — |
 
 ## Acceptance Criteria
 
@@ -556,9 +576,10 @@ Unit tests (100 % lines, branches, functions): `lib/allocation.ts` (eligible amo
 - [ ] **AC-G04** — On a 375 px phone the treasurer photographs, enters, splits a cost across two grants and copies the document description, without horizontal scrolling, in pl and en.
 - [ ] **AC-G05** — The statement shows per line planned, assigned and difference (grant and own), the documents list and non-cash contribution; the CSV and the print page show the same numbers.
 - [ ] **AC-G06** — The participants tab counts only sessions of the grant's groups within its period; named data appears only when the grant requires a list, and each named read is audited.
-- [ ] **AC-G07** — (phase 4, if approved) the XLSX file holds the same numbers as the CSV.
+- ~~**AC-G07** — (phase 4, if approved) the XLSX file holds the same numbers as the CSV.~~ Dropped with phase 4 (Q-G13 refused, 2026-12-09).
 - [ ] **AC-G08** — A submitted grant refuses every change to its lines and parts; only the administrator reopens it, with a reason in the audit log.
 - [ ] **AC-G09** — Club B ids answer 404 on every route; `export-club` and `delete-club` include every grant table.
+- [ ] **AC-G10** — A club without the licence feature `grant_settlement` gets 404 on every route and no menu item; a club with an expired key reads and exports everything and every write answers 409 `enterprise_feature_read_only`; no file of the module is in `wladku/Vereino` and public CI is green without the private repository.
 - [ ] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
 - [ ] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes.
 
@@ -568,37 +589,37 @@ Unit tests (100 % lines, branches, functions): `lib/allocation.ts` (eligible amo
 |---|---|---|
 | Applicable `AGENTS.md` files and routed guides/skills reviewed | pass | `AGENTS.md` (club tables, isolation inventory, encrypted `action_logs`, 403 toast rule, no cross-module ORM), `SPEC-000-template.md`, D-016, D-018, D-029, D-034, D-037, D-050, D-056, Enterprise spec DD-E09 |
 | Data models, APIs, events, UI, and tests are internally consistent | pass | Requirement Traceability |
-| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–3 each end in a journey; phase 4 optional |
+| Every workflow completes end to end without a catch-all integration phase | pass | phases 1–3 each end in a journey; phase 4 dropped |
 | Platform-native reuse and extension points were chosen before custom code | pass | Reuse and Ownership Map |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI and Interaction Contracts |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
-| Blocking open questions resolved and Ask First items approved | fail | Q-G01, Q-G02, Q-G03, Q-G05, Q-G06, Q-G07, Q-G09, Q-G12 open |
+| Blocking open questions resolved and Ask First items approved | pass | owner decision of 2026-12-09 on #1344: Q-G01 Enterprise, Q-G12 approved, Q-G13 refused (phase 4 dropped), the rest defaults; Q-G03, Q-G06, Q-G10 on the lawyer list with their defaults in force |
 
-Verdict: `Blocked — Q-G01, Q-G02, Q-G03, Q-G05, Q-G06, Q-G07, Q-G09 and the Ask First items Q-G12 (new module, migrations) and Q-G13 (dependency, phase 4 only) wait for the owner`.
+Verdict: `Ready for implementation — phases 1–3 in the private repository wladku/vereino-enterprise; building waits for that repository (#853, owner step)`.
 
 ## Open Questions
 
-Each question has a recommended default. The owner may accept the defaults on the PR in one answer. ⚠ marks items that go to the batched lawyer list as well.
+Each question has a recommended default. The owner may accept the defaults on the PR in one answer. ⚠ marks items that go to the batched lawyer list as well. The owner answered every question on 2026-12-09 (#1344); the Resolution column records each answer.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-G01 | Is grant settlement part of the free core or of Enterprise? The Enterprise spec's boundary table lists it as Enterprise; its own rule DD-E09 (2) keeps a club's legal duties in the core. | Władek Kuć | phases 1, 2, 3, 4 | pending. **Recommended:** core (DD-G13); the Enterprise spec's boundary row is corrected in the phase 1 PR |
-| Q-G02 | What is one cost: a document (invoice, bill, contract, payroll list) or a payment from the bank? | Władek Kuć | phase 1 | pending. **Recommended:** a document with an optional payment date (DD-G02) |
-| Q-G03 | VAT: may a grant pay the gross amount (VAT included), or only the net amount? ⚠ | Władek Kuć; lawyer list | phase 1 | pending. **Recommended:** a switch per grant, default gross (most small clubs do not deduct VAT) (DD-G03) |
-| Q-G04 | Should Vereino ship ready budget line templates per source (municipal, "KLUB", PZPN), or does the club type in the lines from each agreement's cost estimate? | Władek Kuć | no | pending. **Recommended:** no templates in v1; typed lines plus "copy lines from an earlier grant". Templates once a few real cost estimates are seen |
-| Q-G05 | Own contribution: only money from assigned costs, or also volunteer work and in-kind contribution with a value? | Władek Kuć | phase 2 | pending. **Recommended:** both: money from costs, plus simple non-cash entries (REQ-G13) |
-| Q-G06 | Participants: does a report need only numbers (participants, sessions, attendances), or a list with names? What is the GDPR basis for sharing the list with the funder, and must guardians be told? ⚠ | Władek Kuć; lawyer list | phase 3 | pending. **Recommended:** numbers by default; a named list (first name, last name, birth year, attendances) only on a per-grant switch, audited (DD-G12); the information text to the lawyer list |
-| Q-G07 | Who may do what: may the treasurer register grants and submit them; may the coordinator assign costs, or only view? Who may reopen a submitted grant? | Władek Kuć | phase 1 | pending. **Recommended:** administrator everything; treasurer registers grants, enters and assigns costs and submits; only the administrator reopens; the coordinator only views (Users, Permissions, and Scope) |
-| Q-G08 | Can the owner or a club provide one real past grant settlement (agreement, cost estimate, report) to check the statement layout against? | Władek Kuć | no | pending. **Recommended:** yes, before the phase 2 exit gate (the D18 collection plan item, now as a check) |
-| Q-G09 | Costs outside the grant's period: block, or only warn? | Władek Kuć | phase 1 | pending. **Recommended:** block when the issue date is outside the period; warn when the payment date is after the period end plus the grant's grace days (DD-G06) |
-| Q-G10 | How long must grant documents and the statement be kept, and what happens when a club leaves Vereino (deletion after export, or a delay)? ⚠ | lawyer list | no | pending. **Recommended:** keep the current rule (the club exports, then deletion deletes everything); add a warning line in `delete-club` output once the lawyer answers |
-| Q-G11 | Should the funder's portal (for example Witkac) be filled automatically? | Władek Kuć | no | **Decided by D-056:** no, not in the first version |
-| Q-G12 | **Ask First:** approve the new module `grant_settlement` and its two additive migrations (phase 1: grants, budget lines, costs, assignments; phase 2: contributions), plus the additive `activities` DI read service (phase 3). All contracts are new and additive; nothing existing breaks. | Władek Kuć | phases 1, 2, 3 | pending (owner's yes on the spec PR) |
-| Q-G13 | **Ask First:** approve one new dependency for XLSX export (for example `exceljs`, MIT; the exact package and version checked by `licenses:check` in the phase 4 PR), or drop XLSX and keep CSV + print? | Władek Kuć | phase 4 | pending. **Recommended:** drop XLSX for now; CSV opens in every spreadsheet. Phase 4 is built only on a yes |
-| Q-G14 | Reminders before the settlement due date (e-mail or push to the administrator and treasurer)? | Władek Kuć | no | pending. **Recommended:** not in v1; the grants list sorts by due date. Adding it later is a club job (updates `SWEEP_SCHEDULES`) |
-| Q-G15 | Should the statement show the task's income from participants' fees (`payments` charges of the grant's groups), which some funders ask for? ⚠ | Władek Kuć | no | pending. **Recommended:** not in v1; revisit after Q-G08's real settlement |
-| Q-G16 | PZPN coach-hours grant (D-050): should coach pay costs be prefilled from the coach units report (`activities`)? | Władek Kuć | no | pending. **Recommended:** not in v1; the treasurer enters the coach's contract or payroll list as a cost of kind `payroll` |
-| Q-G17 | Import costs from a spreadsheet or a KSeF export file? | Władek Kuć | no | pending. **Recommended:** not in v1 (D-056 keeps KSeF out); revisit when a club has more than about 100 documents a year |
+| Q-G01 | Is grant settlement part of the free core or of Enterprise? The Enterprise spec's boundary table lists it as Enterprise; its own rule DD-E09 (2) keeps a club's legal duties in the core. | Władek Kuć | phases 1, 2, 3, 4 | **Decided 2026-12-09 (owner, #1344):** **Enterprise.** The module lives in the private package `@vereino/enterprise` (repository `wladku/vereino-enterprise`), behind the licence gate (`enterpriseFeatures`); nothing of it goes into `wladku/Vereino` except the generic hooks the core already has for Enterprise modules, and public CI stays green without the private repository. An explicit owner exception to DD-E09 (2) for this module, because it must not be in the public AGPL repository where it could be copied. The Enterprise spec's boundary table, which already lists it as Enterprise, stays as it is (DD-G13). Was recommended: core |
+| Q-G02 | What is one cost: a document (invoice, bill, contract, payroll list) or a payment from the bank? | Władek Kuć | phase 1 | **Decided 2026-12-09 (owner, #1344):** the recommended default: a document with an optional payment date (DD-G02) |
+| Q-G03 | VAT: may a grant pay the gross amount (VAT included), or only the net amount? ⚠ | Władek Kuć; lawyer list | phase 1 | **Decided 2026-12-09 (owner, #1344):** the recommended default applies until the lawyer answers: a switch per grant, default gross (DD-G03). ⚠ On the batched lawyer list |
+| Q-G04 | Should Vereino ship ready budget line templates per source (municipal, "KLUB", PZPN), or does the club type in the lines from each agreement's cost estimate? | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: no templates in v1; typed lines plus "copy lines from an earlier grant". Templates once a few real cost estimates are seen |
+| Q-G05 | Own contribution: only money from assigned costs, or also volunteer work and in-kind contribution with a value? | Władek Kuć | phase 2 | **Decided 2026-12-09 (owner, #1344):** the recommended default: both, money from costs plus simple non-cash entries (REQ-G13) |
+| Q-G06 | Participants: does a report need only numbers (participants, sessions, attendances), or a list with names? What is the GDPR basis for sharing the list with the funder, and must guardians be told? ⚠ | Władek Kuć; lawyer list | phase 3 | **Decided 2026-12-09 (owner, #1344):** the recommended default applies until the lawyer answers: numbers by default; a named list (first name, last name, birth year, attendances) only on a per-grant switch, audited (DD-G12). ⚠ The GDPR basis and the information text to guardians are on the batched lawyer list |
+| Q-G07 | Who may do what: may the treasurer register grants and submit them; may the coordinator assign costs, or only view? Who may reopen a submitted grant? | Władek Kuć | phase 1 | **Decided 2026-12-09 (owner, #1344):** the recommended default: administrator everything; treasurer registers grants, enters and assigns costs and submits; only the administrator reopens; the coordinator only views (Users, Permissions, and Scope) |
+| Q-G08 | Can the owner or a club provide one real past grant settlement (agreement, cost estimate, report) to check the statement layout against? | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: yes, one real past settlement is checked against the statement before the phase 2 exit gate |
+| Q-G09 | Costs outside the grant's period: block, or only warn? | Władek Kuć | phase 1 | **Decided 2026-12-09 (owner, #1344):** the recommended default: block when the issue date is outside the period; warn when the payment date is after the period end plus the grant's grace days (DD-G06) |
+| Q-G10 | How long must grant documents and the statement be kept, and what happens when a club leaves Vereino (deletion after export, or a delay)? ⚠ | lawyer list | no | **Decided 2026-12-09 (owner, #1344):** the recommended default applies until the lawyer answers: keep the current rule (the club exports, then deletion deletes everything); a warning line in `delete-club` output once the lawyer answers. ⚠ On the batched lawyer list |
+| Q-G11 | Should the funder's portal (for example Witkac) be filled automatically? | Władek Kuć | no | **Decided by D-056:** no, not in the first version (confirmed on #1344, 2026-12-09) |
+| Q-G12 | **Ask First:** approve the new module `grant_settlement` and its two additive migrations (phase 1: grants, budget lines, costs, assignments; phase 2: contributions), plus the additive `activities` DI read service (phase 3). All contracts are new and additive; nothing existing breaks. | Władek Kuć | phases 1, 2, 3 | **Approved 2026-12-09 (owner, #1344):** the new module `grant_settlement` (in `@vereino/enterprise`) and its two additive migrations (phase 1: grants, budget lines, costs, assignments; phase 2: contributions), plus the additive `activities` DI read service (phase 3) |
+| Q-G13 | **Ask First:** approve one new dependency for XLSX export (for example `exceljs`, MIT; the exact package and version checked by `licenses:check` in the phase 4 PR), or drop XLSX and keep CSV + print? | Władek Kuć | phase 4 | **Refused 2026-12-09 (owner, #1344):** no new dependency. XLSX is dropped; the export is CSV plus print. Phase 4 is not built (REQ-G10, TEST-G14, AC-G07 dropped) |
+| Q-G14 | Reminders before the settlement due date (e-mail or push to the administrator and treasurer)? | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: not in v1; the grants list sorts by due date. Adding it later is a club job (updates `SWEEP_SCHEDULES`) |
+| Q-G15 | Should the statement show the task's income from participants' fees (`payments` charges of the grant's groups), which some funders ask for? ⚠ | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: not in v1; revisit after Q-G08's real settlement |
+| Q-G16 | PZPN coach-hours grant (D-050): should coach pay costs be prefilled from the coach units report (`activities`)? | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: not in v1; the treasurer enters the coach's contract or payroll list as a cost of kind `payroll` |
+| Q-G17 | Import costs from a spreadsheet or a KSeF export file? | Władek Kuć | no | **Decided 2026-12-09 (owner, #1344):** the recommended default: not in v1 (D-056 keeps KSeF out); revisit when a club has more than about 100 documents a year |
 
 ## Changelog
 
