@@ -49,7 +49,9 @@ function saveFile(blob: Blob, fileName: string): void {
   link.click()
   link.remove()
   // Revoked a moment later: some browsers cancel a download whose URL is revoked at once.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url)
+  }, 1_000)
 }
 
 export default function OffboardingBanner() {
