@@ -56,8 +56,11 @@
   Invalid URL`, cookie set before the first navigation); run 2 failed on a test race (`locator.click: Test timeout`,
   the banner had already switched to the unreachable state and removed the button); run 3 **passed** (1 passed, 21 s;
   the foreign worker handed on 2 exports).
-- `yarn test:integration:vereino --filter TEST-M11` (banner download changed): see below.
-- `yarn verify`: see below.
+- `yarn test:integration:vereino --filter TEST-M11` (banner download changed): 1 passed (24 s).
+- `yarn verify`: first run failed at `lint` (`restrict-template-expressions` in the new test), then at `format:check`
+  (prettier), then at `test` (`error-codes.test.ts` lists every code; `export_unreachable` added); each fixed, then
+  one full run: all 27 steps passed.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
