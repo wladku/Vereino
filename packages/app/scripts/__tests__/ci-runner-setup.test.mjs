@@ -41,6 +41,17 @@ function tempDir(files = {}) {
   return dir
 }
 
+/** A PATH directory with only the named tools, linked from this machine's PATH, so it holds no Node anywhere. */
+function pathWithOnly(tools) {
+  const dir = tempDir()
+  for (const tool of tools) {
+    const found = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim()
+    assert.ok(found.startsWith('/'), `${tool} is installed`)
+    fs.symlinkSync(found, path.join(dir, tool))
+  }
+  return dir
+}
+
 /** Writes the units, helpers and AppArmor profiles of one instance into a temporary directory and returns it. */
 function render(env, files = {}) {
   const dir = tempDir(files)
@@ -433,11 +444,12 @@ test("install_package_manager runs corepack with the provisioned Node when root'
   fs.chmodSync(path.join(opt, 'node/bin/corepack'), 0o755)
   fs.chmodSync(path.join(opt, 'node/bin/node'), 0o755)
   const calls = path.join(opt, 'calls')
-  // sudo's secure_path: no Node anywhere on it.
-  const securePath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
-  assert.notEqual(spawnSync('bash', ['-c', 'command -v node'], { env: { PATH: securePath } }).status, 0)
+  // Like sudo's secure_path on the CI host: no Node anywhere on it. The real secure_path will not do here, because a
+  // hosted runner has Node in /usr/local/bin, so the PATH holds only the tools install_package_manager runs.
+  const noNodePath = pathWithOnly(['bash', 'basename', 'cat', 'chmod', 'jq', 'mkdir', 'mktemp', 'mv', 'rm'])
+  assert.notEqual(spawnSync('bash', ['-c', 'command -v node'], { env: { PATH: noNodePath } }).status, 0)
   const result = bash('OPT_DIR="$OPT"; install_package_manager', {
-    PATH: securePath,
+    PATH: noNodePath,
     OPT: opt,
     CALLS: calls,
     PACKAGE_MANAGER: 'yarn@4.17.1',
