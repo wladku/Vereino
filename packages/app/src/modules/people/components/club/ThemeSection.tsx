@@ -1,5 +1,6 @@
 'use client'
-// "Appearance" in `/club/profile` (#1153): the member picks System (the phone's setting, the default), Light or Dark.
+// "Appearance" in `/club/profile` (#1153): the member picks System (the phone's setting), Light (the default on a
+// device without a stored choice, #1392: the root layout's theme script stores it before paint) or Dark.
 // It is the platform `ThemeProvider`'s own choice (`useTheme().setTheme`, stored under the same browser key), so it
 // applies at once, survives a reload and shows the same state as the panel's `ThemeToggle` on this device and club
 // address. Nothing is saved on the account: the choice stays per device (storing it per person is a new field, Ask First).
