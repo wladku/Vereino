@@ -1,12 +1,14 @@
 // `ErrorSummary`, `FieldErrorMessage` and their model (R04.1–R04.3; #490): the summary lists every problem as a link
 // to its field and renders nothing without a problem; a field names its error message; the focus moves to the first
-// field to fix, or to a link's field, and nothing breaks without a document or a field.
+// field to fix, or to a link's field, and nothing breaks without a document or a field. #1331: the field is scrolled
+// to the middle of the screen, a group passes the focus to its first control, and a required field shows its mark.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ErrorSummary, FieldErrorMessage } from '../member/error-summary.tsx'
+import { ErrorSummary, FieldErrorMessage, RequiredMark, RequiredNote } from '../member/error-summary.tsx'
 import {
+  FIELD_GROUP_ATTRIBUTE,
   fieldErrorId,
   fieldProblemProps,
   focusField,
@@ -84,4 +86,60 @@ test('focus: the first problem, a given field, a link; false without the field, 
   // Node has no `document`: the default root is missing, so nothing is focused.
   assert.equal(focusField('subject'), false)
   assert.equal(focusField('subject', undefined), false)
+})
+
+/** A DOM-like element: records scrolls and focus calls; a group answers `querySelector` with `inner`. */
+function element(log, name, { group = false, inner = null } = {}) {
+  return {
+    focus: (options) => log.push(`focus ${name} ${JSON.stringify(options)}`),
+    scrollIntoView: (options) => log.push(`scroll ${name} ${options.block}`),
+    getAttribute: (attribute) => (group && attribute === FIELD_GROUP_ATTRIBUTE ? '' : null),
+    querySelector: (selector) => {
+      log.push(`query ${name} ${selector.startsWith('input:not([disabled])') ? 'controls' : selector}`)
+      return inner
+    },
+  }
+}
+
+test('focus scrolls a field to the middle; a group focuses its first control, or itself without one', () => {
+  const log = []
+  const first = element(log, 'monday')
+  const fields = {
+    time: element(log, 'time'),
+    days: element(log, 'days', { group: true, inner: first }),
+    empty: element(log, 'empty', { group: true }),
+  }
+  const root = { getElementById: (id) => fields[id] ?? null }
+  assert.equal(focusField('time', root), true)
+  assert.equal(focusField('days', root), true)
+  assert.equal(focusField('empty', root), true)
+  assert.deepEqual(log, [
+    'scroll time center',
+    'focus time {"preventScroll":true}',
+    'query days controls',
+    'scroll monday center',
+    'focus monday {"preventScroll":true}',
+    'query empty controls',
+    'scroll empty center',
+    'focus empty {"preventScroll":true}',
+  ])
+})
+
+test('the required mark: a star hidden from screen readers, with an optional spoken label', () => {
+  assert.equal(
+    renderToStaticMarkup(h(RequiredMark)),
+    '<span aria-hidden="true" class="text-destructive ms-0.5" data-required-mark="">*</span>',
+  )
+  assert.match(
+    renderToStaticMarkup(h(RequiredMark, { srLabel: 'required' })),
+    /<span class="sr-only"> \(required\)<\/span>$/,
+  )
+})
+
+test('the required note: the text once per form, with an extra class', () => {
+  assert.equal(
+    renderToStaticMarkup(h(RequiredNote, { text: '* required' })),
+    '<p class="text-muted-foreground text-xs" data-required-note="">* required</p>',
+  )
+  assert.match(renderToStaticMarkup(h(RequiredNote, { text: 'x', className: 'mb-2' })), /text-xs mb-2"/)
 })

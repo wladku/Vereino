@@ -4,6 +4,7 @@
 // to the first field to fix (`focusFirstProblem`), whose `aria-describedby` reads its error. The summary is a labelled
 // section, not a live region: its list follows the typing after a failed send, and an alert would be read out again on
 // every key. A link moves the focus to its field. Texts come in already translated, from the module's catalog.
+// `RequiredMark` and `RequiredNote` (#1331) mark a required field and explain the mark once per form, in the panel too.
 import * as React from 'react'
 import { fieldErrorId, focusOnClick, type FieldProblem } from '#src/member/error-summary-model'
 
@@ -60,6 +61,41 @@ export function FieldErrorMessage({ fieldId, message, 'data-testid': testId }: F
   return (
     <p id={fieldErrorId(fieldId)} className="text-destructive text-sm" data-testid={testId}>
       {message}
+    </p>
+  )
+}
+
+export type RequiredMarkProps = {
+  /**
+   * Read out instead of the star, e.g. "required". Give it only where the control cannot carry `aria-required` (a
+   * group's legend, a picker); a field with `aria-required` keeps the star hidden from screen readers.
+   */
+  srLabel?: string
+}
+
+/** The `*` after the label of a required field (#1331); its input carries `aria-required`. */
+export function RequiredMark({ srLabel }: RequiredMarkProps) {
+  return (
+    <>
+      <span aria-hidden="true" className="text-destructive ms-0.5" data-required-mark="">
+        *
+      </span>
+      {srLabel ? <span className="sr-only">{` (${srLabel})`}</span> : null}
+    </>
+  )
+}
+
+export type RequiredNoteProps = {
+  /** The note, already translated, e.g. "Fields marked * are required". */
+  text: string
+  className?: string
+}
+
+/** The note shown once per form that has a required field (#1331). */
+export function RequiredNote({ text, className }: RequiredNoteProps) {
+  return (
+    <p className={['text-muted-foreground text-xs', className].filter(Boolean).join(' ')} data-required-note="">
+      {text}
     </p>
   )
 }
