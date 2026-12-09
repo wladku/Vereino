@@ -1,0 +1,1 @@
+| 2026-12-09 | Close-out #1360 (E37): follow-up #1218 merged (PR #1231); no new gap. Only Q-OE11 (lawyer, production enablement) and the owner's optional override of the applied defaults are left. TEST-OE02 still covers the production flag by unit tests only (accepted: the integration runner starts with sign-up on). |
