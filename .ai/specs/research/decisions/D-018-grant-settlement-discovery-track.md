@@ -28,3 +28,5 @@ status: confirmed (the discovery track) / open (where the team's energy goes)
 **To change:** a superseding record approved by the owner, after the evidence above.
 
 **Revisit:** when the three items above are collected. The decision then is one of: a separate product, a Vereino module, or no product.
+
+**Update 2026-12-08:** the open question is closed by D-056: grant settlement becomes a Vereino module, decided by the owner without the evidence listed above (A10 stays an accepted risk).
