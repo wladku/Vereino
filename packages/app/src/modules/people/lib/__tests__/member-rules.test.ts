@@ -13,6 +13,7 @@ import {
   memberLanding,
   memberLocale,
   ownPaymentsAccess,
+  panelDashboardRedirect,
   panelPasswordRedirect,
   publicPersonName,
   selfConsentView,
@@ -299,5 +300,19 @@ describe('panelPasswordRedirect', () => {
     expect(panelPasswordRedirect({ ...base, grants: ['self', 'treasurer'] })).toBeNull()
     expect(panelPasswordRedirect({ ...base, linked: false })).toBeNull()
     expect(panelPasswordRedirect({ ...base, selfFeature: false })).toBeNull()
+  })
+})
+
+describe('panelDashboardRedirect', () => {
+  const member = { linked: true, selfFeature: true, dashboardFeature: false }
+
+  it('sends a member who cannot read the dashboard to the member interface', () => {
+    expect(panelDashboardRedirect(member)).toBe(MEMBER_HOME)
+  })
+
+  it('keeps staff with the dashboard and users who are no member on /backend', () => {
+    expect(panelDashboardRedirect({ ...member, dashboardFeature: true })).toBeNull()
+    expect(panelDashboardRedirect({ ...member, linked: false })).toBeNull()
+    expect(panelDashboardRedirect({ ...member, selfFeature: false })).toBeNull()
   })
 })
