@@ -4,6 +4,9 @@
 // (REQ-SR06), the derived status, the total and the amount still open, and every date with its status and charge state, each opening its rental page.
 // "Cancel from date" asks for the first date to cancel, says how many dates are free and how many late, and cancels
 // them in one action; the renter gets one e-mail. A second staff member's cancel that finds nothing left answers 409.
+// The `phone` variant is the facility attendant's `/club/facility/rentals/series/[id]` (owner decision on #1313, D-029):
+// the same read and "Cancel from date", the back link to the Rentals tab and each date opening its phone rental page;
+// the route answers no billing details to the attendant, and a series outside their places answers 403.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +17,7 @@ import { DialogContent } from '@/components/ui/dialog'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
+import { AccessDeniedMessage } from '@open-mercato/ui/backend/detail'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, TableLoadError } from '@vereino/ui'
 import { codedMessage, errorMessage, minorToAmount, placeLabel, usePlaceOptions } from './facilities-client'
@@ -37,6 +41,7 @@ import {
   seriesStatusVariant,
   type SeriesDetail,
 } from './rental-series-client'
+import { clubRentalHref, facilityHref } from './club-facility/facility-client'
 
 const HOLDING = new Set(['requested', 'confirmed'])
 
@@ -49,7 +54,11 @@ function cancelPreview(series: SeriesDetail, fromDate: string, timeZone: string,
   return { total: chosen.length, late, free: chosen.length - late }
 }
 
-export function RentalSeriesRecord({ id }: { id: string }) {
+export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; variant?: 'panel' | 'phone' }) {
+  const phone = variant === 'phone'
+  const backHref = phone ? facilityHref(null, 'rentals') : SERIES_TAB_HREF
+  const backKey = phone ? 'facilities.facility.rental.back' : 'facilities.rentalSeries.record.back'
+  const dateHref = phone ? clubRentalHref : rentalHref
   const t = useT()
   const ids = React.useId()
   const timeZone = useRentalTimeZone()
@@ -70,13 +79,14 @@ export function RentalSeriesRecord({ id }: { id: string }) {
   if (query.isLoading) {
     return <p data-testid="facilities-series-loading">{t('facilities.common.loading')}</p>
   }
+  if (series === null) return <AccessDeniedMessage label={t('facilities.rentalSeries.record.denied')} />
   if (query.error || !series) {
     const notFound = (query.error as { status?: number } | null)?.status === 404
     return notFound ? (
       <div className="flex flex-col gap-3" data-testid="facilities-series-not-found">
         <p>{t('facilities.rentalSeries.record.notFound')}</p>
-        <Link className="underline" href={SERIES_TAB_HREF}>
-          {t('facilities.rentalSeries.record.back')}
+        <Link className="underline" href={backHref}>
+          {t(backKey)}
         </Link>
       </div>
     ) : (
@@ -124,8 +134,12 @@ export function RentalSeriesRecord({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6" data-testid="facilities-series-record">
       <div className="flex flex-col gap-2">
-        <Link className="text-muted-foreground text-sm underline" href={SERIES_TAB_HREF}>
-          {t('facilities.rentalSeries.record.back')}
+        <Link
+          className="text-muted-foreground flex min-h-11 items-center text-sm underline"
+          href={backHref}
+          data-testid="facilities-series-back"
+        >
+          {t(backKey)}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">
@@ -232,7 +246,7 @@ export function RentalSeriesRecord({ id }: { id: string }) {
           {series.dates.map((date) => (
             <li key={date.rentalId}>
               <Link
-                href={rentalHref(date.rentalId)}
+                href={dateHref(date.rentalId)}
                 className="border-border hover:bg-muted flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border p-3"
                 data-testid={`facilities-series-rental-${date.rentalId}`}
               >

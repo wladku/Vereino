@@ -101,6 +101,10 @@ export const errorCodes = [
   { code: 'szsp_entry_duplicate', status: 409, messageKey: 'activities.errors.szsp_entry_duplicate' },
   { code: 'szsp_entry_parent_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_parent_invalid' },
   { code: 'szsp_attendance_not_found', status: 404, messageKey: 'activities.errors.szsp_attendance_not_found' },
+  // "Update to the new default" (#1306): the club's dictionary or the default changed since the preview; nothing to
+  // update (not seeded, or only kept entries differ).
+  { code: 'szsp_default_update_stale', status: 409, messageKey: 'activities.errors.szsp_default_update_stale' },
+  { code: 'szsp_default_update_none', status: 409, messageKey: 'activities.errors.szsp_default_update_none' },
   // Actual attendance (#33; club spec glossary *Actual attendance*).
   { code: 'attendance_not_started', status: 409, messageKey: 'activities.errors.attendance_not_started' },
   { code: 'attendance_person_not_listed', status: 422, messageKey: 'activities.errors.attendance_person_not_listed' },
