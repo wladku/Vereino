@@ -8,6 +8,9 @@
 # Commit statuses write (`merge-train/verified`, `merge-train/verdict`) and Issues write (the pause issue). Once the `main`
 # ruleset requires `merge-train/verified`, the one-PR train sets it too before each merge, so Commit statuses write is
 # needed in both modes (switch-on order: `docs/ops/batch-train-switch-on.md`).
+# No `pull_request_target` trigger: GitHub refuses it on public repositories by default, so from 2026-12-02 every label
+# event left a `startup_failure` run (several per label change); the engineering standards forbid it anyway (S14.2).
+# A label change takes effect on the next CI completion, push to `main` or 15-minute tick (SDLC.md "Validation gate").
 name: Merge train
 
 on:
@@ -16,8 +19,6 @@ on:
     types: [completed]
   push:
     branches: [main]
-  pull_request_target:
-    types: [labeled, unlabeled, ready_for_review]
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
