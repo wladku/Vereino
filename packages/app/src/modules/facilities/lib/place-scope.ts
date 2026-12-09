@@ -47,12 +47,15 @@ export function rentalPlaceIds(grants: Scope, canManageRentals: boolean): string
 }
 
 /**
- * True when the caller manages season series (season rentals spec *Users, Permissions, and Scope*; #1243): the club
- * administrator's club-wide grant. The facility attendant, who also manages one-off rentals on their places, sees a
- * series' dates on the calendar only.
+ * The places whose season series a caller with `facilities.rentals.manage` lists, reads and cancels (season rentals
+ * spec *Users, Permissions, and Scope*; owner decision on #1313): null for every place (the club administrator), the
+ * places of the `facility_operator` grant for the facility attendant, as for one-off rentals; `'denied'` when the
+ * caller holds neither grant, so the route refuses (403 `scope_denied`) instead of answering an empty list.
  */
-export function managesSeries(grants: Scope): boolean {
-  return grants.some((grant) => grant.kind === 'club_admin')
+export function seriesPlaceIds(grants: Scope): string[] | null | 'denied' {
+  const placeIds = rentalPlaceIds(grants, true)
+  if (placeIds === null) return null
+  return placeIds.length > 0 ? placeIds : 'denied'
 }
 
 /**
