@@ -1,14 +1,22 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  CLUB_EXPORT_HAND_ON_LIMIT,
   CLUB_EXPORT_JOB_TYPE,
+  CLUB_EXPORT_NOT_SHARED_CODE,
   CLUB_EXPORT_PARTITION,
   CLUB_EXPORT_QUEUE,
+  CLUB_EXPORT_STORAGE_ID_PATH,
+  archiveStorageId,
   clubExportDownload,
   clubExportFileName,
+  clubExportPlacement,
   clubExportStoragePath,
+  exportSize,
   exportView,
   isActiveExport,
+  isArchiveReachable,
   offboardingView,
+  parseStorageId,
   storagePathOf,
   supersededArchives,
   type ClubExportJobLike,
@@ -166,5 +174,84 @@ describe('supersededArchives', () => {
     ]
     expect(supersededArchives(jobs, JOB_B)).toEqual([`club-exports/org_${ORG}/${JOB_A}.zip`])
     expect(supersededArchives(jobs, '')).toHaveLength(2)
+  })
+})
+
+// #1381: an archive stored by a process on another disk (Railway's worker) is not readable by the app.
+const STORE_A = 'a1b2c3d4-0000-4000-8000-000000000001'
+const STORE_B = 'b1b2c3d4-0000-4000-8000-000000000002'
+
+describe('storage identity', () => {
+  it('names the marker inside the export folder and the give-up code', () => {
+    expect(CLUB_EXPORT_STORAGE_ID_PATH).toBe('club-exports/storage-id')
+    expect(CLUB_EXPORT_NOT_SHARED_CODE).toBe('club_core.export.storage_not_shared')
+    expect(clubExportStoragePath(ORG, JOB_A)).not.toBe(CLUB_EXPORT_STORAGE_ID_PATH)
+  })
+
+  it('parses only one uuid from the marker', () => {
+    expect(parseStorageId(` ${STORE_A.toUpperCase()}\n`)).toBe(STORE_A)
+    expect(parseStorageId('')).toBeNull()
+    expect(parseStorageId('not-a-uuid')).toBeNull()
+  })
+
+  it('reads the storage id an export recorded', () => {
+    expect(archiveStorageId({ resultSummary: { storageId: STORE_A } })).toBe(STORE_A)
+    expect(archiveStorageId({ resultSummary: { storageId: 'x' } })).toBeNull()
+    expect(archiveStorageId({ resultSummary: { storageId: 7 } })).toBeNull()
+    expect(archiveStorageId({ resultSummary: null })).toBeNull()
+    expect(archiveStorageId({})).toBeNull()
+  })
+
+  it('counts an archive as reachable in the same storage or when either side is unknown', () => {
+    const stored = { resultSummary: { storageId: STORE_A } }
+    expect(isArchiveReachable(stored, STORE_A)).toBe(true)
+    expect(isArchiveReachable(stored, STORE_B)).toBe(false)
+    expect(isArchiveReachable(stored, null)).toBe(true)
+    expect(isArchiveReachable({ resultSummary: {} }, STORE_B)).toBe(true)
+  })
+
+  it('shows a completed export of another storage as unreachable, in the view and in the download', () => {
+    const completed = job(JOB_A, 'completed', 5, { resultSummary: { bytes: 10, storageId: STORE_A } })
+    expect(exportView(completed, STORE_B).status).toBe('unreachable')
+    expect(exportView(completed, STORE_A).status).toBe('completed')
+    expect(exportView(completed).status).toBe('completed')
+    expect(exportView(job(JOB_B, 'failed', 1, { resultSummary: { storageId: STORE_A } }), STORE_B).status).toBe('failed')
+    const deleteAfter = new Date(NOW.getTime() + 86_400_000)
+    expect(offboardingView({ noticeAt: NOW, deleteAfter }, [completed], NOW, STORE_B).export?.status).toBe('unreachable')
+    expect(clubExportDownload([completed], STORE_B)).toEqual({ kind: 'unreachable' })
+    expect(clubExportDownload([completed], STORE_A)).toMatchObject({ kind: 'ready', job: completed })
+  })
+})
+
+describe('clubExportPlacement', () => {
+  it('runs an export queued before #1381 or by the same storage', () => {
+    expect(clubExportPlacement({}, STORE_A)).toBe('run')
+    expect(clubExportPlacement({ storageId: null }, STORE_A)).toBe('run')
+    expect(clubExportPlacement({ storageId: 'garbage' }, STORE_A)).toBe('run')
+    expect(clubExportPlacement({ storageId: STORE_A.toUpperCase(), attempt: 3 }, STORE_A)).toBe('run')
+  })
+
+  it('hands an export of another storage on, up to the limit, then gives up', () => {
+    expect(clubExportPlacement({ storageId: STORE_B }, STORE_A)).toBe('hand_on')
+    expect(clubExportPlacement({ storageId: STORE_B, attempt: null }, STORE_A)).toBe('hand_on')
+    expect(clubExportPlacement({ storageId: STORE_B, attempt: CLUB_EXPORT_HAND_ON_LIMIT - 1 }, STORE_A)).toBe('hand_on')
+    expect(clubExportPlacement({ storageId: STORE_B, attempt: CLUB_EXPORT_HAND_ON_LIMIT }, STORE_A)).toBe('give_up')
+  })
+})
+
+describe('exportSize', () => {
+  it('shows kilobytes below one megabyte, at least 1 KB for a non-empty archive', () => {
+    expect(exportSize(0)).toEqual({ amount: 0, unit: 'KB' })
+    expect(exportSize(null)).toEqual({ amount: 0, unit: 'KB' })
+    expect(exportSize(Number.NaN)).toEqual({ amount: 0, unit: 'KB' })
+    expect(exportSize(-5)).toEqual({ amount: 0, unit: 'KB' })
+    expect(exportSize(10)).toEqual({ amount: 1, unit: 'KB' })
+    expect(exportSize(48_300)).toEqual({ amount: 48, unit: 'KB' })
+    expect(exportSize(1024 * 1024 - 1)).toEqual({ amount: 1024, unit: 'KB' })
+  })
+
+  it('shows megabytes with one decimal from one megabyte up', () => {
+    expect(exportSize(1024 * 1024)).toEqual({ amount: 1, unit: 'MB' })
+    expect(exportSize(5.26 * 1024 * 1024)).toEqual({ amount: 5.3, unit: 'MB' })
   })
 })

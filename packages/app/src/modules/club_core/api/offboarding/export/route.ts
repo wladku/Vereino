@@ -8,7 +8,7 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
 import type { RequestClubExportResult } from '../../../commands/offboarding'
-import { publishClubExport, readClubExportArchive } from '../../../services/club-export'
+import { clubExportStorageId, publishClubExport, readClubExportArchive } from '../../../services/club-export'
 import { errorSchema } from '../../shared'
 
 export const metadata = {
@@ -26,10 +26,12 @@ export async function POST(request: Request): Promise<Response> {
     const { result } = await ctx.container
       .resolve<CommandBus>('commandBus')
       .execute<unknown, RequestClubExportResult>('club_core.clubs.export_request', { input: body ?? {}, ctx })
+    // The storage this process serves the download from: the export runs only where the same storage is seen (#1381).
     await publishClubExport(ctx.container, {
       jobId: result.jobId,
       tenantId: result.tenantId,
       organizationId: result.organizationId,
+      storageId: await clubExportStorageId(ctx.container),
     })
     return Response.json({ jobId: result.jobId, status: 'pending' }, { status: 202 })
   } catch (error: unknown) {
@@ -91,7 +93,12 @@ export const openApi: OpenApiRouteDoc = {
       errors: [
         { status: 401, description: 'Unauthorized', schema: errorSchema },
         { status: 403, description: 'Missing `club_core.manage`', schema: errorSchema },
-        { status: 404, description: '`export_not_found` (no finished export)', schema: errorSchema },
+        {
+          status: 404,
+          description:
+            '`export_not_found` (no finished export, or the storage no longer has it), `export_unreachable` (the archive was stored where this server cannot read it)',
+          schema: errorSchema,
+        },
         { status: 409, description: '`export_running`', schema: errorSchema },
       ],
     },

@@ -51,6 +51,8 @@ export const errorCodes = [
   { code: 'export_unavailable', status: 409, messageKey: 'club_core.errors.export_unavailable' },
   { code: 'export_running', status: 409, messageKey: 'club_core.errors.export_running' },
   { code: 'export_not_found', status: 404, messageKey: 'club_core.errors.export_not_found' },
+  // The archive was stored where the serving process cannot read it (app and worker without shared storage, #1381).
+  { code: 'export_unreachable', status: 404, messageKey: 'club_core.errors.export_unreachable' },
   { code: 'publication_slug_required', status: 422, messageKey: 'club_core.errors.publication_slug_required' },
   // Online booking requests need the facility calendar (navigation spec REQ-N12, DD-N13; #262).
   {
