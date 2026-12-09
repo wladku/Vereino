@@ -105,7 +105,12 @@ export type BilledRental = BillingDetails & {
   amount: number
   status: RentalStatus
   chargeState: RentalChargeState
+  /** The season series the rental is a date of (#1302); null for a one-off rental. */
+  series: BillingSeries | null
 }
+
+/** The season series a billed rental is a date of: its id and first and last date (`YYYY-MM-DD`, club zone). */
+export type BillingSeries = { id: string; startsOn: string | null; endsOn: string | null }
 
 /**
  * Whether the renter's payment for a rental is in: its charge is `paid`; a rental without a charge counts from the
@@ -127,10 +132,14 @@ export type BillingListRental = {
   status: RentalStatus
   chargeState: RentalChargeState
   paid: boolean
+  series: BillingSeries | null
 }
 
 export type BillingListItem = {
-  /** `institution:<id>` / `person:<id>` for a registered renter, `rental:<id>` for an unregistered renter's rental. */
+  /**
+   * `institution:<id>` / `person:<id>` for a registered renter; for an unregistered renter `series:<id>` for a season
+   * series and `rental:<id>` for a one-off rental.
+   */
   key: string
   renter: { type: RenterType; id: string | null; name: string }
   billing: BillingDetails | null
@@ -150,12 +159,13 @@ export type BillingList = {
 }
 
 function renterKey(rental: BilledRental): string {
-  return rental.renterId ? `${rental.renterType}:${rental.renterId}` : `rental:${rental.id}`
+  if (rental.renterId) return `${rental.renterType}:${rental.renterId}`
+  return rental.series ? `series:${rental.series.id}` : `rental:${rental.id}`
 }
 
 /**
  * The billing list (REQ-SR07): one item per registered renter (`renter_type` + `renter_id`) and one per unregistered
- * renter's rental. An item's renter name and billing details are those of its latest rental (the latest one with
+ * renter's season series or one-off rental; every rental names its series (#1302). An item's renter name and billing details are those of its latest rental (the latest one with
  * details, null when none has any). `needsInvoice` keeps only the items whose details ask for an invoice. Items are
  * sorted by renter name, rentals by start.
  */
@@ -192,6 +202,7 @@ export function billingList(
       status: rental.status,
       chargeState: rental.chargeState,
       paid: rentalPaid(rental),
+      series: rental.series,
     }))
     const total = listed.reduce((sum, rental) => sum + rental.amount, 0)
     const paid = listed.reduce((sum, rental) => sum + (rental.paid ? rental.amount : 0), 0)
@@ -221,13 +232,35 @@ export function billingList(
 }
 
 /**
+ * An item's rentals per season series (#1302), in the order each series first appears; the one-off rentals form one
+ * group with a null series. Rentals keep their order inside a group.
+ */
+export function rentalsBySeries(
+  rentals: readonly BillingListRental[],
+): { series: BillingSeries | null; rentals: BillingListRental[] }[] {
+  const groups = new Map<string, { series: BillingSeries | null; rentals: BillingListRental[] }>()
+  for (const rental of rentals) {
+    const key = rental.series?.id ?? ''
+    const group = groups.get(key) ?? { series: rental.series, rentals: [] }
+    group.rentals.push(rental)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+}
+
+/** A series as `YYYY-MM-DD/YYYY-MM-DD` (ISO 8601 interval of its first and last date), empty when unknown. */
+export function seriesPeriod(series: BillingSeries | null): string {
+  return series?.startsOn && series.endsOn ? `${series.startsOn}/${series.endsOn}` : ''
+}
+
+/**
  * The billing list as CSV: one line per rental, with its renter and billing details repeated so a spreadsheet can
- * filter and sum by renter; dates and wall times in the club zone, amounts in the club currency with two decimals.
+ * filter and sum by renter, and its season series (id and period; empty for a one-off rental) at the end; dates and wall times in the club zone, amounts in the club currency with two decimals.
  * Every free text goes through `csvField` (formula prefixes neutralized). UTF-8 with CRLF line ends.
  */
 export function billingListCsv(list: BillingList): string {
   const header =
-    'renter,renter_type,billing_name,billing_address,billing_tax_id,needs_invoice,date,from,to,place,units,amount,currency,status,charge_state,paid'
+    'renter,renter_type,billing_name,billing_address,billing_tax_id,needs_invoice,date,from,to,place,units,amount,currency,status,charge_state,paid,series_id,series_period'
   const lines = list.items.flatMap((item) =>
     item.rentals.map((rental) => {
       const slot = localSlotOf(new Date(rental.start), new Date(rental.end), list.timeZone)
@@ -248,6 +281,8 @@ export function billingListCsv(list: BillingList): string {
         rental.status,
         rental.chargeState,
         rental.paid ? 'yes' : 'no',
+        rental.series?.id ?? '',
+        seriesPeriod(rental.series),
       ].join(',')
     }),
   )
