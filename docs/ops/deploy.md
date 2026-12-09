@@ -41,9 +41,22 @@ to `.railway/railway.ts` is a later change.
 |---|---|---|
 | **app** | this repository, branch `main` | Dockerfile path `Dockerfile`; pre-deploy `sh ./scripts/railway-predeploy.sh`; start `sh ./scripts/railway-start.sh`; health check `/api/healthz`, timeout 60 s; restart on failure, 3 retries; a public domain |
 | **worker** | this repository, branch `main` | Dockerfile path `Dockerfile`; start `sh ./scripts/railway-worker.sh`; restart on failure, 3 retries; no public domain |
-| **backup** (production only) | this repository, branch `main` | Dockerfile path `docker/backup/Dockerfile`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
+| **vault** | this repository, branch `main` | Root Directory `docker/vault`, Dockerfile path empty, watch paths `/docker/vault/**`; restart always; no public domain; volume at `/vault/data` ([`key-store.md`](key-store.md)) |
+| **backup** (production only) | not yet settled (#1328), see *A Dockerfile outside the repository root* below | `docker/backup/Dockerfile`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
 | **PostgreSQL** | image `pgvector/pgvector:pg17-trixie` | volume at `/var/lib/postgresql/data`; `PGDATA=/var/lib/postgresql/data/pg17-data`; no public TCP proxy (L-1) |
 | **Redis** | Railway's Redis template | volume at `/data`; start command in *Redis* below; no public TCP proxy (L-1) |
+
+**A Dockerfile outside the repository root.** On this project a *Dockerfile path* (or `RAILWAY_DOCKERFILE_PATH`) that
+names another file than the root `Dockerfile` does not select it: the services report `builder: RAILPACK`, and the
+`vault` service with Dockerfile path `docker/vault/Dockerfile` (also `/docker/vault/…`, also as the variable) built the
+app's root `Dockerfile` on four deploys (#1326, 2026-12-08), as did a drill service with `docker/backup/Dockerfile`
+(lesson `railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead:
+Railway then uploads only that directory and builds the `Dockerfile` in it, and the repository root's `railway.toml`
+is not in the upload. Its `COPY` lines must therefore name files inside that directory only (`docker/vault/Dockerfile`
+does; build it locally the same way: `docker build docker/vault`). `docker/backup/Dockerfile` copies scripts from
+`scripts/` and `packages/app/scripts/`, so a Root Directory `docker/backup` cannot build it; until #1328
+settles the layout, a Railway `backup` service built from this repository would run the app image, so check its build
+log for `postgresql17-client` before relying on it.
 
 Every service runs in **EU West** (`europe-west4-drams3a`, Amsterdam). A new service may start in US East; move it
 before it holds data: `railway service scale --service <name> --environment <env> europe-west4-drams3a=1 iad=0` (a
@@ -65,8 +78,9 @@ railway api 'mutation($s:String!,$e:String!){serviceInstanceDeployV2(serviceId:$
 
 Service and environment ids come from `railway service list --json` and `railway environment list --json`. Deploy
 with `serviceInstanceDeployV2` (or *Deploy* in the panel): `railway service redeploy` repeats the previous deployment
-with its old settings and image. `builder` takes no `DOCKERFILE` value; the Dockerfile path alone selects the
-Dockerfile build. Check the build log (`railway logs --build`): the stages of the `Dockerfile` appear. In Git Bash on
+with its old settings and image. `builder` takes no `DOCKERFILE` value; the Dockerfile path `Dockerfile` selects the
+root `Dockerfile` build, and any other Dockerfile needs a Root Directory (above; `{"rootDirectory":"docker/vault"}`
+for the `vault` service). Check the build log (`railway logs --build`): the stages of the `Dockerfile` appear. In Git Bash on
 Windows set `MSYS_NO_PATHCONV=1` first, or a value that starts with `/` is turned into a Windows path.
 `railway environment edit --service-config` answered "No changes to apply" for every change on 2026-11-27; use the
 API call above.
