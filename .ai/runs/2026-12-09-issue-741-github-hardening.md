@@ -66,7 +66,8 @@ After triage: `gh api 'repos/wladku/Vereino/code-scanning/alerts?state=open'` �
 ## Commands and results
 
 - `yarn lessons:check` — `Lessons catalog is valid`.
-- `yarn verify` — see the PR body for the final result.
+- `yarn verify` — `[verify] all 27 step(s) passed` (exit 0).
+- `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
