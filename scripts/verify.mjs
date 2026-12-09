@@ -1,6 +1,10 @@
 // The single canonical gate (engineering standards S2): every step is blocking and runs in order.
-// Usage: yarn verify [--from <step>] [--list]
+// Usage: yarn verify [--from <step>] [--list] [--overlay]
 // Adding a check means adding a step here and nowhere else.
+//
+// `--overlay` (enterprise package spec DD-E10, phase 2; #853): the tree is the Enterprise overlay build
+// (`scripts/enterprise-overlay.mjs` ran), so `forbidden-packages:check` gets `--overlay` and accepts the overlay's app
+// manifest and lockfile lines. Only the private Enterprise CI passes it; every other step runs unchanged.
 //
 // Limits (#970): a step that runs longer than VERIFY_STEP_TIMEOUT_MINUTES (default 10 min, about 3.5x the longest
 // step on CI: lint 173 s, build 128 s, test 37 s on 2026-11-30) is stopped with its whole process tree and the gate
@@ -31,7 +35,7 @@ export const STEPS = [
   { name: 'glossary:check', args: ['glossary:check'] },
   { name: 'qa-texts:check', args: ['qa-texts:check'] },
   { name: 'di-commands:check', args: ['di-commands:check'] },
-  { name: 'forbidden-packages:check', args: ['forbidden-packages:check'] },
+  { name: 'forbidden-packages:check', args: ['forbidden-packages:check'], overlayArgs: ['--overlay'] },
   { name: 'lessons:check', args: ['lessons:check'] },
   { name: 'spec-changelogs:check', args: ['spec-changelogs:check'] },
   { name: 'spec-questions:check', args: ['spec-questions:check'] },
@@ -51,7 +55,12 @@ export function parseArgs(argv) {
   if (fromIndex >= 0 && !STEPS.some((step) => step.name === from)) {
     throw new Error(`unknown step for --from: ${String(from)} (steps: ${STEPS.map((step) => step.name).join(', ')})`)
   }
-  return { from, list: argv.includes('--list') }
+  return { from, list: argv.includes('--list'), overlay: argv.includes('--overlay') }
+}
+
+// The yarn arguments of one step; in the overlay shape a step may add its `overlayArgs`.
+export function stepArgs(step, { overlay = false } = {}) {
+  return overlay && step.overlayArgs ? [...step.args, ...step.overlayArgs] : step.args
 }
 
 // The per-step wall-clock limit in minutes; 0 means no limit.
@@ -131,18 +140,19 @@ export function runYarn(
 
 // Runs the steps in order and resolves the exit code of the first failing step (0 when all pass).
 export async function verify({ argv, run = runYarn, log = console.log, now = Date.now, env = process.env }) {
-  const { from, list } = parseArgs(argv)
+  const { from, list, overlay } = parseArgs(argv)
   if (list) {
-    for (const step of STEPS) log(`${step.name}: yarn ${step.args.join(' ')}`)
+    for (const step of STEPS) log(`${step.name}: yarn ${stepArgs(step, { overlay }).join(' ')}`)
     return 0
   }
   const minutes = stepTimeoutMinutes(env)
   const steps = from ? STEPS.slice(STEPS.findIndex((step) => step.name === from)) : STEPS
   const results = []
   for (const step of steps) {
-    log(`\n[verify] ${step.name}: yarn ${step.args.join(' ')}`)
+    const args = stepArgs(step, { overlay })
+    log(`\n[verify] ${step.name}: yarn ${args.join(' ')}`)
     const started = now()
-    const { status, timedOut } = await run(step.args, { timeoutMs: minutes * 60_000 })
+    const { status, timedOut } = await run(args, { timeoutMs: minutes * 60_000 })
     results.push({ name: step.name, status, timedOut, duration: now() - started })
     if (timedOut) log(`[verify] ${step.name} exceeded the step limit of ${String(minutes)} min and was stopped`)
     if (status !== 0) break
