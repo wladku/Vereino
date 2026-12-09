@@ -290,7 +290,8 @@ function SessionCard({
           }}
           data-testid="club-szsp-planned"
         />
-        <label htmlFor={`${id}-planned`} className="text-sm">
+        {/* The label fills the 44 px row, so a tap anywhere beside the box ticks it (R05.1, #1311). */}
+        <label htmlFor={`${id}-planned`} className="flex flex-1 items-center self-stretch text-sm">
           {item.planned
             ? t('activities.club.szsp.plannedBy', { name: marker, at: instantLabel(item.planned.at, locale) })
             : t('activities.club.szsp.planned')}
@@ -435,7 +436,8 @@ function AttendancePart({
           }}
           data-testid="club-szsp-copied"
         />
-        <label htmlFor={`${id}-copied`} className="text-sm">
+        {/* The label fills the 44 px row, so a tap anywhere beside the box ticks it (R05.1, #1311). */}
+        <label htmlFor={`${id}-copied`} className="flex flex-1 items-center self-stretch text-sm">
           {item.copied
             ? t('activities.club.szsp.copiedBy', { name: copier, at: instantLabel(item.copied.at, locale) })
             : t('activities.club.szsp.copiedMark')}

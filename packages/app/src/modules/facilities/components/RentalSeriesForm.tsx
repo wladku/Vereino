@@ -8,7 +8,8 @@
 // save checks again and keeps the input. `?fromRental=<id>` prefills the form from a one-off request (Q-SR04). The
 // collapsed "Invoice details" section (REQ-SR06) carries the renter's billing details, which every date copies; picking a
 // registered renter fills an untouched, empty section from their latest rental with billing details. It does not
-// change the dates, so editing it keeps the check.
+// change the dates, so editing it keeps the check. The facility attendant, who may enter a series of their places
+// here (the D-029 exception of the spec, #1313), sees no invoice section: billing details are the administrator's.
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -40,6 +41,7 @@ import {
   billingDraftEmpty,
   billingDraftOf,
   renterBillingPrefill,
+  useBillingAccess,
   type BillingField,
 } from './billing-client'
 import {
@@ -153,6 +155,8 @@ export function RentalSeriesForm() {
   const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
   const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
   const billingTouched = React.useRef(false)
+  // Billing details are the club administrator's (REQ-SR06): the facility attendant enters a series without them (#1313).
+  const billingAccess = useBillingAccess()
   const found = React.useRef(new Map<string, RenterOption>())
   const summaryRef = React.useRef<HTMLHeadingElement>(null)
   const fromRental = searchParams?.get('fromRental') ?? null
@@ -268,7 +272,7 @@ export function RentalSeriesForm() {
           requestedVia: form.via,
           regulationsAccepted: form.accepted,
           notes: textOrNull(form.notes),
-          ...(billingDraftEmpty(billing) ? {} : billingBody(billing)),
+          ...(!billingAccess || billingDraftEmpty(billing) ? {} : billingBody(billing)),
         },
         t('facilities.rentalSeries.errors.save'),
       )
@@ -310,7 +314,13 @@ export function RentalSeriesForm() {
     const option = key ? (found.current.get(key) ?? null) : null
     const contact = option?.lastContact
     // A registered renter fills an untouched, empty billing section from their latest rental (REQ-SR06).
-    if (option && option.renterType !== 'unregistered' && option.renterId && billingDraftEmpty(billing)) {
+    if (
+      billingAccess &&
+      option &&
+      option.renterType !== 'unregistered' &&
+      option.renterId &&
+      billingDraftEmpty(billing)
+    ) {
       void renterBillingPrefill(option.renterType, option.renterId)
         .then((details) => {
           if (details && !billingTouched.current) setBilling(billingDraftOf(details))
@@ -719,18 +729,20 @@ export function RentalSeriesForm() {
           />
         </div>
 
-        <BillingFields
-          value={billing}
-          disabled={busy}
-          errors={billingErrors}
-          testIdPrefix="facilities-series"
-          onChange={(next, field) => {
-            billingTouched.current = true
-            setBilling(next)
-            setDirty(true)
-            setBillingErrors((current) => ({ ...current, [field]: undefined }))
-          }}
-        />
+        {billingAccess ? (
+          <BillingFields
+            value={billing}
+            disabled={busy}
+            errors={billingErrors}
+            testIdPrefix="facilities-series"
+            onChange={(next, field) => {
+              billingTouched.current = true
+              setBilling(next)
+              setDirty(true)
+              setBillingErrors((current) => ({ ...current, [field]: undefined }))
+            }}
+          />
+        ) : null}
 
         <div className="flex items-center gap-2">
           <Checkbox

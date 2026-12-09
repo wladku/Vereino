@@ -3,6 +3,7 @@
 // Authorization stays on the routes and commands.
 import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import type { StatusBadgeVariant } from '@open-mercato/ui/primitives/status-badge'
+import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 import type { BillingDetails } from '../lib/billing'
 import type { RentalChargeState } from '../lib/rental-record'
 import type { RentalStatus } from '../lib/rentals'
@@ -109,8 +110,14 @@ export function fetchSeriesList(query: Record<string, string>): Promise<SeriesLi
   return readApiResultOrThrow<SeriesList>(`${SERIES_URL}?${params.toString()}`)
 }
 
-export function fetchSeries(id: string): Promise<SeriesDetail> {
-  return readApiResultOrThrow<SeriesDetail>(`${SERIES_URL}/${encodeURIComponent(id)}`)
+/**
+ * One series, or null when the route refuses it (403: a series outside the facility attendant's places, #1313); the
+ * refusal never reaches react-query, whose 403 raises the platform's "Access denied" toast.
+ */
+export function fetchSeries(id: string): Promise<SeriesDetail | null> {
+  return nullWhenForbidden(() =>
+    readApiResultOrThrow<SeriesDetail>(`${SERIES_URL}/${encodeURIComponent(id)}`, { headers: OWN_FORBIDDEN_HEADERS }),
+  )
 }
 
 async function post<T>(url: string, body: unknown, errorMessage: string): Promise<T> {

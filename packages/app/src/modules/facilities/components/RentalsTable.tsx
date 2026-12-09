@@ -37,7 +37,7 @@ import { SERIES_CREATE_HREF } from './rental-series-client'
 import { formatMoney, formatRentalSlot } from '../lib/display-format'
 import {
   placeLabel,
-  useFacilitiesManage,
+  useRentalsManage,
   usePlaceOptions,
   type TableColumns,
   type Translate,
@@ -209,9 +209,9 @@ export function RentalsTable() {
   // A new key per opening starts the dialog fresh.
   const [createKey, setCreateKey] = React.useState(0)
 
-  // Season series are the club administrator's (`facilities.manage`, the admin-only feature; #1243): the attendant,
-  // who also manages one-off rentals, sees neither the tab nor the action.
-  const managesSeries = useFacilitiesManage()
+  // Season series are managed by everyone who manages rentals (`facilities.rentals.manage`): the administrator, and
+  // the facility attendant for the series of their places (owner decision on #1313); the routes narrow the list.
+  const managesSeries = useRentalsManage()
   const query = rentalListQuery(state)
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [RENTALS_KEY, 'list', query, state.page, scopeVersion],
