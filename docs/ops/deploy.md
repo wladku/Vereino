@@ -320,6 +320,18 @@ Every deploy of the **app** service runs, in this order (ADR-013, S14.5):
 The **worker** service (`sh ./scripts/railway-worker.sh`) runs the boot check and then `yarn mercato queue worker
 --all`; it never migrates. Deploy it after the app service, from the same commit.
 
+**Uploaded files and the club export on Railway (#1381).** Railway gives each service its own disk: the app and the
+worker share no volume (a Railway volume attaches to one service), and no S3 storage driver is installed. A file one
+service stores in the attachments partitions is therefore invisible to the other. The club administrator's export
+(`club_core-club-export`, #676) copes with that: the app's start script keeps the platform's auto-spawned queue
+workers on, every process reads the partition's storage marker (`privateAttachments/club-exports/storage-id`), and a
+worker whose marker differs from the app's hands the export back to the queue until the app's own worker takes it
+(worker log `Club export handed on`; after 20 hand-ons the job fails with `club_core.export.storage_not_shared`). The
+archive then sits on the app container's disk, which a redeploy empties: the banner then says the last export cannot
+be read and the administrator exports again. Keep the app's auto-spawned workers on (never set `AUTO_SPAWN_WORKERS=false`
+on the app service) and run one app replica while exports are expected; a host of our own (`deploy/vps/compose.yml`)
+mounts one `attachments` volume into app and worker and has none of these limits.
+
 Before a change to the `Dockerfile`, the start scripts or the server packages reaches staging, the CI job
 `image-smoke` runs `scripts/image-smoke.sh`: it builds the `runner` stage and runs steps 2–4 above, `yarn initialize`
 and the worker against throwaway PostgreSQL and Redis containers, with the start scripts' default

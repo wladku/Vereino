@@ -31,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
       jobId: result.jobId,
       tenantId: result.tenantId,
       organizationId: result.organizationId,
-      storageId: await clubExportStorageId(ctx.container),
+      storageId: await clubExportStorageId(ctx.container).catch(() => null),
     })
     return Response.json({ jobId: result.jobId, status: 'pending' }, { status: 202 })
   } catch (error: unknown) {

@@ -180,7 +180,7 @@ export async function runClubExportJob(container: AwilixContainer, payload: Club
   const progress = progressServiceOf(container)
   const job = await progress.getJob(payload.jobId, scope)
   if (!job || job.jobType !== CLUB_EXPORT_JOB_TYPE || job.status !== 'pending') return
-  const storageId = await clubExportStorageId(container)
+  const storageId = await clubExportStorageId(container).catch(() => null)
   const placement = storageId ? clubExportPlacement(payload, storageId) : 'run'
   if (placement === 'hand_on') {
     logger.info('Club export handed on: this process does not share the requester\'s storage', { jobId: job.id })
@@ -264,7 +264,9 @@ export async function readOffboardingView(
     { fields: ['id', 'offboardingNoticeAt', 'offboardingDeleteAfter'] },
   )
   const jobs = settings?.offboardingDeleteAfter ? await findClubExportJobs(em, scope) : []
-  const storageId = jobs.some((job) => job.status === 'completed') ? await clubExportStorageId(container) : null
+  const storageId = jobs.some((job) => job.status === 'completed')
+    ? await clubExportStorageId(container).catch(() => null)
+    : null
   return offboardingView(
     { noticeAt: settings?.offboardingNoticeAt, deleteAfter: settings?.offboardingDeleteAfter },
     jobs,
