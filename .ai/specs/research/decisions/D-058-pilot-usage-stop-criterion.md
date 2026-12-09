@@ -1,12 +1,12 @@
 ---
-number: D-057
+number: D-058
 date: 2026-12-09
 owner: Władek Kuć
 source: the owner's decision session of 2026-12-09
 status: confirmed (threshold, observation window and consequence) / open (the start date, which waits for the pilot club, Q18, and the exact weekly count)
 supersedes: none; answers open question Q05 of the product brief
 ---
-# D-057 Stop criterion: fewer than 2 clubs using Vereino weekly, 3 months after the pilot starts on production
+# D-058 Stop criterion: fewer than 2 clubs using Vereino weekly, 3 months after the pilot starts on production
 
 ## Context
 
@@ -41,7 +41,7 @@ The owner set the threshold; the reasons below are this record's reading of it, 
 
 ## Applied in
 
-- The product brief: row D57, Q05 answered, Kill criteria and Goals and success criteria updated.
+- The product brief: row D58, Q05 answered, Kill criteria and Goals and success criteria updated.
 
 **To change:** a superseding record approved by the owner.
 

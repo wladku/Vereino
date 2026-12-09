@@ -11,13 +11,13 @@ Record the owner decision of 2026-12-09 as the answer to Q05 ("What observation 
 ## Steps
 
 1. Read the brief's Decisions, Kill criteria, Goals and success criteria, Open questions and Definition of Ready addendum, and the latest decision record (D-056) for the format.
-2. Added the decision record `research/decisions/D-057-pilot-usage-stop-criterion.md`.
-3. Brief: D57 row in Decisions; Q05 status set to answered with the date; Kill criteria rewritten around D57 (the two earlier revision triggers kept); one stop-threshold line under Goals and success criteria; the Definition of Ready addendum and the source list (`D-001…D-057`) updated.
+2. Added the decision record `research/decisions/D-058-pilot-usage-stop-criterion.md`.
+3. Brief: D58 row in Decisions; Q05 status set to answered with the date; Kill criteria rewritten around D58 (the two earlier revision triggers kept); one stop-threshold line under Goals and success criteria; the Definition of Ready addendum and the source list (`D-001…D-058`) updated.
 
 ## Decisions
 
-- A decision record for D57, like every other row of the decisions table, so the row has a `[DOCUMENT]` source.
-- The "Why" of D-057 is marked as this record's reading: the owner gave the threshold, not its reasons.
+- A decision record for D58, like every other row of the decisions table, so the row has a `[DOCUMENT]` source.
+- The "Why" of D-058 is marked as this record's reading: the owner gave the threshold, not its reasons.
 - The start date and the exact weekly count are recorded as open details, not invented: the pilot club (Q18) is not chosen.
 - The Kill criteria sentence "No date for choosing the pilot club is set (Q05)" now points to Q18, the question it is about.
 - Q18 untouched.
@@ -25,7 +25,7 @@ Record the owner decision of 2026-12-09 as the answer to Q05 ("What observation 
 ## Files changed
 
 - `.ai/specs/product-brief.md`
-- `.ai/specs/research/decisions/D-057-pilot-usage-stop-criterion.md` (new)
+- `.ai/specs/research/decisions/D-058-pilot-usage-stop-criterion.md` (new)
 - `.ai/runs/2026-12-09-brief-q05-stop-criterion.md` (this log)
 
 ## Commands and results
