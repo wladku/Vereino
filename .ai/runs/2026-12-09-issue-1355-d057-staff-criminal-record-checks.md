@@ -34,7 +34,9 @@
 
 ## Commands and results
 
-- `yarn verify` — see the PR body for the result of the final run.
+- `yarn verify` — `[verify] all 27 step(s) passed` (full run on commit ae5c32523; this log edit follows).
+- `yarn guard` — `No blocking findings.`
+- Private spec PR opened in the Enterprise repository (#2 there); its text stays private.
 
 ## Open problems / next steps
 
