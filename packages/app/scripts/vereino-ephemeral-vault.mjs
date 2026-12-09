@@ -6,6 +6,7 @@
 // `VEREINO_QA_VAULT_*` (the app ignores them) to seal, rotate and delete keys. Test-only values, never real secrets.
 import fs from 'node:fs'
 import path from 'node:path'
+import { startWithPortRetry } from './vereino-container-start.mjs'
 import { REPO_ROOT } from './vereino-paths.mjs'
 
 export const VAULT_DIR = path.join(REPO_ROOT, 'docker', 'vault')
@@ -30,12 +31,13 @@ export async function startVault({
   vaultDir = VAULT_DIR,
   network = null,
   alias = null,
+  retry = {},
 } = {}) {
   const { GenericContainer, Wait } = testcontainers ?? (await import('testcontainers'))
   const image = vaultImageFromDockerfile(readFile(path.join(vaultDir, 'Dockerfile'), 'utf8'))
   let definition = new GenericContainer(image)
   if (network) definition = definition.withNetwork(network).withNetworkAliases(alias)
-  const container = await definition
+  definition = definition
     .withCopyFilesToContainer([
       // Explicit modes: a checkout with umask 077 would copy files the image's `vault` user cannot read.
       { source: path.join(vaultDir, 'vault.hcl'), target: '/vault/config/vault.hcl', mode: 0o644 },
@@ -54,7 +56,8 @@ export async function startVault({
     .withEntrypoint(['/usr/local/bin/vereino-vault-entry.sh'])
     .withExposedPorts(8200)
     .withWaitStrategy(Wait.forLogMessage(/\[vereino-vault\] Vault is not initialised/))
-    .start()
+  // A shared rootless Docker may hand out a host port the host already uses (#1351).
+  const container = await startWithPortRetry(() => definition.start(), { ...retry, label: 'Vault' })
   const addr = `http://${container.getHost()}:${String(container.getMappedPort(8200))}`
   return { addr, stop: () => container.stop() }
 }

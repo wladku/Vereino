@@ -206,6 +206,31 @@ test('startDatabase starts PostgreSQL with the extensions and returns its URL', 
   assert.deepEqual(calls.at(-1), ['stop'])
 })
 
+test('startDatabase starts PostgreSQL again when the shared rootless Docker hands out a taken host port (#1351)', async () => {
+  const calls = []
+  const testcontainers = fakeTestcontainers(calls)
+  const start = testcontainers.GenericContainer.prototype.start
+  let starts = 0
+  testcontainers.GenericContainer.prototype.start = async function () {
+    starts += 1
+    if (starts === 1) {
+      throw new Error(
+        'driver failed programming external connectivity: listen tcp4 0.0.0.0:32796: bind: address already in use',
+      )
+    }
+    return start.call(this)
+  }
+  const logs = []
+  const database = await startDatabase({
+    testcontainers,
+    env: {},
+    retry: { sleep: async () => {}, log: (line) => logs.push(line) },
+  })
+  assert.equal(starts, 2)
+  assert.equal(database.databaseUrl, 'postgres://vereino:secret@localhost:55432/vereino_test')
+  assert.match(logs[0], /PostgreSQL: host port taken/)
+})
+
 test('startDatabase defaults to the pgvector PostgreSQL 17 image', async () => {
   const calls = []
   await startDatabase({ testcontainers: fakeTestcontainers(calls), env: {} })

@@ -16,6 +16,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { startWithPortRetry } from './vereino-container-start.mjs'
 import { startKeyStore } from './vereino-ephemeral-vault.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
 import { SHARD_ENV } from './vereino-shard-plan.mjs'
@@ -256,18 +257,19 @@ export function buildAppEnv({
   }
 }
 
-export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontainers, env = process.env }) {
+export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontainers, env = process.env, retry = {} }) {
   // Read by testcontainers when it starts Ryuk with the first container of this process.
   env.RYUK_CONTAINER_IMAGE ||= DEFAULT_RYUK_IMAGE
   const { GenericContainer, Wait } = testcontainers ?? (await import('testcontainers'))
-  const container = await new GenericContainer(image)
+  const definition = new GenericContainer(image)
     .withEnvironment({ POSTGRES_DB: 'vereino_test', POSTGRES_USER: 'vereino', POSTGRES_PASSWORD: 'secret' })
     .withCopyContentToContainer([
       { content: POSTGRES_INIT_SQL, target: '/docker-entrypoint-initdb.d/00-extensions.sql' },
     ])
     .withExposedPorts(5432)
     .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
-    .start()
+  // A shared rootless Docker may hand out a host port the host already uses (#1351).
+  const container = await startWithPortRetry(() => definition.start(), { ...retry, label: 'PostgreSQL' })
   const databaseUrl = `postgres://vereino:secret@${container.getHost()}:${String(container.getMappedPort(5432))}/vereino_test`
   return { databaseUrl, stop: () => container.stop() }
 }
