@@ -90,16 +90,24 @@ function resetLinks(address: string): string[] {
   return capturedEmails(address).flatMap((mail) => mail.links.filter((link) => link.includes('/reset/')))
 }
 
+const cleanups: Array<() => Promise<void>> = []
+
+// The describe's `timeout` covers the tests, not the hooks: a hook keeps the config's 20 s (#701). Starting the second
+// app waits up to 180 s and the two clubs come after it, so the hooks set their own budget (lesson
+// `playwright-describe-timeout-skips-hooks`).
 test.beforeAll(async ({ request }) => {
+  test.setTimeout(300_000)
   app = await startClubDomainApp()
+  cleanups.push(() => app.stop())
   clubA = await publishedClub(request, 'i1329a')
+  cleanups.push(() => clubA.club.cleanup())
   clubB = await publishedClub(request, 'i1329b')
+  cleanups.push(() => clubB.club.cleanup())
 })
 
 test.afterAll(async () => {
-  await clubA?.club.cleanup()
-  await clubB?.club.cleanup()
-  await app?.stop()
+  test.setTimeout(120_000)
+  for (const cleanup of cleanups.reverse()) await cleanup()
 })
 
 test('ISSUE-1329 the invitation is sent again from the club address and links there', async ({ request }) => {
