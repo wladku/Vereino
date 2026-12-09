@@ -215,9 +215,13 @@ describe('storage identity', () => {
     expect(exportView(completed, STORE_B).status).toBe('unreachable')
     expect(exportView(completed, STORE_A).status).toBe('completed')
     expect(exportView(completed).status).toBe('completed')
-    expect(exportView(job(JOB_B, 'failed', 1, { resultSummary: { storageId: STORE_A } }), STORE_B).status).toBe('failed')
+    expect(exportView(job(JOB_B, 'failed', 1, { resultSummary: { storageId: STORE_A } }), STORE_B).status).toBe(
+      'failed',
+    )
     const deleteAfter = new Date(NOW.getTime() + 86_400_000)
-    expect(offboardingView({ noticeAt: NOW, deleteAfter }, [completed], NOW, STORE_B).export?.status).toBe('unreachable')
+    expect(offboardingView({ noticeAt: NOW, deleteAfter }, [completed], NOW, STORE_B).export?.status).toBe(
+      'unreachable',
+    )
     expect(clubExportDownload([completed], STORE_B)).toEqual({ kind: 'unreachable' })
     expect(clubExportDownload([completed], STORE_A)).toMatchObject({ kind: 'ready', job: completed })
   })

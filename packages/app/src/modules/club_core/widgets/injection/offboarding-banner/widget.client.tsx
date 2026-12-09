@@ -29,7 +29,9 @@ type Translate = ReturnType<typeof useT>
 function formatSize(bytes: number | null, locale: string, t: Translate): string {
   const size = exportSize(bytes)
   const amount = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(size.amount)
-  return t(size.unit === 'KB' ? 'club_core.offboarding.banner.sizeKb' : 'club_core.offboarding.banner.sizeMb', { amount })
+  return t(size.unit === 'KB' ? 'club_core.offboarding.banner.sizeKb' : 'club_core.offboarding.banner.sizeMb', {
+    amount,
+  })
 }
 
 /** The file name the route sent (`attachment; filename="<slug>-export-<date>.zip"`). */

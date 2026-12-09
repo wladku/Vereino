@@ -183,19 +183,21 @@ export async function runClubExportJob(container: AwilixContainer, payload: Club
   const storageId = await clubExportStorageId(container).catch(() => null)
   const placement = storageId ? clubExportPlacement(payload, storageId) : 'run'
   if (placement === 'hand_on') {
-    logger.info('Club export handed on: this process does not share the requester\'s storage', { jobId: job.id })
+    logger.info("Club export handed on: this process does not share the requester's storage", { jobId: job.id })
     try {
       await getClubExportQueue().enqueue(
         { ...payload, attempt: (payload.attempt ?? 0) + 1 },
         { delayMs: CLUB_EXPORT_HAND_ON_DELAY_MS },
       )
     } catch {
-      await progress.failJob(job.id, { errorMessage: 'club_core.export.queue_unavailable' }, scope).catch(() => undefined)
+      await progress
+        .failJob(job.id, { errorMessage: 'club_core.export.queue_unavailable' }, scope)
+        .catch(() => undefined)
     }
     return
   }
   if (placement === 'give_up') {
-    logger.warn('Club export failed: no process shares the requester\'s storage', { jobId: job.id })
+    logger.warn("Club export failed: no process shares the requester's storage", { jobId: job.id })
     await progress.failJob(job.id, { errorMessage: CLUB_EXPORT_NOT_SHARED_CODE }, scope).catch(() => undefined)
     return
   }

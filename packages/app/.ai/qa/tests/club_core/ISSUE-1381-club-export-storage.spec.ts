@@ -60,8 +60,8 @@ function startForeignWorker(root: string): { child: ChildProcess; output: () => 
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: process.platform === 'win32',
   })
-  child.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')))
-  child.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')))
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')))
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')))
   return { child, output: () => output }
 }
 
@@ -202,7 +202,9 @@ test('ISSUE-1381 the export taken by a worker on another disk is still downloade
     await expectClubArchive(await again.body(), club)
   } finally {
     stopWorker(worker.child)
-    console.log(`[ISSUE-1381] foreign worker hand-ons: ${worker.output().split('Club export handed on').length - 1}`)
+    console.log(
+      `[ISSUE-1381] foreign worker hand-ons: ${String(worker.output().split('Club export handed on').length - 1)}`,
+    )
     if (savedMarker !== null) fs.writeFileSync(marker, savedMarker)
     await club.cleanup()
   }
