@@ -8,11 +8,14 @@
 # `scripts/ci-changes.mjs`; when it changes documentation only, the integration shards, the browser-smoke work,
 # image-smoke, vps-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
 # `push` events (to `main` and `merge-train/**`) always run everything.
-# Self-hosted runners (#834, `docs/ops/ci-runners.md`): gate, the integration shards, browser-smoke, image-smoke and
-# perf run on the factory server's `vereino-ci` runners only when the repository variable `CI_SELF_HOSTED` is `true`
-# and the event is trusted: a `push`, or a `pull_request` whose head branch is in this repository. Every other event
-# (fork PRs above all) and every other job stays on `ubuntu-latest`; unsetting the variable sends every job back
-# there. Each such job repeats the same `runs-on` expression; `yarn ci-runners:check` fails on any other runner value.
+# Self-hosted runners (#834, #1385, `docs/ops/ci-runners.md`): every CI run splits its integration shards between the
+# two pools. Shards 1 to `CI_SELF_HOSTED_SHARDS` (repository variable, default 4) run on the factory server's
+# `vereino-ci` runners, the other shards and every other job on `ubuntu-latest`, so one run uses the 8 server slots
+# and GitHub's 20 concurrent jobs at once. A shard goes to the server only when the repository variable
+# `CI_SELF_HOSTED` is `true` and the event is trusted: a `push`, or a `pull_request` whose head branch is in this
+# repository. Every other event (fork PRs above all) stays on `ubuntu-latest`; unsetting the variable sends every job
+# back there. Only `integration-shard` carries the self-hosted expression; `yarn ci-runners:check` fails on any other
+# runner value.
 # The jobs never use a fixed host port and never need sudo on a self-hosted runner, where several jobs share one host.
 name: CI
 
@@ -64,7 +67,7 @@ jobs:
 
   gate:
     name: gate
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # `yarn guard` reads the PR's labels (`guard-approved`) and the state of quarantine issues.
     permissions:
@@ -120,7 +123,7 @@ jobs:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -185,7 +188,7 @@ jobs:
     name: browser-smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       CODE: ${{ needs.changes.outputs.code }}
@@ -261,7 +264,7 @@ jobs:
     name: image-smoke
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -372,7 +375,7 @@ jobs:
     name: perf
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
     steps:
