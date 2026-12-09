@@ -51,8 +51,11 @@ end on the club's own address after setting the password.
 - `npx jest src/modules/club_core/lib/__tests__/club-host.test.ts` → 20 passed.
 - `yarn typecheck` → passed.
 - `yarn spec-changelogs:check` → valid.
-- `yarn test:integration:vereino --filter ISSUE-1376` → see below.
-- `yarn verify` → see below.
+- `yarn test:integration:vereino --filter ISSUE-1376` → 1 passed.
+- `--filter TEST-M03` → 3 passed; `--filter TEST-M01` → 2 passed.
+- `yarn verify` → all 27 steps passed.
+- `yarn guard` → no blocking findings.
+- PR #1382 opened (labels `review`, `bug`, `qa-self-verified`, `priority-high`, `risk-medium`); issue claim released.
 
 ## Open problems / next steps
 
