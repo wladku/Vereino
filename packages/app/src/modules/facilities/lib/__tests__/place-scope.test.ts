@@ -3,7 +3,7 @@ import {
   attendantPlaceIds,
   inPlaces,
   isBookablePlace,
-  managesSeries,
+  seriesPlaceIds,
   optionPlaceIds,
   placeFamilyOf,
   rentalPlaceIds,
@@ -128,11 +128,24 @@ describe('placeFamilyOf', () => {
   })
 })
 
-describe('managesSeries', () => {
-  it('is the club administrator only (#1243)', () => {
-    expect(managesSeries([{ kind: 'club_admin' }] as never)).toBe(true)
-    expect(managesSeries([{ kind: 'facility_operator', ids: ['p1'] }] as never)).toBe(false)
-    expect(managesSeries([])).toBe(false)
+describe('seriesPlaceIds (#1313)', () => {
+  it('reads every place for the club administrator', () => {
+    expect(seriesPlaceIds([{ kind: 'club_admin' }])).toBeNull()
+    expect(seriesPlaceIds([{ kind: 'facility_operator', ids: ['p1'] }, { kind: 'club_admin' }])).toBeNull()
+  })
+
+  it("limits the facility attendant to their grant's places", () => {
+    expect(
+      seriesPlaceIds([
+        { kind: 'facility_operator', ids: ['p2'] },
+        { kind: 'facility_operator', ids: ['p1', 'p2'] },
+      ]),
+    ).toEqual(['p1', 'p2'])
+  })
+
+  it('refuses a caller with neither grant', () => {
+    expect(seriesPlaceIds([])).toBe('denied')
+    expect(seriesPlaceIds([{ kind: 'coach', ids: ['g1'] }])).toBe('denied')
   })
 })
 

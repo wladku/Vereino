@@ -17,18 +17,19 @@ import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { Recurrence, zonedInstant } from '@vereino/core'
-import { assertTransition, authorizeScoped } from '@/modules/foundation'
+import { assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
 import { facilitiesErrors } from '../api/errors'
 import { Rental, RentalSeries } from '../data/entities'
 import { rentalSeriesCancelFromSchema, rentalSeriesCreateSchema } from '../data/validators'
-import { NO_BILLING_DETAILS, resolveBillingDetails } from '../lib/billing'
+import { NO_BILLING_DETAILS, hasBillingInput, resolveBillingDetails } from '../lib/billing'
+import { billingDetailsAllowed } from '../lib/place-scope'
 import { datesFrom, datesToCreate, refusedDates, withExdates } from '../lib/rental-series'
 import { cancellationDeadline, cancellationOutcome, OCCUPYING_RENTAL_STATUSES, rentalTransitions } from '../lib/rentals'
 import { chargeService, rentalChargeInputs } from '../services/charges'
 import { clubTimeZone } from '../services/directory'
 import { evaluateSeries } from '../services/rental-series'
 import {
-  MANAGE_KINDS,
+  PLACE_KINDS,
   assertPlaces,
   emitAfterCommit,
   existingPlaceSpec,
@@ -105,8 +106,9 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
         {
           input: rentalSeriesCreateSchema,
           resourceKind: RENTAL_SERIES_RESOURCE_KIND,
-          // Series are the club administrator's (season rentals spec *Users, Permissions, and Scope*).
-          allowedKinds: MANAGE_KINDS,
+          // The club administrator and the facility attendant on their places, as for one-off rentals (season
+          // rentals spec *Users, Permissions, and Scope*; owner decision on #1313).
+          allowedKinds: PLACE_KINDS,
           resolveTarget: (parsed, _entity, scope) => placeTarget({ id, ...scope, placeId: parsed.placeId }),
         },
         rawInput,
@@ -117,8 +119,12 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
       const scope = { tenantId, organizationId }
       await assertPlaces(ctx, em, scope, [parsed.placeId])
       const name = await renterName(ctx, em, scope, parsed)
-      // The renter's billing details (REQ-SR06): a series is the club administrator's, who also writes billing details,
-      // so only the values are checked (422 `billing_details_invalid` at the field). Every date copies the snapshot.
+      // The renter's billing details (REQ-SR06): only the club administrator writes them (403 `scope_denied` for the
+      // facility attendant, as on a one-off rental); the values are checked (422 `billing_details_invalid` at the
+      // field). Every date copies the snapshot.
+      if (hasBillingInput(parsed) && !billingDetailsAllowed(authorized.scope, true)) {
+        await foundationErrors.throw('scope_denied')
+      }
       const resolvedBilling = resolveBillingDetails(NO_BILLING_DETAILS, parsed)
       if (!resolvedBilling.ok) await throwFieldError('billing_details_invalid', resolvedBilling.field)
       const billing = resolvedBilling.ok ? resolvedBilling.details : NO_BILLING_DETAILS
@@ -258,7 +264,7 @@ const cancelFromCommand: CommandHandler<Record<string, unknown>, RentalSeriesCan
             rentalSeriesCancelFromSchema,
             RENTAL_SERIES_RESOURCE_KIND,
             rowLoader(ctx, RentalSeries),
-            MANAGE_KINDS,
+            PLACE_KINDS,
           ),
           // Serialized on the occupancy lock: a second call finds nothing left (409), not a stale version.
           lock: 'none',

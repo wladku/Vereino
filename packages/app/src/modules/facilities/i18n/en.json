@@ -1519,6 +1519,7 @@
   "facilities.rentalSeries.record.title": "Season rental: {renter}",
   "facilities.rentalSeries.record.back": "Back to the season rentals",
   "facilities.rentalSeries.record.notFound": "This season rental does not exist or is not yours to see.",
+  "facilities.rentalSeries.record.denied": "You cannot open this season rental: it belongs to a place outside your duties.",
   "facilities.rentalSeries.record.dates": "Dates ({count})",
   "facilities.rentalSeries.record.card": "This rental is a date of a season rental.",
   "facilities.rentalSeries.record.open": "Open the season rental",
