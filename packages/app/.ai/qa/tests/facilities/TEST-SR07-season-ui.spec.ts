@@ -13,7 +13,7 @@ import { uiText } from '../_fixtures/ui-text'
 // on the series page), "Check dates" lists every date with its issue as text, "Save season" waits until the
 // blocked date is skipped; a date booked in the meantime answers 409, the form checks again and keeps the input; the
 // saved series opens its page, and "Cancel from date" cancels the rest after saying how many dates are free. The
-// English pass reads the list. No console errors besides the expected 409; axe finds nothing blocking.
+// English pass reads the list: cards at 375 px (#1309), the table from `md`. No console errors besides the expected 409; axe finds nothing blocking.
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -139,13 +139,32 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     expect(series.body?.items).toHaveLength(1)
     await setLocale(page, 'en')
     await page.goto('/backend/facilities/rentals?status=series')
+    // #1309: below `md` one card per series, every column readable without sideways scrolling.
+    const card = page.getByTestId('facilities-series-card')
+    await expect(card).toHaveCount(1)
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('FC Example Amateurs')
+    await expect(card).toContainText('Boisko A')
+    await expect(card).toContainText(first)
+    await expect(card).toContainText(uiText('facilities.rentalSeries.status.cancelled'))
+    await expect(card).toContainText(uiText('facilities.rentalSeries.fields.datesLeft'))
+    await expect(card.getByRole('link')).toHaveAttribute(
+      'href',
+      /\/backend\/facilities\/rentals\/series\/[0-9a-f-]{36}$/,
+    )
+    await expect(page.getByTestId('facilities-series-table')).toBeHidden()
+    await expectNoPageOverflow(page, 375)
+    const cardOverflow = await card.evaluate((element) => element.scrollWidth - element.clientWidth)
+    expect(cardOverflow, 'the card does not scroll sideways').toBeLessThanOrEqual(0)
+    expect(await scanBlockingViolations(page, testInfo, { platformBaseline: true })).toEqual([])
+    // From `md` the table is unchanged and the cards are gone.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(page.getByTestId('facilities-series-table')).toBeVisible()
     await expect(page.getByTestId('facilities-series-table')).toContainText('FC Example Amateurs')
     await expect(page.getByTestId('facilities-series-table')).toContainText(
       uiText('facilities.rentalSeries.status.cancelled'),
     )
-    await expectNoPageOverflow(page, 375)
-    // The platform DataTable's own scroller is not focusable at 375 px; tables are scanned at desktop width.
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(card).toBeHidden()
     expect(await scanBlockingViolations(page, testInfo, { platformBaseline: true })).toEqual([])
 
     // The one expected console line is the refused save's 409.

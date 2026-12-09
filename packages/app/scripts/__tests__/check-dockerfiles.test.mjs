@@ -43,7 +43,7 @@ const GOOD = `FROM ${PINNED} AS builder\nRUN build\n\nFROM ${PINNED} AS runner\n
 
 test('the repository Dockerfiles pass (pinned bases, non-root final stages)', () => {
   assert.deepEqual(checkRepository(REPO_ROOT), [])
-  // The backup build root is self-contained and its mirrors match their sources (#1328).
+  // The backup and key store build roots are self-contained and the mirrors match their sources (#1328).
   assert.deepEqual(checkBuildRoots(REPO_ROOT), [])
 })
 
@@ -257,7 +257,8 @@ function backupRepo(mirrorContent = 'x\n') {
 const ROOTS = { 'docker/backup/Dockerfile': { dir: 'docker/backup', mirrors: ['scripts/a.mjs'] } }
 
 test('the backup image builds from its own directory with the scripts it needs mirrored (#1328)', () => {
-  assert.deepEqual(Object.keys(BUILD_ROOTS), ['docker/backup/Dockerfile'])
+  assert.deepEqual(Object.keys(BUILD_ROOTS), ['docker/backup/Dockerfile', 'docker/vault/Dockerfile'])
+  assert.deepEqual(BUILD_ROOTS['docker/vault/Dockerfile'], { dir: 'docker/vault', mirrors: [] })
   assert.equal(BUILD_ROOTS['docker/backup/Dockerfile'].dir, 'docker/backup')
   assert.deepEqual(BUILD_ROOTS['docker/backup/Dockerfile'].mirrors, [
     'scripts/backup-common.mjs',
@@ -343,7 +344,7 @@ test('runCli exits 0 for a clean repository given by --root', () => {
   assert.equal(runCli({ argv: ['--root', dir], log: (line) => lines.push(line), error: () => {} }), 0)
   assert.match(
     lines[0],
-    /3 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user; 1 build root\(s\) self-contained with current mirrors/,
+    /3 Dockerfile\(s\) pinned by digest, final stages non-root, no secret build arguments, only cache mounts, copied files moded for the non-root user; 2 build root\(s\) self-contained with current mirrors/,
   )
 })
 
@@ -372,7 +373,8 @@ test('runCli exits 1 listing every problem, reading the working directory withou
     'docker/backup/Dockerfile: file not found',
     'docker/vault/Dockerfile: file not found',
     'docker/backup/Dockerfile: file not found',
-    'dockerfiles:check: 4 problem(s)',
+    'docker/vault/Dockerfile: file not found',
+    'dockerfiles:check: 5 problem(s)',
   ])
 })
 

@@ -215,7 +215,10 @@ function DeleteForm({
                   setErasure(checked === true)
                 }}
               />
-              <Label htmlFor="club-delete-account-erasure">{t('people.club.deleteAccount.erasure')}</Label>
+              {/* The label fills the 44 px row, so a tap anywhere beside the checkbox toggles it (R05.1, #1311). */}
+              <Label htmlFor="club-delete-account-erasure" className="flex-1 self-stretch leading-snug">
+                {t('people.club.deleteAccount.erasure')}
+              </Label>
             </div>
             <p className="text-muted-foreground max-w-prose text-xs">{t('people.club.deleteAccount.erasureHint')}</p>
           </div>

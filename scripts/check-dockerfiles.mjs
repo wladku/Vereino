@@ -64,6 +64,8 @@ export const BUILD_ROOTS = Object.freeze({
       'packages/app/scripts/vereino-ops-signal.mjs',
     ]),
   }),
+  // The key store (#1326) copies only files of its own directory, so it mirrors nothing.
+  'docker/vault/Dockerfile': Object.freeze({ dir: 'docker/vault', mirrors: Object.freeze([]) }),
 })
 
 const DIGEST_PATTERN =/@sha256:[0-9a-f]{64}$/

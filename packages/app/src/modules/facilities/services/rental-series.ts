@@ -22,7 +22,7 @@ import {
   seriesTotals,
   type SeriesStatus,
 } from '../lib/rental-series'
-import type { BillingDetails } from '../lib/billing'
+import { NO_BILLING_DETAILS, type BillingDetails } from '../lib/billing'
 import type { RentalIssue, RentalWarningCode } from '../lib/rental-slot-judge'
 import { OCCUPYING_RENTAL_STATUSES, type RenterType, type RentalStatus } from '../lib/rentals'
 import { chargeService } from './charges'
@@ -238,13 +238,15 @@ export type SeriesListQuery = { page: number; pageSize: number; status?: SeriesS
 
 /**
  * The organization's series, newest first, filtered by the derived status in SQL (`active` = a date ahead that holds
- * its slot) and by place.
+ * its slot) and by place. `placeIds` limits the list to the caller's places (the facility attendant, #1313); null
+ * lists every place.
  */
 export async function listSeries(
   container: AwilixContainer,
   scope: FacilitiesScope,
   query: SeriesListQuery,
   now: Date,
+  placeIds: readonly string[] | null,
 ): Promise<{ items: SeriesItem[]; total: number; page: number; pageSize: number; totalPages: number }> {
   const em = container.resolve<EntityManager>('em').fork()
   const where: Record<string, unknown> = { ...scope, deletedAt: null }
@@ -256,7 +258,13 @@ export async function listSeries(
       where.cancelledAt = query.status === 'cancelled' ? { $ne: null } : null
     }
   }
-  if (query.placeId) where.placeId = query.placeId
+  if (placeIds !== null) {
+    where.placeId = query.placeId
+      ? placeIds.includes(query.placeId)
+        ? query.placeId
+        : { $in: [] }
+      : { $in: [...placeIds] }
+  } else if (query.placeId) where.placeId = query.placeId
   const total = await em.count(RentalSeries, where)
   const decrypted = await findWithDecryption(
     em,
@@ -283,16 +291,22 @@ export async function listSeries(
   return { items, total, page: query.page, pageSize: query.pageSize, totalPages: Math.ceil(total / query.pageSize) }
 }
 
-/** One series with its dates and totals; null when it is not the organization's. */
+/**
+ * One series with its dates and totals; null when it is not the organization's, `'out_of_scope'` when its place is
+ * not among `access.placeIds` (null = every place). The billing details only with `access.withBilling` (REQ-SR06: the
+ * club administrator's, never the facility attendant's; #1313).
+ */
 export async function seriesDetail(
   ctx: CommandRuntimeContext,
   scope: FacilitiesScope,
   id: string,
   now: Date,
-): Promise<SeriesDetail | null> {
+  access: { placeIds: readonly string[] | null; withBilling: boolean },
+): Promise<SeriesDetail | 'out_of_scope' | null> {
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const row = await findOneWithDecryption(em, RentalSeries, { id, ...scope, deletedAt: null }, {}, scope)
   if (!row) return null
+  if (access.placeIds !== null && !access.placeIds.includes(row.placeId)) return 'out_of_scope'
   const rentals = await em.find(
     Rental,
     { ...scope, deletedAt: null, seriesId: row.id },
@@ -319,11 +333,15 @@ export async function seriesDetail(
     contactPhone: row.contactPhone ?? null,
     contactEmail: row.contactEmail ?? null,
     notes: row.notes ?? null,
-    // The renter's billing details (REQ-SR06); the route answers the club administrator only.
-    billingName: row.billingName ?? null,
-    billingAddress: row.billingAddress ?? null,
-    billingTaxId: row.billingTaxId ?? null,
-    needsInvoice: row.needsInvoice,
+    // The renter's billing details (REQ-SR06): the club administrator's only.
+    ...(access.withBilling
+      ? {
+          billingName: row.billingName ?? null,
+          billingAddress: row.billingAddress ?? null,
+          billingTaxId: row.billingTaxId ?? null,
+          needsInvoice: row.needsInvoice,
+        }
+      : NO_BILLING_DETAILS),
     dates,
     totals: seriesTotals(dates),
   }

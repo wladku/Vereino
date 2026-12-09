@@ -13,6 +13,8 @@ import { uiText } from '../_fixtures/ui-text'
 // #976: the request sheet starts the pickup place from the chosen offer and keeps it editable; the request row names
 // the children first, without declension; with every ward asked for, the offer shows "Request sent" instead of
 // "Ask this driver"; the driver, whose counterpart has no phone, sees the no-phone notice and no Call.
+// #1308: a sheet submitted with an empty pickup place or time sends no request, names the field in the catalog's
+// words and stays open.
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on the phone', async ({
@@ -29,6 +31,12 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     await readyToLift(request, lifts.coach.token, occurrence)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.setViewportSize({ width: 375, height: 812 })
+    const liftWrites: string[] = []
+    page.on('request', (sent) => {
+      if (sent.method() === 'POST' && /\/api\/lifts\/(offers|requests)$/.test(new URL(sent.url()).pathname)) {
+        liftWrites.push(new URL(sent.url()).pathname)
+      }
+    })
 
     // #974: with no offers the coach (no child on the roster) is invited only to offer seats, and the "nobody offers"
     // text shows once.
@@ -73,6 +81,15 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     await expect(place).toHaveValue('Parking przy szkole')
     await requestSheet.getByTestId('lifts-field-target').selectOption('')
     await expect(place).toHaveValue('')
+    // #1308: an empty pickup place is named at the field; nothing is sent.
+    await page.getByTestId('lifts-sheet-submit').click()
+    await expect(requestSheet.getByTestId('lifts-field-place-error')).toHaveText(
+      uiText('lifts.sheet.placeRequired', { exact: true }),
+    )
+    await expect(place).toHaveAttribute('aria-invalid', 'true')
+    await expect(place).toBeFocused()
+    await expect(requestSheet).toBeVisible()
+    expect(liftWrites).toEqual([])
     await requestSheet.getByTestId('lifts-field-target').selectOption(String(offer.body?.id))
     await expect(place).toHaveValue('Parking przy szkole')
     await place.fill('Brama szkoły')
@@ -109,7 +126,21 @@ test('TEST-LF08 the lifts section, its sheets, my lift and the chat summary on t
     await offerSheet.getByTestId('lifts-field-direction').selectOption('from')
     await offerSheet.getByTestId('lifts-field-seats').fill('2')
     await offerSheet.getByTestId('lifts-field-place').fill('Boisko, wejście główne')
-    await offerSheet.getByTestId('lifts-field-time').fill('17:30')
+    // #1308: an empty pickup time is named at the field; nothing is sent and the sheet stays open.
+    const writesBefore = liftWrites.length
+    await page.getByTestId('lifts-sheet-submit').click()
+    const timeField = offerSheet.getByTestId('lifts-field-time')
+    await expect(offerSheet.getByTestId('lifts-field-time-error')).toHaveText(
+      uiText('lifts.sheet.timeRequired', { exact: true }),
+    )
+    await expect(timeField).toHaveAttribute('aria-invalid', 'true')
+    await expect(timeField).toBeFocused()
+    await expect(offerSheet.getByTestId('lifts-field-place-error')).toHaveCount(0)
+    await expect(offerSheet.getByTestId('lifts-sheet-problem')).toHaveCount(0)
+    await expect(offerSheet).toBeVisible()
+    expect(liftWrites).toHaveLength(writesBefore)
+    await timeField.fill('17:30')
+    await expect(offerSheet.getByTestId('lifts-field-time-error')).toHaveCount(0)
     await page.getByTestId('lifts-sheet-submit').click()
     await expect(offerSheet).toBeHidden()
     await expect(page.locator('[data-testid="lifts-offer"][data-mine="true"]')).toHaveCount(1)

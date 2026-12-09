@@ -41,23 +41,26 @@ to `.railway/railway.ts` is a later change.
 |---|---|---|
 | **app** | this repository, branch `main` | Dockerfile path `Dockerfile`; pre-deploy `sh ./scripts/railway-predeploy.sh`; start `sh ./scripts/railway-start.sh`; health check `/api/healthz`, timeout 60 s; restart on failure, 3 retries; a public domain |
 | **worker** | this repository, branch `main` | Dockerfile path `Dockerfile`; start `sh ./scripts/railway-worker.sh`; restart on failure, 3 retries; no public domain |
+| **vault** | this repository, branch `main` | Root Directory `docker/vault`, Dockerfile path empty, watch paths `/docker/vault/**`; restart always; no public domain; volume at `/vault/data` ([`key-store.md`](key-store.md)) |
 | **backup** (production only) | this repository, branch `main` | Root Directory `docker/backup`, Dockerfile path empty, watch paths `/docker/backup/**`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
 | **PostgreSQL** | image `pgvector/pgvector:pg17-trixie` | volume at `/var/lib/postgresql/data`; `PGDATA=/var/lib/postgresql/data/pg17-data`; no public TCP proxy (L-1) |
 | **Redis** | Railway's Redis template | volume at `/data`; start command in *Redis* below; no public TCP proxy (L-1) |
 
 **A Dockerfile outside the repository root.** On this project a *Dockerfile path* (or `RAILWAY_DOCKERFILE_PATH`) that
-names another file than the root `Dockerfile` does not select it: the service builds the app's root `Dockerfile`
-(the `vault` service, #1326; a drill service with `docker/backup/Dockerfile`, lesson
-`railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead (API:
-`serviceInstanceUpdate` with `{"rootDirectory":"docker/backup"}`), with the Dockerfile path left empty and no
+names another file than the root `Dockerfile` does not select it: the services report `builder: RAILPACK`, and the
+`vault` service with Dockerfile path `docker/vault/Dockerfile` (also `/docker/vault/…`, also as the variable) built the
+app's root `Dockerfile` on four deploys (#1326, 2026-12-08), as did a drill service with `docker/backup/Dockerfile`
+(lesson `railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead
+(API: `serviceInstanceUpdate` with `{"rootDirectory":"docker/backup"}`), with the Dockerfile path left empty and no
 `RAILWAY_DOCKERFILE_PATH` variable: Railway then uploads only that directory and builds the `Dockerfile` in it, and
 the repository root's `Dockerfile` and `railway.toml` are not in the upload. Its `COPY` lines therefore name files
-inside that directory only. `docker/backup` holds byte-for-byte mirrors of the scripts the backup image needs
-(`scripts/backup-*.mjs`, `scripts/vps-host-check.mjs`, `packages/app/scripts/vereino-ops-signal.mjs`); after changing
-one of them run `node scripts/check-dockerfiles.mjs --write`, and `dockerfiles:check` (in `yarn verify`) fails on a
-stale mirror or a `COPY` source outside the directory (#1328). Build it locally the same way:
-`docker build docker/backup`. After the first deploy check the build log (`railway logs --build`): it installs
-`postgresql17-client`, `age` and `rclone` and never runs the app's `yarn` build stages.
+inside that directory only (`docker/vault`, `docker/backup`). `docker/backup` holds byte-for-byte mirrors of the
+scripts the backup image needs (`scripts/backup-*.mjs`, `scripts/vps-host-check.mjs`,
+`packages/app/scripts/vereino-ops-signal.mjs`); after changing one of them run
+`node scripts/check-dockerfiles.mjs --write`, and `dockerfiles:check` (in `yarn verify`) fails on a stale mirror or a
+`COPY` source outside the directory (#1328). Build them locally the same way: `docker build docker/vault`,
+`docker build docker/backup`. After the first deploy of `backup` check the build log (`railway logs --build`): it
+installs `postgresql17-client`, `age` and `rclone` and never runs the app's `yarn` build stages.
 
 Every service runs in **EU West** (`europe-west4-drams3a`, Amsterdam). A new service may start in US East; move it
 before it holds data: `railway service scale --service <name> --environment <env> europe-west4-drams3a=1 iad=0` (a
@@ -79,8 +82,9 @@ railway api 'mutation($s:String!,$e:String!){serviceInstanceDeployV2(serviceId:$
 
 Service and environment ids come from `railway service list --json` and `railway environment list --json`. Deploy
 with `serviceInstanceDeployV2` (or *Deploy* in the panel): `railway service redeploy` repeats the previous deployment
-with its old settings and image. `builder` takes no `DOCKERFILE` value; the Dockerfile path alone selects the
-Dockerfile build. Check the build log (`railway logs --build`): the stages of the `Dockerfile` appear. In Git Bash on
+with its old settings and image. `builder` takes no `DOCKERFILE` value; the Dockerfile path `Dockerfile` selects the
+root `Dockerfile` build, and any other Dockerfile needs a Root Directory (above; `{"rootDirectory":"docker/vault"}`
+for the `vault` service). Check the build log (`railway logs --build`): the stages of the `Dockerfile` appear. In Git Bash on
 Windows set `MSYS_NO_PATHCONV=1` first, or a value that starts with `/` is turned into a Windows path.
 `railway environment edit --service-config` answered "No changes to apply" for every change on 2026-11-27; use the
 API call above.
