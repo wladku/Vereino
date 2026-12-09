@@ -11,7 +11,9 @@
 
 /**
  * The version of the default; bump it when the default set changes (seasonal recheck, risk row). Codes of an earlier
- * version are never reused with another meaning: series and sessions store them, and clubs seeded earlier keep them.
+ * version are never reused with another meaning: series and sessions store them. A club seeded earlier keeps its rows
+ * until "update to the new default" (#1306), which soft-deletes only unused, unchanged old default entries (owner
+ * decision on #1342, 2026-12-09).
  */
 export const SZSP_DICTIONARY_VERSION = '2026-12-08-pzpn-manual'
 
