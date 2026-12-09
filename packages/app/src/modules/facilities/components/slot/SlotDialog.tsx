@@ -6,7 +6,9 @@
 // after its units of 90 minutes. The zone line names the zone of the hour. Changing the kind keeps the times. B-24
 // "New rental" opens the same dialog with the rental kind alone and no preset slot: the place, the date and the start
 // are chosen in the dialog. The dialog owns the times and the outcome area (the start field's issues, the "Slot taken"
-// list of colliding entries, the form's problem); each kind's body owns its fields and its write.
+// list of colliding entries, the form's problem); each kind's body owns its fields and its write. Required fields
+// (#1331): the place, the date, the start and (for the club kinds) the end carry `*` and `aria-required`; a failed save
+// lists the problems the body reports at the top, marks the dialog's fields among them and the body its own.
 import * as React from 'react'
 import type { CrudFieldOption } from '@open-mercato/ui/backend/CrudForm'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -17,7 +19,18 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { formatDayHeading, useClubToday } from '@vereino/ui'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldErrorId,
+  fieldProblemProps,
+  formatDayHeading,
+  problemOf,
+  useClubToday,
+  type FieldProblem,
+} from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import type { EventGroupOption } from '../../../activities/lib/member-event'
 import {
@@ -138,9 +151,16 @@ export function SlotDialog({
   const [startIssues, setStartIssues] = React.useState<IssueMessage[]>([])
   const [collisions, setCollisions] = React.useState<CollisionLine[] | null>(null)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const [fieldProblems, setFieldProblems] = React.useState<FieldProblem[]>([])
 
   const report = React.useMemo<SlotReport>(
-    () => ({ pending: setPending, startIssues: setStartIssues, collisions: setCollisions, problem: setProblem }),
+    () => ({
+      pending: setPending,
+      startIssues: setStartIssues,
+      collisions: setCollisions,
+      problem: setProblem,
+      fieldProblems: setFieldProblems,
+    }),
     [],
   )
   const clearOutcome = () => {
@@ -164,6 +184,35 @@ export function SlotDialog({
           Date.parse(endsAt),
         )
       : 0
+  const fieldIds = { place: `${ids}-place`, date: `${ids}-date`, start: `${ids}-start`, end: `${ids}-end` }
+  const slotProblems: FieldProblem[] = [
+    ...(!preset && !placeId
+      ? [{ fieldId: fieldIds.place, message: t('facilities.rentals.errors.required.place') }]
+      : []),
+    ...(!preset && !date ? [{ fieldId: fieldIds.date, message: t('facilities.rentals.required.date') }] : []),
+    ...(validTime ? [] : [{ fieldId: fieldIds.start, message: t('facilities.rentals.required.time') }]),
+    ...(kind !== 'rental' && !/^\d{2}:\d{2}$/.test(end)
+      ? [{ fieldId: fieldIds.end, message: t('facilities.slot.required.end') }]
+      : []),
+  ]
+  /** The message under one of the dialog's fields. */
+  const fieldError = (field: keyof typeof fieldIds) => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(fieldProblems, fieldIds[field])}
+      data-testid={`facilities-slot-${field}-error`}
+    />
+  )
+  const startOwn = fieldProblemProps(
+    fieldProblems,
+    fieldIds.start,
+    startIssues.length > 0 ? `${ids}-start-issues` : undefined,
+  )
+  const endMissing = problemOf(fieldProblems, fieldIds.end) !== null
+  const endDescribedBy =
+    [endInvalid ? `${ids}-end-problem` : undefined, endMissing ? fieldErrorId(fieldIds.end) : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined
   const placeName = preset?.placeName ?? places.find((option) => option.value === placeId)?.label ?? ''
   const slot: SlotText = { place: placeName, date, start, end: shownEnd }
   const onDone = async (message: string) => {
@@ -178,6 +227,7 @@ export function SlotDialog({
     endsAt: endInvalid ? null : endsAt,
     timeZone,
     disabled: pending,
+    slotProblems,
     report,
     onDone,
   }
@@ -216,6 +266,12 @@ export function SlotDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-5">
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={fieldProblems}
+            data-testid="facilities-slot-problems"
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
           <div className="flex flex-col gap-1">
             <Label htmlFor={kindId}>{t('facilities.slot.kind')}</Label>
             <Select
@@ -244,7 +300,10 @@ export function SlotDialog({
 
           {preset ? null : (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${ids}-place`}>{t('facilities.fields.place')}</Label>
+              <Label htmlFor={fieldIds.place}>
+                {t('facilities.fields.place')}
+                <RequiredMark />
+              </Label>
               <Select
                 value={placeId}
                 disabled={pending}
@@ -253,7 +312,12 @@ export function SlotDialog({
                   clearOutcome()
                 }}
               >
-                <SelectTrigger id={`${ids}-place`} data-testid="facilities-rental-place">
+                <SelectTrigger
+                  id={fieldIds.place}
+                  data-testid="facilities-rental-place"
+                  aria-required
+                  {...fieldProblemProps(fieldProblems, fieldIds.place)}
+                >
                   <SelectValue placeholder={t('facilities.fields.place.choose')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -264,6 +328,7 @@ export function SlotDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {fieldError('place')}
             </div>
           )}
 
@@ -271,57 +336,73 @@ export function SlotDialog({
             <div className={`grid grid-cols-1 gap-3 ${preset ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
               {preset ? null : (
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`${ids}-date`}>{t('facilities.rentals.fields.date')}</Label>
+                  <Label htmlFor={fieldIds.date}>
+                    {t('facilities.rentals.fields.date')}
+                    <RequiredMark />
+                  </Label>
                   <Input
-                    id={`${ids}-date`}
+                    id={fieldIds.date}
                     type="date"
                     required
                     value={date}
                     disabled={pending}
                     data-testid="facilities-rental-date"
+                    aria-required
+                    {...fieldProblemProps(fieldProblems, fieldIds.date)}
                     onChange={(event) => {
                       setDate(event.target.value)
                       clearOutcome()
                     }}
                   />
+                  {fieldError('date')}
                 </div>
               )}
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${ids}-start`}>{t('facilities.slot.from')}</Label>
+                <Label htmlFor={fieldIds.start}>
+                  {t('facilities.slot.from')}
+                  <RequiredMark />
+                </Label>
                 <Input
-                  id={`${ids}-start`}
+                  id={fieldIds.start}
                   type="time"
                   step={60}
                   required
                   value={start}
                   disabled={pending}
                   data-testid="facilities-slot-start"
-                  aria-invalid={startIssues.length > 0 ? true : undefined}
-                  aria-describedby={startIssues.length > 0 ? `${ids}-start-issues` : undefined}
+                  aria-required
+                  {...startOwn}
+                  aria-invalid={startIssues.length > 0 || startOwn['aria-invalid'] ? true : undefined}
                   onChange={(event) => {
                     setStart(event.target.value)
                     clearOutcome()
                   }}
                 />
+                {fieldError('start')}
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${ids}-end`}>{t('facilities.slot.to')}</Label>
+                <Label htmlFor={fieldIds.end}>
+                  {t('facilities.slot.to')}
+                  {kind === 'rental' ? null : <RequiredMark />}
+                </Label>
                 <Input
-                  id={`${ids}-end`}
+                  id={fieldIds.end}
                   type="time"
                   step={60}
                   value={shownEnd}
                   readOnly={kind === 'rental'}
                   disabled={pending}
                   data-testid="facilities-slot-end"
-                  aria-invalid={endInvalid ? true : undefined}
-                  aria-describedby={endInvalid ? `${ids}-end-problem` : undefined}
+                  aria-required={kind === 'rental' ? undefined : true}
+                  aria-invalid={endInvalid || endMissing ? true : undefined}
+                  aria-describedby={endDescribedBy}
                   onChange={(event) => {
                     if (kind === 'rental') return
                     setEnd(event.target.value)
                     clearOutcome()
                   }}
                 />
+                {fieldError('end')}
               </div>
             </div>
             {endInvalid ? (

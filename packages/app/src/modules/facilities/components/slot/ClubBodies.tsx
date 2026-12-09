@@ -5,7 +5,9 @@
 // "General purpose": a purpose of 3–120 characters and a section, posted to `POST /api/facilities/internal-bookings`.
 // A 409 lists the colliding entries ("from–to label"); a group event outside the place's opening hours shows the
 // refusal with the day's hours at the start field (409 `event_place_closed`, REQ-R19, #288); the success message adds
-// how many held requests the booking superseded (`ui.slotModal.supersededN`).
+// how many held requests the booking superseded (`ui.slotModal.supersededN`). Required fields (#1331): the group, the
+// name, the purpose and the section carry `*` and `aria-required`; a save with a missing or wrong field reports the
+// problems (the dialog's first) to the dialog, marks the body's own fields and focuses the first one.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
@@ -14,6 +16,16 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import {
+  FieldErrorMessage,
+  RequiredMark,
+  fieldProblemProps,
+  focusField,
+  focusFirstProblem,
+  problemOf,
+  withServerProblem,
+  type FieldProblem,
+} from '@vereino/ui'
 import type { EventGroupOption } from '../../../activities/lib/member-event'
 import {
   EVENT_TYPES,
@@ -29,6 +41,7 @@ import {
   type WriteResult,
 } from '../club-places/places-client'
 import { bookingCollisionLines, eventCollisionLines, isScheduleConflicts } from './slot-client'
+import { useReportedProblems } from './slot-problems'
 import type { SlotBodyProps } from './slot-types'
 
 /** A group event's name: at least 3 characters (`ui.slotModal.errName`), at most 200. */
@@ -44,15 +57,6 @@ export function supersededText(t: Translate, locale: string, count: number): str
   const form = new Intl.PluralRules(locale).select(count)
   const plural = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
   return ` ${t(`facilities.slot.supersededN.${plural}`, { n: count })}`
-}
-
-function Problem({ id, text }: { id: string; text: string | undefined }) {
-  if (!text) return null
-  return (
-    <p id={id} className="text-destructive text-sm" role="alert">
-      {text}
-    </p>
-  )
 }
 
 function useTeams(enabled: boolean) {
@@ -90,6 +94,7 @@ export function GroupBody({
   endsAt,
   timeZone,
   disabled,
+  slotProblems,
   report,
   onDone,
   groups,
@@ -103,23 +108,31 @@ export function GroupBody({
   const [type, setType] = React.useState<string>('tournament')
   const [name, setName] = React.useState('')
   const [teamIds, setTeamIds] = React.useState<string[]>([])
-  const [problems, setProblems] = React.useState<Partial<Record<'groupId' | 'name', string>>>({})
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
   const teams = useTeams(true)
   // A single group, or the first team, is chosen for the user.
   const groupId =
     chosenGroupId ||
     (groups.length === 1 ? (groups[0]?.id ?? '') : (groups.find((group) => group.kind === 'team')?.id ?? ''))
 
+  const fieldIds = { groupId: `${id}-groupId`, name: `${id}-name` }
+  /** What is missing or wrong, the dialog's fields first, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => [
+    ...slotProblems,
+    ...(groupId ? [] : [{ fieldId: fieldIds.groupId, message: t('facilities.slot.required.group') }]),
+    ...(name.trim().length < NAME_MIN ? [{ fieldId: fieldIds.name, message: t('facilities.slot.errors.name') }] : []),
+  ]
+  const problems = attempted ? ownProblems() : []
+  useReportedProblems(report, problems)
+
   const submit = async () => {
     report.collisions(null)
     report.problem(null)
-    const found: Partial<Record<'groupId' | 'name', string>> = {}
-    if (!groupId) found.groupId = t('facilities.places.errors.required')
-    if (name.trim().length < NAME_MIN) found.name = t('facilities.slot.errors.name')
-    setProblems(found)
-    const first = (['groupId', 'name'] as const).find((field) => found[field])
-    if (first) {
-      window.setTimeout(() => document.getElementById(`${id}-${first}`)?.focus(), 0)
+    const missing = ownProblems()
+    if (missing.length > 0) {
+      setAttempted(true)
+      focusFirstProblem(missing)
       return
     }
     if (!startsAt || !endsAt) {
@@ -162,7 +175,6 @@ export function GroupBody({
     )
   }
 
-  const describedBy = (field: 'groupId' | 'name') => (problems[field] ? `${id}-${field}-problem` : undefined)
   const teamList = teams.data ?? []
 
   return (
@@ -177,13 +189,16 @@ export function GroupBody({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-groupId`}>{t('facilities.places.book.group')}</Label>
+          <Label htmlFor={fieldIds.groupId}>
+            {t('facilities.places.book.group')}
+            <RequiredMark />
+          </Label>
           <Select value={groupId} onValueChange={setGroupId} disabled={disabled}>
             <SelectTrigger
-              id={`${id}-groupId`}
+              id={fieldIds.groupId}
               className="min-h-11 w-full"
-              aria-invalid={problems.groupId ? true : undefined}
-              aria-describedby={describedBy('groupId')}
+              aria-required
+              {...fieldProblemProps(problems, fieldIds.groupId)}
               data-testid="facilities-slot-group"
             >
               <SelectValue placeholder={t('facilities.places.book.chooseGroup')} />
@@ -196,7 +211,11 @@ export function GroupBody({
               ))}
             </SelectContent>
           </Select>
-          <Problem id={`${id}-groupId-problem`} text={problems.groupId} />
+          <FieldErrorMessage
+            fieldId={fieldIds.groupId}
+            message={problemOf(problems, fieldIds.groupId)}
+            data-testid="facilities-slot-group-error"
+          />
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend id={`${id}-type`} className="mb-1 text-sm font-medium">
@@ -223,22 +242,28 @@ export function GroupBody({
         </fieldset>
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-name`}>{t('facilities.places.book.name')}</Label>
+        <Label htmlFor={fieldIds.name}>
+          {t('facilities.places.book.name')}
+          <RequiredMark />
+        </Label>
         <Input
-          id={`${id}-name`}
+          id={fieldIds.name}
           className="min-h-11"
           value={name}
           maxLength={NAME_MAX}
           disabled={disabled}
-          aria-invalid={problems.name ? true : undefined}
-          aria-describedby={describedBy('name')}
+          aria-required
+          {...fieldProblemProps(problems, fieldIds.name)}
           onChange={(event) => {
             setName(event.target.value)
-            setProblems((current) => ({ ...current, name: undefined }))
           }}
           data-testid="facilities-slot-name"
         />
-        <Problem id={`${id}-name-problem`} text={problems.name} />
+        <FieldErrorMessage
+          fieldId={fieldIds.name}
+          message={problemOf(problems, fieldIds.name)}
+          data-testid="facilities-slot-name-error"
+        />
       </div>
       {teamList.length > 0 ? (
         <fieldset className="flex flex-col gap-2">
@@ -280,6 +305,7 @@ export function GeneralBody({
   endsAt,
   timeZone,
   disabled,
+  slotProblems,
   report,
   onDone,
   slot,
@@ -289,23 +315,52 @@ export function GeneralBody({
   const id = React.useId()
   const [purpose, setPurpose] = React.useState('')
   const [chosenSectionId, setSectionId] = React.useState('')
-  const [problems, setProblems] = React.useState<Partial<Record<'purpose' | 'sectionId', string>>>({})
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
+  const [serverProblem, setServerProblem] = React.useState<FieldProblem | null>(null)
   const sections = useBookingSections(true)
   // The first section (the coordinated ones come first) is chosen for the user.
   const sectionId = chosenSectionId || (sections.data?.[0]?.id ?? '')
+  const fieldIds = { purpose: `${id}-purpose`, sectionId: `${id}-sectionId` }
+  const trimmed = purpose.trim()
+
+  /** What is missing or wrong, the dialog's fields first, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => [
+    ...slotProblems,
+    ...(trimmed.length < PURPOSE_MIN || trimmed.length > PURPOSE_MAX
+      ? [{ fieldId: fieldIds.purpose, message: t('facilities.slot.errors.purpose') }]
+      : []),
+    ...(sectionId ? [] : [{ fieldId: fieldIds.sectionId, message: t('facilities.slot.required.section') }]),
+  ]
+  const problems = withServerProblem(attempted ? ownProblems() : [], serverProblem, [
+    ...slotProblems.map((entry) => entry.fieldId),
+    fieldIds.purpose,
+    fieldIds.sectionId,
+  ])
+  useReportedProblems(report, problems)
+
+  // The field a refusal named takes the focus once the request is over: while it runs, the inputs are disabled.
+  const pendingFocus = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (disabled || !pendingFocus.current) return
+    focusField(pendingFocus.current)
+    pendingFocus.current = null
+  }, [disabled, serverProblem])
+
+  /** A refusal that names a field of the body: shown there and in the dialog's list, with the focus on it. */
+  const refuseAt = (fieldId: string, message: string) => {
+    setServerProblem({ fieldId, message })
+    pendingFocus.current = fieldId
+  }
 
   const submit = async () => {
     report.collisions(null)
     report.problem(null)
-    const found: Partial<Record<'purpose' | 'sectionId', string>> = {}
-    const trimmed = purpose.trim()
-    if (trimmed.length < PURPOSE_MIN || trimmed.length > PURPOSE_MAX)
-      found.purpose = t('facilities.slot.errors.purpose')
-    if (!sectionId) found.sectionId = t('facilities.places.errors.required')
-    setProblems(found)
-    const first = (['purpose', 'sectionId'] as const).find((field) => found[field])
-    if (first) {
-      window.setTimeout(() => document.getElementById(`${id}-${first}`)?.focus(), 0)
+    setServerProblem(null)
+    const missing = ownProblems()
+    if (missing.length > 0) {
+      setAttempted(true)
+      focusFirstProblem(missing)
       return
     }
     if (!startsAt || !endsAt) {
@@ -321,9 +376,9 @@ export function GeneralBody({
       await onDone(`${t('facilities.slot.saved.general', slot)}${supersededText(t, locale, superseded)}`)
       return
     }
-    if (result.status === 400) setProblems({ purpose: t('facilities.slot.errors.purpose') })
+    if (result.status === 400) refuseAt(fieldIds.purpose, t('facilities.slot.errors.purpose'))
     if (result.answer.code === 'booking_section_invalid') {
-      setProblems({ sectionId: t('facilities.places.errors.section') })
+      refuseAt(fieldIds.sectionId, t('facilities.places.errors.section'))
     }
     if (result.answer.code === 'place_closed' || result.answer.code === 'maintenance_scheduled') {
       report.startIssues([{ code: result.answer.code, text: bookingErrorMessage(t, result), conflicts: [] }])
@@ -332,8 +387,6 @@ export function GeneralBody({
     }
     reportRefusal(t, result, timeZone, report, bookingErrorMessage(t, result))
   }
-
-  const describedBy = (field: 'purpose' | 'sectionId') => (problems[field] ? `${id}-${field}-problem` : undefined)
 
   return (
     <form
@@ -346,35 +399,52 @@ export function GeneralBody({
       }}
     >
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-purpose`}>{t('facilities.places.book.purpose')}</Label>
+        <Label htmlFor={fieldIds.purpose}>
+          {t('facilities.places.book.purpose')}
+          <RequiredMark />
+        </Label>
         <Input
-          id={`${id}-purpose`}
+          id={fieldIds.purpose}
           className="min-h-11"
           value={purpose}
           maxLength={PURPOSE_MAX}
           disabled={disabled}
           placeholder={t('facilities.slot.purposePlaceholder')}
-          aria-invalid={problems.purpose ? true : undefined}
-          aria-describedby={describedBy('purpose') ?? `${id}-purpose-help`}
+          aria-required
+          {...fieldProblemProps(problems, fieldIds.purpose, `${id}-purpose-help`)}
           onChange={(event) => {
             setPurpose(event.target.value)
-            setProblems((current) => ({ ...current, purpose: undefined }))
+            setServerProblem(null)
           }}
           data-testid="facilities-slot-purpose"
         />
         <p id={`${id}-purpose-help`} className="text-muted-foreground text-xs">
           {t('facilities.places.book.purposeHelp', { min: PURPOSE_MIN, max: PURPOSE_MAX })}
         </p>
-        <Problem id={`${id}-purpose-problem`} text={problems.purpose} />
+        <FieldErrorMessage
+          fieldId={fieldIds.purpose}
+          message={problemOf(problems, fieldIds.purpose)}
+          data-testid="facilities-slot-purpose-error"
+        />
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-sectionId`}>{t('facilities.places.book.section')}</Label>
-        <Select value={sectionId} onValueChange={setSectionId} disabled={disabled}>
+        <Label htmlFor={fieldIds.sectionId}>
+          {t('facilities.places.book.section')}
+          <RequiredMark />
+        </Label>
+        <Select
+          value={sectionId}
+          onValueChange={(next: string) => {
+            setSectionId(next)
+            setServerProblem(null)
+          }}
+          disabled={disabled}
+        >
           <SelectTrigger
-            id={`${id}-sectionId`}
+            id={fieldIds.sectionId}
             className="min-h-11 w-full"
-            aria-invalid={problems.sectionId ? true : undefined}
-            aria-describedby={describedBy('sectionId')}
+            aria-required
+            {...fieldProblemProps(problems, fieldIds.sectionId)}
             data-testid="facilities-slot-section"
           >
             <SelectValue placeholder={t('facilities.places.book.chooseSection')} />
@@ -388,7 +458,11 @@ export function GeneralBody({
           </SelectContent>
         </Select>
         {sections.isError ? <p className="text-destructive text-sm">{t('facilities.places.errors.options')}</p> : null}
-        <Problem id={`${id}-sectionId-problem`} text={problems.sectionId} />
+        <FieldErrorMessage
+          fieldId={fieldIds.sectionId}
+          message={problemOf(problems, fieldIds.sectionId)}
+          data-testid="facilities-slot-section-error"
+        />
       </div>
     </form>
   )
