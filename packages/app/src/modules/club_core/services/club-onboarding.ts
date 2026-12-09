@@ -23,7 +23,7 @@ import {
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getCliModules } from '@open-mercato/shared/modules/registry'
-import { roleCatalogue } from '@vereino/core'
+import { clubOrigin, roleCatalogue } from '@vereino/core'
 import { jobCommandContext, sendAccountInvitation, type AccountInvitationResult } from '@/modules/foundation'
 import { lookupClubByPublicSlug } from '../data/queries'
 import { eventsConfig } from '../events'
@@ -168,6 +168,7 @@ async function finishClub(
   scope: ClubScope,
   admin: { id: string; hasPassword: boolean },
   address: string | null,
+  linkBase: string | null,
 ) {
   const commandBus = container.resolve<CommandBus>('commandBus')
   const jobCtx = jobCommandContext(container, scope)
@@ -196,7 +197,7 @@ async function finishClub(
   const invitation = admin.hasPassword
     ? null
     : await step(scope, 'invitation', () =>
-        sendAccountInvitation(container, scope, admin.id, options.name, options.locale),
+        sendAccountInvitation(container, scope, admin.id, options.name, options.locale, 'club', linkBase),
       )
   await step(scope, 'event', () =>
     eventsConfig.emit('club_core.club.created', { id: scope.organizationId, ...scope }, { persistent: true }),
@@ -219,11 +220,12 @@ async function reinviteClub(
   scope: ClubScope,
   admin: { id: string; hasPassword: boolean },
   address: string | null,
+  linkBase: string | null,
 ) {
   const invitation = admin.hasPassword
     ? null
     : await step(scope, 'invitation', () =>
-        sendAccountInvitation(container, scope, admin.id, options.name, options.locale),
+        sendAccountInvitation(container, scope, admin.id, options.name, options.locale, 'club', linkBase),
       )
   return {
     slug: options.slug,
@@ -272,6 +274,8 @@ export async function createClub(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<CreateClubOutcome | CreateClubRefusal> {
   const address = clubAddress(options.slug, env)
+  // The invitation's link opens the club's own address when the instance has a club domain (REQ-M03; #1376).
+  const linkBase = clubOrigin(options.slug, env)
   const existing = await lookupClubByPublicSlug(emOf(container), options.slug)
   const resume = options.resume
   if (existing && !resume) {
@@ -297,9 +301,9 @@ export async function createClub(
     if (options.dryRun) return { status: 'dry-run', slug: options.slug, address, problems: [] }
     if (await hasClubAdministrator(container, resume)) {
       // A finished club: nothing is seeded or emitted again; only a lost or expired invitation is sent anew.
-      return { status: 'completed', ...(await reinviteClub(container, options, resume, admin, address)) }
+      return { status: 'completed', ...(await reinviteClub(container, options, resume, admin, address, linkBase)) }
     }
-    return { status: 'completed', ...(await finishClub(container, options, resume, admin, address)) }
+    return { status: 'completed', ...(await finishClub(container, options, resume, admin, address, linkBase)) }
   }
   if (options.dryRun) {
     const problems: CreateClubRefusal['reason'][] = []
@@ -344,6 +348,6 @@ export async function createClub(
   }
   return {
     status: 'created',
-    ...(await finishClub(container, options, scope, { id: adminUserId, hasPassword: false }, address)),
+    ...(await finishClub(container, options, scope, { id: adminUserId, hasPassword: false }, address, linkBase)),
   }
 }
