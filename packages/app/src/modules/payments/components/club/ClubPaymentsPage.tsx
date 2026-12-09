@@ -28,7 +28,7 @@ import {
 import type { EmbeddedPaymentGatewayClientSession } from '@open-mercato/shared/modules/payment_gateways/types'
 import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
-import { formatZloty } from '../../lib/charge-ledger'
+import { formatDueDate, formatZloty } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
 
 export const MY_CHARGES_QUERY_KEY = ['payments-my-charges'] as const
@@ -97,14 +97,6 @@ function errorText(result: unknown, fallback: string): string {
   return typeof message === 'string' && message.length > 0 ? message : fallback
 }
 
-function formatDate(value: string, locale: string, short = false): string {
-  const date = new Date(`${value}T12:00:00Z`)
-  const style: Intl.DateTimeFormatOptions = short
-    ? { day: 'numeric', month: 'numeric', timeZone: 'UTC' }
-    : { dateStyle: 'medium', timeZone: 'UTC' }
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, style).format(date)
-}
-
 /**
  * The charges ticked on entry: every payable one, or only `?pay={id}` when the link names one (REQ-C10); nothing while
  * a payment is still in progress, so coming back from the payment form never starts a second one in two taps.
@@ -162,7 +154,7 @@ function ChargeRow({
             {charge.description}
           </span>
           <span className="text-muted-foreground text-sm">
-            {[name, charge.periodLabel, t('payments.club.charges.due', { date: formatDate(charge.dueDate, locale) })]
+            {[name, charge.periodLabel, t('payments.club.charges.due', { date: formatDueDate(charge.dueDate, locale) })]
               .filter(Boolean)
               .join(' · ')}
           </span>
@@ -256,7 +248,7 @@ function CampaignCard() {
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold break-words">{campaign.name}</span>
         <StatusTag status="info">
-          {t('payments.club.campaign.until', { date: formatDate(campaign.closesOn, locale, true) })}
+          {t('payments.club.campaign.until', { date: formatDueDate(campaign.closesOn, locale, true) })}
         </StatusTag>
       </span>
       <span className="text-muted-foreground text-sm">
