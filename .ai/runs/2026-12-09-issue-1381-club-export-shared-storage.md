@@ -62,6 +62,16 @@
   one full run: all 27 steps passed.
 - `yarn guard`: no blocking findings.
 
+## Review (fresh reviewer subagent) and fixes
+
+- No important findings. Nits fixed: the storage marker is read back after writing (a reader may see a marker still
+  being written; a driver that overwrites would otherwise leave two ids); the download keeps 409 `export_running`
+  when the storage driver errors (`.catch` on the marker read); the banner no longer buffers the ZIP twice (the
+  unread `apiCall` copy is cancelled) and revokes the object URL a moment after the click; `deploy.md` says an export
+  queued across an app redeploy fails with `club_core.export.storage_not_shared`.
+- After the fixes: ISSUE-1381 passed (4 hand-ons), TEST-M11 passed, `yarn verify` failed once at `lint`
+  (`no-confusing-void-expression`, fixed with braces), then all 27 steps passed; `yarn guard` no blocking findings.
+
 ## Open problems / next steps
 
 - On Railway the archive lives on the app container's disk until the next deploy; a durable shared store needs an S3
