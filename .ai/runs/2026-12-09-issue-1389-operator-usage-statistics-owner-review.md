@@ -37,7 +37,10 @@ Every change of the owner review and every owner answer in the spec, D-060 and t
 
 ## Commands and results
 
-See the PR comment of this run for `yarn verify` and `yarn guard`.
+- `yarn format:check`, `secrets:check`, `glossary:check`, `spec-changelogs:check`, `spec-questions:check`, `lessons:check`: all exit 0.
+- `yarn guard`: no blocking findings (compared with `defe907a4`).
+- `yarn verify`: all 27 steps passed (exit 0).
+- `origin/main` (`defe907a4`) already in the branch at push time.
 
 ## Open problems and next steps
 
