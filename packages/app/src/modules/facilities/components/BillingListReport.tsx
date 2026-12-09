@@ -20,6 +20,7 @@ import { StatusTag, useClubToday } from '@vereino/ui'
 import { rentalsBySeries, type BillingList, type BillingListItem, type BillingListRental } from '../lib/billing'
 import { presetPeriod, shiftPeriod } from '../lib/owner-report'
 import { codedMessage, type TableColumns, type Translate } from './facilities-client'
+import { PhoneCards } from './PhoneCards'
 import { seriesHref } from './rental-series-client'
 import { rentalStatusLabel, rentalStatusVariant, slotLabel } from './rentals-client'
 
@@ -273,7 +274,14 @@ export function BillingListReport() {
             open: money(data.totals.open),
           })}
         </p>
-        <div data-testid="billing-list-table">
+        <PhoneCards<BillingListItem>
+          columns={tableColumns}
+          rows={data.items}
+          rowKey={(item) => item.key}
+          testId="billing-list-card"
+          label={t('facilities.billing.list.title')}
+        />
+        <div className="hidden md:block" data-testid="billing-list-table">
           <DataTable<BillingListItem> columns={tableColumns} data={data.items} disableRowClick />
         </div>
       </div>
