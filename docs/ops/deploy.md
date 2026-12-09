@@ -328,7 +328,7 @@ workers on, every process reads the partition's storage marker (`privateAttachme
 worker whose marker differs from the app's hands the export back to the queue until the app's own worker takes it
 (worker log `Club export handed on`; after 20 hand-ons the job fails with `club_core.export.storage_not_shared`). The
 archive then sits on the app container's disk, which a redeploy empties: the banner then says the last export cannot
-be read and the administrator exports again. Keep the app's auto-spawned workers on (never set `AUTO_SPAWN_WORKERS=false`
+be read and the administrator exports again. An export still queued when the app is redeployed names the old disk's marker, which no process has any more: it fails after about 40 s with `club_core.export.storage_not_shared` ("The last export failed"), and the administrator starts it again. Keep the app's auto-spawned workers on (never set `AUTO_SPAWN_WORKERS=false`
 on the app service) and run one app replica while exports are expected; a host of our own (`deploy/vps/compose.yml`)
 mounts one `attachments` volume into app and worker and has none of these limits.
 

@@ -48,7 +48,8 @@ function saveFile(blob: Blob, fileName: string): void {
   window.document.body.appendChild(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  // Revoked a moment later: some browsers cancel a download whose URL is revoked at once.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
 }
 
 export default function OffboardingBanner() {
@@ -87,7 +88,12 @@ export default function OffboardingBanner() {
     setDownloading(true)
     try {
       const call = await apiCall<{ error?: string } | null>(OFFBOARDING_EXPORT_API, undefined, {
-        parse: async (response) => (response.ok ? null : ((await response.json()) as { error?: string })),
+        // `apiCall` parses a copy: an archive's copy is dropped unread, so the ZIP is not buffered twice.
+        parse: async (response) => {
+          if (!response.ok) return (await response.json()) as { error?: string }
+          await response.body?.cancel()
+          return null
+        },
       })
       if (call.ok) {
         saveFile(await call.response.blob(), fileNameOf(call.response))

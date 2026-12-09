@@ -86,6 +86,9 @@ type StorageDriverFactory = { resolveForPartition(partitionCode: string): Promis
 
 /** How often a running export tells the platform it is alive (the stale sweep fails a silent job). */
 const HEARTBEAT_MS = 30_000
+/** How often, and how far apart, a freshly written storage marker is read back. */
+const MARKER_READ_ATTEMPTS = 5
+const MARKER_READ_PAUSE_MS = 50
 /** How many export jobs of a club the routes look at (newest first). */
 const JOB_LOOKUP_LIMIT = 50
 
@@ -128,10 +131,17 @@ export async function clubExportStorageId(container: AwilixContainer): Promise<s
       tenantId: null,
       orgId: null,
     })
-    return created
   } catch {
-    return read()
+    // Another process of the same storage created it first (the local driver refuses to overwrite).
   }
+  // Read back what the storage holds, so every process agrees on one id even with a driver that overwrites; a marker
+  // another process is still writing reads empty for a moment.
+  for (let attempt = 0; attempt < MARKER_READ_ATTEMPTS; attempt += 1) {
+    const stored = await read()
+    if (stored) return stored
+    await new Promise((resolve) => setTimeout(resolve, MARKER_READ_PAUSE_MS))
+  }
+  return null
 }
 
 /** The club's export jobs, newest first, read in the club's tenant and organization. */
@@ -290,7 +300,9 @@ export async function readClubExportArchive(
 ): Promise<ClubExportArchive> {
   const em = container.resolve<EntityManager>('em').fork()
   const jobs = await findClubExportJobs(em, scope)
-  const storageId = jobs.some((job) => job.status === 'completed') ? await clubExportStorageId(container) : null
+  const storageId = jobs.some((job) => job.status === 'completed')
+    ? await clubExportStorageId(container).catch(() => null)
+    : null
   const download = clubExportDownload(jobs, storageId)
   if (download.kind === 'running') return clubCoreErrors.throw('export_running')
   if (download.kind === 'none') return clubCoreErrors.throw('export_not_found')
