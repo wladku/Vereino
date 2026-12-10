@@ -11,7 +11,7 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice } from '@vereino/ui'
+import { MemberSkeleton, Notice, ShareableAddress, shareableAddressLabels } from '@vereino/ui'
 import { STARS } from '../../lib/library'
 import { LibraryEntryView } from '../LibraryEntryView'
 import { ReportForm } from '../ReportForm'
@@ -139,14 +139,17 @@ function Entry({ entryId }: { entryId: string }) {
         >
           {t(occurrenceId ? 'training.library.copy.toSession' : 'training.library.copy.action')}
         </Button>
-        {entry.visibility === 'public' ? (
-          <Button asChild variant="outline" className="min-h-11">
-            <Link href={publicEntryHref(entry.id)} data-testid="training-library-public-link">
-              {t('training.library.publicPage')}
-            </Link>
-          </Button>
-        ) : null}
       </div>
+      {entry.visibility === 'public' && typeof window !== 'undefined' ? (
+        <ShareableAddress
+          url={`${window.location.origin}${publicEntryHref(entry.id)}`}
+          available
+          labels={shareableAddressLabels(t, t('training.library.publicPage'))}
+          title={entry.topic}
+          notify={flash}
+          testId="training-library-public"
+        />
+      ) : null}
       <LibraryEntryView entry={entry} />
       {entry.mine ? <Stars entry={entry} /> : null}
       {entry.ownClub ? null : <ReportForm entryId={entry.id} alreadyReported={entry.mine?.reported === true} />}

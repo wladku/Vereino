@@ -20,6 +20,7 @@ import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import type { ClubAddressBase } from '@vereino/core'
 import { useClubToday } from '@vereino/ui'
 import { effectiveLogo, nameInitial, staffLogoUrl } from '../lib/files'
 import { textOrNull, errorMessage, type Translate } from './client-helpers'
@@ -31,7 +32,13 @@ import { SectionPublicPanel } from './SectionPublicPanel'
 import { sectionUsageOf, type SectionRow, type SectionUsageView } from './sections-shared'
 import { useCanEditSectionContent, useCanManageClub } from './useCanManageClub'
 
-type ClubBranding = { shortName: string | null; logoAttachmentId: string | null; publicSlug: string | null }
+type ClubBranding = {
+  shortName: string | null
+  logoAttachmentId: string | null
+  publicSlug: string | null
+  addressBase?: ClubAddressBase
+  publication?: { enabled: boolean }
+}
 
 const LIST_HREF = '/backend/club/sections'
 const ENTITY_ID = 'club_core:section'
@@ -303,7 +310,19 @@ export function SectionEditForm({ id }: { id: string }) {
         {canEditContent ? (
           <TabsContent value="public" className="flex flex-col gap-6 pt-4">
             {section ? (
-              <SectionPublicPanel section={section} clubSlug={branding?.publicSlug ?? null} onChanged={refetch} />
+              <SectionPublicPanel
+                section={section}
+                club={
+                  branding?.publicSlug && branding.addressBase
+                    ? {
+                        publicSlug: branding.publicSlug,
+                        addressBase: branding.addressBase,
+                        pageEnabled: branding.publication?.enabled === true,
+                      }
+                    : null
+                }
+                onChanged={refetch}
+              />
             ) : null}
             {section ? <SectionMaterialsPanel sectionId={section.id} canEdit={canEditContent} /> : null}
           </TabsContent>

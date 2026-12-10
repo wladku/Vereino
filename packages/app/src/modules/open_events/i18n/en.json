@@ -640,5 +640,7 @@
   "open_events.today.new": "New entries: {count}",
   "open_events.today.open": "All",
   "open_events.today.title": "Open events",
-  "open_events.today.waiting": "Waiting: {count}"
+  "open_events.today.waiting": "Waiting: {count}",
+  "open_events.club.setup.signupAddress": "Address of the sign-up form",
+  "open_events.club.setup.signupAddress.notYet": "Works once the club page is switched on, the event is public and sign-up is on and saved."
 }

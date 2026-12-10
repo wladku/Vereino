@@ -6,13 +6,15 @@
 // from the people records. A link opens the public page when the section is public. The short description (at most
 // 160 characters) is the section's tile text on the public club page (UX parity spec REQ-U02, Q-U10). "Accepts online
 // applications" (sign-up form spec REQ-J01, B-J2) turns the section's sign-up form on; it is shown since phase 3
-// (#800), when an application can be accepted.
+// (#800), when an application can be accepted. Since #1403 the page's full address shows under the form: a link with Copy
+// and Share once the saved section is public on a club page that is on, else greyed out with the reason.
 import * as React from 'react'
-import Link from 'next/link'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { clubPageAddress, type ClubAddressBase } from '@vereino/core'
+import { ShareableAddress, shareableAddressLabels } from '@vereino/ui'
 import { textOrNull } from './client-helpers'
 import type { SectionRow } from './sections-shared'
 
@@ -31,11 +33,12 @@ type PublicFormValues = {
 
 export function SectionPublicPanel({
   section,
-  clubSlug,
+  club,
   onChanged,
 }: {
   section: SectionRow
-  clubSlug: string | null
+  /** The club's public address; null while the club has no page address. */
+  club: { publicSlug: string; addressBase: ClubAddressBase; pageEnabled: boolean } | null
   onChanged: () => Promise<void>
 }) {
   const t = useT()
@@ -110,10 +113,16 @@ export function SectionPublicPanel({
     ],
     [t],
   )
-  const publicHref =
-    section.isPublic && section.publicSlug && clubSlug
-      ? `/p/${encodeURIComponent(clubSlug)}/sections/${encodeURIComponent(section.publicSlug)}`
+  const publicUrl =
+    club && section.publicSlug
+      ? clubPageAddress(
+          club.addressBase,
+          club.publicSlug,
+          `/sections/${encodeURIComponent(section.publicSlug)}`,
+          typeof window === 'undefined' ? null : window.location.origin,
+        )
       : null
+  const available = publicUrl !== null && section.isPublic && club?.pageEnabled === true
 
   return (
     <div className="flex flex-col gap-2" data-testid="section-public-panel">
@@ -159,17 +168,16 @@ export function SectionPublicPanel({
           await onChanged()
         }}
       />
-      {publicHref ? (
-        <p className="text-sm">
-          <Link
-            className="underline underline-offset-4"
-            href={publicHref}
-            target="_blank"
-            data-testid="section-public-link"
-          >
-            {t('club_core.sections.public.preview')}
-          </Link>
-        </p>
+      {publicUrl ? (
+        <ShareableAddress
+          url={publicUrl}
+          available={available}
+          reason={available ? null : t('club_core.sections.public.address.notYet')}
+          labels={shareableAddressLabels(t, t('club_core.sections.public.address'))}
+          title={section.name ?? undefined}
+          notify={flash}
+          testId="section-public"
+        />
       ) : null}
     </div>
   )

@@ -91,6 +91,13 @@ const detailSchema = z.object({
     .describe('Null before the first save'),
   categories: z.array(categorySchema),
   defaults: z.object({ currency: z.string(), timeZone: z.string(), contactPhone: z.string().nullable() }),
+  signupUrl: z
+    .string()
+    .nullable()
+    .describe(
+      "The sign-up form's full address on the club's own address (#1403); null while the club has no page address",
+    ),
+  clubPageEnabled: z.boolean().describe('Whether the club page is on; the sign-up address works only then'),
   actingRole: z.string(),
   canNameOrganisers: z.boolean(),
   organiserOptions: z.array(z.object({ personId: z.uuid(), name: z.string() })),

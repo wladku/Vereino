@@ -2,7 +2,16 @@
 // name as the display name of the instance's sender.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { CLUB_DOMAIN_ENV, clubDomain, clubOrigin, senderAddress, senderWithDisplayName } from '../club-url.ts'
+import {
+  CLUB_DOMAIN_ENV,
+  clubAddressBase,
+  clubDomain,
+  clubOrigin,
+  clubPageAddress,
+  clubPathAddress,
+  senderAddress,
+  senderWithDisplayName,
+} from '../club-url.ts'
 
 describe('clubDomain', () => {
   test('normalizes the configured domain to host[:port]', () => {
@@ -80,5 +89,70 @@ describe('senderWithDisplayName', () => {
   test('keeps the bare address for an empty name and is null without an address', () => {
     assert.equal(senderWithDisplayName(' \n ', 'no-reply@vereino.test'), 'no-reply@vereino.test')
     assert.equal(senderWithDisplayName('KS Orlik', undefined), null)
+  })
+})
+
+// #1403: the full public addresses the admin panel shows, links and copies.
+describe('clubAddressBase', () => {
+  test('keeps the club domain as written and APP_URL without a trailing slash', () => {
+    assert.deepEqual(
+      clubAddressBase({ [CLUB_DOMAIN_ENV]: ' http://vereino.test:3000 ', APP_URL: 'https://app.vereino.pl//' }),
+      {
+        clubDomain: 'http://vereino.test:3000',
+        appUrl: 'https://app.vereino.pl',
+      },
+    )
+  })
+
+  test('is null for unset or blank values', () => {
+    assert.deepEqual(clubAddressBase({}), { clubDomain: null, appUrl: null })
+    assert.deepEqual(clubAddressBase({ [CLUB_DOMAIN_ENV]: ' ', APP_URL: ' / ' }), { clubDomain: null, appUrl: null })
+  })
+})
+
+describe('clubPageAddress', () => {
+  const subdomains = { clubDomain: 'staging.vereino.org', appUrl: 'https://app.vereino.org' }
+  const oneClub = { clubDomain: null, appUrl: 'https://vereino.example/' }
+  const none = { clubDomain: null, appUrl: null }
+
+  test("is on the club's own address when a club domain is configured", () => {
+    assert.equal(clubPageAddress(subdomains, 'gwiazda'), 'https://gwiazda.staging.vereino.org/p/gwiazda')
+    assert.equal(
+      clubPageAddress(subdomains, ' gwiazda ', '/sections/pilka', 'http://ignored'),
+      'https://gwiazda.staging.vereino.org/p/gwiazda/sections/pilka',
+    )
+  })
+
+  test('is on APP_URL without a club domain, else on the fallback origin', () => {
+    assert.equal(clubPageAddress(oneClub, 'orlik', '/places/hala'), 'https://vereino.example/p/orlik/places/hala')
+    assert.equal(clubPageAddress(none, 'orlik', '', 'http://localhost:3000/'), 'http://localhost:3000/p/orlik')
+  })
+
+  test('is null without a slug or any origin', () => {
+    assert.equal(clubPageAddress(subdomains, null), null)
+    assert.equal(clubPageAddress(subdomains, undefined), null)
+    assert.equal(clubPageAddress(subdomains, '  '), null)
+    assert.equal(clubPageAddress(none, 'orlik'), null)
+    assert.equal(clubPageAddress(none, 'orlik', '', ''), null)
+  })
+})
+
+describe('clubPathAddress', () => {
+  const base = { clubDomain: 'vereino.pl', appUrl: 'https://app.vereino.pl' }
+
+  test('puts a public club page path on its club address', () => {
+    assert.equal(clubPathAddress(base, '/p/orlik/events/turniej'), 'https://orlik.vereino.pl/p/orlik/events/turniej')
+    assert.equal(clubPathAddress(base, '/p/orlik'), 'https://orlik.vereino.pl/p/orlik')
+    assert.equal(
+      clubPathAddress({ clubDomain: null, appUrl: null }, '/p/orlik?x=1', 'http://localhost:3000'),
+      'http://localhost:3000/p/orlik?x=1',
+    )
+  })
+
+  test('is null for no path or another path', () => {
+    assert.equal(clubPathAddress(base, null), null)
+    assert.equal(clubPathAddress(base, undefined), null)
+    assert.equal(clubPathAddress(base, '/club/orders/1'), null)
+    assert.equal(clubPathAddress(base, '/p/'), null)
   })
 })
