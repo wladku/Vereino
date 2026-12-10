@@ -129,6 +129,49 @@ test('TEST-GA05 no staff role of club A learns anything of club B through the ac
       const text = JSON.stringify(answer.body)
       for (const marker of markers) expect(text, `${role}: ${marker}`).not.toContain(marker)
     }
+
+    // The remaining route methods (#1366): B's invitation on A's address, a merge into B, merge codes of B and G's B
+    // membership id all answer like unknown input, and no answer names B beyond the address the caller typed.
+    const linkRequest = await at(request, 'POST', `${clubA.origin}/api/account_links/link-requests`, {
+      data: { invitationToken: invitation.token, originSlug: clubA.slug },
+    })
+    expect(linkRequest.status, `${role}: ${JSON.stringify(linkRequest.body)}`).toBe(404)
+    const merge = await at<{ targetAddress?: string }>(request, 'POST', `${clubA.origin}/api/account_links/merges`, {
+      token,
+      data: { receivingSlug: clubB.slug },
+    })
+    expect([201, 403], `${role}: ${JSON.stringify(merge.body)}`).toContain(merge.status)
+    const mergeCodes = [bCode]
+    if (merge.status === 201) {
+      // The page of the address the caller typed, carrying a code of the caller's own account only.
+      expect(String(merge.body?.targetAddress).startsWith(`${clubB.origin}/club/link/`), role).toBe(true)
+      mergeCodes.push(codeOf(String(merge.body?.targetAddress)))
+    }
+    const later = [
+      linkRequest,
+      ...(await Promise.all(
+        mergeCodes.map((code) =>
+          at(request, 'POST', `${clubA.origin}/api/account_links/merges/requests`, { token, data: { code } }),
+        ),
+      )),
+      await at(request, 'POST', `${clubA.origin}/api/account_links/merges/confirm`, {
+        token,
+        data: { codeReceiving: '123456', codeJoining: '654321' },
+      }),
+      await at(request, 'DELETE', `${clubA.origin}/api/account_links/memberships/${String(rowB?.id)}`, {
+        token,
+        data: { updatedAt: new Date().toISOString() },
+      }),
+      await at(request, 'GET', `${clubA.origin}/api/account_links/memberships/${String(rowB?.id)}`, { token }),
+    ]
+    for (const answer of later.slice(1)) {
+      expect([403, 404, 405], `${role}: ${JSON.stringify(answer.body)}`).toContain(answer.status)
+    }
+    for (const answer of [...later, merge]) {
+      const text = JSON.stringify(answer.body)
+      const forbidden = answer === merge ? markers.filter((marker) => marker !== clubB.slug) : markers
+      for (const marker of forbidden) expect(text, `${role}: ${marker}`).not.toContain(marker)
+    }
   }
 
   // G's person record at A, read by A's administrator, names nothing of B.

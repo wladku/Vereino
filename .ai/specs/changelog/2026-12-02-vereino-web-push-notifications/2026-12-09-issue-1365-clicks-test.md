@@ -1,0 +1,1 @@
+| 2026-12-09 | #1365 (E38-S06): integration test ISSUE-1365-web-push-clicks for `POST /api/web_push/clicks` — own delivery 204 with `clicked_at` set once, another user's row, an unknown id and an invalid body 404 `delivery_not_found`, no session 401; tests only, no code change |
