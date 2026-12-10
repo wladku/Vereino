@@ -59,7 +59,12 @@ function emOf(container: AwilixContainer): EntityManager {
 }
 
 /** The stored (day, metric) cells of one register row from `from` on. */
-async function storedCells(em: EntityManager, scope: OperatorScope, pilotId: string, from: string): Promise<Set<string>> {
+async function storedCells(
+  em: EntityManager,
+  scope: OperatorScope,
+  pilotId: string,
+  from: string,
+): Promise<Set<string>> {
   const rows = await em.find(
     PilotUsageDayRecord,
     { ...scope, pilotId, day: { $gte: from } },

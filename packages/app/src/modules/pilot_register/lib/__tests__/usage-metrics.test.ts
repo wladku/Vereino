@@ -31,7 +31,10 @@ describe('usage metric rules (#1400)', () => {
   })
 
   it('drops rolling keys when only event metrics were asked, and values beyond the column', () => {
-    expect(sanitizeUsageCounts({ 'accounts.any': 4 }, 'people', false)).toEqual({ counts: {}, dropped: ['accounts.any'] })
+    expect(sanitizeUsageCounts({ 'accounts.any': 4 }, 'people', false)).toEqual({
+      counts: {},
+      dropped: ['accounts.any'],
+    })
     expect(sanitizeUsageCounts({ 'accounts.any': 4 }, 'people', true).counts).toEqual({ 'accounts.any': 4 })
     expect(sanitizeUsageCounts({ 'charges.issued': 2 ** 31 }, 'payments', true).dropped).toEqual(['charges.issued'])
   })
@@ -49,7 +52,10 @@ describe('usage metric rules (#1400)', () => {
   })
 
   it('asks event sources for each of the last 7 days without a row, yesterday with rolling', () => {
-    const stored = new Set([usageCellKey('2027-03-14', 'sessions.cancelled'), usageCellKey('2027-03-10', 'messages.staff')])
+    const stored = new Set([
+      usageCellKey('2027-03-14', 'sessions.cancelled'),
+      usageCellKey('2027-03-10', 'messages.staff'),
+    ])
     const asks = usageDaysToAsk('2027-03-16', 'activities', stored)
     expect(asks.map((ask) => ask.day)).toEqual([
       '2027-03-15',

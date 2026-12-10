@@ -4,8 +4,9 @@ import { describe, expect, it } from '@jest/globals'
 
 // Operator usage statistics spec *Security* → Data minimisation (REQ-US11; #1400): no file of `pilot_register` imports
 // another Vereino module's entities; the counts reach it only through the modules' DI contributors.
-const MODULE_ROOT = join(__dirname, '..', '..')
-const OTHER_ENTITIES = /from\s+['"](?:@\/modules\/(?!pilot_register\/)[\w-]+|(?:\.\.\/)+(?!pilot_register\/)[\w-]+)\/data\/entities['"]/
+const MODULE_ROOT = join(__dirname, '..')
+const OTHER_ENTITIES =
+  /from\s+['"](?:@\/modules\/(?!pilot_register\/)[\w-]+|(?:\.\.\/)+(?!pilot_register\/)[\w-]+)\/data\/entities['"]/
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

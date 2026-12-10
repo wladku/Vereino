@@ -33,7 +33,9 @@ export function foldPeriod(rows: readonly UsageDayRow[], period: UsagePeriod): R
   const folded = {} as Record<UsageMetricKey, number | null>
   for (const metric of USAGE_METRIC_KEYS) {
     folded[metric] =
-      usageMetricKind(metric) === 'event' ? sumOver(rows, metric, period) : (lastOver(rows, metric, period)?.value ?? null)
+      usageMetricKind(metric) === 'event'
+        ? sumOver(rows, metric, period)
+        : (lastOver(rows, metric, period)?.value ?? null)
   }
   return folded
 }

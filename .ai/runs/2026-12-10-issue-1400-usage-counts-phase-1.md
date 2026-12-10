@@ -33,3 +33,32 @@
 - The participants of a club day come from a new `groups.directory.participantIdsOn` (people reads groups only through
   its optional directory; without `groups` the coach and participant roles are absent).
 - `usage_range_too_long` belongs to the detail route (phase 2) and is not added yet.
+6. UI: Usage page (`/backend/operator/usage`, menu Operator › Usage between Pilots and Size tiers), staging pilot dialog
+   (`RequiredMark`, `RequiredNote`, `ErrorSummary`, field error, focus) and badge on the register list and detail;
+   en/pl texts; isolation inventory (`exempt`, proven by `ISSUE-1400-usage-access`); `AGENTS.md` wording (Q-US03);
+   module boundary unit test (`pilot_register/__tests__/module-boundaries.test.ts`, outside `lib/` because the pure-lib
+   lint rule forbids `node:fs` there).
+7. Integration tests (one id per run): `ISSUE-1400-usage-counts` (TEST-US01 + TEST-US02), `ISSUE-1400-usage-access`
+   (TEST-US03), `ISSUE-1400-usage-list` (TEST-US04 list part), `ISSUE-1400-usage-staging-pilot` (TEST-US08).
+
+## Test results
+
+- `ISSUE-1400-usage-counts`, first run: failed — `accounts.club_admin` 0 instead of 1 (the CLI club's `club_admin`
+  grant starts today, the job counts yesterday: test data, not code; grant moved back in the test). Second run:
+  failed — club B `charges.issued` 1 instead of 0 (the fixture's payment fallback created a charge; fixed). Third run
+  (`--no-build`, no app change since the build): `1 passed (1.7m)`.
+- `yarn test`: first run failed the 100 % threshold on `pilot_register/lib/usage-list.ts` (lines 96, 102: a club
+  without a slug in the search, the "b is null" comparison); tests added, `usage-list.ts` 100/100/100/100.
+- `yarn lint`: no error in source; errors only in `packages/app/.ai/qa/test-results/html/**` (the local Playwright
+  report, lesson `local-playwright-report-breaks-lint`), removed before the final gate.
+
+## Lessons
+
+- New: `counts-of-yesterday-need-backdated-roles-in-tests`.
+
+## Not covered by integration tests (and why)
+
+- The production refusal of the staging pilot mark: the runner is a non-production instance by design; the rule is the
+  unit-tested `stagingPilotRefusal` (`lib/__tests__/staging-pilot.test.ts`).
+- A switched-off source module (absent metrics): every module is enabled in this runtime; the branch is
+  `hasRegistration` in `services/usage.ts` and `usageDaysToAsk`/`sanitizeUsageCounts` in the unit tests.

@@ -279,7 +279,9 @@ export function PilotDetailView({ id }: { id: string }) {
                 setStagingOpen(true)
               }}
             >
-              {t(row.stagingPilot ? 'pilot_register.stagingPilot.unmark.open' : 'pilot_register.stagingPilot.mark.open')}
+              {t(
+                row.stagingPilot ? 'pilot_register.stagingPilot.unmark.open' : 'pilot_register.stagingPilot.mark.open',
+              )}
             </Button>
           ) : null}
         </div>

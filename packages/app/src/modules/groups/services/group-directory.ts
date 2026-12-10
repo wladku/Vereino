@@ -207,11 +207,7 @@ export async function leaderIdsOn(em: EntityManager, scope: GroupsScope, date: C
   return [...new Set(rows.map((row) => row.personId))]
 }
 
-export async function participantIdsOn(
-  em: EntityManager,
-  scope: GroupsScope,
-  date: CalendarDate,
-): Promise<string[]> {
+export async function participantIdsOn(em: EntityManager, scope: GroupsScope, date: CalendarDate): Promise<string[]> {
   const rows = await em.execute<Array<{ person_id: string }>>(
     `select distinct m.person_id
        from groups_memberships m

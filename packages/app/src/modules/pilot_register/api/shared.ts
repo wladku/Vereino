@@ -96,7 +96,9 @@ export const pilotViewSchema = z.object({
   deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
   stagingPilot: z
     .boolean()
-    .describe('Operator usage statistics (#1400): a not counted row marked as a staging pilot on a non-production instance'),
+    .describe(
+      'Operator usage statistics (#1400): a not counted row marked as a staging pilot on a non-production instance',
+    ),
   stagingPilotSince: date.describe('The marking day (club time zone)'),
   createdAt: z.string(),
   updatedAt: z.string().describe('The optimistic-lock token every write sends back'),

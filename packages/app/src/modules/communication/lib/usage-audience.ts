@@ -3,7 +3,14 @@
 // per-role counts into the two metrics. A system message (`system`) and an unknown role count in neither.
 
 /** Roles a member of staff writes in. */
-export const STAFF_ACTING_ROLES = ['club_admin', 'coordinator', 'coach', 'assistant', 'treasurer', 'facility_operator'] as const
+export const STAFF_ACTING_ROLES = [
+  'club_admin',
+  'coordinator',
+  'coach',
+  'assistant',
+  'treasurer',
+  'facility_operator',
+] as const
 
 /** Roles a family writes in: a guardian, or a participant acting for themselves. */
 export const FAMILY_ACTING_ROLES = ['guardian', 'self', 'participant', 'member', 'payer'] as const

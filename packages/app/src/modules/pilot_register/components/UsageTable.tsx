@@ -139,7 +139,7 @@ function columnsFor(t: Translate, locale: string) {
         row.original.sessionsHeld7d === null ? (
           dash
         ) : (
-          <span className="tabular-nums whitespace-nowrap" data-testid="usage-sessions7d">
+          <span className="whitespace-nowrap tabular-nums" data-testid="usage-sessions7d">
             {t('pilot_register.usage.sessionsWithAttendance', {
               held: row.original.sessionsHeld7d,
               attendance: row.original.sessionsAttendance7d ?? 0,
@@ -207,7 +207,7 @@ export function UsageTable() {
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <DataTable<UsageClubView>
         title={t('pilot_register.usage.title')}
         titleHeadingLevel={1}

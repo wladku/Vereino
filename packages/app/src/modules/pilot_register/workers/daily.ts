@@ -20,7 +20,7 @@ async function handle(scope: TrustedScope): Promise<void> {
   // A usage contributor that threw (#1400): the other rows are stored; the job records the problem, the next run
   // catches the missing days up.
   if (result.status === 'ok' && result.usage.failed.length > 0) {
-    throw new Error(`pilot_register usage contributors failed: ${result.usage.failed.join(', ')}`)
+    throw new Error(`[internal] pilot_register usage contributors failed: ${result.usage.failed.join(', ')}`)
   }
 }
 

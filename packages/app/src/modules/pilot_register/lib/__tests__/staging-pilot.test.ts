@@ -30,9 +30,9 @@ describe('staging pilots (#1400)', () => {
       stagingPilot: true,
       stagingPilotSince: '2027-01-02',
     })
-    expect(stagingPilotFields({ stagingPilot: true, stagingPilotSince: null }, true, '2027-03-15').stagingPilotSince).toBe(
-      '2027-03-15',
-    )
+    expect(
+      stagingPilotFields({ stagingPilot: true, stagingPilotSince: null }, true, '2027-03-15').stagingPilotSince,
+    ).toBe('2027-03-15')
     expect(stagingPilotFields({ stagingPilot: true, stagingPilotSince: '2027-01-02' }, false, '2027-03-15')).toEqual({
       stagingPilot: false,
       stagingPilotSince: null,

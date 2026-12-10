@@ -686,7 +686,15 @@ type OperatorWrite = {
   id: string
   action: Exclude<
     PilotLogAction,
-    'create' | 'start' | 'club_deleted' | 'snapshot' | 'advance' | 'reminder' | 'lapse' | 'lapse_notice' | 'staging_pilot'
+    | 'create'
+    | 'start'
+    | 'club_deleted'
+    | 'snapshot'
+    | 'advance'
+    | 'reminder'
+    | 'lapse'
+    | 'lapse_notice'
+    | 'staging_pilot'
   >
   event: PilotRegisterEventId
   run(

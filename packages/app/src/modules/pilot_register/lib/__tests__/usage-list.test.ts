@@ -93,5 +93,14 @@ describe('usage list (#1400)', () => {
     expect(names('trend')).toEqual(['C', 'D', 'B', 'A'])
     expect(names('club')).toEqual(['A', 'B', 'C', 'D'])
     expect([views[0], views[0]].sort(compareUsage('active'))).toHaveLength(2)
+    expect(compareUsage('active')(views[1], views[0])).toBeLessThan(0)
+    expect(compareUsage('active')(views[0], views[1])).toBeGreaterThan(0)
+  })
+
+  it('searches a club without a slug by its name only', () => {
+    const views = [view({ pilotId: 'x', clubName: 'Bez Adresu', clubSlug: null })]
+    const base = { counted: 'watched' as const, sort: 'club' as const, page: 1, pageSize: 10 }
+    expect(filterUsageClubs(views, { ...base, q: 'adresu' }).total).toBe(1)
+    expect(filterUsageClubs(views, { ...base, q: 'orlik' }).total).toBe(0)
   })
 })

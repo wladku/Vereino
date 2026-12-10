@@ -40,7 +40,11 @@ export type UsageClubView = {
 
 const EVER = '0001-01-01'
 
-export function usageClubView(pilot: UsagePilotFacts, rows: readonly UsageDayRow[], today: CalendarDate): UsageClubView {
+export function usageClubView(
+  pilot: UsagePilotFacts,
+  rows: readonly UsageDayRow[],
+  today: CalendarDate,
+): UsageClubView {
   const yesterday = addCalendarDays(today, -1)
   const week = { from: addCalendarDays(today, -7), to: yesterday }
   const active = lastOver(rows, 'signins_7d.any', { from: EVER, to: yesterday })
