@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub, uniqueSuffix, type Club } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { getWithHost } from '../_fixtures/host-request'
@@ -157,6 +157,9 @@ test('TEST-GP02 typing a club address opens its sign-in; next, last club and a t
 test('TEST-GP02 the finder in both locales at 375 px, light and dark, without console errors', async ({
   page,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   const errors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())

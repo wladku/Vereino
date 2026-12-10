@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { capturedCount, finishSignInOnPage } from '../_fixtures/auth'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub, uniqueSuffix, type Club } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { publicGet, publish } from '../_fixtures/publication'
@@ -66,6 +66,9 @@ test.afterAll(async () => {
 test('TEST-M03 each club at its own address, the neutral landing page and 404 for an unknown label', async ({
   page,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   for (const club of [clubA, clubB]) {
     await page.goto(`${club.origin}/`)
     await expect(page).toHaveURL(`${club.origin}/p/${club.slug}`)

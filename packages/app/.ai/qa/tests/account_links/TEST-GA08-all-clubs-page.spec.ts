@@ -11,7 +11,7 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { capturedCount } from '../_fixtures/auth'
 import { testEmailFor } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
@@ -86,6 +86,9 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
   browser,
   request,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   const email = testEmailFor('Anna')
   const guardian = await memberWithPassword(request, clubA, email, 'Anna')
   const invitation = await invitationFor(request, clubB, email, 'Anna')
