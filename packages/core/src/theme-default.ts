@@ -11,17 +11,12 @@ export const STORED_THEME_CHOICES = ['light', 'dark', 'system'] as const
 /** The choice a browser without a stored one gets. */
 export const DEFAULT_THEME_CHOICE = 'light'
 
-const SCRIPT_UNSAFE_CHARACTERS: Record<string, string> = {
-  '<': '\\u003C',
-  '>': '\\u003E',
-  '/': '\\u002F',
-  '\u2028': '\\u2028',
-  '\u2029': '\\u2029',
-}
-
 /** A JavaScript literal of `value` that is safe inside an inline `<script>`: no `</script>`, no line separators. */
 function scriptLiteral(value: unknown): string {
-  return JSON.stringify(value).replace(/[<>\/\u2028\u2029]/g, (character) => SCRIPT_UNSAFE_CHARACTERS[character])
+  return JSON.stringify(value).replace(
+    /[<>\/\u2028\u2029]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`,
+  )
 }
 
 /** The inline script for `<body>` that replaces the platform's `THEME_INIT_SCRIPT`. */
