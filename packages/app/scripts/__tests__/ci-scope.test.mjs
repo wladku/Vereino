@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEPENDENTS_DEPTH,
   FULL_LABEL,
+  HEAVY_JOBS,
   MAX_SHARDS,
   SHARD_TARGET_MS,
   SMOKE_SPECS,
@@ -16,6 +17,12 @@ import {
   diTokens,
   fullReason,
   catalogueUsers,
+  codeOf,
+  heavyJobPaths,
+  heavyJobsFor,
+  jobBlock,
+  namedPaths,
+  wideDir,
   importSpecifiers,
   importedModule,
   isUnitTestPath,
@@ -34,6 +41,34 @@ import {
 const M = 'packages/app/src/modules'
 const T = 'packages/app/.ai/qa/tests'
 const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+/** A workflow with the four heavy jobs, each naming its own scripts the ways `ci.yml` does. */
+const WORKFLOW = [
+  'jobs:',
+  '  changes:',
+  '    steps:',
+  '      - run: node scripts/ci-scope.mjs HEAD^1 HEAD',
+  '  # image-smoke builds the image (scripts/commented.sh is only named in a comment)',
+  '  image-smoke:',
+  '    needs: changes',
+  '    steps:',
+  '      - uses: actions/setup-node@v7',
+  '        with:',
+  '          node-version-file: .nvmrc',
+  '      - run: scripts/image-smoke.sh',
+  '  vps-smoke:',
+  '    steps:',
+  '      - run: scripts/vps-smoke.sh',
+  '  enterprise-overlay:',
+  '    steps:',
+  '      - run: cp -R packages/app/.ai/qa/fixtures/overlay packages/enterprise',
+  '      - run: node scripts/overlay.mjs --ci',
+  '      - run: yarn test:integration:vereino --filter ENT-1',
+  '        working-directory: packages/app',
+  '  perf:',
+  '    steps:',
+  '      - run: node ./packages/app/scripts/ephemeral.mjs',
+].join('\n')
 
 /** The fixture repository: `people` is used by `groups` (import), `lifts` (DI name) and `training` (route of groups). */
 const FILES = {
@@ -99,6 +134,42 @@ const FILES = {
   [`${T}/_fixtures/dir/index.ts`]: 'export const shared = 1\n',
   [`${T}/_fixtures/isolation/inventory/people.json`]: '{}\n',
   [`${T}/node_modules/skip.spec.ts`]: '',
+  '.github/workflows/ci.yml': WORKFLOW,
+  '.nvmrc': '24\n',
+  'scripts/commented.sh': 'echo commented\n',
+  'scripts/image-smoke.sh': [
+    '# builds Dockerfile.unused and reads docs/ops/deploy.md',
+    'docker build --target runner -t "$IMAGE" . 2>&1 | tee "$LOG"',
+    'docker build -q -t x - < /dev/null',
+    'COUNT="${#ITEMS[@]}"',
+    'cp /app/scripts/ci-scope.mjs ../outside/x scripts/smoke.mjs ./docs/ops/deploy.md "$WORK"',
+  ].join('\n'),
+  'scripts/smoke.mjs':
+    "import { helper } from './smoke-helper.mjs'\nimport fs from 'node:fs'\n// scripts/commented.sh\n",
+  'scripts/smoke-helper.mjs': 'export const helper = 1\n',
+  'scripts/vps-smoke.sh': [
+    'docker build -q -t "$R/vault" docker/vault >/dev/null',
+    'DEPLOY="$PWD/deploy/vps/bin/deploy"',
+    'cd deploy/vps && ls docker node_modules/x packages/core/src .ai/guides docs/ops',
+  ].join('\n'),
+  'deploy/vps/bin/deploy': '#!/bin/sh\necho deploy/vps/compose.yml\n',
+  'deploy/vps/compose.yml': 'services: {}\n',
+  'docker/vault/Dockerfile': 'FROM vault\nCOPY docker/vault/policy.hcl /policy.hcl\n',
+  'docker/vault/policy.hcl': 'path "x" {}\n',
+  'docs/ops/deploy.md': '# deploy\n',
+  'node_modules/x/index.js': '',
+  'packages/core/src/index.ts': 'export {}\n',
+  '.ai/guides/x.md': '# x\n',
+  Dockerfile: 'FROM node\nCOPY package.json yarn.lock ./\n',
+  '.dockerignore': 'node_modules\n',
+  'package.json': '{}\n',
+  'yarn.lock': '\n',
+  'scripts/overlay.mjs': 'export const overlay = 1\n',
+  'packages/app/scripts/ephemeral.mjs': "import { plan } from './shard-plan.mjs'\n",
+  'packages/app/scripts/shard-plan.mjs': 'export const plan = 1\n',
+  'packages/app/.ai/qa/fixtures/overlay/package.json': '{}\n',
+  [`${T}/foundation/ENT-1-overlay.spec.ts`]: "test('overlay', () => {})\n",
+  [`${T}/foundation/ENT-10-other.spec.ts`]: "test('x', () => {})\n",
   'packages/app/.ai/qa/shard-durations.json': JSON.stringify({
     '.ai/qa/tests/people/P1.spec.ts': 30 * 60_000,
     '.ai/qa/tests/groups/G1.spec.ts': 10 * 60_000,
@@ -207,11 +278,11 @@ describe('dependentClosure', () => {
     ['c', new Set(['b'])],
     ['d', new Set()],
   ])
-  it('follows dependents transitively by default and stops at the given depth', () => {
-    assert.equal(DEPENDENTS_DEPTH, Infinity)
-    assert.deepEqual([...dependentClosure(new Set(['a']), uses)].sort(), ['a', 'b', 'c'])
+  it('runs the changed modules only by default, and follows dependents up to the given depth', () => {
+    assert.equal(DEPENDENTS_DEPTH, 0)
+    assert.deepEqual([...dependentClosure(new Set(['a']), uses)], ['a'])
+    assert.deepEqual([...dependentClosure(new Set(['a']), uses, Infinity)].sort(), ['a', 'b', 'c'])
     assert.deepEqual([...dependentClosure(new Set(['a']), uses, 1)].sort(), ['a', 'b'])
-    assert.deepEqual([...dependentClosure(new Set(['a']), uses, 0)], ['a'])
     assert.deepEqual([...dependentClosure(new Set(), uses)], [])
   })
 })
@@ -280,6 +351,97 @@ describe('fullReason', () => {
   })
 })
 
+describe('heavy jobs', () => {
+  it('cuts one job out of a workflow, the last one included, and nothing for an unknown job', () => {
+    assert.match(jobBlock(WORKFLOW, 'image-smoke'), /^ {2}image-smoke:\n[\s\S]*scripts\/image-smoke\.sh$/)
+    assert.equal(jobBlock(WORKFLOW, 'image-smoke').includes('vps-smoke'), false)
+    assert.match(jobBlock(WORKFLOW, 'perf'), /ephemeral\.mjs$/)
+    assert.equal(jobBlock(WORKFLOW, 'ghost'), '')
+  })
+
+  it('drops comments by file type and keeps a shell length expansion', () => {
+    assert.equal(codeOf('a.mjs', "const a = 'x' // scripts/x.sh\n"), "const a = 'x' \n")
+    assert.equal(codeOf('a.sh', '# scripts/x.sh\nN="${#A[@]}" # tail\n'), '\nN="${#A[@]}" \n')
+  })
+
+  it('leaves out directories that name the whole app, project memory or dependencies', () => {
+    for (const dir of [
+      'docker',
+      'packages/app',
+      'packages/core/src',
+      'node_modules/x',
+      'a/node_modules',
+      '.ai/guides',
+      'docs/ops',
+    ])
+      assert.equal(wideDir(dir), true, dir)
+    for (const dir of ['docker/vault', 'deploy/vps', 'packages/app/.ai/qa/fixtures/overlay'])
+      assert.equal(wideDir(dir), false, dir)
+  })
+
+  it('reads each job its own paths from its block and the scripts, Dockerfiles and specs it runs', () => {
+    const own = (id) => {
+      const { files, dirs } = repo.heavyJobPaths.get(id)
+      return { files: [...files].sort(), dirs: [...dirs].sort() }
+    }
+    assert.deepEqual(own('image-smoke'), {
+      files: [
+        '.dockerignore',
+        '.github/workflows/ci.yml',
+        '.nvmrc',
+        'Dockerfile',
+        'package.json',
+        'scripts/image-smoke.sh',
+        'scripts/smoke-helper.mjs',
+        'scripts/smoke.mjs',
+        'yarn.lock',
+      ],
+      dirs: [],
+    })
+    assert.deepEqual(own('vps-smoke'), {
+      files: [
+        '.github/workflows/ci.yml',
+        'deploy/vps/bin/deploy',
+        'deploy/vps/compose.yml',
+        'docker/vault/Dockerfile',
+        'docker/vault/policy.hcl',
+        'scripts/vps-smoke.sh',
+      ],
+      dirs: ['deploy/vps/', 'docker/vault/'],
+    })
+    assert.deepEqual(own('enterprise-overlay'), {
+      files: ['.github/workflows/ci.yml', `${T}/foundation/ENT-1-overlay.spec.ts`, 'scripts/overlay.mjs'],
+      dirs: ['packages/app/.ai/qa/fixtures/overlay/'],
+    })
+    assert.deepEqual(own('perf'), {
+      files: ['.github/workflows/ci.yml', 'packages/app/scripts/ephemeral.mjs', 'packages/app/scripts/shard-plan.mjs'],
+      dirs: [],
+    })
+  })
+
+  it('scans a named path only once and runs the jobs whose own files or directories a PR changes', () => {
+    const reads = []
+    const exists = (file) => (file === 'a.sh' ? 'file' : null)
+    const read = (file) => {
+      reads.push(file)
+      return 'a.sh a.sh'
+    }
+    assert.deepEqual([...namedPaths('run: a.sh', { exists, read }).files], ['a.sh'])
+    assert.deepEqual(reads, ['a.sh'])
+    assert.deepEqual(heavyJobsFor(['deploy/vps/x.yml', 'scripts/overlay.mjs'], repo.heavyJobPaths), [
+      'vps-smoke',
+      'enterprise-overlay',
+    ])
+    assert.deepEqual(heavyJobsFor([`${M}/people/acl.ts`], repo.heavyJobPaths), [])
+  })
+
+  it('refuses a workflow without one of the heavy jobs', () => {
+    const options = { exists: () => null, read: () => '' }
+    assert.throws(() => heavyJobPaths(jobBlock(WORKFLOW, 'image-smoke'), options), /has no job vps-smoke/)
+    assert.equal(heavyJobPaths(WORKFLOW, options).get('perf').files.has('.github/workflows/ci.yml'), true)
+  })
+})
+
 describe('shardCount', () => {
   it('gives one shard per target time, at least one and at most the full count', () => {
     assert.equal(shardCount(0), 1)
@@ -290,69 +452,79 @@ describe('shardCount', () => {
 })
 
 describe('planScope', () => {
-  const full = (scope, reason) => {
+  const full = (scope, reason, heavy = HEAVY_JOBS) => {
     assert.equal(scope.code, true)
     assert.equal(scope.full, true)
     assert.equal(scope.reason, reason)
     assert.deepEqual(scope.specs, [])
     assert.deepEqual(scope.shards, ALL)
+    assert.deepEqual(scope.heavy, heavy)
   }
 
-  it('runs the full suite on every push: the batch and main are never scoped (safety net)', () => {
+  it('runs the full suite and every heavy job on every push: the batch and main are never scoped (safety net)', () => {
     full(planScope({ event: 'push', paths: [], batchSize: '4', repo: null }), 'push event')
     full(planScope({ event: 'push', paths: [`${M}/people/services/departure.ts`], batchSize: '4', repo }), 'push event')
+    full(planScope({ event: 'merge_group', paths: ['SDLC.md'], batchSize: '4', repo }), 'merge_group event')
+    assert.deepEqual(HEAVY_JOBS, ['image-smoke', 'vps-smoke', 'enterprise-overlay', 'perf'])
   })
 
-  it('runs the full suite while the train merges single PRs on their own checks', () => {
+  it('runs the full suite and every heavy job while the train merges single PRs on their own checks', () => {
     for (const batchSize of [undefined, '', '1', 'x'])
       full(pr([`${M}/web_push/services/x.ts`], { batchSize }), 'the merge train merges single PRs on their own checks')
   })
 
-  it('runs the full suite for the ci-full label', () => {
+  it('runs the full suite and every heavy job for the ci-full label', () => {
     full(pr([`${M}/web_push/services/x.ts`], { labels: ['risk-low', FULL_LABEL] }), 'label ci-full')
   })
 
-  it('runs the full suite for an empty diff, a lockfile, CI and shared code', () => {
+  it('runs the full suite for an empty diff, a lockfile, CI and shared code, with the heavy jobs they touch', () => {
     full(pr([]), 'empty diff')
     full(pr(['', ' ']), 'empty diff')
-    full(pr(['yarn.lock']), 'shared path yarn.lock')
+    full(pr(['yarn.lock']), 'shared path yarn.lock', ['image-smoke'])
     full(pr(['.github/workflows/ci.yml', `${M}/web_push/services/x.ts`]), 'shared path .github/workflows/ci.yml')
-    full(pr([`${M}/foundation/index.ts`]), 'shared module foundation')
+    full(pr([`${M}/foundation/index.ts`]), 'shared module foundation', [])
   })
 
   it('skips the heavy jobs for a docs-only PR', () => {
     const scope = pr(['SDLC.md', ' docs/a.md '])
     assert.equal(scope.code, false)
     assert.equal(scope.full, false)
+    assert.deepEqual(scope.heavy, [])
   })
 
-  it('runs one module, its dependents and the smoke set on fewer shards', () => {
+  it('runs the changed module and the smoke set on fewer shards, without the heavy jobs', () => {
     const scope = pr([`${M}/groups/index.ts`, `${M}/people/README.md`])
-    assert.deepEqual(scope.modules, ['groups', 'training'])
+    assert.deepEqual(scope.modules, ['groups'])
     assert.deepEqual(scope.specs, [
       '.ai/qa/tests/foundation/ISSUE-628-cross-club-isolation.spec.ts',
       '.ai/qa/tests/groups/G1.spec.ts',
       '.ai/qa/tests/journeys/J-1.spec.ts',
-      '.ai/qa/tests/training/T1.spec.ts',
     ])
-    assert.equal(scope.ms, 10 * 60_000 + 4 * 60_000 + 2 * UNKNOWN_SPEC_MS)
+    assert.equal(scope.ms, 10 * 60_000 + 4 * 60_000 + UNKNOWN_SPEC_MS)
     assert.deepEqual(scope.shards, [1])
     assert.equal(scope.full, false)
     assert.equal(scope.reason, null)
+    assert.deepEqual(scope.heavy, [])
     assert.ok(SMOKE_SPECS.includes(scope.specs[0]))
   })
 
-  it('follows a module dependent: a change in people reaches groups, lifts and training', () => {
-    const scope = pr([`${M}/people/services/departure.ts`])
+  it('runs a heavy job on a scoped PR that changes its own paths', () => {
+    const scope = pr([`${M}/web_push/services/x.ts`, `${T}/foundation/ENT-1-overlay.spec.ts`])
+    assert.equal(scope.full, false)
+    assert.deepEqual(scope.heavy, ['enterprise-overlay'])
+  })
+
+  it('follows module dependents only when asked: a change in people reaches groups, lifts and training', () => {
+    assert.deepEqual(pr([`${M}/people/services/departure.ts`]).modules, ['people'])
+    const scope = pr([`${M}/people/services/departure.ts`], { depth: Infinity })
     assert.deepEqual(scope.modules, ['groups', 'lifts', 'people', 'training'])
     assert.equal(scope.specs.includes('.ai/qa/tests/web_push/W1.spec.ts'), false)
     assert.deepEqual(scope.shards, [1, 2, 3])
-    assert.deepEqual(pr([`${M}/people/services/departure.ts`], { depth: 0 }).modules, ['people'])
   })
 
-  it('runs a catalogue change with its module, its dependents and the specs that read its texts', () => {
+  it('runs a catalogue change with its module and the specs that read its texts', () => {
     const scope = pr([`${M}/groups/i18n/en.json`])
-    assert.deepEqual(scope.modules, ['groups', 'training'])
+    assert.deepEqual(scope.modules, ['groups'])
     assert.ok(scope.specs.includes('.ai/qa/tests/lifts/L2.spec.ts'))
     assert.equal(scope.specs.includes('.ai/qa/tests/lifts/L1.spec.ts'), false)
   })
@@ -387,18 +559,25 @@ describe('planScope', () => {
     full(
       planScope({ event: 'pull_request', paths: [`${M}/groups/index.ts`], batchSize: '4', repo: slow }),
       'the scope needs every shard',
+      [],
     )
   })
 
   it('runs the full suite when the scope holds every spec anyway', () => {
     full(
-      pr([
-        `${M}/people/services/departure.ts`,
-        `${M}/web_push/services/x.ts`,
-        `${T}/_fixtures/dir/index.ts`,
-        `${T}/people/P2.spec.ts`,
-      ]),
+      pr(
+        [
+          `${M}/people/services/departure.ts`,
+          `${M}/web_push/services/x.ts`,
+          `${T}/_fixtures/dir/index.ts`,
+          `${T}/people/P2.spec.ts`,
+          `${T}/foundation/ENT-1-overlay.spec.ts`,
+          `${T}/foundation/ENT-10-other.spec.ts`,
+        ],
+        { depth: Infinity },
+      ),
       'the scope holds every spec',
+      ['enterprise-overlay'],
     )
   })
 })
@@ -422,10 +601,12 @@ describe('main', () => {
     assert.deepEqual(logs, [
       '0 changed path(s)',
       'full suite: push event',
+      `heavy jobs: ${HEAVY_JOBS.join(', ')}`,
       'code=true',
       'full=true',
       'specs=[]',
       `shards=${JSON.stringify(ALL)}`,
+      `heavy=${JSON.stringify(HEAVY_JOBS)}`,
     ])
   })
 
@@ -450,6 +631,8 @@ describe('main', () => {
     assert.deepEqual(lines.slice(0, 2), ['code=true', 'full=false'])
     assert.equal(JSON.parse(lines[2].slice('specs='.length)).length, 3)
     assert.equal(lines[3], 'shards=[1]')
+    assert.equal(lines[4], 'heavy=[]')
+    assert.ok(logs.includes('heavy jobs: (none)'))
   })
 
   it('logs a test-only scope, a docs-only PR and the ci-full label', () => {
@@ -486,5 +669,32 @@ describe('ci.yml wiring', () => {
     assert.match(ci, /shard: \$\{\{ fromJSON\(needs\.changes\.outputs\.shards\) \}\}/)
     assert.match(ci, /VEREINO_SPECS: \$\{\{ needs\.changes\.outputs\.specs \}\}/)
     assert.match(ci, /\|\| PR_LABELS=ci-full/)
+  })
+
+  it('runs each heavy job from the heavy output of changes, which the script derives from the real workflow', () => {
+    assert.match(ci, /heavy: \$\{\{ steps\.classify\.outputs\.heavy \}\}/)
+    for (const id of HEAVY_JOBS)
+      assert.match(
+        jobBlock(ci, id),
+        new RegExp(
+          `\\n {4}needs: changes\\n {4}if: \\$\\{\\{ contains\\(fromJSON\\(needs\\.changes\\.outputs\\.heavy\\), '${id}'\\) \\}\\}\\n`,
+        ),
+      )
+    const real = readRepo(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../..')).heavyJobPaths
+    assert.ok(real.get('image-smoke').files.has('scripts/image-smoke.sh'))
+    assert.ok(real.get('image-smoke').files.has('Dockerfile'))
+    assert.ok(real.get('vps-smoke').files.has('scripts/vps-smoke.sh'))
+    assert.ok(real.get('vps-smoke').dirs.has('deploy/vps/'))
+    assert.ok(real.get('enterprise-overlay').files.has('scripts/enterprise-overlay.mjs'))
+    assert.ok(real.get('enterprise-overlay').dirs.has('packages/app/.ai/qa/fixtures/enterprise-overlay/'))
+    assert.ok(real.get('perf').files.has('packages/app/scripts/vereino-ephemeral.mjs'))
+    for (const id of HEAVY_JOBS) {
+      assert.ok(real.get(id).files.has('.github/workflows/ci.yml'), id)
+      assert.equal(
+        [...real.get(id).files].some((file) => file.startsWith('packages/app/src/')),
+        false,
+        id,
+      )
+    }
   })
 })

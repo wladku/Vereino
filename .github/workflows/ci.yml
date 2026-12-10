@@ -9,11 +9,15 @@
 # image-smoke, vps-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
 # `push` events (to `main` and `merge-train/**`) always run everything.
 # Scoped integration tests on PRs (#1405): `changes` (`scripts/ci-scope.mjs`) also picks the integration specs of a code
-# PR — the changed modules', their dependents', the specs its changed test files reach and a fixed smoke set — and sizes
+# PR — the changed modules', the specs its changed test files or catalogues reach and a fixed smoke set — and sizes
 # the shard matrix from their recorded times. It falls back to the full suite for shared or unmapped paths, the
 # `ci-full` label and while the merge train merges single PRs (`MERGE_TRAIN_BATCH_SIZE` below 2). Nothing merges on a
 # scoped run: every batch is a `push` to `merge-train/**` and runs the full suite before the train sets
 # `merge-train/verified`.
+# Heavy jobs on push (owner decision on PR #1407): `image-smoke`, `vps-smoke`, `enterprise-overlay` and `perf` (no
+# required check) run on every `push` (each batch, each commit on `main`); on a `pull_request` each runs only when the PR
+# changes its own paths, which `scripts/ci-scope.mjs` reads from the job's block below and the scripts it runs, or for
+# the `ci-full` label, or while the train merges single PRs. `changes` lists the jobs that run in its `heavy` output.
 # Self-hosted runners (#834, #1385, `docs/ops/ci-runners.md`): every CI run splits its integration shards between the
 # two pools. Shards 1 to `CI_SELF_HOSTED_SHARDS` (repository variable, default 4) run on the factory server's
 # `vereino-ci` runners, the other shards and every other job on `ubuntu-latest`, so one run uses the 8 server slots
@@ -62,6 +66,7 @@ jobs:
       full: ${{ steps.classify.outputs.full }}
       specs: ${{ steps.classify.outputs.specs }}
       shards: ${{ steps.classify.outputs.shards }}
+      heavy: ${{ steps.classify.outputs.heavy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -292,7 +297,7 @@ jobs:
   image-smoke:
     name: image-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'image-smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -310,7 +315,7 @@ jobs:
   vps-smoke:
     name: vps-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'vps-smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -354,7 +359,7 @@ jobs:
   enterprise-overlay:
     name: enterprise-overlay
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'enterprise-overlay') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -403,7 +408,7 @@ jobs:
   perf:
     name: perf
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'perf') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true

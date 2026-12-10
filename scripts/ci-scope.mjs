@@ -4,12 +4,14 @@
 //   full=true|false   whether the whole integration suite runs
 //   specs=<JSON>      the spec files a scoped run runs (relative to `packages/app`), `[]` for the full suite
 //   shards=<JSON>     the shard numbers of the `integration-shard` matrix, e.g. `[1,2,3,4,5,6,7,8,9]` or `[1]`
+//   heavy=<JSON>      the heavy jobs that run (`HEAVY_JOBS`): all of them on a push, on a PR only those whose own
+//                     paths it changes (`heavyJobPaths`), all for `ci-full` or while the train merges single PRs
 //
 // The full suite runs for a `push` (to `main` and to `merge-train/**`: every batch and every commit on `main`), while
 // the merge train merges one PR at a time (`MERGE_TRAIN_BATCH_SIZE` below 2: it merges on the PR's own checks), for a
 // PR labelled `ci-full`, and for every changed path the scope cannot map (`fullReason`): shared code, config, the test
 // harness, migrations, catalogues other modules use, an empty diff. Otherwise a PR runs the integration tests of the
-// modules it changes, of every module that depends on them (`moduleGraph`, up to `DEPENDENTS_DEPTH` steps), the specs
+// modules it changes (and their dependents up to `DEPENDENTS_DEPTH` steps of `moduleGraph`: none since PR #1407), the specs
 // its changed test files or catalogues reach, and the fixed smoke set (`SMOKE_SPECS`). Nothing merges on a scoped run alone: the batch the train builds on top of `main`
 // runs the full suite before any PR in it merges (`merge-train/verified`).
 //
@@ -192,12 +194,13 @@ export function catalogueUsers(modules) {
 }
 
 /**
- * How many steps of dependents a scoped run follows: `Infinity` is every module that depends on a changed one, directly
- * or through others (the rule #1405 asks for). On 2026-12-10 that closure was the whole app for every tested module
- * except `web_push`, because the modules reach one another through `people`, `club_core` and the contributor seams; one
- * step (`1`) or none (`0`) are the owner's choice on the PR (#1405).
+ * How many steps of dependents a scoped run follows: `0` runs the changed modules only (with the smoke set), as Open
+ * Mercato does; breaks between modules are caught by the full suite on the batch before anything merges (owner decision
+ * on PR #1407, 2026-12-10). `Infinity` would follow every module that depends on a changed one, directly or through
+ * others; on 2026-12-10 that closure was the whole app for every tested module except `web_push`, because the modules
+ * reach one another through `people`, `club_core` and the contributor seams.
  */
-export const DEPENDENTS_DEPTH = Infinity
+export const DEPENDENTS_DEPTH = 0
 
 /** `changed` and the modules that depend on one of them, up to `depth` steps away. */
 export function dependentClosure(changed, uses, depth = DEPENDENTS_DEPTH) {
@@ -276,6 +279,111 @@ export function fullReason(file, repo) {
   return `shared path ${file}`
 }
 
+/**
+ * The heavy jobs of `ci.yml` that are no required check (owner decision on PR #1407, 2026-12-10): every `push` (each
+ * batch on `merge-train/**`, each commit on `main`) runs them; a PR runs one only when it changes that job's own paths
+ * (`heavyJobPaths`), and runs all of them for the `ci-full` label or while the train merges single PRs on their own
+ * checks (no batch runs them before such a merge).
+ */
+export const HEAVY_JOBS = ['image-smoke', 'vps-smoke', 'enterprise-overlay', 'perf']
+export const WORKFLOW_FILE = '.github/workflows/ci.yml'
+
+/** The lines of job `id` of a workflow, from `  <id>:` to the next job (two-space key) or the end; '' when absent. */
+export function jobBlock(workflow, id) {
+  const lines = workflow.split('\n')
+  const start = lines.indexOf(`  ${id}:`)
+  if (start < 0) return ''
+  const end = lines.findIndex((line, index) => index > start && /^ {2}[\w-]+:\s*$/.test(line))
+  return lines.slice(start, end < 0 ? undefined : end).join('\n')
+}
+
+const SCANNED_FILE = /(?:\.(?:sh|mjs|cjs|js|ts)|(?:^|\/)Dockerfile|\/bin\/[\w.-]+)$/
+
+/** A source without its comments: line and block comments in JavaScript and TypeScript, `#` lines and tails elsewhere. */
+export function codeOf(file, source) {
+  if (/\.(?:mjs|cjs|js|ts)$/.test(file)) return stripComments(source)
+  return source.replace(/(^|\s)#.*$/gm, '$1')
+}
+
+/**
+ * Whether a directory a job names is too wide to be its own: one without a `/` (`docker`, `scripts`), anything inside
+ * a workspace (`packages/…`: the app's code, which the PR's integration tests cover) except the test fixtures under
+ * `.ai/qa/fixtures/`, project memory (`.ai/`), `docs/` and `node_modules`.
+ */
+export function wideDir(dir) {
+  if (!dir.includes('/') || dir.split('/').includes('node_modules')) return true
+  if (dir.startsWith('.ai/') || dir.startsWith('docs/')) return true
+  return dir.startsWith('packages/') && !dir.includes('/.ai/qa/fixtures/')
+}
+
+/**
+ * The repository paths a job's text names, followed through the files it runs. `text` is the job block; `exists(p)`
+ * answers `'file'`, `'dir'` or null for a repository path; `read(p)` returns a file's text. Comments, documentation
+ * and absolute (container) paths are left out. A path counts when it names an existing file, or a directory that is not
+ * `wideDir`; `docker build … <context>` adds the context's `Dockerfile` and `.dockerignore`, `--filter <ID>` the spec
+ * `<ID>-*.spec.ts`, and every named script or Dockerfile is read for the paths it names in turn (its relative imports
+ * included). Returns `{ files, dirs }` (dirs end in `/`).
+ */
+export function namedPaths(text, { exists, read, specs = [] }) {
+  const files = new Set()
+  const dirs = new Set()
+  const queue = [{ text, from: WORKFLOW_FILE }]
+  const add = (candidate) => {
+    if (candidate.startsWith('/')) return
+    const file = path.posix.normalize(candidate).replace(/\/$/, '')
+    if (file === '.' || file.startsWith('..') || isDocsPath(file)) return
+    const kind = exists(file)
+    if (kind === 'file' && !files.has(file)) {
+      files.add(file)
+      if (SCANNED_FILE.test(file)) queue.push({ text: read(file), from: file })
+    } else if (kind === 'dir' && !wideDir(file)) dirs.add(`${file}/`)
+  }
+  while (queue.length) {
+    const next = queue.shift()
+    const from = next.from
+    const source = codeOf(from, next.text)
+    for (const token of source.split(/[^\w./@-]+/)) {
+      const clean = token.replace(/[.]+$/, '')
+      // A bare word names a root file only with a dot (`yarn.lock`, `.nvmrc`); `docker build` adds the `Dockerfile`.
+      if (clean.includes('/') || /^\.?[\w-]*\.[\w.-]+$/.test(clean)) add(clean)
+      // `$PWD/deploy/…`, `$ROOT/scripts/…`: the path after a shell variable.
+      if (/^[A-Z_][A-Z0-9_]*\//.test(clean)) add(clean.slice(clean.indexOf('/') + 1))
+    }
+    if (/\.(?:mjs|cjs|js|ts)$/.test(from))
+      for (const specifier of importSpecifiers(source))
+        if (specifier.startsWith('.')) add(path.posix.join(path.posix.dirname(from), specifier))
+    for (const match of source.matchAll(/docker build\b[^\n]*?\s(\S+)[ \t]*(?:\d?[<>|&]|$)/gm)) {
+      if (match[1] === '-') continue
+      add(path.posix.join(match[1], 'Dockerfile'))
+      add(path.posix.join(match[1], '.dockerignore'))
+    }
+    for (const match of source.matchAll(/--filter\s+([\w-]+)/g))
+      for (const spec of specs) if (path.posix.basename(spec).startsWith(`${match[1]}-`)) add(spec)
+  }
+  return { files, dirs }
+}
+
+/** For each heavy job, its own paths (`namedPaths` of its block in the workflow, plus the workflow file itself). */
+export function heavyJobPaths(workflow, options) {
+  const out = new Map()
+  for (const id of HEAVY_JOBS) {
+    const block = jobBlock(workflow, id)
+    if (!block) throw new Error(`ci-scope: ${WORKFLOW_FILE} has no job ${id}`)
+    const own = namedPaths(block, options)
+    own.files.add(WORKFLOW_FILE)
+    out.set(id, own)
+  }
+  return out
+}
+
+/** The heavy jobs whose own paths (`heavyJobPaths`) one of `changed` touches, in `HEAVY_JOBS` order. */
+export function heavyJobsFor(changed, jobPaths) {
+  return HEAVY_JOBS.filter((id) => {
+    const { files, dirs } = jobPaths.get(id)
+    return changed.some((file) => files.has(file) || [...dirs].some((dir) => file.startsWith(dir)))
+  })
+}
+
 /** Shards for `ms` of test time: one per `SHARD_TARGET_MS`, at least one, at most `MAX_SHARDS`. */
 export function shardCount(ms) {
   return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(ms / SHARD_TARGET_MS)))
@@ -284,21 +392,32 @@ export function shardCount(ms) {
 const range = (count) => Array.from({ length: count }, (_, index) => index + 1)
 
 /**
- * The scope of one CI run: `{ code, full, reason, modules, specs, ms, shards }`. `paths` are the changed paths (a push
+ * The scope of one CI run: `{ code, full, reason, modules, specs, ms, shards, heavy }` (`heavy`: the `HEAVY_JOBS`
+ * that run). `paths` are the changed paths (a push
  * passes none), `labels` the PR's labels, `batchSize` the train's `MERGE_TRAIN_BATCH_SIZE`, `repo` `readRepo`'s answer,
  * `depth` how far dependents are followed (`DEPENDENTS_DEPTH`).
  */
 export function planScope({ event, paths, labels = [], batchSize, repo, depth = DEPENDENTS_DEPTH }) {
-  const fullRun = (reason, code = true) => ({ code, full: true, reason, modules: [], specs: [], ms: 0, shards: range(MAX_SHARDS) })
+  const fullRun = (reason, heavy = HEAVY_JOBS) => ({
+    code: true,
+    full: true,
+    reason,
+    modules: [],
+    specs: [],
+    ms: 0,
+    shards: range(MAX_SHARDS),
+    heavy: [...heavy],
+  })
   if (event !== 'pull_request') return fullRun(`${event} event`)
   const changed = paths.map((file) => file.trim()).filter(Boolean)
   if (!changed.length) return fullRun('empty diff')
-  if (!codeChanged(changed)) return { ...fullRun('docs only'), code: false, full: false, shards: [] }
+  if (!codeChanged(changed)) return { ...fullRun('docs only'), code: false, full: false, shards: [], heavy: [] }
   if (labels.includes(FULL_LABEL)) return fullRun(`label ${FULL_LABEL}`)
   if (parseBatchSize(batchSize) < 2) return fullRun('the merge train merges single PRs on their own checks')
+  const heavy = heavyJobsFor(changed, repo.heavyJobPaths)
   for (const file of changed) {
     const reason = fullReason(file, repo)
-    if (reason) return fullRun(reason)
+    if (reason) return fullRun(reason, heavy)
   }
   const mapped = changed.filter((file) => !isDocsPath(file) && !isUnitTestPath(file))
   const changedModules = new Set(mapped.map(moduleOfPath).filter(Boolean))
@@ -318,10 +437,11 @@ export function planScope({ event, paths, labels = [], batchSize, repo, depth = 
     for (const spec of repo.specsReaching.get(file) ?? []) specs.add(spec)
   }
   const list = [...specs].filter((spec) => repo.specs.includes(spec)).map(appRelative).sort()
-  if (list.length >= repo.specs.length) return fullRun('the scope holds every spec')
+  if (list.length >= repo.specs.length) return fullRun('the scope holds every spec', heavy)
   const ms = list.reduce((sum, spec) => sum + (repo.durations[spec] ?? UNKNOWN_SPEC_MS), 0)
-  if (shardCount(ms) >= MAX_SHARDS) return fullRun('the scope needs every shard')
-  return { code: true, full: false, reason: null, modules: [...modules].sort(), specs: list, ms, shards: range(shardCount(ms)) }
+  if (shardCount(ms) >= MAX_SHARDS) return fullRun('the scope needs every shard', heavy)
+  const shards = range(shardCount(ms))
+  return { code: true, full: false, reason: null, modules: [...modules].sort(), specs: list, ms, shards, heavy }
 }
 
 function walk(dir, fsImpl) {
@@ -338,7 +458,8 @@ function walk(dir, fsImpl) {
 /**
  * Reads what the scope needs from the checkout at `root`: the module graph (`uses`), `catalogueUsers`, the source of
  * every spec (`specSources`), the modules with tests of their own (`testedModules`), every spec (`specs`, repository
- * paths), `specsReaching` of the test files and the per-spec `durations` (keyed relative to `APP_DIR`).
+ * paths), `specsReaching` of the test files, the per-spec `durations` (keyed relative to `APP_DIR`) and the
+ * `heavyJobPaths` of the workflow.
  */
 export function readRepo(root, fsImpl = fs) {
   const read = (file) => fsImpl.readFileSync(path.posix.join(root, file), 'utf8')
@@ -356,6 +477,13 @@ export function readRepo(root, fsImpl = fs) {
     .map(relative)
     .map((file) => ({ path: file, source: SOURCE_FILE.test(file) ? read(file) : '' }))
   const specs = testFiles.map((file) => file.path).filter((file) => SPEC_FILE.test(file))
+  const exists = (file) => {
+    try {
+      return fsImpl.statSync(path.posix.join(root, file)).isDirectory() ? 'dir' : 'file'
+    } catch {
+      return null
+    }
+  }
   const testedModules = new Set(specs.map((spec) => spec.slice(TESTS_DIR.length + 1).split('/')[0]).filter((id) => modules.has(id)))
   return {
     uses: moduleGraph(modules),
@@ -365,6 +493,7 @@ export function readRepo(root, fsImpl = fs) {
     specs,
     specsReaching: specsReaching(testFiles),
     durations: JSON.parse(read(DURATIONS_FILE)),
+    heavyJobPaths: heavyJobPaths(read(WORKFLOW_FILE), { exists, read, specs }),
   }
 }
 
@@ -400,11 +529,13 @@ export function main(
     log(`${scope.specs.length} spec(s), about ${(scope.ms / 60_000).toFixed(1)} min of tests on ${scope.shards.length} shard(s)`)
     for (const spec of scope.specs) log(`  ${spec}`)
   }
+  log(`heavy jobs: ${scope.heavy.join(', ') || '(none)'}`)
   const lines = [
     `code=${scope.code}`,
     `full=${scope.full}`,
     `specs=${JSON.stringify(scope.specs)}`,
     `shards=${JSON.stringify(scope.shards)}`,
+    `heavy=${JSON.stringify(scope.heavy)}`,
   ]
   if (outputFile) fsImpl.appendFileSync(outputFile, `${lines.join('\n')}\n`)
   else for (const line of lines) log(line)
