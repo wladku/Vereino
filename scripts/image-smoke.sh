@@ -8,7 +8,9 @@
 #   5. offline     the pre-deploy, first setup and worker run on a network with no route out, and one more app start
 #                  there must answer `/api/healthz`: the image prepares Yarn at build time, so no start downloads it
 #                  (#961);
-#   6. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
+#   6. cli         `yarn mercato foundation club-jobs status` (without egress) loads every generated registry: no
+#                  "Failed to load generated registry" line (#1374); the worker's log is checked for it too;
+#   7. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
 #                  call), one more authenticated call behind an RBAC feature check, and the worker still running.
 # The smoke account is the super-admin, who signs in with an e-mailed code (staff second factor, #736). The app alone
 # runs with `OM_TEST_MODE=1`, which only writes every e-mail to a capture file (a directory of this run, mounted into
@@ -139,6 +141,21 @@ docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" \
   -e "OM_INIT_SUPERADMIN_EMAIL=$SMOKE_EMAIL" -e "OM_INIT_SUPERADMIN_PASSWORD=$SMOKE_PASSWORD" \
   "$IMAGE" yarn initialize --no-examples || fail "yarn initialize failed (without egress)"
 
+# A CLI process that could not load a generated registry logs this and runs on without the registry's entries (#1374:
+# the bootstrap registry reached `.tsx` sources, and the worker ran without the notification delivery strategies).
+BOOTSTRAP_FAILURE='Failed to load generated registry|Failed to load the app-level DI module'
+
+log "cli: yarn mercato foundation club-jobs status loads every generated registry"
+CLI_LOG="$(mktemp -p "$SCRATCH_ROOT")"
+docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" "$IMAGE" yarn mercato foundation club-jobs status \
+  >"$CLI_LOG" 2>&1 || { cat "$CLI_LOG"; rm -f "$CLI_LOG"; fail "yarn mercato foundation club-jobs status failed"; }
+if grep -qE "$BOOTSTRAP_FAILURE" "$CLI_LOG"; then
+  grep -E "$BOOTSTRAP_FAILURE" "$CLI_LOG" | head -n 5
+  rm -f "$CLI_LOG"
+  fail "the CLI started without a generated registry"
+fi
+rm -f "$CLI_LOG"
+
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = "true" ]; }
 
 log "offline: railway-start.sh without egress answers /api/healthz"
@@ -218,5 +235,6 @@ fi
 
 running "$WORKER" || fail "the worker container exited"
 if docker logs "$WORKER" 2>&1 | grep -q "Cannot find package"; then fail "the worker could not resolve a package"; fi
+if docker logs "$WORKER" 2>&1 | grep -qE "$BOOTSTRAP_FAILURE"; then fail "the worker started without a generated registry"; fi
 
 log "PASS: pre-deploy, initialize, app (Redis cache) and worker run from the runner image, without egress but the checked app"

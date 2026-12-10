@@ -24,9 +24,10 @@ import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/c
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
-import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
+import { AppOriginRejectedError, assertAllowedAppOrigin, getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { accountState, senderWithDisplayName, type AccountState } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
+import { originCheckEnv } from '../lib/email-link-origin'
 import { emailSender } from './email-sender'
 import { renderLocalized } from './localized'
 
@@ -304,6 +305,24 @@ export async function activeAccountSignIns(em: EntityManager, scope: AccountScop
   return active
 }
 
+/**
+ * The platform's request-origin check of a security e-mail, with the origin of `linkBase` (a club's address) allowed
+ * as well (#1329); a refused origin is 403 `origin_rejected`, never the platform error's 500.
+ */
+async function assertLinkRequestOrigin(
+  request: Request | null | undefined,
+  linkBase: string | null | undefined,
+): Promise<void> {
+  const env = originCheckEnv(process.env, linkBase)
+  if (!request || !env) return
+  try {
+    assertAllowedAppOrigin(request, env)
+  } catch (error: unknown) {
+    if (error instanceof AppOriginRejectedError) return foundationErrors.throw('origin_rejected')
+    throw error
+  }
+}
+
 export type ResendInvitationResult = {
   sentAt: string
   /** The link exists but the e-mail failed; the action stays available. */
@@ -317,17 +336,21 @@ export type ResendInvitationResult = {
  * account state first; a user outside `scope` answers `scope_denied`. The platform looks the user up by e-mail across
  * tenants, so a link created for another user with the same address is never sent and the result is a warning.
  * Rendered in `locale` — the caller passes `localeForPerson(person, clubDefault)` (AC-F11, #584), not the locale of
- * the administrator's request.
+ * the administrator's request. The link starts at `linkBase`, the club's address (many clubs spec REQ-M03; `APP_URL`
+ * when the club has none; #1329); the request must come from `APP_URL`, an allowed origin or that address, else 403
+ * `origin_rejected` before any link is made.
  */
 export async function resendInvitation(
   ctx: CommandRuntimeContext,
   scope: AccountScope,
   userId: string,
   locale: string | null,
+  linkBase?: string | null,
 ): Promise<ResendInvitationResult> {
   const user = await scopedUser(ctx.container, scope, userId)
   if (!user) return foundationErrors.throw('scope_denied')
-  const base = getSecurityEmailBaseUrl(ctx.request ?? undefined)
+  await assertLinkRequestOrigin(ctx.request, linkBase)
+  const base = linkBase?.trim().replace(/\/+$/, '') || getSecurityEmailBaseUrl(undefined)
   const sentAt = new Date().toISOString()
   const authService = ctx.container.resolve<AuthService>('authService')
   const reset = await authService.requestPasswordReset(user.email)
