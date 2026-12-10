@@ -213,7 +213,7 @@ export function UsageTable() {
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       <DataTable<UsageClubView>
         title={t('pilot_register.usage.title')}
         titleHeadingLevel={1}
