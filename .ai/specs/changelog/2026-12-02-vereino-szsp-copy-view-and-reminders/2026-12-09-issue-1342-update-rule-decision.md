@@ -1,0 +1,1 @@
+| 2026-12-09 | Q-SZ01: owner decision on #1342 (PR #1343) — the "update to the new default" rule of #1306 wins over #1342 point 2: on an update, old default entries that are unused and unchanged are soft-deleted (restorable), used and club-edited entries are always kept; `2026-12-06-provisional` stays frozen in `SZSP_DEFAULT_HISTORY` |
