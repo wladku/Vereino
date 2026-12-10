@@ -149,7 +149,10 @@ async function resetOne(
 }
 
 /** Sends the reset e-mails of one request (see the file header); never reveals whether any account exists. */
-export async function requestClubPasswordReset(container: AwilixContainer, input: ClubPasswordResetInput): Promise<void> {
+export async function requestClubPasswordReset(
+  container: AwilixContainer,
+  input: ClubPasswordResetInput,
+): Promise<void> {
   const users = await resetUsers(container, input.email, input.tenantId)
   if (users.length === 0) return
   const em = container.resolve<EntityManager>('em').fork()

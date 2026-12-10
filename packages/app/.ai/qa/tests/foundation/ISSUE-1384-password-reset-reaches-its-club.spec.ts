@@ -111,7 +111,8 @@ test('ISSUE-1384 without a club every account gets its own e-mail; an unknown ad
   const { a } = await inBothClubs(request, 'Bezklubka')
   const tenants = [clubA.tenant.tenantId, clubB.tenant.tenantId].sort()
 
-  for (const form of [{ email: a.email }, { email: a.email, tenantId: randomUUID() }]) {
+  const forms: Array<Record<string, string>> = [{ email: a.email }, { email: a.email, tenantId: randomUUID() }]
+  for (const form of forms) {
     const before = capturedEmails(a.email).length
     const answer = await request.post('/api/auth/reset', { form })
     expect(answer.status(), await answer.text()).toBe(200)

@@ -30,7 +30,11 @@
 
 - `yarn typecheck`: passed (after `yarn generate`).
 - `npx jest src/modules/foundation/lib/__tests__/password-reset.test.ts --coverage`: 11 passed, 100 % lines, branches and functions.
-- Integration and gate: see below.
+- `yarn test:integration:vereino --filter ISSUE-1384`: 3 passed (1.7m).
+- `yarn test:integration:vereino --filter TEST-M03`: 3 passed (TEST-M03 and the TEST-M02 sign-in case; the filter also matched messaging TEST-M03-secrets).
+- `yarn test:integration:vereino --filter ISSUE-1267`: 1 passed (the reset e-mail still sends no platform notification e-mail).
+- `yarn guard`: no blocking findings.
+- `yarn verify`: first failed at `typecheck:qa` (`TS2322`: a form union with `tenantId?: undefined` is not assignable to the Playwright `form` type; fixed by typing the list as `Record<string, string>[]`), then at `format:check` (two files not formatted; ran `yarn format`). The final full run passed all 21 steps.
 
 ## Open problems / next steps
 

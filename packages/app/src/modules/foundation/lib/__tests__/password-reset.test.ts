@@ -44,7 +44,9 @@ describe('resetTenantHint', () => {
 
 describe('cookieValue', () => {
   it('reads one cookie of a Cookie header, decoded', () => {
-    expect(cookieValue(`theme=dark; ${LOGIN_TENANT_COOKIE}=${encodeURIComponent(A)}; x=a=b`, LOGIN_TENANT_COOKIE)).toBe(A)
+    expect(cookieValue(`theme=dark; ${LOGIN_TENANT_COOKIE}=${encodeURIComponent(A)}; x=a=b`, LOGIN_TENANT_COOKIE)).toBe(
+      A,
+    )
     expect(cookieValue('x=a=b', 'x')).toBe('a=b')
   })
 
