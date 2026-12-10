@@ -113,10 +113,50 @@ export function qaHoldCommentAction(comments, wanted) {
   return current.body === wanted ? null : { type: 'update', id: current.id }
 }
 
-/** Higher priority first (`priority-high`, then `priority-medium`), then the oldest PR. */
-function byQueueOrder(left, right) {
-  const rank = (pr) => (pr.labels.includes('priority-high') ? 0 : pr.labels.includes('priority-medium') ? 1 : 2)
-  return rank(left) - rank(right) || left.number - right.number
+/** A PR open longer than this many hours ranks above `priority-medium` (#1422); `MERGE_TRAIN_AGING_HOURS` overrides it. */
+export const DEFAULT_AGING_HOURS = 24
+/** Bounds of `MERGE_TRAIN_AGING_HOURS`: one hour to thirty days. */
+export const MIN_AGING_HOURS = 1
+export const MAX_AGING_HOURS = 720
+
+/**
+ * `MERGE_TRAIN_AGING_HOURS`: after how many hours open a PR ranks above `priority-medium`, an integer from
+ * `MIN_AGING_HOURS` to `MAX_AGING_HOURS`. Unset, empty or invalid means `DEFAULT_AGING_HOURS`.
+ */
+export function parseAgingHours(value) {
+  const hours = Number(String(value ?? '').trim() || DEFAULT_AGING_HOURS)
+  return Number.isInteger(hours) && hours >= MIN_AGING_HOURS && hours <= MAX_AGING_HOURS ? hours : DEFAULT_AGING_HOURS
+}
+
+/**
+ * How many whole hours a PR has been open at `now` (milliseconds), from its `createdAt` (the listing's `created_at`).
+ * `null` when the PR carries no readable `createdAt`: such a PR never ages.
+ */
+export function openHours(pr, now) {
+  const created = Date.parse(pr.createdAt ?? '')
+  return Number.isNaN(created) ? null : Math.floor((now - created) / 3_600_000)
+}
+
+/**
+ * The queue rank of a PR (#1422): `priority-high` 0; any other PR open at least `agingHours` 1, so a starved
+ * `priority-low` PR overtakes new `priority-medium` ones; `priority-medium` 2; the rest 3.
+ */
+function queueRank(pr, { now, agingHours }) {
+  if (pr.labels.includes('priority-high')) return 0
+  const hours = openHours(pr, now)
+  if (hours !== null && hours >= agingHours) return 1
+  return pr.labels.includes('priority-medium') ? 2 : 3
+}
+
+/** Lower rank first (`queueRank`), then the oldest PR. */
+function byQueueOrder(aging) {
+  return (left, right) => queueRank(left, aging) - queueRank(right, aging) || left.number - right.number
+}
+
+/** The run log's line naming the PRs that aging moved up (`trainQueue`'s `aged`), or `null` when there is none. */
+export function agedLine(aged) {
+  if (!aged.length) return null
+  return `aged above priority-medium: ${aged.map((entry) => `#${entry.pr} aged (${entry.hours} h)`).join(', ')}`
 }
 
 /** A held PR as the plans list it: its reason, and whether its body carries the QA instruction (REQ-QM01). */
@@ -127,20 +167,27 @@ function heldEntry(pr) {
 }
 
 /**
- * Today's queue: drafts, PRs with a skip label and PRs held by the MT-D02 QA rule left out, then priority and age.
- * `held` names each held PR with its reason and `instruction` (`hasQaInstruction` of its `body`).
+ * Today's queue: drafts, PRs with a skip label and PRs held by the MT-D02 QA rule left out, then rank (`queueRank`:
+ * priority, with aging above `priority-medium`) and age. `held` names each held PR with its reason and `instruction`
+ * (`hasQaInstruction` of its `body`); `aged` lists the queue PRs that aging moved up, `{ pr, hours }`, in queue order.
+ * `now` (milliseconds) and `agingHours` (`parseAgingHours`) decide which PRs have aged.
  */
-export function trainQueue(prs, skipLabels) {
+export function trainQueue(prs, skipLabels, { now = Date.now(), agingHours = DEFAULT_AGING_HOURS } = {}) {
+  const aging = { now, agingHours }
   const eligible = prs.filter((pr) => !pr.draft && !pr.labels.some((label) => skipLabels.includes(label)))
   const held = eligible.filter((pr) => qaHold(pr.labels)).map(heldEntry)
-  const queue = eligible.filter((pr) => !qaHold(pr.labels)).sort(byQueueOrder)
-  return { queue, held }
+  const queue = eligible.filter((pr) => !qaHold(pr.labels)).sort(byQueueOrder(aging))
+  const aged = queue
+    .filter((pr) => queueRank(pr, aging) === 1)
+    .map((pr) => ({ pr: pr.number, hours: openHours(pr, now) }))
+  return { queue, held, aged }
 }
 
 /**
  * Plans one step of the train over the open PRs. Each PR is
- * `{ number, draft, labels, behindBy, conflict, checks, branch, body }`, where `checks` is `checksState` of its head,
- * `branch` its head branch and `body` its description. The answer is one of:
+ * `{ number, draft, labels, behindBy, conflict, checks, branch, body, createdAt }`, where `checks` is `checksState` of
+ * its head, `branch` its head branch, `body` its description and `createdAt` its `created_at`; `now` and `agingHours`
+ * go to `trainQueue`. The answer is one of:
  * - `{ type: 'merge', pr }` — an up-to-date PR is green;
  * - `{ type: 'wait', pr }` — an up-to-date PR is still running its checks (the PR in flight);
  * - `{ type: 'update', pr }` — nothing is in flight, so the next PR takes `main` in and starts its CI;
@@ -152,8 +199,8 @@ export function trainQueue(prs, skipLabels) {
  * A PR that failed on a head behind `main` gets one update (its failure may come from an old `main`); one that failed
  * while up to date waits for a new commit from its author.
  */
-export function planMergeTrain(prs, { skipLabels = DEFAULT_SKIP_LABELS } = {}) {
-  const { queue, held } = trainQueue(prs, skipLabels)
+export function planMergeTrain(prs, { skipLabels = DEFAULT_SKIP_LABELS, now, agingHours } = {}) {
+  const { queue, held } = trainQueue(prs, skipLabels, { now, agingHours })
   const labels = []
   const sync = (pr, label, wanted) => {
     const has = pr.labels.includes(label)
@@ -266,8 +313,8 @@ function batchSkipReason(pr) {
  * `held` as in `planMergeTrain`, and `update` the first PR that is red on its own head while behind `main` and gets one
  * `update-branch`, as today (its failure may come from an old `main`), or `null`.
  */
-export function planBatch(prs, { skipLabels = DEFAULT_SKIP_LABELS, size = 1, suspects = null } = {}) {
-  const { queue, held } = trainQueue(prs, skipLabels)
+export function planBatch(prs, { skipLabels = DEFAULT_SKIP_LABELS, size = 1, suspects = null, now, agingHours } = {}) {
+  const { queue, held } = trainQueue(prs, skipLabels, { now, agingHours })
   const ready = []
   const skipped = []
   for (const pr of queue) {

@@ -70,6 +70,7 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 - `MERGE_TRAIN_BATCH_SIZE` — unset (or `1`): the one-PR train; `2`–`8`: the batch train (an invalid value means `1`). Set together with the ruleset of section 2 in the order of `docs/ops/batch-train-switch-on.md`.
 - `MERGE_TRAIN_SKIP_LABELS` — optional, comma-separated; replaces the default skip labels.
 - `MERGE_TRAIN_BATCH_MAX_AGE_MINUTES` — optional, `30`–`1440`; how long a batch waits for CI before the train rebuilds it (unset or invalid: `90`). Raise it when the CI queue is long, so a batch is not rebuilt before its CI ends (set to `240` on 2026-12-02).
+- `MERGE_TRAIN_AGING_HOURS` — optional, `1`–`720`; a PR open longer than this many hours ranks above `priority-medium` and below `priority-high`, whatever its own priority (unset or invalid: `24`; #1422). Lower it when `priority-low` PRs still wait for days.
 - `MERGE_TRAIN_REQUIRED_CHECKS` — leave unset on this repository (the train then reads the ruleset). Only a repository without rulesets, such as the rehearsal repository, sets it.
 
 ## 6b. Self-hosted CI runners
