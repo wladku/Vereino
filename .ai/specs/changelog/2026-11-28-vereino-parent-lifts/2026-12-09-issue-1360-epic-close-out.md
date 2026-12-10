@@ -1,0 +1,1 @@
+| 2026-12-09 | Close-out #1360 (E32): every LF-AC and TEST-LF01…LF16 still on `main` (the test files exist, none skipped); no new gap. Left: #1315 (the "Uzgodniony" wording, agent) and Q-LF04 (lawyer), which blocks switching lifts on at a real club only. Epic #918 checklist completed with the build stories. |

@@ -1,0 +1,1 @@
+| 2026-12-09 | Close-out #1360 (E39): follow-up #1220 merged (PR #1232). New gap filed: #1366 (TEST-GA04 asserts the staff idle timeout on club A's session only, and TEST-GA05 does not call `merges`, `merges/confirm`, `merges/requests` or `memberships/{id}` as each club A role, as the coverage table asks). Q-GA02 (lawyer) blocks production enablement only. |
