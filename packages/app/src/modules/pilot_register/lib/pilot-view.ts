@@ -26,6 +26,9 @@ export type PilotRowData = {
   /** Phase 4 (#1027): the stored lapse (shown to the operator also while the switch is off, for the record). */
   lapseStage?: LapseStage | null
   lapseStartedOn?: CalendarDate | null
+  /** Operator usage statistics (#1400): the operator's staging pilot mark on a not counted row. */
+  stagingPilot?: boolean
+  stagingPilotSince?: CalendarDate | null
   createdAt: Date
   updatedAt: Date
 }
@@ -57,6 +60,8 @@ export type PilotView = {
   readOnlyFrom: CalendarDate | null
   /** The first day the club is due for deletion (nothing is deleted on it; the operator runs `delete-club`). */
   deletionDate: CalendarDate | null
+  stagingPilot: boolean
+  stagingPilotSince: CalendarDate | null
   createdAt: string
   updatedAt: string
 }
@@ -104,6 +109,8 @@ export function pilotView(row: PilotRowData, now: Date, latest: LatestCount | nu
     lapseStartedOn: lapse?.startedOn ?? null,
     readOnlyFrom: lapse?.readOnlyFrom ?? null,
     deletionDate: lapse?.deletionDate ?? null,
+    stagingPilot: row.stagingPilot ?? false,
+    stagingPilotSince: row.stagingPilotSince ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -184,6 +191,7 @@ export const HISTORY_FIELDS = [
   'clubDeletedAt',
   'lapseStage',
   'lapseStartedOn',
+  'stagingPilot',
 ] as const
 
 export type HistoryField = (typeof HISTORY_FIELDS)[number]

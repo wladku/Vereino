@@ -143,6 +143,8 @@ export function rowData(row: PilotRecord): PilotRowData {
     clubDeletedAt: row.clubDeletedAt ?? null,
     lapseStage: row.lapseStage ?? null,
     lapseStartedOn: row.lapseStartedOn ?? null,
+    stagingPilot: row.stagingPilot,
+    stagingPilotSince: row.stagingPilotSince ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }

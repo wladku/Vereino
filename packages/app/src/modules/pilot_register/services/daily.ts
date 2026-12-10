@@ -4,13 +4,16 @@
 // operator scope and touch only that club's row). Used by the club job worker and by the shell command
 // `pilot_register daily`. Without the operator scope it logs `configuration_missing` and does nothing. A failure of the
 // snapshot (`groups` missing) throws before the status move, so the job records the problem and retries the whole day:
-// every step is idempotent.
+// every step is idempotent. The usage step (operator usage statistics spec DD-US04, #1400) comes last: it runs for every
+// live register row on any instance, counted or not, after the earlier steps have committed, so its failure never
+// undoes them. The earlier steps never read the staging pilot mark.
 import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { jobCommandContext } from '@/modules/foundation'
 import type { PilotCommandResult } from '../commands/pilots'
 import { operatorScopeOf, type ClubScope } from './register'
+import { runUsageStep, type UsageStepResult } from './usage'
 
 const logger = createLogger('pilot_register').child({ component: 'daily' })
 
@@ -25,6 +28,7 @@ export type DailyResult =
       reminder: DailyStep & { days: number | null; recipients: number; operator: string | null }
       lapse: DailyStep & { stage: string | null; startedOn: string | null; deleteAfter: string | null }
       lapseNotice: DailyStep & { notice: string | null; recipients: number; operator: string | null }
+      usage: UsageStepResult
     }
 
 async function step(container: AwilixContainer, club: ClubScope, command: string): Promise<PilotCommandResult> {
@@ -47,6 +51,7 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
   const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
   const lapse = await step(container, club, 'pilot_register.pilots.advance_lapse')
   const lapseNotice = await step(container, club, 'pilot_register.pilots.mark_lapse_notice_sent')
+  const usage = await runUsageStep(container, club)
   return {
     status: 'ok',
     snapshot: {
@@ -78,5 +83,6 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       recipients: lapseNotice.notice?.recipients ?? 0,
       operator: lapseNotice.notice?.operator ?? null,
     },
+    usage,
   }
 }

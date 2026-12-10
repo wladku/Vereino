@@ -7,6 +7,7 @@ import notificationTypes from './notifications'
 import { COMMUNICATION_CLUB_TABLES } from './lib/club-tables'
 import { COMMUNICATION_DATA_EXPORT_CONTRIBUTOR, dataExportContribution } from './services/data-export-contribution'
 import { communicationPilotSeedContributor } from './services/pilot-seed-contributor'
+import { COMMUNICATION_PILOT_REGISTER_USAGE, communicationUsage } from './services/pilot-register-usage'
 import {
   COMMUNICATION_ALL_CLUBS_CONTRIBUTOR,
   createCommunicationAllClubsContributor,
@@ -38,5 +39,7 @@ export function register(container: AppContainer) {
   container.register({
     [COMMUNICATION_DATA_EXPORT_CONTRIBUTOR]: asValue(dataExportContribution),
     [COMMUNICATION_ALL_CLUBS_CONTRIBUTOR]: asValue(createCommunicationAllClubsContributor()),
+    // `pilotRegisterUsage.communication` (operator usage statistics spec DD-US02, #1400): counts of one club day.
+    [COMMUNICATION_PILOT_REGISTER_USAGE]: asValue(communicationUsage),
   })
 }

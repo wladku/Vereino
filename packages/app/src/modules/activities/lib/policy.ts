@@ -33,6 +33,9 @@ export type TimeoutDefault = (typeof TIMEOUT_DEFAULTS)[number]
 export const DECLARATION_SOURCES = ['app', 'link', 'staff'] as const
 export type DeclarationSource = (typeof DECLARATION_SOURCES)[number]
 
+/** The sources of a declaration made by a family, not by staff (operator usage statistics spec, #1400). */
+export const FAMILY_DECLARATION_SOURCES = ['app', 'link'] as const satisfies readonly DeclarationSource[]
+
 export const ACTUAL_ATTENDANCE = ['present', 'absent', 'late'] as const
 export type ActualAttendance = (typeof ACTUAL_ATTENDANCE)[number]
 

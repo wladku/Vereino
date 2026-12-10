@@ -38,6 +38,14 @@ describe('pilotView', () => {
     expect(view.updatedAt).toBe('2027-01-02T00:00:00.000Z')
   })
 
+  it('shows the staging pilot mark (#1400), unmarked by default', () => {
+    expect(pilotView(row(), NOW)).toMatchObject({ stagingPilot: false, stagingPilotSince: null })
+    expect(pilotView(row({ stagingPilot: true, stagingPilotSince: '2027-03-01' }), NOW)).toMatchObject({
+      stagingPilot: true,
+      stagingPilotSince: '2027-03-01',
+    })
+  })
+
   it('shows the latest snapshot count and tier', () => {
     expect(pilotView(row(), NOW, { count: 47, tier: 'M' })).toMatchObject({ latestCount: 47, latestTier: 'M' })
     expect(pilotView(row(), NOW, { count: 3, tier: null })).toMatchObject({ latestCount: 3, latestTier: null })

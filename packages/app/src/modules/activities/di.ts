@@ -33,6 +33,7 @@ import { ACTIVITIES_PLACE_USAGE, placeUsage } from './services/place-usage'
 import { ACTIVITIES_PUBLIC_EVENTS, createPublicEvents } from './services/public-events'
 import { ACTIVITIES_PUBLIC_SCHEDULE, createPublicSchedule } from './services/public-schedule'
 import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './services/schedule-directory'
+import { ACTIVITIES_PILOT_REGISTER_USAGE, activitiesUsage } from './services/pilot-register-usage'
 import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
@@ -105,6 +106,8 @@ export function register(container: AppContainer) {
     [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
+    // `pilotRegisterUsage.activities` (operator usage statistics spec DD-US02, #1400): counts of one club day.
+    [ACTIVITIES_PILOT_REGISTER_USAGE]: asValue(activitiesUsage),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),
     [audienceProviderToken('activity')]: asValue(activityAudienceProvider),
     [audienceProviderToken('occurrence')]: asValue(occurrenceAudienceProvider),

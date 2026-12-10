@@ -40,6 +40,7 @@ import {
 import { PEOPLE_CLUB_TABLES } from './lib/club-tables'
 import { peoplePilotSeedContributor } from './services/pilot-seed-contributor'
 import { PEOPLE_ALL_CLUBS_CONTRIBUTOR, createPeopleAllClubsContributor } from './services/all-clubs-contribution'
+import { PEOPLE_PILOT_REGISTER_USAGE, createPeopleUsage } from './services/pilot-register-usage'
 
 /** `people.scopeService` (club spec DD-06): the record-scope provider, also registered as `vereino.scopeProvider`. */
 export const PEOPLE_SCOPE_SERVICE = 'people.scopeService' as const
@@ -108,6 +109,8 @@ export function register(container: AppContainer) {
   const roleSync: PeopleRoleSync = { syncPerson: (scope, personId) => syncPersonRoles(container, scope, personId) }
   container.register({
     [PEOPLE_SCOPE_SERVICE]: scopeService,
+    // `pilotRegisterUsage.people` (operator usage statistics spec DD-US02, #1400): sign-in counts of one club day.
+    [PEOPLE_PILOT_REGISTER_USAGE]: asFunction(() => createPeopleUsage(container)).scoped(),
     [SCOPE_PROVIDER_TOKEN]: asFunction(() => createPeopleScopeService(container)).scoped(),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.
     [PEOPLE_PERSON_DIRECTORY]: asFunction((cradle: { em: EntityManager }) => createPersonDirectory(() => cradle.em))

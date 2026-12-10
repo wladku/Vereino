@@ -285,6 +285,33 @@ export async function activeAccountUserIds(
 }
 
 /**
+ * The last sign-in of each user among `userIds` whose account is `active` (DD-L02) — the sign-in counts of the
+ * operator usage statistics (`people`'s `pilotRegisterUsage.people`, #1400). Users of another tenant or organization,
+ * deleted users, blocked or merely invited accounts and unknown ids are never returned; a user who never signed in
+ * maps to null. One query; no e-mail is read; only the instant leaves, for the caller to count.
+ */
+export async function activeAccountSignIns(
+  em: EntityManager,
+  scope: AccountScope,
+  userIds: readonly string[],
+): Promise<Map<string, Date | null>> {
+  const unique = [...new Set(userIds)]
+  if (unique.length === 0) return new Map()
+  const users = await em.find(
+    User,
+    { id: { $in: unique }, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
+    { fields: ['id', 'passwordHash', 'lastLoginAt', 'isConfirmed'] },
+  )
+  const signIns = new Map<string, Date | null>()
+  for (const user of users) {
+    const lastSignInAt = user.lastLoginAt ?? null
+    const state = accountState({ hasPassword: Boolean(user.passwordHash), lastSignInAt, isConfirmed: user.isConfirmed })
+    if (state === 'active') signIns.set(user.id, lastSignInAt)
+  }
+  return signIns
+}
+
+/**
  * The platform's request-origin check of a security e-mail, with the origin of `linkBase` (a club's address) allowed
  * as well (#1329); a refused origin is 403 `origin_rejected`, never the platform error's 500.
  */

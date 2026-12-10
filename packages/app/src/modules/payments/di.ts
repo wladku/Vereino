@@ -28,6 +28,7 @@ import { PAYMENTS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from '
 import { PAYMENTS_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/departure-contribution'
 import { PAYMENTS_ORDER_LINKS } from './services/order-links'
 import { PAYMENTS_PAID_ON_TIME, createPaidOnTime } from './services/paid-on-time'
+import { PAYMENTS_PILOT_REGISTER_USAGE, paymentsUsage } from './services/pilot-register-usage'
 import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-prices'
 import { PAYMENTS_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } from './services/test-gateway'
@@ -104,6 +105,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, cashHandoverSettledTemplate)
   container.register({
     [PAYMENTS_ORDER_LINKS]: asValue(orderLinks),
+    // `pilotRegisterUsage.payments` (operator usage statistics spec DD-US02, #1400): counts of one club day.
+    [PAYMENTS_PILOT_REGISTER_USAGE]: asValue(paymentsUsage),
     [PAYMENTS_ALL_CLUBS_CONTRIBUTOR]: asValue(createPaymentsAllClubsContributor()),
     [PAYMENTS_CHARGE_SERVICE]: asValue(chargeService),
     // `groups.season.payments` (people life-cycle spec REQ-L08, #311): the season contributor `groups` reads with

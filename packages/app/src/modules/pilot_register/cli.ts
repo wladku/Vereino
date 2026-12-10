@@ -4,8 +4,8 @@
 //   and (with `--email`) the operator's user with an invitation; idempotent; prints the ids for the configuration.
 // - `backfill`: the register rows of clubs created before the module (idempotent).
 // - `status`: rows by status, clubs ending in 30 days, configuration warnings.
-// - `daily --tenant <id> --org <id>`: the daily job's steps for one club now (status move, due reminder; #995), in this
-//   process — the same commands the `pilot_register:daily` club job runs.
+// - `daily --tenant <id> --org <id>`: the daily job's steps for one club now (status move, due reminder; #995; usage
+//   counts, #1400), in this process — the same commands the `pilot_register:daily` club job runs.
 // - `lapse-status` (phase 4, #1027): the lapse switch, counts per lapse stage and the clubs due for deletion with the
 //   `club_core delete-club` commands to run (dry run first). Deletes nothing.
 import { parseArgs } from 'node:util'

@@ -1,11 +1,13 @@
 // Input schemas of the `pilot_register` routes and commands (pilot register spec *API, Command, and Error
 // Contracts*; #993). Scope never comes from input: the operator scope is the environment's, a club scope the event's.
 import { z } from 'zod'
+import { USAGE_METRIC_KEYS } from '@vereino/core'
 import { calendarDateSchema } from '@/modules/foundation'
 import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
 import { LAPSE_STAGES } from '../lib/lapse'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
 import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
+import { USAGE_SORTS } from '../lib/usage-list'
 
 const reasonSchema = z.string().trim().min(1).max(500)
 const versionSchema = z.string().min(1).describe("The row's `updatedAt` as read (optimistic lock)")
@@ -60,6 +62,38 @@ export const pilotExtendSchema = z.object({
 })
 
 export const pilotEndSchema = z.object({ id: z.uuid(), updatedAt: versionSchema, reason: reasonSchema })
+
+// Operator usage statistics (DD-US11, REQ-US06; #1400): mark (true) or unmark (false) a not counted row as a staging
+// pilot, with a reason for the history.
+export const stagingPilotSchema = z.object({
+  id: z.uuid(),
+  updatedAt: versionSchema,
+  stagingPilot: z.boolean(),
+  reason: reasonSchema,
+})
+
+// The usage step's rows (#1400): catalogue keys and integers ≥ 0 only (the step has already dropped anything else).
+export const recordUsageSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        day: calendarDateSchema,
+        metric: z.enum(USAGE_METRIC_KEYS),
+        value: z.number().int().min(0).max(2_147_483_647),
+      }),
+    )
+    .min(1)
+    .max(USAGE_METRIC_KEYS.length * 7),
+})
+
+export const usageListQuerySchema = z.object({
+  group: z.enum([...PILOT_STATUSES, 'staging_pilot']).optional(),
+  counted: z.enum(['watched', 'not_counted']).default('watched'),
+  q: z.string().trim().max(100).optional(),
+  sort: z.enum(USAGE_SORTS).default('club'),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
 
 // The system commands take the club from their job context only; the input carries no scope.
 export const createForClubSchema = z.object({})

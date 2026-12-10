@@ -94,6 +94,10 @@ export const pilotViewSchema = z.object({
   lapseStartedOn: date.describe('The grace start (club time zone)'),
   readOnlyFrom: date,
   deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
+  stagingPilot: z
+    .boolean()
+    .describe('Operator usage statistics (#1400): a not counted row marked as a staging pilot on a non-production instance'),
+  stagingPilotSince: date.describe('The marking day (club time zone)'),
   createdAt: z.string(),
   updatedAt: z.string().describe('The optimistic-lock token every write sends back'),
 })
@@ -130,7 +134,8 @@ export const writeErrors = [
   { status: 404, description: 'Unknown row (`pilot_not_found`)', schema: errorSchema },
   {
     status: 409,
-    description: 'Stale `updatedAt` (`version_conflict`) or a refused transition (`pilot_invalid_transition`)',
+    description:
+      'Stale `updatedAt` (`version_conflict`), a refused transition (`pilot_invalid_transition`) or a refused staging pilot mark (`staging_pilot_not_allowed`)',
     schema: errorSchema,
   },
 ]

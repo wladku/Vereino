@@ -1,10 +1,18 @@
 import { OptionalProps } from '@mikro-orm/core'
 import { Check, Entity, Index, Property, PrimaryKey } from '@mikro-orm/decorators/legacy'
-import { ScopedEntityBase, decorateScopedEntityBase, type ScopedEntityOptionalProps } from '@vereino/db'
+import {
+  AppendOnlyEntityBase,
+  ScopedEntityBase,
+  decorateAppendOnlyEntityBase,
+  decorateScopedEntityBase,
+  type AppendOnlyEntityOptionalProps,
+  type ScopedEntityOptionalProps,
+} from '@vereino/db'
 import type { LapseStage } from '../lib/lapse'
 import type { PilotStatus } from '../lib/status'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
+decorateAppendOnlyEntityBase({ PrimaryKey, Property })
 
 /**
  * One club's pilot (pilot register spec *Data Models* → `pilot_register_pilots`, REQ-PR01; #993). The row lives in the
@@ -49,6 +57,8 @@ export class PilotRecord extends ScopedEntityBase {
     | 'lapseDeletion30SentAt'
     | 'lapseDeletion7SentAt'
     | 'note'
+    | 'stagingPilot'
+    | 'stagingPilotSince'
 
   @Property({ name: 'club_tenant_id', type: 'uuid' })
   clubTenantId!: string
@@ -129,6 +139,53 @@ export class PilotRecord extends ScopedEntityBase {
   /** Free text up to 2000 characters, encrypted (it may name people). */
   @Property({ name: 'note', type: 'text', nullable: true })
   note?: string | null
+
+  /**
+   * Operator usage statistics (DD-US11, REQ-US06; #1400): a not counted row the operator marked as a staging pilot on a
+   * non-production instance. It gets the full usage statistics; nothing else of the register reads it (dates, status
+   * moves, reminders and the lapse rule stay as they are). Set and cleared only by the staging pilot action.
+   */
+  @Property({ name: 'staging_pilot', type: 'boolean', default: false })
+  stagingPilot: boolean = false
+
+  /** The marking day (`YYYY-MM-DD`, club time zone); cleared with the mark. */
+  @Property({ name: 'staging_pilot_since', type: 'date', nullable: true })
+  stagingPilotSince?: string | null
+}
+
+/**
+ * One usage count of one club day (operator usage statistics spec *Data Models* → `pilot_register_usage_days`, DD-US03,
+ * REQ-US01, REQ-US02; #1400): the register row (scalar id, same module), the club day, a catalogue metric key and a
+ * non-negative integer. Operator scope only; nothing about a person, no text, no amount. Append-only and immutable: the
+ * unique (`pilot_id`, `day`, `metric`) makes a second insert a no-op. Kept as long as the register row (DD-US13).
+ */
+@Entity({ tableName: 'pilot_register_usage_days' })
+@Check({ name: 'pilot_register_usage_days_value_check', expression: 'value >= 0' })
+@Index({
+  name: 'pilot_register_usage_days_org_pilot_day_idx',
+  properties: ['organizationId', 'pilotId', 'day'],
+})
+@Index({ name: 'pilot_register_usage_days_org_day_idx', properties: ['organizationId', 'day'] })
+@Index({
+  name: 'pilot_register_usage_days_unique',
+  expression:
+    'create unique index "pilot_register_usage_days_unique" on "pilot_register_usage_days" ("pilot_id", "day", "metric")',
+})
+export class PilotUsageDayRecord extends AppendOnlyEntityBase {
+  [OptionalProps]?: AppendOnlyEntityOptionalProps
+
+  @Property({ name: 'pilot_id', type: 'uuid' })
+  pilotId!: string
+
+  /** The club day (`YYYY-MM-DD`, the club's time zone). */
+  @Property({ name: 'day', type: 'date' })
+  day!: string
+
+  @Property({ name: 'metric', type: 'text' })
+  metric!: string
+
+  @Property({ name: 'value', type: 'integer' })
+  value!: number
 }
 
 /**
