@@ -246,7 +246,7 @@
   "pilot_register.tiers.title": "Progi wielkości",
   "pilot_register.usage.columns.active7d": "Aktywni, 7 dni",
   "pilot_register.usage.columns.group": "Grupa",
-  "pilot_register.usage.columns.sessions7d": "Zajęcia, 7 dni",
+  "pilot_register.usage.columns.sessions7d": "Terminy, 7 dni",
   "pilot_register.usage.columns.staffLast": "Ostatnie logowanie kadry",
   "pilot_register.usage.dataUpTo": "Dane do {day}",
   "pilot_register.usage.empty": "Brak danych o użyciu: wiersze pojawią się po pierwszej nocy albo po usage-backfill. Poza produkcją oznacz klub pilotażowy jako pilotaż na stagingu w jego wierszu rejestru.",
