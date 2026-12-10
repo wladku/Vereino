@@ -63,3 +63,18 @@ test('the constants and the storage key in the script', () => {
   assert.deepEqual([...STORED_THEME_CHOICES], ['light', 'dark', 'system'])
   assert.match(lightDefaultThemeInitScript('my"key'), /getItem\("my\\"key"\)/)
 })
+
+test('the storage key cannot close the inline script or break its line', () => {
+  const script = lightDefaultThemeInitScript('</script><b>\u2028\u2029')
+  assert.doesNotMatch(script, /<\/script|<b>|[\u2028\u2029]/)
+  assert.match(script, /getItem\("\\u003C\\u002Fscript\\u003E\\u003Cb\\u003E\\u2028\\u2029"\)/)
+  // The escaped key still reads the same storage entry.
+  const items = new Map([['</script><b>\u2028\u2029', 'dark']])
+  const classes = new Set()
+  new Function('window', 'document', 'localStorage', script)(
+    { matchMedia: () => ({ matches: false }) },
+    { documentElement: { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } } },
+    { getItem: (name) => items.get(name) ?? null, setItem: (name, value) => items.set(name, value) },
+  )
+  assert.equal(classes.has('dark'), true)
+})
