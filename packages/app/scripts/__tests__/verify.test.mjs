@@ -9,6 +9,7 @@ import {
   killTree,
   parseArgs,
   runYarn,
+  stepArgs,
   stepTimeoutMinutes,
   verify,
 } from '../../../../scripts/verify.mjs'
@@ -33,10 +34,39 @@ test('the gate runs generate first and build last', () => {
 })
 
 test('parseArgs reads --from and --list and rejects unknown steps', () => {
-  assert.deepEqual(parseArgs([]), { from: undefined, list: false })
-  assert.deepEqual(parseArgs(['--from', 'lint', '--list']), { from: 'lint', list: true })
+  assert.deepEqual(parseArgs([]), { from: undefined, list: false, overlay: false })
+  assert.deepEqual(parseArgs(['--from', 'lint', '--list']), { from: 'lint', list: true, overlay: false })
+  assert.deepEqual(parseArgs(['--overlay']), { from: undefined, list: false, overlay: true })
   assert.throws(() => parseArgs(['--from', 'nope']), /unknown step for --from: nope/)
   assert.throws(() => parseArgs(['--from']), /unknown step for --from: undefined/)
+})
+
+test('stepArgs adds --overlay to forbidden-packages:check in the overlay shape only', () => {
+  const forbidden = STEPS.find((step) => step.name === 'forbidden-packages:check')
+  assert.deepEqual(stepArgs(forbidden), ['forbidden-packages:check'])
+  assert.deepEqual(stepArgs(forbidden, { overlay: true }), ['forbidden-packages:check', '--overlay'])
+  const lint = STEPS.find((step) => step.name === 'lint')
+  assert.equal(stepArgs(lint, { overlay: true }), lint.args)
+  assert.deepEqual(
+    STEPS.filter((step) => step.overlayArgs).map((step) => step.name),
+    ['forbidden-packages:check'],
+  )
+})
+
+test('--overlay lists and runs forbidden-packages:check with --overlay', async () => {
+  const lines = []
+  await verify({ argv: ['--list', '--overlay'], run: () => passed, log: (line) => lines.push(line) })
+  assert.ok(lines.includes('forbidden-packages:check: yarn forbidden-packages:check --overlay'))
+  const ran = []
+  const code = await verify({
+    argv: ['--overlay', '--from', 'forbidden-packages:check'],
+    run: (args) => (ran.push(args), passed),
+    log: () => {},
+    now: fakeClock(),
+    env: {},
+  })
+  assert.equal(code, 0)
+  assert.deepEqual(ran[0], ['forbidden-packages:check', '--overlay'])
 })
 
 test('stepTimeoutMinutes defaults to 10 min, reads the override and rejects nonsense', () => {
