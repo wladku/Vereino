@@ -8,8 +8,11 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { notFound as notFoundError } from '@open-mercato/shared/lib/crud/errors'
 import {
+  addDays,
+  calendarDateInZone,
   findActingRole,
   hasKind,
+  zonedInstant,
   type ActingRole,
   type CalendarDate,
   type GrantKind,
@@ -129,7 +132,16 @@ export type NoticeSessionsInput = {
   endsOn: CalendarDate | null
 }
 
-/** The sessions a notice covers now and the ones in its range that had already started (spec *Covered session*). */
+/** The club-zone date a session starts on (a moved session's new day; spec *Covered session*). */
+export function sessionDate(occurrence: Pick<Occurrence, 'startAt'>, timeZone: string): CalendarDate {
+  return calendarDateInZone(occurrence.startAt, timeZone)
+}
+
+/**
+ * The sessions a notice covers now and the ones in its range that had already started (spec *Covered session*): by the
+ * club-zone date each session starts on, so a session moved into the range is covered and one moved out is not. A
+ * `session` notice covers its one session wherever it moved.
+ */
 export async function noticeSessions(
   ctx: CommandRuntimeContext,
   em: EntityManager,
@@ -137,26 +149,39 @@ export async function noticeSessions(
   notice: NoticeSessionsInput,
   now: Date,
 ): Promise<{ covered: Occurrence[]; skippedStarted: Occurrence[] }> {
-  const periods = await participantPeriods(ctx, scope, notice.personId, noticeWindow(notice), em)
+  const { timeZone } = await clubClock(ctx.container, scope, now, em)
+  const periods = await participantPeriods(ctx, scope, notice.personId, { from: '0001-01-01', to: FAR_FUTURE }, em)
   let sessions: Occurrence[] = []
+  let range: { startsOn: CalendarDate; endsOn: CalendarDate | null } = notice
   if (notice.kind === 'session') {
     const one = notice.occurrenceId
       ? await em.findOne(Occurrence, { id: notice.occurrenceId, ...scope, deletedAt: null })
       : null
     sessions = one ? [one] : []
+    if (one) range = { startsOn: sessionDate(one, timeZone), endsOn: sessionDate(one, timeZone) }
   } else {
     const groupIds = [...new Set(periods.map((period) => period.groupId))]
     if (groupIds.length > 0) {
+      const from = zonedInstant(notice.startsOn, '00:00', timeZone)
+      const to = notice.endsOn ? zonedInstant(addDays(notice.endsOn, 1), '00:00', timeZone) : null
       sessions = await em.find(Occurrence, {
         ...scope,
         groupId: { $in: groupIds },
         deletedAt: null,
         status: 'planned',
-        occurrenceDate: notice.endsOn ? { $gte: notice.startsOn, $lte: notice.endsOn } : { $gte: notice.startsOn },
+        startAt: to ? { $gte: from, $lt: to } : { $gte: from },
       })
     }
   }
-  const result = coveredSessions(sessions, periods, notice, now)
+  const candidates = sessions.map((row) => ({
+    id: row.id,
+    groupId: row.groupId,
+    occurrenceDate: row.occurrenceDate,
+    startDate: sessionDate(row, timeZone),
+    startAt: row.startAt,
+    status: row.status,
+  }))
+  const result = coveredSessions(candidates, periods, range, now)
   const byId = new Map(sessions.map((session) => [session.id, session]))
   return {
     covered: result.covered.map((id) => byId.get(id) as Occurrence),

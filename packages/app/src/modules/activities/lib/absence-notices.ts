@@ -109,7 +109,10 @@ export function endedOn(
 export type CandidateSession = {
   readonly id: string
   readonly groupId: string
+  /** The series slot: the roster date (a moved session keeps it). */
   readonly occurrenceDate: CalendarDate
+  /** The club-zone date the session starts on (a moved session's new day). */
+  readonly startDate: CalendarDate
   readonly startAt: Date
   readonly status: string
 }
@@ -128,8 +131,9 @@ export type CoveredSessions = {
 }
 
 /**
- * The covered sessions of a notice (spec *Covered session*): a planned session of a group the person is a participant
- * of on its date, on a date in the range; one already started is skipped and counted.
+ * The covered sessions of a notice (spec *Covered session*): a planned session that starts, in the club's zone, on a
+ * date in the range, of a group the person is a participant of on the session's roster date; one already started is
+ * skipped and counted.
  */
 export function coveredSessions(
   sessions: readonly CandidateSession[],
@@ -140,7 +144,7 @@ export function coveredSessions(
   const covered: CandidateSession[] = []
   const skippedStarted: CandidateSession[] = []
   for (const session of sessions) {
-    if (session.status !== 'planned' || !rangeCovers(range, session.occurrenceDate)) continue
+    if (session.status !== 'planned' || !rangeCovers(range, session.startDate)) continue
     const member = periods.some(
       (period) =>
         period.groupId === session.groupId &&

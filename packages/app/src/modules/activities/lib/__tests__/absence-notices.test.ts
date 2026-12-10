@@ -106,6 +106,7 @@ describe('coveredSessions', () => {
     startAt: new Date('2026-12-11T16:00:00Z'),
     status: 'planned',
     ...overrides,
+    startDate: overrides.startDate ?? overrides.occurrenceDate ?? '2026-12-11',
   })
   const periods = [
     { groupId: 'g1', validFrom: '2026-01-01', validTo: null },
@@ -130,12 +131,21 @@ describe('coveredSessions', () => {
         }),
         session({ id: 'g2-in', groupId: 'g2' }),
         session({ id: 'before-member', groupId: 'g1', occurrenceDate: '2025-12-31' }),
+        // Moved out of the range: the slot date is inside, the new start date is not.
+        session({ id: 'moved-out', occurrenceDate: '2026-12-15', startDate: '2026-12-21' }),
+        // Moved into the range: covered by its new start date; the roster date stays the slot's.
+        session({
+          id: 'moved-in',
+          occurrenceDate: '2026-12-22',
+          startDate: '2026-12-19',
+          startAt: new Date('2026-12-19T16:00:00Z'),
+        }),
       ],
       periods,
       { startsOn: '2025-12-01', endsOn: '2026-12-20' },
       now,
     )
-    expect(result.covered).toEqual(['first', 'g2-in', 'same-start', 'later'])
+    expect(result.covered).toEqual(['first', 'g2-in', 'same-start', 'later', 'moved-in'])
     expect(result.skippedStarted).toEqual(['started'])
   })
 

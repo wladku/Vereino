@@ -61,6 +61,7 @@ import {
   noticeTargets,
   noticeWindow,
   pickNoticeTarget,
+  sessionDate,
   type NoticeWindow,
 } from '../services/absence-notices'
 import { clubClock, findPersons } from '../services/directory'
@@ -598,7 +599,7 @@ const endCommand: CommandHandler<Record<string, unknown>, AbsenceNoticeCommandRe
       const notice = authorized.entity as AbsenceNotice
       await assertActive(notice)
       const before = absenceNoticeSnapshot(notice)
-      const { today } = await clubClock(ctx.container, trusted, now, em)
+      const { today, timeZone } = await clubClock(ctx.container, trusted, now, em)
       const endsOn = endedOn({ startsOn: notice.startsOn, endsOn: notice.endsOn ?? null }, input.backOn ?? today)
       if (endsOn === null) return activitiesErrors.throw('activities_absence_notice_invalid_range')
       notice.endsOn = endsOn
@@ -606,7 +607,12 @@ const endCommand: CommandHandler<Record<string, unknown>, AbsenceNoticeCommandRe
       notice.closedAt = now
       notice.closedByPersonId = selfPersonId(authorized.scope)
       notice.updatedAt = now
-      const changed = await unapplyNotice(em, notice, (occurrence) => occurrence.occurrenceDate <= endsOn, now)
+      const changed = await unapplyNotice(
+        em,
+        notice,
+        (occurrence) => notice.kind !== 'session' && sessionDate(occurrence, timeZone) <= endsOn,
+        now,
+      )
       const covered = await em.find(
         Attendance,
         { ...trusted, absenceNoticeId: notice.id, deletedAt: null },
