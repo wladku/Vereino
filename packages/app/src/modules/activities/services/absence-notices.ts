@@ -262,6 +262,9 @@ async function namesOf(
 
 // --- List ---
 
+/** A filter no row matches (`id IS NULL`; an empty `$in` is a SQL syntax error, see `scopeWhere`). */
+const MATCH_NONE = { id: { $exists: false } }
+
 export type AbsenceNoticeListQuery = {
   personId?: string
   groupId?: string
@@ -305,13 +308,13 @@ export async function listAbsenceNotices(
     const roster = await rosterOn(ctx.container, scope, group.id, today, em)
     const ids = roster.filter((member) => member.role === 'participant').map((member) => member.personId)
     const allowed = query.personId ? ids.filter((id) => id === query.personId) : ids
-    personFilter = { personId: { $in: allowed.length > 0 ? allowed : [query.groupId] } }
+    personFilter = allowed.length > 0 ? { personId: { $in: allowed } } : MATCH_NONE
   }
   if (!query.personId && !query.groupId && !hasKind(grants, 'club_admin')) {
     const own = grants
       .filter((grant) => grant.kind === 'self' || grant.kind === 'guardian')
       .flatMap((grant) => grant.ids ?? [])
-    personFilter = { personId: { $in: own.length > 0 ? [...new Set(own)] : [scope.organizationId] } }
+    personFilter = own.length > 0 ? { personId: { $in: [...new Set(own)] } } : MATCH_NONE
   }
   const where: FilterQuery<AbsenceNotice> = {
     ...scope,
