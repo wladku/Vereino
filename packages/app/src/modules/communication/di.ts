@@ -1,5 +1,6 @@
 import { asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
+import { pilotRegisterUsageToken } from '@vereino/core'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import { registerEmailTemplate, registerClubDataContributor, registerPilotSeedContributor } from '@/modules/foundation'
 import { announcementTemplate, replyTemplate, sessionCancelledTemplate, sessionMovedTemplate } from './emails/templates'
@@ -7,6 +8,7 @@ import notificationTypes from './notifications'
 import { COMMUNICATION_CLUB_TABLES } from './lib/club-tables'
 import { COMMUNICATION_DATA_EXPORT_CONTRIBUTOR, dataExportContribution } from './services/data-export-contribution'
 import { communicationPilotSeedContributor } from './services/pilot-seed-contributor'
+import { communicationUsageContributor } from './services/usage-contributor'
 import {
   COMMUNICATION_ALL_CLUBS_CONTRIBUTOR,
   createCommunicationAllClubsContributor,
@@ -38,5 +40,9 @@ export function register(container: AppContainer) {
   container.register({
     [COMMUNICATION_DATA_EXPORT_CONTRIBUTOR]: asValue(dataExportContribution),
     [COMMUNICATION_ALL_CLUBS_CONTRIBUTOR]: asValue(createCommunicationAllClubsContributor()),
+    // `pilotRegisterUsage.communication` (operator usage statistics spec DD-US02; #1396): the messages of a club day by
+    // staff and by families, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
+    // stateless, in the caller's `em`.
+    [pilotRegisterUsageToken('communication')]: asValue(communicationUsageContributor),
   })
 }

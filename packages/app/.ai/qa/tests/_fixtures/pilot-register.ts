@@ -273,6 +273,15 @@ export type DailyRun = {
     recipients: number
     operator: string | null
   }
+  /** Operator usage statistics (#1396): the usage step, last and isolated. */
+  usage: {
+    done: boolean
+    skipped: string | null
+    days: string[]
+    written: number
+    failed: string[]
+    problem: string | null
+  }
 }
 
 /**
@@ -426,4 +435,73 @@ export async function runDailyJob(club: Pick<CliClub, 'tenantId' | 'organization
     )
     .toBe(true)
   return (await dailyJobRow(club))?.last_error ?? null
+}
+
+// --- Operator usage statistics (#1396) ---
+
+export type UsageItem = {
+  pilotId: string
+  clubName: string
+  clubSlug: string | null
+  status: string
+  counted: boolean
+  stagingPilot: boolean
+  group: string
+  latestDay: string | null
+  lastStaffSignInDay: string | null
+  active7d: number | null
+  active7dTrend: 'up' | 'down' | 'flat' | null
+  active7dTrendPercent: number | null
+  sessionsHeld7d: number | null
+  sessionsAttendance7d: number | null
+}
+
+export type UsageList = { items: UsageItem[]; total: number; dataUpTo: string | null }
+
+/** `GET /api/pilot_register/usage/clubs` as the operator (`query` without the leading `?`). */
+export async function usageList(request: APIRequestContext, token: string, query = ''): Promise<UsageList> {
+  const answer = await call<UsageList>(request, 'GET', `/api/pilot_register/usage/clubs?pageSize=100&${query}`, token)
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+  return answer.body as UsageList
+}
+
+/** `POST …/pilots/{id}/staging-pilot`. */
+export async function setStagingPilot(
+  request: APIRequestContext,
+  token: string,
+  row: { id: string; updatedAt: string },
+  stagingPilot: boolean,
+  reason: string | null,
+): Promise<{ status: number; body: (PilotRow & { stagingPilot: boolean; stagingPilotSince: string | null }) | null }> {
+  const answer = await call<PilotRow & { stagingPilot: boolean; stagingPilotSince: string | null }>(
+    request,
+    'POST',
+    `/api/pilot_register/pilots/${row.id}/staging-pilot`,
+    token,
+    { data: { updatedAt: row.updatedAt, stagingPilot, ...(reason === null ? {} : { reason }) } },
+  )
+  return { status: answer.status, body: answer.body ?? null }
+}
+
+/** The stored usage of a register row on one day, by metric. */
+export async function usageRowsOf(pilotId: string, day?: string): Promise<Record<string, number>> {
+  return withClient(async (client) => {
+    const result = await client.query<{ metric: string; value: number }>(
+      `select metric, value from pilot_register_usage_days
+        where pilot_id = $1 ${day ? 'and day = $2' : ''} order by metric`,
+      day ? [pilotId, day] : [pilotId],
+    )
+    return Object.fromEntries(result.rows.map((row) => [row.metric, row.value]))
+  })
+}
+
+/** How many usage rows a register row has. */
+export async function usageRowCount(pilotId: string): Promise<number> {
+  return withClient(async (client) => {
+    const result = await client.query<{ count: string }>(
+      'select count(*) as count from pilot_register_usage_days where pilot_id = $1',
+      [pilotId],
+    )
+    return Number(result.rows[0].count)
+  })
 }

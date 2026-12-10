@@ -2,7 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { audienceProviderToken } from '@vereino/core'
+import { audienceProviderToken, pilotRegisterUsageToken } from '@vereino/core'
 import {
   createTokenLinkService,
   declareClubJobs,
@@ -35,6 +35,7 @@ import { ACTIVITIES_PUBLIC_SCHEDULE, createPublicSchedule } from './services/pub
 import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './services/schedule-directory'
 import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
+import { activitiesUsageContributor } from './services/usage-contributor'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
 import { ACTIVITIES_CLUB_TABLES } from './lib/club-tables'
 import {
@@ -106,6 +107,10 @@ export function register(container: AppContainer) {
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),
+    // `pilotRegisterUsage.activities` (operator usage statistics spec DD-US02; #1396): sessions held, recorded and
+    // cancelled, family declarations and club events of a club day, which `pilot_register`'s daily club job reads with
+    // `hasRegistration`. Integers only; stateless, in the caller's `em`.
+    [pilotRegisterUsageToken('activities')]: asValue(activitiesUsageContributor),
     [audienceProviderToken('activity')]: asValue(activityAudienceProvider),
     [audienceProviderToken('occurrence')]: asValue(occurrenceAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

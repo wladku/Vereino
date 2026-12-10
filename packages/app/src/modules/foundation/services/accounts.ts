@@ -283,6 +283,27 @@ export async function activeAccountUserIds(
   return active
 }
 
+/**
+ * Every user of the club's tenant and organization whose account is `active` (DD-L02, the same reading as
+ * `activeAccountUserIds`), with its last sign-in (null when it never signed in) — the sign-in counts of the operator
+ * usage statistics (operator usage statistics spec DD-US05, #1396). Deleted users and users of another tenant or
+ * organization are never returned. One query in the caller's `em`; no e-mail is read.
+ */
+export async function activeAccountSignIns(em: EntityManager, scope: AccountScope): Promise<Map<string, Date | null>> {
+  const users = await em.find(
+    User,
+    { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
+    { fields: ['id', 'passwordHash', 'lastLoginAt', 'isConfirmed'] },
+  )
+  const active = new Map<string, Date | null>()
+  for (const user of users) {
+    const lastSignInAt = user.lastLoginAt ?? null
+    const state = accountState({ hasPassword: Boolean(user.passwordHash), lastSignInAt, isConfirmed: user.isConfirmed })
+    if (state === 'active') active.set(user.id, lastSignInAt)
+  }
+  return active
+}
+
 export type ResendInvitationResult = {
   sentAt: string
   /** The link exists but the e-mail failed; the action stays available. */

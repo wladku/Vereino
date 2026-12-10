@@ -7,6 +7,7 @@ describe('pilot_register club tables', () => {
       'pilot_register_pilots',
       'pilot_register_snapshots',
       'pilot_register_tiers',
+      'pilot_register_usage_days',
     ])
   })
 })
