@@ -107,7 +107,8 @@ test('TEST-AN07 a covered absence is excused in the SZSP view, the PZPN CSV and 
     const share = await call<{ items?: { sectionId: string; absence: { declared: number; total: number } }[] }>(
       request,
       'GET',
-      `/api/activities/reports/declaration-share?from=${addDays(today, -1)}&to=${addDays(today, 1)}`,
+      // The share still reads the series slot date (`occurrence_date`, today + 5) of the moved session.
+      `/api/activities/reports/declaration-share?from=${addDays(today, -1)}&to=${addDays(today, 6)}`,
       club.adminToken,
     )
     expect(share.status, JSON.stringify(share.body)).toBe(200)
