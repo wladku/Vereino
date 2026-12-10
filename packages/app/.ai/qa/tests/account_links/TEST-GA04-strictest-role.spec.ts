@@ -102,8 +102,16 @@ test('TEST-GA04 a second-factor role in any linked club applies at sign-in, at e
   const bSince = capturedCount(email)
   const bChallenge = await tokenIn(request, email, guardian.password, clubB.tenantId)
   expect(bChallenge.challenge).toBe(true)
-  await completeSecondFactor(request, email, bChallenge.token, bSince)
+  const bToken = await completeSecondFactor(request, email, bChallenge.token, bSince)
   expect((await sessionsOf(invitation.userId)).count).toBeGreaterThan(0)
+  // B's session is a staff session too (REQ-GA07, "on both sessions"; #1366).
+  const bActivity = await request.post('/api/foundation/session/activity', {
+    headers: { Authorization: `Bearer ${bToken}` },
+  })
+  expect(bActivity.status()).toBe(200)
+  const bStaff = (await bActivity.json()) as { staff: boolean; idleTimeoutSeconds: number | null }
+  expect(bStaff.staff).toBe(true)
+  expect(bStaff.idleTimeoutSeconds).toBeGreaterThan(0)
   await assignRole(request, clubA.club.adminToken, {
     personId: guardian.personId,
     role: 'treasurer',

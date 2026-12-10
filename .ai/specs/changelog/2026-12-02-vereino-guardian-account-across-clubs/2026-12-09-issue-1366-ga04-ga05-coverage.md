@@ -1,0 +1,1 @@
+| 2026-12-09 | TEST-GA04 now asserts the staff idle timeout on the guardian's club B session too (REQ-GA07, "on both sessions"), and TEST-GA05 calls every route method of `account_links` as each club A staff role, adding `link-requests` `POST`, `merges`, `merges/requests`, `merges/confirm` and `memberships/{id}` (REQ-GA06; #1366). Tests only. |
