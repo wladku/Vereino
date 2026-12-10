@@ -341,5 +341,10 @@ test('checkForbiddenPackages and main check an overlay tree with and without --o
 })
 
 test('the repository itself neither installs nor imports a forbidden package', () => {
-  assert.deepEqual(checkForbiddenPackages(path.resolve(import.meta.dirname, '../../../..')), [])
+  // In the private Enterprise CI (`yarn verify --overlay`, #853) this tree is the overlay build: its app manifest and
+  // lockfile lines are then accepted, as `forbidden-packages:check --overlay` accepts them. Public checkouts have no
+  // `packages/enterprise` and are checked in the public shape.
+  const root = path.resolve(import.meta.dirname, '../../../..')
+  const overlay = fs.existsSync(path.join(root, 'packages/enterprise/package.json'))
+  assert.deepEqual(checkForbiddenPackages(root, undefined, { overlay }), [])
 })
