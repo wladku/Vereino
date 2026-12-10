@@ -1,10 +1,14 @@
 // The person data export (person data export spec, #527) for the TEST-X tests: the download route, the export log
 // rows and the role-ACL edits the security cases need.
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { setRoleAclFeatures } from '@open-mercato/core/helpers/integration/authFixtures'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { call, type Club } from './club'
+import { APP_ROOT, call, type Club } from './club'
 
 export type ExportSection = {
   module: string
@@ -102,4 +106,59 @@ export async function editRoleFeatures(
   )
   expect(current.status, JSON.stringify(current.body)).toBe(200)
   await setRoleAclFeatures(request, club.superToken, { roleId, features: edit(current.body?.features ?? []) })
+}
+
+// --- Extra contributor probe (#1409) ---
+
+const DATA_EXPORT_CONTRIBUTOR_PROBE = path.join(
+  APP_ROOT,
+  '.ai',
+  'qa',
+  'tests',
+  '_fixtures',
+  'data-export-contributor-probe',
+  'probe.mjs',
+)
+
+export type ContributorProbeResult = {
+  /** How often the fixture contributor ran. */
+  calls: number
+  status: number
+  /** The document of a 200, else null. */
+  body: ExportDocument | null
+}
+
+/**
+ * Exports `personId` as `token` in a probe process whose containers register `people.dataExport.qa_fixture`, a module
+ * outside `DATA_EXPORT_CONTRIBUTOR_MODULES` (#1409): the fixture contributor, or one that throws. The probe gets its
+ * own private queue directory; one process runs every step.
+ */
+export function runDataExportContributorProbe(
+  token: string,
+  personId: string,
+  steps: Array<{ contributor: 'fixture' | 'throwing' }>,
+): ContributorProbeResult[] {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(
+      process.execPath,
+      [DATA_EXPORT_CONTRIBUTOR_PROBE, JSON.stringify({ token, personId, steps })],
+      {
+        cwd: APP_ROOT,
+        env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 300_000,
+      },
+    )
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the data export contributor probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return (JSON.parse(last) as { steps: ContributorProbeResult[] }).steps
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
 }
