@@ -98,7 +98,7 @@ test('TEST-AN07 a covered absence is excused in the SZSP view, the PZPN CSV and 
     expect(csv.status, csv.text).toBe(200)
     const lines = csv.text.split('\r\n')
     const line = (lastName: string, firstName: string) =>
-      lines.find((entry) => entry.includes(`${lastName}`) && entry.includes(firstName)) ?? ''
+      lines.find((entry) => entry.includes(lastName) && entry.includes(firstName)) ?? ''
     expect(line('Kowalska', 'Hania')).toMatch(/Usprawiedliwiony$/)
     expect(line('Kowalski', 'Kuba')).toMatch(/Obecny$/)
     expect(line('Nowak', 'Stanislaw')).toMatch(/Nieobecny$/)
