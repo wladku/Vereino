@@ -30,7 +30,8 @@ export type MinorDeclarationMode = (typeof MINOR_DECLARATION_MODES)[number]
 export const TIMEOUT_DEFAULTS = ['declared', 'rejected'] as const
 export type TimeoutDefault = (typeof TIMEOUT_DEFAULTS)[number]
 
-export const DECLARATION_SOURCES = ['app', 'link', 'staff'] as const
+/** `notice`: written by an absence notice (absence notices spec DD-AN02, #1420). */
+export const DECLARATION_SOURCES = ['app', 'link', 'staff', 'notice'] as const
 export type DeclarationSource = (typeof DECLARATION_SOURCES)[number]
 
 export const ACTUAL_ATTENDANCE = ['present', 'absent', 'late'] as const
@@ -261,6 +262,32 @@ export function declarationSummary(
   const summary = { kind, expected: 0, absent: 0, confirmed: 0, declined: 0, unanswered: 0 }
   for (const personId of new Set(participantIds)) summary[expectationOf(kind, byPerson.get(personId))] += 1
   return summary
+}
+
+/**
+ * Whether a participant's absence is excused (absence notices spec *Excused*, REQ-AN08; #1420): a final "no" declared
+ * before the session's start, and the coach did not mark the participant present or late. The rule the SZSP view and
+ * the PZPN CSV already apply; the coach's list shows it.
+ */
+export function isExcused(
+  row:
+    | (DeclarationRow & { readonly declaredAt?: Date | null; readonly actual?: ActualAttendance | null })
+    | undefined,
+  startAt: Date,
+): boolean {
+  if (!row || effectiveDeclared(row) !== 'no' || !row.declaredAt) return false
+  if (row.actual && row.actual !== 'absent') return false
+  return row.declaredAt.getTime() < startAt.getTime()
+}
+
+/** How many of the participants are excused (the summary's `excused`, REQ-AN06). */
+export function excusedCount(
+  participantIds: readonly string[],
+  rows: readonly (DeclarationRow & { readonly declaredAt?: Date | null; readonly actual?: ActualAttendance | null })[],
+  startAt: Date,
+): number {
+  const byPerson = new Map(rows.map((row) => [row.personId, row]))
+  return [...new Set(participantIds)].filter((personId) => isExcused(byPerson.get(personId), startAt)).length
 }
 
 /** What the list says about one member before the session, per the kind — the bucket `declarationSummary` counts. */

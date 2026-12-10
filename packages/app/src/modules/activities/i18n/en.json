@@ -1469,5 +1469,10 @@
   "activities.rangeSwitch.next.day": "next day",
   "activities.rangeSwitch.next.week": "next week",
   "activities.rangeSwitch.next.month": "next month",
-  "activities.occurrences.calendar.agenda": "Agenda"
+  "activities.occurrences.calendar.agenda": "Agenda",
+  "activities.errors.activities_absence_notice_forbidden": "You cannot report an absence for this person.",
+  "activities.errors.activities_absence_notice_invalid_range": "Check the dates: the end must not be before the start, and a notice may cover at most 180 days.",
+  "activities.errors.activities_absence_notice_past_start": "An absence can be reported from today on, not for days that have passed.",
+  "activities.errors.activities_absence_notice_note_too_long": "The note may have at most 200 characters.",
+  "activities.errors.activities_absence_notice_closed": "This notice has already ended or was withdrawn."
 }

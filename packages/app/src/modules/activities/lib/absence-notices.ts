@@ -1,0 +1,207 @@
+// Pure rules of absence notices (absence notices spec *Domain Vocabulary and Business Rules*, DD-AN02, DD-AN03,
+// DD-AN07; D-059; phase 1, #1420): the vocabulary, the date rules of a notice (kinds, the 180-day cap, no backdating),
+// which sessions a notice covers, what applying and un-applying do to one attendance row, and the status table. Dates
+// are club-zone `YYYY-MM-DD`; time is a parameter (S3.5); nothing here reads the database.
+import { addDays, defineTransitions, type ActingRole, type CalendarDate } from '@vereino/core'
+
+// --- Vocabulary ---
+
+export const ABSENCE_CATEGORIES = ['injury', 'illness', 'other'] as const
+export type AbsenceCategory = (typeof ABSENCE_CATEGORIES)[number]
+
+export const ABSENCE_NOTICE_KINDS = ['session', 'range', 'open'] as const
+export type AbsenceNoticeKind = (typeof ABSENCE_NOTICE_KINDS)[number]
+
+export const ABSENCE_NOTICE_STATUSES = ['active', 'ended', 'withdrawn'] as const
+export type AbsenceNoticeStatus = (typeof ABSENCE_NOTICE_STATUSES)[number]
+
+export const ABSENCE_REPORTED_AS = ['self', 'guardian', 'staff'] as const
+export type AbsenceReportedAs = (typeof ABSENCE_REPORTED_AS)[number]
+
+/** The note and the withdrawal reason: at most this many characters (REQ-AN03). */
+export const ABSENCE_NOTE_MAX = 200
+
+/** A notice with an end date covers at most this many days after its start (Q-AN02). */
+export const ABSENCE_RANGE_MAX_DAYS = 180
+
+/** Who reported, from the grant the notice was authorized under. */
+export function reportedAsFor(actingRole: ActingRole): AbsenceReportedAs {
+  if (actingRole === 'self') return 'self'
+  return actingRole === 'guardian' ? 'guardian' : 'staff'
+}
+
+// --- Status ---
+
+/** `active` → `ended` ("back from …") or `withdrawn` (a mistake); both are terminal (409 `…_closed` afterwards). */
+export const absenceNoticeTransitions = defineTransitions({
+  states: ABSENCE_NOTICE_STATUSES,
+  entry: ['active'],
+  transitions: [
+    ['active', 'ended'],
+    ['active', 'withdrawn'],
+  ],
+  terminal: ['ended', 'withdrawn'],
+})
+
+// --- Dates ---
+
+export type NoticeDates = {
+  readonly kind: AbsenceNoticeKind
+  readonly startsOn: CalendarDate
+  readonly endsOn: CalendarDate | null
+  readonly expectedReturnOn: CalendarDate | null
+}
+
+/** Why the dates of a notice are refused: 422 `…_invalid_range` or `…_past_start`. */
+export type NoticeDatesProblem = 'invalid_range' | 'past_start'
+
+function daysBetween(from: CalendarDate, to: CalendarDate): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+/**
+ * The date rules of a notice (spec *Kind*, `starts_on`, `ends_on`, `expected_return_on`): a `session` notice is one
+ * day, a `range` ends on or after its start and at most 180 days later, an `open` notice has no end and its expected
+ * return (optional) is after the start. The start is today or later (DD-AN03), unless `keepsStart` — an edit that
+ * leaves the start of a notice already running unchanged.
+ */
+export function noticeDatesProblem(
+  dates: NoticeDates,
+  today: CalendarDate,
+  keepsStart = false,
+): NoticeDatesProblem | null {
+  if (!keepsStart && dates.startsOn < today) return 'past_start'
+  if (dates.kind === 'open') {
+    if (dates.endsOn !== null) return 'invalid_range'
+    if (dates.expectedReturnOn !== null && dates.expectedReturnOn <= dates.startsOn) return 'invalid_range'
+    return null
+  }
+  if (dates.expectedReturnOn !== null || dates.endsOn === null) return 'invalid_range'
+  if (dates.kind === 'session') return dates.endsOn === dates.startsOn ? null : 'invalid_range'
+  if (dates.endsOn < dates.startsOn) return 'invalid_range'
+  return daysBetween(dates.startsOn, dates.endsOn) > ABSENCE_RANGE_MAX_DAYS ? 'invalid_range' : null
+}
+
+/** Whether a club-zone date falls in the notice's range (both ends inclusive; no end = until further notice). */
+export function rangeCovers(range: { startsOn: CalendarDate; endsOn: CalendarDate | null }, date: CalendarDate): boolean {
+  return date >= range.startsOn && (range.endsOn === null || date <= range.endsOn)
+}
+
+/**
+ * The end a notice gets when the person is "back from" `backOn` (spec `activities.absence_notice.end`): the day
+ * before, never later than the notice's own end. Null when `backOn` is not after the start (nothing would be left of
+ * the notice: withdraw it instead, 422).
+ */
+export function endedOn(
+  notice: { startsOn: CalendarDate; endsOn: CalendarDate | null },
+  backOn: CalendarDate,
+): CalendarDate | null {
+  if (backOn <= notice.startsOn) return null
+  const dayBefore = addDays(backOn, -1)
+  return notice.endsOn !== null && notice.endsOn < dayBefore ? notice.endsOn : dayBefore
+}
+
+// --- Covered sessions ---
+
+export type CandidateSession = {
+  readonly id: string
+  readonly groupId: string
+  readonly occurrenceDate: CalendarDate
+  readonly startAt: Date
+  readonly status: string
+}
+
+export type ParticipantPeriod = {
+  readonly groupId: string
+  readonly validFrom: CalendarDate
+  readonly validTo: CalendarDate | null
+}
+
+export type CoveredSessions = {
+  /** Planned, not started sessions of the person's groups in the range, in start order. */
+  readonly covered: string[]
+  /** Sessions in the range that had already started (skipped silently, counted in the response). */
+  readonly skippedStarted: string[]
+}
+
+/**
+ * The covered sessions of a notice (spec *Covered session*): a planned session of a group the person is a participant
+ * of on its date, on a date in the range; one already started is skipped and counted.
+ */
+export function coveredSessions(
+  sessions: readonly CandidateSession[],
+  periods: readonly ParticipantPeriod[],
+  range: { startsOn: CalendarDate; endsOn: CalendarDate | null },
+  now: Date,
+): CoveredSessions {
+  const covered: CandidateSession[] = []
+  const skippedStarted: CandidateSession[] = []
+  for (const session of sessions) {
+    if (session.status !== 'planned' || !rangeCovers(range, session.occurrenceDate)) continue
+    const member = periods.some(
+      (period) =>
+        period.groupId === session.groupId &&
+        period.validFrom <= session.occurrenceDate &&
+        (period.validTo === null || period.validTo >= session.occurrenceDate),
+    )
+    if (!member) continue
+    if (session.startAt.getTime() > now.getTime()) covered.push(session)
+    else skippedStarted.push(session)
+  }
+  const byStart = (a: CandidateSession, b: CandidateSession) =>
+    a.startAt.getTime() - b.startAt.getTime() || a.id.localeCompare(b.id)
+  return {
+    covered: covered.sort(byStart).map((session) => session.id),
+    skippedStarted: skippedStarted.sort(byStart).map((session) => session.id),
+  }
+}
+
+// --- Applying and un-applying one row ---
+
+export type NoticeRow = {
+  readonly declared: 'yes' | 'no' | 'unknown'
+  readonly declaredAt: Date | null
+  readonly absenceNoticeId: string | null
+  readonly actual: string | null
+}
+
+/**
+ * What applying a notice does to the person's attendance row of a covered session (spec *Applying*, DD-AN07):
+ * `write` the notice's "no"; `keep` a row that already holds it; `skip` a row another notice holds, one the coach has
+ * marked, and one with a "yes" or "no" declared after `since` (the notice's creation) — a later, more specific answer.
+ */
+export function applyDecision(
+  row: NoticeRow | null,
+  noticeId: string,
+  since: Date,
+): 'write' | 'keep' | 'skip' {
+  if (!row) return 'write'
+  if (row.absenceNoticeId === noticeId) return 'keep'
+  if (row.absenceNoticeId !== null || row.actual !== null) return 'skip'
+  if (row.declared !== 'unknown' && row.declaredAt !== null && row.declaredAt.getTime() > since.getTime()) return 'skip'
+  return 'write'
+}
+
+/**
+ * Un-applying (spec *Un-applying*, DD-AN07): only a row still holding this notice's declaration goes back — any other
+ * declaration of the row cleared the link — and never one the coach has marked.
+ */
+export function unapplies(row: NoticeRow, noticeId: string): boolean {
+  return row.absenceNoticeId === noticeId && row.actual === null
+}
+
+/**
+ * The `source` of a notice's declarations: `staff` when a coach, coordinator or administrator reported it (J-AN05; the
+ * declaration share does not count it as a member's), `notice` otherwise.
+ */
+export function noticeSource(reportedAs: AbsenceReportedAs): 'notice' | 'staff' {
+  return reportedAs === 'staff' ? 'staff' : 'notice'
+}
+
+/** Whether a notice is open on `today`: active and not past its end. */
+export function isOpenNotice(
+  notice: { status: AbsenceNoticeStatus; endsOn: CalendarDate | null },
+  today: CalendarDate,
+): boolean {
+  return notice.status === 'active' && (notice.endsOn === null || notice.endsOn >= today)
+}

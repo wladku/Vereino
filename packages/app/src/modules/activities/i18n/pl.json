@@ -1469,5 +1469,10 @@
   "activities.rangeSwitch.next.day": "następny dzień",
   "activities.rangeSwitch.next.week": "następny tydzień",
   "activities.rangeSwitch.next.month": "następny miesiąc",
-  "activities.occurrences.calendar.agenda": "Agenda"
+  "activities.occurrences.calendar.agenda": "Agenda",
+  "activities.errors.activities_absence_notice_forbidden": "Nie możesz zgłosić nieobecności tej osoby.",
+  "activities.errors.activities_absence_notice_invalid_range": "Sprawdź daty: koniec nie może być przed początkiem, a zgłoszenie obejmuje najwyżej 180 dni.",
+  "activities.errors.activities_absence_notice_past_start": "Nieobecność można zgłosić od dziś, nie wstecz.",
+  "activities.errors.activities_absence_notice_note_too_long": "Uwagi mogą mieć najwyżej 200 znaków.",
+  "activities.errors.activities_absence_notice_closed": "To zgłoszenie już się zakończyło albo zostało wycofane."
 }

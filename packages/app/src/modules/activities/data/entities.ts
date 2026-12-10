@@ -9,6 +9,7 @@ import {
   type ScopedEntityOptionalProps,
   tokenLinkColumns,
 } from '@vereino/db'
+import type { AbsenceCategory, AbsenceNoticeKind, AbsenceNoticeStatus, AbsenceReportedAs } from '../lib/absence-notices'
 import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventFileKind } from '../lib/club-event-files'
 import type { ClubEventStatus } from '../lib/club-events'
@@ -704,6 +705,7 @@ export class SzspEventType extends ScopedEntityBase {
   properties: ['organizationId', 'declarationStatus', 'pendingUntil'],
 })
 @Index({ name: 'activities_attendances_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'activities_attendances_org_notice_idx', properties: ['organizationId', 'absenceNoticeId'] })
 export class Attendance extends ScopedEntityBase {
   [OptionalProps]?:
     | ScopedEntityOptionalProps
@@ -719,6 +721,7 @@ export class Attendance extends ScopedEntityBase {
     | 'markedAsRole'
     | 'source'
     | 'szspStatusOverride'
+    | 'absenceNoticeId'
 
   @Property({ name: 'occurrence_id', type: 'uuid' })
   occurrenceId!: string
@@ -761,9 +764,17 @@ export class Attendance extends ScopedEntityBase {
   @Property({ name: 'marked_as_role', type: 'text', nullable: true })
   markedAsRole?: string | null
 
-  /** `app` (a member), `link` (REQ-017), `staff`. */
+  /** `app` (a member), `link` (REQ-017), `staff`, `notice` (written by an absence notice, D-059). */
   @Property({ name: 'source', type: 'text', default: 'app' })
   source: DeclarationSource = 'app'
+
+  /**
+   * The absence notice whose "no" this declaration is (absence notices spec DD-AN02; #1420): set only while the row
+   * holds the notice's declaration — any other declaration of the row clears it. Scalar id of
+   * `activities_absence_notices`.
+   */
+  @Property({ name: 'absence_notice_id', type: 'uuid', nullable: true })
+  absenceNoticeId?: string | null
 
   /**
    * The coordinator's SZSP status of this player at this session (SZSP copy view spec REQ-SZ07, DD-SZ12; #1022):
@@ -773,6 +784,103 @@ export class Attendance extends ScopedEntityBase {
    */
   @Property({ name: 'szsp_status_override', type: 'text', nullable: true })
   szspStatusOverride?: SzspAttendanceStatus | null
+}
+
+/**
+ * An absence notice (absence notices spec *Data Models*, D-059; phase 1, #1420): one person away for one session, a
+ * range of club-zone dates or until further notice, with a category and an optional note (encrypted, `encryption.ts`).
+ * Applying it writes a `no` declaration linked by `activities_attendances.absence_notice_id` into every covered session
+ * (`lib/absence-notices.ts`, `services/absence-notices.ts`). `person_id`, `reported_by_person_id`, `occurrence_id` and
+ * `closed_by_person_id` are scalar ids. `updated_at` is the optimistic-lock version.
+ */
+@Entity({ tableName: 'activities_absence_notices' })
+@Index({ name: 'activities_absence_notices_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'activities_absence_notices_org_person_status_idx',
+  properties: ['organizationId', 'personId', 'status'],
+})
+@Index({ name: 'activities_absence_notices_org_status_ends_idx', properties: ['organizationId', 'status', 'endsOn'] })
+@Check({
+  name: 'activities_absence_notices_kind',
+  expression: "kind in ('session', 'range', 'open')",
+})
+@Check({
+  name: 'activities_absence_notices_status',
+  expression: "status in ('active', 'ended', 'withdrawn')",
+})
+export class AbsenceNotice extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'reportedByPersonId'
+    | 'occurrenceId'
+    | 'endsOn'
+    | 'expectedReturnOn'
+    | 'category'
+    | 'note'
+    | 'status'
+    | 'closedAt'
+    | 'closedByPersonId'
+    | 'closeReason'
+    | 'lastRemindedAt'
+    | 'categoryClearedAt'
+
+  @Property({ name: 'person_id', type: 'uuid' })
+  personId!: string
+
+  /** The person who reported it (null only for an administrator account without a person of the club). */
+  @Property({ name: 'reported_by_person_id', type: 'uuid', nullable: true })
+  reportedByPersonId?: string | null
+
+  /** `self` / `guardian` / `staff`. */
+  @Property({ name: 'reported_as', type: 'text' })
+  reportedAs!: AbsenceReportedAs
+
+  /** `session` / `range` / `open`. */
+  @Property({ name: 'kind', type: 'text' })
+  kind!: AbsenceNoticeKind
+
+  /** The one session of a `session` notice. */
+  @Property({ name: 'occurrence_id', type: 'uuid', nullable: true })
+  occurrenceId?: string | null
+
+  /** `YYYY-MM-DD` (club zone), inclusive. */
+  @Property({ name: 'starts_on', type: 'date' })
+  startsOn!: string
+
+  /** `YYYY-MM-DD` (club zone), inclusive; null for an `open` notice that is still active. */
+  @Property({ name: 'ends_on', type: 'date', nullable: true })
+  endsOn?: string | null
+
+  @Property({ name: 'expected_return_on', type: 'date', nullable: true })
+  expectedReturnOn?: string | null
+
+  /** `injury` / `illness` / `other`; null after retention (phase 2). */
+  @Property({ name: 'category', type: 'text', nullable: true })
+  category?: AbsenceCategory | null
+
+  /** At most 200 characters; encrypted at rest. */
+  @Property({ name: 'note', type: 'text', nullable: true })
+  note?: string | null
+
+  /** `active` / `ended` / `withdrawn`. */
+  @Property({ name: 'status', type: 'text', default: 'active' })
+  status: AbsenceNoticeStatus = 'active'
+
+  @Property({ name: 'closed_at', type: Date, nullable: true })
+  closedAt?: Date | null
+
+  @Property({ name: 'closed_by_person_id', type: 'uuid', nullable: true })
+  closedByPersonId?: string | null
+
+  /** Why it was withdrawn (at most 200 characters); encrypted at rest. */
+  @Property({ name: 'close_reason', type: 'text', nullable: true })
+  closeReason?: string | null
+
+  @Property({ name: 'last_reminded_at', type: Date, nullable: true })
+  lastRemindedAt?: Date | null
+
+  @Property({ name: 'category_cleared_at', type: Date, nullable: true })
+  categoryClearedAt?: Date | null
 }
 
 /**
