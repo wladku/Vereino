@@ -175,11 +175,14 @@ test('ISSUE-1400 the operator reads the usage list with groups, trends and the n
           await expect(listRow).toBeVisible()
           // The platform table scrolls its columns inside its card; the card itself fits the screen, and the club
           // with its 7-day activity is in view without a swipe (REQ-US12).
-          const card = await page.locator('table').first().evaluate((table) => {
-            let element: HTMLElement | null = table.parentElement
-            while (element && getComputedStyle(element).overflowX !== 'auto') element = element.parentElement
-            return (element ?? table).getBoundingClientRect().right
-          })
+          const card = await page
+            .locator('table')
+            .first()
+            .evaluate((table) => {
+              let element: HTMLElement | null = table.parentElement
+              while (element && getComputedStyle(element).overflowX !== 'auto') element = element.parentElement
+              return (element ?? table).getBoundingClientRect().right
+            })
           expect(card, 'the table card fits the screen').toBeLessThanOrEqual(width + 1)
           await expect(listRow.getByTestId('usage-active7d')).toBeInViewport()
           await testInfo.attach(`us04-list-${String(width)}-${locale}-${colorScheme}`, {
