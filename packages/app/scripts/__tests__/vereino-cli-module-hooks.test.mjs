@@ -6,6 +6,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
+  CLI_MODULE_HOOKS_PRELOAD_URL,
+  cliModuleHooksEnv,
   createLoadHook,
   createTsxTransform,
   installCliModuleHooks,
@@ -153,6 +155,18 @@ test('the preload is appended to NODE_OPTIONS once', () => {
     withPreload('--import=file:///h.mjs --enable-source-maps', 'file:///h.mjs'),
     '--import=file:///h.mjs --enable-source-maps',
   )
+})
+
+test('the dev runtime env preloads the register module next to the hooks once (#1412)', () => {
+  const registerPath = path.join(import.meta.dirname, '..', 'vereino-cli-module-hooks-register.mjs')
+  assert.equal(CLI_MODULE_HOOKS_PRELOAD_URL, pathToFileURL(registerPath).href)
+  assert.ok(fs.existsSync(registerPath))
+  assert.deepEqual(cliModuleHooksEnv({}), { NODE_OPTIONS: `--import=${CLI_MODULE_HOOKS_PRELOAD_URL}` })
+  assert.deepEqual(cliModuleHooksEnv({ NODE_OPTIONS: '--max-old-space-size=4096' }, 'file:///h.mjs'), {
+    NODE_OPTIONS: '--max-old-space-size=4096 --import=file:///h.mjs',
+  })
+  const preloaded = cliModuleHooksEnv({})
+  assert.deepEqual(cliModuleHooksEnv(preloaded), preloaded)
 })
 
 test('install registers both hooks once and passes the preload to child processes', () => {

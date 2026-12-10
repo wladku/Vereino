@@ -65,6 +65,7 @@ import {
   shouldStartMcpLazily,
 } from './dev-mcp.mjs'
 import { resolveMercatoInvocation, resolveSpawnCommand } from './dev-spawn-utils.mjs'
+import { cliModuleHooksEnv } from './vereino-cli-module-hooks.mjs'
 import { createDevSplashCodingFlow } from './dev-splash-coding-flow.mjs'
 import { createDevSplashGitRepoFlow } from './dev-splash-git-repo-flow.mjs'
 import { assertLocalSplashRequest, resolveSplashBindHost } from './dev-splash-shared.mjs'
@@ -2381,7 +2382,8 @@ function spawnMcpCommand(subcommandArgs, label, onLine) {
   const invocation = resolveMercatoInvocation({ cwd: mcpCliCwd })
   return spawnCommand(invocation.command, [...invocation.args, ...buildMcpCliArgs(subcommandArgs)], {
     cwd: mcpCliCwd,
-    env: isMonorepo ? { PATH: buildWorkspaceBinPath() } : undefined,
+    // Vereino (#1412): plain `node <mercato bin>` needs the module hooks `mercato-cli.mjs` installs (#1374).
+    env: { ...cliModuleHooksEnv(process.env), ...(isMonorepo ? { PATH: buildWorkspaceBinPath() } : {}) },
     label,
     logFile: getDevRunnerLog(),
     mirrorOutput: verbose,
