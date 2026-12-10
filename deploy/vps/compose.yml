@@ -119,6 +119,8 @@ services:
     environment:
       VEREINO_ENVIRONMENT: ${VEREINO_ENVIRONMENT:?set by vereino-deploy}
       NODE_OPTIONS: --max-old-space-size=512
+    # The same `attachments` volume as app-blue and app-green: files a worker job stores (the club export archive,
+    # #676, #1381) must be readable by the app that serves them. Never give the worker a volume of its own.
     volumes:
       - attachments:/app/packages/app/storage
     networks:
