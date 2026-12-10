@@ -6,6 +6,9 @@
 // the place of the timeline. A coded refusal is shown at its field (409 `maintenance_scheduled`, 422 window, schedule
 // and threshold problems); an edit sends the task's version as the lock token and a 409 conflict surfaces through the
 // platform's conflict UI. A window over existing entries marks them to be moved (`flagged`), shown in the toast.
+// Required fields (#1331): each carries `*` and `aria-required`; a save with a missing or wrong field lists the problems
+// at the top, marks each field and moves the focus to the first one, and the marks follow the typing. A coded refusal
+// that names a field shown here takes the same place and the focus once the request is over.
 import * as React from 'react'
 import type { CrudFieldOption } from '@open-mercato/ui/backend/CrudForm'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
@@ -19,6 +22,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusField,
+  focusFirstProblem,
+  problemOf,
+  withServerProblem,
+  type FieldProblem,
+} from '@vereino/ui'
 import {
   MAINTENANCE_KINDS,
   MAINTENANCE_RESPONSIBLE,
@@ -129,30 +144,55 @@ export function MaintenanceTaskDialog({
   )
   const [notes, setNotes] = React.useState(task?.notes ?? '')
   const [pending, setPending] = React.useState(false)
-  const [problems, setProblems] = React.useState<Partial<Record<Field, string>>>({})
   const [problem, setProblem] = React.useState<string | null>(null)
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
+  const [serverProblem, setServerProblem] = React.useState<{ field: Field; message: string } | null>(null)
 
   const usesWindow = windowOnly || (scheduleType === 'one_off' && when === 'window')
   const usesDue = !windowOnly && (scheduleType === 'date_recurring' || (scheduleType === 'one_off' && when === 'due'))
 
-  /** The request body, or null with the field problems set. */
-  const build = (): Record<string, unknown> | null => {
+  const fieldIds: Record<Field, string> = {
+    placeId: `${ids}-place`,
+    kind: `${ids}-kind`,
+    startsAt: `${ids}-start`,
+    endsAt: `${ids}-end`,
+    dueDate: `${ids}-due`,
+    recurrenceRule: `${ids}-interval`,
+    usageHoursThreshold: `${ids}-threshold`,
+    cost: `${ids}-cost`,
+    notes: `${ids}-notes`,
+  }
+  /** The fields the dialog shows now; a refusal naming another one stays in the line under the form. */
+  const shown: Record<Field, boolean> = {
+    placeId: places.length > 1 || editing,
+    kind: true,
+    startsAt: usesWindow,
+    endsAt: usesWindow,
+    dueDate: usesDue,
+    recurrenceRule: !windowOnly && scheduleType === 'date_recurring',
+    usageHoursThreshold: !windowOnly && scheduleType === 'usage_hours',
+    cost: !windowOnly,
+    notes: true,
+  }
+
+  /** The field problems of the current input and the values the request is built from. */
+  const check = () => {
     const next: Partial<Record<Field, string>> = {}
-    const required = t('facilities.maintenance.errors.required')
-    if (!placeId) next.placeId = t('facilities.records.bans.errors.place')
-    if (!kind) next.kind = required
+    if (!placeId) next.placeId = t('facilities.maintenance.required.place')
+    if (!kind) next.kind = t('facilities.maintenance.required.kind')
     let start: string | null = null
     let end: string | null = null
     if (usesWindow) {
       start = toInstant(startsAt)
       end = toInstant(endsAt)
-      if (!start) next.startsAt = required
-      if (!end) next.endsAt = required
+      if (!start) next.startsAt = t('facilities.maintenance.required.startsAt')
+      if (!end) next.endsAt = t('facilities.maintenance.required.endsAt')
       else if (start && new Date(end).getTime() <= new Date(start).getTime()) {
         next.endsAt = t('facilities.errors.maintenance_window_invalid')
       }
     }
-    if (usesDue && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) next.dueDate = required
+    if (usesDue && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) next.dueDate = t('facilities.maintenance.required.dueDate')
     const every = Number(intervalText)
     if (scheduleType === 'date_recurring' && !windowOnly) {
       if (!Number.isInteger(every) || every < 1 || every > MAX_RECURRENCE_INTERVAL) {
@@ -167,9 +207,35 @@ export function MaintenanceTaskDialog({
     }
     const minor = cost.trim() ? amountToMinor(cost) : null
     if (cost.trim() && minor === null) next.cost = t('facilities.maintenance.errors.cost')
-    setProblems(next)
-    setProblem(Object.keys(next).length > 0 ? t('facilities.errors.invalid') : null)
-    if (Object.keys(next).length > 0) return null
+    const found: FieldProblem[] = FIELDS.flatMap((field) => {
+      const message = next[field]
+      return message ? [{ fieldId: fieldIds[field], message }] : []
+    })
+    return { found, start, end, every, hours, minor }
+  }
+
+  const problems: FieldProblem[] = withServerProblem(
+    attempted ? check().found : [],
+    serverProblem ? { fieldId: fieldIds[serverProblem.field], message: serverProblem.message } : null,
+    FIELDS.map((field) => fieldIds[field]),
+  )
+
+  /** A change of the input: the refusal of the last save no longer stands. */
+  const edited = () => {
+    setServerProblem(null)
+    setProblem(null)
+  }
+
+  /** The request body, or null with the field problems shown and the first one focused. */
+  const build = (): Record<string, unknown> | null => {
+    const { found, start, end, every, hours, minor } = check()
+    setServerProblem(null)
+    setProblem(null)
+    if (found.length > 0) {
+      setAttempted(true)
+      focusFirstProblem(found)
+      return null
+    }
     const type: MaintenanceScheduleType = windowOnly ? 'one_off' : scheduleType
     return {
       ...(editing ? {} : { placeId, scheduleType: type }),
@@ -205,22 +271,35 @@ export function MaintenanceTaskDialog({
       const message = codedMessage(error, t)
       const field = fieldOfError(error, code)
       const known = FIELDS.find((entry) => entry === field)
-      if (message && known) setProblems({ [known]: message })
-      setProblem(message ?? errorMessage(error, t('facilities.maintenance.errors.save')))
+      if (message && known && shown[known]) {
+        setServerProblem({ field: known, message })
+        pendingFocus.current = fieldIds[known]
+      } else {
+        setProblem(message ?? errorMessage(error, t('facilities.maintenance.errors.save')))
+      }
     } finally {
       setPending(false)
     }
   }
 
-  const fieldProblem = (field: Field) =>
-    problems[field] ? (
-      <p id={`${ids}-${field}-problem`} className="text-destructive text-xs" role="alert">
-        {problems[field]}
-      </p>
-    ) : null
-  const invalid = (field: Field) => (problems[field] ? true : undefined)
-  const describedBy = (field: Field, extra?: string) =>
-    [extra, problems[field] ? `${ids}-${field}-problem` : undefined].filter(Boolean).join(' ') || undefined
+  // The field a refusal named takes the focus once the request is over: while it runs, the inputs are disabled.
+  const pendingFocus = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (pending || !pendingFocus.current) return
+    focusField(pendingFocus.current)
+    pendingFocus.current = null
+  }, [pending, serverProblem])
+
+  /** The message under a field. */
+  const fieldProblem = (field: Field) => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(problems, fieldIds[field])}
+      data-testid={`${testId}-${field}-error`}
+    />
+  )
+  /** The ARIA of a field: invalid and described by its message when it has a problem, else by its hint. */
+  const fieldProps = (field: Field, hint?: string) => fieldProblemProps(problems, fieldIds[field], hint)
 
   const title = task
     ? t('facilities.maintenance.edit.title')
@@ -248,15 +327,31 @@ export function MaintenanceTaskDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-5">
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid={`${testId}-problems`}
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
           {places.length > 1 || editing ? (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${ids}-place`}>{t('facilities.fields.place')}</Label>
-              <Select value={placeId} disabled={pending || editing} onValueChange={setPlaceId}>
+              <Label htmlFor={`${ids}-place`}>
+                {t('facilities.fields.place')}
+                <RequiredMark />
+              </Label>
+              <Select
+                value={placeId}
+                disabled={pending || editing}
+                onValueChange={(next: string) => {
+                  setPlaceId(next)
+                  edited()
+                }}
+              >
                 <SelectTrigger
                   id={`${ids}-place`}
                   data-testid={`${testId}-place`}
-                  aria-invalid={invalid('placeId')}
-                  aria-describedby={describedBy('placeId')}
+                  aria-required
+                  {...fieldProps('placeId')}
                 >
                   <SelectValue placeholder={t('facilities.fields.place.choose')} />
                 </SelectTrigger>
@@ -286,20 +381,19 @@ export function MaintenanceTaskDialog({
           )}
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-kind`}>{t('facilities.maintenance.fields.kind')}</Label>
+            <Label htmlFor={`${ids}-kind`}>
+              {t('facilities.maintenance.fields.kind')}
+              <RequiredMark />
+            </Label>
             <Select
               value={kind}
               disabled={pending}
               onValueChange={(next: string) => {
                 setKind(isOne(MAINTENANCE_KINDS, next, 'other'))
+                edited()
               }}
             >
-              <SelectTrigger
-                id={`${ids}-kind`}
-                data-testid={`${testId}-kind`}
-                aria-invalid={invalid('kind')}
-                aria-describedby={describedBy('kind')}
-              >
+              <SelectTrigger id={`${ids}-kind`} data-testid={`${testId}-kind`} aria-required {...fieldProps('kind')}>
                 <SelectValue placeholder={t('facilities.maintenance.fields.kind.choose')} />
               </SelectTrigger>
               <SelectContent>
@@ -322,6 +416,7 @@ export function MaintenanceTaskDialog({
                 value={responsible}
                 onValueChange={(next: string) => {
                   setResponsible(isOne(MAINTENANCE_RESPONSIBLE, next, 'club'))
+                  edited()
                 }}
                 aria-labelledby={`${ids}-responsible`}
                 data-testid={`${testId}-responsible`}
@@ -344,8 +439,8 @@ export function MaintenanceTaskDialog({
                 value={scheduleType}
                 onValueChange={(next: string) => {
                   setScheduleType(isOne(MAINTENANCE_SCHEDULE_TYPES, next, 'one_off'))
-                  setProblems({})
-                  setProblem(null)
+                  setAttempted(false)
+                  edited()
                 }}
                 aria-labelledby={`${ids}-schedule`}
                 data-testid={`${testId}-schedule-type`}
@@ -373,6 +468,7 @@ export function MaintenanceTaskDialog({
                 value={when}
                 onValueChange={(value: string) => {
                   setWhen(value === 'due' ? 'due' : 'window')
+                  edited()
                 }}
               >
                 {(['window', 'due'] as const).map((entry) => (
@@ -394,7 +490,10 @@ export function MaintenanceTaskDialog({
             <div className="flex flex-col gap-1">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`${ids}-start`}>{t('facilities.maintenance.fields.startsAt')}</Label>
+                  <Label htmlFor={`${ids}-start`}>
+                    {t('facilities.maintenance.fields.startsAt')}
+                    <RequiredMark />
+                  </Label>
                   <Input
                     id={`${ids}-start`}
                     type="datetime-local"
@@ -403,16 +502,20 @@ export function MaintenanceTaskDialog({
                     value={startsAt}
                     disabled={pending}
                     data-testid={`${testId}-start`}
-                    aria-invalid={invalid('startsAt')}
-                    aria-describedby={describedBy('startsAt', windowHelp ? `${ids}-window-help` : undefined)}
+                    aria-required
+                    {...fieldProps('startsAt', windowHelp ? `${ids}-window-help` : undefined)}
                     onChange={(event) => {
                       setStartsAt(event.target.value)
+                      edited()
                     }}
                   />
                   {fieldProblem('startsAt')}
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`${ids}-end`}>{t('facilities.maintenance.fields.endsAt')}</Label>
+                  <Label htmlFor={`${ids}-end`}>
+                    {t('facilities.maintenance.fields.endsAt')}
+                    <RequiredMark />
+                  </Label>
                   <Input
                     id={`${ids}-end`}
                     type="datetime-local"
@@ -421,10 +524,11 @@ export function MaintenanceTaskDialog({
                     value={endsAt}
                     disabled={pending}
                     data-testid={`${testId}-end`}
-                    aria-invalid={invalid('endsAt')}
-                    aria-describedby={describedBy('endsAt', windowHelp ? `${ids}-window-help` : undefined)}
+                    aria-required
+                    {...fieldProps('endsAt', windowHelp ? `${ids}-window-help` : undefined)}
                     onChange={(event) => {
                       setEndsAt(event.target.value)
+                      edited()
                     }}
                   />
                   {fieldProblem('endsAt')}
@@ -438,7 +542,10 @@ export function MaintenanceTaskDialog({
 
           {usesDue ? (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${ids}-due`}>{t('facilities.maintenance.fields.dueDate')}</Label>
+              <Label htmlFor={`${ids}-due`}>
+                {t('facilities.maintenance.fields.dueDate')}
+                <RequiredMark />
+              </Label>
               <Input
                 id={`${ids}-due`}
                 type="date"
@@ -447,10 +554,11 @@ export function MaintenanceTaskDialog({
                 value={dueDate}
                 disabled={pending}
                 data-testid={`${testId}-due`}
-                aria-invalid={invalid('dueDate')}
-                aria-describedby={describedBy('dueDate')}
+                aria-required
+                {...fieldProps('dueDate')}
                 onChange={(event) => {
                   setDueDate(event.target.value)
+                  edited()
                 }}
               />
               {fieldProblem('dueDate')}
@@ -464,7 +572,10 @@ export function MaintenanceTaskDialog({
               </span>
               <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
                 <div className="flex flex-col gap-1">
-                  <Label htmlFor={`${ids}-interval`}>{t('facilities.maintenance.fields.interval')}</Label>
+                  <Label htmlFor={`${ids}-interval`}>
+                    {t('facilities.maintenance.fields.interval')}
+                    <RequiredMark />
+                  </Label>
                   <Input
                     id={`${ids}-interval`}
                     type="number"
@@ -475,10 +586,11 @@ export function MaintenanceTaskDialog({
                     value={intervalText}
                     disabled={pending}
                     data-testid={`${testId}-interval`}
-                    aria-invalid={invalid('recurrenceRule')}
-                    aria-describedby={describedBy('recurrenceRule')}
+                    aria-required
+                    {...fieldProps('recurrenceRule')}
                     onChange={(event) => {
                       setIntervalText(event.target.value)
+                      edited()
                     }}
                   />
                 </div>
@@ -489,6 +601,7 @@ export function MaintenanceTaskDialog({
                     disabled={pending}
                     onValueChange={(next: string) => {
                       setFreq(isOne(RECURRENCE_FREQUENCIES, next, 'YEARLY'))
+                      edited()
                     }}
                   >
                     <SelectTrigger id={`${ids}-freq`} className="min-h-11 sm:w-44" data-testid={`${testId}-freq`}>
@@ -510,7 +623,10 @@ export function MaintenanceTaskDialog({
 
           {!windowOnly && scheduleType === 'usage_hours' ? (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${ids}-threshold`}>{t('facilities.maintenance.fields.usageHoursThreshold')}</Label>
+              <Label htmlFor={`${ids}-threshold`}>
+                {t('facilities.maintenance.fields.usageHoursThreshold')}
+                <RequiredMark />
+              </Label>
               <Input
                 id={`${ids}-threshold`}
                 type="number"
@@ -521,10 +637,11 @@ export function MaintenanceTaskDialog({
                 value={threshold}
                 disabled={pending}
                 data-testid={`${testId}-threshold`}
-                aria-invalid={invalid('usageHoursThreshold')}
-                aria-describedby={describedBy('usageHoursThreshold', `${ids}-threshold-help`)}
+                aria-required
+                {...fieldProps('usageHoursThreshold', `${ids}-threshold-help`)}
                 onChange={(event) => {
                   setThreshold(event.target.value)
+                  edited()
                 }}
               />
               <p id={`${ids}-threshold-help`} className="text-muted-foreground text-xs">
@@ -544,10 +661,10 @@ export function MaintenanceTaskDialog({
                 value={cost}
                 disabled={pending}
                 data-testid={`${testId}-cost`}
-                aria-invalid={invalid('cost')}
-                aria-describedby={describedBy('cost')}
+                {...fieldProps('cost')}
                 onChange={(event) => {
                   setCost(event.target.value)
+                  edited()
                 }}
               />
               {fieldProblem('cost')}
@@ -563,10 +680,10 @@ export function MaintenanceTaskDialog({
               value={notes}
               disabled={pending}
               data-testid={`${testId}-notes`}
-              aria-invalid={invalid('notes')}
-              aria-describedby={describedBy('notes')}
+              {...fieldProps('notes')}
               onChange={(event) => {
                 setNotes(event.target.value)
+                edited()
               }}
             />
             {fieldProblem('notes')}

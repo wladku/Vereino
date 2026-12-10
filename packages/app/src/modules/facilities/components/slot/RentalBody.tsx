@@ -7,7 +7,9 @@
 // category or renter, and its issues are shown at their fields before saving; a refused save does the same, and a
 // 409 `rental_conflict` lists the colliding entries by name in the dialog. For the club administrator an "Invoice
 // details" section (season rentals spec REQ-SR06, #1244) carries the renter's billing details; picking a registered
-// renter fills an empty section from that renter's latest rental with billing details.
+// renter fills an empty section from that renter's latest rental with billing details. Required fields (#1331): the
+// renter and the category carry `*`; a save with a missing field reports the problems (the dialog's first) to the
+// dialog, marks the body's own fields and focuses the first one.
 import * as React from 'react'
 import { LookupSelect, type LookupSelectItem } from '@open-mercato/ui/backend/inputs'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -19,6 +21,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import {
+  FIELD_GROUP_ATTRIBUTE,
+  FieldErrorMessage,
+  RequiredMark,
+  fieldErrorId,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { RENTER_CATEGORIES } from '../../lib/rates'
 import { MAX_RENTAL_UNITS, MIN_RENTAL_UNITS, STAFF_REQUESTED_VIA, type RenterType } from '../../lib/rentals'
 import { BillingFields } from '../BillingFields'
@@ -46,6 +58,7 @@ import {
 } from '../rentals-client'
 import { bookingConflicts } from '../club-places/places-client'
 import { bookingCollisionLines, renterKey, searchRenters, type RenterOption } from './slot-client'
+import { useReportedProblems } from './slot-problems'
 import type { SlotBodyProps } from './slot-types'
 
 const UNIT_CHOICES = Array.from(
@@ -70,6 +83,7 @@ export function RentalBody({
   startsAt,
   timeZone,
   disabled,
+  slotProblems,
   units,
   onUnits,
   report,
@@ -89,7 +103,8 @@ export function RentalBody({
   const [via, setVia] = React.useState<StaffVia>('phone')
   const [accepted, setAccepted] = React.useState(false)
   const [saveIssues, setSaveIssues] = React.useState<QuoteIssue[]>([])
-  const [missing, setMissing] = React.useState<Set<RentalField>>(new Set())
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
   const [billing, setBilling] = React.useState(EMPTY_BILLING_DRAFT)
   const [billingErrors, setBillingErrors] = React.useState<Partial<Record<BillingField, string>>>({})
   const billingAllowed = useBillingAccess()
@@ -155,15 +170,26 @@ export function RentalBody({
     }
   }
 
+  const fieldIds = { renter: registered ? `${ids}-renter` : `${ids}-renter-name`, category: `${ids}-category` }
+
+  /** What is missing, the dialog's fields first, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => [
+    ...slotProblems,
+    ...((registered ? !renter : !renterName.trim())
+      ? [{ fieldId: fieldIds.renter, message: t('facilities.rentals.errors.required.renter') }]
+      : []),
+    ...(category ? [] : [{ fieldId: fieldIds.category, message: t('facilities.rentals.errors.required.category') }]),
+  ]
+  const problems = attempted ? ownProblems() : []
+  useReportedProblems(report, problems)
+
   const validate = (): boolean => {
-    const next = new Set<RentalField>()
-    if (!placeId) next.add('place')
-    if (!startsAt) next.add('start')
-    if (!category) next.add('category')
-    if (registered ? !renter : !renterName.trim()) next.add('renter')
-    setMissing(next)
-    report.problem(next.size > 0 ? t('facilities.errors.invalid') : null)
-    return next.size === 0
+    const missing = ownProblems()
+    if (missing.length === 0) return true
+    setAttempted(true)
+    report.problem(null)
+    focusFirstProblem(missing)
+    return false
   }
 
   const submit = async () => {
@@ -231,14 +257,21 @@ export function RentalBody({
   }
 
   const issueId = (field: RentalField) => `${ids}-${field}-issues`
-  const fieldInvalid = (field: RentalField) => missing.has(field) || issues.has(field)
+  const fieldInvalid = (field: RentalField) => issues.has(field)
   const describedBy = (field: RentalField) => (issues.has(field) ? issueId(field) : undefined)
-  const required = (field: RentalField) =>
-    missing.has(field) ? (
-      <p className="text-destructive text-xs" role="alert">
-        {t(`facilities.rentals.errors.required.${field}`)}
-      </p>
-    ) : null
+  /** The ARIA of a required field: required, and invalid when missing after a failed save or refused by the quote. */
+  const requiredProps = (field: 'renter' | 'category') => {
+    const own = fieldProblemProps(problems, fieldIds[field], describedBy(field))
+    return { 'aria-required': true as const, ...own, ...(issues.has(field) ? { 'aria-invalid': true as const } : {}) }
+  }
+  /** The message under a required field. */
+  const fieldError = (field: 'renter' | 'category') => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(problems, fieldIds[field])}
+      data-testid={`facilities-rental-${field}-error`}
+    />
+  )
 
   return (
     <form
@@ -250,14 +283,28 @@ export function RentalBody({
         void submit()
       }}
     >
-      {required('place')}
-      {required('start')}
       <FieldIssues id={issueId('place')} messages={issues.get('place')} />
 
       <div className="flex flex-col gap-2">
         {registered ? (
-          <div className="flex flex-col gap-1" data-testid="facilities-rental-renter-search">
-            <Label>{t('facilities.slot.renter')}</Label>
+          <div
+            id={`${ids}-renter`}
+            {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
+            role="group"
+            aria-labelledby={`${ids}-renter-label`}
+            aria-describedby={problemOf(problems, fieldIds.renter) ? fieldErrorId(fieldIds.renter) : undefined}
+            className={[
+              'flex flex-col gap-1',
+              problemOf(problems, fieldIds.renter) ? 'border-destructive rounded-md border p-2' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            data-testid="facilities-rental-renter-search"
+          >
+            <Label id={`${ids}-renter-label`}>
+              {t('facilities.slot.renter')}
+              <RequiredMark srLabel={t('foundation.forms.required')} />
+            </Label>
             <LookupSelect
               value={renter ? renterKey(renter) : null}
               onChange={chooseRenter}
@@ -283,15 +330,17 @@ export function RentalBody({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-renter-name`}>{t('facilities.rentals.fields.renterName')}</Label>
+            <Label htmlFor={`${ids}-renter-name`}>
+              {t('facilities.rentals.fields.renterName')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${ids}-renter-name`}
               value={renterName}
               maxLength={200}
               disabled={disabled}
               data-testid="facilities-rental-renter-name"
-              aria-invalid={fieldInvalid('renter') ? true : undefined}
-              aria-describedby={describedBy('renter')}
+              {...requiredProps('renter')}
               onChange={(event) => {
                 setRenterName(event.target.value)
                 resetSave()
@@ -316,13 +365,16 @@ export function RentalBody({
             {registered ? t('facilities.slot.renterUnregistered') : t('facilities.slot.renterRegistered')}
           </Button>
         </div>
-        {required('renter')}
+        {fieldError('renter')}
         <FieldIssues id={issueId('renter')} messages={issues.get('renter')} />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`${ids}-category`}>{t('facilities.rates.fields.category')}</Label>
+          <Label htmlFor={`${ids}-category`}>
+            {t('facilities.rates.fields.category')}
+            <RequiredMark />
+          </Label>
           <Select
             value={category}
             disabled={disabled}
@@ -334,8 +386,7 @@ export function RentalBody({
             <SelectTrigger
               id={`${ids}-category`}
               data-testid="facilities-rental-category"
-              aria-invalid={fieldInvalid('category') ? true : undefined}
-              aria-describedby={describedBy('category')}
+              {...requiredProps('category')}
             >
               <SelectValue placeholder={t('facilities.rentals.fields.category.choose')} />
             </SelectTrigger>
@@ -347,7 +398,7 @@ export function RentalBody({
               ))}
             </SelectContent>
           </Select>
-          {required('category')}
+          {fieldError('category')}
           <FieldIssues id={issueId('category')} messages={issues.get('category')} />
         </div>
         <div className="flex flex-col gap-1">
