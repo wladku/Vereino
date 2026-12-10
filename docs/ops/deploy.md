@@ -42,7 +42,7 @@ to `.railway/railway.ts` is a later change.
 | **app** | this repository, branch `main` | Dockerfile path `Dockerfile`; pre-deploy `sh ./scripts/railway-predeploy.sh`; start `sh ./scripts/railway-start.sh`; health check `/api/healthz`, timeout 60 s; restart on failure, 3 retries; a public domain |
 | **worker** | this repository, branch `main` | Dockerfile path `Dockerfile`; start `sh ./scripts/railway-worker.sh`; restart on failure, 3 retries; no public domain |
 | **vault** | this repository, branch `main` | Root Directory `docker/vault`, Dockerfile path empty, watch paths `/docker/vault/**`; restart always; no public domain; volume at `/vault/data` ([`key-store.md`](key-store.md)) |
-| **backup** (production only) | not yet settled (#1328), see *A Dockerfile outside the repository root* below | `docker/backup/Dockerfile`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
+| **backup** (production only) | this repository, branch `main` | Root Directory `docker/backup`, Dockerfile path empty, watch paths `/docker/backup/**`; start `node scripts/backup-dump.mjs`; cron `30 2 * * *`; restart never ([`backups.md`](backups.md)) |
 | **PostgreSQL** | image `pgvector/pgvector:pg17-trixie` | volume at `/var/lib/postgresql/data`; `PGDATA=/var/lib/postgresql/data/pg17-data`; no public TCP proxy (L-1) |
 | **Redis** | Railway's Redis template | volume at `/data`; start command in *Redis* below; no public TCP proxy (L-1) |
 
@@ -50,13 +50,17 @@ to `.railway/railway.ts` is a later change.
 names another file than the root `Dockerfile` does not select it: the services report `builder: RAILPACK`, and the
 `vault` service with Dockerfile path `docker/vault/Dockerfile` (also `/docker/vault/…`, also as the variable) built the
 app's root `Dockerfile` on four deploys (#1326, 2026-12-08), as did a drill service with `docker/backup/Dockerfile`
-(lesson `railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead:
-Railway then uploads only that directory and builds the `Dockerfile` in it, and the repository root's `railway.toml`
-is not in the upload. Its `COPY` lines must therefore name files inside that directory only (`docker/vault/Dockerfile`
-does; build it locally the same way: `docker build docker/vault`). `docker/backup/Dockerfile` copies scripts from
-`scripts/` and `packages/app/scripts/`, so a Root Directory `docker/backup` cannot build it; until #1328
-settles the layout, a Railway `backup` service built from this repository would run the app image, so check its build
-log for `postgresql17-client` before relying on it.
+(lesson `railway-staging-drills-empty-variable-and-config-as-code`). Such an image gets a **Root Directory** instead
+(API: `serviceInstanceUpdate` with `{"rootDirectory":"docker/backup"}`), with the Dockerfile path left empty and no
+`RAILWAY_DOCKERFILE_PATH` variable: Railway then uploads only that directory and builds the `Dockerfile` in it, and
+the repository root's `Dockerfile` and `railway.toml` are not in the upload. Its `COPY` lines therefore name files
+inside that directory only (`docker/vault`, `docker/backup`). `docker/backup` holds byte-for-byte mirrors of the
+scripts the backup image needs (`scripts/backup-*.mjs`, `scripts/vps-host-check.mjs`,
+`packages/app/scripts/vereino-ops-signal.mjs`); after changing one of them run
+`node scripts/check-dockerfiles.mjs --write`, and `dockerfiles:check` (in `yarn verify`) fails on a stale mirror or a
+`COPY` source outside the directory (#1328). Build them locally the same way: `docker build docker/vault`,
+`docker build docker/backup`. After the first deploy of `backup` check the build log (`railway logs --build`): it
+installs `postgresql17-client`, `age` and `rclone` and never runs the app's `yarn` build stages.
 
 Every service runs in **EU West** (`europe-west4-drams3a`, Amsterdam). A new service may start in US East; move it
 before it holds data: `railway service scale --service <name> --environment <env> europe-west4-drams3a=1 iad=0` (a
