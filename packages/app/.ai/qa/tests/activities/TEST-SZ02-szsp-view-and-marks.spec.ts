@@ -157,10 +157,10 @@ test('TEST-SZ02 Do SZSP list: SZSP field order, planned marks with author, stale
     await expect(cards).toHaveCount(4)
     const firstCard = page.locator(`[data-testid="club-szsp-card"][data-occurrence-id="${first.occurrenceId}"]`)
     await expect(firstCard.getByTestId('club-szsp-changed')).toBeVisible()
-    // Phase 2 (#1021): a training proposes the SZSP type of the club's dictionary (the provisional default), copyable.
+    // Phase 2 (#1021): a training proposes the SZSP type of the club's dictionary (the default, #1342), copyable.
     await expect(firstCard.getByTestId('club-szsp-value-type')).toContainText('Trening')
     await expect(firstCard.getByTestId('club-szsp-copy-type')).toBeVisible()
-    await expect(firstCard.getByTestId('club-szsp-value-subtype')).toHaveText('Trening regularny')
+    await expect(firstCard.getByTestId('club-szsp-value-subtype')).toHaveText('Trening zwykły')
     await expect(firstCard.getByTestId('club-szsp-value-start')).toHaveText('18:00')
     await firstCard.getByTestId('club-szsp-copy-date').click()
     await expect(page.getByTestId('club-szsp-announcement')).not.toBeEmpty()

@@ -22,9 +22,10 @@ import { uiText } from '../_fixtures/ui-text'
 
 // TEST-SZ10 (#1306; SZSP copy view spec REQ-SZ12, J-SZ06 step 4): "Update to the new default" of the club's SZSP
 // dictionary. A club seeded with the first default (`2026-12-02-provisional`, put back by the dictionary probe) whose
-// administrator renamed `mecz` and added an own code, with one session filed under `turniej`, previews: added
-// `trening_pelny_obszar` and `wydarzenie_zagraniczne`, renamed `oboz`, removed `inne` (unused), kept and marked `turniej`
-// (used by one session) and `mecz` (the club's change); the own code is not listed. A coach gets 403 from both routes; a
+// administrator renamed `mecz` and added an own code, with one session filed under `turniej`, previews against the
+// current default (PZPN's subtypes, #1342): added `trening_pelny_obszar`, `wydarzenie_zagraniczne` and the new subtypes,
+// renamed `oboz`, removed `trening_regularny`, `trening_mecz`, `mecz_ligowy` and `inne` (unused, unchanged), kept and
+// marked `turniej` (used by one session) and `mecz` (the club's change); the own code is not listed. A coach gets 403 from both routes; a
 // stale fingerprint or another default version answers 409 and changes nothing. In the browser at 375 px the
 // administrator opens the dialog (four groups), cancels (nothing changes), confirms against a preview made stale behind
 // its back (409, the preview reloads), and confirms again: the rows equal the current default plus `turniej` and the own
@@ -34,17 +35,29 @@ import { uiText } from '../_fixtures/ui-text'
 test.describe.configure({ timeout: 420_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
+// The current default (`2026-12-08-pzpn-manual`, #1342).
+const CURRENT_DEFAULT_VERSION = '2026-12-08-pzpn-manual'
 const CURRENT_DEFAULT_CODES = [
   'trening',
-  'trening_regularny',
-  'trening_mecz',
+  'trening_zwykly',
+  'trening_motoryczny',
+  'trening_dodatkowy',
+  'trening_bramkarski',
   'trening_pelny_obszar',
   'mecz',
-  'mecz_ligowy',
   'mecz_mistrzowski',
+  'mecz_kontrolny',
+  'mecz_turniej',
+  'mecz_gra_wewnetrzna',
+  'mecz_dodatkowy',
   'oboz',
+  'oboz_trening_druzynowy',
+  'oboz_trening_motoryczny',
+  'oboz_trening_grupy',
+  'oboz_mecz_kontrolny',
   'wydarzenie_zagraniczne',
 ]
+const CURRENT_OBOZ_LABEL = 'Obóz sportowy (zgrupowanie)'
 
 function row(items: SzspEventTypeRow[] | undefined, code: string): SzspEventTypeRow {
   const found = items?.find((item) => item.code === code)
@@ -141,17 +154,22 @@ test('TEST-SZ10 SZSP dictionary: update to the new default with preview, confirm
     const preview = await szspDefaultUpdatePreview(request, admin)
     expect(preview.status, JSON.stringify(preview.body)).toBe(200)
     const plan = preview.body as SzspDefaultUpdatePreview
-    expect(plan).toMatchObject({ offered: true, seeded: true, version: '2026-12-06-provisional' })
-    expect(codes(plan.added)).toEqual(['trening_pelny_obszar', 'wydarzenie_zagraniczne'])
-    expect(plan.added[0]).toMatchObject({ label: 'Trening na pełnym obszarze (Junior C)', kind: 'training' })
+    expect(plan).toMatchObject({ offered: true, seeded: true, version: CURRENT_DEFAULT_VERSION })
+    expect(codes(plan.added)).toEqual(
+      CURRENT_DEFAULT_CODES.filter((code) => !SZSP_FIRST_DEFAULT.some((item) => item.code === code)),
+    )
+    expect(plan.added.find((item) => item.code === 'trening_pelny_obszar')).toMatchObject({
+      label: 'Trening na pełnym obszarze (Junior C)',
+      kind: 'training',
+    })
     expect(plan.changed).toEqual([
       {
         code: 'oboz',
         from: expect.objectContaining({ label: 'Obóz' }),
-        to: expect.objectContaining({ label: 'Obóz sportowy' }),
+        to: expect.objectContaining({ label: CURRENT_OBOZ_LABEL }),
       },
     ])
-    expect(codes(plan.removed)).toEqual(['inne'])
+    expect(codes(plan.removed)).toEqual(['trening_regularny', 'trening_mecz', 'mecz_ligowy', 'inne'])
     expect(plan.kept).toEqual([
       expect.objectContaining({ code: 'mecz', label: 'Mecz (PZPN)', inCurrentDefault: true, changedByClub: true }),
       expect.objectContaining({
@@ -261,7 +279,7 @@ test('TEST-SZ10 SZSP dictionary: update to the new default with preview, confirm
     // The rows equal the current default plus `turniej` and the club's own entries.
     const after = await browserRows(page)
     expect([...codes(after)].sort()).toEqual([...CURRENT_DEFAULT_CODES, 'nasz_typ', 'turniej'].sort())
-    expect(row(after, 'oboz').label).toBe('Obóz sportowy')
+    expect(row(after, 'oboz').label).toBe(CURRENT_OBOZ_LABEL)
     expect(row(after, 'mecz').label).toBe('Mecz (PZPN)')
     expect(row(after, 'nasz_typ').label).toBe('Nasz typ (zmieniony)')
     expect(row(after, 'turniej')).toMatchObject({ label: 'Turniej', isActive: true })
