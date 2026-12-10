@@ -6,7 +6,7 @@ The switch is off until the owner turns it on, and it can be turned off at any t
 
 ## What runs where
 
-| Event | `gate`, `integration (shard N/9)`, `browser-smoke`, `image-smoke`, `perf` | Every other job |
+| Event | `integration (shard N/9)` with N ≤ `CI_SELF_HOSTED_SHARDS` (default 4) | Every other job: the other shards, `gate`, `browser-smoke`, `image-smoke`, `perf`, … |
 |---|---|---|
 | `push` to `main` or `merge-train/**`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
 | `pull_request` whose head branch is in `wladku/Vereino`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
@@ -18,13 +18,34 @@ The deploy workflow (`.github/workflows/deploy.yml`, VPS spec phase 3, #955) run
 reach the hosts through Tailscale with an ephemeral auth key ([`vps.md`](vps.md)), so no runner needs to sit on the
 tailnet or on an address list, and the factory server never holds a host's deploy key.
 
-Each of the five jobs in `.github/workflows/ci.yml` uses the same `runs-on` expression, an allow-list of trusted events:
+Only the `integration-shard` job of `.github/workflows/ci.yml` may leave `ubuntu-latest`. Its `runs-on` expression is an allow-list of trusted events, narrowed to the first shards of the matrix:
 
 ```yaml
-runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
 ```
 
-`yarn ci-runners:check` (a step of `yarn verify`, `scripts/check-ci-runners.mjs`) fails when any workflow uses another runner value, when another workflow than `ci.yml` uses the expression, when one of the five jobs does not, when any other line names `self-hosted` or `vereino-ci`, or when `scripts/ci-runner-setup.sh` loses one of the lines that keep runner instances apart (see "Another repository on the same machine"). Required check names do not change, so the `main` ruleset and the merge train keep working.
+`yarn ci-runners:check` (a step of `yarn verify`, `scripts/check-ci-runners.mjs`) fails when any workflow uses another runner value, when another workflow than `ci.yml` or another job than `integration-shard` uses the expression, when `integration-shard` does not, when any other line names `self-hosted` or `vereino-ci`, or when `scripts/ci-runner-setup.sh` loses one of the lines that keep runner instances apart (see "Another repository on the same machine"). Required check names do not change, so the `main` ruleset and the merge train keep working.
+
+### Every run uses both pools (#1385)
+
+Until #1385, `CI_SELF_HOSTED` moved all 13 heavy jobs of a run (`gate`, 9 shards, `browser-smoke`, `image-smoke`, `perf`) to one pool. Neither pool is big enough on its own. Measured on 2026-12-09 with `CI_SELF_HOSTED=true` (16:55Z–19:43Z), each job ran as fast as or faster than on GitHub (shards 26–34 min against 31–40), but 8 slots for 13 heavy jobs per run queued 133 jobs at 19:42Z (average wait 57 min, maximum 103) while GitHub used only 14 of its 20 concurrent jobs; the server stayed at a load of about 32 on 32 cores. With every job on GitHub, the 20-job limit queued 182 jobs on 2026-12-08 (#1335).
+
+So every run now splits its work:
+
+- **On cezar-ws:** shards 1 to `CI_SELF_HOSTED_SHARDS` (default **4**). Two runs at a time fit in the 8 slots.
+- **On GitHub:** the remaining shards, `gate`, `browser-smoke`, `image-smoke`, `perf` and the light jobs: about 9 heavy jobs per run, so two runs at a time fit in the 20-job limit.
+
+**Tuning.** *Settings → Secrets and variables → Actions → Variables*: set the repository variable `CI_SELF_HOSTED_SHARDS` to a whole number from `0` to `9` (`0` sends no shard to the server, `9` all of them). Unset, it means 4. The next run uses the new value; no code change. A value that is not a number makes every run fail to start with an expression error, so change it with care. `CI_SELF_HOSTED` stays the main switch: while it is not `true`, the shard variable is ignored and every job runs on `ubuntu-latest`.
+
+**Re-measure before you change it.** After a day, repeat the #1039 measurement over the PR runs (per job `started_at − created_at` for the wait and `completed_at − started_at` for the run time, split by `runner_name`): raise the value when GitHub jobs wait and cezar-ws slots sit idle, lower it when `vereino-ci` jobs wait (`scripts/ci-runner-wait.mjs` alerts on those).
+
+**Check a run.** With `CI_SELF_HOSTED=true` and the default, the jobs `integration (shard 1/9)` to `(shard 4/9)` of a PR run name a runner `<host>-<slot>-…` and every other job a `GitHub Actions N` runner:
+
+```bash
+gh api "repos/wladku/Vereino/actions/runs/<run id>/jobs?per_page=100" --jq '.jobs[] | [.name, .runner_name] | @tsv'
+```
+
+`gate`, `browser-smoke`, `image-smoke` and `perf` keep the self-hosted adjustments below (free ports, no `sudo`, Playwright's Chromium for Lighthouse), so moving one of them back to the server needs only its `runs-on` and `SELF_HOSTED_JOBS` in `scripts/check-ci-runners.mjs`.
 
 Why fork PRs never reach the server: the repository is public (owner, 2026-11-26, #823), and a fork PR runs code nobody with write access has read. Only people with write access push to this repository, so a push or a same-repository PR runs code a maintainer or a maintainer's agent wrote.
 
@@ -59,6 +80,7 @@ What the jobs do differently on a self-hosted runner, so they work when several 
 ## Capacity
 
 - **Applies only after #1049.** Keep `CI_SELF_HOSTED` unset and register no slot until #1049 is closed (owner, 2026-12-02, on #1039). On 2026-12-02 the runners were not installed (no `vereino-ci` user, no registered runner), so every PR CI job still ran on `ubuntu-latest`.
+- **Since #1385** a run sends only its first `CI_SELF_HOSTED_SHARDS` shards (default 4) to the server, so the slot arithmetic below, written for 13 heavy jobs per run on the server, describes the state before the split; with the 8 slots of 2026-12-09, two runs fit at once.
 - **12 slots** (`SLOTS=12`, #1039; 6 under #834). One full PR run has 13 heavy jobs: `gate`, 9 integration shards, `browser-smoke`, `image-smoke` and `perf`. 12 slots run the 9 shards and 3 short jobs at once; the fourth short job takes the first slot that frees, after about 5 minutes. A second PR run started at the same time waits for one shard length (about 15 minutes). With 6 slots, every full run would wait for a second round of shards, so a lone run would take about 30 minutes and could not meet MT-AC-01.
 - **Why 12, measured 2026-12-02** (`.ai/runs/2026-12-02-issue-1039-ci-runner-capacity.md`):
   - *Queueing dominates.* Over the last 20 successful PR runs, jobs waited 7,057 minutes for a hosted runner and ran for 5,228. The median run took 100.5 minutes; a shard waited 30 minutes at the median and 70 at p90. A full run that started with nothing else in the queue took 34–39 minutes.
@@ -199,7 +221,9 @@ Then set `CI_SELF_HOSTED` = `true` again and check that the next integration sha
 
 ### 4. Switch CI over
 
-*Settings → Secrets and variables → Actions → Variables → New repository variable*: `CI_SELF_HOSTED` = `true`. The next CI run sends its heavy jobs to the runners; open a job's log and check *Set up job* names a runner `<host>-<slot>-…`.
+*Settings → Secrets and variables → Actions → Variables → New repository variable*: `CI_SELF_HOSTED` = `true`. The next CI run sends its first `CI_SELF_HOSTED_SHARDS` integration shards (default 4) to the runners and every other job to GitHub (see *Every run uses both pools*); open a shard's log and check *Set up job* names a runner `<host>-<slot>-…`.
+
+Re-install (`scripts/ci-runner-setup.sh install`) only while no CI job runs on the server: it restarts the runner slots, and a job running on a slot is cancelled with "The runner has received a shutdown signal" (on 2026-12-09 at 18:00:29Z a re-install cancelled 7 integration shards of one run, #1385).
 
 ### 5. Alert on waiting jobs
 
@@ -219,7 +243,7 @@ Before turning `CI_SELF_HOSTED` on again after any earlier use, audit the server
 
 ## Turning it off
 
-1. Delete the repository variable `CI_SELF_HOSTED` (or set it to anything but `true`). Every job of every new run goes to `ubuntu-latest`, no slower than before #834. Runs already queued for `vereino-ci` still wait: cancel and rerun them.
+1. Delete the repository variable `CI_SELF_HOSTED` (or set it to anything but `true`). Every job of every new run goes to `ubuntu-latest`, no slower than before #834. To keep the switch on but use the server less, lower `CI_SELF_HOSTED_SHARDS` instead (`0` sends nothing there). Runs already queued for `vereino-ci` still wait: cancel and rerun them.
 2. Optionally stop the slots: `sudo scripts/ci-runner-setup.sh stop`. GitHub removes the offline ephemeral registrations by itself.
 
 Never stop the slots while the variable is still `true`: every heavy job would wait for up to 24 hours.
