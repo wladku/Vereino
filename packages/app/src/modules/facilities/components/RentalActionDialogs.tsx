@@ -4,11 +4,22 @@
 // takes an optional reason. Move takes a new date, start time and optionally another place, keeps the units, and shows
 // the live quote of the new slot (the rental itself is ignored there) with its conflicts. Both send the rental's lock
 // token; a stale token surfaces the conflict, a rental changed meanwhile (409 `invalid_transition`) closes the dialog
-// and refreshes the list.
+// and refreshes the list. Move's required fields (#1331): the place, the date and the start time carry `*` and
+// `aria-required`; a save with an empty date or time lists them at the top, marks each and focuses the first one.
 import * as React from 'react'
 import type { CrudFieldOption } from '@open-mercato/ui/backend/CrudForm'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { Notice } from '@vereino/ui'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  Notice,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -248,7 +259,17 @@ export function MoveRentalDialog({
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [saveIssues, setSaveIssues] = React.useState<QuoteIssue[]>([])
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
   const startsAt = clubInstant(date, time, timeZone)
+  const fieldIds = { place: `${ids}-place`, date: `${ids}-date`, time: `${ids}-time` }
+
+  /** What the dialog itself finds missing, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => [
+    ...(date ? [] : [{ fieldId: fieldIds.date, message: t('facilities.rentals.required.date') }]),
+    ...(time ? [] : [{ fieldId: fieldIds.time, message: t('facilities.rentals.required.time') }]),
+  ]
+  const problems = attempted ? ownProblems() : []
   const unchanged = startsAt === new Date(row.startsAt).toISOString() && placeId === row.placeId
 
   const quoteInput: QuoteInput | null =
@@ -281,8 +302,11 @@ export function MoveRentalDialog({
 
   const submit = async () => {
     if (pending) return
-    if (!startsAt) {
-      setProblem(t('facilities.rentals.errors.required.start'))
+    const missing = ownProblems()
+    if (missing.length > 0 || !startsAt) {
+      setAttempted(true)
+      setProblem(missing.length > 0 ? null : t('facilities.rentals.errors.required.start'))
+      focusFirstProblem(missing)
       return
     }
     if (unchanged) {
@@ -316,6 +340,18 @@ export function MoveRentalDialog({
 
   const startIssues = issues.get('start')
   const placeIssues = issues.get('place')
+  /** The ARIA of the date and the time: invalid when empty after a failed save or when the slot has an issue. */
+  const startFieldProps = (fieldId: string) => {
+    const own = fieldProblemProps(problems, fieldId, startIssues ? `${ids}-start-issues` : undefined)
+    return startIssues ? { ...own, 'aria-invalid': true as const } : own
+  }
+  const fieldError = (field: 'date' | 'time') => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(problems, fieldIds[field])}
+      data-testid={`facilities-rental-move-${field}-error`}
+    />
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -335,9 +371,18 @@ export function MoveRentalDialog({
           <DialogDescription>{t('facilities.rentals.move.help', { units: row.units })}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid="facilities-rental-move-problems"
+          />
           <RentalSummary row={row} placeName={placeName} />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-place`}>{t('facilities.fields.place')}</Label>
+            <Label htmlFor={fieldIds.place}>
+              {t('facilities.fields.place')}
+              <RequiredMark />
+            </Label>
             <Select
               value={placeId}
               disabled={pending}
@@ -347,8 +392,9 @@ export function MoveRentalDialog({
               }}
             >
               <SelectTrigger
-                id={`${ids}-place`}
+                id={fieldIds.place}
                 data-testid="facilities-rental-move-place"
+                aria-required
                 aria-invalid={placeIssues ? true : undefined}
                 aria-describedby={placeIssues ? `${ids}-place-issues` : undefined}
               >
@@ -367,39 +413,47 @@ export function MoveRentalDialog({
           <div className="flex flex-col gap-2">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${ids}-date`}>{t('facilities.rentals.fields.date')}</Label>
+                <Label htmlFor={fieldIds.date}>
+                  {t('facilities.rentals.fields.date')}
+                  <RequiredMark />
+                </Label>
                 <Input
-                  id={`${ids}-date`}
+                  id={fieldIds.date}
                   type="date"
                   required
                   value={date}
                   disabled={pending}
                   data-testid="facilities-rental-move-date"
-                  aria-invalid={startIssues ? true : undefined}
-                  aria-describedby={startIssues ? `${ids}-start-issues` : undefined}
+                  aria-required
+                  {...startFieldProps(fieldIds.date)}
                   onChange={(event) => {
                     setDate(event.target.value)
                     edited()
                   }}
                 />
+                {fieldError('date')}
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${ids}-time`}>{t('facilities.rentals.fields.time')}</Label>
+                <Label htmlFor={fieldIds.time}>
+                  {t('facilities.rentals.fields.time')}
+                  <RequiredMark />
+                </Label>
                 <Input
-                  id={`${ids}-time`}
+                  id={fieldIds.time}
                   type="time"
                   step={300}
                   required
                   value={time}
                   disabled={pending}
                   data-testid="facilities-rental-move-time"
-                  aria-invalid={startIssues ? true : undefined}
-                  aria-describedby={startIssues ? `${ids}-start-issues` : undefined}
+                  aria-required
+                  {...startFieldProps(fieldIds.time)}
                   onChange={(event) => {
                     setTime(event.target.value)
                     edited()
                   }}
                 />
+                {fieldError('time')}
               </div>
             </div>
             <FieldIssues id={`${ids}-start-issues`} messages={startIssues} />

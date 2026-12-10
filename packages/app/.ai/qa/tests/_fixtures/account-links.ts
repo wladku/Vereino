@@ -102,7 +102,7 @@ export async function invitationFor(
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 export async function at<T = Record<string, unknown>>(
   request: APIRequestContext,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   options: { token?: string; data?: unknown } = {},
 ) {

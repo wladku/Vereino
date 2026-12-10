@@ -190,6 +190,26 @@ export function panelPasswordRedirect(input: PanelPasswordInput): string | null 
   return MEMBER_PASSWORD_HREF
 }
 
+export type PanelDashboardInput = {
+  /** The user is linked to a person of their organization. */
+  readonly linked: boolean
+  /** The user holds `people.self`. */
+  readonly selfFeature: boolean
+  /** The user holds `dashboards.view`, the feature the panel dashboard reads its layout with. */
+  readonly dashboardFeature: boolean
+}
+
+/**
+ * Where the panel dashboard `/backend` sends its visitor (#1375): a member who cannot read the dashboard — linked, with
+ * `people.self`, without `dashboards.view` (a parent, a player, a coach with no panel role) — goes to the member
+ * interface `MEMBER_HOME` instead of an error card; anyone holding `dashboards.view`, and a user linked to no person
+ * (who keeps the "not linked" notice), stays on `/backend` (null). Features, never a role name (DD-N09).
+ */
+export function panelDashboardRedirect(input: PanelDashboardInput): string | null {
+  if (input.dashboardFeature || !input.linked || !input.selfFeature) return null
+  return MEMBER_HOME
+}
+
 /**
  * The query parameter and value that make the `people.injection.not-linked-notice` banner say the account is linked to
  * no person (#352). Not the platform `?flash=`: its 3-second toast is read by whichever of its two hosts runs first, so

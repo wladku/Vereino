@@ -6,12 +6,12 @@ import { AppProviders } from '@/components/AppProviders'
 import { resolveLocalizedAppMetadata } from '@/lib/metadata'
 import { APPLE_TOUCH_ICON_SIZE, WEB_APP_ICON_PATH } from '@/modules/club_core/lib/web-app'
 import { requestThemeColor } from '@/modules/club_core/services/request-club'
-import { EARLY_INSTALL_OFFER_SCRIPT } from '@vereino/core'
+import { EARLY_INSTALL_OFFER_SCRIPT, lightDefaultThemeInitScript } from '@vereino/core'
 import { parseBooleanWithDefault } from '@open-mercato/shared/lib/boolean'
 import { getPasswordPolicy } from '@open-mercato/shared/lib/auth/passwordPolicy'
 import { PasswordPolicyBridge } from '@/components/PasswordPolicyBridge'
 
-import { THEME_INIT_SCRIPT } from '@open-mercato/ui/theme/theme-init-script'
+import { THEME_STORAGE_KEY } from '@open-mercato/ui/theme/theme-init-script'
 import { detectLocale, loadDictionary, resolveSupportedLocalesForRequest } from '@open-mercato/shared/lib/i18n/server'
 import { resolveForcedLocale } from '@open-mercato/shared/lib/i18n/locale'
 import { resolveDevRuntimeLayoutConfig } from '@open-mercato/shared/lib/dev-runtime/layout'
@@ -63,7 +63,8 @@ export default async function RootLayout({
         ))}
       </head>
       <body className="antialiased" suppressHydrationWarning data-gramm="false">
-        <script id="om-theme-init" nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Light unless this device stored another theme choice, set before paint (#1392); replaces the platform's THEME_INIT_SCRIPT. */}
+        <script id="om-theme-init" nonce={nonce} dangerouslySetInnerHTML={{ __html: lightDefaultThemeInitScript(THEME_STORAGE_KEY) }} />
         <AppProviders nonce={nonce} locale={locale} dict={dict} localeLocked={localeLocked} supportedLocales={supportedLocales} demoModeEnabled={demoModeEnabled} noticeBarsEnabled={noticeBarsEnabled}>
           <PasswordPolicyBridge policy={passwordPolicy} />
           {devRuntime.enabled ? <DevRuntimeReporter /> : null}
