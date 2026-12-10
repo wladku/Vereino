@@ -1,6 +1,69 @@
 {
   "$comment": "Cross-club isolation probes of the activities routes (#628). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
+    "/api/activities/absence-notices": {
+      "GET": [
+        { "probe": "read" },
+        { "probe": "foreign-ref", "query": { "personId": "$B:memberPerson" } },
+        { "probe": "foreign-ref", "query": { "groupId": "$B:group" } }
+      ],
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "personId": "$B:memberPerson",
+            "kind": "range",
+            "startsOn": "$A:probeDay",
+            "endsOn": "$A:probeDay",
+            "category": "injury"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": { "personId": "$A:memberPerson", "kind": "session", "occurrenceId": "$B:occurrence", "category": "illness" }
+        }
+      ]
+    },
+    "/api/activities/absence-notices/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:absenceNotice" } },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:absenceNotice" },
+        "body": {
+          "kind": "range",
+          "startsOn": "$A:probeDay",
+          "endsOn": "$A:probeDay",
+          "category": "other",
+          "updatedAt": "2020-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    "/api/activities/absence-notices/[id]/end": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:absenceNotice" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
+    "/api/activities/absence-notices/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:absenceNotice" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
+    "/api/activities/absence-notices/preview": {
+      "GET": [
+        {
+          "probe": "foreign-ref",
+          "query": { "personId": "$B:memberPerson", "kind": "range", "startsOn": "$A:probeDay", "endsOn": "$A:probeDay" }
+        },
+        {
+          "probe": "foreign-ref",
+          "query": { "personId": "$A:memberPerson", "kind": "session", "occurrenceId": "$B:occurrence" }
+        }
+      ]
+    },
     "/api/activities/activities": {
       "GET": [
         { "probe": "read" },

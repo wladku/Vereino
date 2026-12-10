@@ -1,5 +1,6 @@
 // Activities records of the cross-club isolation guard (#628): a weekly training series of Żaki with its sessions (one
-// moved so it has started, for the check-off), the member's absence declaration, a group declaration policy, a club
+// moved so it has started, for the check-off), the member's absence declaration and absence notice, a group
+// declaration policy, a club
 // event with a group part and a poster, an external team, and a personal declaration link of the guardian (the club's
 // public page comes from the club_core seed; without it this seed publishes one).
 import { expect } from '@playwright/test'
@@ -57,6 +58,20 @@ export const seedActivities: ModuleSeed = async ({ request, seeded, api, admin }
     status: [200, 201],
   })
   refs.attendance = String(declared.body?.id)
+
+  // The member's absence notice for the third session's day (absence notices spec, #1420).
+  const notice = await api<Created>('POST', '/api/activities/absence-notices', {
+    token: seeded.tokens.member,
+    data: {
+      personId: refs.memberPerson,
+      kind: 'range',
+      startsOn: items[2].occurrenceDate,
+      endsOn: items[2].occurrenceDate,
+      category: 'illness',
+    },
+    status: 201,
+  })
+  refs.absenceNotice = String(notice.body?.id)
 
   // A declaration policy of the group.
   const policy = await api<Created>('POST', '/api/activities/attendance-policies', {

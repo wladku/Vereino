@@ -1474,5 +1474,11 @@
   "activities.errors.activities_absence_notice_invalid_range": "Sprawdź daty: koniec nie może być przed początkiem, a zgłoszenie obejmuje najwyżej 180 dni.",
   "activities.errors.activities_absence_notice_past_start": "Nieobecność można zgłosić od dziś, nie wstecz.",
   "activities.errors.activities_absence_notice_note_too_long": "Uwagi mogą mieć najwyżej 200 znaków.",
-  "activities.errors.activities_absence_notice_closed": "To zgłoszenie już się zakończyło albo zostało wycofane."
+  "activities.errors.activities_absence_notice_closed": "To zgłoszenie już się zakończyło albo zostało wycofane.",
+  "activities.errors.activities_absence_notice_rate_limited": "Zbyt wiele zgłoszeń tej osoby dzisiaj. Spróbuj jutro albo skontaktuj się z klubem.",
+  "activities.audit.absenceNotice.create": "Zgłoszenie nieobecności",
+  "activities.audit.absenceNotice.update": "Zmiana zgłoszenia nieobecności",
+  "activities.audit.absenceNotice.end": "Zakończenie zgłoszenia nieobecności",
+  "activities.audit.absenceNotice.withdraw": "Wycofanie zgłoszenia nieobecności",
+  "activities.audit.absenceNotice.applyOpen": "Ponowne zastosowanie otwartych zgłoszeń nieobecności"
 }

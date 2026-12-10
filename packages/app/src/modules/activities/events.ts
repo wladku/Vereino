@@ -59,6 +59,27 @@ const events = [
   // or a part's session (`subscribers/club-event-session-changed.ts`); `cancelled` follows the cancel command.
   { id: 'activities.club_event.updated', label: 'Club event updated', entity: 'club_event', category: 'custom' },
   { id: 'activities.club_event.cancelled', label: 'Club event cancelled', entity: 'club_event', category: 'custom' },
+  // Absence notices spec *Events* (D-059; phase 1, #1420): ids only (`id`, `personId`, `occurrenceIds`), never the
+  // category or the note.
+  {
+    id: 'activities.absence_notice.created',
+    label: 'Absence notice created',
+    entity: 'absence_notice',
+    category: 'crud',
+  },
+  {
+    id: 'activities.absence_notice.updated',
+    label: 'Absence notice updated',
+    entity: 'absence_notice',
+    category: 'crud',
+  },
+  { id: 'activities.absence_notice.ended', label: 'Absence notice ended', entity: 'absence_notice', category: 'custom' },
+  {
+    id: 'activities.absence_notice.withdrawn',
+    label: 'Absence notice withdrawn',
+    entity: 'absence_notice',
+    category: 'custom',
+  },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'activities', events })

@@ -24,7 +24,7 @@ import type {
 } from '../../people/services/departure'
 import { activitiesErrors } from '../api/errors'
 import { emitAfterCommit } from '../commands/shared'
-import { Activity, Attendance, ClubEventFilePerson, Occurrence, SubstitutionEntry } from '../data/entities'
+import { AbsenceNotice, Activity, Attendance, ClubEventFilePerson, Occurrence, SubstitutionEntry } from '../data/entities'
 import { handOverEntryKind, handOverNeeds, handOverTarget, restorable } from '../lib/departure-handover'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { deletePictureRows, picturesMarking, releasePictureFiles } from './club-event-pictures'
@@ -287,20 +287,39 @@ export function createDepartureContribution(container: AwilixContainer): Departu
     /**
      * Event photos spec (REQ-I10, BR-I07; #872): every picture that marks the person — live or soft-deleted — is deleted
      * with its marks in the erasure's transaction, its id listed as a tombstone on the audit entry; the bytes are
-     * released after the commit.
+     * released after the commit. Absence notices spec REQ-AN12 (#1420; in this contributor until the departure seam of
+     * #1410 lands): the person's absence notices — category, note, dates — are deleted; the attendance rows keep their
+     * declarations without the link.
      */
     async erase(em, subject) {
       const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
       const fileIds = await picturesMarking(em, scope, subject.personId)
       const marks = fileIds.length > 0 ? await em.count(ClubEventFilePerson, { ...scope, fileId: { $in: fileIds } }) : 0
       const deleted = await deletePictureRows(em, scope, fileIds)
+      const notices = await em.find(AbsenceNotice, { ...scope, personId: subject.personId }, { fields: ['id'] })
+      const noticeIds = notices.map((row) => row.id)
+      const unlinked =
+        noticeIds.length > 0
+          ? await em.nativeUpdate(
+              Attendance,
+              { ...scope, absenceNoticeId: { $in: noticeIds } },
+              { absenceNoticeId: null, updatedAt: new Date() },
+            )
+          : 0
+      const noticesDeleted =
+        noticeIds.length > 0 ? await em.nativeDelete(AbsenceNotice, { ...scope, id: { $in: noticeIds } }) : 0
       return {
         touched: [
           { table: 'activities_club_event_files', rows: deleted.length },
           { table: 'activities_club_event_file_people', rows: marks },
+          { table: 'activities_absence_notices', rows: noticesDeleted },
+          { table: 'activities_attendances', rows: unlinked },
         ],
         kept: [],
-        erased: [{ kind: 'activities.club_event_file', ids: deleted.map((row) => row.id) }],
+        erased: [
+          { kind: 'activities.club_event_file', ids: deleted.map((row) => row.id) },
+          ...(noticeIds.length > 0 ? [{ kind: 'activities.absence_notice', ids: noticeIds }] : []),
+        ],
         ...(deleted.length > 0
           ? {
               afterCommit: async () => {

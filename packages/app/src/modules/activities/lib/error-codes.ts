@@ -208,6 +208,12 @@ export const errorCodes = [
     status: 422,
     messageKey: 'activities.errors.activities_absence_notice_note_too_long',
   },
+  // At most 20 notices of one person a day (spec *Abuse and failure modes*).
+  {
+    code: 'activities_absence_notice_rate_limited',
+    status: 429,
+    messageKey: 'activities.errors.activities_absence_notice_rate_limited',
+  },
   {
     code: 'activities_absence_notice_closed',
     status: 409,

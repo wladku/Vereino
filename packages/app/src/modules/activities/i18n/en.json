@@ -1474,5 +1474,11 @@
   "activities.errors.activities_absence_notice_invalid_range": "Check the dates: the end must not be before the start, and a notice may cover at most 180 days.",
   "activities.errors.activities_absence_notice_past_start": "An absence can be reported from today on, not for days that have passed.",
   "activities.errors.activities_absence_notice_note_too_long": "The note may have at most 200 characters.",
-  "activities.errors.activities_absence_notice_closed": "This notice has already ended or was withdrawn."
+  "activities.errors.activities_absence_notice_closed": "This notice has already ended or was withdrawn.",
+  "activities.errors.activities_absence_notice_rate_limited": "Too many notices for this person today. Try again tomorrow or contact the club.",
+  "activities.audit.absenceNotice.create": "Report an absence",
+  "activities.audit.absenceNotice.update": "Change an absence notice",
+  "activities.audit.absenceNotice.end": "End an absence notice",
+  "activities.audit.absenceNotice.withdraw": "Withdraw an absence notice",
+  "activities.audit.absenceNotice.applyOpen": "Re-apply open absence notices"
 }
