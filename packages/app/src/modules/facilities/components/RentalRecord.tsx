@@ -14,6 +14,9 @@
 // rental whose charge is unpaid opens that charge on B-22, where the payment is recorded and confirms the rental (#285).
 // For the club administrator the form has an "Invoice details" group (season rentals spec REQ-SR06, #1244): the
 // renter's billing details, writable in every status (a rental is billed after it ends); never on the phone variant.
+// A date of a season series names its series and links to it for everyone who manages rentals (REQ-SR04): the panel's
+// series page, or on the phone the attendant's `/club/facility/rentals/series/[id]` (owner decision on #1313). "Make a
+// season series" stays in the panel, for the administrator and the attendant alike (the D-029 exception of the spec).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,9 +33,9 @@ import { CORRECTABLE_RENTAL_STATUSES } from '../lib/rental-record'
 import { billingBody, billingDraftOf, useBillingAccess } from './billing-client'
 import { UNPAID_EXPIRY_REASON } from '../lib/rentals'
 import { RentalBadges } from './RentalsTable'
-import { facilityHref } from './club-facility/facility-client'
+import { clubSeriesHref, facilityHref } from './club-facility/facility-client'
 import { useRentalActions } from './RentalRowActions'
-import { minorToAmount, placeLabel, useFacilitiesManage, usePlaceOptions, type Translate } from './facilities-client'
+import { minorToAmount, placeLabel, usePlaceOptions, useRentalsManage, type Translate } from './facilities-client'
 import {
   RENTALS_HREF,
   RENTALS_KEY,
@@ -295,8 +298,8 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
     await queryClient.invalidateQueries({ queryKey: [RENTALS_KEY] })
   }, [queryClient])
   const actions = useRentalActions({ places, onDone: refresh })
-  // Season series are the club administrator's (#1243).
-  const managesSeries = useFacilitiesManage()
+  // Season series are managed by everyone who manages rentals: the administrator and the attendant (#1313).
+  const managesSeries = useRentalsManage()
   const load = query.data
   const rental = load?.status === 'ok' ? load.rental : null
   const withContact = rental ? CORRECTABLE_RENTAL_STATUSES.includes(rental.status) : false
@@ -322,8 +325,11 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
   const placeName = placeLabel(t, places.names, rental.placeId)
   const awaitsPayment = phone && rental.chargeId !== null
   const available = rentalActions(rental.status).filter((action) => !(awaitsPayment && action === 'confirm'))
+  // On the attendant's phone every action is 44 px high (R05.1, #1311; the form's save button via `globals.css`); the
+  // panel keeps `sm`.
+  const actionClass = phone ? 'min-h-11' : undefined
   return (
-    <div className="flex flex-col gap-4" data-testid="facilities-rental-record">
+    <div className="flex flex-col gap-4" data-testid="facilities-rental-record" data-variant={variant}>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold break-words" data-testid="facilities-rental-record-renter-name">
@@ -356,7 +362,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
             const chargeId = action === 'confirm' ? chargeAwaitingPayment(rental) : null
             // A rental with an unpaid charge is confirmed by its payment: the button opens the charge (DD-R09).
             return chargeId ? (
-              <Button key={action} asChild size="sm" variant="outline">
+              <Button key={action} asChild size="sm" variant="outline" className={actionClass}>
                 <Link href={chargeHref(chargeId)} data-testid={`facilities-rental-record-${action}`}>
                   {label}
                 </Link>
@@ -366,6 +372,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
                 key={action}
                 type="button"
                 size="sm"
+                className={actionClass}
                 variant={action === 'cancel' || action === 'noShow' ? 'destructive-outline' : 'outline'}
                 data-testid={`facilities-rental-record-${action}`}
                 onClick={() => {
@@ -380,10 +387,14 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
       </header>
 
       {/* REQ-SR04: a date of a season series names its series (#1243). */}
-      {rental.seriesId && !phone && managesSeries ? (
+      {rental.seriesId && managesSeries ? (
         <p className="bg-card rounded-lg border p-3 text-sm" data-testid="facilities-rental-record-series">
           {t('facilities.rentalSeries.record.card')}{' '}
-          <Link className="underline" href={seriesHref(rental.seriesId)}>
+          <Link
+            className="inline-flex min-h-11 items-center underline sm:min-h-0"
+            href={phone ? clubSeriesHref(rental.seriesId) : seriesHref(rental.seriesId)}
+            data-testid="facilities-rental-record-series-link"
+          >
             {t('facilities.rentalSeries.record.open')}
           </Link>
         </p>

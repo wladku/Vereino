@@ -23,16 +23,16 @@ The required checks appear in the ruleset picker only after they have run once. 
 - Name `main`, enforcement **Active**, target branch: default branch.
 - Bypass list: **empty** (administrators included, S1.1). The only exception is the break-glass procedure in S1.8, which temporarily removes a check and is recorded in a run log.
 - Rules:
-  - [ ] Restrict deletions.
+  - [x] Restrict deletions (rule `deletion`, added by the owner 2026-12-09, #741).
   - [ ] Require linear history.
   - [ ] Require a pull request before merging — required approvals **0** for now; allowed merge method **Squash**.
     - [ ] Require review from Code Owners — turn on only after the second maintainer's handle is in `.github/CODEOWNERS` (a sole owner cannot approve their own pull request).
-  - [ ] Require status checks to pass — add `gate`, `integration`, `browser-smoke` with source **GitHub Actions** (checked against the live ruleset 2026-11-24, ruleset 26707580; ENG-AC-02 as amended by the owner on 2026-11-24, #576). The merge train reads this list to decide when a PR or a batch is green, so a check outside it never holds the train. On a docs-only PR `integration` and `browser-smoke` still run and report success while the shards and the browser work are skipped (#777, SDLC.md "Validation gate"), so the list needs no change for them; never add the shard checks `integration (shard N/9)`, which a docs-only PR skips. Do **not** add `perf` (advisory, S7.6), `dependency-review` (S14.3: findings are triaged before merge), `pr-title` (runs on every PR, advisory) or `DCO` (not required: the CLA of D-035, #648, covers outside contributions).
+  - [x] Require status checks to pass — add `gate`, `integration`, `browser-smoke` with source **GitHub Actions** (checked against the live ruleset 2026-11-24, ruleset 26707580; ENG-AC-02 as amended by the owner on 2026-11-24, #576). The merge train reads this list to decide when a PR or a batch is green, so a check outside it never holds the train. On a docs-only PR `integration` and `browser-smoke` still run and report success while the shards and the browser work are skipped (#777, SDLC.md "Validation gate"), so the list needs no change for them; never add the shard checks `integration (shard N/9)`, which a docs-only PR skips. Do **not** add `perf` (advisory, S7.6), `dependency-review` (S14.3: findings are triaged before merge), `pr-title` (runs on every PR, advisory) or `DCO` (not required: the CLA of D-035, #648, covers outside contributions).
     - **One-PR train** (`MERGE_TRAIN_BATCH_SIZE` unset or `1`): **Require branches to be up to date before merging** — on.
     - **Batch train** (`MERGE_TRAIN_BATCH_SIZE` `2`–`8`, `.ai/specs/implemented/2026-11-18-batch-merge-train.md`): **Require branches to be up to date before merging** — off, and a fourth required check **`merge-train/verified`** with source **any source** (the train sets it as a commit status with `MERGE_TRAIN_TOKEN`, not as a GitHub Actions check). The train ignores `merge-train/verified` when it judges a head and sets it itself right before each merge, in both modes. Switch-on, checks and rollback in their safe order: `docs/ops/batch-train-switch-on.md`.
-  - [ ] Block force pushes.
+  - [x] Block force pushes (rule `non_fast_forward`, added by the owner 2026-12-09, #741).
 
-Live state, read 2026-11-24 (#576): the ruleset `main: merge only when up to date and green` (id 26707580) holds only the status-check rule above (`gate`, `integration`, `browser-smoke`, strict, empty bypass list). Restrict deletions, linear history, the pull request requirement and the force-push block are not in it; squash-only merging comes from section 1. Applying them is the owner's call.
+Live state, read 2026-12-09 (#741): the ruleset `main: merge only when up to date and green` (id 26707580, enforcement active, empty bypass list) holds three rules: the status checks in the batch-train form (`gate`, `integration`, `browser-smoke` from GitHub Actions plus `merge-train/verified` from any source, **Require branches to be up to date** off), **Block force pushes** (`non_fast_forward`) and **Restrict deletions** (`deletion`). Linear history and the pull request requirement are not in it; squash-only merging comes from section 1. Applying those is the owner's call. (Read 2026-11-24, #576: the status-check rule only, one-PR form.)
 
 ## 3. DCO app (optional)
 
@@ -45,8 +45,8 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 
 *Settings → Code security* (<https://github.com/wladku/Vereino/settings/security_analysis>)
 
-- [ ] **Dependency graph — Enable.** Required by the `dependency-review` job; without it the job fails with "Dependency review is not supported on this repository. Please ensure that Dependency graph is enabled". Re-run the job afterwards.
-- [ ] Code scanning → CodeQL analysis → Set up → **Default**. Languages: JavaScript/TypeScript; query suite: Default. High and critical alerts are fixed or triaged with a written reason before merge (S14.3).
+- [x] **Dependency graph — Enable.** On, checked 2026-12-09 (#741): `gh api repos/wladku/Vereino/dependency-graph/sbom` answers. Required by the `dependency-review` job; without it the job fails with "Dependency review is not supported on this repository. Please ensure that Dependency graph is enabled". Re-run the job afterwards.
+- [x] Code scanning → CodeQL analysis → Set up → **Default**. Languages: JavaScript/TypeScript; query suite: Default. High and critical alerts are fixed or triaged with a written reason before merge (S14.3). Configured by the owner 2026-12-09 (#741; `gh api repos/wladku/Vereino/code-scanning/default-setup` → `state: configured`, `query_suite: default`); it also analyses the `actions` language (the workflows).
 
 ## 5. Actions
 
@@ -74,7 +74,8 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 
 ## 6b. Self-hosted CI runners
 
-- `CI_SELF_HOSTED` — unset by default: every CI job runs on `ubuntu-latest`. `true` sends the heavy jobs of trusted events to the factory server's `vereino-ci` runners; set it only while the runners are online, and delete it to fall back. Setup, token, switch-on and rollback: `docs/ops/ci-runners.md` (#834).
+- `CI_SELF_HOSTED` — unset by default: every CI job runs on `ubuntu-latest`. `true` sends the first integration shards of trusted events to the factory server's `vereino-ci` runners and keeps every other job on `ubuntu-latest` (#1385); set it only while the runners are online, and delete it to fall back. Setup, token, switch-on and rollback: `docs/ops/ci-runners.md` (#834).
+- `CI_SELF_HOSTED_SHARDS` — unset by default, which means 4: how many integration shards (shards 1 to N, `0`–`9`) go to the factory server while `CI_SELF_HOSTED` is `true`. Tune it from measurements: `docs/ops/ci-runners.md` → *Every run uses both pools* (#1385).
 
 ## 7. Release workflow
 
@@ -96,10 +97,10 @@ If a pull request merges between steps 2 and 3, release-please rewrites the rele
 
 ## 8. Verify (ENG-TEST-02)
 
-1. Read the live ruleset as the administrator: `gh api repos/wladku/Vereino/rulesets` for its id, then `gh api repos/wladku/Vereino/rulesets/<id>`. Expect `enforcement: active`, target `~DEFAULT_BRANCH`, required checks exactly `gate`, `integration`, `browser-smoke`, `strict_required_status_checks_policy: true`, `bypass_actors: []` and `current_user_can_bypass: never`.
-2. Open a throwaway pull request (not a draft, which reports `DRAFT` instead of its merge state, and without labels, so the merge train skips it) whose commit fails a required check, for example a type error in `packages/core/src`. Once `gate` is red, `gh pr view <n> --json mergeStateStatus` reports `BLOCKED`. Never try to merge it; close it unmerged and delete its branch.
+1. Read the live ruleset as the administrator: `gh api repos/wladku/Vereino/rulesets` for its id, then `gh api repos/wladku/Vereino/rulesets/<id>`. Expect `enforcement: active`, target `~DEFAULT_BRANCH`, `bypass_actors: []`, `current_user_can_bypass: never`, the rules `required_status_checks`, `non_fast_forward` and `deletion`, and the required checks of the train mode in section 2: one-PR train `gate`, `integration`, `browser-smoke` with `strict_required_status_checks_policy: true`; batch train the same three plus `merge-train/verified` with `false`. `gh api repos/wladku/Vereino/rules/branches/main` lists the rules in force on `main`.
+2. Open a throwaway pull request whose commit fails a required check, for example a type error in `packages/core/src`. Not a draft (a draft reports `DRAFT` instead of its merge state), and labelled `do-not-merge` so the merge train skips it: the train takes every other non-draft pull request, labelled or not. Once `gate` is red, `gh pr view <n> --json mergeStateStatus` reports `BLOCKED`. Never try to merge it; close it unmerged and delete its branch.
 
-Record the result in a run log. Last recorded 2026-11-24 in `.ai/runs/2026-11-24-issue-576-branch-ruleset-criterion.md` (#576).
+Record the result in a run log. Last recorded 2026-12-09 in `.ai/runs/2026-12-09-issue-741-github-hardening.md` (#741); before that 2026-11-24 in `.ai/runs/2026-11-24-issue-576-branch-ruleset-criterion.md` (#576).
 
 ## 9. Security settings (phase E2)
 

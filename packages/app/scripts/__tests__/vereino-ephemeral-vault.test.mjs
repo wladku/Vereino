@@ -88,6 +88,29 @@ test('startVault runs the production image, config and entry script and returns 
   assert.deepEqual(calls.at(-1), ['stop'])
 })
 
+test('startVault starts Vault again when the shared rootless Docker hands out a taken host port (#1351)', async () => {
+  const calls = []
+  const testcontainers = fakeTestcontainers(calls)
+  const start = testcontainers.GenericContainer.prototype.start
+  let starts = 0
+  testcontainers.GenericContainer.prototype.start = async function () {
+    starts += 1
+    if (starts === 1)
+      throw new Error('error while calling RootlessKit PortManager.AddPort(): bind: address already in use')
+    return start.call(this)
+  }
+  const logs = []
+  const vault = await startVault({
+    testcontainers,
+    readFile: () => 'FROM hashicorp/vault:9@sha256:def\n',
+    vaultDir: '/v',
+    retry: { sleep: async () => {}, log: (line) => logs.push(line) },
+  })
+  assert.equal(starts, 2)
+  assert.equal(vault.addr, 'http://localhost:58200')
+  assert.match(logs[0], /Vault: host port taken/)
+})
+
 test('startVault joins a given network under a given alias (the backup drill, #924)', async () => {
   const calls = []
   const network = { name: 'drill' }

@@ -20,12 +20,14 @@ import { generateAuthToken, hashAuthToken } from '@open-mercato/core/modules/aut
 import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
-import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
-import { accountState, type AccountState } from '@vereino/core'
+import { AppOriginRejectedError, assertAllowedAppOrigin, getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
+import { accountState, senderWithDisplayName, type AccountState } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
+import { originCheckEnv } from '../lib/email-link-origin'
 import { emailSender } from './email-sender'
 import { renderLocalized } from './localized'
 
@@ -282,6 +284,24 @@ export async function activeAccountUserIds(
   return active
 }
 
+/**
+ * The platform's request-origin check of a security e-mail, with the origin of `linkBase` (a club's address) allowed
+ * as well (#1329); a refused origin is 403 `origin_rejected`, never the platform error's 500.
+ */
+async function assertLinkRequestOrigin(
+  request: Request | null | undefined,
+  linkBase: string | null | undefined,
+): Promise<void> {
+  const env = originCheckEnv(process.env, linkBase)
+  if (!request || !env) return
+  try {
+    assertAllowedAppOrigin(request, env)
+  } catch (error: unknown) {
+    if (error instanceof AppOriginRejectedError) return foundationErrors.throw('origin_rejected')
+    throw error
+  }
+}
+
 export type ResendInvitationResult = {
   sentAt: string
   /** The link exists but the e-mail failed; the action stays available. */
@@ -295,17 +315,21 @@ export type ResendInvitationResult = {
  * account state first; a user outside `scope` answers `scope_denied`. The platform looks the user up by e-mail across
  * tenants, so a link created for another user with the same address is never sent and the result is a warning.
  * Rendered in `locale` — the caller passes `localeForPerson(person, clubDefault)` (AC-F11, #584), not the locale of
- * the administrator's request.
+ * the administrator's request. The link starts at `linkBase`, the club's address (many clubs spec REQ-M03; `APP_URL`
+ * when the club has none; #1329); the request must come from `APP_URL`, an allowed origin or that address, else 403
+ * `origin_rejected` before any link is made.
  */
 export async function resendInvitation(
   ctx: CommandRuntimeContext,
   scope: AccountScope,
   userId: string,
   locale: string | null,
+  linkBase?: string | null,
 ): Promise<ResendInvitationResult> {
   const user = await scopedUser(ctx.container, scope, userId)
   if (!user) return foundationErrors.throw('scope_denied')
-  const base = getSecurityEmailBaseUrl(ctx.request ?? undefined)
+  await assertLinkRequestOrigin(ctx.request, linkBase)
+  const base = linkBase?.trim().replace(/\/+$/, '') || getSecurityEmailBaseUrl(undefined)
   const sentAt = new Date().toISOString()
   const authService = ctx.container.resolve<AuthService>('authService')
   const reset = await authService.requestPasswordReset(user.email)
@@ -415,6 +439,9 @@ function operatorInvitationCopy(translate: TranslateWithFallbackFn, params: Invi
  * by the operator. A user outside `scope` answers `scope_denied`. `variant` picks the copy: `club` (default) for a
  * club's administrator, `operator` for the operator's own account of the pilot register (`pilot_register
  * init-operator-scope`, #999), which administers no club and whose copy names no club.
+ * `linkBase` is the club's own address (many clubs spec REQ-M03; #1376): the CLI has no request, so without it the
+ * link falls back to `APP_URL`. A club invitation is sent as "<club> via Vereino" (Q-M03); the operator's keeps the
+ * instance's default sender.
  */
 export async function sendAccountInvitation(
   container: AwilixContainer,
@@ -423,6 +450,7 @@ export async function sendAccountInvitation(
   clubName: string,
   locale: string | null,
   variant: AccountInvitationVariant = 'club',
+  linkBase?: string | null,
 ): Promise<AccountInvitationResult> {
   const em = container.resolve<EntityManager>('em').fork()
   const user = await findOneWithDecryption(
@@ -440,15 +468,25 @@ export async function sendAccountInvitation(
   await em
     .persist(em.create(PasswordReset, { user, token: hashAuthToken(rawToken), expiresAt, createdAt: new Date() }))
     .flush()
-  const inviteUrl = withTenantHintUrl(`${getSecurityEmailBaseUrl()}/reset/${rawToken}`, user.tenantId)
+  const base = linkBase?.trim().replace(/\/+$/, '') || getSecurityEmailBaseUrl()
+  const inviteUrl = withTenantHintUrl(`${base}/reset/${rawToken}`, user.tenantId)
   const params = { club: clubName }
   // The CLI has no request, so the club's language is passed explicitly (P-16).
-  const { subject, copy } = await renderLocalized(locale, (translate) =>
-    variant === 'operator' ? operatorInvitationCopy(translate, params) : clubInvitationCopy(translate, params),
+  const { subject, copy, from } = await renderLocalized(locale, (translate) =>
+    variant === 'operator'
+      ? { ...operatorInvitationCopy(translate, params), from: null }
+      : {
+          ...clubInvitationCopy(translate, params),
+          from: senderWithDisplayName(
+            translate('foundation.email.senderName', '{club} via Vereino', params),
+            resolveDefaultEmailFromAddress(),
+          ),
+        },
   )
   try {
     await emailSender(container).send({
       to: user.email,
+      ...(from ? { from } : {}),
       subject,
       // Called, not `createElement`-ed, as the platform does: the e-mail capture of test mode reads the expanded tree.
       react: InviteUserEmail({ inviteUrl, copy }),

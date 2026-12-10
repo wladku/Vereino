@@ -137,7 +137,9 @@ job `enterprise-overlay` with the public fixture `packages/app/.ai/qa/fixtures/e
 into `packages/enterprise` (gitignored), runs `node scripts/enterprise-overlay.mjs` and builds with
 `NEXT_PUBLIC_VEREINO_ENTERPRISE=true`. Never commit `packages/enterprise/`, the patched `packages/app/package.json` or
 `yarn.lock` of an overlay; `git checkout packages/app/package.json yarn.lock` and removing `packages/enterprise` and
-`packages/node_modules` return a working copy to the public shape.
+`packages/node_modules` return a working copy to the public shape. In an overlaid tree the gate is `yarn verify --overlay`
+(it passes `--overlay` to `forbidden-packages:check`, which then accepts the overlay's manifest and lockfile lines); only
+the private repository's CI runs it.
 
 ## Local patches to platform files
 

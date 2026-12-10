@@ -1,16 +1,21 @@
 // The SZSP event type and subtype dictionary (SZSP copy view spec phase 2, REQ-SZ05, REQ-SZ06; owner decision on #1021,
 // 2026-12-02, which resolves Q-SZ01): PZPN's SZSP files every session under an event type and subtype, and a wrong one
 // loses the coach-pay hours. Each certified club keeps its own dictionary (`activities_szsp_event_types`), edited by the
-// club administrator and seeded from the provisional default below. The types follow the legend of SZSP's calendar
-// (owner decision on #1016, 2026-12-06: Q-SZ01 partly answered); the subtypes ("Dodaj wydarzenie" dialog) and which
-// types count for coach pay are still unseen, so they stay provisional. When they arrive, only this default (and its
-// version) changes.
+// club administrator and seeded from the default below. The types follow the legend of SZSP's calendar (owner decision
+// on #1016, 2026-12-06); the subtypes are the official table of SZSP's "Dodaj wydarzenie" dialog from PZPN's
+// certification manuals (#1342, 2026-12-08). Which entries count for coach pay is still unseen, so the billable flags
+// stay Vereino's provisional guess.
 //
 // Pure and safe for the client bundle: the forms and the view share the effective type, the proposed topic, the
 // billable flag and the rejection warnings.
 
-/** The version of the provisional default; bump it when the default set changes (seasonal recheck, risk row). */
-export const SZSP_DICTIONARY_VERSION = '2026-12-06-provisional'
+/**
+ * The version of the default; bump it when the default set changes (seasonal recheck, risk row). Codes of an earlier
+ * version are never reused with another meaning: series and sessions store them. A club seeded earlier keeps its rows
+ * until "update to the new default" (#1306), which soft-deletes only unused, unchanged old default entries (owner
+ * decision on #1342, 2026-12-09).
+ */
+export const SZSP_DICTIONARY_VERSION = '2026-12-08-pzpn-manual'
 
 /** How SZSP treats an entry: a training (counts for coach pay when billable) or a match. */
 export const SZSP_EVENT_KINDS = ['training', 'match'] as const
@@ -36,21 +41,86 @@ export type SzspEntry = {
 }
 
 /**
- * The provisional default every club is seeded with when it turns certification on. The types are the event types of
- * SZSP's calendar legend, in its order and wording (Q-SZ01, #1016); the legend's other entries ("Wydarzenie z
- * uwagami", "Wydarzenie zablokowane", "Wydarzenie się nie odbyło / zostało odwołane") are states of an entry, not types.
- * The subtypes and the billable flags are still Vereino's guess.
+ * The default every club is seeded with when it turns certification on. The types are the event types of SZSP's
+ * calendar legend, in its order and wording (Q-SZ01, #1016); the legend's other entries ("Wydarzenie z uwagami",
+ * "Wydarzenie zablokowane", "Wydarzenie się nie odbyło / zostało odwołane") are states of an entry, not types. The
+ * subtypes of "Trening", "Mecz" and "Obóz sportowy (zgrupowanie)" are the table "Typ wydarzenia / Podtyp wydarzenia" of
+ * PZPN's manuals *Instruktaż Grassroots – poziom zielony* and *Instruktaż Elite – poziom złoty* (October 2025, section
+ * "Dodawanie wydarzeń do harmonogramu"; #1342), in its order and wording. A training abroad is a location in SZSP, not
+ * a type. New codes where the meaning moved (a subtype under another type, a type turned subtype): `trening_regularny`,
+ * `trening_mecz` and `mecz_ligowy` of the earlier default are not in this one, and `turniej` (a type in 2026-12-02)
+ * is not reused for the subtype. The billable flags are still Vereino's guess: Trening subtypes count for coach pay,
+ * Mecz and Obóz entries do not (the 2026-09-01 criteria, 7.13.9: an internal game cannot replace a training unit).
  */
 export const SZSP_DEFAULT_DICTIONARY: readonly SzspEntry[] = [
   entry('trening', 'Trening', null, true, 'training', null, 10),
-  entry('trening_regularny', 'Trening regularny', 'trening', true, 'training', null, 20),
-  entry('trening_mecz', 'Trening w formie meczu', 'trening', true, 'training', 'gra wewnętrzna', 30),
+  entry('trening_zwykly', 'Trening zwykły', 'trening', true, 'training', null, 12),
+  entry('trening_motoryczny', 'Trening motoryczny/uzupełniający', 'trening', true, 'training', null, 14),
+  entry('trening_dodatkowy', 'Trening dodatkowy', 'trening', true, 'training', null, 16),
+  entry('trening_bramkarski', 'Trening bramkarski', 'trening', true, 'training', null, 18),
   entry('trening_pelny_obszar', 'Trening na pełnym obszarze (Junior C)', null, true, 'training', null, 35),
   entry('mecz', 'Mecz', null, false, 'match', null, 40),
-  entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
   entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
-  entry('oboz', 'Obóz sportowy', null, false, 'training', null, 80),
+  entry('mecz_kontrolny', 'Mecz kontrolny', 'mecz', false, 'match', 'mecz kontrolny', 62),
+  entry('mecz_turniej', 'Turniej', 'mecz', false, 'match', null, 64),
+  entry(
+    'mecz_gra_wewnetrzna',
+    'Jednostka treningowa w formie meczu (gra wewnętrzna)',
+    'mecz',
+    false,
+    'match',
+    'gra wewnętrzna',
+    66,
+  ),
+  entry('mecz_dodatkowy', 'Mecz dodatkowy', 'mecz', false, 'match', 'mecz dodatkowy', 68),
+  entry('oboz', 'Obóz sportowy (zgrupowanie)', null, false, 'training', null, 80),
+  entry('oboz_trening_druzynowy', 'Trening drużynowy', 'oboz', false, 'training', null, 82),
+  entry('oboz_trening_motoryczny', 'Trening motoryczny/uzupełniający', 'oboz', false, 'training', null, 84),
+  entry('oboz_trening_grupy', 'Trening grupy obozowej', 'oboz', false, 'training', null, 86),
+  entry('oboz_mecz_kontrolny', 'Mecz kontrolny', 'oboz', false, 'match', 'mecz kontrolny', 88),
   entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
+]
+
+/** One published version of the default, as clubs were seeded with it. */
+export type SzspDefaultVersion = { version: string; entries: readonly SzspEntry[] }
+
+/**
+ * Every published default, oldest first, the current one last (#1306). A club's seeded version is inferred from its
+ * rows, never stored: an entry whose fields still equal one of these is the unchanged default, one that equals none is
+ * the club's own change. Append a version here whenever `SZSP_DEFAULT_DICTIONARY` changes; never edit a published one.
+ */
+export const SZSP_DEFAULT_HISTORY: readonly SzspDefaultVersion[] = [
+  {
+    // The first provisional default (#1029), before SZSP's calendar legend was seen.
+    version: '2026-12-02-provisional',
+    entries: [
+      entry('trening', 'Trening', null, true, 'training', null, 10),
+      entry('trening_regularny', 'Trening regularny', 'trening', true, 'training', null, 20),
+      entry('trening_mecz', 'Trening w formie meczu', 'trening', true, 'training', 'gra wewnętrzna', 30),
+      entry('mecz', 'Mecz', null, false, 'match', null, 40),
+      entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
+      entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
+      entry('turniej', 'Turniej', null, false, 'match', null, 70),
+      entry('oboz', 'Obóz', null, false, 'training', null, 80),
+      entry('inne', 'Inne', null, false, 'training', null, 90),
+    ],
+  },
+  {
+    // The types of SZSP's calendar legend (#1016) with provisional subtypes, before PZPN's manuals were seen (#1342).
+    version: '2026-12-06-provisional',
+    entries: [
+      entry('trening', 'Trening', null, true, 'training', null, 10),
+      entry('trening_regularny', 'Trening regularny', 'trening', true, 'training', null, 20),
+      entry('trening_mecz', 'Trening w formie meczu', 'trening', true, 'training', 'gra wewnętrzna', 30),
+      entry('trening_pelny_obszar', 'Trening na pełnym obszarze (Junior C)', null, true, 'training', null, 35),
+      entry('mecz', 'Mecz', null, false, 'match', null, 40),
+      entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
+      entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
+      entry('oboz', 'Obóz sportowy', null, false, 'training', null, 80),
+      entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
+    ],
+  },
+  { version: SZSP_DICTIONARY_VERSION, entries: SZSP_DEFAULT_DICTIONARY },
 ]
 
 function entry(
@@ -69,24 +139,25 @@ function entry(
 export type SzspSelection = { type: string | null; subtype: string | null }
 
 /**
- * The type and subtype the session kind proposes (REQ-SZ05: a training proposes a regular training, a sparring a
- * training in the form of a match), with the kind's own topic for an entry that proposes one ("sparing"; a match the
- * coach files as a training is a control match, J-SZ03). Applied only while the codes are active in the club's
- * dictionary. SZSP has no tournament type, so a tournament proposes a match; the kind `other` proposes nothing (the
- * coach chooses the type).
+ * The type and subtype the session kind proposes (REQ-SZ05, #1342): a training proposes "Trening zwykły", a sparring
+ * "Mecz kontrolny", a tournament "Turniej"; a match proposes "Mecz" without a subtype (the coach chooses "Mecz
+ * mistrzowski" or "Mecz kontrolny") and a camp "Obóz sportowy" without one. Applied only while the codes are active in
+ * the club's dictionary; the kind `other` proposes nothing (the coach chooses the type).
  */
 export const SZSP_KIND_DEFAULTS: Readonly<Record<string, SzspSelection>> = {
-  training: { type: 'trening', subtype: 'trening_regularny' },
-  sparring: { type: 'trening', subtype: 'trening_mecz' },
+  training: { type: 'trening', subtype: 'trening_zwykly' },
+  sparring: { type: 'mecz', subtype: 'mecz_kontrolny' },
   match: { type: 'mecz', subtype: null },
-  tournament: { type: 'mecz', subtype: null },
+  tournament: { type: 'mecz', subtype: 'mecz_turniej' },
   camp: { type: 'oboz', subtype: null },
 }
 
-/** The kind's topic replacing an entry's generic topic (D-050 §2: "sparing", "mecz kontrolny"). */
+/**
+ * The kind's topic replacing an entry's own topic (D-050 §2: "sparing"). Only a sparring has one: a match is now filed
+ * under "Mecz", whose subtypes carry their own topic ("mecz kontrolny", "gra wewnętrzna", "mecz dodatkowy").
+ */
 export const SZSP_KIND_TOPICS: Readonly<Record<string, string>> = {
   sparring: 'sparing',
-  match: 'mecz kontrolny',
 }
 
 /** The session kinds SZSP rejects when they are entered with a training type (REQ-SZ06). */
@@ -265,6 +336,105 @@ export function szspEntryError(
     if (entries.some((item) => item.parentCode === candidate.code)) return 'szsp_entry_parent_invalid'
   }
   return null
+}
+
+/** How many series and sessions of the club store a code (as type or subtype, cancelled and past ones included). */
+export type SzspCodeUsage = { series: number; sessions: number }
+
+/** An entry the update leaves as it is although it differs from the current default. */
+export type SzspKeptEntry = {
+  entry: SzspEntry
+  /** Whether the current default holds the code; false = marked "Not in the current default". */
+  inCurrentDefault: boolean
+  /** The club changed the entry: its fields equal no published default ("Your change kept"). */
+  changedByClub: boolean
+  /** The series and sessions that store the code; null when none does. */
+  usage: SzspCodeUsage | null
+  /** A type that keeps subtypes the update does not remove. */
+  hasSubtypes: boolean
+}
+
+/** What "Update to the new default" would do to a club's dictionary (#1306, REQ-SZ12). */
+export type SzspDefaultUpdatePlan = {
+  /** Entries of the current default whose code the club lacks; inserted as the default has them. */
+  added: SzspEntry[]
+  /** Entries still equal to an earlier default that the current one changed; `to` replaces their fields. */
+  changed: { from: SzspEntry; to: SzspEntry }[]
+  /** Unused, unchanged entries of an earlier default that the current one dropped; soft-deleted. */
+  removed: SzspEntry[]
+  /** Entries that differ from the current default and stay as they are. */
+  kept: SzspKeptEntry[]
+}
+
+/** The fields a default sets; `isActive` is the club's own switch and never makes an entry "changed". */
+function sameDefinition(a: SzspEntry, b: SzspEntry): boolean {
+  return (
+    a.label === b.label &&
+    a.parentCode === b.parentCode &&
+    a.billable === b.billable &&
+    a.kind === b.kind &&
+    a.topic === b.topic &&
+    a.position === b.position
+  )
+}
+
+/**
+ * The plan of "Update to the new default" (#1306): `club` is the club's live dictionary (sorted), `history` every
+ * published default, `current` the target version and `usage` the series and sessions storing each code. The club's
+ * own entries (codes no default ever held) are not listed; entries it changed and entries in use are kept; a type is
+ * kept while subtypes the update does not remove still point to it.
+ */
+export function szspDefaultUpdatePlan(
+  club: readonly SzspEntry[],
+  history: readonly SzspDefaultVersion[],
+  current: SzspDefaultVersion,
+  usage: ReadonlyMap<string, SzspCodeUsage>,
+): SzspDefaultUpdatePlan {
+  const clubCodes = new Set(club.map((item) => item.code))
+  const target = szspIndex(current.entries)
+  const published = (code: string) => history.flatMap((version) => version.entries.filter((item) => item.code === code))
+  const plan: SzspDefaultUpdatePlan = {
+    added: current.entries.filter((item) => !clubCodes.has(item.code)),
+    changed: [],
+    removed: [],
+    kept: [],
+  }
+  const keep = (item: SzspEntry, changedByClub: boolean, hasSubtypes = false) => {
+    plan.kept.push({
+      entry: item,
+      inCurrentDefault: target.has(item.code),
+      changedByClub,
+      usage: usage.get(item.code) ?? null,
+      hasSubtypes,
+    })
+  }
+  for (const item of club) {
+    const versions = published(item.code)
+    if (versions.length === 0) continue
+    const unchanged = versions.some((version) => sameDefinition(version, item))
+    const next = target.get(item.code)
+    if (next) {
+      if (sameDefinition(next, item)) continue
+      if (unchanged) plan.changed.push({ from: item, to: next })
+      else keep(item, true)
+    } else if (unchanged && !usage.has(item.code)) {
+      plan.removed.push(item)
+    } else {
+      keep(item, !unchanged)
+    }
+  }
+  const removedCodes = new Set(plan.removed.map((item) => item.code))
+  const orphaning = plan.removed.filter((type) =>
+    club.some((item) => item.parentCode === type.code && !removedCodes.has(item.code)),
+  )
+  for (const type of orphaning) keep(type, false, true)
+  plan.removed = plan.removed.filter((item) => !orphaning.includes(item))
+  return plan
+}
+
+/** Whether the update would change anything; kept entries alone never offer it again. */
+export function szspDefaultUpdateOffered(plan: SzspDefaultUpdatePlan): boolean {
+  return plan.added.length + plan.changed.length + plan.removed.length > 0
 }
 
 /**

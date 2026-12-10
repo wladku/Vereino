@@ -26,5 +26,14 @@ service settings say; give it an image source pinned by digest (`node:24-alpine@
 cannot open `railway ssh`, and the API has no TCP-proxy create, so a dump runs inside staging (see
 `docs/ops/restore-drills.md`, drill 2026-12-06).
 
+**Second occurrence** (#1326, 2026-12-08): the staging `vault` service, Dockerfile path `docker/vault/Dockerfile`
+(also with a leading `/`, also as `RAILWAY_DOCKERFILE_PATH`), built the root `Dockerfile` on four deploys and
+restarted forever on the app's boot check. A long-lived service whose image is not the root `Dockerfile` gets a
+**Root Directory** holding a self-contained `Dockerfile` (its `COPY` sources inside that directory, built locally
+the same way: `docker build docker/vault`): Railway uploads only that directory, so neither the root `Dockerfile`
+nor the root `railway.toml` is in reach. An image that needs files from elsewhere (`docker/backup/Dockerfile`) cannot
+use it (#1328). Whatever the settings, read the build log: the expected base image must appear.
+
 **Applies to**: `docs/ops/backups.md` restore drill, `docs/ops/restore-drills.md`, ENG-TEST-08…13 on any Railway
-environment, `railway.toml`, `railway.backup.toml`.
+environment, `railway.toml`, `railway.backup.toml`, `docker/vault/Dockerfile`, `docs/ops/deploy.md`
+(*Railway service settings*), `docs/ops/key-store.md` (*Setup*).

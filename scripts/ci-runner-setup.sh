@@ -18,11 +18,15 @@
 #   - $SLOTS slots `$INSTANCE-runner@<n>.service`, each an ephemeral runner with the labels self-hosted, Linux, X64 and
 #     $INSTANCE, in the slice of $CI_USER together with its rootless Docker, capped by $CPU_QUOTA and $MEMORY_MAX;
 #   - before every job, as root: a fresh slot directory with its own copy of Node and an empty HOME (`reset-slot`), so
-#     nothing a job writes reaches a later job's toolchain or caches;
-#   - a job-started hook (`job-started`, root-owned, outside any checkout) that refuses every job unless its event is a
-#     push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not a
-#     security boundary: a pull request runs its own copy of the workflow file;
-#   - a job-completed hook (`job-completed`, root-owned) that, after a job of a dependency-bot branch (`renovate/*`,
+#     nothing a job writes reaches a later job's toolchain or caches; the HOME holds only a copy of the corepack cache
+#     with the target repository's pinned package manager, so no job downloads it (#1336);
+#   - each slot sees no home but its user's, and no runtime directory under /run/user but its user's, which holds the
+#     rootless Docker socket (#1336);
+#   - a job-started hook (`job-started.sh`, root-owned, outside any checkout) that refuses every job unless its event is
+#     a push to $REPO or a pull request whose head repository is $REPO. The `runs-on` expression in the workflow is not
+#     a security boundary: a pull request runs its own copy of the workflow file. The runner runs a hook only from a
+#     path ending in .sh, .ps1 or .js, so both hooks keep the .sh (#1336);
+#   - a job-completed hook (`job-completed.sh`, root-owned) that, after a job of a dependency-bot branch (`renovate/*`,
 #     `dependabot/*`), removes the Docker state that job left in the shared rootless daemon (#1238);
 #   - a daily `$INSTANCE-prune.timer` that removes Docker images, containers and build cache older than two days.
 #
@@ -46,9 +50,22 @@ SUBID_START="${SUBID_START:-}"
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 NODE_MAJOR="${NODE_MAJOR:-}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-}"
+# The package manager corepack provisions in the root-owned cache every slot gets a copy of: the `packageManager` of
+# $REPO_ROOT/package.json unless PACKAGE_MANAGER is set (skipped when neither exists). 12 slots that each downloaded it
+# at the start of every job failed with connect timeouts (#1336).
+PACKAGE_MANAGER="${PACKAGE_MANAGER:-}"
 # The PATH the job-completed hook runs with (where `docker` and `ps` live). It is written into the hook, so a job cannot
 # put its own `docker` in front of it.
 HOOK_PATH="${HOOK_PATH:-/usr/bin:/bin}"
+
+# The PATH of every job, relative to its slot directory: the slot's own Node first. `run-slot` exports it (the runner's
+# run.sh ignores the slot's `.path`, #1336) and `reset-slot` writes it to `.path` for the runner's own tools.
+SLOT_PATH=".node/bin:/usr/local/bin:/usr/bin:/bin"
+
+# Yarn's network settings for every job (#1336): 12 slots installing at once with Yarn's default of 50 parallel
+# requests each timed out connecting to the registry. Fewer requests per job, a longer timeout and more retries.
+JOB_YARN_ENV=(YARN_NETWORK_CONCURRENCY=16 YARN_HTTP_TIMEOUT=120000 YARN_HTTP_RETRY=5)
+
 RUNNER_VERSION="${RUNNER_VERSION:-2.338.2}"
 RUNNER_SHA256="${RUNNER_SHA256:-baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40}"
 
@@ -154,6 +171,20 @@ playwright_version() {
   echo "$version"
 }
 
+# The package manager to provision: PACKAGE_MANAGER, else `packageManager` of the target repository's package.json
+# (name@version, optionally +sha<n>.<hex>, which corepack verifies); empty when neither is there.
+package_manager() {
+  local manager="$PACKAGE_MANAGER" manifest="$REPO_ROOT/package.json"
+  if [ -z "$manager" ]; then
+    [ -f "$manifest" ] || return 0
+    manager="$(grep -oE '"packageManager": *"[^"]*"' "$manifest" | head -n1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
+    [ -n "$manager" ] || return 0
+  fi
+  [[ "$manager" =~ ^[a-z]+@[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+sha[0-9]+\.[0-9a-f]+)?$ ]] \
+    || fail "packageManager $manager is not name@x.y.z[+sha<n>.<hex>]: set PACKAGE_MANAGER"
+  echo "$manager"
+}
+
 install_packages() {
   log "installing the packages rootless Docker and the builds need"
   apt-get update -qq
@@ -237,7 +268,7 @@ EOF
 rootlesskit_profile_elsewhere() {
   local file
   for file in "$APPARMOR_DIR"/*; do
-    [ -f "$file" ] && [ "$file" != "$APPARMOR_DIR/$INSTANCE-rootlesskit" ] || continue
+    if [ ! -f "$file" ] || [ "$file" = "$APPARMOR_DIR/$INSTANCE-rootlesskit" ]; then continue; fi
     grep -qE '^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+/usr/bin/rootlesskit[[:space:]]' "$file" && return 0
   done
   return 1
@@ -282,6 +313,33 @@ install_node() {
   rm -rf "$(ci_home)/.local/node"
 }
 
+# The pinned package manager in a root-owned corepack cache ($OPT_DIR/corepack). `reset-slot` copies it into each
+# slot's empty HOME (corepack's default cache, ~/.cache/node/corepack), so `corepack enable` and setup-node's
+# `yarn --version` find it there and never download it; 12 slots fetching it at once failed with connect timeouts
+# (#1336). A repository that changes its packageManager reruns install; until then its jobs download the new one.
+install_package_manager() {
+  local manager tmp
+  manager="$(package_manager)"
+  if [ -z "$manager" ]; then
+    log "no PACKAGE_MANAGER and no packageManager in $REPO_ROOT/package.json: skipping the corepack cache"
+    rm -rf "${OPT_DIR:?}/corepack"
+    return 0
+  fi
+  [ "$(cat "$OPT_DIR/corepack/.package-manager" 2>/dev/null)" != "$manager" ] || return 0
+  log "provisioning ${manager%%+*} in $OPT_DIR/corepack"
+  tmp="$(mktemp -d)"
+  jq -n --arg manager "$manager" '{packageManager: $manager}' > "$tmp/package.json"
+  # corepack starts with `#!/usr/bin/env node`, and sudo's secure_path has no Node: the provisioned Node goes first on
+  # PATH, as for npx below, or install stops with `env: 'node': No such file or directory` (#1336).
+  (cd "$tmp" && PATH="$OPT_DIR/node/bin:$PATH" COREPACK_HOME="$tmp/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    "$OPT_DIR/node/bin/corepack" install) >/dev/null
+  echo "$manager" > "$tmp/corepack/.package-manager"
+  chmod -R a+rX,go-w "$tmp/corepack"
+  rm -rf "${OPT_DIR:?}/corepack"
+  mv "$tmp/corepack" "$OPT_DIR/corepack"
+  rm -rf "$tmp"
+}
+
 # The system libraries of Playwright's Chromium (the hosted runner gets them from `--with-deps`, which needs sudo).
 install_browser_libraries() {
   local version
@@ -313,6 +371,17 @@ install_runner() {
   mkdir -p "$home/runners"
   chown "$CI_USER:$CI_USER" "$home/runners"
   chmod 0750 "$home/runners"
+  create_slot_dirs "$home"
+}
+
+# One directory per slot under <home>/runners, owned by the runner user, mode 0750. `reset-slot` rebuilds a slot's
+# directory before every job; creating them here too means a unit never depends on an earlier start for its working
+# directory (#1336).
+create_slot_dirs() {
+  local home="$1" slot
+  for slot in $(seq 1 "$SLOTS"); do
+    install -d -m 0750 -o "$CI_USER" -g "$CI_USER" "$home/runners/$slot"
+  done
 }
 
 # The directory of the GitHub token: root only.
@@ -321,8 +390,14 @@ install_token_dir() {
   chmod 0700 "$(dirname "$TOKEN_FILE")"
 }
 
+# The job hooks of an install before #1336 had no extension, which the runner refuses: it fails every job before its
+# first step. The new hooks end in .sh; the old files go, so nothing can name them any more.
+LEGACY_HOOKS=(job-started job-completed)
+
 install_helpers() {
   mkdir -p "$LIBEXEC_DIR"
+  local legacy
+  for legacy in "${LEGACY_HOOKS[@]}"; do rm -f "${LIBEXEC_DIR:?}/$legacy"; done
   # Runs as root before each slot starts: one JIT runner configuration from GitHub, readable by the runner user only.
   cat > "$LIBEXEC_DIR/jit-config" <<EOF
 #!/usr/bin/env bash
@@ -342,20 +417,28 @@ curl -fsS -X POST -H @"\$headers" -d "\$body" \\
   | jq -er .encoded_jit_config > "$RUN_DIR/slot-\$slot.jit"
 chown "$CI_USER:$CI_USER" "$RUN_DIR/slot-\$slot.jit"
 EOF
-  # Runs as the runner user: takes the configuration (single use), deletes it, runs one job.
+  # Runs as the runner user: takes the configuration (single use), deletes it, runs one job from its slot directory.
+  # The job's PATH is set here: `run.sh` never reads the slot's `.path` (only the runner's own service wrapper
+  # `bin/runsvc.sh` does), so without this export every step ran with systemd's default PATH, which lacks the slot's
+  # Node, and the first step failed with `corepack: command not found` (#1336).
   cat > "$LIBEXEC_DIR/run-slot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(ci_home)/runners/\$1"
+export PATH="\$PWD/$SLOT_PATH"
 file="$RUN_DIR/slot-\$1.jit"
 config="\$(cat "\$file")"
 rm -f "\$file"
 exec ./run.sh --jitconfig "\$config"
 EOF
   # Runs as root before each job: a fresh slot from the root-owned runner release and Node, an empty HOME, and the job
-  # environment. A job can change anything in its slot, but the next job starts from this again.
+  # environment. A job can change anything in its slot, but the next job starts from this again. systemd starts it in
+  # the slot directory it deletes, so it leaves that directory first: a process whose working directory was removed
+  # cannot start Node (`uv_cwd` ENOENT, #1336).
   cat > "$LIBEXEC_DIR/reset-slot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+cd /
 slot="\$1"
 [[ "\$slot" =~ ^[1-9][0-9]*$ ]] || { echo "bad slot \$slot" >&2; exit 1; }
 home="\$(getent passwd "$CI_USER" | cut -d: -f6)"
@@ -366,21 +449,27 @@ install -d -m 0750 -o "$CI_USER" -g "$CI_USER" "\$dir"
 cp -a "$OPT_DIR/actions-runner/." "\$dir/"
 cp -a "$OPT_DIR/node" "\$dir/.node"
 install -d -m 0700 "\$dir/home"
+if [ -d "$OPT_DIR/corepack" ]; then
+  install -d -m 0700 "\$dir/home/.cache" "\$dir/home/.cache/node"
+  cp -a "$OPT_DIR/corepack" "\$dir/home/.cache/node/corepack"
+fi
 cat > "\$dir/.env" <<ENV
 DOCKER_HOST=unix:///run/user/\$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/\$uid
 HOME=\$dir/home
-ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
-ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
+$(printf '%s\n' "${JOB_YARN_ENV[@]}")
+ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
+ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 ENV
-echo "\$dir/.node/bin:/usr/local/bin:/usr/bin:/bin" > "\$dir/.path"
+echo "\$dir/$SLOT_PATH" > "\$dir/.path"
 chown -R "$CI_USER:$CI_USER" "\$dir"
+cd "\$dir"
 runuser -u "$CI_USER" -- env HOME="\$dir/home" PATH="\$dir/.node/bin:/usr/bin:/bin" "\$dir/.node/bin/corepack" enable
 EOF
   # Runs as the runner user at the start of every job (ACTIONS_RUNNER_HOOK_JOB_STARTED). It is root-owned and lives
   # outside any checkout, so a pull request cannot change it: only a push to $REPO, or a pull request whose head
   # repository is $REPO, may run here. Anything else fails the job before its first step.
-  cat > "$LIBEXEC_DIR/job-started" <<EOF
+  cat > "$LIBEXEC_DIR/job-started.sh" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 deny() { echo "::error::self-hosted runner refused this job: \$1 (docs/ops/ci-runners.md)" >&2; exit 1; }
@@ -402,7 +491,7 @@ EOF
   # cache, so no later job (a push to the base branch included) uses an image or a cache layer that job planted
   # (#1238). Other jobs keep their images for the next one. PATH and DOCKER_HOST are written here, not taken from the
   # job, and the branch and actor come from the runner's GITHUB_* variables, which a job step cannot change.
-  cat > "$LIBEXEC_DIR/job-completed" <<EOF
+  cat > "$LIBEXEC_DIR/job-completed.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
 export PATH="$HOOK_PATH"
@@ -441,8 +530,8 @@ docker builder prune --all --force >/dev/null || warn "cannot remove the build c
 echo "Docker state of this bot-branch job removed: \${#ids[@]} container(s), unused images, volumes, networks, build cache"
 exit "\$failed"
 EOF
-  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started" \
-    "$LIBEXEC_DIR/job-completed"
+  chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started.sh" \
+    "$LIBEXEC_DIR/job-completed.sh"
 }
 
 install_units() {
@@ -475,12 +564,15 @@ Type=simple
 User=$CI_USER
 Group=$CI_USER
 Slice=user-$uid.slice
-WorkingDirectory=$home/runners/%i
+# The leading "-": systemd changes to this directory before every ExecStartPre, also the "+" ones, and a slot whose
+# directory is missing (deleted by hand, or a disk clean-up) must still reach reset-slot, which rebuilds it (#1336).
+WorkingDirectory=-$home/runners/%i
 Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
-Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started
-Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
+$(printf 'Environment=%s\n' "${JOB_YARN_ENV[@]}")
 ExecStartPre=+$LIBEXEC_DIR/reset-slot %i
 ExecStartPre=+$LIBEXEC_DIR/jit-config %i
 ExecStart=$LIBEXEC_DIR/run-slot %i
@@ -488,8 +580,11 @@ Restart=always
 RestartSec=10
 TimeoutStopSec=120
 # The job sees its own home only: the other homes (the owner's, the sandboxes, the Cezar state) are hidden.
+# ProtectHome=tmpfs also hides /run/user (and /root), so the runner user's own runtime directory, which holds its
+# rootless Docker socket (DOCKER_HOST), is bound back in; the other users' runtime directories stay hidden (#1336).
 ProtectHome=tmpfs
 BindPaths=$home
+BindPaths=/run/user/$uid
 PrivateTmp=yes
 ProtectSystem=full
 ProtectKernelTunables=yes
@@ -531,13 +626,15 @@ EOF
 # Rootless Docker runs outside the slots' namespaces, so a job could mount any path its user can read into a
 # container. Every home must therefore be closed to "others": the people's homes (uid 1000 and above) and the homes
 # under /home of system users, which include every runner instance's home with its runner work directories, so no
-# instance reads another one's checkouts, caches or Docker data. Takes the passwd file (default /etc/passwd).
+# instance reads another one's checkouts, caches or Docker data. Takes the passwd file (default /etc/passwd; the unit
+# tests pass their own).
+# shellcheck disable=SC2120
 audit_homes() {
   local passwd="${1:-/etc/passwd}" open=0
   while IFS=: read -r name _ uid _ _ home _; do
     [[ "$uid" =~ ^[0-9]+$ ]] || continue
     [ "$uid" -ge 1000 ] || [[ "$home" == "$HOMES_DIR"/* ]] || continue
-    [ "$name" != nobody ] && [ -d "$home" ] || continue
+    if [ "$name" = nobody ] || [ ! -d "$home" ]; then continue; fi
     if [ $(( 0$(stat -c '%a' "$home") & 07 )) -ne 0 ]; then
       log "WARNING: $home is open to other users ($(stat -c '%a' "$home")); run: chmod o-rwx $home"
       open=1
@@ -559,6 +656,61 @@ audit_subids() {
   return 0
 }
 
+# The runner runs ACTIONS_RUNNER_HOOK_JOB_STARTED and _COMPLETED only from a path ending in .sh, .ps1 or .js, and fails
+# every job before its first step otherwise (#1336). Warns about each file that still names another hook path (the
+# runner unit, a slot's .env written before the last install) and about an extensionless hook left in LIBEXEC_DIR.
+# Takes the runner unit (default the installed one) and the runners directory (default none: no slot is checked).
+audit_hooks() {
+  local unit="${1:-$UNIT_DIR/$INSTANCE-runner@.service}" runners="${2:-}" file legacy bad=0
+  local files=("$unit")
+  [ -z "$runners" ] || files+=("$runners"/*/.env)
+  for file in "${files[@]}"; do
+    [ -f "$file" ] || continue
+    if awk -F= '/^(Environment=)?ACTIONS_RUNNER_HOOK_JOB_(STARTED|COMPLETED)=/ && $NF !~ /\.(sh|ps1|js)$/ { bad = 1 }
+        END { exit !bad }' "$file"; then
+      log "WARNING: $file names a job hook without .sh, .ps1 or .js (every job fails); rerun install, restart the slots"
+      bad=1
+    fi
+  done
+  for legacy in "${LEGACY_HOOKS[@]}"; do
+    if [ -e "$LIBEXEC_DIR/$legacy" ]; then
+      log "WARNING: $LIBEXEC_DIR/$legacy is the hook of an older install; rerun install"
+      bad=1
+    fi
+  done
+  return "$bad"
+}
+
+# ProtectHome=tmpfs hides /run/user: a runner unit without `BindPaths=/run/user/<uid>` leaves every job without the
+# rootless Docker socket (`dial unix /run/user/<uid>/docker.sock: no such file or directory`, #1336). Warns when the
+# runner unit (default the installed one; a missing unit is no finding) lacks that line for uid (default $CI_USER's).
+audit_runtime_dir() {
+  local unit="${1:-$UNIT_DIR/$INSTANCE-runner@.service}" uid="${2:-}"
+  [ -f "$unit" ] || return 0
+  [ -n "$uid" ] || uid="$(ci_uid)"
+  grep -qx "BindPaths=/run/user/$uid" "$unit" && return 0
+  log "WARNING: $unit does not bind /run/user/$uid (jobs see no Docker socket); rerun install, restart the slots"
+  return 1
+}
+
+# Looks into the mount namespace of every running slot for the rootless Docker socket and names each slot that does
+# not see it. Takes the uid (default $CI_USER's).
+audit_slot_sockets() {
+  local uid="${1:-}" unit pid bad=0 seen=0
+  [ -n "$uid" ] || uid="$(ci_uid)"
+  for unit in $(systemctl list-units --plain --no-legend --state=active "$INSTANCE-runner@*.service" | awk '{print $1}'); do
+    pid="$(systemctl show -p MainPID --value "$unit")"
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
+    seen=$((seen + 1))
+    if ! nsenter -t "$pid" -m test -S "/run/user/$uid/docker.sock"; then
+      log "WARNING: $unit sees no /run/user/$uid/docker.sock; rerun install, then stop, reset-failed and start"
+      bad=1
+    fi
+  done
+  [ "$bad" -ne 0 ] || [ "$seen" -eq 0 ] || log "Docker socket: seen by all $seen running slot(s)"
+  return "$bad"
+}
+
 cmd_install() {
   check_host
   install_packages
@@ -566,6 +718,7 @@ cmd_install() {
   install_apparmor
   install_rootless_docker
   install_node
+  install_package_manager
   install_browser_libraries
   install_runner
   install_token_dir
@@ -573,6 +726,8 @@ cmd_install() {
   install_units
   audit_homes
   audit_subids
+  audit_hooks || true
+  audit_runtime_dir || true
   if [ -s "$TOKEN_FILE" ]; then
     log "installed; start the slots with: sudo $0 start"
   else
@@ -583,7 +738,17 @@ cmd_install() {
 cmd_start() {
   [ -s "$TOKEN_FILE" ] || fail "no GitHub token in $TOKEN_FILE (docs/ops/ci-runners.md)"
   [ "$(stat -c '%U %a' "$TOKEN_FILE")" = "root 600" ] || fail "$TOKEN_FILE must be owned by root with mode 0600"
-  for slot in $(seq 1 "$SLOTS"); do systemctl enable --now "$INSTANCE-runner@$slot.service" >/dev/null; done
+  local slot failed=()
+  # One slot that cannot start does not stop the others; each failed one is named with where to read why (#1336).
+  for slot in $(seq 1 "$SLOTS"); do
+    if ! systemctl enable --now "$INSTANCE-runner@$slot.service" >/dev/null; then
+      log "WARNING: slot $slot did not start; see: journalctl -u $INSTANCE-runner@$slot -n 50"
+      failed+=("$slot")
+    fi
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    fail "$(( SLOTS - ${#failed[@]} )) of $SLOTS slot(s) started; failed: ${failed[*]} (docs/ops/ci-runners.md, Start the runners)"
+  fi
   log "started $SLOTS slot(s); they appear in GitHub under Settings > Actions > Runners while they wait for a job"
 }
 
@@ -600,6 +765,11 @@ cmd_status() {
   if id "$CI_USER" >/dev/null 2>&1; then
     systemctl show "user-$(ci_uid).slice" -p CPUQuotaPerSecUSec -p MemoryHigh -p MemoryMax -p MemoryCurrent -p TasksMax
     as_ci env DOCKER_HOST="unix:///run/user/$(ci_uid)/docker.sock" docker info --format 'rootless docker: {{.SecurityOptions}}' || true
+    audit_hooks "$UNIT_DIR/$INSTANCE-runner@.service" "$(ci_home)/runners" || true
+    audit_runtime_dir || true
+    audit_slot_sockets || true
+  else
+    audit_hooks || true
   fi
   audit_homes
   audit_subids
@@ -634,6 +804,7 @@ caps=CPUQuota=$CPU_QUOTA MemoryHigh=$MEMORY_HIGH MemoryMax=$MEMORY_MAX TasksMax=
 apparmor_profiles=$INSTANCE-rootlesskit $INSTANCE-browsers
 node_major=$(node_major)
 playwright_version=$(playwright_version)
+package_manager=$(package_manager)
 hook_path=$HOOK_PATH
 EOF
 }

@@ -659,6 +659,17 @@ export const szspEventTypeCreateSchema = z
  * `PUT /api/activities/szsp/event-types/{id}`: edits an entry; the code never changes and an entry is never deleted,
  * only deactivated (`isActive: false`). `updatedAt` is the version the client read (409 when stale).
  */
+/**
+ * `POST /api/activities/szsp/event-types/default-update` (#1306): the default version and the fingerprint of the club's
+ * dictionary rows the preview showed; the update refuses (409) when either changed since.
+ */
+export const szspDefaultUpdateApplySchema = z
+  .object({
+    version: z.string().trim().min(1).max(80),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict()
+
 export const szspEventTypeUpdateSchema = z
   .object({
     id: z.uuid(),

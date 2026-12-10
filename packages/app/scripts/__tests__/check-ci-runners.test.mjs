@@ -14,7 +14,9 @@ import {
   runCli,
   SELF_HOSTED_JOBS,
   SELF_HOSTED_RUNS_ON,
+  SELF_HOSTED_SHARDS_DEFAULT,
   SELF_HOSTED_WORKFLOW,
+  SETUP_FORBIDDEN,
   SETUP_ISOLATION,
   SETUP_SCRIPT,
 } from '../../../../scripts/check-ci-runners.mjs'
@@ -26,9 +28,14 @@ function job(name, runsOn) {
   return `  ${name}:\n    name: ${name}\n    runs-on: ${runsOn}\n    steps:\n      - run: echo ${name}\n`
 }
 
+// The jobs of ci.yml that stay on GitHub-hosted runners whatever the variables say (#1385).
+const HOSTED_CI_JOBS = ['changes', 'gate', 'browser-smoke', 'image-smoke', 'perf']
+
 function ciWorkflow(overrides = {}) {
-  const jobs = ['changes', ...SELF_HOSTED_JOBS]
-    .map((name) => job(name, overrides[name] ?? (name === 'changes' ? HOSTED_RUNS_ON : SELF_HOSTED_RUNS_ON)))
+  const jobs = [...HOSTED_CI_JOBS, ...SELF_HOSTED_JOBS]
+    .map((name) =>
+      job(name, overrides[name] ?? (SELF_HOSTED_JOBS.includes(name) ? SELF_HOSTED_RUNS_ON : HOSTED_RUNS_ON)),
+    )
     .join('\n')
   return `# CI\nname: CI\non:\n  pull_request:\n  push:\njobs:\n${jobs}`
 }
@@ -51,6 +58,28 @@ test('the expression sends only pushes and same-repository PRs to vereino-ci, be
   assert.match(SELF_HOSTED_RUNS_ON, /github\.event_name == 'push' \|\| \(github\.event_name == 'pull_request' && /)
   assert.match(SELF_HOSTED_RUNS_ON, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/)
   assert.match(SELF_HOSTED_RUNS_ON, /\|\| 'ubuntu-latest' \}\}$/)
+})
+
+test('the expression sends only the shards up to CI_SELF_HOSTED_SHARDS to vereino-ci, default 4 (#1385)', () => {
+  assert.equal(SELF_HOSTED_SHARDS_DEFAULT, 4)
+  assert.ok(
+    SELF_HOSTED_RUNS_ON.includes(
+      ') && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || \'4\') && fromJSON(\'["self-hosted","vereino-ci"]\') ||',
+    ),
+  )
+  assert.deepEqual(SELF_HOSTED_JOBS, ['integration-shard'])
+})
+
+test('ci.yml splits the shards and keeps every other job on GitHub-hosted runners (#1385)', () => {
+  const source = fs.readFileSync(path.join(REPO_ROOT, SELF_HOSTED_WORKFLOW), 'utf8')
+  const entries = parseRunsOn(source)
+  assert.deepEqual(
+    entries.filter((entry) => entry.value !== HOSTED_RUNS_ON).map((entry) => [entry.job, entry.value]),
+    [['integration-shard', SELF_HOSTED_RUNS_ON]],
+  )
+  for (const name of HOSTED_CI_JOBS) {
+    assert.equal(entries.find((entry) => entry.job === name)?.value, HOSTED_RUNS_ON, name)
+  }
 })
 
 test('parseRunsOn names the job of each runs-on and ignores keys outside jobs', () => {
@@ -85,15 +114,37 @@ test('ci.yml passes with hosted jobs and the expression on every self-hosted job
 
 test('ci.yml fails on another runner value, a missing expression or a missing job', () => {
   const tampered = SELF_HOSTED_RUNS_ON.replace("github.event_name == 'push' || ", '')
-  assert.deepEqual(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ gate: tampered, perf: HOSTED_RUNS_ON })), [
-    `${SELF_HOSTED_WORKFLOW}:15 (job gate): runs-on must be ubuntu-latest or the self-hosted expression of scripts/check-ci-runners.mjs`,
-    `${SELF_HOSTED_WORKFLOW}:15 (job gate): must use the self-hosted expression`,
-    `${SELF_HOSTED_WORKFLOW}:39 (job perf): must use the self-hosted expression`,
+  assert.deepEqual(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': tampered })), [
+    `${SELF_HOSTED_WORKFLOW}:39 (job integration-shard): runs-on must be ubuntu-latest or the self-hosted expression of scripts/check-ci-runners.mjs`,
+    `${SELF_HOSTED_WORKFLOW}:39 (job integration-shard): must use the self-hosted expression`,
   ])
-  const withoutImageSmoke = ciWorkflow().replace(job('image-smoke', SELF_HOSTED_RUNS_ON), '')
-  assert.deepEqual(checkWorkflow(SELF_HOSTED_WORKFLOW, withoutImageSmoke), [
-    `${SELF_HOSTED_WORKFLOW}: job image-smoke has no runs-on`,
+  const unsplit = SELF_HOSTED_RUNS_ON.replace(/ && matrix\.shard <= fromJSON\([^)]*\)/, '')
+  assert.notEqual(unsplit, SELF_HOSTED_RUNS_ON)
+  assert.equal(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': unsplit })).length, 2)
+  assert.deepEqual(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': HOSTED_RUNS_ON })), [
+    `${SELF_HOSTED_WORKFLOW}:39 (job integration-shard): must use the self-hosted expression`,
   ])
+  const withoutShards = ciWorkflow().replace(job('integration-shard', SELF_HOSTED_RUNS_ON), '')
+  assert.deepEqual(checkWorkflow(SELF_HOSTED_WORKFLOW, withoutShards), [
+    `${SELF_HOSTED_WORKFLOW}: job integration-shard has no runs-on`,
+  ])
+})
+
+test('ci.yml refuses the self-hosted expression on any job but the shards (#1385)', () => {
+  assert.deepEqual(
+    checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ gate: SELF_HOSTED_RUNS_ON, perf: '[self-hosted]' })),
+    [
+      `${SELF_HOSTED_WORKFLOW}:15 (job gate): runs-on must be ubuntu-latest (only integration-shard may use self-hosted runners)`,
+      `${SELF_HOSTED_WORKFLOW}:33 (job perf): runs-on must be ubuntu-latest (only integration-shard may use self-hosted runners)`,
+    ],
+  )
+  assert.deepEqual(
+    checkWorkflow(
+      SELF_HOSTED_WORKFLOW,
+      `runs-on: ${SELF_HOSTED_RUNS_ON}\njobs:\n${job('integration-shard', SELF_HOSTED_RUNS_ON)}`,
+    ),
+    [`${SELF_HOSTED_WORKFLOW}:1: runs-on must be ubuntu-latest (only integration-shard may use self-hosted runners)`],
+  )
 })
 
 test('another workflow may not use the expression or name a self-hosted runner anywhere', () => {
@@ -135,6 +186,20 @@ test('checkSetupScript reports a setup that no longer cleans up after bot-branch
   )
 })
 
+test("checkSetupScript requires the bind of the runner user's runtime directory and refuses all of /run/user (#1336)", () => {
+  const unbound = SETUP_SOURCE.replace('BindPaths=/run/user/$uid\n', '')
+  assert.deepEqual(checkSetupScript(unbound), [
+    `${SETUP_SCRIPT}: missing \`BindPaths=/run/user/$uid\` (${SETUP_ISOLATION[5].why})`,
+  ])
+  assert.match(SETUP_ISOLATION[5].why, /rootless Docker socket/)
+  for (const wide of ['BindPaths=/run/user', 'BindPaths=/run/user/', 'BindReadOnlyPaths=-/run/user ']) {
+    const opened = SETUP_SOURCE.replace('BindPaths=/run/user/$uid\n', `BindPaths=/run/user/$uid\n${wide}\n`)
+    assert.deepEqual(checkSetupScript(opened), [
+      `${SETUP_SCRIPT}: \`${wide.trim()}\` is not allowed (${SETUP_FORBIDDEN[0].why})`,
+    ])
+  }
+})
+
 test('checkRepository reads .yml and .yaml files and requires ci.yml and the setup script', () => {
   const good = tempRepo({
     [SETUP_SCRIPT]: SETUP_SOURCE,
@@ -162,7 +227,10 @@ test('runCli reports success, problems and honours --root', () => {
   const error = (line) => errors.push(line)
   assert.equal(runCli({ argv: [], cwd: REPO_ROOT, log, error }), 0)
   assert.match(lines[0], /^ci-runners:check: \d+ workflow\(s\)/)
-  const bad = tempRepo({ [SETUP_SCRIPT]: SETUP_SOURCE, [SELF_HOSTED_WORKFLOW]: ciWorkflow({ gate: '[self-hosted]' }) })
+  const bad = tempRepo({
+    [SETUP_SCRIPT]: SETUP_SOURCE,
+    [SELF_HOSTED_WORKFLOW]: ciWorkflow({ 'integration-shard': '[self-hosted]' }),
+  })
   assert.equal(runCli({ argv: ['--root', bad], cwd: REPO_ROOT, log, error }), 1)
   assert.equal(errors.at(-1), 'ci-runners:check: 2 problem(s)')
   assert.equal(runCli({ argv: ['--root'], cwd: bad, log, error }), 1)

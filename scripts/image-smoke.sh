@@ -8,7 +8,9 @@
 #   5. offline     the pre-deploy, first setup and worker run on a network with no route out, and one more app start
 #                  there must answer `/api/healthz`: the image prepares Yarn at build time, so no start downloads it
 #                  (#961);
-#   6. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
+#   6. cli         `yarn mercato foundation club-jobs status` (without egress) loads every generated registry: no
+#                  "Failed to load generated registry" line (#1374); the worker's log is checked for it too;
+#   7. checks      `node scripts/smoke.mjs` (health incl. the Redis probe, sign-in page, headers, an authenticated
 #                  call), one more authenticated call behind an RBAC feature check, and the worker still running.
 # The smoke account is the super-admin, who signs in with an e-mailed code (staff second factor, #736). The app alone
 # runs with `OM_TEST_MODE=1`, which only writes every e-mail to a capture file (a directory of this run, mounted into
@@ -40,8 +42,21 @@ APP_OFFLINE="$RUN_ID-app-offline"
 SMOKE_EMAIL="smoke@vereino.test"
 SMOKE_PASSWORD="Smoke-1-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 STARTED=()
-CAPTURE_DIR="$(mktemp -d)"
+# The capture directory is bind-mounted into the app container, so the Docker daemon must see it at the same path. On
+# the self-hosted runners every job has a private /tmp (`PrivateTmp=yes`) and the rootless daemon runs outside it: a
+# directory under /tmp would not exist for the daemon, which would mount an empty one the container user cannot write,
+# and every sign-in would fail with 503 (#1351). `RUNNER_TEMP` lies in the runner's work directory, which both see.
+SCRATCH_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+CAPTURE_DIR="$(mktemp -d -p "$SCRATCH_ROOT")"
 CAPTURE_FILE="$CAPTURE_DIR/email-capture.jsonl"
+# The output of `docker build` and of the app's `docker run`, read to decide whether a failure is worth one more try.
+STEP_LOG="$(mktemp -p "$SCRATCH_ROOT")"
+# Yarn 4's HTTP client (got 11) crashes with this instead of retrying a failed download; it happens inside the image
+# build when several jobs download at once through the rootless Docker network (#1351).
+YARN_RETRY_CRASH='The `onCancel` handler was attached after the promise settled'
+# A published host port that the shared rootless Docker handed out while the host already used it (#1351).
+PORT_BIND_ERROR='failed programming external connectivity|PortManager\.AddPort\(\)|address already in use|port is already allocated'
+ATTEMPTS=3
 
 log() { printf '[image-smoke] %s\n' "$*"; }
 
@@ -56,16 +71,27 @@ cleanup() {
   for name in "${STARTED[@]}"; do docker rm -f "$name" >/dev/null 2>&1 || true; done
   docker network rm "$NETWORK" "$INTERNAL" >/dev/null 2>&1 || true
   if [ "${SKIP_BUILD:-0}" != "1" ]; then docker image rm "$IMAGE" >/dev/null 2>&1 || true; fi
-  rm -rf "$CAPTURE_DIR" 2>/dev/null || true
+  rm -rf "$CAPTURE_DIR" "$STEP_LOG" 2>/dev/null || true
   exit "$code"
 }
 trap cleanup EXIT
 
 fail() { log "FAIL: $*"; exit 1; }
 
+# Builds the runner stage; builds again (the cached layers make it short) only when Yarn crashed on a download.
+build_image() {
+  local attempt
+  for attempt in $(seq 1 "$ATTEMPTS"); do
+    if docker build --target runner -t "$IMAGE" . 2>&1 | tee "$STEP_LOG"; then return 0; fi
+    if [ "$attempt" -ge "$ATTEMPTS" ] || ! grep -qF "$YARN_RETRY_CRASH" "$STEP_LOG"; then return 1; fi
+    log "Yarn crashed on a download inside the build (#1351); building again ($((attempt + 1)) of $ATTEMPTS)"
+    sleep $((attempt * 10))
+  done
+}
+
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   log "building the runner stage as $IMAGE"
-  docker build --target runner -t "$IMAGE" .
+  build_image || fail "docker build failed"
 fi
 
 docker network create "$NETWORK" >/dev/null
@@ -115,6 +141,21 @@ docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" \
   -e "OM_INIT_SUPERADMIN_EMAIL=$SMOKE_EMAIL" -e "OM_INIT_SUPERADMIN_PASSWORD=$SMOKE_PASSWORD" \
   "$IMAGE" yarn initialize --no-examples || fail "yarn initialize failed (without egress)"
 
+# A CLI process that could not load a generated registry logs this and runs on without the registry's entries (#1374:
+# the bootstrap registry reached `.tsx` sources, and the worker ran without the notification delivery strategies).
+BOOTSTRAP_FAILURE='Failed to load generated registry|Failed to load the app-level DI module'
+
+log "cli: yarn mercato foundation club-jobs status loads every generated registry"
+CLI_LOG="$(mktemp -p "$SCRATCH_ROOT")"
+docker run --rm --network "$INTERNAL" "${ENV_ARGS[@]}" "$IMAGE" yarn mercato foundation club-jobs status \
+  >"$CLI_LOG" 2>&1 || { cat "$CLI_LOG"; rm -f "$CLI_LOG"; fail "yarn mercato foundation club-jobs status failed"; }
+if grep -qE "$BOOTSTRAP_FAILURE" "$CLI_LOG"; then
+  grep -E "$BOOTSTRAP_FAILURE" "$CLI_LOG" | head -n 5
+  rm -f "$CLI_LOG"
+  fail "the CLI started without a generated registry"
+fi
+rm -f "$CLI_LOG"
+
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = "true" ]; }
 
 log "offline: railway-start.sh without egress answers /api/healthz"
@@ -135,9 +176,22 @@ docker rm -f "$APP_OFFLINE" >/dev/null
 log "app: railway-start.sh (CACHE_STRATEGY defaults to redis)"
 # The container user (uid 1001) writes the capture into this run's directory.
 chmod 0777 "$CAPTURE_DIR"
-docker run -d --name "$APP" --network "$NETWORK" "${ENV_ARGS[@]}" -p 127.0.0.1::3000 \
-  -v "$CAPTURE_DIR:/smoke-capture" -e "OM_TEST_MODE=1" -e "OM_TEST_EMAIL_CAPTURE_PATH=/smoke-capture/email-capture.jsonl" \
-  "$IMAGE" sh ./scripts/railway-start.sh >/dev/null
+# Starts the app on a random host port; starts it again only when that port was taken on the host.
+start_app() {
+  local attempt
+  for attempt in $(seq 1 "$ATTEMPTS"); do
+    if docker run -d --name "$APP" --network "$NETWORK" "${ENV_ARGS[@]}" -p 127.0.0.1::3000 \
+      -v "$CAPTURE_DIR:/smoke-capture" -e "OM_TEST_MODE=1" \
+      -e "OM_TEST_EMAIL_CAPTURE_PATH=/smoke-capture/email-capture.jsonl" \
+      "$IMAGE" sh ./scripts/railway-start.sh >/dev/null 2>"$STEP_LOG"; then return 0; fi
+    cat "$STEP_LOG" >&2
+    docker rm -f "$APP" >/dev/null 2>&1 || true
+    if [ "$attempt" -ge "$ATTEMPTS" ] || ! grep -qE "$PORT_BIND_ERROR" "$STEP_LOG"; then return 1; fi
+    log "the app's host port was taken (#1351); starting it again ($((attempt + 1)) of $ATTEMPTS)"
+    sleep "$attempt"
+  done
+}
+start_app || fail "the app container did not start"
 STARTED+=("$APP")
 
 log "worker: railway-worker.sh (without egress)"
@@ -181,5 +235,6 @@ fi
 
 running "$WORKER" || fail "the worker container exited"
 if docker logs "$WORKER" 2>&1 | grep -q "Cannot find package"; then fail "the worker could not resolve a package"; fi
+if docker logs "$WORKER" 2>&1 | grep -qE "$BOOTSTRAP_FAILURE"; then fail "the worker started without a generated registry"; fi
 
 log "PASS: pre-deploy, initialize, app (Redis cache) and worker run from the runner image, without egress but the checked app"
