@@ -3,7 +3,8 @@
 // watched clubs (counted rows and staging pilots) with their group, last staff sign-in, accounts signed in during the
 // last 7 days with the trend, and sessions held / with attendance recorded during the last 7 days; filter by group,
 // search by club name or slug, sort by name, activity or trend; the "Not counted" view lists the unmarked rest. Phone
-// first: at 375 px club, group and the 7-day activity stay, the other columns move into the row's detail. States:
+// first: the 7-day activity is the column next to the club and the group shows under the club name below `sm`; the
+// platform table scrolls the other columns inside its card. States:
 // loading, empty (when rows appear), load error with retry, no access and configuration missing (503).
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -84,8 +85,28 @@ function columnsFor(t: Translate, locale: string) {
           {row.original.clubSlug ? (
             <span className="text-muted-foreground text-xs">{row.original.clubSlug}</span>
           ) : null}
+          {row.original.group ? (
+            <span className="sm:hidden">
+              <StatusTag status={GROUP_TONES[row.original.group]}>{groupLabel(row.original.group, t)}</StatusTag>
+            </span>
+          ) : null}
         </span>
       ),
+    },
+    {
+      accessorKey: 'active7d',
+      header: t('pilot_register.usage.columns.active7d'),
+      enableSorting: false,
+      meta: { priority: 1 },
+      cell: ({ row }: { row: { original: UsageClubView } }) =>
+        row.original.active7d === null ? (
+          dash
+        ) : (
+          <span className="tabular-nums" data-testid="usage-active7d">
+            {row.original.active7d}
+            <Trend row={row.original} t={t} />
+          </span>
+        ),
     },
     {
       accessorKey: 'group',
@@ -113,21 +134,6 @@ function columnsFor(t: Translate, locale: string) {
           <span className="whitespace-nowrap">{formatDay(row.original.lastStaffSignInDay, locale)}</span>
         ) : (
           dash
-        ),
-    },
-    {
-      accessorKey: 'active7d',
-      header: t('pilot_register.usage.columns.active7d'),
-      enableSorting: false,
-      meta: { priority: 1 },
-      cell: ({ row }: { row: { original: UsageClubView } }) =>
-        row.original.active7d === null ? (
-          dash
-        ) : (
-          <span className="tabular-nums" data-testid="usage-active7d">
-            {row.original.active7d}
-            <Trend row={row.original} t={t} />
-          </span>
         ),
     },
     {

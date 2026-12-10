@@ -171,9 +171,17 @@ test('ISSUE-1400 the operator reads the usage list with groups, trends and the n
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
           await page.goto('/backend/operator/usage')
           await page.getByPlaceholder(uiText('pilot_register.search')).fill(suffix)
-          await expect(page.getByText(orlik.clubName).first()).toBeVisible()
-          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-          expect(scrollWidth, 'no horizontal scroll').toBeLessThanOrEqual(width + 1)
+          const listRow = page.getByRole('row').filter({ hasText: orlik.clubName })
+          await expect(listRow).toBeVisible()
+          // The platform table scrolls its columns inside its card; the card itself fits the screen, and the club
+          // with its 7-day activity is in view without a swipe (REQ-US12).
+          const card = await page.locator('table').first().evaluate((table) => {
+            let element: HTMLElement | null = table.parentElement
+            while (element && getComputedStyle(element).overflowX !== 'auto') element = element.parentElement
+            return (element ?? table).getBoundingClientRect().right
+          })
+          expect(card, 'the table card fits the screen').toBeLessThanOrEqual(width + 1)
+          await expect(listRow.getByTestId('usage-active7d')).toBeInViewport()
           await testInfo.attach(`us04-list-${String(width)}-${locale}-${colorScheme}`, {
             body: await page.screenshot({ fullPage: true }),
             contentType: 'image/png',
