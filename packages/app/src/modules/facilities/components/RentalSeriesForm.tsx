@@ -41,6 +41,7 @@ import {
   focusField,
   focusFirstProblem,
   problemOf,
+  withServerProblem,
   type FieldProblem,
 } from '@vereino/ui'
 import { RENTER_CATEGORIES } from '../lib/rates'
@@ -291,16 +292,11 @@ export function RentalSeriesForm() {
     )
   }
 
-  const problems: FieldProblem[] = (() => {
-    const own = attempted ? ownProblems() : []
-    if (!serverProblem) return own
-    const fieldId = fieldIds[serverProblem.field]
-    if (own.some((entry) => entry.fieldId === fieldId)) return own
-    const order = Object.values(fieldIds)
-    return [...own, { fieldId, message: serverProblem.message }].sort(
-      (a, b) => order.indexOf(a.fieldId) - order.indexOf(b.fieldId),
-    )
-  })()
+  const problems: FieldProblem[] = withServerProblem(
+    attempted ? ownProblems() : [],
+    serverProblem ? { fieldId: fieldIds[serverProblem.field], message: serverProblem.message } : null,
+    Object.values(fieldIds),
+  )
 
   /** The ARIA of a required field: required, and invalid and described by its message when it has a problem. */
   const requiredProps = (field: ProblemField) => ({
