@@ -1,7 +1,7 @@
 # Vereino — absence and injury notices from guardians, visible in attendance (E44, D-059)
 
 **Date**: 2026-12-09
-**Status**: Draft — spec story #1359 (epic #1358, decision D-059). Waits for the owner's answers to the Open Questions and the Ask First approval (Q-AN11) on the spec PR.
+**Status**: Ready for implementation — owner decision 2026-12-10 on PR #1373 (spec story #1359, epic #1358, decision D-059): every recommended default of Q-AN01…Q-AN10 accepted and the Ask First item Q-AN11 approved. Phases 1 and 2 may be built; production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06 (batched lawyer list).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -51,7 +51,7 @@ D-059 (owner, 2026-12-09) lets a guardian, or an adult member, tell the club fro
 - **REQ-AN07** — The section coordinator sees, per group on the phone, the open notices: person, category, since, until or expected return. Injuries come first.
 - **REQ-AN08** — An absence covered by a notice made before the session counts as excused in the SZSP copy view, the PZPN attendance CSV and the declaration share, through the existing rule (`declared = no` before the start). Coach units and the grant statement do not change.
 - **REQ-AN09** — The coach of a session is notified when a notice covers it within the next 24 hours (in the app; push in the `attendance` category). The lock-screen text names neither the child's surname nor the category (D-053).
-- **REQ-AN10** — The reporter is reminded on the expected return date of an open notice ("Is Jan back?"), with "back from today" and "still away" actions.
+- **REQ-AN10** — The reporter is reminded on the expected return date of an open notice ("Is Jan back?"), with "back from today" and "still away" actions, and then once a week while the notice stays open; an open notice never ends by itself (Q-AN02).
 - **REQ-AN11** — A guardian with children in several clubs reports in the child's club (D-054); "All clubs" does not ask to declare sessions a notice covers. No notice, category or note crosses clubs (D-034).
 - **REQ-AN12** — The category and the note are deleted a fixed time after the notice ends (Q-AN06); the notice's dates and the excused declarations stay. A leaving person's notices and a deleted club's notices are deleted with their other data.
 
@@ -76,14 +76,14 @@ New sessions enter a range later (a series extended, a session moved, a new grou
 |---|---|---|---|
 | DD-AN01 Notices live in `activities`, no new module | attendance and declarations are `activities`' invariant; applying a notice must be in the same transaction as the declarations | a new `absences` module | two modules would have to stay consistent across a transaction; the declare logic would be reached through a DI hook |
 | DD-AN02 Materialise: a notice writes `declared = no` per covered session, linked by `absence_notice_id` | every consumer (coach list, SZSP, PZPN CSV, declaration share, "All clubs") already reads the declaration; one rule for "excused" | compute "covered by a notice" at read time in each consumer | five consumers would each need the range logic; a session moved later would change history silently |
-| DD-AN03 Only sessions not yet started are covered | a declaration closes at the start (`declarationWindow`); no backdating keeps "excused = reported before" true | allow guardians to backdate | would make any absence "excused" after the fact; the coordinator's SZSP override stays the correction tool (REQ-SZ07) |
+| DD-AN03 Only sessions not yet started are covered (Q-AN04) | a declaration closes at the start (`declarationWindow`); no backdating keeps "excused = reported before" true | allow guardians to backdate | would make any absence "excused" after the fact; the coordinator's SZSP override stays the correction tool (REQ-SZ07) |
 | DD-AN04 A notice may cover a `confirm` session after its confirm-by deadline, never after its start | an injury happens late; the deadline exists to count players, and an absence only lowers the count | keep the deadline for notices | a child injured on Saturday could not be excused for Sunday's match (Q-AN03) |
-| DD-AN05 Three fixed categories, a 200-character note, no club-defined categories | the least health data that still tells the coach "out for weeks" (D-059 point 2, D-038 precedent) | club-defined reason lists | invites diagnoses; harder to clear after retention |
-| DD-AN06 The note is encrypted at rest; the category is stored as a code | the note is free text that may contain health data despite the warning; the code is needed for the coordinator's list ordering | encrypt both | the code alone reveals the same as the list shows; encryption would block the per-group ordering query (Q-AN05 asks the lawyer list) |
+| DD-AN05 Three fixed categories, a 200-character note, no club-defined categories and no club switch to hide them in v1 (Q-AN08) | the least health data that still tells the coach "out for weeks" (D-059 point 2, D-038 precedent) | club-defined reason lists | invites diagnoses; harder to clear after retention |
+| DD-AN06 The note is encrypted at rest; the category is stored as a code; the session coach, the section coordinator and the club administrator read the note, each staff read logged (Q-AN05) | the note is free text that may contain health data despite the warning; the code is needed for the coordinator's list ordering | encrypt both | the code alone reveals the same as the list shows; encryption would block the per-group ordering query (Q-AN05 asks the lawyer list) |
 | DD-AN07 Ending or withdrawing restores only declarations still written by the notice | a guardian who changed one session ("he is coming on Friday after all") keeps that choice | restore all covered sessions | overwrites a later, more specific answer |
-| DD-AN08 The coach is notified only for sessions within 24 hours; earlier ones are visible in the list | the coach plans at the session, not daily; fewer notifications (D-053 quiet hours still apply) | notify on every notice | a three-week injury would notify the coach once per notice but for weeks of sessions he does not look at yet |
+| DD-AN08 The coach is notified (in the app and by push, never by e-mail) only for sessions within 24 hours; earlier ones are visible in the list; the coordinator gets no notifications (Q-AN07) | the coach plans at the session, not daily; fewer notifications (D-053 quiet hours still apply) | notify on every notice | a three-week injury would notify the coach once per notice but for weeks of sessions he does not look at yet |
 | DD-AN09 Reuse the existing push category `attendance` | users already chose it in their preferences; no new preference | a new category `absences` | one more switch for a small flow |
-| DD-AN10 A ward's own notice follows the club's declaration policy per session (immediate, guardian confirms, guardian only) | one rule for what a minor may declare; no new setting | notices by wards always final | the club chose the policy for declarations; a notice is several declarations (Q-AN01) |
+| DD-AN10 A ward's own notice follows the club's declaration policy per session (immediate, guardian confirms, guardian only); the guardians are always told (Q-AN01) | one rule for what a minor may declare; no new setting | notices by wards always final | the club chose the policy for declarations; a notice is several declarations (Q-AN01) |
 
 ## Domain Vocabulary and Business Rules
 
@@ -330,7 +330,7 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 
 ### Phase 1 — Report a notice and see it in attendance
 
-- **Depends on:** the owner's yes on Q-AN11 (table, column, migration) and answers (or accepted defaults) to Q-AN01, Q-AN02, Q-AN03, Q-AN04.
+- **Depends on:** nothing open: Q-AN11 (table, column, migration) approved and Q-AN01…Q-AN04 resolved with their defaults (owner, 2026-12-10).
 - **Outcome:** guardians, adult members and staff report notices; covered sessions show the child as excused with the category on the coach's list.
 - **Why this order / value delivered:** the coach's list is the daily value; everything else builds on stored notices.
 - **Deliverables:** entity and migration; `lib/absence-notices.ts` + unit tests; error codes; commands create, update, end, withdraw; routes (list, read, preview, create, update, end, withdraw); the apply subscriber; attendance list fields and summary; pages: form, ward and own notice list, session page link, attendance tag and note; `ACTIVITIES_CLUB_TABLES`; departure contributor; isolation inventory and seed; i18n en and pl.
@@ -342,7 +342,7 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 
 ### Phase 2 — Coordinator list, notifications, reminders, retention and "All clubs"
 
-- **Depends on:** phase 1 exit gate; answers to Q-AN05, Q-AN06, Q-AN07.
+- **Depends on:** phase 1 exit gate; Q-AN05, Q-AN06 and Q-AN07 resolved with their defaults (owner, 2026-12-10). Production enablement (not building) waits for the lawyer's answers on Q-AN05 and Q-AN06.
 - **Outcome:** the coordinator sees open injuries per group; coaches are told about late notices; reporters are asked about the return; categories and notes are cleared after retention.
 - **Why this order / value delivered:** notifications and the coordinator view add value only once notices exist; retention must exist before production enablement.
 - **Deliverables:** group tab; notification types and the web push allow-list; notify subscriber; the daily club job (`SWEEP_SCHEDULES`/`CLUB_JOBS` raised in `ISSUE-629`); "All clubs" contributor change; Today card.
@@ -371,9 +371,9 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 
 ## Rollout, Migration, and Rollback
 
-- One additive migration in phase 1 (new table, new nullable column, index), generated with `yarn db:generate`, reviewed and applied only after the owner's yes (Q-AN11). Rollback: the feature's routes are new; dropping the column and table loses only notices; declarations written by notices stay valid "no" declarations.
-- No club switch: the form appears for every club once phase 1 ships (Q-AN08 asks whether a switch is wanted).
-- Production enablement waits for the lawyer's answers on Q-AN05 and Q-AN06 (the batched lawyer list), like D-046, D-051 and D-054.
+- One additive migration in phase 1 (new table, new nullable column, index), generated with `yarn db:generate`, reviewed; the owner approved it on 2026-12-10 (Q-AN11), and it is applied by the normal release flow, never to a dev or real database from an agent run. Rollback: the feature's routes are new; dropping the column and table loses only notices; declarations written by notices stay valid "no" declarations.
+- No club switch: the form appears for every club once phase 1 ships (Q-AN08, resolved 2026-12-10: no switch in v1; add one if a club asks).
+- Production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06 (the batched lawyer list), like D-046, D-051 and D-054; the owner's defaults of 2026-12-10 are the build target until then.
 
 ## Risks and Tradeoffs
 
@@ -412,27 +412,27 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 | Platform-native reuse and extension points were chosen before custom code | pass | Reuse and Ownership Map |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI and Interaction Contracts |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
-| Blocking open questions resolved and Ask First items approved | fail | Q-AN01–Q-AN07, Q-AN11 open |
+| Blocking open questions resolved and Ask First items approved | pass | owner decision 2026-12-10 on PR #1373: Q-AN01…Q-AN10 defaults accepted, Q-AN11 approved; Q-AN05 and Q-AN06 stay on the batched lawyer list (production enablement of phase 2 only) |
 
-Verdict: `Blocked — Q-AN01, Q-AN02, Q-AN03, Q-AN04 (phase 1), Q-AN05, Q-AN06, Q-AN07 (phase 2) and the Ask First item Q-AN11 (new table, new column, migration) wait for the owner`.
+Verdict: `Ready for implementation — phases 1 and 2; production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06`.
 
 ## Open Questions
 
-Each question has a recommended default. The owner may accept the defaults on the PR in one answer. ⚠ marks items that also go to the batched lawyer list.
+Each question had a recommended default; the owner accepted every one on PR #1373 on 2026-12-10. ⚠ marks items that also go to the batched lawyer list.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-AN01 | May a child with their own account (from 16, the club setting) report their own absence, and does a parent have to confirm it? | Władek Kuć | phase 1 | pending. **Recommended:** yes, they may report; whether a parent confirms follows the club's existing attendance rule for that age group, and the parents are always told (DD-AN10) |
-| Q-AN02 | How long may a notice with an end date be, and should "until further notice" ever end by itself? | Władek Kuć | phase 1 | pending. **Recommended:** at most 180 days; "until further notice" never ends by itself, but the parent is asked "is the child back?" on the expected return date, and then once a week |
-| Q-AN03 | Matches ask parents to confirm by a deadline. May an injury reported after that deadline still excuse the child, as long as the match has not started? | Władek Kuć | phase 1 | pending. **Recommended:** yes, up to the start (DD-AN04); a normal "won't come" for one match keeps the deadline |
-| Q-AN04 | May a parent report an absence for a training that has already happened (backdating)? | Władek Kuć | phase 1 | pending. **Recommended:** no; only sessions that have not started. The coordinator's SZSP correction stays for mistakes (DD-AN03) |
-| Q-AN05 | Who may read the note, and is "injury"/"illness" health data that needs the parent's consent? What text does the parent see? ⚠ | Władek Kuć; lawyer list | phase 2 | pending. **Recommended:** the session's coach and the section coordinator (and the club administrator) read the note; each staff read of a note is logged; the legal basis and the parent's information text go to the lawyer list; production enablement waits for the answer |
-| Q-AN06 | How long are the category and the note kept after the child is back? ⚠ | Władek Kuć; lawyer list | phase 2 | pending. **Recommended:** 30 days after the notice ends; the dates and the "excused" mark stay with the attendance |
-| Q-AN07 | Should the coach also get an e-mail, or only the in-app notice and push? Should the coordinator be told about every injury? | Władek Kuć | phase 2 | pending. **Recommended:** in-app and push only, for sessions within 24 hours; no e-mail; the coordinator uses the group list without notifications |
-| Q-AN08 | Should a club be able to switch the feature off, or hide the categories (show only "absence")? | Władek Kuć | no | pending. **Recommended:** no switch in v1; add one if a club asks |
-| Q-AN09 | A parent whose children are in two clubs: should one form report for both clubs at once? | Władek Kuć | no | pending. **Recommended:** no; each club gets its own report from its own page (D-054 keeps clubs separate) |
-| Q-AN10 | Should notices show up in a per-child attendance percentage (present, excused, absent) for the coordinator? | Władek Kuć | no | pending. **Recommended:** not in this spec; Vereino has no such report yet, and it is its own decision |
-| Q-AN11 | **Ask First:** approve one new table `activities_absence_notices`, one new column `activities_attendances.absence_notice_id` and the new value `notice` for `activities_attendances.source`, in one additive migration, plus the new routes, commands, events (`activities.absence_notice.*`), notification types and the daily club job. No new module, no new dependency; nothing existing breaks. | Władek Kuć | phases 1, 2 | pending (owner's yes on the spec PR) |
+| Q-AN01 | May a child with their own account (from 16, the club setting) report their own absence, and does a parent have to confirm it? | Władek Kuć | phase 1 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): yes, they may report; whether a parent confirms follows the club's existing attendance rule for that age group, and the parents are always told (DD-AN10) |
+| Q-AN02 | How long may a notice with an end date be, and should "until further notice" ever end by itself? | Władek Kuć | phase 1 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): at most 180 days; "until further notice" never ends by itself, but the parent is asked "is the child back?" on the expected return date, and then once a week |
+| Q-AN03 | Matches ask parents to confirm by a deadline. May an injury reported after that deadline still excuse the child, as long as the match has not started? | Władek Kuć | phase 1 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): yes, up to the start (DD-AN04); a normal "won't come" for one match keeps the deadline |
+| Q-AN04 | May a parent report an absence for a training that has already happened (backdating)? | Władek Kuć | phase 1 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): no; only sessions that have not started. The coordinator's SZSP correction stays for mistakes (DD-AN03) |
+| Q-AN05 | Who may read the note, and is "injury"/"illness" health data that needs the parent's consent? What text does the parent see? ⚠ | Władek Kuć; lawyer list | phase 2 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): the session's coach and the section coordinator (and the club administrator) read the note; each staff read of a note is logged; the legal basis and the parent's information text go to the lawyer list; production enablement waits for the answer. ⚠ Stays on the batched lawyer list (legal basis, information text); production enablement of phase 2 waits for the lawyer |
+| Q-AN06 | How long are the category and the note kept after the child is back? ⚠ | Władek Kuć; lawyer list | phase 2 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): 30 days after the notice ends; the dates and the "excused" mark stay with the attendance. ⚠ Stays on the batched lawyer list (retention period); production enablement of phase 2 waits for the lawyer |
+| Q-AN07 | Should the coach also get an e-mail, or only the in-app notice and push? Should the coordinator be told about every injury? | Władek Kuć | phase 2 | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): in-app and push only, for sessions within 24 hours; no e-mail; the coordinator uses the group list without notifications |
+| Q-AN08 | Should a club be able to switch the feature off, or hide the categories (show only "absence")? | Władek Kuć | no | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): no switch in v1; add one if a club asks |
+| Q-AN09 | A parent whose children are in two clubs: should one form report for both clubs at once? | Władek Kuć | no | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): no; each club gets its own report from its own page (D-054 keeps clubs separate) |
+| Q-AN10 | Should notices show up in a per-child attendance percentage (present, excused, absent) for the coordinator? | Władek Kuć | no | **Resolved 2026-12-10** (owner, PR #1373, recommended default accepted): not in this spec; Vereino has no such report yet, and it is its own decision |
+| Q-AN11 | **Ask First:** approve one new table `activities_absence_notices`, one new column `activities_attendances.absence_notice_id` and the new value `notice` for `activities_attendances.source`, in one additive migration, plus the new routes, commands, events (`activities.absence_notice.*`), notification types and the daily club job. No new module, no new dependency; nothing existing breaks. | Władek Kuć | phases 1, 2 | **Resolved 2026-12-10** (owner, PR #1373): **Ask First approved** as written: one table `activities_absence_notices`, one column `activities_attendances.absence_notice_id`, the source value `notice`, in one additive migration, plus the routes, commands, events `activities.absence_notice.*`, notification types and the daily club job; no new module, no new dependency |
 
 ## Changelog
 
