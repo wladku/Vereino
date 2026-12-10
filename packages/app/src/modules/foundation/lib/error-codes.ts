@@ -86,6 +86,9 @@ export const errorCodes = [
     messageKey: 'foundation.errors.email_change_confirmation_required',
   },
   { code: 'current_password_invalid', status: 400, messageKey: 'foundation.errors.current_password_invalid' },
+  // #1329: a security e-mail link requested from a host that is neither the instance's address, an allowed origin
+  // nor the club's own address (`services/accounts.ts`); the platform's own error would answer 500.
+  { code: 'origin_rejected', status: 403, messageKey: 'foundation.errors.origin_rejected' },
 ] as const satisfies ErrorCodeTable
 
 export type FoundationErrorCode = (typeof errorCodes)[number]['code']
