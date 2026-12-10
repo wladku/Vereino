@@ -144,5 +144,7 @@
   "foundation.signedOut.roleChanged": "Your role in a club changed and now needs an extra sign-in step, so you were signed out. Sign in again.",
   "foundation.forms.problemsTitle": "Complete the form",
   "foundation.forms.requiredNote": "Fields marked * are required",
-  "foundation.forms.required": "required"
+  "foundation.forms.required": "required",
+  "foundation.passwordReset.subject": "Reset your password for {club}",
+  "foundation.passwordReset.body": "Click the link below to set a new password for your account at {club}. This link will expire in 60 minutes."
 }

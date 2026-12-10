@@ -144,5 +144,7 @@
   "foundation.signedOut.roleChanged": "Twoja rola w klubie się zmieniła i wymaga teraz dodatkowego kroku logowania, dlatego nastąpiło wylogowanie. Zaloguj się ponownie.",
   "foundation.forms.problemsTitle": "Uzupełnij formularz",
   "foundation.forms.requiredNote": "Pola oznaczone * są obowiązkowe",
-  "foundation.forms.required": "pole obowiązkowe"
+  "foundation.forms.required": "pole obowiązkowe",
+  "foundation.passwordReset.subject": "Zresetuj swoje hasło do konta w klubie {club}",
+  "foundation.passwordReset.body": "Kliknij poniższy link, aby ustawić nowe hasło do konta w klubie {club}. Link wygaśnie po 60 minutach."
 }

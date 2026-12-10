@@ -170,7 +170,12 @@ host's club is redirected to its own club's address (fail closed).
   sign-in, reset and invitation forms on a club address always send that club's `tenantId` (the existing `?club=` /
   `vereino_club` mechanism of `sign-in-club.ts`, now from the host), and the reset request is narrowed to that tenant
   through an override of the platform reset route (Ask First; an upstream change is preferred). Without a club host
-  (bare domain) the forms are not offered.
+  (bare domain) the forms are not offered. Built on #1384 (owner default on the issue, 2026-12-10): the Vereino
+  `POST /api/auth/reset` narrows the reset to the host's club, else the optional form field `tenantId`, else the
+  sign-in page's remembered tenant (`om_login_tenant`); `/reset` on a club's address moves to `APP_URL` with
+  `?tenant=<the club's tenant>`, which the page remembers. With no club known, or one that holds no account for the
+  address, every account of the address gets its own reset e-mail naming its club; none is picked arbitrarily, and the
+  answer stays a uniform `{ ok: true }`.
 - **System scope**, exhaustively: the D-024 slug lookup (now also reached from the host label; same key, same
   query) and the two sweep statements of DD-M07 (Q-M05). Nothing else.
 
