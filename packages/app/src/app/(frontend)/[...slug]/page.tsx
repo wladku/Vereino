@@ -123,7 +123,8 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
   if (!match) return notFound()
 
   // Many clubs spec phase 3 (DD-M03, #631): with `VEREINO_CLUB_DOMAIN` set, a public club page opened anywhere but at its
-  // club's address moves there, and the platform's reset pages, which stay on `APP_URL` for now, move back to it.
+  // club's address moves there, and the platform's reset request page, which stays on `APP_URL` for now, moves back to
+  // it (the password-setup page `/reset/<token>` stays on the club's address, #1376).
   const host = requestHost((await headers()).get('host'), process.env)
   const clubSlug = typeof match.params?.clubSlug === 'string' ? match.params.clubSlug : null
   const moved =

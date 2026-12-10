@@ -74,7 +74,8 @@ DCO is not a required check (ENG-AC-02, owner decision on #576), and the app is 
 
 ## 6b. Self-hosted CI runners
 
-- `CI_SELF_HOSTED` — unset by default: every CI job runs on `ubuntu-latest`. `true` sends the heavy jobs of trusted events to the factory server's `vereino-ci` runners; set it only while the runners are online, and delete it to fall back. Setup, token, switch-on and rollback: `docs/ops/ci-runners.md` (#834).
+- `CI_SELF_HOSTED` — unset by default: every CI job runs on `ubuntu-latest`. `true` sends the first integration shards of trusted events to the factory server's `vereino-ci` runners and keeps every other job on `ubuntu-latest` (#1385); set it only while the runners are online, and delete it to fall back. Setup, token, switch-on and rollback: `docs/ops/ci-runners.md` (#834).
+- `CI_SELF_HOSTED_SHARDS` — unset by default, which means 4: how many integration shards (shards 1 to N, `0`–`9`) go to the factory server while `CI_SELF_HOSTED` is `true`. Tune it from measurements: `docs/ops/ci-runners.md` → *Every run uses both pools* (#1385).
 
 ## 7. Release workflow
 

@@ -80,12 +80,17 @@ describe('publicPageRedirect', () => {
 })
 
 describe('instancePageRedirect', () => {
-  it('sends the reset pages on a club’s address to APP_URL', () => {
+  it('sends the reset request page on a club’s address to APP_URL', () => {
     const host = { kind: 'club', slug: 'orlik' } as const
     expect(instancePageRedirect({ host, pathAndQuery: '/reset', env: ENV })).toBe('https://app.vereino.pl/reset')
-    expect(instancePageRedirect({ host, pathAndQuery: '/reset/abc?tenant=t1', env: ENV })).toBe(
-      'https://app.vereino.pl/reset/abc?tenant=t1',
+    expect(instancePageRedirect({ host, pathAndQuery: '/reset/?x=1', env: ENV })).toBe(
+      'https://app.vereino.pl/reset/?x=1',
     )
+  })
+
+  it('keeps the password-setup page on the club’s address (#1376)', () => {
+    const host = { kind: 'club', slug: 'orlik' } as const
+    expect(instancePageRedirect({ host, pathAndQuery: '/reset/abc?tenant=t1', env: ENV })).toBeNull()
   })
 
   it('keeps other pages, other hosts and an instance without APP_URL', () => {
