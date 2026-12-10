@@ -332,8 +332,6 @@ describe('excused absences (absence notices spec *Excused*, #1420)', () => {
   })
 
   it('counts excused participants once each', () => {
-    expect(
-      excusedCount(['p1', 'p1', 'p2', 'p3'], [row({}), row({ personId: 'p2', actual: 'late' })], startAt),
-    ).toBe(1)
+    expect(excusedCount(['p1', 'p1', 'p2', 'p3'], [row({}), row({ personId: 'p2', actual: 'late' })], startAt)).toBe(1)
   })
 })

@@ -43,7 +43,10 @@ describe('noticeDatesProblem', () => {
 
   it('refuses an inverted range, a range over 180 days and an expected return on a range', () => {
     expect(
-      noticeDatesProblem({ kind: 'range', startsOn: '2026-12-20', endsOn: '2026-12-19', expectedReturnOn: null }, today),
+      noticeDatesProblem(
+        { kind: 'range', startsOn: '2026-12-20', endsOn: '2026-12-19', expectedReturnOn: null },
+        today,
+      ),
     ).toBe('invalid_range')
     expect(
       noticeDatesProblem({ kind: 'range', startsOn: today, endsOn: '2027-06-09', expectedReturnOn: null }, today),
@@ -53,21 +56,26 @@ describe('noticeDatesProblem', () => {
     ).toBeNull()
     expect(ABSENCE_RANGE_MAX_DAYS).toBe(180)
     expect(
-      noticeDatesProblem({ kind: 'range', startsOn: today, endsOn: '2026-12-20', expectedReturnOn: '2026-12-21' }, today),
+      noticeDatesProblem(
+        { kind: 'range', startsOn: today, endsOn: '2026-12-20', expectedReturnOn: '2026-12-21' },
+        today,
+      ),
     ).toBe('invalid_range')
   })
 
   it('accepts an open notice without an end, with an expected return after the start', () => {
-    expect(noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: null, expectedReturnOn: null }, today)).toBeNull()
+    expect(
+      noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: null, expectedReturnOn: null }, today),
+    ).toBeNull()
     expect(
       noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: null, expectedReturnOn: '2026-12-11' }, today),
     ).toBeNull()
     expect(noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: null, expectedReturnOn: today }, today)).toBe(
       'invalid_range',
     )
-    expect(noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: '2026-12-12', expectedReturnOn: null }, today)).toBe(
-      'invalid_range',
-    )
+    expect(
+      noticeDatesProblem({ kind: 'open', startsOn: today, endsOn: '2026-12-12', expectedReturnOn: null }, today),
+    ).toBe('invalid_range')
   })
 })
 
@@ -114,7 +122,12 @@ describe('coveredSessions', () => {
         session({ id: 'cancelled', status: 'cancelled' }),
         session({ id: 'outside', occurrenceDate: '2026-12-30', startAt: new Date('2026-12-30T16:00:00Z') }),
         session({ id: 'other-group', groupId: 'g3' }),
-        session({ id: 'g2-left', groupId: 'g2', occurrenceDate: '2026-12-13', startAt: new Date('2026-12-13T16:00:00Z') }),
+        session({
+          id: 'g2-left',
+          groupId: 'g2',
+          occurrenceDate: '2026-12-13',
+          startAt: new Date('2026-12-13T16:00:00Z'),
+        }),
         session({ id: 'g2-in', groupId: 'g2' }),
         session({ id: 'before-member', groupId: 'g1', occurrenceDate: '2025-12-31' }),
       ],

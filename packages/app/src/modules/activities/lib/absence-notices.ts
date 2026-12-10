@@ -83,7 +83,10 @@ export function noticeDatesProblem(
 }
 
 /** Whether a club-zone date falls in the notice's range (both ends inclusive; no end = until further notice). */
-export function rangeCovers(range: { startsOn: CalendarDate; endsOn: CalendarDate | null }, date: CalendarDate): boolean {
+export function rangeCovers(
+  range: { startsOn: CalendarDate; endsOn: CalendarDate | null },
+  date: CalendarDate,
+): boolean {
   return date >= range.startsOn && (range.endsOn === null || date <= range.endsOn)
 }
 
@@ -170,11 +173,7 @@ export type NoticeRow = {
  * `write` the notice's "no"; `keep` a row that already holds it; `skip` a row another notice holds, one the coach has
  * marked, and one with a "yes" or "no" declared after `since` (the notice's creation) — a later, more specific answer.
  */
-export function applyDecision(
-  row: NoticeRow | null,
-  noticeId: string,
-  since: Date,
-): 'write' | 'keep' | 'skip' {
+export function applyDecision(row: NoticeRow | null, noticeId: string, since: Date): 'write' | 'keep' | 'skip' {
   if (!row) return 'write'
   if (row.absenceNoticeId === noticeId) return 'keep'
   if (row.absenceNoticeId !== null || row.actual !== null) return 'skip'

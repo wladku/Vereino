@@ -546,6 +546,11 @@ const calendarDeclarationSchema = z.object({
   declaredAt: z.string().nullable(),
   pendingUntil: z.string().nullable(),
   guardianDecidedAt: z.string().nullable(),
+  absenceNoticeId: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The absence notice whose "no" this is (absence notices spec, #1420)'),
   updatedAt: z.string(),
 })
 
@@ -640,7 +645,9 @@ export const attendanceListSchema = z.object({
       .number()
       .int()
       .optional()
-      .describe('Participants with a final "no" declared before the start, not marked present (absence notices, #1420)'),
+      .describe(
+        'Participants with a final "no" declared before the start, not marked present (absence notices, #1420)',
+      ),
   }),
   unansweredCount: z
     .number()

@@ -145,6 +145,8 @@ export type CalendarDeclaration = {
   declaredAt: string | null
   pendingUntil: string | null
   guardianDecidedAt: string | null
+  /** The absence notice whose "no" this is (#1420); absent in older answers. */
+  absenceNoticeId?: string | null
   updatedAt: string
 }
 
@@ -216,6 +218,8 @@ export type CalendarSummary = {
   confirmed: number
   declined: number
   unanswered: number
+  /** The coach's attendance list only (#1420): participants excused before the start. */
+  excused?: number
 }
 
 export type CalendarEntry = {
@@ -356,6 +360,16 @@ export type AttendanceRow = {
   markedByPersonId: string | null
   markedByName: string | null
   markedAsRole: string | null
+  /** A final "no" declared before the start, not marked present (absence notices, #1420); absent in older answers. */
+  excused?: boolean
+  /** The absence notice whose "no" the row holds (#1420): the tag's category and dates, never the note. */
+  absenceNotice?: {
+    id: string
+    category: 'injury' | 'illness' | 'other' | null
+    endsOn: string | null
+    expectedReturnOn: string | null
+    hasNote: boolean
+  }
 }
 
 export type AttendanceList = {

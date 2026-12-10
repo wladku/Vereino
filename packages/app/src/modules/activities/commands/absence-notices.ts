@@ -168,7 +168,11 @@ async function applyNotice(
     },
     now,
   )
-  const result = { coveredSessions: [] as string[], skippedStarted: skippedStarted.map((row) => row.id), changed: [] as ChangedRow[] }
+  const result = {
+    coveredSessions: [] as string[],
+    skippedStarted: skippedStarted.map((row) => row.id),
+    changed: [] as ChangedRow[],
+  }
   if (covered.length === 0) return result
   const rows = await em.find(Attendance, {
     ...scope,
@@ -377,13 +381,7 @@ async function authorizeNotice<TSchema extends z.ZodType>(
   }
   if (loadTarget) scopedSpec.loadTarget = (_parsed, txEm, lock) => loadTarget(txEm, lock)
   if (spec.expectedUpdatedAt) scopedSpec.expectedUpdatedAt = spec.expectedUpdatedAt
-  const authorized = await authorizeScoped(
-    scopedSpec,
-    spec.rawInput,
-    ctx,
-    em,
-    { sessionScope },
-  )
+  const authorized = await authorizeScoped(scopedSpec, spec.rawInput, ctx, em, { sessionScope })
   if (isStaffRole(authorized.actingRole)) await assertStaffMayDeclare(ctx, em, authorized.actingRole, trusted)
   return authorized
 }
@@ -619,7 +617,9 @@ const endCommand: CommandHandler<Record<string, unknown>, AbsenceNoticeCommandRe
         actingRole: authorized.actingRole,
         before,
         event: 'ended' as const,
-        coveredSessions: covered.map((row) => row.occurrenceId).filter((id) => !changed.some((c) => c.row.occurrenceId === id)),
+        coveredSessions: covered
+          .map((row) => row.occurrenceId)
+          .filter((id) => !changed.some((c) => c.row.occurrenceId === id)),
         skippedStarted: [],
         changed,
       }

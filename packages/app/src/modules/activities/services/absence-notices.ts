@@ -85,9 +85,13 @@ export async function noticeTargets(
   const groups = await findGroups(ctx.container, scope, groupIds, em)
   return [
     person,
-    ...[...groups.values()].map(
-      (group): ScopeTarget => ({ id: personId, ...scope, personId, groupId: group.id, sectionId: group.sectionId }),
-    ),
+    ...[...groups.values()].map((group): ScopeTarget => ({
+      id: personId,
+      ...scope,
+      personId,
+      groupId: group.id,
+      sectionId: group.sectionId,
+    })),
   ]
 }
 
@@ -97,7 +101,7 @@ export function pickNoticeTarget(grants: Scope, targets: readonly ScopeTarget[])
     const target = targets.find((candidate) => findActingRole(grants, [kind], candidate) !== null)
     if (target) return target
   }
-  return targets[0] as ScopeTarget
+  return targets[0]
 }
 
 /** The acting role of the caller on the person's notices (403 `scope_denied` when none). */
@@ -217,7 +221,12 @@ export function absenceNoticeView(
   }
 }
 
-async function namesOf(ctx: CommandRuntimeContext, scope: ActivitiesScope, rows: readonly AbsenceNotice[], em: EntityManager) {
+async function namesOf(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+  rows: readonly AbsenceNotice[],
+  em: EntityManager,
+) {
   const ids = new Set<string>()
   for (const row of rows) {
     ids.add(row.personId)
@@ -322,7 +331,7 @@ export async function readAbsenceNotice(
   const { today } = await clubClock(ctx.container, scope, now, em)
   const names = await namesOf(ctx, scope, [row], em)
   const view = absenceNoticeView(row, names, today)
-  const read = async () => ({ note: row.note ?? null, closeReason: row.closeReason ?? null })
+  const read = () => Promise.resolve({ note: row.note ?? null, closeReason: row.closeReason ?? null })
   const texts =
     isStaffRole(actingRole) && view.hasNote
       ? await auditedRead(

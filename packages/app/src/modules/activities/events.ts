@@ -73,7 +73,12 @@ const events = [
     entity: 'absence_notice',
     category: 'crud',
   },
-  { id: 'activities.absence_notice.ended', label: 'Absence notice ended', entity: 'absence_notice', category: 'custom' },
+  {
+    id: 'activities.absence_notice.ended',
+    label: 'Absence notice ended',
+    entity: 'absence_notice',
+    category: 'custom',
+  },
   {
     id: 'activities.absence_notice.withdrawn',
     label: 'Absence notice withdrawn',

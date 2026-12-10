@@ -20,7 +20,12 @@
         },
         {
           "probe": "foreign-ref",
-          "body": { "personId": "$A:memberPerson", "kind": "session", "occurrenceId": "$B:occurrence", "category": "illness" }
+          "body": {
+            "personId": "$A:memberPerson",
+            "kind": "session",
+            "occurrenceId": "$B:occurrence",
+            "category": "illness"
+          }
         }
       ]
     },
@@ -56,7 +61,12 @@
       "GET": [
         {
           "probe": "foreign-ref",
-          "query": { "personId": "$B:memberPerson", "kind": "range", "startsOn": "$A:probeDay", "endsOn": "$A:probeDay" }
+          "query": {
+            "personId": "$B:memberPerson",
+            "kind": "range",
+            "startsOn": "$A:probeDay",
+            "endsOn": "$A:probeDay"
+          }
         },
         {
           "probe": "foreign-ref",

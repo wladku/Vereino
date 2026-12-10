@@ -24,7 +24,14 @@ import type {
 } from '../../people/services/departure'
 import { activitiesErrors } from '../api/errors'
 import { emitAfterCommit } from '../commands/shared'
-import { AbsenceNotice, Activity, Attendance, ClubEventFilePerson, Occurrence, SubstitutionEntry } from '../data/entities'
+import {
+  AbsenceNotice,
+  Activity,
+  Attendance,
+  ClubEventFilePerson,
+  Occurrence,
+  SubstitutionEntry,
+} from '../data/entities'
 import { handOverEntryKind, handOverNeeds, handOverTarget, restorable } from '../lib/departure-handover'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { deletePictureRows, picturesMarking, releasePictureFiles } from './club-event-pictures'

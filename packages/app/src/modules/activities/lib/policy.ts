@@ -270,9 +270,7 @@ export function declarationSummary(
  * the PZPN CSV already apply; the coach's list shows it.
  */
 export function isExcused(
-  row:
-    | (DeclarationRow & { readonly declaredAt?: Date | null; readonly actual?: ActualAttendance | null })
-    | undefined,
+  row: (DeclarationRow & { readonly declaredAt?: Date | null; readonly actual?: ActualAttendance | null }) | undefined,
   startAt: Date,
 ): boolean {
   if (!row || effectiveDeclared(row) !== 'no' || !row.declaredAt) return false
