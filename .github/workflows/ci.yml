@@ -143,12 +143,12 @@ jobs:
       - name: Install Playwright browser
         working-directory: packages/app
         # A self-hosted runner has no sudo: its system libraries come from `scripts/ci-runner-setup.sh`.
-        # On a GitHub-hosted runner the image's Microsoft apt source sometimes answers 403, which fails `apt-get
-        # update` (exit 100) before any test runs (#889). Playwright needs nothing from it, so drop it first.
+        # On a GitHub-hosted runner `scripts/ci-apt-sources.sh` first drops the Microsoft apt source that sometimes
+        # answers 403 (#889) and restores the Ubuntu sources a runner agent may start without (#1414).
         env:
           WITH_DEPS: ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }}
         run: |
-          if [ -n "$WITH_DEPS" ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*; fi
+          if [ -n "$WITH_DEPS" ]; then ../../scripts/ci-apt-sources.sh; fi
           # shellcheck disable=SC2086 # empty on a self-hosted runner: no argument at all
           npx playwright install $WITH_DEPS chromium
       # Vereino runner: Testcontainers PostgreSQL 17 (pgvector), yarn initialize, production build, Playwright.
@@ -356,9 +356,9 @@ jobs:
           yarn i18n:check-hardcoded --strict --modules-root ../enterprise/src/modules
       - name: Install Playwright browser
         working-directory: packages/app
-        # The image's Microsoft apt source sometimes answers 403 and fails `apt-get update` (#889); drop it first.
+        # Drops the image's Microsoft apt source (403s, #889) and restores missing Ubuntu sources (#1414) first.
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          ../../scripts/ci-apt-sources.sh
           npx playwright install --with-deps chromium
       # The production build of the overlay shape, then ENT-TEST-03 (skipped by every public run).
       - run: yarn test:integration:vereino --filter ENT-TEST-03
