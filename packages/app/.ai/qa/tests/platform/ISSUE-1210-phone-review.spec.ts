@@ -69,6 +69,9 @@ async function review(page: Page, testInfo: TestInfo, name: string, ready: () =>
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     await page.reload()
     await ready()
+    // The scheme is on the page and no colour transition is running: a button fading back in after the reload measured
+    // half-faded in dark (`open-entries-add`, 1.94:1, CI on #1393).
+    await switchColorScheme(page, scheme)
     const blocking = await scanBlockingViolations(page, testInfo, { platformBaseline: true })
     if (blocking.length > 0) problems[`${name} (${scheme})`] = blocking
     if (OUT) await page.screenshot({ path: path.join(OUT, `${name}-${scheme}.png`), fullPage: true })
