@@ -8,6 +8,10 @@
 # `scripts/ci-changes.mjs`; when it changes documentation only, the integration shards, the browser-smoke work,
 # image-smoke, vps-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
 # `push` events (to `main` and `merge-train/**`) always run everything.
+# Heavy jobs by path (#1408; owner decision of 2026-12-10 on #1405): on a PR, image-smoke, vps-smoke,
+# enterprise-overlay and perf run only when the PR changes a path the job covers (`scripts/ci-heavy-jobs.mjs`, step
+# `heavy` of `changes`); otherwise they show as skipped. None of them is a required check. Every push to `main` and every
+# merge-train batch (`merge-train/**`) runs all four, so nothing merges without them.
 # Self-hosted runners (#834, #1385, `docs/ops/ci-runners.md`): every CI run splits its integration shards between the
 # two pools. Shards 1 to `CI_SELF_HOSTED_SHARDS` (repository variable, default 4) run on the factory server's
 # `vereino-ci` runners, the other shards and every other job on `ubuntu-latest`, so one run uses the 8 server slots
@@ -47,6 +51,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      image_smoke: ${{ steps.heavy.outputs.image_smoke }}
+      vps_smoke: ${{ steps.heavy.outputs.vps_smoke }}
+      enterprise_overlay: ${{ steps.heavy.outputs.enterprise_overlay }}
+      perf: ${{ steps.heavy.outputs.perf }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +72,11 @@ jobs:
             echo "push event: the full suite runs"
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
+      # `<job>=true|false` for the four heavy jobs (#1408): a push runs all four, a PR those whose paths it changes.
+      - id: heavy
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/ci-heavy-jobs.mjs HEAD^1 HEAD
 
   gate:
     name: gate
@@ -263,7 +276,7 @@ jobs:
   image-smoke:
     name: image-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.image_smoke == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -276,12 +289,12 @@ jobs:
   # The stack of a host of Vereino's own and `vereino-deploy` end to end (VPS spec phase 2, `vps-smoke` of *Integration
   # Coverage*; #945): the runner image as three releases in a throwaway registry, Caddy with its internal issuer, an
   # unattested digest refused on `staging`, an `overlap` deploy without a failed request, a refused downgrade, a failed
-  # migration and a rollback. Skipped for docs-only PRs like image-smoke. GitHub-hosted on purpose: it checks that
+  # migration and a rollback. Skipped for docs-only PRs like image-smoke, and on PRs that change none of its paths (#1408). GitHub-hosted on purpose: it checks that
   # 5432, 6379 and 8200 are closed on the runner, which a shared self-hosted runner cannot promise.
   vps-smoke:
     name: vps-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.vps_smoke == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -325,7 +338,7 @@ jobs:
   enterprise-overlay:
     name: enterprise-overlay
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.enterprise_overlay == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -374,7 +387,7 @@ jobs:
   perf:
     name: perf
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.perf == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
