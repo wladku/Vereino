@@ -14,8 +14,8 @@
 # `ci-full` label and while the merge train merges single PRs (`MERGE_TRAIN_BATCH_SIZE` below 2). Nothing merges on a
 # scoped run: every batch is a `push` to `merge-train/**` and runs the full suite before the train sets
 # `merge-train/verified`.
-# Heavy jobs on push (owner decision on PR #1407): `image-smoke`, `vps-smoke`, `enterprise-overlay` and `perf` (no
-# required check) run on every `push` (each batch, each commit on `main`); on a `pull_request` each runs only when the PR
+# Heavy jobs on push (owner decision on PR #1407; replaces `scripts/ci-heavy-jobs.mjs` of #1408): `image-smoke`,
+# `vps-smoke`, `enterprise-overlay` and `perf` (no required check) run on every `push` (each batch, each commit on `main`); on a `pull_request` each runs only when the PR
 # changes its own paths, which `scripts/ci-scope.mjs` reads from the job's block below and the scripts it runs, or for
 # the `ci-full` label, or while the train merges single PRs. `changes` lists the jobs that run in its `heavy` output.
 # Self-hosted runners (#834, #1385, `docs/ops/ci-runners.md`): every CI run splits its integration shards between the
