@@ -83,7 +83,14 @@
     "lodash-es": "4.18.1",
     "zod": "4.6.7",
     "handlebars": "4.7.10",
-    "node-forge": "1.4.4"
+    "node-forge": "1.4.4",
+    "undici@npm:^7.19.0": "7.30.4",
+    "undici@npm:^7.29.0": "7.30.4",
+    "undici@npm:^8.4.1": "8.14.1",
+    "undici@npm:^8.11.2": "8.14.1",
+    "undici@npm:^8.12.2": "8.14.1",
+    "domutils@npm:^4.0.2": "4.1.2",
+    "sanitize-html@npm:2.18.1": "2.18.2"
   },
   "engines": {
     "node": ">=24.0.0"

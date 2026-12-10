@@ -43,6 +43,7 @@ describe('club_core error codes', () => {
       { code: 'export_unavailable', status: 409, messageKey: 'club_core.errors.export_unavailable' },
       { code: 'export_running', status: 409, messageKey: 'club_core.errors.export_running' },
       { code: 'export_not_found', status: 404, messageKey: 'club_core.errors.export_not_found' },
+      { code: 'export_unreachable', status: 404, messageKey: 'club_core.errors.export_unreachable' },
       { code: 'publication_slug_required', status: 422, messageKey: 'club_core.errors.publication_slug_required' },
       {
         code: 'publication_requests_need_calendar',
