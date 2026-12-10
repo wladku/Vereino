@@ -7,9 +7,10 @@ import { signInBrowser, signOutBrowser } from '../_fixtures/club-structure'
 import { getMe, putMe } from '../_fixtures/members'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
-// ISSUE-1153 (#1153): a member picks the app's theme in `/club/profile` — System (the phone's setting, the default),
-// Light or Dark. At 375 px: the choice applies at once, survives a reload and System follows the phone's setting
-// again; the section passes axe in light and dark, in Polish and English, with 44 px choices. The choice is the
+// ISSUE-1153 (#1153): a member picks the app's theme in `/club/profile` — System (the phone's setting), Light or
+// Dark. The suite starts every browser with System stored (`playwright.config.ts`); the Light default of a browser
+// without a stored choice is ISSUE-1392's. At 375 px: the choice applies at once, survives a reload and System
+// follows the phone's setting again; the section passes axe in light and dark, in Polish and English, with 44 px choices. The choice is the
 // platform's (`om-theme` in the browser), so the panel's theme switch in the profile menu shows the same state on the
 // same device, both ways.
 test.describe.configure({ timeout: 300_000 })
@@ -50,7 +51,7 @@ test('ISSUE-1153 members choose System, Light or Dark in the profile and the pan
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
     await openProfile(page)
 
-    // System is the default and follows the phone's setting.
+    // System (the suite's stored choice) follows the phone's setting.
     await expect(choice(page, 'system')).toBeChecked()
     await expectDark(page, false)
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })

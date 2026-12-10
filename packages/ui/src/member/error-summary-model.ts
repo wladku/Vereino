@@ -32,6 +32,24 @@ export function fieldProblemProps(
   }
 }
 
+/**
+ * A form's problems with the one a refused save named (a 422 with a `field`; #1331): the form's own problems, and the
+ * server's at its field unless that field already has one of its own, in the order of `fieldIds` (the fields' ids as
+ * the form shows them; an id outside it goes last).
+ */
+export function withServerProblem(
+  own: readonly FieldProblem[],
+  server: FieldProblem | null,
+  fieldIds: readonly string[],
+): FieldProblem[] {
+  if (!server || own.some((problem) => problem.fieldId === server.fieldId)) return [...own]
+  const rank = (fieldId: string) => {
+    const index = fieldIds.indexOf(fieldId)
+    return index === -1 ? fieldIds.length : index
+  }
+  return [...own, server].sort((a, b) => rank(a.fieldId) - rank(b.fieldId))
+}
+
 /** A focusable element; `scrollIntoView` and `querySelector` exist on every DOM element, not on the test fakes. */
 type Focusable = {
   focus: (options?: { preventScroll?: boolean }) => void

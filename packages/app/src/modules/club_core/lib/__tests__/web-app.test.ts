@@ -234,6 +234,8 @@ describe('offline page', () => {
     expect(html).toContain('<style>\n')
     expect(html).toContain("<script>document.getElementById('web-app-offline-retry').addEventListener('click',")
     expect(html).not.toMatch(/onclick=|<link|src=/)
+    // Light whatever the device's colour scheme (#1392).
+    expect(html).not.toContain('prefers-color-scheme')
   })
 
   it('carries the request nonce on its inline style and script, never an inline handler (#498)', () => {

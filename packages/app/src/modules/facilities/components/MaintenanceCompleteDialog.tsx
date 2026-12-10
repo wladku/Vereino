@@ -3,7 +3,9 @@
 // REQ-R15; #128, #283): when it was done (default now), the cost and notes. The task's version travels as the lock
 // token; a 409 conflict surfaces through the platform's conflict UI, and a task done or cancelled meanwhile (409
 // `invalid_transition` from the complete route) is said in the dialog with the `maintenance_task_closed` message and
-// the list is refreshed. A recurring task gets its next instance.
+// the list is refreshed. A recurring task gets its next instance. Required fields (#1331): the date carries `*` and
+// `aria-required`; a save with a missing date or a wrong cost lists the problems at the top, marks each field and
+// moves the focus to the first one, and the marks follow the typing.
 import * as React from 'react'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -13,6 +15,16 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { amountToMinor, codedMessage, errorMessage, minorToAmount } from './facilities-client'
 import { completeMaintenanceTask, kindLabel, type MaintenanceTaskRow } from './maintenance-client'
 import { DialogContent } from '@/components/ui/dialog'
@@ -43,19 +55,29 @@ export function MaintenanceCompleteDialog({
   const [cost, setCost] = React.useState(task.cost !== null ? minorToAmount(task.cost) : '')
   const [notes, setNotes] = React.useState(task.notes ?? '')
   const [pending, setPending] = React.useState(false)
-  const [problems, setProblems] = React.useState<Partial<Record<'doneAt' | 'cost', string>>>({})
+  // A failed save turns the field marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const fieldIds = { doneAt: `${ids}-done`, cost: `${ids}-cost` }
+
+  /** What the dialog itself finds missing or wrong, in the order of the fields. */
+  const ownProblems = (): FieldProblem[] => [
+    ...(toInstant(doneAt) ? [] : [{ fieldId: fieldIds.doneAt, message: t('facilities.maintenance.required.doneAt') }]),
+    ...(cost.trim() && amountToMinor(cost) === null
+      ? [{ fieldId: fieldIds.cost, message: t('facilities.maintenance.errors.cost') }]
+      : []),
+  ]
+  const problems = attempted ? ownProblems() : []
 
   const submit = async () => {
     if (pending) return
     const at = toInstant(doneAt)
     const minor = cost.trim() ? amountToMinor(cost) : null
-    const next: Partial<Record<'doneAt' | 'cost', string>> = {}
-    if (!at) next.doneAt = t('facilities.maintenance.errors.required')
-    if (cost.trim() && minor === null) next.cost = t('facilities.maintenance.errors.cost')
-    setProblems(next)
-    if (Object.keys(next).length > 0 || !at) {
-      setProblem(t('facilities.errors.invalid'))
+    const missing = ownProblems()
+    if (missing.length > 0 || !at) {
+      setAttempted(true)
+      setProblem(null)
+      focusFirstProblem(missing)
       return
     }
     setPending(true)
@@ -87,12 +109,14 @@ export function MaintenanceCompleteDialog({
     }
   }
 
-  const fieldProblem = (field: 'doneAt' | 'cost') =>
-    problems[field] ? (
-      <p id={`${ids}-${field}-problem`} className="text-destructive text-xs" role="alert">
-        {problems[field]}
-      </p>
-    ) : null
+  /** The message under a field. */
+  const fieldError = (field: keyof typeof fieldIds) => (
+    <FieldErrorMessage
+      fieldId={fieldIds[field]}
+      message={problemOf(problems, fieldIds[field])}
+      data-testid={`facilities-maintenance-complete-${field}-error`}
+    />
+  )
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -116,40 +140,48 @@ export function MaintenanceCompleteDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid="facilities-maintenance-complete-problems"
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-done`}>{t('facilities.maintenance.fields.doneAt')}</Label>
+            <Label htmlFor={fieldIds.doneAt}>
+              {t('facilities.maintenance.fields.doneAt')}
+              <RequiredMark />
+            </Label>
             <Input
-              id={`${ids}-done`}
+              id={fieldIds.doneAt}
               type="datetime-local"
               className="min-h-11 sm:w-64"
               required
               value={doneAt}
               disabled={pending}
               data-testid="facilities-maintenance-complete-done-at"
-              aria-invalid={problems.doneAt ? true : undefined}
-              aria-describedby={problems.doneAt ? `${ids}-doneAt-problem` : undefined}
+              aria-required
+              {...fieldProblemProps(problems, fieldIds.doneAt)}
               onChange={(event) => {
                 setDoneAt(event.target.value)
               }}
             />
-            {fieldProblem('doneAt')}
+            {fieldError('doneAt')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-cost`}>{t('facilities.maintenance.fields.cost')}</Label>
+            <Label htmlFor={fieldIds.cost}>{t('facilities.maintenance.fields.cost')}</Label>
             <Input
-              id={`${ids}-cost`}
+              id={fieldIds.cost}
               inputMode="decimal"
               className="min-h-11 sm:w-40"
               value={cost}
               disabled={pending}
               data-testid="facilities-maintenance-complete-cost"
-              aria-invalid={problems.cost ? true : undefined}
-              aria-describedby={problems.cost ? `${ids}-cost-problem` : undefined}
+              {...fieldProblemProps(problems, fieldIds.cost)}
               onChange={(event) => {
                 setCost(event.target.value)
               }}
             />
-            {fieldProblem('cost')}
+            {fieldError('cost')}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${ids}-notes`}>{t('facilities.maintenance.fields.notes')}</Label>

@@ -36,6 +36,16 @@ const globalTimeout =
     ? globalTimeoutMinutes
     : DEFAULT_GLOBAL_TIMEOUT_MINUTES) * 60_000
 
+const baseURL = process.env.BASE_URL || 'http://localhost:3000'
+// The app is light unless the browser stored another theme choice (#1392). The suite's tests emulate a dark device to
+// scan and screenshot the dark theme, so every context starts with the stored choice "System" (the platform's
+// `om-theme` key) on the app's origin and keeps following the emulated scheme. A test of the default itself starts
+// with empty storage (`test.use({ storageState: { cookies: [], origins: [] } })`, ISSUE-1392).
+const FOLLOW_DEVICE_THEME_STORAGE = {
+  cookies: [],
+  origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'om-theme', value: 'system' }] }],
+}
+
 export default defineConfig({
   testDir: projectRoot,
   testMatch: discoveredSpecPaths.length > 0 ? discoveredSpecPaths : ['.ai/qa/tests/__no_tests__/*.spec.ts'],
@@ -50,7 +60,8 @@ export default defineConfig({
   retries: 1,
   workers: 1,
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:3000',
+    baseURL,
+    storageState: FOLLOW_DEVICE_THEME_STORAGE,
     headless: true,
     screenshot: captureScreenshots ? 'on' : 'only-on-failure',
     trace: 'on-first-retry',

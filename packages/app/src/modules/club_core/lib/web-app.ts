@@ -264,7 +264,6 @@ h1{font-size:1.25rem;margin:0 0 .75rem}
 p{margin:0 0 1.5rem;line-height:1.5}
 button{min-height:44px;padding:0 1.25rem;border:0;border-radius:.5rem;background:#171717;color:#fff;font:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
-@media (prefers-color-scheme:dark){body{background:#171717;color:#fafafa}button{background:#fafafa;color:#171717}}
 </style>
 </head>
 <body>
