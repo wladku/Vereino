@@ -32,9 +32,9 @@ function deactivated(...codes: string[]): SzspEntry[] {
   return SZSP_DEFAULT_DICTIONARY.map((item) => (codes.includes(item.code) ? { ...item, isActive: false } : item))
 }
 
-describe('the provisional default dictionary', () => {
+describe('the default dictionary', () => {
   it('is versioned, uses valid unique codes and parents that are types', () => {
-    expect(SZSP_DICTIONARY_VERSION).toMatch(/provisional/)
+    expect(SZSP_DICTIONARY_VERSION).toBe('2026-12-08-pzpn-manual')
     const codes = SZSP_DEFAULT_DICTIONARY.map((item) => item.code)
     expect(new Set(codes).size).toBe(codes.length)
     for (const item of SZSP_DEFAULT_DICTIONARY) {
@@ -53,9 +53,51 @@ describe('the provisional default dictionary', () => {
       'Trening',
       'Trening na pełnym obszarze (Junior C)',
       'Mecz',
-      'Obóz sportowy',
+      'Obóz sportowy (zgrupowanie)',
       'Wydarzenie zagraniczne',
     ])
+  })
+
+  it('holds the subtypes of the PZPN manuals, in their order and wording (#1342)', () => {
+    const subtypes = (type: string) => szspSubtypeChoices(SZSP_DEFAULT_DICTIONARY, type, null).map((item) => item.label)
+    expect(subtypes('trening')).toEqual([
+      'Trening zwykły',
+      'Trening motoryczny/uzupełniający',
+      'Trening dodatkowy',
+      'Trening bramkarski',
+    ])
+    expect(subtypes('mecz')).toEqual([
+      'Mecz mistrzowski',
+      'Mecz kontrolny',
+      'Turniej',
+      'Jednostka treningowa w formie meczu (gra wewnętrzna)',
+      'Mecz dodatkowy',
+    ])
+    expect(subtypes('oboz')).toEqual([
+      'Trening drużynowy',
+      'Trening motoryczny/uzupełniający',
+      'Trening grupy obozowej',
+      'Mecz kontrolny',
+    ])
+    expect(subtypes('trening_pelny_obszar')).toEqual([])
+    expect(subtypes('wydarzenie_zagraniczne')).toEqual([])
+  })
+
+  it('counts only Trening subtypes for coach pay (still a guess) and files the internal game under Mecz', () => {
+    const billable = SZSP_DEFAULT_DICTIONARY.filter((item) => item.parentCode !== null && item.billable)
+    expect(billable.map((item) => item.parentCode)).toEqual(['trening', 'trening', 'trening', 'trening'])
+    expect(index.get('mecz_gra_wewnetrzna')).toMatchObject({
+      parentCode: 'mecz',
+      kind: 'match',
+      billable: false,
+      topic: 'gra wewnętrzna',
+    })
+  })
+
+  it('reuses no code of the earlier default for another meaning', () => {
+    for (const code of ['trening_regularny', 'trening_mecz', 'mecz_ligowy', 'turniej', 'inne']) {
+      expect(index.has(code)).toBe(false)
+    }
   })
 })
 
@@ -64,7 +106,15 @@ describe('sortedSzspEntries', () => {
     const orphan: SzspEntry = { ...SZSP_DEFAULT_DICTIONARY[1], code: 'sierota', parentCode: 'brak', position: 1 }
     const shuffled = [orphan, ...[...SZSP_DEFAULT_DICTIONARY].reverse()]
     const sorted = sortedSzspEntries(shuffled).map((item) => item.code)
-    expect(sorted.slice(0, 5)).toEqual(['trening', 'trening_regularny', 'trening_mecz', 'trening_pelny_obszar', 'mecz'])
+    expect(sorted.slice(0, 7)).toEqual([
+      'trening',
+      'trening_zwykly',
+      'trening_motoryczny',
+      'trening_dodatkowy',
+      'trening_bramkarski',
+      'trening_pelny_obszar',
+      'mecz',
+    ])
     expect(sorted.at(-1)).toBe('sierota')
   })
 
@@ -76,21 +126,22 @@ describe('sortedSzspEntries', () => {
 })
 
 describe('szspKindDefault', () => {
-  it('proposes a regular training for a training and a training in the form of a match for a sparring', () => {
-    expect(szspKindDefault(index, 'training')).toEqual({ type: 'trening', subtype: 'trening_regularny' })
-    expect(szspKindDefault(index, 'sparring')).toEqual({ type: 'trening', subtype: 'trening_mecz' })
+  it('proposes an ordinary training for a training, a control match for a sparring, a bare match for a match', () => {
+    expect(szspKindDefault(index, 'training')).toEqual({ type: 'trening', subtype: 'trening_zwykly' })
+    expect(szspKindDefault(index, 'sparring')).toEqual({ type: 'mecz', subtype: 'mecz_kontrolny' })
     expect(szspKindDefault(index, 'match')).toEqual({ type: 'mecz', subtype: null })
   })
 
-  it('files a tournament as a match and proposes nothing for the kind other (SZSP has no such types)', () => {
-    expect(szspKindDefault(index, 'tournament')).toEqual({ type: 'mecz', subtype: null })
+  it('files a tournament as a match tournament, a camp without subtype, and nothing for the kind other', () => {
+    expect(szspKindDefault(index, 'tournament')).toEqual({ type: 'mecz', subtype: 'mecz_turniej' })
+    expect(szspKindDefault(index, 'camp')).toEqual({ type: 'oboz', subtype: null })
     expect(szspKindDefault(index, 'other')).toBeNull()
   })
 
   it('proposes nothing for an unknown kind or a deactivated type, and drops a deactivated subtype', () => {
     expect(szspKindDefault(index, 'yoga')).toBeNull()
     expect(szspKindDefault(szspIndex(deactivated('trening')), 'training')).toBeNull()
-    expect(szspKindDefault(szspIndex(deactivated('trening_regularny')), 'training')).toEqual({
+    expect(szspKindDefault(szspIndex(deactivated('trening_zwykly')), 'training')).toEqual({
       type: 'trening',
       subtype: null,
     })
@@ -102,7 +153,7 @@ describe('szspKindDefault', () => {
     )
     expect(szspKindDefault(szspIndex(moved), 'match')).toBeNull()
     const foreign = SZSP_DEFAULT_DICTIONARY.map((item) =>
-      item.code === 'trening_regularny' ? { ...item, parentCode: 'mecz' } : item,
+      item.code === 'trening_zwykly' ? { ...item, parentCode: 'mecz' } : item,
     )
     expect(szspKindDefault(szspIndex(foreign), 'training')).toEqual({ type: 'trening', subtype: null })
   })
@@ -112,21 +163,21 @@ describe('effectiveSzspSelection', () => {
   it('takes the session, else the series, else the kind default, the pair together', () => {
     expect(
       effectiveSzspSelection(index, {
-        session: { type: 'mecz', subtype: 'mecz_ligowy' },
-        series: { type: 'trening', subtype: 'trening_regularny' },
+        session: { type: 'mecz', subtype: 'mecz_kontrolny' },
+        series: { type: 'trening', subtype: 'trening_zwykly' },
         kind: 'training',
       }),
-    ).toEqual({ type: 'mecz', subtype: 'mecz_ligowy', source: 'session', proposedTopic: null })
+    ).toEqual({ type: 'mecz', subtype: 'mecz_kontrolny', source: 'session', proposedTopic: 'mecz kontrolny' })
     expect(
       effectiveSzspSelection(index, {
-        session: { type: null, subtype: 'mecz_ligowy' },
+        session: { type: null, subtype: 'mecz_kontrolny' },
         series: { type: 'trening', subtype: null },
         kind: 'match',
       }),
     ).toEqual({ type: 'trening', subtype: null, source: 'series', proposedTopic: null })
     expect(effectiveSzspSelection(index, { session: none, series: none, kind: 'sparring' })).toEqual({
-      type: 'trening',
-      subtype: 'trening_mecz',
+      type: 'mecz',
+      subtype: 'mecz_kontrolny',
       source: 'default',
       proposedTopic: 'sparing',
     })
@@ -143,11 +194,13 @@ describe('effectiveSzspSelection', () => {
 })
 
 describe('szspProposedTopic', () => {
-  it('proposes the entry topic, replaced by the kind topic (J-SZ03)', () => {
-    const formOfMatch = { type: 'trening', subtype: 'trening_mecz' }
-    expect(szspProposedTopic(index, formOfMatch, 'training')).toBe('gra wewnętrzna')
-    expect(szspProposedTopic(index, formOfMatch, 'match')).toBe('mecz kontrolny')
-    expect(szspProposedTopic(index, formOfMatch, 'sparring')).toBe('sparing')
+  it('proposes the entry topic, replaced only by a sparring topic (J-SZ03)', () => {
+    const internalGame = { type: 'mecz', subtype: 'mecz_gra_wewnetrzna' }
+    expect(szspProposedTopic(index, internalGame, 'training')).toBe('gra wewnętrzna')
+    expect(szspProposedTopic(index, internalGame, 'match')).toBe('gra wewnętrzna')
+    expect(szspProposedTopic(index, internalGame, 'sparring')).toBe('sparing')
+    expect(szspProposedTopic(index, { type: 'mecz', subtype: 'mecz_dodatkowy' }, 'match')).toBe('mecz dodatkowy')
+    expect(szspProposedTopic(index, { type: 'oboz', subtype: 'oboz_mecz_kontrolny' }, 'camp')).toBe('mecz kontrolny')
   })
 
   it('falls back to the type topic and proposes nothing without one', () => {
@@ -155,7 +208,7 @@ describe('szspProposedTopic', () => {
       SZSP_DEFAULT_DICTIONARY.map((item) => (item.code === 'oboz' ? { ...item, topic: 'Obóz' } : item)),
     )
     expect(szspProposedTopic(typed, { type: 'oboz', subtype: null }, 'camp')).toBe('Obóz')
-    expect(szspProposedTopic(index, { type: 'trening', subtype: 'trening_regularny' }, 'match')).toBeNull()
+    expect(szspProposedTopic(index, { type: 'trening', subtype: 'trening_zwykly' }, 'match')).toBeNull()
     expect(szspProposedTopic(index, { type: 'brak', subtype: 'brak2' }, 'match')).toBeNull()
     expect(szspProposedTopic(index, none, 'match')).toBeNull()
   })
@@ -163,7 +216,9 @@ describe('szspProposedTopic', () => {
 
 describe('szspBillable', () => {
   it('reads the subtype flag, else the type flag, null without a known type', () => {
-    expect(szspBillable(index, { type: 'trening', subtype: 'trening_mecz' })).toBe(true)
+    expect(szspBillable(index, { type: 'trening', subtype: 'trening_bramkarski' })).toBe(true)
+    expect(szspBillable(index, { type: 'mecz', subtype: 'mecz_gra_wewnetrzna' })).toBe(false)
+    expect(szspBillable(index, { type: 'oboz', subtype: 'oboz_trening_druzynowy' })).toBe(false)
     expect(szspBillable(index, { type: 'mecz', subtype: null })).toBe(false)
     expect(szspBillable(index, { type: 'trening', subtype: 'brak' })).toBe(true)
     expect(szspBillable(index, { type: 'brak', subtype: null })).toBeNull()
@@ -177,14 +232,23 @@ describe('szspWarnings (REQ-SZ06)', () => {
 
   it('warns about a match or tournament filed as a training', () => {
     expect(
-      szspWarnings(index, { type: 'trening', subtype: 'trening_mecz', kind: 'match', startAt, endAt: at(90) }),
+      szspWarnings(index, { type: 'trening', subtype: 'trening_zwykly', kind: 'match', startAt, endAt: at(90) }),
+    ).toEqual(['match_as_training'])
+    expect(
+      szspWarnings(index, { type: 'oboz', subtype: 'oboz_trening_grupy', kind: 'tournament', startAt, endAt: at(90) }),
     ).toEqual(['match_as_training'])
     expect(szspWarnings(index, { type: 'trening', subtype: null, kind: 'tournament', startAt, endAt: at(90) })).toEqual(
       ['match_as_training'],
     )
     expect(szspWarnings(index, { type: 'mecz', subtype: null, kind: 'match', startAt, endAt: at(90) })).toEqual([])
     expect(
-      szspWarnings(index, { type: 'trening', subtype: 'trening_mecz', kind: 'sparring', startAt, endAt: at(90) }),
+      szspWarnings(index, { type: 'mecz', subtype: 'mecz_turniej', kind: 'tournament', startAt, endAt: at(90) }),
+    ).toEqual([])
+    expect(
+      szspWarnings(index, { type: 'mecz', subtype: 'mecz_gra_wewnetrzna', kind: 'match', startAt, endAt: at(90) }),
+    ).toEqual([])
+    expect(
+      szspWarnings(index, { type: 'trening', subtype: 'trening_zwykly', kind: 'sparring', startAt, endAt: at(90) }),
     ).toEqual([])
     expect(szspWarnings(index, { ...none, kind: 'match', startAt, endAt: at(90) })).toEqual([])
   })
@@ -198,8 +262,9 @@ describe('szspWarnings (REQ-SZ06)', () => {
     const warn = (pair: { type: string | null; subtype: string | null }) =>
       szspWarnings(index, { ...pair, kind: 'match', startAt, endAt: at(60) })
     expect(warn({ type: 'brak', subtype: null })).toEqual(['unknown_type'])
-    expect(warn({ type: 'trening_mecz', subtype: null })).toEqual(['unknown_type'])
-    expect(warn({ type: 'mecz', subtype: 'trening_mecz' })).toEqual(['unknown_type'])
+    expect(warn({ type: 'mecz_gra_wewnetrzna', subtype: null })).toEqual(['unknown_type'])
+    expect(warn({ type: 'trening', subtype: 'mecz_gra_wewnetrzna' })).toEqual(['unknown_type'])
+    expect(warn({ type: 'trening', subtype: 'trening_mecz' })).toEqual(['unknown_type'])
     expect(warn({ type: 'mecz', subtype: 'brak' })).toEqual(['unknown_type'])
   })
 })
@@ -207,37 +272,37 @@ describe('szspWarnings (REQ-SZ06)', () => {
 describe('isKnownSzspSelection', () => {
   it('accepts an empty pair and a subtype without a type only when nothing is set', () => {
     expect(isKnownSzspSelection(index, none)).toBe(true)
-    expect(isKnownSzspSelection(index, { type: null, subtype: 'trening_mecz' })).toBe(false)
+    expect(isKnownSzspSelection(index, { type: null, subtype: 'mecz_kontrolny' })).toBe(false)
   })
 })
 
 describe('isAllowedSzspSelection', () => {
-  const current = { type: 'trening', subtype: 'trening_regularny' }
+  const current = { type: 'trening', subtype: 'trening_zwykly' }
 
   it('accepts clearing, a type, and a subtype of it', () => {
     expect(isAllowedSzspSelection(index, none, current)).toBe(true)
     expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: null }, current)).toBe(true)
-    expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: 'mecz_ligowy' }, current)).toBe(true)
+    expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: 'mecz_kontrolny' }, current)).toBe(true)
   })
 
   it('refuses a subtype without a type, unknown codes, a subtype as type, a foreign subtype', () => {
-    expect(isAllowedSzspSelection(index, { type: null, subtype: 'mecz_ligowy' }, current)).toBe(false)
+    expect(isAllowedSzspSelection(index, { type: null, subtype: 'mecz_kontrolny' }, current)).toBe(false)
     expect(isAllowedSzspSelection(index, { type: 'brak', subtype: null }, current)).toBe(false)
-    expect(isAllowedSzspSelection(index, { type: 'mecz_ligowy', subtype: null }, current)).toBe(false)
-    expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: 'trening_mecz' }, current)).toBe(false)
+    expect(isAllowedSzspSelection(index, { type: 'mecz_kontrolny', subtype: null }, current)).toBe(false)
+    expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: 'trening_zwykly' }, current)).toBe(false)
     expect(isAllowedSzspSelection(index, { type: 'mecz', subtype: 'brak' }, current)).toBe(false)
   })
 
   it('accepts a deactivated entry only where it is already stored', () => {
-    const club = szspIndex(deactivated('trening', 'trening_regularny', 'mecz_ligowy'))
+    const club = szspIndex(deactivated('trening', 'trening_zwykly', 'mecz_kontrolny'))
     expect(isAllowedSzspSelection(club, current, current)).toBe(true)
     expect(isAllowedSzspSelection(club, { type: 'trening', subtype: null }, none)).toBe(false)
-    expect(isAllowedSzspSelection(club, { type: 'mecz', subtype: 'mecz_ligowy' }, current)).toBe(false)
+    expect(isAllowedSzspSelection(club, { type: 'mecz', subtype: 'mecz_kontrolny' }, current)).toBe(false)
   })
 })
 
 describe('pickers', () => {
-  const club = deactivated('oboz', 'mecz_ligowy')
+  const club = deactivated('oboz', 'mecz_kontrolny')
 
   it('offers active types and the current deactivated one', () => {
     expect(szspTypeChoices(club, null).map((item) => item.code)).not.toContain('oboz')
@@ -245,10 +310,12 @@ describe('pickers', () => {
   })
 
   it('offers active subtypes of the type and the current deactivated one; none without a type', () => {
-    expect(szspSubtypeChoices(club, 'mecz', null).map((item) => item.code)).toEqual(['mecz_mistrzowski'])
-    expect(szspSubtypeChoices(club, 'mecz', 'mecz_ligowy').map((item) => item.code)).toEqual([
-      'mecz_ligowy',
+    const rest = ['mecz_mistrzowski', 'mecz_turniej', 'mecz_gra_wewnetrzna', 'mecz_dodatkowy']
+    expect(szspSubtypeChoices(club, 'mecz', null).map((item) => item.code)).toEqual(rest)
+    expect(szspSubtypeChoices(club, 'mecz', 'mecz_kontrolny').map((item) => item.code)).toEqual([
       'mecz_mistrzowski',
+      'mecz_kontrolny',
+      ...rest.slice(1),
     ])
     expect(szspSubtypeChoices(club, null, null)).toEqual([])
   })
@@ -258,20 +325,22 @@ describe('szspEntryError', () => {
   const others = SZSP_DEFAULT_DICTIONARY
 
   it('accepts a new type and a new subtype of a type', () => {
-    expect(szspEntryError(others, { code: 'trening_bramkarski', parentCode: 'trening' }, 'create')).toBeNull()
+    expect(szspEntryError(others, { code: 'trening_szybkosci', parentCode: 'trening' }, 'create')).toBeNull()
     expect(szspEntryError(others, { code: 'festyn', parentCode: null }, 'create')).toBeNull()
   })
 
   it('refuses invalid and duplicate codes on create only', () => {
     expect(szspEntryError(others, { code: 'Zły kod', parentCode: null }, 'create')).toBe('szsp_entry_code_invalid')
     expect(szspEntryError(others, { code: 'mecz', parentCode: null }, 'create')).toBe('szsp_entry_duplicate')
-    const withoutMecz = others.filter((item) => item.code !== 'mecz_ligowy')
-    expect(szspEntryError(withoutMecz, { code: 'mecz_ligowy', parentCode: 'mecz' }, 'update')).toBeNull()
+    const withoutMecz = others.filter((item) => item.code !== 'mecz_kontrolny')
+    expect(szspEntryError(withoutMecz, { code: 'mecz_kontrolny', parentCode: 'mecz' }, 'update')).toBeNull()
   })
 
   it('refuses a parent that is unknown, a subtype or itself, and turning a type with subtypes into a subtype', () => {
     expect(szspEntryError(others, { code: 'x', parentCode: 'brak' }, 'create')).toBe('szsp_entry_parent_invalid')
-    expect(szspEntryError(others, { code: 'x', parentCode: 'mecz_ligowy' }, 'create')).toBe('szsp_entry_parent_invalid')
+    expect(szspEntryError(others, { code: 'x', parentCode: 'mecz_kontrolny' }, 'create')).toBe(
+      'szsp_entry_parent_invalid',
+    )
     const withoutOboz = others.filter((item) => item.code !== 'oboz')
     expect(
       szspEntryError([...withoutOboz, { ...others[0], code: 'oboz' }], { code: 'oboz', parentCode: 'oboz' }, 'update'),
@@ -284,19 +353,19 @@ describe('szspEntryError', () => {
 })
 
 describe('nextSzspSelection', () => {
-  const current = { type: 'trening', subtype: 'trening_regularny' }
+  const current = { type: 'trening', subtype: 'trening_zwykly' }
 
   it('keeps the pair without either field, sets it with a type, changes the subtype alone', () => {
     expect(nextSzspSelection(current, {})).toBe(current)
     expect(nextSzspSelection(current, { szspEventType: 'mecz' })).toEqual({ type: 'mecz', subtype: null })
-    expect(nextSzspSelection(current, { szspEventType: 'mecz', szspEventSubtype: 'mecz_ligowy' })).toEqual({
+    expect(nextSzspSelection(current, { szspEventType: 'mecz', szspEventSubtype: 'mecz_kontrolny' })).toEqual({
       type: 'mecz',
-      subtype: 'mecz_ligowy',
+      subtype: 'mecz_kontrolny',
     })
-    expect(nextSzspSelection(current, { szspEventType: null, szspEventSubtype: 'mecz_ligowy' })).toEqual(none)
-    expect(nextSzspSelection(current, { szspEventSubtype: 'trening_mecz' })).toEqual({
+    expect(nextSzspSelection(current, { szspEventType: null, szspEventSubtype: 'mecz_kontrolny' })).toEqual(none)
+    expect(nextSzspSelection(current, { szspEventSubtype: 'trening_bramkarski' })).toEqual({
       type: 'trening',
-      subtype: 'trening_mecz',
+      subtype: 'trening_bramkarski',
     })
   })
 })
@@ -306,6 +375,7 @@ describe('the published default history', () => {
   it('lists every version oldest first, ends with the current default and keeps valid entries', () => {
     expect(SZSP_DEFAULT_HISTORY.map((item) => item.version)).toEqual([
       '2026-12-02-provisional',
+      '2026-12-06-provisional',
       SZSP_DICTIONARY_VERSION,
     ])
     expect(SZSP_DEFAULT_HISTORY.at(-1)?.entries).toBe(SZSP_DEFAULT_DICTIONARY)
@@ -318,13 +388,42 @@ describe('the published default history', () => {
 })
 
 describe('szspDefaultUpdatePlan', () => {
-  const [first, current] = SZSP_DEFAULT_HISTORY as [
+  // The first update (2026-12-02 to 2026-12-06) is the fixture of most cases; `current` here is that update's target.
+  const [first, current, pzpn] = SZSP_DEFAULT_HISTORY as [
+    (typeof SZSP_DEFAULT_HISTORY)[number],
     (typeof SZSP_DEFAULT_HISTORY)[number],
     (typeof SZSP_DEFAULT_HISTORY)[number],
   ]
   const seededFirst = sortedSzspEntries(first.entries)
   const codes = (items: readonly SzspEntry[]) => items.map((item) => item.code)
   const noUsage = new Map<string, { series: number; sessions: number }>()
+
+  it('updates a club seeded with the 2026-12-06 default to PZPN’s subtypes, keeping the used old codes (#1342)', () => {
+    const usage = new Map([['trening_regularny', { series: 2, sessions: 14 }]])
+    const plan = szspDefaultUpdatePlan(sortedSzspEntries(current.entries), SZSP_DEFAULT_HISTORY, pzpn, usage)
+    expect(codes(plan.added)).toEqual([
+      'trening_zwykly',
+      'trening_motoryczny',
+      'trening_dodatkowy',
+      'trening_bramkarski',
+      'mecz_kontrolny',
+      'mecz_turniej',
+      'mecz_gra_wewnetrzna',
+      'mecz_dodatkowy',
+      'oboz_trening_druzynowy',
+      'oboz_trening_motoryczny',
+      'oboz_trening_grupy',
+      'oboz_mecz_kontrolny',
+    ])
+    expect(plan.changed.map(({ from, to }) => [from.label, to.label])).toEqual([
+      ['Obóz sportowy', 'Obóz sportowy (zgrupowanie)'],
+    ])
+    expect(codes(plan.removed)).toEqual(['trening_mecz', 'mecz_ligowy'])
+    expect(plan.kept.map((item) => [item.entry.code, item.inCurrentDefault, item.usage])).toEqual([
+      ['trening_regularny', false, { series: 2, sessions: 14 }],
+    ])
+    expect(szspDefaultUpdateOffered(plan)).toBe(true)
+  })
 
   it('adds, renames, removes the unused and keeps the used entries of a club seeded with the first default', () => {
     const usage = new Map([['turniej', { series: 0, sessions: 1 }]])

@@ -1,0 +1,16 @@
+---
+title: "A \"Failed to load generated registry\" line means the CLI and worker run without the bootstrap registry: its bundle loads the app's pages"
+modules: ["platform", "foundation"]
+areas: ["debugging", "architecture"]
+topics: ["mercato-cli", "bootstrap-registry", "esbuild", "worker", "notifications", "tsx"]
+---
+
+# A "Failed to load generated registry" line means the CLI and worker run without the bootstrap registry: its bundle loads the app's pages
+
+**Context**: #1374 (2026-12-09). Every `yarn mercato …` run on the Railway image, and locally, logged `ERROR [shared:bootstrap] Failed to load generated registry, continuing without its entries file=bootstrap-registrations.generated.ts` (`Unknown file extension ".tsx"` for `packages/ui/src/admin/audience-picker.tsx` on the image; `Cannot find module …/next/navigation` imported from `@open-mercato/ui/dist/backend/DataTable.js` locally — whichever the ESM linker meets first). The CLI and the queue worker then ran with no notification delivery strategies (`in_app`, `email`) and no notification channels, so the worker's `deliver-notification` subscriber delivered nothing, and the attachment access resolvers and route manifests were missing too.
+
+**Problem**: The platform CLI compiles each generated registry with esbuild (`@open-mercato/shared/lib/bootstrap/dynamicLoader`), bundling relative imports and keeping bare package imports external. `bootstrap-registrations.generated.ts` imports the frontend and backend route manifests; their lazy `import()` of the app's own pages (`../../src/modules/<id>/frontend|backend/**`) is inlined, and esbuild hoists the pages' external imports (`@vereino/ui`, `next/navigation`, `@open-mercato/ui/**`) to the top of the bundle. Plain Node then loads them eagerly: `@vereino/ui`'s barrel re-exports `.tsx` files (Node strips types from `.ts` only), and packages without an `exports` map are imported by extensionless subpaths that Node's ESM resolver does not complete. The loader catches the error and goes on, so nothing fails — only one ERROR line in the log says the registry is gone.
+
+**Rule**: Treat "Failed to load generated registry" (and "Failed to load the app-level DI module") as a broken deployment, never as noise. `packages/app/scripts/mercato-cli.mjs` installs `scripts/vereino-cli-module-hooks.mjs` (a resolve hook retrying a failed extensionless bare subpath with `.js`, a load hook compiling `.tsx` with the platform's esbuild) and passes it through `NODE_OPTIONS` to the worker and scheduler that `server start` spawns; a process started as `node node_modules/@open-mercato/cli/bin/mercato` without that `NODE_OPTIONS` (the `yarn dev` runtime's `dev-spawn-utils.mjs` does) still misses the registry. `scripts/image-smoke.sh` fails when `yarn mercato foundation club-jobs status` or the worker logs the line. To check a registry by hand, `bootstrapFromAppRoot(appDir)` from the dynamic loader and read `getNotificationDeliveryStrategies()`.
+
+**Applies to**: `packages/app/scripts/mercato-cli.mjs`, `packages/app/scripts/vereino-cli-module-hooks*.mjs`, `scripts/image-smoke.sh`, the `@vereino/ui` barrel (`#tsx/*` re-exports), every app page a route manifest imports, the Railway app, worker and pre-deploy processes.

@@ -171,9 +171,8 @@ before(async () => {
     '--quiet',
     '-t',
     IMAGE,
-    '-f',
-    path.join(REPO_ROOT, 'docker', 'backup', 'Dockerfile'),
-    REPO_ROOT,
+    // Its own directory is the build context, as Railway's Root Directory gives it (#1328).
+    path.join(REPO_ROOT, 'docker', 'backup'),
   ])
   assert.equal(build.code, 0, build.stderr)
   state.network = await new Network().start()
