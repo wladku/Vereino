@@ -112,6 +112,9 @@ export const snapshotSchema = z.object({
 export const pilotDetailSchema = pilotViewSchema.extend({
   note: z.string().nullable(),
   snapshots: z.array(snapshotSchema).describe('The monthly counts, newest month first (phase 2)'),
+  stagingPilotAllowed: z
+    .boolean()
+    .describe('#1400: the row may be marked as a staging pilot (not counted, on a non-production instance)'),
 })
 
 export const operatorErrors = [

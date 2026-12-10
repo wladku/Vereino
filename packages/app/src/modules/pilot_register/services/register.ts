@@ -14,8 +14,9 @@ import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
 import { clubStatusView, type ClubStatusView } from '../lib/club-status'
 import { isLapseRuleEnabled } from '../lib/lapse'
-import { readOperatorScope, type OperatorScope } from '../lib/operator-scope'
+import { isProductionInstance, readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
+import { stagingPilotRefusal } from '../lib/staging-pilot'
 import { operatorContactAddress } from '../lib/reminders'
 import {
   clubToday,
@@ -40,7 +41,12 @@ export type ClubScope = { tenantId: string; organizationId: string }
 
 export type ClubIdentity = { name: string; slug: string | null; timeZone: string; locale: string }
 
-export type PilotDetail = PilotView & { note: string | null; snapshots: SnapshotView[] }
+export type PilotDetail = PilotView & {
+  note: string | null
+  snapshots: SnapshotView[]
+  /** #1400: the row may be marked as a staging pilot here (not counted, on a non-production instance). */
+  stagingPilotAllowed: boolean
+}
 
 export type PilotHistoryEntry = {
   id: string
@@ -208,7 +214,12 @@ export async function readPilot(
   if (!row) return null
   const snapshots = await pilotSnapshots(container, scope, row.id)
   const latest = snapshots[0] ? { count: snapshots[0].activePlayers, tier: snapshots[0].tierLabel } : null
-  return { ...pilotView(rowData(row), now, latest), note: row.note ?? null, snapshots }
+  return {
+    ...pilotView(rowData(row), now, latest),
+    note: row.note ?? null,
+    snapshots,
+    stagingPilotAllowed: stagingPilotRefusal(row, true, isProductionInstance(process.env)) === null,
+  }
 }
 
 type LogEntry = {

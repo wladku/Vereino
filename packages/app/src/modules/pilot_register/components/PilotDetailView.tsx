@@ -2,7 +2,8 @@
 // `/backend/operator/pilots/[id]` (pilot register spec *UI* → Club pilot, REQ-PR04, REQ-PR05; #993): one club's dates,
 // status, first paid month, price guarantee and note; the monthly counts with their tier (#994); the actions Mark as paid, Extend, Mark as ended and Edit (each in
 // a dialog with a reason); and the history of changes (who, when, what, why). States: loading, not found, error with
-// retry, no access, configuration missing. At 375 px the actions stack under the summary.
+// retry, no access, configuration missing. At 375 px the actions stack under the summary. The operator usage statistics
+// (#1400) add the "Staging pilot" badge and the action that marks a not counted row as one (or removes the mark).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
 import { deleteClubCommands } from '../lib/lapse'
 import { actionAllowed } from '../lib/status'
 import { PilotActionDialog } from './PilotActionDialog'
+import { StagingPilotDialog } from './StagingPilotDialog'
 import { PilotStatusTag } from './PilotsTable'
 import {
   LAPSE_TONES,
@@ -51,7 +53,8 @@ function changeValue(field: string, value: unknown, t: Translate, locale: string
   if (value === null || value === undefined || value === '') return '—'
   if (field === 'status' && typeof value === 'string') return t(`pilot_register.status.${value}`)
   if (field === 'lapseStage' && typeof value === 'string') return t(`pilot_register.lapse.stage.${value}`)
-  if (field === 'counted') return t(value === true ? 'pilot_register.common.yes' : 'pilot_register.common.no')
+  if (field === 'counted' || field === 'stagingPilot')
+    return t(value === true ? 'pilot_register.common.yes' : 'pilot_register.common.no')
   if (field === 'firstPaidMonth' && typeof value === 'string') return formatMonth(value, locale)
   if ((field === 'startDate' || field === 'endDate' || field === 'lapseStartedOn') && typeof value === 'string')
     return formatDay(value, locale)
@@ -175,6 +178,7 @@ export function PilotDetailView({ id }: { id: string }) {
   const t = useT()
   const locale = useLocale()
   const [action, setAction] = React.useState<PilotAction | null>(null)
+  const [stagingOpen, setStagingOpen] = React.useState(false)
   const pilot = useQuery({ queryKey: ['pilot_register-pilot', id], queryFn: () => readPilot(id), retry: false })
   const history = useQuery({
     queryKey: ['pilot_register-history', id],
@@ -245,6 +249,11 @@ export function PilotDetailView({ id }: { id: string }) {
             {row.counted ? null : (
               <span className="text-muted-foreground text-sm">{t('pilot_register.notCounted')}</span>
             )}
+            {row.stagingPilot ? (
+              <StatusTag status="info" data-testid="pilot-staging-pilot">
+                {t('pilot_register.stagingPilot.badge')}
+              </StatusTag>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="pilot-actions">
@@ -261,6 +270,18 @@ export function PilotDetailView({ id }: { id: string }) {
               {t(`pilot_register.actions.${entry.action}.open`)}
             </Button>
           ))}
+          {row.stagingPilot || row.stagingPilotAllowed ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="pilot-action-staging-pilot"
+              onClick={() => {
+                setStagingOpen(true)
+              }}
+            >
+              {t(row.stagingPilot ? 'pilot_register.stagingPilot.unmark.open' : 'pilot_register.stagingPilot.mark.open')}
+            </Button>
+          ) : null}
         </div>
       </div>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -327,6 +348,14 @@ export function PilotDetailView({ id }: { id: string }) {
           </p>
         )}
       </section>
+      <StagingPilotDialog
+        open={stagingOpen}
+        pilot={row}
+        onClose={() => {
+          setStagingOpen(false)
+        }}
+        onChanged={reload}
+      />
       <PilotActionDialog
         action={action}
         pilot={row}

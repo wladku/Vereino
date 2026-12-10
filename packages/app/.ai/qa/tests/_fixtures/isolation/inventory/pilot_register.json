@@ -62,6 +62,18 @@
         "probe": "exempt",
         "why": "Operator scope (VEREINO_OPERATOR_*): the route changes only the operator tenant's size tiers and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; TEST-PR08 proves 403 for a club administrator (#994)."
       }
+    },
+    "/api/pilot_register/pilots/[id]/staging-pilot": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route changes the staging pilot mark of one row of the operator tenant's pilot register and refuses (403 operator_only) every session outside the operator tenant before any read, so no club role reaches it; ISSUE-1400-usage-access proves 403 for club administrators and a platform superadmin (#1400)."
+      }
+    },
+    "/api/pilot_register/usage/clubs": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's register and usage rows (counts, no person) and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; ISSUE-1400-usage-access proves 403 for club administrators and a platform superadmin (#1400)."
+      }
     }
   }
 }
