@@ -20,11 +20,12 @@ import { generateAuthToken, hashAuthToken } from '@open-mercato/core/modules/aut
 import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { AppOriginRejectedError, assertAllowedAppOrigin, getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
-import { accountState, type AccountState } from '@vereino/core'
+import { accountState, senderWithDisplayName, type AccountState } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
 import { originCheckEnv } from '../lib/email-link-origin'
 import { emailSender } from './email-sender'
@@ -438,6 +439,9 @@ function operatorInvitationCopy(translate: TranslateWithFallbackFn, params: Invi
  * by the operator. A user outside `scope` answers `scope_denied`. `variant` picks the copy: `club` (default) for a
  * club's administrator, `operator` for the operator's own account of the pilot register (`pilot_register
  * init-operator-scope`, #999), which administers no club and whose copy names no club.
+ * `linkBase` is the club's own address (many clubs spec REQ-M03; #1376): the CLI has no request, so without it the
+ * link falls back to `APP_URL`. A club invitation is sent as "<club> via Vereino" (Q-M03); the operator's keeps the
+ * instance's default sender.
  */
 export async function sendAccountInvitation(
   container: AwilixContainer,
@@ -446,6 +450,7 @@ export async function sendAccountInvitation(
   clubName: string,
   locale: string | null,
   variant: AccountInvitationVariant = 'club',
+  linkBase?: string | null,
 ): Promise<AccountInvitationResult> {
   const em = container.resolve<EntityManager>('em').fork()
   const user = await findOneWithDecryption(
@@ -463,15 +468,25 @@ export async function sendAccountInvitation(
   await em
     .persist(em.create(PasswordReset, { user, token: hashAuthToken(rawToken), expiresAt, createdAt: new Date() }))
     .flush()
-  const inviteUrl = withTenantHintUrl(`${getSecurityEmailBaseUrl()}/reset/${rawToken}`, user.tenantId)
+  const base = linkBase?.trim().replace(/\/+$/, '') || getSecurityEmailBaseUrl()
+  const inviteUrl = withTenantHintUrl(`${base}/reset/${rawToken}`, user.tenantId)
   const params = { club: clubName }
   // The CLI has no request, so the club's language is passed explicitly (P-16).
-  const { subject, copy } = await renderLocalized(locale, (translate) =>
-    variant === 'operator' ? operatorInvitationCopy(translate, params) : clubInvitationCopy(translate, params),
+  const { subject, copy, from } = await renderLocalized(locale, (translate) =>
+    variant === 'operator'
+      ? { ...operatorInvitationCopy(translate, params), from: null }
+      : {
+          ...clubInvitationCopy(translate, params),
+          from: senderWithDisplayName(
+            translate('foundation.email.senderName', '{club} via Vereino', params),
+            resolveDefaultEmailFromAddress(),
+          ),
+        },
   )
   try {
     await emailSender(container).send({
       to: user.email,
+      ...(from ? { from } : {}),
       subject,
       // Called, not `createElement`-ed, as the platform does: the e-mail capture of test mode reads the expanded tree.
       react: InviteUserEmail({ inviteUrl, copy }),
