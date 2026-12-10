@@ -6,6 +6,13 @@
 // attachments partition and completes the job. `GET /api/club_core/offboarding/export` reads the newest finished
 // archive back. A newer export replaces the older archives; `delete-club` removes every archive of the club (`deleteClub`). Jobs carry
 // ids and the scope the server wrote; a failure records an error code, never a message or a path.
+//
+// Shared storage (#1381): app and worker both consume the queue, and on a host where they do not share the partition
+// (Railway: separate disks) an archive stored by one is invisible to the other. Every process therefore reads the
+// partition's storage marker (`CLUB_EXPORT_STORAGE_ID_PATH`): the route puts the requester's id into the payload, a
+// process with another id hands the job back to the queue (`clubExportPlacement`), the completed job records the id
+// it stored the archive under, and the banner and the download report an archive of another storage as unreachable.
+import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,11 +27,16 @@ import { jobCommandContext } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
 import { ClubSettings } from '../data/entities'
 import {
+  CLUB_EXPORT_HAND_ON_DELAY_MS,
   CLUB_EXPORT_JOB_TYPE,
+  CLUB_EXPORT_NOT_SHARED_CODE,
   CLUB_EXPORT_PARTITION,
   CLUB_EXPORT_QUEUE,
+  CLUB_EXPORT_STORAGE_ID_PATH,
   clubExportDownload,
   clubExportFileName,
+  clubExportPlacement,
+  parseStorageId,
   offboardingView,
   storagePathOf,
   supersededArchives,
@@ -35,7 +47,12 @@ import {
 const logger = createLogger('club_core').child({ component: 'club-export' })
 
 export type ClubExportScope = { tenantId: string; organizationId: string }
-export type ClubExportJobPayload = ClubExportScope & { jobId: string }
+/**
+ * `storageId`: the storage marker of the process that queued the export (the one that serves the download);
+ * `attempt`: how often the job was handed on because the taking process saw another storage (#1381). Both are absent
+ * on a job queued before #1381.
+ */
+export type ClubExportJobPayload = ClubExportScope & { jobId: string; storageId?: string | null; attempt?: number }
 
 type ProgressContext = ClubExportScope & { userId?: string | null }
 
@@ -69,6 +86,9 @@ type StorageDriverFactory = { resolveForPartition(partitionCode: string): Promis
 
 /** How often a running export tells the platform it is alive (the stale sweep fails a silent job). */
 const HEARTBEAT_MS = 30_000
+/** How often, and how far apart, a freshly written storage marker is read back. */
+const MARKER_READ_ATTEMPTS = 5
+const MARKER_READ_PAUSE_MS = 50
 /** How many export jobs of a club the routes look at (newest first). */
 const JOB_LOOKUP_LIMIT = 50
 
@@ -86,6 +106,42 @@ export function progressServiceOf(container: AwilixContainer): ProgressServiceLi
 
 function storageDriver(container: AwilixContainer): Promise<StorageDriver> {
   return container.resolve<StorageDriverFactory>('storageDriverFactory').resolveForPartition(CLUB_EXPORT_PARTITION)
+}
+
+/**
+ * The partition's storage marker as this process sees it: read, or written once when missing (a concurrent writer of
+ * the same storage wins and its id is read back). Null when the storage can be neither read nor written.
+ */
+export async function clubExportStorageId(container: AwilixContainer): Promise<string | null> {
+  const driver = await storageDriver(container)
+  const read = () =>
+    driver.read(CLUB_EXPORT_PARTITION, CLUB_EXPORT_STORAGE_ID_PATH).then(
+      (found) => parseStorageId(found.buffer.toString('utf8')),
+      () => null,
+    )
+  const found = await read()
+  if (found) return found
+  const created = randomUUID()
+  try {
+    await driver.store({
+      partitionCode: CLUB_EXPORT_PARTITION,
+      storagePath: CLUB_EXPORT_STORAGE_ID_PATH,
+      buffer: Buffer.from(created, 'utf8'),
+      fileName: 'storage-id',
+      tenantId: null,
+      orgId: null,
+    })
+  } catch {
+    // Another process of the same storage created it first (the local driver refuses to overwrite).
+  }
+  // Read back what the storage holds, so every process agrees on one id even with a driver that overwrites; a marker
+  // another process is still writing reads empty for a moment.
+  for (let attempt = 0; attempt < MARKER_READ_ATTEMPTS; attempt += 1) {
+    const stored = await read()
+    if (stored) return stored
+    await new Promise((resolve) => setTimeout(resolve, MARKER_READ_PAUSE_MS))
+  }
+  return null
 }
 
 /** The club's export jobs, newest first, read in the club's tenant and organization. */
@@ -134,6 +190,27 @@ export async function runClubExportJob(container: AwilixContainer, payload: Club
   const progress = progressServiceOf(container)
   const job = await progress.getJob(payload.jobId, scope)
   if (!job || job.jobType !== CLUB_EXPORT_JOB_TYPE || job.status !== 'pending') return
+  const storageId = await clubExportStorageId(container).catch(() => null)
+  const placement = storageId ? clubExportPlacement(payload, storageId) : 'run'
+  if (placement === 'hand_on') {
+    logger.info("Club export handed on: this process does not share the requester's storage", { jobId: job.id })
+    try {
+      await getClubExportQueue().enqueue(
+        { ...payload, attempt: (payload.attempt ?? 0) + 1 },
+        { delayMs: CLUB_EXPORT_HAND_ON_DELAY_MS },
+      )
+    } catch {
+      await progress
+        .failJob(job.id, { errorMessage: 'club_core.export.queue_unavailable' }, scope)
+        .catch(() => undefined)
+    }
+    return
+  }
+  if (placement === 'give_up') {
+    logger.warn("Club export failed: no process shares the requester's storage", { jobId: job.id })
+    await progress.failJob(job.id, { errorMessage: CLUB_EXPORT_NOT_SHARED_CODE }, scope).catch(() => undefined)
+    return
+  }
   await progress.startJob(job.id, scope)
   const heartbeat = setInterval(() => {
     progress.touchJobHeartbeat(job.id, scope).catch(() => undefined)
@@ -168,6 +245,7 @@ export async function runClubExportJob(container: AwilixContainer, payload: Club
           sha256: result.summary.sha256,
           files: result.summary.files,
           missingFiles: result.summary.missingFiles.length,
+          storageId,
         },
       },
       scope,
@@ -198,10 +276,14 @@ export async function readOffboardingView(
     { fields: ['id', 'offboardingNoticeAt', 'offboardingDeleteAfter'] },
   )
   const jobs = settings?.offboardingDeleteAfter ? await findClubExportJobs(em, scope) : []
+  const storageId = jobs.some((job) => job.status === 'completed')
+    ? await clubExportStorageId(container).catch(() => null)
+    : null
   return offboardingView(
     { noticeAt: settings?.offboardingNoticeAt, deleteAfter: settings?.offboardingDeleteAfter },
     jobs,
     new Date(),
+    storageId,
   )
 }
 
@@ -209,16 +291,25 @@ export type ClubExportArchive = { fileName: string; buffer: Buffer }
 
 /**
  * The newest finished archive of the club: 409 `export_running` while an export runs, 404 `export_not_found` without a
- * finished archive (or when the storage no longer has it).
+ * finished archive (or when the storage no longer has it), 404 `export_unreachable` when it was stored in a storage
+ * this process does not see (#1381).
  */
 export async function readClubExportArchive(
   container: AwilixContainer,
   scope: ClubExportScope,
 ): Promise<ClubExportArchive> {
   const em = container.resolve<EntityManager>('em').fork()
-  const download = clubExportDownload(await findClubExportJobs(em, scope))
+  const jobs = await findClubExportJobs(em, scope)
+  const storageId = jobs.some((job) => job.status === 'completed')
+    ? await clubExportStorageId(container).catch(() => null)
+    : null
+  const download = clubExportDownload(jobs, storageId)
   if (download.kind === 'running') return clubCoreErrors.throw('export_running')
   if (download.kind === 'none') return clubCoreErrors.throw('export_not_found')
+  if (download.kind === 'unreachable') {
+    logger.warn('Club export archive is in a storage this process does not share', { jobId: jobs[0]?.id })
+    return clubCoreErrors.throw('export_unreachable')
+  }
   const driver = await storageDriver(container)
   const buffer = await driver.read(CLUB_EXPORT_PARTITION, download.storagePath).then(
     (found) => found.buffer,

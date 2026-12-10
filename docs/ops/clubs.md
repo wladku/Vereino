@@ -219,7 +219,13 @@ line with a `status`, and a refusal exits 1 before anything is written.
    them a banner with the deletion date and an **Export club data** button. It queues the same export as a background
    job (`POST /api/club_core/offboarding/export`, one at a time), stores the archive in the private attachments
    partition (`club-exports/org_<organization id>/<job id>.zip` under `ATTACHMENTS_STORAGE_ROOT`, or the bucket of the
-   S3 driver) and offers **Download the export** when it is ready. A newer export replaces the older archive, and
+   S3 driver) and offers **Download the export** when it is ready. The export runs only in a process that sees the same
+   storage as the app serving the download (#1381): app and worker must share the partition (one `attachments` volume
+   on a host of our own, `deploy/vps/compose.yml`); where they cannot (Railway, `deploy.md` -> *Uploaded files and
+   the club export on Railway*), a worker with another disk hands the job back to the queue until the app's own
+   worker takes it. An archive stored where the app cannot read it shows "The last export cannot be read" on the banner
+   and the download answers 404 `export_unreachable` (logged as `Club export archive is in a storage this process does
+   not share`); a job no process with the app's storage took fails with `club_core.export.storage_not_shared`. A newer export replaces the older archive, and
    `delete-club` deletes the stored archives with the club. Both the request and the export are in the audit log;
    only a user with `club_core.manage` (the club administrator) sees the banner or reaches the routes. A failed
    export shows "The last export failed" on the banner; the job's error code is in the progress jobs
