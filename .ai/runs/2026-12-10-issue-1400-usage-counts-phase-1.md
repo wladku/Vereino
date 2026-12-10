@@ -47,6 +47,16 @@
   grant starts today, the job counts yesterday: test data, not code; grant moved back in the test). Second run:
   failed — club B `charges.issued` 1 instead of 0 (the fixture's payment fallback created a charge; fixed). Third run
   (`--no-build`, no app change since the build): `1 passed (1.7m)`.
+- `ISSUE-1400-usage-access`: `1 passed (1.7m)`. `ISSUE-1400-usage-staging-pilot`: `1 passed (1.7m)`.
+- `ISSUE-1400-usage-list`: failed twice at 375 px ("no horizontal scroll", received 845, then 643): the wrapper grid
+  let the table grow (fixed with a one-column grid track); the platform `DataTable` scrolls its columns inside its card
+  by design, so the test now checks that the card fits the screen and the 7-day activity is in view, and the activity
+  column moved next to the club (group under the name below `sm`). Then `1 passed (1.5m)`, and again after the last UI
+  change on a fresh build: `1 passed (1.5m)`.
+- `yarn verify`: failed on `format:check` (one test file), `ds:check` (arbitrary `grid-cols-[minmax(0,1fr)]`, replaced
+  by `grid-cols-1`), `glossary:check` (Polish "Zajęcia" → "Terminy"); each fixed and resumed; final full run:
+  `[verify] all 27 step(s) passed`.
+- `yarn guard`: no blocking findings (warning: `AGENTS.md` changed — the Q-US03 wording approved on #1389 / PR #1390).
 - `yarn test`: first run failed the 100 % threshold on `pilot_register/lib/usage-list.ts` (lines 96, 102: a club
   without a slug in the search, the "b is null" comparison); tests added, `usage-list.ts` 100/100/100/100.
 - `yarn lint`: no error in source; errors only in `packages/app/.ai/qa/test-results/html/**` (the local Playwright
@@ -62,3 +72,10 @@
   unit-tested `stagingPilotRefusal` (`lib/__tests__/staging-pilot.test.ts`).
 - A switched-off source module (absent metrics): every module is enabled in this runtime; the branch is
   `hasRegistration` in `services/usage.ts` and `usageDaysToAsk`/`sanitizeUsageCounts` in the unit tests.
+
+## Next steps
+
+- Phase 2 (#E45-S03): club detail with charts, comparison, quiet flag and e-mails, weekly summary, `usage-status`, the
+  link from the register detail to the usage page.
+- Phase 3 (#E45-S04): `usage-backfill`, retention proof, `docs/ops/clubs.md`.
+- After the deploy on staging: mark the six pilot clubs as staging pilots (spec *Rollout*).
