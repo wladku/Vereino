@@ -151,9 +151,10 @@ const warnUnassignedSessions: ModuleCli = {
 
 /**
  * `activities set-up-club --tenant <id> --org <id>`: re-runs the club's `activities` setup — the generator, expiry,
- * evening-reminder and unstaffed-warning schedules and the default declaration policies — and prints what it registered. Idempotent (an
- * upsert of each schedule, no policy twice); the backfill for a club set up before a schedule existed, e.g. the 18:00
- * declaration reminders of clubs created before #105 (#192).
+ * evening-reminder, unstaffed-warning, link-purge and absence-notice schedules and the default declaration policies — and
+ * prints what it registered. Idempotent (an upsert of each schedule, no policy twice); the backfill for a club set up
+ * before a schedule existed, e.g. the 18:00 declaration reminders of clubs created before #105 (#192) or the 08:00
+ * absence notices' daily job of clubs created before #1421.
  */
 const setUpClub: ModuleCli = {
   command: 'set-up-club',
