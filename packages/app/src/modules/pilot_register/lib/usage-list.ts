@@ -17,6 +17,8 @@ export type UsageListRow = {
   counted: boolean
   stagingPilot: boolean
   clubDeleted: boolean
+  /** The first day of the current "gone quiet" spell (#1397), or null. */
+  quietSince: CalendarDate | null
 }
 
 export type UsageListItem = {
@@ -27,6 +29,7 @@ export type UsageListItem = {
   counted: boolean
   stagingPilot: boolean
   clubDeleted: boolean
+  quietSince: CalendarDate | null
   group: UsageGroup
   /** The latest club day with any stored count, or null before the first run. */
   latestDay: CalendarDate | null
@@ -62,6 +65,7 @@ export function usageListItem(row: UsageListRow, rows: readonly UsageRow[]): Usa
     counted: row.counted,
     stagingPilot: row.stagingPilot,
     clubDeleted: row.clubDeleted,
+    quietSince: row.quietSince,
     group: usageGroup(row),
     latestDay: latest,
     lastStaffSignInDay: staffDay && staffDays !== null ? addCalendarDays(staffDay, -staffDays) : null,
@@ -77,12 +81,15 @@ export function usageListItem(row: UsageListRow, rows: readonly UsageRow[]): Usa
 export const USAGE_LIST_SETS = ['watched', 'not_counted'] as const
 export type UsageListSet = (typeof USAGE_LIST_SETS)[number]
 
-export const USAGE_LIST_SORTS = ['club', 'active7d', 'trend', 'lastStaffSignIn'] as const
+/** `quiet` (the default, #1397): rows in a quiet spell first (the longest first), then by club name. */
+export const USAGE_LIST_SORTS = ['quiet', 'club', 'active7d', 'trend', 'lastStaffSignIn'] as const
 export type UsageListSort = (typeof USAGE_LIST_SORTS)[number]
 
 export type UsageListFilter = {
   set: UsageListSet
   group?: UsageGroup
+  /** true: only rows in a quiet spell; false: only rows not quiet (#1397). */
+  quiet?: boolean
   q?: string
   sort: UsageListSort
   dir: 'asc' | 'desc'
@@ -114,6 +121,7 @@ function sortValue(item: UsageListItem, sort: UsageListSort): number | string | 
   if (sort === 'active7d') return item.active7d
   if (sort === 'trend') return item.active7dTrendPercent
   if (sort === 'lastStaffSignIn') return item.lastStaffSignInDay
+  if (sort === 'quiet') return item.quietSince
   return item.clubName.toLowerCase()
 }
 
@@ -135,6 +143,7 @@ export function filterUsageList(items: readonly UsageListItem[], filter: UsageLi
   const kept = items
     .filter((item) => inSet(item, filter.set))
     .filter((item) => !filter.group || item.group === filter.group)
+    .filter((item) => filter.quiet === undefined || (item.quietSince !== null) === filter.quiet)
     .filter((item) => !filter.q || matchesQuery(item, filter.q))
     .sort(compareUsageItems(filter.sort, filter.dir))
   const total = kept.length

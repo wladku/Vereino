@@ -16,6 +16,10 @@ const events = [
     entity: 'pilot',
     category: 'custom',
   },
+  // Operator usage statistics phase 2 (#1397): a watched club's quiet spell started or ended; payload the register row
+  // id, the club organization id and the day only. No consumer yet.
+  { id: 'pilot_register.usage.quiet_started', label: 'Club gone quiet', entity: 'pilot', category: 'custom' },
+  { id: 'pilot_register.usage.quiet_ended', label: 'Club no longer quiet', entity: 'pilot', category: 'custom' },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'pilot_register', events })

@@ -1,16 +1,24 @@
 // `pilot_register backfill` and `status` (pilot register spec *Proposed Solution* 2, *Rollout*; REQ-PR01, REQ-PR04;
 // #993). Shell only. `backfill` lists the clubs through the DD-M07 key (`foundation_club_jobs`, exception 2 of the
 // spec) and creates each missing row and the club's daily job (`pilot_register:daily`, #994) in that club's own scope
-// (idempotent); `status` counts the register's rows; `lapse-status` (phase 4, #1027) the lapse stages.
+// (idempotent); `status` counts the register's rows; `lapse-status` (phase 4, #1027) the lapse stages; `usage-status`
+// (operator usage statistics, #1397) the usage counts' freshness, the quiet clubs and the last weekly summary.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { addCalendarDays } from '@vereino/core'
+import type { DispatchService } from '@/modules/foundation'
+import { PilotRecord, PilotUsageDayRecord } from '../data/entities'
 import { clubsWithJobState } from '../data/queries'
 import { LAPSE_STAGES, deleteClubCommands, isLapseRuleEnabled, type LapseStage } from '../lib/lapse'
 import { isProductionInstance } from '../lib/operator-scope'
+import { clubToday } from '../lib/pilot-view'
+import { isWatched } from '../lib/staging-pilot'
+import { summaryWeek, weeklySummaryKey } from '../lib/usage-weekly'
 import { PILOT_STATUSES, type PilotStatus } from '../lib/status'
 import { addClub } from './club-events'
 import { lapseGuardsActive } from './lapse'
 import { listPilots, operatorScopeOf } from './register'
+import { WEEKLY_SUMMARY_TIME_ZONE } from './usage-weekly'
 
 export type BackfillResult =
   { status: 'configuration_missing' } | { status: 'done'; clubs: number; created: number; existing: number }
@@ -123,4 +131,70 @@ export async function lapseStatus(container: AwilixContainer): Promise<LapseStat
         }
       }),
   }
+}
+
+export type UsageStatus =
+  | { status: 'configuration_missing' }
+  | {
+      status: 'ok'
+      /** Live counted rows and staging pilots. */
+      watched: number
+      /** Of them, those with a stored count of their club's yesterday. */
+      withYesterday: number
+      /** Of them, those in a quiet spell. */
+      quiet: number
+      /** The latest club day stored for any row. */
+      latestDay: string | null
+      /** The latest ISO week whose weekly summary was enqueued (of the last 8), or null. */
+      lastWeeklySummary: string | null
+    }
+
+/**
+ * `pilot_register usage-status` (operator usage statistics, #1397): one JSON line — the watched clubs, how many have
+ * yesterday's counts, how many are quiet, the latest stored day and the last weekly summary's week. Counts only.
+ */
+export async function usageStatus(container: AwilixContainer, now: Date = new Date()): Promise<UsageStatus> {
+  const scope = await operatorScopeOf(container)
+  if (!scope) return { status: 'configuration_missing' }
+  const em = container.resolve<EntityManager>('em').fork()
+  const pilots = (await em.find(PilotRecord, { ...scope, deletedAt: null }, { fields: PILOT_STATUS_FIELDS })).filter(
+    (row) => isWatched(row) && !row.clubDeletedAt,
+  )
+  const recent = await em.find(
+    PilotUsageDayRecord,
+    { ...scope, day: { $gte: addCalendarDays(clubToday(now, 'Europe/Warsaw'), -2) } },
+    { fields: ['id', 'pilotId', 'day'] },
+  )
+  const stored = new Set(recent.map((row) => `${row.pilotId}|${dayOf(row.day)}`))
+  const latest = await em.findOne(PilotUsageDayRecord, { ...scope }, { fields: ['id', 'day'], orderBy: { day: 'desc' } })
+  const today = clubToday(now, WEEKLY_SUMMARY_TIME_ZONE)
+  const weeks = Array.from({ length: 8 }, (_, index) => summaryWeek(addCalendarDays(today, -7 * index)).isoWeek)
+  const dispatch = container.resolve<DispatchService>('foundationDispatch')
+  const sent = await dispatch.existingKeys(
+    weeks.map((week) => weeklySummaryKey(scope.organizationId, week)),
+    scope,
+  )
+  return {
+    status: 'ok',
+    watched: pilots.length,
+    withYesterday: pilots.filter((row) =>
+      stored.has(`${row.id}|${addCalendarDays(clubToday(now, row.clubTimeZone), -1)}`),
+    ).length,
+    quiet: pilots.filter((row) => row.quietSince).length,
+    latestDay: latest ? dayOf(latest.day) : null,
+    lastWeeklySummary: weeks.find((week) => sent.has(weeklySummaryKey(scope.organizationId, week))) ?? null,
+  }
+}
+
+const PILOT_STATUS_FIELDS = [
+  'id',
+  'counted',
+  'stagingPilot',
+  'clubDeletedAt',
+  'clubTimeZone',
+  'quietSince',
+] as const satisfies readonly (keyof PilotRecord)[]
+
+function dayOf(value: string | Date): string {
+  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10)
 }

@@ -10,6 +10,8 @@
 //   start, and 30 and 7 days before the deletion date; in the club's language.
 // - `pilot_register.operator_pilot_lapse` to `VEREINO_OPERATOR_EMAIL`: the same steps with the club, its dates and the
 //   `delete-club` dry run to start from. No person's name.
+// Phase 2 of the operator usage statistics (#1397): `pilot_register.usage_quiet_started`, `.usage_quiet_reminder`,
+// `.usage_quiet_back` (in the club's language, like the other operator e-mails) and `pilot_register.usage_weekly`.
 // On the dispatch worker's import graph: no `.tsx`.
 import * as React from 'react'
 import { z } from 'zod'
@@ -17,6 +19,8 @@ import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/tran
 import { calendarDateSchema, defineEmailTemplate, type EmailRenderContext } from '@/modules/foundation'
 import { LAPSE_NOTICES, type LapseNotice } from '../lib/lapse'
 import { REMINDER_DAYS } from '../lib/reminders'
+import { STAGING_PILOT_GROUP } from '../lib/staging-pilot'
+import { PILOT_STATUSES } from '../lib/status'
 
 const h = React.createElement
 
@@ -289,4 +293,220 @@ export const operatorPilotLapse = defineEmailTemplate<OperatorPilotLapseParams>(
   text: (t, params, ctx) => operatorLapseLines(t, params, ctx).join('\n\n'),
   actionLabel: (t) => t('pilot_register.email.operatorPilotEnding.action', 'Open the pilot register'),
   link: () => '/backend/operator/pilots',
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Operator usage statistics phase 2 (#1397): the quiet e-mails and the Monday weekly summary, to
+// `VEREINO_OPERATOR_EMAIL` only. Club names, dates and counts; no person's name, no amount.
+
+export const USAGE_QUIET_STARTED_TEMPLATE = 'pilot_register.usage_quiet_started'
+export const USAGE_QUIET_REMINDER_TEMPLATE = 'pilot_register.usage_quiet_reminder'
+export const USAGE_QUIET_BACK_TEMPLATE = 'pilot_register.usage_quiet_back'
+export const USAGE_WEEKLY_TEMPLATE = 'pilot_register.usage_weekly'
+
+/** The operator's usage pages. */
+export const USAGE_PATH = '/backend/operator/usage'
+
+const groupSchema = z.enum([...PILOT_STATUSES, STAGING_PILOT_GROUP])
+
+export const usageQuietParams = z
+  .object({
+    pilotId: z.uuid(),
+    clubName: z.string().min(1).max(200),
+    clubSlug: z.string().max(100).nullable(),
+    group: groupSchema,
+    quietSince: calendarDateSchema,
+    /** The reminder's number (reminder e-mail only). */
+    reminder: z.number().int().min(1).max(1000).nullable(),
+    lastStaffSignInDay: calendarDateSchema.nullable(),
+    /** The threshold in days (`VEREINO_USAGE_QUIET_DAYS`, default 14). */
+    quietDays: z.number().int().min(1).max(90),
+  })
+  .strict()
+export type UsageQuietParams = z.output<typeof usageQuietParams>
+
+/** A usage group's name in the recipient's language. */
+function groupLabel(t: TranslateWithFallbackFn, group: z.output<typeof groupSchema>): string {
+  return group === STAGING_PILOT_GROUP
+    ? t('pilot_register.stagingPilot.tag', 'Staging pilot')
+    : t(`pilot_register.status.${group}`, group)
+}
+
+type QuietKind = 'started' | 'reminder' | 'back'
+
+function quietLines(
+  kind: QuietKind,
+  t: TranslateWithFallbackFn,
+  params: UsageQuietParams,
+  ctx: EmailRenderContext,
+): string[] {
+  const club = params.clubSlug ? `${params.clubName} (${params.clubSlug})` : params.clubName
+  const values = {
+    club,
+    group: groupLabel(t, params.group),
+    since: formatCalendarDate(params.quietSince, ctx.locale),
+    n: params.reminder ?? 0,
+    days: params.quietDays,
+  }
+  const lead = {
+    started: t(
+      'pilot_register.email.usageQuiet.lead.started',
+      '{club} ({group}) has gone quiet: no coach or club administrator has signed in for {days} days or more.',
+      values,
+    ),
+    reminder: t(
+      'pilot_register.email.usageQuiet.lead.reminder',
+      'Reminder {n}: {club} ({group}) is still quiet since {since}.',
+      values,
+    ),
+    back: t(
+      'pilot_register.email.usageQuiet.lead.back',
+      '{club} ({group}) is back: a coach or club administrator signed in again after the quiet spell since {since}.',
+      values,
+    ),
+  }[kind]
+  return [
+    lead,
+    params.lastStaffSignInDay
+      ? t('pilot_register.email.usageQuiet.lastStaff', 'Last staff sign-in: {day}', {
+          day: formatCalendarDate(params.lastStaffSignInDay, ctx.locale),
+        })
+      : t('pilot_register.email.usageQuiet.lastStaffNever', 'Last staff sign-in: never'),
+    t('pilot_register.email.usageQuiet.next', 'The club’s usage page shows its counts over time.'),
+  ]
+}
+
+function quietTemplate(kind: QuietKind, id: string) {
+  return defineEmailTemplate<UsageQuietParams>({
+    id,
+    notificationType: id,
+    optOut: 'never',
+    params: usageQuietParams,
+    subject: (t, params) =>
+      t(`pilot_register.email.usageQuiet.subject.${kind}`, 'Usage: {club}', {
+        club: params.clubName,
+        n: params.reminder ?? 0,
+      }),
+    preheader: (t, params, ctx) => quietLines(kind, t, params, ctx)[0],
+    body: (t, params, ctx) =>
+      h(
+        'div',
+        null,
+        ...quietLines(kind, t, params, ctx).map((line, index) =>
+          h('p', { key: `l${String(index)}`, style: { margin: '0 0 12px' } }, line),
+        ),
+      ),
+    text: (t, params, ctx) => quietLines(kind, t, params, ctx).join('\n\n'),
+    actionLabel: (t) => t('pilot_register.email.usageQuiet.action', 'Open the club’s usage'),
+    link: (params) => `${USAGE_PATH}/${params.pilotId}`,
+  })
+}
+
+export const usageQuietStarted = quietTemplate('started', USAGE_QUIET_STARTED_TEMPLATE)
+export const usageQuietReminder = quietTemplate('reminder', USAGE_QUIET_REMINDER_TEMPLATE)
+export const usageQuietBack = quietTemplate('back', USAGE_QUIET_BACK_TEMPLATE)
+
+const count = z.number().int().min(0).nullable()
+
+export const usageWeeklyParams = z
+  .object({
+    isoWeek: z.string().regex(/^\d{4}-W\d{2}$/),
+    from: calendarDateSchema,
+    to: calendarDateSchema,
+    lines: z
+      .array(
+        z
+          .object({
+            clubName: z.string().min(1).max(200),
+            group: groupSchema,
+            active7d: count,
+            trend: z.enum(['up', 'down', 'flat']).nullable(),
+            trendPercent: z.number().int().nullable(),
+            sessionsHeld: count,
+            sessionsAttendance: count,
+            quietSince: calendarDateSchema.nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(1000),
+  })
+  .strict()
+export type UsageWeeklyParams = z.output<typeof usageWeeklyParams>
+
+const ARROWS = { up: '↑', down: '↓', flat: '→' } as const
+
+function weeklyLineText(
+  t: TranslateWithFallbackFn,
+  line: UsageWeeklyParams['lines'][number],
+  ctx: EmailRenderContext,
+): string {
+  const dash = '—'
+  const trend = line.trend ? ` ${ARROWS[line.trend]} ${String(Math.abs(line.trendPercent ?? 0))} %` : ''
+  const parts = [
+    line.clubName,
+    groupLabel(t, line.group),
+    t('pilot_register.email.usageWeekly.active', 'active 7 d: {value}', {
+      value: `${line.active7d === null ? dash : String(line.active7d)}${trend}`,
+    }),
+    t('pilot_register.email.usageWeekly.sessions', 'sessions {held}, with attendance {recorded}', {
+      held: line.sessionsHeld ?? dash,
+      recorded: line.sessionsAttendance ?? dash,
+    }),
+  ]
+  if (line.quietSince) {
+    parts.push(
+      t('pilot_register.email.usageWeekly.quietSince', 'quiet since {day}', {
+        day: formatCalendarDate(line.quietSince, ctx.locale),
+      }),
+    )
+  }
+  return parts.join(' · ')
+}
+
+function weeklySections(t: TranslateWithFallbackFn, params: UsageWeeklyParams, ctx: EmailRenderContext) {
+  const quiet = params.lines.filter((line) => line.quietSince !== null)
+  const others = params.lines.filter((line) => line.quietSince === null)
+  return [
+    { title: t('pilot_register.email.usageWeekly.quiet', 'Gone quiet'), lines: quiet },
+    { title: t('pilot_register.email.usageWeekly.clubs', 'Clubs'), lines: others },
+  ]
+    .filter((section) => section.lines.length > 0)
+    .map((section) => ({ title: section.title, lines: section.lines.map((line) => weeklyLineText(t, line, ctx)) }))
+}
+
+function weeklySubject(t: TranslateWithFallbackFn, params: UsageWeeklyParams, ctx: EmailRenderContext): string {
+  return t('pilot_register.email.usageWeekly.subject', 'Vereino usage, week {week} ({from} – {to})', {
+    week: Number(params.isoWeek.slice(6)),
+    from: formatCalendarDate(params.from, ctx.locale),
+    to: formatCalendarDate(params.to, ctx.locale),
+  })
+}
+
+export const usageWeekly = defineEmailTemplate<UsageWeeklyParams>({
+  id: USAGE_WEEKLY_TEMPLATE,
+  notificationType: USAGE_WEEKLY_TEMPLATE,
+  optOut: 'never',
+  params: usageWeeklyParams,
+  subject: (t, params, ctx) => weeklySubject(t, params, ctx),
+  preheader: (t, params, ctx) => weeklySubject(t, params, ctx),
+  body: (t, params, ctx) =>
+    h(
+      'div',
+      null,
+      ...weeklySections(t, params, ctx).flatMap((section, index) => [
+        h('p', { key: `h${String(index)}`, style: { margin: '0 0 6px', fontWeight: 600 } }, section.title),
+        h(
+          'ul',
+          { key: `u${String(index)}`, style: { margin: '0 0 16px', paddingLeft: '18px' } },
+          ...section.lines.map((line, lineIndex) => h('li', { key: `l${String(lineIndex)}` }, line)),
+        ),
+      ]),
+    ),
+  text: (t, params, ctx) =>
+    weeklySections(t, params, ctx)
+      .map((section) => [section.title, ...section.lines.map((line) => `  ${line}`)].join('\n'))
+      .join('\n\n'),
+  actionLabel: (t) => t('pilot_register.email.usageWeekly.action', 'Open Usage'),
+  link: () => USAGE_PATH,
 })

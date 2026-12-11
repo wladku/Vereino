@@ -7,13 +7,14 @@
 // every step is idempotent. The usage step (operator usage statistics, #1396, DD-US04) runs last and isolated: it
 // never reads the staging pilot mark's effects into the earlier steps, and its failure (a contributor that threw, or
 // the step itself) is returned as `usage.problem`, which the worker raises as the job's problem after every earlier
-// step has done its work.
+// step has done its work. Phase 2 (#1397): after the counts, `pilot_register.usage.update_quiet` moves the quiet flag of
+// a watched row and enqueues its e-mail; its failure joins `usage.problem` the same way.
 import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { jobCommandContext } from '@/modules/foundation'
 import type { PilotCommandResult } from '../commands/pilots'
-import type { RecordUsageResult } from '../commands/usage'
+import type { RecordUsageResult, UpdateQuietResult } from '../commands/usage'
 import { operatorScopeOf, type ClubScope } from './register'
 
 const logger = createLogger('pilot_register').child({ component: 'daily' })
@@ -29,7 +30,14 @@ export type DailyResult =
       reminder: DailyStep & { days: number | null; recipients: number; operator: string | null }
       lapse: DailyStep & { stage: string | null; startedOn: string | null; deleteAfter: string | null }
       lapseNotice: DailyStep & { notice: string | null; recipients: number; operator: string | null }
-      usage: DailyStep & { days: string[]; written: number; failed: string[]; problem: string | null }
+      usage: DailyStep & {
+        days: string[]
+        written: number
+        failed: string[]
+        problem: string | null
+        /** Phase 2 (#1397): the quiet flag's move on this run. */
+        quiet: QuietOutcome
+      }
     }
 
 async function step(container: AwilixContainer, club: ClubScope, command: string): Promise<PilotCommandResult> {
@@ -42,33 +50,57 @@ async function step(container: AwilixContainer, club: ClubScope, command: string
   return result
 }
 
-async function usageStep(container: AwilixContainer, club: ClubScope): Promise<RecordUsageResult | Error> {
+async function usageCommand<T>(container: AwilixContainer, club: ClubScope, command: string): Promise<T | Error> {
   try {
     const { result } = await container
       .resolve<CommandBus>('commandBus')
-      .execute<Record<string, unknown>, RecordUsageResult>('pilot_register.usage.record_day', {
-        input: {},
-        ctx: jobCommandContext(container, club),
-      })
+      .execute<Record<string, unknown>, T>(command, { input: {}, ctx: jobCommandContext(container, club) })
     return result
   } catch (error: unknown) {
-    logger.error('Pilot register usage step failed', { error: String(error) })
+    logger.error('Pilot register usage step failed', { command, error: String(error) })
     return error instanceof Error ? error : new Error(String(error))
   }
 }
 
-function usageOf(result: RecordUsageResult | Error) {
-  if (result instanceof Error) {
-    return { done: false, skipped: null, days: [], written: 0, failed: [], problem: result.message }
-  }
+export type QuietOutcome = {
+  done: boolean
+  skipped: string | null
+  quietSince: string | null
+  notice: string | null
+  operator: string | null
+}
+
+function quietOf(result: UpdateQuietResult | Error): QuietOutcome {
+  if (result instanceof Error) return { done: false, skipped: null, quietSince: null, notice: null, operator: null }
   return {
     done: result.skipped === null,
     skipped: result.skipped,
-    days: result.days,
-    written: result.written,
-    failed: result.failed,
-    problem: result.failed.length > 0 ? `usage contributors failed: ${result.failed.join(', ')}` : null,
+    quietSince: result.quietSince,
+    notice: result.notice,
+    operator: result.operator,
   }
+}
+
+function usageOf(result: RecordUsageResult | Error, quiet: UpdateQuietResult | Error) {
+  const problems = [
+    ...(result instanceof Error
+      ? [result.message]
+      : result.failed.length > 0
+        ? [`usage contributors failed: ${result.failed.join(', ')}`]
+        : []),
+    ...(quiet instanceof Error ? [`quiet step: ${quiet.message}`] : []),
+  ]
+  const recorded =
+    result instanceof Error
+      ? { done: false, skipped: null, days: [], written: 0, failed: [] }
+      : {
+          done: result.skipped === null,
+          skipped: result.skipped,
+          days: result.days,
+          written: result.written,
+          failed: result.failed,
+        }
+  return { ...recorded, problem: problems.length > 0 ? problems.join('; ') : null, quiet: quietOf(quiet) }
 }
 
 export async function runDaily(container: AwilixContainer, club: ClubScope): Promise<DailyResult> {
@@ -81,7 +113,10 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
   const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
   const lapse = await step(container, club, 'pilot_register.pilots.advance_lapse')
   const lapseNotice = await step(container, club, 'pilot_register.pilots.mark_lapse_notice_sent')
-  const usage = await usageStep(container, club)
+  const usage = await usageCommand<RecordUsageResult>(container, club, 'pilot_register.usage.record_day')
+  // The quiet flag reads the counts just stored (#1397); it runs even when a contributor failed (the flag then reads the
+  // latest stored staff value).
+  const quiet = await usageCommand<UpdateQuietResult>(container, club, 'pilot_register.usage.update_quiet')
   return {
     status: 'ok',
     snapshot: {
@@ -113,6 +148,6 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       recipients: lapseNotice.notice?.recipients ?? 0,
       operator: lapseNotice.notice?.operator ?? null,
     },
-    usage: usageOf(usage),
+    usage: usageOf(usage, quiet),
   }
 }

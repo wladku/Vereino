@@ -10,6 +10,7 @@ const base: UsageListRow = {
   counted: true,
   stagingPilot: false,
   clubDeleted: false,
+  quietSince: null,
 }
 
 const rows: UsageRow[] = [
@@ -33,6 +34,7 @@ describe('usageListItem', () => {
       counted: true,
       stagingPilot: false,
       clubDeleted: false,
+      quietSince: null,
       group: 'pilot',
       latestDay: '2027-03-16',
       lastStaffSignInDay: '2027-03-15',
@@ -89,6 +91,12 @@ describe('filterUsageList', () => {
     expect(filterUsageList(items, { ...filter, q: 'alp' }).items.map((e) => e.pilotId)).toEqual(['b'])
   })
 
+  it('filters by the quiet flag', () => {
+    const quiet = [...items, item({ pilotId: 'e', clubName: 'Delfin', group: 'paid', quietSince: '2027-03-02' })]
+    expect(filterUsageList(quiet, { ...filter, quiet: true }).items.map((e) => e.pilotId)).toEqual(['e'])
+    expect(filterUsageList(quiet, { ...filter, quiet: false }).items.map((e) => e.pilotId)).toEqual(['b', 'a', 'c'])
+  })
+
   it('pages', () => {
     const list = filterUsageList(items, { ...filter, page: 2, pageSize: 2 })
     expect(list.items.map((entry) => entry.pilotId)).toEqual(['c'])
@@ -109,5 +117,16 @@ describe('compareUsageItems', () => {
     expect(
       [b, item({ clubName: 'A', active7d: 7 })].sort(compareUsageItems('active7d', 'asc')).map((e) => e.clubName),
     ).toEqual(['A', 'B'])
+  })
+
+  it('sorts quiet rows first, the longest spell first, then by name', () => {
+    const older = item({ clubName: 'Z', quietSince: '2027-02-01' })
+    const newer = item({ clubName: 'Y', quietSince: '2027-03-01' })
+    expect([none, a, newer, older].sort(compareUsageItems('quiet', 'asc')).map((e) => e.clubName)).toEqual([
+      'Z',
+      'Y',
+      'A',
+      'C',
+    ])
   })
 })

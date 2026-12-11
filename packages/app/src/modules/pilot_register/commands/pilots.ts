@@ -19,7 +19,8 @@
 // - `pilot_register.pilots.set_staging_pilot` (operator usage statistics, #1396, DD-US11): marks or unmarks a not
 //   counted row as a staging pilot with a reason; marking is refused (409 `staging_pilot_not_allowed`) on a production
 //   instance and on a counted row. It changes only the mark: `counted`, dates, status, reminders and the lapse stay.
-//   Not undoable; the opposite action (with its own reason) takes the mark back.
+//   Not undoable; the opposite action (with its own reason) takes the mark back. Removing the mark clears the row's
+//   quiet state (#1397) without an e-mail.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
@@ -832,6 +833,11 @@ const setStagingPilotCommand: CommandHandler<Record<string, unknown>, PilotComma
       const now = new Date()
       row.stagingPilot = input.stagingPilot
       row.stagingPilotSince = input.stagingPilot ? clubToday(now, row.clubTimeZone) : null
+      // Removing the mark ends a quiet spell without a "back" e-mail (#1397, spec *Rules* → Quiet spell).
+      if (!input.stagingPilot) {
+        row.quietSince = null
+        row.quietLastNotice = null
+      }
       row.updatedAt = now
       return { row, before, action: 'staging_pilot' as const, reason: input.reason, scope }
     })

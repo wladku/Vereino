@@ -8,12 +8,14 @@
 //   process — the same commands the `pilot_register:daily` club job runs.
 // - `lapse-status` (phase 4, #1027): the lapse switch, counts per lapse stage and the clubs due for deletion with the
 //   `club_core delete-club` commands to run (dry run first). Deletes nothing.
+// - `usage-status` (operator usage statistics, #1397): watched clubs, those with yesterday's counts, quiet clubs, the
+//   latest stored day and the last weekly summary's ISO week. Counts only.
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { initOperatorScope } from './services/operator-scope-init'
 import { runDaily } from './services/daily'
-import { backfillRegister, lapseStatus, registerStatus } from './services/operator-cli'
+import { backfillRegister, lapseStatus, registerStatus, usageStatus } from './services/operator-cli'
 
 const INIT_USAGE =
   'Usage: mercato pilot_register init-operator-scope [--email <e-mail>] [--name <name>] [--locale pl|en]'
@@ -110,6 +112,15 @@ const daily: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand]
+const usageStatusCommand: ModuleCli = {
+  command: 'usage-status',
+  async run() {
+    const result = await usageStatus(await createRequestContainer())
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    if (result.status === 'configuration_missing') throw new Error('[internal] VEREINO_OPERATOR_* is not configured')
+  },
+}
+
+const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand, usageStatusCommand]
 
 export default commands

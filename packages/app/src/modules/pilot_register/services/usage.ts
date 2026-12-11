@@ -21,8 +21,16 @@ import {
   type UsageContributorModule,
   type UsageMetricKey,
 } from '@vereino/core'
+import type { DispatchService } from '@/modules/foundation'
 import { PilotRecord, PilotUsageDayRecord } from '../data/entities'
+import {
+  USAGE_QUIET_BACK_TEMPLATE,
+  USAGE_QUIET_REMINDER_TEMPLATE,
+  USAGE_QUIET_STARTED_TEMPLATE,
+  type UsageQuietParams,
+} from '../emails/templates'
 import type { OperatorScope } from '../lib/operator-scope'
+import { usageGroup } from '../lib/staging-pilot'
 import { clubToday } from '../lib/pilot-view'
 import { filterUsageList, usageListItem, type UsageList, type UsageListFilter } from '../lib/usage-list'
 import {
@@ -34,6 +42,7 @@ import {
   type UsageRunDay,
 } from '../lib/usage-metrics'
 import type { UsageRow } from '../lib/usage-periods'
+import { quietNoticeKey, type QuietNotice, type QuietRow, type StaffSignal } from '../lib/usage-quiet'
 import type { ClubScope } from './register'
 
 const logger = createLogger('pilot_register').child({ component: 'usage' })
@@ -196,9 +205,99 @@ export async function listUsage(
         counted: pilot.counted,
         stagingPilot: pilot.stagingPilot,
         clubDeleted: Boolean(pilot.clubDeletedAt),
+        quietSince: pilot.quietSince ?? null,
       },
       byPilot.get(pilot.id) ?? [],
     ),
   )
   return filterUsageList(items, filter)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 2 (#1397): the quiet state of a watched row and its e-mails
+
+/** The latest stored `staff_days_since_signin` of a register row up to `upTo` (inclusive), or null. */
+export async function latestStaffSignal(
+  em: EntityManager,
+  scope: OperatorScope,
+  pilotId: string,
+  upTo: CalendarDate,
+): Promise<StaffSignal | null> {
+  const row = await em.findOne(
+    PilotUsageDayRecord,
+    { ...scope, pilotId, metric: 'staff_days_since_signin', day: { $lte: upTo } },
+    { fields: ['id', 'day', 'value'], orderBy: { day: 'desc' } },
+  )
+  return row ? { day: dateOnly(row.day), daysSince: row.value } : null
+}
+
+/** The register row's fields the quiet rule reads. */
+export function quietRowOf(row: PilotRecord): QuietRow {
+  return {
+    counted: row.counted,
+    stagingPilot: row.stagingPilot,
+    status: row.status,
+    startDate: row.startDate ?? null,
+    stagingPilotSince: row.stagingPilotSince ?? null,
+    clubDeleted: Boolean(row.clubDeletedAt),
+  }
+}
+
+const QUIET_TEMPLATES: Record<QuietNotice['kind'], string> = {
+  start: USAGE_QUIET_STARTED_TEMPLATE,
+  reminder: USAGE_QUIET_REMINDER_TEMPLATE,
+  back: USAGE_QUIET_BACK_TEMPLATE,
+}
+
+export type QuietNoticeRequest = {
+  row: PilotRecord
+  club: ClubScope
+  notice: QuietNotice
+  quietSince: CalendarDate
+  quietDays: number
+  lastStaffSignInDay: CalendarDate | null
+  operatorEmail: string | null
+}
+
+export type QuietNoticeOutcome = { dispatchId: string | null; operator: 'enqueued' | 'skipped' | 'exists' }
+
+/**
+ * Enqueues one quiet e-mail to `VEREINO_OPERATOR_EMAIL` with the transaction's `em`, through the foundation dispatch in
+ * the club's own scope (as the register's other operator e-mails), in the club's language; keyed per spell and reminder
+ * number, so a rerun sends nothing twice. Unset address: skipped and logged.
+ */
+export async function enqueueQuietNotice(
+  container: AwilixContainer,
+  em: EntityManager,
+  request: QuietNoticeRequest,
+): Promise<QuietNoticeOutcome> {
+  const { row, notice } = request
+  if (!request.operatorEmail) {
+    logger.warn('Usage quiet e-mail skipped: VEREINO_OPERATOR_EMAIL is not set', { pilotId: row.id, notice: notice.kind })
+    return { dispatchId: null, operator: 'skipped' }
+  }
+  const dispatch = container.resolve<DispatchService>('foundationDispatch')
+  const params: UsageQuietParams = {
+    pilotId: row.id,
+    clubName: row.clubName,
+    clubSlug: row.clubSlug ?? null,
+    group: usageGroup(row) as UsageQuietParams['group'],
+    quietSince: request.quietSince,
+    reminder: notice.kind === 'reminder' ? notice.n : null,
+    lastStaffSignInDay: request.lastStaffSignInDay,
+    quietDays: request.quietDays,
+  }
+  const result = await dispatch.enqueue(
+    em,
+    {
+      template: QUIET_TEMPLATES[notice.kind],
+      params,
+      addresses: [{ email: request.operatorEmail, locale: row.clubLocale }],
+      source: { module: 'pilot_register', type: 'pilot_register:pilot', id: row.id },
+      idempotencyKey: quietNoticeKey(row.clubOrganizationId, request.quietSince, notice),
+      actor: { userId: null, actingRole: 'system' },
+    },
+    { ...request.club, scope: [{ kind: 'system_job' }], em },
+  )
+  return result.created ? { dispatchId: result.dispatchId, operator: 'enqueued' } : { dispatchId: null, operator: 'exists' }
 }

@@ -148,6 +148,17 @@ export class PilotRecord extends ScopedEntityBase {
   @Property({ name: 'staging_pilot_since', type: 'date', nullable: true })
   stagingPilotSince?: string | null
 
+  /**
+   * Operator usage statistics phase 2 (#1397, REQ-US07): the first club day of the current "gone quiet" spell of a
+   * watched row (`YYYY-MM-DD`), set and cleared only by the usage step; null while the row is not quiet.
+   */
+  @Property({ name: 'quiet_since', type: 'date', nullable: true })
+  quietSince?: string | null
+
+  /** The last quiet e-mail of the spell: 0 = the start e-mail, n = reminder n; cleared with `quiet_since`. */
+  @Property({ name: 'quiet_last_notice', type: 'integer', nullable: true })
+  quietLastNotice?: number | null
+
   /** Free text up to 2000 characters, encrypted (it may name people). */
   @Property({ name: 'note', type: 'text', nullable: true })
   note?: string | null

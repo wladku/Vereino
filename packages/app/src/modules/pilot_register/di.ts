@@ -8,7 +8,16 @@ import {
   registerClubDataContributor,
   registerEmailTemplate,
 } from '@/modules/foundation'
-import { operatorPilotEnding, operatorPilotLapse, pilotEnding, pilotLapse } from './emails/templates'
+import {
+  operatorPilotEnding,
+  operatorPilotLapse,
+  pilotEnding,
+  pilotLapse,
+  usageQuietBack,
+  usageQuietReminder,
+  usageQuietStarted,
+  usageWeekly,
+} from './emails/templates'
 import { PILOT_REGISTER_CLUB_JOBS } from './lib/club-jobs'
 import { PILOT_REGISTER_CLUB_TABLES } from './lib/club-tables'
 import notificationTypes from './notifications'
@@ -45,6 +54,11 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, operatorPilotEnding)
   registerEmailTemplate(container, pilotLapse)
   registerEmailTemplate(container, operatorPilotLapse)
+  // Operator usage statistics phase 2 (#1397): the quiet e-mails and the weekly summary.
+  registerEmailTemplate(container, usageQuietStarted)
+  registerEmailTemplate(container, usageQuietReminder)
+  registerEmailTemplate(container, usageQuietBack)
+  registerEmailTemplate(container, usageWeekly)
   container.register({ [ACCOUNT_LINKS_CLUB_LAPSE]: asFunction(() => createAccountLinksClubLapse(container)).scoped() })
   if (lapseGuardsActive()) {
     const guard: ApiRequestGuard = (call) => lapsedApiRefusal({ auth: call.auth, pathname: call.pathname, container })

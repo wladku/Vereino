@@ -4,6 +4,9 @@
 // `pilot_register.manage`, and the operator's user (no password; an invitation to set it). Nothing else: no club
 // settings row, no club job state, no club role, so no club loop of Vereino meets this tenant.
 //
+// Operator usage statistics phase 2 (#1397): it also registers the operator organization's weekly summary schedule
+// (`pilot_register:weekly-summary`, Monday 07:00 Europe/Warsaw); rerun it after the deploy.
+//
 // Idempotent: with `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` configured it creates the
 // tenant and organization under exactly those ids (or finds them); without them it creates new ids for the operator
 // to put into the configuration. The role and its features are ensured on every run; the user is created once per
@@ -20,8 +23,9 @@ import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createKmsService } from '@open-mercato/shared/lib/encryption/kms'
 import { isTenantDataEncryptionEnabled } from '@open-mercato/shared/lib/encryption/toggles'
 import { getCliModules, getDefaultEncryptionMaps } from '@open-mercato/shared/modules/registry'
-import { createAccount, jobCommandContext, sendAccountInvitation } from '@/modules/foundation'
+import { createAccount, jobCommandContext, registerModuleSchedule, sendAccountInvitation } from '@/modules/foundation'
 import { configuredOperatorIds } from '../lib/operator-scope'
+import { WEEKLY_SUMMARY_JOB, WEEKLY_SUMMARY_SCHEDULE } from './usage-weekly'
 
 export const OPERATOR_TENANT_NAME = 'Vereino operator'
 export const OPERATOR_ROLE = 'operator'
@@ -45,6 +49,8 @@ export type OperatorInitResult = {
    * who still has no password (`again`); null when the user has a password or no `--email` was given.
    */
   invitation: { sent: 'new_user' | 'again'; warning?: string } | null
+  /** Operator usage statistics (#1397): the weekly summary's schedule of the operator organization is registered. */
+  weeklySummary: boolean
 }
 
 type Scope = { tenantId: string; organizationId: string }
@@ -180,6 +186,14 @@ export async function initOperatorScope(
   const em = container.resolve<EntityManager>('em').fork()
   const { status, scope, configured } = await ensureTenant(em, env)
   const role = await ensureOperatorRole(em, scope.tenantId)
+  // The Monday summary (operator usage statistics, #1397, DD-US12): one schedule of the operator organization (no club
+  // job), upserted under its stable id on every run.
+  const weeklySummary = await registerModuleSchedule(container, {
+    ...WEEKLY_SUMMARY_JOB,
+    schedule: WEEKLY_SUMMARY_SCHEDULE,
+    scope,
+    description: 'Send the operator the weekly usage summary of the watched clubs.',
+  })
   let user: OperatorInitResult['user'] = null
   let invitation: OperatorInitResult['invitation'] = null
   if (options.email) {
@@ -197,5 +211,5 @@ export async function initOperatorScope(
       invitation = { sent: ensured.created ? 'new_user' : 'again', ...(sent.warning ? { warning: sent.warning } : {}) }
     }
   }
-  return { status, ...scope, configured, role: OPERATOR_ROLE, user, invitation }
+  return { status, ...scope, configured, role: OPERATOR_ROLE, user, invitation, weeklySummary }
 }
