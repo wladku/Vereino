@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { discoverIntegrationSpecFiles } from '@open-mercato/cli/lib/testing/integration-discovery'
-import { SHARD_ENV, readDurations, shardTestMatch } from '../../../scripts/vereino-shard-plan.mjs'
+import { SHARD_ENV, SPECS_ENV, parseSpecs, readDurations, shardTestMatch } from '../../../scripts/vereino-shard-plan.mjs'
 
 const captureScreenshots = process.env.PW_CAPTURE_SCREENSHOTS === '1'
 const isGitHubActions = process.env.GITHUB_ACTIONS === 'true'
@@ -18,11 +18,13 @@ const STATIC_TEST_IGNORES = IGNORED_ROOTS.map((root) => `${normalizePath(path.jo
 const discoveredSpecs = discoverIntegrationSpecFiles(projectRoot, path.join(projectRoot, '.ai', 'qa', 'tests'))
 // `VEREINO_SHARD=i/n` (set by `vereino-ephemeral.mjs --shard i/n`) runs only the files of shard i of a
 // duration-balanced plan instead of Playwright's count-based `--shard` (#1009, `scripts/vereino-shard-plan.mjs`).
+// `VEREINO_SPECS` (a JSON array set by CI for a scoped PR run, `scripts/ci-scope.mjs`, #1405) narrows the files first.
 const discoveredSpecPaths = shardTestMatch({
   files: discoveredSpecs.map((entry) => entry.path),
   shard: process.env[SHARD_ENV],
   durations: readDurations(projectRoot),
   ignoredRoots: IGNORED_ROOTS,
+  only: parseSpecs(process.env[SPECS_ENV]),
 })
 // Wall-clock cap of one Playwright run (#970): the longest CI shard ran 39.8 min on 2026-11-30, so 50 min fails a
 // hung run with Playwright's own message before the build server's 60 min watchdog. An unsharded run of the whole

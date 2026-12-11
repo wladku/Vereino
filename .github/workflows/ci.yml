@@ -8,10 +8,16 @@
 # `scripts/ci-changes.mjs`; when it changes documentation only, the integration shards, the browser-smoke work,
 # image-smoke, vps-smoke and perf are skipped, `integration` and `browser-smoke` still report success, and `gate` runs in full.
 # `push` events (to `main` and `merge-train/**`) always run everything.
-# Heavy jobs by path (#1408; owner decision of 2026-12-10 on #1405): on a PR, image-smoke, vps-smoke,
-# enterprise-overlay and perf run only when the PR changes a path the job covers (`scripts/ci-heavy-jobs.mjs`, step
-# `heavy` of `changes`); otherwise they show as skipped. None of them is a required check. Every push to `main` and every
-# merge-train batch (`merge-train/**`) runs all four, so nothing merges without them.
+# Scoped integration tests on PRs (#1405): `changes` (`scripts/ci-scope.mjs`) also picks the integration specs of a code
+# PR — the changed modules', the specs its changed test files or catalogues reach and a fixed smoke set — and sizes
+# the shard matrix from their recorded times. It falls back to the full suite for shared or unmapped paths, the
+# `ci-full` label and while the merge train merges single PRs (`MERGE_TRAIN_BATCH_SIZE` below 2). Nothing merges on a
+# scoped run: every batch is a `push` to `merge-train/**` and runs the full suite before the train sets
+# `merge-train/verified`.
+# Heavy jobs on push (owner decision on PR #1407; replaces `scripts/ci-heavy-jobs.mjs` of #1408): `image-smoke`,
+# `vps-smoke`, `enterprise-overlay` and `perf` (no required check) run on every `push` (each batch, each commit on `main`); on a `pull_request` each runs only when the PR
+# changes its own paths, which `scripts/ci-scope.mjs` reads from the job's block below and the scripts it runs, or for
+# the `ci-full` label, or while the train merges single PRs. `changes` lists the jobs that run in its `heavy` output.
 # Self-hosted runners (#834, #1385, `docs/ops/ci-runners.md`): every CI run splits its integration shards between the
 # two pools. Shards 1 to `CI_SELF_HOSTED_SHARDS` (repository variable, default 4) run on the factory server's
 # `vereino-ci` runners, the other shards and every other job on `ubuntu-latest`, so one run uses the 8 server slots
@@ -45,16 +51,22 @@ jobs:
   # `code=true|false`: whether the PR changes anything but documentation. Pushes always give `true`. The PR merge
   # commit's first parent is the base branch tip, so `HEAD^1...HEAD` is exactly what the PR changes against it. A
   # failure here fails `integration` and `browser-smoke` (they never count a failed classification as docs-only).
+  # `full`, `specs` and `shards` are the integration scope (#1405): a push, `ci-full`, a single-PR train or any path the
+  # scope cannot map gives the full suite on every shard; a scoped PR gets its spec list and fewer shards.
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The PR's labels are read live (`ci-full` added after the push counts on a rerun).
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       code: ${{ steps.classify.outputs.code }}
-      image_smoke: ${{ steps.heavy.outputs.image_smoke }}
-      vps_smoke: ${{ steps.heavy.outputs.vps_smoke }}
-      enterprise_overlay: ${{ steps.heavy.outputs.enterprise_overlay }}
-      perf: ${{ steps.heavy.outputs.perf }}
+      full: ${{ steps.classify.outputs.full }}
+      specs: ${{ steps.classify.outputs.specs }}
+      shards: ${{ steps.classify.outputs.shards }}
+      heavy: ${{ steps.classify.outputs.heavy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,18 +77,18 @@ jobs:
       - id: classify
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_TRAIN_BATCH_SIZE: ${{ vars.MERGE_TRAIN_BATCH_SIZE }}
         run: |
+          PR_LABELS=""
           if [ "$EVENT_NAME" = pull_request ]; then
-            node scripts/ci-changes.mjs HEAD^1 HEAD
-          else
-            echo "push event: the full suite runs"
-            echo "code=true" >> "$GITHUB_OUTPUT"
+            # Labels that cannot be read count as `ci-full`: when in doubt, everything runs.
+            PR_LABELS="$(gh pr view "$PR_NUMBER" --json labels --jq '[.labels[].name] | join(",")')" || PR_LABELS=ci-full
           fi
-      # `<job>=true|false` for the four heavy jobs (#1408): a push runs all four, a PR those whose paths it changes.
-      - id: heavy
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: node scripts/ci-heavy-jobs.mjs HEAD^1 HEAD
+          export PR_LABELS
+          node scripts/ci-scope.mjs HEAD^1 HEAD
 
   gate:
     name: gate
@@ -129,7 +141,8 @@ jobs:
   # `foundation` sweeps shared one shard (35 min of tests in shard 4, 16 in shard 7; it hit the timeout three times on
   # 2026-12-01). `--shard i/n` now runs shard i of a plan balanced on the per-file CI times in
   # `packages/app/.ai/qa/shard-durations.json` (about 23 min of tests per shard); refresh that file when shards drift
-  # apart (`node packages/app/scripts/vereino-shard-plan.mjs update <every shard's results.json>`).
+  # apart (`node packages/app/scripts/vereino-shard-plan.mjs update <every shard's results.json>`), from a full run (a
+  # push to `main` or a batch): a scoped PR run reports only its own specs (#1405).
   # Timeout 90 min since 2026-12-04: the plan drifted as features landed, two shards passed 45 min in merge-train
   # batches (runs 47228825249, 47268131627) while every test still passed, and the train bisected for nothing.
   integration-shard:
@@ -138,10 +151,11 @@ jobs:
     if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
+    # The shard numbers come from `changes`: 1-9 for the full suite, fewer for a scoped PR (#1405).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: corepack enable
@@ -165,7 +179,10 @@ jobs:
           # shellcheck disable=SC2086 # empty on a self-hosted runner: no argument at all
           npx playwright install $WITH_DEPS chromium
       # Vereino runner: Testcontainers PostgreSQL 17 (pgvector), yarn initialize, production build, Playwright.
+      # `VEREINO_SPECS`: the scoped spec list, `[]` for the full suite (`scripts/vereino-shard-plan.mjs`, #1405).
       - run: yarn test:integration:vereino --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          VEREINO_SPECS: ${{ needs.changes.outputs.specs }}
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,9 +203,13 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS_RESULT: ${{ needs.integration-shard.result }}
         run: |
-          echo "changes: $CHANGES_RESULT (code=$CODE); integration shards: $SHARDS_RESULT"
+          echo "changes: $CHANGES_RESULT (code=$CODE, full=$FULL); integration shards: $SHARDS_RESULT"
+          if [ "$FULL" = false ] && [ "$CODE" = true ]; then
+            echo "Scoped PR run (#1405): the merge-train batch runs the full suite before this PR merges"
+          fi
           if [ "$CHANGES_RESULT" = success ] && [ "$CODE" = false ] && [ "$SHARDS_RESULT" = skipped ]; then
             echo "Docs-only PR: the shards were skipped (#777)"
             exit 0
@@ -276,7 +297,7 @@ jobs:
   image-smoke:
     name: image-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.image_smoke == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'image-smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -289,12 +310,12 @@ jobs:
   # The stack of a host of Vereino's own and `vereino-deploy` end to end (VPS spec phase 2, `vps-smoke` of *Integration
   # Coverage*; #945): the runner image as three releases in a throwaway registry, Caddy with its internal issuer, an
   # unattested digest refused on `staging`, an `overlap` deploy without a failed request, a refused downgrade, a failed
-  # migration and a rollback. Skipped for docs-only PRs like image-smoke, and on PRs that change none of its paths (#1408). GitHub-hosted on purpose: it checks that
+  # migration and a rollback. Skipped for docs-only PRs like image-smoke. GitHub-hosted on purpose: it checks that
   # 5432, 6379 and 8200 are closed on the runner, which a shared self-hosted runner cannot promise.
   vps-smoke:
     name: vps-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.vps_smoke == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'vps-smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -338,7 +359,7 @@ jobs:
   enterprise-overlay:
     name: enterprise-overlay
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.enterprise_overlay == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'enterprise-overlay') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -387,7 +408,7 @@ jobs:
   perf:
     name: perf
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' && needs.changes.outputs.perf == 'true' }}
+    if: ${{ contains(fromJSON(needs.changes.outputs.heavy), 'perf') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
