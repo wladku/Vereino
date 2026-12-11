@@ -1,7 +1,7 @@
 # Run: public club page sign-up action (#1447)
 
 - **Goal and trigger:** cezar `vereino-issue` run (om-auto-fix-issue) for #1447: one "Zapisz dziecko" / "Sign up a child" button in the P-01 hero, pinned on the phone, leading to the one open form, to the section list when several sections take sign-ups, absent when none does.
-- **Issue / PR / branch:** #1447 / (opened by this run) / `feat/issue-1447-public-club-sign-up-button`.
+- **Issue / PR / branch:** #1447 / (opened by this run) / `feat/issue-1447-public-club-signup-button`.
 - **Approval:** owner comment on #1447 (2026-12-11): build as written, public data only, no dependency, no migration, no new public endpoint.
 
 ## Steps
