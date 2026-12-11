@@ -492,7 +492,7 @@ export function PublicRequestDialog({
               </details>
             ) : null}
             <div className="flex flex-col gap-1">
-              <div className="flex items-start gap-2">
+              <div className="flex min-h-11 items-start gap-2">
                 <Checkbox
                   id={fieldId('regulationsAccepted')}
                   checked={accepted}
@@ -505,7 +505,11 @@ export function PublicRequestDialog({
                     edited('regulationsAccepted')
                   }}
                 />
-                <Label htmlFor={fieldId('regulationsAccepted')} className="leading-snug">
+                {/* The label fills the 44 px row, so a tap anywhere beside the checkbox toggles it (R05.1, #1325). */}
+                <Label
+                  htmlFor={fieldId('regulationsAccepted')}
+                  className="flex-1 items-start self-stretch leading-snug"
+                >
                   {t('facilities.public.request.fields.rules')}
                 </Label>
               </div>
