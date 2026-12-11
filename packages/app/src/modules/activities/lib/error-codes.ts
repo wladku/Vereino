@@ -185,6 +185,40 @@ export const errorCodes = [
     messageKey: 'activities.errors.club_event_people_unconfirmed',
   },
   { code: 'club_event_picture_erased', status: 409, messageKey: 'activities.errors.club_event_picture_erased' },
+  // Absence notices spec *API, Command, and Error Contracts* (D-059; phase 1, #1420): the caller may not report for the
+  // person; the dates break the kind's rules or the 180-day cap; the start is before today; the note or reason is over
+  // 200 characters; the notice is already ended or withdrawn.
+  {
+    code: 'activities_absence_notice_forbidden',
+    status: 403,
+    messageKey: 'activities.errors.activities_absence_notice_forbidden',
+  },
+  {
+    code: 'activities_absence_notice_invalid_range',
+    status: 422,
+    messageKey: 'activities.errors.activities_absence_notice_invalid_range',
+  },
+  {
+    code: 'activities_absence_notice_past_start',
+    status: 422,
+    messageKey: 'activities.errors.activities_absence_notice_past_start',
+  },
+  {
+    code: 'activities_absence_notice_note_too_long',
+    status: 422,
+    messageKey: 'activities.errors.activities_absence_notice_note_too_long',
+  },
+  // At most 20 notices of one person a day (spec *Abuse and failure modes*).
+  {
+    code: 'activities_absence_notice_rate_limited',
+    status: 429,
+    messageKey: 'activities.errors.activities_absence_notice_rate_limited',
+  },
+  {
+    code: 'activities_absence_notice_closed',
+    status: 409,
+    messageKey: 'activities.errors.activities_absence_notice_closed',
+  },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']

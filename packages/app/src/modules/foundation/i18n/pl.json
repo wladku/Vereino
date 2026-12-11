@@ -145,5 +145,10 @@
   "foundation.errors.origin_rejected": "Z tego adresu nie można wysłać wiadomości. Otwórz klub pod jego własnym adresem albo pod adresem aplikacji i spróbuj ponownie.",
   "foundation.forms.problemsTitle": "Uzupełnij formularz",
   "foundation.forms.requiredNote": "Pola oznaczone * są obowiązkowe",
-  "foundation.forms.required": "pole obowiązkowe"
+  "foundation.forms.required": "pole obowiązkowe",
+  "foundation.address.copy": "Kopiuj",
+  "foundation.address.share": "Udostępnij",
+  "foundation.address.newTab": "(otwiera się w nowej karcie)",
+  "foundation.address.copied": "Adres skopiowany",
+  "foundation.address.copyFailed": "Nie udało się skopiować adresu. Zaznacz go i skopiuj ręcznie."
 }

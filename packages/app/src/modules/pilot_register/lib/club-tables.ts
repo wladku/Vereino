@@ -6,4 +6,5 @@ export const PILOT_REGISTER_CLUB_TABLES: readonly string[] = [
   'pilot_register_pilots',
   'pilot_register_snapshots',
   'pilot_register_tiers',
+  'pilot_register_usage_days',
 ]

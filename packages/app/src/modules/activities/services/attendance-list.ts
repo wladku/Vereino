@@ -17,7 +17,9 @@ import {
   checkOffOpensAt,
   checkOffWindow,
   declarationSummary,
+  excusedCount,
   expectationOf,
+  isExcused,
   type ActualAttendance,
   type CheckOffWindow,
   type Declared,
@@ -28,6 +30,8 @@ import {
 } from '../lib/policy'
 import { activityOf, describeOccurrence, type CalendarOccurrenceView } from './calendar'
 import { deadlineReached, effectiveConfirmByMinutes, listRank } from '../lib/confirm-by'
+import type { AbsenceCategory } from '../lib/absence-notices'
+import { noticesByIds } from './absence-notices'
 import { attendanceSettings, consentFlags, findPersons, type ActivitiesScope } from './directory'
 
 export type AttendanceListRow = {
@@ -45,12 +49,22 @@ export type AttendanceListRow = {
   markedAsRole: string | null
   /** The coach of the session only (REQ-L10): whether the `image` and `trips` consents are given today. */
   consentFlags?: { image: boolean; trips: boolean }
+  /** A final "no" declared before the start, not marked present (absence notices spec *Excused*, #1420). */
+  excused: boolean
+  /** The absence notice whose "no" the row holds: the category and dates for the tag, never the note. */
+  absenceNotice?: {
+    id: string
+    category: AbsenceCategory | null
+    endsOn: string | null
+    expectedReturnOn: string | null
+    hasNote: boolean
+  }
 }
 
 export type AttendanceList = {
   occurrence: CalendarOccurrenceView
   declarationKind: DeclarationKind
-  summary: DeclarationSummary
+  summary: DeclarationSummary & { excused: number }
   /** `confirm`: the participants who have not answered (REQ-A07); 0 for `absence_only`. */
   unansweredCount: number
   /** `open` from 30 minutes before the start until closed (DD-A13); `not_started` before; `not_planned` otherwise. */
@@ -105,9 +119,15 @@ export async function readAttendanceList(
     now,
   )
   const roster = new Set(rosterIds)
+  const notices = await noticesByIds(
+    em,
+    scope,
+    attendances.flatMap((row) => (row.absenceNoticeId ? [row.absenceNoticeId] : [])),
+  )
   const rows = [...listed].map((personId): AttendanceListRow => {
     const person = persons.get(personId)
     const row = byPerson.get(personId)
+    const notice = row?.absenceNoticeId ? notices.get(row.absenceNoticeId) : undefined
     return {
       personId,
       firstName: person?.firstName ?? null,
@@ -121,6 +141,18 @@ export async function readAttendanceList(
       markedByName: row?.markedByPersonId ? fullName(persons.get(row.markedByPersonId)) : null,
       markedAsRole: row?.markedAsRole ?? null,
       ...(flags ? { consentFlags: flags.get(personId) ?? { image: false, trips: false } } : {}),
+      excused: isExcused(row, occurrence.startAt),
+      ...(notice
+        ? {
+            absenceNotice: {
+              id: notice.id,
+              category: notice.category ?? null,
+              endsOn: notice.endsOn ?? null,
+              expectedReturnOn: notice.expectedReturnOn ?? null,
+              hasNote: typeof notice.note === 'string' && notice.note.length > 0,
+            },
+          }
+        : {}),
     }
   })
   rows.sort(
@@ -130,7 +162,10 @@ export async function readAttendanceList(
       (a.firstName ?? '').localeCompare(b.firstName ?? '') ||
       a.personId.localeCompare(b.personId),
   )
-  const summary = declarationSummary(kind, rosterIds, attendances)
+  const summary = {
+    ...declarationSummary(kind, rosterIds, attendances),
+    excused: excusedCount(rosterIds, attendances, occurrence.startAt),
+  }
   return {
     occurrence: view,
     declarationKind: kind,

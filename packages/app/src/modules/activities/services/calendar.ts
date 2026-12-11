@@ -68,6 +68,8 @@ export type CalendarDeclarationView = {
   declaredAt: string | null
   pendingUntil: string | null
   guardianDecidedAt: string | null
+  /** The absence notice whose "no" this is (absence notices spec, #1420); null otherwise. */
+  absenceNoticeId: string | null
   updatedAt: string
 }
 
@@ -318,6 +320,7 @@ function declarationView(row: Attendance | undefined): CalendarDeclarationView |
     declaredAt: row.declaredAt?.toISOString() ?? null,
     pendingUntil: row.pendingUntil?.toISOString() ?? null,
     guardianDecidedAt: row.guardianDecidedAt?.toISOString() ?? null,
+    absenceNoticeId: row.absenceNoticeId ?? null,
     updatedAt: iso(row.updatedAt),
   }
 }

@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import { isLocalTime } from '@vereino/core'
 import { calendarDateSchema } from '@/modules/foundation'
+import { ABSENCE_CATEGORIES, ABSENCE_NOTICE_KINDS } from '../lib/absence-notices'
 import { ACTIVITY_TYPES, OCCURRENCE_STATUSES, type ActivityType } from '../lib/activities-rules'
 import { CLUB_EVENT_FILE_KINDS, CLUB_EVENT_PICTURE_KINDS, MAX_PICTURE_MARKS } from '../lib/club-event-files'
 import {
@@ -683,3 +684,78 @@ export const szspEventTypeUpdateSchema = z
     updatedAt: z.string().optional(),
   })
   .strict()
+
+// --- Absence notices (absence notices spec *API, Command, and Error Contracts*; D-059; #1420) ---
+
+/**
+ * The note and the withdrawal reason are checked against `ABSENCE_NOTE_MAX` in the command (422
+ * `activities_absence_notice_note_too_long`); the schema only bounds the request size.
+ */
+const absenceTextSchema = z.string().trim().max(2000)
+
+/** `POST /api/activities/absence-notices`: a `session` notice names its session (the dates follow from it). */
+export const absenceNoticeCreateSchema = z
+  .object({
+    personId: z.uuid(),
+    kind: z.enum(ABSENCE_NOTICE_KINDS),
+    occurrenceId: z.uuid().nullable().optional(),
+    startsOn: calendarDateSchema.optional(),
+    endsOn: calendarDateSchema.nullable().optional(),
+    expectedReturnOn: calendarDateSchema.nullable().optional(),
+    category: z.enum(ABSENCE_CATEGORIES),
+    note: absenceTextSchema.nullable().optional(),
+  })
+  .strict()
+
+/** `PUT /api/activities/absence-notices/{id}`: the whole notice again, with the version the client read. */
+export const absenceNoticeUpdateSchema = z
+  .object({
+    id: z.uuid(),
+    kind: z.enum(ABSENCE_NOTICE_KINDS),
+    occurrenceId: z.uuid().nullable().optional(),
+    startsOn: calendarDateSchema.optional(),
+    endsOn: calendarDateSchema.nullable().optional(),
+    expectedReturnOn: calendarDateSchema.nullable().optional(),
+    category: z.enum(ABSENCE_CATEGORIES),
+    note: absenceTextSchema.nullable().optional(),
+    updatedAt: z.string().min(1),
+  })
+  .strict()
+
+/** `POST /api/activities/absence-notices/{id}/end`: "back from" (default today, club zone). */
+export const absenceNoticeEndSchema = z
+  .object({ id: z.uuid(), backOn: calendarDateSchema.optional(), updatedAt: z.string().min(1) })
+  .strict()
+
+/** `POST /api/activities/absence-notices/{id}/withdraw`: an optional reason (encrypted). */
+export const absenceNoticeWithdrawSchema = z
+  .object({ id: z.uuid(), reason: absenceTextSchema.nullable().optional(), updatedAt: z.string().min(1) })
+  .strict()
+
+/** `GET /api/activities/absence-notices/preview`: what a notice would cover. */
+export const absenceNoticePreviewQuerySchema = z
+  .object({
+    personId: z.uuid(),
+    kind: z.enum(ABSENCE_NOTICE_KINDS),
+    occurrenceId: z.uuid().optional(),
+    startsOn: calendarDateSchema.optional(),
+    endsOn: calendarDateSchema.optional(),
+  })
+  .strict()
+
+/** `GET /api/activities/absence-notices`: one person's notices, a group's, or every notice the caller may see. */
+export const absenceNoticeListQuerySchema = z
+  .object({
+    personId: z.uuid().optional(),
+    groupId: z.uuid().optional(),
+    open: z.enum(['true', 'false']).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict()
+
+/**
+ * The job command re-applying the club's open notices (one person's after a membership change) to sessions that
+ * appeared or moved (subscribers; no HTTP route).
+ */
+export const absenceNoticeApplyOpenSchema = z.object({ personId: z.uuid().optional() }).strict()

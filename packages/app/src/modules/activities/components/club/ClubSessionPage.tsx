@@ -46,6 +46,7 @@ import { placeMapHref } from '../../lib/venue'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { clubFirstScore } from '../../lib/score'
 import { CoachSessionBlock } from './CoachSessionBlock'
+import { CoveredByNotice, LongerAbsenceLink } from './SessionAbsenceNotice'
 import { SessionCardFacts } from './SessionCardFacts'
 import {
   CALENDAR_QUERY_KEY,
@@ -158,6 +159,9 @@ function PersonDeclaration({
           </div>
         </div>
       ) : null}
+      {person.declaration?.absenceNoticeId ? (
+        <CoveredByNotice noticeId={person.declaration.absenceNoticeId} occurrenceId={entry.occurrence.id} />
+      ) : null}
       {entry.declarationsOpen && person.canDeclare ? (
         <div className="flex flex-wrap gap-2">
           {declarationChoices(entry.declarationKind, person.declaration).map((choice) => {
@@ -182,6 +186,9 @@ function PersonDeclaration({
             )
           })}
         </div>
+      ) : null}
+      {entry.declarationsOpen && person.canDeclare && !person.declaration?.absenceNoticeId ? (
+        <LongerAbsenceLink person={person} occurrenceId={entry.occurrence.id} />
       ) : null}
     </li>
   )

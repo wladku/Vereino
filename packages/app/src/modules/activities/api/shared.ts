@@ -8,6 +8,12 @@ import { scopeContract } from '@/modules/foundation'
 import { cancelRolesOf } from '../commands/occurrences'
 import type { Attendance } from '../data/entities'
 import {
+  ABSENCE_CATEGORIES,
+  ABSENCE_NOTICE_KINDS,
+  ABSENCE_NOTICE_STATUSES,
+  ABSENCE_REPORTED_AS,
+} from '../lib/absence-notices'
+import {
   ACTUAL_ATTENDANCE,
   DECLARATION_KINDS,
   DECLARATION_SOURCES,
@@ -540,6 +546,11 @@ const calendarDeclarationSchema = z.object({
   declaredAt: z.string().nullable(),
   pendingUntil: z.string().nullable(),
   guardianDecidedAt: z.string().nullable(),
+  absenceNoticeId: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The absence notice whose "no" this is (absence notices spec, #1420)'),
   updatedAt: z.string(),
 })
 
@@ -629,7 +640,15 @@ export const calendarEntrySchema = z.object({
 export const attendanceListSchema = z.object({
   occurrence: calendarEntrySchema.shape.occurrence,
   declarationKind: z.enum(DECLARATION_KINDS).describe('The club setting for the activity type (D-026)'),
-  summary: calendarEntrySchema.shape.summary.unwrap(),
+  summary: calendarEntrySchema.shape.summary.unwrap().extend({
+    excused: z
+      .number()
+      .int()
+      .optional()
+      .describe(
+        'Participants with a final "no" declared before the start, not marked present (absence notices, #1420)',
+      ),
+  }),
   unansweredCount: z
     .number()
     .int()
@@ -664,6 +683,79 @@ export const attendanceListSchema = z.object({
         .describe(
           'The coach of the session only (people life-cycle spec REQ-L10): whether the image and trip consents are given today',
         ),
+      excused: z
+        .boolean()
+        .optional()
+        .describe('A final "no" declared before the start, not marked present (absence notices spec REQ-AN06, #1420)'),
+      absenceNotice: z
+        .object({
+          id: z.uuid(),
+          category: z.enum(ABSENCE_CATEGORIES).nullable(),
+          endsOn: z.string().nullable(),
+          expectedReturnOn: z.string().nullable(),
+          hasNote: z.boolean(),
+        })
+        .optional()
+        .describe('The absence notice whose "no" the row holds (never the note; read it from the notice)'),
     }),
   ),
+})
+
+// --- Absence notices (absence notices spec, #1420) ---
+
+export const absenceNoticeViewSchema = z.object({
+  id: z.uuid(),
+  personId: z.uuid(),
+  personName: z.string().nullable(),
+  reportedAs: z.enum(ABSENCE_REPORTED_AS),
+  reportedByPersonId: z.string().nullable(),
+  reportedByName: z.string().nullable(),
+  kind: z.enum(ABSENCE_NOTICE_KINDS),
+  occurrenceId: z.string().nullable(),
+  startsOn: z.string().describe('`YYYY-MM-DD`, club zone'),
+  endsOn: z.string().nullable().describe('`YYYY-MM-DD`; null for an open notice'),
+  expectedReturnOn: z.string().nullable(),
+  category: z.enum(ABSENCE_CATEGORIES).nullable(),
+  hasNote: z.boolean(),
+  status: z.enum(ABSENCE_NOTICE_STATUSES),
+  open: z.boolean().describe('Active and not past its end on the club’s today'),
+  closedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string().describe('The version an update, end or withdrawal sends back'),
+})
+
+export const absenceNoticeDetailSchema = absenceNoticeViewSchema.extend({
+  note: z.string().nullable(),
+  closeReason: z.string().nullable(),
+})
+
+export const absenceNoticePageSchema = z.object({
+  items: z.array(absenceNoticeViewSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  totalPages: z.number().int(),
+})
+
+export const absenceNoticeWriteResultSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(ABSENCE_NOTICE_STATUSES),
+  updatedAt: z.string(),
+  coveredSessions: z.array(z.uuid()).describe('The sessions whose "no" the notice holds after the write'),
+  skippedStarted: z.number().int().describe('Sessions in the range that had already started'),
+})
+
+export const absenceNoticePreviewSchema = z.object({
+  startsOn: z.string(),
+  endsOn: z.string().nullable(),
+  sessions: z.array(
+    z.object({
+      id: z.uuid(),
+      startAt: z.string(),
+      occurrenceDate: z.string(),
+      groupId: z.uuid(),
+      groupName: z.string().nullable(),
+    }),
+  ),
+  skippedStarted: z.number().int(),
 })

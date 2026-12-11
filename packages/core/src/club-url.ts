@@ -37,6 +37,51 @@ export function clubOrigin(slug: string | null | undefined, env: Env): string | 
   return `${clubScheme(env, env[CLUB_DOMAIN_ENV] as string)}//${slug}.${domain}`
 }
 
+/**
+ * What a browser needs to build a club's full public addresses itself (#1403): the configured club domain as written
+ * (`VEREINO_CLUB_DOMAIN`, scheme kept) and `APP_URL` without a trailing slash; null where unset. Both are public facts of
+ * the instance (every club link already shows them), so the admin panel may receive them.
+ */
+export type ClubAddressBase = { clubDomain: string | null; appUrl: string | null }
+
+/** The `ClubAddressBase` of an environment. */
+export function clubAddressBase(env: Env): ClubAddressBase {
+  const domain = env[CLUB_DOMAIN_ENV]?.trim() ?? ''
+  const appUrl = env.APP_URL?.trim().replace(/\/+$/, '') ?? ''
+  return { clubDomain: domain === '' ? null : domain, appUrl: appUrl === '' ? null : appUrl }
+}
+
+/**
+ * The full address of a public club page (#1403): `<club origin>/p/<club slug><path>` on the club's own address when a
+ * club domain is configured, else on `APP_URL`, else on `fallbackOrigin` (the browser's own origin); null without a club
+ * slug or any origin. `path` is appended as given (already encoded, starting with `/` or empty).
+ */
+export function clubPageAddress(
+  base: ClubAddressBase,
+  clubSlug: string | null | undefined,
+  path = '',
+  fallbackOrigin: string | null = null,
+): string | null {
+  const slug = clubSlug?.trim() ?? ''
+  if (slug === '') return null
+  const origin =
+    clubOrigin(slug, { [CLUB_DOMAIN_ENV]: base.clubDomain ?? undefined, APP_URL: base.appUrl ?? undefined }) ??
+    base.appUrl?.replace(/\/+$/, '') ??
+    fallbackOrigin?.replace(/\/+$/, '') ??
+    ''
+  return origin === '' ? null : `${origin}/p/${encodeURIComponent(slug)}${path}`
+}
+
+/** The full address of a public club page path `/p/<club slug>…` (`clubPageAddress`); null for any other path. */
+export function clubPathAddress(
+  base: ClubAddressBase,
+  path: string | null | undefined,
+  fallbackOrigin: string | null = null,
+): string | null {
+  const match = /^\/p\/([^/?#]+)(.*)$/.exec(path ?? '')
+  return match ? clubPageAddress(base, decodeURIComponent(match[1] as string), match[2], fallbackOrigin) : null
+}
+
 /** The address part of a `From` value: the text inside `<…>` when there is one, else the whole trimmed value. */
 export function senderAddress(from: string | null | undefined): string | null {
   const value = from?.trim() ?? ''

@@ -14,7 +14,7 @@ import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
 import { clubStatusView, type ClubStatusView } from '../lib/club-status'
 import { isLapseRuleEnabled } from '../lib/lapse'
-import { readOperatorScope, type OperatorScope } from '../lib/operator-scope'
+import { isProductionInstance, readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
 import { operatorContactAddress } from '../lib/reminders'
 import {
@@ -40,7 +40,12 @@ export type ClubScope = { tenantId: string; organizationId: string }
 
 export type ClubIdentity = { name: string; slug: string | null; timeZone: string; locale: string }
 
-export type PilotDetail = PilotView & { note: string | null; snapshots: SnapshotView[] }
+export type PilotDetail = PilotView & {
+  note: string | null
+  snapshots: SnapshotView[]
+  /** Whether the staging pilot action is offered (#1396): a not counted row, marking only off production. */
+  stagingPilotActionAllowed: boolean
+}
 
 export type PilotHistoryEntry = {
   id: string
@@ -143,6 +148,8 @@ export function rowData(row: PilotRecord): PilotRowData {
     clubDeletedAt: row.clubDeletedAt ?? null,
     lapseStage: row.lapseStage ?? null,
     lapseStartedOn: row.lapseStartedOn ?? null,
+    stagingPilot: row.stagingPilot,
+    stagingPilotSince: row.stagingPilotSince ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -201,12 +208,18 @@ export async function readPilot(
   scope: OperatorScope,
   id: string,
   now: Date = new Date(),
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<PilotDetail | null> {
   const row = await findPilot(emOf(container), scope, id)
   if (!row) return null
   const snapshots = await pilotSnapshots(container, scope, row.id)
   const latest = snapshots[0] ? { count: snapshots[0].activePlayers, tier: snapshots[0].tierLabel } : null
-  return { ...pilotView(rowData(row), now, latest), note: row.note ?? null, snapshots }
+  return {
+    ...pilotView(rowData(row), now, latest),
+    note: row.note ?? null,
+    snapshots,
+    stagingPilotActionAllowed: !row.counted && (row.stagingPilot || !isProductionInstance(env)),
+  }
 }
 
 type LogEntry = {

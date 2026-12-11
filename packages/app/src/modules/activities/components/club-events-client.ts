@@ -114,6 +114,8 @@ export type ClubEventPictureItem = {
 
 export type ClubEventDetail = ClubEventRow & {
   publicPath?: string | null
+  /** `publicPath` as a full address on the club's own address (#1403). */
+  publicUrl?: string | null
   parts: ClubEventPart[]
   files?: ClubEventFileItem[]
   /** Only for the event's managers (event photos spec REQ-I04). */

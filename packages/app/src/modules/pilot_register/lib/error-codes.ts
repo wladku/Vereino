@@ -24,6 +24,8 @@ export const errorCodes = [
   // … and a sessionless public flow (application, entry, rental request) that would take a new person's data into
   // such a club (#1233, security report M-2).
   { code: 'club_unavailable', status: 403, messageKey: 'pilot_register.errors.club_unavailable' },
+  // Operator usage statistics (#1396, DD-US11): the staging pilot mark on a counted row or on a production instance.
+  { code: 'staging_pilot_not_allowed', status: 409, messageKey: 'pilot_register.errors.staging_pilot_not_allowed' },
 ] as const satisfies ErrorCodeTable
 
 export type PilotRegisterErrorCode = (typeof errorCodes)[number]['code']
