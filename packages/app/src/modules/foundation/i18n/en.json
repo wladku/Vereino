@@ -147,5 +147,10 @@
   "foundation.forms.requiredNote": "Fields marked * are required",
   "foundation.forms.required": "required",
   "foundation.passwordReset.subject": "Reset your password for {club}",
-  "foundation.passwordReset.body": "Click the link below to set a new password for your account at {club}. This link will expire in 60 minutes."
+  "foundation.passwordReset.body": "Click the link below to set a new password for your account at {club}. This link will expire in 60 minutes.",
+  "foundation.address.copy": "Copy",
+  "foundation.address.share": "Share",
+  "foundation.address.newTab": "(opens in a new tab)",
+  "foundation.address.copied": "Address copied",
+  "foundation.address.copyFailed": "The address could not be copied. Select it and copy it by hand."
 }

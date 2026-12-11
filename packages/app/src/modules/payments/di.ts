@@ -1,6 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
+import { pilotRegisterUsageToken } from '@vereino/core'
 import { registerGatewayAdapter, registerWebhookHandler } from '@open-mercato/shared/modules/payment_gateways/types'
 import {
   createTokenLinkService,
@@ -30,6 +31,7 @@ import { PAYMENTS_ORDER_LINKS } from './services/order-links'
 import { PAYMENTS_PAID_ON_TIME, createPaidOnTime } from './services/paid-on-time'
 import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-prices'
 import { PAYMENTS_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
+import { paymentsUsageContributor } from './services/usage-contributor'
 import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } from './services/test-gateway'
 import { INVARIANTS_JOB_KEY, PAYMENTS_CLUB_JOBS } from './lib/club-jobs'
 import { reportInvariantsSweep } from './services/invariants'
@@ -122,6 +124,10 @@ export function register(container: AppContainer) {
     // `payments.paidOnTime` (E27-S03, #820): the "Paid on time" indicator of the pilot report, which `activities`
     // reads with `hasRegistration`; without `payments` the report hides it. Read only, counts per section.
     [PAYMENTS_PAID_ON_TIME]: asFunction(() => createPaidOnTime(container)).scoped(),
+    // `pilotRegisterUsage.payments` (operator usage statistics spec DD-US02; #1396): the charges issued and payments
+    // recorded on a club day, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
+    // stateless, in the caller's `em`.
+    [pilotRegisterUsageToken('payments')]: asValue(paymentsUsageContributor),
   })
   // The gateway registries live on `globalThis`, so registering again for every container replaces the same entry.
   if (checkoutProviderKey() !== TEST_GATEWAY_PROVIDER) return

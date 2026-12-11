@@ -6,7 +6,7 @@ import { uiText } from '../_fixtures/ui-text'
 
 // Issue #87 (E06-S05) acceptance criteria: the time zone is a known IANA zone (422 otherwise), the account age
 // threshold is 13–18 (Q1; 422 with a field error otherwise), the club name is editable (Q2: the platform
-// organization's name), B-03 always shows the public address with a "Preview" that says why it is disabled, and an
+// organization's name), B-03 always shows the public address (in full since #1403) and says why it does not work yet, and an
 // institution's bank account is an NRB (422 "Account number must have 26 digits") with a type filter on the list.
 test.describe.configure({ timeout: 300_000 })
 
@@ -91,18 +91,18 @@ test('E06-S05 institutions: NRB bank accounts, 422 for 25 digits, and a type fil
   }
 })
 
-test('E06-S05 publication: the address is shown and "Preview" says why it is disabled', async ({ request, page }) => {
+test('E06-S05 publication: the address is shown and says why it does not work yet', async ({ request, page }) => {
   const club = await createClub(request, 'e06-s05-publication')
   try {
     // Signing the browser in resets the password, which revokes the fixture's token: take a fresh one.
     const password = await signInBrowser(page, request, club, club.adminUserId, club.tenant.email)
     const adminToken = await getAuthToken(request, club.tenant.email, password)
     await page.goto('/backend/club/publication')
-    await expect(page.getByTestId('publication-address')).toBeVisible()
-    await expect(page.getByTestId('publication-preview-disabled')).toHaveAttribute('aria-disabled', 'true')
-    await expect(page.getByTestId('publication-address')).toContainText(
-      /Available once the club has a page address|Dostępny, gdy klub ma ustawiony adres strony/,
+    // #1403: without a page address there is no address yet, only why.
+    await expect(page.getByTestId('publication-public-reason')).toHaveText(
+      uiText('club_core.publication.preview.disabled.slug_missing', { exact: true }),
     )
+    await expect(page.getByTestId('publication-public-pending')).toHaveCount(0)
 
     const slug = `e06-s05-${Date.now().toString(36)}`
     const current = await call<Settings>(request, 'GET', '/api/club_core/settings', adminToken)
@@ -112,10 +112,12 @@ test('E06-S05 publication: the address is shown and "Preview" says why it is dis
     })
     expect(saved.status, JSON.stringify(saved.body)).toBe(200)
     await page.reload()
-    await expect(page.getByTestId('publication-address')).toContainText(`/p/${slug}`)
-    await expect(page.getByTestId('publication-preview-disabled')).toBeVisible()
-    await expect(page.getByTestId('publication-address')).toContainText(
-      /Available once the club page is enabled|Dostępny po włączeniu/,
+    // The page is off: the full address it will have, greyed out, with the reason and no link.
+    const pending = page.getByTestId('publication-public-pending')
+    await expect(pending).toHaveText(new RegExp(`^https?://[^/]+/p/${slug}$`))
+    await expect(pending).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByTestId('publication-public-reason')).toHaveText(
+      uiText('club_core.publication.preview.disabled.page_off', { exact: true }),
     )
     await expect(page.getByTestId('publication-public-link')).toHaveCount(0)
   } finally {

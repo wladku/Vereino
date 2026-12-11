@@ -126,6 +126,38 @@ export function omittedParts(states: readonly ContributorState[]): DataExportOmi
   ]
 }
 
+/** The DI token prefix of a contributor: `people.dataExport.<module>` (DD-X01). */
+export const DATA_EXPORT_TOKEN_PREFIX = 'people.dataExport.' as const
+
+const MODULE_ID = /^[a-z][a-z0-9_]*$/
+
+/**
+ * The modules outside the listed ones that registered a contributor (#1409): every token
+ * `people.dataExport.<module>` whose module id is a plain module id (lower case, digits, underscores) and not in
+ * `listed`, once each, sorted by module id so the file's order is stable whatever the registration order.
+ */
+export function extraContributorModules(tokens: Iterable<string>, listed: readonly string[]): string[] {
+  const known = new Set(listed)
+  const found = new Set<string>()
+  for (const token of tokens) {
+    if (!token.startsWith(DATA_EXPORT_TOKEN_PREFIX)) continue
+    const moduleId = token.slice(DATA_EXPORT_TOKEN_PREFIX.length)
+    if (MODULE_ID.test(moduleId) && !known.has(moduleId)) found.add(moduleId)
+  }
+  return [...found].sort()
+}
+
+/**
+ * An extra module's part as the file shows it (#1409): each section and actor count carries the contributing module's
+ * id, so a module outside the list cannot write a section in another module's name.
+ */
+export function partOfModule(part: DataExportPart, module: string): DataExportPart {
+  return {
+    sections: part.sections.map((section) => ({ ...section, module })),
+    actorCounts: part.actorCounts.map((entry) => ({ ...entry, module })),
+  }
+}
+
 function hasValue(value: unknown): boolean {
   if (value === null || value === undefined) return false
   if (typeof value === 'string') return value.trim().length > 0

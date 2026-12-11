@@ -1,14 +1,17 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   ATTACHMENT_BINARY_CATEGORY,
+  DATA_EXPORT_TOKEN_PREFIX,
   DATA_EXPORT_FORMAT,
   DATA_EXPORT_VERSION,
   PESEL_WITHHELD,
   SECURITY_AUDIT_CATEGORIES,
   assembleDataExport,
   dataExportFileName,
+  extraContributorModules,
   isSecretKey,
   omittedParts,
+  partOfModule,
   redactConsents,
   redactPerson,
   reviewRequiredOf,
@@ -173,5 +176,53 @@ describe('PESEL_WITHHELD', () => {
 describe('dataExportFileName', () => {
   it('carries the date only', () => {
     expect(dataExportFileName(new Date('2026-11-21T23:30:00Z'))).toBe('person-data-2026-11-21.json')
+  })
+})
+
+describe('extraContributorModules', () => {
+  it('lists the registered modules outside the listed ones, once each, sorted by module id', () => {
+    expect(DATA_EXPORT_TOKEN_PREFIX).toBe('people.dataExport.')
+    expect(
+      extraContributorModules(
+        [
+          'people.dataExport.zeta',
+          'people.dataExport.groups',
+          'em',
+          'people.departure.alpha',
+          'people.dataExport.alpha_2',
+          'people.dataExport.zeta',
+        ],
+        ['groups', 'activities'],
+      ),
+    ).toEqual(['alpha_2', 'zeta'])
+  })
+
+  it('skips a token whose module part is not a plain module id', () => {
+    expect(
+      extraContributorModules(
+        ['people.dataExport.', 'people.dataExport.Bad', 'people.dataExport.a.b', 'people.dataExport.9lives'],
+        [],
+      ),
+    ).toEqual([])
+  })
+
+  it('finds nothing in an empty registry', () => {
+    expect(extraContributorModules(new Set<string>(), ['groups'])).toEqual([])
+  })
+})
+
+describe('partOfModule', () => {
+  it('names the contributing module on every section and actor count', () => {
+    const part = partOfModule(
+      {
+        sections: [{ module: 'people', table: 'x_rows', activity: 'A1', portable: false, rows: [{ id: 'r1' }] }],
+        actorCounts: [{ module: 'groups', table: 'x_rows', count: 2 }],
+      },
+      'extra',
+    )
+    expect(part).toEqual({
+      sections: [{ module: 'extra', table: 'x_rows', activity: 'A1', portable: false, rows: [{ id: 'r1' }] }],
+      actorCounts: [{ module: 'extra', table: 'x_rows', count: 2 }],
+    })
   })
 })

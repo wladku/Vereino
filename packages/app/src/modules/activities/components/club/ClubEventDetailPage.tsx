@@ -25,7 +25,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, Notice, ShareableAddress, StatusTag, shareableAddressLabels } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import { partActions, partsByDay, type PartAction } from '../../lib/club-events'
 import { partDayInZone, partTimeRangeInZone } from '../../lib/member-club-event'
@@ -264,18 +264,17 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
               {t('activities.clubEvents.club.event.map')}
             </a>
           ) : null}
-          {event.publicPath ? (
-            <a
-              href={event.publicPath}
-              target="_blank"
-              rel="noopener"
-              className="text-primary inline-flex min-h-11 items-center underline"
-              data-testid="club-event-member-public-link"
-            >
-              {t('activities.clubEvents.actions.publicPage')}
-            </a>
-          ) : null}
         </p>
+        {event.publicUrl ? (
+          <ShareableAddress
+            url={event.publicUrl}
+            available
+            labels={shareableAddressLabels(t, t('activities.clubEvents.actions.publicPage'))}
+            title={event.name ?? undefined}
+            notify={flash}
+            testId="club-event-member-public"
+          />
+        ) : null}
         <p className="text-muted-foreground text-sm">
           {event.sectionId ? (event.sectionName ?? '') : t('activities.clubEvents.section.wholeClub')}
         </p>

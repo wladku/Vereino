@@ -38,7 +38,6 @@ import {
   departureContributors,
   type DepartureChange,
   type DepartureChoices,
-  type DepartureContributorModule,
   type DepartureSubject,
 } from '../services/departure'
 import { notifyDepartureConfirmed } from '../services/departure-notices'
@@ -85,13 +84,13 @@ export type DepartureSnapshot = {
     flagOnlyId: string | null
   }>
   requestIds: string[]
-  contributors: Partial<Record<DepartureContributorModule, unknown>>
+  contributors: Partial<Record<string, unknown>>
 }
 
 export type DepartureCommandResult = {
   snapshot: DepartureSnapshot
   actingRole: ActingRole
-  changes: Partial<Record<DepartureContributorModule, DepartureChange[]>>
+  changes: Partial<Record<string, DepartureChange[]>>
   summary: { persons: number; ended: number }
 }
 
@@ -229,7 +228,7 @@ async function emitRows(
 async function contributorsAfterCommit(
   ctx: CommandRuntimeContext,
   scope: ClubScope,
-  changes: Partial<Record<DepartureContributorModule, DepartureChange[]>>,
+  changes: Partial<Record<string, DepartureChange[]>>,
   undo: boolean,
 ): Promise<void> {
   for (const { module, contributor } of departureContributors(ctx.container)) {
@@ -559,7 +558,7 @@ async function restoreDeparture(em: EntityManager, ctx: CommandRuntimeContext, b
   }
   await em.flush()
   const subject: DepartureSubject = { ...scope, personIds: before.personIds, lastDay: before.lastDay }
-  const changes: Partial<Record<DepartureContributorModule, DepartureChange[]>> = {}
+  const changes: Partial<Record<string, DepartureChange[]>> = {}
   for (const { module, contributor } of departureContributors(ctx.container)) {
     if (!(module in before.contributors)) continue
     changes[module] = await contributor.undo(em, subject, before.contributors[module])

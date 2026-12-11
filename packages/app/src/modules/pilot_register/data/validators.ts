@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { calendarDateSchema } from '@/modules/foundation'
 import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
 import { LAPSE_STAGES } from '../lib/lapse'
+import { STAGING_PILOT_GROUP } from '../lib/staging-pilot'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
+import { USAGE_LIST_SETS, USAGE_LIST_SORTS } from '../lib/usage-list'
 import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
 
 const reasonSchema = z.string().trim().min(1).max(500)
@@ -17,6 +19,23 @@ export const pilotListQuerySchema = z.object({
   endingWithinDays: z.coerce.number().int().min(0).max(366).optional(),
   counted: z.enum(['true', 'false', 'all']).default('true'),
   q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
+
+/** `GET /api/pilot_register/usage/clubs` (operator usage statistics, #1396, REQ-US03). */
+export const usageListQuerySchema = z.object({
+  counted: z
+    .enum(USAGE_LIST_SETS)
+    .default('watched')
+    .describe('`watched` (default): counted rows and staging pilots; `not_counted`: the other rows'),
+  group: z
+    .enum([...PILOT_STATUSES, STAGING_PILOT_GROUP])
+    .optional()
+    .describe('A register status (counted rows) or `staging_pilot`'),
+  q: z.string().trim().max(100).optional().describe('Club name or slug'),
+  sort: z.enum(USAGE_LIST_SORTS).default('club'),
+  dir: z.enum(['asc', 'desc']).default('asc'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 })
@@ -60,6 +79,17 @@ export const pilotExtendSchema = z.object({
 })
 
 export const pilotEndSchema = z.object({ id: z.uuid(), updatedAt: versionSchema, reason: reasonSchema })
+
+/** `POST …/pilots/{id}/staging-pilot` (operator usage statistics, #1396): mark or unmark, always with a reason. */
+export const pilotStagingPilotSchema = z.object({
+  id: z.uuid(),
+  updatedAt: versionSchema,
+  stagingPilot: z.boolean(),
+  reason: reasonSchema,
+})
+
+/** The usage step of the daily job (#1396): no input, the club comes from the job context. */
+export const recordUsageSchema = z.object({})
 
 // The system commands take the club from their job context only; the input carries no scope.
 export const createForClubSchema = z.object({})

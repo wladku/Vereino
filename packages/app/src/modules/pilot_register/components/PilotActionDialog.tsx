@@ -4,7 +4,10 @@
 // (start, length, first paid month, agreed tier, counted, status, note, reason). Every write sends the row's
 // `updatedAt`; a 409 `version_conflict` closes the dialog and reloads the row. The reason field takes the focus, Esc
 // closes, Enter in a single-line field confirms. Mark as paid requires the agreed tier: an empty tier, or a 400 whose
-// validation details name it, shows a message on the field (#999).
+// validation details name it, shows a message on the field (#999). The staging pilot action (operator usage
+// statistics, #1396) marks a not counted row as a staging pilot, or removes the mark, with a required reason; a 409
+// `staging_pilot_not_allowed` shows the reason of the refusal in the dialog. Required fields carry `RequiredMark` and
+// `aria-required`; a failed check lists the problems in `ErrorSummary`, marks each field and moves the focus (#1331).
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
@@ -13,6 +16,16 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { CORRECTABLE_STATUSES } from '../lib/status'
 import { invalidFields, missingFields } from '../lib/dialog-fields'
@@ -63,6 +76,7 @@ export function actionBody(action: PilotAction, values: Values, pilot: PilotDeta
   }
   if (action === 'extend') return { ...base, months: Number(values.months), reason }
   if (action === 'end') return { ...base, reason }
+  if (action === 'staging-pilot') return { ...base, stagingPilot: !pilot.stagingPilot, reason }
   const body: Record<string, unknown> = { ...base, reason }
   if (values.startDate && values.startDate !== (pilot.startDate ?? '')) body.startDate = values.startDate
   if (Number(values.lengthMonths) !== pilot.lengthMonths) body.lengthMonths = Number(values.lengthMonths)
@@ -74,6 +88,15 @@ export function actionBody(action: PilotAction, values: Values, pilot: PilotDeta
   if (values.status) body.status = values.status
   if (values.note.trim() !== (pilot.note ?? '')) body.note = values.note.trim() === '' ? null : values.note.trim()
   return body
+}
+
+const TIER_FIELD = 'pilot-agreed-tier'
+const REASON_FIELD = 'pilot-reason'
+
+/** The i18n prefix of an action: the staging pilot action reads "Remove the mark" on a marked row. */
+export function actionPrefix(action: PilotAction, pilot: PilotDetail): string {
+  if (action === 'staging-pilot' && pilot.stagingPilot) return 'pilot_register.actions.unmark-staging-pilot'
+  return `pilot_register.actions.${action}`
 }
 
 type Props = {
@@ -90,6 +113,7 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [tierError, setTierError] = React.useState<string | null>(null)
+  const [reasonMissing, setReasonMissing] = React.useState<string | null>(null)
   const reasonRef = React.useRef<HTMLInputElement>(null)
   const [openedFor, setOpenedFor] = React.useState<PilotAction | null>(null)
   if (openedFor !== action) {
@@ -97,19 +121,33 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
     setValues(initialValues(pilot))
     setProblem(null)
     setTierError(null)
+    setReasonMissing(null)
   }
   if (!action) return null
-  const prefix = `pilot_register.actions.${action}`
+  const prefix = actionPrefix(action, pilot)
   const reasonRequired = action !== 'mark-paid'
+  const problems: FieldProblem[] = [
+    ...(tierError ? [{ fieldId: TIER_FIELD, message: tierError }] : []),
+    ...(reasonMissing ? [{ fieldId: REASON_FIELD, message: reasonMissing }] : []),
+  ]
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     setValues((current) => ({ ...current, [key]: value }))
   }
 
   const submit = async () => {
     const missing = missingFields(action, values)
-    setTierError(missing.includes('agreedTierLabel') ? t('pilot_register.dialog.tierRequired') : null)
-    setProblem(missing.includes('reason') ? t('pilot_register.dialog.reasonRequired') : null)
-    if (missing.length > 0) return
+    const tier = missing.includes('agreedTierLabel') ? t('pilot_register.dialog.tierRequired') : null
+    const reason = missing.includes('reason') ? t('pilot_register.dialog.reasonRequired') : null
+    setTierError(tier)
+    setReasonMissing(reason)
+    setProblem(null)
+    if (missing.length > 0) {
+      focusFirstProblem([
+        ...(tier ? [{ fieldId: TIER_FIELD, message: tier }] : []),
+        ...(reason ? [{ fieldId: REASON_FIELD, message: reason }] : []),
+      ])
+      return
+    }
     setPending(true)
     try {
       await sendPilotAction(pilot.id, action, actionBody(action, values, pilot))
@@ -141,9 +179,12 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
       void submit()
     }
   }
-  const field = (id: string, label: string, control: React.ReactNode) => (
+  const field = (id: string, label: string, control: React.ReactNode, required = false) => (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {label}
+        {required ? <RequiredMark srLabel={t('foundation.forms.required')} /> : null}
+      </Label>
       {control}
     </div>
   )
@@ -170,6 +211,17 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
           <DialogDescription>{t(`${prefix}.description`, { club: pilot.clubName })}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid="pilot-dialog-problems"
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
+          {action === 'staging-pilot' ? (
+            <p className="text-muted-foreground text-sm" data-testid="pilot-dialog-staging-note">
+              {t('pilot_register.stagingPilot.unchanged')}
+            </p>
+          ) : null}
           {action === 'mark-paid' || action === 'edit'
             ? field(
                 'pilot-first-paid-month',
@@ -190,29 +242,24 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
                 t('pilot_register.fields.agreedTier'),
                 <>
                   <Input
-                    id="pilot-agreed-tier"
+                    id={TIER_FIELD}
                     maxLength={40}
                     required={action === 'mark-paid'}
                     aria-required={action === 'mark-paid'}
-                    aria-invalid={tierError !== null}
-                    aria-describedby={tierError ? 'pilot-agreed-tier-error' : undefined}
+                    {...fieldProblemProps(problems, TIER_FIELD)}
                     value={values.agreedTierLabel}
                     onChange={(event) => {
                       set('agreedTierLabel', event.target.value)
                       setTierError(null)
                     }}
                   />
-                  {tierError ? (
-                    <p
-                      id="pilot-agreed-tier-error"
-                      role="alert"
-                      className="text-status-error-text text-sm"
-                      data-testid="pilot-dialog-tier-error"
-                    >
-                      {tierError}
-                    </p>
-                  ) : null}
+                  <FieldErrorMessage
+                    fieldId={TIER_FIELD}
+                    message={problemOf(problems, TIER_FIELD)}
+                    data-testid="pilot-dialog-tier-error"
+                  />
                 </>,
+                action === 'mark-paid',
               )
             : null}
           {action === 'extend'
@@ -306,19 +353,29 @@ export function PilotActionDialog({ action, pilot, onClose, onChanged }: Props) 
             </>
           ) : null}
           {field(
-            'pilot-reason',
+            REASON_FIELD,
             t(reasonRequired ? 'pilot_register.fields.reason' : 'pilot_register.fields.reasonOptional'),
-            <Input
-              id="pilot-reason"
-              ref={reasonRef}
-              maxLength={500}
-              required={reasonRequired}
-              aria-invalid={problem !== null && reasonRequired && values.reason.trim() === ''}
-              value={values.reason}
-              onChange={(event) => {
-                set('reason', event.target.value)
-              }}
-            />,
+            <>
+              <Input
+                id={REASON_FIELD}
+                ref={reasonRef}
+                maxLength={500}
+                required={reasonRequired}
+                aria-required={reasonRequired}
+                {...fieldProblemProps(problems, REASON_FIELD)}
+                value={values.reason}
+                onChange={(event) => {
+                  set('reason', event.target.value)
+                  if (event.target.value.trim() !== '') setReasonMissing(null)
+                }}
+              />
+              <FieldErrorMessage
+                fieldId={REASON_FIELD}
+                message={problemOf(problems, REASON_FIELD)}
+                data-testid="pilot-dialog-error"
+              />
+            </>,
+            reasonRequired,
           )}
           {problem ? (
             <p role="alert" className="text-status-error-text text-sm" data-testid="pilot-dialog-error">
