@@ -11,9 +11,12 @@ import {
   tokenIn,
   type ClubAtAddress,
 } from '../_fixtures/account-links'
+import { addDays, cancelOccurrence, createActivity } from '../_fixtures/activities'
+import { sessionsOf } from '../_fixtures/attendance'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
 import { capturedCount } from '../_fixtures/auth'
-import { testEmailFor } from '../_fixtures/club'
+import { calendarDate, testEmailFor } from '../_fixtures/club'
+import { create as createStructure } from '../_fixtures/club-structure'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { updateClubSettings } from '../_fixtures/members'
 import { uiTextIn } from '../_fixtures/ui-text'
@@ -23,7 +26,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // with a dot on B and "All clubs", and `/club/all` with both clubs' rows, each chip naming its club in text — in Polish
 // and English, light and dark, without a blocking axe finding or a page overflow, and without a 403/404 call on Today
 // (ISSUE-483). A row of B opens in B through the switch. A single-club guardian sees neither tile nor switcher, makes
-// no refused call on Today, and is sent from `/club/all` back to Today.
+// no refused call on Today, and is sent from `/club/all` back to Today. At 375 px no agenda title is cut: a cancelled
+// session with a long name shows its whole title, struck through, with the "Cancelled" tag under it (#1312).
 test.describe.configure({ mode: 'serial', timeout: 900_000 })
 
 let app: ClubDomainApp
@@ -103,6 +107,27 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
     groupName: 'Balet',
     regulations: true,
   })
+  // A cancelled session of A with a long name: its title must stay whole at 375 px (#1312).
+  const longTitle = 'Trening ogólnorozwojowy z koordynacją i bramkarzem'
+  const training = await createActivity(request, clubA.club.adminToken, {
+    groupId: wardA.groupId,
+    name: longTitle,
+    type: 'training',
+    placeId: await createStructure(request, clubA.club.adminToken, 'places', { name: 'Hala GA08', kind: 'hall' }),
+    startsOn: addDays(calendarDate(), 4),
+    startTime: '17:00',
+    endTime: '18:00',
+  })
+  const trainingSession = (await sessionsOf(request, clubA.club, training.id))[0]
+  expect(trainingSession).toBeDefined()
+  const cancelled = await cancelOccurrence(
+    request,
+    clubA.club.adminToken,
+    trainingSession.id,
+    'Hala zamknięta',
+    trainingSession.updatedAt,
+  )
+  expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
   const single = await memberWithPassword(request, clubA, testEmailFor('Olek'), 'Olek')
   await clubFamily(request, clubA, single.personId, {
     wardFirstName: 'Iga',
@@ -140,12 +165,22 @@ test('TEST-GA08 All clubs, the tile and the switcher for a linked guardian only,
     // All clubs: both clubs' rows, each chip names its club.
     await page.waitForURL((url) => url.origin === clubA.origin && url.pathname === '/club/all')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(uiTextIn(locale, 'account_links.all.title'))
-    await expect(page.getByTestId('all-clubs-agenda-item')).toHaveCount(2)
+    await expect(page.getByTestId('all-clubs-agenda-item')).toHaveCount(3)
     const chips = await page.getByTestId('all-clubs-agenda').getByTestId('all-clubs-chip').allTextContents()
     expect(new Set(chips)).toEqual(new Set(shortNames))
     await expect(
       page.getByTestId('all-clubs-todo-item').filter({ has: page.getByText(String(shortNames?.[1])) }),
     ).not.toHaveCount(0)
+    // No title is cut (#1312); the cancelled one is whole, struck through, with its tag under it.
+    for (const title of await page.getByTestId('all-clubs-agenda-title').all()) {
+      const box = await title.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
+      expect(box.scroll, (await title.textContent()) ?? '').toBeLessThanOrEqual(box.client)
+    }
+    const cancelledRow = page
+      .getByTestId('all-clubs-agenda-item')
+      .filter({ has: page.getByTestId('all-clubs-agenda-title').getByText(longTitle, { exact: true }) })
+    await expect(cancelledRow.getByTestId('all-clubs-agenda-title')).toHaveCSS('text-decoration-line', 'line-through')
+    await expect(cancelledRow).toContainText(uiTextIn(locale, 'account_links.all.agenda.cancelled'))
     await expectNoPageOverflow(page, 375)
     Object.assign(
       violations,
