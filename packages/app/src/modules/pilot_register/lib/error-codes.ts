@@ -26,6 +26,8 @@ export const errorCodes = [
   { code: 'club_unavailable', status: 403, messageKey: 'pilot_register.errors.club_unavailable' },
   // Operator usage statistics (#1396, DD-US11): the staging pilot mark on a counted row or on a production instance.
   { code: 'staging_pilot_not_allowed', status: 409, messageKey: 'pilot_register.errors.staging_pilot_not_allowed' },
+  // Operator usage statistics phase 2 (#1397): a club detail range longer than 400 days.
+  { code: 'usage_range_too_long', status: 400, messageKey: 'pilot_register.errors.usage_range_too_long' },
 ] as const satisfies ErrorCodeTable
 
 export type PilotRegisterErrorCode = (typeof errorCodes)[number]['code']

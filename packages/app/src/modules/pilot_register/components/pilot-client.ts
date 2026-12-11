@@ -12,6 +12,9 @@ import type { PilotStatus } from '../lib/status'
 import { PILOTS_HREF } from '../lib/operator-landing'
 import type { UsageGroup } from '../lib/staging-pilot'
 import type { UsageList, UsageListItem, UsageListSet, UsageListSort } from '../lib/usage-list'
+import type { UsageGranularity } from '../lib/usage-detail'
+import type { SummaryPeriodKind } from '../lib/usage-summary'
+import type { UsageDetail, UsageSummary } from '../services/usage'
 
 export type { PilotDetail, PilotHistory, PilotList, PilotView, PilotStatus, SnapshotView, TierList, TierView }
 
@@ -147,6 +150,8 @@ const USAGE_API = '/api/pilot_register/usage/clubs'
 export type UsageListParams = {
   counted: UsageListSet
   group?: UsageGroup
+  /** Phase 2 (#1397): only quiet clubs (`true`) or only the others (`false`). */
+  quiet?: 'true' | 'false'
   q?: string
   sort: UsageListSort
   dir: 'asc' | 'desc'
@@ -158,4 +163,30 @@ export type { UsageGroup, UsageList, UsageListItem, UsageListSet, UsageListSort 
 
 export function readUsage(params: UsageListParams): Promise<UsageList | null> {
   return nullWhenForbidden(() => readApiResultOrThrow<UsageList>(`${USAGE_API}?${queryString(params)}`, OWN_FORBIDDEN))
+}
+
+// --- Phase 2 (#1397): the comparison and the club detail ---
+
+export const USAGE_SUMMARY_HREF = `${USAGE_HREF}/summary`
+
+export type { SummaryPeriodKind, UsageDetail, UsageGranularity, UsageSummary }
+
+/** The club's usage page. */
+export function usageDetailHref(pilotId: string): string {
+  return `${USAGE_HREF}/${pilotId}`
+}
+
+export function readUsageSummary(params: { period: SummaryPeriodKind; month?: string }): Promise<UsageSummary | null> {
+  return nullWhenForbidden(() =>
+    readApiResultOrThrow<UsageSummary>(`/api/pilot_register/usage/summary?${queryString(params)}`, OWN_FORBIDDEN),
+  )
+}
+
+export function readUsageDetail(
+  pilotId: string,
+  params: { from?: string; to?: string; granularity: UsageGranularity },
+): Promise<UsageDetail | null> {
+  return nullWhenForbidden(() =>
+    readApiResultOrThrow<UsageDetail>(`${USAGE_API}/${pilotId}?${queryString(params)}`, OWN_FORBIDDEN),
+  )
 }

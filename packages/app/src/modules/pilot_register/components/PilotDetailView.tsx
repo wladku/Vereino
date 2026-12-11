@@ -27,6 +27,7 @@ import {
   type PilotDetail,
   type PilotHistory,
   type SnapshotView,
+  usageDetailHref,
 } from './pilot-client'
 
 type Translate = ReturnType<typeof useT>
@@ -260,6 +261,14 @@ export function PilotDetailView({ id }: { id: string }) {
             )}
             {row.stagingPilot ? <StagingPilotTag t={t} /> : null}
           </div>
+          {/* Operator usage statistics phase 2 (#1397): the club's usage page. */}
+          <Link
+            className="text-sm underline underline-offset-4"
+            href={usageDetailHref(row.id)}
+            data-testid="pilot-usage-link"
+          >
+            {t('pilot_register.usage.detail.open')}
+          </Link>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="pilot-actions">
           {ACTIONS.filter((entry) => entry.allowed(row)).map((entry) => (

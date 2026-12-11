@@ -74,6 +74,18 @@
         "probe": "exempt",
         "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's register and usage rows (counts, no person) and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-US03 proves 403 for club administrators and a platform superadmin (#1396)."
       }
+    },
+    "/api/pilot_register/usage/summary": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's register and usage rows (counts, no person) and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-US03 proves 403 for club administrators and a platform superadmin (#1397)."
+      }
+    },
+    "/api/pilot_register/usage/clubs/[id]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator scope (VEREINO_OPERATOR_*): the route reads only the operator tenant's register and usage rows (counts, no person) and refuses (403 operator_only) every session outside the operator tenant, so no club role reaches it and it names no club record; TEST-US03 proves 403 for club administrators and a platform superadmin (#1397)."
+      }
     }
   }
 }

@@ -18,6 +18,7 @@ describe('pilot_register error codes', () => {
       ['club_access_lapsed', 403],
       ['club_unavailable', 403],
       ['staging_pilot_not_allowed', 409],
+      ['usage_range_too_long', 400],
     ])
     for (const entry of errorCodes) expect(entry.messageKey).toBe(`pilot_register.errors.${entry.code}`)
   })

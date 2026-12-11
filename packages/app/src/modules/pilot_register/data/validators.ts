@@ -6,7 +6,9 @@ import { isEmptyPatch, patchOf } from '../lib/pilot-changes'
 import { LAPSE_STAGES } from '../lib/lapse'
 import { STAGING_PILOT_GROUP } from '../lib/staging-pilot'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
+import { USAGE_GRANULARITIES } from '../lib/usage-detail'
 import { USAGE_LIST_SETS, USAGE_LIST_SORTS } from '../lib/usage-list'
+import { SUMMARY_PERIODS } from '../lib/usage-summary'
 import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
 
 const reasonSchema = z.string().trim().min(1).max(500)
@@ -33,11 +35,33 @@ export const usageListQuerySchema = z.object({
     .enum([...PILOT_STATUSES, STAGING_PILOT_GROUP])
     .optional()
     .describe('A register status (counted rows) or `staging_pilot`'),
+  quiet: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional()
+    .describe('`true`: only clubs in a quiet spell; `false`: only the others (#1397)'),
   q: z.string().trim().max(100).optional().describe('Club name or slug'),
-  sort: z.enum(USAGE_LIST_SORTS).default('club'),
+  sort: z.enum(USAGE_LIST_SORTS).default('quiet').describe('`quiet` (default): quiet clubs first, then by club name'),
   dir: z.enum(['asc', 'desc']).default('asc'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
+})
+
+/** `GET /api/pilot_register/usage/summary` (#1397, REQ-US04). */
+export const usageSummaryQuerySchema = z.object({
+  period: z.enum(SUMMARY_PERIODS).default('7d').describe('The last 7 or 30 club days, or a calendar month'),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional()
+    .describe('`YYYY-MM` with `period=month`; default the current month'),
+})
+
+/** `GET /api/pilot_register/usage/clubs/{id}` (#1397, REQ-US05). */
+export const usageDetailQuerySchema = z.object({
+  from: calendarDateSchema.optional().describe('First club day; default 90 days before `to`'),
+  to: calendarDateSchema.optional().describe('Last club day; default yesterday'),
+  granularity: z.enum(USAGE_GRANULARITIES).default('day'),
 })
 
 export const pilotHistoryQuerySchema = z.object({

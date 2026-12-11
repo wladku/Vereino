@@ -3,8 +3,10 @@
 // watched club (counted rows and staging pilots) with its group, the last staff sign-in, the accounts signed in during
 // the last 7 days with the trend, and the sessions held and with attendance recorded over the last 7 club days; the
 // "Not counted" view lists the other rows. Filter by group, search by club name or slug, sort by a column. A row opens
-// the club's register row. Phone first: at 375 px the club, group and 7-day active accounts stay; the trend has a text
-// alternative. States: loading, empty (when rows appear), load error with retry, no access and configuration missing.
+// the club's usage page (phase 2, #1397; it links to the register row). Phone first: at 375 px the club, group, quiet
+// flag and 7-day active accounts stay; the trend has a text alternative. Phase 2 adds the "gone quiet" flag with its
+// filter (quiet clubs first by default) and the link to the comparison by group. States: loading, empty (when rows
+// appear), load error with retry, no access and configuration missing.
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -15,9 +17,10 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
 import { STAGING_PILOT_GROUP } from '../lib/staging-pilot'
 import { PILOT_STATUSES } from '../lib/status'
+import Link from 'next/link'
 import {
-  PILOTS_HREF,
   STATUS_TONES,
+  USAGE_SUMMARY_HREF,
   errorStatus,
   formatDay,
   readUsage,
@@ -26,6 +29,7 @@ import {
   type UsageListParams,
   type UsageListSet,
   type UsageListSort,
+  usageDetailHref,
 } from './pilot-client'
 
 const PAGE_SIZE = 50
@@ -47,13 +51,15 @@ export function usageParams(
   search: string,
   sorting: { id: string; desc: boolean } | null,
   page: number,
+  quietOnly = false,
 ): UsageListParams {
   const group = typeof filters.group === 'string' && filters.group ? (filters.group as UsageGroup) : undefined
   return {
     counted: set,
     ...(set === 'watched' && group ? { group } : {}),
+    ...(set === 'watched' && quietOnly ? { quiet: 'true' as const } : {}),
     ...(search.trim() ? { q: search.trim() } : {}),
-    sort: (sorting && SORT_COLUMNS[sorting.id]) ?? 'club',
+    sort: (sorting && SORT_COLUMNS[sorting.id]) ?? 'quiet',
     dir: sorting?.desc ? 'desc' : 'asc',
     page,
     pageSize: PAGE_SIZE,
@@ -103,6 +109,15 @@ function Active7d({ item, t }: { item: UsageListItem; t: Translate }) {
   )
 }
 
+/** The "gone quiet" flag (#1397): a warning tag with the spell's first day. */
+export function QuietTag({ since, t, locale }: { since: string; t: Translate; locale: string }) {
+  return (
+    <StatusTag status="warning" data-testid="usage-quiet">
+      {t('pilot_register.usage.quietSince', { day: formatDay(since, locale) })}
+    </StatusTag>
+  )
+}
+
 function columnsFor(t: Translate, locale: string) {
   const dash = <span className="text-muted-foreground">—</span>
   return [
@@ -126,6 +141,14 @@ function columnsFor(t: Translate, locale: string) {
       enableSorting: false,
       meta: { priority: 1 },
       cell: ({ row }: { row: { original: UsageListItem } }) => <GroupTag group={row.original.group} t={t} />,
+    },
+    {
+      accessorKey: 'quietSince',
+      header: t('pilot_register.usage.columns.quiet'),
+      enableSorting: false,
+      meta: { priority: 1 },
+      cell: ({ row }: { row: { original: UsageListItem } }) =>
+        row.original.quietSince ? <QuietTag since={row.original.quietSince} t={t} locale={locale} /> : null,
     },
     {
       accessorKey: 'lastStaffSignInDay',
@@ -179,7 +202,8 @@ export function UsageTable() {
   const [filters, setFilters] = React.useState<FilterValues>({})
   const [search, setSearch] = React.useState('')
   const [sorting, setSorting] = React.useState<{ id: string; desc: boolean } | null>(null)
-  const params = usageParams(set, filters, search, sorting, page)
+  const [quietOnly, setQuietOnly] = React.useState(false)
+  const params = usageParams(set, filters, search, sorting, page, quietOnly)
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['pilot_register-usage', params],
     queryFn: () => readUsage(params),
@@ -233,8 +257,9 @@ export function UsageTable() {
         title={t('pilot_register.usage.title')}
         titleHeadingLevel={1}
         actions={
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('pilot_register.usage.views.label')}>
-            {views.map((view) => (
+          <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('pilot_register.usage.views.label')}>
+              {views.map((view) => (
               <Button
                 key={view.set}
                 type="button"
@@ -244,12 +269,33 @@ export function UsageTable() {
                 onClick={() => {
                   setSet(view.set)
                   setFilters({})
+                  setQuietOnly(false)
                   setPage(1)
                 }}
               >
                 {view.label}
               </Button>
-            ))}
+              ))}
+            </div>
+            {set === 'watched' ? (
+              <Button
+                type="button"
+                variant={quietOnly ? 'default' : 'outline'}
+                aria-pressed={quietOnly}
+                data-testid="usage-filter-quiet"
+                onClick={() => {
+                  setQuietOnly(!quietOnly)
+                  setPage(1)
+                }}
+              >
+                {t('pilot_register.usage.filters.quiet')}
+              </Button>
+            ) : null}
+            <Button asChild variant="outline">
+              <Link href={USAGE_SUMMARY_HREF} data-testid="usage-compare">
+                {t('pilot_register.usage.summary.open')}
+              </Link>
+            </Button>
           </div>
         }
         columns={columns}
@@ -293,7 +339,7 @@ export function UsageTable() {
           setPage(1)
         }}
         onRowClick={(row: UsageListItem) => {
-          router.push(`${PILOTS_HREF}/${row.pilotId}`)
+          router.push(usageDetailHref(row.pilotId))
         }}
         pagination={{
           page,

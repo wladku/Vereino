@@ -30,7 +30,16 @@ import {
   type UsageQuietParams,
 } from '../emails/templates'
 import type { OperatorScope } from '../lib/operator-scope'
-import { usageGroup } from '../lib/staging-pilot'
+import { usageGroup, type UsageGroup } from '../lib/staging-pilot'
+import type { PilotStatus } from '../lib/status'
+import {
+  usagePeriods,
+  usageRange,
+  usageSeries,
+  type SeriesPoint,
+  type UsageGranularity,
+} from '../lib/usage-detail'
+import { summarizeGroups, summaryPeriod, type SummaryGroup, type SummaryPeriodKind } from '../lib/usage-summary'
 import { clubToday } from '../lib/pilot-view'
 import { filterUsageList, usageListItem, type UsageList, type UsageListFilter } from '../lib/usage-list'
 import {
@@ -43,7 +52,8 @@ import {
 } from '../lib/usage-metrics'
 import type { UsageRow } from '../lib/usage-periods'
 import { quietNoticeKey, type QuietNotice, type QuietRow, type StaffSignal } from '../lib/usage-quiet'
-import type { ClubScope } from './register'
+import { findPilot, type ClubScope } from './register'
+import { pilotSnapshots } from './snapshots'
 
 const logger = createLogger('pilot_register').child({ component: 'usage' })
 
@@ -300,4 +310,160 @@ export async function enqueueQuietNotice(
     { ...request.club, scope: [{ kind: 'system_job' }], em },
   )
   return result.created ? { dispatchId: result.dispatchId, operator: 'enqueued' } : { dispatchId: null, operator: 'exists' }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 2 (#1397): the comparison by group and the club detail
+
+const SUMMARY_METRICS = [
+  'signins_7d.any',
+  'sessions.held',
+  'sessions.attendance_recorded',
+  'payments.recorded',
+  'messages.staff',
+  'messages.family',
+]
+
+type StoredUsageRow = Pick<PilotUsageDayRecord, 'pilotId' | 'day' | 'metric' | 'value'>
+
+function groupRows(rows: readonly StoredUsageRow[]): Map<string, UsageRow[]> {
+  const byPilot = new Map<string, UsageRow[]>()
+  for (const row of rows) {
+    const list = byPilot.get(row.pilotId) ?? []
+    list.push({ day: dateOnly(row.day), metric: row.metric, value: row.value })
+    byPilot.set(row.pilotId, list)
+  }
+  return byPilot
+}
+
+export type UsageSummary = {
+  period: { kind: SummaryPeriodKind; from: CalendarDate; to: CalendarDate }
+  groups: SummaryGroup[]
+}
+
+/** `GET /api/pilot_register/usage/summary`: the watched clubs per group with the medians over the period. */
+export async function usageSummary(
+  container: AwilixContainer,
+  scope: OperatorScope,
+  kind: SummaryPeriodKind,
+  month: string | undefined,
+  now: Date = new Date(),
+): Promise<UsageSummary> {
+  const em = emOf(container)
+  const period = summaryPeriod(kind, clubToday(now, 'Europe/Warsaw'), month)
+  const pilots = await em.find(
+    PilotRecord,
+    { ...scope, deletedAt: null },
+    { fields: ['id', 'counted', 'stagingPilot', 'status'] },
+  )
+  const usage = await em.find(
+    PilotUsageDayRecord,
+    { ...scope, day: { $gte: period.from, $lte: period.to }, metric: { $in: SUMMARY_METRICS } },
+    { fields: ['id', 'pilotId', 'day', 'metric', 'value'] },
+  )
+  return {
+    period: { kind, ...period },
+    groups: summarizeGroups(
+      pilots.map((pilot) => ({
+        id: pilot.id,
+        counted: pilot.counted,
+        stagingPilot: pilot.stagingPilot,
+        status: pilot.status,
+      })),
+      groupRows(usage),
+      period,
+    ),
+  }
+}
+
+export type UsageDetail = {
+  pilot: {
+    id: string
+    clubName: string
+    clubSlug: string | null
+    status: PilotStatus
+    counted: boolean
+    stagingPilot: boolean
+    stagingPilotSince: CalendarDate | null
+    group: UsageGroup
+    startDate: CalendarDate | null
+    endDate: CalendarDate | null
+    agreedTierLabel: string | null
+    clubDeleted: boolean
+    quietSince: CalendarDate | null
+  }
+  lastStaffSignInDay: CalendarDate | null
+  latestDay: CalendarDate | null
+  from: CalendarDate
+  to: CalendarDate
+  granularity: UsageGranularity
+  periods: CalendarDate[]
+  series: Record<UsageMetricKey, SeriesPoint[]>
+  /** The register's monthly counts of active players in the range (first day of the month), oldest first. */
+  activePlayers: Array<{ month: CalendarDate; value: number; tierLabel: string | null }>
+}
+
+/**
+ * `GET /api/pilot_register/usage/clubs/{id}`: one register row of the operator scope with its usage series over the
+ * range. null for an unknown row; `too_long` above 400 days; `invalid` for a range that ends before it starts.
+ */
+export async function usageDetail(
+  container: AwilixContainer,
+  scope: OperatorScope,
+  id: string,
+  query: { from?: CalendarDate; to?: CalendarDate; granularity: UsageGranularity },
+  now: Date = new Date(),
+): Promise<UsageDetail | 'too_long' | 'invalid' | null> {
+  const em = emOf(container)
+  const row = await findPilot(em, scope, id)
+  if (!row) return null
+  const today = clubToday(now, row.clubTimeZone)
+  const range = usageRange(today, query.from, query.to)
+  if (!range.ok) return range.reason
+  const usage = await em.find(
+    PilotUsageDayRecord,
+    { ...scope, pilotId: row.id, day: { $gte: range.range.from, $lte: range.range.to } },
+    { fields: ['id', 'pilotId', 'day', 'metric', 'value'] },
+  )
+  const rows = groupRows(usage).get(row.id) ?? []
+  const periods = usagePeriods(range.range, query.granularity)
+  const staff = await latestStaffSignal(em, scope, row.id, today)
+  const latest = await em.findOne(
+    PilotUsageDayRecord,
+    { ...scope, pilotId: row.id },
+    { fields: ['id', 'day'], orderBy: { day: 'desc' } },
+  )
+  const firstMonth = `${range.range.from.slice(0, 7)}-01`
+  const snapshots = (await pilotSnapshots(container, scope, row.id))
+    .filter((snapshot) => snapshot.month >= firstMonth && snapshot.month <= range.range.to)
+    .reverse()
+  return {
+    pilot: {
+      id: row.id,
+      clubName: row.clubName,
+      clubSlug: row.clubSlug ?? null,
+      status: row.status,
+      counted: row.counted,
+      stagingPilot: row.stagingPilot,
+      stagingPilotSince: row.stagingPilotSince ?? null,
+      group: usageGroup(row),
+      startDate: row.startDate ?? null,
+      endDate: row.endDate ?? null,
+      agreedTierLabel: row.agreedTierLabel ?? null,
+      clubDeleted: Boolean(row.clubDeletedAt),
+      quietSince: row.quietSince ?? null,
+    },
+    lastStaffSignInDay: staff ? addCalendarDays(staff.day, -staff.daysSince) : null,
+    latestDay: latest ? dateOnly(latest.day) : null,
+    from: range.range.from,
+    to: range.range.to,
+    granularity: query.granularity,
+    periods: periods.map((period) => period.label),
+    series: usageSeries(rows, periods),
+    activePlayers: snapshots.map((snapshot) => ({
+      month: snapshot.month,
+      value: snapshot.activePlayers,
+      tierLabel: snapshot.tierLabel,
+    })),
+  }
 }

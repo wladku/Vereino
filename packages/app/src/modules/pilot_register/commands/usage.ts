@@ -181,10 +181,10 @@ const updateQuietCommand: CommandHandler<Record<string, unknown>, UpdateQuietRes
         return { ...noQuiet(scope, 'unchanged', row.id), quiet, quietSince: state.quietSince }
       }
       // The spell the e-mail belongs to: the new one at its start, the ending one for "back".
-      const spell = move.next.quietSince ?? (state.quietSince as CalendarDate)
+      const spell = move.next.quietSince ?? state.quietSince
       let operator: UpdateQuietResult['operator'] = null
       const dispatchIds: string[] = []
-      if (move.notice) {
+      if (move.notice && spell) {
         if (usageMailAllowed(quietRow, registerMayAct(process.env))) {
           const outcome = await enqueueQuietNotice(ctx.container, em, {
             row,

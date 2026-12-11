@@ -1,7 +1,8 @@
 // `GET /api/pilot_register/usage/clubs` (operator usage statistics spec *API* table, REQ-US03, REQ-US06; #1396): the
 // operator's usage list — one item per register row with its group, the last staff sign-in, the accounts signed in
 // during the last 7 days with the trend, and the sessions held and with attendance recorded over the last 7 club days.
-// Reads only register and usage rows of the operator scope.
+// Reads only register and usage rows of the operator scope. Phase 2 (#1397): the quiet flag (`quietSince`), the `quiet`
+// filter and the default sort quiet first.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
@@ -23,6 +24,7 @@ export async function GET(request: Request): Promise<Response> {
     const list = await listUsage(operator.ctx.container, operator.scope, {
       set: query.counted,
       group: query.group,
+      quiet: query.quiet,
       q: query.q,
       sort: query.sort,
       dir: query.dir,
@@ -45,6 +47,7 @@ const usageItemSchema = z.object({
   counted: z.boolean(),
   stagingPilot: z.boolean(),
   clubDeleted: z.boolean(),
+  quietSince: day.describe('The first day of the current "gone quiet" spell; null: not quiet (#1397)'),
   group: z.enum([...PILOT_STATUSES, STAGING_PILOT_GROUP, 'not_counted']),
   latestDay: day.describe('The latest club day with a stored count'),
   lastStaffSignInDay: day.describe('The day a coach or administrator last signed in; null: never or no data'),
