@@ -10,11 +10,12 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
-import { minorToAmount, placeLabel, usePlaceOptions } from '../facilities-client'
+import { formatMoney, formatRentalSlot } from '../../lib/display-format'
+import { placeLabel, usePlaceOptions } from '../facilities-client'
 import { CLUB_PLACES_HREF } from '../club-places/places-client'
-import { rentalStatusLabel, rentalStatusVariant, slotLabel, useRentalTimeZone, type RentalRow } from '../rentals-client'
+import { rentalStatusLabel, rentalStatusVariant, useRentalTimeZone, type RentalRow } from '../rentals-client'
 import {
   RENTAL_FILTERS,
   clubRentalHref,
@@ -32,6 +33,7 @@ const FILTER_KEYS: Record<RentalFilter, string> = {
 
 function RentalCard({ rental, placeName, timeZone }: { rental: RentalRow; placeName: string; timeZone: string }) {
   const t = useT()
+  const locale = useLocale()
   const contact = [rental.contactName, rental.contactPhone].filter(Boolean).join(', ')
   return (
     <li>
@@ -40,7 +42,9 @@ function RentalCard({ rental, placeName, timeZone }: { rental: RentalRow; placeN
         className="hover:bg-muted/50 focus-visible:focus-indicator flex flex-col gap-1 rounded-md border p-4"
         data-testid={`club-facility-rental-${rental.id}`}
       >
-        <span className="font-medium tabular-nums">{slotLabel(rental.startsAt, rental.endsAt, timeZone)}</span>
+        <span className="font-medium tabular-nums">
+          {formatRentalSlot(rental.startsAt, rental.endsAt, timeZone, locale)}
+        </span>
         <span className="font-semibold break-words">
           {`${rental.renterDisplayName ?? t('facilities.places.entry.unnamed')} · ${placeName}`}
         </span>
@@ -49,7 +53,9 @@ function RentalCard({ rental, placeName, timeZone }: { rental: RentalRow; placeN
           {rental.needsReschedule ? (
             <StatusTag status="warning">{t('facilities.rentals.views.to_move')}</StatusTag>
           ) : null}
-          {rental.amount !== null ? <span className="tabular-nums">{minorToAmount(rental.amount)}</span> : null}
+          {rental.amount !== null ? (
+            <span className="tabular-nums">{formatMoney(rental.amount, rental.currency, locale)}</span>
+          ) : null}
         </span>
         {contact ? (
           <span className="text-muted-foreground text-sm break-words" data-testid="club-facility-rental-contact">

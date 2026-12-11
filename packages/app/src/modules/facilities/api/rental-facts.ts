@@ -9,7 +9,7 @@ import { NO_BILLING_DETAILS } from '../lib/billing'
 import { billingDetailsAllowed } from '../lib/place-scope'
 import { rentalChargeState } from '../lib/rental-record'
 import { chargeService } from '../services/charges'
-import { placePayee, type FacilitiesScope } from '../services/directory'
+import { clubRequestSettings, placePayee, type FacilitiesScope } from '../services/directory'
 import type { rentalListItem } from './shared'
 
 type RentalItem = ReturnType<typeof rentalListItem>
@@ -20,7 +20,7 @@ function trustedScope(ctx: CrudCtx): FacilitiesScope | null {
   return tenantId && organizationId ? { tenantId, organizationId } : null
 }
 
-/** Adds `payee` and `chargeState` to the rental rows; clears the billing details the caller may not read. */
+/** Adds `payee`, `chargeState` and the club `currency` (#1310) to the rental rows; clears the billing details the caller may not read. */
 export async function attachRentalFacts(payload: { items?: unknown[] }, ctx: CrudCtx): Promise<void> {
   const items = (payload.items ?? []) as RentalItem[]
   const scope = trustedScope(ctx)
@@ -39,7 +39,9 @@ export async function attachRentalFacts(payload: { items?: unknown[] }, ctx: Cru
   const chargeIds = items.flatMap((item) => (item.chargeId ? [item.chargeId] : []))
   // The list context carries the same session and organization a command context does (`trustedScopeOf`).
   const statuses = charges && chargeIds.length > 0 ? await charges.statusOf(chargeIds, ctx) : new Map<string, string>()
+  const { currency } = await clubRequestSettings(ctx.container, scope)
   for (const item of items) {
+    item.currency = currency
     item.payee = payees.get(item.placeId) ?? null
     item.chargeState = rentalChargeState(item.chargeId, statuses)
   }

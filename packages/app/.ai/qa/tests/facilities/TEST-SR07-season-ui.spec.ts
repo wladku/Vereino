@@ -3,7 +3,7 @@ import { addDays, zoneInstant } from '../_fixtures/activities'
 import { signInBrowserContext } from '../_fixtures/auth'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanBlockingViolations } from '../_fixtures/axe'
 import { createClub } from '../_fixtures/club'
-import { phoneRental, postClosure, postRental, rentalPitch } from '../_fixtures/facilities'
+import { calendarDateText, phoneRental, postClosure, postRental, rentalPitch } from '../_fixtures/facilities'
 import { firstTuesday, listSeries } from '../_fixtures/rental-series'
 import { uiText } from '../_fixtures/ui-text'
 
@@ -102,7 +102,9 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     )
     expect(between.status, JSON.stringify(between.body)).toBe(201)
     await save.click()
-    await expect(page.getByTestId('facilities-series-problem')).toContainText(later)
+    // The conflict names the taken date for the reader's locale (#1310).
+    const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
+    await expect(page.getByTestId('facilities-series-problem')).toContainText(calendarDateText(later, lang))
     await expect(page.getByTestId(`facilities-series-issue-${later}-rental_conflict`)).toBeVisible()
     await expect(page.getByTestId('facilities-series-renter-name')).toHaveValue('FC Example Amateurs')
     await expect(save).toBeDisabled()
@@ -145,7 +147,8 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     await expect(card).toBeVisible()
     await expect(card).toContainText('FC Example Amateurs')
     await expect(card).toContainText('Boisko A')
-    await expect(card).toContainText(first)
+    // The period reads as a locale date with its weekday (#1310).
+    await expect(card).toContainText(calendarDateText(first, 'en'))
     await expect(card).toContainText(uiText('facilities.rentalSeries.status.cancelled'))
     await expect(card).toContainText(uiText('facilities.rentalSeries.fields.datesLeft'))
     await expect(card.getByRole('link')).toHaveAttribute(
