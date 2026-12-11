@@ -153,16 +153,25 @@ describe('parseEncryptionKeysArgs', () => {
       action: 'status',
       target: { kind: 'all' },
       dryRun: false,
+      reencrypt: false,
     })
     expect(parseEncryptionKeysArgs(['import-derived', '--club', 'tsv', '--dry-run'])).toEqual({
       action: 'import-derived',
       target: { kind: 'club', slug: 'tsv' },
       dryRun: true,
+      reencrypt: false,
     })
     expect(parseEncryptionKeysArgs(['verify', '--tenant', TENANT.toUpperCase()])).toEqual({
       action: 'verify',
       target: { kind: 'tenant', tenantId: TENANT },
       dryRun: false,
+      reencrypt: false,
+    })
+    expect(parseEncryptionKeysArgs(['sync-maps', '--all', '--dry-run', '--reencrypt'])).toEqual({
+      action: 'sync-maps',
+      target: { kind: 'all' },
+      dryRun: true,
+      reencrypt: true,
     })
   })
 
@@ -182,7 +191,10 @@ describe('parseEncryptionKeysArgs', () => {
       error: 'Give exactly one of --all, --club <slug>, --tenant <id>',
     })
     expect(parseEncryptionKeysArgs(['verify', '--all', '--dry-run'])).toEqual({
-      error: '--dry-run is accepted by import-derived only',
+      error: '--dry-run is accepted by import-derived and sync-maps only',
+    })
+    expect(parseEncryptionKeysArgs(['verify', '--all', '--reencrypt'])).toEqual({
+      error: '--reencrypt is accepted by sync-maps only',
     })
   })
 })

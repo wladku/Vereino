@@ -26,6 +26,8 @@ import { getCliModules } from '@open-mercato/shared/modules/registry'
 import {
   clubDeleteBeyondTenantToken,
   clubExportContributorToken,
+  mapSyncEnabled,
+  syncTenantEncryptionMaps,
   type ClubDataContributor,
   type ClubDeleteBeyondTenant,
 } from '@/modules/foundation'
@@ -736,6 +738,11 @@ export async function restoreClub(
       const sealed = await encryptRows(tx, encryption, entityIds.get(table.table), rows, scope)
       await insertRows(tx, table.table, columns, sealed)
       summary.tables.push({ module: table.module, table: table.table, rows: rows.length })
+      // An archive made before a module declared (or extended) its map lacks it (#1433): the club gets every declared
+      // map before any other row goes in, so those rows are encrypted too. No row of the club exists yet to encrypt.
+      if (table.table === 'encryption_maps' && mapSyncEnabled()) {
+        await syncTenantEncryptionMaps(tx, encryption, { tenantId: club.tenantId })
+      }
     }
     const attachments = new Map(
       (

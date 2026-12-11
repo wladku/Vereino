@@ -3,6 +3,11 @@
 //   yarn mercato foundation encryption-keys status         (--all | --club <slug> | --tenant <id>)
 //   yarn mercato foundation encryption-keys import-derived (--all | --club <slug> | --tenant <id>) [--dry-run]
 //   yarn mercato foundation encryption-keys verify         (--all | --club <slug> | --tenant <id>)
+//   yarn mercato foundation encryption-keys sync-maps      (--all | --club <slug> | --tenant <id>) [--dry-run] [--reencrypt]
+//
+// `sync-maps` (#1433, every deploy's pre-deploy step) adds the encryption maps and fields the modules declare and a
+// tenant lacks, and encrypts the values the added fields already hold (`services/encryption-map-sync.ts`); one
+// transaction per tenant.
 //
 // Shell only (`railway run`). Each prints one JSON line with a `status`; `attention`, `conflict` and `refused` exit 1.
 // They walk every tenant of the instance (the DD-K11 listing), clubs by slug and other tenants by id, and print key
@@ -31,6 +36,13 @@ import {
 } from '../lib/key-store'
 import { encryptedColumnValues, encryptionMapsOfTenant, listKeyStoreTenants } from '../data/queries'
 import { KeyStoreUnreachableError, keyStoreModeOf, vaultKeyStore, type VaultKeyStore } from './key-store'
+import type { TenantDataEncryptionService } from '@open-mercato/shared/lib/encryption/tenantDataEncryptionService'
+import {
+  MapSyncIncompleteError,
+  declaredMapsOfModules,
+  mapSyncEnabled,
+  syncTenantEncryptionMaps,
+} from './encryption-map-sync'
 
 export type CommandOutput = Record<string, unknown> & { status: string }
 export type CommandResult = { output: CommandOutput; ok: boolean }
@@ -258,15 +270,75 @@ export async function encryptionKeysVerify(
   return { output: { status: ok ? 'ok' : 'attention', mode: source.mode, tenants: rows }, ok }
 }
 
+/**
+ * `sync-maps` (#1433): per tenant, in its own transaction, the declared maps and fields it lacks and the encryption of
+ * the values they already hold. Prints the tenants it changed (or, with `--dry-run`, would change) and counts the
+ * others. A tenant the sync cannot finish (a row changed meanwhile, no key) keeps nothing of the run and makes the
+ * status `attention`; the other tenants go on.
+ */
+export async function encryptionKeysSyncMaps(
+  em: EntityManager,
+  args: EncryptionKeysArgs,
+  encryption: TenantDataEncryptionService | null,
+): Promise<CommandResult> {
+  if (!mapSyncEnabled()) return { output: { status: 'skipped', reason: 'encryption_disabled' }, ok: true }
+  const tenants = await tenantsOf(em, args)
+  if (!Array.isArray(tenants)) return tenants
+  const declared = declaredMapsOfModules()
+  const rows: Array<Record<string, unknown>> = []
+  let unchanged = 0
+  let ok = true
+  for (const tenant of tenants) {
+    try {
+      const result = await em.transactional((tx) =>
+        syncTenantEncryptionMaps(tx, encryption, {
+          tenantId: tenant.tenantId,
+          declared,
+          dryRun: args.dryRun,
+          reencrypt: args.reencrypt,
+        }),
+      )
+      const changed =
+        result.mapsAdded.length +
+        result.fieldsAdded.length +
+        Object.keys(result.rowsEncrypted).length +
+        Object.keys(result.rowsUnsupported).length +
+        result.inactive.length
+      if (changed === 0) {
+        unchanged += 1
+        continue
+      }
+      rows.push({ ...label(tenant), result: args.dryRun ? 'would sync' : 'synced', ...result })
+    } catch (error: unknown) {
+      if (!(error instanceof MapSyncIncompleteError)) throw error
+      ok = false
+      rows.push({ ...label(tenant), result: 'incomplete', reason: error.reason, entityId: error.entityId })
+    }
+  }
+  return {
+    output: {
+      status: ok ? 'ok' : 'attention',
+      dryRun: args.dryRun,
+      reencrypt: args.reencrypt,
+      declaredMaps: declared.length,
+      unchanged,
+      tenants: rows,
+    },
+    ok,
+  }
+}
+
 /** Runs one action; a key store that does not answer is a refusal, never a crash with a stack trace. */
 export async function runEncryptionKeys(
   em: EntityManager,
   args: EncryptionKeysArgs,
   env: Env = process.env,
+  encryption: TenantDataEncryptionService | null = null,
 ): Promise<CommandResult> {
   try {
     if (args.action === 'status') return await encryptionKeysStatus(em, args, env)
     if (args.action === 'import-derived') return await encryptionKeysImport(em, args, env)
+    if (args.action === 'sync-maps') return await encryptionKeysSyncMaps(em, args, encryption)
     return await encryptionKeysVerify(em, args, env)
   } catch (error: unknown) {
     if (error instanceof KeyStoreUnreachableError)
@@ -280,5 +352,7 @@ export async function runEncryptionKeysIn(
   container: { resolve: (name: string) => unknown },
   args: EncryptionKeysArgs,
 ): Promise<CommandResult> {
-  return runEncryptionKeys(container.resolve('em') as EntityManager, args)
+  const encryption =
+    args.action === 'sync-maps' ? (container.resolve('tenantEncryptionService') as TenantDataEncryptionService) : null
+  return runEncryptionKeys(container.resolve('em') as EntityManager, args, process.env, encryption)
 }
