@@ -1,12 +1,11 @@
 'use client'
 // `/backend/activities/club-events/[id]` (club events spec B-T3, REQ-T01, REQ-T02, REQ-T11; #378): the club event
-// record — a header with the dates, the place (external mark) and the section, the status, the Public page link while
-// the event is published and **Cancel club event** (a reason; it says how many planned parts' families will be told,
+// record — a header with the dates, the place (external mark) and the section, the status, the Public page's full
+// address with Copy and Share (#1403) while the event is published and **Cancel club event** (a reason; it says how many planned parts' families will be told,
 // and the toast how many people were). Tabs Details and Parts under `?tab=`, default Parts. A reader who does not
 // manage the event (a coordinator of another section, or of a whole-club event) sees them read-only. The Files tab
 // holds the poster and the funder logos (E14-S04, #379).
 import * as React from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { AccessDeniedMessage, ErrorMessage, LoadingMessage, RecordNotFoundState } from '@open-mercato/ui/backend/detail'
@@ -33,7 +32,7 @@ import {
   useClubEventOptions,
   type ClubEventDetail,
 } from './club-events-client'
-import { StatusTag } from '@vereino/ui'
+import { ShareableAddress, StatusTag, shareableAddressLabels } from '@vereino/ui'
 
 type Load = { status: 'ok'; event: ClubEventDetail } | { status: 'not_found' } | { status: 'denied' }
 
@@ -149,13 +148,6 @@ export function ClubEventRecord({ id }: { id: string }) {
           <StatusTag status={clubEventStatusVariant(event.status)}>
             {t(`activities.clubEvents.status.${planned ? 'planned' : 'cancelled'}`)}
           </StatusTag>
-          {event.publicPath ? (
-            <Button asChild variant="outline">
-              <Link href={event.publicPath} target="_blank" rel="noopener" data-testid="club-event-public-link">
-                {t('activities.clubEvents.actions.publicPage')}
-              </Link>
-            </Button>
-          ) : null}
           {editable ? (
             <Button
               type="button"
@@ -170,6 +162,16 @@ export function ClubEventRecord({ id }: { id: string }) {
           ) : null}
         </div>
       </header>
+      {event.publicUrl ? (
+        <ShareableAddress
+          url={event.publicUrl}
+          available
+          labels={shareableAddressLabels(t, t('activities.clubEvents.actions.publicPage'))}
+          title={event.name ?? undefined}
+          notify={flash}
+          testId="club-event-public"
+        />
+      ) : null}
       {!planned ? (
         <Alert style="light" status="error" data-testid="club-event-cancelled">
           <AlertTitle>{t('activities.clubEvents.cancelled.title')}</AlertTitle>

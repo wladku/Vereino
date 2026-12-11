@@ -12,7 +12,6 @@
   ".ai/qa/tests/activities/TEST-014-member-declaration-ui.spec.ts": 1,
   ".ai/qa/tests/activities/TEST-017-declaration-links.spec.ts": 1,
   ".ai/qa/tests/club_core/E06-S04-places-filters-hierarchy.spec.ts": 1,
-  ".ai/qa/tests/club_core/E06-S05-settings-publication-institutions.spec.ts": 2,
   ".ai/qa/tests/club_core/TEST-037-public-blocks.spec.ts": 2,
   ".ai/qa/tests/club_core/TEST-037-public-groups-schedule.spec.ts": 1,
   ".ai/qa/tests/club_core/TEST-N03-pages-with-tabs.spec.ts": 1,

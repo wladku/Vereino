@@ -223,7 +223,10 @@ test('E02-S05 the publication page and the coordinator’s section page: save, r
         },
       })
     expect((await getSettings(request, club.adminToken)).publicSlug).toBe(slug)
-    await expect(page.getByTestId('publication-public-link')).toHaveAttribute('href', `/p/${slug}`)
+    await expect(page.getByTestId('publication-public-link')).toHaveAttribute(
+      'href',
+      new RegExp(`^https?://[^/]+/p/${slug}$`),
+    )
     Object.assign(
       violations,
       await scanInSchemes(

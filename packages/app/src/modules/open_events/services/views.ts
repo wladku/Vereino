@@ -4,12 +4,13 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { AwilixContainer } from 'awilix'
-import type { ActingRole, Scope } from '@vereino/core'
+import { clubAddressBase, clubPathAddress, type ActingRole, type Scope } from '@vereino/core'
 import type { ClubEventFact } from '../../activities/services/club-event-facts'
 import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import { categoryFull, signupState, type SignupState } from '../lib/board'
 import { signupAllowedOnInstance } from '../lib/entries'
 import { orderEvents, pageOf, type Page } from '../lib/list'
+import { signupPath } from '../lib/paths'
 import { namesOrganisers, organiserRole } from '../lib/organisers'
 import type { CategoryKind, PartnerClub } from '../lib/setup'
 import { hasPublishedStandings, publicResults, type PublicCategoryResults } from './public-results'
@@ -182,6 +183,12 @@ export type OpenEventDetail = {
   } | null
   categories: CategoryView[]
   defaults: { currency: string; timeZone: string; contactPhone: string | null }
+  /**
+   * The full address of the sign-up form (#1403), null while the club has no page address; it works only while the club
+   * page is on (`clubPageEnabled`), the event is public and sign-up is open.
+   */
+  signupUrl: string | null
+  clubPageEnabled: boolean
   actingRole: ActingRole
   canNameOrganisers: boolean
   organiserOptions: OrganiserOption[]
@@ -232,6 +239,10 @@ export async function eventDetail(ctx: ReadContext, clubEventId: string): Promis
       : null,
     categories: categories.map(categoryView),
     defaults: { currency: settings.currency, timeZone: settings.timeZone, contactPhone: settings.contactPhone },
+    signupUrl: settings.publicSlug
+      ? clubPathAddress(clubAddressBase(process.env), signupPath(settings.publicSlug, fact.publicSlug))
+      : null,
+    clubPageEnabled: settings.pageEnabled,
     actingRole,
     canNameOrganisers: namesOrganisers(ctx.grants, fact),
     organiserOptions: organisers,

@@ -12,7 +12,7 @@
 // spec REQ-SZ01) the PZPN certification: `pzpnCertificationLevel` (green, bronze, silver, gold or null) and
 // `pzpnSchoolSectionIds`, the sections ticked "part of the certified school".
 import { z } from 'zod'
-import { clubAccent } from '@vereino/core'
+import { clubAccent, clubAddressBase } from '@vereino/core'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -89,6 +89,8 @@ function publicFields(settings: ClubPublicSettings) {
     logoAttachmentId: settings.logoAttachmentId,
     logoUrl: settings.logoUrl,
     publication: settings.publication,
+    // What the panel needs to show the club's full public addresses (club domain, `APP_URL`; #1403).
+    addressBase: clubAddressBase(process.env),
   }
 }
 
@@ -208,6 +210,12 @@ const settingsResponseSchema = z.object({
     .nullable()
     .describe('The text colour on `accentColor`: black or white, whichever contrasts more; null without a colour'),
   logoUrl: z.string().nullable().describe('The logo through the authenticated attachment image route'),
+  addressBase: z
+    .object({
+      clubDomain: z.string().nullable().describe('`VEREINO_CLUB_DOMAIN` as configured; null on a one-club instance'),
+      appUrl: z.string().nullable().describe('`APP_URL` without a trailing slash; null when unset'),
+    })
+    .describe("What the panel builds the club's full public addresses from (`clubPageAddress` of `@vereino/core`)"),
   publication: z.object({
     enabled: z.boolean(),
     blocks: z.object(Object.fromEntries(PUBLICATION_BLOCKS.map((block) => [block, z.boolean()]))),

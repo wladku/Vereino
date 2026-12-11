@@ -302,7 +302,7 @@
   "groups.common.yes": "Tak",
   "groups.common.no": "Nie",
   "groups.groups.actions.activities": "Aktywności",
-  "groups.groups.actions.publicPreview": "Podgląd publiczny",
+  "groups.groups.actions.publicPreview": "Strona publiczna sekcji",
   "groups.groups.actions.editAgeCategories": "Edytuj kategorie wiekowe",
   "groups.errors.group_has_matches": "Ta drużyna ma mecze lub sparingi, więc nie może zostać grupą zajęciową.",
   "groups.errors.group_usage_failed": "Nie udało się sprawdzić aktywności grupy. Spróbuj ponownie.",

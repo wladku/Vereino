@@ -640,5 +640,7 @@
   "open_events.today.new": "Nowe zgłoszenia: {count}",
   "open_events.today.open": "Wszystkie",
   "open_events.today.title": "Wydarzenia otwarte",
-  "open_events.today.waiting": "Oczekujące: {count}"
+  "open_events.today.waiting": "Oczekujące: {count}",
+  "open_events.club.setup.signupAddress": "Adres formularza zgłoszeń",
+  "open_events.club.setup.signupAddress.notYet": "Zadziała, gdy strona klubu będzie włączona, wydarzenie publiczne, a zgłoszenia włączone i zapisane."
 }

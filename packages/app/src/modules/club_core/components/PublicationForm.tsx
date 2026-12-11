@@ -7,17 +7,24 @@
 // places calendar, online requests). Since #87 the public address is always shown, and "Preview" is disabled with its
 // reason while the page is off or has no slug. Since #262 (navigation spec REQ-N12, DD-N13) online requests need the
 // facility calendar: turning requests on without it is refused on the field, and turning the calendar off asks first
-// and turns requests off in the same save.
+// and turns requests off in the same save. Since #1403 the address is the full one (the club's own address where a club
+// domain is configured), a link with Copy and Share, shown live under the slug field as it is typed.
 import * as React from 'react'
-import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
+import {
+  CrudForm,
+  type CrudCustomFieldRenderProps,
+  type CrudField,
+  type CrudFormGroup,
+} from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { clubPageAddress, type ClubAddressBase } from '@vereino/core'
+import { ShareableAddress, shareableAddressLabels } from '@vereino/ui'
 import {
   PUBLICATION_BLOCKS,
   PUBLIC_LINK_MAX_LENGTH,
@@ -32,6 +39,8 @@ import { errorMessage, textOrNull } from './client-helpers'
 const SETTINGS_API = '/api/club_core/settings'
 
 type SettingsResponse = {
+  clubName?: string | null
+  addressBase: ClubAddressBase
   publicSlug: string | null
   publicDescription: string | null
   contactPhone: string | null
@@ -47,6 +56,36 @@ const blockField = (block: string) => `block_${block}`
 
 const LINK_FIELDS = ['rulesUrl', 'privacyPolicyUrl'] as const
 
+/** The browser's own origin, the last fallback of a full address (none while rendering on the server). */
+const browserOrigin = (): string | null => (typeof window === 'undefined' ? null : window.location.origin)
+
+/**
+ * The club page's full address under the slug field, live as the slug is typed (#1403). It is a link with Copy and Share
+ * only for the saved slug of a page that is on; otherwise the address it will have shows greyed out with the reason.
+ */
+function publicAddressField(settings: SettingsResponse) {
+  return function PublicAddress({ values }: CrudCustomFieldRenderProps) {
+    const t = useT()
+    const typed = typeof values?.publicSlug === 'string' ? values.publicSlug.trim().toLowerCase() : ''
+    const preview = clubPagePreview({
+      enabled: settings.publication.enabled && typed === settings.publicSlug,
+      publicSlug: typed === '' ? null : typed,
+    })
+    const url = clubPageAddress(settings.addressBase, typed, '', browserOrigin())
+    return (
+      <ShareableAddress
+        url={url}
+        available={preview.href !== null}
+        reason={preview.disabledReason ? t(`club_core.publication.preview.disabled.${preview.disabledReason}`) : null}
+        labels={shareableAddressLabels(t)}
+        title={settings.clubName ?? undefined}
+        notify={flash}
+        testId="publication-public"
+      />
+    )
+  }
+}
+
 export function PublicationForm() {
   const t = useT()
   const queryClient = useQueryClient()
@@ -56,6 +95,7 @@ export function PublicationForm() {
     queryFn: () => readApiResultOrThrow<SettingsResponse>(SETTINGS_API),
   })
 
+  const PublicAddress = React.useMemo(() => (settings ? publicAddressField(settings) : null), [settings])
   const fields = React.useMemo<CrudField[]>(
     () => [
       {
@@ -71,6 +111,16 @@ export function PublicationForm() {
         maxLength: 60,
         description: t('club_core.publication.fields.publicSlug.help'),
       },
+      ...(PublicAddress
+        ? [
+            {
+              id: 'publicAddress',
+              label: t('club_core.publication.fields.address'),
+              type: 'custom',
+              component: PublicAddress,
+            } satisfies CrudField,
+          ]
+        : []),
       {
         id: 'publicDescription',
         label: t('club_core.publication.fields.publicDescription'),
@@ -97,7 +147,7 @@ export function PublicationForm() {
         description: t(`club_core.publication.blocks.${block}.help`),
       })),
     ],
-    [t],
+    [t, PublicAddress],
   )
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
@@ -105,7 +155,7 @@ export function PublicationForm() {
         id: 'page',
         title: t('club_core.publication.groups.page'),
         column: 1,
-        fields: ['enabled', 'publicSlug', 'publicDescription', 'contactPhone', ...LINK_FIELDS],
+        fields: ['enabled', 'publicSlug', 'publicAddress', 'publicDescription', 'contactPhone', ...LINK_FIELDS],
       },
       {
         id: 'blocks',
@@ -131,8 +181,6 @@ export function PublicationForm() {
     updatedAt: settings.updatedAt,
   }
   for (const block of PUBLICATION_BLOCKS) initialValues[blockField(block)] = settings.publication.blocks[block]
-  const preview = clubPagePreview({ enabled: settings.publication.enabled, publicSlug: settings.publicSlug })
-  const reasonId = 'publication-preview-reason'
 
   return (
     <div className="flex flex-col gap-3">
@@ -203,43 +251,6 @@ export function PublicationForm() {
           await queryClient.invalidateQueries({ queryKey: ['club_core-settings'] })
         }}
       />
-      <div className="flex flex-col gap-1 text-sm" data-testid="publication-address">
-        <p>
-          <span className="text-muted-foreground">{t('club_core.publication.address')}</span>{' '}
-          {preview.path ? (
-            <code className="font-mono">{preview.path}</code>
-          ) : (
-            <span className="text-muted-foreground">{t('club_core.publication.address.missing')}</span>
-          )}
-        </p>
-        <p className="flex flex-wrap items-center gap-2">
-          {preview.href ? (
-            <Link
-              className="underline underline-offset-4"
-              href={preview.href}
-              target="_blank"
-              data-testid="publication-public-link"
-            >
-              {t('club_core.publication.preview')}
-            </Link>
-          ) : (
-            <>
-              <span
-                role="link"
-                aria-disabled="true"
-                aria-describedby={reasonId}
-                className="text-muted-foreground cursor-not-allowed"
-                data-testid="publication-preview-disabled"
-              >
-                {t('club_core.publication.preview')}
-              </span>
-              <span id={reasonId} className="text-muted-foreground">
-                {t(`club_core.publication.preview.disabled.${preview.disabledReason ?? 'page_off'}`)}
-              </span>
-            </>
-          )}
-        </p>
-      </div>
       {ConfirmDialogElement}
     </div>
   )
