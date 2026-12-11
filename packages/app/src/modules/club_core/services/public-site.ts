@@ -641,6 +641,7 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
           id: section.id,
           name: section.name,
           slug: section.publicSlug as string,
+          acceptsApplications: section.acceptsApplications,
         })),
       }
       const blocks = await providerBlocks(club.publication, (provider) => provider.clubBlock?.(context))

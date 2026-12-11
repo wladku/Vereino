@@ -4,7 +4,8 @@
 // logo, short description and number of public groups (`groups.publicCatalog`, #89), and a "Facilities" link to the
 // club's public facility calendars when the club publishes them (`facilities.publicPlaces`, P-01 → P-03, #124). The
 // one-off events moved to their own page P-06 (#263). States: loading, error with retry, 404 (nothing about any club)
-// and "the club does not publish a page".
+// and "the club does not publish a page". Under the header, the class finder by the child's birth year (`?rocznik=`,
+// #1448; `PublicClassFinder`) while the club's `finder` block lists public groups.
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -12,11 +13,24 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton } from '@vereino/ui'
 import { phoneHref, pluralForm } from '../../lib/public-page'
+import { finderBlockOf } from '../../lib/public-finder'
+import { PublicClassFinder } from './PublicClassFinder'
 import { LogoMark, PublicFrame, PublicNotice } from './PublicFrame'
 import { sectionHref, usePublicClub, type PublicClubPage, type PublicLoad } from './public-client'
 
-/** `initial`: the state the server already read (#487), so the page's HTML holds its content without JavaScript. */
-export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initial?: PublicLoad<PublicClubPage> }) {
+/**
+ * `initial`: the state the server already read (#487), so the page's HTML holds its content without JavaScript;
+ * `birthYear`: the finder's year from `?rocznik=` (#1448), null without one.
+ */
+export function PublicClubView({
+  clubSlug,
+  initial,
+  birthYear = null,
+}: {
+  clubSlug: string
+  initial?: PublicLoad<PublicClubPage>
+  birthYear?: number | null
+}) {
   const t = useT()
   const locale = useLocale()
   const query = usePublicClub(clubSlug, !initial)
@@ -69,6 +83,7 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
   const { club, sections, blocks } = load.page
   const groupCounts = blocks.groups?.counts ?? {}
   const places = blocks.places
+  const finder = finderBlockOf(blocks.finder)
   return (
     <PublicFrame club={club}>
       <section
@@ -88,6 +103,7 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
           ) : null}
         </div>
       </section>
+      {finder ? <PublicClassFinder page={load.page} block={finder} birthYear={birthYear} /> : null}
       <section id="sections" className="flex scroll-mt-4 flex-col gap-3" aria-labelledby="public-sections-title">
         <h2 id="public-sections-title" className="text-lg font-semibold">
           {t('club_core.public.sections.title')}

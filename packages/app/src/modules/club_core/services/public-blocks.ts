@@ -1,7 +1,8 @@
 // The DI block mechanism of the public pages (club spec DD-28; #29): `club_core` assembles the club and section pages
 // from its own blocks and from optional providers other modules register under the tokens below — `groups` (phase 2:
 // public groups, age or level, terms, instructors with consent), `activities` (phase 2: regular days and times,
-// upcoming sessions with cancellations), `payments` (phase 4: fees) and `facilities` (phase 5: the places calendar).
+// upcoming sessions with cancellations), `payments` (phase 4: fees), `facilities` (phase 5: the places calendar) and
+// `enrolment` (the club page's class finder by birth year, #1448).
 // `club_core` never imports them: it resolves a token only when `hasRegistration` finds it, calls a provider only when
 // the club publishes the provider's block, and leaves a failing provider's block out of the page. A provider module
 // implements `PublicBlockProvider` (`import type` from this file) and registers it in its own `di.ts`. The Events page
@@ -15,6 +16,7 @@ export const PUBLIC_BLOCK_PROVIDER_TOKENS = [
   'activities.publicSchedule',
   'payments.publicPrices',
   'facilities.publicPlaces',
+  'enrolment.publicFinder',
 ] as const
 
 export type PublicBlockProviderToken = (typeof PUBLIC_BLOCK_PROVIDER_TOKENS)[number]
@@ -35,7 +37,8 @@ export type PublicSectionBlockContext = PublicBlockContext & { sectionId: string
  * lists records of those sections only — `club_core` alone decides what a public section is.
  */
 export type PublicClubBlockContext = PublicBlockContext & {
-  sections: readonly { id: string; name: string; slug: string }[]
+  /** `acceptsApplications`: the section's sign-up switch (D-041), passed on the club page (#1448). */
+  sections: readonly { id: string; name: string; slug: string; acceptsApplications?: boolean }[]
 }
 
 export type PublicBlockProvider = {
