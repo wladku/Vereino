@@ -182,6 +182,8 @@ function AbsenceNoticeForm({
   const today = useClubToday()
   const noteHintId = React.useId()
   const reasonId = React.useId()
+  const endHintId = React.useId()
+  const notStarted = notice !== null && notice.startsOn >= today
   const presetPerson = notice?.personId ?? search.get('personId') ?? ''
   const presetOccurrence = notice?.occurrenceId ?? search.get('occurrenceId') ?? null
   const extra: PersonOption | null = presetPerson
@@ -530,12 +532,19 @@ function AbsenceNoticeForm({
                 type="button"
                 variant="outline"
                 className="min-h-11"
-                disabled={pending || notice.startsOn >= today}
+                disabled={pending || notStarted}
+                aria-describedby={notStarted ? endHintId : undefined}
                 onClick={() => void close('end')}
                 data-testid="absence-notice-end"
               >
                 {t('activities.absenceNotices.form.end', { name: personName })}
               </Button>
+              {notStarted ? (
+                // Ending sets the last day to yesterday, so a notice that starts today or later cannot end (#1438).
+                <p id={endHintId} className="text-muted-foreground text-xs" data-testid="absence-notice-end-hint">
+                  {t('activities.absenceNotices.form.endNotYet')}
+                </p>
+              ) : null}
               <div className="flex flex-col gap-2 border-t pt-3">
                 <Label htmlFor={reasonId}>{t('activities.absenceNotices.form.withdrawReason')}</Label>
                 <Input

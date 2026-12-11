@@ -1522,6 +1522,7 @@
   "activities.absenceNotices.form.submit": "Zgłoś",
   "activities.absenceNotices.form.save": "Zapisz zmiany",
   "activities.absenceNotices.form.end": "{name} wrócił(a) od dziś",
+  "activities.absenceNotices.form.endNotYet": "Nieobecność zaczyna się dziś lub później, więc nie może się zakończyć od dziś. Jeśli nie jest już potrzebna, wycofaj zgłoszenie poniżej.",
   "activities.absenceNotices.form.withdrawReason": "Powód wycofania (opcjonalnie)",
   "activities.absenceNotices.form.withdraw": "Wycofaj zgłoszenie",
   "activities.absenceNotices.form.back": "Wróć",
