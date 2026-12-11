@@ -6,6 +6,7 @@ import {
   clubNav,
   isMaterialPublished,
   phoneHref,
+  groupAgeLabel,
   pluralForm,
   providerMayContribute,
   sectionBlocks,
@@ -13,6 +14,8 @@ import {
   type SectionPublicContent,
 } from '../public-page'
 import { DEFAULT_PUBLICATION, type Publication } from '../publication'
+import en from '../../i18n/en.json'
+import pl from '../../i18n/pl.json'
 
 const everything: Publication = {
   enabled: true,
@@ -166,6 +169,35 @@ describe('pluralForm', () => {
 
   it('falls back to other for a form the catalogs do not carry', () => {
     expect(pluralForm('ar', 2)).toBe('other')
+  })
+})
+
+function translator(catalog: Record<string, string>) {
+  return (key: string, params: Record<string, string | number> = {}) =>
+    (catalog[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name]))
+}
+
+describe('groupAgeLabel', () => {
+  const tPl = translator(pl)
+  const tEn = translator(en)
+
+  it('shows one age with its Polish plural form when both ends are the same year (#1451)', () => {
+    expect(groupAgeLabel(tPl, 'pl', 1, 1)).toBe('Wiek 1 rok')
+    expect(groupAgeLabel(tPl, 'pl', 3, 3)).toBe('Wiek 3 lata')
+    expect(groupAgeLabel(tPl, 'pl', 9, 9)).toBe('Wiek 9 lat')
+    expect(groupAgeLabel(tEn, 'en', 9, 9)).toBe('Age 9')
+    expect(groupAgeLabel(tEn, 'en', 1, 1)).toBe('Age 1')
+  })
+
+  it('keeps a range, a lower bound and an upper bound as they were', () => {
+    expect(groupAgeLabel(tPl, 'pl', 7, 9)).toBe('Wiek 7–9')
+    expect(groupAgeLabel(tEn, 'en', 7, 9)).toBe('Age 7–9')
+    expect(groupAgeLabel(tPl, 'pl', 7, null)).toBe('Wiek 7+')
+    expect(groupAgeLabel(tEn, 'en', null, 9)).toBe('Age up to 9')
+  })
+
+  it('is null without an age rule', () => {
+    expect(groupAgeLabel(tEn, 'en', null, null)).toBeNull()
   })
 })
 

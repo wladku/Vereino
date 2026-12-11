@@ -380,7 +380,8 @@ function GroupOption({
   onChoose: (value: string) => void
 }) {
   const t = useT()
-  const range = groupRangeLabel(group, t)
+  const locale = useLocale()
+  const range = groupRangeLabel(group, t, locale)
   const id = `enrolment-group-${group.id}`
   return (
     <li className="flex flex-col gap-1">
