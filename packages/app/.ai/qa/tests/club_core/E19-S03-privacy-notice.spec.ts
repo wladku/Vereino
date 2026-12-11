@@ -54,7 +54,9 @@ test('E19-S03 default privacy notice in the page language, with a short version 
     const footerLink = page.getByTestId('public-footer-privacy')
     await expect(footerLink).toHaveAttribute('href', notice)
     await expect(footerLink).toHaveAttribute('data-source', 'default')
-    await footerLink.click()
+    // The footer's document links open in a new tab (#1457); the notice itself is checked in this tab.
+    await expect(footerLink).toHaveAttribute('target', '_blank')
+    await page.goto(notice)
     await expect(page).toHaveURL(new RegExp(`${notice}$`))
 
     // English: the title, the club's name in the text, every section and the children's version.

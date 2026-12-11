@@ -59,6 +59,7 @@ export function PublicOpenEventFrame({
                     <a
                       className={FOOTER_LINK_CLASS}
                       href={club.links.rules}
+                      target="_blank"
                       rel="noopener noreferrer"
                       data-testid="public-footer-rules"
                     >
@@ -70,6 +71,7 @@ export function PublicOpenEventFrame({
                   <a
                     className={FOOTER_LINK_CLASS}
                     href={privacy.href}
+                    target="_blank"
                     rel="noopener noreferrer"
                     data-testid="public-footer-privacy"
                     data-source={privacy.source}
