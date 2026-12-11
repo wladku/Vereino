@@ -147,3 +147,24 @@ export function pluralForm(locale: string, count: number): PluralForm {
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
+
+/** The club page's sign-up sections (`blocks.signUp`, #1447): the open forms, as `enrolment.publicSignUp` answers. */
+export type PublicSignUpBlock = { sections: readonly { sectionSlug: string; path: string }[] }
+
+/** Where the club page's one "Sign up a child" action leads; null shows no action (no dead end). */
+export type SignUpTarget = { kind: 'form'; href: string } | { kind: 'sections'; href: string }
+
+/**
+ * The target of the club page's sign-up action (#1447): the one open form itself, the section list when several
+ * sections take sign-ups, and no action when none does or the block is missing or malformed.
+ */
+export function signUpTarget(block: unknown): SignUpTarget | null {
+  if (!block || typeof block !== 'object') return null
+  const sections = (block as { sections?: unknown }).sections
+  if (!Array.isArray(sections) || sections.length === 0) return null
+  if (sections.length > 1) return { kind: 'sections', href: '#sections' }
+  const path = (sections[0] as { path?: unknown } | null)?.path
+  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
+    ? { kind: 'form', href: path }
+    : null
+}

@@ -591,6 +591,7 @@
   "club_core.public.clubPage": "Club page",
   "club_core.public.askSection": "Ask the section",
   "club_core.public.askClub": "Ask the club",
+  "club_core.public.signUp.button": "Sign up a child",
   "club_core.public.sections.title": "Sections",
   "club_core.public.sections.empty": "The club has not published any section yet.",
   "club_core.public.sections.groups.one": "{count} group — see classes",

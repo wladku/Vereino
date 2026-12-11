@@ -40,6 +40,7 @@ import {
 import {
   PUBLIC_BLOCK_PROVIDER_TOKENS,
   PUBLIC_EVENTS_PROVIDER_TOKEN,
+  PUBLIC_SIGN_UP_PROVIDER_TOKEN,
   type PublicBlockContext,
   type PublicBlockProvider,
   type PublicClubBlockContext,
@@ -49,6 +50,8 @@ import {
   type PublicEventsContext,
   type PublicEventsProvider,
   type PublicSectionBlockContext,
+  type PublicSignUpProvider,
+  type PublicSignUpSection,
 } from './public-blocks'
 
 const logger = createLogger('club_core').child({ component: 'public-site' })
@@ -79,7 +82,10 @@ export type PublicClubPage = {
   }
   /** The tiles of the public sections; `shortDescription` is the section's tile text (UX parity spec REQ-U02). */
   sections: { name: string; slug: string; logo: PublicLogo; shortDescription: string | null }[]
-  /** Blocks of optional providers (group counts, the places link); absent while none contributes. Events: P-06 (#263). */
+  /**
+   * Blocks of optional providers (group counts, the places link, the open sign-up forms `signUp` of #1447); absent
+   * while none contributes. Events: P-06 (#263).
+   */
   blocks: Record<string, unknown>
 }
 
@@ -604,6 +610,24 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
       : null
   }
 
+  /**
+   * The public sections of the club page that offer a sign-up form (#1447): only those whose switch takes applications
+   * go to the `enrolment.publicSignUp` contribution; none without it, and none (logged) when it fails.
+   */
+  async function signUpSections(context: PublicClubBlockContext, sections: Section[]): Promise<PublicSignUpSection[]> {
+    if (!container.hasRegistration(PUBLIC_SIGN_UP_PROVIDER_TOKEN)) return []
+    const accepting = new Set(sections.filter((section) => section.acceptsApplications).map((section) => section.id))
+    if (accepting.size === 0) return []
+    try {
+      return await container
+        .resolve<PublicSignUpProvider>(PUBLIC_SIGN_UP_PROVIDER_TOKEN)
+        .signUpSections({ ...context, sections: context.sections.filter((section) => accepting.has(section.id)) })
+    } catch (error: unknown) {
+      logger.warn('The public sign-up contribution failed; the club page shows no sign-up action', { err: error })
+      return []
+    }
+  }
+
   /** The context of the club event reads: the club's scope and all its public sections. */
   async function clubEventContext(
     db: EntityManager,
@@ -644,6 +668,8 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
         })),
       }
       const blocks = await providerBlocks(club.publication, (provider) => provider.clubBlock?.(context))
+      const signUp = await signUpSections(context, sections)
+      if (signUp.length > 0) blocks.signUp = { sections: signUp }
       return {
         status: 'ok',
         value: {
