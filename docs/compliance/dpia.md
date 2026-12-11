@@ -29,8 +29,9 @@ a DPIA is carried out.
   attendance, messages and e-mail notices, fees and payments (manual, bank import, online through Stripe), orders,
   place rentals for outside renters, facility logs and incidents, the validity date of sports medical certificates
   (art. 9 data, with explicit consent; #682), the shared outline library, applications to a section from people who
-  are not members (#799), photos of club events published with image consent (#872). The activities A1–A18 and their
-  tables are in [`ropa.md`](ropa.md).
+  are not members (#799), photos of club events published with image consent (#872), absence notices with the
+  categories "injury" and "illness" (art. 9 data; D-059, #1420). The activities A1–A23 and their tables are in
+  [`ropa.md`](ropa.md).
 - **Scope.** The pilot club: its members, wards, guardians, staff, outside renters and applicants — in the order of
   hundreds of people, one organization. No profiling, no automated decisions with legal effect, no monitoring of
   public places, no biometric, genetic or location data.
@@ -45,7 +46,7 @@ a DPIA is carried out.
 
 | Question | Answer |
 |---|---|
-| Lawful basis | art. 6(1)(b) for core processing, 6(1)(c) for accounting, 6(1)(f) for safety logs, 6(1)(a) only for optional processing (among them event photos, with copyright law art. 81; [`ropa.md`](ropa.md) A18), art. 9(2)(a) explicit consent for the medical certificate date (S9.2; [`ropa.md`](ropa.md) A15) |
+| Lawful basis | art. 6(1)(b) for core processing, 6(1)(c) for accounting, 6(1)(f) for safety logs, 6(1)(a) only for optional processing (among them event photos, with copyright law art. 81; [`ropa.md`](ropa.md) A18), art. 9(2)(a) explicit consent for the medical certificate date (S9.2; [`ropa.md`](ropa.md) A15); the art. 9(2) basis for the absence notice categories "injury" and "illness" is not confirmed yet ([`ropa.md`](ropa.md) A23, Q-AN05, DP-7) |
 | Minimisation | a field exists only if a club spec requirement needs it; PESEL optional; of a medical certificate only the "valid until" date; public pages show no participant or guardian names; no personal data in logs, events, URLs or errors (S9.4) |
 | Accuracy | members correct their contacts themselves (`PUT /api/people/me`); staff correct the rest ([`data-subject-requests.md`](data-subject-requests.md)) |
 | Storage limitation | [`retention.md`](retention.md) — several periods are not yet enforced by a job (gaps R1, R3; R9 enforced since #525); applications to a section are deleted or anonymised by the `enrolment` jobs (R22–R24) |
@@ -78,6 +79,7 @@ open measures are listed in §5.
 | D-15 | Applications to a section (A17, #799): a stranger submits a child's data that is not theirs; a mistyped e-mail sends the confirmation or status link to someone else, who sees the child's name and the application; the public form is used for spam or to probe who applied | medium | medium | one-time confirmation link valid 1 hour, and nothing reaches the club (no notice, no inbox row) before it is confirmed; unconfirmed applications deleted after 24 hours (R22); only the fields of BR-J1 — no address, PESEL, school or health data; honeypot, per-IP limits and a fail-closed per-e-mail limit; names, contacts and note encrypted with the club's tenant key, lookups by keyed hashes only; the status page shows only that one application and no person of the club; the form and the link requests answer a uniform 202, so they reveal nothing about who applied; closed applications anonymised 30 days after closing (R23, R24) | low — legal basis and information text to be confirmed by the lawyer before the production release (Q-J09) |
 | D-16 | A photo shows a recognisable child of another club (a visiting team at a tournament), who cannot be marked and whose guardians gave no consent (A18, #872; the spec calls this risk D-13, which this file already uses) | medium | high | a photo is published only after a manager confirms that every recognisable person is marked and nobody outside the club is recognisable (DD-I04); Vereino does not accept outside consents held on paper; a graphic must show no recognisable person and cannot be marked; any change of the marks clears the confirmation | medium — staff may confirm wrongly |
 | D-17 | Entries to open events (A20, #1112): a stranger submits a child's name that is not theirs; a mistyped e-mail sends the confirmation or status link to someone else; a published start list or a notice reveals a child; the public form is used for spam or to probe who entered | medium | medium | one-time confirmation link valid 1 hour, and nothing reaches the organisers before it is confirmed; unconfirmed entries deleted after 24 hours (R27); only the fields of BR-OE1/BR-OE2 — birth year, no birth date, no PESEL, address, school or health data; honeypot, per-IP limits, a fail-closed per-e-mail limit and a cap of 300 open entries per event; names, contacts, the note and the reason encrypted with the club's tenant key, lookups by keyed hashes only; the public block shows "full" without counts and (phase 4) team and club names only, never a person; organiser notices name the event and category only; the status page shows only that one entry; uniform 202 answers; entries deleted 30 days after the event (R28) | low — legal basis and information text to be confirmed by the lawyer before sign-up is enabled in production (Q-OE11) |
+| D-18 | Absence notices (A23, D-059, #1420): the categories "injury" and "illness" and the note are art. 9 data about children; a guardian writes a diagnosis into the note despite the warning; a coach or coordinator sees the category of a child outside their groups; the data are kept after the child is back; the basis is not confirmed | medium | medium | three fixed codes, no club-defined reasons, no documents or files; a 200-character note encrypted at rest, with a warning in the form not to write medical details; the category only for the coach of a covered session and the section coordinator, the note also for the club administrator, every staff note read logged in `activities_contact_access_log`; other guardians and participants see nothing; push and lock-screen texts name neither the surname nor the category; category and note cleared 30 days after the notice ends (R31); cross-club and per-grant isolation tests (TEST-AN11) | **medium** until the lawyer confirms the art. 9(2) basis, the information text and the period (Q-AN05, Q-AN06, DP-7); phase 2 stays off in production until then; **low** after |
 
 ## 4. Measures (art. 35(7)(d))
 
@@ -94,6 +96,7 @@ and [`asvs-checklist.md`](asvs-checklist.md); the incident and breach path is in
 | DP-4 | Club instruction to staff on free text; decide the art. 9(2) basis for incident and substitution notes (e.g. art. 9(2)(c) vital interests or (f) legal claims) | D-8 | club |
 | DP-5 | ~~Person data export for access and portability~~ — done (#527) | D-13 | #527 |
 | DP-6 | Privacy notices, including backups and retention (#469) | transparency | #469 |
+| DP-7 | Lawyer: the art. 9(2) basis for the absence notice categories "injury" and "illness" and the note, the information text for guardians and the 30-day period (Q-AN05, Q-AN06); the privacy page names the categories and who reads them without claiming a basis (#1441) | D-18 | product owner, lawyer |
 
 ## 6. Conclusion
 
