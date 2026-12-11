@@ -38,6 +38,22 @@ export function pushViewState(input: {
   return input.subscribed && input.permission === 'granted' ? 'on' : 'off'
 }
 
+/** The explanation shown instead of the device switch, per state (the i18n key). */
+export const PUSH_STATE_TEXT: Record<Exclude<PushViewState, 'on' | 'off'>, string> = {
+  unavailable: 'web_push.profile.state.unavailable',
+  unsupported: 'web_push.profile.state.unsupported',
+  ios_not_installed: 'web_push.profile.state.iosNotInstalled',
+  denied: 'web_push.profile.state.denied',
+}
+
+/**
+ * The explanation of a state for this page (#1300): inside the Android store app the blocked permission lives in the
+ * phone's settings of the Vereino app, which has no browser settings, so `denied` names those instead.
+ */
+export function pushStateText(state: Exclude<PushViewState, 'on' | 'off'>, inStoreApp: boolean): string {
+  return state === 'denied' && inStoreApp ? 'web_push.profile.state.deniedStoreApp' : PUSH_STATE_TEXT[state]
+}
+
 /** A base64url VAPID public key as the bytes `applicationServerKey` takes. */
 export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4)

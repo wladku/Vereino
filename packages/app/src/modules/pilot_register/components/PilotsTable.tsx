@@ -72,6 +72,11 @@ function columnsFor(t: Translate, locale: string) {
               {t('pilot_register.notCounted')}
             </StatusTag>
           )}
+          {row.original.stagingPilot ? (
+            <StatusTag status="info" data-testid="pilot-staging-pilot">
+              {t('pilot_register.stagingPilot.tag')}
+            </StatusTag>
+          ) : null}
         </span>
       ),
     },

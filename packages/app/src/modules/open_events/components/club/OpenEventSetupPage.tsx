@@ -6,7 +6,8 @@
 // the category list (add, edit, remove, reorder). Fees are typed in the club's currency and sent in minor units. Each
 // save sends the `updatedAt` it was read with: a 409 shows the record-conflict banner with a reload, a refusal names
 // the problem and marks the field. States: loading, error with retry, "not found" (unknown, another club's or not
-// organised), a cancelled event (read only) and a non-public one (sign-up cannot be switched on).
+// organised), a cancelled event (read only) and a non-public one (sign-up cannot be switched on). Since #1403 the sign-up
+// form's full address shows with Copy and Share, greyed out with the reason until it works.
 import * as React from 'react'
 import Link from 'next/link'
 import { X } from 'lucide-react'
@@ -17,7 +18,8 @@ import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Switch } from '@open-mercato/ui/primitives/switch'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, Notice, ShareableAddress, StatusTag, shareableAddressLabels } from '@vereino/ui'
+import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { errorCodes } from '../../lib/error-codes'
 import { CATEGORY_KINDS, SETUP_LIMITS, type CategoryKind } from '../../lib/setup'
 import { OpenEventsClubFrame } from './OpenEventsClubFrame'
@@ -671,6 +673,17 @@ function SetupForm({
       ) : null}
       {!detail.clubEvent.isPublic && !cancelled ? (
         <Notice data-testid="open-event-not-public">{t('open_events.club.setup.notPublic')}</Notice>
+      ) : null}
+      {detail.signupUrl && !cancelled ? (
+        <ShareableAddress
+          url={detail.signupUrl}
+          available={detail.clubPageEnabled && detail.clubEvent.isPublic && detail.openEvent?.signupEnabled === true}
+          reason={t('open_events.club.setup.signupAddress.notYet')}
+          labels={shareableAddressLabels(t, t('open_events.club.setup.signupAddress'))}
+          title={detail.clubEvent.name}
+          notify={flash}
+          testId="open-event-signup-address"
+        />
       ) : null}
 
       <fieldset className="flex flex-col gap-4" disabled={cancelled}>

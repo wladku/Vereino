@@ -94,6 +94,10 @@ export const pilotViewSchema = z.object({
   lapseStartedOn: date.describe('The grace start (club time zone)'),
   readOnlyFrom: date,
   deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
+  stagingPilot: z
+    .boolean()
+    .describe('Operator usage statistics (#1396): a not counted row marked as a staging pilot (full usage statistics)'),
+  stagingPilotSince: date.describe('The marking day (club time zone)'),
   createdAt: z.string(),
   updatedAt: z.string().describe('The optimistic-lock token every write sends back'),
 })
@@ -108,6 +112,9 @@ export const snapshotSchema = z.object({
 export const pilotDetailSchema = pilotViewSchema.extend({
   note: z.string().nullable(),
   snapshots: z.array(snapshotSchema).describe('The monthly counts, newest month first (phase 2)'),
+  stagingPilotActionAllowed: z
+    .boolean()
+    .describe('Whether the staging pilot action is offered: a not counted row, marking only off production (#1396)'),
 })
 
 export const operatorErrors = [

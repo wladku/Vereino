@@ -8,11 +8,15 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CalendarDate } from '@vereino/core'
+import { departureContributorTokenOf, extraDepartureContributorModules } from '../lib/departure-contributors'
 import type { ErasurePart } from '../lib/erasure-rules'
 
 export type { ErasureKept, ErasurePart, ErasureTouched } from '../lib/erasure-rules'
 
-/** The modules that may contribute, in the order their parts are applied and shown. */
+/**
+ * The modules whose contributors run first, in the order their parts are applied and shown. Any other module may
+ * register `people.departure.<module>` too; it runs after these, by module id (`departureContributors`, #1410).
+ */
 export const DEPARTURE_CONTRIBUTOR_MODULES = [
   'groups',
   'activities',
@@ -30,9 +34,12 @@ export const DEPARTURE_CONTRIBUTOR_MODULES = [
 ] as const
 export type DepartureContributorModule = (typeof DEPARTURE_CONTRIBUTOR_MODULES)[number]
 
-/** DI token of a module's contributor, e.g. `people.departure.groups`. */
-export function departureContributorToken(module: DepartureContributorModule): string {
-  return `people.departure.${module}`
+/**
+ * DI token of a module's contributor, e.g. `people.departure.groups`. A module outside the list above registers under
+ * the same convention and takes part after the listed ones (#1410).
+ */
+export function departureContributorToken(module: DepartureContributorModule | (string & {})): string {
+  return departureContributorTokenOf(module)
 }
 
 /** The persons who leave, the last day and the trusted scope (never from a payload). */
@@ -154,13 +161,23 @@ export type DepartureContributor = {
   ): Promise<ErasurePart>
 }
 
-/** The registered contributors in `DEPARTURE_CONTRIBUTOR_MODULES` order; a module that is absent contributes nothing. */
+/**
+ * The registered contributors: first those of `DEPARTURE_CONTRIBUTOR_MODULES`, in that order, then those of any other
+ * module that registered `people.departure.<module>` (an optional module; #1410), sorted by module id. Every caller
+ * (preview, departure, undo, after-commit, erasure, retention) runs them in this one order; a module that is absent
+ * contributes nothing.
+ */
 export function departureContributors(
   container: AwilixContainer,
-): Array<{ module: DepartureContributorModule; contributor: DepartureContributor }> {
-  return DEPARTURE_CONTRIBUTOR_MODULES.filter((module) =>
+): Array<{ module: string; contributor: DepartureContributor }> {
+  const listed: string[] = DEPARTURE_CONTRIBUTOR_MODULES.filter((module) =>
     container.hasRegistration(departureContributorToken(module)),
-  ).map((module) => ({
+  )
+  const extra = extraDepartureContributorModules(
+    Object.keys(container.registrations),
+    DEPARTURE_CONTRIBUTOR_MODULES,
+  ).filter((module) => container.hasRegistration(departureContributorToken(module)))
+  return [...listed, ...extra].map((module) => ({
     module,
     contributor: container.resolve<DepartureContributor>(departureContributorToken(module)),
   }))

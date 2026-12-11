@@ -3,7 +3,15 @@ import { addDays, nextWeekday, weekdayOf, zoneInstant } from '../_fixtures/activ
 import { prepareForAccessibilityScan, scanBlockingViolations } from '../_fixtures/axe'
 import { calendarDate, createClub } from '../_fixtures/club'
 import { confirmationToken, requestForm, submitRequest, verifyRequest } from '../_fixtures/facility-requests'
-import { confirmRental, listRentals, postClosure, postRental, readRental, rentalAction } from '../_fixtures/facilities'
+import {
+  confirmRental,
+  listRentals,
+  postClosure,
+  postRental,
+  readRental,
+  rentalAction,
+  shortDayText,
+} from '../_fixtures/facilities'
 import { publicPitch } from '../_fixtures/public-places'
 import { uiText } from '../_fixtures/ui-text'
 import { signInBrowserContext } from '../_fixtures/auth'
@@ -161,7 +169,11 @@ test('TEST-R07 B-24 tabs and views in the address, Decide, the rental page with 
     await expect(page).toHaveURL(new RegExp(`/backend/facilities/rentals/${enteredId}$`))
     const record = page.getByTestId('facilities-rental-record')
     await expect(page.getByTestId('facilities-rental-record-renter-name')).toHaveText('Drużyna Celowa')
-    await expect(page.getByTestId('facilities-rental-record-slot')).toContainText(`${thursday} 08:00–09:30`)
+    // The slot with its weekday for the reader's locale (#1310), e.g. "czw., 17 gru 08:00–09:30".
+    const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
+    await expect(page.getByTestId('facilities-rental-record-slot')).toContainText(
+      `${shortDayText(thursday, lang)} 08:00–09:30`,
+    )
     const form = page.getByTestId('facilities-rental-record-form')
     await expect(form.locator('[data-crud-field-id="purpose"] input')).toHaveValue('Turniej szóstek')
     await expect(form.locator('[data-crud-field-id="contactPhone"] input')).toHaveValue('600 000 008')

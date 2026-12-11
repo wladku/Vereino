@@ -2,7 +2,9 @@
 // `/backend/operator/pilots/[id]` (pilot register spec *UI* → Club pilot, REQ-PR04, REQ-PR05; #993): one club's dates,
 // status, first paid month, price guarantee and note; the monthly counts with their tier (#994); the actions Mark as paid, Extend, Mark as ended and Edit (each in
 // a dialog with a reason); and the history of changes (who, when, what, why). States: loading, not found, error with
-// retry, no access, configuration missing. At 375 px the actions stack under the summary.
+// retry, no access, configuration missing. At 375 px the actions stack under the summary. Operator usage statistics
+// (#1396): a "Staging pilot" tag and, on a not counted row off production, the action that marks it as a staging
+// pilot (or removes the mark).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -11,7 +13,7 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError } from '@vereino/ui'
 import { deleteClubCommands } from '../lib/lapse'
 import { actionAllowed } from '../lib/status'
-import { PilotActionDialog } from './PilotActionDialog'
+import { PilotActionDialog, actionPrefix } from './PilotActionDialog'
 import { PilotStatusTag } from './PilotsTable'
 import {
   LAPSE_TONES,
@@ -34,7 +36,16 @@ const ACTIONS: { action: PilotAction; allowed: (pilot: PilotDetail) => boolean; 
   { action: 'extend', allowed: (pilot) => actionAllowed('extend', pilot.status), variant: 'outline' },
   { action: 'end', allowed: (pilot) => actionAllowed('end', pilot.status), variant: 'outline' },
   { action: 'edit', allowed: () => true, variant: 'outline' },
+  { action: 'staging-pilot', allowed: (pilot) => pilot.stagingPilotActionAllowed, variant: 'outline' },
 ]
+
+export function StagingPilotTag({ t }: { t: Translate }) {
+  return (
+    <StatusTag status="info" data-testid="pilot-staging-pilot">
+      {t('pilot_register.stagingPilot.tag')}
+    </StatusTag>
+  )
+}
 
 function Fact({ label, value, testId }: { label: string; value: React.ReactNode; testId?: string }) {
   return (
@@ -51,6 +62,8 @@ function changeValue(field: string, value: unknown, t: Translate, locale: string
   if (value === null || value === undefined || value === '') return '—'
   if (field === 'status' && typeof value === 'string') return t(`pilot_register.status.${value}`)
   if (field === 'lapseStage' && typeof value === 'string') return t(`pilot_register.lapse.stage.${value}`)
+  if (field === 'stagingPilot') return t(value === true ? 'pilot_register.common.yes' : 'pilot_register.common.no')
+  if (field === 'stagingPilotSince' && typeof value === 'string') return formatDay(value, locale)
   if (field === 'counted') return t(value === true ? 'pilot_register.common.yes' : 'pilot_register.common.no')
   if (field === 'firstPaidMonth' && typeof value === 'string') return formatMonth(value, locale)
   if ((field === 'startDate' || field === 'endDate' || field === 'lapseStartedOn') && typeof value === 'string')
@@ -245,6 +258,7 @@ export function PilotDetailView({ id }: { id: string }) {
             {row.counted ? null : (
               <span className="text-muted-foreground text-sm">{t('pilot_register.notCounted')}</span>
             )}
+            {row.stagingPilot ? <StagingPilotTag t={t} /> : null}
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="pilot-actions">
@@ -258,7 +272,7 @@ export function PilotDetailView({ id }: { id: string }) {
                 setAction(entry.action)
               }}
             >
-              {t(`pilot_register.actions.${entry.action}.open`)}
+              {t(`${actionPrefix(entry.action, row)}.open`)}
             </Button>
           ))}
         </div>

@@ -20,6 +20,8 @@ const NOTIFICATION_SUBJECTS = [
   uiText('auth.notifications.passwordReset.requested.title'),
   uiText('auth.notifications.passwordReset.completed.title'),
   uiText('auth.notifications.role.assigned.title'),
+  uiText('auth.notifications.account.locked.title'),
+  uiText('auth.notifications.login.newDevice.title'),
 ]
 
 function platformNotificationMails(mails: CapturedEmail[]): CapturedEmail[] {

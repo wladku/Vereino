@@ -5,7 +5,8 @@
 // panel (UX parity spec, REQ-U03; #86). The "Public calendar" group holds the place's public address, the "Public
 // schedule" and "Accepts online requests" switches and a preview of `/p/<club>/places/<slug>` (facilities spec P-03,
 // P-04, DD-29; #124); a public schedule without an address (422) and an address another place uses (409) show at the
-// address field.
+// address field. Since #1403 the preview is the full address: a link with Copy and Share once the saved place has a
+// public schedule, else greyed out with the reason.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -24,8 +25,9 @@ import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { errorCodeOf } from '@vereino/core'
-import { pickerSelectField } from '@vereino/ui'
+import { clubPageAddress, errorCodeOf, type ClubAddressBase } from '@vereino/core'
+import { ShareableAddress, pickerSelectField, shareableAddressLabels } from '@vereino/ui'
+import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { PLACE_KINDS, type PlaceContact } from '../lib/places'
 import { OpeningHoursEditor, openingHoursDrafts, openingHoursPayload } from './OpeningHoursEditor'
 import { enumOptions, errorMessage, numberOrNull, textOrNull, type Translate } from './client-helpers'
@@ -117,28 +119,51 @@ function PlaceFilesField({ recordId }: CrudCustomFieldRenderProps) {
 }
 
 /** The club's page address, for the preview of a place's public calendar address; null while unknown. */
-function useClubSlug(): string | null {
-  const query = useQuery({
-    queryKey: ['club_core-settings'],
-    queryFn: () => readApiResultOrThrow<{ publicSlug: string | null }>('/api/club_core/settings'),
-    retry: false,
-  })
-  return query.data?.publicSlug ?? null
+type ClubAddress = {
+  publicSlug: string | null
+  addressBase: ClubAddressBase
+  publication: { enabled: boolean; blocks: Record<string, boolean> }
 }
 
-/** Where the place's public calendar opens (`/p/<club>/places/<slug>`), or why that is not known yet. */
-function publicAddressField(clubSlug: string | null) {
+function useClubAddress(): ClubAddress | null {
+  const query = useQuery({
+    queryKey: ['club_core-settings'],
+    queryFn: () => readApiResultOrThrow<ClubAddress>('/api/club_core/settings'),
+    retry: false,
+  })
+  return query.data ?? null
+}
+
+/** The place as saved: its calendar works only at the saved address while the public schedule is on. */
+type SavedPublicPlace = { publicSlug: string | null; isPublicSchedule: boolean } | null
+
+/**
+ * Where the place's public calendar opens (`<club address>/p/<club>/places/<slug>`, live as the slug is typed), or why
+ * that is not known yet. A link with Copy and Share only for the saved address of a place with a public schedule.
+ */
+function publicAddressField(club: ClubAddress | null, saved: SavedPublicPlace) {
   return function PublicAddress({ values }: CrudCustomFieldRenderProps) {
     const t = useT()
     const slug = typeof values?.publicSlug === 'string' ? values.publicSlug.trim().toLowerCase() : ''
-    if (!clubSlug)
+    if (!club?.publicSlug)
       return <p className="text-muted-foreground text-sm">{t('club_core.places.public.address.noClubSlug')}</p>
     if (!slug) return <p className="text-muted-foreground text-sm">{t('club_core.places.public.address.noSlug')}</p>
-    const path = `/p/${encodeURIComponent(clubSlug)}/places/${encodeURIComponent(slug)}`
+    const origin = typeof window === 'undefined' ? null : window.location.origin
+    const url = clubPageAddress(club.addressBase, club.publicSlug, `/places/${encodeURIComponent(slug)}`, origin)
+    const available =
+      club.publication.enabled &&
+      club.publication.blocks.places_calendar &&
+      saved?.isPublicSchedule === true &&
+      saved.publicSlug === slug
     return (
-      <p className="text-sm break-all" data-testid="place-public-address">
-        {t('club_core.places.public.address.preview', { path })}
-      </p>
+      <ShareableAddress
+        url={url}
+        available={available}
+        reason={available ? null : t('club_core.places.public.address.notYet')}
+        labels={shareableAddressLabels(t)}
+        notify={flash}
+        testId="place-public-address"
+      />
     )
   }
 }
@@ -160,10 +185,15 @@ async function placeOptions(t: Translate, excludeId?: string): Promise<CrudField
   ]
 }
 
-function usePlaceFields(t: Translate, placeId?: string) {
-  const clubSlug = useClubSlug()
+function usePlaceFields(t: Translate, placeId?: string, saved: SavedPublicPlace = null) {
+  const club = useClubAddress()
   const canCreateInstitution = usePickerFeatures()['club_core.manage']
-  const PublicAddress = React.useMemo(() => publicAddressField(clubSlug), [clubSlug])
+  const savedSlug = saved?.publicSlug ?? null
+  const savedPublic = saved?.isPublicSchedule === true
+  const PublicAddress = React.useMemo(
+    () => publicAddressField(club, { publicSlug: savedSlug, isPublicSchedule: savedPublic }),
+    [club, savedSlug, savedPublic],
+  )
   const fields = React.useMemo<CrudField[]>(
     () => [
       { id: 'name', label: t('club_core.places.fields.name'), type: 'text', required: true, maxLength: 200 },
@@ -416,7 +446,6 @@ function PlaceFacilityLinks({ id, t }: { id: string; t: Translate }) {
 
 export function PlaceEditForm({ id }: { id: string }) {
   const t = useT()
-  const { fields, groups } = usePlaceFields(t, id)
   const query = useQuery({
     queryKey: ['club_core-places-record', id],
     queryFn: async () => {
@@ -425,6 +454,7 @@ export function PlaceEditForm({ id }: { id: string }) {
     },
   })
   const place = query.data ?? null
+  const { fields, groups } = usePlaceFields(t, id, place)
 
   if (query.isSuccess && !place) {
     return (

@@ -6,7 +6,9 @@ import {
   DURATIONS_FILE,
   FALLBACK_FILE_MS,
   SHARD_ENV,
+  SPECS_ENV,
   durationsFromReports,
+  parseSpecs,
   parseShard,
   planShards,
   readDurations,
@@ -67,6 +69,27 @@ test('shardTestMatch runs every file without a shard and the planned files with 
   // Without ignored roots every discovered file takes part in the plan.
   assert.equal(shardTestMatch({ files, shard: '1/1', durations }).length, 4)
   assert.throws(() => shardTestMatch({ files, shard: '3/2', durations }), new RegExp(`${SHARD_ENV} must be i/n`))
+})
+
+test('parseSpecs reads the scoped spec list and treats an unset, empty or [] value as the full suite (#1405)', () => {
+  assert.equal(parseSpecs(undefined), null)
+  assert.equal(parseSpecs(''), null)
+  assert.equal(parseSpecs('  '), null)
+  assert.equal(parseSpecs('[]'), null)
+  assert.deepEqual(parseSpecs('["a.spec.ts","b.spec.ts"]'), ['a.spec.ts', 'b.spec.ts'])
+  assert.throws(() => parseSpecs('{"a":1}'), new RegExp(`${SPECS_ENV} must be a JSON array`))
+  assert.throws(() => parseSpecs('[1]'), new RegExp(`${SPECS_ENV} must be a JSON array`))
+  assert.throws(() => parseSpecs('not json'), SyntaxError)
+})
+
+test('shardTestMatch narrows the files to a scoped run before it plans the shards (#1405)', () => {
+  const files = ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts']
+  const durations = { 'a.spec.ts': 10, 'b.spec.ts': 20, 'c.spec.ts': 30, 'd.spec.ts': 40 }
+  const only = ['a.spec.ts', 'c.spec.ts', 'gone.spec.ts']
+  assert.deepEqual(shardTestMatch({ files, shard: undefined, durations, only }), ['a.spec.ts', 'c.spec.ts'])
+  assert.deepEqual(shardTestMatch({ files, shard: '1/2', durations, only }), ['c.spec.ts'])
+  assert.deepEqual(shardTestMatch({ files, shard: '2/2', durations, only }), ['a.spec.ts'])
+  assert.equal(shardTestMatch({ files, shard: '1/1', durations, only: null }).length, 4)
 })
 
 test('readDurations reads the committed table, treats a missing one as empty and rethrows anything else', () => {

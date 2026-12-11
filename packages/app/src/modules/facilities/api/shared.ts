@@ -131,6 +131,8 @@ export function rentalListItem(row: Row) {
     // Set by `afterList` (`rental-facts.ts`, #279).
     payee: null as { institutionId: string; name: string } | null,
     chargeState: 'none' as RentalChargeState,
+    // The club currency of `amount` (#1310), set by `afterList` too.
+    currency: 'PLN',
   }
 }
 
@@ -256,6 +258,7 @@ export const rentalListItemSchema = z.object({
   chargeState: z
     .enum(RENTAL_CHARGE_STATES)
     .describe('`none` without a charge (or without `payments`), else the charge status'),
+  currency: z.string().describe('The club currency of `amount` (ISO 4217, #1310)'),
 })
 
 export const entryBanListItemSchema = z.object({
@@ -369,6 +372,7 @@ export const rentalSeriesDetailSchema = rentalSeriesItemSchema.extend({
       needsReschedule: z.boolean(),
     }),
   ),
+  currency: z.string().describe('The club currency of the amounts (ISO 4217, #1310)'),
   totals: z.object({
     total: z.number().int().describe('Minor units owed over the dates'),
     open: z.number().int().describe('Minor units still awaiting payment'),

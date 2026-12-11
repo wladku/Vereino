@@ -55,7 +55,14 @@ export async function clubEventFact(
 }
 
 /** The club settings the set-up needs: the time zone, the currency and the club's public contact phone. */
-export type OpenEventsClubSettings = { timeZone: string; currency: string; contactPhone: string | null }
+export type OpenEventsClubSettings = {
+  timeZone: string
+  currency: string
+  contactPhone: string | null
+  /** The club page's slug and switch, for the full public addresses the set-up shows (#1403). */
+  publicSlug: string | null
+  pageEnabled: boolean
+}
 
 export async function clubSettings(
   container: AwilixContainer,
@@ -68,6 +75,8 @@ export async function clubSettings(
     timeZone: settings.values.timezone,
     currency: settings.values.currency,
     contactPhone: settings.publicSettings.contactPhone,
+    publicSlug: settings.publicSettings.publicSlug || null,
+    pageEnabled: settings.publicSettings.publication.enabled,
   }
 }
 

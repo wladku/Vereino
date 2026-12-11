@@ -3,6 +3,7 @@
 // the derived dates and place, `mayManage`, and each part — for a part with a group its session's time, coach, status,
 // gathering time, deadline and declared count; for an open part its own times and status — in time order.
 import { z } from 'zod'
+import { clubAddressBase, clubPathAddress } from '@vereino/core'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import {
   assertInScope,
@@ -98,6 +99,10 @@ const responseSchema = clubEventListItemSchema.extend({
     .string()
     .nullable()
     .describe('The path of the tournament page while the event is published and the club page is public; else null.'),
+  publicUrl: z
+    .string()
+    .nullable()
+    .describe("`publicPath` as a full address on the club's own address (or `APP_URL`), for links and copying; #1403."),
   parts: z.array(partSchema),
   files: z
     .array(clubEventFileSchema)
@@ -143,6 +148,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       updatedAt: row.updatedAt.toISOString(),
       ...derived.get(row.id),
       publicPath,
+      publicUrl: clubPathAddress(clubAddressBase(process.env), publicPath, new URL(request.url).origin),
       parts,
       files,
       ...(pictures ? { pictures } : {}),

@@ -10,7 +10,9 @@ topics: ["occurrence-date", "reports", "time-zone"]
 **Context**: The PZPN exports (#684) first filtered sessions by `occurrence_date` and printed it as the session's date.
 TEST-O08 moves a session with `PATCH /api/activities/occurrences/{id}` (and `startNow` in `_fixtures/attendance.ts`
 does the same); the move changes `start_at` / `end_at` but leaves `occurrence_date` at the series slot, so the file
-would have shown a day the session did not run.
+would have shown a day the session did not run. Again on #1420 (absence notices): the first draft selected a notice's
+covered sessions by `occurrence_date`, so a session moved out of a notice's range kept the child excused and one moved
+into it was never covered; TEST-AN03 moves sessions in and out to pin it.
 
 **Problem**: `occurrence_date` is the slot key of the series (generation, idempotency, rosters by slot), not the day
 the session happens. A report or export that reads it misplaces every moved session, and a test that moves sessions
@@ -21,5 +23,6 @@ with `startNow` hides it only when the move stays on the same day.
 `calendarDateInZone(start_at, tz)`. In tests, compute expected dates and times from the session's `startAt`
 (`zoneDate`, `wallTime` in `_fixtures/activities.ts`), never from the day it was created on.
 
-**Applies to**: `packages/app/src/modules/activities/services/*` reads of `Occurrence`, integration tests that call
-`moveOccurrence` or `startNow`.
+**Applies to**: `packages/app/src/modules/activities/services/*` reads of `Occurrence` (reports, exports, the absence
+notices' covered sessions in `services/absence-notices.ts`; the roster check stays on the slot date), integration
+tests that call `moveOccurrence` or `startNow`.

@@ -14,6 +14,7 @@ import { StaffSessionActivity } from '@/components/StaffSessionActivity'
 import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
 import { readStaffIdleMinutes } from '@vereino/core'
 import { isStaffSessionForAuth } from '@/modules/foundation'
+import { bootstrap } from '@/bootstrap'
 
 type LayoutProps = {
   children: React.ReactNode
@@ -59,6 +60,9 @@ async function renderPortalAccessDenied() {
 // Sits ABOVE the [...slug] dynamic segment so portal navigation does not
 // remount the client subtree. Pathname comes from middleware via x-next-url.
 export default async function FrontendLayout({ children }: LayoutProps) {
+  // The layout reads through the DI container and renders beside the page: it bootstraps itself, so the first request
+  // after a start finds the registrars (idempotent; #1314).
+  bootstrap()
   const headerStore = await headers()
   let pathname = headerStore.get('x-next-url') ?? '/'
   if (pathname.includes('?')) pathname = pathname.split('?')[0]

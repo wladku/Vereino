@@ -16,6 +16,10 @@
 //   `no_decision` clears a lapse (whatever the switch) and, when the club was read-only, withdraws the offboarding
 //   notice the lapse set (not for `end`: a club marked ended is leaving). An undo does not bring a cleared lapse back:
 //   a club still undecided starts a new grace on the next daily run.
+// - `pilot_register.pilots.set_staging_pilot` (operator usage statistics, #1396, DD-US11): marks or unmarks a not
+//   counted row as a staging pilot with a reason; marking is refused (409 `staging_pilot_not_allowed`) on a production
+//   instance and on a counted row. It changes only the mark: `counted`, dates, status, reminders and the lapse stay.
+//   Not undoable; the opposite action (with its own reason) takes the mark back.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { withAtomicFlush } from '@open-mercato/shared/lib/commands/flush'
@@ -31,6 +35,7 @@ import {
   pilotEndSchema,
   pilotExtendSchema,
   pilotMarkPaidSchema,
+  pilotStagingPilotSchema,
   pilotUpdateSchema,
   recordSnapshotSchema,
 } from '../data/validators'
@@ -66,6 +71,7 @@ import {
   type ReminderDays,
 } from '../lib/reminders'
 import { dailyStatus, statusOnStart } from '../lib/status'
+import { stagingPilotRefusal } from '../lib/staging-pilot'
 import { previousMonth, tierFor } from '../lib/tiers'
 import {
   PILOT_RESOURCE_KIND,
@@ -95,6 +101,7 @@ export type PilotLogAction =
   | 'reminder'
   | 'lapse'
   | 'lapse_notice'
+  | 'staging_pilot'
 
 /** A row as the log keeps it; the lapse fields (phase 4) are shown in the history but never restored by an undo. */
 export type PilotSnapshot = PilotFields & {
@@ -102,6 +109,8 @@ export type PilotSnapshot = PilotFields & {
   clubDeletedAt: string | null
   lapseStage?: LapseStage | null
   lapseStartedOn?: string | null
+  stagingPilot?: boolean
+  stagingPilotSince?: string | null
 }
 
 export type PilotCommandResult = {
@@ -154,6 +163,8 @@ export function pilotSnapshot(row: PilotRecord): PilotSnapshot {
     clubDeletedAt: row.clubDeletedAt ? row.clubDeletedAt.toISOString() : null,
     lapseStage: row.lapseStage ?? null,
     lapseStartedOn: row.lapseStartedOn ?? null,
+    stagingPilot: row.stagingPilot,
+    stagingPilotSince: row.stagingPilotSince ?? null,
   }
 }
 
@@ -284,6 +295,7 @@ const ACTION_LABELS: Record<PilotLogAction, string> = {
   reminder: 'Reminder sent',
   lapse: 'Lapse stage moved by the daily job',
   lapse_notice: 'Lapse notice sent',
+  staging_pilot: 'Staging pilot mark changed',
 }
 
 async function pilotLog({ result }: { result: PilotCommandResult }) {
@@ -675,7 +687,15 @@ type OperatorWrite = {
   id: string
   action: Exclude<
     PilotLogAction,
-    'create' | 'start' | 'club_deleted' | 'snapshot' | 'advance' | 'reminder' | 'lapse' | 'lapse_notice'
+    | 'create'
+    | 'start'
+    | 'club_deleted'
+    | 'snapshot'
+    | 'advance'
+    | 'reminder'
+    | 'lapse'
+    | 'lapse_notice'
+    | 'staging_pilot'
   >
   event: PilotRegisterEventId
   run(
@@ -792,6 +812,35 @@ const endCommand = operatorCommand({
   },
 })
 
+/**
+ * The staging pilot mark (operator usage statistics, #1396, DD-US11, REQ-US06): the operator's, with the row's version
+ * and a reason. Marking needs a not counted row on a non-production instance; unmarking is always allowed. Setting the
+ * mark a row already has changes nothing (no log entry).
+ */
+const setStagingPilotCommand: CommandHandler<Record<string, unknown>, PilotCommandResult> = {
+  id: 'pilot_register.pilots.set_staging_pilot',
+  async execute(rawInput, ctx) {
+    const input = pilotStagingPilotSchema.parse(rawInput)
+    const scope = await operatorSession(ctx)
+    const result = await inTransaction(ctx, 'pilot_register.pilots.set_staging_pilot', async (em) => {
+      const row = await lockedForWrite(em, scope, input.id, input.updatedAt)
+      if (input.stagingPilot && stagingPilotRefusal(row, isProductionInstance(process.env))) {
+        return pilotRegisterErrors.throw('staging_pilot_not_allowed')
+      }
+      if (row.stagingPilot === input.stagingPilot) return skipped('staging_pilot', scope, 'unchanged')
+      const before = pilotSnapshot(row)
+      const now = new Date()
+      row.stagingPilot = input.stagingPilot
+      row.stagingPilotSince = input.stagingPilot ? clubToday(now, row.clubTimeZone) : null
+      row.updatedAt = now
+      return { row, before, action: 'staging_pilot' as const, reason: input.reason, scope }
+    })
+    await emitFor(result, 'pilot_register.pilot.updated')
+    return result
+  },
+  buildLog: pilotLog,
+}
+
 registerCommand(createForClubCommand)
 registerCommand(captureStartCommand)
 registerCommand(clubDeletedCommand)
@@ -804,3 +853,4 @@ registerCommand(updateCommand)
 registerCommand(markPaidCommand)
 registerCommand(extendCommand)
 registerCommand(endCommand)
+registerCommand(setStagingPilotCommand)

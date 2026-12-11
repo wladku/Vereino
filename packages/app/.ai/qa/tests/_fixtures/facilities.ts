@@ -558,3 +558,24 @@ export function runChargeProbe(club: Club, input: Record<string, unknown>): Char
     fs.rmSync(queueDir, { recursive: true, force: true })
   }
 }
+
+/**
+ * A club date as the facilities screens show it in a slot (#1310): short weekday, day and month for `locale`, e.g.
+ * "czw., 17 gru" / "Thu, Dec 17" (`formatRentalSlot` in `facilities/lib/display-format.ts`).
+ */
+export function shortDayText(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  )
+}
+
+/** A calendar date as the facilities screens show it (#1310): "czw., 17 gru 2026" / "Thu, Dec 17, 2026". */
+export function calendarDateText(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T12:00:00Z`))
+}

@@ -302,7 +302,7 @@
   "groups.common.yes": "Yes",
   "groups.common.no": "No",
   "groups.groups.actions.activities": "Activities",
-  "groups.groups.actions.publicPreview": "Public preview",
+  "groups.groups.actions.publicPreview": "Public page of the section",
   "groups.groups.actions.editAgeCategories": "Edit age categories",
   "groups.errors.group_has_matches": "This team has matches or friendlies, so it cannot become a class group.",
   "groups.errors.group_usage_failed": "The group's activities could not be checked. Try again.",

@@ -57,6 +57,7 @@ import {
 import { needsCoach } from '../../lib/activities-rules'
 import { formatDeadline } from '../../lib/confirm-by'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
+import { AttendanceNoticeTag, ReportForRowLink } from './AttendanceAbsenceNotice'
 import { CancelSessionDialog } from './CoachSessionBlock'
 import { GuardianContacts } from './GuardianContacts'
 import { ReportAbsence } from './ReportAbsence'
@@ -97,6 +98,8 @@ type Selections = Map<string, ActualValue | null>
 
 function AttendanceRowItem({
   row,
+  occurrenceId,
+  mayReport,
   editable,
   selected,
   busy,
@@ -104,6 +107,9 @@ function AttendanceRowItem({
   medical,
 }: {
   row: AttendanceRow
+  occurrenceId: string
+  /** The session is planned: a notice may still be reported for the person (J-AN05). */
+  mayReport: boolean
   editable: boolean
   selected: ActualValue | null
   busy: boolean
@@ -138,6 +144,11 @@ function AttendanceRowItem({
         />
       ) : null}
       {!row.onRoster ? <p className="text-muted-foreground text-sm">{t('activities.club.attendance.guest')}</p> : null}
+      {row.absenceNotice ? (
+        <AttendanceNoticeTag notice={row.absenceNotice} occurrenceId={occurrenceId} name={name} />
+      ) : mayReport && row.onRoster && !row.actual ? (
+        <ReportForRowLink row={row} occurrenceId={occurrenceId} name={name} />
+      ) : null}
       {editable ? (
         <div className="flex flex-wrap items-center gap-2">
           <RadioGroup
@@ -439,6 +450,11 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
       <p className="text-base font-semibold" data-testid="club-attendance-summary">
         {summaryLine(t, list.summary)}
       </p>
+      {list.summary.excused ? (
+        <p className="text-sm" data-testid="club-attendance-excused" data-count={String(list.summary.excused)}>
+          {t('activities.absenceNotices.attendance.excusedCount', { count: String(list.summary.excused) })}
+        </p>
+      ) : null}
       {/* REQ-A07 (M-05): the deadline, and once it passed how many have not answered — listed first. */}
       {occurrence.confirmBy && occurrence.status === 'planned' && list.checkOff === 'not_started' ? (
         <p
@@ -528,6 +544,8 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
                   <AttendanceRowItem
                     key={row.personId}
                     row={row}
+                    occurrenceId={occurrence.id}
+                    mayReport={occurrence.status === 'planned' && list.checkOff === 'not_started'}
                     editable={editable}
                     selected={current(row)}
                     busy={busy}

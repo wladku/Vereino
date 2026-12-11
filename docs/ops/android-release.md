@@ -37,7 +37,9 @@ served to Bubblewrap from `android/icons/` on `127.0.0.1`, so a build needs no l
 The app trusts the instance origin (`https://app.vereino.org`, staging `https://app.staging.vereino.org`) and every club
 origin listed at the release (DD-GP01). The club list is never committed to this public repository (DD-GP04, security
 finding M-17, #1241): it is the secret `ANDROID_TRUSTED_ORIGINS` of the release environment (`google-play`, staging
-`google-play-staging`), holding the output of `yarn mercato club_core list-origins` as it is, one club origin per line.
+`google-play-staging`), holding the output of `yarn mercato club_core list-origins` as it is, one club origin per line,
+below a first line `# YYYY-MM-DD`: the day the list was taken (#1296). GitHub does not tell the release job when a
+secret was last set, so the date line is how the run knows the list's age.
 `yarn android:check` fails on any file `android/trusted-origins*`, and `.gitignore` keeps such a file out of a commit.
 The release job writes the secret to a file only the runner user can read and passes it to the build; the pull-request
 build has no secret and trusts only the instance origin.
@@ -48,7 +50,9 @@ club newer than the release is not in it.
 
 A club list is valid when it has at most 499 exact club origins (500 with the instance origin; `https://host`, lower
 case, no path, port, query or wildcard), without duplicates, each a one-label club origin under the instance's parent
-domain (`https://<club>.vereino.org`, never `app` and never the instance origin itself).
+domain (`https://<club>.vereino.org`, never `app` and never the instance origin itself). Its first line may be the date
+comment `# YYYY-MM-DD` (a calendar day, not in the future); no other line may be a comment. `check-origins` refuses a
+list without it; the release build still accepts one (a secret set before #1296) and its summary warns.
 
 ## One-time setup (owner)
 
@@ -97,12 +101,15 @@ promoted beyond internal testing. The store listing, the Data safety answers, th
 ## Release
 
 1. **Refresh the origins (owner, never in a pull request).** On the production host run
-   `yarn mercato club_core list-origins > "$HOME/club-origins.txt"` (shell only; prints the origins of live clubs, never
-   a tenant id), copy the file to the owner's machine outside any checkout, check it with
+   `{ echo "# $(date -u +%F)"; yarn mercato club_core list-origins; } > "$HOME/club-origins.txt"` (shell only; the first
+   line is today's date, the list's date, then the origins of live clubs, never a tenant id), copy the file to the
+   owner's machine outside any checkout, check it with
    `node scripts/android-origins.mjs check-origins --flavour production --origins-file <file>` (prints only the count
-   or the wrong entries), then set it: `gh secret set ANDROID_TRUSTED_ORIGINS --env google-play < <file>`. Delete both
-   copies. For staging do the same on staging with `--flavour staging` and `--env google-play-staging`. Nothing is
-   committed; skip this step when no club joined or left since the last release.
+   and the date, or the wrong entries; it refuses a file without the date line), then set it:
+   `gh secret set ANDROID_TRUSTED_ORIGINS --env google-play < <file>`. Delete both copies. For staging do the same on
+   staging with `--flavour staging` and `--env google-play-staging`. Nothing is committed. Skip this step only when no
+   club joined or left since the last refresh and the list's date is less than one month old: the release summary
+   warns on an older or undated list (Q-GP10, #1296).
 2. **Build.** *Actions → Android → Run workflow* on `main`, flavour `production` (or `staging`),
    `versionCode` = one more than the last code in Play Console (and in `android/released-versions.json`; the build
    refuses a code that is not higher). Approve the `google-play` environment. The version name is the web app's release
@@ -110,8 +117,10 @@ promoted beyond internal testing. The store listing, the Data safety answers, th
 3. **Download** the artifact `android-production-<code>` the same day: it is kept **1 day** only, because the bundle
    carries the club origins and any signed-in GitHub user can download the artifacts of this public repository (owner
    decision on PR #1254). If it expired, run the build again with the same `versionCode`. The run summary says whether
-   it is signed and how many club origins it trusts; an unsigned bundle means the environment has no upload key secrets, and Play refuses
-   it; 0 club origins means `ANDROID_TRUSTED_ORIGINS` is not set (every club then opens with the address bar).
+   it is signed, how many club origins it trusts and the club list's date; an unsigned bundle means the environment has no upload key secrets, and Play refuses
+   it; 0 club origins means `ANDROID_TRUSTED_ORIGINS` is not set (every club then opens with the address bar). A warning
+   that the list is older than one month or has no date means step 1 was skipped: refresh the list and build again
+   before uploading.
 4. **Upload** it in Play Console to *Testing → Internal testing*, add the testers, roll out. Promote to closed testing and
    production in Play Console after the checks below (production waits for Q-GP11 and Q-GP12, the lawyer).
 5. **Record** the code in a follow-up pull request: append `{ "versionCode": <code>, "versionName": "<name>", "date":
@@ -152,8 +161,9 @@ On a real Android phone with Chrome, with screenshots for the pull request or th
 | Symptom | Cause and fix |
 |---|---|
 | The address bar shows on a listed origin | the origin's `/.well-known/assetlinks.json` is 404 or names other fingerprints: check `VEREINO_ANDROID_*` on that host and that the installed build's signing certificate (Play app signing for a Play install, the upload or staging key for a sideload) is listed |
-| The build fails at `android-origins write` | the club origins (`ANDROID_TRUSTED_ORIGINS`) or the version code are invalid; the message names the entry number only, never the origin (entry 1 is the instance origin, so line *n* of the secret is entry *n + 1*) |
+| The build fails at `android-origins write` | the club origins (`ANDROID_TRUSTED_ORIGINS`) or the version code are invalid; the message names the entry or line number only, never the origin (entry 1 is the instance origin, so with the date line, line *n* of the secret is entry *n*; without it, entry *n + 1*); a `line n:` message is about the date comment |
 | `yarn verify` fails at `android:check` with "club origins must not be committed" | someone added an `android/trusted-origins*` file; remove it from the pull request (and from its history before merging) and set the list as the environment secret instead |
+| The run summary warns "stale club origins" or "undated club origins" | the `# YYYY-MM-DD` first line of `ANDROID_TRUSTED_ORIGINS` is more than one calendar month old, or missing: do release step 1 and build again (Q-GP10, #1296) |
 | Play refuses the upload: version code used | choose a higher code; Play never accepts a code twice |
 | Play refuses the upload: not signed / wrong key | the environment has no or another upload key; compare its SHA-256 with Play Console → *App integrity* → upload key |
 

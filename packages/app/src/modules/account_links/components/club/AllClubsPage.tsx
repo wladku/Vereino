@@ -36,12 +36,15 @@ function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
-/** A club's short name on its own accent colour, as text (the name is the cue, the colour only helps). */
-function ClubChip({ shortName, accent }: { shortName: string; accent: ClubAccent | null }) {
+/**
+ * A club's short name on its own accent colour, as text (the name is the cue, the colour only helps). `narrow` keeps
+ * it to 6 rem on phones, where the agenda row needs the width for the title (#1312).
+ */
+function ClubChip({ shortName, accent, narrow }: { shortName: string; accent: ClubAccent | null; narrow?: boolean }) {
   return (
     <ClubAccentRoot
       accent={accent}
-      className="bg-club-accent text-club-accent-foreground inline-flex max-w-40 shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold"
+      className={`bg-club-accent text-club-accent-foreground ${narrow ? 'max-w-24 sm:max-w-40' : 'max-w-40'} inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold`}
     >
       <span className="truncate" data-testid="all-clubs-chip">
         {shortName}
@@ -242,9 +245,19 @@ function AgendaSection({
                       }
                     >
                       <span className="w-12 shrink-0 tabular-nums">{timeLabel(item)}</span>
-                      <ClubChip shortName={item.clubShortName || club.name} accent={club.accent} />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className={item.cancelled ? 'truncate line-through' : 'truncate'}>{item.title}</span>
+                      <ClubChip shortName={item.clubShortName || club.name} accent={club.accent} narrow />
+                      {/* The title wraps instead of truncating, and the cancelled tag sits under it, so at 375 px the
+                          whole title stays readable next to the time and the chip (#1312). */}
+                      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                        <span
+                          className={item.cancelled ? 'break-words line-through' : 'break-words'}
+                          data-testid="all-clubs-agenda-title"
+                        >
+                          {item.title}
+                        </span>
+                        {item.cancelled ? (
+                          <StatusTag status="canceled">{t('account_links.all.agenda.cancelled')}</StatusTag>
+                        ) : null}
                         <span className="text-muted-foreground text-xs">
                           {[
                             item.personFirstName
@@ -258,9 +271,6 @@ function AgendaSection({
                             .join(' · ')}
                         </span>
                       </span>
-                      {item.cancelled ? (
-                        <StatusTag status="canceled">{t('account_links.all.agenda.cancelled')}</StatusTag>
-                      ) : null}
                       {openRow.opening === key ? (
                         <span className="text-muted-foreground text-xs">{t('account_links.all.opening')}</span>
                       ) : (

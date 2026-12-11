@@ -3,7 +3,7 @@
 
 export type DialogField = 'agreedTierLabel' | 'reason'
 
-export type DialogAction = 'edit' | 'mark-paid' | 'extend' | 'end'
+export type DialogAction = 'edit' | 'mark-paid' | 'extend' | 'end' | 'staging-pilot'
 
 /** The required fields of `action` that are empty in `values` (blank after trimming), in display order. */
 export function missingFields(

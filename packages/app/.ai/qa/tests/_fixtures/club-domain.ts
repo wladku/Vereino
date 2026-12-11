@@ -19,8 +19,12 @@ export type ClubDomainApp = {
   bareUrl: string
   /** `http://<slug>.localhost:<port>`, a club's address. */
   clubUrl(slug: string): string
+  /** What the process printed so far (stdout and stderr, the last `LOG_LIMIT` characters): its server log (#1314). */
+  log(): string
   stop(): Promise<void>
 }
+
+const LOG_LIMIT = 2_000_000
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -92,9 +96,15 @@ export async function startClubDomainApp(env: Record<string, string> = {}): Prom
       AUTO_SPAWN_SCHEDULER: 'false',
       ...env,
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   })
+  let output = ''
+  const keep = (chunk: Buffer) => {
+    output = (output + chunk.toString('utf8')).slice(-LOG_LIMIT)
+  }
+  child.stdout?.on('data', keep)
+  child.stderr?.on('data', keep)
   try {
     await waitForReady(appUrl, child, 180_000)
   } catch (error) {
@@ -108,6 +118,7 @@ export async function startClubDomainApp(env: Record<string, string> = {}): Prom
     appUrl,
     bareUrl: `http://${domain}`,
     clubUrl: (slug) => `http://${slug}.${domain}`,
+    log: () => output,
     stop: async () => {
       await stopTree(child)
       fs.rmSync(queueDir, { recursive: true, force: true })

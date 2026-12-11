@@ -145,5 +145,10 @@
   "foundation.errors.origin_rejected": "This address cannot send the e-mail. Open the club from its own address or from the app address and try again.",
   "foundation.forms.problemsTitle": "Complete the form",
   "foundation.forms.requiredNote": "Fields marked * are required",
-  "foundation.forms.required": "required"
+  "foundation.forms.required": "required",
+  "foundation.address.copy": "Copy",
+  "foundation.address.share": "Share",
+  "foundation.address.newTab": "(opens in a new tab)",
+  "foundation.address.copied": "Address copied",
+  "foundation.address.copyFailed": "The address could not be copied. Select it and copy it by hand."
 }

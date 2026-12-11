@@ -8,8 +8,17 @@ export const SUBSTITUTION_ENTRY_ENTITY_ID = 'activities:substitution_entry'
 
 export const substitutionReason = encryptedField({ entityId: SUBSTITUTION_ENTRY_ENTITY_ID, field: 'reason' })
 
+// Absence notices spec DD-AN06 (#1420): the guardian's note and the withdrawal reason are free text that may hold health
+// data despite the form's warning; no lookup, no hash sibling. The category stays a plain code (the coordinator's list
+// orders by it).
+export const ABSENCE_NOTICE_ENTITY_ID = 'activities:absence_notice'
+
+export const absenceNoticeNote = encryptedField({ entityId: ABSENCE_NOTICE_ENTITY_ID, field: 'note' })
+export const absenceNoticeCloseReason = encryptedField({ entityId: ABSENCE_NOTICE_ENTITY_ID, field: 'close_reason' })
+
 export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   { entityId: SUBSTITUTION_ENTRY_ENTITY_ID, fields: [substitutionReason.mapEntry] },
+  { entityId: ABSENCE_NOTICE_ENTITY_ID, fields: [absenceNoticeNote.mapEntry, absenceNoticeCloseReason.mapEntry] },
 ]
 
 export default defaultEncryptionMaps

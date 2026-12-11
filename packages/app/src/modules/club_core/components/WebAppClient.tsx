@@ -4,11 +4,12 @@
 // entry of the member menu (`installPromptStore` of `@vereino/ui`) and gives that entry its label, and on Safari on an
 // iPhone shows the "Share → Add to Home Screen" hint on the first member page, once per device, until its close button
 // dismisses it (non-modal, announced politely). It never asks for notification permission (N02). Inside the store app
-// (the TWA flag, Google Play spec DD-GP07, REQ-GP11; #1191) the install entry and the iPhone hint stay hidden.
+// (the TWA flag, Google Play spec DD-GP07, REQ-GP11; #1191) the install entry and the iPhone hint stay hidden, and the
+// flag is shared with other modules through `MemberStoreAppContext` of `@vereino/ui` (#1300).
 import * as React from 'react'
 import { X } from 'lucide-react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { installPromptStore, MemberInstallLabelContext } from '@vereino/ui'
+import { installPromptStore, MemberInstallLabelContext, MemberStoreAppContext } from '@vereino/ui'
 import { IOS_INSTALL_HINT_KEY, isMemberPath, shouldShowIosInstallHint } from '../lib/web-app'
 import { adoptTwaFlag, useTwaFlag } from './twa-flag'
 
@@ -111,9 +112,11 @@ export function WebAppClient({ pathname, children }: { pathname: string | null; 
     return installPromptStore.capture(window)
   }, [])
   return (
-    <MemberInstallLabelContext.Provider value={inStoreApp ? null : t('club_core.webApp.install')}>
-      {children}
-      {inStoreApp ? null : <IosInstallHint pathname={pathname} />}
-    </MemberInstallLabelContext.Provider>
+    <MemberStoreAppContext.Provider value={inStoreApp}>
+      <MemberInstallLabelContext.Provider value={inStoreApp ? null : t('club_core.webApp.install')}>
+        {children}
+        {inStoreApp ? null : <IosInstallHint pathname={pathname} />}
+      </MemberInstallLabelContext.Provider>
+    </MemberStoreAppContext.Provider>
   )
 }

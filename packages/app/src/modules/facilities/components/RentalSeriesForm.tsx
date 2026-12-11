@@ -27,7 +27,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import {
   ErrorSummary,
@@ -47,16 +47,9 @@ import {
 import { RENTER_CATEGORIES } from '../lib/rates'
 import { MAX_RENTAL_UNITS, MIN_RENTAL_UNITS, STAFF_REQUESTED_VIA, type RenterType } from '../lib/rentals'
 import { isoWeekdayOf, SERIES_MAX_INTERVAL } from '../lib/rental-series'
-import { codedMessage, errorMessage, minorToAmount, textOrNull, usePlaceOptions } from './facilities-client'
-import {
-  conflictLabel,
-  clubDateOf,
-  clubTimeOf,
-  RENTALS_API,
-  slotLabel,
-  useRentalTimeZone,
-  type RentalRow,
-} from './rentals-client'
+import { formatCalendarDate, formatMoney, formatRentalSlot } from '../lib/display-format'
+import { codedMessage, errorMessage, textOrNull, usePlaceOptions } from './facilities-client'
+import { conflictLabel, clubDateOf, clubTimeOf, RENTALS_API, useRentalTimeZone, type RentalRow } from './rentals-client'
 import { renterKey, searchRenters, type RenterOption } from './slot/slot-client'
 import { BillingFields } from './BillingFields'
 import {
@@ -178,6 +171,7 @@ function prefillOf(row: RentalRow, timeZone: string): Partial<FormState> {
 
 export function RentalSeriesForm() {
   const t = useT()
+  const locale = useLocale()
   const ids = React.useId()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -398,7 +392,7 @@ export function RentalSeriesForm() {
     } catch (error: unknown) {
       if (errorCodeOf(error) === 'rental_series_conflict') {
         // A date was taken since the check: check again with the same input (J-SR01 failure path).
-        const dates = seriesConflictDates(error).map((entry) => entry.date)
+        const dates = seriesConflictDates(error).map((entry) => formatCalendarDate(entry.date, locale))
         await check()
         setProblem(t('facilities.rentalSeries.errors.conflict', { dates: dates.join(', ') }))
       } else if (
@@ -964,7 +958,7 @@ export function RentalSeriesForm() {
               {t('facilities.rentalSeries.preview.summary', {
                 free: quote.totals.free,
                 blocked: quote.totals.dates - quote.totals.free,
-                amount: minorToAmount(quote.totals.amount),
+                amount: formatMoney(quote.totals.amount, quote.currency, locale),
               })}
             </h2>
             <ul className="flex flex-col gap-2">
@@ -975,11 +969,13 @@ export function RentalSeriesForm() {
                   data-testid={`facilities-series-date-${date.date}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium tabular-nums">{slotLabel(date.startsAt, date.endsAt, timeZone)}</span>
+                    <span className="font-medium tabular-nums">
+                      {formatRentalSlot(date.startsAt, date.endsAt, timeZone, locale)}
+                    </span>
                     {date.issues.length === 0 ? (
                       <StatusTag status="success">
                         {t('facilities.rentalSeries.preview.free', {
-                          amount: date.amount === null ? '' : minorToAmount(date.amount),
+                          amount: date.amount === null ? '' : formatMoney(date.amount, quote.currency, locale),
                         })}
                       </StatusTag>
                     ) : (

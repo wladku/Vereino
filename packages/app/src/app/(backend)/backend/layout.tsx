@@ -21,6 +21,7 @@ import { PlatformA11yRepairs } from '@/components/PlatformA11yRepairs'
 import { StaffSessionActivity } from '@/components/StaffSessionActivity'
 import { readStaffIdleMinutes } from '@vereino/core'
 import { isStaffSessionForAuth } from '@/modules/foundation'
+import { bootstrap } from '@/bootstrap'
 import { redirect } from 'next/navigation'
 import { requestHost } from '@/modules/club_core/lib/club-host'
 import { requestClub, sessionRedirectForHost } from '@/modules/club_core/services/request-club'
@@ -85,6 +86,9 @@ export default async function BackendLayout({
   children: React.ReactNode
   params: Promise<{ slug?: string[] }>
 }) {
+  // The layout reads through the DI container and renders beside the page: it bootstraps itself, so the first request
+  // after a start finds the registrars (idempotent; #1314).
+  bootstrap()
   const auth = await getAuthFromCookies()
   // The staff idle timeout (S8.5, #737); a staff role in a linked club counts too (guardian account spec BR-GA7, #1139).
   const staffSession = await isStaffSessionForAuth(auth)

@@ -86,6 +86,8 @@ export type AttendanceSnapshot = {
   markedByPersonId: string | null
   markedAsRole: string | null
   source: DeclarationSource
+  /** The absence notice the declaration belongs to (#1420); absent in snapshots written before it. */
+  absenceNoticeId?: string | null
   /** The row's lock token after the write; an undo refuses (409) when the row changed since. */
   updatedAt: string
 }
@@ -118,6 +120,7 @@ export function attendanceSnapshot(row: Attendance): AttendanceSnapshot {
     markedByPersonId: row.markedByPersonId ?? null,
     markedAsRole: row.markedAsRole ?? null,
     source: row.source,
+    absenceNoticeId: row.absenceNoticeId ?? null,
     updatedAt: row.updatedAt.toISOString(),
   }
 }
@@ -134,6 +137,7 @@ function restoreAttendance(row: Attendance, before: AttendanceSnapshot): void {
   row.markedByPersonId = before.markedByPersonId
   row.markedAsRole = before.markedAsRole
   row.source = before.source
+  row.absenceNoticeId = before.absenceNoticeId ?? null
   row.deletedAt = null
 }
 
@@ -175,7 +179,7 @@ function loadAttendance(ctx: CommandRuntimeContext, includeDeleted = false) {
 }
 
 /** Acting roles that declare as staff: they also need `activities.coach` (club spec API row: "or `activities.coach`"). */
-const STAFF_ROLES: readonly ActingRole[] = ['coach', 'coordinator', 'club_admin']
+export const STAFF_ROLES: readonly ActingRole[] = ['coach', 'coordinator', 'club_admin']
 
 /**
  * A staff declaration needs the `activities.coach` feature on top of the record scope: a `coach` grant comes from an
@@ -183,7 +187,7 @@ const STAFF_ROLES: readonly ActingRole[] = ['coach', 'coordinator', 'club_admin'
  * the declaration's transaction: the cached check reads on a second pooled connection when the cache misses, and the
  * evening peak would deadlock the pool on it (#549, #836).
  */
-async function assertStaffMayDeclare(
+export async function assertStaffMayDeclare(
   ctx: CommandRuntimeContext,
   em: EntityManager,
   actingRole: ActingRole,
@@ -247,6 +251,13 @@ export type DeclarationWrite = {
   declaredByPersonId: string | null
   source: DeclarationSource
   now: Date
+  /**
+   * An absence notice's declaration (absence notices spec *Applying*, DD-AN04; #1420): the row is linked to the notice,
+   * the confirm-by deadline does not apply (only the start does), and the caller already decided whether to overwrite
+   * the row (`applyDecision`), so no lock token is read. `trusted` skips the staff feature check: the notice was
+   * authorized when it was written, and a subscriber re-applying it has no session.
+   */
+  notice?: { id: string; trusted: boolean }
 }
 
 /**
@@ -270,7 +281,7 @@ export async function writeDeclaration(
   if (!roster.some((member) => member.personId === parsed.personId && member.role === 'participant')) {
     await activitiesErrors.throw('declaration_not_participant')
   }
-  await assertStaffMayDeclare(ctx, em, actingRole, scope)
+  if (!write.notice?.trusted) await assertStaffMayDeclare(ctx, em, actingRole, scope)
   await assertDeclarationsOpen(occurrence, now)
   const activity = await em.findOne(
     Activity,
@@ -286,6 +297,7 @@ export async function writeDeclaration(
   // REQ-A07, DD-A02: after the deadline of a `confirm` session the participant and the guardian are refused in both
   // directions (the app and the personal link alike); staff still record a declaration.
   if (
+    !write.notice &&
     deadlineRefuses({
       kind,
       actingRole,
@@ -320,7 +332,7 @@ export async function writeDeclaration(
   })
   // A client that read a declaration sends its lock token: a change made meanwhile (another guardian, the ward)
   // answers 409 instead of being overwritten silently (club spec *Data Models*: "upsert with version").
-  if (row) {
+  if (row && !write.notice) {
     await enforceCommandOptimisticLockWithGuards(ctx.container, {
       resourceKind: ATTENDANCE_RESOURCE_KIND,
       resourceId: row.id,
@@ -340,6 +352,8 @@ export async function writeDeclaration(
   row.timeoutOutcome = outcome.kind === 'pending_guardian' ? outcome.timeoutOutcome : null
   row.guardianDecidedAt = null
   row.source = write.source
+  // Any declaration other than the notice's own clears the link (DD-AN07: un-applying then leaves the row alone).
+  row.absenceNoticeId = write.notice?.id ?? null
   row.updatedAt = now
   em.persist(row)
   const guardianNotice: GuardianNotice =

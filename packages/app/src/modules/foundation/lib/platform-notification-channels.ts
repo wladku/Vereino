@@ -7,12 +7,19 @@
  * channels `in_app` and `email`. Its e-mail strategy renders them in English, branded "Open Mercato",
  * with links into `/backend`, which a guardian, player or coach cannot use. The localized reset and
  * invitation e-mails stay the only messages a member gets; the panel's bell keeps the notices for staff.
+ *
+ * #1307 adds the two security alerts `auth.account.locked` and `auth.login.new_device` (non-opt-out, the same
+ * English text and `/backend` links). The installed platform declares them but no code creates them yet (no staff
+ * lockout, no new-device check), so nothing is silenced today; a platform upgrade that starts sending them must
+ * bring a member-facing channel before they go back to e-mail (lesson `platform-notification-types-email-members`).
  */
 export const IN_APP_ONLY_PLATFORM_NOTIFICATION_TYPES: readonly string[] = [
   'auth.password_reset.requested',
   'auth.password_reset.completed',
   'auth.role.assigned',
   'auth.role.revoked',
+  'auth.account.locked',
+  'auth.login.new_device',
 ]
 
 const EMAIL_CHANNEL = 'email'
