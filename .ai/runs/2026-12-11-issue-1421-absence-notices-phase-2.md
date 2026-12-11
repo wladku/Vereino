@@ -45,4 +45,5 @@ covered sessions.
 
 ## Open problems / next steps
 
+- PR #1431 opened (labels review, feature, needs-qa, priority-medium, risk-medium); `yarn verify` 27/27 passed, `yarn guard` clean. The first gate run failed at `qa-texts:check` (two regexes over API codes read as UI texts) and was fixed with string checks.
 - Production enablement waits for the lawyer's answers on Q-AN05 and Q-AN06 (not part of this run).
