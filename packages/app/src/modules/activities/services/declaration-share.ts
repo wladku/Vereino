@@ -8,7 +8,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
-import { calendarDateInZone, type Scope } from '@vereino/core'
+import { addCalendarDays, calendarDateInZone, zonedInstant, type Scope } from '@vereino/core'
 import { foundationErrors, scopeContract, scopeDenialCode } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
 import { Attendance, Occurrence } from '../data/entities'
@@ -96,7 +96,12 @@ export async function readDeclarationShare(
             status: 'done',
             deletedAt: null,
             sectionId: { $in: reach },
-            occurrenceDate: { $gte: period.from, $lte: period.to },
+            // The day a session ran, not its series slot: a moved session keeps its `occurrence_date` (lesson
+            // `moved-session-keeps-occurrence-date`; #1423).
+            startAt: {
+              $gte: zonedInstant(period.from, '00:00', settings.timeZone),
+              $lt: zonedInstant(addCalendarDays(period.to, 1), '00:00', settings.timeZone),
+            },
           },
           { fields: ['id', 'activityId', 'groupId', 'sectionId', 'occurrenceDate', 'startAt'] },
         )

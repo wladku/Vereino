@@ -293,8 +293,10 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
       uiText('activities.reports.declarationShare.noSessions', { exact: true }),
     )
 
-    // --- The period's edges follow the session's club-zone date, not its start instant ---
-    // Both pool sessions (type `other`, a confirm kind) start today; one is dated on the first day of the default period, one the day before.
+    // --- The period's edges follow the club-zone date of the session's start, not its UTC date or its slot ---
+    // Both pool sessions (type `other`, a confirm kind) keep their series slot date (today) and are moved, with their
+    // declarations, to start at 00:30 on the first day of the default period (23:30 UTC the day before) and at 23:30 the
+    // day before it: the share counts the day a session ran in the club zone, not its `occurrence_date` (#1423).
     const onFirstDay = await session(request, club, family, {
       name: 'Zajęcia na brzegu',
       type: 'other',
@@ -310,14 +312,21 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
     await seedSession(club, onFirstDay, 'done', [{ personId: family.younger.personId }])
     await seedSession(club, dayBefore, 'done', [{ personId: family.younger.personId, source: 'staff' }])
     await withClient(async (client) => {
-      await client.query('update activities_occurrences set occurrence_date = $2 where id = $1', [
-        onFirstDay,
-        calendarDate(-27),
-      ])
-      await client.query('update activities_occurrences set occurrence_date = $2 where id = $1', [
-        dayBefore,
-        calendarDate(-28),
-      ])
+      const moveStart = async (occurrenceId: string, date: string, time: string) => {
+        const shift = `((($2::date + $3::time) at time zone 'Europe/Warsaw') - o.start_at)`
+        await client.query(
+          `update activities_attendances a set declared_at = a.declared_at + ${shift}
+             from activities_occurrences o where o.id = a.occurrence_id and o.id = $1 and a.declared_at is not null`,
+          [occurrenceId, date, time],
+        )
+        await client.query(
+          `update activities_occurrences o set start_at = o.start_at + ${shift}, end_at = o.end_at + ${shift}
+            where o.id = $1`,
+          [occurrenceId, date, time],
+        )
+      }
+      await moveStart(onFirstDay, calendarDate(-27), '00:30')
+      await moveStart(dayBefore, calendarDate(-28), '23:30')
     })
     const edges = await report(request, club.adminToken)
     expect(rowOf(edges.body, family.pool)).toMatchObject({
