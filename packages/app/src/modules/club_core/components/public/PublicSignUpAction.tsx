@@ -56,11 +56,13 @@ function useScrolledAway(ref: React.RefObject<HTMLDivElement | null>): boolean {
   React.useEffect(() => {
     const element = ref.current
     if (!element || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry) setAway(!entry.isIntersecting && entry.boundingClientRect.top < 0)
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) setAway(!entry.isIntersecting && entry.boundingClientRect.top < 0)
     })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+    }
   }, [ref])
   return away
 }
@@ -77,7 +79,7 @@ export function SignUpStickyAction({
   if (!away) return null
   return (
     <div
-      className="bg-card/95 supports-[backdrop-filter]:bg-card/80 fixed inset-x-0 top-0 z-30 border-b px-4 py-2 shadow-sm backdrop-blur sm:hidden"
+      className="bg-card fixed inset-x-0 top-0 z-30 border-b px-4 py-2 shadow-sm sm:hidden"
       data-testid="public-sign-up-sticky"
     >
       <SignUpLink

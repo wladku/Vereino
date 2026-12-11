@@ -24,6 +24,8 @@
 - `yarn generate`: ok. `yarn typecheck`: ok.
 - `npx jest src/modules/club_core/lib/__tests__/public-page.test.ts`: 16 passed; `public-page.ts` 100 % statements/branches/functions/lines.
 - `yarn test:integration:vereino --filter ISSUE-1447`, first run: failed — `expect(sticky).toBeVisible()` element not found (hero still in view). Fixed as above; second run: 1 passed (1.8m).
+- `yarn verify` first run: `lint` failed (`no-confusing-void-expression` in `PublicSignUpAction.tsx`, the observer cleanup arrow); fixed. Resumed: `ds:check` failed (`[arbitrary-tailwind]` on `supports-[backdrop-filter]:bg-card/80`); replaced by a solid `bg-card` bar.
+- Final `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings. `yarn test:integration:vereino --filter ISSUE-1447` on the final code: 1 passed (1.9m).
 
 ## Open problems / next steps
 
