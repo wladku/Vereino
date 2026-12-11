@@ -160,6 +160,46 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/reports/pzpn',
     actions: [],
   },
+  // Absence notices spec REQ-AN09 (#1421; DD-AN08, DD-AN09, Q-AN07): the coach of a session a notice covers within the
+  // next 24 hours, once per notice and day; in the app and by push (`attendance`: first name and session time only,
+  // never the surname or the category), never by e-mail. The link opens the session's attendance list.
+  {
+    type: 'activities.absence_notice_reported',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.absenceNoticeReported.title',
+    bodyKey: 'activities.notifications.absenceNoticeReported.body',
+    icon: 'user-minus',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // J-AN05, DD-AN10 (#1421): a coach (or the ward themself) reported the absence — the person's guardians are told, so
+  // a wrong notice is noticed. In the app only; the category is not named.
+  {
+    type: 'activities.absence_notice_by_other',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.absenceNoticeByOther.title',
+    bodyKey: 'activities.notifications.absenceNoticeByOther.body',
+    icon: 'user-minus',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // REQ-AN10, J-AN04 (#1421): on the expected return date of a notice until further notice, then weekly, the reporter is
+  // asked whether the person is back; the link opens the notice ("Back from today" / "Still away").
+  {
+    type: 'activities.absence_notice_return_check',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.absenceNoticeReturnCheck.title',
+    bodyKey: 'activities.notifications.absenceNoticeReturnCheck.body',
+    icon: 'calendar-check',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
 ]
 
 export default notificationTypes

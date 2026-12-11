@@ -132,6 +132,24 @@ describe('phase 2 copy and topics (#1124)', () => {
   })
 })
 
+describe('absence notice copy (#1421)', () => {
+  it('names the first name and the session time, never the surname, the category or the note', () => {
+    const variables = {
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+      date: '2026-12-15',
+      time: '17:00',
+      category: 'injury',
+      note: 'Skręcona kostka',
+    }
+    const copy = renderPushCopy(t, PUSH_ALLOW_LIST['activities.absence_notice_reported'], variables, 'en')
+    expect(copy).toEqual({ title: 'Absence', body: 'Jan · Tue, Dec 15 17:00' })
+    expect(JSON.stringify(copy)).not.toMatch(/Kowalski|injury|kostka/)
+    const reminder = renderPushCopy(t, PUSH_ALLOW_LIST['activities.absence_notice_return_check'], variables, 'en')
+    expect(reminder).toEqual({ title: 'Reminder', body: 'You have a reminder — open Vereino' })
+  })
+})
+
 describe('phase 3 reminder copy (#1125)', () => {
   it('renders the fixed reminder texts; the medical one names neither the person nor the exam', () => {
     const variables = { name: 'Jan Kowalski', date: '2026-12-31', exam: 'orzeczenie sportowe', week: '2026-12-07' }

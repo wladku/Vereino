@@ -139,6 +139,7 @@ test('TEST-M01 create-club creates a working club per tenant, once', async ({ re
     expect(clubA.roles).not.toContain('superadmin')
     expect(clubA.schedules).toEqual(
       expect.arrayContaining([
+        'activities:absence-notices-daily',
         'activities:generate-occurrences',
         'facilities:rental-lifecycle',
         'foundation:dispatch-sweep',

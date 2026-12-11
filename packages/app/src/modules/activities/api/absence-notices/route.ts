@@ -54,7 +54,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'List absence notices',
       description:
-        '`personId`: one person’s notices (the person, a guardian, staff of one of the person’s groups). `groupId`: the notices of the group’s participants (its coach, the section’s coordinator, the administrator). Neither: the caller’s own and the wards’ notices (every notice for the administrator). `open=true` keeps active notices not past their end. Never the note.',
+        '`personId`: one person’s notices (the person, a guardian, staff of one of the person’s groups). `groupId`: the notices of the group’s participants (its coach, the section’s coordinator, the administrator). Neither: the caller’s own and the wards’ notices (every notice for the administrator). `family=true` (without `personId` and `groupId`): only the caller’s own and the wards’ notices, also for the administrator. `open=true` keeps active notices not past their end; a group’s open notices come injuries first, then illness, then other. Each item counts the planned sessions of the next 14 days it covers. Never the note.',
       query: absenceNoticeListQuerySchema,
       responses: [{ status: 200, description: 'A page of notices', schema: absenceNoticePageSchema }],
       errors: [

@@ -20,8 +20,10 @@ import {
   type ScopeTarget,
 } from '@vereino/core'
 import { assertInScope, auditedRead, scopeContract } from '@/modules/foundation'
-import { AbsenceNotice, ContactAccessLog, Occurrence } from '../data/entities'
+import { AbsenceNotice, Attendance, ContactAccessLog, Occurrence } from '../data/entities'
 import {
+  COORDINATOR_LOOKAHEAD_DAYS,
+  compareForCoordinator,
   coveredSessions,
   isOpenNotice,
   type AbsenceCategory,
@@ -208,6 +210,8 @@ export type AbsenceNoticeView = {
   status: AbsenceNoticeStatus
   /** Active and not past its end, on the club's today. */
   open: boolean
+  /** Planned sessions of the next 14 days whose "no" the notice holds (the coordinator's list, J-AN03; #1421). */
+  upcomingSessions: number
   closedAt: string | null
   createdAt: string
   updatedAt: string
@@ -223,6 +227,7 @@ export function absenceNoticeView(
   row: AbsenceNotice,
   names: Map<string, { firstName: string; lastName: string }>,
   today: CalendarDate,
+  upcomingSessions = 0,
 ): AbsenceNoticeView {
   return {
     id: row.id,
@@ -240,6 +245,7 @@ export function absenceNoticeView(
     hasNote: typeof row.note === 'string' && row.note.length > 0,
     status: row.status,
     open: isOpenNotice({ status: row.status, endsOn: row.endsOn ?? null }, today),
+    upcomingSessions,
     closedAt: row.closedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -269,6 +275,7 @@ export type AbsenceNoticeListQuery = {
   personId?: string
   groupId?: string
   open?: 'true' | 'false'
+  family?: 'true' | 'false'
   page: number
   pageSize: number
 }
@@ -282,9 +289,49 @@ export type AbsenceNoticePage = {
 }
 
 /**
+ * How many planned sessions of the next 14 days each notice holds the "no" of (J-AN03; #1421): the attendance rows
+ * linked to the notices, of sessions starting after `now` and within the window.
+ */
+export async function upcomingSessionCounts(
+  em: EntityManager,
+  scope: ActivitiesScope,
+  noticeIds: readonly string[],
+  now: Date,
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  if (noticeIds.length === 0) return counts
+  const rows = await em.find(
+    Attendance,
+    { ...scope, absenceNoticeId: { $in: [...noticeIds] }, deletedAt: null },
+    { fields: ['occurrenceId', 'absenceNoticeId'] },
+  )
+  if (rows.length === 0) return counts
+  const until = new Date(now.getTime() + COORDINATOR_LOOKAHEAD_DAYS * 24 * 60 * 60 * 1000)
+  const sessions = await em.find(
+    Occurrence,
+    {
+      ...scope,
+      id: { $in: [...new Set(rows.map((row) => row.occurrenceId))] },
+      deletedAt: null,
+      status: 'planned',
+      startAt: { $gt: now, $lte: until },
+    },
+    { fields: ['id'] },
+  )
+  const upcoming = new Set(sessions.map((session) => session.id))
+  for (const row of rows) {
+    if (!row.absenceNoticeId || !upcoming.has(row.occurrenceId)) continue
+    counts.set(row.absenceNoticeId, (counts.get(row.absenceNoticeId) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
  * One person's notices (the person, a guardian, staff of one of the person's groups), a group's (its coach, the
  * section's coordinator, the administrator: the notices of today's participants), or every notice the caller may see
- * (own, wards'; all for the administrator). `open=true` keeps the open notices only. Never the note.
+ * (own, wards'; all for the administrator; `family=true` keeps the own and the wards' for the administrator too — the
+ * Today card). `open=true` keeps the open notices only; a group's open notices come in the coordinator's order,
+ * injuries first (REQ-AN07; #1421). Never the note.
  */
 export async function listAbsenceNotices(
   ctx: CommandRuntimeContext,
@@ -310,7 +357,7 @@ export async function listAbsenceNotices(
     const allowed = query.personId ? ids.filter((id) => id === query.personId) : ids
     personFilter = allowed.length > 0 ? { personId: { $in: allowed } } : MATCH_NONE
   }
-  if (!query.personId && !query.groupId && !hasKind(grants, 'club_admin')) {
+  if (!query.personId && !query.groupId && (query.family === 'true' || !hasKind(grants, 'club_admin'))) {
     const own = grants
       .filter((grant) => grant.kind === 'self' || grant.kind === 'guardian')
       .flatMap((grant) => grant.ids ?? [])
@@ -322,14 +369,35 @@ export async function listAbsenceNotices(
     ...personFilter,
     ...(query.open === 'true' ? { status: 'active', $or: [{ endsOn: null }, { endsOn: { $gte: today } }] } : {}),
   }
-  const [rows, total] = await em.findAndCount(AbsenceNotice, where, {
-    orderBy: { startsOn: 'desc', createdAt: 'desc', id: 'asc' },
-    limit: query.pageSize,
-    offset: (query.page - 1) * query.pageSize,
-  })
+  const offset = (query.page - 1) * query.pageSize
+  let rows: AbsenceNotice[]
+  let total: number
+  if (query.groupId && query.open === 'true') {
+    // A group's open notices: bounded by its roster, ordered in memory (the category order is no column order).
+    const all = (await em.find(AbsenceNotice, where)).sort((a, b) =>
+      compareForCoordinator(
+        { category: a.category ?? null, startsOn: a.startsOn, id: a.id },
+        { category: b.category ?? null, startsOn: b.startsOn, id: b.id },
+      ),
+    )
+    rows = all.slice(offset, offset + query.pageSize)
+    total = all.length
+  } else {
+    ;[rows, total] = await em.findAndCount(AbsenceNotice, where, {
+      orderBy: { startsOn: 'desc', createdAt: 'desc', id: 'asc' },
+      limit: query.pageSize,
+      offset,
+    })
+  }
   const names = await namesOf(ctx, scope, rows, em)
+  const upcoming = await upcomingSessionCounts(
+    em,
+    scope,
+    rows.filter((row) => row.status === 'active').map((row) => row.id),
+    now,
+  )
   return {
-    items: rows.map((row) => absenceNoticeView(row, names, today)),
+    items: rows.map((row) => absenceNoticeView(row, names, today, upcoming.get(row.id) ?? 0)),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -358,7 +426,9 @@ export async function readAbsenceNotice(
   const actingRole = await noticeActingRole(ctx, scope, grants, row.personId, noticeWindow(row), em)
   const { today } = await clubClock(ctx.container, scope, now, em)
   const names = await namesOf(ctx, scope, [row], em)
-  const view = absenceNoticeView(row, names, today)
+  const upcoming =
+    row.status === 'active' ? await upcomingSessionCounts(em, scope, [row.id], now) : new Map<string, number>()
+  const view = absenceNoticeView(row, names, today, upcoming.get(row.id) ?? 0)
   const read = () => Promise.resolve({ note: row.note ?? null, closeReason: row.closeReason ?? null })
   const texts =
     isStaffRole(actingRole) && view.hasNote

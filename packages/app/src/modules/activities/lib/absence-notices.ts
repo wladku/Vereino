@@ -208,3 +208,114 @@ export function isOpenNotice(
 ): boolean {
   return notice.status === 'active' && (notice.endsOn === null || notice.endsOn >= today)
 }
+
+// --- Phase 2: the coordinator's list, the coach's notice, reminders, retention, "All clubs" (#1421) ---
+
+/** Days after a notice ends (or is withdrawn) before its category and note are cleared (Q-AN06, REQ-AN12). */
+export const ABSENCE_RETENTION_DAYS = 30
+
+/** A reporter is asked "is … back?" again at most this often while the notice stays open (Q-AN02, REQ-AN10). */
+export const RETURN_CHECK_INTERVAL_DAYS = 7
+
+/** The coach is told about a notice covering a session that starts within this many hours (DD-AN08, REQ-AN09). */
+export const COACH_NOTICE_HOURS = 24
+
+/** The coordinator's list counts the covered sessions of this many days ahead (J-AN03). */
+export const COORDINATOR_LOOKAHEAD_DAYS = 14
+
+const CATEGORY_RANK: Readonly<Record<AbsenceCategory, number>> = { injury: 0, illness: 1, other: 2 }
+
+function categoryRank(category: AbsenceCategory | null): number {
+  return category === null ? 3 : CATEGORY_RANK[category]
+}
+
+/**
+ * The coordinator's order of a group's open notices (REQ-AN07, J-AN03): injuries first, then illness, then other (a
+ * cleared category last); within one category the longest-running first, then by id for a stable page.
+ */
+export function compareForCoordinator(
+  a: { category: AbsenceCategory | null; startsOn: CalendarDate; id: string },
+  b: { category: AbsenceCategory | null; startsOn: CalendarDate; id: string },
+): number {
+  return (
+    categoryRank(a.category) - categoryRank(b.category) ||
+    a.startsOn.localeCompare(b.startsOn) ||
+    a.id.localeCompare(b.id)
+  )
+}
+
+/** Whether a covered session is close enough for its coach to be told now: it starts after `now`, within 24 hours. */
+export function coachNoticeDue(startAt: Date, now: Date): boolean {
+  const lead = startAt.getTime() - now.getTime()
+  return lead > 0 && lead <= COACH_NOTICE_HOURS * 60 * 60 * 1000
+}
+
+/**
+ * Who runs a session for the coach's notice (REQ-AN09): its assigned coach; without one, the group's coaches and
+ * assistants on the session's roster.
+ */
+export function sessionLeaderIds(
+  coachPersonId: string | null,
+  roster: readonly { personId: string; role: string }[],
+): string[] {
+  if (coachPersonId) return [coachPersonId]
+  const leaders = roster.filter((member) => member.role === 'coach' || member.role === 'assistant')
+  return [...new Set(leaders.map((member) => member.personId))].sort()
+}
+
+/**
+ * Whether the reporter is asked "is … back?" today (REQ-AN10, J-AN04): an active notice until further notice whose
+ * expected return has come, not asked since that date, or asked a week or more ago. An open notice never ends by
+ * itself (Q-AN02).
+ */
+export function returnCheckDue(
+  notice: {
+    status: AbsenceNoticeStatus
+    endsOn: CalendarDate | null
+    expectedReturnOn: CalendarDate | null
+    lastRemindedOn: CalendarDate | null
+  },
+  today: CalendarDate,
+): boolean {
+  if (notice.status !== 'active' || notice.endsOn !== null || notice.expectedReturnOn === null) return false
+  if (notice.expectedReturnOn > today) return false
+  const last = notice.lastRemindedOn
+  return last === null || last < notice.expectedReturnOn || addDays(last, RETURN_CHECK_INTERVAL_DAYS) <= today
+}
+
+/**
+ * The day a notice ended for retention (REQ-AN12): a withdrawn notice on the day it was withdrawn, any other on its last
+ * day; null while it is open-ended and active (never cleared while open).
+ */
+export function retentionEndOn(notice: {
+  status: AbsenceNoticeStatus
+  endsOn: CalendarDate | null
+  closedOn: CalendarDate | null
+}): CalendarDate | null {
+  if (notice.status === 'withdrawn') return notice.closedOn ?? notice.endsOn
+  return notice.endsOn
+}
+
+/** Whether the category and the note of a notice are cleared today: more than `days` days after it ended. */
+export function retentionDue(
+  notice: { status: AbsenceNoticeStatus; endsOn: CalendarDate | null; closedOn: CalendarDate | null },
+  today: CalendarDate,
+  days: number = ABSENCE_RETENTION_DAYS,
+): boolean {
+  const end = retentionEndOn(notice)
+  return end !== null && addDays(end, days) < today
+}
+
+/**
+ * Whether a person still has to answer a session in "All clubs" (REQ-AN11): they may declare and hold no answer — no
+ * declaration, or one back at "no answer" (a notice that no longer covers the session leaves `unknown`). A session a
+ * notice covers holds its "no" and is never "to declare".
+ */
+export function awaitsDeclaration(person: {
+  canDeclare: boolean
+  declaration: { declared: string; absenceNoticeId: string | null } | null
+}): boolean {
+  if (!person.canDeclare) return false
+  const declaration = person.declaration
+  return declaration === null || (declaration.declared === 'unknown' && declaration.absenceNoticeId === null)
+}

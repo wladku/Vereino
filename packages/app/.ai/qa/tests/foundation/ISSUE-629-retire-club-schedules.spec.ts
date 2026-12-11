@@ -17,6 +17,7 @@ test.describe.configure({ timeout: 600_000 })
 
 /** Every job type of the old per-club setup that a club gets from its `set-up-club` commands (life-cycle and retention sweep excluded). */
 const CLUB_JOBS = [
+  'activities:absence-notices-daily',
   'activities:expire-guardian-confirmations',
   'activities:generate-occurrences',
   'activities:purge-declaration-links',
@@ -37,14 +38,15 @@ const CLUB_JOBS = [
 ]
 
 /**
- * Declared job types (the 17 above, `people:life-cycle`, `people:retention-sweep` and `people:medical-reminders` of
+ * Declared job types (the 18 above, `people:life-cycle`, `people:retention-sweep` and `people:medical-reminders` of
  * #682, `enrolment:expire-unconfirmed` and `enrolment:daily` of #799, `lifts:daily` of #922, `pilot_register:daily` of
  * #994, `activities:szsp-planning-reminders` of #1020, `activities:szsp-deadline-reminders` of #1022,
  * `activities:release-picture-files` of #1052, `open_events:expire-unconfirmed` and `open_events:daily` of #1112,
  * `account_links:cleanup` of #1139, `duties:daily` of #1126, `duties:tick` of #1128, `web_push:sweep` and
- * `web_push:cleanup` of #1123) plus the dispatch sweep: one sweep schedule each.
+ * `web_push:cleanup` of #1123) plus the dispatch sweep: one sweep schedule
+ * each.
  */
-const SWEEP_SCHEDULES = 35
+const SWEEP_SCHEDULES = 36
 
 type RetireRun = { dryRun: boolean; jobs: Array<{ job: string; clubs: number; retired: number; rowsCreated: number }> }
 

@@ -8,12 +8,18 @@ import type { ModuleInjectionTable } from '@open-mercato/shared/modules/widgets/
  * imports `activities`.
  */
 export const injectionTable: ModuleInjectionTable = {
-  'vereino:club:today:sections': [{ widgetId: 'activities.injection.club-today', priority: 100 }],
+  'vereino:club:today:sections': [
+    { widgetId: 'activities.injection.club-today', priority: 100 },
+    // Absence notices spec phase 2 (#1421): the open notices of the member and the wards.
+    { widgetId: 'activities.injection.club-today-absences', priority: 98 },
+  ],
   'backend:nav:badges': [{ widgetId: 'activities.injection.nav-badge-sessions', priority: 100 }],
   'club_core:settings:after-form': [{ widgetId: 'activities.injection.szsp-dictionary', priority: 110 }],
   // Absence notices spec (#1420): a ward's notices on the ward page, the member's own on the profile page.
   'vereino:club:ward:groups': [{ widgetId: 'activities.injection.club-ward-absences', priority: 200 }],
   'vereino:club:profile:sections': [{ widgetId: 'activities.injection.club-own-absences', priority: 150 }],
+  // Phase 2 (#1421): the group's open absence notices, linked from `groups`' group page.
+  'vereino:club:group:actions': [{ widgetId: 'activities.injection.club-group-absences', priority: 120 }],
 }
 
 export default injectionTable

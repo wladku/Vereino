@@ -521,7 +521,7 @@ the other clubs are not affected.
 |---|---|---|
 | `foundation` | `foundation:dispatch-sweep` | every 2 minutes, one system-wide sweep over the clubs with queued e-mail (not per club) |
 | `people` | `people:life-cycle`, `people:sync-role-expiry`, `people:retention-sweep`, `people:purge-import-rows` | 01:30, 02:00, 03:00, 04:00 |
-| `activities` | `activities:generate-occurrences`, `activities:send-declaration-reminders` | 03:00, 18:00 |
+| `activities` | `activities:generate-occurrences`, `activities:absence-notices-daily`, `activities:send-declaration-reminders` | 03:00, 08:00, 18:00 |
 | `activities` | `activities:expire-guardian-confirmations`, `activities:warn-unassigned-sessions`, `activities:purge-declaration-links` | every 15 minutes, 15 minutes, daily |
 | `facilities` | `facilities:maintenance-reminders` | 06:00 |
 | `facilities` | `facilities:rental-lifecycle`, `facilities:expire-requests`, `facilities:purge-rental-links` | every 15 minutes, 15 minutes, daily |
@@ -530,7 +530,9 @@ the other clubs are not affected.
 
 A club's setup (`seedDefaults`, or the idempotent `yarn mercato <module> set-up-club --tenant <id> --org <id>` of
 `activities`, `payments` and `facilities`, and `people bootstrap-admin`) creates its job state; it prints a
-`schedules` entry per job, which must be `true`. `people:life-cycle` is set up for an existing club only by
+`schedules` entry per job, which must be `true`. A club created before a job existed gets it the same way: after the
+release with #1421 run `yarn mercato activities set-up-club --tenant <id> --org <id>` for every club, so it gets
+`activities:absence-notices-daily` (`absenceNoticesDaily: true`). `people:life-cycle` is set up for an existing club only by
 `yarn mercato people life-cycle --register-schedule` after the confirmed dry run. The same holds for the former
 participants' retention sweep (club spec REQ-041; #471): its first real run anonymises everyone who left the club
 `former_participant_retention_months` ago or earlier (default 12), so run
