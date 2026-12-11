@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import {
   at,
   clubAtAddress,
@@ -86,6 +86,9 @@ test('TEST-GA09 two existing accounts merge after both e-mail codes; unlinking l
   page,
   request,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   const emailA = testEmailFor('Bartek')
   const emailB = testEmailFor('Bartosz')
   const accountA = await memberWithPassword(request, clubA, emailA, 'Bartek')

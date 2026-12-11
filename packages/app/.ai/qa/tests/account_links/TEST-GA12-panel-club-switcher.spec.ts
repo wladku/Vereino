@@ -13,7 +13,7 @@ import {
   type ClubAtAddress,
 } from '../_fixtures/account-links'
 import { capturedCount, waitForCode } from '../_fixtures/auth'
-import { scanInColorSchemes } from '../_fixtures/axe'
+import { prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { assignRole, birthDateTurning, calendarDate, createPerson, expectRoles, testEmailFor } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 
@@ -91,6 +91,9 @@ test('TEST-GA12 an administrator of two clubs switches between their admin panel
   browser,
   request,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   // P: administrator of A and B, one account linked between the clubs.
   const email = testEmailFor('Pola')
   const adminA = await memberWithPassword(request, clubA, email, 'Pola')

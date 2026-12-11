@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub, uniqueSuffix, type Club } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { publish } from '../_fixtures/publication'
@@ -39,6 +39,9 @@ test.afterAll(async () => {
 test('TEST-GP03 the privacy policy and the account deletion page are public, in both locales', async ({
   page,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   await page.setViewportSize({ width: 375, height: 812 })
   for (const locale of ['en', 'pl'] as const) {
     const switched = await page.request.post(`${app.appUrl}/api/auth/locale`, { data: { locale } })

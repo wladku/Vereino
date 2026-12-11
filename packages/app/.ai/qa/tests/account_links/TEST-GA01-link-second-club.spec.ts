@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
+import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import {
   at,
   clubAtAddress,
@@ -70,6 +70,9 @@ test('TEST-GA01 a guardian links a second club by its invitation and keeps one p
   page,
   request,
 }, testInfo) => {
+  // The config stores the System theme only on its own origin; store it on the club host too, or the dark scan
+  // renders light (#1392, #1395).
+  await prepareForAccessibilityScan(page)
   const email = testEmailFor('Anna')
   const guardian = await memberWithPassword(request, clubA, email, 'Anna')
   const invitation = await invitationFor(request, clubB, email, 'Anna')
