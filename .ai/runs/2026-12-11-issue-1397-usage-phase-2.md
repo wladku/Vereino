@@ -22,6 +22,7 @@
 - **The spell's day** is the club's "today" at the run (the mockup's "Gone quiet since"); reminders are due on the first run on or after `quietSince + 7·n`.
 - **Weekly summary:** the 7 club days ending the day before the run, keyed by that week's ISO week (on a Monday run: the week just ended); in Polish (`init-operator-scope` defaults to pl; the operator tenant stores no language); counted clubs of deleted clubs are left out.
 - **Comparison:** sums scaled to 7 days for "per week" values; the attendance share in percent; every group listed, also with no club.
+- **Charts:** the platform `BarChart` for the usage metrics (gaps stay gaps and a lone value stays visible), the platform `LineChart` for the monthly active players; the legend shows the translated metric names (the chart keys are the labels, since the platform legend prints the keys).
 - **A list row opens the club's usage page** (J-US01 step 3), which links to the register row; TEST-US04 updated accordingly.
 - **Default sort of the usage list** is now `quiet` (quiet first, then club name), as the spec's UI contract says; the route shipped yesterday in #1399 and only the operator's own page reads it.
 - **Testing time without a clock:** TEST-US05 moves the club instead of the clock (spell start and staging mark set back in the row; the club's time zone switched from UTC−12 to UTC+14 for a second spell on a later club day). TEST-US09 runs the worker in a probe process with a private queue and reads the decrypted e-mail params through the platform's `findWithDecryption`; "next week with the flag off" is the same week run again after removing that week's dispatch.
@@ -33,6 +34,8 @@
 - `npx jest src/modules/pilot_register --coverage=false` — 23 suites, 163 tests passed.
 - `yarn typecheck`, `npx tsc --noEmit -p .ai/qa/tests` — clean.
 - `npx eslint <changed files>` — first run: 1 error (`no-unnecessary-type-assertion` in `commands/usage.ts`), fixed.
+- `yarn test:integration:vereino --filter <id>`, one id per run: TEST-US05 1 passed; TEST-US09 first failed (`[internal] the probe failed: Error: [internal] foundation_dispatches has no entity`: the probe read the MikroORM metadata listing as a plain object, it is a `Map`), fixed, then 1 passed; TEST-US04 2 passed; TEST-US03 1 passed; ISSUE-628 (cross-club isolation, the inventory changed) 1 passed. The TEST-US04 screenshots showed the sign-in line chart empty: a line with gaps draws nothing for a value between two gaps, so the usage charts became bar charts (the monthly active players stay a joined line); at 375 px the quiet column was cut off by the table, so the quiet tag moved into the group cell (TEST-US04 asserts it at 375 px); TEST-US04 rerun: 2 passed.
+- `yarn verify` — first run failed at `glossary:check` (3 Polish texts used the retired "zajęcia"; now "Terminy", as phase 1); `yarn verify --from glossary:check` passed the remaining 15 steps; then one full `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings (warning: `AGENTS.md` changed, the approved Q-US03 wording).
 
 ## Files changed
 
