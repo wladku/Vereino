@@ -39,6 +39,7 @@ export function PublicOpenEventFrame({
           sections: t('open_events.public.signup.frame.nav.sections'),
           facilities: t('open_events.public.signup.frame.nav.facilities'),
           events: t('open_events.public.signup.frame.nav.events'),
+          contact: t('open_events.public.signup.frame.nav.contact'),
           signIn: t('open_events.public.signup.frame.nav.signIn'),
         }}
         pathname={pathname}

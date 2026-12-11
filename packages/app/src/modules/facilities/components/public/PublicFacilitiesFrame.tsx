@@ -42,6 +42,7 @@ export function PublicFacilitiesFrame({
           sections: t('facilities.public.nav.sections'),
           facilities: t('facilities.public.nav.facilities'),
           events: t('facilities.public.nav.events'),
+          contact: t('facilities.public.nav.contact'),
           signIn: t('facilities.public.nav.signIn'),
         }}
         pathname={pathname}

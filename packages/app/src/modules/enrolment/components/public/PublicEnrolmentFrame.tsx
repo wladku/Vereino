@@ -37,6 +37,7 @@ export function PublicEnrolmentFrame({
           sections: t('enrolment.public.nav.sections'),
           facilities: t('enrolment.public.nav.facilities'),
           events: t('enrolment.public.nav.events'),
+          contact: t('enrolment.public.nav.contact'),
           signIn: t('enrolment.public.nav.signIn'),
         }}
         pathname={pathname}

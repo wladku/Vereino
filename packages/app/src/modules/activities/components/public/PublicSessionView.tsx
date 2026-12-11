@@ -145,6 +145,7 @@ function Frame({ club = null, children }: { club?: PublicSessionPage['club'] | n
           sections: t('activities.publicSession.nav.sections'),
           facilities: t('activities.publicSession.nav.facilities'),
           events: t('activities.publicSession.nav.events'),
+          contact: t('activities.publicSession.nav.contact'),
           signIn: t('activities.publicSession.nav.signIn'),
         }}
         pathname={pathname}

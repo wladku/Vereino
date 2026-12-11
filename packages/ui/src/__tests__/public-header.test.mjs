@@ -1,6 +1,6 @@
-// The public header (navigation spec REQ-N09; E09-S07 #261): the club's logo and name linking to its page, one
-// labelled `nav` landmark with `aria-current` on the current link, the second scrolling row under 768 px, a long name
-// that truncates instead of covering the links (#488), and the title alone while the club is unknown.
+// The public header (navigation spec REQ-N09; E09-S07 #261; chip row #1450): the club's logo and name linking to its
+// page, one labelled `nav` landmark holding a row of chips that scrolls inside itself, the current chip filled with
+// `aria-current`, a long name that truncates (#488), and the title alone while the club is unknown.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as React from 'react'
@@ -43,38 +43,47 @@ test('the club: its initial and name linking to its page, the links in one label
     /<span aria-hidden="true" class="bg-club-accent text-club-accent-foreground [^"]*" data-testid="public-logo-initial"/,
   )
   assert.match(html, /<div class="mx-auto flex max-w-3xl /)
-  // From 768 px (`md`) one row that never wraps: the name takes the room the links leave and truncates, its full text in
-  // `title`; the links keep their own width and are never pushed under the name (#488).
-  assert.match(html, /<div class="mx-auto flex max-w-3xl [^"]*flex-wrap[^"]* md:flex-nowrap"/)
+  // The name takes the room the header end leaves and truncates, its full text in `title` (#488).
   assert.match(
     html,
-    /<div class="order-1 flex min-w-0 flex-1 basis-0 md:min-w-24" data-testid="public-header-club"><a href="\/p\/ks-avocado" class="[^"]*min-w-0[^"]*" data-testid="public-club-link"><span aria-hidden="true" [^>]*data-testid="public-logo-initial" data-logo-source="initial">K<\/span><span class="truncate" title="KS Avocado" data-testid="public-header-club-name">KS Avocado<\/span><\/a><\/div>/,
+    /<div class="flex min-w-0 flex-1" data-testid="public-header-club"><a href="\/p\/ks-avocado" class="[^"]*min-w-0[^"]*" data-testid="public-club-link"><span aria-hidden="true" [^>]*data-testid="public-logo-initial" data-logo-source="initial">K<\/span><span class="truncate" title="KS Avocado" data-testid="public-header-club-name">KS Avocado<\/span><\/a><\/div><div class="shrink-0" data-testid="public-header-end"><span id="switcher">PL<\/span><\/div>/,
   )
+  // One row of chips under the name that scrolls inside itself and never wraps (#1450).
   assert.equal(html.match(/<nav /g).length, 1)
-  assert.match(html, /<nav aria-label="Club page" class="order-3 [^"]*w-full overflow-x-auto md:order-2/)
-  const navClass = html.match(/<nav aria-label="Club page" class="([^"]*)"/)[1]
-  assert.match(navClass, /md:min-w-0/)
-  assert.doesNotMatch(navClass, /flex-1/)
-  assert.match(html, /<ul class="flex items-center gap-1">/)
   assert.match(
     html,
-    /<a href="\/p\/ks-avocado" class="[^"]*font-semibold[^"]*" aria-current="page" data-testid="public-nav-club">club<\/a>/,
+    /<nav aria-label="Club page" class="relative -mx-4 overflow-x-auto px-4 py-1" data-testid="public-nav">/,
+  )
+  assert.match(html, /<ul class="flex w-max items-center gap-2">/)
+  // Chips at least 44 px high (`min-h-11`), never broken over two lines.
+  const chipClass = html.match(/<a href="[^"]*" class="([^"]*)" data-testid="public-nav-sections"/)[1]
+  for (const token of ['rounded-full', 'border', 'min-h-11', 'whitespace-nowrap', 'focus-visible:focus-indicator'])
+    assert.ok(chipClass.split(' ').includes(token), token)
+  assert.match(
+    html,
+    /<a href="\/p\/ks-avocado" class="[^"]*bg-primary text-primary-foreground[^"]*" aria-current="page" data-testid="public-nav-club">club<\/a>/,
   )
   assert.match(
     html,
-    /<a href="\/p\/ks-avocado#sections" class="[^"]*text-muted-foreground[^"]*" data-testid="public-nav-sections">sections<\/a>/,
+    /<a href="\/p\/ks-avocado#sections" class="[^"]*bg-card[^"]*" data-testid="public-nav-sections">sections<\/a>/,
   )
   assert.match(html, /data-testid="public-nav-facilities">facilities<\/a>/)
-  assert.doesNotMatch(html, /public-nav-events/)
+  assert.doesNotMatch(html, /public-nav-events|public-nav-contact/)
   assert.match(html, /<a href="\/login\?club=ks-avocado" [^>]*data-testid="public-nav-signIn">signIn<\/a>/)
   assert.equal(html.match(/aria-current/g).length, 1)
+  assert.equal(html.match(/bg-primary/g).length, 1)
   const section = render({ pathname: '/p/ks-avocado/sections/football' })
   assert.match(section, /aria-current="location" data-testid="public-nav-sections"/)
   assert.equal(section.match(/aria-current/g).length, 1)
+})
+
+test('the Contact chip leads to the club page contact block only while the club publishes one', () => {
+  const html = render({ club: { ...club, contact: { phone: '+48 600 000 000' } } })
   assert.match(
     html,
-    /<div class="order-2 shrink-0 md:order-3" data-testid="public-header-end"><span id="switcher">PL<\/span><\/div>/,
+    /data-testid="public-nav-facilities">facilities<\/a><\/li><li class="shrink-0"><a href="\/p\/ks-avocado#contact" class="[^"]*bg-card[^"]*" data-testid="public-nav-contact">contact<\/a>/,
   )
+  assert.doesNotMatch(render({ club: { ...club, contact: null } }), /public-nav-contact/)
 })
 
 test('a club logo is an image with an empty alt; a wide page widens the header', () => {

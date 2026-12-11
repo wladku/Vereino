@@ -4,9 +4,9 @@ import { createClub, uniqueSuffix } from '../_fixtures/club'
 import { publicPitch } from '../_fixtures/public-places'
 import { publish } from '../_fixtures/publication'
 
-// ISSUE-488 (E20-S09, epic #479): a long club name never covers the public header's links. From 768 px (`md`) the name
-// takes the room the links leave and truncates, its full text in `title`; the links keep their own width. Below 768 px
-// the links sit on a second row. Checked by bounding boxes and a hit test on every link (is the link itself what a click at
+// ISSUE-488 (E20-S09, epic #479): a long club name never covers the public header's links. The name shares its row with
+// the header end and truncates, its full text in `title`; the links are a row of chips under it (#1450) that fits on one
+// line from 768 px and scrolls sideways below that. Checked by bounding boxes and a hit test on every link (is the link itself what a click at
 // its centre reaches?) at 1440, 1024, 768, 640, 480, 375 and 320 px, in both locales, light and dark; a short name keeps the
 // layout it had (negative case). Header screenshots go to the test's output folder as browser evidence for the PR.
 test.describe.configure({ timeout: 300_000 })
@@ -14,7 +14,7 @@ test.describe.configure({ timeout: 300_000 })
 /** 40 characters, as in the issue's acceptance criteria. */
 const LONG_NAME = 'Miejski Uczniowski Klub Sportowy Delfiny'
 const SHORT_NAME = 'Delfin'
-const NAV_IDS = ['club', 'sections', 'facilities', 'events', 'signIn'] as const
+const NAV_IDS = ['club', 'sections', 'events', 'facilities', 'contact', 'signIn'] as const
 const BLOCKS = ['places_calendar', 'online_requests', 'contact', 'events'] as const
 
 type Box = { left: number; right: number; top: number; bottom: number }
@@ -32,8 +32,8 @@ async function setGuestLocale(page: Page, locale: 'en' | 'pl'): Promise<void> {
 }
 
 /**
- * The header's boxes, read in the page. With `scroll`, each link is first scrolled into view inside the nav (the
- * second row below 768 px scrolls sideways), so `hit` says whether the link can be reached at all.
+ * The header's boxes, read in the page. With `scroll`, each link is first scrolled into view inside the nav (the chip
+ * row scrolls sideways below 768 px), so `hit` says whether the link can be reached at all.
  */
 async function geometry(page: Page, scroll: boolean): Promise<Geometry> {
   return page.getByTestId('public-header').evaluate(
@@ -124,23 +124,19 @@ test('ISSUE-488 a long club name never covers the public header links', async ({
           await expect(header.getByTestId('public-header-club-name')).toHaveAttribute('title', LONG_NAME)
           for (const id of NAV_IDS) await expect(header.getByTestId(`public-nav-${id}`)).toBeVisible()
 
+          // The chips sit on their own row under the name, never under or over it.
+          const found = await geometry(page, width < 768)
+          expectReachable(found, label)
+          expect(found.nav.top, `${label}: chip row under the name`).toBeGreaterThanOrEqual(found.club.bottom - 0.5)
           if (width >= 768) {
-            // One row from 768 px (the acceptance widths 1440 and 768): every link visible without scrolling,
-            // the name cut instead.
-            const found = await geometry(page, false)
-            expectReachable(found, label)
+            // From 768 px (the acceptance widths 1440 and 768) every chip is visible without scrolling, and the name
+            // keeps a readable width.
             expect(found.nav.scrolls, `${label}: the nav scrolls`).toBe(false)
-            expect(found.name.clipped, `${label}: the name is not truncated`).toBe(true)
-            // Headroom, not a squeeze: the name keeps a readable width, so wider fonts (CI) still fit one row.
             expect(found.name.width, `${label}: room left for the name`).toBeGreaterThanOrEqual(100)
-            expect(found.club.top, `${label}: one row`).toBeCloseTo(found.nav.top, -1)
           } else {
-            // Below 768 px the links take a second row that scrolls sideways.
-            const found = await geometry(page, true)
-            expectReachable(found, label)
-            expect(found.nav.top, `${label}: second row`).toBeGreaterThanOrEqual(found.club.bottom)
             await expectNoPageOverflow(page, width)
           }
+          if (width <= 375) expect(found.name.clipped, `${label}: the name is not truncated`).toBe(true)
           await shotHeader(page, testInfo, `long-name-${locale}-${colorScheme}-${String(width)}`)
         }
       }
@@ -161,8 +157,8 @@ test('ISSUE-488 a long club name never covers the public header links', async ({
     })
     expect(violations).toEqual({})
 
-    // Negative case: a short name keeps the layout — the name whole at the start of the row, the links right next to
-    // the header end at its far side.
+    // Negative case: a short name keeps the layout — the name whole at the start of the row, the header end at its far
+    // side, the chips in one line under them.
     await publish(request, club.adminToken, slug, BLOCKS, { shortName: SHORT_NAME })
     for (const locale of ['en', 'pl'] as const) {
       await setGuestLocale(page, locale)
@@ -175,8 +171,7 @@ test('ISSUE-488 a long club name never covers the public header links', async ({
         expect(found.name.clipped, `${label}: the name is truncated`).toBe(false)
         expect(found.nav.scrolls, `${label}: the nav scrolls`).toBe(false)
         expect(found.club.left - found.row.left, `${label}: name at the row start`).toBeCloseTo(16, 0)
-        const lastLink = found.links[found.links.length - 1].box
-        expect(found.end.left - lastLink.right, `${label}: links next to the header end`).toBeCloseTo(16, 0)
+        expect(found.links[0].box.left - found.row.left, `${label}: chips at the row start`).toBeCloseTo(16, 0)
         expect(found.row.right - found.end.right, `${label}: header end at the row end`).toBeCloseTo(16, 0)
         await shotHeader(page, testInfo, `short-name-${locale}-${String(width)}`)
       }
