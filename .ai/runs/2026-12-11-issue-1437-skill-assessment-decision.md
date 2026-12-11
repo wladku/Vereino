@@ -29,8 +29,10 @@ A public docs-only PR with the decision record D-064 and the product brief updat
 
 ## Commands and results
 
-- See the PR body for the `yarn verify` result.
+- `yarn verify`: all 27 steps passed (exit 0).
+- The private research (a web research subagent) and the spec were written and committed only in the private clone; private docs PR wladku/vereino-enterprise#5 is open.
 
 ## Open problems and next steps
 
-- The owner answers the Open Questions and the Ask First items on the private spec PR.
+- The owner answers the Open Questions and the Ask First items on wladku/vereino-enterprise#5; the lawyer-list items there (profiling, retention, licences of the library) go to the batched lawyer list.
+- If the owner approves the generic sign-up question hook, it is filed as a separate public issue phrased without Enterprise detail.
