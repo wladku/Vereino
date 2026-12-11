@@ -21,9 +21,17 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { errorMessage, formatMoney, fromGrosz, personName, toGrosz, type Translate } from '../../client-helpers'
-import { formatDueDate } from '../../../lib/charge-ledger'
-import { coachPaymentsHref, readCoachPaymentsUrl, type CoachPaymentsUrlState } from '../../../lib/group-charges'
+import { errorMessage, fromGrosz, personName, toGrosz, type Translate } from '../../client-helpers'
+import { formatDueDate, formatZloty } from '../../../lib/charge-ledger'
+import {
+  chargeBadgeShown,
+  coachChargeBadge,
+  coachChildBadge,
+  coachPaymentsHref,
+  readCoachPaymentsUrl,
+  type CoachBadge,
+  type CoachPaymentsUrlState,
+} from '../../../lib/group-charges'
 import { PaymentsClubFrame } from '../PaymentsClubFrame'
 import { CashHandoverSection } from './CashHandoverSection'
 import {
@@ -41,13 +49,18 @@ import {
 } from './coach-client'
 import { clubToday, MemberSkeleton, MemberSwitchField, StatusTag, useClubTimeZone, useClubToday } from '@vereino/ui'
 
-function statusBadge(charge: CoachCharge, t: Translate) {
-  if (charge.overdue) return <StatusTag status="error">{t('payments.charges.overdue')}</StatusTag>
-  if (charge.status === 'paid') return <StatusTag status="success">{t('payments.charges.status.paid')}</StatusTag>
-  if (charge.status === 'partially_paid') {
-    return <StatusTag status="warning">{t('payments.charges.status.partially_paid')}</StatusTag>
-  }
-  return <StatusTag status="neutral">{t('payments.charges.status.open')}</StatusTag>
+const BADGES: Record<CoachBadge, { status: 'error' | 'success' | 'warning' | 'neutral'; key: string }> = {
+  overdue: { status: 'error', key: 'payments.charges.overdue' },
+  paid: { status: 'success', key: 'payments.charges.status.paid' },
+  partially_paid: { status: 'warning', key: 'payments.charges.status.partially_paid' },
+  open: { status: 'neutral', key: 'payments.charges.status.open' },
+}
+
+/** A charge line's badge, unless its child card already shows the same one (#1466). */
+function statusBadge(charge: CoachCharge, childBadge: CoachBadge | null, t: Translate) {
+  const badge = coachChargeBadge(charge)
+  if (!chargeBadgeShown(badge, childBadge)) return null
+  return <StatusTag status={BADGES[badge].status}>{t(BADGES[badge].key)}</StatusTag>
 }
 
 function useRefresh() {
@@ -55,7 +68,7 @@ function useRefresh() {
   return () => queryClient.invalidateQueries({ queryKey: [COACH_PAYMENTS_QUERY_KEY] })
 }
 
-function CashWithYou({ cash, t, locale }: { cash: GroupChargesView['cash']; t: Translate; locale: string }) {
+function CashWithYou({ cash, t }: { cash: GroupChargesView['cash']; t: Translate }) {
   const [open, setOpen] = React.useState(false)
   const listId = React.useId()
   return (
@@ -67,7 +80,7 @@ function CashWithYou({ cash, t, locale }: { cash: GroupChargesView['cash']; t: T
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">
           {t('payments.coach.cash.summary', {
-            amount: formatMoney(cash.total, locale),
+            amount: formatZloty(cash.total),
             count: cash.paymentCount,
           })}
         </p>
@@ -99,7 +112,7 @@ function CashWithYou({ cash, t, locale }: { cash: GroupChargesView['cash']; t: T
                 {item.receiptNumber}
                 {item.payer ? ` · ${personName(item.payer)}` : ''}
               </span>
-              <span className="font-semibold">{formatMoney(item.amount, locale)}</span>
+              <span className="font-semibold">{formatZloty(item.amount)}</span>
             </li>
           ))}
         </ul>
@@ -120,7 +133,6 @@ function CashForm({
   onCancel: () => void
 }) {
   const t = useT()
-  const locale = useLocale()
   const timeZone = useClubTimeZone()
   const today = useClubToday()
   const ids = { amount: React.useId(), date: React.useId(), problem: React.useId(), charges: React.useId() }
@@ -155,7 +167,7 @@ function CashForm({
       )
       flash(
         t('payments.coach.cash.done', {
-          amount: formatMoney(recorded.amount, locale),
+          amount: formatZloty(recorded.amount),
           child: personName(child),
           receipt: recorded.receiptNumber,
         }),
@@ -198,7 +210,7 @@ function CashForm({
               />
               <Label htmlFor={id} className="flex flex-1 flex-wrap justify-between gap-2 font-normal">
                 <span>{charge.description}</span>
-                <span className="font-semibold">{formatMoney(charge.remaining, locale)}</span>
+                <span className="font-semibold">{formatZloty(charge.remaining)}</span>
               </Label>
             </div>
           )
@@ -220,7 +232,7 @@ function CashForm({
             }}
           />
           <span className="text-muted-foreground text-xs">
-            {t('payments.cash.amountHelp', { total: formatMoney(selectedSum, locale) })}
+            {t('payments.cash.amountHelp', { total: formatZloty(selectedSum) })}
           </span>
         </div>
         <div className="flex flex-col gap-2">
@@ -264,11 +276,13 @@ function CashForm({
 
 function ChargeRow({
   charge,
+  childBadge,
   groupId,
   t,
   locale,
 }: {
   charge: CoachCharge
+  childBadge: CoachBadge | null
   groupId: string
   t: Translate
   locale: string
@@ -304,13 +318,11 @@ function ChargeRow({
     >
       <span className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{charge.description}</span>
-        <span className="font-semibold">
-          {formatMoney(charge.remaining > 0 ? charge.remaining : charge.amountDue, locale)}
-        </span>
+        <span className="font-semibold">{formatZloty(charge.remaining > 0 ? charge.remaining : charge.amountDue)}</span>
       </span>
       <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
         <span>{t('payments.ledger.dueOn', { date: formatDueDate(charge.dueDate, locale) })}</span>
-        {statusBadge(charge, t)}
+        {statusBadge(charge, childBadge, t)}
         {charge.kind === 'fee' && !charge.collectible && charge.remaining > 0 && charge.payerPersonId ? (
           <span data-testid="coach-charge-view-only">{t('payments.coach.viewOnly')}</span>
         ) : null}
@@ -336,7 +348,7 @@ function ChargeRow({
           {warning ? (
             <Alert style="light" status="warning" data-testid="coach-hand-over-warning">
               <div className="flex flex-col gap-2">
-                <p>{t('payments.coach.handOver.unpaidWarning', { amount: formatMoney(charge.remaining, locale) })}</p>
+                <p>{t('payments.coach.handOver.unpaidWarning', { amount: formatZloty(charge.remaining) })}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -420,7 +432,7 @@ function ChildCard({
         <h3 className="font-semibold">{personName(child)}</h3>
         <span className="flex items-center gap-2">
           {child.due > 0 ? (
-            <span className="font-semibold">{formatMoney(child.due, locale)}</span>
+            <span className="font-semibold">{formatZloty(child.due)}</span>
           ) : (
             <StatusTag status="success">{t('payments.coach.paid')}</StatusTag>
           )}
@@ -434,7 +446,14 @@ function ChildCard({
       ) : null}
       <ul className="flex flex-col gap-2">
         {child.charges.map((charge) => (
-          <ChargeRow key={charge.id} charge={charge} groupId={groupId} t={t} locale={locale} />
+          <ChargeRow
+            key={charge.id}
+            charge={charge}
+            childBadge={coachChildBadge(child)}
+            groupId={groupId}
+            t={t}
+            locale={locale}
+          />
         ))}
       </ul>
       {accepting ? (
@@ -619,7 +638,7 @@ function CoachPayments() {
   const selected = view.groupId
   return (
     <div className="flex flex-col gap-4">
-      <CashWithYou cash={view.cash} t={t} locale={locale} />
+      <CashWithYou cash={view.cash} t={t} />
       <CashHandoverSection />
       {view.groups.length === 0 || !selected ? (
         <p className="text-muted-foreground" data-testid="coach-no-groups">
@@ -677,7 +696,7 @@ function CoachPayments() {
             >
               <span>
                 {t('payments.coach.groupTotal')}{' '}
-                <strong data-testid="coach-group-total">{formatMoney(view.group.totalDue, locale)}</strong>
+                <strong data-testid="coach-group-total">{formatZloty(view.group.totalDue)}</strong>
               </span>
               <span>{t('payments.coach.groupOverdue', { count: view.group.peopleOverdue })}</span>
               <span className="text-muted-foreground w-full text-sm" data-testid="coach-group-mode">

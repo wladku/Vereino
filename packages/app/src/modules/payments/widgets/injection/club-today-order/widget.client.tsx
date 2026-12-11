@@ -14,7 +14,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { todayOrderCampaigns } from '../../../lib/orders'
-import { formatMoney } from '../../../components/client-helpers'
+import { formatZloty } from '../../../lib/charge-ledger'
 import { MY_ORDERS_QUERY_KEY, clubOrderHref, type MyCampaign } from '../../../components/club/orders/order-client'
 
 /** A row of Today's "Shortcuts" list (E20-S14 #493): a line under it, the link at least 44 px tall. */
@@ -80,7 +80,7 @@ export default function ClubTodayOrderWidget({
                   {child.orderId
                     ? t('payments.orders.tile.ordered', {
                         child: child.firstName,
-                        amount: formatMoney(child.total, locale),
+                        amount: formatZloty(child.total),
                       })
                     : t('payments.orders.tile.notOrdered', { child: child.firstName })}
                 </li>

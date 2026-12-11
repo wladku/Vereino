@@ -124,6 +124,18 @@ export function formatDueDate(value: string, locale: string, short = false): str
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, style).format(date)
 }
 
+/**
+ * A charge's period label for a member screen: a monthly period (`YYYY-MM`) as the month name in the user's locale
+ * ("grudzień 2026", "December 2026"); any other label (a season, a camp) is returned as given (#1466).
+ */
+export function formatPeriodLabel(label: string, locale: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(label)
+  const month = match ? Number(match[2]) : 0
+  if (!match || month < 1 || month > 12) return label
+  const date = new Date(Date.UTC(Number(match[1]), month - 1, 15, 12))
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+}
+
 // --- B-21 perspectives ---
 
 /**

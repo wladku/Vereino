@@ -183,16 +183,24 @@ test('E07-S04 Today tile, M-08 payer code and transfer instructions, B-01 overdu
     await page.goto('/club')
     const tile = page.getByTestId('club-tile-payments')
     await expect(tile.getByTestId('club-tile-payments-amount')).toHaveText('349 zł')
-    const [, month, day] = String(olaNow.dueDate).split('-')
+    // The tile writes the due date like M-08 does, with the year (#1466).
+    const [year, , day] = String(olaNow.dueDate).split('-')
     await expect(tile.getByTestId('club-tile-payments-due')).toContainText(String(Number(day)))
-    await expect(tile.getByTestId('club-tile-payments-due')).toContainText(String(Number(month)))
+    await expect(tile.getByTestId('club-tile-payments-due')).toContainText(year)
     await tile.click()
     await expect(page).toHaveURL(/\/club\/payments$/)
     const transfer = page.getByTestId('club-payments-transfer')
     await expect(transfer.getByTestId('club-payments-transfer-account')).toHaveText(ACCOUNT_PRINTED)
     await expect(transfer.getByTestId('club-payments-transfer-code')).toHaveText(code)
     await expect(page.getByTestId('club-charge')).toHaveCount(1)
-    await expect(page.locator(`[data-charge-id="${olaNow.id}"]`)).toContainText(thisMonth)
+    // The period reads as the month name, never the stored "YYYY-MM" (#1466).
+    const olaRow = page.locator(`[data-charge-id="${olaNow.id}"]`)
+    const monthDay = new Date(`${thisMonth}-15T12:00:00Z`)
+    const monthNames = ['pl', 'en'].map((tag) =>
+      new Intl.DateTimeFormat(tag, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(monthDay),
+    )
+    await expect(olaRow).toContainText(new RegExp(monthNames.join('|')))
+    await expect(olaRow).not.toContainText(thisMonth)
     await expect(page.getByTestId('club-charge-paid')).toHaveCount(1)
 
     // Everything paid: the tile and M-08 say so, and M-08 lists the history.

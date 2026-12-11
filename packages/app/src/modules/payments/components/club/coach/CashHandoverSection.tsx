@@ -13,7 +13,8 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
-import { errorMessage, formatMoney, personName, type Translate } from '../../client-helpers'
+import { errorMessage, personName, type Translate } from '../../client-helpers'
+import { formatZloty } from '../../../lib/charge-ledger'
 import {
   COACH_PAYMENTS_QUERY_KEY,
   sendHandover,
@@ -109,7 +110,7 @@ function SendForm({
                       <span className="text-muted-foreground block">{payment.description}</span>
                     ) : null}
                   </span>
-                  <span className="tabular-nums">{formatMoney(payment.amount, locale)}</span>
+                  <span className="tabular-nums">{formatZloty(payment.amount)}</span>
                 </label>
               </li>
             )
@@ -118,7 +119,7 @@ function SendForm({
         <p className="flex justify-between border-t pt-2 text-sm font-medium">
           <span>{t('payments.coach.handover.selectedTotal')}</span>
           <span className="tabular-nums" data-testid="coach-handover-total">
-            {formatMoney(total, locale)}
+            {formatZloty(total)}
           </span>
         </p>
         {problem ? (
@@ -139,17 +140,7 @@ function SendForm({
   )
 }
 
-function PendingHandover({
-  handover,
-  t,
-  locale,
-  onDone,
-}: {
-  handover: MyHandover
-  t: Translate
-  locale: string
-  onDone: () => Promise<void>
-}) {
+function PendingHandover({ handover, t, onDone }: { handover: MyHandover; t: Translate; onDone: () => Promise<void> }) {
   const [pending, setPending] = React.useState(false)
   const withdraw = async () => {
     setPending(true)
@@ -173,7 +164,7 @@ function PendingHandover({
       </div>
       <p className="text-sm">
         {t('payments.coach.handover.summary', {
-          amount: formatMoney(handover.amount, locale),
+          amount: formatZloty(handover.amount),
           count: handover.paymentCount,
         })}
       </p>
@@ -201,12 +192,12 @@ const DECIDED_KEYS = {
   settled: 'payments.coach.handover.decided.settled',
 } as const
 
-function LatestDecision({ handover, t, locale }: { handover: MyHandover; t: Translate; locale: string }) {
+function LatestDecision({ handover, t }: { handover: MyHandover; t: Translate }) {
   const kind = handover.status === 'confirmed' && !handover.sentByCollector ? 'settled' : handover.status
   if (kind === 'pending') return null
   const values = {
     number: handover.number,
-    amount: formatMoney(handover.amount, locale),
+    amount: formatZloty(handover.amount),
     name: personName(handover.decidedBy),
   }
   return (
@@ -268,11 +259,11 @@ export function CashHandoverSection() {
         ) : null}
       </div>
       <p className="text-muted-foreground text-sm">{t('payments.coach.handover.help')}</p>
-      {latest ? <LatestDecision handover={latest} t={t} locale={locale} /> : null}
+      {latest ? <LatestDecision handover={latest} t={t} /> : null}
       {pending.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label={t('payments.coach.handover.pendingList')}>
           {pending.map((handover) => (
-            <PendingHandover key={handover.id} handover={handover} t={t} locale={locale} onDone={refresh} />
+            <PendingHandover key={handover.id} handover={handover} t={t} onDone={refresh} />
           ))}
         </ul>
       ) : null}

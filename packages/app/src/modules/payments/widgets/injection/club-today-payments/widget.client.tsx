@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
-import { formatZloty } from '../../../lib/charge-ledger'
+import { formatDueDate, formatZloty } from '../../../lib/charge-ledger'
 
 type Summary =
   | { state: 'due'; openTotal: number; openCount: number; nearestDueDate: string; overdue: boolean }
@@ -20,13 +20,6 @@ type Summary =
   | { state: 'other_pays'; payerFirstName: string; otherPayers: { wardFirstName: string; payerFirstName: string }[] }
 
 export const MY_PAYMENTS_SUMMARY_QUERY_KEY = ['payments-my-summary'] as const
-
-function formatDate(value: string, locale: string): string {
-  const date = new Date(`${value}T12:00:00Z`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(date)
-}
 
 export default function ClubTodayPaymentsWidget() {
   const t = useT()
@@ -80,7 +73,7 @@ export default function ClubTodayPaymentsWidget() {
           {formatZloty(data.openTotal)}
         </span>
         <span className="text-muted-foreground text-sm" data-testid="club-tile-payments-due">
-          {t('payments.club.tile.due', { date: formatDate(data.nearestDueDate, locale) })}
+          {t('payments.club.tile.due', { date: formatDueDate(data.nearestDueDate, locale) })}
         </span>
         {data.overdue ? <StatusTag status="error">{t('payments.club.charges.overdue')}</StatusTag> : null}
       </span>
