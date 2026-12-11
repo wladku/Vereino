@@ -28,8 +28,8 @@ existed get encrypted; a regression test for "a new map reaches an existing club
    `migrate` job share the script).
 7. `club_core` restore runs the sync for the restored club right after the archive's maps go in, before its rows are
    encrypted (an archive older than a map).
-8. Integration test `ISSUE-1433-encryption-map-sync`; docs `deploy.md` (*Encryption map sync*), `key-store.md`
-   (*Commands*), `clubs.md`; lesson `new-encryption-map-reaches-existing-tenants-at-deploy`.
+8. Integration test `ISSUE-1433-encryption-map-sync`; docs `deploy.md` (_Encryption map sync_), `key-store.md`
+   (_Commands_), `clubs.md`; lesson `new-encryption-map-reaches-existing-tenants-at-deploy`.
 
 ## Decisions
 
