@@ -1,8 +1,9 @@
 // The person data export (person data export spec `.ai/specs/implemented/2026-11-21-vereino-person-data-export.md`, DD-X01,
 // *Contributor inventory*; #527). `people` owns the contract; every other module that holds a person's data registers
 // an optional contributor under `people.dataExport.<module>`, which `people` reads with `hasRegistration` — the
-// direction of `people.departure.<module>`, so `people` never imports those modules. Contributors read with the
-// caller's EntityManager, filter every query by the subject's tenant and organization, and show another person only
+// direction of `people.departure.<module>`, so `people` never imports those modules. An optional module outside
+// `DATA_EXPORT_CONTRIBUTOR_MODULES` registers under the same token and comes after the listed ones (#1409).
+// Contributors read with the caller's EntityManager, filter every query by the subject's tenant and organization, and show another person only
 // through `redactPerson` (art. 15(4)). `foundation_deliveries` comes through the foundation's public helper
 // `personDeliveriesForExport`.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -20,9 +21,12 @@ import {
   RoleAssignment,
 } from '../data/entities'
 import {
+  DATA_EXPORT_TOKEN_PREFIX,
   PESEL_WITHHELD,
   assembleDataExport,
+  extraContributorModules,
   omittedParts,
+  partOfModule,
   redactConsents,
   redactPerson,
   type DataExportPart,
@@ -59,9 +63,12 @@ export const DATA_EXPORT_CONTRIBUTOR_MODULES = [
 ] as const
 export type DataExportContributorModule = (typeof DATA_EXPORT_CONTRIBUTOR_MODULES)[number]
 
-/** DI token of a module's contributor, e.g. `people.dataExport.groups`. */
-export function dataExportContributorToken(module: DataExportContributorModule): string {
-  return `people.dataExport.${module}`
+/**
+ * DI token of a module's contributor, e.g. `people.dataExport.groups`. A module outside
+ * `DATA_EXPORT_CONTRIBUTOR_MODULES` (an optional module) registers under the same convention (#1409).
+ */
+export function dataExportContributorToken(module: DataExportContributorModule | (string & {})): string {
+  return `${DATA_EXPORT_TOKEN_PREFIX}${module}`
 }
 
 /** The subject and the trusted scope (never from a payload); `userId` is the subject's account, if any. */
@@ -80,16 +87,26 @@ export type PersonDataExportContributor = {
   export(em: EntityManager, subject: PersonDataExportSubject): Promise<DataExportPart>
 }
 
-/** The registered contributors in `DATA_EXPORT_CONTRIBUTOR_MODULES` order. */
+/**
+ * The registered contributors: the listed modules in `DATA_EXPORT_CONTRIBUTOR_MODULES` order, then every other module
+ * that registered `people.dataExport.<module>` (an optional module, #1409), sorted by module id. `listed` tells them
+ * apart: an extra module's sections carry its own module id.
+ */
 export function dataExportContributors(
   container: AwilixContainer,
-): Array<{ module: DataExportContributorModule; contributor: PersonDataExportContributor }> {
-  return DATA_EXPORT_CONTRIBUTOR_MODULES.filter((module) =>
-    container.hasRegistration(dataExportContributorToken(module)),
-  ).map((module) => ({
+): Array<{ module: string; listed: boolean; contributor: PersonDataExportContributor }> {
+  const resolve = (module: string, listed: boolean) => ({
     module,
+    listed,
     contributor: container.resolve<PersonDataExportContributor>(dataExportContributorToken(module)),
-  }))
+  })
+  const listed = DATA_EXPORT_CONTRIBUTOR_MODULES.filter((module) =>
+    container.hasRegistration(dataExportContributorToken(module)),
+  ).map((module) => resolve(module, true))
+  const extra = extraContributorModules(Object.keys(container.registrations), DATA_EXPORT_CONTRIBUTOR_MODULES).map(
+    (module) => resolve(module, false),
+  )
+  return [...listed, ...extra]
 }
 
 /** The ids of the modules in `src/modules.ts` (null when the registry is not bootstrapped: every module counts). */
@@ -349,7 +366,8 @@ export async function foundationPart(em: EntityManager, subject: PersonDataExpor
 
 /**
  * The whole document: the subject, `people`'s part, the foundation's part, every registered contributor in order on
- * one EntityManager, and the `omitted` list. A contributor that throws aborts the export.
+ * one EntityManager (the listed modules, then the extra ones), and the `omitted` list (the listed modules only: an
+ * extra module that registers nothing is not known to `people`). A contributor that throws aborts the export.
  */
 export async function buildPersonDataExport(
   container: AwilixContainer,
@@ -361,7 +379,10 @@ export async function buildPersonDataExport(
   const em = container.resolve<EntityManager>('em').fork()
   const parts: DataExportPart[] = [await peoplePart(em, subject), await foundationPart(em, subject)]
   const registered = dataExportContributors(container)
-  for (const { contributor } of registered) parts.push(await contributor.export(em, subject))
+  for (const { module, listed, contributor } of registered) {
+    const part = await contributor.export(em, subject)
+    parts.push(listed ? part : partOfModule(part, module))
+  }
   const enabled = enabledModuleIds()
   const registeredIds = new Set<string>(registered.map((entry) => entry.module))
   return assembleDataExport({
