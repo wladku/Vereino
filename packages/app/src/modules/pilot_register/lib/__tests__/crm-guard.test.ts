@@ -1,16 +1,7 @@
-// The CRM tenant guard (operator CRM spec DD-CR04, REQ-CR03, unit part of TEST-CR01; #1444), and the upgrade watch of
-// *Security*: every page the installed `customers` module ships is under a guarded prefix and requires a session.
-import fs from 'node:fs'
-import path from 'node:path'
+// The CRM tenant guard (operator CRM spec DD-CR04, REQ-CR03, unit part of TEST-CR01; #1444). The upgrade watch over the
+// installed module's pages and routes reads files, so it lives in `../../__tests__/crm-installed-routes.test.ts`.
 import { describe, expect, it } from '@jest/globals'
-import {
-  CRM_API_PREFIXES,
-  CRM_PAGE_PREFIXES,
-  crmAccessAllowed,
-  crmGuardDecision,
-  isCrmApiPath,
-  isCrmPagePath,
-} from '../crm-guard'
+import { CRM_API_PREFIXES, crmAccessAllowed, crmGuardDecision, isCrmApiPath, isCrmPagePath } from '../crm-guard'
 
 const OPERATOR_TENANT = '11111111-1111-4111-8111-111111111111'
 const CLUB_TENANT = '33333333-3333-4333-8333-333333333333'
@@ -106,66 +97,5 @@ describe('crmGuardDecision', () => {
     expect(typeof crmGuardDecision({ kind: 'api', pathname: '/customers', tenantId: null, signedIn: true })).toBe(
       'string',
     )
-  })
-})
-
-/** The page paths of an installed module's `backend/` folder: each `page.js` without the dynamic-segment brackets. */
-function installedPagePaths(moduleDir: string): { pathname: string; meta: string | null }[] {
-  const backend = path.join(moduleDir, 'backend')
-  const found: { pathname: string; meta: string | null }[] = []
-  const walk = (dir: string) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) walk(full)
-      else if (entry.name === 'page.js') {
-        const relative = path.relative(backend, dir).split(path.sep).join('/')
-        const metaFile = path.join(dir, 'page.meta.js')
-        found.push({
-          pathname: `/backend/${relative}`,
-          meta: fs.existsSync(metaFile) ? fs.readFileSync(metaFile, 'utf8') : null,
-        })
-      }
-    }
-  }
-  walk(backend)
-  return found
-}
-
-describe('the installed customers module (upgrade watch)', () => {
-  // packages/app/node_modules/@open-mercato/core (the installed, read-only framework source).
-  const moduleDir = path.resolve(__dirname, '../../../../../node_modules/@open-mercato/core/dist/modules/customers')
-  const pages = installedPagePaths(moduleDir)
-
-  it('ships pages, and every one is under a guarded prefix', () => {
-    expect(pages.length).toBeGreaterThan(10)
-    const outside = pages.filter((page) => !isCrmPagePath(page.pathname)).map((page) => page.pathname)
-    expect(outside).toEqual([])
-  })
-
-  it('declares a session for every page, so the page guard always sees the tenant', () => {
-    const open = pages.filter((page) => !page.meta?.includes('requireAuth: true')).map((page) => page.pathname)
-    expect(open).toEqual([])
-  })
-
-  it('keeps every page prefix in use (a prefix the module dropped is removed here)', () => {
-    for (const prefix of CRM_PAGE_PREFIXES) {
-      expect(pages.some((page) => page.pathname === prefix || page.pathname.startsWith(`${prefix}/`))).toBe(true)
-    }
-  })
-
-  it('ships its API routes under the guarded API prefix only', () => {
-    const api = path.join(moduleDir, 'api')
-    const routes: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name)
-        if (entry.isDirectory()) walk(full)
-        else if (entry.name === 'route.js')
-          routes.push(`/customers/${path.relative(api, dir).split(path.sep).join('/')}`)
-      }
-    }
-    walk(api)
-    expect(routes.length).toBeGreaterThan(10)
-    expect(routes.filter((route) => !isCrmApiPath(route))).toEqual([])
   })
 })

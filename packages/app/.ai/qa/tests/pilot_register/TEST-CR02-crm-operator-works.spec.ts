@@ -25,7 +25,7 @@ function watchApi(page: Page): string[] {
     // (no toast), on every panel page, CRM or not.
     if (url.pathname === '/api/people/me') return
     const status = response.status()
-    if (status === 401 || status === 403 || status >= 500) bad.push(`${status} ${url.pathname}`)
+    if (status === 401 || status === 403 || status >= 500) bad.push(`${String(status)} ${url.pathname}`)
   })
   return bad
 }
@@ -99,9 +99,9 @@ test('TEST-CR02 the operator works in the CRM with the Vereino pilots pipeline',
     })
     expect(moved.status, `${String(stage.label)} ${JSON.stringify(moved.body)}`).toBe(200)
   }
-  const read = await call<Record<string, unknown>>(request, 'GET', `/api/customers/deals/${dealId}`, token)
+  const read = await call(request, 'GET', `/api/customers/deals/${dealId}`, token)
   expect(read.status, JSON.stringify(read.body)).toBe(200)
-  expect(JSON.stringify(read.body)).toContain(String(stages[stages.length - 1].id))
+  expect(JSON.stringify(read.body)).toContain(stages[stages.length - 1].id)
 
   // Every write is audited in the operator scope (matched on unencrypted columns only).
   const audited = await withClient(async (client) => {
@@ -129,7 +129,7 @@ test('TEST-CR02 the operator works in the CRM with the Vereino pilots pipeline',
         '/backend/customers/deals/pipeline',
       ]) {
         const response = await page.goto(pathname)
-        expect(response?.status(), `${pathname} ${locale} ${width}`).toBe(200)
+        expect(response?.status(), `${pathname} ${locale} ${String(width)}`).toBe(200)
         await page.waitForLoadState('networkidle')
         await expect(page.locator('html')).toHaveAttribute('lang', locale)
       }
