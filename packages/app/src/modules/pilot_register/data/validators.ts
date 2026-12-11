@@ -7,6 +7,7 @@ import { LAPSE_STAGES } from '../lib/lapse'
 import { STAGING_PILOT_GROUP } from '../lib/staging-pilot'
 import { CORRECTABLE_STATUSES, PILOT_STATUSES } from '../lib/status'
 import { USAGE_LIST_SETS, USAGE_LIST_SORTS } from '../lib/usage-list'
+import { USAGE_BACKFILL_MAX_DAYS } from '../lib/usage-metrics'
 import { TIER_LABEL_MAX, TIER_MIN_PLAYERS_MAX } from '../lib/tiers'
 
 const reasonSchema = z.string().trim().min(1).max(500)
@@ -90,6 +91,9 @@ export const pilotStagingPilotSchema = z.object({
 
 /** The usage step of the daily job (#1396): no input, the club comes from the job context. */
 export const recordUsageSchema = z.object({})
+
+// `pilot_register.usage.backfill` (REQ-US09, #1398): how many club days before today; the club comes from the job context.
+export const backfillUsageSchema = z.object({ days: z.number().int().min(1).max(USAGE_BACKFILL_MAX_DAYS) })
 
 // The system commands take the club from their job context only; the input carries no scope.
 export const createForClubSchema = z.object({})

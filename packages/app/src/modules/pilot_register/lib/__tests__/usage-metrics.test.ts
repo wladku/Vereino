@@ -1,5 +1,16 @@
 import { describe, expect, it } from '@jest/globals'
-import { USAGE_CATCH_UP_DAYS, clubDayBounds, sanitizeUsageCounts, storedKey, usageRunDays } from '../usage-metrics'
+import {
+  USAGE_BACKFILL_DEFAULT_DAYS,
+  USAGE_BACKFILL_MAX_DAYS,
+  USAGE_CATCH_UP_DAYS,
+  absentEventMetrics,
+  clubDayBounds,
+  parseBackfillDays,
+  sanitizeUsageCounts,
+  storedKey,
+  usageBackfillDays,
+  usageRunDays,
+} from '../usage-metrics'
 
 const ALL = ['people', 'activities', 'communication', 'payments'] as const
 
@@ -112,5 +123,71 @@ describe('sanitizeUsageCounts', () => {
     for (const raw of [null, undefined, 3, 'x', [['sessions.held', 1]]]) {
       expect(sanitizeUsageCounts(raw, 'activities', true)).toEqual({ values: [], dropped: [] })
     }
+  })
+})
+
+describe('parseBackfillDays', () => {
+  it('defaults to 90 and accepts whole numbers 1–365', () => {
+    expect(USAGE_BACKFILL_DEFAULT_DAYS).toBe(90)
+    expect(USAGE_BACKFILL_MAX_DAYS).toBe(365)
+    expect(parseBackfillDays(undefined)).toBe(90)
+    expect(parseBackfillDays('1')).toBe(1)
+    expect(parseBackfillDays(' 365 ')).toBe(365)
+  })
+
+  it('refuses anything else', () => {
+    for (const raw of ['0', '366', '-3', '2.5', 'ninety', '', '1e2']) expect(parseBackfillDays(raw)).toBeNull()
+  })
+})
+
+describe('usageBackfillDays', () => {
+  const EVENT_MODULES = ['activities', 'communication', 'payments']
+
+  it('asks the event modules for every day before today, never a rolling metric', () => {
+    const days = usageBackfillDays('2027-03-10', 3, ALL, new Set())
+    expect(days).toEqual([
+      { day: '2027-03-09', rolling: false, modules: EVENT_MODULES },
+      { day: '2027-03-08', rolling: false, modules: EVENT_MODULES },
+      { day: '2027-03-07', rolling: false, modules: EVENT_MODULES },
+    ])
+    expect(usageBackfillDays('2027-03-10', 90, ALL, new Set())).toHaveLength(90)
+    expect(usageBackfillDays('2027-03-10', 90, ['people'], new Set())).toEqual([])
+  })
+
+  it('plans nothing for days whose event metrics are stored', () => {
+    const events = [
+      'sessions.held',
+      'sessions.attendance_recorded',
+      'sessions.cancelled',
+      'attendance.family_declarations',
+      'club_events.created',
+      'messages.staff',
+      'messages.family',
+      'charges.issued',
+      'payments.recorded',
+    ]
+    const stored = new Set([
+      ...storedDay('2027-03-09', events),
+      ...storedDay(
+        '2027-03-08',
+        events.filter((metric) => metric !== 'messages.family'),
+      ),
+    ])
+    expect(usageBackfillDays('2027-03-10', 2, ALL, stored)).toEqual([
+      { day: '2027-03-08', rolling: false, modules: ['communication'] },
+    ])
+    expect(usageBackfillDays('2027-03-10', 1, ALL, stored)).toEqual([])
+  })
+})
+
+describe('absentEventMetrics', () => {
+  it('names the event metrics of the modules that are not registered', () => {
+    expect(absentEventMetrics(ALL)).toEqual([])
+    expect(absentEventMetrics(['people', 'activities'])).toEqual([
+      'messages.staff',
+      'messages.family',
+      'charges.issued',
+      'payments.recorded',
+    ])
   })
 })

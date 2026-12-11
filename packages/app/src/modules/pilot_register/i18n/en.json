@@ -144,6 +144,7 @@
   "pilot_register.history.actions.unknown": "Change",
   "pilot_register.history.actions.update": "Pilot changed",
   "pilot_register.history.actions.usage": "Usage counts recorded",
+  "pilot_register.history.actions.usage_backfill": "Usage counts backfilled",
   "pilot_register.history.empty": "No changes yet.",
   "pilot_register.history.error": "The history could not be loaded.",
   "pilot_register.history.fields.agreedTierLabel": "Agreed tier",

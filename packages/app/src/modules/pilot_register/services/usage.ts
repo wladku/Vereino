@@ -30,6 +30,7 @@ import {
   clubDayBounds,
   sanitizeUsageCounts,
   storedKey,
+  usageBackfillDays,
   usageRunDays,
   type UsageRunDay,
 } from '../lib/usage-metrics'
@@ -157,6 +158,23 @@ export async function usagePlan(
   const today = clubToday(now, row.clubTimeZone)
   const stored = await storedUsageKeys(em, scope, row.id, addCalendarDays(today, -USAGE_CATCH_UP_DAYS), today)
   return { today, plan: usageRunDays(today, modules, stored) }
+}
+
+/**
+ * The plan of a backfill on the club's today for one register row (REQ-US09, #1398): the `days` club days before today
+ * that still miss an event metric, with the modules to ask; rolling metrics are never planned.
+ */
+export async function usageBackfillPlan(
+  em: EntityManager,
+  scope: OperatorScope,
+  row: PilotRecord,
+  modules: readonly UsageContributorModule[],
+  days: number,
+  now: Date,
+): Promise<UsageRunDay[]> {
+  const today = clubToday(now, row.clubTimeZone)
+  const stored = await storedUsageKeys(em, scope, row.id, addCalendarDays(today, -days), today)
+  return usageBackfillDays(today, days, modules, stored)
 }
 
 /** How many club days back the list reads (the 7-day values, the trend against 7 days earlier, a late row). */

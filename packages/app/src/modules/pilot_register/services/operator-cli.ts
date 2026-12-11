@@ -1,9 +1,14 @@
 // `pilot_register backfill` and `status` (pilot register spec *Proposed Solution* 2, *Rollout*; REQ-PR01, REQ-PR04;
 // #993). Shell only. `backfill` lists the clubs through the DD-M07 key (`foundation_club_jobs`, exception 2 of the
 // spec) and creates each missing row and the club's daily job (`pilot_register:daily`, #994) in that club's own scope
-// (idempotent); `status` counts the register's rows; `lapse-status` (phase 4, #1027) the lapse stages.
+// (idempotent); `status` counts the register's rows; `lapse-status` (phase 4, #1027) the lapse stages;
+// `usage-backfill` (operator usage statistics spec REQ-US09, #1398) lists the clubs the same way and runs
+// `pilot_register.usage.backfill` for each in that club's own scope.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import type { CommandBus } from '@open-mercato/shared/lib/commands'
+import { jobCommandContext } from '@/modules/foundation'
+import type { BackfillUsageResult } from '../commands/usage'
 import { clubsWithJobState } from '../data/queries'
 import { LAPSE_STAGES, deleteClubCommands, isLapseRuleEnabled, type LapseStage } from '../lib/lapse'
 import { isProductionInstance } from '../lib/operator-scope'
@@ -123,4 +128,93 @@ export async function lapseStatus(container: AwilixContainer): Promise<LapseStat
         }
       }),
   }
+}
+
+/** One club's line of `pilot_register usage-backfill` (ids and counts only; the slug is the register row's). */
+export type UsageBackfillLine = {
+  club: string | null
+  pilotId: string | null
+  skipped: string | null
+  /** The club days asked (each missed an event metric), newest first: `from`…`to`. */
+  days: number
+  from: string | null
+  to: string | null
+  written: number
+  absent: string[]
+  failed: string[]
+  dropped: string[]
+  problem: string | null
+}
+
+export type UsageBackfillSummary =
+  | { status: 'configuration_missing' }
+  | { status: 'done'; days: number; clubs: number; written: number; problems: number }
+
+function backfillLine(result: BackfillUsageResult | Error): UsageBackfillLine {
+  if (result instanceof Error) {
+    return {
+      club: null,
+      pilotId: null,
+      skipped: null,
+      days: 0,
+      from: null,
+      to: null,
+      written: 0,
+      absent: [],
+      failed: [],
+      dropped: [],
+      problem: result.message,
+    }
+  }
+  return {
+    club: result.slug,
+    pilotId: result.pilotId,
+    skipped: result.skipped,
+    days: result.days.length,
+    from: result.days[result.days.length - 1] ?? null,
+    to: result.days[0] ?? null,
+    written: result.written,
+    absent: result.absent,
+    failed: result.failed,
+    dropped: result.dropped,
+    problem: result.failed.length > 0 ? `usage contributors failed: ${result.failed.join(', ')}` : null,
+  }
+}
+
+/**
+ * `pilot_register usage-backfill [--days N]` (REQ-US09, *Proposed Solution* 9; #1398): for each club of the DD-M07
+ * list (the operator tenant left out), the event metrics of the last `days` club days that have no row yet, counted in
+ * that club's own scope. One club's failure is reported on its line and the next club goes on. Idempotent.
+ */
+export async function backfillUsage(
+  container: AwilixContainer,
+  days: number,
+  onClub: (line: UsageBackfillLine) => void,
+): Promise<UsageBackfillSummary> {
+  const scope = await operatorScopeOf(container)
+  if (!scope) return { status: 'configuration_missing' }
+  const clubs = (await clubsWithJobState(container.resolve<EntityManager>('em').fork())).filter(
+    (club) => club.tenantId !== scope.tenantId,
+  )
+  const bus = container.resolve<CommandBus>('commandBus')
+  let written = 0
+  let problems = 0
+  for (const club of clubs) {
+    let result: BackfillUsageResult | Error
+    try {
+      result = (
+        await bus.execute<Record<string, unknown>, BackfillUsageResult>('pilot_register.usage.backfill', {
+          input: { days },
+          ctx: jobCommandContext(container, club),
+        })
+      ).result
+    } catch (error: unknown) {
+      result = error instanceof Error ? error : new Error(String(error))
+    }
+    const line = backfillLine(result)
+    written += line.written
+    if (line.problem) problems += 1
+    onClub(line)
+  }
+  return { status: 'done', days, clubs: clubs.length, written, problems }
 }

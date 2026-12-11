@@ -144,6 +144,7 @@
   "pilot_register.history.actions.unknown": "Zmiana",
   "pilot_register.history.actions.update": "Zmiana pilotażu",
   "pilot_register.history.actions.usage": "Zapisano liczniki użycia",
+  "pilot_register.history.actions.usage_backfill": "Uzupełniono wstecz liczniki użycia",
   "pilot_register.history.empty": "Brak zmian.",
   "pilot_register.history.error": "Nie udało się wczytać historii.",
   "pilot_register.history.fields.agreedTierLabel": "Uzgodniony próg",

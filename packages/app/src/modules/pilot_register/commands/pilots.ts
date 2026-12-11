@@ -397,6 +397,7 @@ const clubDeletedCommand: CommandHandler<Record<string, unknown>, PilotCommandRe
       }
       const before = pilotSnapshot(row)
       const now = new Date()
+      // Only the row changes: its snapshots and usage rows are kept as long as the row (REQ-US10, DD-US13, #1398).
       row.clubDeletedAt = now
       // A deleted club leaves the "Do usunięcia" list; its offboarding is done.
       clearLapse(row)

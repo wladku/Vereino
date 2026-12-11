@@ -8,12 +8,16 @@
 //   process — the same commands the `pilot_register:daily` club job runs.
 // - `lapse-status` (phase 4, #1027): the lapse switch, counts per lapse stage and the clubs due for deletion with the
 //   `club_core delete-club` commands to run (dry run first). Deletes nothing.
+// - `usage-backfill [--days N]` (operator usage statistics spec REQ-US09, #1398): the event metrics of the last N club
+//   days (1–365, default 90) of every club, each counted in that club's scope; one JSON line per club, then a summary
+//   line. Idempotent: a second run writes nothing. Sign-in metrics are never backfilled.
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { initOperatorScope } from './services/operator-scope-init'
 import { runDaily } from './services/daily'
-import { backfillRegister, lapseStatus, registerStatus } from './services/operator-cli'
+import { parseBackfillDays } from './lib/usage-metrics'
+import { backfillRegister, backfillUsage, lapseStatus, registerStatus } from './services/operator-cli'
 
 const INIT_USAGE =
   'Usage: mercato pilot_register init-operator-scope [--email <e-mail>] [--name <name>] [--locale pl|en]'
@@ -110,6 +114,33 @@ const daily: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand]
+const USAGE_BACKFILL_USAGE = 'Usage: mercato pilot_register usage-backfill [--days <1-365, default 90>]'
+
+const usageBackfill: ModuleCli = {
+  command: 'usage-backfill',
+  async run(argv) {
+    let raw: string | undefined
+    try {
+      raw = parseArgs({ args: argv, options: { days: { type: 'string' } }, strict: true }).values.days
+    } catch (error: unknown) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n${USAGE_BACKFILL_USAGE}\n`)
+      throw new Error('[internal] pilot_register usage-backfill: invalid options')
+    }
+    const days = parseBackfillDays(raw)
+    if (days === null) {
+      process.stderr.write(`--days must be a whole number from 1 to 365\n${USAGE_BACKFILL_USAGE}\n`)
+      throw new Error('[internal] pilot_register usage-backfill: invalid options')
+    }
+    const result = await backfillUsage(await createRequestContainer(), days, (line) => {
+      process.stdout.write(`${JSON.stringify(line)}\n`)
+    })
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    if (result.status === 'configuration_missing') throw new Error('[internal] VEREINO_OPERATOR_* is not configured')
+    // The summary line above names how many clubs failed; each club's line names its problem.
+    if (result.problems > 0) throw new Error('[internal] pilot_register usage-backfill: a club count failed')
+  },
+}
+
+const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand, usageBackfill]
 
 export default commands

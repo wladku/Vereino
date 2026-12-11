@@ -451,6 +451,42 @@ stage and the deletion commands.
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
 club's data.
 
+## Usage statistics (backfill, staging pilots, retention)
+
+The operator's **Operator › Usage** list shows how each club uses Vereino: counts per club day, never a person's
+name, id, text or amount (`.ai/specs/2026-12-09-vereino-operator-usage-statistics.md`, #1396, #1398). The daily job
+`pilot_register:daily` stores the counts of the previous club day as its last step; a failed count shows as the job's
+problem in `yarn mercato foundation club-jobs status`.
+
+**After the deploy that brings the backfill (once per instance):** run
+
+```bash
+yarn mercato pilot_register usage-backfill --days 90
+```
+
+It goes through every club the instance runs jobs for and, in that club's own scope, counts the record-based metrics
+(sessions, attendance, club events, messages, charges, payments) of each of the last 90 club days (`--days` 1–365,
+default 90) that has no row yet. It prints one JSON line per club (`club`, `days`, `from`, `to`, `written`, `absent` —
+the metrics of a module that is switched off, stored as no row, never 0 — and `failed`) and a summary line; it exits
+with an error when a club's count failed (run it again: it continues where it stopped). A second run writes nothing.
+Sign-in metrics (7-day and 30-day active accounts, accounts, the staff's last sign-in) cannot be rebuilt for a past
+day: they start with the first nightly run and earlier days stay gaps.
+
+**Staging pilots (non-production instances).** A club on staging is *Not counted* and appears only in the *Not
+counted* tab. To watch a pilot club that runs on staging, open its row in **Operator › Pilots** and use *Mark as
+staging pilot* with a reason (it goes to the history); it then gets the full statistics in its own group "Staging
+pilot". The mark changes nothing else: the row stays not counted, and its dates, status, reminders and lapse rule are
+unchanged. *Remove staging pilot mark* (with a reason) takes it back. Production refuses the mark (409), and a counted
+row needs none. After a deploy that resets staging, mark the pilot clubs again.
+
+**Weekly summary.** The Monday summary e-mail to `VEREINO_OPERATOR_EMAIL` (counted clubs on production, staging pilots
+on any instance) comes with the club detail and the quiet e-mails (phase 2, #1397); after that deploy rerun
+`yarn mercato pilot_register init-operator-scope` on each instance to register its schedule.
+
+**Retention.** Usage rows are never pruned: they live as long as the club's register row. `club_core delete-club`
+deletes only rows of the club's own tenant, so a deleted club's register row (marked *Ended*), its monthly snapshots
+and its usage rows stay in the operator tenant and remain readable in the operator panel.
+
 ## Related
 
 - `deploy.md` — releases, the per-club setup commands after a release, the first deploy of an environment.
