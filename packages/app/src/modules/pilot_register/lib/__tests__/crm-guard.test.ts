@@ -22,7 +22,13 @@ const ENV = {
 describe('CRM paths', () => {
   it('recognises the CRM API paths and nothing beside them', () => {
     expect(CRM_API_PREFIXES).toEqual(['/customers'])
-    for (const pathname of ['/customers', '/customers/', '/customers/companies', '/Customers/People/1', '//customers//deals']) {
+    for (const pathname of [
+      '/customers',
+      '/customers/',
+      '/customers/companies',
+      '/Customers/People/1',
+      '//customers//deals',
+    ]) {
       expect(isCrmApiPath(pathname)).toBe(true)
     }
     for (const pathname of ['/', '/customer', '/customers-x', '/pilot_register/pilots', '/customer_accounts/me']) {
@@ -67,28 +73,39 @@ describe('crmAccessAllowed', () => {
 
 describe('crmGuardDecision', () => {
   it('refuses a signed-in session of another tenant on a CRM path, API and page alike', () => {
-    expect(crmGuardDecision({ kind: 'api', pathname: '/customers/companies', tenantId: CLUB_TENANT, signedIn: true }, ENV)).toBe(
-      'refuse',
-    )
-    expect(crmGuardDecision({ kind: 'page', pathname: '/backend/calendar', tenantId: CLUB_TENANT, signedIn: true }, ENV)).toBe(
-      'refuse',
-    )
-    expect(crmGuardDecision({ kind: 'api', pathname: '/customers/people', tenantId: OPERATOR_TENANT, signedIn: true }, {})).toBe(
-      'refuse',
-    )
+    expect(
+      crmGuardDecision({ kind: 'api', pathname: '/customers/companies', tenantId: CLUB_TENANT, signedIn: true }, ENV),
+    ).toBe('refuse')
+    expect(
+      crmGuardDecision({ kind: 'page', pathname: '/backend/calendar', tenantId: CLUB_TENANT, signedIn: true }, ENV),
+    ).toBe('refuse')
+    expect(
+      crmGuardDecision({ kind: 'api', pathname: '/customers/people', tenantId: OPERATOR_TENANT, signedIn: true }, {}),
+    ).toBe('refuse')
   })
 
   it('passes the operator, any other path and a request without a session', () => {
     expect(
-      crmGuardDecision({ kind: 'api', pathname: '/customers/companies', tenantId: OPERATOR_TENANT, signedIn: true }, ENV),
+      crmGuardDecision(
+        { kind: 'api', pathname: '/customers/companies', tenantId: OPERATOR_TENANT, signedIn: true },
+        ENV,
+      ),
     ).toBe('pass')
-    expect(crmGuardDecision({ kind: 'api', pathname: '/people/persons', tenantId: CLUB_TENANT, signedIn: true }, ENV)).toBe('pass')
-    expect(crmGuardDecision({ kind: 'page', pathname: '/backend/customers', tenantId: CLUB_TENANT, signedIn: true }, ENV)).toBe(
-      'refuse',
+    expect(
+      crmGuardDecision({ kind: 'api', pathname: '/people/persons', tenantId: CLUB_TENANT, signedIn: true }, ENV),
+    ).toBe('pass')
+    expect(
+      crmGuardDecision({ kind: 'page', pathname: '/backend/customers', tenantId: CLUB_TENANT, signedIn: true }, ENV),
+    ).toBe('refuse')
+    expect(
+      crmGuardDecision({ kind: 'page', pathname: '/backend/people', tenantId: CLUB_TENANT, signedIn: true }, ENV),
+    ).toBe('pass')
+    expect(
+      crmGuardDecision({ kind: 'api', pathname: '/customers/companies', tenantId: null, signedIn: false }, ENV),
+    ).toBe('pass')
+    expect(typeof crmGuardDecision({ kind: 'api', pathname: '/customers', tenantId: null, signedIn: true })).toBe(
+      'string',
     )
-    expect(crmGuardDecision({ kind: 'page', pathname: '/backend/people', tenantId: CLUB_TENANT, signedIn: true }, ENV)).toBe('pass')
-    expect(crmGuardDecision({ kind: 'api', pathname: '/customers/companies', tenantId: null, signedIn: false }, ENV)).toBe('pass')
-    expect(typeof crmGuardDecision({ kind: 'api', pathname: '/customers', tenantId: null, signedIn: true })).toBe('string')
   })
 })
 
@@ -143,7 +160,8 @@ describe('the installed customers module (upgrade watch)', () => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name)
         if (entry.isDirectory()) walk(full)
-        else if (entry.name === 'route.js') routes.push(`/customers/${path.relative(api, dir).split(path.sep).join('/')}`)
+        else if (entry.name === 'route.js')
+          routes.push(`/customers/${path.relative(api, dir).split(path.sep).join('/')}`)
       }
     }
     walk(api)

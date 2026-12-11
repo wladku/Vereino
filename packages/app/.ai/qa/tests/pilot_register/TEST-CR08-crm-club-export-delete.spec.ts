@@ -24,7 +24,9 @@ async function customerRowsOf(tenantId: string): Promise<Record<string, number>>
     )
     const counts: Record<string, number> = {}
     for (const { table_name: table } of tables) {
-      const { rows } = await client.query<{ n: string }>(`select count(*) as n from "${table}" where tenant_id = $1`, [tenantId])
+      const { rows } = await client.query<{ n: string }>(`select count(*) as n from "${table}" where tenant_id = $1`, [
+        tenantId,
+      ])
       const n = Number(rows[0]?.n ?? 0)
       if (n > 0) counts[table] = n
     }
@@ -49,7 +51,14 @@ test('TEST-CR08 export-club and delete-club run with the CRM enabled', async ({ 
     const seeded = await customerRowsOf(club.tenantId)
     // Only the upstream seed configuration: no record of a person, a company, a deal or a note.
     expect(seeded.customer_pipelines, JSON.stringify(seeded)).toBeGreaterThan(0)
-    for (const table of ['customer_entities', 'customer_people', 'customer_companies', 'customer_deals', 'customer_interactions', 'customer_comments']) {
+    for (const table of [
+      'customer_entities',
+      'customer_people',
+      'customer_companies',
+      'customer_deals',
+      'customer_interactions',
+      'customer_comments',
+    ]) {
       expect(seeded[table] ?? 0, table).toBe(0)
     }
 
@@ -58,10 +67,9 @@ test('TEST-CR08 export-club and delete-club run with the CRM enabled', async ({ 
     expect(exported.exitCode, `${JSON.stringify(exported.output)} ${exported.stderr}`).toBe(0)
     expect(exported.output).toMatchObject({ status: 'exported' })
     const zip = await JSZip.loadAsync(fs.readFileSync(archive))
-    const customers = JSON.parse(await (zip.file('data/customers.json') as JSZip.JSZipObject).async('string')) as Record<
-      string,
-      unknown[]
-    >
+    const customers = JSON.parse(
+      await (zip.file('data/customers.json') as JSZip.JSZipObject).async('string'),
+    ) as Record<string, unknown[]>
     expect(customers.customer_pipelines?.length ?? 0).toBe(seeded.customer_pipelines)
     expect(customers.customer_entities ?? []).toEqual([])
 

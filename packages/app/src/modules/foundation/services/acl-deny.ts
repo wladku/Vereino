@@ -7,7 +7,12 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { RoleAcl, UserAcl } from '@open-mercato/core/modules/auth/data/entities'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { DENIED_FEATURE_PATTERNS, denyAllowedTenantId, denyAppliesToTenant, withoutDeniedFeatures } from '../lib/feature-deny'
+import {
+  DENIED_FEATURE_PATTERNS,
+  denyAllowedTenantId,
+  denyAppliesToTenant,
+  withoutDeniedFeatures,
+} from '../lib/feature-deny'
 
 type Env = Readonly<Record<string, string | undefined>>
 

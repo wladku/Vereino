@@ -40,7 +40,12 @@ test('TEST-CR02 the operator works in the CRM with the Vereino pilots pipeline',
   expect(pipeline, JSON.stringify(pipelines.body)).toBeTruthy()
   const pipelineId = String(pipeline?.id)
   const stagesOf = async () => {
-    const answer = await call<{ items: Item[] }>(request, 'GET', `/api/customers/pipeline-stages?pipelineId=${pipelineId}`, token)
+    const answer = await call<{ items: Item[] }>(
+      request,
+      'GET',
+      `/api/customers/pipeline-stages?pipelineId=${pipelineId}`,
+      token,
+    )
     expect(answer.status).toBe(200)
     return answer.body?.items ?? []
   }
@@ -118,7 +123,11 @@ test('TEST-CR02 the operator works in the CRM with the Vereino pilots pipeline',
     await page.setViewportSize({ width, height: 900 })
     for (const locale of ['en', 'pl'] as const) {
       await page.context().addCookies([{ name: 'locale', value: locale, url: origin }])
-      for (const pathname of ['/backend/customers/companies', '/backend/customers/deals', '/backend/customers/deals/pipeline']) {
+      for (const pathname of [
+        '/backend/customers/companies',
+        '/backend/customers/deals',
+        '/backend/customers/deals/pipeline',
+      ]) {
         const response = await page.goto(pathname)
         expect(response?.status(), `${pathname} ${locale} ${width}`).toBe(200)
         await page.waitForLoadState('networkidle')

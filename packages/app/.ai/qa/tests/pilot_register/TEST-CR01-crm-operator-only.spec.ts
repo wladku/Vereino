@@ -131,7 +131,12 @@ test('TEST-CR01 every club role and the superadmin meet not-found on every CRM p
       data: { displayName: marker },
     })
     expect(company.status, JSON.stringify(company.body)).toBe(201)
-    for (const url of ['/api/customers/companies', '/api/customers/people', '/api/customers/deals', '/api/customers/pipelines']) {
+    for (const url of [
+      '/api/customers/companies',
+      '/api/customers/people',
+      '/api/customers/deals',
+      '/api/customers/pipelines',
+    ]) {
       const answer = await call(request, 'GET', url, operator)
       expect(answer.status, `operator GET ${url} ${JSON.stringify(answer.body)}`).toBe(200)
     }
@@ -187,7 +192,12 @@ test('TEST-CR01 every club role and the superadmin meet not-found on every CRM p
     await page.goto('/backend')
     await page.waitForLoadState('networkidle')
     await expect(page.locator('a[href^="/backend/customers"], a[href^="/backend/customer-tasks"]')).toHaveCount(0)
-    for (const pathname of ['/backend/customers/companies', '/backend/customer-tasks', '/backend/calendar', '/backend/config/customers']) {
+    for (const pathname of [
+      '/backend/customers/companies',
+      '/backend/customer-tasks',
+      '/backend/calendar',
+      '/backend/config/customers',
+    ]) {
       const response = await page.goto(pathname)
       expect(response?.status(), pathname).toBe(404)
     }

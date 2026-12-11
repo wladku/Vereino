@@ -25,7 +25,10 @@ export const CRM_PAGE_PREFIXES: readonly string[] = [
 
 /** Case, repeated and trailing slashes never move a path outside a prefix the route matcher would still reach. */
 function underPrefix(pathname: string, prefixes: readonly string[]): boolean {
-  const path = pathname.toLowerCase().replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1')
+  const path = pathname
+    .toLowerCase()
+    .replace(/\/{2,}/g, '/')
+    .replace(/(.)\/$/, '$1')
   return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
 

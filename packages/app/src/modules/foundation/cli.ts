@@ -381,7 +381,8 @@ const aclDeny: ModuleCli = {
     const offending = await aclDenyStatus(await createRequestContainer())
     for (const entry of offending) process.stdout.write(`${JSON.stringify(entry)}\n`)
     // A thrown error is the one way to exit 1 (lesson `module-cli-exit-code-needs-a-thrown-error`).
-    if (offending.length > 0) throw new Error(`[internal] foundation acl-deny: ${offending.length} tenant(s) hold denied features`)
+    if (offending.length > 0)
+      throw new Error(`[internal] foundation acl-deny: ${offending.length} tenant(s) hold denied features`)
   },
 }
 

@@ -29,7 +29,14 @@ describe('isDeniedFeature', () => {
   })
 
   it('keeps every other feature, including look-alike module ids', () => {
-    for (const feature of ['*', 'auth.users.list', 'customer_accounts.view', 'customers', 'dashboards.view', 'people.*']) {
+    for (const feature of [
+      '*',
+      'auth.users.list',
+      'customer_accounts.view',
+      'customers',
+      'dashboards.view',
+      'people.*',
+    ]) {
       expect(isDeniedFeature(feature)).toBe(false)
     }
   })
