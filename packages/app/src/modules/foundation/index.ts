@@ -24,6 +24,7 @@ export {
 export {
   accountEmail,
   accountView,
+  activeAccountSignIns,
   activeAccountUserIds,
   closeAccount,
   createAccount,

@@ -20,7 +20,8 @@ import { GROUPS_CLUB_TABLES } from './lib/club-tables'
 
 /**
  * `groups.directory` (#31): `findGroups(scope, ids, em?)`, `rosterOn(scope, groupId, date, em?)`,
- * `leaderIdsOn(scope, date, em?)` (#93), `publicGroups(scope, sectionIds, em?)` (#91) and
+ * `leaderIdsOn(scope, date, em?)` (#93), `participantIdsOn(scope, date, em?)` (#1396),
+ * `publicGroups(scope, sectionIds, em?)` (#91) and
  * `findExternalTeams(scope, ids, em?)` — the groups, rosters, group leaders
  * and external teams of a club, for the modules that require `groups` (`activities`).
  */

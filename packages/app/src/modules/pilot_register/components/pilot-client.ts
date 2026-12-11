@@ -10,6 +10,8 @@ import type { SnapshotView, TierList, TierView } from '../services/snapshots'
 import type { LapseStage } from '../lib/lapse'
 import type { PilotStatus } from '../lib/status'
 import { PILOTS_HREF } from '../lib/operator-landing'
+import type { UsageGroup } from '../lib/staging-pilot'
+import type { UsageList, UsageListItem, UsageListSet, UsageListSort } from '../lib/usage-list'
 
 export type { PilotDetail, PilotHistory, PilotList, PilotView, PilotStatus, SnapshotView, TierList, TierView }
 
@@ -81,7 +83,7 @@ export function readHistory(id: string, page: number): Promise<PilotHistory | nu
   )
 }
 
-export type PilotAction = 'edit' | 'mark-paid' | 'extend' | 'end'
+export type PilotAction = 'edit' | 'mark-paid' | 'extend' | 'end' | 'staging-pilot'
 
 /** Sends one operator write; `edit` is the row's `PUT`, the others their `POST` action. */
 export async function sendPilotAction(id: string, action: PilotAction, body: Record<string, unknown>): Promise<void> {
@@ -135,4 +137,25 @@ export async function sendTier(write: TierWrite): Promise<void> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+// --- Usage statistics (operator usage statistics, #1396) ---
+
+export const USAGE_HREF = '/backend/operator/usage'
+const USAGE_API = '/api/pilot_register/usage/clubs'
+
+export type UsageListParams = {
+  counted: UsageListSet
+  group?: UsageGroup
+  q?: string
+  sort: UsageListSort
+  dir: 'asc' | 'desc'
+  page: number
+  pageSize: number
+}
+
+export type { UsageGroup, UsageList, UsageListItem, UsageListSet, UsageListSort }
+
+export function readUsage(params: UsageListParams): Promise<UsageList | null> {
+  return nullWhenForbidden(() => readApiResultOrThrow<UsageList>(`${USAGE_API}?${queryString(params)}`, OWN_FORBIDDEN))
 }

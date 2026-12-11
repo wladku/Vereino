@@ -55,6 +55,11 @@ export type GroupDirectory = {
    */
   leaderIdsOn(scope: GroupsScope, date: CalendarDate, em?: EntityManager): Promise<string[]>
   /**
+   * The persons with a live `participant` membership of any group active on `date` (the participant sign-ins of the
+   * operator usage statistics, #1396). Ids only.
+   */
+  participantIdsOn(scope: GroupsScope, date: CalendarDate, em?: EntityManager): Promise<string[]>
+  /**
    * The live, active groups marked `is_public` in `sectionIds`, by name (#91): the groups the public schedule of
    * `activities` may show. The caller passes only public sections (`club_core` decides that).
    */
@@ -188,12 +193,26 @@ export async function publicGroups(
 }
 
 export async function leaderIdsOn(em: EntityManager, scope: GroupsScope, date: CalendarDate): Promise<string[]> {
+  return memberIdsOn(em, scope, date, COACHING_ROLES)
+}
+
+export async function participantIdsOn(em: EntityManager, scope: GroupsScope, date: CalendarDate): Promise<string[]> {
+  return memberIdsOn(em, scope, date, ['participant'])
+}
+
+/** The persons with a live membership in one of `roles` active on `date`, unique. */
+async function memberIdsOn(
+  em: EntityManager,
+  scope: GroupsScope,
+  date: CalendarDate,
+  roles: readonly MembershipRole[],
+): Promise<string[]> {
   const rows = await em.find(
     GroupMembership,
     {
       ...scope,
       deletedAt: null,
-      role: { $in: [...COACHING_ROLES] },
+      role: { $in: [...roles] },
       validFrom: { $lte: date },
       $or: [{ validTo: null }, { validTo: { $gte: date } }],
     },
@@ -224,6 +243,7 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
     membershipsOf: (scope, personIds, window, em) => membershipsOf(em ?? getEm().fork(), scope, personIds, window),
     listGroups: (scope, filter, em) => listGroups(em ?? getEm().fork(), scope, filter),
     leaderIdsOn: (scope, date, em) => leaderIdsOn(em ?? getEm().fork(), scope, date),
+    participantIdsOn: (scope, date, em) => participantIdsOn(em ?? getEm().fork(), scope, date),
     publicGroups: (scope, sectionIds, em) => publicGroups(em ?? getEm().fork(), scope, sectionIds),
     findExternalTeams: (scope, ids, em) => findExternalTeams(em ?? getEm().fork(), scope, ids),
   }

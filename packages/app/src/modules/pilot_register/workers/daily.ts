@@ -1,5 +1,6 @@
 // `pilot_register:daily` (pilot register spec *Proposed Solution* 5, DD-PR05, J-PR03, REQ-PR08, REQ-PR11; #994, #995):
-// for one club, the monthly snapshot, the status move and the due reminder (`services/daily.ts`). The club job sweep
+// for one club, the monthly snapshot, the status move, the due reminder, the lapse step and the usage counts
+// (`services/daily.ts`; #1396). The club job sweep
 // hands the handler a trusted club scope only; the register row is read in the operator scope and narrowed to that
 // club. Without the operator scope it logs `configuration_missing` and does nothing; a failure of `groups` throws, so
 // the engine records the job's problem and retries.
@@ -16,7 +17,10 @@ export const metadata: WorkerMeta = {
 }
 
 async function handle(scope: TrustedScope): Promise<void> {
-  await runDaily(await createRequestContainer(), scope)
+  const result = await runDaily(await createRequestContainer(), scope)
+  // The usage step is last and isolated (#1396): its problem is raised only after every earlier step ran.
+  if (result.status === 'ok' && result.usage.problem)
+    throw new Error(`[internal] pilot_register:daily usage step: ${result.usage.problem}`)
 }
 
 export default clubJobWorker(PILOT_REGISTER_DAILY_JOB, handle)
