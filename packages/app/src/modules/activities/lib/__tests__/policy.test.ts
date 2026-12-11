@@ -17,6 +17,8 @@ import {
   awaitsAnswer,
   countsAsPresent,
   expectationOf,
+  excusedCount,
+  isExcused,
   isMinorOn,
   policyKey,
   policyShapeProblem,
@@ -303,5 +305,33 @@ describe('checkOffWindow', () => {
   it('is closed for a cancelled or done session', () => {
     expect(checkOffWindow({ status: 'cancelled', startAt }, new Date('2026-11-13T09:00:00Z'))).toBe('not_planned')
     expect(checkOffWindow({ status: 'done', startAt }, new Date('2026-11-13T09:00:00Z'))).toBe('not_planned')
+  })
+})
+
+describe('excused absences (absence notices spec *Excused*, #1420)', () => {
+  const startAt = new Date('2026-12-12T16:00:00Z')
+  const before = new Date('2026-12-11T10:00:00Z')
+  const row = (overrides: Record<string, unknown>) => ({
+    personId: 'p1',
+    declared: 'no' as const,
+    declarationStatus: 'final' as const,
+    declaredAt: before,
+    actual: null,
+    ...overrides,
+  })
+
+  it('excuses a final no declared before the start unless the coach marked the child present', () => {
+    expect(isExcused(row({}), startAt)).toBe(true)
+    expect(isExcused(row({ actual: 'absent' }), startAt)).toBe(true)
+    expect(isExcused(row({ actual: 'present' }), startAt)).toBe(false)
+    expect(isExcused(row({ declaredAt: new Date('2026-12-12T17:00:00Z') }), startAt)).toBe(false)
+    expect(isExcused(row({ declaredAt: null }), startAt)).toBe(false)
+    expect(isExcused(row({ declarationStatus: 'pending_guardian' }), startAt)).toBe(false)
+    expect(isExcused(row({ declared: 'yes' }), startAt)).toBe(false)
+    expect(isExcused(undefined, startAt)).toBe(false)
+  })
+
+  it('counts excused participants once each', () => {
+    expect(excusedCount(['p1', 'p1', 'p2', 'p3'], [row({}), row({ personId: 'p2', actual: 'late' })], startAt)).toBe(1)
   })
 })

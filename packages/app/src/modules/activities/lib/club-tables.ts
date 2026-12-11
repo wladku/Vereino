@@ -14,4 +14,5 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_substitution_entries',
   'activities_declaration_tokens',
   'activities_szsp_event_types',
+  'activities_absence_notices',
 ]
