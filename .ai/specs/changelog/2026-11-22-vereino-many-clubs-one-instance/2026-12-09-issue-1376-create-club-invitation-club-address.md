@@ -1,0 +1,1 @@
+| 2026-12-09 | #1376 (#852 staging gate, REQ-M03): `create-club` sends the administrator's invitation on the club's address with the club as the sender; `/reset/<token>` stays on the club's address (only `/reset` moves to `APP_URL`); *Risks* row "Platform e-mails and reset origin check" narrowed accordingly; test ISSUE-1376. |

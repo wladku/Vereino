@@ -56,9 +56,25 @@ const PLATFORM_BASELINE: {
 ]
 
 // Call before navigating: a scan taken during a CSS transition reports the half-faded colours as a
-// contrast violation (seen as a flaky `color-contrast` on the sign-in page).
+// contrast violation (seen as a flaky `color-contrast` on the sign-in page). It also stores the theme choice "System"
+// on every origin the page opens, so an emulated dark device renders dark: the app is light when nothing is stored
+// (#1392), and `playwright.config.ts` seeds "System" only on the app's own origin, not on a club host such as
+// `<slug>.localhost` (ISSUE-1210 E39 waited 20 min for a `dark` class that never came). A stored choice stays as is.
 export async function prepareForAccessibilityScan(page: Page): Promise<void> {
+  await page.context().addInitScript(followDeviceTheme)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+}
+
+// Runs in the page before its own scripts: stores "System" (the platform's `om-theme` key) unless a valid choice is
+// stored. Self-contained, as Playwright serialises it.
+function followDeviceTheme(): void {
+  try {
+    const stored = window.localStorage.getItem('om-theme')
+    if (stored !== 'light' && stored !== 'dark' && stored !== 'system')
+      window.localStorage.setItem('om-theme', 'system')
+  } catch {
+    // An opaque origin (about:blank, data:) has no storage; nothing to seed.
+  }
 }
 
 // Reflow at 320 CSS px (WCAG 1.4.10, S7.4): resizes the viewport and fails when the page itself scrolls

@@ -26,7 +26,11 @@ export async function GET(request: Request): Promise<Response> {
 
 const exportViewSchema = z.object({
   jobId: z.uuid(),
-  status: z.enum(['pending', 'running', 'completed', 'failed', 'cancelled']),
+  status: z
+    .enum(['pending', 'running', 'completed', 'failed', 'cancelled', 'unreachable'])
+    .describe(
+      '`unreachable` (#1381): the export completed, but its archive was stored where this server cannot read it; export again',
+    ),
   requestedAt: z.string(),
   finishedAt: z.string().nullable(),
   bytes: z.number().int().nullable().describe("The archive's size once the export completed"),

@@ -203,7 +203,11 @@ test('TEST-R04 slot dialog: rental, collision, non-bookable zone, group event ov
     await expect(dialog.getByTestId('facilities-slot-start')).toHaveValue('13:00')
     await dialog.getByTestId('facilities-slot-name').fill('Tu')
     await dialog.getByTestId('facilities-slot-submit').click()
-    await expect(dialog.getByText(uiText('facilities.slot.errors.name', { exact: true }))).toBeVisible()
+    // The name is marked at its field and listed at the top of the dialog (#1331).
+    await expect(dialog.getByTestId('facilities-slot-name-error')).toHaveText(
+      uiText('facilities.slot.errors.name', { exact: true }),
+    )
+    await expect(dialog.getByTestId('facilities-slot-name')).toBeFocused()
     await dialog.getByTestId('facilities-slot-name').fill('Turniej o Puchar Przykładu')
     await dialog.getByTestId('facilities-slot-submit').click()
     await expect(dialog).toBeHidden()

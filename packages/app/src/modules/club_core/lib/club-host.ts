@@ -67,10 +67,12 @@ export function publicPageRedirect(input: {
 
 /**
  * The platform pages that stay on `APP_URL` in this phase (owner's decision of 2026-11-23 on #631, option (c)): the
- * password reset (`/reset`, `/reset/<token>`), whose request and confirmation the platform checks against the exact
- * origin of `APP_URL`.
+ * password reset request (`/reset`), whose `POST /api/auth/reset` the platform checks against the exact origin of
+ * `APP_URL`. The password-setup page `/reset/<token>` stays on the club's address (#1376): its validation and
+ * confirmation check no origin and answer a relative `/login?tenant=…`, so the invited administrator or guardian lands
+ * on their club's own sign-in page, never on `APP_URL` where another club's session may be open.
  */
-const INSTANCE_ONLY_PREFIXES = ['/reset'] as const
+const INSTANCE_ONLY_PATHS = ['/reset'] as const
 
 /**
  * Where a request on a club's address for a page that stays on `APP_URL` goes: the same path and query on `APP_URL`.
@@ -78,8 +80,8 @@ const INSTANCE_ONLY_PREFIXES = ['/reset'] as const
  */
 export function instancePageRedirect(input: { host: RequestHost; pathAndQuery: string; env: Env }): string | null {
   if (input.host.kind !== 'club') return null
-  const path = input.pathAndQuery.split(/[?#]/, 1)[0]
-  if (!INSTANCE_ONLY_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return null
+  const path = input.pathAndQuery.split(/[?#]/, 1)[0].replace(/\/+$/, '')
+  if (!INSTANCE_ONLY_PATHS.some((only) => path === only)) return null
   const appUrl = input.env.APP_URL?.trim().replace(/\/+$/, '')
   return appUrl ? `${appUrl}${input.pathAndQuery}` : null
 }

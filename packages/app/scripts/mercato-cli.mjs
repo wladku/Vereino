@@ -6,6 +6,10 @@
 // process, with no batch files anywhere. Works from the monorepo app workspace
 // (entry lives in the repo-root node_modules) and from standalone apps (local
 // node_modules) via the ancestor walk.
+//
+// Vereino: the module hooks let plain Node load the generated bootstrap registry, which reaches `.tsx` sources and
+// extensionless package subpaths (#1374, `vereino-cli-module-hooks.mjs`). The import runs before the CLI entry.
+import './vereino-cli-module-hooks-register.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

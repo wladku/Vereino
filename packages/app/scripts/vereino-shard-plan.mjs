@@ -48,11 +48,28 @@ export function planShards(files, durations, total) {
 }
 
 /**
+ * The spec list of a scoped CI run (#1405): `SPECS_ENV` holds the JSON array `scripts/ci-scope.mjs` computed, spec paths
+ * relative to the app root. Unset or empty means every spec (the full suite).
+ */
+export const SPECS_ENV = 'VEREINO_SPECS'
+
+/** The specs of `SPECS_ENV`'s value, or null for the full suite. Anything but a JSON array of strings throws. */
+export function parseSpecs(value) {
+  if (!value || !value.trim()) return null
+  const specs = JSON.parse(value)
+  if (!Array.isArray(specs) || specs.some((spec) => typeof spec !== 'string'))
+    throw new Error(`${SPECS_ENV} must be a JSON array of spec paths`)
+  return specs.length ? specs : null
+}
+
+/**
  * The files Playwright runs: all of them without a shard, else the planned files of `shard` (`i/n`). Files under
  * `ignoredRoots` (the config's `testIgnore`, e.g. the platform's own specs in `node_modules`) never run, so they are
- * left out of the plan rather than weighing on a shard.
+ * left out of the plan rather than weighing on a shard. `only` (`parseSpecs`) narrows the files to a scoped run's specs
+ * before the plan, so its shards split only those.
  */
-export function shardTestMatch({ files, shard, durations, ignoredRoots = [] }) {
+export function shardTestMatch({ files: allFiles, shard, durations, ignoredRoots = [], only = null }) {
+  const files = only ? allFiles.filter((file) => only.includes(file)) : allFiles
   if (!shard) return files
   const parsed = parseShard(shard)
   if (!parsed) throw new Error(`${SHARD_ENV} must be i/n with 1 <= i <= n, got "${shard}"`)

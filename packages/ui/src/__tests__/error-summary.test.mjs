@@ -15,6 +15,7 @@ import {
   focusFirstProblem,
   focusOnClick,
   problemOf,
+  withServerProblem,
 } from '../member/error-summary-model.ts'
 
 const h = React.createElement
@@ -71,6 +72,19 @@ test('problemOf and fieldProblemProps: invalid and described by the message, els
   })
   assert.deepEqual(fieldProblemProps(problems, 'about', 'hint'), { 'aria-describedby': 'hint' })
   assert.deepEqual(fieldProblemProps(problems, 'about'), {})
+})
+
+test('withServerProblem: the server problem at its place in the field order, never over a problem of its own', () => {
+  const order = ['subject', 'about', 'body']
+  const server = { fieldId: 'about', message: 'Taken' }
+  assert.deepEqual(withServerProblem(problems, null, order), problems)
+  assert.deepEqual(withServerProblem(problems, server, order), [problems[0], server, problems[1]])
+  assert.deepEqual(withServerProblem(problems, { fieldId: 'body', message: 'Refused' }, order), problems)
+  assert.deepEqual(withServerProblem(problems, { fieldId: 'other', message: 'Odd' }, order), [
+    ...problems,
+    { fieldId: 'other', message: 'Odd' },
+  ])
+  assert.deepEqual(withServerProblem([], server, order), [server])
 })
 
 test('focus: the first problem, a given field, a link; false without the field, a problem or a document', () => {

@@ -142,6 +142,7 @@
   "foundation.secondFactor.reset.unlinkGoogleNoReset": "Google is this person's second factor. Only an administrator who may reset second factors can remove it.",
   "foundation.secondFactor.profile.required": "Your role signs in with Google, or with your password and an e-mail code. Turn on 2-Step Verification in your Google account.",
   "foundation.signedOut.roleChanged": "Your role in a club changed and now needs an extra sign-in step, so you were signed out. Sign in again.",
+  "foundation.errors.origin_rejected": "This address cannot send the e-mail. Open the club from its own address or from the app address and try again.",
   "foundation.forms.problemsTitle": "Complete the form",
   "foundation.forms.requiredNote": "Fields marked * are required",
   "foundation.forms.required": "required",
