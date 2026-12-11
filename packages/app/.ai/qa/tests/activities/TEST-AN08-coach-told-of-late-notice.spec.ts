@@ -62,7 +62,7 @@ test('TEST-AN08 the coach of a session within 24 hours is told once, without sur
     const [item] = await told()
     expect(item.sourceEntityId).toBe(soon.occurrence)
     expect(item.linkHref).toBe(`/club/occurrences/${soon.occurrence}/attendance`)
-    expect(JSON.stringify(item)).not.toMatch(/Kowalsk|injury|kostka/)
+    for (const secret of ['Kowalsk', 'injury', 'kostka']) expect(JSON.stringify(item)).not.toContain(secret)
 
     const attendancePushes = () => payloadsFor(stub, phone).filter((payload) => payload.category === 'attendance')
     await expect.poll(() => attendancePushes().length, { timeout: 90_000 }).toBe(1)

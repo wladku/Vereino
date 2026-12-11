@@ -75,7 +75,7 @@ test('TEST-AN06 the coordinator sees the group’s open absences, injuries first
     }
     const refused = await listNotices(request, family.instructor.token, `groupId=${family.zaki}&open=true`)
     expect(refused.status, JSON.stringify(refused.body)).toBe(403)
-    expect(JSON.stringify(refused.body)).not.toMatch(/injury|illness/)
+    for (const code of ['injury', 'illness']) expect(JSON.stringify(refused.body)).not.toContain(code)
 
     const errors: string[] = []
     page.on('console', (message) => {
