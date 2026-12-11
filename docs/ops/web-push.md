@@ -53,6 +53,12 @@ are deleted by the `auth.user.deleted` subscriber. The three tables (`web_push_s
 payloads are encrypted with the club's key. Problems of the club jobs show in `yarn mercato foundation club-jobs status`;
 per-row errors in `web_push_deliveries.last_error_code` (`http_<status>`, `no_answer`, `endpoint_not_allowed`, `keys_invalid`, `request_invalid`).
 
+`yarn mercato web_push status --tenant <tenantId> --org <organizationId>` (#1367) prints the counts of one club as one
+JSON line: whether push is available on the instance (`push.available`, `push.reason`), its subscriptions
+(`confirmed`, and `unconfirmed` = confirmed more than 60 days ago, which the cleanup deletes), its preference rows and
+its delivery rows of the last 7 days by state (`queued`, `sent`, `gone`, `failed`, `skipped_*`, `collapsed`). It reads
+that club only, prints no endpoint, key or id, and is refused without both options.
+
 ## One-off: endpoints and keys in old audit entries (#1287)
 
 Before #1271 the action-log entries of turning push on for a device and removing it kept the command input (the push

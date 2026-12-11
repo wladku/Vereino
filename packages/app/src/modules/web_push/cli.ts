@@ -4,9 +4,12 @@
 // - `vapid init [--rotate]`: a new key pair in Vault (kept when one exists, unless `--rotate`), or the variable lines.
 // - `vapid status`: the switch, where the keys live and the public key.
 // - `audit-cleanup [--apply]`: the one-off clean-up of endpoints and keys in old action-log entries (#1287).
+// - `status --tenant <id> --org <id>`: the push counts of one club (#1367).
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { STATUS_USAGE, statusScope } from './lib/status'
 import { auditCleanup } from './services/audit-cleanup'
+import { webPushStatus } from './services/status'
 import { vapidInit, vapidStatus } from './services/vapid'
 
 const USAGE = 'Usage: mercato web_push vapid <init [--rotate]|status>'
@@ -52,6 +55,24 @@ const auditCleanupCommand: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [vapid, auditCleanupCommand]
+/**
+ * `web_push status --tenant <id> --org <id>` (#1367; web push spec *Users, permissions and scope*): the counts of one
+ * club — subscriptions (confirmed, unconfirmed over 60 days), preference rows, delivery rows of the last 7 days by
+ * state — and whether push is available on the instance. Refused without both options; counts only.
+ */
+const status: ModuleCli = {
+  command: 'status',
+  async run(argv) {
+    const scope = statusScope(argv)
+    if (!scope) {
+      process.stderr.write(`${STATUS_USAGE}\n`)
+      throw new Error('[internal] web_push status: invalid options')
+    }
+    const report = await webPushStatus(await createRequestContainer(), scope)
+    process.stdout.write(`${JSON.stringify(report)}\n`)
+  },
+}
+
+const commands: ModuleCli[] = [vapid, auditCleanupCommand, status]
 
 export default commands
