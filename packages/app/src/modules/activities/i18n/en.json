@@ -231,6 +231,7 @@
   "activities.club.session.pendingDecision": "{name} answered: {answer}. Approve or reject it.",
   "activities.club.session.place": "Place",
   "activities.club.session.running": "Running the session",
+  "activities.club.session.absentNames": "Absent:",
   "activities.club.session.time": "Time",
   "activities.club.session.untitled": "Session",
   "activities.club.title": "Club",

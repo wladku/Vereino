@@ -399,9 +399,11 @@ function attendanceUrl(id: string): string {
   return `/api/activities/occurrences/${encodeURIComponent(id)}/attendance`
 }
 
-export function useAttendanceList(id: string) {
+/** `enabled: false` makes no request (the coach block reads the list only when someone is absent, #1469). */
+export function useAttendanceList(id: string, enabled = true) {
   return useQuery({
     queryKey: [ATTENDANCE_LIST_QUERY_KEY, id],
+    enabled,
     queryFn: async (): Promise<AttendanceListLoad> => {
       const call = await apiCall<AttendanceList>(attendanceUrl(id), OWN_FORBIDDEN_STATE)
       if (call.status === 404) return { status: 'not_found' }

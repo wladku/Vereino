@@ -31,6 +31,7 @@ import { ScoreForm } from '../ScoreForm'
 import { AssignCoachSheet } from './AssignCoachSheet'
 import { MatchSquad, SQUAD_ACTIVITY_TYPES } from './MatchSquad'
 import { ReportAbsence } from './ReportAbsence'
+import { SessionAbsentNames } from './SessionAbsentNames'
 import {
   attendanceHref,
   cancelSession,
@@ -272,6 +273,10 @@ export function CoachSessionBlock({
         <p className="text-sm" data-testid="club-session-summary">
           {summaryLine(t, entry.summary)}
         </p>
+      ) : null}
+      {/* #1469: who is absent, with the notice's category, before the coach opens the list. */}
+      {entry.summary && occurrence.status !== 'cancelled' ? (
+        <SessionAbsentNames occurrenceId={occurrence.id} summary={entry.summary} />
       ) : null}
       <div className="flex flex-col gap-2" data-testid="club-session-actions">
         {/* REQ-A14 (J-A04 step 4): a coach or assistant of the group takes the session without a coach. */}

@@ -231,6 +231,7 @@
   "activities.club.session.pendingDecision": "{name} odpowiedział(a): {answer}. Zatwierdź albo odrzuć.",
   "activities.club.session.place": "Miejsce",
   "activities.club.session.running": "Prowadzenie",
+  "activities.club.session.absentNames": "Nieobecni:",
   "activities.club.session.time": "Godzina",
   "activities.club.session.untitled": "Termin",
   "activities.club.title": "Klub",
