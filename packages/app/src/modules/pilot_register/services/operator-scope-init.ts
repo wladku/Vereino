@@ -34,7 +34,8 @@ export const OPERATOR_ROLE = 'operator'
 export const OPERATOR_FEATURES = ['pilot_register.view', 'pilot_register.manage'] as const
 /**
  * Every feature of the `operator` role: the register's, and the CRM's of the operator CRM spec (Q-CR04, #1444): every
- * installed `customers.*` feature except the mailbox (`customers.email.*`), plus `dashboards.view` for its widgets.
+ * installed `customers.*` feature except the mailbox (`customers.email.*`), plus `dashboards.view` for its widgets and
+ * `auth.users.list` for the owner picker.
  */
 export function operatorRoleFeatures(): string[] {
   return [...OPERATOR_FEATURES, ...operatorCrmFeatures(customerFeatures.map((feature) => feature.id))]

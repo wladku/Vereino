@@ -387,7 +387,8 @@ the start, length, end, status and first paid month in an operator tenant outsid
 **Once per instance:**
 
 1. `yarn mercato pilot_register init-operator-scope --email <operator e-mail> [--name "<name>"] [--locale pl|en]`
-   creates the tenant "Vereino operator", the role `operator` (only `pilot_register.view` and `.manage`) and the
+   creates the tenant "Vereino operator", the role `operator` (`pilot_register.view` and `.manage`, and the CRM's
+   features — see *The operator CRM* below) and the
    operator's user, and e-mails the invitation to set a password. It prints `tenantId` and `organizationId`.
 2. Put them into the environment as `VEREINO_OPERATOR_TENANT_ID` and `VEREINO_OPERATOR_ORGANIZATION_ID` and restart.
    Running the command again with the ids set changes nothing (`status: exists`) and only sends a new invitation
@@ -452,6 +453,36 @@ stage and the deletion commands.
 
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
 club's data.
+
+## The operator CRM (companies, people, deals)
+
+The operator keeps the clubs and schools it talks to in the upstream Open Mercato CRM (`customers`), enabled for the
+operator tenant only (`.ai/specs/2026-12-10-vereino-operator-crm.md`, phase 1, #1444). Two barriers keep every club
+out: after each role-ACL sync and each `create-club`, the feature deny list strips every `customers.*` and
+`feature_toggles.*` feature from every tenant other than the operator's; and any CRM page or `/api/customers/**` call
+from a session outside the operator tenant (the superadmin included) answers not found, whatever its features. With
+`VEREINO_OPERATOR_TENANT_ID` unset everyone is refused.
+
+**After the first deploy with the CRM on each instance** (the deploy applies the platform's `customers` and
+`feature_toggles` migrations and runs `foundation sync-role-acls-if-changed`, which now strips the CRM features):
+
+1. `yarn mercato pilot_register init-operator-scope --locale pl` (production; `en` elsewhere if preferred). It gives
+   the `operator` role the CRM features (every `customers.*` except the mailbox `customers.email.*`, plus
+   `dashboards.view` and `auth.users.list` for the owner picker), seeds the operator tenant's CRM dictionaries and default pipeline, and creates the pipeline
+   "Vereino pilots" with the stages Contact, Demo, Pilot, Deciding, Paid, Refused, Silent (in Polish with `--locale pl`).
+   Idempotent: a second run creates nothing (`crm.pipelineCreated: false`) and leaves edited stages as they are.
+2. `yarn mercato foundation acl-deny status` must print nothing and exit 0. A line names a tenant (counts only) whose
+   roles or users still hold a CRM feature: run `yarn mercato foundation sync-role-acls-if-changed --force`, which
+   strips them, and check again.
+3. Sign in as the operator: the "Customers" group shows People, Companies and Deals.
+
+**Real contacts** go into the production CRM only after the lawyer confirms the legal basis and the retention (Q-CR05,
+Q-CR12). Staging keeps fictional data only: when staging is refreshed from a production copy, delete the operator
+tenant's CRM rows there (every `customer_*` table, `where tenant_id = '<operator tenant id>'`) before anyone signs in.
+
+Each new club gets the upstream CRM seed configuration (dictionaries, a default pipeline; no person, no record) in its
+own tenant (Q-CR13); `export-club` and `delete-club` cover those tables. Rollback: remove `customers` and
+`feature_toggles` from `src/modules.ts`; the tables stay unused and the deny list stays harmless.
 
 ## Related
 

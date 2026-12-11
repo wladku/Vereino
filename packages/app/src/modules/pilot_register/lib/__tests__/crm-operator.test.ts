@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   OPERATOR_DASHBOARD_FEATURE,
+  OPERATOR_USER_LIST_FEATURE,
   VEREINO_PILOTS_PIPELINE_NAME,
   operatorCrmFeatures,
   vereinoPilotStages,
@@ -20,11 +21,11 @@ describe('operatorCrmFeatures', () => {
         'dashboards.view',
         'sales.orders.view',
       ]),
-    ).toEqual(['customers.deals.manage', 'customers.people.view', OPERATOR_DASHBOARD_FEATURE])
+    ).toEqual(['auth.users.list', 'customers.deals.manage', 'customers.people.view', OPERATOR_DASHBOARD_FEATURE])
   })
 
-  it('holds only the dashboard feature when no customers feature is installed', () => {
-    expect(operatorCrmFeatures([])).toEqual(['dashboards.view'])
+  it('holds only the dashboard and user-list features when no customers feature is installed', () => {
+    expect(operatorCrmFeatures([])).toEqual([OPERATOR_USER_LIST_FEATURE, 'dashboards.view'])
   })
 })
 

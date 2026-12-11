@@ -9,14 +9,22 @@ const EXCLUDED_CRM_FEATURE_PREFIX = 'customers.email.'
 export const OPERATOR_DASHBOARD_FEATURE = 'dashboards.view'
 
 /**
+ * The user list the CRM's owner picker reads (`/api/auth/users`; the platform has no `staff` module here). The upstream
+ * `customers` setup grants it with every CRM role for that reason; without it every owner shows as unknown and each page
+ * answers 403 (TEST-CR02). In the operator tenant it lists the operator's own account(s) only.
+ */
+export const OPERATOR_USER_LIST_FEATURE = 'auth.users.list'
+
+/**
  * The operator's CRM features: every installed `customers.*` feature except `customers.email.*`, plus
- * `dashboards.view`, sorted and unique. Explicit ids, never the `customers.*` wildcard, which would include the mailbox.
+ * `dashboards.view` and `auth.users.list`, sorted and unique. Explicit ids, never the `customers.*` wildcard, which
+ * would include the mailbox.
  */
 export function operatorCrmFeatures(installedCustomerFeatureIds: readonly string[]): string[] {
   const crm = installedCustomerFeatureIds.filter(
     (id) => id.startsWith('customers.') && !id.endsWith('.*') && !id.startsWith(EXCLUDED_CRM_FEATURE_PREFIX),
   )
-  return [...new Set([...crm, OPERATOR_DASHBOARD_FEATURE])].sort()
+  return [...new Set([...crm, OPERATOR_DASHBOARD_FEATURE, OPERATOR_USER_LIST_FEATURE])].sort()
 }
 
 /** The pipeline's name; `init-operator-scope` finds it by this name, so it is the same in every language. */
