@@ -4,6 +4,7 @@ import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
+import type { AbsenceNoticesDailyResult } from './commands/absence-notices'
 import type { ExpireJobResult } from './commands/attendance'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
 import type {
@@ -150,9 +151,10 @@ const warnUnassignedSessions: ModuleCli = {
 
 /**
  * `activities set-up-club --tenant <id> --org <id>`: re-runs the club's `activities` setup — the generator, expiry,
- * evening-reminder and unstaffed-warning schedules and the default declaration policies — and prints what it registered. Idempotent (an
- * upsert of each schedule, no policy twice); the backfill for a club set up before a schedule existed, e.g. the 18:00
- * declaration reminders of clubs created before #105 (#192).
+ * evening-reminder, unstaffed-warning, link-purge and absence-notice schedules and the default declaration policies — and
+ * prints what it registered. Idempotent (an upsert of each schedule, no policy twice); the backfill for a club set up
+ * before a schedule existed, e.g. the 18:00 declaration reminders of clubs created before #105 (#192) or the 08:00
+ * absence notices' daily job of clubs created before #1421.
  */
 const setUpClub: ModuleCli = {
   command: 'set-up-club',
@@ -261,6 +263,32 @@ const szspDeadlineReminders: ModuleCli = {
 }
 
 /**
+ * `activities absence-notices-daily --tenant <id> --org <id> [--now <ISO instant>] [--dry-run]`: one run of the daily
+ * absence notice job's return checks and retention (#1421) — what the club job sweep runs at 08:00 after re-applying
+ * the open notices. `--now` replays another instant (an operator catching up; the integration tests' clock). Prints the
+ * job's counts as JSON.
+ */
+const absenceNoticesDaily: ModuleCli = {
+  command: 'absence-notices-daily',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities absence-notices-daily --tenant <tenantId> --org <organizationId> [--now <ISO instant>] [--dry-run]\n',
+      )
+      throw new Error('[internal] activities absence-notices-daily: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, AbsenceNoticesDailyResult>('activities.absence_notice.daily', {
+      input: { ...(now ? { now } : {}), ...(argv.includes('--dry-run') ? { dryRun: true } : {}) },
+      ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+    })
+    process.stdout.write(`${JSON.stringify({ now: result.now, dryRun: result.dryRun, counts: result.counts })}\n`)
+  },
+}
+
+/**
  * `activities release-picture-files --tenant <id> --org <id> [--now <ISO instant>]`: releases again the stored files of
  * deleted pictures whose release failed (#1052) — the same command the `activities:release-picture-files` job
  * dispatches — and prints how many it found and released. `--now` moves the clock past the one-hour grace period (an
@@ -295,6 +323,7 @@ const commands: ModuleCli[] = [
   szspPlanningReminders,
   szspDeadlineReminders,
   releasePictureFiles,
+  absenceNoticesDaily,
   setUpClub,
   contactAccessLogCli,
   checkAppendOnlyCli,

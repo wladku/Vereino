@@ -136,6 +136,8 @@ export type PublicClubPage = {
     places?: { count: number; path: string }
     /** The class finder by birth year (`enrolment.publicFinder`, #1448; `lib/public-finder.ts`). */
     finder?: unknown
+    /** The sections whose sign-up form is open (`enrolment.publicSignUp`, #1447); absent while none is. */
+    signUp?: { sections: { sectionSlug: string; path: string }[] }
     [key: string]: unknown
   }
 }

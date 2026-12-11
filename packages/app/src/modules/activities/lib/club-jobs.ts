@@ -42,6 +42,12 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     description: 'Delete the declaration links that expired 30 days ago.',
   },
   {
+    key: 'activities:absence-notices-daily',
+    schedule: { dailyAt: '08:00' },
+    description:
+      'Re-apply open absence notices, ask reporters whether the person is back on the expected return date (then weekly), and clear the category and note 30 days after a notice ended.',
+  },
+  {
     key: 'activities:release-picture-files',
     schedule: { dailyAt: '04:30' },
     description: 'Release again the stored files of deleted pictures whose release failed.',

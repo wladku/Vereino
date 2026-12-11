@@ -749,6 +749,8 @@ export const absenceNoticeListQuerySchema = z
     personId: z.uuid().optional(),
     groupId: z.uuid().optional(),
     open: z.enum(['true', 'false']).optional(),
+    /** Without `personId` and `groupId`: only the caller's own and the wards' notices, also for the administrator. */
+    family: z.enum(['true', 'false']).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
   })
@@ -759,3 +761,11 @@ export const absenceNoticeListQuerySchema = z
  * appeared or moved (subscribers; no HTTP route).
  */
 export const absenceNoticeApplyOpenSchema = z.object({ personId: z.uuid().optional() }).strict()
+
+/**
+ * `activities.absence_notice.daily` — the daily `activities:absence-notices-daily` job (#1421): return checks and
+ * retention. `now` replays another instant (an operator; the integration tests' clock), `dryRun` only counts.
+ */
+export const absenceNoticesDailySchema = z
+  .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()

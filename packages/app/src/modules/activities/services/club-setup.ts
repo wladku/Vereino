@@ -2,8 +2,9 @@
 // schedule at 03:00 in the club's time zone, the 15-minute `activities:expire-guardian-confirmations` schedule and the
 // daily `activities:send-declaration-reminders` schedule at 18:00 in the club's time zone (club spec *Events, Jobs*
 // rows; REQ-017), the 15-minute `activities:warn-unassigned-sessions` schedule (parity spec REQ-A14, #272), the daily
-// `activities:purge-declaration-links` schedule (engineering standards S9.5, #525), plus the default declaration
-// policies (#32). The jobs are declared in `lib/club-jobs.ts`; `setUpClubJob` gives the club its job state and,
+// `activities:purge-declaration-links` schedule (engineering standards S9.5, #525), the daily
+// `activities:absence-notices-daily` schedule at 08:00 in the club's time zone (absence notices spec REQ-AN10, REQ-AN12;
+// #1421), plus the default declaration policies (#32). The jobs are declared in `lib/club-jobs.ts`; `setUpClubJob` gives the club its job state and,
 // until the operator moved a job type onto its sweep, its per-club schedule (many-clubs spec DD-M04, #629).
 // Idempotent (an upsert on the stable id, a find-or-create of the policies); used by `setup.ts` `seedDefaults` and
 // re-run when the club's time zone changes.
@@ -35,6 +36,13 @@ export async function registerWarnUnassignedSchedule(
 
 export async function registerPurgeLinksSchedule(container: AwilixContainer, scope: ActivitiesScope): Promise<boolean> {
   return setUpClubJob(container, scope, 'activities:purge-declaration-links')
+}
+
+export async function registerAbsenceNoticesDailySchedule(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+): Promise<boolean> {
+  return setUpClubJob(container, scope, 'activities:absence-notices-daily')
 }
 
 /**
@@ -79,13 +87,15 @@ export type ClubActivitiesSetUp = {
     sendDeclarationReminders: boolean
     warnUnassignedSessions: boolean
     purgeDeclarationLinks: boolean
+    absenceNoticesDaily: boolean
   }
   policiesCreated: number
 }
 
 /**
- * Everything `seedDefaults` does for one club: the five schedules and the default policies. Idempotent, so the
- * `activities set-up-club` command re-runs it for a club set up before a schedule existed (#192: the reminders).
+ * Everything `seedDefaults` does for one club: the six schedules and the default policies. Idempotent, so the
+ * `activities set-up-club` command re-runs it for a club set up before a schedule existed (#192: the reminders; #1421:
+ * the absence notices' daily job).
  */
 export async function setUpClubActivities(
   container: AwilixContainer,
@@ -96,6 +106,7 @@ export async function setUpClubActivities(
   const sendDeclarationReminders = await registerRemindersSchedule(container, scope)
   const warnUnassignedSessions = await registerWarnUnassignedSchedule(container, scope)
   const purgeDeclarationLinks = await registerPurgeLinksSchedule(container, scope)
+  const absenceNoticesDaily = await registerAbsenceNoticesDailySchedule(container, scope)
   const policiesCreated = await seedDefaultPolicies(container, scope)
   return {
     schedules: {
@@ -104,6 +115,7 @@ export async function setUpClubActivities(
       sendDeclarationReminders,
       warnUnassignedSessions,
       purgeDeclarationLinks,
+      absenceNoticesDaily,
     },
     policiesCreated,
   }

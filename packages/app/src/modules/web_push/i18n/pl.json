@@ -53,6 +53,8 @@
   "web_push.profile.thisDeviceOff": "Wyłączone — dotknij, aby włączyć. Przeglądarka poprosi o zgodę.",
   "web_push.profile.thisDeviceOn": "Włączone",
   "web_push.profile.title": "Powiadomienia",
+  "web_push.push.absenceReported.body": "{firstName} · {date} {time}",
+  "web_push.push.absenceReported.title": "Nieobecność",
   "web_push.push.attendanceRequest.body": "Potwierdź obecność na terminie w Vereino",
   "web_push.push.attendanceRequest.title": "Prośba o odpowiedź",
   "web_push.push.clubTitle": "{club}: {title}",

@@ -19,7 +19,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import {
   FIELD_GROUP_ATTRIBUTE,
@@ -90,6 +90,7 @@ export function RentalBody({
   onDone,
 }: SlotBodyProps & { units: number; onUnits: (units: number) => void }) {
   const t = useT()
+  const locale = useLocale()
   const ids = React.useId()
   const [registered, setRegistered] = React.useState(true)
   const [renter, setRenter] = React.useState<RenterOption | null>(null)
@@ -119,7 +120,7 @@ export function RentalBody({
       : null
   const quote = useRentalQuote(quoteInput)
   const quoteIssues = quoteInput ? (quote.data?.issues ?? []) : []
-  const issues = issuesByField(t, saveIssues.length > 0 ? saveIssues : quoteIssues, timeZone)
+  const issues = issuesByField(t, saveIssues.length > 0 ? saveIssues : quoteIssues, timeZone, locale)
   const startMessages = issues.get('start')
   const startKey = JSON.stringify(startMessages ?? [])
 

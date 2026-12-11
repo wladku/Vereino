@@ -23,7 +23,7 @@ import {
 
 const DECLARE_FEATURE = 'activities.attendance.declare'
 
-function useMayDeclare(): boolean | null {
+export function useMayDeclare(): boolean | null {
   const query = useQuery({
     queryKey: ['feature-check', DECLARE_FEATURE],
     staleTime: 5 * 60 * 1000,

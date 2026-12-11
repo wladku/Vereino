@@ -51,7 +51,11 @@ const clubPageSchema = z.object({
       shortDescription: z.string().nullable().describe('The tile text of the section (≤ 160 characters)'),
     }),
   ),
-  blocks: z.record(z.string(), z.unknown()).describe('Blocks of optional providers of other modules (DD-28)'),
+  blocks: z
+    .record(z.string(), z.unknown())
+    .describe(
+      'Blocks of optional providers of other modules (DD-28); `signUp: { sections: [{ sectionSlug, path }] }` lists the open sign-up forms (#1447)',
+    ),
 })
 
 export const openApi: OpenApiRouteDoc = {
