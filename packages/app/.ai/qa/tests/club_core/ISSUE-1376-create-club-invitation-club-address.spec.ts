@@ -110,9 +110,10 @@ test('ISSUE-1376 create-club invites the administrator on the club’s own addre
     // The password works: the administrator signs in.
     expect(await getAuthToken(request, email, password)).toBeTruthy()
 
-    // `/reset`, the reset request form, still moves to APP_URL (owner's option (c) on #631).
+    // `/reset`, the reset request form, still moves to APP_URL (owner's option (c) on #631), carrying the club's tenant
+    // so the reset reaches this club's account (#1384).
     await page.goto(`${app.clubUrl(slug)}/reset`)
-    await expect(page).toHaveURL(`${app.appUrl}/reset`)
+    await expect(page).toHaveURL(`${app.appUrl}/reset?tenant=${created.tenantId}`)
   } finally {
     if (created?.tenantId) {
       await deleteUserIfExists(request, superToken, created.adminUserId)
