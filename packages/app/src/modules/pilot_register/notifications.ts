@@ -69,20 +69,23 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/backend/operator/pilots',
     actions: [],
   },
-  ...[USAGE_QUIET_STARTED_TEMPLATE, USAGE_QUIET_REMINDER_TEMPLATE, USAGE_QUIET_BACK_TEMPLATE, USAGE_WEEKLY_TEMPLATE].map(
-    (type): NotificationTypeDefinition => ({
-      type,
-      module: 'pilot_register',
-      channels: ['in_app'],
-      titleKey: 'pilot_register.notifications.usage.title',
-      bodyKey: 'pilot_register.notifications.usage.body',
-      icon: 'activity',
-      severity: 'info',
-      category: 'pilot_register',
-      linkHref: USAGE_PATH,
-      actions: [],
-    }),
-  ),
+  ...[
+    USAGE_QUIET_STARTED_TEMPLATE,
+    USAGE_QUIET_REMINDER_TEMPLATE,
+    USAGE_QUIET_BACK_TEMPLATE,
+    USAGE_WEEKLY_TEMPLATE,
+  ].map((type): NotificationTypeDefinition => ({
+    type,
+    module: 'pilot_register',
+    channels: ['in_app'],
+    titleKey: 'pilot_register.notifications.usage.title',
+    bodyKey: 'pilot_register.notifications.usage.body',
+    icon: 'activity',
+    severity: 'info',
+    category: 'pilot_register',
+    linkHref: USAGE_PATH,
+    actions: [],
+  })),
 ]
 
 export default notificationTypes

@@ -166,7 +166,11 @@ export async function usageStatus(container: AwilixContainer, now: Date = new Da
     { fields: ['id', 'pilotId', 'day'] },
   )
   const stored = new Set(recent.map((row) => `${row.pilotId}|${dayOf(row.day)}`))
-  const latest = await em.findOne(PilotUsageDayRecord, { ...scope }, { fields: ['id', 'day'], orderBy: { day: 'desc' } })
+  const latest = await em.findOne(
+    PilotUsageDayRecord,
+    { ...scope },
+    { fields: ['id', 'day'], orderBy: { day: 'desc' } },
+  )
   const today = clubToday(now, WEEKLY_SUMMARY_TIME_ZONE)
   const weeks = Array.from({ length: 8 }, (_, index) => summaryWeek(addCalendarDays(today, -7 * index)).isoWeek)
   const dispatch = container.resolve<DispatchService>('foundationDispatch')

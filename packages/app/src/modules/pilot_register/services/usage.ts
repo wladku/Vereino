@@ -32,13 +32,7 @@ import {
 import type { OperatorScope } from '../lib/operator-scope'
 import { usageGroup, type UsageGroup } from '../lib/staging-pilot'
 import type { PilotStatus } from '../lib/status'
-import {
-  usagePeriods,
-  usageRange,
-  usageSeries,
-  type SeriesPoint,
-  type UsageGranularity,
-} from '../lib/usage-detail'
+import { usagePeriods, usageRange, usageSeries, type SeriesPoint, type UsageGranularity } from '../lib/usage-detail'
 import { summarizeGroups, summaryPeriod, type SummaryGroup, type SummaryPeriodKind } from '../lib/usage-summary'
 import { clubToday } from '../lib/pilot-view'
 import { filterUsageList, usageListItem, type UsageList, type UsageListFilter } from '../lib/usage-list'
@@ -283,7 +277,10 @@ export async function enqueueQuietNotice(
 ): Promise<QuietNoticeOutcome> {
   const { row, notice } = request
   if (!request.operatorEmail) {
-    logger.warn('Usage quiet e-mail skipped: VEREINO_OPERATOR_EMAIL is not set', { pilotId: row.id, notice: notice.kind })
+    logger.warn('Usage quiet e-mail skipped: VEREINO_OPERATOR_EMAIL is not set', {
+      pilotId: row.id,
+      notice: notice.kind,
+    })
     return { dispatchId: null, operator: 'skipped' }
   }
   const dispatch = container.resolve<DispatchService>('foundationDispatch')
@@ -309,7 +306,9 @@ export async function enqueueQuietNotice(
     },
     { ...request.club, scope: [{ kind: 'system_job' }], em },
   )
-  return result.created ? { dispatchId: result.dispatchId, operator: 'enqueued' } : { dispatchId: null, operator: 'exists' }
+  return result.created
+    ? { dispatchId: result.dispatchId, operator: 'enqueued' }
+    : { dispatchId: null, operator: 'exists' }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

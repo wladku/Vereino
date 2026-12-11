@@ -3,7 +3,8 @@
 // #1397): the register summary (group, dates, tier, last staff sign-in, quiet flag, a link to the register row) and one
 // chart per metric group — accounts signed in during 7 days by role, sessions, club events and messages, charges and
 // payments, active players per month — per day, week or month over 30 days, 90 days or 12 months. Absent data is a gap,
-// never 0. Each chart has a table of its values (charts are not the only carrier). Desktop first; at 375 px the charts
+// never 0: the usage charts are bar charts (a line hides a lone value between two gaps), the monthly active players a
+// line. Each chart has a table of its values (charts are not the only carrier). Desktop first; at 375 px the charts
 // stack full width. States: loading, not found, error with retry, no access, configuration missing, no data yet.
 import * as React from 'react'
 import Link from 'next/link'
@@ -49,7 +50,7 @@ type ChartSpec = { id: string; kind: 'line' | 'bar'; metrics: readonly UsageMetr
 const CHARTS: readonly ChartSpec[] = [
   {
     id: 'signins',
-    kind: 'line',
+    kind: 'bar',
     metrics: [
       'signins_7d.club_admin',
       'signins_7d.coach',
@@ -184,7 +185,7 @@ function ChartSection({
       </div>
       {hasData ? (
         kind === 'line' ? (
-          <LineChart {...shared} connectNulls={false} />
+          <LineChart {...shared} connectNulls />
         ) : (
           <BarChart {...shared} />
         )

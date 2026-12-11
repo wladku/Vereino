@@ -140,15 +140,13 @@ function columnsFor(t: Translate, locale: string) {
       header: t('pilot_register.usage.columns.group'),
       enableSorting: false,
       meta: { priority: 1 },
-      cell: ({ row }: { row: { original: UsageListItem } }) => <GroupTag group={row.original.group} t={t} />,
-    },
-    {
-      accessorKey: 'quietSince',
-      header: t('pilot_register.usage.columns.quiet'),
-      enableSorting: false,
-      meta: { priority: 1 },
-      cell: ({ row }: { row: { original: UsageListItem } }) =>
-        row.original.quietSince ? <QuietTag since={row.original.quietSince} t={t} locale={locale} /> : null,
+      // The quiet flag rides in the group cell, so it stays visible on a phone, where only two columns fit (#1397).
+      cell: ({ row }: { row: { original: UsageListItem } }) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <GroupTag group={row.original.group} t={t} />
+          {row.original.quietSince ? <QuietTag since={row.original.quietSince} t={t} locale={locale} /> : null}
+        </span>
+      ),
     },
     {
       accessorKey: 'lastStaffSignInDay',
@@ -260,21 +258,21 @@ export function UsageTable() {
           <div className="flex flex-wrap gap-2">
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('pilot_register.usage.views.label')}>
               {views.map((view) => (
-              <Button
-                key={view.set}
-                type="button"
-                variant={set === view.set ? 'default' : 'outline'}
-                aria-pressed={set === view.set}
-                data-testid={`usage-view-${view.set}`}
-                onClick={() => {
-                  setSet(view.set)
-                  setFilters({})
-                  setQuietOnly(false)
-                  setPage(1)
-                }}
-              >
-                {view.label}
-              </Button>
+                <Button
+                  key={view.set}
+                  type="button"
+                  variant={set === view.set ? 'default' : 'outline'}
+                  aria-pressed={set === view.set}
+                  data-testid={`usage-view-${view.set}`}
+                  onClick={() => {
+                    setSet(view.set)
+                    setFilters({})
+                    setQuietOnly(false)
+                    setPage(1)
+                  }}
+                >
+                  {view.label}
+                </Button>
               ))}
             </div>
             {set === 'watched' ? (

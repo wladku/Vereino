@@ -272,7 +272,6 @@
   "pilot_register.usage.backToList": "Wróć do statystyk",
   "pilot_register.usage.columns.active7d": "Aktywni (7 dni)",
   "pilot_register.usage.columns.group": "Grupa",
-  "pilot_register.usage.columns.quiet": "Bez aktywności",
   "pilot_register.usage.columns.sessions7d": "Terminy (7 dni)",
   "pilot_register.usage.columns.staffLast": "Ostatnie logowanie kadry",
   "pilot_register.usage.dataUpTo": "Dane do {day}",

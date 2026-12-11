@@ -281,6 +281,14 @@ export type DailyRun = {
     written: number
     failed: string[]
     problem: string | null
+    /** Phase 2 (#1397): the quiet flag's move on this run. */
+    quiet: {
+      done: boolean
+      skipped: string | null
+      quietSince: string | null
+      notice: string | null
+      operator: string | null
+    }
   }
 }
 
@@ -454,6 +462,8 @@ export type UsageItem = {
   active7dTrendPercent: number | null
   sessionsHeld7d: number | null
   sessionsAttendance7d: number | null
+  /** Phase 2 (#1397). */
+  quietSince: string | null
 }
 
 export type UsageList = { items: UsageItem[]; total: number; dataUpTo: string | null }
@@ -504,4 +514,88 @@ export async function usageRowCount(pilotId: string): Promise<number> {
     )
     return Number(result.rows[0].count)
   })
+}
+
+// --- Operator usage statistics phase 2 (#1397) ---
+
+/** The calendar day `offset` days from today in `timeZone` (`YYYY-MM-DD`). */
+export function zoneDay(timeZone: string, offset = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
+  const date = new Date(`${today}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
+}
+
+/** Moves a counted row to `status` (started 30 days ago unless paid), as the operator corrects it. */
+export async function withStatus(
+  request: APIRequestContext,
+  token: string,
+  row: PilotRow,
+  status: 'pilot' | 'paid' | 'deciding',
+): Promise<PilotRow> {
+  const counted = await markCounted(request, token, row)
+  const changed = await pilotWrite(request, token, counted.id, '', {
+    updatedAt: counted.updatedAt,
+    status,
+    ...(status === 'paid' ? {} : { startDate: zoneDay('Europe/Warsaw', -30) }),
+    reason: 'status for the test',
+  })
+  expect(changed.status, JSON.stringify(changed.body)).toBe(200)
+  return changed.body as PilotRow
+}
+
+export type UsageSeed = { day: string; metric: string; value: number }
+
+/** Stores usage rows of a register row in the operator scope, as the daily step would (an existing row stays). */
+export async function seedUsage(pilotId: string, rows: UsageSeed[]): Promise<void> {
+  await withClient(async (client) => {
+    const scope = await client.query<{ tenant_id: string; organization_id: string }>(
+      'select tenant_id, organization_id from pilot_register_pilots where id = $1',
+      [pilotId],
+    )
+    const { tenant_id: tenantId, organization_id: organizationId } = scope.rows[0]
+    for (const row of rows) {
+      await client.query(
+        `insert into pilot_register_usage_days (tenant_id, organization_id, pilot_id, day, metric, value, created_at)
+         values ($1, $2, $3, $4, $5, $6, now()) on conflict do nothing`,
+        [tenantId, organizationId, pilotId, row.day, row.metric, row.value],
+      )
+    }
+  })
+}
+
+export type QuietState = { quietSince: string | null; lastNotice: number | null }
+
+/** The quiet state of a register row (the list shows only `quietSince`). */
+export async function quietStateOf(pilotId: string): Promise<QuietState> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{ quiet_since: string | null; quiet_last_notice: number | null }>(
+      `select to_char(quiet_since, 'YYYY-MM-DD') as quiet_since, quiet_last_notice
+         from pilot_register_pilots where id = $1`,
+      [pilotId],
+    )
+    return { quietSince: rows[0]?.quiet_since ?? null, lastNotice: rows[0]?.quiet_last_notice ?? null }
+  })
+}
+
+type PilotColumns = Partial<{
+  quiet_since: string | null
+  quiet_last_notice: number | null
+  staging_pilot_since: string
+  club_time_zone: string
+}>
+
+/**
+ * Sets columns of a register row directly — the test's clock: a quiet spell that started earlier, a staging pilot
+ * marked earlier, another club time zone (so the club's "today" moves).
+ */
+export async function setPilotColumns(pilotId: string, columns: PilotColumns): Promise<void> {
+  const entries = Object.entries(columns)
+  const assignments = entries.map(([key], index) => `${key} = $${String(index + 2)}`).join(', ')
+  await withClient((client) =>
+    client.query(`update pilot_register_pilots set ${assignments} where id = $1`, [
+      pilotId,
+      ...entries.map(([, value]) => value),
+    ]),
+  )
 }

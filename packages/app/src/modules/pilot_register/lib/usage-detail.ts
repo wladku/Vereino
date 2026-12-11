@@ -41,7 +41,10 @@ export function periodStart(day: CalendarDate, granularity: UsageGranularity): C
 }
 
 /** The periods covering the range, each clipped to it; labelled by the period's start. */
-export function usagePeriods(range: UsagePeriod, granularity: UsageGranularity): Array<UsagePeriod & { label: string }> {
+export function usagePeriods(
+  range: UsagePeriod,
+  granularity: UsageGranularity,
+): Array<UsagePeriod & { label: string }> {
   const periods: Array<UsagePeriod & { label: string }> = []
   let day = range.from
   while (day <= range.to) {

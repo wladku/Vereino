@@ -92,7 +92,12 @@ function unchanged(state: QuietState): QuietStep {
  * - quiet in a spell: reminder n on the first run on or after `quietSince + 7·n`, only the latest one due;
  * - not quiet in a spell: it ends because staff signed in again (back e-mail).
  */
-export function quietStep(input: { watched: boolean; quiet: boolean; today: CalendarDate; state: QuietState }): QuietStep {
+export function quietStep(input: {
+  watched: boolean
+  quiet: boolean
+  today: CalendarDate
+  state: QuietState
+}): QuietStep {
   const { state } = input
   if (!input.watched || (!input.quiet && state.quietSince)) {
     if (!state.quietSince) return unchanged(state)
@@ -100,7 +105,12 @@ export function quietStep(input: { watched: boolean; quiet: boolean; today: Cale
   }
   if (!input.quiet) return unchanged(state)
   if (!state.quietSince) {
-    return { next: { quietSince: input.today, lastNotice: 0 }, changed: true, notice: { kind: 'start' }, event: 'started' }
+    return {
+      next: { quietSince: input.today, lastNotice: 0 },
+      changed: true,
+      notice: { kind: 'start' },
+      event: 'started',
+    }
   }
   const due = Math.floor(calendarDaysBetween(state.quietSince, input.today) / QUIET_REMINDER_DAYS)
   if (due <= (state.lastNotice ?? 0)) return unchanged(state)
@@ -122,4 +132,3 @@ export function quietNoticeKey(clubOrganizationId: string, quietSince: CalendarD
 export function usageMailAllowed(row: { counted: boolean; stagingPilot: boolean }, registerActs: boolean): boolean {
   return (registerActs && row.counted) || row.stagingPilot
 }
-

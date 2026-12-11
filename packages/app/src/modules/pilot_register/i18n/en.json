@@ -272,7 +272,6 @@
   "pilot_register.usage.backToList": "Back to usage",
   "pilot_register.usage.columns.active7d": "Active (7 days)",
   "pilot_register.usage.columns.group": "Group",
-  "pilot_register.usage.columns.quiet": "Quiet",
   "pilot_register.usage.columns.sessions7d": "Sessions (7 days)",
   "pilot_register.usage.columns.staffLast": "Staff last signed in",
   "pilot_register.usage.dataUpTo": "Data up to {day}",
