@@ -195,7 +195,7 @@ Release: operator `club_core list-origins` → secret ANDROID_TRUSTED_ORIGINS (e
 
 ### Journey J-GP06 — Release (phase 3)
 
-1. Operator runs `yarn mercato club_core list-origins` on production, checks the output with `scripts/android-origins.mjs check-origins` and sets it as the `ANDROID_TRUSTED_ORIGINS` secret of the `google-play` environment; nothing is committed (DD-GP04).
+1. Operator runs `yarn mercato club_core list-origins` on production, checks the output with `scripts/android-origins.mjs check-origins` and sets it as the `ANDROID_TRUSTED_ORIGINS` secret of the `google-play` environment; nothing is committed (DD-GP04). The list's first line `# YYYY-MM-DD` dates it; the release summary shows the date and warns when it is undated or older than one month (Q-GP10, #1296).
 2. The owner runs the `android` workflow with the next `versionCode`, approves the `google-play` environment, downloads the signed `.aab` and uploads it to the internal testing track; testers install it; then closed testing; then production. A follow-up PR records the code in `android/released-versions.json`.
 
 ## UI and Interaction Contracts

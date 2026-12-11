@@ -10,12 +10,16 @@ import {
   BASE_MANIFEST,
   buildManifest,
   FLAVOURS,
+  isCalendarDate,
   lastVersionCode,
   loadClubOrigins,
   loadInputs,
   MAX_ORIGINS,
+  oneMonthAfter,
   ORIGINS_SECRET,
+  originsAge,
   parseClubOrigins,
+  parseOriginsInput,
   publicOriginFiles,
   MAX_VERSION_CODE,
   RELEASE_PLEASE_MANIFEST,
@@ -29,6 +33,9 @@ import {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const PROD = FLAVOURS.production.instanceOrigin
 const STAGING = FLAVOURS.staging.instanceOrigin
+/** The fixed "now" of the dated-list tests (#1296). */
+const NOW = new Date('2026-12-08T10:00:00Z')
+const TODAY = '2026-12-08'
 const ROOTS = []
 after(() => {
   for (const root of ROOTS) fs.rmSync(root, { recursive: true, force: true })
@@ -292,27 +299,88 @@ test('parseClubOrigins reads one origin per line and skips blank lines', () => {
     'https://ks-1.vereino.org',
   ])
   assert.deepEqual(parseClubOrigins(''), [])
+  assert.deepEqual(parseClubOrigins('# 2026-12-07\nhttps://orlik.vereino.org\n'), ['https://orlik.vereino.org'])
+})
+
+test('isCalendarDate accepts real YYYY-MM-DD days only', () => {
+  assert.equal(isCalendarDate('2026-12-07'), true)
+  assert.equal(isCalendarDate('2028-02-29'), true)
+  assert.equal(isCalendarDate('2026-02-29'), false)
+  assert.equal(isCalendarDate('2026-13-01'), false)
+  assert.equal(isCalendarDate('7.12.2026'), false)
+  assert.equal(isCalendarDate(''), false)
+})
+
+test('oneMonthAfter moves one calendar month and clamps to the month end', () => {
+  assert.equal(oneMonthAfter('2026-11-07'), '2026-12-07')
+  assert.equal(oneMonthAfter('2026-12-07'), '2027-01-07')
+  assert.equal(oneMonthAfter('2026-01-31'), '2026-02-28')
+  assert.equal(oneMonthAfter('2028-01-31'), '2028-02-29')
+  assert.equal(oneMonthAfter('2026-03-31'), '2026-04-30')
+})
+
+test('originsAge is fresh up to one month after the date, stale after, unknown without one (Q-GP10)', () => {
+  assert.equal(originsAge('2026-12-08', TODAY), 'fresh')
+  assert.equal(originsAge('2026-11-08', TODAY), 'fresh')
+  assert.equal(originsAge('2026-11-07', TODAY), 'stale')
+  assert.equal(originsAge(undefined, TODAY), 'unknown')
+})
+
+test('parseOriginsInput reads the dated first line and refuses other comments and bad dates', () => {
+  assert.deepEqual(parseOriginsInput('\n  # 2026-12-07 \nhttps://orlik.vereino.org\n', TODAY), {
+    date: '2026-12-07',
+    origins: ['https://orlik.vereino.org'],
+    errors: [],
+  })
+  assert.deepEqual(parseOriginsInput('https://orlik.vereino.org\n', TODAY), {
+    date: undefined,
+    origins: ['https://orlik.vereino.org'],
+    errors: [],
+  })
+  assert.deepEqual(parseOriginsInput('', TODAY), { date: undefined, origins: [], errors: [] })
+  assert.deepEqual(parseOriginsInput('#2026-12-08', TODAY).date, '2026-12-08')
+  assert.deepEqual(parseOriginsInput('# 2026-12-31\n', TODAY).errors, ['line 1: the date 2026-12-31 is in the future'])
+  assert.deepEqual(parseOriginsInput('# 7.12.2026\n', TODAY).errors, ['line 1: the date comment must be # YYYY-MM-DD'])
+  assert.deepEqual(parseOriginsInput('# 2026-12-07 refreshed\n', TODAY).errors, [
+    'line 1: the date comment must be # YYYY-MM-DD',
+  ])
+  const late = parseOriginsInput('https://orlik.vereino.org\n# 2026-12-07\n#\n', TODAY)
+  assert.equal(late.date, undefined)
+  assert.deepEqual(late.origins, ['https://orlik.vereino.org'])
+  assert.deepEqual(late.errors, [
+    'line 2: only the first line may be a comment, the date of the list (# YYYY-MM-DD)',
+    'line 3: only the first line may be a comment, the date of the list (# YYYY-MM-DD)',
+  ])
 })
 
 test('loadClubOrigins puts the instance origin first and validates the clubs', () => {
   const root = fixture()
   const errors = []
-  assert.deepEqual(loadClubOrigins(originsFile(root, 'https://victoria.staging.vereino.org\n'), 'staging', errors), [
-    STAGING,
-    'https://victoria.staging.vereino.org',
-  ])
+  assert.deepEqual(
+    loadClubOrigins(
+      originsFile(root, '# 2026-12-01\nhttps://victoria.staging.vereino.org\n'),
+      'staging',
+      errors,
+      TODAY,
+    ),
+    { origins: [STAGING, 'https://victoria.staging.vereino.org'], date: '2026-12-01' },
+  )
   assert.deepEqual(errors, [])
 
   const bad = []
-  loadClubOrigins(originsFile(root, `${PROD}\nhttps://evil.example.com\n`), 'production', bad)
+  loadClubOrigins(originsFile(root, `${PROD}\nhttps://evil.example.com\n# x\n`), 'production', bad)
   assert.deepEqual(bad, [
+    '--origins-file line 3: only the first line may be a comment, the date of the list (# YYYY-MM-DD)',
     '--origins-file (entry 1 is the instance origin): entry 2: duplicate of entry 1',
     `--origins-file (entry 1 is the instance origin): entry 2: must be a club origin https://<club>.vereino.org`,
     '--origins-file (entry 1 is the instance origin): entry 3: must be a club origin https://<club>.vereino.org',
   ])
 
   const missing = []
-  assert.deepEqual(loadClubOrigins(path.join(root, 'none.txt'), 'production', missing), [PROD])
+  assert.deepEqual(loadClubOrigins(path.join(root, 'none.txt'), 'production', missing), {
+    origins: [PROD],
+    date: undefined,
+  })
   assert.deepEqual(missing, ['--origins-file: file not found'])
 })
 
@@ -339,18 +407,45 @@ test('runCli check fails with each problem and refuses an unknown command', () =
 
 test('runCli check-origins validates a club origin file without printing it', () => {
   const root = fixture()
-  const file = originsFile(root, 'https://orlik.vereino.org\nhttps://lech.vereino.org\n')
+  const file = originsFile(root, '# 2026-12-07\nhttps://orlik.vereino.org\nhttps://lech.vereino.org\n')
+  const argv = ['check-origins', '--flavour', 'production', '--origins-file', file]
   const c = capture()
-  assert.equal(
-    runCli({ argv: ['check-origins', '--flavour', 'production', '--origins-file', file], log: c.log, error: c.error }),
-    0,
-  )
-  assert.deepEqual(c.out, ['android:check-origins: production 2 club origin(s) valid'])
+  assert.equal(runCli({ argv, log: c.log, error: c.error, now: NOW }), 0)
+  assert.deepEqual(c.out, ['android:check-origins: production 2 club origin(s) valid, dated 2026-12-07 (fresh)'])
   assert.deepEqual(c.err, [])
 
-  const bad = capture()
+  const old = capture()
+  assert.equal(runCli({ argv, log: old.log, error: old.error, now: new Date('2027-01-08T00:00:00Z') }), 0)
+  assert.deepEqual(old.out, [
+    'android:check-origins: production 2 club origin(s) valid, dated 2026-12-07 (older than one month, refresh it)',
+  ])
+
+  const undated = capture()
+  const plain = originsFile(root, 'https://orlik.vereino.org\n')
   assert.equal(
-    runCli({ argv: ['check-origins', '--flavour', 'staging', '--origins-file', file], log: bad.log, error: bad.error }),
+    runCli({
+      argv: ['check-origins', '--flavour', 'production', '--origins-file', plain],
+      log: undated.log,
+      error: undated.error,
+      now: NOW,
+    }),
+    1,
+  )
+  assert.deepEqual(undated.out, [])
+  assert.deepEqual(undated.err, [
+    '--origins-file: the first line must be the date of the list, # 2026-12-08 (docs/ops/android-release.md)',
+    'android:check-origins: 1 problem(s)',
+  ])
+
+  const bad = capture()
+  const lech = originsFile(root, '# 2026-12-07\nhttps://orlik.vereino.org\nhttps://lech.vereino.org\n')
+  assert.equal(
+    runCli({
+      argv: ['check-origins', '--flavour', 'staging', '--origins-file', lech],
+      log: bad.log,
+      error: bad.error,
+      now: NOW,
+    }),
     1,
   )
   assert.equal(bad.err.length, 3)
@@ -370,7 +465,7 @@ test('runCli write writes the flavour manifest with the next version code and th
     released: { production: [{ versionCode: 4, versionName: '1.3.0', date: '2026-12-10' }], staging: [] },
   })
   const out = path.join(root, 'out')
-  const file = originsFile(root, 'https://orlik.vereino.org\n')
+  const file = originsFile(root, '# 2026-11-02\nhttps://orlik.vereino.org\n')
   const c = capture()
   assert.equal(
     runCli({
@@ -378,6 +473,7 @@ test('runCli write writes the flavour manifest with the next version code and th
       cwd: root,
       log: c.log,
       error: c.error,
+      now: NOW,
     }),
     0,
   )
@@ -387,10 +483,29 @@ test('runCli write writes the flavour manifest with the next version code and th
     'version_name=1.4.0',
     'trusted_origins=2',
     'club_origins=1',
+    'origins_date=2026-11-02',
+    'origins_age=stale',
   ])
   const written = JSON.parse(fs.readFileSync(path.join(out, 'twa-manifest.json'), 'utf8'))
   assert.equal(written.appVersionCode, 5)
   assert.deepEqual(written.additionalTrustedOrigins, ['https://orlik.vereino.org'])
+})
+
+test('runCli write accepts an undated list (a secret set before #1296) and reports its age as unknown', () => {
+  const root = fixture()
+  const c = capture()
+  const file = originsFile(root, 'https://orlik.vereino.org\n')
+  const argv = ['write', '--flavour', 'production', '--out', path.join(root, 'out'), '--origins-file', file]
+  assert.equal(runCli({ argv, cwd: root, log: c.log, error: c.error, now: NOW }), 0)
+  assert.deepEqual(c.out.slice(4), ['club_origins=1', 'origins_date=unknown', 'origins_age=unknown'])
+
+  const future = capture()
+  fs.writeFileSync(file, '# 2026-12-09\nhttps://orlik.vereino.org\n')
+  assert.equal(runCli({ argv, cwd: root, log: future.log, error: future.error, now: NOW }), 1)
+  assert.deepEqual(future.err, [
+    '--origins-file line 1: the date 2026-12-09 is in the future',
+    'android-origins write: 1 problem(s)',
+  ])
 })
 
 test('runCli write without --origins-file trusts only the instance origin', () => {
@@ -401,7 +516,12 @@ test('runCli write without --origins-file trusts only the instance origin', () =
     runCli({ argv: ['write', '--flavour', 'production', '--out', out], cwd: root, log: c.log, error: c.error }),
     0,
   )
-  assert.deepEqual(c.out.slice(3), ['trusted_origins=1', 'club_origins=0'])
+  assert.deepEqual(c.out.slice(3), [
+    'trusted_origins=1',
+    'club_origins=0',
+    'origins_date=unknown',
+    'origins_age=unknown',
+  ])
   const written = JSON.parse(fs.readFileSync(path.join(out, 'twa-manifest.json'), 'utf8'))
   assert.deepEqual(written.additionalTrustedOrigins, [])
 })
