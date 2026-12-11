@@ -3,8 +3,9 @@
 // the end, the payment due date and the free cancellation deadline as the server computes them — nothing is saved.
 // Its issues are shown next to the dialog's fields, not here.
 import * as React from 'react'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { errorMessage, instantLabel, minorToAmount } from './facilities-client'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { formatRentalInstant } from '../lib/display-format'
+import { errorMessage, minorToAmount } from './facilities-client'
 import { clubTimeOf, useRentalTimeZone, type RentalQuote } from './rentals-client'
 
 export function QuotePanel({
@@ -23,6 +24,7 @@ export function QuotePanel({
   testId?: string
 }) {
   const t = useT()
+  const locale = useLocale()
   const timeZone = useRentalTimeZone()
   const headingId = React.useId()
   let body: React.ReactNode
@@ -59,13 +61,13 @@ export function QuotePanel({
         <div className="flex flex-col">
           <dt className="text-muted-foreground">{t('facilities.rentals.quote.paymentDeadline')}</dt>
           <dd className="tabular-nums" data-testid={`${testId}-payment-deadline`}>
-            {instantLabel(quote.paymentDeadline) || empty}
+            {formatRentalInstant(quote.paymentDeadline, timeZone, locale) || empty}
           </dd>
         </div>
         <div className="flex flex-col">
           <dt className="text-muted-foreground">{t('facilities.rentals.quote.cancellationDeadline')}</dt>
           <dd className="tabular-nums" data-testid={`${testId}-cancellation-deadline`}>
-            {instantLabel(quote.cancellationDeadline) || empty}
+            {formatRentalInstant(quote.cancellationDeadline, timeZone, locale) || empty}
           </dd>
         </div>
         {quote.appliedCategory && quote.appliedCategory !== chosenCategory ? (
