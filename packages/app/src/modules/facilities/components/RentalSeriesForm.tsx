@@ -990,7 +990,7 @@ export function RentalSeriesForm() {
                     >
                       ✕ {codedMessage({ code: issue.code }, t) ?? issue.code}
                       {(issue.conflicts ?? []).length > 0
-                        ? ` — ${(issue.conflicts ?? []).map((conflict) => conflictLabel(t, conflict, timeZone)).join('; ')}`
+                        ? ` — ${(issue.conflicts ?? []).map((conflict) => conflictLabel(t, conflict, timeZone, locale)).join('; ')}`
                         : ''}
                     </p>
                   ))}
