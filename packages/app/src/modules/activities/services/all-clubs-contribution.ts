@@ -5,13 +5,14 @@
 // shows the user, with that club's scope contract: another family's child never appears.
 // - calendar: each session of the window once, with the first names of the people it concerns and its page;
 // - actions: the sessions of the next 14 days with a person who still has to answer (a `confirm` session, open, no
-//   declaration yet), with the calendar page.
+//   answer yet; a session an absence notice covers is answered, #1421), with the calendar page.
 // Only for a user holding `people.self` in that club (the calendar route's feature). The calendar service imports
 // command files, which nothing `di.ts` loads may reach (lesson `di-reaches-no-command-file`), so it is loaded on first
 // use, as `foundation`'s `gate-entry.ts` loads the second-factor gate.
 import { addCalendarDays, calendarDateInZone } from '@vereino/core'
 import { scopeContract } from '@/modules/foundation'
 import type { AllClubsContributor, AllClubsSubject } from '../../account_links/services/all-clubs'
+import { awaitsDeclaration } from '../lib/absence-notices'
 import type { CalendarEntry, CalendarResult } from './calendar'
 import { attendanceSettings } from './directory'
 
@@ -42,14 +43,18 @@ async function memberEntries(subject: AllClubsSubject, window: Window): Promise<
   return { ...results[0], items: [...byId.values()] }
 }
 
-/** The person still has to answer: a `confirm` session open for declarations, with no declaration of theirs yet. */
+/**
+ * The person still has to answer: a `confirm` session open for declarations, with no answer of theirs yet — no
+ * declaration or one back at "no answer". A session an absence notice covers holds its "no" and is never "to declare"
+ * (absence notices spec REQ-AN11, `awaitsDeclaration`; #1421).
+ */
 function awaitsAnswer(entry: CalendarEntry): boolean {
   return (
     entry.declarationKind === 'confirm' &&
     entry.declarationsOpen &&
     entry.occurrence.status === 'planned' &&
     !entry.occurrence.deadlinePassed &&
-    entry.persons.some((person) => person.canDeclare && person.declaration === null)
+    entry.persons.some(awaitsDeclaration)
   )
 }
 

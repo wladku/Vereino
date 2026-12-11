@@ -10,7 +10,9 @@
 // - changing, ending ("back from") or withdrawing it un-applies the future sessions it no longer covers, only where the
 //   row still holds its declaration; past sessions keep theirs;
 // - the job re-applies the open notices of a club after sessions appear or move and after a person joins a group
-//   (`subscribers/apply-absence-notices-*.ts`).
+//   (`subscribers/apply-absence-notices-*.ts`), and every day as a safety net (`activities:absence-notices-daily`);
+// - the daily job `activities.absence_notice.daily` asks reporters about the expected return and clears the category
+//   and the note after retention (`services/absence-notices-daily.ts`; phase 2, #1421).
 // Events carry ids only. A write is not undoable: the correction is withdrawing or changing the notice.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
@@ -39,6 +41,7 @@ import {
   absenceNoticeEndSchema,
   absenceNoticeUpdateSchema,
   absenceNoticeWithdrawSchema,
+  absenceNoticesDailySchema,
 } from '../data/validators'
 import {
   ABSENCE_NOTE_MAX,
@@ -64,6 +67,7 @@ import {
   sessionDate,
   type NoticeWindow,
 } from '../services/absence-notices'
+import { runAbsenceNoticesDaily, type AbsenceNoticesDailyCounts } from '../services/absence-notices-daily'
 import { clubClock, findPersons } from '../services/directory'
 import { assertStaffMayDeclare, emitDeclared, writeDeclaration, type GuardianNotice } from './attendance'
 import {
@@ -791,8 +795,59 @@ const applyOpenCommand: CommandHandler<Record<string, unknown>, ApplyOpenResult>
   },
 }
 
+// --- The daily job: return checks and retention ---
+
+export type AbsenceNoticesDailyResult = {
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+  now: string
+  dryRun: boolean
+  counts: AbsenceNoticesDailyCounts
+}
+
+const dailyCommand: CommandHandler<Record<string, unknown>, AbsenceNoticesDailyResult> = {
+  id: 'activities.absence_notice.daily',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const authorized = await inWriteTransaction(ctx, 'activities.absence_notice.daily.authorize', (em) =>
+      authorizeScoped(
+        {
+          input: absenceNoticesDailySchema,
+          resourceKind: 'activities.organization',
+          allowedKinds: ['system_job'],
+          resolveTarget: (_parsed, _entity, scope) => ({ id: scope.organizationId, ...scope }),
+          lock: 'none',
+          scopeSource: { job: true },
+        },
+        rawInput,
+        ctx,
+        em,
+      ),
+    )
+    const scope: Scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+    const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
+    const dryRun = authorized.parsed.dryRun === true
+    const counts = await runAbsenceNoticesDaily(ctx.container, scope, { now, dryRun })
+    logger.info('Absence notices daily run finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
+    return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), dryRun, counts }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('activities.audit.absenceNotice.daily', 'Absence notices: return checks and retention'),
+      resourceKind: 'activities.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: { actingRole: result.actingRole, now: result.now, dryRun: result.dryRun, ...result.counts },
+    }
+  },
+}
+
 registerCommand(createCommand)
 registerCommand(updateCommand)
 registerCommand(endCommand)
 registerCommand(withdrawCommand)
 registerCommand(applyOpenCommand)
+registerCommand(dailyCommand)

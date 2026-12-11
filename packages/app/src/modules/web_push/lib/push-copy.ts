@@ -36,6 +36,8 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   message: { title: 'New message', body: 'You have a new message in Vereino' },
   attendanceRequest: { title: 'Please answer', body: 'Confirm attendance at a session in Vereino' },
   lift: { title: 'Lifts', body: 'There is news about a lift in Vereino' },
+  // Absence notices spec REQ-AN09 (#1421): the coach's notice — first name and the session's day and time only.
+  absenceReported: { title: 'Absence', body: '{firstName} · {date} {time}' },
   // Phase 3 (#1125): reminders. The medical one names neither the person nor the exam (spec *Security* → content
   // minimisation); the SZSP and pilot ones say only that a reminder waits.
   reminder: { title: 'Reminder', body: 'You have a reminder — open Vereino' },

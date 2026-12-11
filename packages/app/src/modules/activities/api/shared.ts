@@ -719,6 +719,10 @@ export const absenceNoticeViewSchema = z.object({
   hasNote: z.boolean(),
   status: z.enum(ABSENCE_NOTICE_STATUSES),
   open: z.boolean().describe('Active and not past its end on the club’s today'),
+  upcomingSessions: z
+    .number()
+    .int()
+    .describe('Planned sessions of the next 14 days whose "no" the notice holds (0 for a closed notice)'),
   closedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string().describe('The version an update, end or withdrawal sends back'),

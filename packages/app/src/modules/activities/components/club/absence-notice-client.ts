@@ -3,7 +3,7 @@
 // on the routes and commands.
 import { useQuery } from '@tanstack/react-query'
 import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
-import type { StatusTagTone } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden, type StatusTagTone } from '@vereino/ui'
 
 export type AbsenceCategory = 'injury' | 'illness' | 'other'
 export type AbsenceNoticeKind = 'session' | 'range' | 'open'
@@ -31,6 +31,8 @@ export type AbsenceNoticeView = {
   hasNote: boolean
   status: AbsenceNoticeStatus
   open: boolean
+  /** Planned sessions of the next 14 days the notice covers (#1421). */
+  upcomingSessions: number
   updatedAt: string
 }
 
@@ -89,6 +91,37 @@ export function useAbsenceNotices(personId: string | null, enabled = true) {
       if (!call.ok || !call.result) throw Object.assign(new Error(String(call.status)), { status: call.status })
       return call.result.items ?? []
     },
+  })
+}
+
+/** The group's absence page (the coordinator's list, J-AN03; #1421). */
+export function groupAbsencesHref(groupId: string): string {
+  return `/club/absence-notices?groupId=${encodeURIComponent(groupId)}`
+}
+
+export type AbsenceNoticeListPage = { items: AbsenceNoticeView[]; total: number }
+
+/**
+ * A list read that may answer 403 by design (a group the caller does not run): the refusal resolves to `null`, never
+ * reaching react-query (lesson `query-error-with-403-status-raises-platform-toast`).
+ */
+export function readAbsenceNoticeList(query: Record<string, string>): Promise<AbsenceNoticeListPage | null> {
+  return nullWhenForbidden(async () => {
+    const call = await apiCall<{ items?: AbsenceNoticeView[]; total?: number }>(
+      `${ABSENCE_NOTICES_API}?${new URLSearchParams(query).toString()}`,
+      { headers: { ...OWN_FORBIDDEN_HEADERS } },
+    )
+    if (!call.ok || !call.result) throw Object.assign(new Error(String(call.status)), { status: call.status })
+    return { items: call.result.items ?? [], total: call.result.total ?? 0 }
+  })
+}
+
+/** A group's open notices, injuries first (`null`: the caller does not run the group). */
+export function useGroupAbsences(groupId: string | null, pageSize = 100, enabled = true) {
+  return useQuery({
+    queryKey: ['activities-absence-notices', 'group', groupId, pageSize],
+    enabled: enabled && groupId !== null,
+    queryFn: () => readAbsenceNoticeList({ groupId: String(groupId), open: 'true', pageSize: String(pageSize) }),
   })
 }
 

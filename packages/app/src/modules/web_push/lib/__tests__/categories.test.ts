@@ -15,12 +15,17 @@ import { WEB_PUSH_CLUB_TABLES } from '../club-tables'
 import { errorCodes } from '../error-codes'
 
 describe('push allow-list (REQ-WP05, DD-WP04)', () => {
-  it('never reads a free-text or actor variable; only session changes take parameters', () => {
-    for (const entry of Object.values(PUSH_ALLOW_LIST)) {
-      expect(entry.params).not.toContain('name')
-      expect(entry.params).not.toContain('reason')
-      expect(entry.params).not.toContain('ward')
-      if (entry.category !== 'session_changes') expect(entry.params).toEqual([])
+  it('never reads a free-text or actor variable; only session changes and the absence notice take parameters', () => {
+    for (const [type, entry] of Object.entries(PUSH_ALLOW_LIST)) {
+      for (const forbidden of ['name', 'reason', 'ward', 'lastName', 'category', 'note']) {
+        expect(entry.params).not.toContain(forbidden)
+      }
+      if (type === 'activities.absence_notice_reported') {
+        // #1421 (absence notices spec REQ-AN09, D-053): the first name and the session time, nothing else.
+        expect(entry.params).toEqual(['firstName', 'date', 'time'])
+      } else if (entry.category !== 'session_changes') {
+        expect(entry.params).toEqual([])
+      }
     }
   })
 
@@ -43,12 +48,16 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
         .map(([type]) => type)
     expect(byCategory('session_changes')).toEqual(['activities.occurrence_cancelled', 'activities.occurrence_moved'])
     expect(byCategory('messages')).toEqual(['communication.reply', 'communication.announcement'])
-    expect(byCategory('attendance')).toEqual(['activities.guardian_confirmation_needed'])
+    expect(byCategory('attendance')).toEqual([
+      'activities.guardian_confirmation_needed',
+      'activities.absence_notice_reported',
+    ])
     expect(byCategory('lifts')).toEqual(PUSHED_LIFT_KINDS.map((kind) => `lifts.${kind}`))
     expect(byCategory('reminders')).toEqual([
       'people.medical_expiring',
       'people.medical_expired',
       'activities.szsp_planning_due',
+      'activities.absence_notice_return_check',
       'pilot_register.pilot_ending',
     ])
   })

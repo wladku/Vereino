@@ -52,6 +52,8 @@
   "web_push.profile.thisDeviceOff": "Off — tap to turn on. The browser will ask for permission.",
   "web_push.profile.thisDeviceOn": "On",
   "web_push.profile.title": "Notifications",
+  "web_push.push.absenceReported.body": "{firstName} · {date} {time}",
+  "web_push.push.absenceReported.title": "Absence",
   "web_push.push.attendanceRequest.body": "Confirm attendance at a session in Vereino",
   "web_push.push.attendanceRequest.title": "Please answer",
   "web_push.push.clubTitle": "{club}: {title}",

@@ -2,7 +2,8 @@
 // in-app notification whose type is listed here is copied to a push; its lock-screen text comes from the entry's
 // template and the entry's closed list of parameters (`lib/push-copy.ts`). Phase 1 listed `session_changes`; phase 2
 // (#1124) adds `messages`, `attendance` and `lifts`, phase 3 (#1125) `reminders`; their pushes carry no parameter (the
-// category's generic text; the medical reminder names neither the person nor the exam). Every category exists from the
+// category's generic text; the medical reminder names neither the person nor the exam; the absence notice to a coach
+// names the first name and the session time only, #1421). Every category exists from the
 // first day so a person's preferences are complete (Q-WP07: all on).
 
 export const PUSH_CATEGORIES = ['session_changes', 'messages', 'attendance', 'lifts', 'reminders'] as const
@@ -117,12 +118,23 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
     sessionChange: false,
     topic: 'session',
   },
+  // Absence notices spec REQ-AN09 (#1421): "Absence · Jan · Tue 17:00" — the first name and the session's day and time,
+  // never the surname or the category (D-053).
+  'activities.absence_notice_reported': {
+    category: 'attendance',
+    template: 'absenceReported',
+    params: ['firstName', 'date', 'time'],
+    sessionChange: false,
+    topic: 'session',
+  },
   ...liftsEntries(),
   // Phase 3 (#1125): the medical certificate reminders (`people`), the SZSP planning digest (`activities`) and the
   // club's pilot reminder (`pilot_register`; not `operator_pilot_ending`, an e-mail to the operator).
   'people.medical_expiring': reminder('medicalReminder'),
   'people.medical_expired': reminder('medicalReminder'),
   'activities.szsp_planning_due': reminder('reminder'),
+  // REQ-AN10 (#1421): "is … back?" — the generic reminder text, no name.
+  'activities.absence_notice_return_check': reminder('reminder'),
   'pilot_register.pilot_ending': reminder('reminder'),
 }
 
