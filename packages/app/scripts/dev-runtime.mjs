@@ -18,6 +18,7 @@ import {
   SECOND_FACTOR_UNAVAILABLE_MESSAGE,
   secondFactorWarmup,
 } from './vereino-dev-warmup.mjs'
+import { cliModuleHooksEnv } from './vereino-cli-module-hooks.mjs'
 
 function resolveSplashHelpersImport() {
   const candidates = [
@@ -688,6 +689,8 @@ function spawnMercato(args) {
     stdio: rawPassthrough ? 'inherit' : 'pipe',
     env: {
       ...process.env,
+      // Vereino (#1412): plain `node <mercato bin>` needs the module hooks `mercato-cli.mjs` installs (#1374).
+      ...cliModuleHooksEnv(process.env),
       OM_CLI_QUIET: rawPassthrough ? process.env.OM_CLI_QUIET : '1',
       DOTENV_CONFIG_QUIET: rawPassthrough ? process.env.DOTENV_CONFIG_QUIET : 'true',
       ...(!rawPassthrough ? { OM_DEV_SPLASH_RUNTIME_WRAPPER: '1' } : {}),

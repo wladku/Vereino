@@ -86,6 +86,17 @@ export function withPreload(nodeOptions, preloadUrl) {
   return current ? `${current} ${flag}` : flag
 }
 
+/** The module that installs the hooks; preloaded with `--import` into every `mercato` process. */
+export const CLI_MODULE_HOOKS_PRELOAD_URL = new URL('./vereino-cli-module-hooks-register.mjs', import.meta.url).href
+
+/**
+ * The environment entries that preload the hooks into a `mercato` process started with plain `node <mercato bin>`
+ * rather than `mercato-cli.mjs`: the `yarn dev` runtime (`dev-runtime.mjs`, `dev.mjs`) spawns the CLI that way (#1412).
+ */
+export function cliModuleHooksEnv(env, preloadUrl = CLI_MODULE_HOOKS_PRELOAD_URL) {
+  return { NODE_OPTIONS: withPreload(env.NODE_OPTIONS, preloadUrl) }
+}
+
 /**
  * Registers the hooks once per process and hands them to child processes through `NODE_OPTIONS`.
  * Returns false when this Node has no synchronous `registerHooks` (before 22.15) or the hooks are already in place.
