@@ -22,6 +22,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -30,7 +31,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
+import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   CLUB_HOME_HREF,
@@ -122,27 +123,29 @@ function AttendanceRowItem({
   const name = rowName(row, t('activities.common.empty'))
   const groupId = `attendance-${row.personId}`
   return (
-    <li className="bg-card flex flex-col gap-3 rounded-lg border p-4" data-testid="club-attendance-row">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold" id={`${groupId}-name`}>
+    <li className="bg-card flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="club-attendance-row">
+      {/* #1464: the name and the tags on one line on a phone; the tags wrap to one small line when they do not fit. */}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className="mr-auto font-semibold" id={`${groupId}-name`}>
           {name}
         </span>
-        <span data-testid="club-attendance-expectation">
-          <StatusTag status={EXPECTATION_VARIANT[row.expectation]}>
-            {t(`activities.club.attendance.expectation.${row.expectation}`)}
-          </StatusTag>
+        <span className="flex flex-wrap items-center gap-1">
+          <span data-testid="club-attendance-expectation">
+            <StatusTag status={EXPECTATION_VARIANT[row.expectation]}>
+              {t(`activities.club.attendance.expectation.${row.expectation}`)}
+            </StatusTag>
+          </span>
+          {medical ? (
+            <MedicalStatusTag
+              item={medical}
+              labels={medicalLabels}
+              formatDate={medicalDate}
+              personId={row.personId}
+              data-testid="club-attendance-medical"
+            />
+          ) : null}
         </span>
       </div>
-      {medical ? (
-        <MedicalStatusTag
-          item={medical}
-          labels={medicalLabels}
-          formatDate={medicalDate}
-          personId={row.personId}
-          className="self-start"
-          data-testid="club-attendance-medical"
-        />
-      ) : null}
       {!row.onRoster ? <p className="text-muted-foreground text-sm">{t('activities.club.attendance.guest')}</p> : null}
       {row.absenceNotice ? (
         <AttendanceNoticeTag notice={row.absenceNotice} occurrenceId={occurrenceId} name={name} />
@@ -150,41 +153,47 @@ function AttendanceRowItem({
         <ReportForRowLink row={row} occurrenceId={occurrenceId} name={name} />
       ) : null}
       {editable ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <RadioGroup
+        // #1464: the three marks as one segmented row of equal buttons (Radix radio group: one choice, arrow keys);
+        // the "Clear" slot keeps its width when empty, so the segments do not move when a mark is chosen.
+        <div className="flex items-center gap-1">
+          <SegmentedControl
             aria-labelledby={`${groupId}-name`}
-            className="flex flex-row flex-wrap gap-2"
+            className="flex h-auto min-w-0 flex-1 border-0 p-0"
             value={selected ?? ''}
             disabled={busy}
-            onValueChange={(value) => {
+            onValueChange={(value: string) => {
               onSelect(row.personId, value as ActualValue)
             }}
           >
             {ACTUAL_VALUES.map((value) => (
-              <label
+              <SegmentedControlItem
                 key={value}
-                htmlFor={`${groupId}-${value}`}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3"
+                value={value}
+                data-actual={value}
+                className="h-auto min-h-11 min-w-0 flex-1 basis-0 px-1 text-sm"
               >
-                <Radio id={`${groupId}-${value}`} value={value} data-actual={value} />
-                <span className="text-sm">{t(`activities.club.attendance.actual.${value}`)}</span>
-              </label>
+                {t(`activities.club.attendance.actual.${value}`)}
+              </SegmentedControlItem>
             ))}
-          </RadioGroup>
+          </SegmentedControl>
           {selected ? (
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
+              className="size-11 p-0"
               disabled={busy}
               onClick={() => {
                 onSelect(row.personId, null)
               }}
             >
-              {t('activities.club.attendance.clear')}
-              <span className="sr-only"> — {name}</span>
+              <X aria-hidden="true" className="size-5" />
+              <span className="sr-only">
+                {t('activities.club.attendance.clear')} — {name}
+              </span>
             </Button>
-          ) : null}
+          ) : (
+            <span aria-hidden="true" className="size-11" />
+          )}
         </div>
       ) : row.actual ? (
         <p className="text-sm" data-testid="club-attendance-actual">
@@ -376,8 +385,8 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
     }
   }, [editable, busy])
   // WCAG 2.2 SC 2.4.11 (#547): on a phone the sticky action bar covers the bottom of the viewport, so a row control
-  // focused by Tab is scrolled into view above it. The bar wraps (and grows with the "nothing to fill" hint), so its
-  // height is measured into `--attendance-actions-height` on the list rather than assumed.
+  // focused by Tab is scrolled into view above it. The bar's height follows the font size and the safe area, so it
+  // is measured into `--attendance-actions-height` on the list rather than assumed.
   const listRef = React.useRef<HTMLElement>(null)
   const actionsRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -517,6 +526,36 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           </div>
         ) : (
           <>
+            {/* #1464: the quick fill sits above the list, so the sticky bar holds only "Save" and "Close" on one row. */}
+            {editable ? (
+              <div className="flex flex-col gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 self-start"
+                  disabled={busy || toFill.length === 0}
+                  aria-describedby={toFill.length === 0 ? 'club-attendance-fill-nothing' : undefined}
+                  onClick={fillDeclared}
+                  data-testid="club-attendance-fill-declared"
+                  data-kind={list.declarationKind}
+                >
+                  {t(
+                    fillsExpected
+                      ? 'activities.club.attendance.fillExpected'
+                      : 'activities.club.attendance.fillDeclared',
+                  )}
+                </Button>
+                {toFill.length === 0 ? (
+                  <p
+                    id="club-attendance-fill-nothing"
+                    className="text-muted-foreground text-xs"
+                    data-testid="club-attendance-fill-nothing"
+                  >
+                    {t(`activities.club.attendance.fillNothing.${list.declarationKind}`)}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {medicalFilterShown ? (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -539,7 +578,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
                 {t('activities.club.medical.filterEmpty')}
               </p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
                 {shownRows.map((row) => (
                   <AttendanceRowItem
                     key={row.personId}
@@ -579,40 +618,13 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
         }}
       />
       {editable ? (
-        // On a phone the actions stay in view above the fixed bottom navigation (README M-05 "bottom action bar"); 6 rem
-        // clears the navigation's 4 rem and a phone's safe area.
+        // On a phone the actions stay in view above the fixed bottom navigation (README M-05 "bottom action bar"), as
+        // two equal buttons on one row (#1464).
         <div
           ref={actionsRef}
-          className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 flex flex-wrap gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0"
+          className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 grid grid-cols-2 gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:flex sm:border-0 sm:p-0"
           data-testid="club-attendance-actions"
         >
-          {list.rows.length > 0 ? (
-            <div className="flex flex-col gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={busy || toFill.length === 0}
-                aria-describedby={toFill.length === 0 ? 'club-attendance-fill-nothing' : undefined}
-                onClick={fillDeclared}
-                data-testid="club-attendance-fill-declared"
-                data-kind={list.declarationKind}
-              >
-                {t(
-                  fillsExpected ? 'activities.club.attendance.fillExpected' : 'activities.club.attendance.fillDeclared',
-                )}
-              </Button>
-              {toFill.length === 0 ? (
-                <p
-                  id="club-attendance-fill-nothing"
-                  className="text-muted-foreground text-xs"
-                  data-testid="club-attendance-fill-nothing"
-                >
-                  {t(`activities.club.attendance.fillNothing.${list.declarationKind}`)}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
           <Button
             type="button"
             variant="outline"
