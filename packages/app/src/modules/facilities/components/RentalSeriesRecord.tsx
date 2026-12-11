@@ -18,9 +18,10 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { AccessDeniedMessage } from '@open-mercato/ui/backend/detail'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, TableLoadError } from '@vereino/ui'
-import { codedMessage, errorMessage, minorToAmount, placeLabel, usePlaceOptions } from './facilities-client'
+import { formatCalendarDate, formatMoney, formatRentalSlot } from '../lib/display-format'
+import { codedMessage, errorMessage, placeLabel, usePlaceOptions } from './facilities-client'
 import {
   RENTALS_KEY,
   cancellationIsLate,
@@ -29,7 +30,6 @@ import {
   rentalHref,
   rentalStatusLabel,
   rentalStatusVariant,
-  slotLabel,
   useRentalTimeZone,
 } from './rentals-client'
 import {
@@ -60,6 +60,7 @@ export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; vari
   const backKey = phone ? 'facilities.facility.rental.back' : 'facilities.rentalSeries.record.back'
   const dateHref = phone ? clubRentalHref : rentalHref
   const t = useT()
+  const locale = useLocale()
   const ids = React.useId()
   const timeZone = useRentalTimeZone()
   const places = usePlaceOptions()
@@ -163,7 +164,7 @@ export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; vari
         <div>
           <dt className="text-muted-foreground text-xs">{t('facilities.rentalSeries.fields.period')}</dt>
           <dd className="tabular-nums">
-            {series.startsOn} – {series.endsOn}
+            {formatCalendarDate(series.startsOn, locale)} – {formatCalendarDate(series.endsOn, locale)}
           </dd>
         </div>
         <div>
@@ -176,19 +177,21 @@ export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; vari
         <div>
           <dt className="text-muted-foreground text-xs">{t('facilities.rentalSeries.fields.total')}</dt>
           <dd className="tabular-nums" data-testid="facilities-series-total">
-            {minorToAmount(series.totals.total)}
+            {formatMoney(series.totals.total, series.currency, locale)}
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground text-xs">{t('facilities.rentalSeries.fields.open')}</dt>
           <dd className="tabular-nums" data-testid="facilities-series-open">
-            {minorToAmount(series.totals.open)}
+            {formatMoney(series.totals.open, series.currency, locale)}
           </dd>
         </div>
         {series.exdates.length > 0 ? (
           <div className="sm:col-span-2">
             <dt className="text-muted-foreground text-xs">{t('facilities.rentalSeries.fields.exdates')}</dt>
-            <dd className="tabular-nums">{series.exdates.join(', ')}</dd>
+            <dd className="tabular-nums">
+              {series.exdates.map((date) => formatCalendarDate(date, locale)).join(', ')}
+            </dd>
           </div>
         ) : null}
         {series.notes ? (
@@ -250,9 +253,11 @@ export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; vari
                 className="border-border hover:bg-muted flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border p-3"
                 data-testid={`facilities-series-rental-${date.rentalId}`}
               >
-                <span className="font-medium tabular-nums">{slotLabel(date.startsAt, date.endsAt, timeZone)}</span>
+                <span className="font-medium tabular-nums">
+                  {formatRentalSlot(date.startsAt, date.endsAt, timeZone, locale)}
+                </span>
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="tabular-nums">{minorToAmount(date.amount)}</span>
+                  <span className="tabular-nums">{formatMoney(date.amount, series.currency, locale)}</span>
                   <StatusTag status={rentalStatusVariant(date.status)}>{rentalStatusLabel(t, date.status)}</StatusTag>
                   {date.chargeState !== 'none' ? (
                     <StatusTag status={chargeStateVariant(date.chargeState)}>

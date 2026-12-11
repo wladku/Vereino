@@ -27,7 +27,7 @@ import { LookupSelect, type LookupSelectItem } from '@open-mercato/ui/backend/in
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { BILLING_ADDRESS_MAX_LENGTH, BILLING_NAME_MAX_LENGTH, BILLING_TAX_ID_MAX_LENGTH } from '../lib/billing'
 import { CORRECTABLE_RENTAL_STATUSES } from '../lib/rental-record'
 import { billingBody, billingDraftOf, useBillingAccess } from './billing-client'
@@ -35,7 +35,8 @@ import { UNPAID_EXPIRY_REASON } from '../lib/rentals'
 import { RentalBadges } from './RentalsTable'
 import { clubSeriesHref, facilityHref } from './club-facility/facility-client'
 import { useRentalActions } from './RentalRowActions'
-import { minorToAmount, placeLabel, usePlaceOptions, useRentalsManage, type Translate } from './facilities-client'
+import { formatMoney, formatRentalInstant, formatRentalSlot } from '../lib/display-format'
+import { placeLabel, usePlaceOptions, useRentalsManage, type Translate } from './facilities-client'
 import {
   RENTALS_HREF,
   RENTALS_KEY,
@@ -44,13 +45,10 @@ import {
   chargeAwaitingPayment,
   chargeHref,
   chargeStateVariant,
-  clubDateOf,
-  clubTimeOf,
   payeeLabel,
   rentalActions,
   searchInstitutions,
   searchPersons,
-  slotLabel,
   useRentalTimeZone,
   type RentalCorrection,
   type RentalRow,
@@ -273,14 +271,15 @@ function Section({ title, children, testId }: { title: string; children: React.R
   )
 }
 
-/** "2027-01-05 17:00" in the club zone. */
-function instantLabel(iso: string | null, timeZone: string, empty: string): string {
-  return iso ? `${clubDateOf(iso, timeZone)} ${clubTimeOf(iso, timeZone)}` : empty
+/** "sob., 12 gru 19:30" in the club zone (#1310). */
+function instantLabel(iso: string | null, timeZone: string, locale: string, empty: string): string {
+  return formatRentalInstant(iso, timeZone, locale) || empty
 }
 
 export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 'panel' | 'phone' }) {
   const phone = variant === 'phone'
   const t = useT()
+  const locale = useLocale()
   const timeZone = useRentalTimeZone()
   const queryClient = useQueryClient()
   const places = usePlaceOptions()
@@ -336,7 +335,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
             {rental.renterDisplayName ?? t('facilities.rentals.record.title')}
           </h1>
           <span className="text-muted-foreground text-sm" data-testid="facilities-rental-record-slot">
-            {placeName} · {slotLabel(rental.startsAt, rental.endsAt, timeZone)}
+            {placeName} · {formatRentalSlot(rental.startsAt, rental.endsAt, timeZone, locale)}
           </span>
           <RentalBadges row={rental} t={t} />
         </div>
@@ -461,7 +460,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
         <div className="flex flex-col gap-4">
           <Section title={t('facilities.rentals.record.sections.money')} testId="facilities-rental-record-money">
             <Fact label={t('facilities.rentals.columns.amount')}>
-              {rental.amount === null ? empty : minorToAmount(rental.amount)}
+              {rental.amount === null ? empty : formatMoney(rental.amount, rental.currency, locale)}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.category')}>
               {rental.renterCategory ? t(`facilities.rates.category.${rental.renterCategory}`) : empty}
@@ -470,10 +469,10 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
               {t('facilities.rentals.units.label', { units: rental.units, minutes: rental.units * 90 })}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.paymentDeadline')}>
-              {instantLabel(rental.paymentDeadline, timeZone, empty)}
+              {instantLabel(rental.paymentDeadline, timeZone, locale, empty)}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.cancellationDeadline')}>
-              {instantLabel(rental.cancellationDeadline, timeZone, empty)}
+              {instantLabel(rental.cancellationDeadline, timeZone, locale, empty)}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.payee')}>{payeeLabel(t, rental.payee)}</Fact>
             <Fact label={t('facilities.rentals.record.fields.chargeState')} testId="facilities-rental-record-charge">
@@ -488,7 +487,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.regulationsAccepted')}>
               {rental.regulationsAcceptedAt
-                ? `${instantLabel(rental.regulationsAcceptedAt, timeZone, empty)}${
+                ? `${instantLabel(rental.regulationsAcceptedAt, timeZone, locale, empty)}${
                     rental.regulationsAcceptedVia
                       ? ` (${t(`facilities.rentals.requestedVia.${rental.regulationsAcceptedVia}`)})`
                       : ''
@@ -496,7 +495,7 @@ export function RentalRecord({ id, variant = 'panel' }: { id: string; variant?: 
                 : t('facilities.common.no')}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.emailVerified')}>
-              {rental.emailVerifiedAt ? instantLabel(rental.emailVerifiedAt, timeZone, empty) : empty}
+              {rental.emailVerifiedAt ? instantLabel(rental.emailVerifiedAt, timeZone, locale, empty) : empty}
             </Fact>
             <Fact label={t('facilities.rentals.record.fields.decision')}>
               {rental.decisionReason === UNPAID_EXPIRY_REASON
