@@ -21,6 +21,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { sessionTitle } from '../lib/session-title'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import type { CalendarDate, CalendarItem } from '@vereino/core'
 import {
@@ -87,7 +88,7 @@ function localDay(date: CalendarDate, end = false): Date {
 
 function calendarItemOf(entry: CalendarEntry, t: Translate): CalendarItem {
   const { occurrence } = entry
-  const title = [occurrence.activityName, occurrence.groupName].filter(Boolean).join(' · ')
+  const title = sessionTitle(occurrence.activityName, occurrence.groupName)
   return {
     id: occurrence.id,
     title: title || t('activities.club.session.untitled'),

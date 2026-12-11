@@ -116,7 +116,11 @@ function CalendarListItem({
         </p>
       ) : null}
       {Link && item.href ? (
-        <Link href={item.href} className={`${titleClassName} focus-visible:focus-indicator rounded-sm outline-none`}>
+        // A tap target of at least 44 px (WCAG 2.5.5): the title is the card's only link (#1465).
+        <Link
+          href={item.href}
+          className={`${titleClassName} focus-visible:focus-indicator flex min-h-11 items-center rounded-sm outline-none`}
+        >
           {item.title}
         </Link>
       ) : (
