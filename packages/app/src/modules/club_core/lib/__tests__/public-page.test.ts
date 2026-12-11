@@ -9,6 +9,7 @@ import {
   pluralForm,
   providerMayContribute,
   sectionBlocks,
+  signUpTarget,
   type SectionMaterialRow,
   type SectionPublicContent,
 } from '../public-page'
@@ -172,5 +173,30 @@ describe('pluralForm', () => {
 describe('phoneHref', () => {
   it('keeps the digits and the plus sign', () => {
     expect(phoneHref('+48 600-100 200')).toBe('tel:+48600100200')
+  })
+})
+
+describe('signUpTarget (#1447)', () => {
+  const form = { sectionSlug: 'judo', path: '/p/club/sections/judo/apply' }
+
+  it('leads to the one open form', () => {
+    expect(signUpTarget({ sections: [form] })).toEqual({ kind: 'form', href: '/p/club/sections/judo/apply' })
+  })
+
+  it('leads to the section list when several sections take sign-ups', () => {
+    expect(signUpTarget({ sections: [form, { sectionSlug: 'swim', path: '/p/club/sections/swim/apply' }] })).toEqual({
+      kind: 'sections',
+      href: '#sections',
+    })
+  })
+
+  it('shows no action without an open form or with a malformed block', () => {
+    expect(signUpTarget(undefined)).toBeNull()
+    expect(signUpTarget('signUp')).toBeNull()
+    expect(signUpTarget({})).toBeNull()
+    expect(signUpTarget({ sections: [] })).toBeNull()
+    expect(signUpTarget({ sections: [null] })).toBeNull()
+    expect(signUpTarget({ sections: [{ sectionSlug: 'judo', path: 'https://elsewhere.example/apply' }] })).toBeNull()
+    expect(signUpTarget({ sections: [{ sectionSlug: 'judo', path: '//elsewhere.example/apply' }] })).toBeNull()
   })
 })

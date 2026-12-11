@@ -3,16 +3,20 @@
 // description, its contact with the `contact` block, a tile for each public section with the section's effective
 // logo, short description and number of public groups (`groups.publicCatalog`, #89), and a "Facilities" link to the
 // club's public facility calendars when the club publishes them (`facilities.publicPlaces`, P-01 → P-03, #124). The
-// one-off events moved to their own page P-06 (#263). States: loading, error with retry, 404 (nothing about any club)
-// and "the club does not publish a page".
+// one-off events moved to their own page P-06 (#263). The one "Sign up a child" action (#1447) sits in the hero under
+// the club name (on the first screen however long the description) and, on a phone, stays pinned once that button scrolls
+// away; it leads to the one open form or to the section list, and is absent while no section takes sign-ups
+// (`blocks.signUp`, `enrolment.publicSignUp`). States: loading, error with retry, 404 (nothing about any club) and
+// "the club does not publish a page".
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton } from '@vereino/ui'
-import { phoneHref, pluralForm } from '../../lib/public-page'
+import { phoneHref, pluralForm, signUpTarget } from '../../lib/public-page'
 import { LogoMark, PublicFrame, PublicNotice } from './PublicFrame'
+import { SignUpHeroAction, SignUpStickyAction } from './PublicSignUpAction'
 import { sectionHref, usePublicClub, type PublicClubPage, type PublicLoad } from './public-client'
 
 /** `initial`: the state the server already read (#487), so the page's HTML holds its content without JavaScript. */
@@ -21,6 +25,7 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
   const locale = useLocale()
   const query = usePublicClub(clubSlug, !initial)
   const load = initial ?? query.data
+  const signUpRef = React.useRef<HTMLDivElement>(null)
 
   if (!load && query.isFetching) {
     return (
@@ -69,8 +74,10 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
   const { club, sections, blocks } = load.page
   const groupCounts = blocks.groups?.counts ?? {}
   const places = blocks.places
+  const signUp = signUpTarget(blocks.signUp)
   return (
     <PublicFrame club={club}>
+      {signUp ? <SignUpStickyAction target={signUp} anchorRef={signUpRef} /> : null}
       <section
         className="bg-club-accent text-club-accent-foreground flex items-start gap-4 rounded-lg p-4"
         aria-labelledby="public-club-title"
@@ -81,6 +88,7 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
           <h1 id="public-club-title" className="text-2xl font-semibold" data-testid="public-club-name">
             {club.name}
           </h1>
+          {signUp ? <SignUpHeroAction target={signUp} anchorRef={signUpRef} /> : null}
           {club.description ? (
             <p className="max-w-prose whitespace-pre-line" data-testid="public-club-description">
               {club.description}
@@ -88,7 +96,11 @@ export function PublicClubView({ clubSlug, initial }: { clubSlug: string; initia
           ) : null}
         </div>
       </section>
-      <section id="sections" className="flex scroll-mt-4 flex-col gap-3" aria-labelledby="public-sections-title">
+      <section
+        id="sections"
+        className="flex scroll-mt-20 flex-col gap-3 sm:scroll-mt-4"
+        aria-labelledby="public-sections-title"
+      >
         <h2 id="public-sections-title" className="text-lg font-semibold">
           {t('club_core.public.sections.title')}
         </h2>

@@ -591,6 +591,7 @@
   "club_core.public.clubPage": "Strona klubu",
   "club_core.public.askSection": "Zapytaj sekcję",
   "club_core.public.askClub": "Zapytaj klub",
+  "club_core.public.signUp.button": "Zapisz dziecko",
   "club_core.public.sections.title": "Sekcje",
   "club_core.public.sections.empty": "Klub nie opublikował jeszcze żadnej sekcji.",
   "club_core.public.sections.groups.one": "{count} grupa — zobacz zajęcia",

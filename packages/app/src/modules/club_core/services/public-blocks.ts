@@ -158,3 +158,20 @@ export type PublicEventsProvider = {
   /** A poster, funder logo or public picture (BR-I01) of the public club event behind `eventSlug`; null otherwise. */
   clubEventFile?(ctx: PublicClubBlockContext, eventSlug: string, fileId: string): Promise<PublicClubEventFile | null>
 }
+
+/**
+ * The optional sign-up contribution of the club page P-01 (#1447), registered by `enrolment`. `club_core` resolves it
+ * with `hasRegistration` for a club that publishes its page and passes only its public sections whose own switch takes
+ * applications (`Section.acceptsApplications`); the provider answers which of them really offer a sign-up form today
+ * (at least one offered group) and the path of each form. The club page shows one "Sign up a child" action from the
+ * answer: none without the registration, and none (logged) when it fails.
+ */
+export const PUBLIC_SIGN_UP_PROVIDER_TOKEN = 'enrolment.publicSignUp' as const
+
+/** A public section whose sign-up form is open, with the public path of that form. */
+export type PublicSignUpSection = { sectionSlug: string; path: string }
+
+export type PublicSignUpProvider = {
+  /** The sections among `ctx.sections` that offer a sign-up form, in the order of `ctx.sections`. */
+  signUpSections(ctx: PublicClubBlockContext): Promise<PublicSignUpSection[]>
+}
