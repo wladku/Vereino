@@ -14,6 +14,7 @@
 // green batch PR by PR with a tree check after each merge and pauses itself on a mismatch. The owner switches it on in
 // phase 3; until then this repository keeps 1. MERGE_TRAIN_REQUIRED_CHECKS (optional, comma-separated) replaces the
 // ruleset's required checks, for a repository without rulesets such as the rehearsal repository.
+// MERGE_TRAIN_AGING_HOURS (optional, 1–720, default 24): a PR open that long ranks above `priority-medium` (#1422).
 import { appendFileSync } from 'node:fs'
 import {
   BATCH_SKIP_REASONS,
@@ -21,11 +22,13 @@ import {
   DEFAULT_SKIP_LABELS,
   FAILED_LABEL,
   VERDICT_STATUS,
+  agedLine,
   batchesAlone,
   checksState,
   judgeBatch,
   isSameRepoHead,
   linkedIssue,
+  parseAgingHours,
   parseBatchMaxAge,
   parseBatchSize,
   planBatch,
@@ -66,6 +69,7 @@ const skipLabels = process.env.MERGE_TRAIN_SKIP_LABELS
   : DEFAULT_SKIP_LABELS
 const batchSize = parseBatchSize(process.env.MERGE_TRAIN_BATCH_SIZE)
 const batchMaxAgeMinutes = parseBatchMaxAge(process.env.MERGE_TRAIN_BATCH_MAX_AGE_MINUTES)
+const agingHours = parseAgingHours(process.env.MERGE_TRAIN_AGING_HOURS)
 const MAX_MERGES_PER_RUN = 5
 const runUrl = process.env.GITHUB_RUN_ID
   ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`
@@ -133,7 +137,7 @@ async function batchFields(pull) {
 }
 
 function logBatch(prs, suspects = null) {
-  const plan = planBatch(prs, { skipLabels, size: batchSize, suspects })
+  const plan = planBatch(prs, { skipLabels, size: batchSize, suspects, agingHours })
   const batch = plan.batch.map((entry) => `#${entry.number}@${entry.sha.slice(0, 7)}`).join(', ') || 'none'
   const first = prs.find((pr) => pr.number === plan.batch[0]?.number)
   const alone = first && batchesAlone(first) ? ' (alone: it changes CI or the train, BT-D05)' : ''
@@ -160,6 +164,7 @@ async function readQueue(baseBranch, required, withBatchFields = dryRun) {
       body: pull.body ?? '',
       headSha: pull.head.sha,
       draft: pull.draft,
+      createdAt: pull.created_at,
       labels: pull.labels.map((label) => label.name),
       behindBy: compare.behind_by,
       conflict: detail.mergeable_state === 'dirty',
@@ -167,6 +172,8 @@ async function readQueue(baseBranch, required, withBatchFields = dryRun) {
       ...(withBatchFields ? await batchFields(pull) : {}),
     })
   }
+  const aged = agedLine(trainQueue(prs, skipLabels, { agingHours }).aged)
+  if (aged) console.log(aged)
   return { prs, baseSha }
 }
 
@@ -357,7 +364,7 @@ async function settleBatch(current, prs, baseSha, required, baseBranch) {
   }
   if (!batch) return drop('its head carries no valid Merge-Train trailers', null)
   summary(`batch ${short(head)} on main ${short(batch.base)}: ${listPrs(batch.prs)}${batch.suspects ? `; suspects ${batch.suspects.map((n) => `#${n}`).join(', ')}` : ''}`)
-  const guard = guardBatch(batch, { mainSha: baseSha, queue: trainQueue(prs, skipLabels).queue })
+  const guard = guardBatch(batch, { mainSha: baseSha, queue: trainQueue(prs, skipLabels, { agingHours }).queue })
   if (guard) return drop(`${DROP_REASONS[guard.reason]}${guard.pr ? ` (#${guard.pr})` : ''}`, batch.suspects)
   const runs = (await headRuns(head)).map((run) => ({ ...run, headSha: run.head_sha }))
   const verdict = judgeBatch(batch, { headSha: head, runs, required, ageMinutes: ageMinutes(current.committedAt, new Date()), maxAgeMinutes: batchMaxAgeMinutes })
@@ -397,7 +404,7 @@ async function batchTrain(baseBranch, required) {
     if (settled.next === 'stop') return
     if (settled.next === 'build') ({ prs, baseSha } = await readQueue(baseBranch, required, true))
   }
-  const plan = planBatch(prs, { skipLabels, size: batchSize, suspects: settled.suspects })
+  const plan = planBatch(prs, { skipLabels, size: batchSize, suspects: settled.suspects, agingHours })
   await announceHolds(plan.held)
   for (const entry of plan.skipped) console.log(`#${entry.pr}: not batched — ${BATCH_SKIP_REASONS[entry.reason]}`)
   let batched = settled.next === 'keep' ? current.batch.prs : []
@@ -407,7 +414,7 @@ async function batchTrain(baseBranch, required) {
   } else if (settled.next === 'build') {
     summary('no batch: no PR in the queue can join one (see the reasons above)')
   }
-  const { queue } = trainQueue(prs, skipLabels)
+  const { queue } = trainQueue(prs, skipLabels, { agingHours })
   await syncLabels(batchLabels(queue, batched.map((entry) => entry.number)))
   const update = prs.find((pr) => pr.number === plan.update)
   if (update) {
@@ -422,7 +429,7 @@ async function main() {
   const required = requiredChecks(ruleset, process.env.MERGE_TRAIN_REQUIRED_CHECKS)
   const stamp = stampsVerified(ruleset)
   console.log(
-    `required checks on ${baseBranch}: ${required.join(', ')}${stamp ? ` (+ ${VERIFIED_STATUS}, set by the train)` : ''}; skip labels: ${skipLabels.join(', ')}`,
+    `required checks on ${baseBranch}: ${required.join(', ')}${stamp ? ` (+ ${VERIFIED_STATUS}, set by the train)` : ''}; skip labels: ${skipLabels.join(', ')}; aging: ${agingHours} h`,
   )
   // Stacked PRs first (ST-D04): a PR retargeted to `main` here joins the queue read below.
   try {
@@ -434,7 +441,7 @@ async function main() {
   for (let merges = 0; merges <= MAX_MERGES_PER_RUN; merges++) {
     const { prs } = await readQueue(baseBranch, required)
     for (const pr of prs) console.log(`#${pr.number} behind=${pr.behindBy} conflict=${pr.conflict} checks=${pr.checks} [${pr.labels.join(',')}]`)
-    const plan = planMergeTrain(prs, { skipLabels })
+    const plan = planMergeTrain(prs, { skipLabels, agingHours })
     await syncLabels(plan.labels)
     await announceHolds(plan.held)
     const pr = prs.find((candidate) => candidate.number === plan.pr)

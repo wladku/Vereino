@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   CONFLICT_LABEL,
+  DEFAULT_AGING_HOURS,
   DEFAULT_SKIP_LABELS,
   FAILED_LABEL,
   QA_HOLD_MARKER,
@@ -14,13 +15,18 @@ import {
   checksState,
   hasQaInstruction,
   isSameRepoHead,
+  agedLine,
   linkedIssue,
+  openHours,
+  parseAgingHours,
+  planBatch,
   planMergeTrain,
   planRetargets,
   qaHold,
   qaHoldComment,
   qaHoldCommentAction,
   sameRepoPulls,
+  trainQueue,
 } from '../../../../scripts/merge-train-plan.mjs'
 
 const REQUIRED = ['gate', 'integration', 'browser-smoke']
@@ -395,5 +401,85 @@ describe('fork-headed pull requests (#823)', () => {
       [5, 8],
     )
     assert.deepEqual(sameRepoPulls([], REPO), [])
+  })
+})
+
+// #1422: a PR open longer than MERGE_TRAIN_AGING_HOURS ranks above priority-medium and below priority-high.
+describe('queue aging', () => {
+  const NOW = Date.parse('2026-12-10T12:00:00Z')
+  const openedHoursAgo = (hours) => new Date(NOW - hours * 3_600_000).toISOString()
+  const aged = (number, labels = [], hours = 52) =>
+    pr(number, { behindBy: 1, labels, createdAt: openedHoursAgo(hours) })
+  const fresh = (number, labels = []) => aged(number, labels, 2)
+  const order = (prs, options = {}) =>
+    trainQueue(prs, DEFAULT_SKIP_LABELS, { now: NOW, ...options }).queue.map((entry) => entry.number)
+
+  it('puts an aged priority-low PR before a fresh priority-medium one, in both plans', () => {
+    const prs = [fresh(20, ['priority-medium']), aged(10, ['priority-low'])]
+    assert.deepEqual(order(prs), [10, 20])
+    assert.equal(planMergeTrain(prs, { now: NOW }).pr, 10)
+    const ready = prs.map((entry) => ({
+      ...entry,
+      checks: 'success',
+      headSha: String(entry.number),
+      fork: false,
+      files: [],
+    }))
+    assert.deepEqual(
+      planBatch(ready, { now: NOW, size: 2 }).batch.map((entry) => entry.number),
+      [10, 20],
+    )
+  })
+
+  it('keeps a fresh priority-high PR before an aged priority-low one', () => {
+    const prs = [aged(10, ['priority-low']), fresh(30, ['priority-high'])]
+    assert.deepEqual(order(prs), [30, 10])
+    assert.equal(planMergeTrain(prs, { now: NOW }).pr, 30)
+  })
+
+  it('takes two aged PRs oldest first, whatever their priority', () => {
+    assert.deepEqual(
+      order([aged(12, ['priority-medium'], 30), aged(11, ['priority-low'], 60), fresh(13, ['priority-medium'])]),
+      [11, 12, 13],
+    )
+  })
+
+  it('ages a PR from the configured hours on, and never one without a readable createdAt', () => {
+    const prs = [fresh(20, ['priority-medium']), aged(10, [], 5)]
+    assert.deepEqual(order(prs), [20, 10])
+    assert.deepEqual(order(prs, { agingHours: 4 }), [10, 20])
+    assert.deepEqual(order([pr(9), pr(7, { createdAt: 'not a date' }), fresh(8, ['priority-medium'])]), [8, 7, 9])
+  })
+
+  it('lists the PRs aging moved up, but not an aged priority-high one', () => {
+    const { aged: moved } = trainQueue([aged(10), aged(11, ['priority-high']), fresh(12)], DEFAULT_SKIP_LABELS, {
+      now: NOW,
+    })
+    assert.deepEqual(moved, [{ pr: 10, hours: 52 }])
+    assert.equal(agedLine(moved), 'aged above priority-medium: #10 aged (52 h)')
+    assert.equal(agedLine([]), null)
+  })
+
+  it('defaults to the current time and 24 hours', () => {
+    const old = pr(5, { createdAt: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+    assert.deepEqual(
+      trainQueue([pr(6, { labels: ['priority-medium'] }), old], DEFAULT_SKIP_LABELS).queue.map((entry) => entry.number),
+      [5, 6],
+    )
+  })
+
+  it('counts whole hours open, or null without a createdAt', () => {
+    assert.equal(openHours({ createdAt: openedHoursAgo(1.9) }, NOW), 1)
+    assert.equal(openHours({}, NOW), null)
+  })
+
+  it('reads MERGE_TRAIN_AGING_HOURS as 1 to 720, else 24', () => {
+    assert.equal(DEFAULT_AGING_HOURS, 24)
+    assert.equal(parseAgingHours(undefined), 24)
+    assert.equal(parseAgingHours(''), 24)
+    assert.equal(parseAgingHours(' 6 '), 6)
+    assert.equal(parseAgingHours('1'), 1)
+    assert.equal(parseAgingHours('720'), 720)
+    for (const invalid of ['0', '721', '2.5', 'abc', '-3']) assert.equal(parseAgingHours(invalid), 24)
   })
 })
