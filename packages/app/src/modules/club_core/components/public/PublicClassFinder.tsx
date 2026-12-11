@@ -164,6 +164,9 @@ export function PublicClassFinder({
               <Link
                 href={birthYearHref(base, year)}
                 scroll={false}
+                // Each chip is a full server render of the club page; prefetching all of them on view costs one
+                // render per chip and visitor (QA on #1470).
+                prefetch={false}
                 aria-current={chosen ? 'true' : undefined}
                 aria-label={t('club_core.public.finder.yearLabel', { year })}
                 className={
