@@ -24,7 +24,7 @@
 ## Commands and results
 
 - `yarn workspace @vereino/app jest src/modules/club_core/lib/__tests__/privacy-notice.test.ts --coverage=false` — 7 passed.
-- `yarn verify` — see the PR body.
+- `yarn verify` — every step up to `test` passed; `test` failed once in an unrelated suite: `src/modules/web_push/lib/__tests__/config.test.ts` ("checks the VAPID pair shape": `Expected: true Received: false`; the generated random private key had 42 characters, a flaky key generation, not touched by this change). `yarn verify --from test` then passed: test, test:scripts, build — all green.
 
 ## Open problems / next steps
 
