@@ -1,0 +1,549 @@
+{
+  "platform": "@open-mercato/core",
+  "routes": {
+    "/api/customers/activities": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/activity-types": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/addresses": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/assignable-staff": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/comments": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/companies": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/companies/[id]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/companies/[id]/people": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/companies/[id]/roles": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/customer-dictionary-entries": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dashboard/widgets/customer-todos": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dashboard/widgets/new-customers": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dashboard/widgets/new-deals": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dashboard/widgets/next-interactions": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/[id]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/[id]/companies": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/[id]/people": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/[id]/stats": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/aggregate": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/bulk-update-owner": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/bulk-update-stage": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/map": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/deals/summary": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dictionaries/[kind]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dictionaries/[kind]/[id]": {
+      "PATCH": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dictionaries/currency": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/dictionaries/kind-settings": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PATCH": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/[id]/visibility": {
+      "PATCH": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/cancel": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/complete": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/conflicts": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/counts": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/interactions/tasks": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/labels": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/labels/assign": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/labels/unassign": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/companies": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/companies/[linkId]": {
+      "PATCH": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/companies/enriched": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/email-share": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/email-threads": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/emails": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/[id]/roles": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/people/check-phone": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/pipeline-stages": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/pipeline-stages/reorder": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/pipelines": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/settings/address-format": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/settings/dictionary-sort-modes": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PATCH": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/settings/stuck-threshold": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/tags": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/tags/assign": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/tags/unassign": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    },
+    "/api/customers/todos": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "POST": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Operator tenant only (operator CRM spec DD-CR04, #1444): the API catch-all answers any signed-in caller outside the operator tenant 404 before the feature check, whatever its features, and no club role holds a `customers.*` feature after the deny-list strip (DD-CR03). TEST-CR01 (ISSUE-1444-crm-operator-only) calls every route of this file as club roles and the superadmin."
+      }
+    }
+  }
+}

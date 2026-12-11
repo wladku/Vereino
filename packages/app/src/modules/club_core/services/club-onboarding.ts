@@ -24,7 +24,12 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getCliModules } from '@open-mercato/shared/modules/registry'
 import { clubOrigin, roleCatalogue } from '@vereino/core'
-import { jobCommandContext, sendAccountInvitation, type AccountInvitationResult } from '@/modules/foundation'
+import {
+  jobCommandContext,
+  sendAccountInvitation,
+  stripDeniedFeatures,
+  type AccountInvitationResult,
+} from '@/modules/foundation'
 import { lookupClubByPublicSlug } from '../data/queries'
 import { eventsConfig } from '../events'
 import { clubAddress, type CreateClubOptions } from '../lib/club-onboarding'
@@ -179,6 +184,8 @@ async function finishClub(
     }),
   )
   await step(scope, 'module defaults', () => seedModuleDefaults(container, scope))
+  // The platform defaults gave the club's `admin` the operator-only CRM features; strip them (operator CRM spec DD-CR03).
+  await step(scope, 'feature deny list', () => stripDeniedFeatures(container, scope.tenantId))
   const boot = await step(scope, 'club administrator', async () => {
     const { result } = await commandBus.execute<Record<string, unknown>, BootstrapAdminResult>(
       'people.persons.bootstrap_admin',

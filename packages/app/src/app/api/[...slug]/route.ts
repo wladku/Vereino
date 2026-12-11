@@ -26,6 +26,8 @@ import { checkRateLimit, getClientIp, RATE_LIMIT_ERROR_KEY, RATE_LIMIT_ERROR_FAL
 import { getGlobalEventBus } from '@open-mercato/shared/modules/events'
 import { applicationLifecycleEvents, type ApplicationLifecycleEventId } from '@open-mercato/shared/lib/runtime/events'
 import { withModuleResourceUsage } from '@open-mercato/shared/lib/modules/resource-usage'
+// Vereino local patch (#1444): the operator CRM's tenant guard (operator CRM spec DD-CR04).
+import { crmGuardDecision } from '@/modules/pilot_register/lib/crm-guard'
 
 // Ensure all package registrations are initialized for API routes.
 bootstrap()
@@ -529,6 +531,19 @@ async function handleRequest(
     userId: auth?.sub ?? null,
     tenantId: auth?.tenantId ?? null,
   })
+
+  // Vereino local patch (#1444, operator CRM spec DD-CR04): the upstream CRM (`/api/customers/**`) answers a signed-in
+  // caller outside the operator tenant 404, as an unknown route, before the feature check could answer 403 and tell a
+  // club the route exists. A caller without a session keeps the platform's 401.
+  if (crmGuardDecision({ kind: 'api', pathname, tenantId: auth?.tenantId, signedIn: Boolean(auth?.sub) }) === 'refuse') {
+    const response = NextResponse.json({ error: t('api.errors.notFound', 'Not Found') }, { status: 404 })
+    await emitLifecycleEvent(applicationLifecycleEvents.requestNotFound, {
+      ...receivedPayload,
+      status: response.status,
+      durationMs: Date.now() - startedAt,
+    })
+    return response
+  }
 
   const methodMetadata = extractMethodMetadata(routeMetadata, method)
   const authError = await checkAuthorization(methodMetadata, auth, req)

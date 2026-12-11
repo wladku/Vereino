@@ -196,6 +196,8 @@ export {
   type RoleSyncContext,
   type RoleSyncResult,
 } from './services/roles'
+// The feature deny list's strip (operator CRM spec DD-CR03, #1444): `club_core`'s club creation calls it for the new club.
+export { stripDeniedFeatures, type AclDenyCounts } from './services/acl-deny'
 export {
   SCOPE_PROVIDER_TOKEN,
   resolveScope,

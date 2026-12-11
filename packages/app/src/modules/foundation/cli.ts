@@ -39,6 +39,8 @@ import {
   storedRoleAclHash,
 } from './lib/role-acl-defaults'
 import { readInstanceModuleConfigValue } from './data/queries'
+import { DENIED_FEATURE_PATTERNS, parseAclDenyArgs } from './lib/feature-deny'
+import { aclDenyStatus, stripDeniedFeaturesEverywhere } from './services/acl-deny'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { ResetSecondFactorResult } from './commands/second-factor'
 import { endRequiredUsersSessions, findClubUserByEmail } from './services/second-factor/operator'
@@ -233,7 +235,7 @@ const syncRoleAclsIfChanged: ModuleCli = {
       throw new Error('[internal] foundation sync-role-acls-if-changed: auth sync-role-acls is not registered')
 
     const coreVersion = installedCoreVersion()
-    const hash = roleAclDefaultsHash(modules, coreVersion)
+    const hash = roleAclDefaultsHash(modules, coreVersion, DENIED_FEATURE_PATTERNS)
     const container = await createRequestContainer()
     const configs = container.resolve<ModuleConfigService>('moduleConfigService')
     // The row, not `configs.getValue`: the cache may hold a hash the database no longer has and skip a due sync.
@@ -249,13 +251,27 @@ const syncRoleAclsIfChanged: ModuleCli = {
       return
     }
     await authSync.run([])
+    // The feature deny list (operator CRM spec DD-CR03, #1444): the platform defaults just handed every tenant's `admin`
+    // the CRM features; strip them from every tenant but the operator's before the hash marks the sync done.
+    const stripped = await stripDeniedFeaturesEverywhere(container)
     await configs.setValue(ROLE_ACL_HASH_CONFIG.moduleId, ROLE_ACL_HASH_CONFIG.name, {
       hash,
       coreVersion,
       syncedAt: new Date().toISOString(),
     })
     process.stdout.write(
-      `${JSON.stringify({ status: 'synced', reason: decision.reason, hash, previousHash: storedHash, coreVersion })}\n`,
+      `${JSON.stringify({
+        status: 'synced',
+        reason: decision.reason,
+        hash,
+        previousHash: storedHash,
+        coreVersion,
+        deniedFeaturesStripped: {
+          tenants: stripped.length,
+          roleAcls: stripped.reduce((sum, entry) => sum + entry.roleAcls, 0),
+          userAcls: stripped.reduce((sum, entry) => sum + entry.userAcls, 0),
+        },
+      })}\n`,
     )
   },
 }
@@ -346,8 +362,32 @@ const encryptionKeys: ModuleCli = {
   },
 }
 
+const ACL_DENY_USAGE = 'Usage: mercato foundation acl-deny status\n'
+
+/**
+ * `foundation acl-deny status` (operator CRM spec DD-CR03, REQ-CR02; #1444): shell only, read-only. Prints one JSON line
+ * per tenant other than the operator's whose role or user ACLs still hold a feature of the deny list (`customers.*`,
+ * `feature_toggles.*`), with the counts of such rows only, never a name; nothing when every tenant is clean. Exit 1 when
+ * any tenant is listed (after a deploy it must print nothing; the next `sync-role-acls-if-changed --force` strips them).
+ */
+const aclDeny: ModuleCli = {
+  command: 'acl-deny',
+  async run(argv) {
+    const parsed = parseAclDenyArgs(argv)
+    if ('error' in parsed) {
+      process.stderr.write(`${parsed.error}\n${ACL_DENY_USAGE}`)
+      throw new Error('[internal] foundation acl-deny: invalid options')
+    }
+    const offending = await aclDenyStatus(await createRequestContainer())
+    for (const entry of offending) process.stdout.write(`${JSON.stringify(entry)}\n`)
+    // A thrown error is the one way to exit 1 (lesson `module-cli-exit-code-needs-a-thrown-error`).
+    if (offending.length > 0) throw new Error(`[internal] foundation acl-deny: ${offending.length} tenant(s) hold denied features`)
+  },
+}
+
 const commands: ModuleCli[] = [
   syncRoleAclsIfChanged,
+  aclDeny,
   clubJobs,
   retire,
   restore,

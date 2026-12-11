@@ -33,14 +33,20 @@ export function mergeRoleFeatures(
 
 /**
  * The fingerprint the deploy compares: SHA-256 over the merged staff role defaults (`defaultRoleFeatures`), the merged
- * portal role defaults (`defaultCustomerRoleFeatures`, synced by the same command when `customer_accounts` is on) and
- * the installed `@open-mercato/core` version, because a platform upgrade may change the sync itself (DD-M11).
+ * portal role defaults (`defaultCustomerRoleFeatures`, synced by the same command when `customer_accounts` is on), the
+ * installed `@open-mercato/core` version, because a platform upgrade may change the sync itself (DD-M11), and the
+ * feature deny list the strip applies after the sync (operator CRM spec DD-CR03, #1444), so a changed list re-runs both.
  */
-export function roleAclDefaultsHash(modules: readonly RoleFeatureModule[], coreVersion: string): string {
+export function roleAclDefaultsHash(
+  modules: readonly RoleFeatureModule[],
+  coreVersion: string,
+  deniedFeatures: readonly string[] = [],
+): string {
   const canonical = JSON.stringify({
     coreVersion,
     roles: mergeRoleFeatures(modules, (entry) => entry.setup?.defaultRoleFeatures),
     customerRoles: mergeRoleFeatures(modules, (entry) => entry.setup?.defaultCustomerRoleFeatures),
+    ...(deniedFeatures.length > 0 ? { denied: [...deniedFeatures].sort() } : {}),
   })
   return createHash('sha256').update(canonical).digest('hex')
 }

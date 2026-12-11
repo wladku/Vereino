@@ -18,6 +18,8 @@ import type { Metadata } from 'next'
 import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
+// Vereino local patch (#1444): the operator CRM's tenant guard (operator CRM spec DD-CR04).
+import { crmGuardDecision } from '@/modules/pilot_register/lib/crm-guard'
 
 bootstrap()
 applyBackendPageOverrides()
@@ -74,6 +76,9 @@ export default async function BackendCatchAll(props: BackendParams) {
   if (match.route.requireAuth) {
     auth = await getAuthFromCookies()
     if (!auth) redirect('/api/auth/session/refresh?redirect=' + encodeURIComponent(pathname))
+    // Vereino local patch (#1444, operator CRM spec DD-CR04): a CRM page shows the not-found page to any session
+    // outside the operator tenant, before the feature check could show "Access denied".
+    if (crmGuardDecision({ kind: 'page', pathname, tenantId: auth.tenantId, signedIn: true }) === 'refuse') return notFound()
     const required = match.route.requireRoles || []
     if (required.length) {
       const roles = auth.roles || []

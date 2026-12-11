@@ -82,6 +82,36 @@ export const PLATFORM_CLUB_TABLES: readonly ClubTable[] = [
   // Enabled for `query_index` (#911); a row with no `tenant_id` is instance-wide, not a club's.
   ...platform('translations', 'data', ['entity_translations']),
   ...platform('dashboards', 'data', ['dashboard_layouts', 'dashboard_role_widgets', 'dashboard_user_widgets']),
+  // The operator's CRM (operator CRM spec REQ-CR11, Q-CR13; #1444): a club's rows here are only the upstream seed
+  // configuration (dictionaries, the default pipeline, settings); the CRM's records live in the operator tenant.
+  ...platform('customers', 'data', [
+    'customer_entities',
+    'customer_people',
+    'customer_person_company_links',
+    'customer_companies',
+    'customer_deals',
+    'customer_deal_stage_transitions',
+    'customer_activities',
+    'customer_interactions',
+    'customer_comments',
+    'customer_addresses',
+    'customer_settings',
+    'customer_tags',
+    'customer_tag_assignments',
+    'customer_dictionary_entries',
+    'customer_pipelines',
+    'customer_pipeline_stages',
+    'customer_todo_links',
+    'customer_entity_roles',
+    'customer_dictionary_kind_settings',
+    'customer_labels',
+    'customer_label_assignments',
+    'customer_company_billing',
+    'customer_person_company_roles',
+    'customer_email_conversation_shares',
+  ]),
+  // `customers` requires it; the toggles themselves are instance-wide (no `tenant_id`), a club's override is its own.
+  ...platform('feature_toggles', 'data', ['feature_toggle_overrides']),
   ...platform('configs', 'data', ['module_configs', 'upgrade_action_runs']),
   ...platform('notifications', 'data', [
     'notifications',

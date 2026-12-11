@@ -61,6 +61,13 @@ describe('roleAclDefaultsHash', () => {
     ]
     expect(roleAclDefaultsHash(portal, '0.9.0')).not.toBe(base)
   })
+
+  it('changes with the feature deny list, independent of its order; an empty list is no list (#1444)', () => {
+    const denied = roleAclDefaultsHash(MODULES, '0.9.0', ['customers.*', 'feature_toggles.*'])
+    expect(denied).not.toBe(base)
+    expect(roleAclDefaultsHash(MODULES, '0.9.0', ['feature_toggles.*', 'customers.*'])).toBe(denied)
+    expect(roleAclDefaultsHash(MODULES, '0.9.0', [])).toBe(base)
+  })
 })
 
 describe('decideRoleAclSync', () => {

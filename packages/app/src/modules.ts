@@ -51,6 +51,12 @@ enabledModules.push({ id: 'dictionaries', from: '@open-mercato/core' })
 // translation routes, page or widget; the module and its one migration were approved by the product owner on 2026-11-29
 // (option 1 on #911).
 enabledModules.push({ id: 'translations', from: '@open-mercato/core' })
+// Vereino: the operator's CRM — the upstream `customers` module and the `feature_toggles` module it requires (`progress`
+// and `dictionaries` are on above), for the operator tenant only (operator CRM spec DD-CR01, phase 1, #1444; both
+// modules and their migrations approved by the owner on PR #1419, 2026-12-10, Q-CR03). Two barriers keep every club
+// out: foundation's feature deny list strips `customers.*` and `feature_toggles.*` from every other tenant's ACLs, and
+// the API and page catch-alls answer not-found to any session outside the operator tenant (`pilot_register/lib/crm-guard`).
+enabledModules.push({ id: 'feature_toggles', from: '@open-mercato/core' }, { id: 'customers', from: '@open-mercato/core' })
 // Vereino-owned modules (listed in vereino-modules.json).
 enabledModules.push({ id: 'foundation', from: '@app' })
 // The sidebar groups in the mockup's order (D-031 §1; navigation spec REQ-N01, V-N02, #494): the platform puts these
