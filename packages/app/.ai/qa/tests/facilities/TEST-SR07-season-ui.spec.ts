@@ -3,7 +3,14 @@ import { addDays, zoneInstant } from '../_fixtures/activities'
 import { signInBrowserContext } from '../_fixtures/auth'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanBlockingViolations } from '../_fixtures/axe'
 import { createClub } from '../_fixtures/club'
-import { calendarDateText, phoneRental, postClosure, postRental, rentalPitch } from '../_fixtures/facilities'
+import {
+  calendarDateText,
+  phoneRental,
+  postClosure,
+  postRental,
+  rentalPitch,
+  shortDayText,
+} from '../_fixtures/facilities'
 import { firstTuesday, listSeries } from '../_fixtures/rental-series'
 import { uiText } from '../_fixtures/ui-text'
 
@@ -105,7 +112,11 @@ test('TEST-SR07 season rental on a phone: form, check, 409 re-check, save, serie
     // The conflict names the taken date for the reader's locale (#1310).
     const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
     await expect(page.getByTestId('facilities-series-problem')).toContainText(calendarDateText(later, lang))
-    await expect(page.getByTestId(`facilities-series-issue-${later}-rental_conflict`)).toBeVisible()
+    // The clash detail names the booked slot the same way, not in ISO (#1352): "Wynajem: wt., 22 gru 20:00–21:00".
+    await expect(page.getByTestId(`facilities-series-issue-${later}-rental_conflict`)).toContainText(
+      `${shortDayText(later, lang)} 20:00–`,
+    )
+    await expect(page.getByTestId(`facilities-series-issue-${later}-rental_conflict`)).not.toContainText(later)
     await expect(page.getByTestId('facilities-series-renter-name')).toHaveValue('FC Example Amateurs')
     await expect(save).toBeDisabled()
     await page.getByTestId('facilities-series-skip').click()
