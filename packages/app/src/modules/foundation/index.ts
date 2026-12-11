@@ -55,6 +55,7 @@ export {
   registerClubDeleteBeyondTenant,
   type ClubDeleteBeyondTenant,
 } from './services/club-data'
+export { mapSyncEnabled, syncTenantEncryptionMaps, type TenantMapSyncResult } from './services/encryption-map-sync'
 export {
   PILOT_SEED_STEPS,
   checkPilotSeedSteps,

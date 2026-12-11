@@ -15,9 +15,10 @@
 //   its per-club schedules onto its sweep; idempotent.
 // - `foundation restore-club-schedules [--job <key>]`: the rollback of a job type (every type without `--job`).
 //
-// `foundation encryption-keys status|import-derived|verify (--all | --club <slug> | --tenant <id>) [--dry-run]` (key-store
-// spec #740): the key store's state per tenant, the import of derived keys into Vault at the cutover, and the check
-// that every encrypted value opens under its tenant's key. Fingerprints only, never a key (`services/encryption-keys.ts`).
+// `foundation encryption-keys status|import-derived|verify|sync-maps (--all | --club <slug> | --tenant <id>) [--dry-run]`
+// (key-store spec #740): the key store's state per tenant, the import of derived keys into Vault at the cutover, the
+// check that every encrypted value opens under its tenant's key, and (#1433, pre-deploy) the sync of the declared
+// encryption maps into every existing tenant. Fingerprints only, never a key (`services/encryption-keys.ts`).
 //
 // `foundation licence-status [--now <ISO instant>]` (enterprise package spec DD-E05, *Users, Permissions, and Scope*;
 // #649): read-only; prints one JSON line with this instance's id, per valid licence key its `lid`, tenant, features,
@@ -323,10 +324,10 @@ const secondFactor: ModuleCli = {
 }
 
 const ENCRYPTION_KEYS_USAGE =
-  'Usage: mercato foundation encryption-keys <status | import-derived [--dry-run] | verify> (--all | --club <slug> | --tenant <id>)\n'
+  'Usage: mercato foundation encryption-keys <status | import-derived [--dry-run] | verify | sync-maps [--dry-run] [--reencrypt]> (--all | --club <slug> | --tenant <id>)\n'
 
 /**
- * `foundation encryption-keys status|import-derived|verify` (key-store spec #740, *API, Command, and Error Contracts*,
+ * `foundation encryption-keys status|import-derived|verify|sync-maps` (key-store spec #740, #1433; *API, Command, and Error Contracts*,
  * J-K01, DD-K11; `services/encryption-keys.ts`). Shell only. Prints one JSON line; `attention`, `conflict` and
  * `refused` exit 1 (the runner exits 1 only on a thrown error).
  */

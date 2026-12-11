@@ -158,16 +158,24 @@ export function orphanKeys(keyNames: readonly string[], tenantIds: ReadonlySet<s
   return orphans.sort()
 }
 
-export type EncryptionKeysAction = 'status' | 'import-derived' | 'verify'
+export type EncryptionKeysAction = 'status' | 'import-derived' | 'verify' | 'sync-maps'
 export type EncryptionKeysTarget =
   { kind: 'all' } | { kind: 'club'; slug: string } | { kind: 'tenant'; tenantId: string }
-export type EncryptionKeysArgs = { action: EncryptionKeysAction; target: EncryptionKeysTarget; dryRun: boolean }
+export type EncryptionKeysArgs = {
+  action: EncryptionKeysAction
+  target: EncryptionKeysTarget
+  dryRun: boolean
+  /** `sync-maps --reencrypt` (#1433): encrypt the plain values of every declared field, not only of the added ones. */
+  reencrypt: boolean
+}
 
-const ACTIONS: readonly EncryptionKeysAction[] = ['status', 'import-derived', 'verify']
+const ACTIONS: readonly EncryptionKeysAction[] = ['status', 'import-derived', 'verify', 'sync-maps']
+const DRY_RUN_ACTIONS: readonly EncryptionKeysAction[] = ['import-derived', 'sync-maps']
 
 /**
- * `encryption-keys <status|import-derived|verify> (--all | --club <slug> | --tenant <id>) [--dry-run]`. Exactly one
- * target; `--dry-run` only with `import-derived`. An error names the first problem.
+ * `encryption-keys <status|import-derived|verify|sync-maps> (--all | --club <slug> | --tenant <id>) [--dry-run]
+ * [--reencrypt]`. Exactly one target; `--dry-run` only with `import-derived` and `sync-maps`, `--reencrypt` only with
+ * `sync-maps`. An error names the first problem.
  */
 export function parseEncryptionKeysArgs(argv: readonly string[]): EncryptionKeysArgs | { error: string } {
   const [action, ...rest] = argv
@@ -176,11 +184,13 @@ export function parseEncryptionKeysArgs(argv: readonly string[]): EncryptionKeys
   }
   const targets: EncryptionKeysTarget[] = []
   let dryRun = false
+  let reencrypt = false
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index]
     const value = rest[index + 1]
     if (argument === '--all') targets.push({ kind: 'all' })
     else if (argument === '--dry-run') dryRun = true
+    else if (argument === '--reencrypt') reencrypt = true
     else if (argument === '--club' || argument === '--tenant') {
       if (value === undefined || value.startsWith('--')) return { error: `${argument} needs a value` }
       index += 1
@@ -190,8 +200,11 @@ export function parseEncryptionKeysArgs(argv: readonly string[]): EncryptionKeys
     } else return { error: `Unknown option ${argument}` }
   }
   if (targets.length !== 1) return { error: 'Give exactly one of --all, --club <slug>, --tenant <id>' }
-  if (dryRun && action !== 'import-derived') return { error: '--dry-run is accepted by import-derived only' }
-  return { action: action as EncryptionKeysAction, target: targets[0], dryRun }
+  if (dryRun && !DRY_RUN_ACTIONS.includes(action as EncryptionKeysAction)) {
+    return { error: '--dry-run is accepted by import-derived and sync-maps only' }
+  }
+  if (reencrypt && action !== 'sync-maps') return { error: '--reencrypt is accepted by sync-maps only' }
+  return { action: action as EncryptionKeysAction, target: targets[0], dryRun, reencrypt }
 }
 
 export type KeyStoreTenant = { tenantId: string; slug: string | null }

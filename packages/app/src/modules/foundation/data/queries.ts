@@ -650,3 +650,125 @@ export async function encryptedColumnValues(
     [tenantId],
   )
 }
+
+/** One stored encryption map row of a tenant, live or switched off (`foundation encryption-keys sync-maps`, #1433). */
+export type TenantEncryptionMapRow = {
+  id: string
+  entityId: string
+  organizationId: string | null
+  fields: unknown
+  isActive: boolean
+}
+
+/**
+ * The tenant's own encryption map rows (not deleted), for the map sync (#1433). Narrowed to the one tenant the caller
+ * names: a tenant of the DD-K11 listing (shell) or the club a restore writes.
+ */
+export async function tenantEncryptionMapRows(em: EntityManager, tenantId: string): Promise<TenantEncryptionMapRow[]> {
+  const rows = await em.execute<
+    Array<{ id: string; entity_id: string; organization_id: string | null; fields_json: unknown; is_active: boolean }>
+  >(
+    `select id, entity_id, organization_id, fields_json, is_active from encryption_maps
+      where tenant_id = ? and deleted_at is null
+      order by entity_id, created_at, id`,
+    [tenantId],
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    entityId: row.entity_id,
+    organizationId: row.organization_id,
+    fields: row.fields_json,
+    isActive: row.is_active,
+  }))
+}
+
+/**
+ * Adds a declared map a tenant lacks in one scope (#1433). A concurrent writer of the same live map wins
+ * (`on conflict do nothing`, the platform's unique live-map index); false when nothing was inserted.
+ */
+export async function insertTenantEncryptionMap(
+  em: EntityManager,
+  input: { entityId: string; tenantId: string; organizationId: string | null; fieldsJson: string },
+): Promise<boolean> {
+  const rows = await em.execute<Array<{ id: string }>>(
+    `insert into encryption_maps (id, entity_id, tenant_id, organization_id, fields_json, is_active, created_at, updated_at)
+     values (gen_random_uuid(), ?, ?, ?, ?::jsonb, true, now(), now())
+     on conflict do nothing
+     returning id`,
+    [input.entityId, input.tenantId, input.organizationId, input.fieldsJson],
+  )
+  return rows.length > 0
+}
+
+/**
+ * Appends one field rule to a tenant's stored map unless the map has the field already (#1433); never removes a rule.
+ * `ruleJson` is the one-element array of the rule. False when the map had the field (or is gone).
+ */
+export async function appendTenantEncryptionMapField(
+  em: EntityManager,
+  input: { id: string; tenantId: string; field: string; ruleJson: string },
+): Promise<boolean> {
+  const rows = await em.execute<Array<{ id: string }>>(
+    `update encryption_maps
+        set fields_json = coalesce(fields_json, '[]'::jsonb) || ?::jsonb, updated_at = now()
+      where id = ? and tenant_id = ? and deleted_at is null
+        and jsonb_typeof(coalesce(fields_json, '[]'::jsonb)) = 'array'
+        and not exists (
+          select 1 from jsonb_array_elements(case when jsonb_typeof(fields_json) = 'array'
+                                                  then fields_json else '[]'::jsonb end) as rule
+           where rule->>'field' = ?)
+      returning id`,
+    [input.ruleJson, input.id, input.tenantId, input.field],
+  )
+  return rows.length > 0
+}
+
+/**
+ * The rows of one tenant in a table whose map just gained `columns` and that hold a value in at least one of them, for
+ * the sync's encryption of existing values (#1433). `table`, `primaryKey` and `columns` come from the ORM metadata of a
+ * declared entity, never from input; the tenant id is bound.
+ */
+export async function tenantRowsWithValues(
+  em: EntityManager,
+  input: { table: string; primaryKey: string; columns: readonly string[]; tenantId: string },
+): Promise<Array<Record<string, unknown>>> {
+  const quote = (name: string) => `"${name.replace(/"/g, '""')}"`
+  const selected = [input.primaryKey, 'organization_id', ...input.columns.filter((c) => c !== input.primaryKey)]
+  return em.execute<Array<Record<string, unknown>>>(
+    `select ${[...new Set(selected)].map(quote).join(', ')} from ${quote(input.table)}
+      where tenant_id = ? and (${input.columns.map((column) => `${quote(column)} is not null`).join(' or ')})`,
+    [input.tenantId],
+  )
+}
+
+/**
+ * Writes the encrypted values of one row (#1433), only while the row still holds the values read (`is not distinct
+ * from`), so a concurrent edit is never overwritten with a stale value. False when the row changed meanwhile.
+ */
+export async function updateRowColumnsIfUnchanged(
+  em: EntityManager,
+  input: {
+    table: string
+    primaryKey: string
+    id: unknown
+    tenantId: string
+    updates: Record<string, unknown>
+    previous: Record<string, unknown>
+  },
+): Promise<boolean> {
+  const quote = (name: string) => `"${name.replace(/"/g, '""')}"`
+  const columns = Object.keys(input.updates)
+  const rows = await em.execute<Array<Record<string, unknown>>>(
+    `update ${quote(input.table)} set ${columns.map((column) => `${quote(column)} = ?`).join(', ')}
+      where ${quote(input.primaryKey)} = ? and tenant_id = ?
+        and ${columns.map((column) => `${quote(column)} is not distinct from ?`).join(' and ')}
+      returning ${quote(input.primaryKey)}`,
+    [
+      ...columns.map((column) => input.updates[column]),
+      input.id,
+      input.tenantId,
+      ...columns.map((column) => input.previous[column]),
+    ],
+  )
+  return rows.length === 1
+}
