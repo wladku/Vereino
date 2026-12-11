@@ -13,10 +13,11 @@ import {
   getPerson,
   uniqueSuffix,
 } from '../_fixtures/club'
-import { documentOf, exportPerson, section } from '../_fixtures/data-export'
+import { documentOf, editRoleFeatures, exportPerson, section } from '../_fixtures/data-export'
 import { confirmRental, phoneRental, postRental, putRental, readRental } from '../_fixtures/facilities'
 import { decide, heldRequest, queuedRequest, requestForm } from '../_fixtures/facility-requests'
 import { signedInStaff } from '../_fixtures/groups'
+import { switchBrowserUser } from '../_fixtures/club-structure'
 import { uniqueAddress } from '../_fixtures/messaging'
 import { publicPitch } from '../_fixtures/public-places'
 import { firstTuesday, postSeries, seriesBody, tuesdays } from '../_fixtures/rental-series'
@@ -31,6 +32,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // downloads as CSV with a neutralized formula, and its tab works at 375 px in Polish and English: one card per renter
 // below `md`, the table from `md` (#1309). Issue #1302: every rental names its season series (JSON, CSV
 // `series_id`/`series_period`, a link on the tab), and an unregistered renter's season series is one row with its dates.
+// Issue #1350: a viewer without `facilities.rentals.manage` (a treasurer whose club adds `facilities.reports.view` to
+// the role) sees the series heading as plain text, not a link to a page they cannot open.
 test.describe.configure({ timeout: 420_000 })
 
 const NIP = '1234563218'
@@ -446,18 +449,21 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
     await expect(page.getByTestId('billing-list-card')).toBeHidden()
     // The series month (desktop table; the phone cards before it are hidden from `md`): an unregistered renter's
     // series is one row, and every series links to its record.
-    await page.goto('/backend/facilities/reports/billing')
     const seasonLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(`${seasonMonth}-01T00:00:00Z`),
     )
-    for (
-      let step = 0;
-      step < 4 && (await page.getByTestId('billing-list-month').textContent()) !== seasonLabel;
-      step += 1
-    ) {
-      await page.getByTestId('billing-list-next').click()
+    const openSeasonMonth = async () => {
+      await page.goto('/backend/facilities/reports/billing')
+      for (
+        let step = 0;
+        step < 4 && (await page.getByTestId('billing-list-month').textContent()) !== seasonLabel;
+        step += 1
+      ) {
+        await page.getByTestId('billing-list-next').click()
+      }
+      await expect(page.getByTestId('billing-list-month')).toHaveText(seasonLabel)
     }
-    await expect(page.getByTestId('billing-list-month')).toHaveText(seasonLabel)
+    await openSeasonMonth()
     const seasonReport = page.getByTestId('billing-list-table')
     await expect(seasonReport.getByText('Sezonowi Amatorzy').first()).toBeVisible()
     for (const seriesId of [unregisteredSeriesId, registeredSeriesId]) {
@@ -472,6 +478,35 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
         )
         .first(),
     ).toBeVisible()
+
+    // #1350: a treasurer who may read the facility reports but not manage rentals sees the series as plain text.
+    const treasurer = await signedInStaff(request, club, {
+      firstName: 'Beata',
+      lastName: 'Skarbnik',
+      role: 'treasurer',
+    })
+    // The catalogue treasurer holds none of `facilities.*`; this club gives its treasurers the facility reports.
+    await editRoleFeatures(request, club, 'vereino_treasurer', (features) => [...features, 'facilities.reports.view'])
+    const origin = new URL(page.url()).origin
+    await switchBrowserUser(page, request, club, treasurer.userId, treasurer.email)
+    await page.context().addCookies([{ name: 'locale', value: 'en', url: origin }])
+    await openSeasonMonth()
+    const treasurerReport = page.getByTestId('billing-list-table')
+    await expect(treasurerReport.getByText('Sezonowi Amatorzy').first()).toBeVisible()
+    const headings = treasurerReport.getByTestId('billing-list-series')
+    await expect(headings.first()).toBeVisible()
+    await expect(
+      headings
+        .filter({
+          hasText: uiTextIn('en', 'facilities.billing.list.series')
+            .replace('{from}', seasonStart)
+            .replace('{to}', seasonEnd),
+        })
+        .first(),
+    ).toBeVisible()
+    expect(await headings.count()).toBeGreaterThanOrEqual(2)
+    await expect(treasurerReport.locator('a[data-testid="billing-list-series"]')).toHaveCount(0)
+    await expect(treasurerReport.locator('a[href*="/rentals/series/"]')).toHaveCount(0)
     expect(consoleErrors).toEqual([])
   } finally {
     await club.cleanup()

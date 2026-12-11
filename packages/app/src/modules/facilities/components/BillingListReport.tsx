@@ -3,7 +3,9 @@
 // *UI*; #1244): for a month, from `GET /api/facilities/reports/billing` — per renter the billing details, the owed
 // rentals of the month (confirmed, done, cancelled late, no-show) with their state, and the total, paid and open sums;
 // "Only renters who need an invoice" filters it, "Download CSV" gives the same list to whoever issues the documents
-// for the place's owner. Vereino issues no invoices. Phone-first: the table turns into cards below `md`.
+// for the place's owner. Vereino issues no invoices. Phone-first: the table turns into cards below `md`. The heading of
+// a season series links to its page only for a viewer with `facilities.rentals.manage` (that page's feature); a
+// treasurer with `facilities.reports.view` alone sees it as plain text (owner decision on #1350).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -17,9 +19,15 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { StatusTag, useClubToday } from '@vereino/ui'
-import { rentalsBySeries, type BillingList, type BillingListItem, type BillingListRental } from '../lib/billing'
+import {
+  rentalsBySeries,
+  type BillingList,
+  type BillingListItem,
+  type BillingListRental,
+  type BillingSeries,
+} from '../lib/billing'
 import { presetPeriod, shiftPeriod } from '../lib/owner-report'
-import { codedMessage, type TableColumns, type Translate } from './facilities-client'
+import { codedMessage, useRentalsManage, type TableColumns, type Translate } from './facilities-client'
 import { PhoneCards } from './PhoneCards'
 import { seriesHref } from './rental-series-client'
 import { rentalStatusLabel, rentalStatusVariant, slotLabel } from './rentals-client'
@@ -91,17 +99,25 @@ function RentalLines({
   )
 }
 
+function seriesHeading(series: BillingSeries, t: Translate): string {
+  return series.startsOn && series.endsOn
+    ? t('facilities.billing.list.series', { from: series.startsOn, to: series.endsOn })
+    : t('facilities.rentalSeries.record.pageTitle')
+}
+
 /** An item's rentals; with a season series among them, grouped under the series they are dates of (#1302). */
 function RentalsCell({
   item,
   list,
   t,
   money,
+  linkSeries,
 }: {
   item: BillingListItem
   list: BillingList
   t: Translate
   money: (value: number) => string
+  linkSeries: boolean
 }) {
   const groups = rentalsBySeries(item.rentals)
   if (groups.every((group) => !group.series))
@@ -111,15 +127,19 @@ function RentalsCell({
       {groups.map((group) => (
         <div key={group.series?.id ?? 'one-off'} className="flex flex-col gap-1">
           {group.series ? (
-            <Link
-              className="text-sm font-medium underline"
-              href={seriesHref(group.series.id)}
-              data-testid="billing-list-series"
-            >
-              {group.series.startsOn && group.series.endsOn
-                ? t('facilities.billing.list.series', { from: group.series.startsOn, to: group.series.endsOn })
-                : t('facilities.rentalSeries.record.pageTitle')}
-            </Link>
+            linkSeries ? (
+              <Link
+                className="text-sm font-medium underline"
+                href={seriesHref(group.series.id)}
+                data-testid="billing-list-series"
+              >
+                {seriesHeading(group.series, t)}
+              </Link>
+            ) : (
+              <span className="text-sm font-medium" data-testid="billing-list-series">
+                {seriesHeading(group.series, t)}
+              </span>
+            )
           ) : (
             <span className="text-sm font-medium">{t('facilities.billing.list.oneOff')}</span>
           )}
@@ -130,7 +150,7 @@ function RentalsCell({
   )
 }
 
-function columns(t: Translate, locale: string, list: BillingList): TableColumns<BillingListItem> {
+function columns(t: Translate, locale: string, list: BillingList, linkSeries: boolean): TableColumns<BillingListItem> {
   const money = (value: number) => formatMoney(value, list.currency, locale)
   return [
     {
@@ -156,7 +176,7 @@ function columns(t: Translate, locale: string, list: BillingList): TableColumns<
       header: t('facilities.billing.list.columns.rentals'),
       enableSorting: false,
       meta: { priority: 2 },
-      cell: ({ row }) => <RentalsCell item={row.original} list={list} t={t} money={money} />,
+      cell: ({ row }) => <RentalsCell item={row.original} list={list} t={t} money={money} linkSeries={linkSeries} />,
     },
     {
       id: 'total',
@@ -180,6 +200,7 @@ export function BillingListReport() {
   const today = useClubToday()
   const locale = useLocale()
   const scopeVersion = useOrganizationScopeVersion()
+  const linkSeries = useRentalsManage()
   const [period, setPeriod] = React.useState(() => presetPeriod('month', today))
   const [needsInvoice, setNeedsInvoice] = React.useState(false)
   const month = period.from.slice(0, 7)
@@ -188,7 +209,10 @@ export function BillingListReport() {
     queryKey: ['facilities-billing-list', month, needsInvoice, scopeVersion],
     queryFn: () => readApiResultOrThrow<BillingList>(reportUrl({ month, needsInvoice })),
   })
-  const tableColumns = React.useMemo(() => (data ? columns(t, locale, data) : []), [t, locale, data])
+  const tableColumns = React.useMemo(
+    () => (data ? columns(t, locale, data, linkSeries) : []),
+    [t, locale, data, linkSeries],
+  )
 
   const filters = (
     <div className="flex flex-wrap items-center gap-3">
