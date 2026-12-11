@@ -26,6 +26,7 @@ export function issuesByField(
   t: Translate,
   issues: readonly QuoteIssue[],
   timeZone: string,
+  locale: string,
 ): Map<RentalField | 'form', IssueMessage[]> {
   const byField = new Map<RentalField | 'form', IssueMessage[]>()
   for (const issue of issues) {
@@ -34,7 +35,7 @@ export function issuesByField(
     list.push({
       code: issue.code,
       text: codedMessage({ code: issue.code }, t) ?? t('facilities.rentals.errors.save'),
-      conflicts: (issue.conflicts ?? []).map((conflict) => conflictLabel(t, conflict, timeZone)),
+      conflicts: (issue.conflicts ?? []).map((conflict) => conflictLabel(t, conflict, timeZone, locale)),
     })
     byField.set(field, list)
   }

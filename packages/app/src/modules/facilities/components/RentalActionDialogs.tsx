@@ -254,6 +254,7 @@ export function MoveRentalDialog({
   onDone: () => Promise<void>
 }) {
   const t = useT()
+  const locale = useLocale()
   const ids = React.useId()
   const [placeId, setPlaceId] = React.useState(row.placeId)
   const timeZone = useRentalTimeZone()
@@ -292,6 +293,7 @@ export function MoveRentalDialog({
     t,
     saveIssues.length > 0 ? saveIssues : quoteInput ? (quote.data?.issues ?? []) : [],
     timeZone,
+    locale,
   )
 
   const close = () => {

@@ -14,6 +14,7 @@ import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimi
 import type { StatusBadgeVariant } from '@open-mercato/ui/primitives/status-badge'
 import { errorCodeOf, isCalendarDate, isLocalTime, zonedInstant } from '@vereino/core'
 import { browserTimeZone, useClubTimeZone } from '@vereino/ui'
+import { formatRentalSlot } from '../lib/display-format'
 import { awaitsPayment, type RentalChargeState } from '../lib/rental-record'
 import { MOVABLE_RENTAL_STATUSES, type RentalStatus } from '../lib/rentals'
 import { timeOf, zoneWallTime } from './club-places/places-client'
@@ -306,11 +307,11 @@ export function issueOfError(error: unknown): QuoteIssue | null {
   return conflicts.length > 0 ? { code, conflicts } : { code }
 }
 
-/** "Session 2027-01-05 17:00–18:30" — one conflict in words. */
-export function conflictLabel(t: Translate, conflict: RentalConflict, timeZone: string): string {
+/** "Session: Tue, Jan 5 17:00–18:30" — one conflict in words, the slot in the reader's locale (#1352). */
+export function conflictLabel(t: Translate, conflict: RentalConflict, timeZone: string, locale: string): string {
   return t('facilities.rentals.conflict.item', {
     kind: t(`facilities.rentals.conflict.kind.${conflict.kind}`),
-    slot: slotLabel(conflict.start, conflict.end, timeZone),
+    slot: formatRentalSlot(conflict.start, conflict.end, timeZone, locale),
   })
 }
 
