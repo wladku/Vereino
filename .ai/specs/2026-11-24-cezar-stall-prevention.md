@@ -94,7 +94,7 @@ Evidence from 2026-11-20…24 (server outbox, `gh`, Cezar run history):
 ## 📋 Phasing
 
 - **Phase 1 — Decision session** (ops, done 2026-11-24).
-- **Phase 2 — Phone alerts and low-backlog warning** (ops on the build server).
+- **Phase 2 — Phone alerts and low-backlog warning** (ops on the build server; steps 2.1 and 2.2 done 2026-12-08).
 - **Phase 3 — Stacked PRs** (owner setting + train code).
 
 ## 📋 Implementation Plan
@@ -103,8 +103,8 @@ Evidence from 2026-11-20…24 (server outbox, `gh`, Cezar run history):
 - Step 1.1 — Scheduled task `vereino-sesja-decyzji` and the scripts in `C:\Users\wkuc\vereino-sandbox-env\decisions\`. Evidence: the first two session transcripts. *(ST-AC-01)*
 
 ### Phase 2 — Phone alerts and low-backlog warning (ops)
-- Step 2.1 — Back up `vereino_alerts.py`; add transport `ntfy` with the content rule, episode dedupe, 6 h reminder and night priority; `--dry-run` prints the request. Evidence: dry-run output for each alert kind, showing no text beyond kind, counts and numbers.
-- Step 2.2 — The owner installs ntfy and subscribes to the topic; one test push confirmed by the owner. *(ST-AC-02)*
+- Step 2.1 — *(done 2026-12-08)* Back up `vereino_alerts.py`; add transport `ntfy` with the content rule, episode dedupe, 6 h reminder and night priority; `--dry-run` prints the request. Evidence: dry-run output for each alert kind, showing no text beyond kind, counts and numbers.
+- Step 2.2 — *(done 2026-12-08)* The owner installs ntfy and subscribes to the topic; one test push confirmed by the owner. *(ST-AC-02)*
 - Step 2.3 — Low-backlog check; evidence: a forced run with the threshold at 100 produces one push, a second forced run within 6 h produces none. *(ST-AC-03)*
 
 ### Phase 3 — Stacked PRs
@@ -116,7 +116,7 @@ Evidence from 2026-11-20…24 (server outbox, `gh`, Cezar run history):
 ## Acceptance
 
 - [ ] **ST-AC-01** — Two consecutive decision sessions list every owner-bound item and record the owner's answers on GitHub. — waived: the owner closed #859 on 2026-11-27 without the two decision-session transcripts (close-out VI #1030)
-- [ ] **ST-AC-02** — A test push arrives on the owner's phone within 10 min of the alert condition. — gap: #711 (no ntfy transport yet)
+- [x] **ST-AC-02** — A test push arrives on the owner's phone within 10 min of the alert condition. — met 2026-12-08: owner confirmed the test push (#711)
 - [ ] **ST-AC-03** — Below 5 ready issues one warning is pushed; no second push within 6 h of the same episode. — gap: #711
 - [x] **ST-AC-04** — ST-TEST-01 and ST-TEST-02 pass; on GitHub, a PR stacked on a merged PR targets `main` after the next train run. — PR #722: `merge-train-plan.test.mjs` (ST-TEST-01), `merge-train-stacked.test.mjs` (ST-TEST-02); live: PR #750 retargeted to `main` by the train on 2026-11-25 after its base #746 merged (close-out V #842)
 
