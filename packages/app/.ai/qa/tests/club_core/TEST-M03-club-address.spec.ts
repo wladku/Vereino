@@ -12,7 +12,7 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // dark, no blocking axe violation); an unknown label answers 404; `/p/<slug>` opened anywhere else moves to the club's
 // address. The sign-in page on a club's address targets that club's tenant, so club B's form refuses club A's account;
 // a session of club A opened on club B's address goes back to A's address; a forged `x-vereino-club-slug` header changes
-// nothing; the platform reset page stays on `APP_URL` (owner's decision of 2026-11-23, option (c)). The shared test app
+// nothing; the platform reset page stays on `APP_URL` (owner's decision of 2026-11-23, option (c)) with the club's tenant. The shared test app
 // keeps its one-club behaviour; a second process on the same build and database runs with the club domain.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
@@ -142,9 +142,10 @@ test('TEST-M02 sign-in targets the host’s club, another club’s session goes 
   await page.goto(`${clubB.origin}/`)
   await expect(page).toHaveURL(new RegExp(`^${clubA.origin}/backend`))
 
-  // The platform reset page stays on APP_URL in this phase.
+  // The platform reset page stays on APP_URL in this phase, carrying the club's tenant so the reset reaches A's account
+  // (#1384).
   await page.goto(`${clubA.origin}/reset`)
-  await expect(page).toHaveURL(`${app.appUrl}/reset`)
+  await expect(page).toHaveURL(`${app.appUrl}/reset?tenant=${clubA.club.tenant.tenantId}`)
 
   // A client-sent club header is never read: the instance's address still shows the neutral landing page.
   const forged = await request.get(`${app.appUrl}/`, { headers: { 'x-vereino-club-slug': clubA.slug } })
