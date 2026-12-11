@@ -83,6 +83,8 @@ export type RentalRow = {
   /** The owner institution the rental is paid to; null = the club's own account (#279). */
   payee: { institutionId: string; name: string } | null
   chargeState: RentalChargeState
+  /** The club currency of `amount` (#1310). */
+  currency: string
 }
 
 export type ConflictKind = 'session' | 'rental' | 'closure' | 'maintenance'

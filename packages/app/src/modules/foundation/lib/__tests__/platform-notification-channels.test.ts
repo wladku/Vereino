@@ -20,19 +20,29 @@ describe('withoutEmailChannel', () => {
     expect(input[0].channels).toEqual(['in_app', 'email'])
   })
 
-  it('names the password and role notification types by default', () => {
+  it('names the password, role and security alert notification types by default', () => {
     expect(IN_APP_ONLY_PLATFORM_NOTIFICATION_TYPES).toEqual([
       'auth.password_reset.requested',
       'auth.password_reset.completed',
       'auth.role.assigned',
       'auth.role.revoked',
+      'auth.account.locked',
+      'auth.login.new_device',
     ])
   })
 
   it('leaves every other type untouched, the same object', () => {
-    const other = type('auth.account.locked', ['in_app', 'email'])
+    const other = type('auth.user.created', ['in_app', 'email'])
     const [result] = withoutEmailChannel([other])
     expect(result).toBe(other)
+  })
+
+  it('drops e-mail from the account-locked and new-device alerts', () => {
+    const result = withoutEmailChannel([
+      type('auth.account.locked', ['in_app', 'email']),
+      type('auth.login.new_device', ['in_app', 'email']),
+    ])
+    expect(result.map((entry) => entry.channels)).toEqual([['in_app'], ['in_app']])
   })
 
   it('keeps in_app for a restricted type that declares no channels or only e-mail', () => {

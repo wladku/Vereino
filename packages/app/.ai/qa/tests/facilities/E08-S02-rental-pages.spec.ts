@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { addDays, nextWeekday, weekdayOf, zoneDate, zoneInstant } from '../_fixtures/activities'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanBlockingViolations } from '../_fixtures/axe'
 import { calendarDate, createClub } from '../_fixtures/club'
-import { listRentals, phoneRental, postRental, rentalPitch } from '../_fixtures/facilities'
+import { listRentals, phoneRental, postRental, rentalPitch, shortDayText } from '../_fixtures/facilities'
 import { signInBrowserContext } from '../_fixtures/auth'
 
 // Issue #122 (E08-S02; README B-23, B-24, flow F-10): the club administrator's rental pages. B-24 lists rentals in the
@@ -63,8 +63,9 @@ test('E08-S02 rental pages: B-24 list, new rental from a B-23 slot with the live
     const table = page.getByTestId('facilities-rentals-table')
     await expect(table).toContainText('KS Sąsiedzi')
     await expect(page.getByTestId(`facilities-rental-actions-${String(soon.body?.id)}`)).toBeVisible()
-    // The slot is labelled in the club zone, not the browser's.
-    await expect(table).toContainText(`${laterDate} 08:00–`)
+    // The slot is labelled in the club zone, not the browser's, with its weekday for the reader's locale (#1310).
+    const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
+    await expect(table).toContainText(`${shortDayText(laterDate, lang)} 08:00–`)
     expect(await scanBlockingViolations(page, testInfo, { platformBaseline: true })).toEqual([])
     await page.setViewportSize({ width: 320, height: 800 })
     await expectNoPageOverflow(page)

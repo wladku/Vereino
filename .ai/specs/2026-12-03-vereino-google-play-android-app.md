@@ -191,11 +191,11 @@ Release: operator `club_core list-origins` → secret ANDROID_TRUSTED_ORIGINS (e
 
 1. After D-053's Today card the guardian taps "Włącz"; Android shows "Zezwolić aplikacji Vereino na wysyłanie powiadomień?"; they allow.
 2. A session moves; the notification appears with the Vereino icon; a tap opens the session inside the app.
-3. They deny: D-053's denied state ("Powiadomienia są wyłączone w ustawieniach telefonu") applies, with a link to the app's Android notification settings.
+3. They deny: D-053's denied state applies; inside the app its text names the phone's settings of the Vereino app instead of the browser's (`web_push.profile.state.deniedStoreApp`, #1300). A web page cannot open Android's settings, so there is no link.
 
 ### Journey J-GP06 — Release (phase 3)
 
-1. Operator runs `yarn mercato club_core list-origins` on production, checks the output with `scripts/android-origins.mjs check-origins` and sets it as the `ANDROID_TRUSTED_ORIGINS` secret of the `google-play` environment; nothing is committed (DD-GP04).
+1. Operator runs `yarn mercato club_core list-origins` on production, checks the output with `scripts/android-origins.mjs check-origins` and sets it as the `ANDROID_TRUSTED_ORIGINS` secret of the `google-play` environment; nothing is committed (DD-GP04). The list's first line `# YYYY-MM-DD` dates it; the release summary shows the date and warns when it is undated or older than one month (Q-GP10, #1296).
 2. The owner runs the `android` workflow with the next `versionCode`, approves the `google-play` environment, downloads the signed `.aab` and uploads it to the internal testing track; testers install it; then closed testing; then production. A follow-up PR records the code in `android/released-versions.json`.
 
 ## UI and Interaction Contracts

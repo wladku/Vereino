@@ -9,12 +9,14 @@ import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, MemberSwitchField, Notice } from '@vereino/ui'
+import { MemberSkeleton, MemberSwitchField, Notice, useInStoreApp } from '@vereino/ui'
 import { PushMessage } from './PushMessage'
-import { PUSH_STATE_TEXT, usePushSettings } from './use-push-settings'
+import { pushStateText } from '../lib/client-state'
+import { usePushSettings } from './use-push-settings'
 
 export function ProfilePushSection() {
   const t = useT()
+  const inStoreApp = useInStoreApp()
   const locale = useLocale()
   const { loadState, busy, message, reload, toggleDevice, save, test, remove } = usePushSettings()
 
@@ -78,7 +80,7 @@ export function ProfilePushSection() {
           ) : null}
         </div>
       ) : (
-        <Notice data-testid={`club-profile-push-state-${state}`}>{t(PUSH_STATE_TEXT[state])}</Notice>
+        <Notice data-testid={`club-profile-push-state-${state}`}>{t(pushStateText(state, inStoreApp))}</Notice>
       )}
       <PushMessage message={message} testId="club-profile-push-message" />
       {preferences ? (

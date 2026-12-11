@@ -19,8 +19,12 @@
 // the same and writes `<out>/twa-manifest.json` for one flavour: its package id, host and names, the version, and
 // `additionalTrustedOrigins` (the club origins, sorted; none without `--origins-file`). The release workflow
 // (.github/workflows/android.yml) then generates the Gradle project from it with Bubblewrap and builds the bundle.
-// `write` prints `key=value` lines (package id, version code and name, origin counts) for `$GITHUB_OUTPUT`, never an
-// origin.
+// `write` prints `key=value` lines (package id, version code and name, origin counts, the list's date and age) for
+// `$GITHUB_OUTPUT`, never an origin.
+//
+// The origin file may start with a dated comment line `# YYYY-MM-DD`, the day the list was taken (#1296): GitHub never
+// tells a job when a secret was last set, so the operator writes the date. `check-origins` requires it, `write` reports
+// it with its age (`fresh` up to one calendar month, `stale` after, `unknown` without a date) for the release summary.
 //
 // A list is valid when it has at most MAX_ORIGINS exact origins (`https://host`, lower case, no path, query, fragment,
 // port, user or wildcard), without duplicates, whose first entry is the flavour's instance origin (added by the script)
@@ -238,7 +242,7 @@ export function loadInputs(rootDir) {
 
 /**
  * The club origins of a release input: one origin per line, blank lines and surrounding spaces ignored (the output
- * of `club_core list-origins`).
+ * of `club_core list-origins`). Comment lines (`#`) are not origins; `parseOriginsInput` reads the dated one.
  * @param {string} text
  * @returns {string[]}
  */
@@ -246,27 +250,96 @@ export function parseClubOrigins(text) {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line !== '')
+    .filter((line) => line !== '' && !line.startsWith('#'))
+}
+
+const DATE_COMMENT = /^#\s*(\S*)\s*$/
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/**
+ * Whether a string is a real calendar date `YYYY-MM-DD`.
+ * @param {string} value
+ */
+export function isCalendarDate(value) {
+  const match = ISO_DATE.exec(value)
+  if (!match) return false
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return date.toISOString().slice(0, 10) === value
 }
 
 /**
- * Reads one club origin file and returns the flavour's full list (instance origin first). Problems go to `errors`
- * without quoting the file's content beyond the offending entry.
+ * The day one calendar month after a date, clamped to the last day of that month (2026-01-31 → 2026-02-28).
+ * @param {string} date `YYYY-MM-DD`, a calendar date
+ * @returns {string}
+ */
+export function oneMonthAfter(date) {
+  const [year, month, day] = date.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, Math.min(day, lastDay))).toISOString().slice(0, 10)
+}
+
+/**
+ * How old a dated list is on `today` (Q-GP10: a release at least monthly, #1296): `fresh` up to one calendar month
+ * after its date, `stale` after that, `unknown` without a date.
+ * @param {string | undefined} date
+ * @param {string} today `YYYY-MM-DD`
+ * @returns {'fresh' | 'stale' | 'unknown'}
+ */
+export function originsAge(date, today) {
+  if (date === undefined) return 'unknown'
+  return today > oneMonthAfter(date) ? 'stale' : 'fresh'
+}
+
+/**
+ * A release input with its date (#1296): an optional first line `# YYYY-MM-DD`, the day the operator ran
+ * `club_core list-origins`, then one club origin per line. The date must be a calendar date not after `today`; any
+ * other comment line is refused. Problems never quote an origin.
+ * @param {string} text
+ * @param {string} today `YYYY-MM-DD`
+ * @returns {{ date: string | undefined, origins: string[], errors: string[] }}
+ */
+export function parseOriginsInput(text, today) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim())
+  const firstIndex = lines.findIndex((line) => line !== '')
+  /** @type {string | undefined} */
+  let date
+  const errors = []
+  lines.forEach((line, index) => {
+    if (!line.startsWith('#')) return
+    const where = `line ${String(index + 1)}`
+    if (index !== firstIndex) {
+      errors.push(`${where}: only the first line may be a comment, the date of the list (# YYYY-MM-DD)`)
+      return
+    }
+    const value = DATE_COMMENT.exec(line)?.[1] ?? ''
+    if (!isCalendarDate(value)) errors.push(`${where}: the date comment must be # YYYY-MM-DD`)
+    else if (value > today) errors.push(`${where}: the date ${value} is in the future`)
+    else date = value
+  })
+  return { date, origins: parseClubOrigins(text), errors }
+}
+
+/**
+ * Reads one club origin file and returns the flavour's full list (instance origin first) and the list's date.
+ * Problems go to `errors` without quoting the file's content beyond the offending entry.
  * @param {string} file
  * @param {keyof typeof FLAVOURS} flavour
  * @param {string[]} errors
- * @returns {string[]}
+ * @param {string} [today] `YYYY-MM-DD`, default the current UTC day
+ * @returns {{ origins: string[], date: string | undefined }}
  */
-export function loadClubOrigins(file, flavour, errors) {
+export function loadClubOrigins(file, flavour, errors, today = new Date().toISOString().slice(0, 10)) {
   const instanceOrigin = FLAVOURS[flavour].instanceOrigin
   if (!fs.existsSync(file)) {
     errors.push('--origins-file: file not found')
-    return [instanceOrigin]
+    return { origins: [instanceOrigin], date: undefined }
   }
-  const list = [instanceOrigin, ...parseClubOrigins(fs.readFileSync(file, 'utf8'))]
+  const input = parseOriginsInput(fs.readFileSync(file, 'utf8'), today)
+  errors.push(...input.errors.map((e) => `--origins-file ${e}`))
+  const list = [instanceOrigin, ...input.origins]
   const problems = validateOrigins(list, instanceOrigin)
   errors.push(...problems.map((e) => `--origins-file (entry 1 is the instance origin): ${e}`))
-  return list
+  return { origins: list, date: input.date }
 }
 
 /**
@@ -300,7 +373,8 @@ function option(argv, name) {
 }
 
 /**
- * @param {{ argv?: string[], cwd?: string, log?: (line: string) => void, error?: (line: string) => void }} [options]
+ * @param {{ argv?: string[], cwd?: string, log?: (line: string) => void, error?: (line: string) => void,
+ *   now?: Date }} [options]
  * @returns {number}
  */
 export function runCli({
@@ -308,7 +382,9 @@ export function runCli({
   cwd = process.cwd(),
   log = (line) => console.log(line),
   error = (line) => console.error(line),
+  now = new Date(),
 } = {}) {
+  const today = now.toISOString().slice(0, 10)
   const command = argv[0]
   const rootArg = option(argv, '--root')
   const rootDir = rootArg ? path.resolve(rootArg) : cwd
@@ -326,19 +402,24 @@ export function runCli({
     flavourErrors.push(`--flavour must be one of: ${Object.keys(FLAVOURS).join(', ')}`)
   }
   const key = /** @type {keyof typeof FLAVOURS} */ (flavour)
-  /** The flavour's full list: the instance origin, then the club origins of `--origins-file` when given. */
+  /** The flavour's full list (the instance origin, then the club origins of `--origins-file` when given) and its date. */
   const readOrigins = (errors) => {
-    if (flavourErrors.length > 0) return []
-    if (!originsArg) return [FLAVOURS[key].instanceOrigin]
-    return loadClubOrigins(path.resolve(cwd, originsArg), key, errors)
+    if (flavourErrors.length > 0) return { origins: [], date: undefined }
+    if (!originsArg) return { origins: [FLAVOURS[key].instanceOrigin], date: undefined }
+    return loadClubOrigins(path.resolve(cwd, originsArg), key, errors, today)
   }
 
   if (command === 'check-origins') {
     const errors = [...flavourErrors]
     if (!originsArg) errors.push('--origins-file <path> is required')
-    const origins = readOrigins(errors)
+    const { origins, date } = readOrigins(errors)
+    // The operator checks the list right before setting the secret: it must carry its date (#1296).
+    if (errors.length === 0 && date === undefined) {
+      errors.push(`--origins-file: the first line must be the date of the list, # ${today} (docs/ops/android-release.md)`)
+    }
     if (errors.length === 0) {
-      log(`android:check-origins: ${flavour} ${String(origins.length - 1)} club origin(s) valid`)
+      const age = originsAge(date, today) === 'stale' ? 'older than one month, refresh it' : 'fresh'
+      log(`android:check-origins: ${flavour} ${String(origins.length - 1)} club origin(s) valid, dated ${date} (${age})`)
       return 0
     }
     for (const message of errors) error(message)
@@ -380,7 +461,7 @@ export function runCli({
   if (typeof versionName !== 'string' || !VERSION_NAME.test(versionName)) {
     errors.push('--version-name (or the version in .release-please-manifest.json) must be a version such as 1.2.0')
   }
-  const origins = readOrigins(errors)
+  const { origins, date } = readOrigins(errors)
   const iconUrl = option(argv, '--icon-url')
   if (errors.length > 0) {
     for (const message of errors) error(message)
@@ -400,6 +481,8 @@ export function runCli({
   log(`version_name=${String(versionName)}`)
   log(`trusted_origins=${String(origins.length)}`)
   log(`club_origins=${String(origins.length - 1)}`)
+  log(`origins_date=${date ?? 'unknown'}`)
+  log(`origins_age=${originsAge(date, today)}`)
   return 0
 }
 
