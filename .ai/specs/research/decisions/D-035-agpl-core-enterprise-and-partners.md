@@ -3,7 +3,7 @@ number: D-035
 date: 2026-11-22
 owner: Władek Kuć
 source: the owner's choice of 2026-11-22 in a Claude Code session ("AGPL + Enterprise"), after comparing MIT, AGPL and open-core projects (GitLab, Odoo, Cal.com, Grafana, Open Mercato) for an open-core model with implementation partners; recorded with epic E23 (#646)
-status: confirmed
+status: confirmed; point 1 (AGPL-3.0-only core) superseded 2026-12-11 by D-063 (a source-available core that forbids a competing hosted service)
 ---
 # D-035 AGPLv3 core, a commercial Vereino Enterprise and a network of implementation partners
 
