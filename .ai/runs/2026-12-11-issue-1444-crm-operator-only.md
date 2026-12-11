@@ -24,10 +24,22 @@
 - **`feature_toggles.*` is denied too**: the upstream `feature_toggles` setup gives `admin` `feature_toggles.view` and `.manage`, which would hand every club administrator the per-tenant toggle overrides; the operator does not need them either.
 - The deny list reads `VEREINO_OPERATOR_TENANT_ID` by name: `foundation` may not import `pilot_register`.
 
+- **The operator role also holds `auth.users.list`** beside Q-CR04's set: the CRM's owner picker reads `/api/auth/users` (no `staff` module), and the upstream setup grants it with every CRM role for that reason. Without it TEST-CR02 saw a 403 on that read on every CRM page (and the platform toast). In the operator tenant it lists the operator's own account(s) only. Recorded in the spec changelog and the ops note.
+
 ## Commands and results
 
-(filled in below as the run proceeds)
+- `yarn generate`: ok (592 API paths). `yarn typecheck`, `yarn typecheck:qa`: ok.
+- `node scripts/check-route-isolation.mjs`: 459 routes, 948 probes, 0 problems.
+- Unit (jest): new and touched suites pass; `pilot_register` 148 tests.
+- `yarn test:integration:vereino --filter TEST-CR01` — first run failed at one assertion of the test itself: `expect(received).not.toContain(expected)` on the search answer, which echoes the query (`{"results":[],...,"query":"CR01 Orlik …"}`); every probe before it had passed (107 route/methods × 4 outsiders → 404). Fixed to read `results`; second run: 1 passed.
+- `--filter TEST-CR02` — first run: `expect(bad).toEqual([])` with `403 /api/auth/users` (owner picker) and `403 /api/people/me` (the panel header's own read with `OWN_FORBIDDEN_HEADERS`, on every operator page, not CRM). Added `auth.users.list`; the test ignores `/api/people/me`. Second run (rebuilt): 1 passed.
+- `--filter TEST-CR08` — first run: `delete-club --dry-run` answered `{"status":"invalid","problems":[{"option":"confirm","problem":"required"}]}` (export had already passed, no uncovered table). Moved the dry run after the notice with `--confirm`; second run: 1 passed.
+- Older tests touched by the change: `TEST-M07` (club export/delete/restore) 2 passed; `ISSUE-628` (cross-club isolation) 1 passed; `TEST-M10` (ACL sync wrapper) 2 passed.
+- `yarn verify` — first: `lint` failed (`node:fs` import in a `lib/__tests__` file, S4.9; template-literal nits) → upgrade watch moved to `pilot_register/__tests__/crm-installed-routes.test.ts`; then `i18n:check-hardcoded --strict` flagged the `acl-deny` error template → one `[internal]` literal. Final full `yarn verify`: all 27 steps passed.
+- `yarn guard`: no blocking findings (warning: `AGENTS.md` changed — the owner-approved Q-CR14 wording).
 
 ## Open problems / next steps
 
-(filled in at the end)
+- Phases 2 and 3 of the spec (link, club panel, invoice data; overdue e-mail, import, retention, erasure) are separate stories (E46-S03, E46-S04).
+- After the deploy: `pilot_register init-operator-scope --locale pl` and `foundation acl-deny status` (must print nothing) on each instance (`docs/ops/clubs.md` → *The operator CRM*). Real contacts only after the lawyer confirms Q-CR05/Q-CR12.
+- The upstream `customers` setup also grants the platform `employee` role `auth.users.list`; club tenants have that role but Vereino assigns it to nobody, so it is not on the deny list.
