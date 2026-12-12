@@ -280,6 +280,7 @@ export class Section extends ScopedEntityBase {
     | 'shortDescription'
     | 'acceptsApplications'
     | 'pzpnSchool'
+    | 'discipline'
 
   @Property({ name: 'name', type: 'text' })
   name!: string
@@ -337,6 +338,14 @@ export class Section extends ScopedEntityBase {
    */
   @Property({ name: 'pzpn_school', type: 'boolean', default: false })
   pzpnSchool: boolean = false
+
+  /**
+   * The section's discipline (any-discipline spec REQ-AD01, DD-AD01, DD-AD04; #1501): one of `DISCIPLINE_IDS` of
+   * `@vereino/core`, checked by the section commands; every existing section is football. Its template seeds the
+   * club's age categories of the discipline once (`groups.disciplineSeeder`).
+   */
+  @Property({ name: 'discipline', type: 'text', default: 'football' })
+  discipline: string = 'football'
 }
 
 /**

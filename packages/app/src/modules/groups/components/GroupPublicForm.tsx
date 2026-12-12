@@ -21,6 +21,7 @@ import {
   shouldProposeAgeRange,
 } from '../lib/groups-rules'
 import { birthYearsText, useAgeCategoryRange, type AgeCategoryRangeLookup } from './AgeCategoryHint'
+import { useSectionAgeCategories } from './section-age-categories'
 import { textOrNull, type GroupDetail, type Translate } from './client-helpers'
 
 const ENTITY_ID = 'groups:group'
@@ -167,9 +168,13 @@ function toPayload(values: PublicFormValues, t: Translate) {
 
 export function GroupPublicForm({ group, onSaved }: { group: GroupDetail; onSaved: () => Promise<void> }) {
   const t = useT()
+  // The category of the section's discipline, on the kinds that discipline allows (football: teams; #1501).
+  const categories = useSectionAgeCategories(group.sectionId ?? null)
+  const allowed = categories.data ? categories.data.groupKinds.includes(group.kind ?? '') : group.kind === 'team'
   const lookup = useAgeCategoryRange(
-    group.kind === 'team' ? (group.ageCategoryEntryId ?? null) : null,
+    allowed ? (group.ageCategoryEntryId ?? null) : null,
     group.seasonId ?? null,
+    categories.data?.discipline ?? 'football',
   )
   const proposal = ageProposal(group, lookup)
   const years = birthYearsText(t, lookup)

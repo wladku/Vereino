@@ -6,8 +6,8 @@
 // administrator adds one. Without the creating feature the hint names the club administrator.
 import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrud } from '@open-mercato/ui/backend/utils/crud'
+import { ageCategoryDictionaryKey, disciplineTemplate } from '@vereino/core'
 import { useGrantedFeatures, type PickerFieldOptions, type PickerOption } from '@vereino/ui'
-import { AGE_CATEGORY_DICTIONARY_KEY } from '../lib/groups-rules'
 import { ageCategoryOptions, errorMessage, seasonOptions, sectionOptions, type Translate } from './client-helpers'
 
 export const GROUPS_PICKER_FEATURES = ['club_core.manage', 'dictionaries.manage', 'groups.manage'] as const
@@ -59,10 +59,14 @@ export function sectionPicker(t: Translate, canCreate: boolean): PickerConfig {
   }
 }
 
-/** Adds an entry to the club's age category dictionary through the platform `dictionaries` routes. */
-async function createAgeCategory(label: string, failure: string): Promise<PickerOption> {
+/**
+ * Adds an entry to the club's age category dictionary of `discipline` (football by default; #1501) through the
+ * platform `dictionaries` routes.
+ */
+async function createAgeCategory(label: string, failure: string, discipline?: string): Promise<PickerOption> {
+  const key = ageCategoryDictionaryKey(disciplineTemplate(discipline).id)
   const dictionaries = await readApiResultOrThrow<{ items?: Array<{ id: string; key: string }> }>('/api/dictionaries')
-  const dictionary = (dictionaries.items ?? []).find((item) => item.key === AGE_CATEGORY_DICTIONARY_KEY)
+  const dictionary = (dictionaries.items ?? []).find((item) => item.key === key)
   if (!dictionary) throw new Error(failure)
   const call = await apiCallOrThrow<{ id?: string; label?: string }>(
     `/api/dictionaries/${encodeURIComponent(dictionary.id)}/entries`,
@@ -77,10 +81,18 @@ async function createAgeCategory(label: string, failure: string): Promise<Picker
   return { value: id, label: call.result?.label ?? label }
 }
 
-/** The team's age category: one label, entered in place into the club's dictionary. */
-export function ageCategoryPicker(t: Translate, canCreate: boolean): PickerConfig {
+/**
+ * The group's age category: one label, entered in place into the club's dictionary. `section` gives the options of a
+ * section's discipline and the dictionary a new entry goes to (any-discipline spec REQ-AD04, #1501); football
+ * without it, as before.
+ */
+export function ageCategoryPicker(
+  t: Translate,
+  canCreate: boolean,
+  section?: { loadOptions: () => Promise<PickerOption[]>; discipline?: string; afterCreate?: () => Promise<void> },
+): PickerConfig {
   return {
-    loadOptions: ageCategoryOptions,
+    loadOptions: section?.loadOptions ?? ageCategoryOptions,
     labels: {
       ...commonLabels(t),
       emptyOption: t('groups.groups.fields.ageCategory.none'),
@@ -101,7 +113,15 @@ export function ageCategoryPicker(t: Translate, canCreate: boolean): PickerConfi
       ],
       initialValues: (term) => ({ label: term ?? '' }),
       labels: dialogLabels(t),
-      onCreate: (values) => createAgeCategory(values.label, t('groups.picker.ageCategory.createFailed')),
+      onCreate: async (values) => {
+        const option = await createAgeCategory(
+          values.label,
+          t('groups.picker.ageCategory.createFailed'),
+          section?.discipline,
+        )
+        await section?.afterCreate?.()
+        return option
+      },
       describeError: (error) => ({ message: errorMessage(error, t('groups.picker.ageCategory.createFailed')) }),
     },
   }

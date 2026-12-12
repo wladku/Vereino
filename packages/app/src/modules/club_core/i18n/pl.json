@@ -992,5 +992,12 @@
   "club_core.publication.fields.address": "Adres strony klubu",
   "club_core.places.public.address.notYet": "Zadziała, gdy zapiszesz miejsce z publicznym grafikiem, a włączona strona klubu pokaże kalendarz miejsc.",
   "club_core.sections.public.address": "Adres strony sekcji",
-  "club_core.sections.public.address.notYet": "Zadziała, gdy sekcja będzie publiczna i zapisana, a strona klubu włączona."
+  "club_core.sections.public.address.notYet": "Zadziała, gdy sekcja będzie publiczna i zapisana, a strona klubu włączona.",
+  "club_core.sections.fields.discipline": "Dyscyplina",
+  "club_core.sections.fields.discipline.help": "Podpowiada kategorie wiekowe grup tej sekcji. Zmiana jest możliwa, dopóki żadna grupa sekcji nie ma kategorii.",
+  "club_core.disciplines.football": "Piłka nożna",
+  "club_core.disciplines.swimming": "Pływanie",
+  "club_core.disciplines.other": "Inna",
+  "club_core.errors.section_discipline_unknown": "Wybierz dyscyplinę z listy.",
+  "club_core.errors.section_discipline_in_use": "Grupy tej sekcji mają kategorię wiekową. Usuń ją w grupach, aby zmienić dyscyplinę."
 }

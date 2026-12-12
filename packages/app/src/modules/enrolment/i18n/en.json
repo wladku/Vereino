@@ -507,5 +507,14 @@
   "enrolment.public.questions.title": "A few more questions",
   "enrolment.public.questions.required": "required",
   "enrolment.public.questions.yes": "Yes",
-  "enrolment.public.questions.no": "No"
+  "enrolment.public.questions.no": "No",
+  "enrolment.club.accept.courseRule": "A course is charged once, by the next course charge run after the acceptance: the full price for a start before the course begins; a later start pays for the planned sessions left, unless the course charges the full price. Missed sessions are not reduced.",
+  "enrolment.club.accept.courseQuote.full": "Course fee if accepted on {date}: {amount} for the whole course ({sessions}, {term})",
+  "enrolment.club.accept.courseQuote.pro_rata": "Course fee if accepted on {date}: {amount} for the {sessions} left of {total} (pro rata)",
+  "enrolment.club.accept.courseQuote.none": "No course fee if accepted on {date}: no planned session of the course is left.",
+  "enrolment.courseSessions.one": "{count} session",
+  "enrolment.courseSessions.few": "{count} sessions",
+  "enrolment.courseSessions.many": "{count} sessions",
+  "enrolment.courseSessions.other": "{count} sessions",
+  "enrolment.public.group.course": "{amount} for {sessions}, {term}"
 }

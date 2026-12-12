@@ -30,6 +30,7 @@ import { PAYMENTS_DEPARTURE_CONTRIBUTOR, departureContribution } from './service
 import { PAYMENTS_ORDER_LINKS } from './services/order-links'
 import { PAYMENTS_PAID_ON_TIME, createPaidOnTime } from './services/paid-on-time'
 import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-prices'
+import { PAYMENTS_COURSE_QUOTE, createCourseQuote } from './services/course-quote'
 import { PAYMENTS_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { paymentsUsageContributor } from './services/usage-contributor'
 import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } from './services/test-gateway'
@@ -121,6 +122,10 @@ export function register(container: AppContainer) {
     // persons' names through `people.personDirectory`.
     [PAYMENTS_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
     [PAYMENTS_PUBLIC_PRICES]: asFunction(() => createPublicPrices(container)).scoped(),
+    // `payments.courseQuote` (course fees spec, phase 2, #1490): what a child accepted into a group on a start day will
+    // be charged by the group's course fee, which `enrolment`'s accept sheet reads with `hasRegistration`. Read only,
+    // in the caller's scope.
+    [PAYMENTS_COURSE_QUOTE]: asFunction(() => createCourseQuote(container)).scoped(),
     // `payments.paidOnTime` (E27-S03, #820): the "Paid on time" indicator of the pilot report, which `activities`
     // reads with `hasRegistration`; without `payments` the report hides it. Read only, counts per section.
     [PAYMENTS_PAID_ON_TIME]: asFunction(() => createPaidOnTime(container)).scoped(),
