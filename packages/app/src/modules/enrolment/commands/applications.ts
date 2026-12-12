@@ -779,7 +779,8 @@ async function deleteUnconfirmed(
   const rows = await em.find(
     Application,
     { ...scope, state: 'unconfirmed', createdAt: { $lte: unconfirmedCutoff(at) } },
-    { fields: ['id'] },
+    // Locked, so a confirmation that commits after this read waits and never loses its question answers (#1471).
+    { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
   )
   return deleteApplications(
     ctx.container,

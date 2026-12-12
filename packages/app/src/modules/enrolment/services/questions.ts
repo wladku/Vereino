@@ -93,7 +93,14 @@ export async function storeQuestionAnswers(
   if (answers.size === 0) return
   for (const { module, contributor } of questionContributors(container)) {
     const given = answers.get(module)
-    if (given) await contributor().store(em, subject, given)
+    if (!given) continue
+    try {
+      await contributor().store(em, subject, given)
+    } catch (error: unknown) {
+      // Fail closed (the application is not saved), but name the module so an operator can find it.
+      logger.error('A question contributor failed to store answers', { module, error: errorName(error) })
+      throw error
+    }
   }
 }
 
@@ -105,8 +112,14 @@ export async function clearQuestionAnswers(
   applicationIds: readonly string[],
 ): Promise<void> {
   if (applicationIds.length === 0) return
-  for (const { contributor } of questionContributors(container)) {
-    await contributor().clear(em, { scope, applicationIds: [...applicationIds] })
+  for (const { module, contributor } of questionContributors(container)) {
+    try {
+      await contributor().clear(em, { scope, applicationIds: [...applicationIds] })
+    } catch (error: unknown) {
+      // Fail closed (the deletion or anonymisation rolls back), but name the module so an operator can find it.
+      logger.error('A question contributor failed to clear answers', { module, error: errorName(error) })
+      throw error
+    }
   }
 }
 

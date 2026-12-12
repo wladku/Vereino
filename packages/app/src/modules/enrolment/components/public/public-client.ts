@@ -104,13 +104,14 @@ export type SubmitOutcome =
   | { status: 'sent' }
   | { status: 'closed' }
   /** `fields`: the fields the API refused, by field name; `code`: the business code of a refusal. */
-  | { status: 'invalid'; code: string | null; fields: string[] }
+  | { status: 'invalid'; code: string | null; fields: string[]; issues: Record<string, string> }
   | { status: 'too_many'; retryAfter: number | null }
   | { status: 'failed' }
 
-function fieldsOf(body: CodedBody | null): string[] {
+function fieldErrorsOf(body: CodedBody | null): Record<string, string> {
   const fields = body?.fieldErrors
-  return fields && typeof fields === 'object' ? Object.keys(fields) : []
+  if (!fields || typeof fields !== 'object') return {}
+  return Object.fromEntries(Object.entries(fields).map(([field, issue]) => [field, String(issue)]))
 }
 
 /** Sends the application without a session. Throws only when the network fails. */
@@ -124,7 +125,8 @@ export async function submitApplication(
   // A club whose pilot lapsed takes no new sign-ups (403 `club_unavailable`, #1233): shown as closed.
   if (call.status === 404 || codeOf(call.result) === 'club_unavailable') return { status: 'closed' }
   if (call.status === 422 || call.status === 400) {
-    return { status: 'invalid', code: codeOf(call.result), fields: fieldsOf(call.result) }
+    const issues = fieldErrorsOf(call.result)
+    return { status: 'invalid', code: codeOf(call.result), fields: Object.keys(issues), issues }
   }
   if (call.status === 429) return { status: 'too_many', retryAfter: retryAfterOf(call.response) }
   return { status: 'failed' }

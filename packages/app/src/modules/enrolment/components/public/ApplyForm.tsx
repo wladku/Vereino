@@ -33,6 +33,7 @@ import { NOTE_MAX } from '../../lib/applications'
 import { linkedGroup } from '../../lib/paths'
 import {
   SHORT_TEXT_MAX,
+  answerField,
   checkAnswers,
   type AnswerValue,
   type FormQuestion,
@@ -995,10 +996,22 @@ function Form({
         onClosed()
       } else if (outcome.status === 'invalid') {
         const refused: Errors = {}
+        // A question the form does not show (the module changed its list after the form was read): read the form
+        // again so the reader sees it, instead of marking a field that has no input.
+        const shown = new Set(
+          (form.questions ?? []).flatMap((block) =>
+            block.questions.map((question) => answerField(block.module, question.key)),
+          ),
+        )
+        let unseen = false
         for (const name of outcome.fields) {
           const field = fieldOf(name)
-          if (field && !refused[field]) refused[field] = isQuestionField(field) ? 'questionInvalid' : field
+          if (!field || refused[field]) continue
+          if (!isQuestionField(field)) refused[field] = field
+          else if (!shown.has(field)) unseen = true
+          else refused[field] = outcome.issues[name] === 'required' ? 'questionRequired' : 'questionInvalid'
         }
+        if (unseen) onGroupsChanged()
         if (outcome.code === 'birth_date_future') refused.participantBirthDate = 'birthDateFuture'
         if (outcome.code === 'age_out_of_bounds') {
           refused.participantBirthDate = draft.kind === 'adult' ? 'adultAge' : 'childAge'
