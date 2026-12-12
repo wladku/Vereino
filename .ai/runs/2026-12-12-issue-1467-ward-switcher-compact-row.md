@@ -22,7 +22,9 @@
 
 - `yarn workspace @vereino/ui test`: 341 tests passed, coverage 100 % lines, branches and functions.
 - `yarn test:integration:vereino --filter E06-S20`: `1 passed (1.9m)`.
-- `E06-S19`, `TEST-F11` and `yarn verify`: see the PR body.
+- `yarn test:integration:vereino --filter E06-S19`: `1 passed (2.0m)`; `--filter TEST-F11`: `1 passed (1.9m)` (the other specs of the shared header).
+- `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings.
+- A first background test run was started with a shell `&` and outlived its shell; the second run then failed with "Another next build process is already running". Stopped the orphan by pid and re-ran; the results above are from the clean runs.
 
 ## Open problems / next steps
 
