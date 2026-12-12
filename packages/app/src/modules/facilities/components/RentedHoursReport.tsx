@@ -14,6 +14,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
+import { formatCalendarDate } from '../lib/display-format'
 import { presetPeriod, shiftPeriod } from '../lib/owner-report'
 import type { RentedHoursReport as Report, RentedHoursRow, RentedHoursTotal } from '../lib/rented-hours'
 import { ALL_PLACES, PlaceSelect } from './FacilitiesControls'
@@ -174,7 +175,10 @@ export function RentedHoursReport() {
           data-testid="rented-hours-period"
           aria-live="polite"
         >
-          {t('facilities.reports.owner.periodRange', { from: period.from, to: period.to })}
+          {t('facilities.reports.owner.periodRange', {
+            from: formatCalendarDate(period.from, locale),
+            to: formatCalendarDate(period.to, locale),
+          })}
         </span>
         <Button
           type="button"

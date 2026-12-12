@@ -259,6 +259,21 @@ test('TEST-025 owner report: every figure matches the test data, CSV the same, 4
       new RegExp(`placeId=${setup.pitch}.*format=csv`),
     )
     await expectNoPageOverflow(page)
+    // #1474: the period and the rentals read in the reader's language and the club zone, never ISO, PL and EN.
+    for (const locale of ['pl', 'en'] as const) {
+      await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
+      await page.goto('/backend/facilities/reports/owner')
+      await expect(page.getByTestId('owner-report-kpis')).toBeVisible({ timeout: 60_000 })
+      const firstDay = new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${today.slice(0, 7)}-01T12:00:00Z`))
+      await expect(page.getByTestId('owner-report-period')).toContainText(firstDay)
+      await expect(page.getByTestId('owner-report')).not.toContainText(/\d{4}-\d{2}-\d{2}/)
+    }
     expect(consoleErrors).toEqual([])
   } finally {
     await club.cleanup()

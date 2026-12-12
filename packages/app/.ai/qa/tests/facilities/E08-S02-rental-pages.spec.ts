@@ -107,6 +107,11 @@ test('E08-S02 rental pages: B-24 list, new rental from a B-23 slot with the live
     await expect(dialog.getByTestId('facilities-rental-quote-amount')).toContainText('180')
     await expect(dialog.getByTestId('facilities-rental-quote-payment-deadline')).not.toBeEmpty()
     await expect(dialog.getByTestId('facilities-rental-quote-cancellation-deadline')).not.toBeEmpty()
+    // #1474: the deadlines read in the reader's language and the club zone ("Sat, Dec 19 15:00"), never ISO.
+    await expect(dialog.getByTestId('facilities-rental-quote-payment-deadline')).toHaveText(
+      /^\D+\d{1,2}\D+\d{2}:\d{2}$/,
+    )
+    await expect(dialog.getByTestId('facilities-rental-quote')).not.toContainText(/\d{4}-\d{2}-\d{2}/)
     await dialog.getByTestId('facilities-slot-submit').click()
     await expect(dialog).toBeHidden()
     const entered = (await listRentals(request, admin, '&tab=active')).find(

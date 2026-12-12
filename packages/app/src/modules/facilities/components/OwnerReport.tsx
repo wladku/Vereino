@@ -18,11 +18,12 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
+import { formatCalendarDate, formatRentalSlot } from '../lib/display-format'
 import { ownerReportEmpty, presetPeriod, shiftPeriod, type OwnerReport as Report } from '../lib/owner-report'
 import { ZONES } from '../lib/zones'
 import { PlaceSelect } from './FacilitiesControls'
 import { codedMessage, usePlaceOptions, zoneLabel, type TableColumns, type Translate } from './facilities-client'
-import { rentalStatusLabel, rentalStatusVariant, slotLabel, useRentalTimeZone } from './rentals-client'
+import { rentalStatusLabel, rentalStatusVariant, useRentalTimeZone } from './rentals-client'
 import { StatusTag, useClubToday } from '@vereino/ui'
 
 type PeriodKind = 'month' | 'quarter'
@@ -51,7 +52,7 @@ function buildColumns(t: Translate, currency: string, locale: string, timeZone: 
       meta: { priority: 1 },
       cell: ({ row }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {slotLabel(row.original.start, row.original.end, timeZone)}
+          {formatRentalSlot(row.original.start, row.original.end, timeZone, locale)}
         </span>
       ),
     },
@@ -188,7 +189,10 @@ export function OwnerReport() {
     () => buildColumns(t, data?.currency ?? 'PLN', locale, timeZone),
     [t, data?.currency, locale, timeZone],
   )
-  const periodLabel = t('facilities.reports.owner.periodRange', { from: period.from, to: period.to })
+  const periodLabel = t('facilities.reports.owner.periodRange', {
+    from: formatCalendarDate(period.from, locale),
+    to: formatCalendarDate(period.to, locale),
+  })
 
   const filters = (
     <div className="flex flex-wrap items-end gap-3">

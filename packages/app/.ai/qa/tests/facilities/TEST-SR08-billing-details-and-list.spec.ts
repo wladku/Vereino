@@ -37,6 +37,18 @@ import { uiTextIn } from '../_fixtures/ui-text'
 test.describe.configure({ timeout: 420_000 })
 
 const NIP = '1234563218'
+const ISO_DATE = /\d{4}-\d{2}-\d{2}/
+
+/** A calendar date as the facilities screens show it (`lib/display-format.ts`): "Tue, Sep 7, 2027", without the year in a slot. */
+function dayIn(locale: string, date: string, withYear = true): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T12:00:00Z`))
+}
 
 type Billing = {
   billingName: string | null
@@ -439,6 +451,9 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
       await expect(card).toContainText(uiTextIn(locale, 'facilities.billing.list.columns.rentals'))
       await expect(card.getByTestId('billing-list-total')).toBeVisible()
       await expect(card.locator('li').first()).toBeVisible()
+      // #1474: the rentals read in the reader's language and the club zone ("wt., 15 gru 19:30–21:00"), no ISO date.
+      await expect(card.locator('li').first()).toContainText(dayIn(locale, day, false))
+      await expect(card).not.toContainText(ISO_DATE)
       await expect(page.getByTestId('billing-list-table')).toBeHidden()
       expect(await card.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
     }
@@ -471,13 +486,12 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
         seasonReport.locator(`[data-testid="billing-list-series"][href$="/series/${seriesId}"]`).first(),
       ).toBeVisible()
     }
-    await expect(
-      seasonReport
-        .getByText(
-          uiTextIn('en', 'facilities.billing.list.series').replace('{from}', seasonStart).replace('{to}', seasonEnd),
-        )
-        .first(),
-    ).toBeVisible()
+    // #1474: the series dates in the reader's language ("Tue, Sep 7, 2027"), not ISO.
+    const seriesHeading = uiTextIn('en', 'facilities.billing.list.series')
+      .replace('{from}', dayIn('en', seasonStart))
+      .replace('{to}', dayIn('en', seasonEnd))
+    await expect(seasonReport.getByText(seriesHeading).first()).toBeVisible()
+    await expect(seasonReport).not.toContainText(ISO_DATE)
 
     // #1350: a treasurer who may read the facility reports but not manage rentals sees the series as plain text.
     const treasurer = await signedInStaff(request, club, {
@@ -495,15 +509,7 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
     await expect(treasurerReport.getByText('Sezonowi Amatorzy').first()).toBeVisible()
     const headings = treasurerReport.getByTestId('billing-list-series')
     await expect(headings.first()).toBeVisible()
-    await expect(
-      headings
-        .filter({
-          hasText: uiTextIn('en', 'facilities.billing.list.series')
-            .replace('{from}', seasonStart)
-            .replace('{to}', seasonEnd),
-        })
-        .first(),
-    ).toBeVisible()
+    await expect(headings.filter({ hasText: seriesHeading }).first()).toBeVisible()
     expect(await headings.count()).toBeGreaterThanOrEqual(2)
     await expect(treasurerReport.locator('a[data-testid="billing-list-series"]')).toHaveCount(0)
     await expect(treasurerReport.locator('a[href*="/rentals/series/"]')).toHaveCount(0)

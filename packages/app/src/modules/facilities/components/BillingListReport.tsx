@@ -26,11 +26,12 @@ import {
   type BillingListRental,
   type BillingSeries,
 } from '../lib/billing'
+import { formatCalendarDate, formatRentalSlot } from '../lib/display-format'
 import { presetPeriod, shiftPeriod } from '../lib/owner-report'
 import { codedMessage, useRentalsManage, type TableColumns, type Translate } from './facilities-client'
 import { PhoneCards } from './PhoneCards'
 import { seriesHref } from './rental-series-client'
-import { rentalStatusLabel, rentalStatusVariant, slotLabel } from './rentals-client'
+import { rentalStatusLabel, rentalStatusVariant } from './rentals-client'
 
 function reportUrl(query: { month: string; needsInvoice: boolean; format?: 'csv' }): string {
   const params = new URLSearchParams({ month: query.month })
@@ -76,18 +77,22 @@ function RentalLines({
   rentals,
   list,
   t,
+  locale,
   money,
 }: {
   rentals: BillingListRental[]
   list: BillingList
   t: Translate
+  locale: string
   money: (value: number) => string
 }) {
   return (
     <ul className="flex flex-col gap-1 text-sm">
       {rentals.map((rental) => (
         <li key={rental.id} className="flex flex-wrap items-center gap-2">
-          <span className="whitespace-nowrap tabular-nums">{slotLabel(rental.start, rental.end, list.timeZone)}</span>
+          <span className="whitespace-nowrap tabular-nums">
+            {formatRentalSlot(rental.start, rental.end, list.timeZone, locale)}
+          </span>
           <span className="tabular-nums">{money(rental.amount)}</span>
           <StatusTag status={rentalStatusVariant(rental.status)}>{rentalStatusLabel(t, rental.status)}</StatusTag>
           <StatusTag status={rental.paid ? 'success' : 'warning'}>
@@ -99,9 +104,12 @@ function RentalLines({
   )
 }
 
-function seriesHeading(series: BillingSeries, t: Translate): string {
+function seriesHeading(series: BillingSeries, t: Translate, locale: string): string {
   return series.startsOn && series.endsOn
-    ? t('facilities.billing.list.series', { from: series.startsOn, to: series.endsOn })
+    ? t('facilities.billing.list.series', {
+        from: formatCalendarDate(series.startsOn, locale),
+        to: formatCalendarDate(series.endsOn, locale),
+      })
     : t('facilities.rentalSeries.record.pageTitle')
 }
 
@@ -110,18 +118,20 @@ function RentalsCell({
   item,
   list,
   t,
+  locale,
   money,
   linkSeries,
 }: {
   item: BillingListItem
   list: BillingList
   t: Translate
+  locale: string
   money: (value: number) => string
   linkSeries: boolean
 }) {
   const groups = rentalsBySeries(item.rentals)
   if (groups.every((group) => !group.series))
-    return <RentalLines rentals={item.rentals} list={list} t={t} money={money} />
+    return <RentalLines rentals={item.rentals} list={list} t={t} locale={locale} money={money} />
   return (
     <div className="flex flex-col gap-2">
       {groups.map((group) => (
@@ -133,17 +143,17 @@ function RentalsCell({
                 href={seriesHref(group.series.id)}
                 data-testid="billing-list-series"
               >
-                {seriesHeading(group.series, t)}
+                {seriesHeading(group.series, t, locale)}
               </Link>
             ) : (
               <span className="text-sm font-medium" data-testid="billing-list-series">
-                {seriesHeading(group.series, t)}
+                {seriesHeading(group.series, t, locale)}
               </span>
             )
           ) : (
             <span className="text-sm font-medium">{t('facilities.billing.list.oneOff')}</span>
           )}
-          <RentalLines rentals={group.rentals} list={list} t={t} money={money} />
+          <RentalLines rentals={group.rentals} list={list} t={t} locale={locale} money={money} />
         </div>
       ))}
     </div>
@@ -176,7 +186,9 @@ function columns(t: Translate, locale: string, list: BillingList, linkSeries: bo
       header: t('facilities.billing.list.columns.rentals'),
       enableSorting: false,
       meta: { priority: 2 },
-      cell: ({ row }) => <RentalsCell item={row.original} list={list} t={t} money={money} linkSeries={linkSeries} />,
+      cell: ({ row }) => (
+        <RentalsCell item={row.original} list={list} t={t} locale={locale} money={money} linkSeries={linkSeries} />
+      ),
     },
     {
       id: 'total',
