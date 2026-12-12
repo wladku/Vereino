@@ -15,6 +15,7 @@ import type {
   DiscountConditions,
   DiscountKind,
   FeePeriod,
+  LateJoinRule,
 } from '../lib/payments-rules'
 import type { PaymentMethod } from '../lib/charge-ledger'
 import type { CheckoutStatus } from '../lib/checkout-rules'
@@ -24,6 +25,9 @@ import type { CashHandoverStatus } from '../lib/cash-handovers'
 import type { BankSkipReason, BankTransactionStatus, MatchReason } from '../lib/bank-matching'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
+
+/** The kind of a charge generation run (course fees spec DD-CF08, #1489). */
+export type ChargeGenerationKind = 'period' | 'course'
 
 /**
  * A fee schedule (payments spec *Data Models* → `payments_fees`, REQ-011, REQ-018; B-20): a name, an amount in grosz,
@@ -35,7 +39,8 @@ decorateScopedEntityBase({ PrimaryKey, Property })
 @Index({ name: 'payments_fees_org_activity_idx', properties: ['organizationId', 'activityId'] })
 @Index({ name: 'payments_fees_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class Fee extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps | 'groupId' | 'activityId' | 'validTo'
+  [OptionalProps]?:
+    ScopedEntityOptionalProps | 'groupId' | 'activityId' | 'validTo' | 'sessionCount' | 'dueOn' | 'lateJoinRule'
 
   @Property({ name: 'name', type: 'text' })
   name!: string
@@ -62,6 +67,18 @@ export class Fee extends ScopedEntityBase {
 
   @Property(validToColumn())
   validTo?: string | null
+
+  /** A `course` fee's number of sessions, 1–200 (course fees spec DD-CF01, #1489); null for other periods. */
+  @Property({ name: 'session_count', type: 'int', nullable: true })
+  sessionCount?: number | null
+
+  /** A `course` fee's due date of its single payment, on or before the term end (`valid_to`); null otherwise. */
+  @Property({ name: 'due_on', type: 'date', nullable: true })
+  dueOn?: string | null
+
+  /** A `course` fee's rule for late joiners (`pro_rata_sessions` or `full`); null for other periods. */
+  @Property({ name: 'late_join_rule', type: 'text', nullable: true })
+  lateJoinRule?: LateJoinRule | null
 }
 
 /**
@@ -150,6 +167,7 @@ export class Charge extends ScopedEntityBase {
     | 'payerLabel'
     | 'lastRemindedAt'
     | 'reminderCount'
+    | 'courseBasis'
 
   @Property({ name: 'source_type', type: 'text' })
   sourceType!: ChargeSourceType
@@ -223,6 +241,13 @@ export class Charge extends ScopedEntityBase {
   /** How many overdue reminders went out for this charge: 0–4 (payments parity spec DD-C09; #301). */
   @Property({ name: 'reminder_count', type: 'int', default: 0 })
   reminderCount: number = 0
+
+  /**
+   * The session basis of a course charge (course fees spec, #1489): the sessions in the term, or those left for a late
+   * joiner; read by the leave settlement. Null for every other charge.
+   */
+  @Property({ name: 'course_basis', type: 'int', nullable: true })
+  courseBasis?: number | null
 }
 
 /**
@@ -513,11 +538,22 @@ export class Checkout extends ScopedEntityBase {
 @Index({ name: 'payments_charge_generations_org_period_idx', properties: ['organizationId', 'period'] })
 @Index({ name: 'payments_charge_generations_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class ChargeGeneration extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps | 'undoneAt' | 'cancelledCount'
+  [OptionalProps]?: ScopedEntityOptionalProps | 'undoneAt' | 'cancelledCount' | 'kind' | 'feeId'
 
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`; for a `course` run, the month of its issue day (display only). */
   @Property({ name: 'period', type: 'text' })
   period!: string
+
+  /**
+   * `period` (a month's generation) or `course` (one course fee's issue; course fees spec DD-CF08, #1489). Only
+   * `period` runs count as the month's generation.
+   */
+  @Property({ name: 'kind', type: 'text', default: 'period' })
+  kind: ChargeGenerationKind = 'period'
+
+  /** The course fee of a `course` run; null for a month's generation. */
+  @Property({ name: 'fee_id', type: 'uuid', nullable: true })
+  feeId?: string | null
 
   @Property({ name: 'created_count', type: 'int' })
   createdCount!: number

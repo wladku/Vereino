@@ -30,6 +30,13 @@ import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
 import { formatDueDate, formatPeriodLabel, formatZloty } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
+import { courseChargeText, type ChargeCourseInfo, type Translate } from '../client-helpers'
+
+/** A charge's period on a member card: a course's sessions and term, a month by name, or the label as stored. */
+function chargeTermText(t: Translate, charge: Pick<MyCharge, 'periodLabel' | 'course'>, locale: string): string | null {
+  if (charge.course) return courseChargeText(t, charge.course, locale)
+  return charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null
+}
 
 export const MY_CHARGES_QUERY_KEY = ['payments-my-charges'] as const
 
@@ -38,6 +45,8 @@ export type MyCharge = {
   description: string
   person: { firstName: string; lastName: string } | null
   periodLabel: string | null
+  /** A course charge's course (#1489). */
+  course?: ChargeCourseInfo | null
   dueDate: string
   amountDue: number
   discountAmount: number
@@ -156,7 +165,7 @@ function ChargeRow({
           <span className="text-muted-foreground text-sm">
             {[
               name,
-              charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null,
+              chargeTermText(t, charge, locale),
               t('payments.club.charges.due', { date: formatDueDate(charge.dueDate, locale) }),
             ]
               .filter(Boolean)
@@ -552,7 +561,7 @@ function Payments() {
                   <span className="text-muted-foreground text-sm">
                     {[
                       charge.person ? `${charge.person.firstName} ${charge.person.lastName}` : null,
-                      charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null,
+                      chargeTermText(t, charge, locale),
                     ]
                       .filter(Boolean)
                       .join(' · ')}

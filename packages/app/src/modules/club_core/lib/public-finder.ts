@@ -20,7 +20,9 @@ export const FINDER_CHILD_AGES = { min: 3, max: 17 } as const
 export type PublicFinderFee = {
   amount: number
   currency: string
-  period: 'monthly' | 'one_off' | 'per_occurrence'
+  period: 'monthly' | 'one_off' | 'per_occurrence' | 'course'
+  /** A course fee's sessions and term (course fees spec REQ-CF05, #1489). */
+  course?: { sessionCount: number; startsOn: CalendarDate; endsOn: CalendarDate }
 }
 
 export type PublicFinderSeries = { weekdays: string[]; startTime: string; endTime: string; place: string | null }

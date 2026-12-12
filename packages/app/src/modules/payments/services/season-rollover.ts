@@ -58,7 +58,10 @@ async function writesFees(em: EntityManager, plan: SeasonRolloverPlan, ctx: Seas
   return findActingRole(grants, PAYMENTS_WRITE_KINDS, target) !== null
 }
 
-/** The live fees of the plan's groups running past the last day, each with the group it belongs to. */
+/**
+ * The live fees of the plan's groups running past the last day, each with the group it belongs to; course fees never
+ * (#1489).
+ */
 async function candidateFees(
   em: EntityManager,
   plan: SeasonRolloverPlan,
@@ -72,6 +75,8 @@ async function candidateFees(
       {
         ...scopeOf(plan),
         deletedAt: null,
+        // A course fee is never rolled over: its term is its own, a new term is a new fee (course fees spec DD-CF01).
+        period: { $ne: 'course' },
         validFrom: { $lte: plan.lastDay },
         $or: [{ groupId: { $in: [...groupIds] } }, { activityId: { $ne: null } }],
       },

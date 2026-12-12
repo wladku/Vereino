@@ -24,6 +24,9 @@ const PAGE_SIZE = 20
 export type ChargeGenerationRow = {
   id: string
   period: string
+  /** A month's generation, or one course fee's issue (#1489). */
+  kind?: 'period' | 'course'
+  feeName?: string | null
   created: number
   skipped: number
   payerMissing: number
@@ -45,7 +48,14 @@ function buildColumns(t: Translate, locale: string): TableColumns<ChargeGenerati
       header: t('payments.generations.columns.period'),
       enableSorting: false,
       meta: { priority: 1 },
-      cell: ({ row }) => <span className="font-medium tabular-nums">{row.original.period}</span>,
+      cell: ({ row }) =>
+        row.original.kind === 'course' ? (
+          <span className="font-medium" data-testid="generation-course">
+            {t('payments.generations.course', { name: row.original.feeName ?? '', period: row.original.period })}
+          </span>
+        ) : (
+          <span className="font-medium tabular-nums">{row.original.period}</span>
+        ),
     },
     {
       accessorKey: 'createdAt',
@@ -116,8 +126,12 @@ export function ChargeGenerationsTable() {
   }
 
   const undo = async (row: ChargeGenerationRow) => {
+    const period =
+      row.kind === 'course'
+        ? t('payments.generations.course', { name: row.feeName ?? '', period: row.period })
+        : row.period
     const confirmed = await confirm({
-      title: t('payments.generations.undo.title', { period: row.period }),
+      title: t('payments.generations.undo.title', { period }),
       text: t('payments.generations.undo.help', { open: row.open }),
       confirmText: t('payments.generations.undo.action'),
       variant: 'destructive',
@@ -125,7 +139,7 @@ export function ChargeGenerationsTable() {
     if (!confirmed) return
     try {
       const { cancelled } = await undoGeneration(row, t('payments.generations.errors.undo'))
-      flash(t('payments.generations.undo.done', { period: row.period, cancelled }), 'success')
+      flash(t('payments.generations.undo.done', { period, cancelled }), 'success')
       await refresh()
     } catch (failure: unknown) {
       if (surfaceRecordConflict(failure, t, { onRefresh: () => void refresh() })) return

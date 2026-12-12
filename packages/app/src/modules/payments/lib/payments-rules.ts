@@ -2,10 +2,13 @@
 // discount, Charge; REQ-011, REQ-018; issue #108): the fee periods, the discount kinds and their conditions, the
 // "Coaches and payments" setting, the charge statuses and the billing period `YYYY-MM`. Time is a parameter
 // (engineering standards S3.5); nothing here reads the database.
-import { calendarDaysBetween, periodsOverlap, type CalendarDate } from '@vereino/core'
+import { addCalendarDays, calendarDaysBetween, periodsOverlap, type CalendarDate } from '@vereino/core'
 
-/** `monthly` (one charge per month), `one_off` (one charge in all, e.g. a camp) or `per_occurrence` (per session). */
-export const FEE_PERIODS = ['monthly', 'one_off', 'per_occurrence'] as const
+/**
+ * `monthly` (one charge per month), `one_off` (one charge in all, e.g. a camp), `per_occurrence` (per session) or
+ * `course` (a term of N sessions paid upfront; course fees spec DD-CF01, #1489).
+ */
+export const FEE_PERIODS = ['monthly', 'one_off', 'per_occurrence', 'course'] as const
 export type FeePeriod = (typeof FEE_PERIODS)[number]
 
 /** `sibling` (R12: the family's second and further children) or `custom` (named persons, e.g. a social relief). */
@@ -168,6 +171,102 @@ export function activeInPeriod(validity: { validFrom: CalendarDate; validTo: Cal
 /** The `period_label` of a fee's charge: the period for monthly and per-session fees, `one_off` otherwise. */
 export function periodLabelOf(feePeriod: FeePeriod, period: string): string {
   return feePeriod === 'one_off' ? ONE_OFF_PERIOD_LABEL : period
+}
+
+// --- Course fees (course fees spec DD-CF01–DD-CF04, DD-CF08, *Domain Vocabulary*; #1489) ---
+
+/** The `period_label` of a course fee's single charge (one charge per person and course). */
+export const COURSE_PERIOD_LABEL = 'course'
+
+/** How a participant who joins after the term start is charged: pro rata by the sessions left (default) or in full. */
+export const LATE_JOIN_RULES = ['pro_rata_sessions', 'full'] as const
+export type LateJoinRule = (typeof LATE_JOIN_RULES)[number]
+
+/** The number of sessions of a course: 1–200. */
+export const MIN_COURSE_SESSIONS = 1
+export const MAX_COURSE_SESSIONS = 200
+
+/** A course charge issued after the fee's due date is due this many days after its issue day (Q-CF03). */
+export const LATE_COURSE_DUE_DAYS = 7
+
+/**
+ * True for the `period_label` of a course charge: `course`, an instalment `course-{i}` or the settlement
+ * `course-settlement` (the labels of phases 3 and 4).
+ */
+export function isCoursePeriodLabel(label: string | null | undefined): boolean {
+  return typeof label === 'string' && /^course(-(\d+|settlement))?$/.test(label)
+}
+
+/** The course fields of a fee as the command checks them against the merged record. */
+export type CourseFeeFields = {
+  period: FeePeriod
+  groupId: string | null
+  activityId: string | null
+  validFrom: CalendarDate
+  validTo: CalendarDate | null
+  sessionCount: number | null
+  dueOn: CalendarDate | null
+  lateJoinRule: LateJoinRule | null
+}
+
+/**
+ * The field a course fee is refused on (422 `course_fee_invalid`), or null: a course bills a group (never an
+ * activity), needs a term end (`validTo`), 1–200 sessions, a due date on or before the term end and a late-join rule.
+ * A fee of another period is never refused here.
+ */
+export function courseFeeProblem(fee: CourseFeeFields): keyof CourseFeeFields | null {
+  if (fee.period !== 'course') return null
+  if (fee.activityId || !fee.groupId) return 'groupId'
+  if (!fee.validTo) return 'validTo'
+  if (
+    fee.sessionCount === null ||
+    !Number.isInteger(fee.sessionCount) ||
+    fee.sessionCount < MIN_COURSE_SESSIONS ||
+    fee.sessionCount > MAX_COURSE_SESSIONS
+  ) {
+    return 'sessionCount'
+  }
+  if (!fee.dueOn || fee.dueOn > fee.validTo) return 'dueOn'
+  if (!fee.lateJoinRule) return 'lateJoinRule'
+  return null
+}
+
+/** The default due date of a course's single payment: the day before the term starts (Q-CF03). */
+export function defaultCourseDueOn(termStart: CalendarDate): CalendarDate {
+  return addCalendarDays(termStart, -1)
+}
+
+/** The stored `due_day` of a course fee (never read by the course path): the day of its due date, clamped to 1–28. */
+export function courseDueDay(dueOn: CalendarDate): number {
+  return Math.min(MAX_DUE_DAY, Math.max(MIN_DUE_DAY, Number(dueOn.slice(8, 10))))
+}
+
+/** The due date of a course charge issued on `issueDay`: the fee's date, or 7 days after the issue once it passed. */
+export function courseDueDate(dueOn: CalendarDate, issueDay: CalendarDate): CalendarDate {
+  return issueDay <= dueOn ? dueOn : addCalendarDays(issueDay, LATE_COURSE_DUE_DAYS)
+}
+
+/**
+ * The course amount of a participant who joined on `joinedOn` (DD-CF04): the price for a participant on the roster at
+ * the term start; for a late joiner the price, under the rule `full`, or `price × sessionsLeft / sessionsInTerm`
+ * rounded half up to the grosz and never above the price. A late joiner with no session left owes nothing (null). The
+ * basis is the session count the amount stands for: the sessions in the term, or those left for a late joiner (read
+ * by the leave settlement of phase 4).
+ */
+export function courseAmount(input: {
+  price: number
+  termStart: CalendarDate
+  joinedOn: CalendarDate
+  sessionsInTerm: number
+  sessionsLeft: number
+  rule: LateJoinRule
+}): { amount: number; basis: number } | null {
+  if (input.joinedOn <= input.termStart) return { amount: input.price, basis: input.sessionsInTerm }
+  if (input.sessionsLeft <= 0) return null
+  if (input.rule === 'full' || input.sessionsLeft >= input.sessionsInTerm) {
+    return { amount: input.price, basis: input.sessionsLeft }
+  }
+  return { amount: Math.round((input.price * input.sessionsLeft) / input.sessionsInTerm), basis: input.sessionsLeft }
 }
 
 /**

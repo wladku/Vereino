@@ -2,7 +2,9 @@
 // `/backend/payments/fees/create` and `/backend/payments/fees/[id]/edit` (UX concept README B-20; payments spec
 // REQ-011, REQ-018; issue #108): a fee schedule's name, its group **or** activity (the target kind decides which
 // select shows, so the form never sends both), the period, the amount in PLN, the payment day 1–28 and the validity.
-// A one-off fee for a `camp` activity is a fee with the period "one-off" and the camp as its activity.
+// A one-off fee for a `camp` activity is a fee with the period "one-off" and the camp as its activity. The period
+// "Course" (course fees spec REQ-CF01, J-CF01; #1489) adds the sessions, the due date and the late-join rule; the
+// validity is the course's term, and the edit page issues the course's charges ("Issue course charges").
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -10,7 +12,15 @@ import { ErrorMessage, RecordNotFoundState } from '@open-mercato/ui/backend/deta
 import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { FEE_PERIODS, MAX_DUE_DAY, MIN_DUE_DAY } from '../lib/payments-rules'
+import {
+  FEE_PERIODS,
+  LATE_JOIN_RULES,
+  MAX_COURSE_SESSIONS,
+  MAX_DUE_DAY,
+  MIN_COURSE_SESSIONS,
+  MIN_DUE_DAY,
+} from '../lib/payments-rules'
+import { CourseIssuePanel } from './CourseIssuePanel'
 import {
   FEES_HREF,
   activityOptions,
@@ -84,6 +94,36 @@ function useFeeFields(t: Translate) {
         description: t('payments.fees.fields.dueDay.help', { min: MIN_DUE_DAY, max: MAX_DUE_DAY }),
         layout: 'half',
       },
+      {
+        id: 'sessionCount',
+        label: t('payments.fees.fields.sessionCount'),
+        type: 'number',
+        required: true,
+        description: t('payments.fees.fields.sessionCount.help', {
+          min: MIN_COURSE_SESSIONS,
+          max: MAX_COURSE_SESSIONS,
+        }),
+        visibleWhen: { field: 'period', equals: 'course' },
+        layout: 'half',
+      },
+      {
+        id: 'dueOn',
+        label: t('payments.fees.fields.dueOn'),
+        type: 'date',
+        description: t('payments.fees.fields.dueOn.help'),
+        visibleWhen: { field: 'period', equals: 'course' },
+        layout: 'half',
+      },
+      {
+        id: 'lateJoinRule',
+        label: t('payments.fees.fields.lateJoinRule'),
+        type: 'select',
+        required: true,
+        options: LATE_JOIN_RULES.map((rule) => ({ value: rule, label: t(`payments.fees.lateJoinRule.${rule}`) })),
+        description: t('payments.fees.fields.lateJoinRule.help'),
+        visibleWhen: { field: 'period', equals: 'course' },
+        layout: 'half',
+      },
       { id: 'validFrom', label: t('payments.fees.fields.validFrom'), type: 'date', required: true, layout: 'half' },
       {
         id: 'validTo',
@@ -101,7 +141,20 @@ function useFeeFields(t: Translate) {
         id: 'fee',
         title: t('payments.fees.groups.fee'),
         column: 1,
-        fields: ['name', 'targetKind', 'groupId', 'activityId', 'period', 'amount', 'dueDay', 'validFrom', 'validTo'],
+        fields: [
+          'name',
+          'targetKind',
+          'groupId',
+          'activityId',
+          'period',
+          'amount',
+          'dueDay',
+          'sessionCount',
+          'dueOn',
+          'lateJoinRule',
+          'validFrom',
+          'validTo',
+        ],
       },
     ],
     [t],
@@ -120,17 +173,27 @@ function toFormValues(row: FeeRow | null, today: string): FeeFormValues {
     dueDay: row?.dueDay ?? 10,
     validFrom: row?.validFrom ?? today,
     validTo: row?.validTo ?? '',
+    sessionCount: row?.sessionCount ?? '',
+    dueOn: row?.dueOn ?? '',
+    lateJoinRule: row?.lateJoinRule ?? 'pro_rata_sessions',
     updatedAt: row?.updatedAt ?? null,
   }
 }
 
-/** The request body: the target the kind selects (the other one cleared), the amount in grosz. */
+/**
+ * The request body: the target the kind selects (the other one cleared), the amount in grosz, and the course fields
+ * for a course only (an empty due date is the day before the term, set by the server).
+ */
 function toPayload(values: FeeFormValues, t: Translate) {
   const amount = toGrosz(values.amount)
   if (amount === null || amount <= 0) throw new Error(t('payments.fees.errors.amount'))
   const byActivity = values.targetKind === 'activity'
   const id = (value: unknown) => (typeof value === 'string' && value ? value : null)
+  const course = values.period === 'course'
   return {
+    sessionCount: course && values.sessionCount !== '' ? Number(values.sessionCount) : null,
+    dueOn: course ? id(values.dueOn) : null,
+    lateJoinRule: course ? (id(values.lateJoinRule) ?? 'pro_rata_sessions') : null,
     name: typeof values.name === 'string' ? values.name.trim() : '',
     groupId: byActivity ? null : id(values.groupId),
     activityId: byActivity ? id(values.activityId) : null,
@@ -190,27 +253,30 @@ export function FeeEditForm({ id }: { id: string }) {
   if (query.error) return <ErrorMessage label={errorMessage(query.error, t('payments.fees.errors.load'))} />
 
   return (
-    <CrudForm<FeeFormValues>
-      key={row ? (row.updatedAt ?? row.id) : 'loading'}
-      title={t('payments.fees.edit.title')}
-      titleHeadingLevel={1}
-      backHref={FEES_HREF}
-      cancelHref={FEES_HREF}
-      entityId={ENTITY_ID}
-      fields={fields}
-      groups={groups}
-      isLoading={query.isLoading}
-      loadingMessage={t('payments.fees.loading')}
-      initialValues={{ ...toFormValues(row, today), id }}
-      submitLabel={t('payments.common.save')}
-      successRedirect={withFlash(FEES_HREF, t('payments.fees.flash.saved'), 'success')}
-      deleteRedirect={withFlash(FEES_HREF, t('payments.fees.flash.deleted'), 'success')}
-      onSubmit={async (values) => {
-        await updateCrud('payments/fees', { id, ...toPayload(values, t) })
-      }}
-      onDelete={async () => {
-        await deleteCrud('payments/fees', id)
-      }}
-    />
+    <div className="flex flex-col gap-6">
+      <CrudForm<FeeFormValues>
+        key={row ? (row.updatedAt ?? row.id) : 'loading'}
+        title={t('payments.fees.edit.title')}
+        titleHeadingLevel={1}
+        backHref={FEES_HREF}
+        cancelHref={FEES_HREF}
+        entityId={ENTITY_ID}
+        fields={fields}
+        groups={groups}
+        isLoading={query.isLoading}
+        loadingMessage={t('payments.fees.loading')}
+        initialValues={{ ...toFormValues(row, today), id }}
+        submitLabel={t('payments.common.save')}
+        successRedirect={withFlash(FEES_HREF, t('payments.fees.flash.saved'), 'success')}
+        deleteRedirect={withFlash(FEES_HREF, t('payments.fees.flash.deleted'), 'success')}
+        onSubmit={async (values) => {
+          await updateCrud('payments/fees', { id, ...toPayload(values, t) })
+        }}
+        onDelete={async () => {
+          await deleteCrud('payments/fees', id)
+        }}
+      />
+      {row?.period === 'course' ? <CourseIssuePanel fee={row} /> : null}
+    </div>
   )
 }

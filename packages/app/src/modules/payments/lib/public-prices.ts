@@ -1,7 +1,8 @@
 // The prices block of the public section page (payments spec REQ-026, TEST-038; club spec DD-28, Q-024; issue #112,
 // E07-S05): for each public group of the section, the fee schedules valid on the club's today — amount in grosz and
 // period — and the sibling discount that covers the fee's period. Only what a guest may see: no fee or rule name, no
-// custom discount (those name persons), no charge. Pure: the rows and the club's today are passed in.
+// custom discount (those name persons), no charge. A course fee (course fees spec REQ-CF05, #1489) is shown from the
+// day it is saved until its term ends, with its sessions and term. Pure: the rows and the club's today are passed in.
 import { isActiveAt, type CalendarDate } from '@vereino/core'
 import { FEE_PERIODS, type DiscountConditions, type DiscountKind, type FeePeriod } from './payments-rules'
 
@@ -12,6 +13,8 @@ export type PublicFeeRow = {
   period: FeePeriod
   validFrom: CalendarDate
   validTo: CalendarDate | null
+  /** A course fee's number of sessions; null for other periods. */
+  sessionCount?: number | null
 }
 
 /** A discount rule row as the provider reads it. */
@@ -29,7 +32,12 @@ export type PublicFee = {
   currency: 'PLN'
   period: FeePeriod
   siblingDiscountPercent: number | null
+  /** A course fee's sessions and term (`period` `course` only). */
+  course?: PublicCourse
 }
+
+/** A course on a group card: "{price} for {N} sessions, {start}–{end}". */
+export type PublicCourse = { sessionCount: number; startsOn: CalendarDate; endsOn: CalendarDate }
 
 export type PublicGroupPrices = { groupId: string; fees: PublicFee[] }
 
@@ -53,8 +61,17 @@ export function siblingPercentFor(
 }
 
 /**
- * The prices of the public groups, in the groups' order: each group's fees valid today, ordered by period
- * (monthly, one-off, per session) and amount; a group without a valid fee is left out.
+ * Whether a fee is on the public page today: a fee valid today, or a course fee whose term has not ended (it is sold
+ * before the term starts).
+ */
+export function publicFeeShown(fee: PublicFeeRow, today: CalendarDate): boolean {
+  if (fee.period === 'course') return Boolean(fee.validTo && fee.sessionCount) && today <= (fee.validTo as string)
+  return isActiveAt({ validFrom: fee.validFrom, validTo: fee.validTo }, today)
+}
+
+/**
+ * The prices of the public groups, in the groups' order: each group's fees shown today, ordered by period
+ * (monthly, one-off, per session, course) and amount; a group without a shown fee is left out.
  */
 export function publicPricesBlock(
   groupIds: readonly string[],
@@ -65,7 +82,7 @@ export function publicPricesBlock(
   const groups: PublicGroupPrices[] = []
   for (const groupId of new Set(groupIds)) {
     const own = fees
-      .filter((fee) => fee.groupId === groupId && isActiveAt({ validFrom: fee.validFrom, validTo: fee.validTo }, today))
+      .filter((fee) => fee.groupId === groupId && publicFeeShown(fee, today))
       .sort((a, b) => FEE_PERIODS.indexOf(a.period) - FEE_PERIODS.indexOf(b.period) || a.amount - b.amount)
     if (own.length === 0) continue
     groups.push({
@@ -75,6 +92,15 @@ export function publicPricesBlock(
         currency: 'PLN',
         period: fee.period,
         siblingDiscountPercent: siblingPercentFor(rules, fee.period, today),
+        ...(fee.period === 'course'
+          ? {
+              course: {
+                sessionCount: fee.sessionCount as number,
+                startsOn: fee.validFrom,
+                endsOn: fee.validTo as string,
+              },
+            }
+          : {}),
       })),
     })
   }

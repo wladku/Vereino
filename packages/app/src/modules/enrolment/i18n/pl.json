@@ -27,6 +27,7 @@
   "enrolment.club.accept.existingPerson": "Użyj istniejącej osoby: {name}",
   "enrolment.club.accept.fee": "Opłata",
   "enrolment.club.accept.feePeriod.monthly": "{amount} miesięcznie",
+  "enrolment.club.accept.feePeriod.course": "{amount} za kurs",
   "enrolment.club.accept.feePeriod.one_off": "{amount} jednorazowo",
   "enrolment.club.accept.feePeriod.per_occurrence": "{amount} za termin",
   "enrolment.club.accept.feeRule": "Naliczana według obecnego cennika od dnia rozpoczęcia: pełna opłata za każdy okres, w którym uczestnik jest w składzie w dniu naliczenia; niepełny miesiąc nie jest pomniejszany.",

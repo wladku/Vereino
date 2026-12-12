@@ -27,6 +27,7 @@
   "enrolment.club.accept.existingPerson": "Use the existing person: {name}",
   "enrolment.club.accept.fee": "Fee",
   "enrolment.club.accept.feePeriod.monthly": "{amount} a month",
+  "enrolment.club.accept.feePeriod.course": "{amount} for the course",
   "enrolment.club.accept.feePeriod.one_off": "{amount} once",
   "enrolment.club.accept.feePeriod.per_occurrence": "{amount} per session",
   "enrolment.club.accept.feeRule": "Charged by the existing schedule from the start day: the full fee for every period the participant is on the roster on the charge day; a part month is not reduced.",

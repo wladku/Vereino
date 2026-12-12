@@ -28,7 +28,7 @@ import {
 
 describe('payments vocabularies', () => {
   it('declares the fee periods, discount kinds, full-rate children, coach access, statuses and sources', () => {
-    expect(FEE_PERIODS).toEqual(['monthly', 'one_off', 'per_occurrence'])
+    expect(FEE_PERIODS).toEqual(['monthly', 'one_off', 'per_occurrence', 'course'])
     expect(DISCOUNT_KINDS).toEqual(['sibling', 'custom'])
     expect(FULL_RATE_CHILDREN).toEqual(['oldest', 'youngest'])
     expect(COACH_FEE_ACCESS).toEqual(['collect', 'view', 'none'])
@@ -43,6 +43,8 @@ describe('payments vocabularies', () => {
       fee_target_invalid: 422,
       fee_target_unknown: 422,
       fee_period_locked: 422,
+      course_fee_invalid: 422,
+      course_fee_not_issuable: 422,
       discount_value_invalid: 422,
       discount_conditions_invalid: 422,
       period_out_of_range: 422,

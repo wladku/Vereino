@@ -13,15 +13,16 @@ import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { calendarDateInZone } from '@vereino/core'
+import { calendarDateInZone, type CalendarDate } from '@vereino/core'
 import { z } from 'zod'
 import { authorizeScoped, type AuthorizeScopedSpec, type TargetLock } from '@/modules/foundation'
 import { paymentsErrors } from '../api/errors'
-import { Charge, ChargeGeneration } from '../data/entities'
+import { Charge, ChargeGeneration, Fee } from '../data/entities'
 import { automaticGenerationSince, tryLockGeneration } from '../data/queries'
-import { chargeGenerateSchema, chargeGenerationUndoSchema } from '../data/validators'
+import { chargeGenerateSchema, chargeGenerationUndoSchema, courseChargesIssueSchema } from '../data/validators'
 import { generationDue, periodInGenerationRange, periodOfDate, type GenerationDecision } from '../lib/payments-rules'
 import { clubClock, type PaymentsScope } from '../services/directory'
+import { courseIssuable, issuableCourseFees, writeCourseIssue } from '../services/course-charges'
 import { writeGeneration } from '../services/generation'
 import { storedPaymentsSettings } from '../services/read'
 import {
@@ -47,6 +48,9 @@ export type ChargeGenerationSummary = {
   id: string
   tenantId: string
   organizationId: string
+  /** `period` (a month's generation) or `course` (one course fee's issue; #1489). */
+  kind: 'period' | 'course'
+  feeId: string | null
   period: string
   created: number
   skipped: number
@@ -63,6 +67,8 @@ function summaryOf(row: ChargeGeneration): ChargeGenerationSummary {
     id: row.id,
     tenantId: row.tenantId,
     organizationId: row.organizationId,
+    kind: row.kind,
+    feeId: row.feeId ?? null,
     period: row.period,
     created: row.createdCount,
     skipped: row.skippedCount,
@@ -208,6 +214,95 @@ const generateChargesCommand: CommandHandler<Record<string, unknown>, ChargeGene
 
 registerCommand(generateChargesCommand)
 
+// --- payments.course_charges.issue (course fees spec DD-CF07, DD-CF08; REQ-CF02, REQ-CF03; #1489) ---
+
+/**
+ * `payments.course_charges.issue`: issues one course fee's charges on the club's today — one per participant on the
+ * roster (`course`, the fee's due date, or 7 days after the issue once it passed; a late joiner pro rata by the
+ * sessions left or in full) — as a generation run of kind `course`, so the generation list's undo and the audit-log
+ * undo apply. Idempotent: a participant with a live course charge of the fee is skipped. 422
+ * `course_fee_not_issuable` for a fee that is not a course or whose term has ended; 409 `generation_in_progress` while
+ * another generation of the club runs. The monthly generation never sees course fees.
+ */
+const issueCourseChargesCommand: CommandHandler<Record<string, unknown>, ChargeGenerationResult> = {
+  id: 'payments.course_charges.issue',
+  isUndoable: true,
+  atomicReplay: true,
+  async execute(rawInput, ctx) {
+    const id = randomUUID()
+    const result = await inWriteTransaction(ctx, 'payments.course_charges.issue', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: courseChargesIssueSchema,
+          resourceKind: CHARGE_GENERATION_RESOURCE_KIND,
+          allowedKinds: PAYMENTS_WRITE_KINDS,
+          lock: 'none',
+          loadTarget: (parsed, txEm, lock) => {
+            const tenantId = trustedTenantId(ctx)
+            if (!tenantId) return Promise.resolve(null)
+            return txEm.findOne(Fee, { id: parsed.id, tenantId, deletedAt: null }, lock)
+          },
+          resolveTarget: (_parsed, entity) => clubTarget(entity as Fee),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const fee = authorized.entity as Fee
+      const scope = { tenantId: fee.tenantId, organizationId: fee.organizationId }
+      const clock = await clubClock(ctx.container, scope, undefined, em)
+      if (!courseIssuable(fee, clock.today)) await paymentsErrors.throw('course_fee_not_issuable')
+      if (!(await tryLockGeneration(em, scope.organizationId))) await paymentsErrors.throw('generation_in_progress')
+      const { generation, charges } = await writeCourseIssue(ctx.container, em, {
+        id,
+        scope,
+        fee,
+        issueDay: clock.today,
+      })
+      const row = generation as ChargeGeneration
+      return {
+        entity: row,
+        actingRole: authorized.actingRole,
+        before: null,
+        summary: summaryOf(row),
+        chargeIds: charges.map((charge) => charge.id),
+      }
+    })
+    if (result.chargeIds.length > 0) {
+      await emitAfterCommit('payments.charge.created', scopeOf(result.entity), {
+        id: result.entity.id,
+        generationId: result.entity.id,
+        chargeIds: result.chargeIds,
+      })
+    }
+    return result
+  },
+  buildLog: ({ result }) =>
+    paymentsLog({
+      result,
+      resourceKind: CHARGE_GENERATION_RESOURCE_KIND,
+      labelKey: 'payments.audit.courseCharges.issue',
+      fallback: 'Issue the charges of a course',
+      after: result.summary,
+    }),
+  async authorizeReplay({ ctx, logEntry }) {
+    await authorizeGenerationReplay(ctx, logEntry.resourceId)
+  },
+  async undo({ ctx, logEntry }) {
+    const generation = await authorizeGenerationReplay(ctx, logEntry.resourceId)
+    const cancelled = await undoGeneration(ctx.transactionalEm as EntityManager, generation)
+    if (cancelled.length > 0) {
+      emitAfterReplayCommit(ctx, 'payments.charge.cancelled', scopeOf(generation), {
+        id: generation.id,
+        generationId: generation.id,
+        chargeIds: cancelled,
+      })
+    }
+  },
+}
+
+registerCommand(issueCourseChargesCommand)
+
 // --- payments.charge_generations.undo (the generation list's "Undo"; owner decision (a) on #403) ---
 
 export type ChargeGenerationUndoResult = PaymentsCommandResult<ChargeGeneration, ChargeGenerationSummary> & {
@@ -280,10 +375,14 @@ export type GenerateDueOutcome =
   | GenerationDecision
   | { due: false; period: string; reason: 'in_progress' | 'amount_over_limit' | 'nothing_to_generate' }
 
+/** The daily course pass (course fees spec DD-CF07, #1489): the course fees looked at and the issues it wrote. */
+export type CoursePassSummary = { fees: number; issued: number; created: number; failed: number }
+
 export type GenerateDueResult = {
   job: PaymentsJobScope
   outcome: GenerateDueOutcome
   summary: ChargeGenerationSummary | null
+  courses: CoursePassSummary
 }
 
 /** The club's calendar day on which migration B was applied, or null (logged) when its row cannot be read. */
@@ -296,6 +395,111 @@ async function migrationAppliedOn(ctx: CommandRuntimeContext, scope: PaymentsSco
     logger.warn('The migration record could not be read; the automatic generation waits', { ...scope, err: error })
   }
   return null
+}
+
+/**
+ * The daily course pass (course fees spec DD-CF07, *Events, Jobs* → daily job; #1489): every live course fee whose
+ * term has not ended is issued on the club's today, each in its own transaction under the club's generation lock, so
+ * a late joiner is charged the day after they join. A fee with nothing new writes nothing; a held lock or a failing
+ * fee is skipped (logged) and looked at again the next day. Runs every day while automatic generation is on, whatever
+ * the generation day, and never counts as the month's generation.
+ */
+async function issueDueCourses(
+  ctx: CommandRuntimeContext,
+  scope: PaymentsScope,
+  today: CalendarDate,
+): Promise<CoursePassSummary> {
+  const fees = await issuableCourseFees(ctx.container.resolve<EntityManager>('em').fork(), scope, today)
+  const summary: CoursePassSummary = { fees: fees.length, issued: 0, created: 0, failed: 0 }
+  for (const candidate of fees) {
+    const id = randomUUID()
+    try {
+      const chargeIds = await inWriteTransaction(ctx, 'payments.course_charges.issue_due', async (em) => {
+        if (!(await tryLockGeneration(em, scope.organizationId))) return null
+        const fee = await em.findOne(Fee, { id: candidate.id, ...scope, deletedAt: null })
+        if (!fee || !courseIssuable(fee, today)) return null
+        const { generation, charges } = await writeCourseIssue(ctx.container, em, {
+          id,
+          scope,
+          fee,
+          issueDay: today,
+          automatic: true,
+        })
+        return generation ? charges.map((charge) => charge.id) : null
+      })
+      if (!chargeIds) continue
+      summary.issued += 1
+      summary.created += chargeIds.length
+      await emitAfterCommit('payments.charge.created', scope, { id, generationId: id, chargeIds })
+    } catch (error: unknown) {
+      summary.failed += 1
+      logger.warn('A course fee could not be issued automatically', { ...scope, feeId: candidate.id, err: error })
+    }
+  }
+  return summary
+}
+
+/** The month part of the daily job (DD-C08): the decision and, when due, the month's generation. */
+async function generateDueMonth(
+  ctx: CommandRuntimeContext,
+  scope: PaymentsScope,
+  clock: { today: CalendarDate; timeZone: string },
+  settings: { generationDay: number } | null,
+  autoGenerate: boolean,
+): Promise<Pick<GenerateDueResult, 'outcome' | 'summary'>> {
+  // Only a month's generation counts: a course issue (`kind = 'course'`, #1489) never stands for the month.
+  const monthGenerated = (em: EntityManager, period: string) =>
+    em.count(ChargeGeneration, { ...scope, period, kind: 'period', deletedAt: null }).then((count) => count > 0)
+  const decision = generationDue({
+    today: clock.today,
+    autoGenerate,
+    generationDay: settings?.generationDay ?? 1,
+    migrationAppliedOn: await migrationAppliedOn(ctx, scope, clock.timeZone),
+    monthGenerated: await monthGenerated(ctx.container.resolve<EntityManager>('em').fork(), periodOfDate(clock.today)),
+  })
+  if (!decision.due) return { outcome: decision, summary: null }
+
+  const id = randomUUID()
+  type Written =
+    | { generation: ChargeGeneration; chargeIds: string[] }
+    | {
+        generation: null
+        reason: 'in_progress' | 'generated' | 'amount_over_limit' | 'nothing_to_generate'
+        overLimitFees?: string[]
+      }
+  const written = await inWriteTransaction(ctx, 'payments.charges.generate_due', async (em): Promise<Written> => {
+    if (!(await tryLockGeneration(em, scope.organizationId))) return { generation: null, reason: 'in_progress' }
+    // Re-read under the lock: a manual run may have generated the month since the decision.
+    if (await monthGenerated(em, decision.period)) return { generation: null, reason: 'generated' }
+    const { generation, charges, overLimitFees } = await writeGeneration(ctx.container, em, {
+      id,
+      scope,
+      period: decision.period,
+      clock,
+      automatic: true,
+    })
+    if (!generation && overLimitFees.length > 0) return { generation: null, reason: 'amount_over_limit', overLimitFees }
+    if (!generation) return { generation: null, reason: 'nothing_to_generate' }
+    return { generation, chargeIds: charges.map((charge) => charge.id) }
+  })
+  if (!written.generation) {
+    if (written.reason === 'amount_over_limit') {
+      logger.warn('A fee is over its per-session limit; the month is not generated automatically', {
+        ...scope,
+        period: decision.period,
+        fees: written.overLimitFees?.length ?? 0,
+      })
+    }
+    return { outcome: { due: false, period: decision.period, reason: written.reason }, summary: null }
+  }
+  if (written.chargeIds.length > 0) {
+    await emitAfterCommit('payments.charge.created', scope, {
+      id: written.generation.id,
+      generationId: written.generation.id,
+      chargeIds: written.chargeIds,
+    })
+  }
+  return { outcome: decision, summary: summaryOf(written.generation) }
 }
 
 /**
@@ -315,62 +519,12 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
     const scope = { tenantId: job.tenantId, organizationId: job.organizationId }
     const clock = await clubClock(ctx.container, scope, job.now)
     const settings = await storedPaymentsSettings(ctx.container, scope)
-    const monthGenerated = (em: EntityManager, period: string) =>
-      em.count(ChargeGeneration, { ...scope, period, deletedAt: null }).then((count) => count > 0)
-    const decision = generationDue({
-      today: clock.today,
-      autoGenerate: settings?.autoGenerateCharges ?? true,
-      generationDay: settings?.generationDay ?? 1,
-      migrationAppliedOn: await migrationAppliedOn(ctx, scope, clock.timeZone),
-      monthGenerated: await monthGenerated(
-        ctx.container.resolve<EntityManager>('em').fork(),
-        periodOfDate(clock.today),
-      ),
-    })
-    if (!decision.due) return { job, outcome: decision, summary: null }
-
-    const id = randomUUID()
-    type Written =
-      | { generation: ChargeGeneration; chargeIds: string[] }
-      | {
-          generation: null
-          reason: 'in_progress' | 'generated' | 'amount_over_limit' | 'nothing_to_generate'
-          overLimitFees?: string[]
-        }
-    const written = await inWriteTransaction(ctx, 'payments.charges.generate_due', async (em): Promise<Written> => {
-      if (!(await tryLockGeneration(em, scope.organizationId))) return { generation: null, reason: 'in_progress' }
-      // Re-read under the lock: a manual run may have generated the month since the decision.
-      if (await monthGenerated(em, decision.period)) return { generation: null, reason: 'generated' }
-      const { generation, charges, overLimitFees } = await writeGeneration(ctx.container, em, {
-        id,
-        scope,
-        period: decision.period,
-        clock,
-        automatic: true,
-      })
-      if (!generation && overLimitFees.length > 0)
-        return { generation: null, reason: 'amount_over_limit', overLimitFees }
-      if (!generation) return { generation: null, reason: 'nothing_to_generate' }
-      return { generation, chargeIds: charges.map((charge) => charge.id) }
-    })
-    if (!written.generation) {
-      if (written.reason === 'amount_over_limit') {
-        logger.warn('A fee is over its per-session limit; the month is not generated automatically', {
-          ...scope,
-          period: decision.period,
-          fees: written.overLimitFees?.length ?? 0,
-        })
-      }
-      return { job, outcome: { due: false, period: decision.period, reason: written.reason }, summary: null }
-    }
-    if (written.chargeIds.length > 0) {
-      await emitAfterCommit('payments.charge.created', scope, {
-        id: written.generation.id,
-        generationId: written.generation.id,
-        chargeIds: written.chargeIds,
-      })
-    }
-    return { job, outcome: decision, summary: summaryOf(written.generation) }
+    const autoGenerate = settings?.autoGenerateCharges ?? true
+    const monthly = await generateDueMonth(ctx, scope, clock, settings ?? null, autoGenerate)
+    const courses = autoGenerate
+      ? await issueDueCourses(ctx, scope, clock.today)
+      : { fees: 0, issued: 0, created: 0, failed: 0 }
+    return { job, ...monthly, courses }
   },
   buildLog: ({ result }) =>
     paymentsJobLog({
@@ -382,6 +536,7 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
         generated: result.outcome.due,
         reason: result.outcome.due ? null : result.outcome.reason,
         ...(result.summary ? { generationId: result.summary.id, created: result.summary.created } : {}),
+        courses: result.courses,
       },
     }),
 }

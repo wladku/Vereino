@@ -30,6 +30,7 @@ import { ACTIVITIES_OCCURRENCE_FACTS, createOccurrenceFacts } from './services/o
 import { activitiesPilotSeedContributor } from './services/pilot-seed-contributor'
 import { ACTIVITIES_PLACE_SESSIONS, createPlaceSessions } from './services/place-sessions'
 import { ACTIVITIES_PLACE_USAGE, placeUsage } from './services/place-usage'
+import { ACTIVITIES_PLANNED_SESSION_COUNT, plannedSessionCount } from './services/planned-session-count'
 import { ACTIVITIES_PUBLIC_EVENTS, createPublicEvents } from './services/public-events'
 import { ACTIVITIES_PUBLIC_SCHEDULE, createPublicSchedule } from './services/public-schedule'
 import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './services/schedule-directory'
@@ -106,6 +107,10 @@ export function register(container: AppContainer) {
     [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
+    // `activities.plannedSessionCount` (course fees spec DD-CF04, Q-CF11; #1489): a group's planned, not cancelled
+    // sessions in a window of dates, generated or still in its series rules past the horizon, which `payments` reads
+    // for a course term. Stateless, in the caller's scope and EntityManager.
+    [ACTIVITIES_PLANNED_SESSION_COUNT]: asValue(plannedSessionCount),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),
     // `pilotRegisterUsage.activities` (operator usage statistics spec DD-US02; #1396): sessions held, recorded and
     // cancelled, family declarations and club events of a club day, which `pilot_register`'s daily club job reads with

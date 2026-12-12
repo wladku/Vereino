@@ -13,7 +13,7 @@ import { commandContextForRequest, errorResponse } from '@/modules/foundation'
 import { payerOf } from '../../services/checkout'
 import { myCharges, myPaymentHistory } from '../../services/my-charges'
 import { otherPayers, transferInstructions } from '../../services/payer-overview'
-import { checkoutSummarySchema, errorSchema } from '../shared'
+import { chargeCourseSchema, checkoutSummarySchema, errorSchema } from '../shared'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['payments.view_own'] },
@@ -32,6 +32,7 @@ const itemSchema = z.object({
   personId: z.string().nullable(),
   person: personSchema.describe('The debtor (the participant)'),
   periodLabel: z.string().nullable(),
+  course: chargeCourseSchema,
   dueDate: z.string(),
   amountDue: z.number().int().describe('Grosz'),
   discountAmount: z.number().int().describe('The discount already deducted from `amountDue`'),

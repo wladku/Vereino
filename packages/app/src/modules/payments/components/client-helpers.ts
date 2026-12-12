@@ -38,6 +38,11 @@ export type FeeRow = {
   dueDay: number | null
   validFrom: string | null
   validTo: string | null
+  /** `course` fees (#1489): the sessions, the due date, the late-join rule and the group's planned sessions. */
+  sessionCount?: number | null
+  dueOn?: string | null
+  lateJoinRule?: string | null
+  plannedSessions?: number | null
   createdAt: string | null
   updatedAt: string | null
 }
@@ -86,7 +91,58 @@ export type ChargeRow = {
   paid?: number
   remaining?: number
   overdue?: boolean
+  /** A course charge's course (#1489); null otherwise. */
+  course?: ChargeCourseInfo | null
   updatedAt: string | null
+}
+
+/** The course of a course charge (`course` of the charge APIs; course fees spec REQ-CF04, #1489). */
+export type ChargeCourseInfo = {
+  feeName: string
+  sessionCount: number
+  startsOn: string
+  endsOn: string
+  instalment: number | null
+  instalmentCount: number | null
+}
+
+/** "15 sessions" / "15 spotkań": the catalogs hold the plural forms of the locale. */
+export function courseSessionsText(t: Translate, count: number, locale: string): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const known = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`payments.course.sessions.${known}`, { count })
+}
+
+/** A course term (`2027-02-15`–`2027-06-15` → "15 Feb – 15 Jun 2027"), in the user's locale. */
+export function courseTermText(startsOn: string, endsOn: string, locale: string): string {
+  const start = new Date(`${startsOn}T00:00:00Z`)
+  const end = new Date(`${endsOn}T00:00:00Z`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${startsOn} – ${endsOn}`
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(start, end)
+}
+
+/** A course charge's label: "15 sessions · 15 Feb – 15 Jun 2027" (and the instalment, phase 3). */
+export function courseChargeText(t: Translate, course: ChargeCourseInfo, locale: string): string {
+  return t('payments.course.chargeLabel', {
+    sessions: courseSessionsText(t, course.sessionCount, locale),
+    term: courseTermText(course.startsOn, course.endsOn, locale),
+  })
+}
+
+/** The period column of a charge: a course's sessions and term, "One-off", or the period label as stored. */
+export function chargePeriodText(
+  t: Translate,
+  row: { periodLabel: string | null; course?: ChargeCourseInfo | null },
+  locale: string,
+): string {
+  if (row.course) return courseChargeText(t, row.course, locale)
+  if (row.periodLabel === 'one_off') return t('payments.fees.period.one_off')
+  return row.periodLabel ?? ''
 }
 
 export type PaymentRow = {

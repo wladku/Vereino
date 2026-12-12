@@ -10,9 +10,12 @@ import {
   DISCOUNT_KINDS,
   FEE_PERIODS,
   FULL_RATE_CHILDREN,
+  LATE_JOIN_RULES,
   MAX_AMOUNT,
+  MAX_COURSE_SESSIONS,
   MAX_DUE_DAY,
   MAX_GENERATION_DAY,
+  MIN_COURSE_SESSIONS,
   MIN_DUE_DAY,
   MIN_GENERATION_DAY,
   isBillingPeriod,
@@ -52,6 +55,24 @@ const nameSchema = z.string().trim().min(1).max(200)
 const amountSchema = z.number().int().min(1).max(MAX_AMOUNT).describe('Grosz (minor units of PLN)')
 const dueDaySchema = z.number().int().min(MIN_DUE_DAY).max(MAX_DUE_DAY)
 
+// The course fields of a fee (course fees spec REQ-CF01, #1489). Their cross-field rules (a group target, a term end,
+// a due date on or before it) are checked in the command against the merged record: 422 `course_fee_invalid`.
+const courseFeeShape = {
+  // The range is checked by the command, so a 0 answers 422 `course_fee_invalid` at the field (TEST-CF05).
+  sessionCount: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe(`\`course\` only: the number of sessions, ${String(MIN_COURSE_SESSIONS)}–${String(MAX_COURSE_SESSIONS)}`),
+  dueOn: calendarDateSchema.nullable().optional().describe('`course` only: the due date of the single payment'),
+  lateJoinRule: z
+    .enum(LATE_JOIN_RULES)
+    .nullable()
+    .optional()
+    .describe('`course` only: `pro_rata_sessions` (default) or `full`'),
+}
+
 const listQueryBase = {
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
@@ -71,7 +92,8 @@ export const feeCreateSchema = z
     period: z.enum(FEE_PERIODS),
     groupId: z.uuid().nullable().optional(),
     activityId: z.uuid().nullable().optional(),
-    dueDay: dueDaySchema,
+    dueDay: dueDaySchema.describe('1–28; a `course` fee stores the day of its `dueOn` instead'),
+    ...courseFeeShape,
     ...validityShape,
   })
   .strict()
@@ -86,12 +108,16 @@ export const feeUpdateSchema = z
     groupId: z.uuid().nullable().optional(),
     activityId: z.uuid().nullable().optional(),
     dueDay: dueDaySchema.optional(),
+    ...courseFeeShape,
     validFrom: calendarDateSchema.optional(),
     validTo: calendarDateSchema.nullable().optional(),
   })
   .strict()
 
 export const feeDeleteSchema = z.object({ id: z.uuid() }).strict()
+
+/** `payments.course_charges.issue` (course fees spec DD-CF07, #1489): the course fee; the issue day is the club's today. */
+export const courseChargesIssueSchema = z.object({ id: z.uuid() }).strict()
 
 export const feeListQuerySchema = z.object({
   ...listQueryBase,
@@ -166,7 +192,7 @@ export function flagSet(value: string | undefined): boolean {
 export const chargeListQuerySchema = z.object({
   ...listQueryBase,
   sortField: z.enum(['periodLabel', 'dueDate', 'createdAt', 'updatedAt']).optional(),
-  /** The `period_label`: `YYYY-MM` or `one_off`. */
+  /** The `period_label`: `YYYY-MM`, `one_off` or `course` (every course label: `course`, `course-{i}`, …; #1489). */
   period: z.string().trim().max(20).optional(),
   payerMissing: flagSchema.optional(),
   personId: z.uuid().optional(),

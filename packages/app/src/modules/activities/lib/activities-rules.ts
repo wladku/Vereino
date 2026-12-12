@@ -135,6 +135,23 @@ export function lastSessionDay(
   return bounds[0] ?? null
 }
 
+/**
+ * The dates a series rule still has in `window` past what the generator stored (course fees spec DD-CF04, #1489):
+ * from the later of the window start, the series start and `generatedFrom` (the day after `generated_until`; null when
+ * nothing was generated yet) to the earlier of the window end and the series' last day.
+ */
+export function seriesDatesAfterGenerated(
+  rule: Recurrence,
+  series: { startsOn: CalendarDate; endsOn: CalendarDate | null; generatedFrom: CalendarDate | null },
+  window: DateWindow,
+): CalendarDate[] {
+  const from = [window.from, series.startsOn, ...(series.generatedFrom ? [series.generatedFrom] : [])].sort().at(-1)
+  const last = lastSessionDay(rule, series.startsOn, series.endsOn)
+  const to = last !== null && last < window.to ? last : window.to
+  if ((from as CalendarDate) > to) return []
+  return occurrenceDates(rule, series.startsOn, { from: from as CalendarDate, to })
+}
+
 /** The wall time `HH:mm:ss` an instant shows in a time zone. */
 export function wallTimeInZone(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-GB', {

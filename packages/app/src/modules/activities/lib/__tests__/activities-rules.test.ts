@@ -19,6 +19,7 @@ import {
   horizonEnd,
   isPinnedSession,
   lastSessionDay,
+  seriesDatesAfterGenerated,
   localDateTime,
   ruleYieldsSessions,
   sessionConflicts,
@@ -113,6 +114,34 @@ describe('lastSessionDay', () => {
     expect(lastSessionDay(rule('FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630'), '2026-11-03', null)).toBe('2027-06-30')
     expect(lastSessionDay(rule('FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630'), '2026-11-03', '2027-05-31')).toBe('2027-05-31')
     expect(lastSessionDay(rule('FREQ=WEEKLY;BYDAY=TU;COUNT=4'), '2026-11-03', '2026-12-31')).toBe('2026-12-31')
+  })
+})
+
+describe('seriesDatesAfterGenerated', () => {
+  // Tuesdays from 2027-02-16; the generator stored sessions up to 2027-03-02.
+  const tuesdays = rule('FREQ=WEEKLY;BYDAY=TU')
+  const term = { from: '2027-02-15', to: '2027-03-23' }
+
+  it('lists the rule dates after the stored ones, inside the window', () => {
+    expect(
+      seriesDatesAfterGenerated(tuesdays, { startsOn: '2027-02-16', endsOn: null, generatedFrom: '2027-03-03' }, term),
+    ).toEqual(['2027-03-09', '2027-03-16', '2027-03-23'])
+  })
+
+  it('starts at the series start when nothing was generated, and stops at the series end', () => {
+    expect(
+      seriesDatesAfterGenerated(tuesdays, { startsOn: '2027-02-16', endsOn: '2027-03-02', generatedFrom: null }, term),
+    ).toEqual(['2027-02-16', '2027-02-23', '2027-03-02'])
+  })
+
+  it('is empty when everything in the window is generated', () => {
+    expect(
+      seriesDatesAfterGenerated(
+        tuesdays,
+        { startsOn: '2027-02-16', endsOn: '2027-12-31', generatedFrom: '2027-04-01' },
+        term,
+      ),
+    ).toEqual([])
   })
 })
 
