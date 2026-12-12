@@ -436,6 +436,9 @@ TEST-M07 runs the same steps on every pull request that touches it.
    the source only to read old backups; the archive itself is decrypted.
 4. Export it again from the scratch database (`DATABASE_URL=<scratch url> … export-club --out ~/drill/check.zip`)
    and compare the two archives: every `data/<module>.json` must be equal except `data/audit_logs.json` (the restore
-   adds its entry).
+   adds its entry). A keyed lookup hash (`v2:…`, such as `users.email_hash`) differs too when the scratch database has
+   another `LOOKUP_HASH_PEPPER` (unset: `TENANT_DATA_ENCRYPTION_FALLBACK_KEY`) than the source: the restore computes it
+   again with the target's pepper, so sign-in works there. That difference is expected when the value it hashes
+   (`users.email`) is equal in both archives.
 5. Remove the scratch database and `~/drill`, and append a record to `docs/ops/restore-drills.md` with the template
    above (backup restored = the archive's file name, RTO = time to step 4).
