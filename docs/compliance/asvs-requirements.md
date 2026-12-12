@@ -1,6 +1,8 @@
 # OWASP ASVS 5.0 requirement-level map, levels 1 and 2
 
-> Part of [`asvs-checklist.md`](asvs-checklist.md) (open item A-1, #742). Approved together with it.
+> Part of [`asvs-checklist.md`](asvs-checklist.md) (open item A-1, #742). Approved together with it. Rows that name
+> Railway describe today's staging; production runs on an own VPS at cyber_Folks (D-047,
+> [`vps.md`](../ops/vps.md)) and those rows are still to be re-assessed against it (states unchanged here).
 
 Every level 1 and level 2 requirement of OWASP ASVS 5.0.0 (253 of 345; level 3 is out of scope, S8.1), mapped to
 the Vereino control that meets it, the evidence, a state and an owner. Source: the release CSV,

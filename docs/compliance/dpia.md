@@ -39,7 +39,10 @@ a DPIA is carried out.
   olds are enabled by a guardian, never by self sign-up; consent-based options follow the 16-year rule (B1). Staff
   are volunteers or part-time coaches using their own phones.
 - **Purposes.** Running the club's membership and activities and its accounting (S9.2).
-- **Hosting.** Railway EU West, operated by the host as processor; off-site encrypted backups at a second EU provider;
+- **Hosting.** An own VPS at cyber_Folks S.A. in Poland (D-047, [`vps.md`](../ops/vps.md); the data centre's location
+  is to confirm, P-1c), operated by the host — Vereino sp. z o.o. (B-007) — as processor; no real club data is
+  processed before the company exists and has signed the DPA (P-0). Today's staging on Railway holds fictional data
+  only; off-site encrypted backups at a second EU provider;
   e-mail through Resend; Stripe as an independent controller ([`processors.md`](processors.md)).
 
 ## 2. Necessity and proportionality (art. 35(7)(b))
@@ -72,7 +75,7 @@ open measures are listed in §5.
 | D-8 | Health or family information written into free text (incident description, people involved, substitution reason, notes) — art. 9 data without a documented basis | medium | high | these fields are encrypted at rest | **medium** — the club instructs staff to record only what safety requires; art. 9(2) basis to be decided by the club (open item DP-4) |
 | D-9 | Data kept longer than needed: former participants, dead links, messages, logs, audit snapshots | high | medium | anonymisation on request; import purge, request purge, delivery e-mail wipe | **medium** — automatic 12-month anonymisation (#471), token deletion and several periods are open ([`retention.md`](retention.md)) |
 | D-10 | Erased data come back or persist: backups up to ~13 months, audit snapshots (V-L03), order contact data | medium | medium | backups encrypted, key held by two people only | medium — see R-F, R-G, R-E |
-| D-11 | Transfer to US vendors' staff (Railway, Resend) without a confirmed mechanism | medium | medium | EU regions chosen | medium until P-1a and P-2a are confirmed |
+| D-11 | Transfer to US vendors' staff (Resend) without a confirmed mechanism | medium | medium | EU regions chosen; production hosted in Poland by a Polish company (D-047, location to confirm, P-1c) | medium until P-2a is confirmed |
 | D-12 | A child's name or image is published without permission | low | high | public pages show no participant names (S9.4); event photos (A18, #872): the consent rule BR-I01 is checked on every public read, so a withdrawal hides a photo on the next read (JSON cached 60 s at most, bytes `private, no-store`); only a guardian (on their own guardianship) or the adult grants the image consent, staff only record a withdrawal, and one guardian's withdrawal is a veto (BR-I02, BR-I05); a photo is public only when a manager marked the people on it and confirmed it, and changing the marks clears the confirmation; the alternative text is written by staff, never the marked names, and the form warns against names; marks are never public; EXIF/GPS, XMP, IPTC and comments are removed at upload; unpublished photos open only for the event's managers; erasure of a marked person deletes the photo and its bytes (R25) | low — staff may mark the wrong child or miss one (the confirmation records who and when; guardians see the count of public photos of their child); consent texts to be approved by the lawyer before real data (OA-I1) |
 | D-13 | A person cannot get a copy of their data (no export) or the request is missed | medium | low | procedure ([`data-subject-requests.md`](data-subject-requests.md)) and the logged person data export (#527) | low |
 | D-14 | A coach sees health-related data of players (medical certificate validity); exposed if a staff account is taken over (#682) | medium | medium | only a "valid until" date, no scan, result, doctor or diagnosis; encrypted with the club's tenant key; coaches see status and date only for their own groups, and every coach read is logged through `auditedRead`; stored only with explicit consent of the adult or a guardian, cleared on withdrawal, erasure, or 12 months after the date passed (R20) | low — legal basis to be confirmed by the lawyer before the production release (Q-O06); account takeover as D-4 |
@@ -90,7 +93,7 @@ and [`asvs-checklist.md`](asvs-checklist.md); the incident and breach path is in
 
 | Id | Measure | Reduces | Owner |
 |---|---|---|---|
-| DP-1 | Sign the DPA; confirm regions and transfer mechanisms of Railway and Resend; choose the backup provider and the uptime monitor (P-0 … P-5) | D-11 | product owner |
+| DP-1 | Sign the DPA (Vereino sp. z o.o., P-0); confirm the cyber_Folks data centre in Poland and conclude its processing agreement (P-1c); confirm the region and transfer mechanism of Resend (P-2a, P-2b); choose the backup provider and the uptime monitor (P-4, P-5) | D-11 | product owner |
 | DP-2 | Decide ENG-Q-09 (MFA); ENG-Q-12 (session lifetime) answered and built on 2026-11-26 (#737) | D-4 | product owner |
 | DP-3 | Build the retention jobs: former participants after 12 months (#471), dead tokens, and the open periods (R-A … R-G) | D-3, D-9, D-10 | #471, #525, #526, #528 |
 | DP-4 | Club instruction to staff on free text; decide the art. 9(2) basis for incident and substitution notes (e.g. art. 9(2)(c) vital interests or (f) legal claims) | D-8 | club |
