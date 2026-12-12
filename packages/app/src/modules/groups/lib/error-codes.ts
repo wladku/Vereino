@@ -11,6 +11,8 @@ export const errorCodes = [
     messageKey: 'groups.errors.group_team_fields_on_class_group',
   },
   { code: 'groups_reference_invalid', status: 422, messageKey: 'groups.errors.groups_reference_invalid' },
+  { code: 'age_category_not_in_discipline', status: 422, messageKey: 'groups.errors.age_category_not_in_discipline' },
+  { code: 'age_category_discipline_unknown', status: 422, messageKey: 'groups.errors.age_category_discipline_unknown' },
   { code: 'group_section_inactive', status: 422, messageKey: 'groups.errors.group_section_inactive' },
   { code: 'group_age_range_inverted', status: 422, messageKey: 'groups.errors.group_age_range_inverted' },
   { code: 'group_has_memberships', status: 409, messageKey: 'groups.errors.group_has_memberships' },

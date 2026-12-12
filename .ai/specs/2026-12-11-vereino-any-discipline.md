@@ -1,7 +1,7 @@
 # Vereino for any discipline — discipline templates, own age categories and levels, competitions without an opponent, daily camp sessions
 
 **Date**: 2026-12-11
-**Status**: Ready for implementation — spec story #1455; the owner accepted the recommended defaults of Q-AD01…Q-AD09 and Q-AD12 and approved the Ask First items Q-AD10 (three additive migrations) and Q-AD11 (contracts) on 2026-12-12 ([#1455 comment 7639777142](https://github.com/wladku/Vereino/issues/1455#issuecomment-7639777142), [#1455 comment 7639708250](https://github.com/wladku/Vereino/issues/1455#issuecomment-7639708250)).
+**Status**: In progress — spec story #1455; the owner accepted the recommended defaults of Q-AD01…Q-AD09 and Q-AD12 and approved the Ask First items Q-AD10 (three additive migrations) and Q-AD11 (contracts) on 2026-12-12 ([#1455 comment 7639777142](https://github.com/wladku/Vereino/issues/1455#issuecomment-7639777142), [#1455 comment 7639708250](https://github.com/wladku/Vereino/issues/1455#issuecomment-7639708250)).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 

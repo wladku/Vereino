@@ -100,10 +100,17 @@ const listQueryBase = {
 
 // --- Sections ---
 
+/**
+ * A section's discipline (any-discipline spec REQ-AD01; #1501): any short text here, so the commands answer an id
+ * outside `DISCIPLINE_IDS` with 422 `section_discipline_unknown` at the field.
+ */
+const disciplineSchema = z.string().trim().min(1).max(40)
+
 const sectionFields = {
   name: sectionNameSchema,
   description: nullableText(4000).optional(),
   isActive: z.boolean().optional(),
+  discipline: disciplineSchema.optional(),
 }
 
 export const sectionCreateSchema = z.object(sectionFields).strict()
@@ -114,6 +121,7 @@ export const sectionUpdateSchema = z
     name: sectionNameSchema.optional(),
     description: sectionFields.description,
     isActive: z.boolean().optional(),
+    discipline: disciplineSchema.optional(),
   })
   .strict()
 

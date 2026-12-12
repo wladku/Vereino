@@ -7,6 +7,12 @@ import { groupAudienceProvider, sectionAudienceProvider } from './services/audie
 import { GROUPS_APPLICATION_TARGETS, createApplicationTargets } from './services/application-targets'
 import { GROUPS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
 import { GROUPS_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/departure-contribution'
+import {
+  GROUPS_DISCIPLINE_SEEDER,
+  GROUPS_DISCIPLINE_USAGE,
+  disciplineSeeder,
+  disciplineUsage,
+} from './services/discipline'
 import { createGroupDirectory } from './services/group-directory'
 import { GROUPS_MEMBERSHIP_CONTRIBUTION, membershipContribution } from './services/membership-contribution'
 import { GROUPS_MEMBERSHIP_IMPORTER, membershipImporter } from './services/membership-importer'
@@ -46,6 +52,11 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * `hasRegistration` before it deactivates or deletes a section (`club_core/services/section-usage.ts`). Stateless: it
  * reads with the caller's EntityManager inside the command's transaction.
  *
+ * `groups.disciplineSeeder` and `groups.disciplineUsage` (any-discipline spec DD-AD02, Q-AD05; #1501): the seed of a
+ * discipline's age category dictionary and the count of a section's groups that carry a category, which `club_core`
+ * reads with `hasRegistration` when a section takes or changes its discipline
+ * (`club_core/services/discipline-contracts.ts`). Stateless: both work in the caller's EntityManager and transaction.
+ *
  * `groups.personFilter` (UX parity spec REQ-U01, DD-U01): the ids of the people with an active membership matching a
  * section, a group or membership roles, which the `people` list reads with `hasRegistration`
  * (`people/services/person-filter.ts`) and intersects into its own filter. Stateless: it reads with the caller's
@@ -80,6 +91,8 @@ export function register(container: AppContainer) {
     [GROUPS_MEMBERSHIP_CONTRIBUTION]: asValue(membershipContribution),
     [GROUPS_MEMBERSHIP_IMPORTER]: asValue(membershipImporter),
     [GROUPS_SECTION_USAGE]: asValue(sectionUsage),
+    [GROUPS_DISCIPLINE_SEEDER]: asValue(disciplineSeeder),
+    [GROUPS_DISCIPLINE_USAGE]: asValue(disciplineUsage),
     [GROUPS_PERSON_FILTER]: asValue(personFilter),
     [GROUPS_ACTIVE_PARTICIPANT_COUNT]: asValue(activeParticipantCount),
     [GROUPS_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),

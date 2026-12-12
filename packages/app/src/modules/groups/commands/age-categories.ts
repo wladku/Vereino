@@ -9,14 +9,14 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { DictionaryEntry } from '@open-mercato/core/modules/dictionaries/data/entities'
 import { normalizeDictionaryValue } from '@open-mercato/core/modules/dictionaries/lib/utils'
-import type { GrantKind } from '@vereino/core'
+import { isDisciplineId, type GrantKind } from '@vereino/core'
 import { z } from 'zod'
 import { authorizeScoped, trustedScopeOf, type TargetLock } from '@/modules/foundation'
 import { groupsErrors } from '../api/errors'
 import { AgeCategoryRange } from '../data/entities'
 import { ageCategoryCreateSchema, ageCategoryRangeSetSchema } from '../data/validators'
 import { ageCategoryRangeInverted } from '../lib/groups-rules'
-import { findAgeCategoryDictionary } from '../services/age-categories'
+import { findAgeCategoryDictionary, isAgeCategoryEntry } from '../services/age-categories'
 import { dictionaryTarget, groupsLog, inWriteTransaction, isUniqueViolation, type GroupsCommandResult } from './shared'
 
 export const AGE_CATEGORY_RANGE_RESOURCE_KIND = 'groups.age_category_range'
@@ -63,9 +63,9 @@ async function loadRangeTarget(
 ): Promise<RangeTarget | null> {
   const scope = trustedScopeOf(ctx)
   if (!scope) return null
-  const dictionary = await findAgeCategoryDictionary(em, scope)
-  if (!dictionary) return null
-  const entry = await em.findOne(DictionaryEntry, { id: entryId, ...scope, dictionary }, { ...lock, fields: ['id'] })
+  // An entry of the club's age category dictionary of any discipline (#1501).
+  if (!(await isAgeCategoryEntry(em, scope, entryId))) return null
+  const entry = await em.findOne(DictionaryEntry, { id: entryId, ...scope }, { ...lock, fields: ['id'] })
   if (!entry) return null
   const range = await em.findOne(AgeCategoryRange, { ...scope, entryId, deletedAt: null }, lock)
   return { id: entry.id, updatedAt: range?.updatedAt ?? null, range }
@@ -186,7 +186,9 @@ const createCategoryCommand: CommandHandler<Record<string, unknown>, AgeCategory
       const scope = { tenantId, organizationId }
       const uTo = parsed.uTo ?? null
       await assertRange(parsed.uFrom, uTo)
-      const dictionary = await findAgeCategoryDictionary(em, scope)
+      const discipline = parsed.discipline ?? 'football'
+      if (!isDisciplineId(discipline)) return groupsErrors.throw('age_category_discipline_unknown')
+      const dictionary = await findAgeCategoryDictionary(em, scope, discipline)
       if (!dictionary || !dictionary.isActive) return groupsErrors.throw('age_categories_missing')
       const normalizedValue = normalizeDictionaryValue(parsed.label)
       const entries = await em.find(

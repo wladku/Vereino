@@ -95,6 +95,12 @@ describe('disallowedTeamFields', () => {
     expect(disallowedTeamFields('class_group', { league: null, seasonId: undefined })).toEqual([])
     expect(disallowedTeamFields('class_group', {})).toEqual([])
   })
+
+  it('allows the age category on the kinds of the section discipline (#1501)', () => {
+    const values = { ageCategoryEntryId: 'entry-dzieci', league: 'Liga' }
+    expect(disallowedTeamFields('class_group', values, ['team', 'class_group'])).toEqual(['league'])
+    expect(disallowedTeamFields('class_group', values, ['team'])).toEqual(['ageCategoryEntryId', 'league'])
+  })
 })
 
 describe('PZPN age categories', () => {

@@ -212,15 +212,27 @@ export const ageCategoryRangeSetSchema = z
   .strict()
 
 /** `POST /api/groups/age-categories`: a new entry of the club's dictionary with its range, in one transaction. */
+/** A discipline id as sent (`DISCIPLINE_IDS` of `@vereino/core`); an unknown one answers 422 (#1501). */
+const disciplineParam = z.string().trim().min(1).max(40)
+
 export const ageCategoryCreateSchema = z
   .object({
     label: z.string().trim().min(1).max(150),
+    /** The discipline whose dictionary takes the category (default football; any-discipline spec REQ-AD06). */
+    discipline: disciplineParam.optional(),
     uFrom: uYear,
     uTo: uYear.nullable().optional(),
   })
   .strict()
 
-export const ageCategoryListQuerySchema = z.object({ seasonId: z.uuid().optional() })
+export const ageCategoryListQuerySchema = z.object({
+  seasonId: z.uuid().optional(),
+  /** The discipline whose categories to list (default football; any-discipline spec REQ-AD02). */
+  discipline: disciplineParam.optional(),
+})
+
+/** `GET /api/groups/options/age-categories`: the categories of the section's discipline, football without one. */
+export const ageCategoryOptionsQuerySchema = z.object({ sectionId: z.uuid().optional() })
 
 // --- Season rollover (people life-cycle spec REQ-L08, *Vocabulary* → "Season rollover plan"; #311) ---
 

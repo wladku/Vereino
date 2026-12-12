@@ -3,7 +3,9 @@
 // B-11 row of *Groups: age categories*, J-L10; #384): the club's categories in the dictionary's order with their PZPN
 // "U" ranges and the birth years for a chosen season (default: the season of today). The club administrator
 // (`dictionaries.manage`) edits a range in its row, adds a category with its range in one dialog, and reaches the
-// platform dictionary page for renaming, reordering and deleting; everyone else reads the tab.
+// platform dictionary page for renaming, reordering and deleting; everyone else reads the tab. Any-discipline spec
+// REQ-AD02, REQ-AD06 (#1501): a club with sections of several disciplines gets one tab per discipline (platform
+// tabs); a football-only club sees the page as before.
 import * as React from 'react'
 import Link from 'next/link'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,6 +17,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
+import { Tabs, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
@@ -40,12 +43,23 @@ export type AgeCategoryRangeList = {
   items: AgeCategoryRangeRow[]
   referenceYear: number
   season: { id: string; name: string; startsOn: string } | null
+  /** The disciplines the club has age categories of (#1501); absent from older servers. */
+  disciplines?: string[]
 }
 
-/** `GET /api/groups/age-categories[?seasonId=]`: the categories, their ranges and the season's birth years. */
-export function fetchAgeCategoryRanges(seasonId: string | null): Promise<AgeCategoryRangeList> {
-  const query = seasonId ? `?seasonId=${encodeURIComponent(seasonId)}` : ''
-  return readApiResultOrThrow<AgeCategoryRangeList>(`${AGE_CATEGORIES_URL}${query}`)
+/**
+ * `GET /api/groups/age-categories[?seasonId=][&discipline=]`: the categories of a discipline (football by default),
+ * their ranges and the season's birth years.
+ */
+export function fetchAgeCategoryRanges(
+  seasonId: string | null,
+  discipline = 'football',
+): Promise<AgeCategoryRangeList> {
+  const params = new URLSearchParams()
+  if (seasonId) params.set('seasonId', seasonId)
+  if (discipline !== 'football') params.set('discipline', discipline)
+  const query = params.toString()
+  return readApiResultOrThrow<AgeCategoryRangeList>(`${AGE_CATEGORIES_URL}${query ? `?${query}` : ''}`)
 }
 
 /** The typed range, or the field error to show (`invalid` per field, an inverted pair on "U do"). */
@@ -169,10 +183,12 @@ function RangeEditor({ row, onSaved }: { row: AgeCategoryRangeRow; onSaved: () =
 /** "Add category": the name and the range in one dialog (`POST /api/groups/age-categories`). */
 function AddCategoryDialog({
   open,
+  discipline,
   onOpenChange,
   onCreated,
 }: {
   open: boolean
+  discipline: string
   onOpenChange: (open: boolean) => void
   onCreated: () => Promise<void>
 }) {
@@ -199,7 +215,12 @@ function AddCategoryDialog({
       await apiCallOrThrow(AGE_CATEGORIES_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ label: label.trim(), uFrom: range.uFrom, uTo: range.uTo }),
+        body: JSON.stringify({
+          label: label.trim(),
+          uFrom: range.uFrom,
+          uTo: range.uTo,
+          ...(discipline === 'football' ? {} : { discipline }),
+        }),
       })
       flash(t('groups.ageCategories.flash.created', { name: label.trim() }), 'success')
       onOpenChange(false)
@@ -331,6 +352,7 @@ export function AgeCategoriesTable() {
   const canEdit = useHasFeature('dictionaries.manage')
   const scopeVersion = useOrganizationScopeVersion()
   const [seasonId, setSeasonId] = React.useState('')
+  const [discipline, setDiscipline] = React.useState('football')
   const [creating, setCreating] = React.useState(false)
   // A new key per opening gives the dialog fresh, empty fields.
   const [creatingKey, setCreatingKey] = React.useState(0)
@@ -340,8 +362,8 @@ export function AgeCategoriesTable() {
     queryFn: () => seasonOptions(),
   })
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['groups-age-categories', seasonId, scopeVersion],
-    queryFn: () => fetchAgeCategoryRanges(seasonId || null),
+    queryKey: ['groups-age-categories', seasonId, discipline, scopeVersion],
+    queryFn: () => fetchAgeCategoryRanges(seasonId || null, discipline),
     // A new key (another season, or the scope the organization switcher announces after the session's first backend
     // page loads) keeps the rows on screen until it answers: swapping them for the loading row would remount every
     // range editor and drop what the administrator is typing (#545). A row's editor key holds its entry and version,
@@ -358,9 +380,24 @@ export function AgeCategoriesTable() {
     ? t('groups.ageCategories.referenceSeason', { season: data.season.name, year: data.referenceYear })
     : t('groups.ageCategories.referenceYear', { year: data?.referenceYear ?? '' })
 
+  const disciplines = data?.disciplines ?? ['football']
+
   return (
     <>
       <GroupsNav current="age-categories">
+        {disciplines.length > 1 ? (
+          <Tabs value={discipline} onValueChange={setDiscipline} variant="underline">
+            <div className="mb-4 overflow-x-auto">
+              <TabsList aria-label={t('groups.ageCategories.disciplines.label')}>
+                {disciplines.map((value) => (
+                  <TabsTrigger key={value} value={value}>
+                    {t(`groups.ageCategories.disciplines.${value}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+        ) : null}
         <DataTable<AgeCategoryRangeRow>
           title={t('groups.ageCategories.title')}
           titleHeadingLevel={1}
@@ -433,7 +470,13 @@ export function AgeCategoriesTable() {
         ) : null}
       </GroupsNav>
       {canEdit ? (
-        <AddCategoryDialog key={creatingKey} open={creating} onOpenChange={setCreating} onCreated={refresh} />
+        <AddCategoryDialog
+          key={creatingKey}
+          open={creating}
+          discipline={discipline}
+          onOpenChange={setCreating}
+          onCreated={refresh}
+        />
       ) : null}
     </>
   )

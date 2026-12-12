@@ -4,11 +4,16 @@
 // `section_has_active_groups` while `groups.sectionUsage` finds active groups; the section row is locked first by the
 // target load, and `groups` reads it `FOR SHARE` when it creates or activates a group (DD-U08). A new or changed name
 // is 2–80 characters (422 `section_name_length`, DD-U07) and unique case-insensitively among the club's live sections
-// (409 `section_name_taken` from the partial unique index, DD-U05), on undo too.
+// (409 `section_name_taken` from the partial unique index, DD-U05), on undo too. Any-discipline spec (#1501): a section
+// has a discipline (`football` by default; another id answers 422 `section_discipline_unknown`); creating a section or
+// changing its discipline seeds the club's age categories of that discipline once (`groups.disciplineSeeder`, in the
+// same transaction), and a change is refused with 409 `section_discipline_in_use` while a live group of the section
+// carries an age category (`groups.disciplineUsage`, Q-AD05), on undo too.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
+import { DEFAULT_DISCIPLINE, isDisciplineId, type DisciplineId } from '@vereino/core'
 import { authorizeScoped, type TargetLock } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
 import { Section } from '../data/entities'
@@ -20,6 +25,7 @@ import {
   sectionUsageConflict,
   type SectionState,
 } from '../lib/section-usage'
+import { disciplineSeederContract, disciplineUsageContract } from '../services/discipline-contracts'
 import { sectionUsageContract } from '../services/section-usage'
 import {
   STRUCTURE_WRITE_KINDS,
@@ -41,7 +47,16 @@ export const SECTION_RESOURCE_KIND = 'club_core.section'
 /** The partial unique index on the live section names (`data/entities.ts`; its own concurrent migration). */
 export const SECTION_NAME_INDEX = 'club_core_sections_org_name_unique'
 
-export const sectionEvents = structureEvents<Section>('section')
+const structureSectionEvents = structureEvents<Section>('section')
+
+/** The section events carry the discipline next to the ids (any-discipline spec *API*, #1501). */
+export const sectionEvents: typeof structureSectionEvents = {
+  ...structureSectionEvents,
+  buildPayload: (emit) => ({
+    ...(structureSectionEvents.buildPayload?.(emit) as Record<string, unknown>),
+    discipline: emit.entity.discipline,
+  }),
+}
 
 export type SectionSnapshot = {
   id: string
@@ -50,6 +65,8 @@ export type SectionSnapshot = {
   name: string
   description: string | null
   isActive: boolean
+  /** Absent in snapshots written before #1501, so an undo then keeps the stored discipline. */
+  discipline?: string
 }
 
 export type SectionCommandResult = StructureCommandResult<Section, SectionSnapshot>
@@ -62,6 +79,7 @@ export function sectionSnapshot(row: Section): SectionSnapshot {
     name: row.name,
     description: row.description ?? null,
     isActive: row.isActive,
+    discipline: row.discipline,
   }
 }
 
@@ -69,6 +87,7 @@ function restoreSection(row: Section, before: SectionSnapshot): void {
   row.name = before.name
   row.description = before.description
   row.isActive = before.isActive
+  if (before.discipline !== undefined) row.discipline = before.discipline
 }
 
 function loader(ctx: CommandRuntimeContext, includeDeleted = false) {
@@ -124,6 +143,51 @@ async function assertSectionFree(
   if (conflict) await clubCoreErrors.throw('section_has_active_groups', { details: conflict })
 }
 
+/** The parsed discipline, or 422 `section_discipline_unknown` at the field for an id outside the catalogue. */
+async function parseDiscipline(value: string): Promise<DisciplineId> {
+  if (isDisciplineId(value)) return value
+  const error = await clubCoreErrors.create('section_discipline_unknown', { field: 'discipline' })
+  error.body = { ...error.body, fieldErrors: { discipline: String(error.body.error ?? 'section_discipline_unknown') } }
+  throw error
+}
+
+/**
+ * A discipline change (Q-AD05): refused with 409 `section_discipline_in_use` (`details: { groups }`, field error on
+ * `discipline`) while a live group of the section carries an age category; otherwise the new discipline's
+ * dictionaries are seeded (idempotent) in the caller's transaction. Without `groups` nothing is checked or seeded.
+ */
+async function changeDiscipline(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  row: Section,
+  next: DisciplineId,
+): Promise<void> {
+  if (next === row.discipline) return
+  const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+  const usage = disciplineUsageContract(ctx.container)
+  const groups = usage ? await usage.groupsUsingDiscipline(em, { ...scope, sectionId: row.id }) : 0
+  if (groups > 0) {
+    const error = await clubCoreErrors.create('section_discipline_in_use', { field: 'discipline', details: { groups } })
+    error.body = { ...error.body, fieldErrors: { discipline: String(error.body.error ?? 'section_discipline_in_use') } }
+    throw error
+  }
+  await seedDiscipline(ctx, em, scope, next)
+}
+
+/**
+ * Seeds the club's dictionaries of `discipline` through `groups.disciplineSeeder` (absent without `groups`). Football's
+ * dictionary comes with the club (`groups` set-up), so a football section seeds nothing and leaves it as it is.
+ */
+async function seedDiscipline(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  discipline: DisciplineId,
+): Promise<void> {
+  if (discipline === DEFAULT_DISCIPLINE) return
+  await disciplineSeederContract(ctx.container)?.seed(em, { ...scope, discipline })
+}
+
 function replayEm(ctx: CommandRuntimeContext): EntityManager {
   if (!ctx.transactionalEm) throw new Error('[internal] section undo needs the replay transaction')
   return ctx.transactionalEm
@@ -151,6 +215,8 @@ const createSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
         const { parsed, tenantId, organizationId } = authorized
         const nameProblem = sectionNameProblem(parsed.name, null)
         if (nameProblem) await throwNameError(nameProblem)
+        const discipline = await parseDiscipline(parsed.discipline ?? DEFAULT_DISCIPLINE)
+        await seedDiscipline(ctx, em, { tenantId, organizationId }, discipline)
         const row = em.create(Section, {
           id,
           tenantId,
@@ -158,6 +224,7 @@ const createSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
           name: parsed.name,
           description: parsed.description ?? null,
           isActive: parsed.isActive ?? true,
+          discipline,
         })
         em.persist(row)
         return { entity: row, actingRole: authorized.actingRole, before: null }
@@ -207,6 +274,11 @@ const updateSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
         }
         const isActive = patch.isActive ?? row.isActive
         await assertSectionFree(ctx, em, row, { isActive, deleted: false })
+        if (patch.discipline !== undefined) {
+          const discipline = await parseDiscipline(patch.discipline)
+          await changeDiscipline(ctx, em, row, discipline)
+          row.discipline = discipline
+        }
         if (patch.name !== undefined) row.name = patch.name
         if (patch.description !== undefined) row.description = patch.description
         row.isActive = isActive
@@ -233,6 +305,9 @@ const updateSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
     if (!before?.id) throw new Error('[internal] missing section snapshot for undo')
     const row = await authorizeReplay(ctx, SECTION_RESOURCE_KIND, before.id, loader(ctx), true)
     await assertSectionFree(ctx, replayEm(ctx), row, { isActive: before.isActive, deleted: false })
+    if (before.discipline !== undefined && isDisciplineId(before.discipline)) {
+      await changeDiscipline(ctx, replayEm(ctx), row, before.discipline)
+    }
     await mappingNameConflict(() => undoRestore(ctx, row, before, restoreSection, sectionEvents, 'updated'))
   },
 }

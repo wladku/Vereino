@@ -79,7 +79,7 @@
   "groups.groups.tabs.details": "Szczegóły",
   "groups.groups.groups.group": "Grupa",
   "groups.groups.groups.team": "Drużyna",
-  "groups.groups.groups.team.help": "Kategoria wiekowa, liga i sezon dotyczą tylko drużyn.",
+  "groups.groups.groups.team.help": "Kategoria wiekowa zależy od dyscypliny sekcji; liga i sezon dotyczą tylko drużyn.",
   "groups.groups.fields.name": "Nazwa",
   "groups.groups.fields.kind": "Rodzaj",
   "groups.groups.fields.kind.help": "Drużyna gra mecze (liga, sezon); grupa zajęciowa (basen, zumba, szachy…) nie. Obie mają tych samych członków, aktywności, terminy i obecności.",
@@ -91,7 +91,7 @@
   "groups.groups.fields.season.none": "Bez sezonu",
   "groups.groups.fields.ageCategory": "Kategoria wiekowa",
   "groups.groups.fields.ageCategory.none": "Bez kategorii",
-  "groups.groups.fields.ageCategory.help": "Kategoria PZPN ze słownika klubu, który edytuje administrator klubu.",
+  "groups.groups.fields.ageCategory.help": "Kategoria ze słownika klubu dla dyscypliny sekcji; słownik edytuje administrator klubu.",
   "groups.groups.flash.created": "Grupa utworzona",
   "groups.groups.flash.saved": "Grupa zapisana",
   "groups.groups.flash.deleted": "Grupa usunięta",
@@ -532,5 +532,12 @@
   "groups.club.medical.valid": "Orzeczenie do {date}",
   "groups.club.medical.filter": "Orzeczenie: nieważne",
   "groups.club.medical.filterEmpty": "Wszyscy tutaj mają ważne orzeczenie lekarskie.",
-  "groups.club.inviteFamilies": "Zaproś rodziny"
+  "groups.club.inviteFamilies": "Zaproś rodziny",
+  "groups.groups.fields.ageCategory.cleared": "Kategoria wiekowa została usunięta, bo nowa sekcja ma inną dyscyplinę. Wybierz kategorię tej sekcji.",
+  "groups.errors.age_category_not_in_discipline": "Ta kategoria wiekowa należy do innej dyscypliny niż sekcja grupy.",
+  "groups.errors.age_category_discipline_unknown": "Nieznana dyscyplina.",
+  "groups.ageCategories.disciplines.label": "Dyscyplina",
+  "groups.ageCategories.disciplines.football": "Piłka nożna",
+  "groups.ageCategories.disciplines.swimming": "Pływanie",
+  "groups.ageCategories.disciplines.other": "Inna"
 }

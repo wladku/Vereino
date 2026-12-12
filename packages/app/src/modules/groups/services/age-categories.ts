@@ -1,8 +1,11 @@
-// The club's age category dictionary of `team` groups (club spec REQ-019, phase 2 step 1, #92): a dictionary of the
-// platform `dictionaries` module, keyed `groups.age_categories` per organization, seeded with the PZPN defaults and
-// edited by the club administrator on the platform dictionaries page. `groups` stores only the entry id
-// (`age_category_entry_id`, scalar, no cross-module relation) and reads the entries here, always within the trusted
-// tenant and organization. Entries are hard-deleted by the platform; a group whose entry was removed shows no category.
+// The club's age category dictionaries (club spec REQ-019, phase 2 step 1, #92; any-discipline spec DD-AD02, #1501):
+// dictionaries of the platform `dictionaries` module, one per discipline the club uses — football keeps
+// `groups.age_categories` (seeded with the PZPN defaults for every club), another discipline gets
+// `groups.age_categories.<discipline>`, seeded from its template the first time a section of the club takes it
+// (`groups.disciplineSeeder`). The club administrator edits them on the platform dictionaries page. `groups` stores
+// only the entry id (`age_category_entry_id`, scalar, no cross-module relation) and reads the entries here, always
+// within the trusted tenant and organization. Entries are hard-deleted by the platform; a group whose entry was removed
+// shows no category.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
@@ -12,30 +15,46 @@ import {
   sortDictionaryEntries,
 } from '@open-mercato/core/modules/dictionaries/lib/entrySort'
 import { normalizeDictionaryValue } from '@open-mercato/core/modules/dictionaries/lib/utils'
-import type { CalendarDate } from '@vereino/core'
-import { AgeCategoryRange, Season } from '../data/entities'
 import {
-  AGE_CATEGORY_DICTIONARY_KEY,
-  PZPN_AGE_CATEGORIES,
-  birthYearsOf,
-  referenceYear,
-  type BirthYears,
-} from '../lib/groups-rules'
+  DISCIPLINE_IDS,
+  DISCIPLINE_TEMPLATES,
+  ageCategoryDictionaryKey,
+  ageCategoryDictionaryKeys,
+  disciplineOfAgeCategoryKey,
+  type CalendarDate,
+  type DisciplineId,
+} from '@vereino/core'
+import { AgeCategoryRange, Season } from '../data/entities'
+import { birthYearsOf, referenceYear, type BirthYears } from '../lib/groups-rules'
 import type { GroupsScope } from './directory'
 
 export type AgeCategoryOption = { id: string; value: string; label: string }
 
-/** The club's age category dictionary (live), read in the caller's EntityManager. */
-export function findAgeCategoryDictionary(em: EntityManager, scope: GroupsScope): Promise<Dictionary | null> {
-  return em.findOne(Dictionary, { ...scope, key: AGE_CATEGORY_DICTIONARY_KEY, deletedAt: null })
+/** The club's age category dictionary (live) of a discipline (football by default), read in the caller's EntityManager. */
+export function findAgeCategoryDictionary(
+  em: EntityManager,
+  scope: GroupsScope,
+  discipline: DisciplineId = 'football',
+): Promise<Dictionary | null> {
+  return em.findOne(Dictionary, { ...scope, key: ageCategoryDictionaryKey(discipline), deletedAt: null })
 }
 
-const findDictionary = findAgeCategoryDictionary
+/** Every live age category dictionary of the club, of any discipline. */
+function findAgeCategoryDictionaries(em: EntityManager, scope: GroupsScope): Promise<Dictionary[]> {
+  return em.find(Dictionary, { ...scope, key: { $in: ageCategoryDictionaryKeys() }, deletedAt: null })
+}
 
-/** The entries of the club's age category dictionary in the dictionary's own sort order (empty without one). */
-export async function listAgeCategories(container: AwilixContainer, scope: GroupsScope): Promise<AgeCategoryOption[]> {
+/**
+ * The entries of the club's age category dictionary of a discipline (football by default) in the dictionary's own
+ * sort order (empty without one or while it is inactive).
+ */
+export async function listAgeCategories(
+  container: AwilixContainer,
+  scope: GroupsScope,
+  discipline: DisciplineId = 'football',
+): Promise<AgeCategoryOption[]> {
   const em = container.resolve<EntityManager>('em').fork()
-  const dictionary = await findDictionary(em, scope)
+  const dictionary = await findAgeCategoryDictionary(em, scope, discipline)
   if (!dictionary || !dictionary.isActive) return []
   const entries = await em.find(DictionaryEntry, { ...scope, dictionary })
   return sortDictionaryEntries(entries, resolveDictionaryEntrySortMode(dictionary.entrySortMode)).map((entry) => ({
@@ -46,17 +65,28 @@ export async function listAgeCategories(container: AwilixContainer, scope: Group
 }
 
 /**
- * Whether `entryId` is an entry of the club's active age category dictionary — what the picker offers — read in the
- * caller's transaction.
+ * Whether `entryId` is an entry of an active age category dictionary of the club — of `discipline` when given (what
+ * the group form's picker offers for the section), of any discipline otherwise — read in the caller's transaction.
  */
-export async function isAgeCategoryEntry(em: EntityManager, scope: GroupsScope, entryId: string): Promise<boolean> {
-  const dictionary = await findDictionary(em, scope)
-  if (!dictionary || !dictionary.isActive) return false
-  const entry = await em.findOne(DictionaryEntry, { id: entryId, ...scope, dictionary }, { fields: ['id'] })
+export async function isAgeCategoryEntry(
+  em: EntityManager,
+  scope: GroupsScope,
+  entryId: string,
+  discipline?: DisciplineId,
+): Promise<boolean> {
+  const dictionaries = (
+    discipline ? [await findAgeCategoryDictionary(em, scope, discipline)] : await findAgeCategoryDictionaries(em, scope)
+  ).filter((dictionary): dictionary is Dictionary => dictionary !== null && dictionary.isActive)
+  if (dictionaries.length === 0) return false
+  const entry = await em.findOne(
+    DictionaryEntry,
+    { id: entryId, ...scope, dictionary: { $in: dictionaries } },
+    { fields: ['id'] },
+  )
   return entry !== null
 }
 
-/** Age category labels by entry id, for the groups a list or a detail already authorized. */
+/** Age category labels by entry id (any discipline), for the groups a list or a detail already authorized. */
 export async function ageCategoryNames(
   container: AwilixContainer,
   scope: GroupsScope,
@@ -65,31 +95,43 @@ export async function ageCategoryNames(
   const unique = [...new Set(ids)]
   if (unique.length === 0) return new Map()
   const em = container.resolve<EntityManager>('em').fork()
-  const dictionary = await findDictionary(em, scope)
-  if (!dictionary) return new Map()
+  const dictionaries = await findAgeCategoryDictionaries(em, scope)
+  if (dictionaries.length === 0) return new Map()
   const entries = await em.find(
     DictionaryEntry,
-    { id: { $in: unique }, ...scope, dictionary },
+    { id: { $in: unique }, ...scope, dictionary: { $in: dictionaries } },
     { fields: ['id', 'label'] },
   )
   return new Map(entries.map((entry) => [entry.id, entry.label]))
 }
 
+/** The names of the seeded dictionaries; football keeps the name every club has had since #92. */
+const AGE_CATEGORY_DICTIONARY_TEXTS: Record<DisciplineId, { name: string; description: string }> = {
+  football: { name: 'PZPN age categories', description: 'Age categories of football teams (groups of kind team).' },
+  swimming: { name: 'Kategorie wiekowe — pływanie', description: 'Kategorie wiekowe grup sekcji pływackich.' },
+  other: { name: 'Kategorie wiekowe — inne', description: 'Kategorie wiekowe grup sekcji innych dyscyplin.' },
+}
+
 /**
- * Creates the club's age category dictionary with the PZPN defaults (`seedDefaults`, idempotent): a club that already
- * has the dictionary keeps it as its administrator left it, so a re-run never brings back a removed entry. The
- * dictionary is a system one (the platform refuses to delete it) and keeps the seeded order (`created_at_asc`).
- * Returns whether it created the dictionary.
+ * Creates the club's age category dictionary of `discipline` with its template's categories and "U" ranges, in the
+ * caller's EntityManager (and transaction), idempotently: a club that already has the dictionary keeps it as its
+ * administrator left it, so a re-run never brings back a removed entry. The dictionary is a system one (the platform
+ * refuses to delete it) and keeps the seeded order (`created_at_asc`). A template without categories ("other",
+ * Q-AD04) creates an empty dictionary the club fills. Returns whether it created the dictionary.
  */
-export async function seedAgeCategoryDictionary(container: AwilixContainer, scope: GroupsScope): Promise<boolean> {
-  const em = container.resolve<EntityManager>('em').fork()
-  if (await findDictionary(em, scope)) return false
+export async function seedDisciplineAgeCategories(
+  em: EntityManager,
+  scope: GroupsScope,
+  discipline: DisciplineId,
+): Promise<boolean> {
+  if (await findAgeCategoryDictionary(em, scope, discipline)) return false
   const now = Date.now()
+  const texts = AGE_CATEGORY_DICTIONARY_TEXTS[discipline]
   const dictionary = em.create(Dictionary, {
     ...scope,
-    key: AGE_CATEGORY_DICTIONARY_KEY,
-    name: 'PZPN age categories',
-    description: 'Age categories of football teams (groups of kind team).',
+    key: ageCategoryDictionaryKey(discipline),
+    name: texts.name,
+    description: texts.description,
     isSystem: true,
     isActive: true,
     managerVisibility: 'default',
@@ -98,8 +140,8 @@ export async function seedAgeCategoryDictionary(container: AwilixContainer, scop
     updatedAt: new Date(now),
   })
   em.persist(dictionary)
-  PZPN_AGE_CATEGORIES.forEach((category, position) => {
-    // One millisecond apart, so `created_at_asc` keeps the PZPN order (youngest first).
+  DISCIPLINE_TEMPLATES[discipline].ageCategories.forEach((category, position) => {
+    // One millisecond apart, so `created_at_asc` keeps the template order (youngest first).
     const createdAt = new Date(now + position)
     // The id is set here, not by the database default, so the range can name its entry before the flush.
     const entry = em.create(DictionaryEntry, {
@@ -117,7 +159,7 @@ export async function seedAgeCategoryDictionary(container: AwilixContainer, scop
       updatedAt: createdAt,
     })
     em.persist(entry)
-    // Each seeded category starts with its PZPN "U" range (REQ-L16, #384).
+    // Each seeded category starts with its template "U" range (REQ-L16, #384).
     em.persist(
       em.create(AgeCategoryRange, {
         ...scope,
@@ -131,6 +173,14 @@ export async function seedAgeCategoryDictionary(container: AwilixContainer, scop
   })
   await em.flush()
   return true
+}
+
+/**
+ * Creates the club's football age category dictionary with the PZPN defaults in its own EntityManager (club set-up,
+ * the CLI and the pilot seed; idempotent, see `seedDisciplineAgeCategories`). Returns whether it created it.
+ */
+export function seedAgeCategoryDictionary(container: AwilixContainer, scope: GroupsScope): Promise<boolean> {
+  return seedDisciplineAgeCategories(container.resolve<EntityManager>('em').fork(), scope, 'football')
 }
 
 /** The live ranges of the given entries, by entry id, read in the caller's EntityManager. */
@@ -171,10 +221,22 @@ export type AgeCategoryRangeList = {
   items: AgeCategoryWithRange[]
   referenceYear: number
   season: { id: string; name: string; startsOn: string } | null
+  /** The disciplines the club has an age category dictionary of, in catalogue order (football first; #1501). */
+  disciplines: DisciplineId[]
+}
+
+/** The disciplines with a live age category dictionary in the club, in catalogue order; football always. */
+async function disciplinesInUse(em: EntityManager, scope: GroupsScope): Promise<DisciplineId[]> {
+  const found = new Set<DisciplineId>(['football'])
+  for (const dictionary of await findAgeCategoryDictionaries(em, scope)) {
+    const discipline = disciplineOfAgeCategoryKey(dictionary.key)
+    if (discipline) found.add(discipline)
+  }
+  return DISCIPLINE_IDS.filter((id) => found.has(id))
 }
 
 /**
- * The club's categories in the dictionary's order with their "U" ranges and the birth years in the reference year of
+ * The club's categories of a discipline (football by default) in the dictionary's order with their "U" ranges and the birth years in the reference year of
  * `seasonId` — or of the season of `today`, or `today`'s year without one (Q-L25). An unknown `seasonId` answers null.
  */
 export async function listAgeCategoryRanges(
@@ -182,12 +244,13 @@ export async function listAgeCategoryRanges(
   scope: GroupsScope,
   seasonId: string | null,
   today: CalendarDate,
+  discipline: DisciplineId = 'football',
 ): Promise<AgeCategoryRangeList | null> {
   const em = container.resolve<EntityManager>('em').fork()
   const season = await seasonForReference(em, scope, seasonId, today)
   if (seasonId && !season) return null
   const year = referenceYear(season?.startsOn ?? null, today)
-  const categories = await listAgeCategories(container, scope)
+  const categories = await listAgeCategories(container, scope, discipline)
   const ranges = await rangesByEntry(
     em,
     scope,
@@ -196,6 +259,7 @@ export async function listAgeCategoryRanges(
   return {
     referenceYear: year,
     season: season ? { id: season.id, name: season.name, startsOn: season.startsOn } : null,
+    disciplines: await disciplinesInUse(em, scope),
     items: categories.map((category) => {
       const range = ranges.get(category.id)
       if (!range) return { ...category, uFrom: null, uTo: null, birthYears: null, updatedAt: null }

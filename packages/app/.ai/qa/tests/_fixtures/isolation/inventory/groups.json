@@ -2,7 +2,11 @@
   "$comment": "Cross-club isolation probes of the groups routes (#628). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
     "/api/groups/age-categories": {
-      "GET": [{ "probe": "read" }, { "probe": "read", "query": { "seasonId": "$B:season" } }],
+      "GET": [
+        { "probe": "read" },
+        { "probe": "read", "query": { "seasonId": "$B:season" } },
+        { "probe": "read", "query": { "discipline": "swimming" } }
+      ],
       "POST": {
         "probe": "exempt",
         "why": "Adds an entry with its range to the caller's own age category dictionary; the body (label and range) names no record. The created entry is read back by the GET probes."
@@ -205,7 +209,7 @@
       ]
     },
     "/api/groups/options/age-categories": {
-      "GET": { "probe": "read" }
+      "GET": [{ "probe": "read" }, { "probe": "foreign-id", "query": { "sectionId": "$B:section" } }]
     },
     "/api/groups/seasons": {
       "GET": [{ "probe": "read" }, { "probe": "read", "query": { "ids": "$B:season" } }],
