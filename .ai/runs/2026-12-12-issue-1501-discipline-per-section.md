@@ -27,8 +27,12 @@ See the PR. Main: `packages/core/src/disciplines.ts`, `club_core/{data,commands,
 
 - `yarn workspace @vereino/core test`: 223 passed, coverage 100 %.
 - `yarn typecheck`: passed.
-- Integration and `yarn verify`: see below (filled in as they run).
+- Integration, one id per run: TEST-AD01, TEST-AD02, TEST-AD03, TEST-AD05, TEST-AD07 passed (1 each). TEST-AD04 first failed only on axe: `aria-valid-attr-value` (critical, light and dark) on the age category page — the discipline tabs had no panels, so `aria-controls` named nothing. Fixed by rendering a `TabsContent` per discipline; then TEST-AD04 passed (twice, the second time after the lint fixes, on a fresh build).
+- Older tests touching the changed UI and inventory: E06-S10, TEST-A01, TEST-L15 (3), TEST-L23, ISSUE-628-cross-club-isolation passed.
+- `yarn verify`: first run failed at `lint` (3 errors in new code: `return-await`, setState in an effect, deprecated `fetchQuery`), then at `test` (the error-code table tests of `groups` and `club_core` list every code); both fixed; final full run: all 27 steps passed.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
+- Lesson `tabs-without-tabscontent-fail-axe` repeated here, so it is now an `AGENTS.md` rule.
 - Phase 2 (levels) and phase 3 (competition, daily series) are separate stories.
