@@ -28,7 +28,7 @@ import {
 
 describe('payments vocabularies', () => {
   it('declares the fee periods, discount kinds, full-rate children, coach access, statuses and sources', () => {
-    expect(FEE_PERIODS).toEqual(['monthly', 'one_off', 'per_occurrence'])
+    expect(FEE_PERIODS).toEqual(['monthly', 'one_off', 'per_occurrence', 'course'])
     expect(DISCOUNT_KINDS).toEqual(['sibling', 'custom'])
     expect(FULL_RATE_CHILDREN).toEqual(['oldest', 'youngest'])
     expect(COACH_FEE_ACCESS).toEqual(['collect', 'view', 'none'])
