@@ -3,7 +3,8 @@
 // the discipline of the chosen section, and shows only on the group kinds that discipline allows (football: teams, as
 // before; swimming and other: both kinds). `AgeCategoryRule` follows the section and the kind: it keeps the form value
 // `ageCategoryAllowed`, which the category fields' `visibleWhen` reads, and clears a category the section's discipline
-// does not offer — with a notice when the group moved to a section of another discipline.
+// does not offer — with a notice when the group moved to a section of another discipline, also when that discipline
+// gives no category to the group's kind and the field disappears (#1511).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -41,26 +42,33 @@ export function AgeCategoryRule({ values, setFormValue }: CustomFieldProps) {
   const data = categories.data
   const allowed = allowedFor(data?.groupKinds, kind)
   const initialSection = React.useRef(sectionId)
-  const [cleared, setCleared] = React.useState(false)
+  // Why a section move cleared the category: the new discipline lacks it, or gives none to this kind (#1511).
+  const [cleared, setCleared] = React.useState<'discipline' | 'kind' | null>(null)
   React.useEffect(() => {
     if (values?.[AGE_CATEGORY_ALLOWED] !== allowed) setFormValue?.(AGE_CATEGORY_ALLOWED, allowed)
   }, [allowed, values, setFormValue])
   React.useEffect(() => {
     if (!data || !current) return
+    const moved = sectionId !== initialSection.current
     if (!allowed) {
       setFormValue?.('ageCategoryEntryId', '')
+      if (moved) setCleared('kind')
       return
     }
-    if (sectionId !== initialSection.current && !data.items.some((item) => item.id === current)) {
+    if (moved && !data.items.some((item) => item.id === current)) {
       setFormValue?.('ageCategoryEntryId', '')
-      setCleared(true)
+      setCleared('discipline')
     }
   }, [data, allowed, current, sectionId, setFormValue])
-  // A category picked after the clearing ends the notice.
-  if (!cleared || current) return null
+  // A category picked after the clearing ends the notice; the kind notice holds only while the field stays hidden.
+  if (!cleared || current || (cleared === 'kind' && allowed)) return null
   return (
     <p className="text-muted-foreground text-sm" role="status" data-testid="group-age-category-cleared">
-      {t('groups.groups.fields.ageCategory.cleared')}
+      {t(
+        cleared === 'kind'
+          ? 'groups.groups.fields.ageCategory.clearedForKind'
+          : 'groups.groups.fields.ageCategory.cleared',
+      )}
     </p>
   )
 }
