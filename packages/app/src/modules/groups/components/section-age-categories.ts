@@ -45,5 +45,5 @@ export function loadSectionAgeCategories(
   sectionId: string | null,
   scopeVersion: number,
 ): Promise<SectionAgeCategories> {
-  return client.fetchQuery(sectionAgeCategoriesQuery(sectionId, scopeVersion))
+  return client.query(sectionAgeCategoriesQuery(sectionId, scopeVersion))
 }

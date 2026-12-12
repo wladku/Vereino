@@ -56,10 +56,8 @@ export function AgeCategoryRule({ values, setFormValue }: CustomFieldProps) {
       setCleared(true)
     }
   }, [data, allowed, current, sectionId, setFormValue])
-  React.useEffect(() => {
-    if (current) setCleared(false)
-  }, [current])
-  if (!cleared) return null
+  // A category picked after the clearing ends the notice.
+  if (!cleared || current) return null
   return (
     <p className="text-muted-foreground text-sm" role="status" data-testid="group-age-category-cleared">
       {t('groups.groups.fields.ageCategory.cleared')}

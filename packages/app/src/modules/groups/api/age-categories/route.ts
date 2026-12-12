@@ -62,7 +62,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!ctx || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const query = ageCategoryListQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams))
     const discipline = query.discipline ?? 'football'
-    if (!isDisciplineId(discipline)) return groupsErrors.throw('age_category_discipline_unknown')
+    if (!isDisciplineId(discipline)) return await groupsErrors.throw('age_category_discipline_unknown')
     const today = await clubToday(ctx.container, scope)
     const list = await listAgeCategoryRanges(ctx.container, scope, query.seasonId ?? null, today, discipline)
     if (!list) {
