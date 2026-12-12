@@ -13,7 +13,9 @@ import { uiText } from '../_fixtures/ui-text'
 // by its birth years, a class group by the age on the sign-up form's reference date, split at the reference day when
 // only part of the year fits — never a private group; a year no group takes shows the empty state with the club
 // contact. The finder and the sign-up form agree: the same reference date and rule, and on both sides of the split
-// day. At 375 px in en and pl, light and dark, axe clean, year chips at least 44 px, no sideways scroll.
+// day. #1482: a single-age group reads "Age 9", a year outside the ages of a child (3–17) shows only the empty state
+// with no chip, a public group without ages is listed under "No age limit" once a year is chosen, and the finder's
+// button says what the section page's says. At 375 px in en and pl, light and dark, axe clean, year chips at least 44 px, no sideways scroll.
 test.describe.configure({ timeout: 600_000 })
 
 type FitRule = { kind: 'birth_years'; from: number | null; to: number } | { kind: 'age' }
@@ -122,15 +124,34 @@ test('ISSUE-1448 the club page finds the classes of every section for a birth ye
       ageFrom: older - 1,
       ageTo: older + 1,
     })
+    // A public group without ages (#1482): it matches no year, so it is listed apart.
+    const open = await createGroup(request, admin, {
+      sectionId: judo,
+      name: 'Judo otwarta',
+      kind: 'class_group',
+      acceptsApplications: false,
+    })
+    // A single-age public group (#1482): "Age N", never "Age N–N"; four years older than the split group's youngest.
+    const single = await createGroup(request, admin, {
+      sectionId: judo,
+      name: 'Judo jednolatki',
+      kind: 'class_group',
+      ageFrom: older + 4,
+      ageTo: older + 4,
+      acceptsApplications: false,
+    })
     await openApplications(request, club, { clubSlug, sectionId: judo, sectionSlug: judoSlug, groupIds: [split] })
     await makePublic({ request, token: admin }, elder)
+    await makePublic({ request, token: admin }, open)
+    await makePublic({ request, token: admin }, single)
 
     // The block: every public group of both sections, never the private one, on the form's reference date and rules.
     const clubPage = await publicCall('GET', `/api/club_core/public/${clubSlug}`)
     expect(clubPage.status, clubPage.text).toBe(200)
     const finder = (clubPage.body?.blocks as { finder?: Finder }).finder
     expect(finder?.referenceDate).toBe(reference)
-    expect(finder?.groups.map((group) => group.id).sort()).toEqual([elder, split, team].sort())
+    expect(finder?.groups.map((group) => group.id).sort()).toEqual([elder, open, single, split, team].sort())
+    expect(finder?.groups.find((group) => group.id === open)?.fitRule).toBeNull()
     expect(finder?.groups.some((group) => group.id === hidden)).toBe(false)
     expect(finder?.groups.find((group) => group.id === team)?.fitRule).toEqual(teamRule)
     expect(finder?.groups.find((group) => group.id === elder)?.signUpPath).toBeNull()
@@ -157,6 +178,15 @@ test('ISSUE-1448 the club page finds the classes of every section for a birth ye
       await expect(results.getByTestId(`public-finder-group-${team}`)).toBeVisible()
       await expect(results.getByTestId(`public-finder-group-${split}`)).toBeVisible()
       await expect(results.locator('li[data-testid^="public-finder-group-"]')).toHaveCount(2)
+      // The finder's button says what the section page's "Apply" button says (#1482).
+      await expect(
+        results.getByTestId(`public-finder-group-${team}`).getByTestId('public-finder-group-sign-up'),
+      ).toHaveText(uiText('enrolment.public.apply.button', { exact: true }))
+      // The group without ages: under "No age limit", never among the year's results.
+      const ageless = page.getByTestId('public-finder-ageless')
+      await expect(ageless).toContainText(uiText('club_core.public.finder.ageless'))
+      await expect(ageless.getByTestId(`public-finder-group-${open}`)).toBeVisible()
+      await expect(results.getByTestId(`public-finder-group-${open}`)).toHaveCount(0)
       await expect(
         results.getByTestId(`public-finder-group-${split}`).getByTestId('public-finder-group-part'),
       ).toContainText(uiText('club_core.public.finder.part.until'))
@@ -174,14 +204,34 @@ test('ISSUE-1448 the club page finds the classes of every section for a birth ye
         }),
       )
 
+      // A single-age group: one age, never "N–N" (#1482).
+      const singleYear = Number(reference.slice(0, 4)) - (older + 4)
+      await page.goto(`/p/${clubSlug}?rocznik=${String(singleYear)}`)
+      const singleCard = page.getByTestId('public-finder-results').getByTestId(`public-finder-group-${single}`)
+      await expect(singleCard).toBeVisible()
+      await expect(singleCard).not.toContainText(`${String(older + 4)}–${String(older + 4)}`)
+
       // A year no group takes: the empty state with the club contact link (served by the server for the link alone).
-      const empty = birthYear - 10
+      const empty = birthYear + 2
       await page.goto(`/p/${clubSlug}?rocznik=${String(empty)}`)
       await expect(page.getByTestId('public-finder-empty')).toContainText(
         uiText('club_core.public.finder.empty', { params: { year: empty } }),
       )
       await expect(page.getByTestId(`public-finder-year-${String(empty)}`)).toHaveAttribute('aria-current', 'true')
       await expect(page.getByTestId('public-finder-results')).toHaveCount(0)
+      // A child year still lists the groups without ages.
+      await expect(page.getByTestId('public-finder-ageless').getByTestId(`public-finder-group-${open}`)).toBeVisible()
+
+      // A year outside the ages of a child: only the empty state, no chip, no groups (#1482).
+      for (const outside of [1900, 9999]) {
+        await page.goto(`/p/${clubSlug}?rocznik=${String(outside)}`)
+        await expect(page.getByTestId('public-finder-empty')).toContainText(
+          uiText('club_core.public.finder.empty', { params: { year: outside } }),
+        )
+        await expect(page.getByTestId(`public-finder-year-${String(outside)}`)).toHaveCount(0)
+        await expect(page.getByTestId('public-finder-results')).toHaveCount(0)
+        await expect(page.getByTestId('public-finder-ageless')).toHaveCount(0)
+      }
     }
     expect(violations).toEqual({})
 

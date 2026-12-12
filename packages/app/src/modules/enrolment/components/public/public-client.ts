@@ -4,7 +4,7 @@
 // of throwing for an answer of the API; only a network failure throws. The response shapes are the server's own types.
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import type { TranslateFn } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, type TranslateFn } from '@open-mercato/shared/lib/i18n/context'
 import type { PublicFormGroup, PublicFormView, StatusView } from '../../services/views'
 import { publicApplicationsApi, publicSectionApi } from '../../lib/paths'
 import type { ApplicationKind } from '../../lib/states'
@@ -54,23 +54,23 @@ export const sectionHref = (clubSlug: string, sectionSlug: string): string =>
 export type PublicFormLoad =
   { status: 'ok'; form: PublicFormView } | { status: 'closed'; club: PublicEnrolmentClub | null }
 
-/** The key the "Apply" button and the form page share. */
-export const publicFormQueryKey = (clubSlug: string, sectionSlug: string) =>
-  ['enrolment-public-form', clubSlug, sectionSlug] as const
+/** The key the "Apply" button and the form page share (the locale labels the contributed questions, #1471). */
+export const publicFormQueryKey = (clubSlug: string, sectionSlug: string, locale: string) =>
+  ['enrolment-public-form', clubSlug, sectionSlug, locale] as const
 
-async function loadPublicForm(clubSlug: string, sectionSlug: string): Promise<PublicFormLoad> {
-  const call = await apiCall<PublicFormView & CodedBody>(`${publicSectionApi(clubSlug, sectionSlug)}/form`, {
-    headers: GUEST_HEADERS,
-  })
+async function loadPublicForm(clubSlug: string, sectionSlug: string, locale: string): Promise<PublicFormLoad> {
+  const url = `${publicSectionApi(clubSlug, sectionSlug)}/form?locale=${encodeURIComponent(locale)}`
+  const call = await apiCall<PublicFormView & CodedBody>(url, { headers: GUEST_HEADERS })
   if (call.ok && call.result) return { status: 'ok', form: call.result }
   if (call.status === 404) return { status: 'closed', club: clubOf(call.result) }
   throw new Error(`[internal] the application form could not be read (${String(call.status)})`)
 }
 
 export function usePublicForm(clubSlug: string, sectionSlug: string) {
+  const locale = useLocale()
   return useQuery({
-    queryKey: publicFormQueryKey(clubSlug, sectionSlug),
-    queryFn: () => loadPublicForm(clubSlug, sectionSlug),
+    queryKey: publicFormQueryKey(clubSlug, sectionSlug, locale),
+    queryFn: () => loadPublicForm(clubSlug, sectionSlug, locale),
     retry: false,
     staleTime: 60_000,
   })
@@ -96,19 +96,22 @@ export type ApplicationBody = {
   privacyAcknowledged: boolean
   website: string
   locale: string
+  /** The answers to contributed questions by module, then key (#1471); only when the form lists questions. */
+  questions?: Record<string, Record<string, boolean | string>>
 }
 
 export type SubmitOutcome =
   | { status: 'sent' }
   | { status: 'closed' }
   /** `fields`: the fields the API refused, by field name; `code`: the business code of a refusal. */
-  | { status: 'invalid'; code: string | null; fields: string[] }
+  | { status: 'invalid'; code: string | null; fields: string[]; issues: Record<string, string> }
   | { status: 'too_many'; retryAfter: number | null }
   | { status: 'failed' }
 
-function fieldsOf(body: CodedBody | null): string[] {
+function fieldErrorsOf(body: CodedBody | null): Record<string, string> {
   const fields = body?.fieldErrors
-  return fields && typeof fields === 'object' ? Object.keys(fields) : []
+  if (!fields || typeof fields !== 'object') return {}
+  return Object.fromEntries(Object.entries(fields).map(([field, issue]) => [field, String(issue)]))
 }
 
 /** Sends the application without a session. Throws only when the network fails. */
@@ -122,7 +125,8 @@ export async function submitApplication(
   // A club whose pilot lapsed takes no new sign-ups (403 `club_unavailable`, #1233): shown as closed.
   if (call.status === 404 || codeOf(call.result) === 'club_unavailable') return { status: 'closed' }
   if (call.status === 422 || call.status === 400) {
-    return { status: 'invalid', code: codeOf(call.result), fields: fieldsOf(call.result) }
+    const issues = fieldErrorsOf(call.result)
+    return { status: 'invalid', code: codeOf(call.result), fields: Object.keys(issues), issues }
   }
   if (call.status === 429) return { status: 'too_many', retryAfter: retryAfterOf(call.response) }
   return { status: 'failed' }

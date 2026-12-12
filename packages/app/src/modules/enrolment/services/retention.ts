@@ -2,15 +2,19 @@
 // the daily job (closed 30 days ago) and the erasure of a person (`people.departure.enrolment`): every encrypted
 // column, the keys, the locale, the duplicates and the person links are cleared, the birth date keeps its year; the
 // confirmation and status links are deleted. Kept for statistics: state, dates, section, group, kind, age fit, trial
-// outcome, `accepted_membership_id` and the acknowledgement times with the text version. In the caller's transaction;
-// no command file is imported here, so `di.ts` may load it (lesson `di-reaches-no-command-file`).
+// outcome, `accepted_membership_id` and the acknowledgement times with the text version. The answers optional modules
+// stored for the applications (DD-J17, #1471) are cleared by their contributors in the same transaction. In the
+// caller's transaction; no command file is imported here, so `di.ts` may load it (lesson `di-reaches-no-command-file`).
 import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
 import { Application, ApplicationLink, ConfirmationLink } from '../data/entities'
 import { anonymisedBirthDate } from '../lib/applications'
 import type { EnrolmentScope } from './directory'
+import { clearQuestionAnswers } from './questions'
 
 /** Anonymises the not yet anonymised applications among `ids`; returns how many changed. */
 export async function anonymiseApplications(
+  container: AwilixContainer,
   em: EntityManager,
   scope: EnrolmentScope,
   ids: readonly string[],
@@ -51,6 +55,7 @@ export async function anonymiseApplications(
   if (changed.length > 0) {
     await em.nativeDelete(ConfirmationLink, { ...scope, applicationId: { $in: changed } })
     await em.nativeDelete(ApplicationLink, { ...scope, applicationId: { $in: changed } })
+    await clearQuestionAnswers(container, em, scope, changed)
   }
   return changed.length
 }
@@ -67,4 +72,19 @@ export function applicationsOfPerson(em: EntityManager, scope: EnrolmentScope, p
     },
     { fields: ['id'], orderBy: { createdAt: 'asc', id: 'asc' } },
   )
+}
+
+/** Deletes applications with their links and the answers optional modules stored for them; returns how many went. */
+export async function deleteApplications(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: EnrolmentScope,
+  ids: readonly string[],
+  extra: { state?: 'unconfirmed' } = {},
+): Promise<number> {
+  if (ids.length === 0) return 0
+  await em.nativeDelete(ConfirmationLink, { ...scope, applicationId: { $in: [...ids] } })
+  await em.nativeDelete(ApplicationLink, { ...scope, applicationId: { $in: [...ids] } })
+  await clearQuestionAnswers(container, em, scope, ids)
+  return em.nativeDelete(Application, { ...scope, id: { $in: [...ids] }, ...extra })
 }

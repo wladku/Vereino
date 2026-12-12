@@ -146,6 +146,19 @@ export async function throwFieldError(code: EnrolmentErrorCode, field: string): 
   throw error
 }
 
+/**
+ * 422 `application_field_invalid` naming every refused field (`fieldErrors`: field → `required` or `invalid`), the
+ * first one as `field`; the answers of contributed questions (DD-J17, #1471).
+ */
+export async function throwFieldErrors(fields: ReadonlyArray<{ field: string; issue: string }>): Promise<never> {
+  const error = await enrolmentErrors.create('application_field_invalid', { field: fields[0]?.field ?? 'form' })
+  error.body = {
+    ...error.body,
+    fieldErrors: Object.fromEntries(fields.map((entry) => [entry.field, entry.issue])),
+  }
+  throw error
+}
+
 /** Emits an `enrolment.*` event after commit, persistent, with the trusted scope next to the ids-only payload. */
 export function emitAfterCommit(
   eventId: EnrolmentEventId,

@@ -5,10 +5,11 @@ import { calendarDate, createClub, uniqueSuffix } from '../_fixtures/club'
 import { create } from '../_fixtures/club-structure'
 import { createGroup, getGroup, updateGroup } from '../_fixtures/groups'
 import { publicGet, publish, putSectionPublic, type PublicationBlock } from '../_fixtures/publication'
+import { uiText } from '../_fixtures/ui-text'
 
 // E06-S07 (issue #89; README P-01, P-02, 3.1): every public page ends with a footer holding the club name and its
 // published phone, the section page has a breadcrumb "Club › Sections › {name}" back to the club page, and the club
-// page's section tiles show the short description and "{n} groups — see classes". The phone is sent only with the
+// page's section tiles show the short description and "{n} groups" (#1449 dropped "— see classes"). The phone is sent only with the
 // `contact` block — with the block off it is absent from the footer and from every public response (club, section and
 // session page) — and the group counts only with `description_schedule`, counting public, active groups only.
 test.describe.configure({ timeout: 300_000 })
@@ -117,7 +118,9 @@ test('E06-S07 public footer with the published phone, section breadcrumb and til
     await setGuestLocale(page, 'en')
     await page.goto(`/p/${slug}`)
     await expect(page.getByTestId('public-section-basen-short')).toHaveText('Nauka pływania od 6 lat.')
-    await expect(page.getByTestId('public-section-basen-groups')).toHaveText('2 groups — see classes')
+    await expect(page.getByTestId('public-section-basen-groups')).toHaveText(
+      uiText('club_core.public.sections.groups.few', { params: { count: 2 }, exact: true }),
+    )
     await expect(page.getByTestId('public-section-judo-groups')).toHaveCount(0)
     const footer = page.getByTestId('public-footer')
     await expect(footer.getByTestId('public-footer-club')).toHaveText('Klub Delfin')
@@ -159,7 +162,9 @@ test('E06-S07 public footer with the published phone, section breadcrumb and til
     // Polish: the plural form of the tile and the footer label.
     await setGuestLocale(page, 'pl')
     await page.goto(`/p/${slug}`)
-    await expect(page.getByTestId('public-section-basen-groups')).toHaveText('2 grupy — zobacz zajęcia')
+    await expect(page.getByTestId('public-section-basen-groups')).toHaveText(
+      uiText('club_core.public.sections.groups.few', { params: { count: 2 }, exact: true }),
+    )
     await expect(page.getByTestId('public-footer-phone')).toContainText('Telefon:')
 
     // The contact block off: no phone in any response, the footer keeps only the club name.

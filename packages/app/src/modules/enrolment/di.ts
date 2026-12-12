@@ -16,7 +16,7 @@ import {
   ENROLMENT_DATA_EXPORT_CONTRIBUTOR,
   ENROLMENT_DEPARTURE_CONTRIBUTOR,
   createDataExportContribution,
-  departureContribution,
+  createDepartureContribution,
 } from './services/people-contribution'
 import { ENROLMENT_PUBLIC_FINDER, createPublicFinder } from './services/public-finder'
 import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-sign-up'
@@ -32,6 +32,8 @@ import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-
  * contribution `enrolment.publicSignUp`, which `club_core` reads with `hasRegistration` for the club page's sign-up action.
  * The class finder of the public club page (`enrolment.publicFinder`, #1448), a public block provider `club_core` reads
  * the same way.
+ * #1471: `enrolment` itself reads the optional `enrolment.questions.<module>` contributors of other modules
+ * (`services/questions.ts`); it registers none.
  */
 const confirmationLinks = createConfirmationLinks()
 const applicationLinks = createApplicationLinks()
@@ -45,7 +47,7 @@ export function register(container: AppContainer) {
     [ENROLMENT_CONFIRMATION_LINKS]: asValue(confirmationLinks),
     [ENROLMENT_APPLICATION_LINKS]: asValue(applicationLinks),
     [ENROLMENT_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
-    [ENROLMENT_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
+    [ENROLMENT_DEPARTURE_CONTRIBUTOR]: asFunction(() => createDepartureContribution(container)).scoped(),
     [ENROLMENT_PUBLIC_FINDER]: asFunction(() => createPublicFinder(container)).scoped(),
     [ENROLMENT_PUBLIC_SIGN_UP]: asFunction(() => createPublicSignUp(container)).scoped(),
   })

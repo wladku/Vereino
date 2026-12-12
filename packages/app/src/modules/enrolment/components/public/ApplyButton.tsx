@@ -1,7 +1,7 @@
 'use client'
-// P-J1 (sign-up form spec; #799): the "Apply" button of a public section page, rendered by the `enrolment` widget on
-// the spot `vereino:public:section:actions` of `club_core`'s page, once in the section's header and once after the
-// classes. It reads the section's form (the same query the form page uses, so the page opens from the cache) and
+// P-J1 (sign-up form spec; #799): the "Sign up a child" button of a public section page (the class finder's wording,
+// #1482), rendered by the `enrolment` widget on the spot `vereino:public:section:actions` of `club_core`'s page, once in
+// the section's header and once after the classes. It reads the section's form (the same query the form page uses, so the page opens from the cache) and
 // shows nothing unless the section takes applications (REQ-J03): no disabled button, no error.
 import * as React from 'react'
 import Link from 'next/link'
