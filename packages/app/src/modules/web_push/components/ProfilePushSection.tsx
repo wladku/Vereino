@@ -28,8 +28,9 @@ export function ProfilePushSection() {
   )
   const frame = (body: React.ReactNode) => (
     <section
+      id="club-profile-section-push"
       aria-labelledby="club-profile-push"
-      className="bg-card flex flex-col gap-3 rounded-lg border p-4"
+      className="bg-card flex scroll-mt-4 flex-col gap-3 rounded-lg border p-4"
       data-testid="club-profile-push"
       aria-busy={busy || loadState.status === 'loading'}
     >
