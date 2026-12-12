@@ -163,6 +163,28 @@ deploy reads). Check after setup: a merge to `main` shows a
 `Deploy` run with green `image` and `deploy-staging`, and the merge commit carries the status
 `vereino/deploy-staging` with its digest.
 
+## 10a. Enterprise image for Railway staging
+
+`.github/workflows/enterprise-staging-image.yml` (#1520, runbook [`deploy.md`](deploy.md) → *Enterprise image for
+Railway staging*).
+
+*Settings → Environments → `enterprise-staging`* (the first run creates it if it does not exist)
+
+- [ ] *Deployment branches and tags*: **Selected**, branch `main` only. No reviewer.
+  - Secret **`ENTERPRISE_TOKEN`**: a fine-grained personal access token for the one repository
+    `wladku/vereino-enterprise` with only *Contents: read*. As an environment secret, a workflow edited on another
+    branch never reaches it (a repository secret of the same name also works, without that protection).
+
+*Settings → Secrets and variables → Actions → Variables*
+
+- [ ] **`ENTERPRISE_STAGING_IMAGE_ENABLED`** = `true` — builds the image after every successful `CI` on `main`.
+  Unset: only manual runs.
+
+GHCR (`ghcr.io/wladku/vereino-enterprise-app`)
+
+- [ ] After the first run: *Package settings* → visibility **Private** (it holds closed code; the workflow fails while it
+  is not), *Manage Actions access* → `wladku/Vereino` with role **Write**.
+
 ## Phase E2 settings (later)
 
 The Renovate app is configured in phase E2 and will be added to this page then. The release workflow is section 7.
