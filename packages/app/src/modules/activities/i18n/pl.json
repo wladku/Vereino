@@ -922,7 +922,7 @@
   "activities.errors.score_before_start": "Wynik można zapisać dopiero po rozpoczęciu terminu.",
   "activities.errors.opponent_not_applicable": "Zawody nie mają przeciwnika. Usuń przeciwnika albo wybierz inny typ.",
   "activities.errors.result_not_applicable": "Wyniki uczestników wpisuje się tylko dla zawodów.",
-  "activities.errors.result_person_not_in_session": "Tej osoby nie ma na liście zajęć.",
+  "activities.errors.result_person_not_in_session": "Tej osoby nie ma na liście tego terminu.",
   "activities.errors.result_empty": "Wpisz miejsce lub wynik albo zostaw wiersz pusty.",
   "activities.audit.occurrences.takeOver": "Przejęcie terminu",
   "activities.audit.occurrences.recordScore": "Zapisanie wyniku terminu",
