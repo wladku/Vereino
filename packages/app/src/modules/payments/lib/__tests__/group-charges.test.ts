@@ -3,6 +3,9 @@ import {
   COACH_PAYMENTS_HREF,
   HAND_OVER_STATUSES,
   canHandOver,
+  chargeBadgeShown,
+  coachChargeBadge,
+  coachChildBadge,
   coachPaymentsHref,
   childTotals,
   coachCashRefusal,
@@ -149,6 +152,28 @@ describe('childTotals and groupTotals', () => {
         { due: 0, overdue: false },
       ]),
     ).toEqual({ totalDue: 38500, peopleToPay: 2, peopleOverdue: 1 })
+  })
+})
+
+describe('coach badges', () => {
+  it('names the badge of a charge line, overdue first', () => {
+    expect(coachChargeBadge({ overdue: true, status: 'partially_paid' })).toBe('overdue')
+    expect(coachChargeBadge({ overdue: false, status: 'paid' })).toBe('paid')
+    expect(coachChargeBadge({ overdue: false, status: 'partially_paid' })).toBe('partially_paid')
+    expect(coachChargeBadge({ overdue: false, status: 'open' })).toBe('open')
+  })
+
+  it('names the badge of a child card', () => {
+    expect(coachChildBadge({ overdue: true, due: 15000 })).toBe('overdue')
+    expect(coachChildBadge({ overdue: false, due: 0 })).toBe('paid')
+    expect(coachChildBadge({ overdue: false, due: 15000 })).toBeNull()
+  })
+
+  it('shows a charge badge only when it differs from the child card', () => {
+    expect(chargeBadgeShown('overdue', 'overdue')).toBe(false)
+    expect(chargeBadgeShown('paid', 'paid')).toBe(false)
+    expect(chargeBadgeShown('open', 'overdue')).toBe(true)
+    expect(chargeBadgeShown('partially_paid', null)).toBe(true)
   })
 })
 

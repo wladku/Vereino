@@ -10,6 +10,7 @@ import {
   cancelRefusal,
   csvCell,
   formatDueDate,
+  formatPeriodLabel,
   formatZloty,
   isOverdue,
   paidTotal,
@@ -134,6 +135,21 @@ describe('formatDueDate', () => {
 
   it('returns a value that is not a day as given', () => {
     expect(formatDueDate('soon', 'pl')).toBe('soon')
+  })
+})
+
+describe('formatPeriodLabel', () => {
+  it('writes a monthly period as the month name in the locale', () => {
+    expect(formatPeriodLabel('2026-12', 'pl')).toBe('grudzień 2026')
+    expect(formatPeriodLabel('2026-12', 'en')).toBe('December 2026')
+    expect(formatPeriodLabel('2027-01', 'en')).toBe('January 2027')
+  })
+
+  it('returns any other label as given', () => {
+    expect(formatPeriodLabel('2026-13', 'pl')).toBe('2026-13')
+    expect(formatPeriodLabel('2026-00', 'pl')).toBe('2026-00')
+    expect(formatPeriodLabel('Lato 2026', 'pl')).toBe('Lato 2026')
+    expect(formatPeriodLabel('one_off', 'en')).toBe('one_off')
   })
 })
 

@@ -121,6 +121,29 @@ export function groupTotals(children: readonly Pick<ChildTotals, 'due' | 'overdu
   }
 }
 
+export type CoachBadge = 'overdue' | 'paid' | 'partially_paid' | 'open'
+
+/** The status badge of one charge line on the coach page: overdue wins over the stored status. */
+export function coachChargeBadge(charge: { overdue: boolean; status: string }): CoachBadge {
+  if (charge.overdue) return 'overdue'
+  if (charge.status === 'paid' || charge.status === 'partially_paid') return charge.status
+  return 'open'
+}
+
+/** The badge the child card itself shows: "Overdue" when a charge is overdue, "Paid" when nothing is due. */
+export function coachChildBadge(child: { overdue: boolean; due: number }): CoachBadge | null {
+  if (child.overdue) return 'overdue'
+  return child.due > 0 ? null : 'paid'
+}
+
+/**
+ * A charge line repeats no badge its child card already shows (#1466): nine overdue children read as nine "Overdue"
+ * badges, not one per child and one per charge.
+ */
+export function chargeBadgeShown(charge: CoachBadge, child: CoachBadge | null): boolean {
+  return charge !== child
+}
+
 /** "Everyone" keeps every child with a shown charge; "To pay" only those with something due. */
 export function filterChildren<T extends { due: number }>(children: readonly T[], dueOnly: boolean): T[] {
   return dueOnly ? children.filter((child) => child.due > 0) : [...children]

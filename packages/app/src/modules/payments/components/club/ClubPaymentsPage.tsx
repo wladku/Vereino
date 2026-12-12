@@ -28,7 +28,7 @@ import {
 import type { EmbeddedPaymentGatewayClientSession } from '@open-mercato/shared/modules/payment_gateways/types'
 import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
-import { formatDueDate, formatZloty } from '../../lib/charge-ledger'
+import { formatDueDate, formatPeriodLabel, formatZloty } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
 
 export const MY_CHARGES_QUERY_KEY = ['payments-my-charges'] as const
@@ -154,7 +154,11 @@ function ChargeRow({
             {charge.description}
           </span>
           <span className="text-muted-foreground text-sm">
-            {[name, charge.periodLabel, t('payments.club.charges.due', { date: formatDueDate(charge.dueDate, locale) })]
+            {[
+              name,
+              charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null,
+              t('payments.club.charges.due', { date: formatDueDate(charge.dueDate, locale) }),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </span>
@@ -357,6 +361,7 @@ export function TransferDetails({ transfer }: { transfer: TransferInstructions }
 
 function Payments() {
   const t = useT()
+  const locale = useLocale()
   const queryClient = useQueryClient()
   const pay = useSearchParams().get('pay')
   // Null until the payer changes the selection: until then it is what `initialSelection` ticks on entry.
@@ -545,7 +550,10 @@ function Payments() {
                 <span className="flex min-w-0 flex-col">
                   <span className="break-words">{charge.description}</span>
                   <span className="text-muted-foreground text-sm">
-                    {[charge.person ? `${charge.person.firstName} ${charge.person.lastName}` : null, charge.periodLabel]
+                    {[
+                      charge.person ? `${charge.person.firstName} ${charge.person.lastName}` : null,
+                      charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
