@@ -41,15 +41,9 @@ describe('isPzpnPeriod', () => {
 
 describe('pzpnEventType and pzpnScheduleStatus', () => {
   it('maps every activity type to PZPN’s Polish event type, an unknown one to "Inne"', () => {
-    expect(['training', 'match', 'tournament', 'sparring', 'camp', 'other', 'gala'].map(pzpnEventType)).toEqual([
-      'Trening',
-      'Mecz',
-      'Turniej',
-      'Sparing',
-      'Obóz',
-      'Inne',
-      'Inne',
-    ])
+    expect(
+      ['training', 'match', 'tournament', 'sparring', 'camp', 'other', 'competition', 'gala'].map(pzpnEventType),
+    ).toEqual(['Trening', 'Mecz', 'Turniej', 'Sparing', 'Obóz', 'Inne', 'Inne', 'Inne'])
   })
 
   it('says "Odwołane" for a cancelled session and "Zaplanowane" for a planned or held one', () => {

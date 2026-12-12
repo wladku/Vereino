@@ -15,7 +15,7 @@ import { Group } from '../../data/entities'
 import { groupCreateSchema, groupDeleteSchema, groupListQuerySchema, groupUpdateSchema } from '../../data/validators'
 import { clubToday } from '../../services/club-clock'
 import { ageCategoryNames } from '../../services/age-categories'
-import { personNames, rosterSummaries, sectionNames, seasonNames } from '../../services/groups-read'
+import { personNames, rosterSummaries, sectionFacts, seasonNames } from '../../services/groups-read'
 import {
   GROUP_ENTITY_ID,
   GROUP_LIST_COLUMNS,
@@ -44,7 +44,7 @@ async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx): Promis
   const seasonIds = items.map((item) => item.seasonId).filter((id): id is string => Boolean(id))
   const categoryIds = items.map((item) => item.ageCategoryEntryId).filter((id): id is string => Boolean(id))
   const [sections, seasons, categories, rosters] = await Promise.all([
-    sectionNames(ctx.container, scope, sectionIds),
+    sectionFacts(ctx.container, scope, sectionIds),
     seasonNames(ctx.container, scope, seasonIds),
     ageCategoryNames(ctx.container, scope, categoryIds),
     clubToday(ctx.container, scope).then((today) =>
@@ -59,7 +59,9 @@ async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx): Promis
   const coachIds = [...rosters.values()].flatMap((roster) => roster.coachIds)
   const coaches = await personNames(ctx.container, scope, coachIds)
   for (const item of items) {
-    item.sectionName = item.sectionId ? (sections.get(item.sectionId) ?? null) : null
+    const section = item.sectionId ? sections.get(item.sectionId) : undefined
+    item.sectionName = section?.name ?? null
+    item.sectionDiscipline = section?.discipline ?? null
     item.seasonName = item.seasonId ? (seasons.get(item.seasonId) ?? null) : null
     item.ageCategoryName = item.ageCategoryEntryId ? (categories.get(item.ageCategoryEntryId) ?? null) : null
     const roster = rosters.get(item.id)

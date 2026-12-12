@@ -267,9 +267,10 @@ test('E03-S02 refused writes: unsupported rule, inverted times, match for a clas
       endTime: '18:30',
     }
 
+    // A daily series must end (any-discipline DD-AD10, #1503): without an end the refused part is `UNTIL`.
     const daily = await postActivity(request, coordinator, { ...base, recurrenceRule: 'FREQ=DAILY' })
     expect(daily.status, JSON.stringify(daily.body)).toBe(422)
-    expect(daily.body?.code).toBe('recurrence_unsupported')
+    expect(daily.body).toMatchObject({ code: 'recurrence_unsupported', part: 'UNTIL' })
     const inverted = await postActivity(request, coordinator, { ...base, startTime: '18:30', endTime: '17:00' })
     expect(inverted.status, JSON.stringify(inverted.body)).toBe(422)
     expect(inverted.body?.code).toBe('activity_times_inverted')
@@ -293,7 +294,7 @@ test('E03-S02 refused writes: unsupported rule, inverted times, match for a clas
     // The same refusals in the preview.
     const previewDaily = await preview(request, coordinator, { ...base, recurrenceRule: 'FREQ=DAILY' })
     expect(previewDaily.status).toBe(422)
-    expect(previewDaily.body?.code).toBe('recurrence_unsupported')
+    expect(previewDaily.body).toMatchObject({ code: 'recurrence_unsupported', part: 'UNTIL' })
     expect((await listActivities(request, coordinator)).items).toEqual([])
 
     // An activity with a cancelled session keeps its history: 409, nothing deleted.

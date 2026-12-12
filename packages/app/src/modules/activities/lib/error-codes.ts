@@ -124,6 +124,11 @@ export const errorCodes = [
   { code: 'occurrence_has_coach', status: 409, messageKey: 'activities.errors.occurrence_has_coach' },
   { code: 'score_not_applicable', status: 422, messageKey: 'activities.errors.score_not_applicable' },
   { code: 'score_before_start', status: 409, messageKey: 'activities.errors.score_before_start' },
+  // Any-discipline spec phase 3 (#1503): a competition takes no opponent; participant results of a competition.
+  { code: 'opponent_not_applicable', status: 422, messageKey: 'activities.errors.opponent_not_applicable' },
+  { code: 'result_not_applicable', status: 422, messageKey: 'activities.errors.result_not_applicable' },
+  { code: 'result_person_not_in_session', status: 422, messageKey: 'activities.errors.result_person_not_in_session' },
+  { code: 'result_empty', status: 422, messageKey: 'activities.errors.result_empty' },
   // Club events and their parts (club events spec, *API, Command, and Error Contracts*, #376).
   { code: 'club_event_slug_taken', status: 409, messageKey: 'activities.errors.club_event_slug_taken' },
   { code: 'club_event_slug_invalid', status: 422, messageKey: 'activities.errors.club_event_slug_invalid' },
