@@ -127,6 +127,7 @@ export function usePublicHeaderLabels(): PublicHeaderLabels {
     sections: t('club_core.public.nav.sections'),
     facilities: t('club_core.public.nav.facilities'),
     events: t('club_core.public.nav.events'),
+    contact: t('club_core.public.nav.contact'),
     signIn: t('club_core.public.nav.signIn'),
   }
 }

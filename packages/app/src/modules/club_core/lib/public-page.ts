@@ -143,6 +143,30 @@ export function pluralForm(locale: string, count: number): PluralForm {
   return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
 }
 
+/** The translate function the public page labels take (`useT()` of the page). */
+export type PublicTranslate = (key: string, params?: Record<string, string | number>) => string
+
+/**
+ * The age line of a public group card: "Age 7–9", "Age 7+", "Age up to 9", or one age with its plural form when both
+ * ends are the same year ("Wiek 9 lat", "Age 9"; #1451); null without an age rule.
+ */
+export function groupAgeLabel(
+  t: PublicTranslate,
+  locale: string,
+  ageFrom: number | null,
+  ageTo: number | null,
+): string | null {
+  if (ageFrom !== null && ageTo !== null) {
+    if (ageFrom === ageTo) {
+      return t(`club_core.public.classes.ageExact.${pluralForm(locale, ageFrom)}`, { age: ageFrom })
+    }
+    return t('club_core.public.classes.ageRange', { from: ageFrom, to: ageTo })
+  }
+  if (ageFrom !== null) return t('club_core.public.classes.ageFrom', { from: ageFrom })
+  if (ageTo !== null) return t('club_core.public.classes.ageTo', { to: ageTo })
+  return null
+}
+
 /** The `tel:` link of a published phone: the digits and `+` only, so "+48 600 100 200" dials. */
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`

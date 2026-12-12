@@ -246,8 +246,17 @@ export function formatInstantDate(instant: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(instant))
 }
 
-/** The age rule of a group as the form shows it: birth years for a "U" team, ages otherwise; null without one. */
-export function groupRangeLabel(group: PublicFormGroup, t: TranslateFn): string | null {
+/** The catalog plural form of an age in a locale ("1 rok", "3 lata", "9 lat"); `zero`/`two` fall to `other`. */
+function agePluralForm(locale: string, age: number): 'one' | 'few' | 'many' | 'other' {
+  const form = new Intl.PluralRules(locale).select(age)
+  return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+}
+
+/**
+ * The age rule of a group as the form shows it: birth years for a "U" team, ages otherwise, one age with its plural
+ * form when both ends are the same year (#1451); null without one.
+ */
+export function groupRangeLabel(group: PublicFormGroup, t: TranslateFn, locale: string): string | null {
   const rule = group.fitRule
   if (!rule) return null
   if (rule.kind === 'birth_years') {
@@ -256,6 +265,9 @@ export function groupRangeLabel(group: PublicFormGroup, t: TranslateFn): string 
     return t('enrolment.public.group.born', { from: rule.from, to: rule.to })
   }
   if (rule.ageFrom !== null && rule.ageTo !== null) {
+    if (rule.ageFrom === rule.ageTo) {
+      return t(`enrolment.public.group.age.${agePluralForm(locale, rule.ageFrom)}`, { age: rule.ageFrom })
+    }
     return t('enrolment.public.group.ages', { from: rule.ageFrom, to: rule.ageTo })
   }
   if (rule.ageFrom !== null) return t('enrolment.public.group.agesFrom', { from: rule.ageFrom })

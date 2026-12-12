@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { birthYearsOf, fitRuleOf, fitsAgeCategory, fitsAgeRange, fitsRule, referenceYear } from '../age-fit.ts'
+import {
+  birthYearFit,
+  birthYearsOf,
+  fitRuleOf,
+  fitsAgeCategory,
+  fitsAgeRange,
+  fitsRule,
+  referenceYear,
+} from '../age-fit.ts'
 
 const orlik = { uFrom: 10, uTo: 11 }
 const senior = { uFrom: 20, uTo: null }
@@ -61,4 +69,37 @@ test('fitsRule applies the birth-year or the age rule', () => {
   assert.equal(fitsRule('2020-09-01', '2026-08-31', byAge), false)
   assert.equal(fitsRule(null, '2026-09-01', byYear), null)
   assert.equal(fitsRule('2017-01-01', '2026-09-01', null), null)
+})
+
+test('birthYearFit takes a whole birth year for a category rule, or none (#1448)', () => {
+  const rule = fitRuleOf(orlik, 2026, { ageFrom: null, ageTo: null })
+  assert.deepEqual(birthYearFit(2016, '2026-09-01', rule), { kind: 'all' })
+  assert.equal(birthYearFit(2018, '2026-09-01', rule), null)
+})
+
+test('birthYearFit splits a year at the day of the reference date for an age rule (#1448)', () => {
+  const rule = { kind: 'age', ageFrom: 6, ageTo: 7 }
+  // On 2026-09-01: born 2019 → 7 (by 1 Sep) or 6; born 2020 → 6 (by 1 Sep) or 5; born 2018 → 8 or 7.
+  assert.deepEqual(birthYearFit(2019, '2026-09-01', rule), { kind: 'all' })
+  assert.deepEqual(birthYearFit(2020, '2026-09-01', rule), { kind: 'until', date: '2020-09-01' })
+  assert.deepEqual(birthYearFit(2018, '2026-09-01', rule), { kind: 'from', date: '2018-09-02' })
+  assert.equal(birthYearFit(2021, '2026-09-01', rule), null)
+  // The split agrees with fitsRule on both sides of the day.
+  assert.equal(fitsRule('2020-09-01', '2026-09-01', rule), true)
+  assert.equal(fitsRule('2020-09-02', '2026-09-01', rule), false)
+  assert.equal(fitsRule('2018-09-01', '2026-09-01', rule), false)
+  assert.equal(fitsRule('2018-09-02', '2026-09-01', rule), true)
+})
+
+test('birthYearFit splits at 28 February when the reference day is 29 February of a leap year (#1448)', () => {
+  const rule = { kind: 'age', ageFrom: 6, ageTo: null }
+  assert.deepEqual(birthYearFit(2022, '2028-02-29', rule), { kind: 'until', date: '2022-02-28' })
+})
+
+test('birthYearFit is null without a rule or for a year outside 1–9999 (#1448)', () => {
+  const rule = { kind: 'age', ageFrom: 6, ageTo: 7 }
+  assert.equal(birthYearFit(2019, '2026-09-01', null), null)
+  assert.equal(birthYearFit(0, '2026-09-01', rule), null)
+  assert.equal(birthYearFit(10000, '2026-09-01', rule), null)
+  assert.equal(birthYearFit(2019.5, '2026-09-01', rule), null)
 })

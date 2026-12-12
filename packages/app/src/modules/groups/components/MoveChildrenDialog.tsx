@@ -18,7 +18,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
 import { MOVE_MANY_LIMIT, formatBirthYears, moveDateBounds, type FitRule, type MoveOutcome } from '../lib/groups-rules'
 import { personName, type GroupRow, type MembershipRow, type Translate } from './client-helpers'
@@ -60,15 +60,28 @@ function errorOf(result: unknown, fallback: string): string {
   return (result as ApiBody | null)?.error ?? fallback
 }
 
+/** The catalog plural form of an age in a locale ("1 rok", "3 lata", "9 lat"); `zero`/`two` fall to `other`. */
+function agePluralForm(locale: string, age: number): 'one' | 'few' | 'many' | 'other' {
+  const form = new Intl.PluralRules(locale).select(age)
+  return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+}
+
 /**
  * The chip's label: the team with its birth years, e.g. "Fits Orliki (born 2016–2017)", or the group with its age
- * range, e.g. "Fits Skrzaty (6–7 years)".
+ * range, e.g. "Fits Skrzaty (6–7 years)", or one age when both ends are the same year, e.g. "Fits Skrzaty (9 years)"
+ * (#1451).
  */
-function fitsLabel(t: Translate, group: string, rule: FitRule): string {
+function fitsLabel(t: Translate, locale: string, group: string, rule: FitRule): string {
   if (rule.kind === 'birth_years') {
     return t('groups.memberships.moveMany.fits.birthYears', { group, years: formatBirthYears(rule) })
   }
   if (rule.ageFrom !== null && rule.ageTo !== null) {
+    if (rule.ageFrom === rule.ageTo) {
+      return t(`groups.memberships.moveMany.fits.age.${agePluralForm(locale, rule.ageFrom)}`, {
+        group,
+        age: rule.ageFrom,
+      })
+    }
     return t('groups.memberships.moveMany.fits.range', { group, from: rule.ageFrom, to: rule.ageTo })
   }
   if (rule.ageFrom !== null) return t('groups.memberships.moveMany.fits.from', { group, from: rule.ageFrom })
@@ -124,6 +137,7 @@ export function MoveChildrenDialog({
   onMoved,
 }: MoveChildrenDialogProps) {
   const t = useT()
+  const locale = useLocale()
   const ids = React.useId()
   const bounds = moveDateBounds(today, null)
   const [target, setTarget] = React.useState<Target | null>(null)
@@ -416,7 +430,7 @@ export function MoveChildrenDialog({
                   setFitsOnly(!fitsOnly)
                 }}
               >
-                {fitsLabel(t, target.name, rule)}
+                {fitsLabel(t, locale, target.name, rule)}
               </Button>
             </div>
           ) : null}

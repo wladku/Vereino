@@ -18,18 +18,10 @@ import {
   type PublicGroupSchedule,
   type PublicSession,
 } from './public-client'
+import { groupAgeLabel } from '../../lib/public-page'
 import { StatusTag } from '@vereino/ui'
 
 type Translate = ReturnType<typeof useT>
-
-function ageLabel(t: Translate, card: PublicGroupCard): string | null {
-  if (card.ageFrom !== null && card.ageTo !== null) {
-    return t('club_core.public.classes.ageRange', { from: card.ageFrom, to: card.ageTo })
-  }
-  if (card.ageFrom !== null) return t('club_core.public.classes.ageFrom', { from: card.ageFrom })
-  if (card.ageTo !== null) return t('club_core.public.classes.ageTo', { to: card.ageTo })
-  return null
-}
 
 function instructorsText(t: Translate, card: PublicGroupCard): string | null {
   if (!card.instructors || card.instructors.length === 0) return null
@@ -73,10 +65,14 @@ function GroupCard({
 }) {
   const t = useT()
   const locale = useLocale()
-  const age = ageLabel(t, card)
+  const age = groupAgeLabel(t, locale, card.ageFrom, card.ageTo)
   const instructors = instructorsText(t, card)
   return (
-    <li className="bg-card flex flex-col gap-2 rounded-lg border p-4" data-testid={`public-group-${card.id}`}>
+    <li
+      id={`group-${card.id}`}
+      className="bg-card flex scroll-mt-4 flex-col gap-2 rounded-lg border p-4"
+      data-testid={`public-group-${card.id}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="text-base font-semibold">{card.name}</h3>
         <div className="flex flex-wrap gap-1">
