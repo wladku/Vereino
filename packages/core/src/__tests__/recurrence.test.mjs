@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  MAX_DAILY_SESSIONS,
   Recurrence,
   WEEKDAYS,
   addCalendarDays,
@@ -228,4 +229,117 @@ test('a series edit keeps past, detached and pinned sessions and upserts or remo
     plan.remove.map((session) => session.id),
     ['dropped', 'duplicate'],
   )
+})
+
+// TEST-AD11 (any-discipline spec DD-AD10): the opt-in daily rule — an end and at most 31 days, no weekdays, no interval.
+const DAILY = { frequencies: ['WEEKLY', 'DAILY'] }
+
+function daily(text, exdates = []) {
+  const result = Recurrence.parse(text, exdates, DAILY)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  return result.value
+}
+
+function dailyFailure(text, exdates = []) {
+  const result = Recurrence.parse(text, exdates, DAILY)
+  assert.equal(result.ok, false)
+  return result.error
+}
+
+test('a daily rule is refused unless the caller opts in, exactly as before', () => {
+  assert.deepEqual(failure('FREQ=DAILY;UNTIL=20270709'), { code: 'recurrence_unsupported', part: 'FREQ=DAILY' })
+  assert.deepEqual(Recurrence.parse('FREQ=DAILY;UNTIL=20270709', [], {}).error, {
+    code: 'recurrence_unsupported',
+    part: 'FREQ=DAILY',
+  })
+  // Opting in to daily alone refuses weekly rules.
+  assert.deepEqual(Recurrence.parse('FREQ=WEEKLY;BYDAY=MO', [], { frequencies: ['DAILY'] }).error, {
+    code: 'recurrence_unsupported',
+    part: 'FREQ=WEEKLY',
+  })
+  assert.deepEqual(dailyFailure('FREQ=MONTHLY;COUNT=2'), { code: 'recurrence_unsupported', part: 'FREQ=MONTHLY' })
+  // Weekly rules parse the same with the option.
+  assert.deepEqual(daily('FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630'), rule('FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630'))
+})
+
+test('parses a daily rule with an end date or a count, and exceptions', () => {
+  assert.equal(MAX_DAILY_SESSIONS, 31)
+  assert.deepEqual(daily('RRULE:FREQ=DAILY;INTERVAL=1;UNTIL=20270709;WKST=MO\nEXDATE:20270707', ['2027-07-06']), {
+    freq: 'DAILY',
+    interval: 1,
+    byDay: [],
+    until: '2027-07-09',
+    count: null,
+    exdates: ['2027-07-06', '2027-07-07'],
+  })
+  assert.deepEqual(daily('FREQ=DAILY;COUNT=31'), {
+    freq: 'DAILY',
+    interval: 1,
+    byDay: [],
+    until: null,
+    count: 31,
+    exdates: [],
+  })
+})
+
+test('a daily rule needs an end, no weekdays, no interval above 1 and at most 31 sessions', () => {
+  assert.deepEqual(dailyFailure('FREQ=DAILY'), { code: 'recurrence_unsupported', part: 'UNTIL' })
+  assert.deepEqual(dailyFailure('FREQ=DAILY;BYDAY=MO,TU;UNTIL=20270709'), {
+    code: 'recurrence_unsupported',
+    part: 'BYDAY',
+  })
+  assert.deepEqual(dailyFailure('FREQ=DAILY;BYDAY=;COUNT=3'), { code: 'recurrence_unsupported', part: 'BYDAY' })
+  assert.deepEqual(dailyFailure('FREQ=DAILY;INTERVAL=2;COUNT=3'), { code: 'recurrence_unsupported', part: 'INTERVAL' })
+  assert.deepEqual(dailyFailure('FREQ=DAILY;COUNT=32'), { code: 'daily_too_long' })
+  assert.equal(dailyFailure('FREQ=DAILY;INTERVAL=0;COUNT=3').reason, 'interval')
+  assert.equal(dailyFailure('FREQ=DAILY;UNTIL=20270709;COUNT=3').reason, 'until_and_count')
+  assert.equal(dailyFailure('FREQ=DAILY;COUNT=3', ['5.7.2027']).reason, 'exdate')
+})
+
+test('checkStart limits a daily rule to 31 days from its first day', () => {
+  const camp = daily('FREQ=DAILY;UNTIL=20270804')
+  assert.equal(Recurrence.checkStart(camp, '2027-07-05'), null)
+  assert.deepEqual(Recurrence.checkStart(camp, '2027-07-04'), { code: 'daily_too_long' })
+  assert.deepEqual(Recurrence.checkStart(camp, '2027-08-05'), {
+    code: 'recurrence_invalid',
+    reason: 'until_before_start',
+  })
+  assert.equal(Recurrence.checkStart(daily('FREQ=DAILY;COUNT=31'), '2027-07-05'), null)
+  // A weekly rule keeps no span limit.
+  assert.equal(Recurrence.checkStart(rule('FREQ=WEEKLY;BYDAY=MO;UNTIL=20281231'), '2027-07-05'), null)
+})
+
+test('a daily rule serialises without weekdays or interval and round-trips', () => {
+  const camp = daily('FREQ=DAILY;UNTIL=20270709', ['2027-07-07'])
+  assert.deepEqual(Recurrence.serialize(camp), { rrule: 'FREQ=DAILY;UNTIL=20270709', exdates: 'EXDATE:20270707' })
+  assert.deepEqual(daily(Recurrence.toText(camp)), camp)
+  const counted = daily('FREQ=DAILY;COUNT=5')
+  assert.equal(Recurrence.toText(counted), 'FREQ=DAILY;COUNT=5')
+  assert.deepEqual(daily(Recurrence.toText(counted)), counted)
+})
+
+test('a daily rule expands to every day, clipped to the window, with COUNT before exceptions', () => {
+  const camp = daily('FREQ=DAILY;UNTIL=20270709')
+  assert.deepEqual(occurrenceDates(camp, '2027-07-05', { from: '2027-07-01', to: '2027-12-31' }), [
+    '2027-07-05',
+    '2027-07-06',
+    '2027-07-07',
+    '2027-07-08',
+    '2027-07-09',
+  ])
+  assert.deepEqual(occurrenceDates(camp, '2027-07-05', { from: '2027-07-08', to: '2027-12-31' }), [
+    '2027-07-08',
+    '2027-07-09',
+  ])
+  const counted = daily('FREQ=DAILY;COUNT=3', ['2027-07-06'])
+  assert.deepEqual(occurrenceDates(counted, '2027-07-05', { from: '2027-07-01', to: '2027-12-31' }), [
+    '2027-07-05',
+    '2027-07-07',
+  ])
+  const sessions = expandOccurrences(
+    camp,
+    { startsOn: '2027-07-05', startTime: '09:00', endTime: '15:00', timeZone: WARSAW },
+    { from: '2027-07-05', to: '2027-07-05' },
+  )
+  assert.equal(sessions[0].startAt.toISOString(), '2027-07-05T07:00:00.000Z')
 })

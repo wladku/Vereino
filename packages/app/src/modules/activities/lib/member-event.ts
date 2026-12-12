@@ -19,12 +19,23 @@ import { VENUE_ADDRESS_MAX, VENUE_ADDRESS_MIN, VENUE_NAME_MAX, VENUE_NAME_MIN, t
 export const EVENT_NAME_MAX = 200
 export const EVENT_NOTE_MAX = 4000
 export type EventGroupSource = { id: string; name: string; kind: GroupKindLike; sectionId: string; isActive: boolean }
-export type EventGroupOption = { id: string; name: string; kind: GroupKindLike; sectionName: string | null }
+export type EventGroupOption = {
+  id: string
+  name: string
+  kind: GroupKindLike
+  sectionName: string | null
+  /** The section's discipline (any-discipline spec REQ-AD07): the event types the form offers; null when unknown. */
+  discipline: string | null
+}
 
-/** The coach's active groups, by section name and then group name; a group of an unknown section sorts first. */
+/**
+ * The coach's active groups, by section name and then group name; a group of an unknown section sorts first. Each
+ * carries its section's discipline from `sectionDisciplines` (null when not given).
+ */
 export function eventGroupOptions(
   groups: readonly EventGroupSource[],
   sectionNames: ReadonlyMap<string, string>,
+  sectionDisciplines: ReadonlyMap<string, string> = new Map(),
 ): EventGroupOption[] {
   const sectionKey = (option: EventGroupOption) => option.sectionName ?? ''
   return groups
@@ -34,6 +45,7 @@ export function eventGroupOptions(
       name: group.name,
       kind: group.kind,
       sectionName: sectionNames.get(group.sectionId) ?? null,
+      discipline: sectionDisciplines.get(group.sectionId) ?? null,
     }))
     .sort(
       (a, b) =>

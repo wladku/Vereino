@@ -89,7 +89,13 @@ function GroupCard({
           {schedule.series.map((series, index) => (
             <li key={index} data-testid="public-group-series">
               <span className="font-medium">
-                {series.weekdays.map((day) => weekdayLabel(day, locale)).join(', ')} {series.startTime}–{series.endTime}
+                {series.daily
+                  ? t('club_core.public.classes.everyDay', {
+                      from: formatPublicDate(series.daily.from, locale),
+                      to: formatPublicDate(series.daily.to, locale),
+                    })
+                  : series.weekdays.map((day) => weekdayLabel(day, locale)).join(', ')}{' '}
+                {series.startTime}–{series.endTime}
               </span>
               {series.place ? <span className="text-muted-foreground"> · {series.place}</span> : null}
             </li>

@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import type { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Recurrence, WEEKDAYS, errorCodeOf, type Weekday } from '@vereino/core'
-import type { GroupKindLike } from '../lib/activities-rules'
+import { ACTIVITY_RECURRENCE, type GroupKindLike } from '../lib/activities-rules'
 
 export type Translate = ReturnType<typeof useT>
 
@@ -208,6 +208,7 @@ type GroupOptionRow = {
   kind?: string | null
   isActive?: boolean
   sectionName?: string | null
+  sectionDiscipline?: string | null
 }
 type NamedRow = { id: string; name: string | null }
 type PlaceOptionRow = { id: string; name: string; parentName: string | null; isLeaf: boolean; isExternal?: boolean }
@@ -301,8 +302,9 @@ export function statusVariant(status: string | null | undefined): StatusBadgeVar
 }
 
 /**
- * The schedule of an activity in one line: "Tue, Thu 17:00–18:30", "every 2 weeks: Tue 17:00–18:30" or
- * "One-off 2027-01-05, 17:00–18:30". A rule the client cannot read is shown as "Custom rule".
+ * The schedule of an activity in one line: "Tue, Thu 17:00–18:30", "every 2 weeks: Tue 17:00–18:30", "Every day
+ * 09:00–15:00" (DD-AD10) or "One-off 2027-01-05, 17:00–18:30". A rule the client cannot read is shown as "Custom
+ * rule".
  */
 export function scheduleSummary(
   t: Translate,
@@ -312,8 +314,9 @@ export function scheduleSummary(
   if (!row.recurrenceRule) {
     return t('activities.schedule.oneOff', { date: row.startsOn ?? '', time: times })
   }
-  const parsed = Recurrence.parse(row.recurrenceRule)
+  const parsed = Recurrence.parse(row.recurrenceRule, [], ACTIVITY_RECURRENCE)
   if (!parsed.ok) return t('activities.schedule.custom')
+  if (parsed.value.freq === 'DAILY') return t('activities.schedule.daily', { time: times })
   const days = parsed.value.byDay.map((day) => t(`activities.weekdays.short.${day}`)).join(', ')
   return parsed.value.interval > 1
     ? t('activities.schedule.everyNWeeks', { n: parsed.value.interval, days, time: times })
@@ -347,22 +350,27 @@ export async function groupOptions(activeOnly: boolean): Promise<CrudFieldOption
   return data.items.map((item) => ({ value: item.id, label: item.name ?? item.id }))
 }
 
+/** A group's kind and its section's discipline, which decide the activity types a form offers (#93, REQ-AD07). */
+export type GroupTypeFacts = { kind: GroupKindLike; discipline: string | null }
+
 /**
- * The group options with each group's kind (`team` / `class_group`), which decides the activity types (#93), labelled
- * "Name (Section)" (README B-14, #268).
+ * The group options with each group's kind (`team` / `class_group`) and section discipline, which decide the activity
+ * types (#93; any-discipline spec REQ-AD07), labelled "Name (Section)" (README B-14, #268).
  */
 export async function groupKindOptions(
   activeOnly: boolean,
-): Promise<{ options: CrudFieldOption[]; kinds: Record<string, GroupKindLike> }> {
+): Promise<{ options: CrudFieldOption[]; kinds: Record<string, GroupTypeFacts> }> {
   const data = await fetchCrudList<GroupOptionRow>('groups/groups', {
     pageSize: 100,
     sortField: 'name',
     sortDir: 'asc',
     ...(activeOnly ? { isActive: 'true' } : {}),
   })
-  const kinds: Record<string, GroupKindLike> = {}
+  const kinds: Record<string, GroupTypeFacts> = {}
   for (const item of data.items) {
-    if (item.kind === 'team' || item.kind === 'class_group') kinds[item.id] = item.kind
+    if (item.kind === 'team' || item.kind === 'class_group') {
+      kinds[item.id] = { kind: item.kind, discipline: item.sectionDiscipline ?? null }
+    }
   }
   return {
     options: data.items.map((item) => {
@@ -495,6 +503,7 @@ export function scheduleConflictsOf(error: unknown): ScheduleConflict[] | null {
 const FIELD_OF_CODE = new Map<string, string>([
   ['recurrence_unsupported', 'recurrence'],
   ['recurrence_invalid', 'recurrence'],
+  ['daily_too_long', 'recurrence'],
   ['activity_no_sessions', 'recurrence'],
   ['activity_times_inverted', 'endTime'],
   ['activity_dates_inverted', 'until'],

@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import type { DeclarationKinds, Translate } from './client-helpers'
 import { OWN_FORBIDDEN_STATE } from './client-helpers'
+import { offeredTypes, offeredTypesOfDisciplines, takesOpponent, type ActivityType } from '../lib/activities-rules'
+import { PART_TYPES } from '../lib/club-events'
 
 export const CLUB_EVENTS_HREF = '/backend/activities/club-events'
 export const CLUB_EVENT_CREATE_HREF = `${CLUB_EVENTS_HREF}/create`
@@ -128,12 +130,14 @@ export type ClubEventGroupOption = {
   kind: 'team' | 'class_group'
   sectionId: string
   sectionName: string | null
+  /** The section's discipline (any-discipline spec REQ-AD07): the part types the forms offer. */
+  discipline?: string | null
   ageCategoryLabel: string | null
 }
 
 export type ClubEventOptions = {
   wholeClub: boolean
-  sections: Array<{ id: string; name: string }>
+  sections: Array<{ id: string; name: string; discipline?: string | null }>
   groups: ClubEventGroupOption[]
   places: Array<{ id: string; label: string; isExternal: boolean }>
   declarationKinds: DeclarationKinds
@@ -215,4 +219,25 @@ export function useClubEvent(id: string, enabled = true) {
       return { status: 'ok', event: call.result }
     },
   })
+}
+
+/**
+ * The part types a club event form offers (any-discipline spec REQ-AD07): for a group part the types of its section's
+ * discipline the group's kind takes; for a part without a group the types of the event's section, or of any section
+ * of the club for a whole-club event. Football offers today's types.
+ */
+export function partTypeChoices(
+  options: Pick<ClubEventOptions, 'groups' | 'sections'>,
+  groupId: string | null,
+  eventSectionId: string | null,
+): ActivityType[] {
+  const group = groupId ? options.groups.find((entry) => entry.id === groupId) : undefined
+  if (group) return offeredTypes(PART_TYPES, group.kind, group.discipline)
+  const sections = options.sections.filter((section) => eventSectionId === null || section.id === eventSectionId)
+  // A part without a group plays no match or sparring (DD-T02).
+  return offeredTypesOfDisciplines(
+    PART_TYPES,
+    null,
+    sections.map((section) => section.discipline),
+  ).filter((type) => !takesOpponent(type))
 }

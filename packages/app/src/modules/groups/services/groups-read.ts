@@ -45,6 +45,24 @@ export async function sectionNames(
   return new Map([...sections.values()].map((section) => [section.id, section.name]))
 }
 
+/**
+ * The name and the discipline of each section (any-discipline spec REQ-AD07, #1503): the activity type pickers offer
+ * the types of the group's section's discipline. A section without a stored discipline reads `football`.
+ */
+export async function sectionFacts(
+  container: AwilixContainer,
+  scope: GroupsScope,
+  ids: readonly string[],
+): Promise<Map<string, { name: string; discipline: string }>> {
+  const sections = await findSections(container, scope, ids)
+  return new Map(
+    [...sections.values()].map((section) => [
+      section.id,
+      { name: section.name, discipline: section.discipline ?? 'football' },
+    ]),
+  )
+}
+
 /** A group as a roster row names it: the group's name and kind and its section (#84, the person record's Groups tab). */
 export type GroupSummary = { name: string; kind: string; sectionId: string; sectionName: string | null }
 

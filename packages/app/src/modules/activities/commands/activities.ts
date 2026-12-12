@@ -313,6 +313,7 @@ const createActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       await assertReferences(ctx, em, scope, {
         group,
         type: parsed.type,
+        opponentExternalTeamId: parsed.opponentExternalTeamId ?? null,
         placeId: location.placeId ?? undefined,
         coachPersonId: parsed.coachPersonId ?? null,
         externalTeamIds: [
@@ -424,6 +425,10 @@ const updateActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       await assertReferences(ctx, em, scope, {
         group,
         type,
+        opponentExternalTeamId:
+          patch.opponentExternalTeamId !== undefined
+            ? patch.opponentExternalTeamId
+            : (row.opponentExternalTeamId ?? null),
         placeId: patch.placeId !== undefined && patch.placeId !== row.defaultPlaceId ? patch.placeId : undefined,
         coachPersonId:
           patch.coachPersonId !== undefined && patch.coachPersonId !== row.defaultCoachPersonId

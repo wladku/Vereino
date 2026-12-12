@@ -23,7 +23,8 @@ export type SectionDirectoryEntry = {
   publicSlug?: string | null
   /**
    * The section's discipline (`DISCIPLINE_IDS` of `@vereino/core`; any-discipline spec REQ-AD04, #1501): `groups`
-   * offers and checks age categories of this discipline. Set by `findSections` and `lockSectionForShare`.
+   * offers and checks age categories of this discipline, and `activities` offers the event types of its template
+   * (REQ-AD07, #1503). Set by `findSections`, `listSections` and `lockSectionForShare`.
    */
   discipline?: string
 }
@@ -198,9 +199,9 @@ export async function listSections(
   const rows = await em.find(
     Section,
     { ...scope, deletedAt: null, isActive: true, ...(sectionIds ? { id: { $in: [...sectionIds] } } : {}) },
-    { fields: ['id', 'name', 'isActive'], orderBy: { name: 'asc' }, limit: 500 },
+    { fields: ['id', 'name', 'isActive', 'discipline'], orderBy: { name: 'asc' }, limit: 500 },
   )
-  return rows.map((row) => ({ id: row.id, name: row.name, isActive: row.isActive }))
+  return rows.map((row) => ({ id: row.id, name: row.name, isActive: row.isActive, discipline: row.discipline }))
 }
 
 export async function findInstitutions(

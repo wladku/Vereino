@@ -1,15 +1,16 @@
 // The values of the activity form and the request body built from them (`POST|PUT /api/activities/activities`, `POST
-// …/preview`). The recurrence fields (one-off or weekly; weekdays, every n weeks, end, exception dates) become the
-// stored rule text through `Recurrence.toText` of `@vereino/core`, and an existing rule is read back with
-// `Recurrence.parse`. A one-off activity sends `recurrenceRule: null` and no end date. The series end is entered once
+// …/preview`). The recurrence fields (one-off, weekly or daily; weekdays, every n weeks, end, exception dates) become
+// the stored rule text through `Recurrence.toText` of `@vereino/core`, and an existing rule is read back with
+// `Recurrence.parse`. A daily series (any-discipline DD-AD10) takes no weekdays or interval and needs an end within
+// `MAX_DAILY_SESSIONS` days. A one-off activity sends `recurrenceRule: null` and no end date. The series end is entered once
 // (#268, REQ-A04): the rule's "Last day" is also the activity's `endsOn`. Only a match or a sparring sends an opponent
 // (#93), "No coach" sends `coachPersonId: null`, and a tournament sends its invited teams (#268).
-import { Recurrence, WEEKDAYS, type Weekday } from '@vereino/core'
-import { takesOpponent } from '../lib/activities-rules'
+import { MAX_DAILY_SESSIONS, Recurrence, WEEKDAYS, calendarDaysBetween, type Weekday } from '@vereino/core'
+import { ACTIVITY_RECURRENCE, takesOpponent } from '../lib/activities-rules'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
 import { MAX_CONFIRM_BY_HOURS, NO_COACH, textOrNull, type ActivityDetail, type Translate } from './client-helpers'
 
-export type RepeatMode = 'once' | 'weekly'
+export type RepeatMode = 'once' | 'weekly' | 'daily'
 export type EndMode = 'none' | 'until' | 'count'
 
 export type ActivityFormValues = Record<string, unknown> & {
@@ -115,11 +116,12 @@ export function activityToFormValues(activity: ActivityDetail | null, today: str
     updatedAt: activity?.updatedAt ?? null,
   }
   if (!activity?.recurrenceRule) return base
-  const parsed = Recurrence.parse(activity.recurrenceRule)
+  const parsed = Recurrence.parse(activity.recurrenceRule, [], ACTIVITY_RECURRENCE)
   if (!parsed.ok) return base
   const rule = parsed.value
   return {
     ...base,
+    repeat: rule.freq === 'DAILY' ? 'daily' : 'weekly',
     byDay: [...rule.byDay],
     interval: String(rule.interval),
     // One "Last day" (#268): an activity whose end was kept only in `endsOn` reads it back as the rule's last day.
@@ -136,25 +138,52 @@ function positiveInt(value: string, max: number): number | null {
   return parsed >= 1 && parsed <= max ? parsed : null
 }
 
-/** The rule text of the weekly fields, or the field errors that keep it from being built. */
+/** The end of a daily series: required, and within `MAX_DAILY_SESSIONS` days of the first day (DD-AD10). */
+function dailyEndErrors(
+  values: ActivityFormValues,
+  endMode: EndMode,
+  until: string,
+  count: number | null,
+  t: Translate,
+): Record<string, string> {
+  const tooLong = t('activities.form.errors.dailyTooLong')
+  if (endMode === 'none') return { endMode: t('activities.form.errors.dailyEnd') }
+  if (count !== null && count > MAX_DAILY_SESSIONS) return { count: tooLong }
+  const startsOn = str(values.startsOn)
+  if (until && startsOn && until >= startsOn && calendarDaysBetween(startsOn, until) >= MAX_DAILY_SESSIONS) {
+    return { until: tooLong }
+  }
+  return {}
+}
+
+/** The rule text of the weekly or daily fields, or the field errors that keep it from being built. */
 function recurrenceRule(
   values: ActivityFormValues,
   t: Translate,
 ): { rule: string; errors: null } | { rule: null; errors: Record<string, string> } {
   const errors: Record<string, string> = {}
-  const byDay = sortedWeekdays(values.byDay ?? [])
-  if (byDay.length === 0) errors.byDay = t('activities.form.errors.byDay')
-  const interval = positiveInt(str(values.interval) || '1', 52)
+  const daily = values.repeat === 'daily'
+  const byDay = daily ? [] : sortedWeekdays(values.byDay ?? [])
+  if (!daily && byDay.length === 0) errors.byDay = t('activities.form.errors.byDay')
+  const interval = daily ? 1 : positiveInt(str(values.interval) || '1', 52)
   if (interval === null) errors.interval = t('activities.form.errors.interval')
   const endMode = values.endMode ?? 'none'
   const until = endMode === 'until' ? str(values.until) : ''
   if (endMode === 'until' && !until) errors.until = t('activities.form.errors.until')
   const count = endMode === 'count' ? positiveInt(str(values.count), 1000) : null
   if (endMode === 'count' && count === null) errors.count = t('activities.form.errors.count')
+  if (daily) Object.assign(errors, { ...dailyEndErrors(values, endMode, until, count, t), ...errors })
   if (Object.keys(errors).length > 0 || interval === null) return { rule: null, errors }
   const exdates = [...new Set((values.exdates ?? []).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort()
   return {
-    rule: Recurrence.toText({ freq: 'WEEKLY', interval, byDay, until: until || null, count, exdates }),
+    rule: Recurrence.toText({
+      freq: daily ? 'DAILY' : 'WEEKLY',
+      interval,
+      byDay,
+      until: until || null,
+      count,
+      exdates,
+    }),
     errors: null,
   }
 }
@@ -184,6 +213,7 @@ export function buildActivityBody(values: ActivityFormValues, t: Translate): Act
   if (confirmByText && confirmByHoursBefore === null) {
     fieldErrors.confirmByHoursBefore = t('activities.form.errors.confirmBy')
   }
+  // A weekly or a daily series.
   const weekly = values.repeat !== 'once'
   let rule: string | null = null
   if (weekly) {

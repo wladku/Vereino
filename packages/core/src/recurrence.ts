@@ -1,6 +1,8 @@
 // P-24 Recurrence (foundation II DD-G01…DD-G03): the RRULE subset a club needs — `FREQ=WEEKLY`, `INTERVAL`, `BYDAY`,
 // `UNTIL` / `COUNT`, `WKST=MO`, plus an `EXDATE` line — parsed from and serialised to the standard text, expanded into
 // sessions at the club's wall time, and the series-edit plan that never moves a session the club has already acted on.
+// A caller may opt in to the daily rule (any-discipline spec DD-AD10): `FREQ=DAILY` with an end and at most
+// `MAX_DAILY_SESSIONS` days, no `BYDAY` and no interval above 1; every other caller keeps refusing it.
 // Pure: the caller passes the club zone, the window and "today" (S3.5).
 import { formatInTimeZone } from 'date-fns-tz'
 import { isCalendarDate, type CalendarDate } from '#src/calendar-date'
@@ -9,12 +11,21 @@ import { isCalendarDate, type CalendarDate } from '#src/calendar-date'
 export const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 export type Weekday = (typeof WEEKDAYS)[number]
 
-/** The supported subset: a weekly rule with an interval, weekdays, an inclusive end date or a count, and exceptions. */
+/** The frequencies of the subset; `DAILY` only for a caller that opts in (`RecurrenceParseOptions.frequencies`). */
+export type RecurrenceFrequency = 'WEEKLY' | 'DAILY'
+
+/** The most days a daily rule may span from its first day, before exceptions are removed (DD-AD10). */
+export const MAX_DAILY_SESSIONS = 31
+
+/**
+ * The supported subset: a weekly rule with an interval, weekdays, an inclusive end date or a count, and exceptions;
+ * or (opted in) a daily rule with an end date or a count, and exceptions.
+ */
 export type Recurrence = {
-  readonly freq: 'WEEKLY'
-  /** Every n-th week, counted from the Monday of the first day's week. */
+  readonly freq: RecurrenceFrequency
+  /** Every n-th week, counted from the Monday of the first day's week; always 1 for a daily rule. */
   readonly interval: number
-  /** Weekdays in `WEEKDAYS` order, never empty. */
+  /** Weekdays in `WEEKDAYS` order, never empty for a weekly rule; empty for a daily rule (every day). */
   readonly byDay: readonly Weekday[]
   /** The last day a session may fall on (club-zone date, inclusive); null when open-ended or counted. */
   readonly until: CalendarDate | null
@@ -42,6 +53,13 @@ export type RecurrenceInvalidReason =
 export type RecurrenceError =
   | { readonly code: 'recurrence_unsupported'; readonly part: string }
   | { readonly code: 'recurrence_invalid'; readonly reason: RecurrenceInvalidReason }
+  /** A daily rule spanning more than `MAX_DAILY_SESSIONS` days. */
+  | { readonly code: 'daily_too_long' }
+
+export type RecurrenceParseOptions = {
+  /** The frequencies the caller accepts; default `['WEEKLY']`, so `FREQ=DAILY` is refused unless named here. */
+  readonly frequencies?: readonly RecurrenceFrequency[]
+}
 
 export type RecurrenceResult =
   { readonly ok: true; readonly value: Recurrence } | { readonly ok: false; readonly error: RecurrenceError }
@@ -63,6 +81,8 @@ const invalid = (reason: RecurrenceInvalidReason): RecurrenceResult => ({
 })
 
 const unsupported = (part: string): RecurrenceResult => ({ ok: false, error: { code: 'recurrence_unsupported', part } })
+
+const DAILY_TOO_LONG: RecurrenceError = { code: 'daily_too_long' }
 
 /** `20270630` → `2027-06-30`, or null when it is not a real date. */
 function fromCompactDate(value: string): CalendarDate | null {
@@ -135,9 +155,13 @@ function parseExdates(values: readonly string[], extra: readonly string[]): read
 /**
  * Parses a stored rule: an RRULE value (optionally prefixed with `RRULE:`) and an optional `EXDATE:yyyymmdd,…` line,
  * plus exception dates (`YYYY-MM-DD`) given separately. A part outside the subset answers `recurrence_unsupported`
- * naming the part; a malformed value `recurrence_invalid` with its reason.
+ * naming the part; a malformed value `recurrence_invalid` with its reason. `FREQ=DAILY` is read only when
+ * `options.frequencies` names it: then a daily rule without an end answers `recurrence_unsupported` `UNTIL`, with an
+ * interval above 1 `INTERVAL`, with weekdays `BYDAY`, and a `COUNT` above `MAX_DAILY_SESSIONS` `daily_too_long` (an
+ * `UNTIL` too far from the first day is `checkStart`'s).
  */
-function parse(text: string, exdates: readonly string[] = []): RecurrenceResult {
+function parse(text: string, exdates: readonly string[] = [], options: RecurrenceParseOptions = {}): RecurrenceResult {
+  const frequencies: readonly string[] = options.frequencies ?? ['WEEKLY']
   const lines = splitLines(text)
   if ('unsupportedLine' in lines) return unsupported(lines.unsupportedLine)
   const parts = new Map<string, string>()
@@ -156,7 +180,7 @@ function parse(text: string, exdates: readonly string[] = []): RecurrenceResult 
     )
   }
   for (const [name, value] of parts) {
-    if (name === 'FREQ' && value !== 'WEEKLY') return unsupported(`FREQ=${value}`)
+    if (name === 'FREQ' && !frequencies.includes(value)) return unsupported(`FREQ=${value}`)
     if (name === 'WKST' && value !== 'MO') return unsupported(`WKST=${value}`)
     if (!['FREQ', 'INTERVAL', 'BYDAY', 'UNTIL', 'COUNT', 'WKST'].includes(name)) return unsupported(name)
   }
@@ -171,20 +195,28 @@ function parse(text: string, exdates: readonly string[] = []): RecurrenceResult 
   const until = untilText === undefined ? null : fromCompactDate(untilText)
   if (until === null && untilText !== undefined) return invalid('until')
   if (until !== null && count !== null) return invalid('until_and_count')
+  const exceptions = parseExdates(lines.exdates, exdates)
+  if (parts.get('FREQ') === 'DAILY') {
+    if (interval !== 1) return unsupported('INTERVAL')
+    if (parts.has('BYDAY')) return unsupported('BYDAY')
+    if (until === null && count === null) return unsupported('UNTIL')
+    if (count !== null && count > MAX_DAILY_SESSIONS) return { ok: false, error: DAILY_TOO_LONG }
+    if (!exceptions) return invalid('exdate')
+    return { ok: true, value: { freq: 'DAILY', interval, byDay: [], until, count, exdates: exceptions } }
+  }
   const byDay = parseByDay(parts.get('BYDAY') ?? '')
   if (!Array.isArray(byDay)) return byDay as RecurrenceResult
   if (byDay.length === 0) return invalid('byday_empty')
-  const exceptions = parseExdates(lines.exdates, exdates)
   if (!exceptions) return invalid('exdate')
   return { ok: true, value: { freq: 'WEEKLY', interval, byDay, until, count, exdates: exceptions } }
 }
 
-/** The standard text of a rule; `parse(toText(rule))` returns the same rule. */
+/** The standard text of a rule; `parse(toText(rule))` returns the same rule (a daily one with `DAILY` opted in). */
 function serialize(rule: Recurrence): SerializedRecurrence {
   const parts = [
-    'FREQ=WEEKLY',
-    ...(rule.interval > 1 ? [`INTERVAL=${String(rule.interval)}`] : []),
-    `BYDAY=${rule.byDay.join(',')}`,
+    `FREQ=${rule.freq}`,
+    ...(rule.freq === 'WEEKLY' && rule.interval > 1 ? [`INTERVAL=${String(rule.interval)}`] : []),
+    ...(rule.freq === 'WEEKLY' ? [`BYDAY=${rule.byDay.join(',')}`] : []),
     ...(rule.until ? [`UNTIL=${toCompactDate(rule.until)}`] : []),
     ...(rule.count !== null ? [`COUNT=${String(rule.count)}`] : []),
   ]
@@ -198,9 +230,15 @@ function toText(rule: Recurrence): string {
   return exdates ? `${rrule}\n${exdates}` : rrule
 }
 
-/** `recurrence_invalid` when the rule's end lies before its first day; null when the rule can start on `startsOn`. */
+/**
+ * `recurrence_invalid` when the rule's end lies before its first day, `daily_too_long` when a daily rule's end lies
+ * more than `MAX_DAILY_SESSIONS` days from it (counted before exceptions); null when the rule can start on `startsOn`.
+ */
 function checkStart(rule: Recurrence, startsOn: CalendarDate): RecurrenceError | null {
   if (rule.until !== null && rule.until < startsOn) return { code: 'recurrence_invalid', reason: 'until_before_start' }
+  if (rule.freq === 'DAILY' && rule.until !== null && calendarDaysBetween(startsOn, rule.until) >= MAX_DAILY_SESSIONS) {
+    return DAILY_TOO_LONG
+  }
   return null
 }
 
@@ -294,8 +332,8 @@ export type ExpandedOccurrence = { readonly date: CalendarDate; readonly startAt
 
 /**
  * The session dates of a rule inside `window`: every `interval`-th week counted from the Monday of `startsOn`'s week
- * (`WKST=MO`), on the rule's weekdays, from `startsOn` to the inclusive `until`; `count` counts generated instances
- * from `startsOn` before the exceptions are removed (RFC 5545).
+ * (`WKST=MO`), on the rule's weekdays — or every day for a daily rule — from `startsOn` to the inclusive `until`;
+ * `count` counts generated instances from `startsOn` before the exceptions are removed (RFC 5545).
  */
 export function occurrenceDates(rule: Recurrence, startsOn: CalendarDate, window: DateWindow): CalendarDate[] {
   const weekStart = mondayOf(startsOn)
@@ -304,13 +342,19 @@ export function occurrenceDates(rule: Recurrence, startsOn: CalendarDate, window
   const dates: CalendarDate[] = []
   let generated = 0
   for (let date = startsOn; date <= last; date = addCalendarDays(date, 1)) {
-    if (Math.floor(calendarDaysBetween(weekStart, date) / 7) % rule.interval !== 0) continue
-    if (!rule.byDay.includes(weekdayOf(date))) continue
+    if (rule.freq === 'WEEKLY' && !onWeeklySlot(rule, weekStart, date)) continue
     if (rule.count !== null && generated >= rule.count) break
     generated += 1
     if (!exceptions.has(date) && date >= window.from) dates.push(date)
   }
   return dates
+}
+
+/** The date lies in one of the rule's weeks (every `interval`-th from `weekStart`) on one of its weekdays. */
+function onWeeklySlot(rule: Recurrence, weekStart: CalendarDate, date: CalendarDate): boolean {
+  return (
+    Math.floor(calendarDaysBetween(weekStart, date) / 7) % rule.interval === 0 && rule.byDay.includes(weekdayOf(date))
+  )
 }
 
 /** The instants of one session on a club-zone date; an end time not after the start ends on the next day. */
