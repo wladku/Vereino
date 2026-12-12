@@ -99,6 +99,15 @@ paths, Q-CF08). Default rule `none`. The new table joins the club tables list.
   ("to refund") 1 passed, TEST-L07 (erasure) 3 passed.
 - `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings.
 
+## CI fix (cezar `vereino-pr` run `c2713451-3082-4bcf-bc79-cf5947a957c0`, PR #1519)
+
+- `integration (shard 6/9)` failed on both attempts: TEST-C15 pins the sorted key list of `GET /api/payments/settings`
+  (`SETTINGS_KEYS`) and the response now also carries `courseLeaveRule` (`Expected - 0, Received + 1`). Not a flake:
+  the field is the intended contract of this phase, so the expected key list gains it. No other test pins that shape
+  (`grep -rn "Object.keys(.*).sort()" packages/app/.ai/qa/tests/payments`).
+- Merged `origin/main` (no conflicts). Lesson `changed-ui-contract-search-older-tests-for-testid` gains the response-key
+  case.
+
 ## Open problems / next steps
 
 - Follow-up: the public price line "or in {k} instalments" (REQ-CF05) — then the spec can move to `implemented/`.
