@@ -6,6 +6,7 @@ import {
   finderMatches,
   finderYears,
   lowestFee,
+  sectionTileFacts,
   type PublicFinderBlock,
   type PublicFinderGroup,
 } from '../public-finder'
@@ -141,6 +142,85 @@ describe('lowestFee', () => {
     expect(lowestFee([{ amount: 3000, currency: 'PLN', period: 'per_occurrence' }])).toEqual({
       fee: { amount: 3000, currency: 'PLN', period: 'per_occurrence' },
       several: false,
+    })
+  })
+})
+
+describe('sectionTileFacts', () => {
+  const years = (from: number | null, to: number) =>
+    ({ kind: 'birth_years', uFrom: 10, uTo: 11, referenceYear: 2026, from, to }) as const
+  const ages = (ageFrom: number | null, ageTo: number | null) => ({ kind: 'age', ageFrom, ageTo }) as const
+  const of = (...groups: PublicFinderGroup[]): PublicFinderBlock => ({ referenceDate: '2026-09-01', groups })
+
+  it('has no facts without a block or a group of the section', () => {
+    const none = { age: null, weekdays: [], fee: null }
+    expect(sectionTileFacts(null, 'judo')).toEqual(none)
+    expect(sectionTileFacts(of(group('a', { sectionSlug: 'basen', fitRule: ages(4, 6) })), 'judo')).toEqual(none)
+  })
+
+  it('spans the ages of the class groups and skips a group without ages', () => {
+    const block = of(
+      group('a', { fitRule: ages(6, 9) }),
+      group('b', { fitRule: ages(4, 14) }),
+      group('c', { fitRule: ages(10, 12) }),
+      group('open'),
+    )
+    expect(sectionTileFacts(block, 'judo').age).toEqual({ kind: 'age', from: 4, to: 14 })
+  })
+
+  it('keeps an open end open and drops ages open at both ends', () => {
+    expect(
+      sectionTileFacts(of(group('a', { fitRule: ages(6, 9) }), group('b', { fitRule: ages(7, null) })), 'judo').age,
+    ).toEqual({ kind: 'age', from: 6, to: null })
+    expect(
+      sectionTileFacts(of(group('a', { fitRule: ages(null, 9) }), group('b', { fitRule: ages(7, null) })), 'judo').age,
+    ).toBeNull()
+  })
+
+  it('spans the birth years of the teams, open when one team takes every older year', () => {
+    expect(
+      sectionTileFacts(
+        of(group('a', { fitRule: years(2016, 2017) }), group('b', { fitRule: years(2012, 2013) })),
+        'judo',
+      ).age,
+    ).toEqual({ kind: 'birth_years', from: 2012, to: 2017 })
+    expect(
+      sectionTileFacts(
+        of(group('a', { fitRule: years(2016, 2017) }), group('b', { fitRule: years(null, 2010) })),
+        'judo',
+      ).age,
+    ).toEqual({ kind: 'birth_years', from: null, to: 2017 })
+  })
+
+  it('shows no age for a section that mixes birth years and ages', () => {
+    expect(
+      sectionTileFacts(of(group('a', { fitRule: years(2016, 2017) }), group('b', { fitRule: ages(6, 9) })), 'judo').age,
+    ).toBeNull()
+  })
+
+  it('lists each weekday once, Monday first, an unknown code last', () => {
+    const series = (weekdays: string[]) => ({ weekdays, startTime: '17:00', endTime: '18:00', place: null })
+    const block = of(
+      group('a', { series: [series(['SA', 'TU']), series(['XX'])] }),
+      group('b', { series: [series(['TH', 'TU', 'MO'])] }),
+      group('c', { series: [series(['AA'])] }),
+    )
+    expect(sectionTileFacts(block, 'judo').weekdays).toEqual(['MO', 'TU', 'TH', 'SA', 'AA', 'XX'])
+  })
+
+  it('takes the lowest monthly fee across the groups', () => {
+    const block = of(
+      group('a', { fees: [{ amount: 18000, currency: 'PLN', period: 'monthly' }] }),
+      group('b', {
+        fees: [
+          { amount: 15000, currency: 'PLN', period: 'monthly' },
+          { amount: 5000, currency: 'PLN', period: 'one_off' },
+        ],
+      }),
+    )
+    expect(sectionTileFacts(block, 'judo').fee).toEqual({
+      fee: { amount: 15000, currency: 'PLN', period: 'monthly' },
+      several: true,
     })
   })
 })

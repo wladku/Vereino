@@ -1,7 +1,9 @@
 'use client'
 // `/p/[clubSlug]` — the public club page (club spec UI table, J-008, REQ-025; #29): the club's name, logo and
 // description, its contact with the `contact` block, a tile for each public section with the section's effective
-// logo, short description and number of public groups (`groups.publicCatalog`, #89), and a "Facilities" link to the
+// logo, short description and one line of facts (#1449): the age span, the training days and the lowest fee of its
+// public groups (`sectionTileFacts` over the `finder` block, each only while the club publishes its source) and the
+// number of public groups (`groups.publicCatalog`, #89); and a "Facilities" link to the
 // club's public facility calendars when the club publishes them (`facilities.publicPlaces`, P-01 → P-03, #124). The
 // one-off events moved to their own page P-06 (#263). The one "Sign up a child" action (#1447) sits in the hero under
 // the club name (on the first screen however long the description) and, on a phone, stays pinned once that button scrolls
@@ -15,12 +17,84 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton } from '@vereino/ui'
-import { phoneHref, pluralForm, signUpTarget } from '../../lib/public-page'
-import { finderBlockOf } from '../../lib/public-finder'
+import { groupAgeLabel, phoneHref, pluralForm, signUpTarget, type PublicTranslate } from '../../lib/public-page'
+import { finderBlockOf, sectionTileFacts, type PublicFinderBlock, type SectionAgeSpan } from '../../lib/public-finder'
 import { PublicClassFinder } from './PublicClassFinder'
 import { LogoMark, PublicFrame, PublicNotice } from './PublicFrame'
 import { SignUpHeroAction, SignUpStickyAction } from './PublicSignUpAction'
-import { sectionHref, usePublicClub, type PublicClubPage, type PublicLoad } from './public-client'
+import {
+  formatPublicAmount,
+  sectionHref,
+  usePublicClub,
+  weekdayLabel,
+  type PublicClubPage,
+  type PublicLoad,
+} from './public-client'
+
+/** The tile's age: "Born 2012–2017" for teams with a "U" category, else "Age 4–14" as on the group cards. */
+function sectionAgeLabel(t: PublicTranslate, locale: string, span: SectionAgeSpan): string | null {
+  if (span.kind === 'age') return groupAgeLabel(t, locale, span.from, span.to)
+  if (span.from === null) return t('club_core.public.finder.bornUpTo', { year: span.to })
+  if (span.from === span.to) return t('club_core.public.finder.bornIn', { year: span.to })
+  return t('club_core.public.finder.bornRange', { from: span.from, to: span.to })
+}
+
+/**
+ * The one line of facts under a section tile's description (#1449), wrapping on a phone: age, days, the lowest fee and
+ * the number of public groups; a fact whose source the club does not publish is left out, and so is an empty line.
+ */
+function SectionFacts({
+  slug,
+  finder,
+  groupCount,
+}: {
+  slug: string
+  finder: PublicFinderBlock | null
+  groupCount: number
+}) {
+  const t = useT()
+  const locale = useLocale()
+  const facts = sectionTileFacts(finder, slug)
+  const items: { key: string; node: React.ReactNode }[] = []
+  const age = facts.age ? sectionAgeLabel(t, locale, facts.age) : null
+  if (age) items.push({ key: 'age', node: age })
+  if (facts.weekdays.length > 0) {
+    items.push({
+      key: 'days',
+      node: (
+        <>
+          <span className="sr-only">{t('club_core.public.sections.days')} </span>
+          {facts.weekdays.map((day) => weekdayLabel(day, locale)).join(', ')}
+        </>
+      ),
+    })
+  }
+  if (facts.fee) {
+    const fee = t(`club_core.public.classes.feePeriod.${facts.fee.fee.period}`, {
+      amount: formatPublicAmount(facts.fee.fee.amount, facts.fee.fee.currency, locale),
+    })
+    items.push({ key: 'fee', node: facts.fee.several ? t('club_core.public.finder.feeFrom', { fee }) : fee })
+  }
+  if (groupCount > 0) {
+    items.push({
+      key: 'groups',
+      node: t(`club_core.public.sections.groups.${pluralForm(locale, groupCount)}`, { count: groupCount }),
+    })
+  }
+  if (items.length === 0) return null
+  return (
+    <span className="text-muted-foreground text-sm font-normal" data-testid={`public-section-${slug}-facts`}>
+      {items.map((item, index) => (
+        <React.Fragment key={item.key}>
+          {index > 0 ? <span aria-hidden="true"> · </span> : null}
+          <span className="whitespace-nowrap" data-testid={`public-section-${slug}-${item.key}`}>
+            {item.node}
+          </span>
+        </React.Fragment>
+      ))}
+    </span>
+  )
+}
 
 /**
  * `initial`: the state the server already read (#487), so the page's HTML holds its content without JavaScript;
@@ -36,7 +110,6 @@ export function PublicClubView({
   birthYear?: number | null
 }) {
   const t = useT()
-  const locale = useLocale()
   const query = usePublicClub(clubSlug, !initial)
   const load = initial ?? query.data
   const signUpRef = React.useRef<HTMLDivElement>(null)
@@ -149,16 +222,7 @@ export function PublicClubView({
                         {section.shortDescription}
                       </span>
                     ) : null}
-                    {groupCounts[section.slug] ? (
-                      <span
-                        className="text-primary text-sm font-normal"
-                        data-testid={`public-section-${section.slug}-groups`}
-                      >
-                        {t(`club_core.public.sections.groups.${pluralForm(locale, groupCounts[section.slug])}`, {
-                          count: groupCounts[section.slug],
-                        })}
-                      </span>
-                    ) : null}
+                    <SectionFacts slug={section.slug} finder={finder} groupCount={groupCounts[section.slug] ?? 0} />
                   </span>
                 </Link>
               </li>
