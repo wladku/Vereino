@@ -10,6 +10,7 @@ const swimming: PublicGroupRow = {
   ageFrom: 6,
   ageTo: 9,
   levelLabel: 'początkujący',
+  levelName: 'Początkujący',
   ageCategory: 'U-9',
 }
 const advanced: PublicGroupRow = {
@@ -21,6 +22,7 @@ const advanced: PublicGroupRow = {
   ageFrom: 10,
   ageTo: null,
   levelLabel: null,
+  levelName: ' ',
   ageCategory: 'U-11',
 }
 
@@ -41,6 +43,7 @@ describe('publicCatalogBlock', () => {
           ageFrom: 6,
           ageTo: 9,
           level: 'początkujący',
+          levelName: 'Początkujący',
           ageCategory: null,
         },
         {
@@ -51,6 +54,7 @@ describe('publicCatalogBlock', () => {
           ageFrom: 10,
           ageTo: null,
           level: null,
+          levelName: null,
           ageCategory: 'U-11',
         },
       ],

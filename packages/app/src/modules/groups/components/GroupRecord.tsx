@@ -114,6 +114,8 @@ function ReadOnlyDetails({ group, t }: { group: GroupDetail; t: Translate }) {
     [t('groups.groups.fields.description'), group.description],
     [t('groups.groups.fields.levelLabel'), group.levelLabel],
   ]
+  // The level entry (#1502) shows only on a group that has one, so a football group's details stay as they were.
+  if (group.levelName) rows.push([t('groups.groups.fields.level'), group.levelName])
   if (group.kind === 'team') {
     rows.push(
       [t('groups.groups.fields.ageCategory'), group.ageCategoryName],

@@ -43,17 +43,20 @@ export class Season extends ScopedEntityBase {
  * `is_public` puts the group on its section's public page with its public description, conditions, age range
  * (`age_from` ≤ `age_to`, either may be open) and level label. `section_id` is a `club_core` section id and
  * `age_category_entry_id` a `dictionaries` entry id of the club's age category dictionary (scalars, no cross-module
- * relation).
+ * relation). `level_entry_id` (any-discipline spec DD-AD05, #1502) is an entry of the level dictionary of the section's
+ * discipline (`groups.levels.<discipline>`), next to the free-text `level_label`.
  */
 @Entity({ tableName: 'groups_groups' })
 @Check({ name: 'groups_groups_places_limit_check', expression: 'places_limit between 1 and 500' })
 @Index({ name: 'groups_groups_org_section_active_idx', properties: ['organizationId', 'sectionId', 'isActive'] })
 @Index({ name: 'groups_groups_org_season_idx', properties: ['organizationId', 'seasonId'] })
+@Index({ name: 'groups_groups_org_level_idx', properties: ['organizationId', 'levelEntryId'] })
 @Index({ name: 'groups_groups_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class Group extends ScopedEntityBase {
   [OptionalProps]?:
     | ScopedEntityOptionalProps
     | 'ageCategoryEntryId'
+    | 'levelEntryId'
     | 'league'
     | 'seasonId'
     | 'description'
@@ -79,6 +82,13 @@ export class Group extends ScopedEntityBase {
   /** Team only: an entry of the club's PZPN age category dictionary (`dictionaries`, REQ-019, #92). */
   @Property({ name: 'age_category_entry_id', type: 'uuid', nullable: true })
   ageCategoryEntryId?: string | null
+
+  /**
+   * An entry of the level dictionary of the section's discipline (`groups.levels.<discipline>`, any-discipline spec
+   * DD-AD05, #1502); any group kind. A removed entry reads as no level.
+   */
+  @Property({ name: 'level_entry_id', type: 'uuid', nullable: true })
+  levelEntryId?: string | null
 
   /** Team only. */
   @Property({ name: 'league', type: 'text', nullable: true })

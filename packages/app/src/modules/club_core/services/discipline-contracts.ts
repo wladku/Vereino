@@ -26,7 +26,7 @@ export type DisciplineUsageQuery = { tenantId: string; organizationId: string; s
 
 export type DisciplineUsageContract = {
   /**
-   * The number of live groups of the section that carry an age category (or, later, a level) of the section's
+   * The number of live groups of the section that carry an age category or a level (#1502) of the section's
    * discipline — the groups that block a discipline change (409 `section_discipline_in_use`). Reads with `em`, the
    * caller's EntityManager, inside the command's transaction.
    */

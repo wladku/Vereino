@@ -42,6 +42,9 @@ export type GroupRow = {
   kind: string | null
   ageCategoryEntryId: string | null
   ageCategoryName?: string | null
+  /** The level entry of the section's discipline (#1502). */
+  levelEntryId?: string | null
+  levelName?: string | null
   league: string | null
   seasonId: string | null
   seasonName?: string | null

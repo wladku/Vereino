@@ -17,13 +17,14 @@ const CATEGORY = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d'
 describe('parseGroupListState', () => {
   it('reads every filter of a groups URL', () => {
     const query = new URLSearchParams(
-      `kind=class_group&sectionId=${SECTION}&seasonId=${SEASON}&ageCategoryEntryId=${CATEGORY}&isActive=false&isPublic=true&search=%20Basen%20`,
+      `kind=class_group&sectionId=${SECTION}&seasonId=${SEASON}&ageCategoryEntryId=${CATEGORY}&levelEntryId=${CATEGORY}&isActive=false&isPublic=true&search=%20Basen%20`,
     )
     expect(parseGroupListState(query)).toEqual({
       kind: 'class_group',
       sectionId: SECTION,
       seasonId: SEASON,
       ageCategoryEntryId: CATEGORY,
+      levelEntryId: CATEGORY,
       isActive: 'false',
       isPublic: 'true',
       search: 'Basen',
@@ -98,6 +99,13 @@ describe('categoryOrLevel', () => {
     expect(categoryOrLevel({ ageCategoryName: null, levelLabel: 'początkujący' })).toBe('początkujący')
     expect(categoryOrLevel({ ageCategoryName: '', levelLabel: '' })).toBeNull()
     expect(categoryOrLevel({})).toBeNull()
+  })
+
+  it('joins the age category and the level entry, which wins over the free-text label (#1502)', () => {
+    expect(categoryOrLevel({ ageCategoryName: 'Dzieci 9–10', levelName: 'Początkujący', levelLabel: 'x' })).toBe(
+      'Dzieci 9–10 · Początkujący',
+    )
+    expect(categoryOrLevel({ ageCategoryName: null, levelName: 'Zaawansowany', levelLabel: 'x' })).toBe('Zaawansowany')
   })
 })
 

@@ -6,7 +6,7 @@
 // administrator adds one. Without the creating feature the hint names the club administrator.
 import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrud } from '@open-mercato/ui/backend/utils/crud'
-import { ageCategoryDictionaryKey, disciplineTemplate } from '@vereino/core'
+import { ageCategoryDictionaryKey, disciplineTemplate, levelDictionaryKey } from '@vereino/core'
 import { useGrantedFeatures, type PickerFieldOptions, type PickerOption } from '@vereino/ui'
 import { ageCategoryOptions, errorMessage, seasonOptions, sectionOptions, type Translate } from './client-helpers'
 
@@ -60,11 +60,10 @@ export function sectionPicker(t: Translate, canCreate: boolean): PickerConfig {
 }
 
 /**
- * Adds an entry to the club's age category dictionary of `discipline` (football by default; #1501) through the
- * platform `dictionaries` routes.
+ * Adds an entry to the club's dictionary `key` — the age category dictionary of a discipline (#1501) or its level
+ * dictionary (#1502) — through the platform `dictionaries` routes.
  */
-async function createAgeCategory(label: string, failure: string, discipline?: string): Promise<PickerOption> {
-  const key = ageCategoryDictionaryKey(disciplineTemplate(discipline).id)
+async function createDictionaryEntry(key: string, label: string, failure: string): Promise<PickerOption> {
   const dictionaries = await readApiResultOrThrow<{ items?: Array<{ id: string; key: string }> }>('/api/dictionaries')
   const dictionary = (dictionaries.items ?? []).find((item) => item.key === key)
   if (!dictionary) throw new Error(failure)
@@ -114,15 +113,58 @@ export function ageCategoryPicker(
       initialValues: (term) => ({ label: term ?? '' }),
       labels: dialogLabels(t),
       onCreate: async (values) => {
-        const option = await createAgeCategory(
+        const option = await createDictionaryEntry(
+          ageCategoryDictionaryKey(disciplineTemplate(section?.discipline).id),
           values.label,
           t('groups.picker.ageCategory.createFailed'),
-          section?.discipline,
         )
         await section?.afterCreate?.()
         return option
       },
       describeError: (error) => ({ message: errorMessage(error, t('groups.picker.ageCategory.createFailed')) }),
+    },
+  }
+}
+
+/**
+ * The group's level (any-discipline spec REQ-AD05, #1502): an entry of the level dictionary of the section's
+ * discipline, entered in place by those who edit dictionaries.
+ */
+export function levelPicker(
+  t: Translate,
+  canCreate: boolean,
+  section: { loadOptions: () => Promise<PickerOption[]>; discipline: string; afterCreate?: () => Promise<void> },
+): PickerConfig {
+  return {
+    loadOptions: section.loadOptions,
+    labels: {
+      ...commonLabels(t),
+      emptyOption: t('groups.groups.fields.level.none'),
+      hint: {
+        none: t('groups.picker.level.none'),
+        noMatch: t('groups.picker.level.noMatch'),
+        add: t('groups.picker.level.add'),
+        askAdmin: t('groups.picker.askAdmin'),
+      },
+    },
+    canCreate,
+    create: { kind: 'inline' },
+    inlineCreate: {
+      title: t('groups.picker.level.createTitle'),
+      description: t('groups.picker.level.createHelp'),
+      fields: [{ id: 'label', label: t('groups.picker.level.label'), type: 'text', required: true, maxLength: 150 }],
+      initialValues: (term) => ({ label: term ?? '' }),
+      labels: dialogLabels(t),
+      onCreate: async (values) => {
+        const option = await createDictionaryEntry(
+          levelDictionaryKey(disciplineTemplate(section.discipline).id),
+          values.label,
+          t('groups.picker.level.createFailed'),
+        )
+        await section.afterCreate?.()
+        return option
+      },
+      describeError: (error) => ({ message: errorMessage(error, t('groups.picker.level.createFailed')) }),
     },
   }
 }
