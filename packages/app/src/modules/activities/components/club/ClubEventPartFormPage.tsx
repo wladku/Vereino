@@ -8,7 +8,10 @@
 // the day and the group (glossary *Copying a part*). A stored part with a group keeps its day and times (they change
 // through **Move**), its group and its coach (**Change coach** on the session page); an open part keeps its own times
 // here. A collision (409) lists the colliding sessions and saves nothing; a coded refusal points at its field; a lost
-// connection keeps the values and offers **Try again**. The submit bar stays above the bottom navigation.
+// connection keeps the values and offers **Try again**. The submit bar stays above the bottom navigation. Required
+// fields (#1331): the title, the day and both times (when editable), the group (on a new part) and the type carry `*`
+// and `aria-required`; a failed save lists the problems at the top, marks each field and focuses the first one, and a
+// refusal that names a field shows at that field.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -21,7 +24,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice } from '@vereino/ui'
+import { ErrorSummary, MemberSkeleton, Notice, RequiredNote, focusFirstProblem } from '@vereino/ui'
 import { EVENT_TYPES, takesOpponent } from '../../lib/activities-rules'
 import { PART_CATEGORY_MAX, PART_TITLE_MAX } from '../../lib/club-events'
 import {
@@ -52,10 +55,10 @@ import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import {
   FormError,
   MemberField,
-  PROBLEM_KEYS,
   StickyActions,
-  describedBy,
-  focusFirstProblem,
+  controlProps,
+  draftProblemMessage,
+  orderedProblems,
 } from './ClubEventFormParts'
 import { CALENDAR_QUERY_KEY, sessionEditHref, sessionHref, type Translate } from './club-client'
 
@@ -171,17 +174,35 @@ function PartForm({
     })
     setProblems((current) => ({ ...current, groupId: undefined }))
   }
+  const shown = orderedProblems(id, FIELD_ORDER, problems)
   const showProblems = (next: Partial<Record<PartDraftField, string>>) => {
     setProblems(next)
-    focusFirstProblem(id, FIELD_ORDER, next)
+    focusFirstProblem(orderedProblems(id, FIELD_ORDER, next))
+  }
+  const labels: Record<PartDraftField, string> = {
+    title: t('activities.clubEvents.part.fields.title'),
+    date: t('activities.clubEvents.part.fields.day'),
+    startTime: t('activities.fields.startTime'),
+    endTime: t('activities.fields.endTime'),
+    groupId: t('activities.clubEvents.part.fields.group'),
+    categoryLabel: t('activities.clubEvents.part.fields.category'),
+    type: t('activities.fields.type'),
+    coachPersonId: t('activities.fields.coach'),
+    gatheringMinutes: t('activities.fields.gatheringMinutesBefore'),
+    confirmByHours: t('activities.fields.confirmByHoursBefore'),
+    visitingTeamIds: t('activities.clubEvents.part.fields.teams'),
   }
 
   const submit = async () => {
     const found = partDraftProblems(draft, { editing, fixedTimes })
     const fields = Object.keys(found) as PartDraftField[]
     if (fields.length > 0) {
-      showProblems(Object.fromEntries(fields.map((field) => [field, t(PROBLEM_KEYS[found[field] ?? 'invalid'])])))
-      setError(t('activities.club.event.errors.fix'))
+      showProblems(
+        Object.fromEntries(
+          fields.map((field) => [field, draftProblemMessage(t, field, found[field] ?? 'invalid', labels[field])]),
+        ),
+      )
+      setError(null)
       setOffline(false)
       return
     }
@@ -229,8 +250,8 @@ function PartForm({
       (field !== 'groupId' || !editing) &&
       !(fixedTimes && ['date', 'startTime', 'endTime'].includes(field))
     ) {
-      showProblems({ [field]: message ?? t('activities.club.event.problems.invalid') })
-      setError(message ?? t('activities.club.event.errors.fix'))
+      // The refusal shows at its field and in the summary, not a second time above the submit bar (#1331).
+      showProblems({ [field]: message ?? draftProblemMessage(t, field, 'invalid', labels[field]) })
       return
     }
     if (call.status === 409 && part) {
@@ -242,11 +263,8 @@ function PartForm({
     setError(message ?? t(part ? 'activities.clubEvents.part.errors.save' : 'activities.clubEvents.part.errors.create'))
   }
 
-  const input = (field: PartDraftField, help: boolean) => ({
-    id: `${id}-${field}`,
-    'aria-invalid': problems[field] ? true : undefined,
-    'aria-describedby': describedBy(id, field, help, problems[field]),
-  })
+  const input = (field: PartDraftField, help: boolean, required = false) =>
+    controlProps(id, field, { help, required, problems: shown })
   const groupOptions = [
     ...groups.map((group) => ({
       value: group.id,
@@ -265,14 +283,15 @@ function PartForm({
         void submit()
       }}
     >
-      <MemberField
-        prefix={id}
-        field="title"
-        label={t('activities.clubEvents.part.fields.title')}
-        problem={problems.title}
-      >
+      <ErrorSummary
+        title={t('foundation.forms.problemsTitle')}
+        problems={shown}
+        data-testid="club-event-form-problems"
+      />
+      <RequiredNote text={t('foundation.forms.requiredNote')} />
+      <MemberField prefix={id} field="title" label={labels.title} required problems={shown}>
         <Input
-          {...input('title', false)}
+          {...input('title', false, true)}
           className="min-h-11"
           value={draft.title}
           maxLength={PART_TITLE_MAX}
@@ -303,14 +322,9 @@ function PartForm({
           <legend className="mb-1 text-sm font-medium">{t('activities.events.groups.when')}</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 sm:col-span-1">
-              <MemberField
-                prefix={id}
-                field="date"
-                label={t('activities.clubEvents.part.fields.day')}
-                problem={problems.date}
-              >
+              <MemberField prefix={id} field="date" label={labels.date} required problems={shown}>
                 <Input
-                  {...input('date', false)}
+                  {...input('date', false, true)}
                   type="date"
                   className="min-h-11"
                   value={draft.date}
@@ -322,15 +336,9 @@ function PartForm({
               </MemberField>
             </div>
             {(['startTime', 'endTime'] as const).map((field) => (
-              <MemberField
-                key={field}
-                prefix={id}
-                field={field}
-                label={t(`activities.fields.${field}`)}
-                problem={problems[field]}
-              >
+              <MemberField key={field} prefix={id} field={field} label={labels[field]} required problems={shown}>
                 <Input
-                  {...input(field, false)}
+                  {...input(field, false, true)}
                   type="time"
                   className="min-h-11"
                   value={draft[field]}
@@ -365,11 +373,12 @@ function PartForm({
               ? 'activities.clubEvents.part.fields.group.help'
               : 'activities.clubEvents.part.fields.group.helpOwnPlace',
           )}
-          problem={problems.groupId}
+          required
+          problems={shown}
         >
           <Select value={draft.groupId || undefined} onValueChange={chooseGroup}>
             <SelectTrigger
-              {...input('groupId', true)}
+              {...input('groupId', true, true)}
               className="min-h-11 w-full"
               data-testid="club-event-part-member-group"
             >
@@ -390,7 +399,7 @@ function PartForm({
         field="categoryLabel"
         label={t('activities.clubEvents.part.fields.category')}
         help={t('activities.clubEvents.part.fields.category.help')}
-        problem={problems.categoryLabel}
+        problems={shown}
       >
         <Input
           {...input('categoryLabel', true)}
@@ -403,7 +412,7 @@ function PartForm({
           data-testid="club-event-part-member-category"
         />
       </MemberField>
-      <MemberField prefix={id} field="type" label={t('activities.fields.type')} problem={problems.type}>
+      <MemberField prefix={id} field="type" label={labels.type} required problems={shown}>
         <Select
           value={types.some((type) => type === draft.type) ? draft.type : undefined}
           onValueChange={(value) => {
@@ -411,7 +420,7 @@ function PartForm({
           }}
         >
           <SelectTrigger
-            {...input('type', false)}
+            {...input('type', false, true)}
             className="min-h-11 w-full"
             data-testid="club-event-part-member-type"
           >
@@ -450,7 +459,7 @@ function PartForm({
           field="coachPersonId"
           label={t('activities.fields.coach')}
           help={t('activities.clubEvents.part.fields.coach.help')}
-          problem={problems.coachPersonId}
+          problems={shown}
         >
           <Select
             value={draft.coachPersonId || NO_COACH}
@@ -482,7 +491,7 @@ function PartForm({
             field="gatheringMinutes"
             label={t('activities.fields.gatheringMinutesBefore')}
             help={t('activities.fields.gatheringMinutesBefore.help')}
-            problem={problems.gatheringMinutes}
+            problems={shown}
           >
             <Input
               {...input('gatheringMinutes', true)}
@@ -503,7 +512,7 @@ function PartForm({
               field="confirmByHours"
               label={t('activities.fields.confirmByHoursBefore')}
               help={t('activities.fields.confirmByHoursBefore.help')}
-              problem={problems.confirmByHours}
+              problems={shown}
             >
               <Input
                 {...input('confirmByHours', true)}
@@ -526,10 +535,10 @@ function PartForm({
         field="visitingTeamIds"
         label={t('activities.clubEvents.part.fields.teams')}
         help={t('activities.clubEvents.part.fields.teams.help')}
-        problem={problems.visitingTeamIds}
+        problems={shown}
       >
         <VisitingTeamsField
-          id={`${id}-visitingTeamIds`}
+          {...input('visitingTeamIds', true)}
           value={draft.visitingTeamIds}
           setValue={(value) => {
             update('visitingTeamIds', Array.isArray(value) ? (value as string[]) : [])

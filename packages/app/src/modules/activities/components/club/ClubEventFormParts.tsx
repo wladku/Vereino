@@ -1,37 +1,75 @@
 'use client'
 // The building blocks the phone forms of a club event and its parts share (club events spec REQ-T12; E14-S05, #380):
-// a labelled field with its help and problem (wired through `aria-describedby`), the problem texts, focusing the first
-// field with a problem, the refusal above the sticky bar — with **Try again** after a lost connection, so the form
-// keeps its values — and the sticky submit bar above the bottom navigation (as the coach's new-event form).
+// a labelled field with its help and problem (wired through `aria-describedby`), the problem texts, the refusal above
+// the sticky bar — with **Try again** after a lost connection, so the form keeps its values — and the sticky submit bar
+// above the bottom navigation (as the coach's new-event form). Required fields (#1331): a required field shows the `*`
+// of `RequiredMark` and its control carries `aria-required`; a failed save lists the problems at the top
+// (`ErrorSummary`), marks each field (`fieldProblemProps`, the message under it from `FieldErrorMessage`) and moves the
+// focus to the first one (`focusFirstProblem` of `@vereino/ui`). A missing value says which field it is.
 import * as React from 'react'
 import Link from 'next/link'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Label } from '@open-mercato/ui/primitives/label'
+import { FieldErrorMessage, RequiredMark, fieldProblemProps, problemOf, type FieldProblem } from '@vereino/ui'
 import type { DraftProblem } from '../../lib/member-club-event'
 import type { Translate } from './club-client'
 
-export const PROBLEM_KEYS: Record<DraftProblem, string> = {
-  required: 'activities.club.event.problems.required',
-  invalid: 'activities.club.event.problems.invalid',
-  endBeforeStart: 'activities.club.event.problems.endBeforeStart',
+/** The fields of the phone forms that can be missing, each with its own message (#1331). */
+export type RequiredDraftField =
+  'name' | 'sectionId' | 'placeId' | 'title' | 'date' | 'startTime' | 'endTime' | 'groupId' | 'type'
+
+const REQUIRED_KEYS: Record<RequiredDraftField, string> = {
+  name: 'activities.club.event.required.name',
+  sectionId: 'activities.club.event.required.sectionId',
+  placeId: 'activities.club.event.required.placeId',
+  title: 'activities.club.event.required.title',
+  date: 'activities.club.event.required.date',
+  startTime: 'activities.club.event.required.startTime',
+  endTime: 'activities.club.event.required.endTime',
+  groupId: 'activities.club.event.required.groupId',
+  type: 'activities.club.event.required.type',
 }
 
-/** The ids of a field's control, help and problem under the form's `useId` prefix. */
+/** The message of a draft problem: a missing value names its field, a wrong one names the field's label. */
+export function draftProblemMessage(t: Translate, field: string, problem: DraftProblem, label: string): string {
+  if (problem === 'required' && field in REQUIRED_KEYS) return t(REQUIRED_KEYS[field as RequiredDraftField])
+  if (problem === 'endBeforeStart') return t('activities.club.event.problems.endBeforeStart')
+  return t('activities.club.event.problems.invalidField', { field: label })
+}
+
+/** The ids of a field's control and help under the form's `useId` prefix (the problem's id is `fieldErrorId`). */
 export function fieldIds(prefix: string, field: string) {
-  return { control: `${prefix}-${field}`, help: `${prefix}-${field}-help`, problem: `${prefix}-${field}-problem` }
+  return { control: `${prefix}-${field}`, help: `${prefix}-${field}-help` }
 }
 
-/** The `aria-describedby` of a control: its help and its problem, when shown. */
-export function describedBy(prefix: string, field: string, help: boolean, problem: string | undefined) {
+/**
+ * The form's problems in reading order (`order` lists the draft's fields), as the summary and the fields show them:
+ * each keyed by its control's id.
+ */
+export function orderedProblems(
+  prefix: string,
+  order: readonly string[],
+  problems: Partial<Record<string, string>>,
+): FieldProblem[] {
+  return order.flatMap((field) => {
+    const message = problems[field]
+    return message ? [{ fieldId: fieldIds(prefix, field).control, message }] : []
+  })
+}
+
+/** The id and ARIA of a control: required when marked so, invalid and described by its problem when it has one. */
+export function controlProps(
+  prefix: string,
+  field: string,
+  { help, required, problems }: { help: boolean; required?: boolean; problems: readonly FieldProblem[] },
+) {
   const ids = fieldIds(prefix, field)
-  return [help ? ids.help : null, problem ? ids.problem : null].filter(Boolean).join(' ') || undefined
-}
-
-/** Focuses the first field (in reading order) that has a problem. */
-export function focusFirstProblem(prefix: string, order: readonly string[], problems: Record<string, unknown>) {
-  const first = order.find((field) => problems[field])
-  if (first) window.setTimeout(() => document.getElementById(fieldIds(prefix, first).control)?.focus(), 0)
+  return {
+    id: ids.control,
+    ...(required ? { 'aria-required': true as const } : {}),
+    ...fieldProblemProps(problems, ids.control, help ? ids.help : undefined),
+  }
 }
 
 export function MemberField({
@@ -39,14 +77,17 @@ export function MemberField({
   field,
   label,
   help,
-  problem,
+  required,
+  problems,
   children,
 }: {
   prefix: string
   field: string
   label: string
   help?: string
-  problem?: string
+  /** Shows the `*` after the label; the control itself carries `aria-required` (`controlProps`). */
+  required?: boolean
+  problems: readonly FieldProblem[]
   children: React.ReactNode
 }) {
   const ids = fieldIds(prefix, field)
@@ -54,6 +95,7 @@ export function MemberField({
     <div className="flex flex-col gap-1">
       <Label htmlFor={ids.control} id={`${ids.control}-label`}>
         {label}
+        {required ? <RequiredMark /> : null}
       </Label>
       {children}
       {help ? (
@@ -61,11 +103,11 @@ export function MemberField({
           {help}
         </p>
       ) : null}
-      {problem ? (
-        <p id={ids.problem} className="text-destructive text-sm" data-testid="club-event-form-problem">
-          {problem}
-        </p>
-      ) : null}
+      <FieldErrorMessage
+        fieldId={ids.control}
+        message={problemOf(problems, ids.control)}
+        data-testid="club-event-form-problem"
+      />
     </div>
   )
 }
