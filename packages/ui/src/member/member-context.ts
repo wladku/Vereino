@@ -86,6 +86,15 @@ export function memberSideScope(profile: MemberContextProfile, selection: Member
   return { as: 'guardian', personId: selection.ward }
 }
 
+/**
+ * The ward a page narrows its list to by the header's ward choice (Messages, #1467): the chosen ward's person id while
+ * the ward switcher shows one ward of several; `null` — the whole list — for everyone, "Me", or no ward switcher.
+ */
+export function memberWardFilter(profile: MemberContextProfile, selection: MemberContextSelection): string | null {
+  if (!showsWardSwitcher(profile, selection) || selection.ward === 'all' || selection.ward === 'self') return null
+  return selection.ward
+}
+
 const COACH_SCOPE: MemberCalendarScope = { as: 'coach', personId: null }
 
 /**

@@ -2,10 +2,11 @@
 // `/club/messages` — the member inbox (foundation III REQ-M10, *UI and Interaction Contracts*; club spec UI row
 // `/club/messages`; README M-06): the member's own threads (`as=member`), newest activity first, each with its scope,
 // the last author and the time of the newest message they may see, an unread marker and the "Case" mark. A guardian
-// narrows the list to one ward's threads (`wardId`). Anyone with `communication.post` posts a "New announcement" from
-// here (E06-S20): the backend composer in a dialog, "To" limited to their own sections, groups and sessions; after
-// posting a toast counts the recipients and the new thread opens. "Write to the coach" opens `/club/messages/new` when
-// the household has a group with staff today (REQ-M12, DD-M18). States: loading, error with retry, empty. Phone-first.
+// narrows the list to one ward's threads (`wardId`) with the header's ward switcher, the page's only ward filter
+// (#1467). Anyone with `communication.post` posts a "New announcement" from here (E06-S20): the backend composer in a
+// dialog, "To" limited to their own sections, groups and sessions; after posting a toast counts the recipients and the
+// new thread opens. "Write to the coach" opens `/club/messages/new` when the household has a group with staff today
+// (REQ-M12, DD-M18). States: loading, error with retry, empty. Phone-first.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -16,7 +17,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, StatusTag, memberWardFilter, useMemberContext } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { composePreset, memberComposerKinds } from '../../lib/member-inbox'
 import {
@@ -89,49 +90,6 @@ function threadMeta(t: Translate, thread: ThreadListItem, locale: string): strin
     .join(' · ')
 }
 
-/** "All" and one toggle per ward: the list then shows the threads about that ward only. */
-function WardFilter({
-  wards,
-  value,
-  onChange,
-}: {
-  wards: MessagesProfile['wards']
-  value: string | null
-  onChange: (wardId: string | null) => void
-}) {
-  const t = useT()
-  const options = [
-    { id: null, label: t('communication.club.wards.all') },
-    ...wards.map((ward) => ({ id: ward.personId, label: ward.firstName })),
-  ]
-  return (
-    <div
-      role="group"
-      aria-label={t('communication.club.wards.label')}
-      className="flex flex-wrap gap-2"
-      data-testid="club-messages-wards"
-    >
-      {options.map((option) => (
-        <Button
-          key={option.id ?? 'all'}
-          type="button"
-          size="sm"
-          variant={value === option.id ? 'default' : 'outline'}
-          className="min-h-11 min-w-11"
-          aria-pressed={value === option.id}
-          onClick={() => {
-            onChange(option.id)
-          }}
-          data-testid="club-messages-ward"
-          data-ward={option.id ?? 'all'}
-        >
-          {option.label}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
 /** "New announcement": the composer in a dialog; after posting, the recipients are counted and the thread opens. */
 function NewAnnouncement() {
   const t = useT()
@@ -186,10 +144,11 @@ function Inbox({ profile }: { profile: MessagesProfile }) {
   const t = useT()
   const locale = useLocale()
   const canPost = useCanPost()
-  const wards = profile.wards
-  const [wardId, setWardId] = React.useState<string | null>(null)
+  // The header's ward switcher is the page's only ward filter (#1467): one ward of several narrows the inbox to it.
+  const [context] = useMemberContext(profile)
+  const wardId = memberWardFilter(profile, context)
   const query = useInbox(wardId)
-  const ward = wards.find((entry) => entry.personId === wardId) ?? null
+  const ward = profile.wards.find((entry) => entry.personId === wardId) ?? null
   let body: React.ReactNode
   if (!query.data && query.isFetching) {
     body = <MemberSkeleton shape="rows" label={t('communication.club.loading')} />
@@ -256,7 +215,6 @@ function Inbox({ profile }: { profile: MessagesProfile }) {
           {canPost ? <NewAnnouncement /> : null}
         </div>
       </div>
-      {wards.length > 0 ? <WardFilter wards={wards} value={wardId} onChange={setWardId} /> : null}
       {body}
     </>
   )

@@ -16,6 +16,7 @@ import {
   memberSideScope,
   memberStaffScopes,
   memberSwitchers,
+  memberWardFilter,
   reloadOnBackForwardRestore,
   resolveMemberContext,
   showsWardSwitcher,
@@ -126,6 +127,15 @@ test('turns the context into the calendar queries', () => {
   // A coordinator who does not coach has no coached sessions to merge.
   assert.deepEqual(memberCalendarScopes(profile({ contexts: ['coordinator'] }), DEFAULT_MEMBER_CONTEXT), [guardian])
   assert.deepEqual(memberSideScope(profile(), { role: 'staff', ward: 'self' }), self)
+})
+
+test('narrows a list to the ward the header names, else to nothing (Messages, #1467)', () => {
+  assert.equal(memberWardFilter(profile(), { role: 'member', ward: 'w-ola' }), 'w-ola')
+  assert.equal(memberWardFilter(profile(), DEFAULT_MEMBER_CONTEXT), null)
+  assert.equal(memberWardFilter(profile(), { role: 'member', ward: 'self' }), null)
+  // The staff context shows no ward switcher, so a stored ward narrows nothing.
+  assert.equal(memberWardFilter(profile({ contexts: ['coach'] }), { role: 'staff', ward: 'w-ola' }), null)
+  assert.equal(memberWardFilter(profile({ wards: [] }), { role: 'member', ward: 'w-ola' }), null)
 })
 
 test('names the coordinator in the staff context label when the person coordinates', () => {

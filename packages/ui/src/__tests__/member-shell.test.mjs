@@ -132,12 +132,14 @@ test('renders the header switchers with a visible label tied to each select', ()
   })
   assert.match(
     html,
-    /<\/div><div class="mx-auto flex max-w-3xl flex-wrap gap-3 px-4 py-2" data-testid="club-switchers">/,
+    /<\/div><div class="mx-auto flex max-w-3xl flex-wrap gap-x-3 gap-y-1 px-4 py-1 sm:gap-3 sm:py-2" data-testid="club-switchers">/,
   )
+  // On a phone the label sits on the select's 44 px row; from `sm` up it stands above the select (#1467).
   assert.match(
     html,
-    /data-testid="club-switcher-context"><label for="club-switcher-context" class="text-muted-foreground text-xs font-medium">Acting as<\/label>/,
+    /<div class="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:flex-col sm:items-stretch sm:gap-1" data-testid="club-switcher-context"><label for="club-switcher-context" class="text-muted-foreground shrink-0 text-xs font-medium">Acting as<\/label>/,
   )
+  assert.match(html, /<button type="button" role="combobox"[^>]*class="[^"]*h-11 min-h-11 w-full min-w-0 sm:w-56"/)
   assert.match(html, /<button type="button" role="combobox"[^>]*id="club-switcher-context"/)
 })
 
