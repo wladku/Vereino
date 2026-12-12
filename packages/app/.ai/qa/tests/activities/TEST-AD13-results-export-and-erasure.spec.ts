@@ -138,9 +138,7 @@ test('TEST-AD13 results are in the person export, leave with an erased person, a
     const entry = zip.file('data/activities.json')
     if (!entry) throw new Error('[test] the archive has no data/activities.json')
     const activities = JSON.parse(await entry.async('string')) as Record<string, Record<string, unknown>[]>
-    expect(activities.activities_competition_results).toEqual([
-      expect.objectContaining({ place: 1, value: '0:41,27' }),
-    ])
+    expect(activities.activities_competition_results).toEqual([expect.objectContaining({ place: 1, value: '0:41,27' })])
     await withClient((client) =>
       client.query(
         `update club_core_club_settings set offboarding_delete_after = now() - interval '1 minute' where tenant_id = $1`,

@@ -44,7 +44,11 @@ test('TEST-AD09 the coach records results of a started competition; refusals; th
       started: false,
       startTime: '13:00',
     })
-    const training = await competitionSession(request, club, family, { name: 'Trening', type: 'training', startTime: '16:00' })
+    const training = await competitionSession(request, club, family, {
+      name: 'Trening',
+      type: 'training',
+      startTime: '16:00',
+    })
     const hania = family.younger.personId
     const kuba = family.elder.personId
 
@@ -71,16 +75,34 @@ test('TEST-AD09 the coach records results of a started competition; refusals; th
       `${family.younger.firstName} ${family.younger.lastName}`,
     )
     // The page's version from before the save is stale now.
-    const stalePage = await saveResults(request, coach, competition, [{ personId: hania, place: 1 }], '2020-01-01T00:00:00.000Z')
+    const stalePage = await saveResults(
+      request,
+      coach,
+      competition,
+      [{ personId: hania, place: 1 }],
+      '2020-01-01T00:00:00.000Z',
+    )
     expect(stalePage.status, JSON.stringify(stalePage.body)).toBe(409)
     const noVersion = await saveResults(request, coach, competition, [{ personId: hania, place: 1 }], null)
     expect(noVersion.status, JSON.stringify(noVersion.body)).toBe(400)
 
     // --- Refusals ---
-    const early = await saveResults(request, coach, tomorrow, [{ personId: hania, place: 1 }], await sessionVersion(request, coach, tomorrow))
+    const early = await saveResults(
+      request,
+      coach,
+      tomorrow,
+      [{ personId: hania, place: 1 }],
+      await sessionVersion(request, coach, tomorrow),
+    )
     expect(early.status, JSON.stringify(early.body)).toBe(409)
     expect(early.body?.code).toBe('score_before_start')
-    const notCompetition = await saveResults(request, coach, training, [{ personId: hania, place: 1 }], await sessionVersion(request, coach, training))
+    const notCompetition = await saveResults(
+      request,
+      coach,
+      training,
+      [{ personId: hania, place: 1 }],
+      await sessionVersion(request, coach, training),
+    )
     expect(notCompetition.status, JSON.stringify(notCompetition.body)).toBe(422)
     expect(notCompetition.body?.code).toBe('result_not_applicable')
     const outsider = await saveResults(
@@ -169,7 +191,9 @@ test('TEST-AD09 the coach records results of a started competition; refusals; th
       const form = page.getByTestId('results-form')
       await expect(form).toBeVisible()
       await expect(form.getByTestId('results-row')).toHaveCount(2)
-      await expect(form.locator(`[data-testid="results-row-absent"][data-person-id="${family.other.child.personId}"]`)).toBeVisible()
+      await expect(
+        form.locator(`[data-testid="results-row-absent"][data-person-id="${family.other.child.personId}"]`),
+      ).toBeVisible()
       await expect(form.locator(`[data-person-id="${hania}"]`).getByTestId('results-place')).toHaveValue('2')
       await expect(form.locator(`[data-person-id="${kuba}"]`).getByTestId('results-value')).toHaveValue('0:44,02')
       await expectNoPageOverflow(page)
