@@ -14,6 +14,7 @@ import type {
   CoachFeeAccess,
   DiscountConditions,
   DiscountKind,
+  CourseInstalment,
   FeePeriod,
   LateJoinRule,
 } from '../lib/payments-rules'
@@ -40,7 +41,14 @@ export type ChargeGenerationKind = 'period' | 'course'
 @Index({ name: 'payments_fees_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class Fee extends ScopedEntityBase {
   [OptionalProps]?:
-    ScopedEntityOptionalProps | 'groupId' | 'activityId' | 'validTo' | 'sessionCount' | 'dueOn' | 'lateJoinRule'
+    | ScopedEntityOptionalProps
+    | 'groupId'
+    | 'activityId'
+    | 'validTo'
+    | 'sessionCount'
+    | 'dueOn'
+    | 'lateJoinRule'
+    | 'instalments'
 
   @Property({ name: 'name', type: 'text' })
   name!: string
@@ -79,6 +87,13 @@ export class Fee extends ScopedEntityBase {
   /** A `course` fee's rule for late joiners (`pro_rata_sessions` or `full`); null for other periods. */
   @Property({ name: 'late_join_rule', type: 'text', nullable: true })
   lateJoinRule?: LateJoinRule | null
+
+  /**
+   * A `course` fee's instalments `[{ dueOn, amount }]`, 2–12 adding up to the price (course fees spec REQ-CF08,
+   * #1491); with them `due_on` is null. Null for a single payment and for other periods.
+   */
+  @Property({ name: 'instalments', type: 'json', nullable: true })
+  instalments?: CourseInstalment[] | null
 }
 
 /**

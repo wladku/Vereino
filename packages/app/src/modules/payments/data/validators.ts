@@ -71,6 +71,16 @@ const courseFeeShape = {
     .nullable()
     .optional()
     .describe('`course` only: `pro_rata_sessions` (default) or `full`'),
+  // The count, the sum, the order and the term end are checked by the command: 422 `course_instalments_invalid`
+  // (course fees spec REQ-CF08, #1491).
+  instalments: z
+    .array(z.object({ dueOn: calendarDateSchema, amount: z.number().int() }).strict())
+    .max(50)
+    .nullable()
+    .optional()
+    .describe(
+      '`course` only: 2–12 instalments `{ dueOn, amount }` (grosz) adding up to `amount`, due dates increasing and on or before `validTo`; null for one payment (`dueOn`)',
+    ),
 }
 
 const listQueryBase = {

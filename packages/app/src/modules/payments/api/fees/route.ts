@@ -55,6 +55,7 @@ export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
       'session_count',
       'due_on',
       'late_join_rule',
+      'instalments',
       'tenant_id',
       'organization_id',
       'created_at',
@@ -119,13 +120,13 @@ export const openApi = buildOpenApi({
   create: {
     schema: feeCreateSchema,
     description:
-      'Creates a fee schedule (club administrator): `amount` in grosz, `period` `monthly` / `one_off` / `per_occurrence` / `course`, exactly one of `groupId` and `activityId`, `dueDay` 1–28 and the validity. A `course` fee bills a group for the term `validFrom`–`validTo` (required) with `sessionCount` 1–200, `dueOn` (default: the day before the term; on or before its end) and `lateJoinRule` (default `pro_rata_sessions`); it stores the day of `dueOn` as `dueDay`. Errors: 400 invalid input, 403 `scope_denied`, 422 `fee_target_invalid` (both or neither), 422 `fee_target_unknown`, 422 `course_fee_invalid` (with `field`), 422 `validity_inverted`.',
+      'Creates a fee schedule (club administrator): `amount` in grosz, `period` `monthly` / `one_off` / `per_occurrence` / `course`, exactly one of `groupId` and `activityId`, `dueDay` 1–28 and the validity. A `course` fee bills a group for the term `validFrom`–`validTo` (required) with `sessionCount` 1–200, `dueOn` (default: the day before the term; on or before its end) and `lateJoinRule` (default `pro_rata_sessions`); it stores the day of `dueOn` as `dueDay`. Instead of `dueOn` a course may carry `instalments`: 2–12 `{ dueOn, amount }` adding up to `amount`, due dates increasing and on or before `validTo` (`dueOn` is then null and `dueDay` is the day of the first instalment). Errors: 400 invalid input, 403 `scope_denied`, 422 `fee_target_invalid` (both or neither), 422 `fee_target_unknown`, 422 `course_fee_invalid` (with `field`), 422 `course_instalments_invalid` (with `problem`: `count`, `amount`, `sum`, `order` or `afterTerm`), 422 `validity_inverted`.',
   },
   update: {
     schema: feeUpdateSchema,
     responseSchema: updateResponseSchema,
     description:
-      'Changes a fee schedule; charges already issued keep their amounts, and the `period` cannot change once the fee has charges. Send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`, 422 `fee_target_invalid`, 422 `fee_target_unknown`, 422 `fee_period_locked`, 422 `course_fee_invalid`, 422 `validity_inverted`.',
+      'Changes a fee schedule; charges already issued keep their amounts, and the `period` cannot change once the fee has charges. Send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`, 422 `fee_target_invalid`, 422 `fee_target_unknown`, 422 `fee_period_locked`, 422 `course_fee_invalid`, 422 `course_instalments_invalid`, 422 `validity_inverted`.',
   },
   del: {
     schema: feeDeleteSchema,

@@ -42,6 +42,8 @@ export type FeeRow = {
   sessionCount?: number | null
   dueOn?: string | null
   lateJoinRule?: string | null
+  /** A course paid in instalments (#1491): `{ dueOn, amount }` each; null for one payment. */
+  instalments?: Array<{ dueOn: string; amount: number }> | null
   plannedSessions?: number | null
   createdAt: string | null
   updatedAt: string | null
@@ -126,12 +128,16 @@ export function courseTermText(startsOn: string, endsOn: string, locale: string)
   }).formatRange(start, end)
 }
 
-/** A course charge's label: "15 sessions · 15 Feb – 15 Jun 2027" (and the instalment, phase 3). */
+/**
+ * A course charge's label: "15 sessions · 15 Feb – 15 Jun 2027", and for an instalment (#1491) "· instalment 2 of 3".
+ */
 export function courseChargeText(t: Translate, course: ChargeCourseInfo, locale: string): string {
-  return t('payments.course.chargeLabel', {
+  const label = t('payments.course.chargeLabel', {
     sessions: courseSessionsText(t, course.sessionCount, locale),
     term: courseTermText(course.startsOn, course.endsOn, locale),
   })
+  if (course.instalment === null || course.instalmentCount === null) return label
+  return `${label} · ${t('payments.course.instalmentLabel', { index: course.instalment, count: course.instalmentCount })}`
 }
 
 /** The period column of a charge: a course's sessions and term, "One-off", or the period label as stored. */

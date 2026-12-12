@@ -61,6 +61,27 @@ export function listScope(ctx: CrudCtx): PaymentsScope | null {
 
 // --- Fees ---
 
+/** A course fee's instalments as stored (`jsonb`; #1491): the well-formed `{ dueOn, amount }` entries, or null. */
+function instalmentsOf(value: unknown): Array<{ dueOn: string; amount: number }> | null {
+  const list: unknown = typeof value === 'string' ? safeParse(value) : value
+  if (!Array.isArray(list)) return null
+  const parts = list.flatMap((entry: unknown) => {
+    const part = json(entry)
+    const dueOn = text(part.dueOn)
+    const amount = int(part.amount)
+    return dueOn && amount !== null ? [{ dueOn, amount }] : []
+  })
+  return parts.length > 0 ? parts : null
+}
+
+function safeParse(value: string): unknown {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
+  }
+}
+
 export function feeListItem(row: Row) {
   return {
     id: String(row.id),
@@ -75,6 +96,7 @@ export function feeListItem(row: Row) {
     sessionCount: int(row.session_count),
     dueOn: calendarDate(row.due_on),
     lateJoinRule: text(row.late_join_rule),
+    instalments: instalmentsOf(row.instalments),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -138,6 +160,11 @@ export const feeListItemSchema = z.object({
   sessionCount: z.number().int().nullable().optional().describe('`course` fees: the number of sessions'),
   dueOn: z.string().nullable().optional().describe('`course` fees: the due date of the single payment'),
   lateJoinRule: z.string().nullable().optional().describe('`course` fees: `pro_rata_sessions` or `full`'),
+  instalments: z
+    .array(z.object({ dueOn: z.string(), amount: z.number().int() }))
+    .nullable()
+    .optional()
+    .describe('`course` fees paid in instalments: `{ dueOn, amount }` (grosz) each; null for one payment'),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 })

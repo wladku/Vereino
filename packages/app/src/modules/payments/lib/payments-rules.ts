@@ -197,6 +197,72 @@ export function isCoursePeriodLabel(label: string | null | undefined): boolean {
   return typeof label === 'string' && /^course(-(\d+|settlement))?$/.test(label)
 }
 
+/** A course of instalments has 2–12 of them (course fees spec REQ-CF08, Q-CF06; #1491). */
+export const MIN_COURSE_INSTALMENTS = 2
+export const MAX_COURSE_INSTALMENTS = 12
+
+/** One instalment of a course fee: its due date and its amount in grosz (`payments_fees.instalments`; #1491). */
+export type CourseInstalment = { dueOn: CalendarDate; amount: number }
+
+/** The `period_label` of instalment `index` (1-based) of a course: `course-{index}`. */
+export function courseInstalmentLabel(index: number): string {
+  return `${COURSE_PERIOD_LABEL}-${String(index)}`
+}
+
+/** The instalment (1-based) a course `period_label` names: 2 for `course-2`; null for `course` and any other label. */
+export function courseInstalmentOf(label: string | null | undefined): number | null {
+  const match = typeof label === 'string' ? /^course-(\d+)$/.exec(label) : null
+  return match ? Number(match[1]) : null
+}
+
+/** The rule a course's instalments break (422 `course_instalments_invalid` with this `problem`). */
+export type CourseInstalmentsProblem = 'count' | 'amount' | 'sum' | 'order' | 'afterTerm'
+
+/**
+ * Why a course's instalments are refused, or null (REQ-CF08, *Domain Vocabulary* → Instalment): 2–12 of them, each an
+ * integer amount above 0, adding up to the price, with due dates strictly increasing and none after the term end.
+ */
+export function courseInstalmentsProblem(
+  instalments: readonly CourseInstalment[],
+  price: number,
+  termEnd: CalendarDate,
+): CourseInstalmentsProblem | null {
+  if (instalments.length < MIN_COURSE_INSTALMENTS || instalments.length > MAX_COURSE_INSTALMENTS) return 'count'
+  if (instalments.some((part) => !Number.isInteger(part.amount) || part.amount <= 0)) return 'amount'
+  if (instalments.reduce((sum, part) => sum + part.amount, 0) !== price) return 'sum'
+  if (instalments.some((part, index) => index > 0 && part.dueOn <= instalments[index - 1].dueOn)) return 'order'
+  if (instalments[instalments.length - 1].dueOn > termEnd) return 'afterTerm'
+  return null
+}
+
+/**
+ * `total` split in the proportions of `weights` (*Domain Vocabulary* → Late joiner with instalments): each part is
+ * `floor(total × weight / Σ weights)` and the last takes the remainder, so the parts always add up to `total`.
+ */
+export function spreadAmount(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((acc, weight) => acc + weight, 0)
+  const parts = weights.map((weight) => Math.floor((total * weight) / sum))
+  parts[parts.length - 1] += total - parts.reduce((acc, part) => acc + part, 0)
+  return parts
+}
+
+/**
+ * A discount of `discount` grosz split over charges of `parts` grosz (Σ parts ≥ discount): each part gets its share
+ * rounded down, and the grosze left over go to the parts from the last backwards, never above a part's own amount —
+ * so no instalment is discounted below zero and the discounts add up to the course's one discount.
+ */
+export function spreadDiscount(discount: number, parts: readonly number[]): number[] {
+  const total = parts.reduce((acc, part) => acc + part, 0)
+  const shares = parts.map((part) => Math.floor((discount * part) / Math.max(total, 1)))
+  let left = discount - shares.reduce((acc, share) => acc + share, 0)
+  for (let index = parts.length - 1; index >= 0 && left > 0; index -= 1) {
+    const extra = Math.min(left, parts[index] - shares[index])
+    shares[index] += extra
+    left -= extra
+  }
+  return shares
+}
+
 /** The course fields of a fee as the command checks them against the merged record. */
 export type CourseFeeFields = {
   period: FeePeriod
@@ -207,12 +273,14 @@ export type CourseFeeFields = {
   sessionCount: number | null
   dueOn: CalendarDate | null
   lateJoinRule: LateJoinRule | null
+  /** The instalments (#1491); with them the fee has no single due date. Absent or null: one payment. */
+  instalments?: readonly CourseInstalment[] | null
 }
 
 /**
  * The field a course fee is refused on (422 `course_fee_invalid`), or null: a course bills a group (never an
- * activity), needs a term end (`validTo`), 1–200 sessions, a due date on or before the term end and a late-join rule.
- * A fee of another period is never refused here.
+ * activity), needs a term end (`validTo`), 1–200 sessions, a due date on or before the term end (unless it is paid in
+ * instalments, which carry their own dates) and a late-join rule. A fee of another period is never refused here.
  */
 export function courseFeeProblem(fee: CourseFeeFields): keyof CourseFeeFields | null {
   if (fee.period !== 'course') return null
@@ -226,7 +294,7 @@ export function courseFeeProblem(fee: CourseFeeFields): keyof CourseFeeFields | 
   ) {
     return 'sessionCount'
   }
-  if (!fee.dueOn || fee.dueOn > fee.validTo) return 'dueOn'
+  if (!fee.instalments && (!fee.dueOn || fee.dueOn > fee.validTo)) return 'dueOn'
   if (!fee.lateJoinRule) return 'lateJoinRule'
   return null
 }

@@ -13,6 +13,8 @@ export const errorCodes = [
   // Course fees (course fees spec *API, Command, and Error Contracts*, #1489).
   { code: 'course_fee_invalid', status: 422, messageKey: 'payments.errors.course_fee_invalid' },
   { code: 'course_fee_not_issuable', status: 422, messageKey: 'payments.errors.course_fee_not_issuable' },
+  { code: 'course_instalments_invalid', status: 422, messageKey: 'payments.errors.course_instalments_invalid' },
+  { code: 'course_fee_not_course', status: 422, messageKey: 'payments.errors.course_fee_not_course' },
   { code: 'discount_value_invalid', status: 422, messageKey: 'payments.errors.discount_value_invalid' },
   { code: 'discount_conditions_invalid', status: 422, messageKey: 'payments.errors.discount_conditions_invalid' },
   { code: 'period_out_of_range', status: 422, messageKey: 'payments.errors.period_out_of_range' },

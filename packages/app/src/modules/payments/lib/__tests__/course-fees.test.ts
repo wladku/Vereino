@@ -143,6 +143,7 @@ describe('planCourseCharges', () => {
     validFrom: '2027-02-15',
     validTo: '2027-06-15',
     dueOn: '2027-02-14',
+    instalments: null,
     lateJoinRule: 'pro_rata_sessions',
     sessionsInTerm: 15,
   }
