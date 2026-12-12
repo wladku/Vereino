@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { AccessLogService } from '@open-mercato/core/modules/audit_logs/services/accessLogService'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import { detectLocale } from '@open-mercato/shared/lib/i18n/server'
 import { errorResponse } from '@/modules/foundation'
 import { enrolmentErrors } from '../../errors'
 import { storeDuplicateCandidates } from '../../../commands/applications'
@@ -29,7 +30,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!params.success) return await enrolmentErrors.throw('application_not_found')
     const member = await memberContext(request)
     if (!member.ok) return member.error
-    const readCtx = { container: member.ctx.container, scope: member.scope, grants: member.grants }
+    const readCtx = {
+      container: member.ctx.container,
+      scope: member.scope,
+      grants: member.grants,
+      locale: await detectLocale(),
+    }
     let detail = await applicationDetail(readCtx, params.data.id)
     if (!detail) return await enrolmentErrors.throw('application_not_found')
     if (detail.canDecide) {
@@ -129,6 +135,16 @@ const detailSchema = listItemSchema.extend({
     .nullable(),
   canProposeTrial: z.boolean(),
   canWithdrawTrial: z.boolean(),
+  questionAnswers: z
+    .array(
+      z.object({
+        module: z.string(),
+        answers: z.array(z.object({ key: z.string(), label: z.string(), answer: z.string() })),
+      }),
+    )
+    .describe(
+      'The answers to the questions of optional modules (#1471), by module; empty without them. Shown by their widgets in the spot `vereino:enrolment:application:questions`.',
+    ),
 })
 
 export const openApi: OpenApiRouteDoc = {

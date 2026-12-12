@@ -500,5 +500,11 @@
   "enrolment.widgets.tile.new": "Nowe: {count}",
   "enrolment.widgets.tile.open": "Wszystkie",
   "enrolment.widgets.tile.overdue": "Po terminie: {count}",
-  "enrolment.widgets.tile.title": "Zgłoszenia"
+  "enrolment.widgets.tile.title": "Zgłoszenia",
+  "enrolment.public.errors.field.questionRequired": "Odpowiedz na to pytanie.",
+  "enrolment.public.errors.field.questionInvalid": "Sprawdź tę odpowiedź.",
+  "enrolment.public.questions.title": "Jeszcze kilka pytań",
+  "enrolment.public.questions.required": "wymagane",
+  "enrolment.public.questions.yes": "Tak",
+  "enrolment.public.questions.no": "Nie"
 }

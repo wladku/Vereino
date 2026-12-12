@@ -27,6 +27,7 @@ import {
   type ApplicationFlag,
   type ApplicationTab,
 } from '../lib/applications'
+import type { QuestionBlock, ReviewAnswerBlock } from '../lib/questions'
 import { isDecidableState } from '../lib/states'
 import { TRIAL_SESSIONS_LIMIT, canProposeTrial, canWithdrawTrial, trialOver } from '../lib/trials'
 import {
@@ -45,6 +46,8 @@ import {
   type OccurrenceFact,
 } from './directory'
 import { applicationLinks } from './links'
+import { applicantLocale } from './mail'
+import { formQuestionBlocks, reviewAnswerBlocks } from './questions'
 
 /** The most rows a list reads before it filters and pages in memory. */
 export const LIST_CAP = 500
@@ -73,17 +76,26 @@ export type PublicFormView = {
   privacyPolicyUrl: string | null
   contactPhone: string | null
   groups: PublicFormGroup[]
+  /**
+   * The questions of optional modules for this section (DD-J17, #1471), after the core fields; absent when no module
+   * adds any, so the form without contributors is the form as before.
+   */
+  questions?: QuestionBlock[]
 }
 
 export type PublicFormResult =
   { status: 'ok'; value: PublicFormView } | { status: 'closed'; club: PublicClubFrame['club'] | null }
 
-/** REQ-J03: the form while the section and at least one public, active group accept applications. */
+/**
+ * REQ-J03: the form while the section and at least one public, active group accept applications. `locale` is the
+ * form's language (the contributed questions are labelled in it; the club's language when unsupported or absent).
+ */
 export async function publicForm(
   container: AwilixContainer,
   clubSlug: string,
   sectionSlug: string,
   now: Date = new Date(),
+  locale: string | null = null,
 ): Promise<PublicFormResult> {
   const found = await publicSite(container).applicationSection(clubSlug, sectionSlug)
   if (found.status !== 'ok') return { status: 'closed', club: found.frame?.club ?? null }
@@ -109,6 +121,11 @@ export async function publicForm(
     full: fullToday.get(target.groupId) ?? false,
   }))
   if (groups.length === 0) return { status: 'closed', club: frame.club }
+  const questions = await formQuestionBlocks(container, container.resolve<EntityManager>('em').fork(), {
+    scope,
+    sectionId: section.id,
+    locale: applicantLocale(locale, settings.locale),
+  })
   return {
     status: 'ok',
     value: {
@@ -122,6 +139,7 @@ export async function publicForm(
       privacyPolicyUrl: settings.privacyPolicyUrl,
       contactPhone: settings.contactPhone,
       groups,
+      ...(questions.length > 0 ? { questions } : {}),
     },
   }
 }
@@ -266,6 +284,8 @@ type ListContext = {
   scope: EnrolmentScope
   grants: Scope
   now?: Date
+  /** The reader's language (the contributed answers are labelled in it); the club's language when absent. */
+  locale?: string | null
 }
 
 function participantName(row: Application): string {
@@ -470,6 +490,11 @@ export type ApplicationDetail = ApplicationListItem & {
   canProposeTrial: boolean
   /** The proposed session has not started yet, so the coordinator may withdraw it. */
   canWithdrawTrial: boolean
+  /**
+   * The answers to the questions of optional modules (DD-J17, #1471), by module; empty without contributors or
+   * answers, and for an anonymised application. The review page hands them to its spot, never renders them itself.
+   */
+  questionAnswers: ReviewAnswerBlock[]
 }
 
 /** A session as the trial sheet and the application show it. */
@@ -539,6 +564,14 @@ export async function applicationDetail(ctx: ListContext, id: string): Promise<A
       )
     : []
   const nextSessionDays = new Map<string, string | null>(nextSessions)
+  const questionAnswers = row.anonymizedAt
+    ? []
+    : await reviewAnswerBlocks(ctx.container, em, {
+        scope: ctx.scope,
+        sectionId: row.sectionId,
+        applicationId: row.id,
+        locale: applicantLocale(ctx.locale, settings.locale),
+      })
   const groups = active.map((target) => {
     const todays = facts.targets.get(target.groupId)
     return {
@@ -590,6 +623,7 @@ export async function applicationDetail(ctx: ListContext, id: string): Promise<A
     canProposeTrial:
       !row.anonymizedAt && canProposeTrial(row.state, row.state === 'trial' ? (session ?? null) : null, now),
     canWithdrawTrial: canWithdrawTrial(row.state, session ?? null, now),
+    questionAnswers,
   }
 }
 

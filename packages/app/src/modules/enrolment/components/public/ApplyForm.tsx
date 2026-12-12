@@ -14,6 +14,9 @@
 // applications closed (with the way back to the section), too many attempts (with the wait), network error (retry).
 // A group sign-up QR code (#869) opens the form with `?group={id}`: step 2 starts with that group chosen, and a group
 // the form does not offer (not public, not active, not accepting) shows "applications closed" instead.
+// #1471 (DD-J17): the questions optional modules add for the section close step 2, after the core fields, checked with
+// the server's own rules (`checkAnswers`); a refused answer shows at its question. Without such questions step 2 is
+// unchanged.
 import * as React from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
@@ -23,11 +26,20 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { isCalendarDate } from '@vereino/core'
-import { StatusTag, privacyPolicyHref } from '@vereino/ui'
+import { RequiredMark, StatusTag, privacyPolicyHref } from '@vereino/ui'
 import { applicationSubmitSchema } from '../../data/validators'
 import { ageFitOf, ageLimitIssue, ageOnReference } from '../../lib/age'
 import { NOTE_MAX } from '../../lib/applications'
 import { linkedGroup } from '../../lib/paths'
+import {
+  SHORT_TEXT_MAX,
+  answerField,
+  checkAnswers,
+  type AnswerValue,
+  type FormQuestion,
+  type QuestionAnswersInput,
+  type QuestionBlock,
+} from '../../lib/questions'
 import { EXPERIENCE_LEVELS, type AgeFit, type ApplicationKind } from '../../lib/states'
 import {
   PublicEnrolmentError,
@@ -73,6 +85,8 @@ type Draft = {
   rulesAccepted: boolean
   privacyAcknowledged: boolean
   website: string
+  /** The answers to contributed questions, by field `questions.<module>.<key>`. */
+  answers: Record<string, AnswerValue>
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -92,9 +106,13 @@ const EMPTY_DRAFT: Draft = {
   rulesAccepted: false,
   privacyAcknowledged: false,
   website: '',
+  answers: {},
 }
 
-type Field =
+/** A contributed question's field: `questions.<module>.<key>` (step 2). */
+type QuestionField = `questions.${string}`
+
+type CoreField =
   | 'kind'
   | 'participantFirstName'
   | 'participantLastName'
@@ -110,7 +128,9 @@ type Field =
   | 'rulesAccepted'
   | 'privacyAcknowledged'
 
-const STEP_FIELDS: Record<Step, readonly Field[]> = {
+type Field = CoreField | QuestionField
+
+const STEP_FIELDS: Record<Step, readonly CoreField[]> = {
   1: ['kind', 'participantFirstName', 'participantLastName', 'participantBirthDate'],
   2: ['groupId', 'experience', 'note'],
   3: [
@@ -124,24 +144,45 @@ const STEP_FIELDS: Record<Step, readonly Field[]> = {
   ],
 }
 
-const ALL_FIELDS: readonly Field[] = [...STEP_FIELDS[1], ...STEP_FIELDS[2], ...STEP_FIELDS[3]]
+const ALL_FIELDS: readonly CoreField[] = [...STEP_FIELDS[1], ...STEP_FIELDS[2], ...STEP_FIELDS[3]]
+
+const isQuestionField = (name: string): name is QuestionField => name.startsWith('questions.')
 
 /** The field a schema path or an API field name stands for (`chooseForUs` is part of the group choice). */
 function fieldOf(name: string): Field | null {
   if (name === 'chooseForUs') return 'groupId'
+  if (isQuestionField(name)) return name
   return ALL_FIELDS.find((field) => field === name) ?? null
 }
 
 function stepOf(field: Field): Step {
+  if (isQuestionField(field)) return 2
   if (STEP_FIELDS[1].includes(field)) return 1
   if (STEP_FIELDS[2].includes(field)) return 2
   return 3
 }
 
+/** The answers of the draft as the body's `questions` (by module, then key); undefined without questions. */
+function questionsOf(draft: Draft, blocks: readonly QuestionBlock[]): QuestionAnswersInput | undefined {
+  if (blocks.length === 0) return undefined
+  const result: QuestionAnswersInput = {}
+  for (const block of blocks) {
+    const answers: Record<string, AnswerValue> = {}
+    for (const question of block.questions) {
+      const field = `questions.${block.module}.${question.key}`
+      if (!(field in draft.answers)) continue
+      const value = draft.answers[field]
+      if (value !== '') answers[question.key] = value
+    }
+    result[block.module] = answers
+  }
+  return result
+}
+
 /** The message keys of the fields to fix; each a key under `enrolment.public.errors.field`. */
 type Errors = Partial<Record<Field, string>>
 
-function bodyOf(draft: Draft, locale: string): ApplicationBody {
+function bodyOf(draft: Draft, locale: string, blocks: readonly QuestionBlock[]): ApplicationBody {
   const child = draft.kind === 'child'
   const chooseForUs = draft.choice === CHOOSE_FOR_US
   return {
@@ -163,6 +204,7 @@ function bodyOf(draft: Draft, locale: string): ApplicationBody {
     privacyAcknowledged: draft.privacyAcknowledged,
     website: draft.website,
     locale,
+    ...(blocks.length > 0 ? { questions: questionsOf(draft, blocks) } : {}),
   }
 }
 
@@ -171,11 +213,21 @@ const validBirthDate = (value: string): boolean => isCalendarDate(value)
 /** Every field to fix: the server's schema, then the hard age limits of BR-J2 on the form's dates. */
 function validate(draft: Draft, form: PublicFormView, locale: string): Errors {
   const errors: Errors = {}
-  const parsed = applicationSubmitSchema.safeParse({ ...bodyOf(draft, locale), kind: draft.kind || undefined })
+  const blocks = form.questions ?? []
+  const parsed = applicationSubmitSchema.safeParse({
+    ...bodyOf(draft, locale, blocks),
+    kind: draft.kind || undefined,
+  })
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const field = fieldOf(String(issue.path[0] ?? ''))
-      if (field && !errors[field]) errors[field] = field
+      if (field && !isQuestionField(field) && !errors[field]) errors[field] = field
+    }
+  }
+  const answers = checkAnswers(blocks, questionsOf(draft, blocks))
+  if (!answers.ok) {
+    for (const { field, issue } of answers.issues) {
+      errors[field as QuestionField] = issue === 'required' ? 'questionRequired' : 'questionInvalid'
     }
   }
   // The schema's cross-field rules run only once every field passes, so the steps check them here as well.
@@ -193,8 +245,9 @@ function validate(draft: Draft, form: PublicFormView, locale: string): Errors {
   return errors
 }
 
-const pick = (errors: Errors, fields: readonly Field[]): Errors =>
-  Object.fromEntries(fields.filter((field) => errors[field]).map((field) => [field, errors[field]]))
+/** The errors of one step. */
+const pick = (errors: Errors, step: Step): Errors =>
+  Object.fromEntries(Object.entries(errors).filter(([field]) => stepOf(field as Field) === step))
 
 const firstStep = (errors: Errors): Step | null => {
   const fields = Object.keys(errors) as Field[]
@@ -607,6 +660,182 @@ function StepGroups({
   )
 }
 
+/** The field id of a contributed question (dots are valid in an id). */
+const questionId = (field: QuestionField): string => `enrolment-${field.replace(/\./g, '-')}`
+
+function QuestionLabel({ question }: { question: FormQuestion }) {
+  const t = useT()
+  return (
+    <>
+      {question.label}
+      {question.required ? <RequiredMark srLabel={t('enrolment.public.questions.required')} /> : null}
+    </>
+  )
+}
+
+function QuestionError({ field, errors }: { field: QuestionField; errors: Errors }) {
+  const t = useT()
+  const key = errors[field]
+  if (!key) return null
+  return (
+    <p
+      id={`${questionId(field)}-error`}
+      className="text-destructive text-sm"
+      role="alert"
+      data-testid={`enrolment-field-error-${field}`}
+    >
+      {t(`enrolment.public.errors.field.${key}`)}
+    </p>
+  )
+}
+
+function questionProblemProps(field: QuestionField, errors: Errors, hintId: string | null) {
+  const described = [hintId, errors[field] ? `${questionId(field)}-error` : null].filter(Boolean).join(' ')
+  return {
+    ...(errors[field] ? { 'aria-invalid': true as const } : {}),
+    ...(described ? { 'aria-describedby': described } : {}),
+  }
+}
+
+/** One contributed question: Yes/No and a single choice as radios, a short text as one line with a counter. */
+function QuestionInput({
+  field,
+  question,
+  value,
+  errors,
+  onAnswer,
+}: {
+  field: QuestionField
+  question: FormQuestion
+  value: AnswerValue | undefined
+  errors: Errors
+  onAnswer: (field: QuestionField, value: AnswerValue) => void
+}) {
+  const t = useT()
+  const id = questionId(field)
+  const hintId = question.hint ? `${id}-hint` : null
+  const hint = question.hint ? (
+    <p id={hintId ?? undefined} className="text-muted-foreground text-xs">
+      {question.hint}
+    </p>
+  ) : null
+  if (question.kind === 'short_text') {
+    const text = typeof value === 'string' ? value : ''
+    return (
+      <div className="flex flex-col gap-1" data-testid={`enrolment-question-${field}`}>
+        <Label htmlFor={id}>
+          <QuestionLabel question={question} />
+        </Label>
+        <Input
+          id={id}
+          name={field}
+          value={text}
+          maxLength={SHORT_TEXT_MAX}
+          className={INPUT_CLASS}
+          aria-required={question.required}
+          data-testid={`enrolment-answer-${field}`}
+          {...questionProblemProps(field, errors, hintId)}
+          onChange={(event) => {
+            onAnswer(field, event.target.value)
+          }}
+        />
+        {hint}
+        <p className="text-muted-foreground text-end text-xs" aria-hidden="true">
+          {text.length}/{SHORT_TEXT_MAX}
+        </p>
+        <QuestionError field={field} errors={errors} />
+      </div>
+    )
+  }
+  const options =
+    question.kind === 'yes_no'
+      ? [
+          { value: true as AnswerValue, label: t('enrolment.public.questions.yes'), id: `${id}-yes` },
+          { value: false as AnswerValue, label: t('enrolment.public.questions.no'), id: `${id}-no` },
+        ]
+      : (question.choices ?? []).map((choice, index) => ({
+          value: choice.value,
+          label: choice.label,
+          id: `${id}-${String(index)}`,
+        }))
+  return (
+    <fieldset
+      className="flex flex-col gap-2"
+      role="radiogroup"
+      aria-required={question.required}
+      data-testid={`enrolment-question-${field}`}
+      {...questionProblemProps(field, errors, hintId)}
+    >
+      <legend className="mb-1 text-sm font-medium">
+        <QuestionLabel question={question} />
+      </legend>
+      {hint}
+      <div className={question.kind === 'yes_no' ? 'flex flex-wrap gap-2' : 'flex flex-col gap-2'}>
+        {options.map((option) => (
+          <label key={option.id} htmlFor={option.id} className={OPTION_CLASS}>
+            <input
+              id={option.id}
+              type="radio"
+              name={field}
+              className={CHECK_CLASS}
+              checked={value === option.value}
+              data-testid={`enrolment-answer-${field}-${String(option.value)}`}
+              onChange={() => {
+                onAnswer(field, option.value)
+              }}
+            />
+            <span className="font-medium">{option.label}</span>
+          </label>
+        ))}
+      </div>
+      <QuestionError field={field} errors={errors} />
+    </fieldset>
+  )
+}
+
+/** The questions of optional modules (DD-J17), after step 2's core fields, one module after another. */
+function QuestionBlocks({
+  blocks,
+  draft,
+  errors,
+  onAnswer,
+}: {
+  blocks: readonly QuestionBlock[]
+  draft: Draft
+  errors: Errors
+  onAnswer: (field: QuestionField, value: AnswerValue) => void
+}) {
+  const t = useT()
+  return (
+    <section
+      className="flex flex-col gap-4 border-t pt-4"
+      aria-labelledby="enrolment-questions-title"
+      data-testid="enrolment-questions"
+    >
+      <h3 id="enrolment-questions-title" className="font-semibold">
+        {t('enrolment.public.questions.title')}
+      </h3>
+      {blocks.map((block) => (
+        <div key={block.module} className="flex flex-col gap-4" data-testid={`enrolment-questions-${block.module}`}>
+          {block.questions.map((question) => {
+            const field: QuestionField = `questions.${block.module}.${question.key}`
+            return (
+              <QuestionInput
+                key={field}
+                field={field}
+                question={question}
+                value={draft.answers[field]}
+                errors={errors}
+                onAnswer={onAnswer}
+              />
+            )
+          })}
+        </div>
+      ))}
+    </section>
+  )
+}
+
 type Problem = { kind: 'tooMany'; retryAfter: number | null } | { kind: 'network' } | { kind: 'failed' }
 
 function SentView({ clubSlug, email }: { clubSlug: string; email: string }) {
@@ -732,9 +961,16 @@ function Form({
     setDraft((current) => ({ ...current, [field]: value }))
     clearError(field)
   }
+  const onAnswer = (field: QuestionField, value: AnswerValue) => {
+    setDraft((current) => ({ ...current, answers: { ...current.answers, [field]: value } }))
+    setErrors((current) => {
+      if (!current[field]) return current
+      return Object.fromEntries(Object.entries(current).filter(([name]) => name !== field))
+    })
+  }
 
   const next = () => {
-    const stepErrors = pick(validate(draft, form, locale), STEP_FIELDS[step])
+    const stepErrors = pick(validate(draft, form, locale), step)
     setErrors(stepErrors)
     if (Object.keys(stepErrors).length > 0) return
     setProblem(null)
@@ -745,14 +981,14 @@ function Form({
     const all = validate(draft, form, locale)
     const first = firstStep(all)
     if (first !== null) {
-      setErrors(pick(all, STEP_FIELDS[first]))
+      setErrors(pick(all, first))
       if (first !== step) goTo(first)
       return
     }
     setProblem(null)
     setPending(true)
     try {
-      const outcome = await submitApplication(clubSlug, sectionSlug, bodyOf(draft, locale))
+      const outcome = await submitApplication(clubSlug, sectionSlug, bodyOf(draft, locale, form.questions ?? []))
       if (outcome.status === 'sent') {
         moved.current = true
         setSent(true)
@@ -760,10 +996,22 @@ function Form({
         onClosed()
       } else if (outcome.status === 'invalid') {
         const refused: Errors = {}
+        // A question the form does not show (the module changed its list after the form was read): read the form
+        // again so the reader sees it, instead of marking a field that has no input.
+        const shown = new Set(
+          (form.questions ?? []).flatMap((block) =>
+            block.questions.map((question) => answerField(block.module, question.key)),
+          ),
+        )
+        let unseen = false
         for (const name of outcome.fields) {
           const field = fieldOf(name)
-          if (field && !refused[field]) refused[field] = field
+          if (!field || refused[field]) continue
+          if (!isQuestionField(field)) refused[field] = field
+          else if (!shown.has(field)) unseen = true
+          else refused[field] = outcome.issues[name] === 'required' ? 'questionRequired' : 'questionInvalid'
         }
+        if (unseen) onGroupsChanged()
         if (outcome.code === 'birth_date_future') refused.participantBirthDate = 'birthDateFuture'
         if (outcome.code === 'age_out_of_bounds') {
           refused.participantBirthDate = draft.kind === 'adult' ? 'adultAge' : 'childAge'
@@ -776,7 +1024,7 @@ function Form({
         if (at === null) {
           setProblem({ kind: 'failed' })
         } else {
-          setErrors(pick(refused, STEP_FIELDS[at]))
+          setErrors(pick(refused, at))
           if (at !== step) goTo(at)
         }
       } else if (outcome.status === 'too_many') {
@@ -908,7 +1156,12 @@ function Form({
         ) : null}
 
         {step === 2 ? (
-          <StepGroups form={form} draft={draft} errors={errors} onChange={onChange} onToggle={onToggle} />
+          <>
+            <StepGroups form={form} draft={draft} errors={errors} onChange={onChange} onToggle={onToggle} />
+            {form.questions && form.questions.length > 0 ? (
+              <QuestionBlocks blocks={form.questions} draft={draft} errors={errors} onAnswer={onAnswer} />
+            ) : null}
+          </>
         ) : null}
 
         {step === 3 ? (

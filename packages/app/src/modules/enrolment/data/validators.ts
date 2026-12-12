@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { isCalendarDate } from '@vereino/core'
 import { APPLICATION_TABS, EMAIL_MAX, NAME_MAX, NOTE_MAX, REASON_MAX, normalizePhone } from '../lib/applications'
+import { questionAnswersSchema } from '../lib/questions'
 import { APPLICATION_KINDS, EXPERIENCE_LEVELS } from '../lib/states'
 import { TRIAL_OUTCOMES } from '../lib/trials'
 
@@ -41,6 +42,8 @@ export const applicationSubmitSchema = z
     privacyAcknowledged: z.literal(true),
     website: z.string().max(200).optional(),
     locale: z.string().max(16).nullable().optional(),
+    /** The answers to the questions of optional modules (DD-J17, #1471), checked against them in the command. */
+    questions: questionAnswersSchema.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'child') {

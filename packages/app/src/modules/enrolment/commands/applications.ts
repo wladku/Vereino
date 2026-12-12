@@ -5,7 +5,8 @@
 //   and the chosen group (public, active, accepting) are checked; the row is created `unconfirmed` with a new
 //   single-use confirmation link and its e-mail, enqueued in the same transaction. A repeated application (BR-J3)
 //   answers the same and creates no row: an unconfirmed one gets a new confirmation link, a confirmed one a new status
-//   link;
+//   link. The answers to the questions of optional modules (DD-J17, BR-J7; #1471) are checked before any write and
+//   handed to their modules inside the transaction of a new row;
 // - `enrolment.applications.confirm` (no session): the link is redeemed within the slug's club only (DD-J06); the
 //   application goes to `new`, or to `waiting` for a chosen group that is full today (DD-J09); a status link is issued
 //   and e-mailed; after commit the deciders are told and the possible duplicates stored (DD-J11);
@@ -23,7 +24,7 @@ import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { z } from 'zod'
 import { assertClubTakesPublicData, assertTransition, authorizeScoped, foundationErrors } from '@/modules/foundation'
 import { enrolmentErrors } from '../api/errors'
-import { Application, ApplicationLink, ConfirmationLink } from '../data/entities'
+import { Application, ApplicationLink } from '../data/entities'
 import { applicationSubmitSchema, emailBodySchema, rejectSchema, tokenBodySchema, waitSchema } from '../data/validators'
 import { seasonEnded } from '../lib/accept'
 import { ageFitOf, ageLimitIssue, ageReferenceDate } from '../lib/age'
@@ -35,6 +36,7 @@ import {
   unconfirmedCutoff,
   waitingNumbers,
 } from '../lib/applications'
+import { checkAnswers } from '../lib/questions'
 import { OPEN_STATES, applicationTransitions, isDecidableState, type ApplicationState } from '../lib/states'
 import {
   applicationTargets,
@@ -57,7 +59,8 @@ import {
 } from '../services/links'
 import { applicantLocale, enqueueApplicantMail, notifyDeciders, publishDispatches } from '../services/mail'
 import { announceFreedPlaces } from '../services/places'
-import { anonymiseApplications } from '../services/retention'
+import { formQuestionBlocks, storeQuestionAnswers } from '../services/questions'
+import { anonymiseApplications, deleteApplications } from '../services/retention'
 import {
   APPLICANT_ROLE,
   applicationSnapshot,
@@ -67,6 +70,7 @@ import {
   enrolmentLog,
   inWriteTransaction,
   throwFieldError,
+  throwFieldErrors,
   type ApplicationCommandResult,
 } from './shared'
 
@@ -167,13 +171,22 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
     const target = groupId ? targets.find((entry) => entry.groupId === groupId) : undefined
     if (groupId && !target) await throwFieldError('application_group_invalid', 'groupId')
     const ageFit = target ? ageFitOf(input.participantBirthDate, referenceDate, target.fitRule) : 'unknown'
+    // DD-J17 (#1471): the questions of optional modules, listed again in the narrowed scope and checked before any write.
+    const locale = applicantLocale(input.locale, settings.locale)
+    const questionsSubject = { scope, sectionId: section.id, locale }
+    const blocks = await formQuestionBlocks(
+      ctx.container,
+      ctx.container.resolve<EntityManager>('em').fork(),
+      questionsSubject,
+    )
+    const checked = checkAnswers(blocks, input.questions)
+    if (!checked.ok) return throwFieldErrors(checked.issues)
     const key = applicantKey(scope, {
       email: input.email,
       firstName: input.participantFirstName,
       lastName: input.participantLastName,
       birthDate: input.participantBirthDate,
     })
-    const locale = applicantLocale(input.locale, settings.locale)
     const dispatchIds: Array<string | null> = []
     const result = await inWriteTransaction(ctx, 'enrolment.applications.submit', async (em) => {
       const existing = await em.findOne(
@@ -244,6 +257,7 @@ const submitCommand: CommandHandler<Record<string, unknown>, SubmitResult> = {
       })
       em.persist(row)
       await em.flush()
+      await storeQuestionAnswers(ctx.container, em, { ...questionsSubject, applicationId: row.id }, checked.answers)
       const { rawToken, link } = await confirmationLinks(ctx.container).issue(em, { applicationId: row.id }, scope)
       dispatchIds.push(
         await enqueueApplicantMail(ctx.container, em, scope, {
@@ -756,21 +770,34 @@ async function authorizeJob(rawInput: unknown, ctx: CommandRuntimeContext, em: E
 }
 
 /** R22: unconfirmed applications sent at or before 24 hours ago are deleted with their links. */
-async function deleteUnconfirmed(em: EntityManager, scope: EnrolmentScope, at: Date): Promise<number> {
+async function deleteUnconfirmed(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: EnrolmentScope,
+  at: Date,
+): Promise<number> {
   const rows = await em.find(
     Application,
     { ...scope, state: 'unconfirmed', createdAt: { $lte: unconfirmedCutoff(at) } },
-    { fields: ['id'] },
+    // Locked, so a confirmation that commits after this read waits and never loses its question answers (#1471).
+    { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
   )
-  if (rows.length === 0) return 0
-  const ids = rows.map((row) => row.id)
-  await em.nativeDelete(ConfirmationLink, { ...scope, applicationId: { $in: ids } })
-  await em.nativeDelete(ApplicationLink, { ...scope, applicationId: { $in: ids } })
-  return em.nativeDelete(Application, { ...scope, id: { $in: ids }, state: 'unconfirmed' })
+  return deleteApplications(
+    ctx.container,
+    em,
+    scope,
+    rows.map((row) => row.id),
+    { state: 'unconfirmed' },
+  )
 }
 
 /** R23: closed applications closed at or before 30 days ago are anonymised; their links are deleted. */
-async function anonymiseClosed(em: EntityManager, scope: EnrolmentScope, at: Date): Promise<number> {
+async function anonymiseClosed(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: EnrolmentScope,
+  at: Date,
+): Promise<number> {
   const rows = await em.find(
     Application,
     {
@@ -782,6 +809,7 @@ async function anonymiseClosed(em: EntityManager, scope: EnrolmentScope, at: Dat
     { fields: ['id'], limit: 500 },
   )
   return anonymiseApplications(
+    ctx.container,
     em,
     scope,
     rows.map((row) => row.id),
@@ -795,7 +823,7 @@ const expireUnconfirmedCommand: CommandHandler<Record<string, unknown>, Retentio
   async execute(rawInput, ctx) {
     return inWriteTransaction(ctx, 'enrolment.applications.expire_unconfirmed', async (em) => {
       const { scope, at } = await authorizeJob(rawInput, ctx, em)
-      const deleted = await deleteUnconfirmed(em, scope, at)
+      const deleted = await deleteUnconfirmed(ctx, em, scope, at)
       return { now: at.toISOString(), counts: { deleted, anonymised: 0, linksPurged: 0 } }
     })
   },
@@ -873,9 +901,9 @@ const dailyCommand: CommandHandler<Record<string, unknown>, RetentionJobResult> 
     let expiredIds: string[] = []
     const result = await inWriteTransaction(ctx, 'enrolment.applications.daily', async (em) => {
       const { scope, at } = await authorizeJob(rawInput, ctx, em)
-      const deleted = await deleteUnconfirmed(em, scope, at)
+      const deleted = await deleteUnconfirmed(ctx, em, scope, at)
       expiredIds = await expireEndedSeasons(ctx, em, scope, at, dispatchIds)
-      const anonymised = await anonymiseClosed(em, scope, at)
+      const anonymised = await anonymiseClosed(ctx, em, scope, at)
       const linksPurged =
         (await confirmationLinks(ctx.container).purgeDead(em, scope, at)) +
         (await applicationLinks(ctx.container).purgeDead(em, scope, at))

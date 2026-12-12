@@ -8,7 +8,8 @@
 // administrator (phase 3, #800). Phase 4 (#801): **Trial session** proposes one of the group's next sessions (one at a
 // time, Q-J07), the proposed session shows with its place and the coach's mark, and "Withdraw the trial session" drops
 // it before it starts (with a confirmation); an accepted application links to its person where
-// the shell has a person page. States: loading, not found (404, also another section's application), error with retry, and
+// the shell has a person page. #1471: the spot `vereino:enrolment:application:questions` before the history, where an
+// optional module shows the answers to its questions read-only. States: loading, not found (404, also another section's application), error with retry, and
 // "changed by someone else — reload" after a 409.
 import * as React from 'react'
 import Link from 'next/link'
@@ -17,9 +18,11 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
+import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, browserTimeZone, useClubTimeZone, useGrantedFeatures } from '@vereino/ui'
+import { APPLICATION_QUESTIONS_SPOT } from '../../lib/questions'
 import { FlagTags, StateTag, ageLabel, groupLabel } from './ApplicationParts'
 import { AcceptSheet } from './AcceptSheet'
 import { RejectSheet, TrialSheet, WaitingSheet, type SheetSide } from './DecisionSheets'
@@ -255,6 +258,20 @@ function Details({
           </Link>
         </p>
       ) : null}
+
+      {/* #1471: the read-only answers of optional modules' questions; nothing renders without such a module. */}
+      <InjectionSpot
+        spotId={APPLICATION_QUESTIONS_SPOT}
+        context={{
+          application: {
+            id: application.id,
+            sectionId: application.sectionId,
+            state: application.state,
+            anonymized: application.anonymized,
+          },
+          answers: application.questionAnswers,
+        }}
+      />
 
       <section aria-labelledby={`${noteId}-history`} className="flex flex-col gap-2">
         <h2 id={`${noteId}-history`} className="text-lg font-semibold">
