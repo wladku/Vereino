@@ -8,6 +8,7 @@ import {
   szspAttendanceLockAt,
   szspAttendanceLocked,
   szspEffectiveStatus,
+  szspLockBase,
   szspLockDigests,
   szspLockHours,
   szspLockReminderDue,
@@ -66,35 +67,63 @@ describe('SZSP attendance statuses', () => {
 })
 
 describe('SZSP attendance lock', () => {
-  it('locks 216 h after the start at green and 72 h above', () => {
+  // A 90-minute session: 16:00–17:30 UTC. SZSP counts the lock from the end (Q-SZ06, #1526).
+  const END = new Date('2026-12-08T17:30:00Z')
+  const SESSION = { startAt: START, endAt: END }
+
+  it('locks 216 h after the end at green and 72 h after it at bronze, silver and gold', () => {
     expect(szspLockHours('green')).toBe(216)
     expect(szspLockHours('silver')).toBe(72)
-    expect(szspAttendanceLockAt('green', START).toISOString()).toBe('2026-12-17T16:00:00.000Z')
-    expect(szspAttendanceLockAt('bronze', START).toISOString()).toBe('2026-12-11T16:00:00.000Z')
-    expect(szspAttendanceLocked('bronze', START, new Date('2026-12-11T15:59:59Z'))).toBe(false)
-    expect(szspAttendanceLocked('bronze', START, new Date('2026-12-11T16:00:00Z'))).toBe(true)
+    expect(szspAttendanceLockAt('green', SESSION).toISOString()).toBe('2026-12-17T17:30:00.000Z')
+    expect(szspAttendanceLockAt('bronze', SESSION).toISOString()).toBe('2026-12-11T17:30:00.000Z')
+    expect(szspAttendanceLockAt('gold', SESSION).toISOString()).toBe('2026-12-11T17:30:00.000Z')
+    // Locked from the start + 72 h before #1526; not any more: the session length is still open.
+    expect(szspAttendanceLocked('bronze', SESSION, new Date('2026-12-11T16:00:00Z'))).toBe(false)
+    expect(szspAttendanceLocked('bronze', SESSION, new Date('2026-12-11T17:29:59Z'))).toBe(false)
+    expect(szspAttendanceLocked('bronze', SESSION, new Date('2026-12-11T17:30:00Z'))).toBe(true)
+    expect(szspAttendanceLocked('green', SESSION, new Date('2026-12-17T17:29:59Z'))).toBe(false)
+    expect(szspAttendanceLocked('green', SESSION, new Date('2026-12-17T17:30:00Z'))).toBe(true)
   })
 
-  it('reads the starts whose lock falls within the next 24 h', () => {
+  it('falls back to the start for a session without an end time or with an end not after its start', () => {
+    expect(szspLockBase(SESSION)).toBe(END)
+    expect(szspLockBase({ startAt: START })).toBe(START)
+    expect(szspLockBase({ startAt: START, endAt: null })).toBe(START)
+    expect(szspLockBase({ startAt: START, endAt: START })).toBe(START)
+    expect(szspAttendanceLockAt('green', { startAt: START }).toISOString()).toBe('2026-12-17T16:00:00.000Z')
+    expect(szspAttendanceLockAt('bronze', { startAt: START, endAt: null }).toISOString()).toBe(
+      '2026-12-11T16:00:00.000Z',
+    )
+    expect(szspAttendanceLocked('bronze', { startAt: START }, new Date('2026-12-11T16:00:00Z'))).toBe(true)
+  })
+
+  it('reads the ends whose lock falls within the next 24 h', () => {
     const now = new Date('2026-12-11T12:00:00Z')
     const window = szspLockReminderWindow('gold', now)
     expect(window.after.toISOString()).toBe('2026-12-08T12:00:00.000Z')
     expect(window.until.toISOString()).toBe('2026-12-09T12:00:00.000Z')
+    expect(szspLockReminderWindow('green', now).after.toISOString()).toBe('2026-12-02T12:00:00.000Z')
     expect(SZSP_LOCK_REMINDER_HOURS).toBe(24)
   })
 
-  it('is due from 24 h before the lock until the lock, once, for a session neither cancelled nor copied', () => {
-    const session = { status: 'done', startAt: START }
-    expect(szspLockReminderDue('gold', session, new Date('2026-12-10T15:59:59Z'))).toBe(false)
-    expect(szspLockReminderDue('gold', session, new Date('2026-12-10T16:00:00Z'))).toBe(true)
-    expect(szspLockReminderDue('gold', session, new Date('2026-12-11T15:59:59Z'))).toBe(true)
-    expect(szspLockReminderDue('gold', session, new Date('2026-12-11T16:00:00Z'))).toBe(false)
+  it('is due from 24 h before the end-based lock until the lock, once, for a session neither cancelled nor copied', () => {
+    const session = { status: 'done', ...SESSION }
+    expect(szspLockReminderDue('gold', session, new Date('2026-12-10T17:29:59Z'))).toBe(false)
+    expect(szspLockReminderDue('gold', session, new Date('2026-12-10T17:30:00Z'))).toBe(true)
+    expect(szspLockReminderDue('gold', session, new Date('2026-12-11T17:29:59Z'))).toBe(true)
+    expect(szspLockReminderDue('gold', session, new Date('2026-12-11T17:30:00Z'))).toBe(false)
+    expect(szspLockReminderDue('green', session, new Date('2026-12-16T17:30:00Z'))).toBe(true)
+    expect(szspLockReminderDue('green', session, new Date('2026-12-16T17:29:59Z'))).toBe(false)
     const due = new Date('2026-12-11T10:00:00Z')
     expect(szspLockReminderDue('gold', { ...session, status: 'planned' }, due)).toBe(true)
     expect(szspLockReminderDue('gold', { ...session, status: 'cancelled' }, due)).toBe(false)
     expect(szspLockReminderDue('gold', { ...session, szspCopiedAt: due }, due)).toBe(false)
     expect(szspLockReminderDue('gold', { ...session, szspLockRemindedAt: due }, due)).toBe(false)
     expect(szspLockReminderDue('green', session, due)).toBe(false)
+    // Without an end time the reminder keeps the start-based fallback.
+    const noEnd = { status: 'done', startAt: START }
+    expect(szspLockReminderDue('gold', noEnd, new Date('2026-12-10T16:00:00Z'))).toBe(true)
+    expect(szspLockReminderDue('gold', noEnd, new Date('2026-12-11T16:00:00Z'))).toBe(false)
   })
 })
 

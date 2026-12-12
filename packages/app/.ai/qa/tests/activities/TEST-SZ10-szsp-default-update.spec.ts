@@ -23,7 +23,7 @@ import { uiText } from '../_fixtures/ui-text'
 // TEST-SZ10 (#1306; SZSP copy view spec REQ-SZ12, J-SZ06 step 4): "Update to the new default" of the club's SZSP
 // dictionary. A club seeded with the first default (`2026-12-02-provisional`, put back by the dictionary probe) whose
 // administrator renamed `mecz` and added an own code, with one session filed under `turniej`, previews against the
-// current default (PZPN's subtypes, #1342): added `trening_pelny_obszar`, `wydarzenie_zagraniczne` and the new subtypes,
+// current default (PZPN's subtypes, #1342, and the camp's "Turniej", #1526): added `trening_pelny_obszar`, `wydarzenie_zagraniczne` and the new subtypes,
 // renamed `oboz`, removed `trening_regularny`, `trening_mecz`, `mecz_ligowy` and `inne` (unused, unchanged), kept and
 // marked `turniej` (used by one session) and `mecz` (the club's change); the own code is not listed. A coach gets 403 from both routes; a
 // stale fingerprint or another default version answers 409 and changes nothing. In the browser at 375 px the
@@ -35,8 +35,8 @@ import { uiText } from '../_fixtures/ui-text'
 test.describe.configure({ timeout: 420_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
-// The current default (`2026-12-08-pzpn-manual`, #1342).
-const CURRENT_DEFAULT_VERSION = '2026-12-08-pzpn-manual'
+// The current default (`2026-12-12-camp-tournament`: PZPN's manual table, #1342, and the camp's "Turniej", #1526).
+const CURRENT_DEFAULT_VERSION = '2026-12-12-camp-tournament'
 const CURRENT_DEFAULT_CODES = [
   'trening',
   'trening_zwykly',
@@ -55,6 +55,7 @@ const CURRENT_DEFAULT_CODES = [
   'oboz_trening_motoryczny',
   'oboz_trening_grupy',
   'oboz_mecz_kontrolny',
+  'oboz_turniej',
   'wydarzenie_zagraniczne',
 ]
 const CURRENT_OBOZ_LABEL = 'Obóz sportowy (zgrupowanie)'

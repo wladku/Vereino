@@ -250,8 +250,8 @@ function copiedPart(
       ? { at: session.szspCopiedAt.toISOString(), by: byOf(session.szspCopiedByPersonId) }
       : null,
     copiedChanged: session.szspCopiedAt ? szspCopiedChanged(stored, entries) : false,
-    lockAt: szspAttendanceLockAt(level, session.startAt).toISOString(),
-    locked: szspAttendanceLocked(level, session.startAt, now),
+    lockAt: szspAttendanceLockAt(level, session).toISOString(),
+    locked: szspAttendanceLocked(level, session, now),
   }
 }
 
