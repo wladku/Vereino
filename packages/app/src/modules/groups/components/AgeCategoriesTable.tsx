@@ -17,7 +17,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
-import { Tabs, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
@@ -381,6 +381,80 @@ export function AgeCategoriesTable() {
     : t('groups.ageCategories.referenceYear', { year: data?.referenceYear ?? '' })
 
   const disciplines = data?.disciplines ?? ['football']
+  const table = (
+    <>
+      <DataTable<AgeCategoryRangeRow>
+        title={t('groups.ageCategories.title')}
+        titleHeadingLevel={1}
+        entityId="groups:age_category_range"
+        extensionTableId="groups.age_categories"
+        actions={
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="age-categories-season" className="text-xs">
+                {t('groups.ageCategories.season')}
+              </Label>
+              <select
+                id="age-categories-season"
+                className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                value={seasonId}
+                onChange={(event) => {
+                  setSeasonId(event.target.value)
+                }}
+              >
+                <option value="">{t('groups.ageCategories.seasonCurrent')}</option>
+                {(seasons.data ?? []).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {canEdit ? (
+              <>
+                <Button asChild variant="outline">
+                  <Link href={DICTIONARIES_HREF} data-testid="age-categories-dictionary-link">
+                    {t('groups.ageCategories.actions.dictionary')}
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setCreatingKey((key) => key + 1)
+                    setCreating(true)
+                  }}
+                >
+                  {t('groups.ageCategories.actions.create')}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        }
+        columns={columns}
+        data={data?.items ?? []}
+        isLoading={isLoading}
+        error={
+          error ? (
+            <TableLoadError
+              message={t('groups.ageCategories.errors.load')}
+              retryLabel={t('groups.common.retry')}
+              onRetry={() => void refetch()}
+            />
+          ) : null
+        }
+        emptyState={
+          <p className="text-muted-foreground text-sm">
+            {canEdit ? t('groups.ageCategories.emptyAdmin') : t('groups.ageCategories.empty')}
+          </p>
+        }
+      />
+      {data ? (
+        <p className="text-muted-foreground mt-2 text-sm" data-testid="age-categories-reference">
+          {seasonLabel}
+        </p>
+      ) : null}
+    </>
+  )
 
   return (
     <>
@@ -396,78 +470,16 @@ export function AgeCategoriesTable() {
                 ))}
               </TabsList>
             </div>
+            {/* One panel per tab, so every tab's `aria-controls` names an element; the table sits in the active one. */}
+            {disciplines.map((value) => (
+              <TabsContent key={value} value={value}>
+                {value === discipline ? table : null}
+              </TabsContent>
+            ))}
           </Tabs>
-        ) : null}
-        <DataTable<AgeCategoryRangeRow>
-          title={t('groups.ageCategories.title')}
-          titleHeadingLevel={1}
-          entityId="groups:age_category_range"
-          extensionTableId="groups.age_categories"
-          actions={
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="age-categories-season" className="text-xs">
-                  {t('groups.ageCategories.season')}
-                </Label>
-                <select
-                  id="age-categories-season"
-                  className="border-input bg-background h-9 rounded-md border px-2 text-sm"
-                  value={seasonId}
-                  onChange={(event) => {
-                    setSeasonId(event.target.value)
-                  }}
-                >
-                  <option value="">{t('groups.ageCategories.seasonCurrent')}</option>
-                  {(seasons.data ?? []).map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {canEdit ? (
-                <>
-                  <Button asChild variant="outline">
-                    <Link href={DICTIONARIES_HREF} data-testid="age-categories-dictionary-link">
-                      {t('groups.ageCategories.actions.dictionary')}
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setCreatingKey((key) => key + 1)
-                      setCreating(true)
-                    }}
-                  >
-                    {t('groups.ageCategories.actions.create')}
-                  </Button>
-                </>
-              ) : null}
-            </div>
-          }
-          columns={columns}
-          data={data?.items ?? []}
-          isLoading={isLoading}
-          error={
-            error ? (
-              <TableLoadError
-                message={t('groups.ageCategories.errors.load')}
-                retryLabel={t('groups.common.retry')}
-                onRetry={() => void refetch()}
-              />
-            ) : null
-          }
-          emptyState={
-            <p className="text-muted-foreground text-sm">
-              {canEdit ? t('groups.ageCategories.emptyAdmin') : t('groups.ageCategories.empty')}
-            </p>
-          }
-        />
-        {data ? (
-          <p className="text-muted-foreground mt-2 text-sm" data-testid="age-categories-reference">
-            {seasonLabel}
-          </p>
-        ) : null}
+        ) : (
+          table
+        )}
       </GroupsNav>
       {canEdit ? (
         <AddCategoryDialog
