@@ -4,6 +4,25 @@ One record per drill, newest first, from the template in [`backups.md`](backups.
 (ENG-TEST-09, ENG-TEST-10, DRILL-H01). A drill over its RTO target, or a failed one, also lists an action item with an
 owner and a date.
 
+## Drill 2026-12-12 (single club)
+
+First single-club restore drill (`backups.md` → *Single-club restore drill*), E22 staging exit gate (#852; run log
+[`.ai/runs/2026-12-12-single-club-restore-drill-test-bramka.md`](../../.ai/runs/2026-12-12-single-club-restore-drill-test-bramka.md)).
+
+| | |
+|---|---|
+| Run by | Claude Code (cezar run `45bd3f38`) for Władysław Kuć, owner request of 2026-12-12 on #852 |
+| Backup restored | `test-bramka-export-2026-12-12.zip` (70 346 bytes, sha256 `c116574bea48b8eb59570979c19fc66fff1f0886253da3048fd6d1ffb6b8a6fb`, checked before the restore), the synthetic club `test-bramka` exported on the Railway staging by its administrator through the "Export club data" banner (#1381); manifest `exportedAt` 2026-12-12 20:26:44 UTC |
+| Key-store snapshot | not used: the archive is decrypted. Staging runs `VEREINO_KEY_STORE=vault` (#740); the scratch target ran `derived` with a throwaway `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` and no `VAULT_*`. `encryption-keys verify --club test-bramka`: `status: ok`, 628 rows, 628 decrypts, `fails: 0`, `plaintext: 0` |
+| Uploaded files | none in the archive (`files: 0`; `missingFiles: []` on the check export) |
+| Where | scratch `pgvector/pgvector:pg17-trixie` container on the build host (`cezar-ws`), localhost port, database `staging`, migrated with `yarn db:migrate` from `main` at `7e82ee83e`; removed with its volume after the drill |
+| Started / restored / verified (UTC) | 20:29:22 / 20:30:06 (`restore-club`, `status: "restored"`) / 20:30:15 (check export) |
+| RTO measured | 0.9 minutes to step 4 (target ≤ 60), of which migrating the empty database took 30 s. Not measured: index rebuild and an app serving the club |
+| RPO at restore time | 3 minutes since the export (target ≤ 24 h) |
+| Tables / rows compared | 30 module files, 154 tables, 1 053 rows of the source (24 non-empty tables: `audit_logs` 625, `integrations` 296, `auth` 24, `foundation` 20, `entities` 47, `dictionaries` 10, `groups` 9, `activities` 5, `notifications` 4, `scheduler` 4, `dashboards` 3, `people` 2, `directory` 2, `club_core` 1, `communication_channels` 1), compared as parsed JSON row by row by `id`. Differences: (1) `audit_logs.action_logs` +1 row, "Restore the club data" (`club_core.club_settings`, 20:30:06), expected; (2) `auth.users.email_hash` of the one user: the source holds staging's keyed hash, the check export a `v2:` HMAC under the scratch key — `email` equal in both, and the new hash equals HMAC-SHA-256 of the e-mail under the scratch target's pepper, so the restore computed it again for the target as designed (the runbook now names this case). Nothing else differs |
+| Result | passed |
+| Action items | none. Owner's step outside the drill: delete `test-bramka` on staging after its notice ends (2027-01-08) |
+
 ## Drill 2026-12-06
 
 First drill, phase E4 exit gate on the Railway staging (#855; run log
