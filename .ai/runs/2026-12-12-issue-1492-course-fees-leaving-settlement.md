@@ -92,7 +92,12 @@ paths, Q-CF08). Default rule `none`. The new table joins the club tables list.
   `route-isolation:check`, `qa-texts:check`, `di-commands:check`: green. `glossary:check` first failed on "zajęcia" in
   five pl keys (retired term) → "terminy". First `yarn lint`: 9 errors in the new files (void-returning arrows, an
   unnecessary `String()`/assertion/template, an unused destructure) → fixed; 0 errors.
-- Integration: see below.
+- Integration (local, one id per run): TEST-CF08 failed twice on its own assertions — the charges list includes
+  cancelled charges (`toBeUndefined` → status `cancelled`), and the settings label carries CrudForm's required marker
+  (`getByText` exact → `[data-crud-field-id="courseLeaveRule"]`); then 1 passed (21 s, 1.9 min with the build).
+  Regressions: ISSUE-628 (cross-club probes incl. the new confirm/waive) 1 passed, TEST-CF07 1 passed, TEST-C09
+  ("to refund") 1 passed, TEST-L07 (erasure) 3 passed.
+- `yarn verify`: all 27 steps passed. `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
