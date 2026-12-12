@@ -64,6 +64,7 @@ export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
       'public_contact_phone',
       'short_description',
       'accepts_applications',
+      'discipline',
       'tenant_id',
       'organization_id',
       'created_at',
@@ -117,13 +118,13 @@ export const openApi = buildOpenApi({
   create: {
     schema: sectionCreateSchema,
     description:
-      'Creates a section (club administrator). Errors: 400 invalid input, 403 `scope_denied`, 422 `section_name_length` (2–80 characters), 409 `section_name_taken` (case-insensitive, among the live sections).',
+      'Creates a section (club administrator). `discipline` (default `football`) is one of `football`, `swimming`, `other`; the first section of a discipline seeds the club’s age categories of that discipline from its template in the same transaction. Errors: 400 invalid input, 403 `scope_denied`, 422 `section_name_length` (2–80 characters), 422 `section_discipline_unknown`, 409 `section_name_taken` (case-insensitive, among the live sections).',
   },
   update: {
     schema: sectionUpdateSchema,
     responseSchema: updateResponseSchema,
     description:
-      'Changes a section; send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). A new or changed name is 2–80 characters (422 `section_name_length`) and unique (409 `section_name_taken`); an unchanged stored name saves as it is. Deactivating a section with active groups answers 409 `section_has_active_groups` with `details: { groups: [{ id, name }], total }`. Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`.',
+      'Changes a section; send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). A new or changed name is 2–80 characters (422 `section_name_length`) and unique (409 `section_name_taken`); an unchanged stored name saves as it is. Deactivating a section with active groups answers 409 `section_has_active_groups` with `details: { groups: [{ id, name }], total }`. A changed `discipline` seeds the new discipline’s age categories once; it is refused with 409 `section_discipline_in_use` (`details: { groups }`, the count) while a live group of the section carries an age category. Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`, 422 `section_discipline_unknown`.',
   },
   del: {
     schema: sectionDeleteSchema,

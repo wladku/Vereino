@@ -992,5 +992,12 @@
   "club_core.publication.fields.address": "Address of the club page",
   "club_core.places.public.address.notYet": "Opens once the place is saved with a public schedule and the club page, switched on, shows the places calendar.",
   "club_core.sections.public.address": "Address of the section page",
-  "club_core.sections.public.address.notYet": "Opens once the section is public, saved, and the club page is switched on."
+  "club_core.sections.public.address.notYet": "Opens once the section is public, saved, and the club page is switched on.",
+  "club_core.sections.fields.discipline": "Discipline",
+  "club_core.sections.fields.discipline.help": "Sets the age categories the section's groups are offered. It can change while no group of the section has a category.",
+  "club_core.disciplines.football": "Football",
+  "club_core.disciplines.swimming": "Swimming",
+  "club_core.disciplines.other": "Other",
+  "club_core.errors.section_discipline_unknown": "Choose a discipline from the list.",
+  "club_core.errors.section_discipline_in_use": "Groups of this section have an age category. Remove it in the groups to change the discipline."
 }

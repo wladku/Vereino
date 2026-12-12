@@ -35,6 +35,12 @@ describe('club_core error codes', () => {
       { code: 'section_not_found', status: 404, messageKey: 'club_core.errors.section_not_found' },
       { code: 'section_has_active_groups', status: 409, messageKey: 'club_core.errors.section_has_active_groups' },
       { code: 'section_name_length', status: 422, messageKey: 'club_core.errors.section_name_length' },
+      {
+        code: 'section_discipline_unknown',
+        status: 422,
+        messageKey: 'club_core.errors.section_discipline_unknown',
+      },
+      { code: 'section_discipline_in_use', status: 409, messageKey: 'club_core.errors.section_discipline_in_use' },
       { code: 'section_name_taken', status: 409, messageKey: 'club_core.errors.section_name_taken' },
       { code: 'public_slug_taken', status: 409, messageKey: 'club_core.errors.public_slug_taken' },
       { code: 'slug_reserved', status: 400, messageKey: 'club_core.errors.slug_reserved' },

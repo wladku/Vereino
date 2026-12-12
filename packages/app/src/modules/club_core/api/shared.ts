@@ -60,6 +60,7 @@ export function sectionListItem(row: Row) {
     publicContactPhone: text(row.public_contact_phone),
     shortDescription: text(row.short_description),
     acceptsApplications: bool(row.accepts_applications),
+    discipline: text(row.discipline) ?? 'football',
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -171,6 +172,11 @@ export const sectionListItemSchema = z.object({
   acceptsApplications: z
     .boolean()
     .describe('Whether the section takes online applications through its sign-up form (sign-up form spec REQ-J01)'),
+  discipline: z
+    .string()
+    .describe(
+      'The section discipline (`football`, `swimming`, `other`; any-discipline spec REQ-AD01). Existing sections are football.',
+    ),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
   _people: z

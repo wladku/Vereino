@@ -8,7 +8,8 @@
 // active groups can refuse (also on delete here). Navigation spec REQ-N12 (B-04, B-05; #262): "Add section" offers an
 // optional adult coordinator — the section is created first, then the role assignment, and a failed assignment lands
 // on the new section's Coordinators tab with a warning; the section's coordinator reads the Coordinators tab; saving
-// Details stays on the record.
+// Details stays on the record. Any-discipline spec REQ-AD01 (#1501): the Details group picks the section's discipline
+// (football by default); a change the server refuses while groups carry a category shows its 409 at the field.
 import * as React from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -20,7 +21,7 @@ import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import type { ClubAddressBase } from '@vereino/core'
+import { DEFAULT_DISCIPLINE, DISCIPLINE_IDS, type ClubAddressBase } from '@vereino/core'
 import { useClubToday } from '@vereino/ui'
 import { effectiveLogo, nameInitial, staffLogoUrl } from '../lib/files'
 import { textOrNull, errorMessage, type Translate } from './client-helpers'
@@ -51,6 +52,7 @@ type SectionFormValues = {
   id?: string
   name: string
   description: string
+  discipline: string
   /** "Add section" only: the optional coordinator, assigned after the section is created (#262). */
   coordinatorId?: string | null
   updatedAt?: string | null
@@ -69,6 +71,17 @@ function useSectionFields(t: Translate, nameMaxLength: number) {
         description: t('club_core.sections.fields.name.help'),
       },
       {
+        id: 'discipline',
+        label: t('club_core.sections.fields.discipline'),
+        type: 'select',
+        required: true,
+        options: DISCIPLINE_IDS.map((discipline) => ({
+          value: discipline,
+          label: t(`club_core.disciplines.${discipline}`),
+        })),
+        description: t('club_core.sections.fields.discipline.help'),
+      },
+      {
         id: 'description',
         label: t('club_core.sections.fields.description'),
         type: 'textarea',
@@ -83,7 +96,7 @@ function useSectionFields(t: Translate, nameMaxLength: number) {
         id: 'details',
         title: t('club_core.sections.groups.details'),
         column: 1,
-        fields: ['name', 'description'],
+        fields: ['name', 'discipline', 'description'],
       },
     ],
     [t],
@@ -95,6 +108,7 @@ function payload(values: Partial<SectionFormValues>) {
   return {
     name: typeof values.name === 'string' ? values.name.trim() : '',
     description: textOrNull(values.description),
+    discipline: typeof values.discipline === 'string' && values.discipline ? values.discipline : DEFAULT_DISCIPLINE,
   }
 }
 
@@ -142,7 +156,7 @@ export function SectionCreateForm() {
       entityId={ENTITY_ID}
       fields={fields}
       groups={groups}
-      initialValues={{ name: '', description: '', coordinatorId: null }}
+      initialValues={{ name: '', description: '', discipline: DEFAULT_DISCIPLINE, coordinatorId: null }}
       submitLabel={t('club_core.common.create')}
       onSubmit={async (values) => {
         const created = await createCrud<{ id?: string }>('club_core/sections', payload(values))
@@ -265,6 +279,7 @@ export function SectionEditForm({ id }: { id: string }) {
                 id,
                 name: section?.name ?? '',
                 description: section?.description ?? '',
+                discipline: section?.discipline ?? DEFAULT_DISCIPLINE,
                 updatedAt: section?.updatedAt ?? null,
               }}
               submitLabel={t('club_core.common.save')}

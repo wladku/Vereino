@@ -36,6 +36,8 @@ export const errorCodes = [
   // create and rename, unique case-insensitively among the club's live sections.
   { code: 'section_has_active_groups', status: 409, messageKey: 'club_core.errors.section_has_active_groups' },
   { code: 'section_name_length', status: 422, messageKey: 'club_core.errors.section_name_length' },
+  { code: 'section_discipline_unknown', status: 422, messageKey: 'club_core.errors.section_discipline_unknown' },
+  { code: 'section_discipline_in_use', status: 409, messageKey: 'club_core.errors.section_discipline_in_use' },
   { code: 'section_name_taken', status: 409, messageKey: 'club_core.errors.section_name_taken' },
   // Publication (#29): the club's slug is globally unique, a section's slug unique in the club.
   { code: 'public_slug_taken', status: 409, messageKey: 'club_core.errors.public_slug_taken' },

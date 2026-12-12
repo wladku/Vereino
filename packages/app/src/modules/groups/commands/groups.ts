@@ -8,19 +8,23 @@
 // (409 `group_has_memberships`), so the roster history survives. The public fields (#91, DD-29) follow the same writes;
 // an age range whose youngest age is above the oldest answers 422 `group_age_range_inverted` on the `ageTo` field. A
 // team with matches or sparrings does not become a class group (409 `group_has_matches`, parity spec REQ-A02, #266).
+// Any-discipline spec REQ-AD04 (#1501): the age category is an entry of the age category dictionary of the section's
+// discipline (another discipline's entry: 422 `age_category_not_in_discipline`), allowed on the group kinds of that
+// discipline's template (football: `team` only, as before); a group moved to a section of another discipline loses its
+// category in the same command unless the write names a new one.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { z } from 'zod'
-import type { Scope } from '@vereino/core'
+import { DISCIPLINE_TEMPLATES, disciplineTemplate, type DisciplineId, type Scope } from '@vereino/core'
 import { assertInScope, authorizeScoped, type AuthorizeScopedSpec, type TargetLock } from '@/modules/foundation'
 import { groupsErrors } from '../api/errors'
 import { Group, GroupMembership, Season } from '../data/entities'
 import { groupCreateSchema, groupDeleteSchema, groupUpdateSchema } from '../data/validators'
 import { ageRangeInverted, disallowedTeamFields, needsMatchGuard, type GroupKind } from '../lib/groups-rules'
 import { isAgeCategoryEntry } from '../services/age-categories'
-import { lockSectionForShare } from '../services/directory'
+import { findSections, lockSectionForShare } from '../services/directory'
 import { groupUsageContract } from '../services/group-usage'
 import {
   GROUP_WRITE_KINDS,
@@ -165,13 +169,19 @@ type GroupShape = {
   isActive: boolean
 }
 
+/** The discipline of a section directory entry; a missing section counts as football (its own check refuses it). */
+function disciplineOf(section: { discipline?: string } | null | undefined): DisciplineId {
+  return disciplineTemplate(section?.discipline).id
+}
+
 /**
- * The rules of a group's fields, checked on the merged values of a write: no team field on a class group (422), a live
- * section of the club (422 `groups_reference_invalid`) that is active for an active group (422
- * `group_section_inactive`), a live season of the club, row-locked, and an entry of the club's age category dictionary
- * (both 422 `groups_reference_invalid`). The section
- * is read `FOR SHARE`, so a concurrent deactivation of the section (which holds its row `FOR UPDATE` while it counts
- * the active groups) either waits for this write or is seen by it (UX parity spec DD-U08).
+ * The rules of a group's fields, checked on the merged values of a write: no team field on a class group (422; the age
+ * category is allowed on the kinds of the section's discipline, #1501), a live section of the club (422
+ * `groups_reference_invalid`) that is active for an active group (422 `group_section_inactive`), a live season of the
+ * club, row-locked (422 `groups_reference_invalid`), and an entry of the age category dictionary of the section's
+ * discipline (422 `age_category_not_in_discipline` for another discipline's entry, `groups_reference_invalid` for any
+ * other id). The section is read `FOR SHARE`, so a concurrent deactivation of the section (which holds its row `FOR
+ * UPDATE` while it counts the active groups) either waits for this write or is seen by it (UX parity spec DD-U08).
  */
 async function assertGroupShape(
   ctx: CommandRuntimeContext,
@@ -180,11 +190,16 @@ async function assertGroupShape(
   shape: GroupShape,
   changed: { section: boolean; activated: boolean; season: boolean; ageCategory: boolean },
 ): Promise<void> {
-  const fields = disallowedTeamFields(shape.kind, {
-    ageCategoryEntryId: shape.ageCategoryEntryId,
-    league: shape.league,
-    seasonId: shape.seasonId,
-  })
+  let discipline: DisciplineId = 'football'
+  if (shape.ageCategoryEntryId) {
+    const sections = await findSections(ctx.container, scope, [shape.sectionId], em)
+    discipline = disciplineOf(sections.get(shape.sectionId))
+  }
+  const fields = disallowedTeamFields(
+    shape.kind,
+    { ageCategoryEntryId: shape.ageCategoryEntryId, league: shape.league, seasonId: shape.seasonId },
+    DISCIPLINE_TEMPLATES[discipline].categoryGroupKinds,
+  )
   if (fields.length > 0) await groupsErrors.throw('group_team_fields_on_class_group', { fields })
   if (changed.section || changed.activated) {
     const section = await lockSectionForShare(ctx.container, scope, shape.sectionId, em)
@@ -199,11 +214,32 @@ async function assertGroupShape(
     )
     if (!season) await groupsErrors.throw('groups_reference_invalid', { field: 'seasonId' })
   }
-  if (changed.ageCategory && shape.ageCategoryEntryId) {
-    if (!(await isAgeCategoryEntry(em, scope, shape.ageCategoryEntryId))) {
-      await groupsErrors.throw('groups_reference_invalid', { field: 'ageCategoryEntryId' })
+  if ((changed.ageCategory || changed.section) && shape.ageCategoryEntryId) {
+    if (!(await isAgeCategoryEntry(em, scope, shape.ageCategoryEntryId, discipline))) {
+      const otherDiscipline = await isAgeCategoryEntry(em, scope, shape.ageCategoryEntryId)
+      await groupsErrors.throw(otherDiscipline ? 'age_category_not_in_discipline' : 'groups_reference_invalid', {
+        field: 'ageCategoryEntryId',
+      })
     }
   }
+}
+
+/**
+ * A group moved to a section of another discipline loses its age category (any-discipline spec, *Moving a group to
+ * another section*; #1501), unless the write names a category itself (then checked against the new discipline).
+ */
+async function categoryAfterMove(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: GroupsScope,
+  row: Group,
+  shape: GroupShape,
+  named: boolean,
+): Promise<string | null> {
+  if (named || !shape.ageCategoryEntryId || shape.sectionId === row.sectionId) return shape.ageCategoryEntryId
+  const sections = await findSections(ctx.container, scope, [row.sectionId, shape.sectionId], em)
+  const same = disciplineOf(sections.get(row.sectionId)) === disciplineOf(sections.get(shape.sectionId))
+  return same ? shape.ageCategoryEntryId : null
 }
 
 /**
@@ -344,12 +380,21 @@ const updateGroupCommand: CommandHandler<Record<string, unknown>, GroupCommandRe
         isActive: patch.isActive ?? row.isActive,
       }
       const sectionChanged = shape.sectionId !== row.sectionId
+      const groupScope = { tenantId: row.tenantId, organizationId: row.organizationId }
+      shape.ageCategoryEntryId = await categoryAfterMove(
+        ctx,
+        em,
+        groupScope,
+        row,
+        shape,
+        patch.ageCategoryEntryId !== undefined,
+      )
       // Moving a group to another section needs the scope of the target section as well (a coordinator of A cannot
       // move a group into B).
       if (sectionChanged) {
         await assertInScope(authorized.scope, GROUP_WRITE_KINDS, movedTarget(row, shape.sectionId))
       }
-      await assertGroupShape(ctx, em, { tenantId: row.tenantId, organizationId: row.organizationId }, shape, {
+      await assertGroupShape(ctx, em, groupScope, shape, {
         section: sectionChanged,
         activated: shape.isActive && !row.isActive,
         season: shape.seasonId !== (row.seasonId ?? null),
