@@ -6,7 +6,8 @@
 //   (`attendance`): the person's first name and the session's day and time only — never the surname, the category or
 //   the note. No e-mail; the coordinator gets nothing (they use the group's list);
 // - when a coach (or the ward themself) reported it, the person's active guardians with an account get
-//   `activities.absence_notice_by_other`, so a wrong notice is noticed (in the app only; no category).
+//   `activities.absence_notice_by_other`, so a wrong notice is noticed (in the app only; no category) — unless the
+//   ward's own notice already asks them to confirm its sessions (`guardian_confirm`): one notification per notice (#1438).
 // Never the user who acted. Each run reads the notice and its declarations again: a notice closed or a session no
 // longer held since the event tells nobody.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -149,7 +150,8 @@ export async function notifyCoachesOfNotice(
 
 /**
  * Tells the person's active guardians that a coach (or the ward) reported the absence; returns the users told (none
- * for a guardian's own notice, an adult without guardians, or a closed notice).
+ * for a guardian's own notice, a ward's own notice whose sessions wait for the guardian's confirmation, an adult
+ * without guardians, or a closed notice).
  */
 export async function notifyGuardiansOfNotice(
   container: AwilixContainer,
@@ -160,6 +162,18 @@ export async function notifyGuardiansOfNotice(
   const em = container.resolve<EntityManager>('em').fork()
   const notice = await em.findOne(AbsenceNotice, { id: event.noticeId, ...scope, deletedAt: null })
   if (!notice || notice.status !== 'active' || notice.reportedAs === 'guardian') return []
+  // A ward's own notice under `guardian_confirm` already asks the guardians to confirm each covered session
+  // (`activities.guardian_confirmation_needed`): that request tells them, so a second notification is not sent (#1438).
+  // A row the guardian has decided already (a fast decision before this run) counts as asked.
+  if (notice.reportedAs === 'self') {
+    const asked = await em.count(Attendance, {
+      ...scope,
+      absenceNoticeId: notice.id,
+      deletedAt: null,
+      $or: [{ declarationStatus: 'pending_guardian' }, { guardianDecidedAt: { $ne: null } }],
+    })
+    if (asked > 0) return []
+  }
   const { today } = await clubClock(container, scope, now, em)
   const guardians = (await activeGuardians(container, scope, [notice.personId], today, em)).get(notice.personId) ?? []
   if (guardians.length === 0) return []

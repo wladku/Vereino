@@ -1524,6 +1524,7 @@
   "activities.absenceNotices.form.submit": "Report",
   "activities.absenceNotices.form.save": "Save changes",
   "activities.absenceNotices.form.end": "{name} is back from today",
+  "activities.absenceNotices.form.endNotYet": "The absence starts today or later, so it cannot end from today. If it is not needed any more, withdraw the notice below.",
   "activities.absenceNotices.form.withdrawReason": "Reason for withdrawing (optional)",
   "activities.absenceNotices.form.withdraw": "Withdraw the notice",
   "activities.absenceNotices.form.back": "Back",
