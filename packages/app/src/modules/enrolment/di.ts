@@ -18,6 +18,7 @@ import {
   createDataExportContribution,
   departureContribution,
 } from './services/people-contribution'
+import { ENROLMENT_PUBLIC_FINDER, createPublicFinder } from './services/public-finder'
 import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-sign-up'
 
 /**
@@ -29,6 +30,8 @@ import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-
  * person data export contributor `people.dataExport.enrolment` and the departure contributor `people.departure.enrolment`
  * (erasure of the applications that became the person), both read by `people` with `hasRegistration`. #1447: the
  * contribution `enrolment.publicSignUp`, which `club_core` reads with `hasRegistration` for the club page's sign-up action.
+ * The class finder of the public club page (`enrolment.publicFinder`, #1448), a public block provider `club_core` reads
+ * the same way.
  */
 const confirmationLinks = createConfirmationLinks()
 const applicationLinks = createApplicationLinks()
@@ -43,6 +46,7 @@ export function register(container: AppContainer) {
     [ENROLMENT_APPLICATION_LINKS]: asValue(applicationLinks),
     [ENROLMENT_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
     [ENROLMENT_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
+    [ENROLMENT_PUBLIC_FINDER]: asFunction(() => createPublicFinder(container)).scoped(),
     [ENROLMENT_PUBLIC_SIGN_UP]: asFunction(() => createPublicSignUp(container)).scoped(),
   })
 }

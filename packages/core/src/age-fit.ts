@@ -3,7 +3,8 @@
 // range fits by birth year in a reference year; any other group fits by age in completed years on a date within its
 // `age_from`–`age_to`. Pure: time is a parameter, nothing reads the database.
 import { ageOn } from '#src/account-policy'
-import type { CalendarDate } from '#src/calendar-date'
+import { isCalendarDate, type CalendarDate } from '#src/calendar-date'
+import { addDays } from '#src/weekly-hours'
 
 /**
  * The PZPN "U" range of an age category (REQ-L16, DD-L17; #384): a child belongs to "U{from}–U{to}" in a reference
@@ -81,4 +82,29 @@ export function fitsRule(birthDate: CalendarDate | null, date: CalendarDate, rul
   if (!rule || !birthDate) return null
   if (rule.kind === 'age') return fitsAgeRange(birthDate, date, rule)
   return fitsAgeCategory(Number(birthDate.slice(0, 4)), rule, rule.referenceYear)
+}
+
+/**
+ * How the children born in `year` fit a group by `rule` on `date` (the public class finder, #1448): `all` of them, only
+ * those born `until` a day (inclusive) or `from` a day, or none (null; also without a rule or for a year outside
+ * 1–9999). A birth-year rule takes the whole year or none; an age rule can split the year at the day of the year of
+ * `date`, because the children born up to that day are a year older on it. Every birth date is judged by `fitsRule`,
+ * so the finder and the sign-up form's age check never disagree.
+ */
+export type BirthYearFit =
+  | { readonly kind: 'all' }
+  | { readonly kind: 'until'; readonly date: CalendarDate }
+  | { readonly kind: 'from'; readonly date: CalendarDate }
+
+export function birthYearFit(year: number, date: CalendarDate, rule: FitRule | null): BirthYearFit | null {
+  if (!rule || !Number.isInteger(year) || year < 1 || year > 9999) return null
+  const prefix = String(year).padStart(4, '0')
+  const older = fitsRule(`${prefix}-01-01`, date, rule) === true
+  const younger = fitsRule(`${prefix}-12-31`, date, rule) === true
+  if (older && younger) return { kind: 'all' }
+  if (!older && !younger) return null
+  // The last birthday of the year that is reached by `date`'s day of the year (29 February in a common year: 28th).
+  const candidate = `${prefix}-${date.slice(5)}`
+  const lastOlder = isCalendarDate(candidate) ? candidate : `${prefix}-02-28`
+  return older ? { kind: 'until', date: lastOlder } : { kind: 'from', date: addDays(lastOlder, 1) }
 }
