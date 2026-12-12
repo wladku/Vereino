@@ -15,7 +15,8 @@ path in [`docs/ops/incident.md`](../ops/incident.md#personal-data-breach-path-s9
   where it is.
 - The entry is opened as soon as a breach is suspected (SEV1 in `incident.md`) and updated as the facts settle; the
   **72 hours** for notifying UODO count from awareness (art. 33(1)).
-- Until the data processing agreement is signed (ENG-Q-03, [`processors.md`](processors.md) P-0), the host follows
+- Until the data processing agreement is signed by the host, Vereino sp. z o.o. (ENG-Q-03, B-007,
+  [`processors.md`](processors.md) P-0), the host follows
   both the processor's and the controller's column of the breach path and tells the club without undue delay
   (art. 33(2)); the club keeps this register as controller and the host enters what it knows.
 - An entry is closed with the post-incident review of `incident.md`.

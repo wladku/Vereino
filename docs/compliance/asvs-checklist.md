@@ -29,7 +29,10 @@ read 2026-11-21 and again 2026-11-25).
 - Hosting facts follow decision **D-039** (PR #725): production on Railway Pro in EU West — encryption at rest, TLS at
   the edge and WireGuard on the private network, sealed variables, logs kept 30 days, two-factor sign-in enforceable
   for the workspace. They hold for production once the owner has upgraded the plan and #735 has applied the
-  lock-down checklist; until then the rows that rest on them stay **to verify**.
+  lock-down checklist; until then the rows that rest on them stay **to verify**. Decision **D-047** (epic #934) moved
+  production to an own VPS at cyber_Folks in Poland ([`vps.md`](../ops/vps.md)); Railway keeps only today's staging
+  with fictional data. The rows below that name Railway describe that staging and are still to be re-assessed
+  against the VPS host; their states are unchanged here.
 
 ## Map
 
