@@ -4,7 +4,8 @@
 // (`groups.applicationTargets`, DD-J03/DD-J04), its schedule and fees when the club publishes them, and the sign-up
 // path while the group takes applications. This file is pure and client-safe: the page parses `?rocznik=`, picks the
 // year chips and the matching groups here, judging every birth date with `birthYearFit` of `@vereino/core` — the same
-// `fitsRule` the form uses, so the finder and the form never disagree.
+// `fitsRule` the form uses, so the finder and the form never disagree. The section tiles of the same page take their
+// fact line (age span, training days, lowest fee; #1449) from this block too, so they need no request of their own.
 import { birthYearFit, isCalendarDate, type BirthYearFit, type CalendarDate, type FitRule } from '@vereino/core'
 
 /** The response key of the block on the club page. */
@@ -105,4 +106,70 @@ export function lowestFee(fees: readonly PublicFinderFee[]): { fee: PublicFinder
   const pool = monthly.length > 0 ? monthly : fees
   const fee = pool.reduce((lowest, item) => (item.amount < lowest.amount ? item : lowest))
   return { fee, several: fees.length > 1 }
+}
+
+/** Who a section takes across its public groups (#1449): birth years (teams with a "U" category) or ages. */
+export type SectionAgeSpan =
+  { kind: 'birth_years'; from: number | null; to: number } | { kind: 'age'; from: number | null; to: number | null }
+
+/** The short facts of a section tile on P-01 (#1449); each is empty when the club does not publish its source. */
+export type SectionTileFacts = {
+  age: SectionAgeSpan | null
+  /** RFC 5545 weekday codes of the regular schedule, Monday first. */
+  weekdays: string[]
+  fee: { fee: PublicFinderFee; several: boolean } | null
+}
+
+const WEEKDAY_ORDER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
+
+/** The lowest bound of `values`, or null when any of them is open (null). */
+function lowestBound(values: readonly (number | null)[]): number | null {
+  return values.some((value) => value === null) ? null : Math.min(...(values as number[]))
+}
+
+/** The highest bound of `values`, or null when any of them is open (null). */
+function highestBound(values: readonly (number | null)[]): number | null {
+  return values.some((value) => value === null) ? null : Math.max(...(values as number[]))
+}
+
+/**
+ * The span of the groups' age rules: birth years when every rule is one, ages when every rule is one; null without a
+ * rule, for a section that mixes both (no one span would be true) and for ages open at both ends. A group without an
+ * age rule takes no birth year in the finder either, so it does not widen the span.
+ */
+function ageSpan(groups: readonly PublicFinderGroup[]): SectionAgeSpan | null {
+  const rules = groups.flatMap((group) => (group.fitRule ? [group.fitRule] : []))
+  if (rules.length === 0) return null
+  const years = rules.flatMap((rule) => (rule.kind === 'birth_years' ? [rule] : []))
+  if (years.length === rules.length) {
+    return {
+      kind: 'birth_years',
+      from: lowestBound(years.map((rule) => rule.from)),
+      to: highestBound(years.map((rule) => rule.to)) as number,
+    }
+  }
+  const ages = rules.flatMap((rule) => (rule.kind === 'age' ? [rule] : []))
+  if (ages.length !== rules.length) return null
+  const from = lowestBound(ages.map((rule) => rule.ageFrom))
+  const to = highestBound(ages.map((rule) => rule.ageTo))
+  return from === null && to === null ? null : { kind: 'age', from, to }
+}
+
+/**
+ * The facts of `sectionSlug`'s tile from the club page's `finder` block (#1449): the age span of its public groups, the
+ * weekdays of their regular schedule (present only while the club publishes it) and the lowest fee (only while the
+ * club publishes prices; `lowestFee`). No block or no group of the section: no facts.
+ */
+export function sectionTileFacts(block: PublicFinderBlock | null, sectionSlug: string): SectionTileFacts {
+  const groups = block?.groups.filter((group) => group.sectionSlug === sectionSlug) ?? []
+  const days = new Set(groups.flatMap((group) => group.series.flatMap((series) => series.weekdays)))
+  const rank = (day: string) => {
+    const index = WEEKDAY_ORDER.indexOf(day)
+    return index < 0 ? WEEKDAY_ORDER.length : index
+  }
+  return {
+    age: ageSpan(groups),
+    weekdays: [...days].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)),
+    fee: lowestFee(groups.flatMap((group) => group.fees)),
+  }
 }
