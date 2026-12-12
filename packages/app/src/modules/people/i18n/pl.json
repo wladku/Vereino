@@ -1093,5 +1093,11 @@
   "people.club.deleteAccount.minor": "Twoi opiekunowie dostaną informację o usunięciu konta.",
   "people.club.deleteAccount.phrase": "USUŃ",
   "people.club.deleteAccount.confirm": "Wpisz {phrase}, aby potwierdzić",
-  "people.club.deleteAccount.submit": "Usuń konto"
+  "people.club.deleteAccount.submit": "Usuń konto",
+  "people.club.profile.jump.label": "Przejdź do części profilu",
+  "people.club.profile.jump.details": "Dane",
+  "people.club.profile.jump.consents": "Zgody",
+  "people.club.profile.jump.wards": "Podopieczni",
+  "people.club.profile.jump.notifications": "Powiadomienia",
+  "people.club.profile.jump.account": "Konto"
 }

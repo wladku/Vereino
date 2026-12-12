@@ -1093,5 +1093,11 @@
   "people.club.deleteAccount.minor": "Your guardians will be told that you deleted your account.",
   "people.club.deleteAccount.phrase": "DELETE",
   "people.club.deleteAccount.confirm": "Type {phrase} to confirm",
-  "people.club.deleteAccount.submit": "Delete account"
+  "people.club.deleteAccount.submit": "Delete account",
+  "people.club.profile.jump.label": "Jump to a part of the profile",
+  "people.club.profile.jump.details": "Details",
+  "people.club.profile.jump.consents": "Consents",
+  "people.club.profile.jump.wards": "Wards",
+  "people.club.profile.jump.notifications": "Notifications",
+  "people.club.profile.jump.account": "Account"
 }

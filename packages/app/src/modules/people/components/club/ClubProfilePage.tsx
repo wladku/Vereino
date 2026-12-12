@@ -21,6 +21,9 @@
 // Social sign-in (#566): below the password, `foundation`'s "Connected accounts" on the `vereino:club:profile:sign-in` spot.
 // Appearance (#1153): below the form, the theme choice System / Light / Dark (`ThemeSection`), applied at once.
 // Google Play spec REQ-GP06 (#1192): last, "Delete account" for every member, minors included.
+// Phone review #1468: the jump list under the title (`ProfileJumpList`); an adult who takes part in no group keeps
+// "My consents" and the own medical block open (owner decision 2026-12-12), but a missing or expired certificate
+// shows a neutral tag there, not a red one.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -50,6 +53,7 @@ import { ConsentList, EarlierWording, useConsentLabel } from './ConsentList'
 import { OwnLifeCycleNotice, WardNotices } from './LifeCycleNotices'
 import { MedicalSection } from './MedicalSection'
 import { OwnConsentsSection } from './OwnConsentsSection'
+import { PROFILE_SECTION_IDS, ProfileJumpList } from './ProfileJumpList'
 import { ThemeSection } from './ThemeSection'
 import {
   CHANGE_PASSWORD_HREF,
@@ -200,7 +204,11 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
     >
       <h1 className="text-2xl font-semibold">{t('people.club.profile.title')}</h1>
 
-      <section aria-labelledby="club-profile-details" className="bg-card flex flex-col gap-4 rounded-lg border p-4">
+      <section
+        id={PROFILE_SECTION_IDS.details}
+        aria-labelledby="club-profile-details"
+        className="bg-card flex scroll-mt-4 flex-col gap-4 rounded-lg border p-4"
+      >
         <h2 id="club-profile-details" className="text-lg font-semibold">
           {t('people.club.profile.details.title')}
         </h2>
@@ -277,8 +285,9 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
 
       {isGuardian ? (
         <section
+          id={PROFILE_SECTION_IDS.guardianConsents}
           aria-labelledby="club-profile-consents"
-          className="bg-card flex flex-col gap-4 rounded-lg border p-4"
+          className="bg-card flex scroll-mt-4 flex-col gap-4 rounded-lg border p-4"
           data-testid="club-profile-consents"
         >
           <h2 id="club-profile-consents" className="text-lg font-semibold">
@@ -453,8 +462,9 @@ function WardsSection({ profile }: { profile: MemberProfile }) {
   if (profile.wards.length === 0) return null
   return (
     <section
+      id={PROFILE_SECTION_IDS.wards}
       aria-labelledby="club-profile-wards"
-      className="bg-card flex flex-col gap-4 rounded-lg border p-4"
+      className="bg-card flex scroll-mt-4 flex-col gap-4 rounded-lg border p-4"
       data-testid="club-profile-wards"
     >
       <h2 id="club-profile-wards" className="text-lg font-semibold">
@@ -558,7 +568,11 @@ function PasswordChangedNotice() {
 function PasswordSection() {
   const t = useT()
   return (
-    <section aria-labelledby="club-profile-password" className="bg-card flex flex-col gap-2 rounded-lg border p-4">
+    <section
+      id={PROFILE_SECTION_IDS.account}
+      aria-labelledby="club-profile-password"
+      className="bg-card flex scroll-mt-4 flex-col gap-2 rounded-lg border p-4"
+    >
       <h2 id="club-profile-password" className="text-lg font-semibold">
         {t('people.club.profile.password.title')}
       </h2>
@@ -625,6 +639,7 @@ export function ClubProfilePage() {
     <ClubFrame skeleton="fields">
       {(profile) => (
         <div className="flex flex-col gap-6">
+          <ProfileJumpList profile={profile} />
           <PasswordChangedNotice />
           <OwnLifeCycleNotice profile={profile} />
           <ProfileForm key={profile.person.updatedAt ?? profile.person.id} profile={profile} />
@@ -644,6 +659,7 @@ export function ClubProfilePage() {
               }}
               timeZone={profile.club.timezone}
               texts={profile.consentTexts}
+              neutralWhenMissing={profile.isParticipant !== true}
             />
           ) : null}
           <WardsSection profile={profile} />

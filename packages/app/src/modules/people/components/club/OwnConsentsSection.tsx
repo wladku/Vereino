@@ -18,6 +18,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSwitchField } from '@vereino/ui'
 import { ConsentEffect, EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
 import { ImageConsentSection } from './ImageConsentSection'
+import { PROFILE_SECTION_IDS } from './ProfileJumpList'
 import {
   MEMBER_PROFILE_QUERY_KEY,
   OWN_CONSENTS_API,
@@ -86,9 +87,10 @@ export function OwnConsentsSection({ profile }: { profile: MemberProfile }) {
 
   return (
     <section
+      id={PROFILE_SECTION_IDS.ownConsents}
       aria-labelledby="club-profile-own-consents"
       aria-busy={busy}
-      className="bg-card flex flex-col gap-4 rounded-lg border p-4"
+      className="bg-card flex scroll-mt-4 flex-col gap-4 rounded-lg border p-4"
       data-testid="club-profile-own-consents"
     >
       <h2 id="club-profile-own-consents" className="text-lg font-semibold">

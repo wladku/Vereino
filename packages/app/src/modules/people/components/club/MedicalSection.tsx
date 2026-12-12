@@ -58,6 +58,7 @@ export function MedicalSection({
   consentTarget,
   timeZone,
   texts,
+  neutralWhenMissing = false,
 }: {
   personId: string
   medical: MemberMedical
@@ -66,6 +67,11 @@ export function MedicalSection({
   consentTarget: MedicalConsentTarget
   timeZone: string
   texts: ConsentTexts | undefined
+  /**
+   * An adult's own block when they take part in no group (#1468): a missing or expired certificate is nothing they
+   * must fix, so its tag is neutral instead of red. Orange and green stay as they are.
+   */
+  neutralWhenMissing?: boolean
 }) {
   const t = useT()
   const queryClient = useQueryClient()
@@ -77,6 +83,7 @@ export function MedicalSection({
   const [date, setDate] = React.useState(medical.validUntil ?? '')
   const refresh = () => queryClient.invalidateQueries({ queryKey: MEMBER_PROFILE_QUERY_KEY })
   const consentLabel = label('medical', 'people.club.medical.consent')
+  const tone = neutralWhenMissing && medical.status === 'red' ? 'neutral' : TONE[medical.status]
 
   const run = async (action: () => Promise<unknown>, success: string, failure: string) => {
     setBusy(true)
@@ -153,8 +160,8 @@ export function MedicalSection({
         <h2 id={`club-medical-${personId}`} className="text-lg font-semibold">
           {t('people.club.medical.title')}
         </h2>
-        <span data-testid="club-medical-status" data-medical-status={medical.status}>
-          <StatusTag status={TONE[medical.status]}>{statusText(medical)}</StatusTag>
+        <span data-testid="club-medical-status" data-medical-status={medical.status} data-medical-tone={tone}>
+          <StatusTag status={tone}>{statusText(medical)}</StatusTag>
         </span>
       </div>
       <p className="text-muted-foreground max-w-prose text-sm">{t('people.club.medical.lead')}</p>
