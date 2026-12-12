@@ -40,7 +40,8 @@ export function courseIssuable(
 
 /**
  * The participants of a course on the issue day: the group's `participant` memberships valid on the issue day or, while
- * the term has not started, on its first day; each with the start of that membership (the join day).
+ * the term has not started, on its first day, and overlapping the term; each with the start of that membership (the
+ * join day).
  */
 async function courseParticipants(
   container: AwilixContainer,
@@ -64,6 +65,8 @@ async function courseParticipants(
     const day = foundOn.get(membership.personId)
     if (!day || membership.groupId !== fee.groupId || membership.role !== 'participant') continue
     if (membership.validFrom > day || (membership.validTo !== null && membership.validTo < day)) continue
+    // A membership ending before the term starts takes no part in the course.
+    if (membership.validTo !== null && membership.validTo < fee.validFrom) continue
     const known = joined.get(membership.personId)
     if (!known || membership.validFrom < known) joined.set(membership.personId, membership.validFrom)
   }

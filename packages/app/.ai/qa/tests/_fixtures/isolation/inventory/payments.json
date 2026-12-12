@@ -568,6 +568,15 @@
         }
       }
     },
+    "/api/payments/fees/[id]/course-charges": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:fee"
+        },
+        "body": {}
+      }
+    },
     "/api/payments/lookups": {
       "GET": [
         {

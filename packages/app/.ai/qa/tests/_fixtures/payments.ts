@@ -9,7 +9,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { setRoleAclFeatures } from '@open-mercato/core/helpers/integration/authFixtures'
-import { APP_ROOT, OPTIMISTIC_LOCK_HEADER, calendarDate, call, type Club } from './club'
+import { zoneInstant } from './activities'
+import { APP_ROOT, OPTIMISTIC_LOCK_HEADER, calendarDate, call, mercato, type Club } from './club'
 
 export type CodedBody = { error?: string; code?: string }
 
@@ -652,4 +653,75 @@ export async function connectStripe(
   expect(saved.status, JSON.stringify(saved.body)).toBe(200)
   const enabled = await call(request, 'PUT', `${route}/state`, adminToken, { data: { isEnabled: true } })
   expect(enabled.status, JSON.stringify(enabled.body)).toBe(200)
+}
+
+// --- Course fees (course fees spec phase 1, #1489) ---
+
+export type CourseIssueResult = CodedBody & {
+  generationId?: string
+  created?: number
+  skipped?: number
+  payerMissing?: number
+}
+
+/** `POST /api/payments/fees/{id}/course-charges`: issues a course fee's charges on the club's today. */
+export async function issueCourseCharges(request: APIRequestContext, token: string, feeId: string) {
+  return call<CourseIssueResult>(request, 'POST', `/api/payments/fees/${feeId}/course-charges`, token, { data: {} })
+}
+
+export type FeeListItem = {
+  id: string
+  period: string | null
+  amount: number | null
+  dueDay: number | null
+  validFrom: string | null
+  validTo: string | null
+  sessionCount?: number | null
+  dueOn?: string | null
+  lateJoinRule?: string | null
+  plannedSessions?: number | null
+  updatedAt: string | null
+}
+
+/** One fee of the club's list, with the course fields and the planned sessions of a course. */
+export async function feeById(request: APIRequestContext, token: string, id: string): Promise<FeeListItem> {
+  const result = await call<{ items?: FeeListItem[] }>(request, 'GET', `/api/payments/fees?ids=${id}`, token)
+  expect(result.status, `GET /api/payments/fees ${JSON.stringify(result.body)}`).toBe(200)
+  const item = result.body?.items?.[0]
+  if (!item) throw new Error(`[internal] fee ${id} is not listed`)
+  return item
+}
+
+/** `PUT /api/payments/settings` with the current lock token. */
+export async function putPaymentsSettings(request: APIRequestContext, token: string, data: Record<string, unknown>) {
+  const current = await call<{ updatedAt?: string | null }>(request, 'GET', '/api/payments/settings', token)
+  expect(current.status, JSON.stringify(current.body)).toBe(200)
+  return call<CodedBody & Record<string, unknown>>(request, 'PUT', '/api/payments/settings', token, {
+    data,
+    headers: current.body?.updatedAt ? { [OPTIMISTIC_LOCK_HEADER]: current.body.updatedAt } : {},
+  })
+}
+
+export type GenerateDueRun = CodedBody & {
+  outcome: { due: boolean; period: string; reason?: string }
+  summary: { id: string; period: string; created: number; kind?: string } | null
+  courses: { fees: number; issued: number; created: number; failed: number }
+}
+
+/** One run of the daily `payments.charges.generate_due` job for the club at 06:00 of `day` (club zone). */
+export function generateDueOn(club: Club, day: string): GenerateDueRun {
+  const result = mercato([
+    'payments',
+    'run-job',
+    '--job',
+    'generate-charges',
+    '--tenant',
+    club.tenant.tenantId,
+    '--org',
+    club.tenant.organizationId,
+    '--now',
+    zoneInstant(day, '06:00'),
+  ]) as GenerateDueRun | null
+  if (!result) throw new Error('[internal] payments run-job generate-charges printed no result')
+  return result
 }
