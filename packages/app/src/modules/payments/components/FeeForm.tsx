@@ -4,7 +4,9 @@
 // select shows, so the form never sends both), the period, the amount in PLN, the payment day 1–28 and the validity.
 // A one-off fee for a `camp` activity is a fee with the period "one-off" and the camp as its activity. The period
 // "Course" (course fees spec REQ-CF01, J-CF01; #1489) adds the sessions, the due date and the late-join rule; the
-// validity is the course's term, and the edit page issues the course's charges ("Issue course charges").
+// validity is the course's term, and the edit page issues the course's charges ("Issue course charges"). "Valid
+// until" is required (and marked so) while the period is "Course" (#1513): the period select reports its value to the
+// form host, which rebuilds the fields.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -12,6 +14,7 @@ import { ErrorMessage, RecordNotFoundState } from '@open-mercato/ui/backend/deta
 import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import {
   FEE_PERIODS,
   LATE_JOIN_RULES,
@@ -38,7 +41,45 @@ const ENTITY_ID = 'payments:fee'
 
 type FeeFormValues = Record<string, unknown> & { updatedAt?: string | null }
 
-function useFeeFields(t: Translate) {
+type PeriodSelectProps = {
+  id: string
+  value: unknown
+  disabled?: boolean
+  setValue: (value: unknown) => void
+  onPeriodChange: (period: string) => void
+  t: Translate
+}
+
+/** The fee period; the host learns the choice, because a course makes "Valid until" required. */
+function FeePeriodSelect({ id, value, disabled, setValue, onPeriodChange, t }: PeriodSelectProps) {
+  const current = typeof value === 'string' ? value : ''
+  return (
+    <Select
+      value={current}
+      onValueChange={(next) => {
+        setValue(next)
+        onPeriodChange(next)
+      }}
+      disabled={disabled}
+    >
+      <SelectTrigger id={id} aria-label={t('payments.fees.fields.period')} aria-required="true">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {FEE_PERIODS.map((period) => (
+          <SelectItem key={period} value={period}>
+            {t(`payments.fees.period.${period}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function useFeeFields(t: Translate, initialPeriod: string | null) {
+  // The period the user picked; until then the stored one (the edit page's record loads later) or a monthly fee.
+  const [chosen, setPeriod] = React.useState<string | null>(null)
+  const isCourse = (chosen ?? initialPeriod ?? 'monthly') === 'course'
   const fields = React.useMemo<CrudField[]>(
     () => [
       { id: 'name', label: t('payments.fees.fields.name'), type: 'text', required: true, maxLength: 200 },
@@ -73,9 +114,18 @@ function useFeeFields(t: Translate) {
       {
         id: 'period',
         label: t('payments.fees.fields.period'),
-        type: 'select',
+        type: 'custom',
         required: true,
-        options: FEE_PERIODS.map((period) => ({ value: period, label: t(`payments.fees.period.${period}`) })),
+        component: ({ id, value, disabled, setValue }) => (
+          <FeePeriodSelect
+            id={id}
+            value={value}
+            disabled={disabled}
+            setValue={setValue}
+            onPeriodChange={setPeriod}
+            t={t}
+          />
+        ),
         layout: 'half',
       },
       {
@@ -129,11 +179,12 @@ function useFeeFields(t: Translate) {
         id: 'validTo',
         label: t('payments.fees.fields.validTo'),
         type: 'date',
+        required: isCourse,
         layout: 'half',
         description: t('payments.fees.fields.validTo.help'),
       },
     ],
-    [t],
+    [t, isCourse],
   )
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
@@ -208,7 +259,7 @@ function toPayload(values: FeeFormValues, t: Translate) {
 export function FeeCreateForm() {
   const t = useT()
   const today = useClubToday()
-  const { fields, groups } = useFeeFields(t)
+  const { fields, groups } = useFeeFields(t, null)
   return (
     <CrudForm<FeeFormValues>
       title={t('payments.fees.create.title')}
@@ -231,7 +282,6 @@ export function FeeCreateForm() {
 export function FeeEditForm({ id }: { id: string }) {
   const t = useT()
   const today = useClubToday()
-  const { fields, groups } = useFeeFields(t)
   const query = useQuery({
     queryKey: ['payments-fees-record', id],
     queryFn: async () => {
@@ -240,6 +290,7 @@ export function FeeEditForm({ id }: { id: string }) {
     },
   })
   const row = query.data ?? null
+  const { fields, groups } = useFeeFields(t, row?.period ?? null)
 
   if (query.isSuccess && !row) {
     return (
