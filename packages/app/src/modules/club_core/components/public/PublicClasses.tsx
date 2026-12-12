@@ -18,18 +18,10 @@ import {
   type PublicGroupSchedule,
   type PublicSession,
 } from './public-client'
+import { groupAgeLabel } from '../../lib/public-page'
 import { StatusTag } from '@vereino/ui'
 
 type Translate = ReturnType<typeof useT>
-
-function ageLabel(t: Translate, card: PublicGroupCard): string | null {
-  if (card.ageFrom !== null && card.ageTo !== null) {
-    return t('club_core.public.classes.ageRange', { from: card.ageFrom, to: card.ageTo })
-  }
-  if (card.ageFrom !== null) return t('club_core.public.classes.ageFrom', { from: card.ageFrom })
-  if (card.ageTo !== null) return t('club_core.public.classes.ageTo', { to: card.ageTo })
-  return null
-}
 
 function instructorsText(t: Translate, card: PublicGroupCard): string | null {
   if (!card.instructors || card.instructors.length === 0) return null
@@ -73,7 +65,7 @@ function GroupCard({
 }) {
   const t = useT()
   const locale = useLocale()
-  const age = ageLabel(t, card)
+  const age = groupAgeLabel(t, locale, card.ageFrom, card.ageTo)
   const instructors = instructorsText(t, card)
   return (
     <li
