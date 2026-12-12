@@ -17,6 +17,8 @@ export type ExternalTeamDirectoryEntry = { id: string; name: string; clubName?: 
 
 /** A membership of one person as the member calendar reads it (#32): the group, the role and the period. */
 export type MembershipPeriod = {
+  /** The membership's id (the leave settlement of a course names the membership that ended; #1492). */
+  id: string
   personId: string
   groupId: string
   role: MembershipRole
@@ -140,6 +142,7 @@ export async function membershipsOf(
     { fields: ['id', 'personId', 'groupId', 'role', 'validFrom', 'validTo'] },
   )
   return rows.map((row) => ({
+    id: row.id,
     personId: row.personId,
     groupId: row.groupId,
     role: row.role,

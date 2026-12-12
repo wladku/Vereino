@@ -5,7 +5,8 @@
 // outstanding and a status (left the group inside the term marked) — sortable by name, joined, outstanding and status
 // and filtered by left / late join / outstanding. Empty: "No participants yet" with a link to the fee's "Issue course
 // charges". The read checks the club's treasurer or administrator grant after the feature, so its 403 never reaches
-// react-query's access toast (`nullWhenForbidden`) and the page says so instead.
+// react-query's access toast (`nullWhenForbidden`) and the page says so instead. Phase 4 (#1492): each leaver's
+// settlement with the treasurer's confirm, edit and waive (`CourseSettlements`), and what remains to refund.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -25,6 +26,7 @@ import {
   type TableColumns,
   type Translate,
 } from './client-helpers'
+import { CourseSettlements, type CourseSettlement } from './CourseSettlements'
 
 const PAGE_SIZE = 50
 const SORTS = ['name', 'joinedOn', 'outstanding', 'status'] as const
@@ -44,6 +46,8 @@ export type CourseOverviewRow = {
   paid: number
   outstanding: number
   status: OverviewStatus
+  /** The leave settlement (#1492); null without one. */
+  leave: CourseSettlement | null
 }
 
 type CourseOverviewResponse = {
@@ -63,6 +67,9 @@ type CourseOverviewResponse = {
     outstanding: number
     lateJoiners: number
     left: number
+    leaveRule: 'none' | 'unused_sessions'
+    settlementsToReview: number
+    refundOutstanding: number
   }
 }
 
@@ -140,6 +147,11 @@ function buildColumns(t: Translate, locale: string): TableColumns<CourseOverview
           {row.original.leftOn ? (
             <StatusTag status="closed" data-testid="course-overview-left">
               {t('payments.course.overview.left', { date: dayText(row.original.leftOn, locale) })}
+            </StatusTag>
+          ) : null}
+          {row.original.leave?.status === 'proposed' ? (
+            <StatusTag status="warning" data-testid="course-overview-settlement">
+              {t('payments.course.overview.settlementToReview')}
             </StatusTag>
           ) : null}
         </span>
@@ -273,7 +285,35 @@ export function CourseOverview({ feeId }: { feeId: string }) {
             value={formatMoney(summary.outstanding, locale)}
             testId="course-overview-outstanding"
           />
+          {summary.refundOutstanding > 0 ? (
+            <SummaryItem
+              label={t('payments.course.overview.summary.toRefund')}
+              value={formatMoney(summary.refundOutstanding, locale)}
+              testId="course-overview-to-refund"
+            />
+          ) : null}
         </dl>
+      ) : null}
+      {summary ? (
+        <CourseSettlements
+          leaveRule={summary.leaveRule}
+          participants={(data?.items ?? []).flatMap((row) =>
+            row.leave
+              ? [
+                  {
+                    personId: row.personId,
+                    name:
+                      [row.firstName, row.lastName].filter(Boolean).join(' ') ||
+                      t('payments.course.overview.unknownPerson'),
+                    leave: row.leave,
+                  },
+                ]
+              : [],
+          )}
+          onChanged={async () => {
+            await query.refetch()
+          }}
+        />
       ) : null}
       <DataTable<CourseOverviewRow>
         title={t('payments.course.overview.participants')}

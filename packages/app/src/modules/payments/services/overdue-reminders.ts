@@ -5,7 +5,7 @@
 // `last_reminded_at`) moves only on the listed charges that were due a reminder (#404), and is written in the
 // transaction that enqueues the dispatch, by a conditional UPDATE on the count read, so a concurrent run reminds
 // nobody twice and a failed delivery is the dispatch's retry, never a second reminder. Rental charges and charges
-// without a payer are never reminded.
+// without a payer are never reminded, nor are the course charges a confirmed leave settlement stands for (#1492).
 import { createHash } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
@@ -13,6 +13,7 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { calendarDateInZone, type Recipient } from '@vereino/core'
 import { contactResolver, type DispatchService } from '@/modules/foundation'
 import { Charge } from '../data/entities'
+import { chargeIdsOfConfirmedLeaves } from '../data/queries'
 import type { ChargeReminderParams } from '../emails/templates'
 import { OPEN_CHARGE_STATUSES, amountDueOf, remainingOf } from '../lib/charge-ledger'
 import { MAX_REMINDERS, reminderBatches, type ReminderCandidate } from '../lib/payments-rules'
@@ -67,7 +68,8 @@ async function reminderCandidates(
   today: string,
   timeZone: string,
 ): Promise<{ candidates: ReminderCandidate[]; rows: Map<string, Charge> }> {
-  const rows = await freshEm(container).find(
+  const em = freshEm(container)
+  const found = await em.find(
     Charge,
     {
       ...scope,
@@ -80,6 +82,11 @@ async function reminderCandidates(
     },
     { orderBy: { id: 'asc' } },
   )
+  // The course charges a confirmed leave settlement stands for are settled by it, whatever remains on them (#1492).
+  const settled = new Set(
+    found.some((row) => row.periodLabel?.startsWith('course')) ? await chargeIdsOfConfirmedLeaves(em, scope, null) : [],
+  )
+  const rows = found.filter((row) => !settled.has(row.id))
   const paid = await paidTotals(
     container,
     scope,

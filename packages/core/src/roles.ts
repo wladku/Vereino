@@ -211,6 +211,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'payments.cash.record',
       'payments.cash.settle',
       'payments.orders.manage',
+      // The settlement of a child leaving a course mid-term (course fees spec phase 4, #1492).
+      'payments.course_leaves.manage',
       // The club's own Stripe keys (DD-43, #1147), as the club administrator.
       'gateway_stripe.view',
       'gateway_stripe.configure',

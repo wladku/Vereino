@@ -3,8 +3,11 @@
 // administrator's cash on the member's first charge, the coach's cash on the child's first charge (held, in a
 // pending handover the coach sent, #791), the guardian's online payment of the child's second charge through the test gateway, and a bank statement
 // whose payer-code transfer books the member's second charge, one unmatched transfer and one skipped transfer, and a
-// charge entered by hand for a child without a guardian (no payer yet).
+// charge entered by hand for a child without a guardian (no payer yet), and a proposed course leave settlement (#1492)
+// the confirm and waive probes address.
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { birthDateTurning, calendarDate, createPerson } from '../club'
 import {
   chargeOf,
@@ -197,4 +200,25 @@ export const seedPayments: ModuleSeed = async ({ request, seeded, api }) => {
   expect(manual.body?.payerMissing, `club ${seeded.label}: the manual charge has no payer`).toBe(true)
   refs.payerlessCharge = String(manual.body?.chargeId)
   refs.payerlessChargeUpdatedAt = (await detail(refs.payerlessCharge)).updatedAt
+
+  // A proposed course leave settlement (#1492). Written directly: a real one needs a course term, a roster and an ended
+  // membership, which would change the group the other probes read; the probes only need a row of this club.
+  refs.courseLeave = randomUUID()
+  await withClient(async (client) => {
+    await client.query(
+      `insert into payments_course_leaves (id, tenant_id, organization_id, created_at, updated_at, fee_id, person_id,
+         membership_id, left_on, used_sessions, basis_sessions, charged_amount, paid_amount, owed_amount, refund_amount,
+         cancel_charge_ids, status)
+       values ($1, $2, $3, now(), now(), $4, $5, $6, $7, 3, 10, 30000, 30000, 9000, 21000, '{}', 'proposed')`,
+      [
+        refs.courseLeave,
+        seeded.club.tenant.tenantId,
+        seeded.club.tenant.organizationId,
+        refs.fee,
+        refs.orphanPerson,
+        randomUUID(),
+        refs.today,
+      ],
+    )
+  })
 }

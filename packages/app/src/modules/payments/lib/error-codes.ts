@@ -15,6 +15,15 @@ export const errorCodes = [
   { code: 'course_fee_not_issuable', status: 422, messageKey: 'payments.errors.course_fee_not_issuable' },
   { code: 'course_instalments_invalid', status: 422, messageKey: 'payments.errors.course_instalments_invalid' },
   { code: 'course_fee_not_course', status: 422, messageKey: 'payments.errors.course_fee_not_course' },
+  // Leaving mid-course (course fees spec phase 4, #1492).
+  { code: 'course_leave_stale', status: 409, messageKey: 'payments.errors.course_leave_stale' },
+  { code: 'course_leave_not_undoable', status: 409, messageKey: 'payments.errors.course_leave_not_undoable' },
+  {
+    code: 'course_leave_refund_exceeds_paid',
+    status: 422,
+    messageKey: 'payments.errors.course_leave_refund_exceeds_paid',
+  },
+  { code: 'course_leave_reason_required', status: 422, messageKey: 'payments.errors.course_leave_reason_required' },
   { code: 'discount_value_invalid', status: 422, messageKey: 'payments.errors.discount_value_invalid' },
   { code: 'discount_conditions_invalid', status: 422, messageKey: 'payments.errors.discount_conditions_invalid' },
   { code: 'period_out_of_range', status: 422, messageKey: 'payments.errors.period_out_of_range' },

@@ -1,6 +1,6 @@
 // `/api/payments/settings` — the club's payment settings (payments spec API table; R07, DD-32; B-20 "Coaches and
 // payments"; issue #108; "Automatic charges and reminders" since #301; the "Online payment" group of #302, REQ-C14,
-// DD-C11): the read returns the defaults until the first change, with the read-only connection mode and online fee
+// DD-C11; "Leaving mid-course" of #1492): the read returns the defaults until the first change, with the read-only connection mode and online fee
 // mode; the write is the `payments.settings.update` command of the club administrator.
 import type { AwilixContainer } from 'awilix'
 import { z } from 'zod'
@@ -12,6 +12,7 @@ import type { PaymentsSettings } from '../../data/entities'
 import { paymentsSettingsUpdateSchema } from '../../data/validators'
 import { ONLINE_CONNECTIONS, ONLINE_METHODS, offeredOnlineMethods } from '../../lib/online-payment'
 import { COACH_FEE_ACCESS } from '../../lib/payments-rules'
+import { COURSE_LEAVE_RULES } from '../../lib/course-leave'
 import { onlineFeeSettings } from '../../services/checkout'
 import type { PaymentsScope } from '../../services/directory'
 import { onlineConnection } from '../../services/online-connection'
@@ -43,6 +44,7 @@ async function view(container: AwilixContainer, scope: PaymentsScope, row: Payme
     autoGenerateCharges: row?.autoGenerateCharges ?? true,
     generationDay: row?.generationDay ?? 1,
     overdueReminders: row?.overdueReminders ?? true,
+    courseLeaveRule: row?.courseLeaveRule ?? 'none',
     updatedAt: row ? row.updatedAt.toISOString() : null,
   }
 }
@@ -91,6 +93,11 @@ const settingsResponseSchema = z.object({
     .describe('"Automatic charges and reminders": the daily job generates the month on `generationDay` (default true)'),
   generationDay: z.number().int().min(1).max(28).describe('The day of the month (1–28) the month is generated from'),
   overdueReminders: z.boolean().describe('The daily job reminds payers of overdue charges (default true)'),
+  courseLeaveRule: z
+    .enum(COURSE_LEAVE_RULES)
+    .describe(
+      '"Leaving mid-course": `none` (default, every charge stays) or `unused_sessions` (a settlement proposal per leaver)',
+    ),
   updatedAt: z.string().nullable().describe('The lock token; null until the first change'),
 })
 

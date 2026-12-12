@@ -25,6 +25,7 @@ const SETTINGS_KEYS = [
   'autoBookBankMatches',
   'autoGenerateCharges',
   'coachFeeAccess',
+  'courseLeaveRule',
   'generationDay',
   'onlineConnection',
   'onlineFeeMode',
