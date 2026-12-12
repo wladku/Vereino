@@ -3,6 +3,8 @@
 // texts and the offered groups (public, active, accepting) with their fit rule and a `full` flag, never a count; and
 // (DD-J17, #1471) the questions optional modules add for the section, labelled in `?locale=` (the club's language
 // when absent), only when there are any. The contributors run in the scope the slug lookup narrowed to.
+// A group with a course fee carries its `courses` while the club publishes prices (course fees spec REQ-CF05, #1490),
+// from the section page's own `payments.publicPrices` block.
 // Sessionless: the club and the section come from the one slug lookup of `clubCorePublicSite`. 404
 // `applications_closed` while the section (or every group) takes no applications. Per-IP 60 per minute; `no-store`.
 import { z } from 'zod'
@@ -72,6 +74,18 @@ const formSchema = z.object({
       ageCategoryLabel: z.string().nullable(),
       fitRule: fitRuleSchema,
       full: z.boolean().describe('The group is full today: a confirmed application goes onto its waiting list'),
+      courses: z
+        .array(
+          z.object({
+            amount: z.number().int().describe('grosz'),
+            currency: z.literal('PLN'),
+            sessionCount: z.number().int(),
+            startsOn: z.string(),
+            endsOn: z.string(),
+          }),
+        )
+        .optional()
+        .describe("The group's course fees while the club publishes prices (#1490); absent without one"),
     }),
   ),
   questions: z
