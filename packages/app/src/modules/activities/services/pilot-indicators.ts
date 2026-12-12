@@ -171,8 +171,12 @@ export async function readPilotIndicators(
             deletedAt: null,
             status: { $in: ['planned', 'done'] },
             sectionId: { $in: [...sectionIds] },
-            occurrenceDate: { $gte: period.from, $lte: period.to },
-            startAt: { $lte: now },
+            // The day the session ran, not its series slot: a move keeps `occurrenceDate` (#1453).
+            startAt: {
+              $gte: zonedInstant(period.from, '00:00', timeZone),
+              $lt: zonedInstant(addCalendarDays(period.to, 1), '00:00', timeZone),
+              $lte: now,
+            },
           },
           { fields: ['id', 'sectionId', 'status', 'startAt', 'endAt', 'updatedAt'] },
         )

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { getAuthToken } from '../_fixtures/auth'
 import { createActivity, type OccurrenceItem } from '../_fixtures/activities'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
@@ -30,7 +31,7 @@ type ReportRow = {
   balance: number
   matches: number
   trips: number
-  sessions: { id: string; role: string }[]
+  sessions: { id: string; role: string; date: string }[]
   amount?: number | null
   contractState?: string
 }
@@ -302,6 +303,42 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
     expect(rowOf(marekOwn.body, marek.personId)).not.toHaveProperty('amount')
     const empty = await report(request, marek.token, 'month=2020-01')
     expect(empty.body?.items).toEqual([])
+
+    // --- A session moved across the month's edge is counted in the month it ran, not of its series slot (#1453) ---
+    // Marek's own training keeps today as its slot date (`occurrence_date`) and is moved to 00:30 on the first day of
+    // next month in the club zone (22:30 or 23:30 UTC the day before): it leaves this month and counts in the next one.
+    const [year, monthNumber] = month.split('-').map(Number)
+    const nextMonth = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 7)
+    const original = await withClient(async (client) => {
+      const before = await client.query<{ start_at: Date; end_at: Date }>(
+        'select start_at, end_at from activities_occurrences where id = $1',
+        [own.id],
+      )
+      await client.query(
+        `update activities_occurrences o
+            set start_at = ($2::date + time '00:30') at time zone 'Europe/Warsaw',
+                end_at = (($2::date + time '00:30') at time zone 'Europe/Warsaw') + (o.end_at - o.start_at)
+          where o.id = $1`,
+        [own.id, `${nextMonth}-01`],
+      )
+      return before.rows[0]
+    })
+    const movedOut = await report(request, club.adminToken, `month=${month}`)
+    expect(rowOf(movedOut.body, marek.personId)).toMatchObject({ planned: 1, handedOver: 1, balance: 0, matches: 1 })
+    const movedIn = await report(request, club.adminToken, `month=${nextMonth}`)
+    expect(movedIn.status, JSON.stringify(movedIn.body)).toBe(200)
+    expect(rowOf(movedIn.body, marek.personId)).toMatchObject({ planned: 1, handedOver: 0, balance: 1, matches: 0 })
+    expect(rowOf(movedIn.body, marek.personId)?.sessions.map((entry) => [entry.id, entry.date])).toEqual([
+      [own.id, `${nextMonth}-01`],
+    ])
+    await withClient(async (client) => {
+      await client.query('update activities_occurrences set start_at = $2, end_at = $3 where id = $1', [
+        own.id,
+        original.start_at,
+        original.end_at,
+      ])
+    })
+    expect(rowOf((await report(request, club.adminToken, `month=${month}`)).body, marek.personId)?.planned).toBe(2)
 
     // --- fixed_base_adjusted: the contract without the model's rates is incomplete until its terms are updated ---
     expect(
