@@ -1,12 +1,15 @@
 // `GET /api/enrolment/public/{clubSlug}/sections/{sectionSlug}/form` (sign-up form spec P-J1, P-J2, REQ-J03, REQ-J05,
 // Q-J04; #799): the section's form — the club's header, the reference date the ages count on, the answer time, the
-// texts and the offered groups (public, active, accepting) with their fit rule and a `full` flag, never a count.
+// texts and the offered groups (public, active, accepting) with their fit rule and a `full` flag, never a count; and
+// (DD-J17, #1471) the questions optional modules add for the section, labelled in `?locale=` (the club's language
+// when absent), only when there are any. The contributors run in the scope the slug lookup narrowed to.
 // Sessionless: the club and the section come from the one slug lookup of `clubCorePublicSite`. 404
 // `applications_closed` while the section (or every group) takes no applications. Per-IP 60 per minute; `no-store`.
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { enrolmentErrors } from '../../../../../errors'
+import { QUESTION_KINDS } from '../../../../../../lib/questions'
 import { publicForm } from '../../../../../../services/views'
 import { errorSchema, publicRoute, routeParam, type RouteContext } from '../../../../../shared'
 
@@ -14,13 +17,18 @@ export const metadata = {
   GET: { requireAuth: false, rateLimit: { points: 60, duration: 60, keyPrefix: 'enrolment_public_form' } },
 }
 
-export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+const localeSchema = z.string().regex(/^[a-z]{2}(-[A-Za-z]{2,4})?$/)
+
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
   return publicRoute('enrolment.public.form', async () => {
     const container = await createRequestContainer()
+    const requested = localeSchema.safeParse(new URL(request.url).searchParams.get('locale'))
     const result = await publicForm(
       container,
       await routeParam(context, 'clubSlug'),
       await routeParam(context, 'sectionSlug'),
+      new Date(),
+      requested.success ? requested.data : null,
     )
     if (result.status !== 'ok') {
       const error = await enrolmentErrors.create('applications_closed', result.club ? { club: result.club } : undefined)
@@ -66,6 +74,26 @@ const formSchema = z.object({
       full: z.boolean().describe('The group is full today: a confirmed application goes onto its waiting list'),
     }),
   ),
+  questions: z
+    .array(
+      z.object({
+        module: z.string(),
+        questions: z.array(
+          z.object({
+            key: z.string(),
+            kind: z.enum(QUESTION_KINDS),
+            label: z.string(),
+            hint: z.string().nullable(),
+            required: z.boolean(),
+            choices: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+          }),
+        ),
+      }),
+    )
+    .optional()
+    .describe(
+      'The questions optional modules add for this section (#1471), after the core fields; absent when none. Answers go to `questions.<module>.<key>` of the application.',
+    ),
 })
 
 export const openApi: OpenApiRouteDoc = {
@@ -74,6 +102,7 @@ export const openApi: OpenApiRouteDoc = {
   methods: {
     GET: {
       summary: 'The sign-up form of a public section',
+      query: z.object({ locale: z.string().optional().describe('The language of the contributed questions') }),
       description: 'Sessionless. The offered groups with their age rule and whether they are full; no counts.',
       responses: [{ status: 200, description: 'The form', schema: formSchema }],
       errors: [

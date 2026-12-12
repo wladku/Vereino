@@ -16,7 +16,7 @@ import {
   ENROLMENT_DATA_EXPORT_CONTRIBUTOR,
   ENROLMENT_DEPARTURE_CONTRIBUTOR,
   createDataExportContribution,
-  departureContribution,
+  createDepartureContribution,
 } from './services/people-contribution'
 import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-sign-up'
 
@@ -29,6 +29,8 @@ import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-
  * person data export contributor `people.dataExport.enrolment` and the departure contributor `people.departure.enrolment`
  * (erasure of the applications that became the person), both read by `people` with `hasRegistration`. #1447: the
  * contribution `enrolment.publicSignUp`, which `club_core` reads with `hasRegistration` for the club page's sign-up action.
+ * #1471: `enrolment` itself reads the optional `enrolment.questions.<module>` contributors of other modules
+ * (`services/questions.ts`); it registers none.
  */
 const confirmationLinks = createConfirmationLinks()
 const applicationLinks = createApplicationLinks()
@@ -42,7 +44,7 @@ export function register(container: AppContainer) {
     [ENROLMENT_CONFIRMATION_LINKS]: asValue(confirmationLinks),
     [ENROLMENT_APPLICATION_LINKS]: asValue(applicationLinks),
     [ENROLMENT_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
-    [ENROLMENT_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
+    [ENROLMENT_DEPARTURE_CONTRIBUTOR]: asFunction(() => createDepartureContribution(container)).scoped(),
     [ENROLMENT_PUBLIC_SIGN_UP]: asFunction(() => createPublicSignUp(container)).scoped(),
   })
 }

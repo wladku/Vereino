@@ -495,5 +495,11 @@
   "enrolment.widgets.tile.new": "{count} new",
   "enrolment.widgets.tile.open": "All",
   "enrolment.widgets.tile.overdue": "{count} overdue",
-  "enrolment.widgets.tile.title": "Applications"
+  "enrolment.widgets.tile.title": "Applications",
+  "enrolment.public.errors.field.questionRequired": "Answer this question.",
+  "enrolment.public.errors.field.questionInvalid": "Check this answer.",
+  "enrolment.public.questions.title": "A few more questions",
+  "enrolment.public.questions.required": "required",
+  "enrolment.public.questions.yes": "Yes",
+  "enrolment.public.questions.no": "No"
 }

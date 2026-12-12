@@ -11,12 +11,12 @@ import { LockMode } from '@mikro-orm/core'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { z } from 'zod'
 import { authorizeScoped, eraseAddressDeliveries } from '@/modules/foundation'
-import { Application, ApplicationLink, ConfirmationLink } from '../data/entities'
+import { Application } from '../data/entities'
 import { applicationTransitions, isDecidableState } from '../lib/states'
 import { applicationTargets, clubDay, enrolmentSettings, type EnrolmentScope } from '../services/directory'
 import { emailKey } from '../services/links'
 import { announceClosedGroup } from '../services/places'
-import { anonymiseApplications } from '../services/retention'
+import { anonymiseApplications, deleteApplications } from '../services/retention'
 import { inWriteTransaction } from './shared'
 
 const inputSchema = z.object({ closedGroupIds: z.array(z.uuid()).max(500) }).strict()
@@ -146,13 +146,9 @@ const eraseApplicantCommand: CommandHandler<Record<string, unknown>, EraseApplic
         withdrawn += 1
       }
       await em.flush()
-      if (unconfirmed.length > 0) {
-        await em.nativeDelete(ConfirmationLink, { ...scope, applicationId: { $in: unconfirmed } })
-        await em.nativeDelete(ApplicationLink, { ...scope, applicationId: { $in: unconfirmed } })
-        await em.nativeDelete(Application, { ...scope, id: { $in: unconfirmed } })
-      }
+      await deleteApplications(ctx.container, em, scope, unconfirmed)
       const kept = rows.filter((row) => row.state !== 'unconfirmed').map((row) => row.id)
-      const anonymised = await anonymiseApplications(em, scope, kept, now)
+      const anonymised = await anonymiseApplications(ctx.container, em, scope, kept, now)
       const deliveries = await eraseAddressDeliveries(em, scope, email)
       return { ...scope, deleted: unconfirmed.length, withdrawn, anonymised, deliveries }
     })

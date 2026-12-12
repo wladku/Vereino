@@ -149,6 +149,7 @@ scope), automatic acceptance into free places (the coordinator keeps control, D-
 | **DD-J15** A freed place is detected (a) by a subscriber of `groups.membership.updated` and `groups.membership.deleted` for a participant membership of a group with waiting applications, and (b) by the daily job, which re-counts `occupied` on today for **every** group with waiting applications — this also catches end dates that passed and places freed by a season rollover, which soft-deletes memberships without `groups.membership.*` events (`groups/commands/season-rollover.ts`). The notice is idempotent per `(groupId, day)` | an end date in the future frees the place only on that day; the event alone would notify too early or miss a rollover | polling only | a place freed by a deletion would wait a day |
 | **DD-J15a** Season rollover: an `enrolment` subscriber of `groups.season.rolled_over` moves open applications of a closed group to the group that continues it when the payload names one, and otherwise moves them back to `new` with the flag "group closed" and a notice to the coordinators; waiting numbers follow `waiting_since`, so a moved application keeps its place | rollover closes and creates groups (`closedGroupIds`, `createdGroups`) | leaving applications on a closed group | they would never be decided or would be mass-expired |
 | **DD-J16** Coordinator screens are member pages under `/club/applications` (Tailwind, `MemberShell`, 375 px), and the administrator also gets `/backend/enrolment/applications` (`DataTable`) for desk work and sections without a coordinator | D-029 phone first; the administrator works at a desk | backend only | coordinators work on the phone |
+| **DD-J17** Optional modules add questions to a section's form through the optional DI tokens `enrolment.questions.<module>` (contract `EnrolmentQuestionsContributor` in `enrolment/services/questions.ts`: `questions`, `store`, `answers?`, `clear`), found among the container's registrations and run in module-id order, only in the scope the core already narrowed to (the D-024 slug lookup of the form and the submit, the application's own scope afterwards); a contributor makes no lookup of its own. Its answers live in its own tables keyed by the application id; `enrolment_applications` is unchanged. The review page shows them only through the spot `vereino:enrolment:application:questions`, whose context carries `questionAnswers` of the detail read (#1471; owner approval on the issue, 2026-12-11/12) | a module (for example a skills check that helps the coordinator pick a group) needs a few answers at sign-up without `enrolment` knowing it; no new route, so the detail read's scope check (BR-J5) and isolation probes cover the spot's data | columns or a JSON field on `enrolment_applications` | a migration and a schema owned by `enrolment` for data it does not understand, and erasure would need to know every module's fields |
 
 ## Domain Vocabulary and Business Rules
 
@@ -169,6 +170,7 @@ scope), automatic acceptance into free places (the coordinator keeps control, D-
 | Answer time | an application is overdue when it is `new` (or `trial` with the session over) and `now − confirmed_at > applicationAnswerDays` days | club setting `applicationAnswerDays` (1–60, default 7) | shown on the dashboard and as a flag; nothing closes automatically |
 | BR-J5 Who decides | the coordinators of the application's section on the decision day (`people_role_assignments` role `coordinator`, `section_id`), and the club administrators always | `enrolment` command with `section-role-holders` via `people` | another coordinator → 404 (not 403, D-034 style) |
 | BR-J6 Accept | needs a target group of the section (the chosen one or another), a start day (today or later, within the group's season if it has one), the child and guardian decisions (create, or reuse a candidate person), and `overLimit` when the group is full. The guardian becomes the primary payer when the child has no open primary payer | `enrolment.applications.accept` | 409 `group_full`, 409 `membership_overlap` (from `groups`), 409 `guardianship_duplicate` (from `people`), 422 `start_day_invalid` |
+| BR-J7 Contributed questions | a contributor lists at most 8 questions per section (`yes_no`, `single_choice` with 2–12 fixed choices, `short_text` ≤ 200 characters), each with a stable key, a label in the form's language (`?locale=` of the form read; the applicant's `locale` on submit; the club's language otherwise) and a required flag; all modules together at most 24 (a block that does not fit is dropped whole). A list that breaks the schema, a contributor that throws or one switched off for the club drops only that block: the form falls back to the core fields. On submit the core lists the questions again and checks the answers (type, choice, length, required) before any write; the contributor stores them inside the application's transaction (a repeated application, BR-J3, stores nothing new). When applications are anonymised (daily job, a person's departure, the applicant CLI) or deleted (unconfirmed after 24 h, the applicant CLI), the core calls `clear` in the same transaction; it must be idempotent | `enrolment/lib/questions.ts`, `enrolment/services/questions.ts` | 422 `application_field_invalid` with `fieldErrors` naming `questions.<module>.<key>` (`required` or `invalid`), shown at that question |
 | Trial | at most one proposed trial session per application at a time; the session must be of the target group, `planned`, and start in the future; outcome `present`, `absent` or null | `enrolment_applications.trial_*` | 422 `trial_session_invalid`; a cancelled session moves the application back to `new` with a notice |
 | Reject reason | 1–500 characters, shown to the applicant in the e-mail and on the status page | `decision_reason` | 422 |
 | Anonymised application | cleared: every encrypted column, `participant_birth_date` (replaced by its year), `applicant_key`, `email_key`, `duplicate_candidates`, `locale`, and the `accepted_*_person_id` links; kept for statistics: state, dates, section, group, kind, age fit, trial outcome, `accepted_membership_id`, `rules_accepted_at`, `privacy_acknowledged_at` and the text version; the confirmation and status links are deleted | `enrolment_applications.anonymized_at` | — |
@@ -331,6 +333,8 @@ hidden, `aria-hidden`, `tabindex=-1` input named `website`. After sending: "Chec
 one hour" with "Send again" (rate-limited). States: loading, `applications_closed` (404 page with the section link),
 field errors on the step that holds them, 429 with the wait time, network error with retry.
 
+
+#1471 (DD-J17, BR-J7): the questions optional modules add for the section close step 2 under "A few more questions", one module after another: Yes/No and a single choice as radios, a short text as one line with a counter; a required question carries the required mark, and a refused answer shows at its question. Without such questions step 2 is unchanged.
 ### P-J3 `/p/[clubSlug]/applications/confirm/[token]` (`enrolment`)
 
 Server-rendered page that posts the token from the page (the GET never spends it: a button "Confirm my application",
@@ -369,6 +373,8 @@ candidates with links to their persons, the history (decisions with dates). A st
 - Reject sheet: reason (required, shown to the applicant).
 Each action sends `updatedAt`; 409 "changed by someone else — reload".
 
+
+#1471 (DD-J17): the spot `vereino:enrolment:application:questions` sits before the history; an optional module shows the answers to its questions there read-only, from the spot context `{ application: { id, sectionId, state, anonymized }, answers }`. Without such a module nothing renders.
 ### M-J4 trial card on `/club/occurrences/[id]/attendance` (spot `vereino:club:occurrence:attendance:extra`)
 
 "Trial participants" with name, age and the guardian's phone (tap to call), and present/absent toggles; hidden when the
@@ -540,6 +546,7 @@ routes with `foreign-id` probes (club B's application id → 404).
 | TEST-J10 | integration (375 px) | application wanting a trial, group with planned sessions, coach | propose a session; coach marks present on the attendance page; cancel another proposed session; accept after the trial | trial card on the attendance list; the regular list, the coach units report and the PZPN attendance export unchanged; no charge for the trial; cancelled → back to `new` with e-mails | REQ-J16 |
 | TEST-J11 | integration | applications in every state; clock moved | run `enrolment:expire-unconfirmed` and `enrolment:daily`; export and erase an accepted person's data; run the applicant CLI | unconfirmed deleted after 24 h; closed anonymised after 30 days; waiting expired at season end with an e-mail; export contains the application; erasure anonymises it; CLI finds by e-mail | REQ-J18 |
 | TEST-J12 | integration | `ISSUE-628-cross-club-isolation` with `inventory/enrolment.json` and `seed-enrolment.ts` | run | every new route passes: club B application ids → 404; token routes under club A's slug with club B's seeded application record (`$B:` reference, as `facilities.json` `requests/verify`) → 410; club A slug with club B section → 404 | REQ-J19 |
+| ISSUE-1471 | integration (probe process) | a club with two open sections; `_fixtures/enrolment-questions-probe` registers a fixture contributor for one section and a broken one | read both forms; submit with a missing and an unknown answer, then two valid ones; read the detail; run the daily job a month later | the questions only on that section's form, in the requested language, the broken block left out; 422 naming both fields; answers stored in the club's scope inside the transaction; `questionAnswers` on the detail; the deleted and the anonymised application's answers cleared in the job's transaction | BR-J7, DD-J17 |
 
 ## Implementation Phases
 
@@ -598,6 +605,13 @@ routes with `foreign-id` probes (club B's application id → 404).
 - **Requirements closed:** REQ-J12 (trial), REQ-J16. **Tests:** TEST-J10.
 - **Exit gate:** as phase 1. *Met in PR #905:* `enrolment/TEST-J10-trial-session.spec.ts` (coordinator at 375 px and the coach card, axe in light and dark, reflow at 320 px), `foundation/ISSUE-628-cross-club-isolation.spec.ts` (the four new routes).
 
+### Phase 5 — Questions of optional modules (#1471)
+
+- **Depends on:** phases 2–3 (the form, the review page, retention).
+- **Outcome / value:** an optional module can ask a few extra questions at sign-up and show the answers to the coordinator, without `enrolment` knowing it.
+- **Deliverables:** `enrolment/lib/questions.ts` (schema, bounds, answer check), `enrolment/services/questions.ts` (discovery and the calls), the `questions` block of the form read and the submit, `clear` on every anonymisation and deletion of applications, `questionAnswers` of the detail read and the spot `vereino:enrolment:application:questions`, the step-2 block of P-J2. No migration, no new route.
+- **Requirements closed:** BR-J7, DD-J17. **Tests:** ISSUE-1471, the unit tests of `lib/questions.ts`; the existing TEST-J02…TEST-J12 unchanged.
+
 ### Ask First items (need the owner's approval before the phase starts)
 
 The owner approved on 2026-11-26 ([owner decision on #788](https://github.com/wladku/Vereino/issues/788#issuecomment-7183799608)) every item below except the slug-free system-scope exception, which
@@ -617,6 +631,7 @@ the design does not need. Anything beyond the spec still needs a separate approv
 | `vereino:public:section:actions` (club_core) and `vereino:club:occurrence:attendance:extra` (activities) spots | 2, 4 | new contract surfaces (additive) | approved 2026-11-26 |
 | `enrolment` added to the allow-lists of `people.dataExport.*` and `people.departure.*`; delivery erasure by address hash in `foundation` | 3 | contract (additive) | approved 2026-11-26 |
 | `activities.occurrenceFacts.upcomingSessionsOfGroup` | 4 | contract (additive) | approved 2026-11-26 |
+| The optional DI tokens `enrolment.questions.<module>`, the spot `vereino:enrolment:application:questions`, the optional `questions` block of the form read and of the submit body, `questionAnswers` of the detail read (#1471, DD-J17) | 5 | new extension point (additive) | approved by the owner on #1471, 2026-12-11 ("approved as specified", 2026-12-12) |
 
 ## Requirement Traceability
 

@@ -85,16 +85,19 @@ export function createDataExportContribution(container: AwilixContainer): Person
   }
 }
 
-export const departureContribution: DepartureContributor = {
-  preview: () => Promise.resolve({ items: [], warnings: [], blockers: [] }),
-  apply: () => Promise.resolve({ snapshot: null, changes: [] }),
-  undo: () => Promise.resolve([]),
-  afterCommit: () => Promise.resolve(),
-  hasHistory: () => Promise.resolve(false),
-  async erase(em, subject) {
-    const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
-    const ids = (await applicationsOfPerson(em, scope, subject.personId)).map((row) => row.id)
-    const rows = await anonymiseApplications(em, scope, ids, new Date())
-    return { touched: rows > 0 ? [{ table: ENROLMENT_APPLICATIONS_TABLE, rows }] : [], kept: [] }
-  },
+/** The departure contributor; the container reaches the question contributors whose answers go too (#1471). */
+export function createDepartureContribution(container: AwilixContainer): DepartureContributor {
+  return {
+    preview: () => Promise.resolve({ items: [], warnings: [], blockers: [] }),
+    apply: () => Promise.resolve({ snapshot: null, changes: [] }),
+    undo: () => Promise.resolve([]),
+    afterCommit: () => Promise.resolve(),
+    hasHistory: () => Promise.resolve(false),
+    async erase(em, subject) {
+      const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
+      const ids = (await applicationsOfPerson(em, scope, subject.personId)).map((row) => row.id)
+      const rows = await anonymiseApplications(container, em, scope, ids, new Date())
+      return { touched: rows > 0 ? [{ table: ENROLMENT_APPLICATIONS_TABLE, rows }] : [], kept: [] }
+    },
+  }
 }
