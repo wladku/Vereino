@@ -1,0 +1,1 @@
+| 2026-12-12 | #1513 (QA follow-ups of #1500): the fee form marks "Valid until" required while the period is Course and refuses an empty one at that field; the amount hint names the course; `GET /api/payments/charge-generations` adds `courseStartsOn` and `courseEndsOn` (additive) and the generation list names a course run by its fee and term instead of the month. |
