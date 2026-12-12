@@ -1,0 +1,1 @@
+| 2026-12-12 | Owner decisions on #1456: defaults of Q-CF01…Q-CF10 and Q-CF12 accepted, Ask First item Q-CF11 approved (three additive `payments` migrations, widened values, routes, feature, events, DI reads). Status set to `Ready for implementation`; phase stories filed as #1489 (phase 1), #1490 (phase 2), #1491 (phase 3), #1492 (phase 4) |
