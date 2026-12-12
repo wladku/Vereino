@@ -1303,6 +1303,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "fee_id": {
+          "name": "fee_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -1319,6 +1336,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'period'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "organization_id": {
           "name": "organization_id",
@@ -1533,6 +1567,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "course_basis": {
+          "name": "course_basis",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
         },
         "created_at": {
           "name": "created_at",
@@ -2759,6 +2810,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "date"
+        },
         "group_id": {
           "name": "group_id",
           "type": "uuid",
@@ -2792,6 +2860,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "late_join_rule": {
+          "name": "late_join_rule",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "name": {
           "name": "name",
@@ -2843,6 +2928,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "session_count": {
+          "name": "session_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
         },
         "tenant_id": {
           "name": "tenant_id",

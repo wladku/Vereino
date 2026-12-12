@@ -28,8 +28,10 @@ export async function loadGenerationInputs(
 ): Promise<PlanInput> {
   const refDate = referenceDate(period, clock.today)
   const allFees = await em.find(Fee, { ...scope, deletedAt: null }, { orderBy: { name: 'asc', id: 'asc' } })
-  const fees = allFees.filter((fee) =>
-    activeInPeriod({ validFrom: fee.validFrom, validTo: fee.validTo ?? null }, period),
+  // Course fees have their own issue (course fees spec DD-CF08, #1489): the monthly path never plans them.
+  const fees = allFees.filter(
+    (fee) =>
+      fee.period !== 'course' && activeInPeriod({ validFrom: fee.validFrom, validTo: fee.validTo ?? null }, period),
   )
 
   // The group each fee bills: its own, or its activity's.

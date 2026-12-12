@@ -2,7 +2,9 @@
 // #108): a fee schedule with exactly one target — a group or an activity (422 `fee_target_invalid` "Choose exactly
 // one: a group or an activity"), which must be a live record of the club (422 `fee_target_unknown`); the amount, the
 // period, the payment day 1–28 and the validity. Written by the club administrator. Charges already issued keep
-// their amounts, and a fee's period cannot change once it has charges (422 `fee_period_locked`).
+// their amounts, and a fee's period cannot change once it has charges (422 `fee_period_locked`). A `course` fee
+// (course fees spec REQ-CF01, #1489) also carries its sessions, due date and late-join rule (422 `course_fee_invalid`
+// naming the field).
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -13,7 +15,14 @@ import { paymentsErrors } from '../api/errors'
 import { Charge, Fee } from '../data/entities'
 import { tryLockGeneration } from '../data/queries'
 import { feeCreateSchema, feeDeleteSchema, feeUpdateSchema } from '../data/validators'
-import { feeTargetInvalid, type FeePeriod } from '../lib/payments-rules'
+import {
+  courseDueDay,
+  courseFeeProblem,
+  defaultCourseDueOn,
+  feeTargetInvalid,
+  type FeePeriod,
+  type LateJoinRule,
+} from '../lib/payments-rules'
 import { findActivities, findGroups, type PaymentsScope } from '../services/directory'
 import {
   PAYMENTS_WRITE_KINDS,
@@ -44,6 +53,9 @@ export type FeeSnapshot = {
   dueDay: number
   validFrom: string
   validTo: string | null
+  sessionCount: number | null
+  dueOn: string | null
+  lateJoinRule: LateJoinRule | null
 }
 
 export type FeeCommandResult = PaymentsCommandResult<Fee, FeeSnapshot>
@@ -61,6 +73,9 @@ export function feeSnapshot(row: Fee): FeeSnapshot {
     dueDay: row.dueDay,
     validFrom: row.validFrom,
     validTo: row.validTo ?? null,
+    sessionCount: row.sessionCount ?? null,
+    dueOn: row.dueOn ?? null,
+    lateJoinRule: row.lateJoinRule ?? null,
   }
 }
 
@@ -73,6 +88,38 @@ function restoreFee(row: Fee, before: FeeSnapshot): void {
   row.dueDay = before.dueDay
   row.validFrom = before.validFrom
   row.validTo = before.validTo
+  // A snapshot written before the course fields (#1489) has none of them.
+  row.sessionCount = before.sessionCount ?? null
+  row.dueOn = before.dueOn ?? null
+  row.lateJoinRule = before.lateJoinRule ?? null
+}
+
+type CourseInput = { sessionCount: number | null; dueOn: string | null; lateJoinRule: LateJoinRule | null }
+
+/**
+ * The course fields a fee stores (course fees spec REQ-CF01, #1489), checked against the merged record: a `course`
+ * fee keeps its sessions, its due date (default: the day before the term) and its late-join rule (default: pro rata)
+ * and stores the day of its due date as `due_day`; a fee of another period stores none of them. 422
+ * `course_fee_invalid` names the field a course is refused on.
+ */
+async function courseFields(fee: {
+  period: FeePeriod
+  groupId: string | null
+  activityId: string | null
+  validFrom: string
+  validTo: string | null
+  dueDay: number
+  course: CourseInput
+}): Promise<CourseInput & { dueDay: number }> {
+  if (fee.period !== 'course') return { sessionCount: null, dueOn: null, lateJoinRule: null, dueDay: fee.dueDay }
+  const course = {
+    sessionCount: fee.course.sessionCount,
+    dueOn: fee.course.dueOn ?? defaultCourseDueOn(fee.validFrom),
+    lateJoinRule: fee.course.lateJoinRule ?? ('pro_rata_sessions' as const),
+  }
+  const field = courseFeeProblem({ ...fee, ...course })
+  if (field) await paymentsErrors.throw('course_fee_invalid', { field })
+  return { ...course, dueDay: courseDueDay(course.dueOn) }
 }
 
 function loader(ctx: CommandRuntimeContext, includeDeleted = false) {
@@ -170,6 +217,18 @@ const createFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
       const { parsed, tenantId, organizationId } = authorized
       const target = { groupId: parsed.groupId ?? null, activityId: parsed.activityId ?? null }
       await assertTarget(ctx, em, { tenantId, organizationId }, target)
+      const course = await courseFields({
+        period: parsed.period,
+        ...target,
+        validFrom: parsed.validFrom,
+        validTo: parsed.validTo ?? null,
+        dueDay: parsed.dueDay,
+        course: {
+          sessionCount: parsed.sessionCount ?? null,
+          dueOn: parsed.dueOn ?? null,
+          lateJoinRule: parsed.lateJoinRule ?? null,
+        },
+      })
       const row = em.create(Fee, {
         id,
         tenantId,
@@ -178,7 +237,7 @@ const createFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
         amount: parsed.amount,
         period: parsed.period,
         ...target,
-        dueDay: parsed.dueDay,
+        ...course,
         validFrom: parsed.validFrom,
         validTo: parsed.validTo ?? null,
       })
@@ -228,13 +287,29 @@ const updateFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
       } else if (feeTargetInvalid(target)) {
         await paymentsErrors.throw('fee_target_invalid')
       }
-      await assertPeriodChangeAllowed(em, row, patch.period ?? row.period)
+      const period = patch.period ?? row.period
+      const course = await courseFields({
+        period,
+        ...target,
+        validFrom,
+        validTo,
+        dueDay: patch.dueDay ?? row.dueDay,
+        course: {
+          sessionCount: patch.sessionCount !== undefined ? patch.sessionCount : (row.sessionCount ?? null),
+          dueOn: patch.dueOn !== undefined ? patch.dueOn : (row.dueOn ?? null),
+          lateJoinRule: patch.lateJoinRule !== undefined ? patch.lateJoinRule : (row.lateJoinRule ?? null),
+        },
+      })
+      await assertPeriodChangeAllowed(em, row, period)
       row.name = patch.name ?? row.name
       row.amount = patch.amount ?? row.amount
-      row.period = patch.period ?? row.period
+      row.period = period
       row.groupId = target.groupId
       row.activityId = target.activityId
-      row.dueDay = patch.dueDay ?? row.dueDay
+      row.dueDay = course.dueDay
+      row.sessionCount = course.sessionCount
+      row.dueOn = course.dueOn
+      row.lateJoinRule = course.lateJoinRule
       row.validFrom = validFrom
       row.validTo = validTo
       row.updatedAt = new Date()

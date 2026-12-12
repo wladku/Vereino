@@ -10,6 +10,9 @@ export const errorCodes = [
   { code: 'fee_target_invalid', status: 422, messageKey: 'payments.errors.fee_target_invalid' },
   { code: 'fee_target_unknown', status: 422, messageKey: 'payments.errors.fee_target_unknown' },
   { code: 'fee_period_locked', status: 422, messageKey: 'payments.errors.fee_period_locked' },
+  // Course fees (course fees spec *API, Command, and Error Contracts*, #1489).
+  { code: 'course_fee_invalid', status: 422, messageKey: 'payments.errors.course_fee_invalid' },
+  { code: 'course_fee_not_issuable', status: 422, messageKey: 'payments.errors.course_fee_not_issuable' },
   { code: 'discount_value_invalid', status: 422, messageKey: 'payments.errors.discount_value_invalid' },
   { code: 'discount_conditions_invalid', status: 422, messageKey: 'payments.errors.discount_conditions_invalid' },
   { code: 'period_out_of_range', status: 422, messageKey: 'payments.errors.period_out_of_range' },

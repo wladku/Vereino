@@ -17,12 +17,19 @@ import type {
   ScheduleActivityEntry,
   ScheduleOccurrenceEntry,
 } from '../../activities/services/schedule-directory'
-import type { GroupDirectory, GroupDirectoryEntry, RosterEntry } from '../../groups/services/group-directory'
+import type { PlannedSessionCount } from '../../activities/services/planned-session-count'
+import type {
+  GroupDirectory,
+  GroupDirectoryEntry,
+  MembershipPeriod,
+  RosterEntry,
+} from '../../groups/services/group-directory'
 import type { PersonDirectory, PersonDirectoryEntry } from '../../people/services/person-directory'
 import type { PayerFacts } from '../lib/manual-charges'
 
 /** Tokens of the required modules' services (`activities/di.ts`, `groups/di.ts`, `people/di.ts`, `club_core/di.ts`). */
 const ACTIVITIES_SCHEDULE_DIRECTORY = 'activities.scheduleDirectory'
+const ACTIVITIES_PLANNED_SESSION_COUNT = 'activities.plannedSessionCount'
 const CLUB_CORE_DIRECTORY = 'clubCoreDirectory'
 const CLUB_CORE_SETTINGS = 'clubCoreSettings'
 const GROUPS_DIRECTORY = 'groups.directory'
@@ -120,6 +127,17 @@ export function rosterOn(
   return groupDirectory(container).rosterOn(scope, groupId, date, em)
 }
 
+/** The live memberships of `personIds` overlapping the inclusive window (a course participant's join day; #1489). */
+export function membershipsOf(
+  container: AwilixContainer,
+  scope: PaymentsScope,
+  personIds: readonly string[],
+  window: { from: CalendarDate; to: CalendarDate },
+  em?: EntityManager,
+): Promise<MembershipPeriod[]> {
+  return groupDirectory(container).membershipsOf(scope, personIds, window, em)
+}
+
 /** The public, active groups of the sections (`groups` alone decides what a public group is; #112). */
 export function publicGroups(
   container: AwilixContainer,
@@ -179,6 +197,20 @@ export async function listOccurrences(
     }
   }
   return [...sessions.values()]
+}
+
+/**
+ * The planned, not cancelled sessions of a group in an inclusive window of club-zone dates, generated or still in its
+ * series rules past the 16-week horizon (`activities.plannedSessionCount`; course fees spec DD-CF04, #1489).
+ */
+export function plannedSessionCount(
+  container: AwilixContainer,
+  scope: PaymentsScope,
+  query: { groupId: string; from: CalendarDate; to: CalendarDate },
+  em: EntityManager,
+): Promise<number> {
+  assertRegistered(container, ACTIVITIES_PLANNED_SESSION_COUNT)
+  return container.resolve<PlannedSessionCount>(ACTIVITIES_PLANNED_SESSION_COUNT).count(scope, query, em)
 }
 
 export function findPersons(

@@ -165,14 +165,19 @@ export type PublicGroupSchedule = {
   upcoming: PublicSession[]
 }
 
+/** A course on a public group card: its sessions and term (`payments.publicPrices`, #1489). */
+export type PublicCourse = { sessionCount: number; startsOn: string; endsOn: string }
+
 /** A public group's fees (`payments.publicPrices`, #112): grosz, the period and the sibling discount in percent. */
 export type PublicGroupPrices = {
   groupId: string
   fees: {
     amount: number
     currency: string
-    period: 'monthly' | 'one_off' | 'per_occurrence'
+    period: 'monthly' | 'one_off' | 'per_occurrence' | 'course'
     siblingDiscountPercent: number | null
+    /** A course fee's sessions and term (course fees spec REQ-CF05, #1489). */
+    course?: PublicCourse
   }[]
 }
 
@@ -328,6 +333,45 @@ export function formatPublicDate(date: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
     parsed,
   )
+}
+
+/** A course term (`2027-02-15`–`2027-06-15` → "15 Feb – 15 Jun 2027"), in the reader's locale. */
+export function formatPublicTerm(startsOn: string, endsOn: string, locale: string): string {
+  const start = new Date(`${startsOn}T00:00:00Z`)
+  const end = new Date(`${endsOn}T00:00:00Z`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${startsOn} – ${endsOn}`
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(
+    start,
+    end,
+  )
+}
+
+/** "15 sessions" / "15 spotkań": the catalogs hold the plural forms of the locale (`one`, `few`, `many`, `other`). */
+export function courseSessionsText(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  count: number,
+  locale: string,
+): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const known = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`club_core.public.classes.courseSessions.${known}`, { count })
+}
+
+/** The text of a public fee: "{amount} / month", or a course's "{amount} for {N} sessions, {term}" (#1489). */
+export function publicFeeText(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  fee: { amount: number; currency: string; period: string; course?: PublicCourse },
+  locale: string,
+): string {
+  const amount = formatPublicAmount(fee.amount, fee.currency, locale)
+  if (fee.period === 'course' && fee.course) {
+    return t('club_core.public.classes.feePeriod.course', {
+      amount,
+      sessions: courseSessionsText(t, fee.course.sessionCount, locale),
+      term: formatPublicTerm(fee.course.startsOn, fee.course.endsOn, locale),
+    })
+  }
+  return t(`club_core.public.classes.feePeriod.${fee.period}`, { amount })
 }
 
 /** A club-zone calendar date as a day heading (`2026-11-21` → "Saturday, 21 November"), in the reader's locale. */

@@ -88,6 +88,7 @@ export function createPublicFinder(container: AwilixContainer): PublicBlockProvi
               amount: fee.amount,
               currency: fee.currency,
               period: fee.period,
+              ...(fee.course ? { course: fee.course } : {}),
             })),
             signUpPath:
               section.acceptsApplications === true && isOfferedGroup(target)

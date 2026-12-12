@@ -10,7 +10,7 @@
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
-  formatPublicAmount,
+  publicFeeText,
   formatPublicDate,
   weekdayLabel,
   type PublicGroupCard,
@@ -47,9 +47,7 @@ function SessionDate({ session, locale }: { session: PublicSession; locale: stri
 }
 
 function feeText(t: Translate, fee: PublicGroupPrices['fees'][number], locale: string): string {
-  const amount = t(`club_core.public.classes.feePeriod.${fee.period}`, {
-    amount: formatPublicAmount(fee.amount, fee.currency, locale),
-  })
+  const amount = publicFeeText(t, fee, locale)
   if (fee.siblingDiscountPercent === null) return amount
   return `${amount} · ${t('club_core.public.classes.siblingDiscount', { percent: fee.siblingDiscountPercent })}`
 }

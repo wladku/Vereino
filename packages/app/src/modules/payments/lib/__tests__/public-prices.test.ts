@@ -81,3 +81,36 @@ describe('publicPricesBlock', () => {
     expect(publicPricesBlock([], [], [], today)).toBeNull()
   })
 })
+
+describe('course fees on the public page (#1489)', () => {
+  const course = (extra: Partial<PublicFeeRow> = {}) =>
+    fee('swim', 45000, { period: 'course', validFrom: '2027-02-15', validTo: '2027-06-15', sessionCount: 15, ...extra })
+
+  it('shows a course before and during its term with its sessions and term', () => {
+    const rules = [rule(10, { conditions: { feePeriods: ['course'] } })]
+    expect(publicPricesBlock(['swim'], [course(), fee('swim', 12000)], rules, today)).toEqual({
+      groups: [
+        {
+          groupId: 'swim',
+          fees: [
+            { amount: 12000, currency: 'PLN', period: 'monthly', siblingDiscountPercent: null },
+            {
+              amount: 45000,
+              currency: 'PLN',
+              period: 'course',
+              siblingDiscountPercent: 10,
+              course: { sessionCount: 15, startsOn: '2027-02-15', endsOn: '2027-06-15' },
+            },
+          ],
+        },
+      ],
+    })
+    expect(publicPricesBlock(['swim'], [course()], [], '2027-06-15')?.groups[0].fees).toHaveLength(1)
+  })
+
+  it('hides a course after its term and a course row without a term end or sessions', () => {
+    expect(publicPricesBlock(['swim'], [course()], [], '2027-06-16')).toBeNull()
+    expect(publicPricesBlock(['swim'], [course({ validTo: null })], [], today)).toBeNull()
+    expect(publicPricesBlock(['swim'], [course({ sessionCount: null })], [], today)).toBeNull()
+  })
+})

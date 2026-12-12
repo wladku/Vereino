@@ -71,6 +71,9 @@ export function feeListItem(row: Row) {
     dueDay: int(row.due_day),
     validFrom: calendarDate(row.valid_from),
     validTo: calendarDate(row.valid_to),
+    sessionCount: int(row.session_count),
+    dueOn: calendarDate(row.due_on),
+    lateJoinRule: text(row.late_join_rule),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -109,6 +112,9 @@ export const feeListItemSchema = z.object({
   dueDay: z.number().int().nullable(),
   validFrom: z.string().nullable(),
   validTo: z.string().nullable(),
+  sessionCount: z.number().int().nullable().optional().describe('`course` fees: the number of sessions'),
+  dueOn: z.string().nullable().optional().describe('`course` fees: the due date of the single payment'),
+  lateJoinRule: z.string().nullable().optional().describe('`course` fees: `pro_rata_sessions` or `full`'),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 })

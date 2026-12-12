@@ -28,7 +28,7 @@ export function createPublicPrices(container: AwilixContainer): PublicBlockProvi
       const fees = await em.find(
         Fee,
         { ...scope, groupId: { $in: groupIds }, deletedAt: null },
-        { fields: ['id', 'groupId', 'amount', 'period', 'validFrom', 'validTo'] },
+        { fields: ['id', 'groupId', 'amount', 'period', 'validFrom', 'validTo', 'sessionCount'] },
       )
       if (fees.length === 0) return null
       const rules = await em.find(
@@ -45,6 +45,7 @@ export function createPublicPrices(container: AwilixContainer): PublicBlockProvi
           period: fee.period,
           validFrom: fee.validFrom,
           validTo: fee.validTo ?? null,
+          sessionCount: fee.sessionCount ?? null,
         })),
         rules.map((rule) => ({
           kind: rule.kind,

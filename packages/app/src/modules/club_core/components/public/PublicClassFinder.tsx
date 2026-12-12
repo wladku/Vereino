@@ -20,7 +20,7 @@ import {
   type PublicFinderGroup,
   type PublicFinderMatch,
 } from '../../lib/public-finder'
-import { clubHref, formatPublicAmount, sectionHref, weekdayLabel, type PublicClubPage } from './public-client'
+import { clubHref, publicFeeText, sectionHref, weekdayLabel, type PublicClubPage } from './public-client'
 
 type Translate = ReturnType<typeof useT>
 
@@ -62,9 +62,7 @@ function FinderCard({
   const age = ageLabel(t, group)
   const fee = lowestFee(group.fees)
   const feeText = fee
-    ? t(`club_core.public.classes.feePeriod.${fee.fee.period}`, {
-        amount: formatPublicAmount(fee.fee.amount, fee.fee.currency, locale),
-      })
+    ? publicFeeText(t, fee.fee, locale)
     : null
   return (
     <li className="bg-card flex flex-col gap-2 rounded-lg border p-4" data-testid={`public-finder-group-${group.id}`}>
