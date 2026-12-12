@@ -3,8 +3,8 @@
 // cancelled one marked as cancelled. The club's one-off events moved to their own page P-06 (`public-events.ts`, #263).
 // Pure: the service passes the rows, the place names and the club zone; no participant, roster or coach ever enters
 // this block.
-import { Recurrence, WEEKDAYS, type CalendarDate, type Weekday } from '@vereino/core'
-import { localDateTime } from './activities-rules'
+import { Recurrence, WEEKDAYS, addCalendarDays, type CalendarDate, type Weekday } from '@vereino/core'
+import { ACTIVITY_RECURRENCE, localDateTime } from './activities-rules'
 import type { TypedVenue } from './venue'
 
 /** How many next sessions a group card shows (README P-02). */
@@ -15,6 +15,9 @@ export type PublicSeriesRow = {
   id: string
   groupId: string
   recurrenceRule: string | null
+  /** The series' first and last day (`ends_on`); a daily series names its span from them (DD-AD10). */
+  startsOn: CalendarDate
+  endsOn: CalendarDate | null
   defaultStartTime: string
   defaultEndTime: string
   /** A series always has a club place; null only for a one-off at a typed venue (REQ-A08). */
@@ -34,7 +37,18 @@ export type PublicSessionRow = {
   status: string
 }
 
-export type PublicSeries = { weekdays: Weekday[]; startTime: string; endTime: string; place: string | null }
+/** The days of a daily series, first and last (inclusive): "every day, from … to …" (DD-AD10). */
+export type PublicDailySpan = { from: CalendarDate; to: CalendarDate }
+
+export type PublicSeries = {
+  /** Every weekday for a daily series, so a reader that knows only weekdays still shows it. */
+  weekdays: Weekday[]
+  /** Set for a daily series; null for a weekly one. */
+  daily: PublicDailySpan | null
+  startTime: string
+  endTime: string
+  place: string | null
+}
 
 export type PublicSession = {
   date: CalendarDate
@@ -53,12 +67,33 @@ export function shortTime(time: string): string {
   return time.slice(0, 5)
 }
 
-/** The weekdays of a stored rule in `WEEKDAYS` order; none for a one-off activity or an unreadable rule. */
+/**
+ * The weekdays of a stored rule in `WEEKDAYS` order — all of them for a daily rule; none for a one-off activity or an
+ * unreadable rule.
+ */
 export function seriesWeekdays(rule: string | null): Weekday[] {
   if (!rule) return []
-  const parsed = Recurrence.parse(rule)
+  const parsed = Recurrence.parse(rule, [], ACTIVITY_RECURRENCE)
   if (!parsed.ok) return []
+  if (parsed.value.freq === 'DAILY') return [...WEEKDAYS]
   return WEEKDAYS.filter((day) => parsed.value.byDay.includes(day))
+}
+
+/**
+ * The first and last day of a daily series: from its first day to the earlier of the rule's end (`UNTIL`, or the
+ * `COUNT`-th day) and the series' `ends_on`; null for a weekly, one-off or unreadable rule.
+ */
+export function seriesDailySpan(
+  rule: string | null,
+  startsOn: CalendarDate,
+  endsOn: CalendarDate | null,
+): PublicDailySpan | null {
+  if (!rule) return null
+  const parsed = Recurrence.parse(rule, [], ACTIVITY_RECURRENCE)
+  if (!parsed.ok || parsed.value.freq !== 'DAILY') return null
+  // A daily rule always ends: `UNTIL` or `COUNT` (core `Recurrence.parse`).
+  const ruleEnd = parsed.value.until ?? addCalendarDays(startsOn, (parsed.value.count as number) - 1)
+  return { from: startsOn, to: endsOn !== null && endsOn < ruleEnd ? endsOn : ruleEnd }
 }
 
 /** The name a guest sees for a session's location: its typed venue, else its club place; null when unknown. */
@@ -106,6 +141,7 @@ export function publicScheduleBlock(
       .filter((row) => row.groupId === groupId)
       .map((row) => ({
         weekdays: seriesWeekdays(row.recurrenceRule),
+        daily: seriesDailySpan(row.recurrenceRule, row.startsOn, row.endsOn),
         startTime: shortTime(row.defaultStartTime),
         endTime: shortTime(row.defaultEndTime),
         place: row.defaultPlaceId ? (places.get(row.defaultPlaceId) ?? null) : null,

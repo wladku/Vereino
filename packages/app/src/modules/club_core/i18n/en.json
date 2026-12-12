@@ -669,6 +669,7 @@
   "club_core.public.classes.ageFrom": "Age {from}+",
   "club_core.public.classes.ageTo": "Age up to {to}",
   "club_core.public.classes.when": "Days and times",
+  "club_core.public.classes.everyDay": "every day, from {from} to {to}",
   "club_core.public.classes.upcoming": "Next sessions:",
   "club_core.public.classes.sessionTime": "{date} {start}",
   "club_core.public.classes.cancelled": "(cancelled)",

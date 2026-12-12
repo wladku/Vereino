@@ -1,7 +1,7 @@
 'use client'
 // The "Recurrence" group of the activity form (club spec J-002, foundation II P-24): a one-off activity on its first
-// day, or a weekly series — weekdays, every n weeks, an end (none, until a date, after n sessions) and exception
-// dates. The values stay plain form values; `buildActivityBody` turns them into the stored rule text. Weekday chips
+// day, a weekly series — weekdays, every n weeks, an end (none, until a date, after n sessions) and exception
+// dates — or a daily series (any-discipline DD-AD10): every day, with a required end and exception dates. The values stay plain form values; `buildActivityBody` turns them into the stored rule text. Weekday chips
 // are toggle buttons (`aria-pressed`) with the full weekday name as their accessible name.
 import * as React from 'react'
 import { X } from 'lucide-react'
@@ -16,6 +16,9 @@ import { WEEKDAYS } from '@vereino/core'
 import { sortedWeekdays, type EndMode, type RepeatMode } from './activity-form-values'
 
 const END_MODES: readonly EndMode[] = ['none', 'until', 'count']
+/** A daily series must end (DD-AD10). */
+const DAILY_END_MODES: readonly EndMode[] = ['until', 'count']
+const REPEAT_MODES: readonly RepeatMode[] = ['weekly', 'daily', 'once']
 
 function FieldError({ id, message }: { id: string; message: string | undefined }) {
   if (!message) return null
@@ -30,7 +33,11 @@ export function RecurrenceEditor({ values, setValue, errors }: CrudFormGroupComp
   const t = useT()
   const ids = React.useId()
   const [exdateDraft, setExdateDraft] = React.useState('')
-  const repeat: RepeatMode = values.repeat === 'once' ? 'once' : 'weekly'
+  const repeat: RepeatMode = REPEAT_MODES.includes(values.repeat as RepeatMode)
+    ? (values.repeat as RepeatMode)
+    : 'weekly'
+  const daily = repeat === 'daily'
+  const endModes = daily ? DAILY_END_MODES : END_MODES
   const byDay = Array.isArray(values.byDay) ? values.byDay.filter((day): day is string => typeof day === 'string') : []
   const endMode: EndMode = END_MODES.includes(values.endMode as EndMode) ? (values.endMode as EndMode) : 'none'
   const exdates = Array.isArray(values.exdates)
@@ -57,7 +64,10 @@ export function RecurrenceEditor({ values, setValue, errors }: CrudFormGroupComp
         value={repeat}
         aria-label={t('activities.form.recurrence.repeat')}
         onValueChange={(next: string) => {
-          setValue('repeat', next === 'once' ? 'once' : 'weekly')
+          const mode = REPEAT_MODES.includes(next as RepeatMode) ? (next as RepeatMode) : 'weekly'
+          setValue('repeat', mode)
+          // A daily series must end: start it on "On a date".
+          if (mode === 'daily' && endMode === 'none') setValue('endMode', 'until')
         }}
       >
         <RadioField
@@ -67,69 +77,79 @@ export function RecurrenceEditor({ values, setValue, errors }: CrudFormGroupComp
           description={t('activities.form.recurrence.weekly.help')}
         />
         <RadioField
+          value="daily"
+          data-testid="activities-repeat-daily"
+          label={t('activities.form.recurrence.daily')}
+          description={t('activities.form.recurrence.daily.help')}
+        />
+        <RadioField
           value="once"
           data-testid="activities-repeat-once"
           label={t('activities.form.recurrence.once')}
           description={t('activities.form.recurrence.once.help')}
         />
       </RadioGroup>
-      {repeat === 'weekly' ? (
+      {repeat !== 'once' ? (
         <>
-          <div className="flex flex-col gap-2">
-            <span id={`${ids}-days`} className="text-sm font-medium">
-              {t('activities.form.recurrence.days')}
-            </span>
-            <div
-              role="group"
-              aria-labelledby={`${ids}-days`}
-              aria-describedby={errors.byDay ? `${ids}-days-error` : undefined}
-              className="flex flex-wrap gap-2"
-            >
-              {WEEKDAYS.map((day) => {
-                const selected = byDay.includes(day)
-                return (
-                  <Button
-                    key={day}
-                    type="button"
-                    size="sm"
-                    variant={selected ? 'default' : 'outline'}
-                    aria-pressed={selected}
-                    data-testid={`activities-weekday-${day}`}
-                    onClick={() => {
-                      toggleDay(day)
-                    }}
-                  >
-                    {/* The full name is the accessible name: an `aria-label` without the visible abbreviation
+          {daily ? null : (
+            <>
+              <div className="flex flex-col gap-2">
+                <span id={`${ids}-days`} className="text-sm font-medium">
+                  {t('activities.form.recurrence.days')}
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby={`${ids}-days`}
+                  aria-describedby={errors.byDay ? `${ids}-days-error` : undefined}
+                  className="flex flex-wrap gap-2"
+                >
+                  {WEEKDAYS.map((day) => {
+                    const selected = byDay.includes(day)
+                    return (
+                      <Button
+                        key={day}
+                        type="button"
+                        size="sm"
+                        variant={selected ? 'default' : 'outline'}
+                        aria-pressed={selected}
+                        data-testid={`activities-weekday-${day}`}
+                        onClick={() => {
+                          toggleDay(day)
+                        }}
+                      >
+                        {/* The full name is the accessible name: an `aria-label` without the visible abbreviation
                         fails WCAG 2.5.3 (axe `label-content-name-mismatch`). */}
-                    <span aria-hidden="true">{t(`activities.weekdays.short.${day}`)}</span>
-                    <span className="sr-only">{t(`activities.weekdays.long.${day}`)}</span>
-                  </Button>
-                )
-              })}
-            </div>
-            <FieldError id={`${ids}-days-error`} message={errors.byDay} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={`${ids}-interval`}>{t('activities.form.recurrence.interval')}</Label>
-            <Input
-              id={`${ids}-interval`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={52}
-              data-testid="activities-recurrence-interval"
-              aria-invalid={errors.interval ? true : undefined}
-              aria-describedby={`${ids}-interval-help`}
-              value={text('interval')}
-              onChange={(event) => {
-                setValue('interval', event.target.value)
-              }}
-            />
-            <p id={`${ids}-interval-help`} className="text-muted-foreground text-xs">
-              {t('activities.form.recurrence.interval.help')}
-            </p>
-            <FieldError id={`${ids}-interval-error`} message={errors.interval} />
-          </div>
+                        <span aria-hidden="true">{t(`activities.weekdays.short.${day}`)}</span>
+                        <span className="sr-only">{t(`activities.weekdays.long.${day}`)}</span>
+                      </Button>
+                    )
+                  })}
+                </div>
+                <FieldError id={`${ids}-days-error`} message={errors.byDay} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${ids}-interval`}>{t('activities.form.recurrence.interval')}</Label>
+                <Input
+                  id={`${ids}-interval`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={52}
+                  data-testid="activities-recurrence-interval"
+                  aria-invalid={errors.interval ? true : undefined}
+                  aria-describedby={`${ids}-interval-help`}
+                  value={text('interval')}
+                  onChange={(event) => {
+                    setValue('interval', event.target.value)
+                  }}
+                />
+                <p id={`${ids}-interval-help`} className="text-muted-foreground text-xs">
+                  {t('activities.form.recurrence.interval.help')}
+                </p>
+                <FieldError id={`${ids}-interval-error`} message={errors.interval} />
+              </div>
+            </>
+          )}
           <div className="flex flex-col gap-2">
             <span id={`${ids}-end`} className="text-sm font-medium">
               {t('activities.form.recurrence.end')}
@@ -137,11 +157,12 @@ export function RecurrenceEditor({ values, setValue, errors }: CrudFormGroupComp
             <RadioGroup
               value={endMode}
               aria-labelledby={`${ids}-end`}
+              aria-describedby={errors.endMode ? `${ids}-end-error` : undefined}
               onValueChange={(next: string) => {
-                setValue('endMode', END_MODES.includes(next as EndMode) ? next : 'none')
+                setValue('endMode', endModes.includes(next as EndMode) ? next : endModes[0])
               }}
             >
-              {END_MODES.map((mode) => (
+              {endModes.map((mode) => (
                 <RadioField
                   key={mode}
                   value={mode}
@@ -150,6 +171,7 @@ export function RecurrenceEditor({ values, setValue, errors }: CrudFormGroupComp
                 />
               ))}
             </RadioGroup>
+            <FieldError id={`${ids}-end-error`} message={errors.endMode} />
             {endMode === 'until' ? (
               <div className="flex flex-col gap-1">
                 <Label htmlFor={`${ids}-until`}>{t('activities.form.recurrence.until')}</Label>

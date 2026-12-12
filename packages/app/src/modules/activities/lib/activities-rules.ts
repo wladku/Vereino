@@ -14,7 +14,14 @@ import {
   type Interval,
   type ActingRole,
   type Recurrence,
+  type RecurrenceParseOptions,
 } from '@vereino/core'
+
+/**
+ * How `activities` reads a series rule: weekly, or daily with an end and at most 31 sessions (any-discipline spec
+ * DD-AD10, REQ-AD10). Every parse of an activity rule passes it; facility rentals do not and stay weekly-only.
+ */
+export const ACTIVITY_RECURRENCE = { frequencies: ['WEEKLY', 'DAILY'] } as const satisfies RecurrenceParseOptions
 
 /** `training` (UI: "class" for a class group), `match`, `sparring`, `tournament`, `camp`, `other`. */
 export const ACTIVITY_TYPES = ['training', 'match', 'sparring', 'tournament', 'camp', 'other'] as const
