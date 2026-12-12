@@ -340,10 +340,12 @@ export function formatPublicTerm(startsOn: string, endsOn: string, locale: strin
   const start = new Date(`${startsOn}T00:00:00Z`)
   const end = new Date(`${endsOn}T00:00:00Z`)
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${startsOn} – ${endsOn}`
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(
-    start,
-    end,
-  )
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(start, end)
 }
 
 /** "15 sessions" / "15 spotkań": the catalogs hold the plural forms of the locale (`one`, `few`, `many`, `other`). */

@@ -31,6 +31,7 @@ import { RecordPaymentDialog } from './RecordPaymentDialog'
 import { RefundDialog } from './RefundDialog'
 import {
   CHARGES_HREF,
+  chargePeriodText,
   formatMoney,
   personGuardianshipHref,
   personName,
@@ -139,7 +140,7 @@ export function ChargeRecord({ id }: { id: string }) {
           <span className="text-muted-foreground text-sm break-words">
             {[
               personName(charge.person),
-              charge.periodLabel === 'one_off' ? t('payments.fees.period.one_off') : charge.periodLabel,
+              chargePeriodText(t, charge, locale),
               t('payments.ledger.dueOn', { date: charge.dueDate ? formatDueDate(charge.dueDate, locale) : '' }),
             ]
               .filter(Boolean)

@@ -24,6 +24,7 @@ import { chargeListQuerySchema, chargeManualCreateSchema, flagSet } from '../../
 import { OPEN_CHARGE_STATUSES, amountDueOf, isOverdue, remainingOf } from '../../lib/charge-ledger'
 import { clubClock, findInstitutions, findPersons, searchPersonIds } from '../../services/directory'
 import { chargesPaidBy, chargesToRefund, paidTotals, rentalsPerspective } from '../../services/ledger'
+import { courseOfCharges } from '../../services/course-charges'
 import { discountRuleNames } from '../../services/read'
 import {
   CHARGE_ENTITY_ID,
@@ -59,7 +60,7 @@ async function attachNames(payload: { items?: unknown[]; meta?: unknown }, ctx: 
     .flatMap((item) => [item.payerInstitutionId, item.payeeInstitutionId])
     .filter((id): id is string => !!id)
   const ruleIds = items.flatMap((item) => (item.discountRuleId ? [item.discountRuleId] : []))
-  const [persons, institutions, ruleNames, paid, clock] = await Promise.all([
+  const [persons, institutions, ruleNames, paid, clock, courses] = await Promise.all([
     findPersons(ctx.container, scope, personIds),
     findInstitutions(ctx.container, scope, institutionIds),
     discountRuleNames(ctx.container, scope, ruleIds),
@@ -69,6 +70,7 @@ async function attachNames(payload: { items?: unknown[]; meta?: unknown }, ctx: 
       items.map((item) => item.id),
     ),
     clubClock(ctx.container, scope),
+    courseOfCharges(ctx.container, scope, items),
   ])
   const nameOf = (id: string | null) => {
     const person = id ? persons.get(id) : undefined
@@ -83,6 +85,7 @@ async function attachNames(payload: { items?: unknown[]; meta?: unknown }, ctx: 
     item.paid = paid.get(item.id) ?? 0
     item.remaining = item.status === 'cancelled' ? 0 : remainingOf(amountDueOf(item), item.paid)
     item.overdue = isOverdue(item, clock.today)
+    item.course = courses.get(item.id) ?? null
   }
 }
 
@@ -91,7 +94,9 @@ async function businessFilters(query: ChargeListQuery, ctx: CrudCtx): Promise<Wh
   const scope = listScope(ctx)
   const where: Where[] = []
   const business: Record<string, unknown> = {}
-  if (query.period) business.period_label = query.period
+  // `course` lists every course charge (`course`, `course-{i}`, `course-settlement`; #1489).
+  if (query.period === 'course') business.period_label = { $like: 'course%' }
+  else if (query.period) business.period_label = query.period
   if (query.payerMissing) business.payer_missing = flagSet(query.payerMissing)
   if (query.personId) business.person_id = query.personId
   if (query.payerPersonId) business.payer_person_id = query.payerPersonId

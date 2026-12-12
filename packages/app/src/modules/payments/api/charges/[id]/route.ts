@@ -27,6 +27,7 @@ import {
 import { payerOptionIds } from '../../../lib/manual-charges'
 import { clubClock, findInstitutions, findPersons, payerFactsOf } from '../../../services/directory'
 import { chargePayments, findCharge } from '../../../services/ledger'
+import { courseOfCharges } from '../../../services/course-charges'
 import { discountRuleNames } from '../../../services/read'
 import { PAYMENTS_READ_KINDS, chargeListItemSchema, errorSchema } from '../../shared'
 
@@ -117,10 +118,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const institutionIds = [charge.payerInstitutionId, charge.payeeInstitutionId].filter(
       (value): value is string => !!value,
     )
-    const [persons, institutions, ruleNames] = await Promise.all([
+    const [persons, institutions, ruleNames, courses] = await Promise.all([
       findPersons(ctx.container, scope, personIds),
       findInstitutions(ctx.container, scope, institutionIds),
       discountRuleNames(ctx.container, scope, charge.discountRuleId ? [charge.discountRuleId] : []),
+      courseOfCharges(ctx.container, scope, [charge]),
     ])
     const nameOf = (personId: string | null | undefined) => {
       const person = personId ? persons.get(personId) : undefined
@@ -150,6 +152,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         return person ? [{ id: person.id, firstName: person.firstName, lastName: person.lastName }] : []
       }),
       periodLabel: charge.periodLabel ?? null,
+      course: courses.get(charge.id) ?? null,
       description: charge.description,
       amount: charge.amount,
       discountAmount: charge.discountAmount,

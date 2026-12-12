@@ -64,7 +64,7 @@ const courseFeeShape = {
     .int()
     .nullable()
     .optional()
-    .describe(`\`course\` only: the number of sessions, ${MIN_COURSE_SESSIONS}–${MAX_COURSE_SESSIONS}`),
+    .describe(`\`course\` only: the number of sessions, ${String(MIN_COURSE_SESSIONS)}–${String(MAX_COURSE_SESSIONS)}`),
   dueOn: calendarDateSchema.nullable().optional().describe('`course` only: the due date of the single payment'),
   lateJoinRule: z
     .enum(LATE_JOIN_RULES)
@@ -118,7 +118,6 @@ export const feeDeleteSchema = z.object({ id: z.uuid() }).strict()
 
 /** `payments.course_charges.issue` (course fees spec DD-CF07, #1489): the course fee; the issue day is the club's today. */
 export const courseChargesIssueSchema = z.object({ id: z.uuid() }).strict()
-
 
 export const feeListQuerySchema = z.object({
   ...listQueryBase,

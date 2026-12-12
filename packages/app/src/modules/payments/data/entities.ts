@@ -40,13 +40,7 @@ export type ChargeGenerationKind = 'period' | 'course'
 @Index({ name: 'payments_fees_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class Fee extends ScopedEntityBase {
   [OptionalProps]?:
-    | ScopedEntityOptionalProps
-    | 'groupId'
-    | 'activityId'
-    | 'validTo'
-    | 'sessionCount'
-    | 'dueOn'
-    | 'lateJoinRule'
+    ScopedEntityOptionalProps | 'groupId' | 'activityId' | 'validTo' | 'sessionCount' | 'dueOn' | 'lateJoinRule'
 
   @Property({ name: 'name', type: 'text' })
   name!: string

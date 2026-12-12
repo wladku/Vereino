@@ -455,10 +455,7 @@ async function generateDueMonth(
     autoGenerate,
     generationDay: settings?.generationDay ?? 1,
     migrationAppliedOn: await migrationAppliedOn(ctx, scope, clock.timeZone),
-    monthGenerated: await monthGenerated(
-      ctx.container.resolve<EntityManager>('em').fork(),
-      periodOfDate(clock.today),
-    ),
+    monthGenerated: await monthGenerated(ctx.container.resolve<EntityManager>('em').fork(), periodOfDate(clock.today)),
   })
   if (!decision.due) return { outcome: decision, summary: null }
 
@@ -481,8 +478,7 @@ async function generateDueMonth(
       clock,
       automatic: true,
     })
-    if (!generation && overLimitFees.length > 0)
-      return { generation: null, reason: 'amount_over_limit', overLimitFees }
+    if (!generation && overLimitFees.length > 0) return { generation: null, reason: 'amount_over_limit', overLimitFees }
     if (!generation) return { generation: null, reason: 'nothing_to_generate' }
     return { generation, chargeIds: charges.map((charge) => charge.id) }
   })
@@ -529,7 +525,6 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
       ? await issueDueCourses(ctx, scope, clock.today)
       : { fees: 0, issued: 0, created: 0, failed: 0 }
     return { job, ...monthly, courses }
-
   },
   buildLog: ({ result }) =>
     paymentsJobLog({

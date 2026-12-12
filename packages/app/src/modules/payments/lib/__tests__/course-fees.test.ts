@@ -109,12 +109,14 @@ describe('courseAmount', () => {
   it('charges a late joiner pro rata by the sessions left, rounded half up', () => {
     expect(courseAmount({ ...base, joinedOn: '2027-03-15', sessionsLeft: 10 })).toEqual({ amount: 30000, basis: 10 })
     // 1000 × 1 / 3 = 333.33… → 333; 1000 × 2 / 3 = 666.66… → 667; 5 × 1 / 2 = 2.5 → 3.
-    expect(courseAmount({ ...base, price: 1000, sessionsInTerm: 3, joinedOn: '2027-03-01', sessionsLeft: 1 })).toEqual(
-      { amount: 333, basis: 1 },
-    )
-    expect(courseAmount({ ...base, price: 1000, sessionsInTerm: 3, joinedOn: '2027-03-01', sessionsLeft: 2 })).toEqual(
-      { amount: 667, basis: 2 },
-    )
+    expect(courseAmount({ ...base, price: 1000, sessionsInTerm: 3, joinedOn: '2027-03-01', sessionsLeft: 1 })).toEqual({
+      amount: 333,
+      basis: 1,
+    })
+    expect(courseAmount({ ...base, price: 1000, sessionsInTerm: 3, joinedOn: '2027-03-01', sessionsLeft: 2 })).toEqual({
+      amount: 667,
+      basis: 2,
+    })
     expect(courseAmount({ ...base, price: 5, sessionsInTerm: 2, joinedOn: '2027-03-01', sessionsLeft: 1 })).toEqual({
       amount: 3,
       basis: 1,

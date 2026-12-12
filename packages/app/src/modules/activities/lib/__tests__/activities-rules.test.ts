@@ -136,7 +136,11 @@ describe('seriesDatesAfterGenerated', () => {
 
   it('is empty when everything in the window is generated', () => {
     expect(
-      seriesDatesAfterGenerated(tuesdays, { startsOn: '2027-02-16', endsOn: '2027-12-31', generatedFrom: '2027-04-01' }, term),
+      seriesDatesAfterGenerated(
+        tuesdays,
+        { startsOn: '2027-02-16', endsOn: '2027-12-31', generatedFrom: '2027-04-01' },
+        term,
+      ),
     ).toEqual([])
   })
 })

@@ -61,9 +61,7 @@ function FinderCard({
   const { group, fit } = match
   const age = ageLabel(t, group)
   const fee = lowestFee(group.fees)
-  const feeText = fee
-    ? publicFeeText(t, fee.fee, locale)
-    : null
+  const feeText = fee ? publicFeeText(t, fee.fee, locale) : null
   return (
     <li className="bg-card flex flex-col gap-2 rounded-lg border p-4" data-testid={`public-finder-group-${group.id}`}>
       <div className="flex flex-col gap-0.5">

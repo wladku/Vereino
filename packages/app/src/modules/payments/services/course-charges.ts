@@ -11,7 +11,7 @@ import { isActiveAt, type CalendarDate } from '@vereino/core'
 import { Charge, ChargeGeneration, DiscountRule, Fee } from '../data/entities'
 import type { PlanRule } from '../lib/charge-plan'
 import { planCourseCharges, type CourseParticipant, type CoursePlanInput } from '../lib/course-plan'
-import { periodOfDate, type LateJoinRule } from '../lib/payments-rules'
+import { isCoursePeriodLabel, periodOfDate, type LateJoinRule } from '../lib/payments-rules'
 import {
   findPersons,
   membershipsOf,
@@ -58,13 +58,7 @@ async function courseParticipants(
     }
   }
   if (foundOn.size === 0) return new Map()
-  const memberships = await membershipsOf(
-    container,
-    scope,
-    [...foundOn.keys()],
-    { from: days[0], to: fee.validTo },
-    em,
-  )
+  const memberships = await membershipsOf(container, scope, [...foundOn.keys()], { from: days[0], to: fee.validTo }, em)
   const joined = new Map<string, CalendarDate>()
   for (const membership of memberships) {
     const day = foundOn.get(membership.personId)
@@ -210,4 +204,78 @@ export async function issuableCourseFees(em: EntityManager, scope: PaymentsScope
     { orderBy: { validFrom: 'asc', id: 'asc' } },
   )
   return fees.filter((fee) => courseIssuable(fee, today))
+}
+
+/**
+ * The course of a course charge as the charge lists show it (course fees spec *API* → charge `course`, REQ-CF04;
+ * #1489): the fee's name, its sessions and term, and the instalment (phase 3; null for a single payment).
+ */
+export type ChargeCourse = {
+  feeName: string
+  sessionCount: number
+  startsOn: CalendarDate
+  endsOn: CalendarDate
+  instalment: number | null
+  instalmentCount: number | null
+}
+
+/** The course of each course charge among `charges`, by charge id (a deleted course fee still names its course). */
+export async function courseOfCharges(
+  container: AwilixContainer,
+  scope: PaymentsScope,
+  charges: ReadonlyArray<{
+    id: string
+    sourceType?: string | null
+    sourceId?: string | null
+    periodLabel?: string | null
+  }>,
+): Promise<Map<string, ChargeCourse>> {
+  const course = charges.filter(
+    (charge) => charge.sourceType === 'fee' && charge.sourceId && isCoursePeriodLabel(charge.periodLabel),
+  )
+  if (course.length === 0) return new Map()
+  const fees = await container
+    .resolve<EntityManager>('em')
+    .fork()
+    .find(
+      Fee,
+      { ...scope, id: { $in: [...new Set(course.map((charge) => charge.sourceId as string))] }, period: 'course' },
+      { fields: ['id', 'name', 'sessionCount', 'validFrom', 'validTo'] },
+    )
+  const byId = new Map(fees.map((fee) => [fee.id, fee]))
+  const result = new Map<string, ChargeCourse>()
+  for (const charge of course) {
+    const fee = byId.get(charge.sourceId as string)
+    if (!fee || !fee.validTo || !fee.sessionCount) continue
+    result.set(charge.id, {
+      feeName: fee.name,
+      sessionCount: fee.sessionCount,
+      startsOn: fee.validFrom,
+      endsOn: fee.validTo,
+      instalment: null,
+      instalmentCount: null,
+    })
+  }
+  return result
+}
+
+/**
+ * The planned sessions of each course fee's group in its term, by fee id (the fee list and form warn when there are
+ * fewer than the course's sessions; #1489).
+ */
+export async function plannedSessionsOfCourses(
+  container: AwilixContainer,
+  scope: PaymentsScope,
+  fees: ReadonlyArray<{ id: string; groupId: string; validFrom: CalendarDate; validTo: CalendarDate }>,
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>()
+  if (fees.length === 0) return result
+  const em = container.resolve<EntityManager>('em').fork()
+  for (const fee of fees) {
+    result.set(
+      fee.id,
+      await plannedSessionCount(container, scope, { groupId: fee.groupId, from: fee.validFrom, to: fee.validTo }, em),
+    )
+  }
+  return result
 }

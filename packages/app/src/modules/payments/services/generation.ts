@@ -185,6 +185,10 @@ export async function writeGeneration(
 export type ChargeGenerationItem = {
   id: string
   period: string
+  /** A month's generation, or one course fee's issue (course fees spec DD-CF08, #1489). */
+  kind: 'period' | 'course'
+  feeId: string | null
+  feeName: string | null
   created: number
   skipped: number
   payerMissing: number
@@ -222,11 +226,18 @@ export async function listGenerations(
     const key = charge.generationId as string
     openOf.set(key, (openOf.get(key) ?? 0) + 1)
   }
+  const feeIds = [...new Set(rows.flatMap((row) => (row.feeId ? [row.feeId] : [])))]
+  // A deleted course fee still names its runs.
+  const fees = feeIds.length ? await em.find(Fee, { ...scope, id: { $in: feeIds } }, { fields: ['id', 'name'] }) : []
+  const feeNames = new Map(fees.map((fee) => [fee.id, fee.name]))
   return {
     total,
     items: rows.map((row) => ({
       id: row.id,
       period: row.period,
+      kind: row.kind,
+      feeId: row.feeId ?? null,
+      feeName: row.feeId ? (feeNames.get(row.feeId) ?? null) : null,
       created: row.createdCount,
       skipped: row.skippedCount,
       payerMissing: row.payerMissingCount,

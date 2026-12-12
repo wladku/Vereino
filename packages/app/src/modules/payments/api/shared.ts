@@ -7,6 +7,7 @@ import type { CrudCtx } from '@open-mercato/shared/lib/crud/factory'
 import type { GrantKind, ScopeColumnMap } from '@vereino/core'
 import type { CampaignKpis } from '../lib/order-campaigns'
 import { findActivities, findGroups, findPersons, type PaymentsScope } from '../services/directory'
+import { plannedSessionsOfCourses, type ChargeCourse } from '../services/course-charges'
 import { campaignNames, campaignsKpis } from '../services/order-campaigns'
 
 export const PAYMENTS_READ_KINDS: readonly GrantKind[] = ['treasurer', 'club_admin']
@@ -79,9 +80,15 @@ export function feeListItem(row: Row) {
   }
 }
 
-export type FeeListItem = ReturnType<typeof feeListItem> & { targetName?: string | null }
+export type FeeListItem = ReturnType<typeof feeListItem> & {
+  targetName?: string | null
+  plannedSessions?: number | null
+}
 
-/** Adds the name of each fee's group or activity. */
+/**
+ * Adds the name of each fee's group or activity, and for a course fee the planned sessions of its group in the term
+ * (`activities.plannedSessionCount`; the form warns when there are fewer than the course's sessions; #1489).
+ */
 export async function attachFeeTargets(payload: { items?: unknown[] }, ctx: CrudCtx): Promise<void> {
   const items = (payload.items ?? []) as FeeListItem[]
   const scope = listScope(ctx)
@@ -99,6 +106,16 @@ export async function attachFeeTargets(payload: { items?: unknown[] }, ctx: Crud
         ? (activities.get(item.activityId)?.name ?? null)
         : null
   }
+  const planned = await plannedSessionsOfCourses(
+    ctx.container,
+    scope,
+    items.flatMap((item) =>
+      item.period === 'course' && item.groupId && item.validFrom && item.validTo
+        ? [{ id: item.id, groupId: item.groupId, validFrom: item.validFrom, validTo: item.validTo }]
+        : [],
+    ),
+  )
+  for (const item of items) if (planned.has(item.id)) item.plannedSessions = planned.get(item.id)
 }
 
 export const feeListItemSchema = z.object({
@@ -109,6 +126,12 @@ export const feeListItemSchema = z.object({
   groupId: z.string().nullable(),
   activityId: z.string().nullable(),
   targetName: z.string().nullable().optional().describe("The name of the fee's group or activity"),
+  plannedSessions: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe("`course` fees: the group's planned sessions in the term"),
   dueDay: z.number().int().nullable(),
   validFrom: z.string().nullable(),
   validTo: z.string().nullable(),
@@ -228,7 +251,21 @@ export type ChargeListItem = ReturnType<typeof chargeListItem> & {
   paid?: number
   remaining?: number
   overdue?: boolean
+  course?: ChargeCourse | null
 }
+
+/** A course charge's course (course fees spec REQ-CF04, #1489); null for every other charge. */
+export const chargeCourseSchema = z
+  .object({
+    feeName: z.string(),
+    sessionCount: z.number().int(),
+    startsOn: z.string(),
+    endsOn: z.string(),
+    instalment: z.number().int().nullable().describe('The instalment of the charge (phase 3); null for one payment'),
+    instalmentCount: z.number().int().nullable(),
+  })
+  .nullable()
+  .optional()
 
 const institutionNameSchema = z.object({ id: z.uuid(), name: z.string() })
 
@@ -249,7 +286,8 @@ export const chargeListItemSchema = z.object({
     .describe('The institution receiving a `rental` charge; null reads "the facility owner"'),
   payeeInstitution: institutionNameSchema.nullable().optional(),
   payerLabel: z.string().nullable().describe('The typed-in name of an unregistered renter paying a `rental` charge'),
-  periodLabel: z.string().nullable().describe('`YYYY-MM`, or `one_off`'),
+  periodLabel: z.string().nullable().describe('`YYYY-MM`, `one_off`, or `course` for a course charge'),
+  course: chargeCourseSchema,
   description: z.string().nullable(),
   amount: z.number().int().describe('Grosz, before the discount'),
   discountAmount: z.number().int(),

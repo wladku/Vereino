@@ -40,6 +40,7 @@ import { AcceptCashButton } from './AcceptCashButton'
 import { AddChargeDialog } from './AddChargeDialog'
 import { GeneratePeriodDialog } from './GeneratePeriodDialog'
 import {
+  chargePeriodText,
   BANK_HREF,
   GENERATIONS_HREF,
   chargeHref,
@@ -76,10 +77,6 @@ export function OverdueBadge({ t }: { t: Translate }) {
       <StatusTag status="error">{t('payments.charges.overdue')}</StatusTag>
     </span>
   )
-}
-
-function periodLabel(row: ChargeRow, t: Translate): string {
-  return row.periodLabel === 'one_off' ? t('payments.fees.period.one_off') : (row.periodLabel ?? '')
 }
 
 /** The payee: the club, or the owner institution's name when the charge names one, else "Municipality". */
@@ -127,7 +124,7 @@ export function chargeColumns(t: Translate, locale: string): TableColumns<Charge
       header: t('payments.charges.columns.period'),
       enableSorting: false,
       meta: { priority: 4 },
-      cell: ({ row }) => periodLabel(row.original, t) || dash,
+      cell: ({ row }) => chargePeriodText(t, row.original, locale) || dash,
     },
     {
       id: 'payer',
@@ -197,7 +194,7 @@ export function chargeColumns(t: Translate, locale: string): TableColumns<Charge
   ]
 }
 
-function csvRows(rows: readonly ChargeRow[], t: Translate): (string | number | null)[][] {
+function csvRows(rows: readonly ChargeRow[], t: Translate, locale: string): (string | number | null)[][] {
   const header = [
     t('payments.charges.columns.person'),
     t('payments.charges.columns.description'),
@@ -218,7 +215,7 @@ function csvRows(rows: readonly ChargeRow[], t: Translate): (string | number | n
     ...rows.map((row) => [
       personName(row.person),
       row.description,
-      periodLabel(row, t),
+      chargePeriodText(t, row, locale),
       row.payerMissing ? t('payments.charges.payerMissing') : (payerDisplayName(row) ?? ''),
       money(row.amount),
       money(row.discountAmount),
@@ -315,7 +312,7 @@ export function ChargesTable() {
         rows.push(...batch.items)
         if (next >= batch.totalPages) break
       }
-      download(`charges-${perspective}.csv`, toCsv(csvRows(rows, t)))
+      download(`charges-${perspective}.csv`, toCsv(csvRows(rows, t, locale)))
     } catch (failure: unknown) {
       flash(errorMessage(failure, t('payments.charges.export.error')), 'error')
     } finally {

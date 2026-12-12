@@ -14,6 +14,7 @@ import { isOnlinePayable, returnState } from '../lib/checkout-rules'
 import { PAYMENT_HISTORY_LIMIT } from '../lib/payer-summary'
 import type { Payer } from './checkout'
 import { clubClock, findPersons } from './directory'
+import { courseOfCharges, type ChargeCourse } from './course-charges'
 
 /** The most recent checkouts returned with the list (the M-08 banner of a payment still in progress). */
 const RECENT_CHECKOUTS = 10
@@ -32,6 +33,8 @@ export type MyChargeItem = {
   personId: string | null
   person: { firstName: string; lastName: string } | null
   periodLabel: string | null
+  /** A course charge's course (course fees spec REQ-CF04, #1489); null otherwise. */
+  course: ChargeCourse | null
   dueDate: string
   amountDue: number
   /** The discount already deducted from `amountDue` (grosz). */
@@ -103,7 +106,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
       )
     : []
   const ruleIds = [...new Set(rows.flatMap((row) => (row.discountRuleId ? [row.discountRuleId] : [])))]
-  const [persons, clock, rules] = await Promise.all([
+  const [persons, clock, rules, courses] = await Promise.all([
     findPersons(
       container,
       payer.scope,
@@ -112,6 +115,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
     clubClock(container, payer.scope),
     // A rule deleted since still names the discount it granted.
     ruleIds.length ? em.find(DiscountRule, { id: { $in: ruleIds }, ...payer.scope }, { fields: ['id', 'name'] }) : [],
+    courseOfCharges(container, payer.scope, rows),
   ])
   const ruleNames = new Map(rules.map((rule) => [rule.id, rule.name]))
   return rows.map((row): MyChargeItem => {
@@ -126,6 +130,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
       personId: row.personId ?? null,
       person: person ? { firstName: person.firstName, lastName: person.lastName } : null,
       periodLabel: row.periodLabel ?? null,
+      course: courses.get(row.id) ?? null,
       dueDate,
       amountDue,
       discountAmount: row.discountAmount,
