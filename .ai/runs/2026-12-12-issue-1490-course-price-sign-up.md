@@ -61,6 +61,11 @@ an accepted child will pay on the chosen start day. No payment at sign-up (Q-CF1
   `spec-changelogs:check`, `di-commands:check`: green.
 - Unit tests `payments/lib/__tests__/course-quote.test.ts`: 8 passed, `course-quote.ts` 100 % statements, branches,
   functions, lines.
+- Integration (local, one id per run): TEST-CF06 1 passed (1.9m, first run with the build); regressions of the touched
+  areas with `--no-build`: TEST-J08 (accept sheet fee line) 1 passed (2.0m), TEST-J02 (public form) 1 passed (1.9m),
+  ISSUE-628 (cross-club probes incl. the new course-quote route) 1 passed (4.6m).
+- `yarn guard`: no blocking findings.
+- `yarn verify`: all 27 steps passed.
 
 ## Open problems / next steps
 
