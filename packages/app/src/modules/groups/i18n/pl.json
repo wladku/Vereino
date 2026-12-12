@@ -535,6 +535,7 @@
   "groups.club.inviteFamilies": "Zaproś rodziny",
   "groups.groups.fields.ageCategory.cleared": "Kategoria wiekowa została usunięta, bo nowa sekcja ma inną dyscyplinę. Wybierz kategorię tej sekcji.",
   "groups.errors.age_category_not_in_discipline": "Ta kategoria wiekowa należy do innej dyscypliny niż sekcja grupy.",
+  "groups.errors.level_not_in_discipline": "Ten poziom należy do innej dyscypliny niż sekcja grupy.",
   "groups.errors.age_category_discipline_unknown": "Nieznana dyscyplina.",
   "groups.ageCategories.disciplines.label": "Dyscyplina",
   "groups.ageCategories.disciplines.football": "Piłka nożna",

@@ -10,6 +10,8 @@ import { GROUPS_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/
 import {
   GROUPS_DISCIPLINE_SEEDER,
   GROUPS_DISCIPLINE_USAGE,
+  GROUPS_SECTION_LEVELS,
+  createSectionLevels,
   disciplineSeeder,
   disciplineUsage,
 } from './services/discipline'
@@ -56,6 +58,11 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * discipline's age category dictionary and the count of a section's groups that carry a category, which `club_core`
  * reads with `hasRegistration` when a section takes or changes its discipline
  * (`club_core/services/discipline-contracts.ts`). Stateless: both work in the caller's EntityManager and transaction.
+ * The seeder also creates the discipline's level dictionary, and the usage count includes groups with a level (#1502).
+ *
+ * `groups.sectionLevels` (any-discipline spec DD-AD09, #1502): `levelsOfSection({ tenantId, organizationId, sectionId })`
+ * — the level entries of a section's discipline, for E47 (Enterprise) to read with `hasRegistration`; open core has no
+ * consumer. It reads in the club scope the caller passes, which must be its trusted scope.
  *
  * `groups.personFilter` (UX parity spec REQ-U01, DD-U01): the ids of the people with an active membership matching a
  * section, a group or membership roles, which the `people` list reads with `hasRegistration`
@@ -96,6 +103,7 @@ export function register(container: AppContainer) {
     [GROUPS_PERSON_FILTER]: asValue(personFilter),
     [GROUPS_ACTIVE_PARTICIPANT_COUNT]: asValue(activeParticipantCount),
     [GROUPS_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
+    [GROUPS_SECTION_LEVELS]: asFunction(() => createSectionLevels(container)).scoped(),
     [GROUPS_PUBLIC_CATALOG]: asFunction(() => createPublicCatalog(container)).scoped(),
     [GROUPS_APPLICATION_TARGETS]: asFunction(() => createApplicationTargets(container)).scoped(),
     [GROUPS_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),

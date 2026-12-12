@@ -151,6 +151,8 @@ export type PublicGroupCard = {
   ageFrom: number | null
   ageTo: number | null
   level: string | null
+  /** The group's level from the club's level dictionary (#1502); absent from older servers. */
+  levelName?: string | null
   /** A team's age category ("category U-11", #263); null otherwise. */
   ageCategory: string | null
   conditions?: string | null

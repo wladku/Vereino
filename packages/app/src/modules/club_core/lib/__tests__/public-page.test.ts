@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  cardsAtLevel,
+  publicLevels,
   CLUB_CORE_BLOCK_KEYS,
   clubContact,
   clubLinks,
@@ -230,5 +232,28 @@ describe('signUpTarget (#1447)', () => {
     expect(signUpTarget({ sections: [null] })).toBeNull()
     expect(signUpTarget({ sections: [{ sectionSlug: 'judo', path: 'https://elsewhere.example/apply' }] })).toBeNull()
     expect(signUpTarget({ sections: [{ sectionSlug: 'judo', path: '//elsewhere.example/apply' }] })).toBeNull()
+  })
+})
+
+describe('public level filter (#1502)', () => {
+  const cards = [
+    { id: 'a', levelName: 'Początkujący' },
+    { id: 'b', levelName: null },
+    { id: 'c', levelName: 'Zaawansowany' },
+    { id: 'd', levelName: 'Początkujący' },
+    { id: 'e' },
+  ]
+
+  it('offers the distinct levels in card order once two differ', () => {
+    expect(publicLevels(cards)).toEqual(['Początkujący', 'Zaawansowany'])
+    expect(publicLevels([cards[0], cards[1], cards[3]])).toEqual([])
+    expect(publicLevels([])).toEqual([])
+  })
+
+  it('keeps the cards at the chosen level, every card without one', () => {
+    expect(cardsAtLevel(cards, 'Początkujący').map((card) => card.id)).toEqual(['a', 'd'])
+    expect(cardsAtLevel(cards, null).map((card) => card.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    // A level no card has any more (the page refreshed) shows every card.
+    expect(cardsAtLevel(cards, 'Grupa sportowa')).toHaveLength(5)
   })
 })

@@ -1,6 +1,6 @@
 // Pure rules of the groups list (E06-S08 #90; README B-11): the list state kept in the page URL — the perspective
-// (All / Teams / Class groups, which is the kind filter) and the section, season, age category (#92), status and
-// public (#266) filters — and the
+// (All / Teams / Class groups, which is the kind filter) and the section, season, age category (#92), level (#1502),
+// status and public (#266) filters — and the
 // list-time roster summary of each group (its coaches and its number of active participants). Nothing here reads the
 // database or the clock.
 import { COACHING_ROLES, GROUP_KINDS, type GroupKind, type MembershipRole } from './groups-rules'
@@ -11,13 +11,23 @@ export type GroupListState = {
   readonly sectionId?: string
   readonly seasonId?: string
   readonly ageCategoryEntryId?: string
+  readonly levelEntryId?: string
   readonly isActive?: 'true' | 'false'
   readonly isPublic?: 'true' | 'false'
   readonly search?: string
 }
 
 /** The keys of the state, in the order a URL writes them. */
-const STATE_KEYS = ['kind', 'sectionId', 'seasonId', 'ageCategoryEntryId', 'isActive', 'isPublic', 'search'] as const
+const STATE_KEYS = [
+  'kind',
+  'sectionId',
+  'seasonId',
+  'ageCategoryEntryId',
+  'levelEntryId',
+  'isActive',
+  'isPublic',
+  'search',
+] as const
 
 const MAX_TEXT = 200
 
@@ -51,6 +61,8 @@ export function parseGroupListState(query: { get(key: string): string | null }):
   if (seasonId) state.seasonId = seasonId
   const ageCategoryEntryId = text(query.get('ageCategoryEntryId'))
   if (ageCategoryEntryId) state.ageCategoryEntryId = ageCategoryEntryId
+  const levelEntryId = text(query.get('levelEntryId'))
+  if (levelEntryId) state.levelEntryId = levelEntryId
   if (isActive === 'true' || isActive === 'false') state.isActive = isActive
   if (isPublic === 'true' || isPublic === 'false') state.isPublic = isPublic
   const search = text(query.get('search'))
@@ -86,13 +98,16 @@ export function hasGroupFilters(state: GroupListState): boolean {
 }
 
 /**
- * The "Category / level" cell of a group (parity spec REQ-A01, #266): a team's age category, else its level — the only
- * one a class group has; null when neither is set.
+ * The "Category / level" cell of a group (parity spec REQ-A01, #266; any-discipline spec J-AD01 step 4, #1502): the age
+ * category and the level entry joined ("Dzieci 9–10 · Początkujący"); without a level entry, as before, the age category,
+ * else the free-text level label; null when nothing is set.
  */
 export function categoryOrLevel(group: {
   readonly ageCategoryName?: string | null
+  readonly levelName?: string | null
   readonly levelLabel?: string | null
 }): string | null {
+  if (group.levelName) return [group.ageCategoryName, group.levelName].filter(Boolean).join(' · ')
   return group.ageCategoryName || group.levelLabel || null
 }
 

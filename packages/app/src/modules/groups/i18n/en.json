@@ -535,6 +535,7 @@
   "groups.club.inviteFamilies": "Invite families",
   "groups.groups.fields.ageCategory.cleared": "The age category was removed because the new section has another discipline. Choose a category of this section.",
   "groups.errors.age_category_not_in_discipline": "This age category belongs to another discipline than the group's section.",
+  "groups.errors.level_not_in_discipline": "This level belongs to another discipline than the group's section.",
   "groups.errors.age_category_discipline_unknown": "Unknown discipline.",
   "groups.ageCategories.disciplines.label": "Discipline",
   "groups.ageCategories.disciplines.football": "Football",

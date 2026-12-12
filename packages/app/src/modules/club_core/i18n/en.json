@@ -994,10 +994,10 @@
   "club_core.sections.public.address": "Address of the section page",
   "club_core.sections.public.address.notYet": "Opens once the section is public, saved, and the club page is switched on.",
   "club_core.sections.fields.discipline": "Discipline",
-  "club_core.sections.fields.discipline.help": "Sets the age categories the section's groups are offered. It can change while no group of the section has a category.",
+  "club_core.sections.fields.discipline.help": "Sets the age categories and levels the section's groups are offered. It can change while no group of the section has a category or a level.",
   "club_core.disciplines.football": "Football",
   "club_core.disciplines.swimming": "Swimming",
   "club_core.disciplines.other": "Other",
   "club_core.errors.section_discipline_unknown": "Choose a discipline from the list.",
-  "club_core.errors.section_discipline_in_use": "Groups of this section have an age category. Remove it in the groups to change the discipline."
+  "club_core.errors.section_discipline_in_use": "Groups of this section have an age category or a level. Remove them in the groups to change the discipline."
 }

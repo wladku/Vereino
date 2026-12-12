@@ -134,6 +134,21 @@ export function levelDictionaryKey(id: DisciplineId): string {
   return `groups.levels.${id}`
 }
 
+/** The disciplines whose template has levels, in catalogue order (football has none; phase 2, #1502). */
+export function disciplinesWithLevels(): DisciplineId[] {
+  return DISCIPLINE_IDS.filter((id) => DISCIPLINE_TEMPLATES[id].levels.length > 0)
+}
+
+/** Every level dictionary key, one per discipline with levels. */
+export function levelDictionaryKeys(): string[] {
+  return disciplinesWithLevels().map(levelDictionaryKey)
+}
+
+/** The discipline whose level dictionary has `key`, or null for any other key. */
+export function disciplineOfLevelKey(key: string): DisciplineId | null {
+  return disciplinesWithLevels().find((id) => levelDictionaryKey(id) === key) ?? null
+}
+
 /** Whether a group of `kind` may carry an age category of the discipline (REQ-AD04). */
 export function disciplineAllowsCategory(id: DisciplineId, kind: DisciplineGroupKind): boolean {
   return DISCIPLINE_TEMPLATES[id].categoryGroupKinds.includes(kind)
