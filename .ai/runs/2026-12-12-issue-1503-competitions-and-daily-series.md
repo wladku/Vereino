@@ -15,6 +15,8 @@
 6. Before-start and cancelled saves reuse the score's codes `score_before_start` and `occurrence_not_planned` (409, as the score answers them); the spec's API table listed them under 422.
 7. Tests: unit tests at 100 % for every changed `lib` file; integration tests TEST-AD08, TEST-AD09 (API + browser, 375 px, both locales, axe light and dark), TEST-AD10, TEST-AD13.
 
+8. Child task `ffdd693f` reported done (branch `feat/issue-1503-daily-series-recurrence`): core opt-in daily rule, foundation `daily_too_long`, activities opt-in (`ACTIVITY_RECURRENCE`), repeat control "every day", public schedule and `club_core` public classes wording, E03-S02 update, TEST-AD11, TEST-AD12; its own `yarn verify` green, TEST-AD11, TEST-AD12, E03-S02, TEST-037, TEST-A05 passed. Reviewed the core diff (end required, 31 days inclusive, BYDAY/INTERVAL refused, opt-in only) and merged it with `--no-ff`; one conflict in `activities-rules.ts` (both added near `ACTIVITY_TYPES`), resolved by keeping both.
+
 ## Decisions
 
 - Club settings' `declarationKinds` stay at the six types; `competition` falls back to `confirm` everywhere the code already defaults an unknown type, so a football club's settings page shows no new row (REQ-AD01). The option routes' OpenAPI schemas now use `partialRecord`.
@@ -33,5 +35,8 @@
 (filled in at the end of the run)
 
 ## Open problems / next steps
+
+- Season rollover (`end_and_copy`) strips `UNTIL`/`COUNT`; a daily series crossing a season boundary would be copied as an open daily rule and refused with 422 `recurrence_unsupported` `UNTIL` (fails closed). A follow-up could leave daily series out of rollover copies.
+- Spec deviations recorded in the changelog files: TEST-AD12 asserts 400 (the rental API takes weekdays, not an RRULE); Polish `daily_too_long` text uses "terminów"; `opponent_not_applicable` is a new code (the spec's "existing 422" did not exist); before-start/cancelled result saves answer the score's 409 codes.
 
 - Phase 2 (levels) is independent and not part of this run.
