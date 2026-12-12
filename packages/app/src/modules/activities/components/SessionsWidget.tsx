@@ -20,6 +20,7 @@ import {
   type SessionsWidgetKind,
 } from '../lib/dashboard-rules'
 import { localCalendarDate } from '../lib/occurrence-list'
+import { sessionTitle } from '../lib/session-title'
 import {
   OCCURRENCES_HREF,
   OWN_FORBIDDEN_STATE,
@@ -108,7 +109,7 @@ export function SessionsWidget({
               >
                 {[
                   `${dateLabel(t, instantDate(session.startAt))} ${instantTime(session.startAt)}`,
-                  [session.activityName, session.groupName].filter(Boolean).join(' · '),
+                  sessionTitle(session.activityName, session.groupName),
                   kind === 'unsettledSessions' ? session.coachName : null,
                 ]
                   .filter(Boolean)

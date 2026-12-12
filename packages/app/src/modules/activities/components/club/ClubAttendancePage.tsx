@@ -57,6 +57,7 @@ import {
 } from '../../lib/attendance-sheet'
 import { needsCoach } from '../../lib/activities-rules'
 import { formatDeadline } from '../../lib/confirm-by'
+import { sessionTitle } from '../../lib/session-title'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { AttendanceNoticeTag, ReportForRowLink } from './AttendanceAbsenceNotice'
 import { CancelSessionDialog } from './CoachSessionBlock'
@@ -409,9 +410,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
       <BackLink />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold" data-testid="club-attendance-title">
-          {[occurrence.activityName ?? t('activities.club.session.untitled'), occurrence.groupName]
-            .filter(Boolean)
-            .join(' · ')}
+          {sessionTitle(occurrence.activityName ?? t('activities.club.session.untitled'), occurrence.groupName)}
         </h1>
         <p className="text-muted-foreground text-sm">
           {formatDayHeading(occurrence.occurrenceDate, locale)} ·{' '}

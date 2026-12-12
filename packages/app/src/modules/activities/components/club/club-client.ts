@@ -16,6 +16,7 @@ import { calendarRangeRetry } from '../../lib/member-calendar'
 import { coachBadge } from '../../lib/occurrence-list'
 import { sectionSessionsUrl, type SectionListView } from '../../lib/coordinator-sessions'
 import { cardMapHref } from '../../lib/venue'
+import { sessionTitle } from '../../lib/session-title'
 import type {
   CalendarBadgeTone,
   CalendarItem,
@@ -738,7 +739,7 @@ export function toCalendarItem(
       }
     }
   }
-  const title = [occurrence.activityName, occurrence.groupName].filter(Boolean).join(' · ')
+  const title = sessionTitle(occurrence.activityName, occurrence.groupName)
   const subtitle = as === 'guardian' ? entry.persons.map((person) => person.firstName).join(', ') : null
   // REQ-A13: the coach's card opens the session page and carries "Attendance list" (M-02, M-03); so does the
   // coordinator's (REQ-A10, #273).
