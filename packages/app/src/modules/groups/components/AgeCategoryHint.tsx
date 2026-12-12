@@ -17,12 +17,19 @@ export type AgeCategoryRangeLookup = {
   list: AgeCategoryRangeList | null
 }
 
-/** The category's row (with its range and birth years) in the reference year of `seasonId`, or of today. */
-export function useAgeCategoryRange(entryId: string | null, seasonId: string | null): AgeCategoryRangeLookup {
+/**
+ * The category's row (with its range and birth years) in the reference year of `seasonId`, or of today, among the
+ * categories of `discipline` (football by default; any-discipline spec, #1501).
+ */
+export function useAgeCategoryRange(
+  entryId: string | null,
+  seasonId: string | null,
+  discipline = 'football',
+): AgeCategoryRangeLookup {
   const scopeVersion = useOrganizationScopeVersion()
   const query = useQuery({
-    queryKey: ['groups-age-categories', seasonId ?? '', 'lookup', scopeVersion],
-    queryFn: () => fetchAgeCategoryRanges(seasonId),
+    queryKey: ['groups-age-categories', seasonId ?? '', 'lookup', discipline, scopeVersion],
+    queryFn: () => fetchAgeCategoryRanges(seasonId, discipline),
     enabled: entryId !== null,
     staleTime: 60_000,
     // The organization switcher announces its scope once after the page mounts, which bumps `scopeVersion`. Keeping
@@ -51,10 +58,16 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-/** The hint under the team form's age category: follows the chosen category and season as they change. */
-export function AgeCategoryYearsHint({ values }: { values?: Record<string, unknown> }) {
+/** The hint under the group form's age category: follows the chosen category, season and discipline as they change. */
+export function AgeCategoryYearsHint({
+  values,
+  discipline = 'football',
+}: {
+  values?: Record<string, unknown>
+  discipline?: string
+}) {
   const t = useT()
-  const lookup = useAgeCategoryRange(text(values?.ageCategoryEntryId), text(values?.seasonId))
+  const lookup = useAgeCategoryRange(text(values?.ageCategoryEntryId), text(values?.seasonId), discipline)
   const hint = birthYearsText(t, lookup)
   if (!hint) return null
   return (

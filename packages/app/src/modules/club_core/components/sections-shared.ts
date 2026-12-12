@@ -27,6 +27,8 @@ export type SectionRow = {
   shortDescription: string | null
   /** The sign-up switch (sign-up form spec REQ-J01); absent from responses of older servers. */
   acceptsApplications?: boolean
+  /** The section's discipline (any-discipline spec REQ-AD01, #1501); absent from responses of older servers. */
+  discipline?: string
   createdAt: string | null
   updatedAt: string | null
   _people?: { coordinators: SectionCoordinatorView[]; coordinatorMissing: boolean }

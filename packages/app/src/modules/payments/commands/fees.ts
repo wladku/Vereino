@@ -4,7 +4,7 @@
 // period, the payment day 1–28 and the validity. Written by the club administrator. Charges already issued keep
 // their amounts, and a fee's period cannot change once it has charges (422 `fee_period_locked`). A `course` fee
 // (course fees spec REQ-CF01, #1489) also carries its sessions, due date and late-join rule (422 `course_fee_invalid`
-// naming the field).
+// naming the field) and, from phase 3 (#1491), its instalments (422 `course_instalments_invalid`).
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -18,8 +18,10 @@ import { feeCreateSchema, feeDeleteSchema, feeUpdateSchema } from '../data/valid
 import {
   courseDueDay,
   courseFeeProblem,
+  courseInstalmentsProblem,
   defaultCourseDueOn,
   feeTargetInvalid,
+  type CourseInstalment,
   type FeePeriod,
   type LateJoinRule,
 } from '../lib/payments-rules'
@@ -56,6 +58,7 @@ export type FeeSnapshot = {
   sessionCount: number | null
   dueOn: string | null
   lateJoinRule: LateJoinRule | null
+  instalments: CourseInstalment[] | null
 }
 
 export type FeeCommandResult = PaymentsCommandResult<Fee, FeeSnapshot>
@@ -76,6 +79,7 @@ export function feeSnapshot(row: Fee): FeeSnapshot {
     sessionCount: row.sessionCount ?? null,
     dueOn: row.dueOn ?? null,
     lateJoinRule: row.lateJoinRule ?? null,
+    instalments: row.instalments ?? null,
   }
 }
 
@@ -92,18 +96,27 @@ function restoreFee(row: Fee, before: FeeSnapshot): void {
   row.sessionCount = before.sessionCount ?? null
   row.dueOn = before.dueOn ?? null
   row.lateJoinRule = before.lateJoinRule ?? null
+  row.instalments = before.instalments ?? null
 }
 
-type CourseInput = { sessionCount: number | null; dueOn: string | null; lateJoinRule: LateJoinRule | null }
+type CourseInput = {
+  sessionCount: number | null
+  dueOn: string | null
+  lateJoinRule: LateJoinRule | null
+  instalments: CourseInstalment[] | null
+}
 
 /**
  * The course fields a fee stores (course fees spec REQ-CF01, #1489), checked against the merged record: a `course`
  * fee keeps its sessions, its due date (default: the day before the term) and its late-join rule (default: pro rata)
  * and stores the day of its due date as `due_day`; a fee of another period stores none of them. 422
- * `course_fee_invalid` names the field a course is refused on.
+ * `course_fee_invalid` names the field a course is refused on. A course paid in instalments (#1491; an empty list is
+ * one payment) has no single due date and stores the day of its first instalment; 422 `course_instalments_invalid`
+ * names the instalment rule it breaks.
  */
 async function courseFields(fee: {
   period: FeePeriod
+  amount: number
   groupId: string | null
   activityId: string | null
   validFrom: string
@@ -111,15 +124,23 @@ async function courseFields(fee: {
   dueDay: number
   course: CourseInput
 }): Promise<CourseInput & { dueDay: number }> {
-  if (fee.period !== 'course') return { sessionCount: null, dueOn: null, lateJoinRule: null, dueDay: fee.dueDay }
+  if (fee.period !== 'course') {
+    return { sessionCount: null, dueOn: null, lateJoinRule: null, instalments: null, dueDay: fee.dueDay }
+  }
+  const instalments = fee.course.instalments?.length ? fee.course.instalments : null
   const course = {
     sessionCount: fee.course.sessionCount,
-    dueOn: fee.course.dueOn ?? defaultCourseDueOn(fee.validFrom),
+    dueOn: instalments ? null : (fee.course.dueOn ?? defaultCourseDueOn(fee.validFrom)),
     lateJoinRule: fee.course.lateJoinRule ?? ('pro_rata_sessions' as const),
+    instalments,
   }
   const field = courseFeeProblem({ ...fee, ...course })
   if (field) await paymentsErrors.throw('course_fee_invalid', { field })
-  return { ...course, dueDay: courseDueDay(course.dueOn) }
+  if (instalments) {
+    const problem = courseInstalmentsProblem(instalments, fee.amount, fee.validTo as string)
+    if (problem) await paymentsErrors.throw('course_instalments_invalid', { field: 'instalments', problem })
+  }
+  return { ...course, dueDay: courseDueDay(instalments ? instalments[0].dueOn : (course.dueOn as string)) }
 }
 
 function loader(ctx: CommandRuntimeContext, includeDeleted = false) {
@@ -219,6 +240,7 @@ const createFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
       await assertTarget(ctx, em, { tenantId, organizationId }, target)
       const course = await courseFields({
         period: parsed.period,
+        amount: parsed.amount,
         ...target,
         validFrom: parsed.validFrom,
         validTo: parsed.validTo ?? null,
@@ -227,6 +249,7 @@ const createFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
           sessionCount: parsed.sessionCount ?? null,
           dueOn: parsed.dueOn ?? null,
           lateJoinRule: parsed.lateJoinRule ?? null,
+          instalments: parsed.instalments ?? null,
         },
       })
       const row = em.create(Fee, {
@@ -290,6 +313,7 @@ const updateFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
       const period = patch.period ?? row.period
       const course = await courseFields({
         period,
+        amount: patch.amount ?? row.amount,
         ...target,
         validFrom,
         validTo,
@@ -298,6 +322,7 @@ const updateFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
           sessionCount: patch.sessionCount !== undefined ? patch.sessionCount : (row.sessionCount ?? null),
           dueOn: patch.dueOn !== undefined ? patch.dueOn : (row.dueOn ?? null),
           lateJoinRule: patch.lateJoinRule !== undefined ? patch.lateJoinRule : (row.lateJoinRule ?? null),
+          instalments: patch.instalments !== undefined ? patch.instalments : (row.instalments ?? null),
         },
       })
       await assertPeriodChangeAllowed(em, row, period)
@@ -310,6 +335,7 @@ const updateFeeCommand: CommandHandler<Record<string, unknown>, FeeCommandResult
       row.sessionCount = course.sessionCount
       row.dueOn = course.dueOn
       row.lateJoinRule = course.lateJoinRule
+      row.instalments = course.instalments
       row.validFrom = validFrom
       row.validTo = validTo
       row.updatedAt = new Date()

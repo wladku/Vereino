@@ -56,6 +56,7 @@ import {
   type QuestionBlock,
 } from '../../lib/questions'
 import { EXPERIENCE_LEVELS, type AgeFit, type ApplicationKind } from '../../lib/states'
+import { publicCourseText } from '../course-text'
 import {
   PublicEnrolmentError,
   PublicEnrolmentFrame,
@@ -523,6 +524,15 @@ function GroupOption({
         <span className="flex min-w-0 flex-col gap-1">
           <span className="font-medium break-words">{group.name}</span>
           {range ? <span className="text-muted-foreground text-sm">{range}</span> : null}
+          {(group.courses ?? []).map((course) => (
+            <span
+              key={`${course.startsOn}-${String(course.amount)}`}
+              className="text-sm"
+              data-testid="enrolment-group-course"
+            >
+              {publicCourseText(t, course, locale)}
+            </span>
+          ))}
           {group.full || fit === 'outside' ? (
             <span className="flex flex-wrap gap-1">
               {group.full ? <StatusTag status="info">{t('enrolment.public.group.full')}</StatusTag> : null}

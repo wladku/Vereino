@@ -128,6 +128,32 @@
         }
       ]
     },
+    "/api/enrolment/applications/[id]/course-quote": {
+      "GET": [
+        {
+          "probe": "foreign-id",
+          "params": {
+            "id": "$B:application"
+          },
+          "query": {
+            "groupId": "$B:enrolmentGroup",
+            "startOn": "2027-03-15"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "params": {
+            "id": "$A:application"
+          },
+          "query": {
+            "groupId": "$B:enrolmentGroup",
+            "startOn": "2027-03-15"
+          },
+          "expect": [404, 422],
+          "why": "Club B's group named for club A's application is no group of its section: 422 application_group_invalid, as for an unknown group id."
+        }
+      ]
+    },
     "/api/enrolment/trials": {
       "GET": {
         "probe": "foreign-id",

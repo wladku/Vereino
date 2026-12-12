@@ -10,7 +10,12 @@ import {
   type CalendarDate,
   type Validity,
 } from '@vereino/core'
-import type { AgeCategoryRange, BirthYears } from '@vereino/core'
+import {
+  FOOTBALL_AGE_CATEGORY_DICTIONARY_KEY,
+  PZPN_AGE_CATEGORIES as FOOTBALL_TEMPLATE_AGE_CATEGORIES,
+  type AgeCategoryRange,
+  type BirthYears,
+} from '@vereino/core'
 
 // The age "fits" rule moved to `@vereino/core` (sign-up form spec DD-J04); re-exported so callers keep their imports.
 export {
@@ -101,11 +106,18 @@ export type TeamFieldValues = { readonly [field in TeamField]?: string | null }
 
 /**
  * The team fields set on a group of kind `kind` that the kind does not allow (club spec: team fields for a
- * `class_group` → 422); an empty list when the group is valid. Null, undefined and blank values count as unset.
+ * `class_group` → 422); an empty list when the group is valid. Null, undefined and blank values count as unset. The age
+ * category is allowed on the kinds of the section's discipline (`categoryKinds`, any-discipline spec REQ-AD04, #1501;
+ * football: `team` only, as before).
  */
-export function disallowedTeamFields(kind: GroupKind, values: TeamFieldValues): TeamField[] {
+export function disallowedTeamFields(
+  kind: GroupKind,
+  values: TeamFieldValues,
+  categoryKinds: readonly GroupKind[] = ['team'],
+): TeamField[] {
   if (kind === 'team') return []
   return TEAM_FIELDS.filter((field) => {
+    if (field === 'ageCategoryEntryId' && categoryKinds.includes(kind)) return false
     const value = values[field]
     return typeof value === 'string' && value.trim().length > 0
   })
@@ -119,8 +131,11 @@ export function needsMatchGuard(from: GroupKind, to: GroupKind): boolean {
   return from === 'team' && to === 'class_group'
 }
 
-/** The key of the club dictionary (`dictionaries` module) that holds the age categories of `team` groups. */
-export const AGE_CATEGORY_DICTIONARY_KEY = 'groups.age_categories'
+/**
+ * The key of the club dictionary (`dictionaries` module) that holds the football age categories (of `team` groups);
+ * another discipline has its own key (`ageCategoryDictionaryKey` in `@vereino/core`, #1501).
+ */
+export const AGE_CATEGORY_DICTIONARY_KEY = FOOTBALL_AGE_CATEGORY_DICTIONARY_KEY
 
 /** The bounds of a "U" year, as typed by the club administrator. */
 export const AGE_U_MIN = 1
@@ -129,24 +144,13 @@ export const AGE_U_MAX = 99
 export type AgeCategorySeed = { readonly value: string; readonly label: string; readonly range: AgeCategoryRange }
 
 /**
- * The PZPN (Polish Football Association) age categories the club's age category dictionary starts with (club spec
- * REQ-019, #92), youngest first, preceded by the academy's youngest group "Kids" (ages 4–5, the mockup's `g-kids`;
- * people life-cycle spec phase L3, approved on #255). Labels are the names with their age groups; the club
- * administrator edits them. Seeded only for a new club: an existing club adds "Kids" in place from the group form.
- * Each carries its "U" range (REQ-L16, #384); migration E gives existing clubs the same ranges for the entries that
- * still carry these values.
+ * The PZPN (Polish Football Association) age categories the club's football age category dictionary starts with (club
+ * spec REQ-019, #92): the football template of the discipline catalogue (`@vereino/core` `disciplines.ts`, any-discipline
+ * spec DD-AD03, #1501), re-exported here so no caller changes. Seeded only for a new club: an existing club adds "Kids"
+ * in place from the group form. Each carries its "U" range (REQ-L16, #384); migration E gives existing clubs the same
+ * ranges for the entries that still carry these values.
  */
-export const PZPN_AGE_CATEGORIES: readonly AgeCategorySeed[] = [
-  { value: 'kids', label: 'Kids (U4–U5)', range: { uFrom: 4, uTo: 5 } },
-  { value: 'skrzat', label: 'Skrzat (U6–U7)', range: { uFrom: 6, uTo: 7 } },
-  { value: 'zak', label: 'Żak (U8–U9)', range: { uFrom: 8, uTo: 9 } },
-  { value: 'orlik', label: 'Orlik (U10–U11)', range: { uFrom: 10, uTo: 11 } },
-  { value: 'mlodzik', label: 'Młodzik (U12–U13)', range: { uFrom: 12, uTo: 13 } },
-  { value: 'trampkarz', label: 'Trampkarz (U14–U15)', range: { uFrom: 14, uTo: 15 } },
-  { value: 'junior_mlodszy', label: 'Junior młodszy (U16–U17)', range: { uFrom: 16, uTo: 17 } },
-  { value: 'junior_starszy', label: 'Junior starszy (U18–U19)', range: { uFrom: 18, uTo: 19 } },
-  { value: 'senior', label: 'Senior', range: { uFrom: 20, uTo: null } },
-]
+export const PZPN_AGE_CATEGORIES: readonly AgeCategorySeed[] = FOOTBALL_TEMPLATE_AGE_CATEGORIES
 
 /** A "U" year as typed in a form: blank → null (open), a whole number 1…99 → the number, anything else → `invalid`. */
 export function parseUInput(value: string): number | null | 'invalid' {

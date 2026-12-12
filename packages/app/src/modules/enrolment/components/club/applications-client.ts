@@ -12,6 +12,7 @@ import type {
   ApplicationDetail,
   ApplicationList,
   ApplicationListItem,
+  CourseQuoteOption,
   TrialSessionOptions,
   TrialSessionView,
 } from '../../services/views'
@@ -259,6 +260,32 @@ export function useTrialSessions(id: string, groupId: string | null) {
         `${APPLICATIONS_API}/${encodeURIComponent(id)}/trial-sessions${params}`,
       )
       if (!call.ok || !call.result || !Array.isArray(call.result.items)) throw new Error(String(call.status))
+      return call.result
+    },
+  })
+}
+
+// --- The course fee preview of the accept sheet (course fees spec J-CF03 step 3, #1490) ---
+
+export const COURSE_QUOTE_QUERY_KEY = 'enrolment-course-quote'
+
+export type CourseQuote = NonNullable<CourseQuoteOption['quote']>
+
+/**
+ * What the child accepted into `groupId` on `startOn` will be charged by the group's course fee; `quote` null without
+ * one. Read only while the sheet is open with a group and a valid day; a failed read leaves the rule text alone.
+ */
+export function useCourseQuote(id: string, groupId: string | null, startOn: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [COURSE_QUOTE_QUERY_KEY, id, groupId, startOn],
+    enabled: enabled && Boolean(groupId) && /^\d{4}-\d{2}-\d{2}$/.test(startOn),
+    retry: false,
+    queryFn: async (): Promise<CourseQuoteOption> => {
+      const params = new URLSearchParams({ groupId: groupId ?? '', startOn })
+      const call = await apiCall<CourseQuoteOption>(
+        `${APPLICATIONS_API}/${encodeURIComponent(id)}/course-quote?${params.toString()}`,
+      )
+      if (!call.ok || !call.result) throw new Error(String(call.status))
       return call.result
     },
   })

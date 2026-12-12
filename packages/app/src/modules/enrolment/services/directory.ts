@@ -12,9 +12,10 @@ import type { ApplicationTarget, ApplicationTargetsService } from '../../groups/
 import type { GroupDirectory, GroupDirectoryEntry } from '../../groups/services/group-directory'
 import type { DuplicateCandidatesService, DuplicateQuery } from '../../people/services/duplicate-candidates'
 import type { PersonDirectory } from '../../people/services/person-directory'
-import type { PublicBlockProvider } from '../../club_core/services/public-blocks'
+import type { PublicBlockProvider, PublicSectionBlockContext } from '../../club_core/services/public-blocks'
 import type { OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
 import type { PublicPricesBlock } from '../../payments/lib/public-prices'
+import type { CourseQuote, CourseQuoteService } from '../../payments/services/course-quote'
 import { DEFAULT_REFERENCE_DAY, parseReferenceDay } from '../lib/age'
 
 export type EnrolmentScope = { tenantId: string; organizationId: string }
@@ -27,6 +28,7 @@ const GROUPS_DIRECTORY = 'groups.directory'
 const PEOPLE_PERSON_DIRECTORY = 'people.personDirectory'
 const PEOPLE_DUPLICATE_CANDIDATES = 'people.duplicateCandidates'
 const PAYMENTS_PUBLIC_PRICES = 'payments.publicPrices'
+const PAYMENTS_COURSE_QUOTE = 'payments.courseQuote'
 const ACTIVITIES_OCCURRENCE_FACTS = 'activities.occurrenceFacts'
 
 function required(container: AwilixContainer, token: string): AwilixContainer {
@@ -268,4 +270,57 @@ export async function groupFees(
     publishedBlocks: [],
   })) as PublicPricesBlock | null | undefined
   return new Map((block?.groups ?? []).map((group) => [group.groupId, group.fees]))
+}
+
+/** A course on the sign-up form's group choice: "{price} for {N} sessions, {start}–{end}" (course fees REQ-CF05). */
+export type PublicCourseFee = {
+  amount: number
+  currency: 'PLN'
+  sessionCount: number
+  startsOn: string
+  endsOn: string
+}
+
+/**
+ * The course fees of the section's public groups for the sign-up form (course fees spec, phase 2, #1490): read from
+ * the section page's `payments.publicPrices` block, only while the club publishes `prices` (the section page shows the
+ * same line). Empty without `payments`, without published prices or without a course fee.
+ */
+export async function publicCourseFees(
+  container: AwilixContainer,
+  scope: EnrolmentScope,
+  frame: Pick<PublicSectionBlockContext, 'publishedBlocks'>,
+  section: { id: string; slug: string },
+): Promise<Map<string, PublicCourseFee[]>> {
+  if (!container.hasRegistration(PAYMENTS_PUBLIC_PRICES)) return new Map()
+  const provider = container.resolve<PublicBlockProvider>(PAYMENTS_PUBLIC_PRICES)
+  if (!frame.publishedBlocks.includes(provider.block)) return new Map()
+  const block = (await provider.sectionBlock?.({
+    ...scope,
+    clubSlug: '',
+    sectionId: section.id,
+    sectionSlug: section.slug,
+    publishedBlocks: frame.publishedBlocks,
+  })) as PublicPricesBlock | null | undefined
+  const courses = new Map<string, PublicCourseFee[]>()
+  for (const group of block?.groups ?? []) {
+    const own = group.fees.flatMap((fee) =>
+      fee.course ? [{ amount: fee.amount, currency: fee.currency, ...fee.course }] : [],
+    )
+    if (own.length > 0) courses.set(group.groupId, own)
+  }
+  return courses
+}
+
+/**
+ * `payments.courseQuote` (course fees spec, phase 2, #1490): what a child accepted into `groupId` on `startOn` will be
+ * charged by the group's course fee, in the caller's scope; null without `payments` or without an open course fee.
+ */
+export async function courseQuote(
+  container: AwilixContainer,
+  scope: EnrolmentScope,
+  input: { groupId: string; startOn: CalendarDate },
+): Promise<CourseQuote | null> {
+  if (!container.hasRegistration(PAYMENTS_COURSE_QUOTE)) return null
+  return container.resolve<CourseQuoteService>(PAYMENTS_COURSE_QUOTE).quote(scope, input)
 }

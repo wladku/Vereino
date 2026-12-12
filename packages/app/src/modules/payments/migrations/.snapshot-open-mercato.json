@@ -2861,6 +2861,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "instalments": {
+          "name": "instalments",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "late_join_rule": {
           "name": "late_join_rule",
           "type": "text",

@@ -34,8 +34,11 @@ import {
   applicationTargets,
   candidatePersons,
   clubDay,
+  courseQuote,
   groupFees,
+  publicCourseFees,
   type GroupFee,
+  type PublicCourseFee,
   enrolmentSettings,
   isOfferedGroup,
   publicSite,
@@ -45,6 +48,7 @@ import {
   type EnrolmentScope,
   type OccurrenceFact,
 } from './directory'
+import type { CourseQuote } from '../../payments/services/course-quote'
 import { applicationLinks } from './links'
 import { applicantLocale } from './mail'
 import { formQuestionBlocks, reviewAnswerBlocks } from './questions'
@@ -63,6 +67,11 @@ export type PublicFormGroup = {
   ageCategoryLabel: string | null
   fitRule: ApplicationTarget['fitRule']
   full: boolean
+  /**
+   * The group's course fees while the club publishes prices (course fees spec REQ-CF05, #1490): "{price} for {N}
+   * sessions, {start}–{end}"; absent without one.
+   */
+  courses?: PublicCourseFee[]
 }
 
 export type PublicFormView = {
@@ -110,6 +119,7 @@ export async function publicForm(
     applicationTargets(container, scope, { sectionId: section.id, date: today }),
   ])
   const fullToday = new Map(todays.map((target) => [target.groupId, isGroupFull(target)]))
+  const courses = await publicCourseFees(container, scope, frame, section)
   const groups = offered.filter(isOfferedGroup).map((target) => ({
     id: target.groupId,
     name: target.name,
@@ -119,6 +129,7 @@ export async function publicForm(
     ageCategoryLabel: target.ageCategoryLabel,
     fitRule: target.fitRule,
     full: fullToday.get(target.groupId) ?? false,
+    ...(courses.has(target.groupId) ? { courses: courses.get(target.groupId) } : {}),
   }))
   if (groups.length === 0) return { status: 'closed', club: frame.club }
   const questions = await formQuestionBlocks(container, container.resolve<EntityManager>('em').fork(), {
@@ -674,6 +685,37 @@ export async function trialSessionOptions(
   if (!live.at(0)?.isActive) return 'group_invalid'
   const sessions = await upcomingGroupSessions(ctx.container, ctx.scope, target, now, TRIAL_SESSIONS_LIMIT)
   return page(sessions.filter((fact) => fact.groupId === target).map((fact) => trialSessionView(fact, null, now)))
+}
+
+/** The course quote of a group for the accept sheet (course fees spec J-CF03 step 3, #1490). */
+export type CourseQuoteOption = { groupId: string; startOn: CalendarDate; quote: CourseQuote | null }
+
+/**
+ * The course fee an application's child accepted into `groupId` on `startOn` will be charged (`payments.courseQuote`;
+ * course fees spec J-CF03 step 3, REQ-CF03, #1490): null for an application the caller does not decide (404, BR-J5),
+ * `group_invalid` for a group that is no live group of its section; `quote` null when the group has no course fee.
+ */
+export async function courseQuoteOption(
+  ctx: ListContext,
+  id: string,
+  groupId: string,
+  startOn: CalendarDate,
+): Promise<CourseQuoteOption | 'group_invalid' | null> {
+  const sections = deciderSections(ctx.grants)
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const row = await em.findOne(
+    Application,
+    { id, ...ctx.scope, deletedAt: null, state: { $ne: 'unconfirmed' } },
+    { fields: ['id', 'sectionId', 'referenceDate'] },
+  )
+  if (!row || (sections !== 'all' && !sections.includes(row.sectionId))) return null
+  const live = await applicationTargets(ctx.container, ctx.scope, {
+    sectionId: row.sectionId,
+    date: row.referenceDate,
+    groupIds: [groupId],
+  })
+  if (!live.at(0)?.isActive) return 'group_invalid'
+  return { groupId, startOn, quote: await courseQuote(ctx.container, ctx.scope, { groupId, startOn }) }
 }
 
 /** REQ-J17: the club's overdue applications (the administrator's dashboard widget). */

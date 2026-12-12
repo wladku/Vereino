@@ -8,7 +8,9 @@
 // and deadline of new parts. The options come from `GET /api/activities/club-events/options`; the save is `POST` or
 // `PUT /api/activities/club-events` (the edit sends the event's lock token). A collision of a place change lists the
 // colliding sessions and saves nothing; a coded refusal points at its field; a lost connection keeps the values and
-// offers **Try again**. The submit bar stays above the bottom navigation.
+// offers **Try again**. The submit bar stays above the bottom navigation. Required fields (#1331): the name, the
+// section and the place carry `*` and `aria-required`; a failed save lists the problems at the top, marks each field
+// and focuses the first one, and a refusal that names a field shows at that field.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -24,7 +26,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice } from '@vereino/ui'
+import { ErrorSummary, MemberSkeleton, Notice, RequiredNote, focusFirstProblem } from '@vereino/ui'
 import {
   CLUB_EVENT_DESCRIPTION_MAX,
   CLUB_EVENT_NAME_MAX,
@@ -58,10 +60,10 @@ import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import {
   FormError,
   MemberField,
-  PROBLEM_KEYS,
   StickyActions,
-  describedBy,
-  focusFirstProblem,
+  controlProps,
+  draftProblemMessage,
+  orderedProblems,
 } from './ClubEventFormParts'
 import type { Translate } from './club-client'
 
@@ -119,9 +121,19 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
     setDraft((current) => ({ ...current, [key]: value }))
     setProblems((current) => ({ ...current, [key]: undefined }))
   }
+  const shown = orderedProblems(id, FIELD_ORDER, problems)
   const showProblems = (next: Partial<Record<ClubEventDraftField, string>>) => {
     setProblems(next)
-    focusFirstProblem(id, FIELD_ORDER, next)
+    focusFirstProblem(orderedProblems(id, FIELD_ORDER, next))
+  }
+  const labels: Record<ClubEventDraftField, string> = {
+    name: t('activities.clubEvents.fields.name'),
+    publicSlug: t('activities.clubEvents.fields.slug'),
+    sectionId: t('activities.clubEvents.fields.section'),
+    placeId: t('activities.clubEvents.fields.place'),
+    description: t('activities.clubEvents.fields.description'),
+    gatheringMinutes: t('activities.fields.gatheringMinutesBefore'),
+    confirmByHours: t('activities.fields.confirmByHoursBefore'),
   }
   const pickPlace = async (placeId: string) => {
     await queryClient.invalidateQueries({ queryKey: CLUB_EVENT_OPTIONS_QUERY_KEY })
@@ -132,8 +144,12 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
     const found = clubEventDraftProblems(draft)
     const fields = Object.keys(found) as ClubEventDraftField[]
     if (fields.length > 0) {
-      showProblems(Object.fromEntries(fields.map((field) => [field, t(PROBLEM_KEYS[found[field] ?? 'invalid'])])))
-      setError(t('activities.club.event.errors.fix'))
+      showProblems(
+        Object.fromEntries(
+          fields.map((field) => [field, draftProblemMessage(t, field, found[field] ?? 'invalid', labels[field])]),
+        ),
+      )
+      setError(null)
       setOffline(false)
       return
     }
@@ -191,13 +207,12 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
           ? answer.error
           : null
     if (field) {
-      showProblems({ [field]: message ?? t('activities.club.event.problems.invalid') })
-      setError(message ?? t('activities.club.event.errors.fix'))
+      // The refusal shows at its field and in the summary, not a second time above the submit bar (#1331).
+      showProblems({ [field]: message ?? draftProblemMessage(t, field, 'invalid', labels[field]) })
       return
     }
     if (call.status === 404) {
       showProblems({ placeId: t('activities.clubEvents.errors.placeGone') })
-      setError(t('activities.clubEvents.errors.placeGone'))
       return
     }
     if (call.status === 409 && event) {
@@ -214,11 +229,8 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
     ...(options.wholeClub ? [{ id: WHOLE_CLUB, name: t('activities.clubEvents.section.wholeClub') }] : []),
     ...options.sections,
   ]
-  const input = (field: ClubEventDraftField, help: boolean) => ({
-    id: `${id}-${field}`,
-    'aria-invalid': problems[field] ? true : undefined,
-    'aria-describedby': describedBy(id, field, help, problems[field]),
-  })
+  const input = (field: ClubEventDraftField, help: boolean, required = false) =>
+    controlProps(id, field, { help, required, problems: shown })
 
   return (
     <form
@@ -230,9 +242,15 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
         void submit()
       }}
     >
-      <MemberField prefix={id} field="name" label={t('activities.clubEvents.fields.name')} problem={problems.name}>
+      <ErrorSummary
+        title={t('foundation.forms.problemsTitle')}
+        problems={shown}
+        data-testid="club-event-form-problems"
+      />
+      <RequiredNote text={t('foundation.forms.requiredNote')} />
+      <MemberField prefix={id} field="name" label={labels.name} required problems={shown}>
         <Input
-          {...input('name', false)}
+          {...input('name', false, true)}
           className="min-h-11"
           value={draft.name}
           maxLength={CLUB_EVENT_NAME_MAX}
@@ -247,7 +265,7 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
         field="publicSlug"
         label={t('activities.clubEvents.fields.slug')}
         help={t(event ? 'activities.clubEvents.fields.slug.editHelp' : 'activities.clubEvents.fields.slug.help')}
-        problem={problems.publicSlug}
+        problems={shown}
       >
         <Input
           {...input('publicSlug', true)}
@@ -268,7 +286,8 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
         field="sectionId"
         label={t('activities.clubEvents.fields.section')}
         help={t('activities.clubEvents.fields.section.help')}
-        problem={problems.sectionId}
+        required
+        problems={shown}
       >
         <Select
           value={draft.sectionId || undefined}
@@ -277,7 +296,7 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
           }}
         >
           <SelectTrigger
-            {...input('sectionId', true)}
+            {...input('sectionId', true, true)}
             className="min-h-11 w-full"
             data-testid="club-event-member-section"
           >
@@ -299,7 +318,8 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
         help={t(
           options.places.length === 0 ? 'activities.clubEvents.place.empty' : 'activities.clubEvents.fields.place.help',
         )}
-        problem={problems.placeId}
+        required
+        problems={shown}
       >
         <Select
           value={draft.placeId || undefined}
@@ -307,7 +327,11 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
             update('placeId', value)
           }}
         >
-          <SelectTrigger {...input('placeId', true)} className="min-h-11 w-full" data-testid="club-event-member-place">
+          <SelectTrigger
+            {...input('placeId', true, true)}
+            className="min-h-11 w-full"
+            data-testid="club-event-member-place"
+          >
             <SelectValue placeholder={t('activities.clubEvents.fields.place.placeholder')} />
           </SelectTrigger>
           <SelectContent>
@@ -346,7 +370,7 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
         prefix={id}
         field="description"
         label={t('activities.clubEvents.fields.description')}
-        problem={problems.description}
+        problems={shown}
       >
         <Textarea
           {...input('description', false)}
@@ -384,7 +408,7 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
             field="gatheringMinutes"
             label={t('activities.fields.gatheringMinutesBefore')}
             help={t('activities.clubEvents.fields.gathering.help')}
-            problem={problems.gatheringMinutes}
+            problems={shown}
           >
             <Input
               {...input('gatheringMinutes', true)}
@@ -404,7 +428,7 @@ function EventForm({ options, event, t }: { options: ClubEventOptions; event: Cl
             field="confirmByHours"
             label={t('activities.fields.confirmByHoursBefore')}
             help={t('activities.clubEvents.fields.confirmBy.help')}
-            problem={problems.confirmByHours}
+            problems={shown}
           >
             <Input
               {...input('confirmByHours', true)}

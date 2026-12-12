@@ -18,9 +18,13 @@ club, as controller, adopts the records of processing, the DPIA and the data-sub
 | [`legal-verification.md`](legal-verification.md) | verified legal claims (S9.10) | awaiting the owner's acceptance |
 | privacy notices: the default notice at `/p/<club-slug>/privacy`, text in the `club_core.privacy.*` keys of `packages/app/src/modules/club_core/i18n/{pl,en}.json`, sections in `club_core/lib/privacy-notice.ts` | Polish, English, short version for children; shown while the club has set no privacy-policy address of its own (E19-S03, #469) | draft |
 
-Out of scope here: the data processing agreement between the host and the club (who signs it is open, ENG-Q-03).
+Out of scope here: the data processing agreement between the host and the club. The host is Vereino sp. z o.o.,
+which signs it once the company exists; no real club data is processed before that (ENG-Q-03; owner decision on #856,
+2026-11-27, B-007). Production runs on an own VPS at cyber_Folks S.A. in Poland (D-047,
+[`vps.md`](../ops/vps.md)); Railway holds only today's staging with fictional data.
 
 ## Before the pilot data gate
 
 Every document approved and dated, and the open items marked as blocking the pilot data gate closed — in
-particular the DPA (P-0) and the transfer mechanisms of Railway and Resend (P-1a, P-2a).
+particular the DPA signed by Vereino sp. z o.o. (P-0), the cyber_Folks data centre in Poland and its processing
+agreement (P-1c) and the transfer mechanism of Resend (P-2a).

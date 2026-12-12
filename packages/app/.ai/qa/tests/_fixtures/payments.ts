@@ -679,6 +679,7 @@ export type FeeListItem = {
   sessionCount?: number | null
   dueOn?: string | null
   lateJoinRule?: string | null
+  instalments?: Array<{ dueOn: string; amount: number }> | null
   plannedSessions?: number | null
   updatedAt: string | null
 }
@@ -724,4 +725,39 @@ export function generateDueOn(club: Club, day: string): GenerateDueRun {
   ]) as GenerateDueRun | null
   if (!result) throw new Error('[internal] payments run-job generate-charges printed no result')
   return result
+}
+
+// --- Course overview (course fees spec phase 3, REQ-CF07; #1491) ---
+
+export type CourseOverviewRowItem = {
+  personId: string
+  firstName: string | null
+  lastName: string | null
+  joinedOn: string | null
+  lateJoiner: boolean
+  leftOn: string | null
+  chargeCount: number
+  charged: number
+  paid: number
+  outstanding: number
+  status: string
+}
+
+export type CourseOverviewResult = CodedBody & {
+  items?: CourseOverviewRowItem[]
+  total?: number
+  page?: number
+  pageSize?: number
+  totalPages?: number
+  summary?: Record<string, unknown>
+}
+
+/** `GET /api/payments/fees/{id}/course-overview` with an optional query (`&filter=late`, …). */
+export async function courseOverview(request: APIRequestContext, token: string, feeId: string, query = '') {
+  return call<CourseOverviewResult>(
+    request,
+    'GET',
+    `/api/payments/fees/${feeId}/course-overview?pageSize=100${query}`,
+    token,
+  )
 }

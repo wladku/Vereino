@@ -14,8 +14,8 @@ marks columns the module encrypts at rest (`<module>/encryption.ts`). It is not 
 | Controller | _(the club's name, address, KRS or other registration number — filled in by the club)_ |
 | Contact for data protection | _(club board member or e-mail — filled in by the club)_ |
 | Data protection officer | _(none, unless the club decides art. 37 applies — to be recorded by the club)_ |
-| Processor | the host ([`processors.md`](processors.md)); DPA signer open (ENG-Q-03, P-0) |
-| Transfers outside the EEA | only through the host's sub-processors — see [`processors.md`](processors.md) (open items P-1a, P-2a) |
+| Processor | the host, Vereino sp. z o.o. ([`processors.md`](processors.md)); it signs the DPA once the company exists, P-0 open until then (ENG-Q-03, B-007) |
+| Transfers outside the EEA | only through the host's sub-processors — see [`processors.md`](processors.md) (open item P-2a; production is hosted in Poland, location to confirm, P-1c) |
 | Retention | per activity below; full schedule in [`retention.md`](retention.md) |
 | Security measures (art. 32) | [§3](#3-security-measures-art-321-art-301g) |
 
@@ -41,7 +41,7 @@ adults who apply to a section through the public form, and the children they app
 | A11 | **Staff contracts** — coaches' and other staff contracts and rates | art. 6(1)(b); 6(1)(c) where they ground payments | staff | party, terms with rates (ENC), attached contract — `club_core_contracts` | host, the club's accountant | R14 |
 | A12 | **Imports** — bulk entry of people from a spreadsheet | art. 6(1)(b) (as A1) | members, wards, guardians | uploaded file, raw rows (ENC) — `people_imports`, `people_import_rows` | host | R5 |
 | A13 | **Club data and public pages** — publish the club, sections and places | art. 6(1)(f) for contacts published by their owner's choice; art. 6(1)(a) for publishing an instructor's name (S9.2) | external contacts, staff | section public contact name, e-mail, phone — `club_core_sections`; place contacts (ENC) — `club_core_places`; institution contacts and bank account (ENC) — `club_core_institutions`; opposing team contact (ENC) — `groups_external_teams`. Public pages show no participant or guardian names (S9.4) | the public (only the published fields), host | manual (R-C) |
-| A14 | **Security and audit** — platform audit log of commands, sign-in, application logs | art. 6(1)(f) security; art. 5(2) accountability | all users | audit entries with snapshots — platform `action_logs`; application logs without personal data (S15.1) | host, Railway | R15, R16, R17 |
+| A14 | **Security and audit** — platform audit log of commands, sign-in, application logs | art. 6(1)(f) security; art. 5(2) accountability | all users | audit entries with snapshots — platform `action_logs`; application logs without personal data (S15.1) | host, cyber_Folks (production VPS, P-1c) | R15, R16, R17 |
 | A15 | **Medical certificate validity** — record until when a participant's sports medical certificate is valid; remind the family a month before and on the day (#682) | **art. 9(2)(a) explicit consent** with art. 6(1)(a), given only by the adult participant or a guardian of a minor, never by staff; withdrawal by the adult or any guardian clears the date; at 18 the guardian's consent stays in force 30 days, then the date is cleared unless the person gave their own (lawyer to confirm before the production release, Q-O06) | members, wards, guardians | "valid until" date only (ENC) — `people_persons.medical_valid_until`; no scan, result, doctor or diagnosis; consent `medical` — `people_persons.consents` (adult), `people_guardianships.consents` (guardian); reminder deliveries — `foundation_deliveries`, `foundation_dispatches` | club administrator; coordinators of the person's sections; coaches and assistants of the person's own groups (status and date only, reads logged through `auditedRead`); the guardians and the adult person; host, Resend | R20 |
 | A16 | **Shared outline library** — coaches share training outlines with clubs on Vereino or the public, copy, rate and report them (training outlines spec phase 4, #685; A15 is the medical certificate date of phase 1) | art. 6(1)(f) for the club's name on a shared outline and the pseudonymous rater rows (the library's ranking and abuse handling); **art. 6(1)(a)** for the author's name (the name consent, DD-29) | staff (authors, raters), reporters on the public page | published snapshot without person, session or group ids, credit (club name, author "First L." only with consent) — `training_library_entries`; rater key = HMAC of the club and person ids (pseudonymous), the club's organization id, stars, uses, report reason and note (≤ 500) — `training_library_ratings`, `_uses`, `_reports`; public reports keyed by an HMAC of the client address; the author's accepted terms — `training_authors` | all clubs on the instance (`clubs` entries) or the public (`public` entries), only the snapshot and the credit; host | R21 |
 | A17 | **Applications to a section** — handle an application to join a section, sent through the public form by someone who is not a member, until the coordinator's decision (accept, reject, waiting list, trial session); persons are created only on acceptance (section sign-up form spec phase 2, #799) | **art. 6(1)(b)** — steps taken at the request of the data subject, or of the child's parent acting for the child, before entering into a membership contract (⚠ lawyer to confirm the basis and the default information text before the production release, Q-J09) | applicants (guardians or adults), children who are not members | participant first and last name (ENC), birth date (cleared to its year on anonymisation), guardian first and last name, e-mail and phone (ENC), the guardian statement, wants a trial session, experience, a note ≤ 500 characters (ENC; the form warns not to write health information; cleared on acceptance), rules accepted at, privacy information acknowledged at and the text version, reject reason (ENC); keyed lookup hashes with the club's tenant key `applicant_key` (duplicate check) and `email_key` (data-subject lookup) — `enrolment_applications`; confirmation and status links (token hash) — `enrolment_confirmation_links`, `enrolment_application_links`; e-mails — `foundation_deliveries`, `foundation_dispatches`. No address, PESEL, school, health data or documents | the section's coordinators and the club administrators; for a trial session only (phase 4) the coaches of that session — name, age, the guardian's phone, reads logged through `auditedRead`; host, Resend | R22, R23, R24, R9 |
@@ -69,7 +69,7 @@ before entering it; without such a reason the field stays empty (open item O-1).
 
 | | |
 |---|---|
-| Processor | the host (the product owner, ENG-Q-03) |
+| Processor | the host, Vereino sp. z o.o. (ENG-Q-03; owner decision on #856, 2026-11-27, B-007); until the company exists no real club data is processed |
 | Controller on whose behalf | the club |
 | Categories of processing | hosting, storage, backup, monitoring, e-mail delivery and maintenance of the Vereino instance — all activities A1–A23 |
 | Sub-processors and transfers | [`processors.md`](processors.md) |
@@ -80,10 +80,10 @@ before entering it; without such a reason the field stays empty (open item O-1).
 
 - Tenant and organization scope on every query, derived on the server and failing closed; feature-based authorization
   (S8.3); second-tenant tests per route (S13.4).
-- Encryption at rest of the columns marked ENC; TLS in transit; backups encrypted with `age`, key outside Railway
+- Encryption at rest of the columns marked ENC; TLS in transit; backups encrypted with `age`, key outside the host
   ([`backups.md`](../ops/backups.md)). Every key and secret, with owner and rotation period, is listed in
-  [`key-inventory.md`](key-inventory.md); the per-club encryption keys move into a HashiCorp Vault service inside the
-  same Railway project (EU West, no new recipient; [`key-store.md`](../ops/key-store.md), #740).
+  [`key-inventory.md`](key-inventory.md); the per-club encryption keys move into a HashiCorp Vault service on the
+  same production VPS (P-1c, no new recipient; [`key-store.md`](../ops/key-store.md), #740).
 - Personal links: random 32-byte tokens stored only as SHA-256, single purpose, expiring (S8.7).
 - No personal data in logs, events, URLs or error messages (S9.4, S15.1).
 - Nightly off-site backup, RPO ≤ 24 hours, restore drill ([`backups.md`](../ops/backups.md)); monitoring and the

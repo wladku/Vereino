@@ -4,9 +4,10 @@
 // team, and the form clears them when the kind is a class group; the server refuses team fields on a class group with 422 anyway.
 // The level fits both kinds; beside the age category, a link to the club dictionary for those who edit it (parity spec
 // REQ-A02, #266). Turning a team with matches into a class group answers 409 `group_has_matches` on the kind field.
-// Under the category, its birth years in the team's season (people life-cycle spec REQ-L16, #384).
+// Under the category, its birth years in the team's season (people life-cycle spec REQ-L16, #384). Any-discipline spec
+// REQ-AD04 (#1501): the category picker offers the categories of the chosen section's discipline and shows on the kinds
+// that discipline allows (football: teams only, as before); `SectionAgeCategoryField.tsx` keeps that rule.
 import * as React from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -14,28 +15,20 @@ import { createCrud, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { GROUP_KINDS } from '../lib/groups-rules'
 import { pickerSelectField } from '@vereino/ui'
-import { AgeCategoryYearsHint } from './AgeCategoryHint'
-import { DICTIONARIES_HREF, GROUPS_HREF, textOrNull, type GroupDetail, type Translate } from './client-helpers'
-import { ageCategoryPicker, seasonPicker, sectionPicker, useGroupsPickerFeatures } from './pickers'
+import { GROUPS_HREF, textOrNull, type GroupDetail, type Translate } from './client-helpers'
+import { seasonPicker, sectionPicker, useGroupsPickerFeatures } from './pickers'
+import {
+  AGE_CATEGORY_ALLOWED,
+  AgeCategoriesLink,
+  AgeCategoryRule,
+  SectionAgeCategoryPicker,
+  SectionAgeCategoryYears,
+} from './SectionAgeCategoryField'
 
 const ENTITY_ID = 'groups:group'
 const NONE = ''
 
 type GroupFormValues = Record<string, unknown> & { updatedAt?: string | null }
-
-/** The link beside the age category select to the dictionary it comes from (parity spec REQ-A02, #266). */
-function AgeCategoriesLink() {
-  const t = useT()
-  return (
-    <Link
-      className="text-sm underline underline-offset-4"
-      href={DICTIONARIES_HREF}
-      data-testid="group-age-categories-link"
-    >
-      {t('groups.groups.actions.editAgeCategories')}
-    </Link>
-  )
-}
 
 function useGroupFields(t: Translate) {
   // An empty picker says what is missing and offers a way on (people life-cycle spec REQ-L14, picker row 5).
@@ -65,17 +58,22 @@ function useGroupFields(t: Translate) {
         maxLength: 200,
         description: t('groups.groups.fields.levelLabel.help'),
       },
-      pickerSelectField('ageCategoryEntryId', t('groups.groups.fields.ageCategory'), {
-        ...ageCategoryPicker(t, canCreateCategory),
+      { id: 'ageCategoryRule', label: '', type: 'custom', component: AgeCategoryRule } satisfies CrudField,
+      {
+        id: 'ageCategoryEntryId',
+        label: t('groups.groups.fields.ageCategory'),
+        type: 'custom',
         description: t('groups.groups.fields.ageCategory.help'),
-        visibleWhen: { field: 'kind', equals: 'team' },
-      }),
+        visibleWhen: { field: AGE_CATEGORY_ALLOWED, equals: true },
+        rendersOwnError: true,
+        component: (props) => <SectionAgeCategoryPicker {...props} canCreate={canCreateCategory} />,
+      } satisfies CrudField,
       {
         id: 'ageCategoryYears',
         label: '',
         type: 'custom',
-        component: AgeCategoryYearsHint,
-        visibleWhen: { field: 'kind', equals: 'team' },
+        component: SectionAgeCategoryYears,
+        visibleWhen: { field: AGE_CATEGORY_ALLOWED, equals: true },
       } satisfies CrudField,
       ...(canCreateCategory
         ? [
@@ -84,7 +82,7 @@ function useGroupFields(t: Translate) {
               label: '',
               type: 'custom',
               component: AgeCategoriesLink,
-              visibleWhen: { field: 'kind', equals: 'team' },
+              visibleWhen: { field: AGE_CATEGORY_ALLOWED, equals: true },
             } satisfies CrudField,
           ]
         : []),
@@ -115,7 +113,14 @@ function useGroupFields(t: Translate) {
         title: t('groups.groups.groups.team'),
         description: t('groups.groups.groups.team.help'),
         column: 2,
-        fields: ['ageCategoryEntryId', 'ageCategoryYears', 'ageCategoriesLink', 'league', 'seasonId'],
+        fields: [
+          'ageCategoryRule',
+          'ageCategoryEntryId',
+          'ageCategoryYears',
+          'ageCategoriesLink',
+          'league',
+          'seasonId',
+        ],
       },
     ],
     [t],
@@ -132,15 +137,21 @@ function toFormValues(group: GroupDetail | null): GroupFormValues {
     description: group?.description ?? '',
     levelLabel: group?.levelLabel ?? '',
     ageCategoryEntryId: group?.ageCategoryEntryId ?? NONE,
+    // Until the section's discipline is known: a team may carry a category; a group that has one keeps showing it.
+    [AGE_CATEGORY_ALLOWED]: (group?.kind ?? 'team') === 'team' || Boolean(group?.ageCategoryEntryId),
     league: group?.league ?? '',
     seasonId: group?.seasonId ?? NONE,
     updatedAt: group?.updatedAt ?? null,
   }
 }
 
-/** The request body; a class group sends its team fields as null, so switching the kind clears them. */
+/**
+ * The request body; a class group sends its team fields as null, so switching the kind clears them. The age category
+ * goes as chosen while the section's discipline allows it on the kind (#1501), else as null.
+ */
 function toPayload(values: GroupFormValues) {
   const isTeam = values.kind === 'team'
+  const categoryAllowed = values[AGE_CATEGORY_ALLOWED] === true
   return {
     name: typeof values.name === 'string' ? values.name.trim() : '',
     kind: values.kind,
@@ -148,7 +159,7 @@ function toPayload(values: GroupFormValues) {
     isActive: values.isActive === true,
     description: textOrNull(values.description),
     levelLabel: textOrNull(values.levelLabel),
-    ageCategoryEntryId: isTeam ? textOrNull(values.ageCategoryEntryId) : null,
+    ageCategoryEntryId: categoryAllowed ? textOrNull(values.ageCategoryEntryId) : null,
     league: isTeam ? textOrNull(values.league) : null,
     seasonId: isTeam ? textOrNull(values.seasonId) : null,
   }

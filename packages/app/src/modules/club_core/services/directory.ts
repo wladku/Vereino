@@ -21,6 +21,11 @@ export type SectionDirectoryEntry = {
    * sign-up QR code of `enrolment` builds the section form's address from it, #869).
    */
   publicSlug?: string | null
+  /**
+   * The section's discipline (`DISCIPLINE_IDS` of `@vereino/core`; any-discipline spec REQ-AD04, #1501): `groups`
+   * offers and checks age categories of this discipline. Set by `findSections` and `lockSectionForShare`.
+   */
+  discipline?: string
 }
 
 export type InstitutionDirectoryEntry = { id: string; name: string }
@@ -155,12 +160,18 @@ export async function findSections(
   const rows = await em.find(
     Section,
     { id: { $in: unique }, ...scope, deletedAt: null },
-    { fields: ['id', 'name', 'isActive', 'publicSlug'] },
+    { fields: ['id', 'name', 'isActive', 'publicSlug', 'discipline'] },
   )
   return new Map(
     rows.map((row) => [
       row.id,
-      { id: row.id, name: row.name, isActive: row.isActive, publicSlug: row.publicSlug ?? null },
+      {
+        id: row.id,
+        name: row.name,
+        isActive: row.isActive,
+        publicSlug: row.publicSlug ?? null,
+        discipline: row.discipline,
+      },
     ]),
   )
 }
@@ -173,9 +184,9 @@ export async function lockSectionForShare(
   const row = await em.findOne(
     Section,
     { id: sectionId, ...scope, deletedAt: null },
-    { fields: ['id', 'name', 'isActive'], lockMode: LockMode.PESSIMISTIC_READ },
+    { fields: ['id', 'name', 'isActive', 'discipline'], lockMode: LockMode.PESSIMISTIC_READ },
   )
-  return row ? { id: row.id, name: row.name, isActive: row.isActive } : null
+  return row ? { id: row.id, name: row.name, isActive: row.isActive, discipline: row.discipline } : null
 }
 
 export async function listSections(
