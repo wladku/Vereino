@@ -25,7 +25,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { ErrorSummary, MemberSkeleton, Notice, RequiredNote, focusFirstProblem } from '@vereino/ui'
-import { EVENT_TYPES, takesOpponent } from '../../lib/activities-rules'
+import { fallbackEventType } from '../../lib/activities-rules'
 import { PART_CATEGORY_MAX, PART_TITLE_MAX } from '../../lib/club-events'
 import {
   NO_GROUP,
@@ -44,6 +44,7 @@ import {
   clubEventQueryKey,
   memberClubEventHref,
   partDayLabel,
+  partTypeChoices,
   useClubEvent,
   clubEventOptionsOf,
   useClubEventOptions,
@@ -147,8 +148,8 @@ function PartForm({
   )
   const groupPart = editing ? part.kind === 'group' : draft.groupId !== NO_GROUP
   const coaches = useCoaches(!editing && groupPart, t)
-  const groupKind = options.groups.find((group) => group.id === (part?.groupId ?? draft.groupId))?.kind ?? null
-  const types = EVENT_TYPES.filter((type) => groupKind === 'team' || !takesOpponent(type))
+  // REQ-AD07: the types of the section's discipline; no match or sparring for a class group or a part without a group.
+  const types = partTypeChoices(options, part?.groupId ?? draft.groupId, event.sectionId)
   const deadlineShown =
     groupPart &&
     Object.values(options.declarationKinds).some((kind) => kind === 'confirm') &&
@@ -168,7 +169,8 @@ function PartForm({
         next.categoryLabel = group.ageCategoryLabel
       }
       // A class group takes neither a match nor a sparring (DD-T02).
-      if (group?.kind !== 'team' && takesOpponent(current.type)) next.type = 'tournament'
+      const offered = partTypeChoices(options, groupId, event.sectionId)
+      if (!offered.some((type) => type === current.type)) next.type = fallbackEventType(offered)
       if (groupId === NO_GROUP) next.coachPersonId = ''
       return next
     })

@@ -46,6 +46,7 @@ import { placeMapHref } from '../../lib/venue'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { clubFirstScore } from '../../lib/score'
 import { CoachSessionBlock } from './CoachSessionBlock'
+import { resultText, useCompetitionResults } from './results-client'
 import { CoveredByNotice, LongerAbsenceLink } from './SessionAbsenceNotice'
 import { SessionCardFacts } from './SessionCardFacts'
 import {
@@ -235,6 +236,9 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   const staffAs = perspectives.staff ?? 'coach'
   const coachQuery = useMemberSession(id, staffAs, null, perspectives.staff !== null)
   const view = sessionPageView(readState(memberRead, query), readState(perspectives.staff !== null, coachQuery))
+  // Any-discipline spec REQ-AD09 (#1503): a member reads the results of their own and their wards' only.
+  const memberType = query.data?.status === 'ok' ? query.data.entry.occurrence.activityType : null
+  const resultsQuery = useCompetitionResults(id, memberRead && memberType === 'competition')
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
 
@@ -376,6 +380,25 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
         <span className="text-lg font-semibold">{clubFirstScore(occurrence.score, occurrence.isAway === true)}</span>
         {occurrence.score.note ? <span className="text-muted-foreground text-sm">{occurrence.score.note}</span> : null}
       </span>,
+    ])
+  }
+  // REQ-AD09: the member's own and the wards' results of a competition; nothing when none was recorded.
+  // A reader who is also staff gets every result from the read; the member details keep their own persons only.
+  const ownPersons = new Set(memberEntry?.persons.map((person) => person.personId) ?? [])
+  const ownResults = (resultsQuery.data?.items ?? []).filter((result) => ownPersons.has(result.personId))
+  if (ownResults.length > 0) {
+    rows.push([
+      t('activities.results.title'),
+      <ul key="results" className="flex flex-col gap-1" data-testid="club-session-results">
+        {ownResults.map((result) => (
+          <li key={result.personId} data-person-id={result.personId}>
+            {t('activities.results.memberLine', {
+              name: result.personName ?? '',
+              result: resultText(t, result),
+            })}
+          </li>
+        ))}
+      </ul>,
     ])
   }
   if (occurrence.opponentName) {

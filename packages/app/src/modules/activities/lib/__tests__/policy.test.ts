@@ -5,7 +5,9 @@ import {
   BUILT_IN_CLUB_POLICY,
   checkOffOpensAt,
   checkOffWindow,
+  COMPETITION_POLICY,
   DEFAULT_POLICIES,
+  disciplinePolicies,
   declarationChoices,
   declarationOutcome,
   declarationSource,
@@ -333,5 +335,18 @@ describe('excused absences (absence notices spec *Excused*, #1420)', () => {
 
   it('counts excused participants once each', () => {
     expect(excusedCount(['p1', 'p1', 'p2', 'p3'], [row({}), row({ personId: 'p2', actual: 'late' })], startAt)).toBe(1)
+  })
+})
+
+describe('disciplinePolicies (any-discipline spec DD-AD11)', () => {
+  it('adds the guardian_confirm competition row only for a discipline offering competitions', () => {
+    expect(disciplinePolicies(['training', 'competition'])).toEqual([COMPETITION_POLICY])
+    expect(COMPETITION_POLICY).toMatchObject({
+      scope: 'activity_type',
+      activityType: 'competition',
+      minorDeclarationMode: 'guardian_confirm',
+    })
+    expect(disciplinePolicies(['training', 'match'])).toEqual([])
+    expect(DEFAULT_POLICIES.some((row) => row.activityType === 'competition')).toBe(false)
   })
 })

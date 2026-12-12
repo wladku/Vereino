@@ -48,6 +48,7 @@
   "foundation.errors.password_too_common": "To hasło jest zbyt popularne albo wyciekło w znanym wycieku danych. Wybierz inne.",
   "foundation.errors.password_context_word": "Hasło jest zbyt podobne do nazwy klubu, produktu albo Twojego imienia lub adresu e-mail. Dodaj więcej własnych słów.",
   "foundation.errors.not_found": "Nie znaleziono rekordu.",
+  "foundation.errors.daily_too_long": "Codzienna seria może mieć najwyżej 31 terminów.",
   "foundation.errors.recurrence_invalid": "Reguła powtarzania jest nieprawidłowa.",
   "foundation.errors.recurrence_unsupported": "Reguła powtarzania używa nieobsługiwanej części.",
   "foundation.errors.scope_denied": "Nie masz dostępu do tego rekordu.",

@@ -41,6 +41,14 @@ const events = [
   // closing the session with it also emits `activities.occurrence.completed`.
   { id: 'activities.attendance.marked', label: 'Attendance checked off', entity: 'attendance', category: 'custom' },
   { id: 'activities.occurrence.completed', label: 'Session closed', entity: 'occurrence', category: 'custom' },
+  // Any-discipline spec REQ-AD08 (#1503): a competition's participant results were saved (or undone). Ids and counts
+  // only — never names, places or values.
+  {
+    id: 'activities.occurrence.results_recorded',
+    label: 'Competition results recorded',
+    entity: 'occurrence',
+    category: 'custom',
+  },
   // E06-S13 #95: the assigned coach reported an absence (the session has no coach), or the coordinator assigned a
   // coach; both name the session, the previous and the new coach and the substitution entry.
   {

@@ -2,6 +2,7 @@
 // organization explicitly).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { lockOccupancy } from '@/modules/foundation'
+import { CompetitionResult } from './entities'
 
 /**
  * Serializes every session write of one organization (a new series, a series edit, a moved session, a one-off event,
@@ -67,4 +68,21 @@ export async function pastClubEventIds(
     [scope.tenantId, scope.organizationId, now],
   )
   return rows.map((row) => row.id)
+}
+
+/** The live participant results of a competition session, oldest first (any-discipline spec REQ-AD08, #1503). */
+export async function liveResults(
+  em: EntityManager,
+  occurrence: { id: string; tenantId: string; organizationId: string },
+): Promise<CompetitionResult[]> {
+  return em.find(
+    CompetitionResult,
+    {
+      tenantId: occurrence.tenantId,
+      organizationId: occurrence.organizationId,
+      occurrenceId: occurrence.id,
+      deletedAt: null,
+    },
+    { orderBy: { createdAt: 'asc' } },
+  )
 }
