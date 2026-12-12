@@ -43,8 +43,8 @@ export type PublicDailySpan = { from: CalendarDate; to: CalendarDate }
 export type PublicSeries = {
   /** Every weekday for a daily series, so a reader that knows only weekdays still shows it. */
   weekdays: Weekday[]
-  /** Set for a daily series; null for a weekly one. */
-  daily: PublicDailySpan | null
+  /** Only on a daily series (a weekly series' payload is unchanged). */
+  daily?: PublicDailySpan
   startTime: string
   endTime: string
   place: string | null
@@ -139,13 +139,16 @@ export function publicScheduleBlock(
   for (const groupId of groupIds) {
     const own = series
       .filter((row) => row.groupId === groupId)
-      .map((row) => ({
-        weekdays: seriesWeekdays(row.recurrenceRule),
-        daily: seriesDailySpan(row.recurrenceRule, row.startsOn, row.endsOn),
-        startTime: shortTime(row.defaultStartTime),
-        endTime: shortTime(row.defaultEndTime),
-        place: row.defaultPlaceId ? (places.get(row.defaultPlaceId) ?? null) : null,
-      }))
+      .map((row) => {
+        const daily = seriesDailySpan(row.recurrenceRule, row.startsOn, row.endsOn)
+        return {
+          weekdays: seriesWeekdays(row.recurrenceRule),
+          ...(daily ? { daily } : {}),
+          startTime: shortTime(row.defaultStartTime),
+          endTime: shortTime(row.defaultEndTime),
+          place: row.defaultPlaceId ? (places.get(row.defaultPlaceId) ?? null) : null,
+        }
+      })
       .filter((row) => row.weekdays.length > 0)
       .sort(bySeriesOrder)
     const upcoming = sessions

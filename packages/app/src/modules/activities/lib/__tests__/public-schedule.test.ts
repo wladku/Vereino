@@ -122,9 +122,9 @@ describe('publicScheduleBlock', () => {
     )
     expect(block?.groups).toHaveLength(1)
     expect(block?.groups[0].series).toEqual([
-      { weekdays: ['MO'], daily: null, startTime: '17:00', endTime: '18:00', place: null },
-      { weekdays: ['TU', 'TH'], daily: null, startTime: '17:00', endTime: '18:00', place: 'Pływalnia miejska' },
-      { weekdays: ['FR'], daily: null, startTime: '17:00', endTime: '18:00', place: null },
+      { weekdays: ['MO'], startTime: '17:00', endTime: '18:00', place: null },
+      { weekdays: ['TU', 'TH'], startTime: '17:00', endTime: '18:00', place: 'Pływalnia miejska' },
+      { weekdays: ['FR'], startTime: '17:00', endTime: '18:00', place: null },
     ])
     expect(block?.groups[0].upcoming.map((item) => [item.date, item.cancelled])).toEqual([
       ['2026-11-10', false],

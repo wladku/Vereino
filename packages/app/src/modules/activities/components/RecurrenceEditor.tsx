@@ -1,8 +1,9 @@
 'use client'
 // The "Recurrence" group of the activity form (club spec J-002, foundation II P-24): a one-off activity on its first
 // day, a weekly series — weekdays, every n weeks, an end (none, until a date, after n sessions) and exception
-// dates — or a daily series (any-discipline DD-AD10): every day, with a required end and exception dates. The values stay plain form values; `buildActivityBody` turns them into the stored rule text. Weekday chips
-// are toggle buttons (`aria-pressed`) with the full weekday name as their accessible name.
+// dates — or a daily series (any-discipline DD-AD10): every day, with a required end and exception dates. The values
+// stay plain form values; `buildActivityBody` turns them into the stored rule text. Weekday chips are toggle buttons
+// (`aria-pressed`) with the full weekday name as their accessible name.
 import * as React from 'react'
 import { X } from 'lucide-react'
 import type { CrudFormGroupComponentProps } from '@open-mercato/ui/backend/CrudForm'
