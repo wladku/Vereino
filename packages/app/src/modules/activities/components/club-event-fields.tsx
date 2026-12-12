@@ -34,19 +34,26 @@ function useExternalTeams() {
   })
 }
 
-/** The visiting teams as chips, a picker of the remaining teams and **Add team**. */
+/**
+ * The visiting teams as chips, a picker of the remaining teams and **Add team**. A phone form marks the picker when a
+ * refused save names the teams (`aria-invalid`, `aria-describedby`; #1331).
+ */
 export function VisitingTeamsField({
   id,
   value,
   disabled,
   setValue,
   t,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: {
   id: string
   value: unknown
   disabled?: boolean
   setValue: (value: unknown) => void
   t: Translate
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
 }) {
   const queryClient = useQueryClient()
   const teams = useExternalTeams()
@@ -94,7 +101,13 @@ export function VisitingTeamsField({
             if (next) setValue([...selected, next])
           }}
         >
-          <SelectTrigger id={id} className="min-w-0 sm:flex-1" data-testid="club-event-part-team-picker">
+          <SelectTrigger
+            id={id}
+            className="min-w-0 sm:flex-1"
+            data-testid="club-event-part-team-picker"
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
+          >
             <SelectValue placeholder={t('activities.clubEvents.part.teams.pick')} />
           </SelectTrigger>
           <SelectContent>
