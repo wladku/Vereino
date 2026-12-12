@@ -136,6 +136,16 @@ export function CoursePaymentEditor({
 
   // After a refused save the problems stay on and follow the typing, so each mark clears as its instalment is fixed.
   const [checked, setChecked] = React.useState(false)
+  const [seenError, setSeenError] = React.useState(error)
+  const [seenMode, setSeenMode] = React.useState(value.mode)
+  if (error !== seenError) {
+    setSeenError(error)
+    if (error) setChecked(true)
+  }
+  if (value.mode !== seenMode) {
+    setSeenMode(value.mode)
+    if (value.mode === 'single') setChecked(false)
+  }
   const showProblems = value.mode === 'instalments' && (checked || Boolean(error))
   const findings = showProblems ? coursePaymentFindings(value, price, termEnd) : []
   const targetOf = (finding: InstalmentFinding): string => {
@@ -151,17 +161,14 @@ export function CoursePaymentEditor({
   // A server refusal the form cannot see shows its message at the list.
   if (showProblems && error && problems.length === 0) problems.push({ fieldId: listId, message: error })
   const messageAt = (fieldId: string) => problems.find((problem) => problem.fieldId === fieldId)?.message ?? null
+  // The focus moves once per refused save, not each time the first problem changes while typing.
   const problemsRef = React.useRef(problems)
-  problemsRef.current = problems
-
   React.useEffect(() => {
-    if (!error) return
-    setChecked(true)
-    focusFirstProblem(problemsRef.current)
+    problemsRef.current = problems
+  })
+  React.useEffect(() => {
+    if (error) focusFirstProblem(problemsRef.current)
   }, [error])
-  React.useEffect(() => {
-    if (value.mode === 'single') setChecked(false)
-  }, [value.mode])
 
   const update = (key: string, patch: Partial<InstalmentRow>) => {
     setValue({ ...value, rows: value.rows.map((row) => (row.key === key ? { ...row, ...patch } : row)) })
