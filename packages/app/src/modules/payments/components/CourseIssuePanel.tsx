@@ -4,14 +4,16 @@
 // course promises, the rules parents are told (a missed or cancelled session reduces nothing; a price change keeps
 // issued charges), and "Issue course charges" — one request, answered "Created X, skipped Y". The daily job issues
 // the same charges while automatic generation is on; the run shows in the generation list, where it can be undone.
+// It names the instalments of a course paid in parts and links to the course overview (#1491).
 import * as React from 'react'
+import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { courseSessionsText, courseTermText, errorCode, errorMessage, type FeeRow } from './client-helpers'
+import { FEES_HREF, courseSessionsText, courseTermText, errorCode, errorMessage, type FeeRow } from './client-helpers'
 
 type IssueSummary = { generationId: string; created: number; skipped: number; payerMissing: number }
 
@@ -72,7 +74,13 @@ export function CourseIssuePanel({ fee }: { fee: FeeRow }) {
         {t('payments.course.issue.title')}
       </h2>
       <p className="text-sm" data-testid="course-issue-summary">
-        {[courseSessionsText(t, sessions, locale), term].filter(Boolean).join(' · ')}
+        {[
+          courseSessionsText(t, sessions, locale),
+          term,
+          fee.instalments?.length ? t('payments.course.overview.instalments', { count: fee.instalments.length }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
       {planned !== null && planned < sessions ? (
         <Alert style="light" status="warning" data-testid="course-sessions-warning">
@@ -89,7 +97,7 @@ export function CourseIssuePanel({ fee }: { fee: FeeRow }) {
           {problem}
         </p>
       ) : null}
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           onClick={() => {
@@ -100,6 +108,13 @@ export function CourseIssuePanel({ fee }: { fee: FeeRow }) {
         >
           {pending ? t('payments.course.issue.pending') : t('payments.course.issue.action')}
         </Button>
+        <Link
+          className="text-primary text-sm underline underline-offset-4"
+          href={`${FEES_HREF}/${encodeURIComponent(fee.id)}/course`}
+          data-testid="course-overview-link"
+        >
+          {t('payments.course.overview.open')}
+        </Link>
       </div>
     </section>
   )

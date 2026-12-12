@@ -134,13 +134,13 @@ describe('planCourseCharges with instalments', () => {
 
   it('gives an on-time participant one charge per instalment (J-CF04 step 2)', () => {
     const plan = planCourseCharges(input({ participants: [input().participants[0]] }))
-    expect(plan.charges.map((charge) => [charge.periodLabel, charge.amount, charge.dueDate, charge.courseBasis])).toEqual(
-      [
-        ['course-1', 15000, '2027-02-14', 15],
-        ['course-2', 15000, '2027-03-14', 15],
-        ['course-3', 15000, '2027-04-14', 15],
-      ],
-    )
+    expect(
+      plan.charges.map((charge) => [charge.periodLabel, charge.amount, charge.dueDate, charge.courseBasis]),
+    ).toEqual([
+      ['course-1', 15000, '2027-02-14', 15],
+      ['course-2', 15000, '2027-03-14', 15],
+      ['course-3', 15000, '2027-04-14', 15],
+    ])
   })
 
   it('makes an instalment already past due on a late issue due 7 days later', () => {
@@ -182,7 +182,11 @@ describe('planCourseCharges with instalments', () => {
       ],
     }
     const plan = planCourseCharges(
-      input({ fee: tiny, issueDay: '2027-03-01', participants: [{ personId: 'kuba', joinedOn: '2027-03-01', sessionsLeft: 5 }] }),
+      input({
+        fee: tiny,
+        issueDay: '2027-03-01',
+        participants: [{ personId: 'kuba', joinedOn: '2027-03-01', sessionsLeft: 5 }],
+      }),
     )
     expect(plan.charges.map((charge) => [charge.periodLabel, charge.amount])).toEqual([['course-3', 1]])
   })
