@@ -25,7 +25,7 @@ import {
   sectionUsageConflict,
   type SectionState,
 } from '../lib/section-usage'
-import { disciplineSeederContract, disciplineUsageContract } from '../services/discipline-contracts'
+import { disciplineSeederContracts, disciplineUsageContract } from '../services/discipline-contracts'
 import { sectionUsageContract } from '../services/section-usage'
 import {
   STRUCTURE_WRITE_KINDS,
@@ -175,7 +175,8 @@ async function changeDiscipline(
 }
 
 /**
- * Seeds the club's dictionaries of `discipline` through `groups.disciplineSeeder` (absent without `groups`). Football's
+ * Seeds the club's dictionaries of `discipline` through `groups.disciplineSeeder` (absent without `groups`) and, for a
+ * discipline offering `competition`, its attendance policy row through `activities.disciplineSeeder` (DD-AD11). Football's
  * dictionary comes with the club (`groups` set-up), so a football section seeds nothing and leaves it as it is.
  */
 async function seedDiscipline(
@@ -185,7 +186,7 @@ async function seedDiscipline(
   discipline: DisciplineId,
 ): Promise<void> {
   if (discipline === DEFAULT_DISCIPLINE) return
-  await disciplineSeederContract(ctx.container)?.seed(em, { ...scope, discipline })
+  for (const seeder of disciplineSeederContracts(ctx.container)) await seeder.seed(em, { ...scope, discipline })
 }
 
 function replayEm(ctx: CommandRuntimeContext): EntityManager {

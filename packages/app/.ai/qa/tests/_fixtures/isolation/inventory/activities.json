@@ -735,6 +735,15 @@
         "body": { "reason": "Probe reason" }
       }
     },
+    "/api/activities/occurrences/[id]/results": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:startedOccurrence" } },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:startedOccurrence" },
+        "headers": { "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z" },
+        "body": { "items": [] }
+      }
+    },
     "/api/activities/occurrences/[id]/score": {
       "PUT": {
         "probe": "foreign-id",

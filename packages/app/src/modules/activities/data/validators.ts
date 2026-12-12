@@ -7,6 +7,7 @@ import { isLocalTime } from '@vereino/core'
 import { calendarDateSchema } from '@/modules/foundation'
 import { ABSENCE_CATEGORIES, ABSENCE_NOTICE_KINDS } from '../lib/absence-notices'
 import { ACTIVITY_TYPES, OCCURRENCE_STATUSES, type ActivityType } from '../lib/activities-rules'
+import { RESULT_ITEMS_MAX, RESULT_PLACE_MAX, RESULT_VALUE_MAX, duplicatePersonIds } from '../lib/competition-results'
 import { CLUB_EVENT_FILE_KINDS, CLUB_EVENT_PICTURE_KINDS, MAX_PICTURE_MARKS } from '../lib/club-event-files'
 import {
   CLUB_EVENT_DESCRIPTION_MAX,
@@ -492,6 +493,33 @@ export const occurrenceScoreSchema = occurrenceScoreBodySchema
   .refine((value) => (value.scoreHome === null) === (value.scoreAway === null), {
     message: 'Send both scores, or neither to clear the score',
     path: ['scoreAway'],
+  })
+
+/**
+ * `activities.occurrences.record_results` (any-discipline spec REQ-AD08; #1503): the session's participant results,
+ * replacing the stored ones (a person left out loses their result). Each row has a place (1–999) and/or a value (trimmed,
+ * up to 40 characters); a row with neither answers 422 `result_empty`. One row per person.
+ */
+export const competitionResultsBodySchema = z.object({
+  items: z
+    .array(
+      z
+        .object({
+          personId: z.uuid(),
+          place: z.number().int().min(1).max(RESULT_PLACE_MAX).nullable().optional(),
+          value: z.string().trim().max(RESULT_VALUE_MAX).nullable().optional(),
+        })
+        .strict(),
+    )
+    .max(RESULT_ITEMS_MAX),
+})
+
+export const competitionResultsSchema = competitionResultsBodySchema
+  .extend({ id: z.uuid() })
+  .strict()
+  .refine((value) => duplicatePersonIds(value.items).length === 0, {
+    message: 'One row per person',
+    path: ['items'],
   })
 
 // --- Club events and their parts (club events spec REQ-T01, REQ-T02, REQ-T04, *API, Command, and Error Contracts*) ---

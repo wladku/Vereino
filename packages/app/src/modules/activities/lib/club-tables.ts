@@ -15,4 +15,6 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_declaration_tokens',
   'activities_szsp_event_types',
   'activities_absence_notices',
+  // Any-discipline spec phase 3 (#1503).
+  'activities_competition_results',
 ]

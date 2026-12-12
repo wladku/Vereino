@@ -18,7 +18,7 @@ export const metadata = {
 
 const responseSchema = z.object({
   wholeClub: z.boolean().describe('The caller may create a whole-club event (the club administrator).'),
-  sections: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  sections: z.array(z.object({ id: z.uuid(), name: z.string(), discipline: z.string() })),
   groups: z.array(
     z.object({
       id: z.uuid(),
@@ -26,6 +26,9 @@ const responseSchema = z.object({
       kind: z.enum(['team', 'class_group']),
       sectionId: z.uuid(),
       sectionName: z.string().nullable(),
+      discipline: z
+        .string()
+        .describe('The section’s discipline (any-discipline spec REQ-AD07): the part types the form offers.'),
       ageCategoryLabel: z
         .string()
         .nullable()
@@ -33,7 +36,7 @@ const responseSchema = z.object({
     }),
   ),
   places: z.array(z.object({ id: z.uuid(), label: z.string(), isExternal: z.boolean() })),
-  declarationKinds: z.record(z.enum(ACTIVITY_TYPES), z.enum(DECLARATION_KINDS)),
+  declarationKinds: z.partialRecord(z.enum(ACTIVITY_TYPES), z.enum(DECLARATION_KINDS)),
 })
 
 export async function GET(request: Request): Promise<Response> {
@@ -53,10 +56,15 @@ export async function GET(request: Request): Promise<Response> {
       attendanceSettings(ctx.container, scope),
     ])
     const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
+    const sectionDisciplines = new Map(sections.map((section) => [section.id, section.discipline ?? 'football']))
     return Response.json(
       {
         wholeClub,
-        sections: sections.map((section) => ({ id: section.id, name: section.name })),
+        sections: sections.map((section) => ({
+          id: section.id,
+          name: section.name,
+          discipline: section.discipline ?? 'football',
+        })),
         groups: groups
           .filter((group) => sectionNames.has(group.sectionId))
           .map((group) => ({
@@ -65,6 +73,7 @@ export async function GET(request: Request): Promise<Response> {
             kind: group.kind,
             sectionId: group.sectionId,
             sectionName: sectionNames.get(group.sectionId) ?? null,
+            discipline: sectionDisciplines.get(group.sectionId) ?? 'football',
             ageCategoryLabel: null,
           })),
         places: eventPlaceOptions(places),

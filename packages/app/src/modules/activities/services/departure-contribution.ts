@@ -29,6 +29,7 @@ import {
   Activity,
   Attendance,
   ClubEventFilePerson,
+  CompetitionResult,
   Occurrence,
   SubstitutionEntry,
 } from '../data/entities'
@@ -296,7 +297,8 @@ export function createDepartureContribution(container: AwilixContainer): Departu
      * with its marks in the erasure's transaction, its id listed as a tombstone on the audit entry; the bytes are
      * released after the commit. Absence notices spec REQ-AN12 (#1420; in this contributor until the departure seam of
      * #1410 lands): the person's absence notices — category, note, dates — are deleted; the attendance rows keep their
-     * declarations without the link.
+     * declarations without the link. Any-discipline spec REQ-AD13 (#1503): the person's competition results — live or
+     * cleared — are deleted.
      */
     async erase(em, subject) {
       const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
@@ -315,12 +317,14 @@ export function createDepartureContribution(container: AwilixContainer): Departu
           : 0
       const noticesDeleted =
         noticeIds.length > 0 ? await em.nativeDelete(AbsenceNotice, { ...scope, id: { $in: noticeIds } }) : 0
+      const resultsDeleted = await em.nativeDelete(CompetitionResult, { ...scope, personId: subject.personId })
       return {
         touched: [
           { table: 'activities_club_event_files', rows: deleted.length },
           { table: 'activities_club_event_file_people', rows: marks },
           { table: 'activities_absence_notices', rows: noticesDeleted },
           { table: 'activities_attendances', rows: unlinked },
+          { table: 'activities_competition_results', rows: resultsDeleted },
         ],
         kept: [],
         erased: [

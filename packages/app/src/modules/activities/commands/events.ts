@@ -71,6 +71,7 @@ const createEventCommand: CommandHandler<Record<string, unknown>, EventCommandRe
       await assertReferences(ctx, em, scope, {
         group,
         type: parsed.type,
+        opponentExternalTeamId: parsed.opponentExternalTeamId ?? null,
         placeId: placeId ?? undefined,
         coachPersonId,
         externalTeamIds: [

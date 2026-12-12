@@ -27,7 +27,14 @@ import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone, isCalendarDate } from '@vereino/core'
 import { MemberSkeleton, Notice } from '@vereino/ui'
-import { EVENT_TYPES, MAX_CONFIRM_BY_HOURS, eventTypesForGroupKind, takesOpponent } from '../../lib/activities-rules'
+import {
+  EVENT_TYPES,
+  MAX_CONFIRM_BY_HOURS,
+  fallbackEventType,
+  offeredTypes,
+  takesOpponent,
+  type ActivityType,
+} from '../../lib/activities-rules'
 import { organizesClubEvents } from '../../lib/member-session'
 import { VENUE_ADDRESS_MAX, VENUE_NAME_MAX } from '../../lib/venue'
 import {
@@ -127,32 +134,39 @@ export function ClubEventForm({
   const { groups, places } = options
   const known = (list: readonly { id: string }[], value: string | null | undefined) =>
     value && list.some((entry) => entry.id === value) ? value : ''
-  const [draft, setDraft] = React.useState<EventDraft>(() => ({
-    groupId: known(groups, proposed.groupId) || (groups.length === 1 ? groups[0].id : ''),
-    type: 'tournament',
-    name: '',
-    placeId: known(places, proposed.placeId),
-    venueMode: 'place',
-    venueName: '',
-    venueAddress: '',
-    opponentExternalTeamId: '',
-    isAway: false,
-    gatheringTime: '',
-    date: proposed.date && isCalendarDate(proposed.date) ? proposed.date : calendarDateInZone(new Date(), timeZone),
-    startTime: '',
-    endTime: '',
-    invitedExternalTeamIds: [],
-    description: '',
-    confirmByHours: '',
-  }))
+  // REQ-A08: a sparring or a match only for a team; any-discipline spec REQ-AD07: the types of the group's section's
+  // discipline (football: as before). Until a group is chosen every event type is listed.
+  const typesOf = (groupId: string): ActivityType[] => {
+    const group = groups.find((entry) => entry.id === groupId)
+    return group ? offeredTypes(EVENT_TYPES, group.kind, group.discipline) : [...EVENT_TYPES]
+  }
+  const [draft, setDraft] = React.useState<EventDraft>(() => {
+    const groupId = known(groups, proposed.groupId) || (groups.length === 1 ? groups[0].id : '')
+    return {
+      groupId,
+      type: fallbackEventType(typesOf(groupId)),
+      name: '',
+      placeId: known(places, proposed.placeId),
+      venueMode: 'place',
+      venueName: '',
+      venueAddress: '',
+      opponentExternalTeamId: '',
+      isAway: false,
+      gatheringTime: '',
+      date: proposed.date && isCalendarDate(proposed.date) ? proposed.date : calendarDateInZone(new Date(), timeZone),
+      startTime: '',
+      endTime: '',
+      invitedExternalTeamIds: [],
+      description: '',
+      confirmByHours: '',
+    }
+  })
   const [problems, setProblems] = React.useState<Partial<Record<EventDraftField, string>>>({})
   const [conflicts, setConflicts] = React.useState<ScheduleConflict[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
   const teams = useTeamOptions(draft.type === 'tournament' || takesOpponent(draft.type))
-  // REQ-A08: a sparring or a match only for a team; until a group is chosen every event type is listed.
-  const groupKind = groups.find((group) => group.id === draft.groupId)?.kind ?? null
-  const types = groupKind ? eventTypesForGroupKind(groupKind) : [...EVENT_TYPES]
+  const types = typesOf(draft.groupId)
   const deadlineShown = takesDeadline(options.declarationKinds ?? null, draft.type)
 
   const update = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => {
@@ -161,10 +175,10 @@ export function ClubEventForm({
   }
 
   const chooseGroup = (groupId: string) => {
-    const kind = groups.find((group) => group.id === groupId)?.kind
+    const offered = typesOf(groupId)
     update('groupId', groupId)
-    // A type the newly chosen group does not take falls back to a tournament.
-    if (kind && !eventTypesForGroupKind(kind).some((type) => type === draft.type)) update('type', 'tournament')
+    // A type the newly chosen group does not take falls back to a tournament (or the discipline's first type).
+    if (!offered.some((type) => type === draft.type)) update('type', fallbackEventType(offered))
   }
 
   // "Club place / Other address": another address ticks "away" (Q-A25); back to a club place unticks it.

@@ -11,7 +11,7 @@ import type { ActingRole, GrantKind, Scope, ScopeTarget } from '@vereino/core'
 import { trustedScopeOf } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
 import type { Activity, Occurrence } from '../data/entities'
-import { typeAllowedForGroup, type ActivityType } from '../lib/activities-rules'
+import { acceptsOpponent, typeAllowedForGroup, type ActivityType } from '../lib/activities-rules'
 import { emitActivitiesEvent, type ActivitiesEventId } from '../events'
 import {
   assertBookablePlace,
@@ -102,7 +102,8 @@ export function groupTarget(id: string, scope: ActivitiesScope, group: GroupDire
 /**
  * The references of an activity or session write (club spec glossary *Activity*, *Place*): a live, active group whose
  * kind takes the type (422 `activity_type_requires_team`), a bookable leaf place (404 / 422 `place_not_bookable`), a
- * live coach and live external teams (422 `activities_reference_invalid` naming the field).
+ * live coach and live external teams (422 `activities_reference_invalid` naming the field). A competition takes no
+ * opponent (any-discipline spec REQ-AD07, #1503: 422 `opponent_not_applicable`).
  */
 export async function assertReferences(
   ctx: CommandRuntimeContext,
@@ -114,8 +115,13 @@ export async function assertReferences(
     placeId?: string
     coachPersonId?: string | null
     externalTeamIds?: readonly string[]
+    /** The opponent the write leaves on the activity (null or absent: none). */
+    opponentExternalTeamId?: string | null
   },
 ): Promise<void> {
+  if (refs.type && refs.opponentExternalTeamId && !acceptsOpponent(refs.type)) {
+    await activitiesErrors.throw('opponent_not_applicable', { type: refs.type })
+  }
   if (refs.group !== undefined) {
     if (!refs.group) await activitiesErrors.throw('activities_reference_invalid', { field: 'groupId' })
     else if (!refs.group.isActive) await activitiesErrors.throw('activity_group_inactive')
