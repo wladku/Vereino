@@ -42,8 +42,11 @@ step check or a 422, `fieldProblemProps` / `FieldErrorMessage`, `focusFirstProbl
 
 - `yarn generate` → ok; `yarn typecheck` → clean; `yarn eslint` on both files → clean.
 - `yarn test:integration:vereino --filter TEST-J02` → `1 passed (1.8m)` (core fields, before #1486).
+- `yarn verify` → `all 27 step(s) passed`; `yarn guard` → no blocking findings.
 
 ## Open problems / next steps
 
-- The contributed questions of PR #1486 still use `questionProblemProps`; move them to the same helpers and extend
-  `ISSUE-1471-contributed-questions` once #1486 is on `main`.
+- PR #1486 was still open (merge train) when this PR opened, so its contributed questions still use
+  `questionProblemProps`. They move to the same helpers (with `FIELD_GROUP_ATTRIBUTE` on the radio groups and an
+  `ISSUE-1471-contributed-questions` check of the summary and focus) once #1486 is on `main`: in this PR if it lands
+  first, otherwise in the merge that resolves the conflict on whichever PR lands second. #1487 stays open until then.
