@@ -335,6 +335,13 @@ test.describe('ISSUE-1471: questions an optional module adds to the sign-up form
         )
       }
       await expect(page.getByTestId(`enrolment-field-error-${field('notes')}`)).toHaveCount(0)
+      // The required-field rule (#1487): the summary lists both questions, the focus goes to the first one's first
+      // radio, and a question group carries its mark's state.
+      const problems = page.getByTestId('enrolment-problems')
+      await expect(problems.getByRole('link')).toHaveCount(2)
+      await expect(page.getByTestId(`enrolment-answer-${field('swims')}-true`)).toBeFocused()
+      await expect(page.getByTestId(`enrolment-question-${field('swims')}`)).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByTestId(`enrolment-question-${field('swims')}`)).toHaveAttribute('aria-required', 'true')
       const scanned = await scanBlockingViolations(page, testInfo)
       if (scanned.length > 0) violations[`step 2 with questions (${locale})`] = scanned
 
@@ -343,6 +350,7 @@ test.describe('ISSUE-1471: questions an optional module adds to the sign-up form
       await page.getByTestId(`enrolment-answer-${field('notes')}`).fill('  Boi się wody ')
       await expect(page.getByTestId(`enrolment-field-error-${field('swims')}`)).toHaveCount(0)
       await expect(page.getByTestId(`enrolment-field-error-${field('level')}`)).toHaveCount(0)
+      await expect(problems).toHaveCount(0)
       await expectNoPageOverflow(page, 320)
       await page.setViewportSize({ width: 375, height: 812 })
       await page.getByTestId('enrolment-next').click()
