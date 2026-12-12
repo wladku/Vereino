@@ -91,6 +91,7 @@ export function PublicFooter({
                 <a
                   className="text-foreground inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-6"
                   href={club.links.rules}
+                  target="_blank"
                   rel="noopener noreferrer"
                   data-testid="public-footer-rules"
                 >
@@ -102,6 +103,7 @@ export function PublicFooter({
               <a
                 className="text-foreground inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-6"
                 href={privacy.href}
+                target="_blank"
                 rel="noopener noreferrer"
                 data-testid="public-footer-privacy"
                 data-source={privacy.source}

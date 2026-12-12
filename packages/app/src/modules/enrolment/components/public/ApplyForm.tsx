@@ -330,9 +330,30 @@ function CheckField({
 /** The parts of the default information text on data processing (when the club wrote none). */
 const DEFAULT_INFO_PARTS = ['controller', 'purpose', 'basis', 'retention', 'rights', 'contact'] as const
 
-function InformationText({ form }: { form: PublicFormView }) {
+/**
+ * The privacy-policy link beside the privacy consent, visible without opening the information text (#1457): the club's
+ * own address when set on B-03, else the default notice `/p/[clubSlug]/privacy`. It opens in a new tab, so the draft
+ * stays where it is.
+ */
+function PrivacyPolicyLink({ form }: { form: PublicFormView }) {
   const t = useT()
   const privacy = privacyPolicyHref(form.club.slug, form.privacyPolicyUrl ?? form.club.links.privacyPolicy)
+  return (
+    <a
+      className={`${LINK_CLASS} text-sm`}
+      href={privacy.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="enrolment-privacy-policy"
+      data-source={privacy.source}
+    >
+      {t('enrolment.public.information.policy')}
+    </a>
+  )
+}
+
+function InformationText({ form }: { form: PublicFormView }) {
+  const t = useT()
   return (
     <details className="text-sm" data-testid="enrolment-information">
       <summary className="min-h-11 cursor-pointer py-2 underline underline-offset-4 sm:min-h-6">
@@ -352,15 +373,6 @@ function InformationText({ form }: { form: PublicFormView }) {
           ))
         )}
         {form.contactPhone ? <p>{t('enrolment.public.information.phone', { phone: form.contactPhone })}</p> : null}
-        <a
-          className={LINK_CLASS}
-          href={privacy.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="enrolment-privacy-policy"
-        >
-          {t('enrolment.public.information.policy')}
-        </a>
       </div>
     </details>
   )
@@ -982,7 +994,8 @@ function Form({
               errors={errors}
               onToggle={onToggle}
             >
-              <div className="ps-8">
+              <div className="flex flex-col items-start ps-8">
+                <PrivacyPolicyLink form={form} />
                 <InformationText form={form} />
               </div>
             </CheckField>

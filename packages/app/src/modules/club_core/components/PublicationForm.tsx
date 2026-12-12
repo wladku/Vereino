@@ -8,7 +8,8 @@
 // reason while the page is off or has no slug. Since #262 (navigation spec REQ-N12, DD-N13) online requests need the
 // facility calendar: turning requests on without it is refused on the field, and turning the calendar off asks first
 // and turns requests off in the same save. Since #1403 the address is the full one (the club's own address where a club
-// domain is configured), a link with Copy and Share, shown live under the slug field as it is typed.
+// domain is configured), a link with Copy and Share, shown live under the slug field as it is typed. Since #1457 a hint
+// above the form names the footer links still empty, which the public page and the sign-up form would show.
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -18,6 +19,7 @@ import {
   type CrudFormGroup,
 } from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
+import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -181,9 +183,26 @@ export function PublicationForm() {
     updatedAt: settings.updatedAt,
   }
   for (const block of PUBLICATION_BLOCKS) initialValues[blockField(block)] = settings.publication.blocks[block]
+  // The saved links that are still empty (#1457): the public page and the sign-up form show no rules link without
+  // one, and the default Vereino notice instead of the club's own privacy policy.
+  const missingLinks = LINK_FIELDS.filter((field) => !settings[field])
 
   return (
     <div className="flex flex-col gap-3">
+      {missingLinks.length > 0 ? (
+        <Alert style="light" status="information" data-testid="publication-links-hint">
+          <AlertTitle>{t('club_core.publication.linksHint.title')}</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc ps-5">
+              {missingLinks.map((field) => (
+                <li key={field} data-testid={`publication-links-hint-${field}`}>
+                  {t(`club_core.publication.linksHint.${field}`)}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <CrudForm<FormValues>
         key={settings.updatedAt ?? 'defaults'}
         title={t('club_core.publication.title')}
