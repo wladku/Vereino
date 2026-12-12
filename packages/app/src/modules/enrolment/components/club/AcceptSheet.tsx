@@ -7,7 +7,9 @@
 // person already has an account; a new guardian's birth date, which an account needs) and, for a full group, the
 // warning with "Accept beyond the limit". A reused child gaining a guardian it does not have yet shows a warning the
 // decider must confirm (#1053), and so does a new child attached to an existing guardian whose stored e-mail is not
-// the typed one (#1234; a matching address shows as the candidate's `email` reason). Sends the `updatedAt` the page was read with; a refused input, a full group
+// the typed one (#1234; a matching address shows as the candidate's `email` reason). A group with a course fee shows
+// the course rule and what the child will pay if accepted on the start day (course fees spec J-CF03 step 3, #1490;
+// `payments.courseQuote`), the rule alone while the quote is unavailable. Sends the `updatedAt` the page was read with; a refused input, a full group
 // or an overlap stays in the sheet, a 409 "changed by someone else" and a 404 go to the page.
 import * as React from 'react'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
@@ -19,12 +21,15 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import { guardianConfirmation, needsOverLimit } from '../../lib/accept'
+import { courseAmountText, courseSessionsText, courseTermText } from '../course-text'
 import {
   acceptApplication,
   calendarDateLabel,
   moneyLabel,
+  useCourseQuote,
   type AcceptOutcome,
   type ApplicationDetail,
+  type CourseQuote,
 } from './applications-client'
 import type { SheetSide } from './DecisionSheets'
 
@@ -40,6 +45,27 @@ type AcceptSheetProps = {
 const SHEET_CLASS: Record<SheetSide, string> = {
   bottom: 'max-h-dvh rounded-t-xl',
   right: 'w-full sm:max-w-md',
+}
+
+/** The accept sheet's course line: the amount if accepted on `startDay`, the full course, a pro rata part or none. */
+function courseQuoteText(t: ReturnType<typeof useT>, quote: CourseQuote, startDay: string, locale: string): string {
+  const date = calendarDateLabel(startDay, locale)
+  const amount = courseAmountText(quote.amount, quote.currency, locale)
+  if (quote.charge === 'pro_rata') {
+    return t('enrolment.club.accept.courseQuote.pro_rata', {
+      date,
+      amount,
+      sessions: courseSessionsText(t, quote.sessionsLeft, locale),
+      total: quote.sessionsInTerm,
+    })
+  }
+  if (quote.charge === 'none') return t('enrolment.club.accept.courseQuote.none', { date })
+  return t('enrolment.club.accept.courseQuote.full', {
+    date,
+    amount,
+    sessions: courseSessionsText(t, quote.sessionCount, locale),
+    term: courseTermText(quote.startsOn, quote.endsOn, locale),
+  })
 }
 
 const KNOWN_PROBLEMS = new Set([
@@ -168,6 +194,12 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
     ? guardians.some((entry) => entry.personId === guardianId && entry.reason === 'email')
     : false
   const confirmation = child ? guardianConfirmation(childId, guardianId, childGuardians, guardianEmailMatches) : null
+  // Course fees spec J-CF03 step 3 (#1490): what the child will pay by the group's course fee if accepted on the day.
+  const quoteRead = useCourseQuote(application.id, groupId, startDay, open)
+  const course = quoteRead.data && quoteRead.data.groupId === groupId ? quoteRead.data.quote : null
+  const courseFees = group ? group.fees.filter((fee) => fee.period === 'course').length : 0
+  const showsCourseRule = course !== null || courseFees > 0
+  const showsPeriodRule = !group || group.fees.length > courseFees || !showsCourseRule
   const asksGuardianConfirmation = confirmation !== null
 
   const submit = async () => {
@@ -298,10 +330,28 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
                     {t(`enrolment.club.accept.feePeriod.${fee.period}`, { amount: moneyLabel(fee.amount, locale) })}
                   </span>
                 ))
-              ) : (
+              ) : course ? null : (
                 <span>{t('enrolment.club.accept.feeUnknown')}</span>
               )}
-              <span className="text-muted-foreground">{t('enrolment.club.accept.feeRule')}</span>
+              {course ? (
+                <span
+                  className="font-medium"
+                  role="status"
+                  data-testid="enrolment-accept-course-quote"
+                  data-charge={course.charge}
+                  data-amount={course.amount}
+                >
+                  {courseQuoteText(t, course, startDay, locale)}
+                </span>
+              ) : null}
+              {showsPeriodRule ? (
+                <span className="text-muted-foreground">{t('enrolment.club.accept.feeRule')}</span>
+              ) : null}
+              {showsCourseRule ? (
+                <span className="text-muted-foreground" data-testid="enrolment-accept-course-rule">
+                  {t('enrolment.club.accept.courseRule')}
+                </span>
+              ) : null}
             </div>
           ) : null}
 

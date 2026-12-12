@@ -507,5 +507,14 @@
   "enrolment.public.questions.title": "Jeszcze kilka pytań",
   "enrolment.public.questions.required": "wymagane",
   "enrolment.public.questions.yes": "Tak",
-  "enrolment.public.questions.no": "Nie"
+  "enrolment.public.questions.no": "Nie",
+  "enrolment.club.accept.courseRule": "Kurs jest naliczany jednorazowo, przy najbliższym naliczeniu opłat za kurs po przyjęciu: pełna cena przy rozpoczęciu przed startem kursu; przy późniejszym rozpoczęciu opłata za pozostałe zaplanowane terminy, chyba że kurs nalicza pełną cenę. Nieobecności nie pomniejszają opłaty.",
+  "enrolment.club.accept.courseQuote.full": "Opłata za kurs przy przyjęciu od {date}: {amount} za cały kurs ({sessions}, {term})",
+  "enrolment.club.accept.courseQuote.pro_rata": "Opłata za kurs przy przyjęciu od {date}: {amount} za pozostałe {sessions} z {total} (proporcjonalnie)",
+  "enrolment.club.accept.courseQuote.none": "Bez opłaty za kurs przy przyjęciu od {date}: nie zostały żadne zaplanowane terminy kursu.",
+  "enrolment.courseSessions.one": "{count} termin",
+  "enrolment.courseSessions.few": "{count} terminy",
+  "enrolment.courseSessions.many": "{count} terminów",
+  "enrolment.courseSessions.other": "{count} terminu",
+  "enrolment.public.group.course": "{amount} za {sessions}, {term}"
 }
