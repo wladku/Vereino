@@ -49,6 +49,7 @@ import { CoachSessionBlock } from './CoachSessionBlock'
 import { CoveredByNotice, LongerAbsenceLink } from './SessionAbsenceNotice'
 import { SessionCardFacts } from './SessionCardFacts'
 import {
+  ATTENDANCE_LIST_QUERY_KEY,
   CALENDAR_QUERY_KEY,
   CLUB_CALENDAR_HREF,
   SESSION_QUERY_KEY,
@@ -240,6 +241,8 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: [SESSION_QUERY_KEY] })
     await queryClient.invalidateQueries({ queryKey: [CALENDAR_QUERY_KEY] })
+    // The absent children named in the coach block (#1469) come from the attendance list.
+    await queryClient.invalidateQueries({ queryKey: [ATTENDANCE_LIST_QUERY_KEY] })
   }
 
   const run = async (write: () => Promise<void>, success: string, failure: string) => {
@@ -426,16 +429,8 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           </p>
         </Alert>
       ) : null}
-      <section className="bg-card rounded-lg border p-4" aria-label={t('activities.club.session.details')}>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">{label}</dt>
-              <dd className="text-sm break-words">{value || t('activities.common.empty')}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {/* #1469: the reader who runs the session gets "Running the session" first, so the attendance list is on the
+          phone's first screen; the details follow. Members see the details first. */}
       {coachEntry ? (
         <CoachSessionBlock
           entry={coachEntry}
@@ -455,6 +450,16 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           }}
         />
       ) : null}
+      <section className="bg-card rounded-lg border p-4" aria-label={t('activities.club.session.details')}>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex min-w-0 flex-col gap-1">
+              <dt className="text-muted-foreground text-xs">{label}</dt>
+              <dd className="text-sm break-words">{value || t('activities.common.empty')}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <InjectionSpot
         spotId={OCCURRENCE_MEMBER_SECTIONS_SPOT}
         context={{

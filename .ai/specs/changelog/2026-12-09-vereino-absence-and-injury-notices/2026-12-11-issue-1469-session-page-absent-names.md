@@ -1,0 +1,1 @@
+| 2026-12-11 | #1469: the session page `/club/occurrences/[id]` shows "Running the session" before the details card to the reader who runs the session, and names the absent participants under its count with the notice category from the coach's attendance list (REQ-AN06; no note, no new route; read only when the summary counts someone absent). |
