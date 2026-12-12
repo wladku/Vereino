@@ -3,7 +3,8 @@
 // caller's record scope — a coach's groups, a coordinator's sections, the whole club for the administrator — with
 // section, kind badge, "Category / level" (the age category, or a class group's level), season, coaches, active
 // participants, status and public visibility (parity spec REQ-A01, #266). The perspectives All / Teams / Class groups
-// and the section, kind, season, age category, status and public filters live in the URL (`?kind=…&sectionId=…`), so a filtered list is shareable
+// and the section, kind, season, age category, level (#1502; only while the club has levels), status and public filters
+// live in the URL (`?kind=…&sectionId=…`), so a filtered list is shareable
 // and survives a reload and the back button; the server applies them inside the record scope. The add action and the
 // delete row action for `groups.manage` (a group with memberships answers 409: deactivate it); the "Activities" row
 // action opens the activities list filtered to the group, for those who read activities.
@@ -54,6 +55,7 @@ import {
   type Translate,
 } from './client-helpers'
 import { useCanManageGroups, useHasFeature } from './useCanManageGroups'
+import { useSectionLevels } from './section-levels'
 import { StatusTag } from '@vereino/ui'
 
 const PAGE_SIZE = 50
@@ -157,6 +159,7 @@ function filterValuesOf(state: GroupListState): FilterValues {
   if (state.kind) values.kind = state.kind
   if (state.seasonId) values.seasonId = state.seasonId
   if (state.ageCategoryEntryId) values.ageCategoryEntryId = state.ageCategoryEntryId
+  if (state.levelEntryId) values.levelEntryId = state.levelEntryId
   if (state.isActive) values.isActive = state.isActive
   if (state.isPublic) values.isPublic = state.isPublic
   return values
@@ -165,7 +168,15 @@ function filterValuesOf(state: GroupListState): FilterValues {
 /** The list state of applied filter values, keeping the search; invalid values are dropped as in a URL. */
 function stateOf(values: FilterValues, search: string | undefined): GroupListState {
   const query = new URLSearchParams()
-  for (const key of ['sectionId', 'kind', 'seasonId', 'ageCategoryEntryId', 'isActive', 'isPublic'] as const) {
+  for (const key of [
+    'sectionId',
+    'kind',
+    'seasonId',
+    'ageCategoryEntryId',
+    'levelEntryId',
+    'isActive',
+    'isPublic',
+  ] as const) {
     const value: unknown = values[key]
     if (typeof value === 'string' && value) query.set(key, value)
   }
@@ -214,6 +225,17 @@ function GroupsList() {
   })
 
   const columns = React.useMemo(() => buildColumns(t), [t])
+  // The level filter appears only while the club has levels (a football-only club has none; #1502). Several
+  // disciplines may name a level alike, so each option names its discipline.
+  const levels = useSectionLevels(null)
+  const levelOptions = React.useMemo(
+    () =>
+      (levels.data?.items ?? []).map((item) => ({
+        value: item.value,
+        label: `${item.label} · ${t(`groups.ageCategories.disciplines.${item.discipline}`)}`,
+      })),
+    [levels.data, t],
+  )
   const filterDefs = React.useMemo<FilterDef[]>(
     () => [
       {
@@ -240,6 +262,16 @@ function GroupsList() {
         type: 'select',
         loadOptions: tolerant(ageCategoryOptions),
       },
+      ...(levelOptions.length > 0
+        ? [
+            {
+              id: 'levelEntryId',
+              label: t('groups.groups.filters.level'),
+              type: 'select',
+              options: levelOptions,
+            } satisfies FilterDef,
+          ]
+        : []),
       {
         id: 'isActive',
         label: t('groups.groups.filters.status'),
@@ -259,7 +291,7 @@ function GroupsList() {
         ],
       },
     ],
-    [t],
+    [t, levelOptions],
   )
 
   const remove = async (row: GroupListRow) => {

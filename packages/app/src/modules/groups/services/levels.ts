@@ -26,7 +26,11 @@ import type { GroupsScope } from './directory'
 export type LevelOption = { id: string; value: string; label: string; discipline: DisciplineId }
 
 /** The live level dictionaries of the club: of `discipline` when given, of every discipline with levels otherwise. */
-function findLevelDictionaries(em: EntityManager, scope: GroupsScope, discipline?: DisciplineId): Promise<Dictionary[]> {
+function findLevelDictionaries(
+  em: EntityManager,
+  scope: GroupsScope,
+  discipline?: DisciplineId,
+): Promise<Dictionary[]> {
   const keys = discipline ? [levelDictionaryKey(discipline)] : levelDictionaryKeys()
   return em.find(Dictionary, { ...scope, key: { $in: keys }, deletedAt: null })
 }

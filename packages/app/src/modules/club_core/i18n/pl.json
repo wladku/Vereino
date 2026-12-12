@@ -999,5 +999,7 @@
   "club_core.disciplines.swimming": "Pływanie",
   "club_core.disciplines.other": "Inna",
   "club_core.errors.section_discipline_unknown": "Wybierz dyscyplinę z listy.",
-  "club_core.errors.section_discipline_in_use": "Grupy tej sekcji mają kategorię wiekową lub poziom. Usuń je w grupach, aby zmienić dyscyplinę."
+  "club_core.errors.section_discipline_in_use": "Grupy tej sekcji mają kategorię wiekową lub poziom. Usuń je w grupach, aby zmienić dyscyplinę.",
+  "club_core.public.classes.levels.label": "Poziom",
+  "club_core.public.classes.levels.all": "Wszystkie poziomy"
 }

@@ -6,7 +6,9 @@
 // "Section instructor" (class group) — and the membership fee with the sibling discount (`payments.publicPrices`, #112,
 // mock-up "Membership fee: 120 zł / month · siblings −30%"); a team names its age category (#263). The club's one-off
 // events have their own page P-06 (`PublicEventsView.tsx`). Only what the API sends is shown: a block the club switched
-// off never reaches the browser. Dates are formatted in the reader's locale; they are already club-zone dates.
+// off never reaches the browser. Dates are formatted in the reader's locale; they are already club-zone dates. A card
+// names its level from the club's level dictionary, and once the cards have two levels or more the page filters them
+// by level (any-discipline spec REQ-AD05, #1502).
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
@@ -18,7 +20,8 @@ import {
   type PublicGroupSchedule,
   type PublicSession,
 } from './public-client'
-import { groupAgeLabel } from '../../lib/public-page'
+import { cardsAtLevel, groupAgeLabel, publicLevels } from '../../lib/public-page'
+import { Button } from '@open-mercato/ui/primitives/button'
 import { StatusTag } from '@vereino/ui'
 
 type Translate = ReturnType<typeof useT>
@@ -80,7 +83,12 @@ function GroupCard({
               {t('club_core.public.classes.category', { category: card.ageCategory })}
             </StatusTag>
           ) : null}
-          {card.level ? <StatusTag status="neutral">{card.level}</StatusTag> : null}
+          {card.levelName ? (
+            <StatusTag status="neutral" data-testid="public-group-level">
+              {card.levelName}
+            </StatusTag>
+          ) : null}
+          {card.level && card.level !== card.levelName ? <StatusTag status="neutral">{card.level}</StatusTag> : null}
         </div>
       </div>
       {card.description ? <p className="text-sm whitespace-pre-line">{card.description}</p> : null}
@@ -129,6 +137,53 @@ function GroupCard({
   )
 }
 
+/** The level choice above the cards (#1502): "All levels" and one toggle per level; nothing with fewer than two. */
+function LevelFilter({
+  levels,
+  value,
+  onChange,
+}: {
+  levels: string[]
+  value: string | null
+  onChange: (level: string | null) => void
+}) {
+  const t = useT()
+  if (levels.length === 0) return null
+  // A level no card has any more shows every card, so "All levels" is the pressed choice then.
+  const selected = value !== null && levels.includes(value) ? value : null
+  const choices: Array<{ key: string; label: string; level: string | null }> = [
+    { key: 'all', label: t('club_core.public.classes.levels.all'), level: null },
+    ...levels.map((item) => ({ key: item, label: item, level: item })),
+  ]
+  return (
+    <div
+      role="group"
+      aria-label={t('club_core.public.classes.levels.label')}
+      className="flex flex-wrap gap-2"
+      data-testid="public-level-filter"
+    >
+      {choices.map((choice) => {
+        const active = choice.level === selected
+        return (
+          <Button
+            key={choice.key}
+            type="button"
+            size="sm"
+            variant={active ? 'default' : 'outline'}
+            aria-pressed={active}
+            className="min-h-11"
+            onClick={() => {
+              onChange(choice.level)
+            }}
+          >
+            {choice.label}
+          </Button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** The classes of a section: its public group cards, or the "nothing published" line. */
 export function PublicClasses({
   groups,
@@ -143,6 +198,7 @@ export function PublicClasses({
   emptyAction?: React.ReactNode
 }) {
   const t = useT()
+  const [level, setLevel] = React.useState<string | null>(null)
   if (!groups || groups.items.length === 0) {
     return (
       <div className="flex flex-col items-start gap-1" data-testid="public-classes-empty">
@@ -154,10 +210,13 @@ export function PublicClasses({
   const byGroup = new Map((schedule?.groups ?? []).map((item) => [item.groupId, item]))
   const pricesByGroup = new Map((prices?.groups ?? []).map((item) => [item.groupId, item]))
   return (
-    <ul className="flex flex-col gap-3" data-testid="public-groups">
-      {groups.items.map((card) => (
-        <GroupCard key={card.id} card={card} schedule={byGroup.get(card.id)} prices={pricesByGroup.get(card.id)} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <LevelFilter levels={publicLevels(groups.items)} value={level} onChange={setLevel} />
+      <ul className="flex flex-col gap-3" data-testid="public-groups">
+        {cardsAtLevel(groups.items, level).map((card) => (
+          <GroupCard key={card.id} card={card} schedule={byGroup.get(card.id)} prices={pricesByGroup.get(card.id)} />
+        ))}
+      </ul>
+    </div>
   )
 }

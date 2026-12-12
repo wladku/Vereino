@@ -999,5 +999,7 @@
   "club_core.disciplines.swimming": "Swimming",
   "club_core.disciplines.other": "Other",
   "club_core.errors.section_discipline_unknown": "Choose a discipline from the list.",
-  "club_core.errors.section_discipline_in_use": "Groups of this section have an age category or a level. Remove them in the groups to change the discipline."
+  "club_core.errors.section_discipline_in_use": "Groups of this section have an age category or a level. Remove them in the groups to change the discipline.",
+  "club_core.public.classes.levels.label": "Level",
+  "club_core.public.classes.levels.all": "All levels"
 }

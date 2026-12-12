@@ -5,7 +5,8 @@
 // (`dictionaries.manage`) edits a range in its row, adds a category with its range in one dialog, and reaches the
 // platform dictionary page for renaming, reordering and deleting; everyone else reads the tab. Any-discipline spec
 // REQ-AD02, REQ-AD06 (#1501): a club with sections of several disciplines gets one tab per discipline (platform
-// tabs); a football-only club sees the page as before.
+// tabs); a football-only club sees the page as before. Phase 2 (#1502): a discipline with levels lists its levels under
+// its categories (`DisciplineLevelsTable.tsx`).
 import * as React from 'react'
 import Link from 'next/link'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,6 +23,8 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import { ageCategoryRangeInverted, formatBirthYears, parseUInput, type BirthYears } from '../lib/groups-rules'
+import { disciplineTemplate } from '@vereino/core'
+import { DisciplineLevelsTable } from './DisciplineLevelsTable'
 import { GroupsNav } from './GroupsNav'
 import { DICTIONARIES_HREF, errorMessage, seasonOptions, type TableColumns, type Translate } from './client-helpers'
 import { useHasFeature } from './useCanManageGroups'
@@ -452,6 +455,9 @@ export function AgeCategoriesTable() {
         <p className="text-muted-foreground mt-2 text-sm" data-testid="age-categories-reference">
           {seasonLabel}
         </p>
+      ) : null}
+      {disciplineTemplate(discipline).levels.length > 0 ? (
+        <DisciplineLevelsTable discipline={discipline} canEdit={canEdit} />
       ) : null}
     </>
   )
