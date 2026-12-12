@@ -76,7 +76,8 @@ async function session(request: APIRequestContext, club: Club, family: Family, n
 }
 
 /**
- * Moves a session three days back (it ended at `now() − 3 days`; its date stays today, so it is in the period) with
+ * Moves a session three days back (it ended at `now() − 3 days`; its slot date stays today, and the indicators count the
+ * day it ran, #1453) with
  * `status`; `closedAfterHours` sets the version a closed list leaves (the end plus that many hours).
  */
 async function pastSession(occurrenceId: string, status: string, closedAfterHours?: number): Promise<void> {
@@ -266,6 +267,19 @@ test('E27-S03 the administrator sees the pilot leading indicators next to the de
       accounts: { total: 0 },
       attendanceWithinDay: { total: 0 },
       paidOnTime: { total: 0 },
+      coverBeforeStart: { total: 0 },
+    })
+    // The sessions ran three days ago and keep today as their series slot date (`occurrence_date`, which a move leaves
+    // unchanged): a period counts them on the day they ran in the club zone, not on their slot (#1453). A start at
+    // `now() − 3 days 1 hour` falls on day −3, or on day −4 just after midnight.
+    const ran = await report(request, club.adminToken, `from=${calendarDate(-4)}&to=${calendarDate(-3)}`)
+    expect(indicatorsOf(ran.body, family.academy)).toMatchObject({
+      attendanceWithinDay: { count: 8, total: 10 },
+      coverBeforeStart: { count: 2, total: 3 },
+    })
+    const slot = await report(request, club.adminToken, `from=${calendarDate(-2)}&to=${calendarDate()}`)
+    expect(indicatorsOf(slot.body, family.academy)).toMatchObject({
+      attendanceWithinDay: { total: 0 },
       coverBeforeStart: { total: 0 },
     })
     // The coordinator reads their section with the same numbers; a coach gets 403 and nothing.

@@ -11,7 +11,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
-import type { Scope } from '@vereino/core'
+import { addCalendarDays, calendarDateInZone, zonedInstant, type Scope } from '@vereino/core'
 import { foundationErrors, scopeContract, scopeDenialCode } from '@/modules/foundation'
 import type { ClubCoreContracts } from '../../club_core/services/contracts'
 import { activitiesErrors } from '../api/errors'
@@ -29,7 +29,7 @@ import {
   type ReportSession,
 } from '../lib/coach-units'
 import { unsettledCutoff } from '../lib/substitutions'
-import { findPersons, type ActivitiesScope } from './directory'
+import { attendanceSettings, findPersons, type ActivitiesScope } from './directory'
 import { activityLabels, nameMaps } from './read'
 
 const CLUB_CORE_CONTRACTS = 'clubCoreContracts'
@@ -118,26 +118,38 @@ async function resolveReach(
   return { kind: 'own', personId: self }
 }
 
-type ReportOccurrence = Pick<
-  Occurrence,
-  'id' | 'activityId' | 'groupId' | 'sectionId' | 'occurrenceDate' | 'coachPersonId'
->
+type ReportOccurrence = Pick<Occurrence, 'id' | 'activityId' | 'groupId' | 'sectionId' | 'startAt' | 'coachPersonId'>
+
+/**
+ * The month as instants in the club's zone: a session belongs to the month of the day it ran (`start_at`), not of its
+ * series slot, which a move keeps in `occurrence_date` (#1453, lesson `moved-session-keeps-occurrence-date`).
+ */
+type MonthWindow = { from: string; to: string; timeZone: string }
+
+function ranInMonth(range: MonthWindow): { startAt: { $gte: Date; $lt: Date } } {
+  return {
+    startAt: {
+      $gte: zonedInstant(range.from, '00:00', range.timeZone),
+      $lt: zonedInstant(addCalendarDays(range.to, 1), '00:00', range.timeZone),
+    },
+  }
+}
 
 /** The month's `done` sessions in reach (own reach: led by the caller, or handed over by them). */
 async function loadSessions(
   em: EntityManager,
   scope: ActivitiesScope,
   reach: Reach,
-  range: { from: string; to: string },
+  range: MonthWindow,
   sectionId: string | undefined,
 ): Promise<ReportOccurrence[]> {
   const base: FilterQuery<Occurrence> = {
     ...scope,
     status: 'done',
     deletedAt: null,
-    occurrenceDate: { $gte: range.from, $lte: range.to },
+    ...ranInMonth(range),
   }
-  const fields = ['id', 'activityId', 'groupId', 'sectionId', 'occurrenceDate', 'coachPersonId'] as const
+  const fields = ['id', 'activityId', 'groupId', 'sectionId', 'startAt', 'coachPersonId'] as const
   if (reach.kind === 'sections') {
     const where: FilterQuery<Occurrence> = reach.sectionIds ? { ...base, sectionId: { $in: reach.sectionIds } } : base
     return em.find(Occurrence, where, { fields: [...fields] })
@@ -181,7 +193,7 @@ async function countUnsettled(
   em: EntityManager,
   scope: ActivitiesScope,
   reach: Reach,
-  range: { from: string; to: string },
+  range: MonthWindow,
   sectionId: string | undefined,
   now: Date,
 ): Promise<number> {
@@ -189,7 +201,7 @@ async function countUnsettled(
     ...scope,
     status: 'planned',
     deletedAt: null,
-    occurrenceDate: { $gte: range.from, $lte: range.to },
+    ...ranInMonth(range),
     endAt: { $lte: unsettledCutoff(now) },
     ...(reach.kind === 'own' ? { coachPersonId: reach.personId, ...(sectionId ? { sectionId } : {}) } : {}),
     ...(reach.kind === 'sections' && reach.sectionIds ? { sectionId: { $in: reach.sectionIds } } : {}),
@@ -203,13 +215,15 @@ export async function readCoachUnits(
   query: CoachUnitsQuery,
   now: Date = new Date(),
 ): Promise<CoachUnitsReport> {
-  const range = monthRange(query.month)
-  if (!range) return activitiesErrors.throw('report_month_invalid')
+  const month = monthRange(query.month)
+  if (!month) return activitiesErrors.throw('report_month_invalid')
   const grants = await scopeContract.resolve(ctx)
   const reach = await resolveReach(ctx, scope, grants, query)
   const userId = ctx.auth?.sub as string
   const rbac = ctx.container.resolve<RbacService>('rbacService')
   const withAmounts = await rbac.userHasAllFeatures(userId, [CONTRACTS_MANAGE_FEATURE], scope)
+  const { timeZone } = await attendanceSettings(ctx.container, scope)
+  const range: MonthWindow = { ...month, timeZone }
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const sessions = await loadSessions(em, scope, reach, range, query.sectionId)
   const ids = sessions.map((row) => row.id)
@@ -232,7 +246,7 @@ export async function readCoachUnits(
     const activity = activities.get(row.activityId)
     return {
       id: row.id,
-      date: row.occurrenceDate,
+      date: calendarDateInZone(row.startAt, timeZone),
       type: activity?.type ?? 'other',
       isAway: activity?.isAway === true,
       leaderPersonId: row.coachPersonId ?? null,
