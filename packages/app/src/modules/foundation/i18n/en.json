@@ -48,6 +48,7 @@
   "foundation.errors.password_too_common": "This password is too common or has appeared in a data breach. Choose a different one.",
   "foundation.errors.password_context_word": "The password is too close to the club, the product or your own name or e-mail. Add more of your own words.",
   "foundation.errors.not_found": "The record was not found.",
+  "foundation.errors.daily_too_long": "A daily series can have at most 31 sessions.",
   "foundation.errors.recurrence_invalid": "The recurrence rule is not valid.",
   "foundation.errors.recurrence_unsupported": "The recurrence rule uses a part that is not supported.",
   "foundation.errors.scope_denied": "You do not have access to this record.",

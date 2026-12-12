@@ -202,5 +202,7 @@ describe('stored rule reads', () => {
   it('falls back for an unreadable rule', () => {
     expect(ruleWeekdays('FREQ=DAILY')).toEqual([])
     expect(ruleInterval('FREQ=DAILY')).toBe(1)
+    // REQ-AD11 (#1503): facilities never opt in to daily rules, so even a daily rule with an end is unreadable here.
+    expect(ruleWeekdays('FREQ=DAILY;UNTIL=20270709')).toEqual([])
   })
 })

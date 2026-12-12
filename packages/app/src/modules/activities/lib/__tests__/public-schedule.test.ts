@@ -3,6 +3,7 @@ import {
   UPCOMING_SESSIONS,
   publicScheduleBlock,
   publicSession,
+  seriesDailySpan,
   seriesWeekdays,
   shortTime,
   type PublicSeriesRow,
@@ -16,6 +17,8 @@ const series = (overrides: Partial<PublicSeriesRow>): PublicSeriesRow => ({
   id: 'a1',
   groupId: 'g1',
   recurrenceRule: 'FREQ=WEEKLY;BYDAY=TH,TU',
+  startsOn: '2026-09-01',
+  endsOn: null,
   defaultStartTime: '17:00:00',
   defaultEndTime: '18:00:00',
   defaultPlaceId: 'pool',
@@ -45,6 +48,33 @@ describe('shortTime and seriesWeekdays', () => {
   it('has no weekdays for a one-off activity or an unreadable rule', () => {
     expect(seriesWeekdays(null)).toEqual([])
     expect(seriesWeekdays('FREQ=DAILY')).toEqual([])
+  })
+
+  it('has every weekday for a daily rule (DD-AD10)', () => {
+    expect(seriesWeekdays('FREQ=DAILY;UNTIL=20270709')).toEqual(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'])
+  })
+})
+
+describe('seriesDailySpan', () => {
+  it('spans a daily series from its first day to the earlier of its rule end and its last day', () => {
+    expect(seriesDailySpan('FREQ=DAILY;UNTIL=20270709', '2027-07-05', null)).toEqual({
+      from: '2027-07-05',
+      to: '2027-07-09',
+    })
+    expect(seriesDailySpan('FREQ=DAILY;COUNT=5', '2027-07-05', '2027-07-30')).toEqual({
+      from: '2027-07-05',
+      to: '2027-07-09',
+    })
+    expect(seriesDailySpan('FREQ=DAILY;UNTIL=20270709', '2027-07-05', '2027-07-07')).toEqual({
+      from: '2027-07-05',
+      to: '2027-07-07',
+    })
+  })
+
+  it('is null for a one-off activity, a weekly rule and an unreadable rule', () => {
+    expect(seriesDailySpan(null, '2027-07-05', null)).toBeNull()
+    expect(seriesDailySpan('FREQ=WEEKLY;BYDAY=MO', '2027-07-05', null)).toBeNull()
+    expect(seriesDailySpan('FREQ=DAILY', '2027-07-05', null)).toBeNull()
   })
 })
 
@@ -102,6 +132,20 @@ describe('publicScheduleBlock', () => {
       ['2026-11-17', false],
     ])
     expect(block?.groups[0].upcoming).toHaveLength(UPCOMING_SESSIONS)
+  })
+
+  it('shows a daily series with its first and last day', () => {
+    const block = publicScheduleBlock(
+      ['g1'],
+      [series({ recurrenceRule: 'FREQ=DAILY;UNTIL=20270709', startsOn: '2027-07-05', defaultStartTime: '09:00:00' })],
+      [],
+      places,
+      ZONE,
+    )
+    expect(block?.groups[0].series[0]).toMatchObject({
+      daily: { from: '2027-07-05', to: '2027-07-09' },
+      startTime: '09:00',
+    })
   })
 
   it('orders two series on the same first day by their start time', () => {

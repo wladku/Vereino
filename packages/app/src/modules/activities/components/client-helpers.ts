@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import type { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Recurrence, WEEKDAYS, errorCodeOf, type Weekday } from '@vereino/core'
-import type { GroupKindLike } from '../lib/activities-rules'
+import { ACTIVITY_RECURRENCE, type GroupKindLike } from '../lib/activities-rules'
 
 export type Translate = ReturnType<typeof useT>
 
@@ -302,8 +302,9 @@ export function statusVariant(status: string | null | undefined): StatusBadgeVar
 }
 
 /**
- * The schedule of an activity in one line: "Tue, Thu 17:00–18:30", "every 2 weeks: Tue 17:00–18:30" or
- * "One-off 2027-01-05, 17:00–18:30". A rule the client cannot read is shown as "Custom rule".
+ * The schedule of an activity in one line: "Tue, Thu 17:00–18:30", "every 2 weeks: Tue 17:00–18:30", "Every day
+ * 09:00–15:00" (DD-AD10) or "One-off 2027-01-05, 17:00–18:30". A rule the client cannot read is shown as "Custom
+ * rule".
  */
 export function scheduleSummary(
   t: Translate,
@@ -313,8 +314,9 @@ export function scheduleSummary(
   if (!row.recurrenceRule) {
     return t('activities.schedule.oneOff', { date: row.startsOn ?? '', time: times })
   }
-  const parsed = Recurrence.parse(row.recurrenceRule)
+  const parsed = Recurrence.parse(row.recurrenceRule, [], ACTIVITY_RECURRENCE)
   if (!parsed.ok) return t('activities.schedule.custom')
+  if (parsed.value.freq === 'DAILY') return t('activities.schedule.daily', { time: times })
   const days = parsed.value.byDay.map((day) => t(`activities.weekdays.short.${day}`)).join(', ')
   return parsed.value.interval > 1
     ? t('activities.schedule.everyNWeeks', { n: parsed.value.interval, days, time: times })
@@ -501,6 +503,7 @@ export function scheduleConflictsOf(error: unknown): ScheduleConflict[] | null {
 const FIELD_OF_CODE = new Map<string, string>([
   ['recurrence_unsupported', 'recurrence'],
   ['recurrence_invalid', 'recurrence'],
+  ['daily_too_long', 'recurrence'],
   ['activity_no_sessions', 'recurrence'],
   ['activity_times_inverted', 'endTime'],
   ['activity_dates_inverted', 'until'],

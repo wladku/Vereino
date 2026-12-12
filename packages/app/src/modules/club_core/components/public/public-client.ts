@@ -161,7 +161,14 @@ export type PublicGroupCard = {
 /** A public group's schedule (`activities.publicSchedule`). */
 export type PublicGroupSchedule = {
   groupId: string
-  series: { weekdays: string[]; startTime: string; endTime: string; place: string | null }[]
+  series: {
+    weekdays: string[]
+    /** A daily series' first and last day (any-discipline DD-AD10); null or absent for a weekly one. */
+    daily?: { from: string; to: string } | null
+    startTime: string
+    endTime: string
+    place: string | null
+  }[]
   upcoming: PublicSession[]
 }
 

@@ -11,7 +11,7 @@ import { activitiesErrors } from '../api/errors'
 import { type Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
 import type { SessionChanges } from '../commands/shared'
-import { lastSessionDay, ruleYieldsSessions } from '../lib/activities-rules'
+import { ACTIVITY_RECURRENCE, lastSessionDay, ruleYieldsSessions } from '../lib/activities-rules'
 import type { SeriesSessionMove, SessionFacts } from '../lib/session-change'
 import type { ActivitiesScope } from './directory'
 import {
@@ -25,20 +25,27 @@ import {
 
 export type Clock = { today: CalendarDate; timeZone: string }
 
-/** The stored rule of an activity, or null for a one-off activity. */
+/** The stored rule of an activity (weekly or daily, DD-AD10), or null for a one-off activity. */
 export function activityRule(activity: Pick<Activity, 'recurrenceRule' | 'startsOn'>): Promise<RecurrenceRule | null> {
   if (!activity.recurrenceRule) return Promise.resolve(null)
-  return parseRecurrence({ rrule: activity.recurrenceRule, startsOn: activity.startsOn })
+  return parseRecurrence({
+    rrule: activity.recurrenceRule,
+    startsOn: activity.startsOn,
+    frequencies: ACTIVITY_RECURRENCE.frequencies,
+  })
 }
 
-/** The stored text of a submitted rule with its exceptions, or null for a one-off activity (422 on a bad rule). */
+/**
+ * The stored text of a submitted rule with its exceptions, or null for a one-off activity (422 on a bad rule; a daily
+ * rule without an end, with weekdays or over 31 days too, DD-AD10).
+ */
 export async function storedRule(
   text: string | null | undefined,
   exdates: readonly string[] | undefined,
   startsOn: string,
 ): Promise<{ rule: RecurrenceRule | null; text: string | null }> {
   if (!text) return { rule: null, text: null }
-  const rule = await parseRecurrence({ rrule: text, exdates, startsOn })
+  const rule = await parseRecurrence({ rrule: text, exdates, startsOn, frequencies: ACTIVITY_RECURRENCE.frequencies })
   return { rule, text: Recurrence.toText(rule) }
 }
 
