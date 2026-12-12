@@ -13,6 +13,7 @@ import {
   trustedScopeOf,
 } from '@/modules/foundation'
 import { paymentsErrors } from '../../../errors'
+import { COURSE_LEAVE_RULES, COURSE_LEAVE_STATUSES } from '../../../../lib/course-leave'
 import {
   COURSE_OVERVIEW_FILTERS,
   COURSE_OVERVIEW_SORTS,
@@ -51,6 +52,26 @@ const rowSchema = z.object({
   paid: z.number().int(),
   outstanding: z.number().int(),
   status: z.enum(COURSE_OVERVIEW_STATUSES),
+  leave: z
+    .object({
+      id: z.uuid(),
+      status: z.enum(COURSE_LEAVE_STATUSES).exclude(['superseded']),
+      leftOn: z.string(),
+      usedSessions: z.number().int(),
+      basisSessions: z.number().int(),
+      chargedAmount: z.number().int(),
+      paidAmount: z.number().int(),
+      owedAmount: z.number().int(),
+      refundAmount: z.number().int(),
+      settlementAmount: z.number().int().describe('What a settlement charge asks for: `owed − paid` when above zero'),
+      cancelCount: z.number().int().describe('Open course charges the confirmation cancels (or cancelled)'),
+      refundOutstanding: z.number().int().describe('What remains to refund of a confirmed settlement'),
+      decisionReason: z.string().nullable().describe('Never sent in the list (null)'),
+      decidedAt: z.string().nullable(),
+      updatedAt: z.string().describe('The lock token confirm and waive send'),
+    })
+    .nullable()
+    .describe('The leave settlement (#1492): proposed, confirmed or waived; null without one'),
 })
 
 const responseSchema = z.object({
@@ -73,6 +94,9 @@ const responseSchema = z.object({
     outstanding: z.number().int(),
     lateJoiners: z.number().int(),
     left: z.number().int(),
+    leaveRule: z.enum(COURSE_LEAVE_RULES).describe("The club's rule for leaving mid-course (#1492)"),
+    settlementsToReview: z.number().int().describe('Proposed settlements waiting for the treasurer'),
+    refundOutstanding: z.number().int().describe('What confirmed settlements still have to refund, grosz'),
   }),
 })
 
@@ -105,7 +129,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: "A course fee's overview",
       description:
-        "Per participant of a course fee (a person with a live course charge of it): the join day and whether they joined after the term start, the day they left the group inside the term, the number of live course charges (one, or one per instalment), what was charged net of discounts, paid and is outstanding, and a status (`overdue`, `open`, `partially_paid`, `paid`). Filtered by `filter`, sorted by `sortField` then by name, and paged; `summary` holds the course and the totals over every participant. Errors: 400 invalid id or query, 401, 403 `scope_denied`, 404 unknown fee (or another club's), 422 `course_fee_not_course`.",
+        "Per participant of a course fee (a person with a live course charge of it): the join day and whether they joined after the term start, the day they left the group inside the term, the number of live course charges (one, or one per instalment), what was charged net of discounts, paid and is outstanding, a status (`overdue`, `open`, `partially_paid`, `paid`) and the leave settlement (#1492; once confirmed, only its own charge counts as outstanding). Filtered by `filter`, sorted by `sortField` then by name, and paged; `summary` holds the course and the totals over every participant. Errors: 400 invalid id or query, 401, 403 `scope_denied`, 404 unknown fee (or another club's), 422 `course_fee_not_course`.",
       query: querySchema,
       responses: [{ status: 200, description: 'The course overview', schema: responseSchema }],
       errors: [

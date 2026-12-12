@@ -15,6 +15,7 @@ import {
   cashHandoverConfirmedTemplate,
   cashHandoverRejectedTemplate,
   cashHandoverSentTemplate,
+  courseLeaveProposedTemplate,
   cashHandoverSettledTemplate,
   cashReceivedTemplate,
   chargeReminderTemplate,
@@ -105,6 +106,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, cashHandoverConfirmedTemplate)
   registerEmailTemplate(container, cashHandoverRejectedTemplate)
   registerEmailTemplate(container, cashHandoverSettledTemplate)
+  // The settlement of a child leaving mid-course (course fees spec phase 4, #1492): to the treasurers.
+  registerEmailTemplate(container, courseLeaveProposedTemplate)
   container.register({
     [PAYMENTS_ORDER_LINKS]: asValue(orderLinks),
     [PAYMENTS_ALL_CLUBS_CONTRIBUTOR]: asValue(createPaymentsAllClubsContributor()),

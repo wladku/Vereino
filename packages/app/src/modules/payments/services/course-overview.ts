@@ -1,6 +1,6 @@
 // The reads of the treasurer's course overview (course fees spec REQ-CF07, `GET /api/fees/{id}/course-overview`;
 // #1491): the course fee in the caller's club, its live course charges with what was paid on them, the participants'
-// memberships of the course's group in the term and their names. Everything is narrowed to the session's
+// memberships of the course's group in the term, their names and (#1492) their leave settlements with the club's rule. Everything is narrowed to the session's
 // organization; the rows, the summary and the page are computed by `lib/course-overview.ts`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
@@ -14,6 +14,8 @@ import {
   type CourseOverviewRow,
   type CourseOverviewSummary,
 } from '../lib/course-overview'
+import type { CourseLeaveRule } from '../lib/course-leave'
+import { courseLeaveRuleOf, overviewLeavesOf } from './course-leaves'
 import { findPersons, membershipsOf, type PaymentsScope } from './directory'
 import { paidTotals } from './ledger'
 
@@ -45,6 +47,10 @@ export type CourseOverview = {
     startsOn: CalendarDate
     endsOn: CalendarDate | null
     instalmentCount: number | null
+    /** The club's leave rule and the settlements in this course (#1492). */
+    leaveRule: CourseLeaveRule
+    settlementsToReview: number
+    refundOutstanding: number
   }
 }
 
@@ -68,13 +74,13 @@ export async function courseOverview(
       deletedAt: null,
     },
     {
-      fields: ['id', 'personId', 'amount', 'discountAmount', 'status', 'dueDate'],
+      fields: ['id', 'personId', 'periodLabel', 'amount', 'discountAmount', 'status', 'dueDate'],
       orderBy: { createdAt: 'asc', periodLabel: 'asc', id: 'asc' },
     },
   )
   const personIds = [...new Set(charges.flatMap((charge) => (charge.personId ? [charge.personId] : [])))]
   const validTo = fee.validTo ?? fee.validFrom
-  const [paid, persons, memberships] = await Promise.all([
+  const [paid, persons, memberships, leaves, leaveRule] = await Promise.all([
     paidTotals(
       container,
       scope,
@@ -84,6 +90,8 @@ export async function courseOverview(
     fee.groupId && personIds.length > 0
       ? membershipsOf(container, scope, personIds, { from: fee.validFrom, to: validTo })
       : Promise.resolve([]),
+    overviewLeavesOf(container, scope, fee.id),
+    courseLeaveRuleOf(em, scope),
   ])
   const rows = courseOverviewRows({
     term: { validFrom: fee.validFrom, validTo },
@@ -93,6 +101,7 @@ export async function courseOverview(
         ? [
             {
               personId: charge.personId,
+              periodLabel: charge.periodLabel ?? 'course',
               amount: charge.amount,
               discountAmount: charge.discountAmount,
               status: charge.status,
@@ -109,6 +118,7 @@ export async function courseOverview(
         validFrom: membership.validFrom,
         validTo: membership.validTo,
       })),
+    leaves,
     names: new Map(
       personIds.flatMap((id) => {
         const person = persons.get(id)
@@ -127,6 +137,9 @@ export async function courseOverview(
       startsOn: fee.validFrom,
       endsOn: fee.validTo ?? null,
       instalmentCount: fee.instalments?.length ? fee.instalments.length : null,
+      leaveRule,
+      settlementsToReview: [...leaves.values()].filter((leave) => leave.status === 'proposed').length,
+      refundOutstanding: [...leaves.values()].reduce((sum, leave) => sum + leave.refundOutstanding, 0),
     },
   }
 }

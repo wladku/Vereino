@@ -5,11 +5,14 @@
 // service reads the charges, the payments and the memberships.
 import type { CalendarDate } from '@vereino/core'
 import { OPEN_CHARGE_STATUSES, amountDueOf, isOverdue, remainingOf } from './charge-ledger'
+import { COURSE_SETTLEMENT_LABEL, courseLeaveDay, type CourseLeaveStatus } from './course-leave'
 import type { ChargeStatus } from './payments-rules'
 
 /** A live (not cancelled) course charge of the fee, with what was paid on it. */
 export type OverviewCharge = {
   personId: string
+  /** `course`, `course-{i}` or `course-settlement` (#1492). */
+  periodLabel: string
   amount: number
   discountAmount: number
   status: ChargeStatus
@@ -23,6 +26,32 @@ export type OverviewMembership = { personId: string; validFrom: CalendarDate; va
 /** `paid` (nothing outstanding), `overdue` (an open charge past its due date), `partially_paid` or `open`. */
 export const COURSE_OVERVIEW_STATUSES = ['overdue', 'open', 'partially_paid', 'paid'] as const
 export type CourseOverviewStatus = (typeof COURSE_OVERVIEW_STATUSES)[number]
+
+/**
+ * The participant's latest settlement (course fees spec REQ-CF09, phase 4; #1492): the proposal with its values, or
+ * the treasurer's decision. A superseded one is never shown.
+ */
+export type CourseOverviewLeave = {
+  id: string
+  status: Exclude<CourseLeaveStatus, 'superseded'>
+  leftOn: CalendarDate
+  usedSessions: number
+  basisSessions: number
+  chargedAmount: number
+  paidAmount: number
+  owedAmount: number
+  refundAmount: number
+  /** What the settlement charge asks for (`owed − paid` when above zero). */
+  settlementAmount: number
+  /** How many open course charges the confirmation cancels (or cancelled). */
+  cancelCount: number
+  /** What remains to refund of a confirmed settlement (0 otherwise). */
+  refundOutstanding: number
+  decisionReason: string | null
+  decidedAt: string | null
+  /** The lock token the confirmation and the waiver send. */
+  updatedAt: string
+}
 
 export type CourseOverviewRow = {
   personId: string
@@ -40,6 +69,8 @@ export type CourseOverviewRow = {
   paid: number
   outstanding: number
   status: CourseOverviewStatus
+  /** The settlement of a leaver; null without one. */
+  leave: CourseOverviewLeave | null
 }
 
 export type CourseOverviewSummary = {
@@ -57,6 +88,8 @@ export type CourseOverviewInput = {
   charges: readonly OverviewCharge[]
   memberships: readonly OverviewMembership[]
   names: ReadonlyMap<string, { firstName: string; lastName: string }>
+  /** The settlement of each leaver who has one, by person id (#1492). */
+  leaves?: ReadonlyMap<string, CourseOverviewLeave>
 }
 
 /** One row per participant with a live course charge, in the order of their first charge. */
@@ -68,22 +101,25 @@ export function courseOverviewRows(input: CourseOverviewInput): CourseOverviewRo
     byPerson.set(charge.personId, list)
   }
   return [...byPerson].map(([personId, charges]) => {
+    const leave = input.leaves?.get(personId) ?? null
+    // A confirmed settlement stands for the course charges it kept: only its own charge can still be due (#1492).
+    const due =
+      leave?.status === 'confirmed'
+        ? charges.filter((charge) => charge.periodLabel === COURSE_SETTLEMENT_LABEL)
+        : charges
     const charged = charges.reduce((sum, charge) => sum + amountDueOf(charge), 0)
     const paid = charges.reduce((sum, charge) => sum + charge.paid, 0)
-    const outstanding = charges.reduce(
+    const outstanding = due.reduce(
       (sum, charge) =>
         sum + (OPEN_CHARGE_STATUSES.includes(charge.status) ? remainingOf(amountDueOf(charge), charge.paid) : 0),
       0,
     )
-    const overdue = charges.some((charge) => isOverdue(charge, input.today))
+    const overdue = due.some((charge) => isOverdue(charge, input.today))
     const own = input.memberships.filter((membership) => membership.personId === personId)
     const joinedOn = own.reduce<CalendarDate | null>(
       (first, membership) => (first === null || membership.validFrom < first ? membership.validFrom : first),
       null,
     )
-    // Left: every membership in the term has ended before the term's end (an open-ended one keeps the person in).
-    const ends = own.map((membership) => membership.validTo)
-    const lastEnd = ends.includes(null) ? null : (ends.sort().at(-1) ?? null)
     const name = input.names.get(personId)
     return {
       personId,
@@ -91,12 +127,14 @@ export function courseOverviewRows(input: CourseOverviewInput): CourseOverviewRo
       lastName: name?.lastName ?? null,
       joinedOn,
       lateJoiner: joinedOn !== null && joinedOn > input.term.validFrom,
-      leftOn: lastEnd && lastEnd < input.term.validTo ? lastEnd : null,
+      // Left: every membership in the term has ended before the term's end (an open-ended one keeps the person in).
+      leftOn: courseLeaveDay(own, input.term),
       chargeCount: charges.length,
       charged,
       paid,
       outstanding,
       status: overviewStatus({ outstanding, overdue, paid }),
+      leave,
     }
   })
 }

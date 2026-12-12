@@ -1,6 +1,6 @@
 // At-rest encryption of `payments` (payments spec *Data Models* → `payments_charges.description|payer_label`,
 // `payments_payments.reference`, `payments_orders.contact_email|contact_phone|notes`,
-// `payments_bank_transactions.counterparty_name|counterparty_account|title`, `payments_cash_handovers.rejection_reason`; foundation spec P-09). None has an
+// `payments_bank_transactions.counterparty_name|counterparty_account|title`, `payments_cash_handovers.rejection_reason`, `payments_course_leaves.decision_reason`; foundation spec P-09). None has an
 // equality lookup (a statement transfer is found again by its `tx_hash` fingerprint), so none carries a hash sibling,
 // and no `payments` entity is sent to a search index.
 import type { ModuleEncryptionMap } from '@open-mercato/shared/modules/encryption'
@@ -43,6 +43,11 @@ export const cashHandoverRejectionReason = encryptedField({
   field: 'rejection_reason',
 })
 
+export const COURSE_LEAVE_ENTITY_ID = 'payments:course_leave'
+
+/** Why the treasurer edited a leaver's refund or waived the settlement: free text about a person (S5.6; #1492). */
+export const courseLeaveDecisionReason = encryptedField({ entityId: COURSE_LEAVE_ENTITY_ID, field: 'decision_reason' })
+
 export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   {
     entityId: BANK_TRANSACTION_ENTITY_ID,
@@ -51,6 +56,7 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   { entityId: CHARGE_ENTITY_ID, fields: [chargeDescription.mapEntry, chargePayerLabel.mapEntry] },
   { entityId: PAYMENT_ENTITY_ID, fields: [paymentReference.mapEntry] },
   { entityId: CASH_HANDOVER_ENTITY_ID, fields: [cashHandoverRejectionReason.mapEntry] },
+  { entityId: COURSE_LEAVE_ENTITY_ID, fields: [courseLeaveDecisionReason.mapEntry] },
   {
     entityId: ORDER_ENTITY_ID,
     fields: [orderContactEmail.mapEntry, orderContactPhone.mapEntry, orderNotes.mapEntry],
