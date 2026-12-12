@@ -236,6 +236,7 @@ Validation for every phase: `yarn verify` (single gate), `yarn test:integration:
 - **Tests:** TEST-S01, TEST-S02, TEST-S04
 - **Validation:** as above
 - **Exit gate:** sign-in through the fake and through a real Google test user on staging; a reused state refused; no account created; `/login` and `/club/profile` checked in light and dark at 375 px.
+- **Exit gate state (2026-12-12, #849):** met — the real Google OAuth client is configured on staging and the owner signed in with Google there on 2026-12-05 (`.ai/runs/2026-12-12-issue-849-real-providers.md`).
 
 ### Phase 2 — Facebook
 
@@ -249,6 +250,7 @@ Validation for every phase: `yarn verify` (single gate), `yarn test:integration:
 - **Tests:** TEST-S03
 - **Validation:** as above
 - **Exit gate:** sign-in through the fake and a real Facebook test user, which also rechecks on the pinned Graph version (`FACEBOOK_GRAPH_VERSION` in `foundation/lib/identity.ts`) the token exchange (POST with `code_verifier`) and `/me?fields=id,email` (#832); the deletion callback removes the link.
+- **Exit gate state (2026-12-12, #849):** met on staging in development mode — the Meta app "Vereino" (Facebook Login, `public_profile` + `email`) has redirect URIs for `app.staging.vereino.org` and `app.vereino.org`, its privacy policy and data-deletion callback URLs on `app.staging.vereino.org`, and the client id and secret are set on staging; the owner connected Facebook and signed in with it there on 2026-12-09 (Graph v26.0); the app icon was uploaded on 2026-12-12. Left, together with production through Vereino sp. z o.o. (B-007, owner decision 2026-12-12): Facebook App Review, business verification and Live mode, and switching Meta's privacy and deletion URLs to `app.vereino.org`. Until then Facebook sign-in serves only the Meta app's roles and test users (`.ai/runs/2026-12-12-issue-849-real-providers.md`).
 
 ## Requirement Traceability
 
@@ -263,7 +265,7 @@ Validation for every phase: `yarn verify` (single gate), `yarn test:integration:
 
 - **Migration:** one additive migration for `vereino_identity_links` (phase 1), `down()` drops it; applied only with approval; rollback never runs `down()` in production (S14.6).
 - **Configuration:** `VEREINO_OAUTH_GOOGLE_CLIENT_ID`, `VEREINO_OAUTH_GOOGLE_CLIENT_SECRET`, `VEREINO_OAUTH_FACEBOOK_CLIENT_ID`, `VEREINO_OAUTH_FACEBOOK_CLIENT_SECRET`, `VEREINO_OAUTH_REDIRECT_BASE_URL` (defaults to the app URL); a provider without a client id is disabled and its button hidden — the feature flag; `CACHE_STRATEGY=redis` when replicas > 1; `RATE_LIMIT_TRUST_PROXY_DEPTH` set on Railway.
-- **Operational prerequisites:** Google consent-screen verification before production (testing mode allows 100 test users meanwhile); Facebook App Review, privacy policy URL and deletion callback before phase 2.
+- **Operational prerequisites:** Google consent-screen verification before production (testing mode allows 100 test users meanwhile); Facebook App Review, privacy policy URL and deletion callback before phase 2. State 2026-12-12 (#849): privacy policy and deletion callback registered on `app.staging.vereino.org`; App Review, business verification, Live mode and the move of both URLs to `app.vereino.org` wait for production through Vereino sp. z o.o. (B-007).
 - **Observability:** fingerprints `foundation.identity.callback_failed`, `foundation.identity.state_store_unavailable`, `foundation.identity.deletion_bad_signature`.
 - **Rollback:** unset the provider variables — buttons disappear, links stay harmless; reverting the PR leaves an unused table.
 
@@ -283,7 +285,7 @@ Validation for every phase: `yarn verify` (single gate), `yarn test:integration:
 
 - [x] **AC-S01** — A person with a linked Google identity signs in from `/login` with one click and reaches `/club` with the platform's session; `last_signed_in_at` is updated and the event carries ids only. — PR #610, `foundation/identity/TEST-S01-google-sign-in.spec.ts`, ids-only payload in `foundation/lib/__tests__/identity.test.ts`; club address in TEST-S05 (PR #783) (close-out V #842)
 - [x] **AC-S02** — A signed-in person connects and disconnects providers in `/club/profile`; the last sign-in method cannot be removed (409); the administrator unlinks any person's identity; deleting the `auth` user removes its links. — PR #610, `foundation/identity/TEST-S02-identity-management.spec.ts`, `TEST-S04-identity-ui.spec.ts` (close-out V #842)
-- [x] **AC-S03** — Facebook sign-in and linking work with and without an e-mail; the deletion callback removes the link and returns a confirmation code; a bad signature is refused. — PR #829, `foundation/identity/TEST-S03-facebook-sign-in.spec.ts` against the provider fake; the real-provider exit gates are #849 (close-out V #842)
+- [x] **AC-S03** — Facebook sign-in and linking work with and without an e-mail; the deletion callback removes the link and returns a confirmation code; a bad signature is refused. — PR #829, `foundation/identity/TEST-S03-facebook-sign-in.spec.ts` against the provider fake; the real-provider exit gates are #849, met on staging in development mode on 2026-12-09, Live mode with production (close-out V #842)
 - [x] **AC-S04** — A sign-in without a link, a replayed or tampered state, an unreachable state store and a provider failure each end without a session and without an account, showing the same generic sentence; no response reveals whether an identity or an e-mail exists. — TEST-S01/S02 (PR #610); the unreachable state store in `foundation/identity/TEST-S06-state-store-down.spec.ts` (PR #863, #848)
 - [x] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — `foundation/identity/TEST-S04-identity-ui.spec.ts`; the person-record `person-identities` section in `TEST-S07-person-identities-admin.spec.ts` (PR #863, #848)
 - [x] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. — TEST-S01..S07 (PRs #610, #783, #829, #863)
