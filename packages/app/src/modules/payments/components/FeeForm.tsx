@@ -7,7 +7,8 @@
 // validity is the course's term, and the edit page issues the course's charges ("Issue course charges"). A course is
 // paid at once by its due date or, from phase 3 (#1491), in 2–12 instalments (`CoursePaymentEditor`); the edit page
 // links to the course overview. "Valid until" is required (and marked so) while the period is "Course" (#1513): the
-// period select reports its value to the form host, which rebuilds the fields.
+// period select reports its value to the form host, which rebuilds the fields. A refused instalment plan (the form's
+// check or the server's 422 `course_instalments_invalid`) shows each problem at its instalment (#1512).
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -24,9 +25,16 @@ import {
   MAX_DUE_DAY,
   MIN_COURSE_SESSIONS,
   MIN_DUE_DAY,
-  courseInstalmentsProblem,
 } from '../lib/payments-rules'
-import { CoursePaymentEditor, coursePaymentOf, instalmentsPayload, isCoursePaymentValue } from './CoursePaymentEditor'
+import { courseInstalmentsProblemOf, findingsForProblem } from '../lib/course-instalment-findings'
+import {
+  CoursePaymentEditor,
+  coursePaymentFindings,
+  coursePaymentOf,
+  instalmentFindingMessage,
+  instalmentsPayload,
+  isCoursePaymentValue,
+} from './CoursePaymentEditor'
 import { CourseIssuePanel } from './CourseIssuePanel'
 import {
   FEES_HREF,
@@ -40,6 +48,7 @@ import {
   type Translate,
 } from './client-helpers'
 import { useClubToday } from '@vereino/ui'
+import { errorCodeOf } from '@vereino/core'
 
 const ENTITY_ID = 'payments:fee'
 
@@ -171,6 +180,7 @@ function useFeeFields(t: Translate, locale: string, initialPeriod: string | null
             value={isCoursePaymentValue(value) ? value : coursePaymentOf({})}
             setValue={setValue}
             price={values?.amount}
+            termEnd={values?.validTo}
             error={error}
             t={t}
             locale={locale}
@@ -248,7 +258,7 @@ function toFormValues(row: FeeRow | null, today: string): FeeFormValues {
  * The request body: the target the kind selects (the other one cleared), the amount in grosz, and the course fields
  * for a course only (an empty due date is the day before the term, set by the server).
  */
-function toPayload(values: FeeFormValues, t: Translate) {
+function toPayload(values: FeeFormValues, t: Translate, locale: string) {
   const amount = toGrosz(values.amount)
   if (amount === null || amount <= 0) throw new Error(t('payments.fees.errors.amount'))
   const byActivity = values.targetKind === 'activity'
@@ -256,9 +266,10 @@ function toPayload(values: FeeFormValues, t: Translate) {
   const course = values.period === 'course'
   const payment = isCoursePaymentValue(values.coursePayment) ? values.coursePayment : coursePaymentOf({})
   const instalments = course ? instalmentsPayload(payment) : null
-  if (instalments && courseInstalmentsProblem(instalments, amount, '9999-12-31')) {
-    // The term end is checked by the server; here the count, the amounts, the sum and the order (#1491).
-    const message = t('payments.errors.course_instalments_invalid')
+  const findings = course ? coursePaymentFindings(payment, values.amount, values.validTo) : []
+  if (findings.length) {
+    // Every problem shows at its instalment (#1512); the form's message names the first one.
+    const message = instalmentFindingMessage(t, findings[0], { price: values.amount, termEnd: values.validTo, locale })
     throw createCrudFormError(message, { coursePayment: message })
   }
   return {
@@ -274,6 +285,31 @@ function toPayload(values: FeeFormValues, t: Translate) {
     dueDay: Number(values.dueDay),
     validFrom: values.validFrom,
     validTo: typeof values.validTo === 'string' && values.validTo ? values.validTo : null,
+  }
+}
+
+/**
+ * Saves the fee; a 422 `course_instalments_invalid` becomes the instalment editor's error, worded for the problem
+ * the server names (#1512), and the editor shows it at the instalment that has it.
+ */
+async function submitFee(
+  values: FeeFormValues,
+  t: Translate,
+  locale: string,
+  save: (body: object) => Promise<unknown>,
+) {
+  try {
+    await save(toPayload(values, t, locale))
+  } catch (error) {
+    const problem =
+      errorCodeOf(error) === 'course_instalments_invalid'
+        ? courseInstalmentsProblemOf((error as { problem?: unknown }).problem)
+        : null
+    if (!problem) throw error
+    const payment = isCoursePaymentValue(values.coursePayment) ? values.coursePayment : coursePaymentOf({})
+    const [first] = findingsForProblem(coursePaymentFindings(payment, values.amount, values.validTo), problem)
+    const message = instalmentFindingMessage(t, first, { price: values.amount, termEnd: values.validTo, locale })
+    throw createCrudFormError(message, { coursePayment: message })
   }
 }
 
@@ -295,7 +331,7 @@ export function FeeCreateForm() {
       submitLabel={t('payments.common.create')}
       successRedirect={withFlash(FEES_HREF, t('payments.fees.flash.created'), 'success')}
       onSubmit={async (values) => {
-        await createCrud('payments/fees', toPayload(values, t))
+        await submitFee(values, t, locale, (body) => createCrud('payments/fees', body))
       }}
     />
   )
@@ -344,7 +380,7 @@ export function FeeEditForm({ id }: { id: string }) {
         successRedirect={withFlash(FEES_HREF, t('payments.fees.flash.saved'), 'success')}
         deleteRedirect={withFlash(FEES_HREF, t('payments.fees.flash.deleted'), 'success')}
         onSubmit={async (values) => {
-          await updateCrud('payments/fees', { id, ...toPayload(values, t) })
+          await submitFee(values, t, locale, (body) => updateCrud('payments/fees', { id, ...body }))
         }}
         onDelete={async () => {
           await deleteCrud('payments/fees', id)

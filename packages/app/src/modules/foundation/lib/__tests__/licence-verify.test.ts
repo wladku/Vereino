@@ -1,7 +1,7 @@
 // ENT-TEST-01, server part (enterprise package spec DD-E04, DD-E05, DD-E11; #649): the Ed25519 check with the committed
 // test key pair, the test-kid rule (trusted only with VEREINO_CI=true, always with a warning), reading the installed
 // keys, the instance binding, the boot line and the `licence-status` report — none of which ever holds a key.
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
+import { createHash, createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { describe, expect, it } from '@jest/globals'
 import { LICENCE_KEY_PREFIX, encodeBase64Url } from '@vereino/core'
 import TEST_PAIR from '../../../../../.ai/qa/fixtures/licence-test-key-pair.json'
@@ -56,6 +56,15 @@ describe('the compiled key list', () => {
     expect(Object.keys(LICENCE_PUBLIC_KEYS).some(isTestKid)).toBe(false)
     expect(TEST_PAIR.kid.startsWith(TEST_LICENCE_KID_PREFIX)).toBe(true)
     expect(isTestKid('2026-1')).toBe(false)
+  })
+
+  it("trusts the owner's first production pair 2026-1 (Ed25519, fingerprint edf53837e141c6e9; #649, #853)", () => {
+    expect(Object.keys(LICENCE_PUBLIC_KEYS)).toEqual(['2026-1'])
+    const key = createPublicKey(LICENCE_PUBLIC_KEYS['2026-1'])
+    expect(key.asymmetricKeyType).toBe('ed25519')
+    const der = key.export({ type: 'spki', format: 'der' })
+    expect(createHash('sha256').update(der).digest('hex').slice(0, 16)).toBe('edf53837e141c6e9')
+    expect([...trustedLicenceKeys(LICENCE_PUBLIC_KEYS, {}, {}).keys.keys()]).toEqual(['2026-1'])
   })
 })
 
@@ -173,6 +182,16 @@ describe('buildLicenceRegistry', () => {
     expect(registry.licences).toEqual([])
     expect(registry.rejected).toEqual([{ reason: 'unknown_kid', lid: 'lic-test-1', position: 1 }])
     expect(registry.trustedKids).toEqual(Object.keys(LICENCE_PUBLIC_KEYS))
+  })
+
+  it('rejects a key that claims kid 2026-1 but is signed by another private key (the production build)', () => {
+    const forged = signKey(payload({ kid: '2026-1', lid: 'lic-forged-1' }), PRODUCTION.privateKey)
+    const registry = buildLicenceRegistry({
+      env: { [LICENCE_ENV.instance]: INSTANCE, [LICENCE_ENV.keys]: forged },
+      readFile: noFile,
+    })
+    expect(registry.licences).toEqual([])
+    expect(registry.rejected).toEqual([{ reason: 'bad_signature', lid: 'lic-forged-1', position: 1 }])
   })
 
   it('verifies production keys and warns when keys are installed but the instance has no id', () => {

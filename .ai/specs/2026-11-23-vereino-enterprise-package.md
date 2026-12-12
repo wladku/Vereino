@@ -300,6 +300,9 @@ None in the skeleton. A later version may notify the club administrator 30 days 
 ### Phase 2 — The private repository (owner action, then E23 follow-up)
 
 - **Depends on:** phase 1b merged; the owner creates the private repository (Q-E01) and the signing key pair.
+- **Progress:** the private repository exists (2026-12-09, #853); the first production signing pair, kid `2026-1`, was
+  created by the owner on 2026-12-12 and its public half is in `foundation/lib/licence-public-keys.ts` (#649, #853).
+  Still open: the read-only `ENTERPRISE_REF` build token and the staging overlay image (exit gate), the EULA text.
 - **Outcome:** `wladku/vereino-enterprise` holds `@vereino/enterprise` (copied from the fixture), its EULA placeholder,
   its CI (overlay against the public `main`, `yarn verify`, the lockfile-diff check, the module checks with
   `--modules-root`) and the offline signing script.
@@ -369,7 +372,7 @@ Out of this spec: the chosen module gets its own spec under the boundary rule DD
 - [x] **AC-E06** — `licenses:check` and `forbidden-packages:check` pass in both shapes and fail on a non-permissive
   overlay dependency and on a public import of the package. — PR #814, `packages/app/scripts/__tests__/check-forbidden-packages.test.mjs`, `packages/app/scripts/__tests__/check-licenses.test.mjs` (any `packages/*` workspace, the overlaid package included), both shapes in the CI jobs `gate` and `enterprise-overlay`
 - [x] **AC-E07** — The boundary rule and the first-module candidates are recorded and approved by the owner. — PR #660: DD-E09 and *Boundary* in this spec; owner answers in `changelog/2026-11-23-vereino-enterprise-package/2026-11-23-owner-answers-ready.md` (close-out V #842)
-- [x] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. — PRs #723, #814, `foundation/ENT-TEST-02-licence-status.spec.ts`, `foundation/ENT-TEST-03-enterprise-overlay.spec.ts`; phase 2 (private repository, signing key, staging overlay; owner action) stays #853
+- [x] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. — PRs #723, #814, `foundation/ENT-TEST-02-licence-status.spec.ts`, `foundation/ENT-TEST-03-enterprise-overlay.spec.ts`; phase 2 (staging overlay and build token; owner action) stays #853 — the private repository and the signing key `2026-1` exist
 
 ## Final Compliance Report
 

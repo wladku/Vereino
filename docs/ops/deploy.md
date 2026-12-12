@@ -646,6 +646,11 @@ Ed25519 for one instance, one tenant, a list of features and an expiry; the app 
 keys compiled into `foundation/lib/licence-public-keys.ts`. No key, no variable and no Enterprise package: every
 Enterprise feature is off and the core works exactly as before.
 
+Trusted signing keys: kid `2026-1` (Ed25519, SHA-256 fingerprint of the DER SPKI `edf53837e141c6e9`), created by the
+owner on 2026-12-12; its private half stays offline with the owner only and never enters a repository, CI, a server or
+a variable. A key whose payload names another `kid` is rejected as `unknown_kid`. Rotation: the new `kid` ships in a
+release before the first key signed with it is issued, and the old `kid` stays until its last key expires.
+
 1. Set `VEREINO_INSTANCE_ID` once per environment (for example `cloud-eu-1`, `staging-1`); a key signed for another
    instance id is rejected as `wrong_instance`. Never reuse an instance id for another deployment.
 2. Add the key to `VEREINO_LICENCE_KEYS` as a **sealed** Railway variable (newline- or comma-separated with the keys
