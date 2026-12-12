@@ -23,7 +23,7 @@ import { uiText } from '../_fixtures/ui-text'
 // section threads, never the club-wide one, and another family's child lists nothing; posting answers
 // `recipientCount`; a coach posting to a group they do not coach gets 403; the e-mail counts come with the author's own
 // message only. Browser at 375 px: the parent sees the "Case" mark in the inbox and the case banner in the thread, the
-// ward filter, no "New announcement"; the coach copies the text for the group chat (clipboard and confirmation), posts
+// header ward switcher as the only ward filter on one compact row (#1467), no "New announcement"; the coach copies the text for the group chat (clipboard and confirmation), posts
 // an announcement to their group from the phone (toast with the count, the new thread opens) and sees the e-mail
 // delivery line under it. axe in light and dark mode on the inbox and the thread.
 test.describe.configure({ timeout: 600_000 })
@@ -128,15 +128,30 @@ test('E06-S20 member inbox on the phone: case mark and banner, ward filter, copy
     await expect(
       page.getByTestId('club-thread').filter({ hasText: 'Turniej w sobotę' }).getByTestId('club-thread-meta'),
     ).toContainText(/Żaki · Marek Trener · /)
-    // The ward filter.
-    const wards = page.getByTestId('club-messages-wards')
-    await wards.locator(`[data-ward="${family.elder.personId}"]`).click()
-    await expect(wards.locator(`[data-ward="${family.elder.personId}"]`)).toHaveAttribute('aria-pressed', 'true')
+    // The header's ward switcher is the only ward filter (#1467): the page has no chips of its own, and the header is
+    // the club bar plus one 44 px row with the label inline.
+    await expect(page.getByTestId('club-messages-wards')).toHaveCount(0)
+    const trigger = page.locator('#club-switcher-ward')
+    const triggerBox = await trigger.boundingBox()
+    expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const labelBox = await page.getByTestId('club-switcher-ward').locator('label').boundingBox()
+    expect(Math.abs((labelBox?.y ?? 0) + (labelBox?.height ?? 0) / 2 - ((triggerBox?.y ?? 0) + 22))).toBeLessThan(4)
+    const headerBox = await page.locator('header').first().boundingBox()
+    expect(headerBox?.height ?? 999).toBeLessThanOrEqual(92)
+    const pickWard = async (name: string | RegExp) => {
+      await trigger.click()
+      await page.getByRole('option', { name }).click()
+    }
+    await pickWard(`${family.elder.firstName} ${family.elder.lastName}`)
     await expect(page.getByTestId('club-thread')).toHaveCount(1)
     await expect(page.getByTestId('club-thread')).toContainText('Turniej w sobotę')
-    await wards.locator(`[data-ward="${family.younger.personId}"]`).click()
+    await pickWard(`${family.younger.firstName} ${family.younger.lastName}`)
     await expect(page.getByTestId('club-thread')).toHaveCount(2)
-    await wards.locator('[data-ward="all"]').click()
+    // The choice is the shared member context: it holds after a reload.
+    await page.reload()
+    await expect(page.locator('#club-switcher-ward')).toContainText(family.younger.firstName)
+    await expect(page.getByTestId('club-thread')).toHaveCount(2)
+    await pickWard(uiText('communication.club.nav.allWards', { exact: true }))
     await expect(page.getByTestId('club-thread')).toHaveCount(3)
     await scan('/club/messages (parent)', async () => {
       await expect(page.getByTestId('club-thread').first()).toBeVisible()

@@ -78,14 +78,19 @@ function TabContent({ icon, label }: { icon: MemberTabIcon; label: string }) {
   )
 }
 
+// On a phone the label sits on the select's row ("Show: [Everyone ▾]"), so the header is the club bar and one 44 px
+// row (#1467); from `sm` up the label stands above a 224 px select, as before.
 function Switcher({ switcher }: { switcher: MemberSwitcher }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none" data-testid={`club-switcher-${switcher.id}`}>
-      <label htmlFor={`club-switcher-${switcher.id}`} className="text-muted-foreground text-xs font-medium">
+    <div
+      className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:flex-col sm:items-stretch sm:gap-1"
+      data-testid={`club-switcher-${switcher.id}`}
+    >
+      <label htmlFor={`club-switcher-${switcher.id}`} className="text-muted-foreground shrink-0 text-xs font-medium">
         {switcher.label}
       </label>
       <Select value={switcher.value} onValueChange={switcher.onChange}>
-        <SelectTrigger id={`club-switcher-${switcher.id}`} className="min-h-11 w-full sm:w-56">
+        <SelectTrigger id={`club-switcher-${switcher.id}`} className="h-11 min-h-11 w-full min-w-0 sm:w-56">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -215,7 +220,10 @@ export function MemberShell({
           </div>
         </div>
         {switchers.length > 0 ? (
-          <div className="mx-auto flex max-w-3xl flex-wrap gap-3 px-4 py-2" data-testid="club-switchers">
+          <div
+            className="mx-auto flex max-w-3xl flex-wrap gap-x-3 gap-y-1 px-4 py-1 sm:gap-3 sm:py-2"
+            data-testid="club-switchers"
+          >
             {switchers.map((switcher) => (
               <Switcher key={switcher.id} switcher={switcher} />
             ))}
