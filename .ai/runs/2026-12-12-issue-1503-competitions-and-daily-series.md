@@ -32,7 +32,9 @@
 
 ## Validation
 
-(filled in at the end of the run)
+- `yarn verify` on the merged branch: failed once at `lint` (react-hooks: `setState` in an effect in `CompetitionResultsCard` — the drafts are now derived), once at `format:check` (two tests and the migration, `yarn format`), once at `glossary:check` (`"Tej osoby nie ma na liście zajęć."` — retired term, now "tego terminu"); resumed with `--from` after each fix: **all 15 steps passed** (`build` included).
+- `yarn guard` → "No blocking findings."
+- Integration, locally, one id per run: TEST-AD08 1 passed, TEST-AD09 1 passed (again after the card fix), TEST-AD10 1 passed, TEST-AD13 1 passed; older tests: ISSUE-628 1 passed, TEST-AD02 1 passed, E06-S11 1 passed, TEST-T02 1 passed, ISSUE-483 1 passed; after the merge: TEST-AD11 1 passed, E03-S02-scope-and-validation 3 passed, TEST-AD12 1 passed (the child also ran TEST-037 and TEST-A05 on its branch: passed).
 
 ## Open problems / next steps
 
