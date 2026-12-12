@@ -4,14 +4,17 @@
 // select shows, so the form never sends both), the period, the amount in PLN, the payment day 1–28 and the validity.
 // A one-off fee for a `camp` activity is a fee with the period "one-off" and the camp as its activity. The period
 // "Course" (course fees spec REQ-CF01, J-CF01; #1489) adds the sessions, the due date and the late-join rule; the
-// validity is the course's term, and the edit page issues the course's charges ("Issue course charges").
+// validity is the course's term, and the edit page issues the course's charges ("Issue course charges"). A course is
+// paid at once by its due date or, from phase 3 (#1491), in 2–12 instalments (`CoursePaymentEditor`); the edit page
+// links to the course overview.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, RecordNotFoundState } from '@open-mercato/ui/backend/detail'
 import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   FEE_PERIODS,
   LATE_JOIN_RULES,
@@ -19,7 +22,9 @@ import {
   MAX_DUE_DAY,
   MIN_COURSE_SESSIONS,
   MIN_DUE_DAY,
+  courseInstalmentsProblem,
 } from '../lib/payments-rules'
+import { CoursePaymentEditor, coursePaymentOf, instalmentsPayload, isCoursePaymentValue } from './CoursePaymentEditor'
 import { CourseIssuePanel } from './CourseIssuePanel'
 import {
   FEES_HREF,
@@ -38,7 +43,7 @@ const ENTITY_ID = 'payments:fee'
 
 type FeeFormValues = Record<string, unknown> & { updatedAt?: string | null }
 
-function useFeeFields(t: Translate) {
+function useFeeFields(t: Translate, locale: string) {
   const fields = React.useMemo<CrudField[]>(
     () => [
       { id: 'name', label: t('payments.fees.fields.name'), type: 'text', required: true, maxLength: 200 },
@@ -107,12 +112,21 @@ function useFeeFields(t: Translate) {
         layout: 'half',
       },
       {
-        id: 'dueOn',
-        label: t('payments.fees.fields.dueOn'),
-        type: 'date',
-        description: t('payments.fees.fields.dueOn.help'),
+        id: 'coursePayment',
+        label: t('payments.course.payment.label'),
+        type: 'custom',
+        rendersOwnError: true,
         visibleWhen: { field: 'period', equals: 'course' },
-        layout: 'half',
+        component: ({ value, setValue, error, values }) => (
+          <CoursePaymentEditor
+            value={isCoursePaymentValue(value) ? value : coursePaymentOf({})}
+            setValue={setValue}
+            price={values?.amount}
+            error={error}
+            t={t}
+            locale={locale}
+          />
+        ),
       },
       {
         id: 'lateJoinRule',
@@ -133,7 +147,7 @@ function useFeeFields(t: Translate) {
         description: t('payments.fees.fields.validTo.help'),
       },
     ],
-    [t],
+    [t, locale],
   )
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
@@ -150,8 +164,8 @@ function useFeeFields(t: Translate) {
           'amount',
           'dueDay',
           'sessionCount',
-          'dueOn',
           'lateJoinRule',
+          'coursePayment',
           'validFrom',
           'validTo',
         ],
@@ -174,7 +188,7 @@ function toFormValues(row: FeeRow | null, today: string): FeeFormValues {
     validFrom: row?.validFrom ?? today,
     validTo: row?.validTo ?? '',
     sessionCount: row?.sessionCount ?? '',
-    dueOn: row?.dueOn ?? '',
+    coursePayment: coursePaymentOf(row ?? {}),
     lateJoinRule: row?.lateJoinRule ?? 'pro_rata_sessions',
     updatedAt: row?.updatedAt ?? null,
   }
@@ -190,9 +204,17 @@ function toPayload(values: FeeFormValues, t: Translate) {
   const byActivity = values.targetKind === 'activity'
   const id = (value: unknown) => (typeof value === 'string' && value ? value : null)
   const course = values.period === 'course'
+  const payment = isCoursePaymentValue(values.coursePayment) ? values.coursePayment : coursePaymentOf({})
+  const instalments = course ? instalmentsPayload(payment) : null
+  if (instalments && courseInstalmentsProblem(instalments, amount, '9999-12-31')) {
+    // The term end is checked by the server; here the count, the amounts, the sum and the order (#1491).
+    const message = t('payments.errors.course_instalments_invalid')
+    throw createCrudFormError(message, { coursePayment: message })
+  }
   return {
     sessionCount: course && values.sessionCount !== '' ? Number(values.sessionCount) : null,
-    dueOn: course ? id(values.dueOn) : null,
+    dueOn: course && !instalments ? id(payment.dueOn) : null,
+    instalments,
     lateJoinRule: course ? (id(values.lateJoinRule) ?? 'pro_rata_sessions') : null,
     name: typeof values.name === 'string' ? values.name.trim() : '',
     groupId: byActivity ? null : id(values.groupId),
@@ -207,8 +229,9 @@ function toPayload(values: FeeFormValues, t: Translate) {
 
 export function FeeCreateForm() {
   const t = useT()
+  const locale = useLocale()
   const today = useClubToday()
-  const { fields, groups } = useFeeFields(t)
+  const { fields, groups } = useFeeFields(t, locale)
   return (
     <CrudForm<FeeFormValues>
       title={t('payments.fees.create.title')}
@@ -230,8 +253,9 @@ export function FeeCreateForm() {
 
 export function FeeEditForm({ id }: { id: string }) {
   const t = useT()
+  const locale = useLocale()
   const today = useClubToday()
-  const { fields, groups } = useFeeFields(t)
+  const { fields, groups } = useFeeFields(t, locale)
   const query = useQuery({
     queryKey: ['payments-fees-record', id],
     queryFn: async () => {

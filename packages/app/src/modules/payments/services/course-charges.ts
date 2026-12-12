@@ -11,7 +11,7 @@ import { isActiveAt, type CalendarDate } from '@vereino/core'
 import { Charge, ChargeGeneration, DiscountRule, Fee } from '../data/entities'
 import type { PlanRule } from '../lib/charge-plan'
 import { planCourseCharges, type CourseParticipant, type CoursePlanInput } from '../lib/course-plan'
-import { isCoursePeriodLabel, periodOfDate, type LateJoinRule } from '../lib/payments-rules'
+import { courseInstalmentOf, isCoursePeriodLabel, periodOfDate, type LateJoinRule } from '../lib/payments-rules'
 import {
   findPersons,
   membershipsOf,
@@ -23,7 +23,10 @@ import {
 
 /** A fee the course issue can run for on `today`: a live course fee of a group whose term has not ended. */
 export function courseIssuable(
-  fee: Pick<Fee, 'period' | 'groupId' | 'validTo' | 'sessionCount' | 'dueOn' | 'lateJoinRule' | 'deletedAt'>,
+  fee: Pick<
+    Fee,
+    'period' | 'groupId' | 'validTo' | 'sessionCount' | 'dueOn' | 'instalments' | 'lateJoinRule' | 'deletedAt'
+  >,
   today: CalendarDate,
 ): boolean {
   return (
@@ -33,7 +36,7 @@ export function courseIssuable(
     Boolean(fee.validTo) &&
     today <= (fee.validTo as string) &&
     Boolean(fee.sessionCount) &&
-    Boolean(fee.dueOn) &&
+    (Boolean(fee.dueOn) || Boolean(fee.instalments?.length)) &&
     Boolean(fee.lateJoinRule)
   )
 }
@@ -135,7 +138,8 @@ export async function loadCourseInputs(
       amount: fee.amount,
       validFrom: fee.validFrom,
       validTo,
-      dueOn: fee.dueOn as string,
+      dueOn: fee.dueOn ?? null,
+      instalments: fee.instalments?.length ? fee.instalments : null,
       lateJoinRule: fee.lateJoinRule as LateJoinRule,
       sessionsInTerm,
     },
@@ -211,7 +215,7 @@ export async function issuableCourseFees(em: EntityManager, scope: PaymentsScope
 
 /**
  * The course of a course charge as the charge lists show it (course fees spec *API* → charge `course`, REQ-CF04;
- * #1489): the fee's name, its sessions and term, and the instalment (phase 3; null for a single payment).
+ * #1489): the fee's name, its sessions and term, and the instalment `i` of `k` (#1491; null for a single payment).
  */
 export type ChargeCourse = {
   feeName: string
@@ -243,20 +247,22 @@ export async function courseOfCharges(
     .find(
       Fee,
       { ...scope, id: { $in: [...new Set(course.map((charge) => charge.sourceId as string))] }, period: 'course' },
-      { fields: ['id', 'name', 'sessionCount', 'validFrom', 'validTo'] },
+      { fields: ['id', 'name', 'sessionCount', 'validFrom', 'validTo', 'instalments'] },
     )
   const byId = new Map(fees.map((fee) => [fee.id, fee]))
   const result = new Map<string, ChargeCourse>()
   for (const charge of course) {
     const fee = byId.get(charge.sourceId as string)
     if (!fee || !fee.validTo || !fee.sessionCount) continue
+    // An instalment charge names its instalment and the course's count (#1491); a single payment names neither.
+    const instalment = courseInstalmentOf(charge.periodLabel)
     result.set(charge.id, {
       feeName: fee.name,
       sessionCount: fee.sessionCount,
       startsOn: fee.validFrom,
       endsOn: fee.validTo,
-      instalment: null,
-      instalmentCount: null,
+      instalment,
+      instalmentCount: instalment !== null ? Math.max(fee.instalments?.length ?? 0, instalment) : null,
     })
   }
   return result

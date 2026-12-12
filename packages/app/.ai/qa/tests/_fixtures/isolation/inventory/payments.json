@@ -577,6 +577,14 @@
         "body": {}
       }
     },
+    "/api/payments/fees/[id]/course-overview": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:fee"
+        }
+      }
+    },
     "/api/payments/lookups": {
       "GET": [
         {

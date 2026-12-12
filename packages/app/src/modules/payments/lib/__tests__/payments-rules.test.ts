@@ -45,6 +45,8 @@ describe('payments vocabularies', () => {
       fee_period_locked: 422,
       course_fee_invalid: 422,
       course_fee_not_issuable: 422,
+      course_instalments_invalid: 422,
+      course_fee_not_course: 422,
       discount_value_invalid: 422,
       discount_conditions_invalid: 422,
       period_out_of_range: 422,
