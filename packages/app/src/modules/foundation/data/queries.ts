@@ -1,6 +1,7 @@
 // Raw SQL of the foundation (S5.8: raw SQL lives in a module's data/queries.ts).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { RecipientChannel } from '@vereino/core'
+import { plainValueCondition } from '../lib/encryption-map-sync'
 
 /**
  * Serializes role syncs of one user (foundation DD-F05): a transaction-scoped advisory lock keyed by the user id,
@@ -724,19 +725,27 @@ export async function appendTenantEncryptionMapField(
 }
 
 /**
- * The rows of one tenant in a table whose map just gained `columns` and that hold a value in at least one of them, for
- * the sync's encryption of existing values (#1433). `table`, `primaryKey` and `columns` come from the ORM metadata of a
- * declared entity, never from input; the tenant id is bound.
+ * The rows of one tenant in a table whose encrypted `valueColumns` hold a value that is no ciphertext in at least one
+ * of them, for the sync's encryption of existing values (#1433, narrowed in SQL by #1523: the pre-deploy sync reads
+ * every declared field, and only plain values need the row). `columns` adds the hash columns the rows must carry.
+ * `table`, `primaryKey` and the columns come from the ORM metadata of a declared entity, never from input; the tenant
+ * id is bound.
  */
 export async function tenantRowsWithValues(
   em: EntityManager,
-  input: { table: string; primaryKey: string; columns: readonly string[]; tenantId: string },
+  input: {
+    table: string
+    primaryKey: string
+    columns: readonly string[]
+    valueColumns: readonly string[]
+    tenantId: string
+  },
 ): Promise<Array<Record<string, unknown>>> {
   const quote = (name: string) => `"${name.replace(/"/g, '""')}"`
   const selected = [input.primaryKey, 'organization_id', ...input.columns.filter((c) => c !== input.primaryKey)]
   return em.execute<Array<Record<string, unknown>>>(
     `select ${[...new Set(selected)].map(quote).join(', ')} from ${quote(input.table)}
-      where tenant_id = ? and (${input.columns.map((column) => `${quote(column)} is not null`).join(' or ')})`,
+      where tenant_id = ? and (${input.valueColumns.map((column) => plainValueCondition(quote(column))).join(' or ')})`,
     [input.tenantId],
   )
 }

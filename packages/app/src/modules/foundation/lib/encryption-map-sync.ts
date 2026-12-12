@@ -137,6 +137,21 @@ export function fieldsJson(fields: readonly MapFieldRule[]): string {
   )
 }
 
+/**
+ * A stored value the platform sealed (`<iv>:<ciphertext>:<tag>:v1`, AES-GCM with a 12-byte IV and a 16-byte tag, in
+ * standard base64; an empty ciphertext segment is a sealed empty string), as a regular expression both JavaScript and
+ * PostgreSQL (`~`) read alike. A JSON column keeps the value as a JSON string, hence the optional quotes of its text
+ * (`{0,1}`, never `?`: the SQL goes through `em.execute`, which would bind a `?` as a parameter).
+ * Used to narrow the sync's read to the values that are no ciphertext (#1523): every deploy runs the sync with
+ * `--reencrypt`, and a club's ciphertext must not be loaded on each deploy only to be skipped.
+ */
+export const SEALED_VALUE_PATTERN = '^"{0,1}[A-Za-z0-9+/]{16}:[A-Za-z0-9+/]*={0,2}:[A-Za-z0-9+/]{22}==:v1"{0,1}$'
+
+/** The SQL condition "this column holds a value that is no ciphertext", for a quoted column name; binds nothing. */
+export function plainValueCondition(quotedColumn: string): string {
+  return `(${quotedColumn} is not null and ${quotedColumn}::text !~ '${SEALED_VALUE_PATTERN}')`
+}
+
 /** The ORM property names a map field may have: as written (snake_case) and in camelCase. */
 export function propertyCandidates(field: string): string[] {
   const camel = field.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())
