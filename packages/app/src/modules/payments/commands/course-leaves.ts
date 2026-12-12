@@ -14,6 +14,7 @@
 // charge is untouched (409 `course_leave_not_undoable`): the undo restores the cancelled charges, cancels the
 // settlement charge and brings the proposal back.
 import { randomUUID } from 'node:crypto'
+import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { addCalendarDays } from '@vereino/core'
@@ -186,6 +187,14 @@ const confirmCourseLeaveCommand: CommandHandler<Record<string, unknown>, CourseL
           await paymentsErrors.throw('course_leave_stale')
         }
         const fee = await em.findOne(Fee, { ...scope, id: leave.feeId })
+        // The leaver's course charges are row-locked first: a payment recorded meanwhile waits, then makes it stale.
+        if (fee) {
+          await em.find(
+            Charge,
+            { ...scope, sourceType: 'fee', sourceId: fee.id, personId: leave.personId, deletedAt: null },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          )
+        }
         const current = fee ? await currentProposal(ctx, em, leave, fee) : null
         if (!fee || !current || courseLeaveChanged(leave, current)) return { stale: true, leaveId: leave.id }
         const settlementAmount = current.settlementAmount
