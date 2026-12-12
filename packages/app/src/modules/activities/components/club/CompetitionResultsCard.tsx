@@ -49,7 +49,8 @@ export function CompetitionResultsCard({
   const queryClient = useQueryClient()
   const resultsQuery = useCompetitionResults(occurrenceId)
   const listQuery = useAttendanceList(occurrenceId)
-  const [drafts, setDrafts] = React.useState<Record<string, ResultDraft>>({})
+  // The coach's edits over the stored results; the card remounts with the session version after a save.
+  const [edits, setEdits] = React.useState<Record<string, ResultDraft>>({})
   const [problems, setProblems] = React.useState<FieldProblem[]>([])
   const [pending, setPending] = React.useState(false)
 
@@ -67,21 +68,21 @@ export function CompetitionResultsCard({
       ),
     [list, results],
   )
-  // The drafts start from the stored results and are rebuilt whenever a save or a refresh brings new ones.
-  React.useEffect(() => {
-    setDrafts(
+  // The drafts: the stored results, overridden by what the coach typed.
+  const drafts = React.useMemo<Record<string, ResultDraft>>(
+    () =>
       Object.fromEntries(
         people.map((person) => [
           person.personId,
-          {
+          edits[person.personId] ?? {
             personId: person.personId,
             place: person.place === null ? '' : String(person.place),
             value: person.value ?? '',
           },
         ]),
       ),
-    )
-  }, [people])
+    [people, edits],
+  )
 
   if (resultsQuery.isLoading || listQuery.isLoading) {
     return <MemberSkeleton shape="rows" label={t('activities.results.loading')} />
@@ -154,9 +155,10 @@ export function CompetitionResultsCard({
   }
 
   const update = (personId: string, field: 'place' | 'value', value: string) => {
-    setDrafts((current) => ({
+    setEdits((current) => ({
       ...current,
-      [personId]: { ...(current[personId] ?? { personId, place: '', value: '' }), [field]: value },
+      // `drafts` already holds the stored result overridden by earlier edits.
+      [personId]: { ...drafts[personId], personId, [field]: value },
     }))
     // A mark clears as soon as the field changes.
     setProblems((current) => current.filter((problem) => problem.fieldId !== fieldId(base, personId, field)))
