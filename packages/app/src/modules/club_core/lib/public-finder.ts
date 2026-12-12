@@ -74,9 +74,28 @@ export function birthYearHref(clubPath: string, year: number): string {
   return `${clubPath}?${BIRTH_YEAR_PARAM}=${String(year)}`
 }
 
-/** The groups that take a child born in `year`, in the block's order, with how much of the year fits. */
+/** The year of the block's reference date. */
+function referenceYear(block: PublicFinderBlock): number {
+  return Number(block.referenceDate.slice(0, 4))
+}
+
+/**
+ * Whether `year` is the birth year of a child (`FINDER_CHILD_AGES` on the reference date, either side of the day). A
+ * year outside them (`?rocznik=2030`, `1900`) gets no chip and no groups, only the empty state (#1482).
+ */
+export function isChildBirthYear(block: PublicFinderBlock, year: number): boolean {
+  // A child born in Y is `year − Y` or `year − Y − 1` on the reference date.
+  const reference = referenceYear(block)
+  return year <= reference - FINDER_CHILD_AGES.min && year >= reference - FINDER_CHILD_AGES.max - 1
+}
+
+/**
+ * The groups that take a child born in `year`, in the block's order, with how much of the year fits; none for a year
+ * outside the ages of a child, so an open-ended group ("7+") does not answer `?rocznik=1900`.
+ */
 export function finderMatches(block: PublicFinderBlock, year: number): PublicFinderMatch[] {
   const matches: PublicFinderMatch[] = []
+  if (!isChildBirthYear(block, year)) return matches
   for (const group of block.groups) {
     const fit = birthYearFit(year, block.referenceDate, group.fitRule)
     if (fit) matches.push({ group, fit })
@@ -86,17 +105,25 @@ export function finderMatches(block: PublicFinderBlock, year: number): PublicFin
 
 /**
  * The chips: every birth year of a child (`FINDER_CHILD_AGES` on the reference date) that at least one group takes,
- * youngest first, plus `chosen` when a link names a year outside them (so the chosen chip is always visible).
+ * youngest first, plus `chosen` when a link names another child year no group takes (so the chosen chip is visible);
+ * a chosen year outside the ages of a child gets no chip (#1482).
  */
 export function finderYears(block: PublicFinderBlock, chosen: number | null = null): number[] {
-  const year = Number(block.referenceDate.slice(0, 4))
+  const year = referenceYear(block)
   const years: number[] = []
-  // A child born in Y is `year − Y` or `year − Y − 1` on the reference date.
   for (let birthYear = year - FINDER_CHILD_AGES.min; birthYear >= year - FINDER_CHILD_AGES.max - 1; birthYear -= 1) {
     if (finderMatches(block, birthYear).length > 0) years.push(birthYear)
   }
-  if (chosen !== null && !years.includes(chosen)) years.push(chosen)
+  if (chosen !== null && isChildBirthYear(block, chosen) && !years.includes(chosen)) years.push(chosen)
   return years.sort((a, b) => b - a)
+}
+
+/**
+ * The groups without ages (no `fitRule`): they match no birth year, so the finder lists them apart under "No age
+ * limit" (#1482) instead of hiding them from a parent who uses it.
+ */
+export function agelessGroups(block: PublicFinderBlock): PublicFinderGroup[] {
+  return block.groups.filter((group) => group.fitRule === null)
 }
 
 /** The fee the card shows "from": the lowest monthly fee, else the lowest of any period; null without fees. */

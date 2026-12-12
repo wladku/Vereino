@@ -4,17 +4,22 @@
 // for `?rocznik=`), and the page lists every matching public group across the public sections — section, group, days
 // and hours with the place, the fee "from …" while the club publishes prices, a link to the group on its section page
 // and the section's sign-up form while the group takes applications (D-041). A year no group takes shows a plain
-// message and the club contact. Groups and ages come from the `finder` block (`enrolment.publicFinder`), judged with the
-// sign-up form's own rule on its reference date (`lib/public-finder.ts`).
+// message and the club contact; a year outside the ages of a child (3–17) shows only that message, with no chip. Groups
+// without ages match no year, so they are listed apart under "No age limit" once a year is chosen (#1482). Groups and
+// ages come from the `finder` block (`enrolment.publicFinder`), judged with the sign-up form's own rule on its
+// reference date (`lib/public-finder.ts`).
 import * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
+import { groupAgeLabel } from '../../lib/public-page'
 import {
+  agelessGroups,
   birthYearHref,
   finderMatches,
   finderYears,
+  isChildBirthYear,
   lowestFee,
   type PublicFinderBlock,
   type PublicFinderGroup,
@@ -32,20 +37,18 @@ function formatBirthDay(date: string, locale: string): string {
 }
 
 /** Who the group takes: its birth years (a team with a "U" category) or its ages, as the section page says it. */
-function ageLabel(t: Translate, group: PublicFinderGroup): string | null {
+function ageLabel(t: Translate, locale: string, group: PublicFinderGroup): string | null {
   const rule = group.fitRule
   if (rule?.kind === 'birth_years') {
     if (rule.from === null) return t('club_core.public.finder.bornUpTo', { year: rule.to })
     if (rule.from === rule.to) return t('club_core.public.finder.bornIn', { year: rule.to })
     return t('club_core.public.finder.bornRange', { from: rule.from, to: rule.to })
   }
-  if (group.ageFrom !== null && group.ageTo !== null) {
-    return t('club_core.public.classes.ageRange', { from: group.ageFrom, to: group.ageTo })
-  }
-  if (group.ageFrom !== null) return t('club_core.public.classes.ageFrom', { from: group.ageFrom })
-  if (group.ageTo !== null) return t('club_core.public.classes.ageTo', { to: group.ageTo })
-  return null
+  return groupAgeLabel(t, locale, group.ageFrom, group.ageTo)
 }
+
+/** A group without ages takes every year: the card shows no "born until/from" line. */
+const WHOLE_YEAR: PublicFinderMatch['fit'] = { kind: 'all' }
 
 function FinderCard({
   match,
@@ -59,7 +62,7 @@ function FinderCard({
   const t = useT()
   const locale = useLocale()
   const { group, fit } = match
-  const age = ageLabel(t, group)
+  const age = ageLabel(t, locale, group)
   const fee = lowestFee(group.fees)
   const feeText = fee
     ? t(`club_core.public.classes.feePeriod.${fee.fee.period}`, {
@@ -141,6 +144,11 @@ export function PublicClassFinder({
   const { club, sections } = page
   const years = finderYears(block, birthYear)
   const matches = birthYear === null ? [] : finderMatches(block, birthYear)
+  const ageless = agelessGroups(block)
+  // Groups without ages show once a child year is chosen, or at once when no group has ages (no chip to pick).
+  const showAgeless =
+    ageless.length > 0 && (years.length === 0 || (birthYear !== null && isChildBirthYear(block, birthYear)))
+  const sectionNameOf = (slug: string) => sectionNames.get(slug) ?? slug
   const sectionNames = new Map(sections.map((section) => [section.slug, section.name]))
   const base = clubHref(club.slug)
   return (
@@ -156,32 +164,34 @@ export function PublicClassFinder({
       <p id="public-finder-hint" className="text-muted-foreground text-sm">
         {t('club_core.public.finder.hint')}
       </p>
-      <ul className="flex flex-wrap gap-2" aria-describedby="public-finder-hint" data-testid="public-finder-years">
-        {years.map((year) => {
-          const chosen = year === birthYear
-          return (
-            <li key={year}>
-              <Link
-                href={birthYearHref(base, year)}
-                scroll={false}
-                // Each chip is a full server render of the club page; prefetching all of them on view costs one
-                // render per chip and visitor (QA on #1470).
-                prefetch={false}
-                aria-current={chosen ? 'true' : undefined}
-                aria-label={t('club_core.public.finder.yearLabel', { year })}
-                className={
-                  chosen
-                    ? 'bg-club-accent text-club-accent-foreground border-club-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4 font-medium'
-                    : 'bg-card hover:bg-muted inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4'
-                }
-                data-testid={`public-finder-year-${String(year)}`}
-              >
-                {year}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      {years.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-describedby="public-finder-hint" data-testid="public-finder-years">
+          {years.map((year) => {
+            const chosen = year === birthYear
+            return (
+              <li key={year}>
+                <Link
+                  href={birthYearHref(base, year)}
+                  scroll={false}
+                  // Each chip is a full server render of the club page; prefetching all of them on view costs one
+                  // render per chip and visitor (QA on #1470).
+                  prefetch={false}
+                  aria-current={chosen ? 'true' : undefined}
+                  aria-label={t('club_core.public.finder.yearLabel', { year })}
+                  className={
+                    chosen
+                      ? 'bg-club-accent text-club-accent-foreground border-club-accent inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4 font-medium'
+                      : 'bg-card hover:bg-muted inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4'
+                  }
+                  data-testid={`public-finder-year-${String(year)}`}
+                >
+                  {year}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
       {birthYear === null ? null : matches.length === 0 ? (
         <div className="flex flex-col items-start gap-1" role="status" data-testid="public-finder-empty">
           <p className="max-w-prose">{t('club_core.public.finder.empty', { year: birthYear })}</p>
@@ -202,12 +212,33 @@ export function PublicClassFinder({
                 key={match.group.id}
                 match={match}
                 clubSlug={club.slug}
-                sectionName={sectionNames.get(match.group.sectionSlug) ?? match.group.sectionSlug}
+                sectionName={sectionNameOf(match.group.sectionSlug)}
               />
             ))}
           </ul>
         </div>
       )}
+      {showAgeless ? (
+        <div className="flex flex-col gap-2" data-testid="public-finder-ageless">
+          <h3 id="public-finder-ageless-title" className="font-medium">
+            {t('club_core.public.finder.ageless')}
+          </h3>
+          <ul
+            className="grid grid-cols-1 gap-3 md:grid-cols-2"
+            aria-labelledby="public-finder-ageless-title"
+            data-testid="public-finder-ageless-results"
+          >
+            {ageless.map((group) => (
+              <FinderCard
+                key={group.id}
+                match={{ group, fit: WHOLE_YEAR }}
+                clubSlug={club.slug}
+                sectionName={sectionNameOf(group.sectionSlug)}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   )
 }

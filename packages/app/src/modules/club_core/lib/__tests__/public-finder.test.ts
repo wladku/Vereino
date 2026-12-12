@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  agelessGroups,
   birthYearHref,
   birthYearParam,
   finderBlockOf,
   finderMatches,
   finderYears,
+  isChildBirthYear,
   lowestFee,
   sectionTileFacts,
   type PublicFinderBlock,
@@ -91,6 +93,39 @@ describe('finderMatches', () => {
   it('finds nothing for a year no group takes', () => {
     expect(finderMatches(block, 2021)).toEqual([])
   })
+
+  it('finds nothing for a year outside the ages of a child, even in an open-ended group', () => {
+    const open: PublicFinderBlock = {
+      referenceDate: '2026-09-01',
+      groups: [group('chess', { fitRule: { kind: 'age', ageFrom: 7, ageTo: null } })],
+    }
+    expect(finderMatches(open, 2008).map(({ group }) => group.id)).toEqual(['chess'])
+    expect(finderMatches(open, 2007)).toEqual([])
+    expect(finderMatches(open, 1900)).toEqual([])
+    expect(finderMatches(open, 1990)).toEqual([])
+  })
+})
+
+describe('isChildBirthYear', () => {
+  it('takes the birth years of a child aged 3–17 on the reference date, either side of the day', () => {
+    expect(isChildBirthYear(block, 2023)).toBe(true)
+    expect(isChildBirthYear(block, 2008)).toBe(true)
+    expect(isChildBirthYear(block, 2024)).toBe(false)
+    expect(isChildBirthYear(block, 2007)).toBe(false)
+    expect(isChildBirthYear(block, 2030)).toBe(false)
+    expect(isChildBirthYear(block, 9999)).toBe(false)
+    expect(isChildBirthYear(block, 1900)).toBe(false)
+  })
+})
+
+describe('agelessGroups', () => {
+  it('lists the groups without ages, in the block order', () => {
+    expect(agelessGroups(block).map(({ id }) => id)).toEqual(['open'])
+  })
+
+  it('is empty when every group has ages', () => {
+    expect(agelessGroups({ ...block, groups: block.groups.slice(0, 2) })).toEqual([])
+  })
 })
 
 describe('finderYears', () => {
@@ -98,9 +133,15 @@ describe('finderYears', () => {
     expect(finderYears(block)).toEqual([2020, 2019, 2018, 2017, 2016])
   })
 
-  it('adds a chosen year outside them', () => {
+  it('adds a chosen child year no group takes', () => {
     expect(finderYears(block, 2021)).toEqual([2021, 2020, 2019, 2018, 2017, 2016])
     expect(finderYears(block, 2017)).toEqual([2020, 2019, 2018, 2017, 2016])
+  })
+
+  it('adds no chip for a chosen year outside the ages of a child', () => {
+    for (const chosen of [2030, 9999, 1900, 1990]) {
+      expect(finderYears(block, chosen)).toEqual([2020, 2019, 2018, 2017, 2016])
+    }
   })
 
   it('stays within the ages of a child', () => {

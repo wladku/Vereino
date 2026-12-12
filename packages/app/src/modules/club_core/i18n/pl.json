@@ -610,6 +610,7 @@
   "club_core.public.finder.feeFrom": "od {fee}",
   "club_core.public.finder.signUp": "Zapisz dziecko",
   "club_core.public.finder.seeGroup": "Zobacz grupę w sekcji {section}",
+  "club_core.public.finder.ageless": "Bez limitu wieku",
   "club_core.public.sections.empty": "Klub nie opublikował jeszcze żadnej sekcji.",
   "club_core.public.sections.days": "Dni zajęć:",
   "club_core.public.sections.groups.one": "{count} grupa",
