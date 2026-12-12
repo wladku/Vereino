@@ -1,0 +1,1 @@
+| 2026-12-12 | Owner decisions recorded (#1455): recommended defaults accepted for Q-AD01…Q-AD09 and Q-AD12, Ask First items Q-AD10 (three additive migrations) and Q-AD11 (contracts) approved; status `Ready for implementation`; Final Compliance Report verdict updated |
