@@ -13,6 +13,8 @@ import { uiText } from '../_fixtures/ui-text'
 // the range, marks a full group "full — waiting list" without counts, always offers "choose a group for us", and the
 // server refuses the hard limits (a birth date in the future, a two-year-old; a child of 3 on the reference date is
 // accepted, one day younger is not). At 375 px in en and pl, light and dark, axe clean, no sideways scroll.
+// The required-field rule (#1331, #1487): each step shows the required note, a step sent incomplete lists its problems
+// in the summary at the top, marks each field and moves the focus to the first one; a filled field leaves the list.
 test.describe.configure({ timeout: 600_000 })
 
 type FitRule =
@@ -136,6 +138,37 @@ test('TEST-J02 the public form: matching groups, the outside warning, full group
       await apply.click()
       await expect(page).toHaveURL(new RegExp(`/p/${clubSlug}/sections/${sectionSlug}/apply`))
       await expect(page.getByTestId('enrolment-apply-form')).toBeVisible()
+      // Step 1 sent empty: the summary lists every field, the focus goes to the first one (the "who applies" choice).
+      const problems = page.getByTestId('enrolment-problems')
+      const stepOneRefused = async (): Promise<void> => {
+        await expect(page.locator('[data-required-note]')).toHaveText(uiText('foundation.forms.requiredNote'))
+        await page.getByTestId('enrolment-next').click()
+        await expect(problems).toBeVisible()
+        await expect(problems.getByRole('link')).toHaveCount(4)
+        await expect(problems).toContainText(uiText('enrolment.public.errors.field.kind'))
+        await expect(page.getByTestId('enrolment-kind-child')).toBeFocused()
+      }
+      await stepOneRefused()
+      await expect(page.getByTestId('enrolment-participantFirstName')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByTestId('enrolment-participantFirstName')).toHaveAttribute('aria-required', 'true')
+      await expect(page.getByTestId('enrolment-field-error-participantFirstName')).toHaveText(
+        uiText('enrolment.public.errors.field.participantFirstName'),
+      )
+      await expectNoPageOverflow(page, 375)
+      Object.assign(
+        violations,
+        await scanInColorSchemes(
+          page,
+          testInfo,
+          `/p/[club]/sections/[section]/apply problems (${locale})`,
+          stepOneRefused,
+        ),
+      )
+      // A summary link moves the focus to its field; a filled field leaves the list.
+      await problems.getByRole('link', { name: uiText('enrolment.public.errors.field.participantLastName') }).click()
+      await expect(page.getByTestId('enrolment-participantLastName')).toBeFocused()
+      await page.getByTestId('enrolment-kind-child').click()
+      await expect(problems.getByRole('link')).toHaveCount(3)
       // Step 2: the team matches by birth year; the age groups are outside; the full group says so.
       const toOutsideGroup = async (): Promise<void> => {
         await fillStepOne(page, `${String(birthYear)}-03-14`)
@@ -161,6 +194,11 @@ test('TEST-J02 the public form: matching groups, the outside warning, full group
       await page.locator(`[data-group-id="${team}"]`).click()
       await page.getByTestId('enrolment-next').click()
 
+      // Step 3 sent empty: the summary lists its problems and the focus goes to the guardian's first name.
+      await page.getByTestId('enrolment-submit').click()
+      await expect(problems).toContainText(uiText('enrolment.public.errors.field.guardianFirstName'))
+      await expect(problems).toContainText(uiText('enrolment.public.errors.field.privacyAcknowledged'))
+      await expect(page.getByTestId('enrolment-guardianFirstName')).toBeFocused()
       // Step 3: contact, statement and consents; the answer asks to check the e-mail.
       await page.getByTestId('enrolment-guardianFirstName').fill('Anna')
       await page.getByTestId('enrolment-guardianLastName').fill('Nowak')

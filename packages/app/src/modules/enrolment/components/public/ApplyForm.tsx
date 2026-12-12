@@ -14,6 +14,9 @@
 // applications closed (with the way back to the section), too many attempts (with the wait), network error (retry).
 // A group sign-up QR code (#869) opens the form with `?group={id}`: step 2 starts with that group chosen, and a group
 // the form does not offer (not public, not active, not accepting) shows "applications closed" instead.
+// The required-field rule (#1331, #1487): every required field shows `RequiredMark` and carries `aria-required`, each
+// step shows `RequiredNote` once, and a failed step check or a refused send (422) lists the step's problems in
+// `ErrorSummary`, marks each field (`fieldProblemProps`, `FieldErrorMessage`) and moves the focus to the first one.
 import * as React from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
@@ -23,7 +26,19 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { isCalendarDate } from '@vereino/core'
-import { StatusTag, privacyPolicyHref } from '@vereino/ui'
+import {
+  ErrorSummary,
+  FIELD_GROUP_ATTRIBUTE,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  StatusTag,
+  fieldProblemProps,
+  focusFirstProblem,
+  privacyPolicyHref,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { applicationSubmitSchema } from '../../data/validators'
 import { ageFitOf, ageLimitIssue, ageOnReference } from '../../lib/age'
 import { NOTE_MAX } from '../../lib/applications'
@@ -210,30 +225,44 @@ const OPTION_CLASS =
   'has-checked:border-primary has-focus-visible:ring-ring flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 has-focus-visible:ring-2'
 const LINK_CLASS = 'inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-6'
 
-function FieldError({ field, errors }: { field: Field; errors: Errors }) {
-  const t = useT()
-  const key = errors[field]
-  if (!key) return null
+/** The element `id` of a field (a group's `fieldset` for the kind and the group choice). */
+const fieldId = (field: Field): string => `enrolment-${field}`
+
+type Translate = ReturnType<typeof useT>
+
+/** The problems of the shown errors, already translated, in the order of the form's fields. */
+function problemsOf(errors: Errors, t: Translate): FieldProblem[] {
+  return ALL_FIELDS.flatMap((field) => {
+    const key = errors[field]
+    return key ? [{ fieldId: fieldId(field), message: t(`enrolment.public.errors.field.${key}`) }] : []
+  })
+}
+
+/** The message under a field, the same text as its line in the summary. */
+function FieldError({ field, problems }: { field: Field; problems: readonly FieldProblem[] }) {
   return (
-    <p
-      id={`enrolment-error-${field}`}
-      className="text-destructive text-sm"
-      role="alert"
+    <FieldErrorMessage
+      fieldId={fieldId(field)}
+      message={problemOf(problems, fieldId(field))}
       data-testid={`enrolment-field-error-${field}`}
-    >
-      {t(`enrolment.public.errors.field.${key}`)}
-    </p>
+    />
   )
 }
 
-const invalidProps = (field: Field, errors: Errors) =>
-  errors[field] ? { 'aria-invalid': true as const, 'aria-describedby': `enrolment-error-${field}` } : {}
+/** The ARIA of a required field: required, and invalid and described by its message when it has a problem. */
+const requiredProps = (field: Field, problems: readonly FieldProblem[], describedBy?: string) => ({
+  'aria-required': true as const,
+  ...fieldProblemProps(problems, fieldId(field), describedBy),
+})
+
+/** The attribute that lets `focusFirstProblem` pass the focus from a group to its first control. */
+const GROUP_PROPS = { [FIELD_GROUP_ATTRIBUTE]: '' }
 
 type TextFieldProps = {
   field: Field & keyof Draft
   label: string
   draft: Draft
-  errors: Errors
+  problems: readonly FieldProblem[]
   onChange: (field: keyof Draft, value: string) => void
   type?: string
   autoComplete?: string
@@ -247,7 +276,7 @@ function TextField({
   field,
   label,
   draft,
-  errors,
+  problems,
   onChange,
   type = 'text',
   autoComplete,
@@ -256,11 +285,15 @@ function TextField({
   inputMode,
   max,
 }: TextFieldProps) {
-  const id = `enrolment-${field}`
+  const id = fieldId(field)
+  const hintId = hint ? `${id}-hint` : undefined
   const value = draft[field]
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {label}
+        <RequiredMark />
+      </Label>
       <Input
         id={id}
         name={field}
@@ -270,16 +303,19 @@ function TextField({
         maxLength={maxLength}
         inputMode={inputMode}
         max={max}
-        required
         className={INPUT_CLASS}
         data-testid={`enrolment-${field}`}
-        {...invalidProps(field, errors)}
+        {...requiredProps(field, problems, hintId)}
         onChange={(event) => {
           onChange(field, event.target.value)
         }}
       />
-      {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
-      <FieldError field={field} errors={errors} />
+      {hint ? (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      ) : null}
+      <FieldError field={field} problems={problems} />
     </div>
   )
 }
@@ -288,19 +324,20 @@ function CheckField({
   field,
   label,
   draft,
-  errors,
+  problems,
   onToggle,
   children,
 }: {
   field: 'guardianStatement' | 'rulesAccepted' | 'privacyAcknowledged' | 'wantsTrial'
   label: string
   draft: Draft
-  errors: Errors
+  problems: readonly FieldProblem[]
   onToggle: (field: keyof Draft, value: boolean) => void
   children?: React.ReactNode
 }) {
   const id = `enrolment-${field}`
-  const errorField = field === 'wantsTrial' ? null : field
+  // The trial-session wish is the one optional checkbox; every other one must be ticked to send.
+  const requiredField = field === 'wantsTrial' ? null : field
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-start gap-3">
@@ -311,18 +348,21 @@ function CheckField({
           className={CHECK_CLASS}
           checked={draft[field]}
           data-testid={`enrolment-${field}`}
-          {...(errorField ? invalidProps(errorField, errors) : {})}
+          {...(requiredField ? requiredProps(requiredField, problems) : {})}
           onChange={(event) => {
             onToggle(field, event.target.checked)
           }}
         />
         {/* The label fills the 44 px row, so a tap anywhere beside the checkbox toggles it (R05.1, #1268). */}
         <Label htmlFor={id} className="flex-1 items-start self-stretch leading-snug">
-          {label}
+          <span>
+            {label}
+            {requiredField ? <RequiredMark /> : null}
+          </span>
         </Label>
       </div>
       {children}
-      {errorField ? <FieldError field={errorField} errors={errors} /> : null}
+      {requiredField ? <FieldError field={requiredField} problems={problems} /> : null}
     </div>
   )
 }
@@ -444,13 +484,13 @@ function GroupOption({
 function StepGroups({
   form,
   draft,
-  errors,
+  problems,
   onChange,
   onToggle,
 }: {
   form: PublicFormView
   draft: Draft
-  errors: Errors
+  problems: readonly FieldProblem[]
   onChange: (field: keyof Draft, value: string) => void
   onToggle: (field: keyof Draft, value: boolean) => void
 }) {
@@ -469,52 +509,22 @@ function StepGroups({
     onChange('choice', value)
   }
   return (
-    <fieldset className="flex flex-col gap-4" {...invalidProps('groupId', errors)}>
-      <legend className="sr-only">{t('enrolment.public.step2.legend')}</legend>
-      {matching.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="font-semibold">{t('enrolment.public.group.matching')}</h3>
-          <ul className="flex flex-col gap-2" data-testid="enrolment-groups-matching">
-            {matching.map(({ group, fit }) => (
-              <GroupOption
-                key={group.id}
-                group={group}
-                fit={fit}
-                kind={draft.kind}
-                checked={draft.choice === group.id}
-                onChoose={choose}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p className="text-muted-foreground text-sm" data-testid="enrolment-groups-none-matching">
-          {t('enrolment.public.group.noneMatching')}
-        </p>
-      )}
-      {others.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {matching.length > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 self-start"
-              aria-expanded={othersOpen}
-              aria-controls="enrolment-groups-others"
-              disabled={chosenInOthers}
-              data-testid="enrolment-groups-toggle"
-              onClick={() => {
-                setShowOthers((open) => !open)
-              }}
-            >
-              {othersOpen ? t('enrolment.public.group.hideOthers') : t('enrolment.public.group.showOthers')}
-            </Button>
-          ) : (
-            <h3 className="font-semibold">{t('enrolment.public.group.all')}</h3>
-          )}
-          {othersOpen ? (
-            <ul id="enrolment-groups-others" className="flex flex-col gap-2" data-testid="enrolment-groups-others">
-              {others.map(({ group, fit }) => (
+    <div className="flex flex-col gap-4">
+      <fieldset
+        id={fieldId('groupId')}
+        className="flex flex-col gap-4"
+        {...GROUP_PROPS}
+        {...fieldProblemProps(problems, fieldId('groupId'))}
+      >
+        <legend className="mb-1 text-sm font-medium">
+          {t('enrolment.public.step2.legend')}
+          <RequiredMark srLabel={t('foundation.forms.required')} />
+        </legend>
+        {matching.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="font-semibold">{t('enrolment.public.group.matching')}</h3>
+            <ul className="flex flex-col gap-2" data-testid="enrolment-groups-matching">
+              {matching.map(({ group, fit }) => (
                 <GroupOption
                   key={group.id}
                   group={group}
@@ -525,35 +535,75 @@ function StepGroups({
                 />
               ))}
             </ul>
-          ) : null}
-        </div>
-      ) : null}
-      <label htmlFor="enrolment-choose-for-us" className={OPTION_CLASS} data-testid="enrolment-group-choose-for-us">
-        <input
-          id="enrolment-choose-for-us"
-          type="radio"
-          name="groupId"
-          value={CHOOSE_FOR_US}
-          className={CHECK_CLASS}
-          checked={draft.choice === CHOOSE_FOR_US}
-          onChange={() => {
-            choose(CHOOSE_FOR_US)
-          }}
-        />
-        <span className="flex flex-col gap-1 font-medium">
-          {t('enrolment.public.group.chooseForUs')}
-          <span className="text-muted-foreground text-sm font-normal">
-            {t('enrolment.public.group.chooseForUsHint')}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm" data-testid="enrolment-groups-none-matching">
+            {t('enrolment.public.group.noneMatching')}
+          </p>
+        )}
+        {others.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            {matching.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 self-start"
+                aria-expanded={othersOpen}
+                aria-controls="enrolment-groups-others"
+                disabled={chosenInOthers}
+                data-testid="enrolment-groups-toggle"
+                onClick={() => {
+                  setShowOthers((open) => !open)
+                }}
+              >
+                {othersOpen ? t('enrolment.public.group.hideOthers') : t('enrolment.public.group.showOthers')}
+              </Button>
+            ) : (
+              <h3 className="font-semibold">{t('enrolment.public.group.all')}</h3>
+            )}
+            {othersOpen ? (
+              <ul id="enrolment-groups-others" className="flex flex-col gap-2" data-testid="enrolment-groups-others">
+                {others.map(({ group, fit }) => (
+                  <GroupOption
+                    key={group.id}
+                    group={group}
+                    fit={fit}
+                    kind={draft.kind}
+                    checked={draft.choice === group.id}
+                    onChoose={choose}
+                  />
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+        <label htmlFor="enrolment-choose-for-us" className={OPTION_CLASS} data-testid="enrolment-group-choose-for-us">
+          <input
+            id="enrolment-choose-for-us"
+            type="radio"
+            name="groupId"
+            value={CHOOSE_FOR_US}
+            className={CHECK_CLASS}
+            checked={draft.choice === CHOOSE_FOR_US}
+            onChange={() => {
+              choose(CHOOSE_FOR_US)
+            }}
+          />
+          <span className="flex flex-col gap-1 font-medium">
+            {t('enrolment.public.group.chooseForUs')}
+            <span className="text-muted-foreground text-sm font-normal">
+              {t('enrolment.public.group.chooseForUsHint')}
+            </span>
           </span>
-        </span>
-      </label>
-      <FieldError field="groupId" errors={errors} />
+        </label>
+        <FieldError field="groupId" problems={problems} />
+      </fieldset>
 
       <CheckField
         field="wantsTrial"
         label={t('enrolment.public.fields.wantsTrial')}
         draft={draft}
-        errors={errors}
+        problems={problems}
         onToggle={onToggle}
       />
 
@@ -565,7 +615,7 @@ function StepGroups({
           className={SELECT_CLASS}
           value={draft.experience}
           data-testid="enrolment-experience"
-          {...invalidProps('experience', errors)}
+          {...fieldProblemProps(problems, fieldId('experience'))}
           onChange={(event) => {
             onChange('experience', event.target.value)
           }}
@@ -577,7 +627,7 @@ function StepGroups({
             </option>
           ))}
         </select>
-        <FieldError field="experience" errors={errors} />
+        <FieldError field="experience" problems={problems} />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -589,8 +639,7 @@ function StepGroups({
           maxLength={NOTE_MAX}
           value={draft.note}
           data-testid="enrolment-note"
-          aria-describedby="enrolment-note-hint"
-          {...invalidProps('note', errors)}
+          {...fieldProblemProps(problems, fieldId('note'), 'enrolment-note-hint')}
           onChange={(event) => {
             onChange('note', event.target.value)
           }}
@@ -601,9 +650,9 @@ function StepGroups({
             {draft.note.length}/{NOTE_MAX}
           </span>
         </p>
-        <FieldError field="note" errors={errors} />
+        <FieldError field="note" problems={problems} />
       </div>
-    </fieldset>
+    </div>
   )
 }
 
@@ -702,14 +751,31 @@ function Form({
   const [problem, setProblem] = React.useState<Problem | null>(null)
   const [pending, setPending] = React.useState(false)
   const [sent, setSent] = React.useState(false)
+  // Raised by a failed step check or a refused send: once the step with the problems is shown, the focus moves to
+  // its first field to fix (the step may change in the same render, so this runs after the heading's focus).
+  const focusPending = React.useRef(false)
   const headingRef = React.useRef<HTMLHeadingElement>(null)
   const moved = React.useRef(false)
+  const problems = problemsOf(errors, t)
 
   React.useEffect(() => {
     // Focus follows the step (not on the first render), so a screen reader hears the new step's heading.
     if (!moved.current) return
     headingRef.current?.focus()
   }, [step, sent])
+
+  React.useEffect(() => {
+    if (!focusPending.current) return
+    focusPending.current = false
+    focusFirstProblem(problems)
+  })
+
+  /** Shows the problems of a step (going to that step when needed) and moves the focus to the first one. */
+  const showProblems = (at: Step, stepErrors: Errors) => {
+    setErrors(stepErrors)
+    if (at !== step) goTo(at)
+    focusPending.current = true
+  }
 
   const goTo = (next: Step) => {
     moved.current = true
@@ -735,8 +801,11 @@ function Form({
 
   const next = () => {
     const stepErrors = pick(validate(draft, form, locale), STEP_FIELDS[step])
-    setErrors(stepErrors)
-    if (Object.keys(stepErrors).length > 0) return
+    if (Object.keys(stepErrors).length > 0) {
+      showProblems(step, stepErrors)
+      return
+    }
+    setErrors({})
     setProblem(null)
     goTo(step === 1 ? 2 : 3)
   }
@@ -745,8 +814,7 @@ function Form({
     const all = validate(draft, form, locale)
     const first = firstStep(all)
     if (first !== null) {
-      setErrors(pick(all, STEP_FIELDS[first]))
-      if (first !== step) goTo(first)
+      showProblems(first, pick(all, STEP_FIELDS[first]))
       return
     }
     setProblem(null)
@@ -776,8 +844,7 @@ function Form({
         if (at === null) {
           setProblem({ kind: 'failed' })
         } else {
-          setErrors(pick(refused, STEP_FIELDS[at]))
-          if (at !== step) goTo(at)
+          showProblems(at, pick(refused, STEP_FIELDS[at]))
         }
       } else if (outcome.status === 'too_many') {
         setProblem({ kind: 'tooMany', retryAfter: outcome.retryAfter })
@@ -838,11 +905,25 @@ function Form({
         <h2 id="enrolment-step-title" ref={headingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
           {stepTitle}
         </h2>
+        <ErrorSummary
+          title={t('foundation.forms.problemsTitle')}
+          problems={problems}
+          data-testid="enrolment-problems"
+        />
+        <RequiredNote text={t('foundation.forms.requiredNote')} />
 
         {step === 1 ? (
           <>
-            <fieldset className="flex flex-col gap-2" {...invalidProps('kind', errors)}>
-              <legend className="mb-1 text-sm font-medium">{t('enrolment.public.fields.kind')}</legend>
+            <fieldset
+              id={fieldId('kind')}
+              className="flex flex-col gap-2"
+              {...GROUP_PROPS}
+              {...fieldProblemProps(problems, fieldId('kind'))}
+            >
+              <legend className="mb-1 text-sm font-medium">
+                {t('enrolment.public.fields.kind')}
+                <RequiredMark srLabel={t('foundation.forms.required')} />
+              </legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {(['child', 'adult'] as const).map((kind) => (
                   <label key={kind} htmlFor={`enrolment-kind-${kind}`} className={OPTION_CLASS}>
@@ -862,14 +943,14 @@ function Form({
                   </label>
                 ))}
               </div>
-              <FieldError field="kind" errors={errors} />
+              <FieldError field="kind" problems={problems} />
             </fieldset>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField
                 field="participantFirstName"
                 label={t(child ? 'enrolment.public.fields.childFirstName' : 'enrolment.public.fields.firstName')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onChange={onChange}
                 autoComplete={child ? 'off' : 'given-name'}
                 maxLength={100}
@@ -878,7 +959,7 @@ function Form({
                 field="participantLastName"
                 label={t(child ? 'enrolment.public.fields.childLastName' : 'enrolment.public.fields.lastName')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onChange={onChange}
                 autoComplete={child ? 'off' : 'family-name'}
                 maxLength={100}
@@ -889,7 +970,7 @@ function Form({
                 field="participantBirthDate"
                 label={t(child ? 'enrolment.public.fields.childBirthDate' : 'enrolment.public.fields.birthDate')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onChange={onChange}
                 type="date"
                 autoComplete={child ? 'off' : 'bday'}
@@ -908,7 +989,7 @@ function Form({
         ) : null}
 
         {step === 2 ? (
-          <StepGroups form={form} draft={draft} errors={errors} onChange={onChange} onToggle={onToggle} />
+          <StepGroups form={form} draft={draft} problems={problems} onChange={onChange} onToggle={onToggle} />
         ) : null}
 
         {step === 3 ? (
@@ -919,7 +1000,7 @@ function Form({
                   field="guardianFirstName"
                   label={t('enrolment.public.fields.guardianFirstName')}
                   draft={draft}
-                  errors={errors}
+                  problems={problems}
                   onChange={onChange}
                   autoComplete="given-name"
                   maxLength={100}
@@ -928,7 +1009,7 @@ function Form({
                   field="guardianLastName"
                   label={t('enrolment.public.fields.guardianLastName')}
                   draft={draft}
-                  errors={errors}
+                  problems={problems}
                   onChange={onChange}
                   autoComplete="family-name"
                   maxLength={100}
@@ -940,7 +1021,7 @@ function Form({
                 field="email"
                 label={t('enrolment.public.fields.email')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onChange={onChange}
                 type="email"
                 autoComplete="email"
@@ -951,7 +1032,7 @@ function Form({
                 field="phone"
                 label={t('enrolment.public.fields.phone')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onChange={onChange}
                 type="tel"
                 autoComplete="tel"
@@ -965,7 +1046,7 @@ function Form({
                 field="guardianStatement"
                 label={t('enrolment.public.fields.guardianStatement')}
                 draft={draft}
-                errors={errors}
+                problems={problems}
                 onToggle={onToggle}
               />
             ) : null}
@@ -973,7 +1054,7 @@ function Form({
               field="rulesAccepted"
               label={t('enrolment.public.consents.rules')}
               draft={draft}
-              errors={errors}
+              problems={problems}
               onToggle={onToggle}
             >
               {form.rulesUrl ? (
@@ -992,7 +1073,7 @@ function Form({
               field="privacyAcknowledged"
               label={t('enrolment.public.consents.privacy')}
               draft={draft}
-              errors={errors}
+              problems={problems}
               onToggle={onToggle}
             >
               <div className="flex flex-col items-start ps-8">
