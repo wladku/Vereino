@@ -4,6 +4,7 @@
 // and the people a cancelled session concerns. Time is a parameter (S3.5); nothing here reads the database.
 import {
   addCalendarDays,
+  disciplineTemplate,
   calendarDateInZone,
   countsAsMinorOn,
   defineTransitions,
@@ -16,9 +17,17 @@ import {
   type Recurrence,
 } from '@vereino/core'
 
-/** `training` (UI: "class" for a class group), `match`, `sparring`, `tournament`, `camp`, `other`. */
-export const ACTIVITY_TYPES = ['training', 'match', 'sparring', 'tournament', 'camp', 'other'] as const
+/**
+ * `training` (UI: "class" for a class group), `match`, `sparring`, `tournament`, `competition` (any-discipline spec
+ * REQ-AD07, #1503: zawody without an opponent or a team score, any group kind), `camp`, `other`.
+ */
+export const ACTIVITY_TYPES = ['training', 'match', 'sparring', 'tournament', 'competition', 'camp', 'other'] as const
 export type ActivityType = (typeof ACTIVITY_TYPES)[number]
+
+/** Whether `value` is one of `ACTIVITY_TYPES`. */
+export function isActivityType(value: unknown): value is ActivityType {
+  return typeof value === 'string' && (ACTIVITY_TYPES as readonly string[]).includes(value)
+}
 
 /** Types only a `team` group takes (club spec DD-03a). */
 export const TEAM_ONLY_TYPES: readonly ActivityType[] = ['match', 'sparring']
@@ -27,7 +36,7 @@ export const TEAM_ONLY_TYPES: readonly ActivityType[] = ['match', 'sparring']
  * Types a coach may create as a one-off event for their own group without the coordinator (REQ-027): a `sparring` or a
  * `match` only for a team (REQ-A08, DD-A04); `training` and `camp` stay the coordinator's series.
  */
-export const EVENT_TYPES: readonly ActivityType[] = ['sparring', 'match', 'tournament', 'other']
+export const EVENT_TYPES: readonly ActivityType[] = ['sparring', 'match', 'tournament', 'competition', 'other']
 
 export type GroupKindLike = 'team' | 'class_group'
 
@@ -46,9 +55,54 @@ export function eventTypesForGroupKind(kind: GroupKindLike): ActivityType[] {
   return EVENT_TYPES.filter((type) => typeAllowedForGroup(type, kind))
 }
 
+/**
+ * The types a form offers for a group of `kind` in a section of `discipline` (any-discipline spec DD-AD06, REQ-AD07):
+ * those of `candidates` the discipline's template lists, in the order of `candidates`, that the kind takes. Football's
+ * template lists today's six types, so a football section is offered exactly what it was; an unknown or missing
+ * discipline reads as football. The server still accepts every type (offered, not enforced).
+ */
+export function offeredTypes(
+  candidates: readonly ActivityType[],
+  kind: GroupKindLike | null,
+  discipline: string | null | undefined,
+): ActivityType[] {
+  return offeredTypesOfDisciplines(candidates, kind, [discipline])
+}
+
+/**
+ * The types offered where several disciplines apply (a club event part without a group, of a whole-club event): those
+ * of `candidates` that any of the disciplines' templates lists and the kind takes. No discipline reads as football.
+ */
+export function offeredTypesOfDisciplines(
+  candidates: readonly ActivityType[],
+  kind: GroupKindLike | null,
+  disciplines: readonly (string | null | undefined)[],
+): ActivityType[] {
+  const listed = new Set(
+    (disciplines.length > 0 ? disciplines : [null]).flatMap((id) => disciplineTemplate(id).eventTypes),
+  )
+  return candidates.filter((type) => listed.has(type) && (kind === null || typeAllowedForGroup(type, kind)))
+}
+
+/**
+ * The type an event form falls back to among the `offered` ones: a tournament as before where it is offered, else the
+ * first offered type (a swimming group: `competition`), else `other`.
+ */
+export function fallbackEventType(offered: readonly ActivityType[]): ActivityType {
+  return offered.includes('tournament') ? 'tournament' : (offered[0] ?? 'other')
+}
+
 /** A `match` or `sparring` is played against an opponent (an external team, club spec *Activity*). */
 export function takesOpponent(type: string | null | undefined): boolean {
   return TEAM_ONLY_TYPES.some((teamType) => teamType === type)
+}
+
+/**
+ * Whether a write may name an opponent for the type: every type as before except `competition` (any-discipline spec
+ * REQ-AD07), which has no opponent and no team score. The forms show the opponent field only where `takesOpponent`.
+ */
+export function acceptsOpponent(type: string): boolean {
+  return type !== 'competition'
 }
 
 /** The i18n key of a type's label: a class group's `training` reads "Classes" (club spec glossary *Activity*). */

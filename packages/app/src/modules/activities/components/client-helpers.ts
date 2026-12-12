@@ -208,6 +208,7 @@ type GroupOptionRow = {
   kind?: string | null
   isActive?: boolean
   sectionName?: string | null
+  sectionDiscipline?: string | null
 }
 type NamedRow = { id: string; name: string | null }
 type PlaceOptionRow = { id: string; name: string; parentName: string | null; isLeaf: boolean; isExternal?: boolean }
@@ -347,22 +348,27 @@ export async function groupOptions(activeOnly: boolean): Promise<CrudFieldOption
   return data.items.map((item) => ({ value: item.id, label: item.name ?? item.id }))
 }
 
+/** A group's kind and its section's discipline, which decide the activity types a form offers (#93, REQ-AD07). */
+export type GroupTypeFacts = { kind: GroupKindLike; discipline: string | null }
+
 /**
- * The group options with each group's kind (`team` / `class_group`), which decides the activity types (#93), labelled
- * "Name (Section)" (README B-14, #268).
+ * The group options with each group's kind (`team` / `class_group`) and section discipline, which decide the activity
+ * types (#93; any-discipline spec REQ-AD07), labelled "Name (Section)" (README B-14, #268).
  */
 export async function groupKindOptions(
   activeOnly: boolean,
-): Promise<{ options: CrudFieldOption[]; kinds: Record<string, GroupKindLike> }> {
+): Promise<{ options: CrudFieldOption[]; kinds: Record<string, GroupTypeFacts> }> {
   const data = await fetchCrudList<GroupOptionRow>('groups/groups', {
     pageSize: 100,
     sortField: 'name',
     sortDir: 'asc',
     ...(activeOnly ? { isActive: 'true' } : {}),
   })
-  const kinds: Record<string, GroupKindLike> = {}
+  const kinds: Record<string, GroupTypeFacts> = {}
   for (const item of data.items) {
-    if (item.kind === 'team' || item.kind === 'class_group') kinds[item.id] = item.kind
+    if (item.kind === 'team' || item.kind === 'class_group') {
+      kinds[item.id] = { kind: item.kind, discipline: item.sectionDiscipline ?? null }
+    }
   }
   return {
     options: data.items.map((item) => {

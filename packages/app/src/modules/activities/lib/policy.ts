@@ -102,6 +102,25 @@ export const DEFAULT_POLICIES: readonly PolicyRow[] = [
   },
 ]
 
+/**
+ * The policy a club gets for `competition` (any-discipline spec DD-AD11, #1503): `guardian_confirm`, like a tournament
+ * and a camp (D-006). Not part of `DEFAULT_POLICIES`, so a football-only club's policy page shows no new row; it is
+ * seeded the first time a section of the club gets a discipline whose template offers `competition`.
+ */
+export const COMPETITION_POLICY: PolicyRow = {
+  scope: 'activity_type',
+  groupId: null,
+  activityType: 'competition',
+  minorDeclarationMode: 'guardian_confirm',
+  confirmTimeoutHours: DEFAULT_CONFIRM_TIMEOUT_HOURS,
+  defaultAfterTimeout: 'declared',
+}
+
+/** The policies a section of `discipline` adds to its club: the competition row when its template offers the type. */
+export function disciplinePolicies(eventTypes: readonly string[]): PolicyRow[] {
+  return eventTypes.includes('competition') ? [COMPETITION_POLICY] : []
+}
+
 /** The built-in fallback when a club has no `club` policy row at all. */
 export const BUILT_IN_CLUB_POLICY: PolicyRow = CLUB_DEFAULT_POLICY
 

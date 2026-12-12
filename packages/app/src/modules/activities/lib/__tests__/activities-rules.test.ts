@@ -4,6 +4,11 @@ import { errorCodes } from '../error-codes'
 import {
   ACTIVITY_TYPES,
   EVENT_TYPES,
+  acceptsOpponent,
+  fallbackEventType,
+  isActivityType,
+  offeredTypes,
+  offeredTypesOfDisciplines,
   eventTypesForGroupKind,
   HORIZON_WEEKS,
   OCCURRENCE_STATUSES,
@@ -41,11 +46,12 @@ const at = (iso: string) => new Date(iso)
 
 describe('activity types', () => {
   it('declares the types and keeps match and sparring for teams', () => {
-    expect(ACTIVITY_TYPES).toEqual(['training', 'match', 'sparring', 'tournament', 'camp', 'other'])
+    expect(ACTIVITY_TYPES).toEqual(['training', 'match', 'sparring', 'tournament', 'competition', 'camp', 'other'])
     expect(TEAM_ONLY_TYPES).toEqual(['match', 'sparring'])
-    expect(EVENT_TYPES).toEqual(['sparring', 'match', 'tournament', 'other'])
-    expect(eventTypesForGroupKind('team')).toEqual(['sparring', 'match', 'tournament', 'other'])
-    expect(eventTypesForGroupKind('class_group')).toEqual(['tournament', 'other'])
+    expect(EVENT_TYPES).toEqual(['sparring', 'match', 'tournament', 'competition', 'other'])
+    expect(eventTypesForGroupKind('team')).toEqual(['sparring', 'match', 'tournament', 'competition', 'other'])
+    expect(eventTypesForGroupKind('class_group')).toEqual(['tournament', 'competition', 'other'])
+    expect(typeAllowedForGroup('competition', 'class_group')).toBe(true)
     expect(typeAllowedForGroup('sparring', 'team')).toBe(true)
     expect(typeAllowedForGroup('sparring', 'class_group')).toBe(false)
     expect(typeAllowedForGroup('match', 'class_group')).toBe(false)
@@ -53,8 +59,58 @@ describe('activity types', () => {
   })
 
   it('offers the types that fit the group kind (B-14)', () => {
-    expect(typesForGroupKind('team')).toEqual(['training', 'match', 'sparring', 'tournament', 'camp', 'other'])
-    expect(typesForGroupKind('class_group')).toEqual(['training', 'tournament', 'camp', 'other'])
+    expect(typesForGroupKind('team')).toEqual([
+      'training',
+      'match',
+      'sparring',
+      'tournament',
+      'competition',
+      'camp',
+      'other',
+    ])
+    expect(typesForGroupKind('class_group')).toEqual(['training', 'tournament', 'competition', 'camp', 'other'])
+  })
+
+  it('offers the types of the section discipline, football exactly as before (REQ-AD07, DD-AD06)', () => {
+    expect(offeredTypes(ACTIVITY_TYPES, 'team', 'football')).toEqual([
+      'training',
+      'match',
+      'sparring',
+      'tournament',
+      'camp',
+      'other',
+    ])
+    expect(offeredTypes(EVENT_TYPES, 'team', 'football')).toEqual(['sparring', 'match', 'tournament', 'other'])
+    expect(offeredTypes(EVENT_TYPES, 'class_group', null)).toEqual(['tournament', 'other'])
+    expect(offeredTypes(ACTIVITY_TYPES, 'class_group', 'swimming')).toEqual([
+      'training',
+      'competition',
+      'camp',
+      'other',
+    ])
+    expect(offeredTypes(EVENT_TYPES, null, 'swimming')).toEqual(['competition', 'other'])
+    expect(offeredTypes(EVENT_TYPES, 'team', 'other')).toEqual(['match', 'tournament', 'competition', 'other'])
+    expect(offeredTypesOfDisciplines(EVENT_TYPES, null, [])).toEqual(['sparring', 'match', 'tournament', 'other'])
+    expect(offeredTypesOfDisciplines(EVENT_TYPES, 'class_group', ['football', 'swimming'])).toEqual([
+      'tournament',
+      'competition',
+      'other',
+    ])
+  })
+
+  it('falls back to a tournament, else the first offered type, else other', () => {
+    expect(fallbackEventType(['sparring', 'tournament', 'other'])).toBe('tournament')
+    expect(fallbackEventType(['competition', 'other'])).toBe('competition')
+    expect(fallbackEventType([])).toBe('other')
+  })
+
+  it('knows the activity types and refuses an opponent only on a competition', () => {
+    expect(isActivityType('competition')).toBe(true)
+    expect(isActivityType('race')).toBe(false)
+    expect(isActivityType(3)).toBe(false)
+    expect(acceptsOpponent('competition')).toBe(false)
+    expect(acceptsOpponent('tournament')).toBe(true)
+    expect(takesOpponent('competition')).toBe(false)
   })
 
   it('asks for an opponent for a match and a sparring only', () => {

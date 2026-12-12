@@ -86,6 +86,7 @@ export function groupListItem(row: Row) {
 
 export type GroupListItem = ReturnType<typeof groupListItem> & {
   sectionName?: string | null
+  sectionDiscipline?: string | null
   ageCategoryName?: string | null
   seasonName?: string | null
   coaches?: { personId: string; firstName: string; lastName: string }[]
@@ -161,6 +162,11 @@ export const groupListItemSchema = z.object({
   id: z.uuid(),
   sectionId: z.string().nullable(),
   sectionName: z.string().nullable().optional().describe('The name of the `club_core` section.'),
+  sectionDiscipline: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The discipline of the section (`football`, `swimming`, `other`; any-discipline spec REQ-AD07).'),
   name: z.string().nullable(),
   kind: z.string().nullable(),
   ageCategoryEntryId: z

@@ -83,7 +83,7 @@ describe('part rules', () => {
   })
 
   it('offers the one-off event types', () => {
-    expect(PART_TYPES).toEqual(['sparring', 'match', 'tournament', 'other'])
+    expect(PART_TYPES).toEqual(['sparring', 'match', 'tournament', 'competition', 'other'])
   })
 })
 

@@ -14,7 +14,7 @@ import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { EVENT_TYPES, takesOpponent } from '../lib/activities-rules'
+import { EVENT_TYPES, offeredTypesOfDisciplines, takesOpponent } from '../lib/activities-rules'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
 import { locationProblems, locationVenue, type VenueMode } from '../lib/member-event'
 import { VENUE_ADDRESS_MAX, VENUE_NAME_MAX } from '../lib/venue'
@@ -26,6 +26,7 @@ import {
   errorStatus,
   externalTeamOptions,
   fieldOfError,
+  groupKindOptions,
   groupOptions,
   occurrenceHref,
   placeOptions,
@@ -143,7 +144,15 @@ export function EventCreateForm() {
         id: 'type',
         label: t('activities.fields.type'),
         type: 'select',
-        options: EVENT_TYPES.map((type) => ({ value: type, label: t(`activities.types.${type}`) })),
+        // Any-discipline spec REQ-AD07: the event types of the disciplines of the club's groups (football: as before).
+        loadOptions: async () => {
+          const groups = await groupKindOptions(true).catch(() => null)
+          const disciplines = groups ? [...new Set(Object.values(groups.kinds).map((facts) => facts.discipline))] : []
+          return offeredTypesOfDisciplines(EVENT_TYPES, null, disciplines).map((type) => ({
+            value: type,
+            label: t(`activities.types.${type}`),
+          }))
+        },
         required: true,
       },
       { id: 'name', label: t('activities.fields.name'), type: 'text', required: true, maxLength: 200 },

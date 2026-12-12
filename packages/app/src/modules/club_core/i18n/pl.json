@@ -706,6 +706,7 @@
   "club_core.public.events.type.match": "Mecz",
   "club_core.public.events.type.sparring": "Sparing",
   "club_core.public.events.type.tournament": "Turniej",
+  "club_core.public.events.type.competition": "Zawody",
   "club_core.public.events.type.camp": "Obóz",
   "club_core.public.events.type.other": "Wydarzenie",
   "club_core.public.events.dateRange": "{from} – {to}",

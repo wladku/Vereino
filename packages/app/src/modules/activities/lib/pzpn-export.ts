@@ -36,6 +36,8 @@ const PZPN_EVENT_TYPES: Readonly<Record<string, string>> = {
   tournament: 'Turniej',
   sparring: 'Sparing',
   camp: 'Obóz',
+  // Any-discipline spec TEST-AD08 (#1503): PZPN's schedule has no competition type.
+  competition: 'Inne',
   other: 'Inne',
 }
 

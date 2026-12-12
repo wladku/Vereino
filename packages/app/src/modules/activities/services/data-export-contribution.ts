@@ -13,6 +13,7 @@ import type { PersonDataExportContributor, PersonDataExportSubject } from '../..
 import {
   Activity,
   Attendance,
+  CompetitionResult,
   ClubEvent,
   ClubEventFile,
   ClubEventFilePerson,
@@ -51,6 +52,7 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
   const byCreation = { orderBy: { createdAt: 'asc', id: 'asc' } } as const
   // One query at a time: `em` may be a single connection.
   const attendances = await em.find(Attendance, { ...live, personId }, byCreation)
+  const results = await em.find(CompetitionResult, { ...live, personId }, byCreation)
   const tokens = await em.find(DeclarationToken, { ...live, guardianPersonId: personId }, byCreation)
   const readIds = await contactReadIds(em, scope, personId)
   const contactReads =
@@ -62,7 +64,7 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
     byCreation,
     scope,
   )
-  const sessionIds = exportSessionIds([...attendances, ...tokens, ...contactReads, ...substitutions])
+  const sessionIds = exportSessionIds([...attendances, ...results, ...tokens, ...contactReads, ...substitutions])
   const sessionRows =
     sessionIds.length > 0
       ? await em.find(
@@ -121,6 +123,7 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
     personId,
     pictureMarks,
     attendances,
+    results,
     tokens,
     contactReads,
     substitutions,

@@ -21,7 +21,6 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { dateField, timeField } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
-import { EVENT_TYPES, takesOpponent } from '../lib/activities-rules'
 import { PART_CATEGORY_MAX, PART_TITLE_MAX, minutesBefore } from '../lib/club-events'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
 import { ConflictList } from './ConflictList'
@@ -44,7 +43,13 @@ import {
   type Translate,
 } from './client-helpers'
 import { VisitingTeamsField } from './club-event-fields'
-import { NO_GROUP, type ClubEventDetail, type ClubEventOptions, type ClubEventPart } from './club-events-client'
+import {
+  NO_GROUP,
+  partTypeChoices,
+  type ClubEventDetail,
+  type ClubEventOptions,
+  type ClubEventPart,
+} from './club-events-client'
 
 type PartValues = Record<string, unknown> & {
   title?: string
@@ -63,14 +68,18 @@ type PartValues = Record<string, unknown> & {
 /** What the dialog does: add a part (maybe a copy of `source`), or change `part`. */
 export type PartDialogMode = { kind: 'create'; source?: ClubEventPart | null } | { kind: 'edit'; part: ClubEventPart }
 
-/** The type picker: the one-off event types, without a match or a sparring for a class group (DD-T02). */
+/**
+ * The type picker: the one-off event types of the section's discipline (any-discipline spec REQ-AD07), without a match
+ * or a sparring for a class group or a part without a group (DD-T02).
+ */
 function TypeField({
   id,
   value,
   disabled,
   setValue,
   values,
-  groups,
+  options,
+  eventSectionId,
   t,
 }: {
   id: string
@@ -78,13 +87,13 @@ function TypeField({
   disabled?: boolean
   setValue: (value: unknown) => void
   values?: Record<string, unknown>
-  groups: ClubEventOptions['groups']
+  options: Pick<ClubEventOptions, 'groups' | 'sections'>
+  eventSectionId: string | null
   t: Translate
 }) {
   const groupId = typeof values?.groupId === 'string' ? values.groupId : ''
-  const kind = groups.find((group) => group.id === groupId)?.kind ?? null
-  const types = EVENT_TYPES.filter((type) => kind === 'team' || !takesOpponent(type))
-  const current = typeof value === 'string' && types.includes(value as (typeof EVENT_TYPES)[number]) ? value : ''
+  const types = partTypeChoices(options, groupId, eventSectionId)
+  const current = typeof value === 'string' && types.some((type) => type === value) ? value : ''
   return (
     <Select
       value={current || undefined}
@@ -257,7 +266,8 @@ export function ClubEventPartDialog({
             disabled={disabled}
             setValue={setValue}
             values={values ?? (editing ? { groupId: editing.groupId ?? '' } : {})}
-            groups={options.groups}
+            options={options}
+            eventSectionId={event.sectionId}
             t={t}
           />
         ),
