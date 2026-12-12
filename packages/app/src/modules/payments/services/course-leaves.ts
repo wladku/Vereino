@@ -106,7 +106,7 @@ async function leaveOf(
   const leftOn = courseLeaveDay(own, term)
   if (!leftOn) return null
   const ended = own.find((membership) => membership.validTo === leftOn) as (typeof own)[number]
-  const joinedOn = own.map((membership) => membership.validFrom).sort()[0] as CalendarDate
+  const joinedOn = own.map((membership) => membership.validFrom).sort()[0]
   return { leftOn, membershipId: ended.id, joinedOn }
 }
 

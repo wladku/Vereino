@@ -121,6 +121,11 @@ async function authorizeLeaveReplay(ctx: CommandRuntimeContext, id: string | nul
   return entity as CourseLeave
 }
 
+/** A `date` column as `YYYY-MM-DD` (the driver may hand back a Date at midnight UTC). */
+function calendarDayOf(value: unknown): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : (value as string).slice(0, 10)
+}
+
 /** True when the version the client read is the row's. */
 function sameVersion(row: CourseLeave, updatedAt: string): boolean {
   const read = new Date(updatedAt)
@@ -139,7 +144,7 @@ async function currentProposal(
   return courseLeaveProposal({
     charges,
     usedSessions: leave.usedSessions,
-    beforeTerm: String(leave.leftOn).slice(0, 10) < fee.validFrom,
+    beforeTerm: calendarDayOf(leave.leftOn) < fee.validFrom,
     rule: await courseLeaveRuleOf(em, scope),
   })
 }
@@ -268,7 +273,13 @@ const confirmCourseLeaveCommand: CommandHandler<Record<string, unknown>, CourseL
       },
     )
     if (outcome.stale) return refreshAndRefuse(ctx, outcome.leaveId)
-    const { stale: _stale, ...result } = outcome
+    const result: CourseLeaveCommandResult = {
+      entity: outcome.entity,
+      actingRole: outcome.actingRole,
+      before: outcome.before,
+      cancelledChargeIds: outcome.cancelledChargeIds,
+      settlementChargeId: outcome.settlementChargeId,
+    }
     await emitDecisionEvents(result, 'payments.course_leave.confirmed')
     return result
   },

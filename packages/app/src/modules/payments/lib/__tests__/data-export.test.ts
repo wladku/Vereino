@@ -471,6 +471,7 @@ describe('paymentsExportPart', () => {
     orderLines: [],
     bankTransactions: [],
     orderLinks: [],
+    courseLeaves: [],
     names: new Map(),
     campaignNames: new Map(),
     productNames: new Map(),
@@ -502,9 +503,46 @@ describe('paymentsExportPart', () => {
         reviewFields: ['counterpartyName', 'counterpartyAccount', 'title', 'skipNote'],
       },
       { table: 'payments_order_links', activity: 'A7', portable: false, rows: 0, reviewFields: undefined },
+      { table: 'payments_course_leaves', activity: 'A5', portable: false, rows: 0, reviewFields: ['decisionReason'] },
     ])
     expect(part.sections.every((section) => section.module === 'payments')).toBe(true)
     expect(part.actorCounts).toHaveLength(6)
+  })
+
+  it("lists the subject's course leave settlements without who decided them (#1492)", () => {
+    const leave = {
+      id: 'leave-1',
+      feeId: 'fee-1',
+      usedSessions: 7,
+      basisSessions: 15,
+      chargedAmount: 45000,
+      paidAmount: 30000,
+      owedAmount: 21000,
+      refundAmount: 9000,
+      createdAt: at,
+    }
+    const part = paymentsExportPart({
+      ...empty,
+      courseLeaves: [
+        {
+          ...leave,
+          leftOn: '2027-04-01',
+          status: 'confirmed',
+          decisionReason: 'Agreed with the parents',
+          decidedAt: at,
+          ...({ decidedByUserId: STAFF_USER } as object),
+        },
+        { ...leave, id: 'leave-2', leftOn: new Date('2027-05-01T00:00:00Z'), status: 'proposed' },
+      ],
+    })
+    const rows = part.sections[8].rows
+    expect(rows[0]).toMatchObject({
+      leftOn: '2027-04-01',
+      decisionReason: 'Agreed with the parents',
+      refundAmount: 9000,
+    })
+    expect(rows[1]).toMatchObject({ leftOn: '2027-05-01', decisionReason: null, decidedAt: null })
+    expect(strings(part.sections)).not.toContain(STAFF_USER)
   })
 
   it('never shows another person or staff id, a hash or a gateway id', () => {
