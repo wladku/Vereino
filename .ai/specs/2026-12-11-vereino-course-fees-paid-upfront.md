@@ -1,7 +1,7 @@
 # Vereino — course fees paid upfront (a course of N sessions) next to monthly membership fees
 
 **Date**: 2026-12-11
-**Status**: Draft — spec story #1456 (owner's decision session of 2026-12-11). Open Questions Q-CF01…Q-CF10 and Q-CF12 carry recommended defaults for the owner; Q-CF11 is an Ask First item waiting for the owner's explicit yes.
+**Status**: Ready for implementation — spec story #1456 (owner's decision session of 2026-12-11). The owner accepted the defaults of Q-CF01…Q-CF10 and Q-CF12 and approved the Ask First item Q-CF11 on #1456 (2026-12-12). Phase stories: #1489, #1490, #1491, #1492.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -386,7 +386,8 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 
 ### Phase 1 — course fee with one payment
 
-- **Depends on:** Q-CF11 approved (migration and widened period); Q-CF01–Q-CF05 answered.
+- **Story:** #1489
+- **Depends on:** Q-CF11 approved (migration and widened period) and Q-CF01–Q-CF05 answered — both done by the owner on #1456, 2026-12-12.
 - **Outcome:** a club sells a term course with one upfront charge per participant; late joiners pay pro rata; parents pay as usual; the public page shows the course price.
 - **Why this order / value delivered:** the smallest slice that replaces the spreadsheet for a swimming term.
 - **Deliverables:**
@@ -405,6 +406,7 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 
 ### Phase 2 — the sign-up form and the accept sheet (E26)
 
+- **Story:** #1490
 - **Depends on:** Phase 1 exit gate
 - **Outcome:** a parent sees the course price before applying; the coordinator sees what an accepted child will pay.
 - **Why this order / value delivered:** the honest price at sign-up removes the most common parent question; it needs the course fee from phase 1.
@@ -421,7 +423,8 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 
 ### Phase 3 — instalments and the course overview
 
-- **Depends on:** Phase 1 exit gate; Q-CF06 answered
+- **Story:** #1491
+- **Depends on:** Phase 1 exit gate; Q-CF06 answered (owner, 2026-12-12)
 - **Outcome:** a club splits a course into up to 12 instalments; the treasurer sees each course's state in one table.
 - **Why this order / value delivered:** instalments lower the barrier for expensive courses; the overview replaces the reconciliation spreadsheet.
 - **Deliverables:**
@@ -439,7 +442,8 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 
 ### Phase 4 — leaving mid-course
 
-- **Depends on:** Phase 3 exit gate (the overview hosts the settlement); Q-CF07–Q-CF10 answered
+- **Story:** #1492
+- **Depends on:** Phase 3 exit gate (the overview hosts the settlement); Q-CF07–Q-CF10 answered (owner, 2026-12-12)
 - **Outcome:** with the club's rule `unused_sessions`, each leaver gets a settlement proposal; the treasurer confirms, edits or waives it; cancellations and "to refund" follow.
 - **Why this order / value delivered:** the rarest case and the only one that moves money back; it builds on every earlier piece.
 - **Deliverables:**
@@ -515,28 +519,28 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 | Platform-native reuse and extension points were chosen before custom code | pass | DD-CF01, DD-CF03, DD-CF07; reuse map |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 1–4 |
-| Blocking open questions resolved and Ask First items approved | fail | Q-CF01–Q-CF12 wait for the owner |
+| Blocking open questions resolved and Ask First items approved | pass | owner decisions on #1456, 2026-12-12: Q-CF01…Q-CF10 and Q-CF12 defaults accepted, Q-CF11 approved |
 
-Verdict: `Blocked — Q-CF01…Q-CF10 and Q-CF12 (recommended defaults to confirm) and the Ask First item Q-CF11`.
+Verdict: `Ready for implementation — every open question answered and the Ask First item Q-CF11 approved by the owner on #1456 (2026-12-12)`.
 
 ## Open Questions
 
-Each question has a **recommended default**. The spec is written as if the default were accepted; the owner confirms or changes it. Q-CF11 is Ask First and needs the owner's explicit yes.
+Each question had a **recommended default**, and the spec is written as if the default were accepted. On 2026-12-12 the owner accepted every default (Q-CF01…Q-CF10, Q-CF12) and gave the explicit yes to the Ask First item Q-CF11 on #1456.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-CF01 | Is a course a fourth fee period on the existing fee, or a separate course record? | Władek Kuć | phases 1, 2, 3, 4 | pending — **recommended:** a fee period `course` on `payments_fees` (DD-CF01); no new record type |
-| Q-CF02 | Where does the term come from: the fee's validity range, the group's season, or new course dates? | Władek Kuć | phase 1 | pending — **recommended:** the fee's `valid_from`/`valid_to`, required for a course (DD-CF02); class groups have no season |
-| Q-CF03 | When is a single course payment due by default? | Władek Kuć | phase 1 | pending — **recommended:** the day before the term starts, editable per fee; late joiners due 7 days after their charge is issued |
-| Q-CF04 | How is a late joiner charged? | Władek Kuć | phase 1 | pending — **recommended:** a participant on the roster at the term start pays the full price; a late joiner pays `price × sessionsLeft / sessionsInTerm` (planned, not cancelled sessions of the group, counted through a new `activities` read past the 16-week horizon), rounded to the grosz; per fee the club may choose the full price instead |
-| Q-CF05 | Do missed sessions or sessions the club cancels reduce a course charge? | Władek Kuć | phase 1 | pending — **recommended:** no, never automatically; the treasurer may cancel and reissue a charge by hand; the public conditions say so |
-| Q-CF06 | Instalments: how many, and who sets them? | Władek Kuć | phase 3 | pending — **recommended:** 2–12 per course fee, set by the treasurer (due date and amount each, summing to the price); the same for every participant; no instalments chosen by the parent |
-| Q-CF07 | What is the default rule for a child leaving mid-course, and is it a club or a fee setting? | Władek Kuć | phase 4 | pending — **recommended:** a club setting, default `none` (no refund, open instalments stay due); option `unused_sessions` (DD-CF06) |
-| Q-CF08 | With `unused_sessions`, does Vereino refund automatically? | Władek Kuć | phase 4 | pending — **recommended:** no; it proposes the settlement and the treasurer confirms, edits (with a reason) or waives it; money leaves through the existing refund paths (DD-CF05) |
-| Q-CF09 | Does the sibling discount apply to course fees? | Władek Kuć | phase 1 | pending — **recommended:** only when the club's rule lists `course` in its fee periods (existing `conditions.feePeriods`); the default sibling rule stays monthly only (payments spec Q-006) |
-| Q-CF10 | May a parent pay a course at sign-up (E26)? | Władek Kuć | no | pending — **recommended:** no; E26 keeps "no payment at sign-up", and the charge appears once the child is accepted and the next run issues it |
-| Q-CF11 | **Ask First:** approve three additive migrations in `payments`: (1) `payments_fees.session_count`, `due_on`, `late_join_rule`, `payments_charge_generations.kind` and `fee_id`, `payments_charges.course_basis`; (2) `payments_fees.instalments`; (3) `payments_settings.course_leave_rule` and the new table `payments_course_leaves`. Also approve the widened contract values: fee `period` value `course`, charge `period_label` values `course`, `course-{i}` and `course-settlement`, generation `kind` `course`, the new optional response fields, the routes `POST /api/fees/{id}/course-charges`, `GET /api/fees/{id}/course-overview` and `POST /api/course-leaves/{id}/confirm` and `…/waive`, the feature `payments.course_leaves.manage`, the events `payments.course_leave.proposed`, `.confirmed` and `.waived` and the DI services `payments.courseQuote` and `activities.plannedSessionCount`. No new module, no new dependency, nothing existing removed or narrowed. | Władek Kuć | phases 1, 3, 4 | pending — needs the owner's explicit yes |
-| Q-CF12 | Phase 4 (leaving mid-course: a new table, a subscriber, a feature, events and refund flow) can work without phases 1–3's later parts. Should it be its own spec? | Władek Kuć | phase 4 | pending — **recommended:** keep it in this spec as a separately built phase. The issue asks for one spec covering leavers, and phase 4 depends on the course charges and the overview. Split it only if the owner wants to decide on refunds later |
+| Q-CF01 | Is a course a fourth fee period on the existing fee, or a separate course record? | Władek Kuć | phases 1, 2, 3, 4 | **resolved 2026-12-12** — owner accepted the default (#1456): a fee period `course` on `payments_fees` (DD-CF01); no new record type |
+| Q-CF02 | Where does the term come from: the fee's validity range, the group's season, or new course dates? | Władek Kuć | phase 1 | **resolved 2026-12-12** — owner accepted the default (#1456): the fee's `valid_from`/`valid_to`, required for a course (DD-CF02); class groups have no season |
+| Q-CF03 | When is a single course payment due by default? | Władek Kuć | phase 1 | **resolved 2026-12-12** — owner accepted the default (#1456): the day before the term starts, editable per fee; late joiners due 7 days after their charge is issued |
+| Q-CF04 | How is a late joiner charged? | Władek Kuć | phase 1 | **resolved 2026-12-12** — owner accepted the default (#1456): a participant on the roster at the term start pays the full price; a late joiner pays `price × sessionsLeft / sessionsInTerm` (planned, not cancelled sessions of the group, counted through a new `activities` read past the 16-week horizon), rounded to the grosz; per fee the club may choose the full price instead |
+| Q-CF05 | Do missed sessions or sessions the club cancels reduce a course charge? | Władek Kuć | phase 1 | **resolved 2026-12-12** — owner accepted the default (#1456): no, never automatically; the treasurer may cancel and reissue a charge by hand; the public conditions say so |
+| Q-CF06 | Instalments: how many, and who sets them? | Władek Kuć | phase 3 | **resolved 2026-12-12** — owner accepted the default (#1456): 2–12 per course fee, set by the treasurer (due date and amount each, summing to the price); the same for every participant; no instalments chosen by the parent |
+| Q-CF07 | What is the default rule for a child leaving mid-course, and is it a club or a fee setting? | Władek Kuć | phase 4 | **resolved 2026-12-12** — owner accepted the default (#1456): a club setting, default `none` (no refund, open instalments stay due); option `unused_sessions` (DD-CF06) |
+| Q-CF08 | With `unused_sessions`, does Vereino refund automatically? | Władek Kuć | phase 4 | **resolved 2026-12-12** — owner accepted the default (#1456): no; it proposes the settlement and the treasurer confirms, edits (with a reason) or waives it; money leaves through the existing refund paths (DD-CF05) |
+| Q-CF09 | Does the sibling discount apply to course fees? | Władek Kuć | phase 1 | **resolved 2026-12-12** — owner accepted the default (#1456): only when the club's rule lists `course` in its fee periods (existing `conditions.feePeriods`); the default sibling rule stays monthly only (payments spec Q-006) |
+| Q-CF10 | May a parent pay a course at sign-up (E26)? | Władek Kuć | no | **resolved 2026-12-12** — owner accepted the default (#1456): no; E26 keeps "no payment at sign-up", and the charge appears once the child is accepted and the next run issues it |
+| Q-CF11 | **Ask First:** approve three additive migrations in `payments`: (1) `payments_fees.session_count`, `due_on`, `late_join_rule`, `payments_charge_generations.kind` and `fee_id`, `payments_charges.course_basis`; (2) `payments_fees.instalments`; (3) `payments_settings.course_leave_rule` and the new table `payments_course_leaves`. Also approve the widened contract values: fee `period` value `course`, charge `period_label` values `course`, `course-{i}` and `course-settlement`, generation `kind` `course`, the new optional response fields, the routes `POST /api/fees/{id}/course-charges`, `GET /api/fees/{id}/course-overview` and `POST /api/course-leaves/{id}/confirm` and `…/waive`, the feature `payments.course_leaves.manage`, the events `payments.course_leave.proposed`, `.confirmed` and `.waived` and the DI services `payments.courseQuote` and `activities.plannedSessionCount`. No new module, no new dependency, nothing existing removed or narrowed. | Władek Kuć | phases 1, 3, 4 | **approved** by the owner on #1456 (2026-12-12): the three additive migrations, the widened values, routes, feature, events and DI services as listed |
+| Q-CF12 | Phase 4 (leaving mid-course: a new table, a subscriber, a feature, events and refund flow) can work without phases 1–3's later parts. Should it be its own spec? | Władek Kuć | phase 4 | **resolved 2026-12-12** — owner accepted the default (#1456): keep it in this spec as a separately built phase. The issue asks for one spec covering leavers, and phase 4 depends on the course charges and the overview. Split it only if the owner wants to decide on refunds later |
 
 ## Changelog
 
