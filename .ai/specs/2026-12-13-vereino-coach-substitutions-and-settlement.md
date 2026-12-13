@@ -1,7 +1,7 @@
 # Vereino — coach substitutions between coaches and the monthly coach-hours summary
 
 **Date**: 2026-12-13
-**Status**: Draft — spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). Waiting for the owner's answers to Q-CS01…Q-CS10 and the explicit yes to the Ask First item Q-CS09.
+**Status**: Ready for implementation — spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). The owner accepted the defaults of Q-CS01…Q-CS08, approved the Ask First item Q-CS09 and kept one spec (Q-CS10) on #1542 and PR #1555 (2026-12-13); L-CS01…L-CS03 go to the batched lawyer list and block only the production release of the affected texts and data.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -278,7 +278,7 @@ Each route has per-method `metadata` and `openApi`, error codes in `activities/l
 - Scope from the session (`tenantId`, `organizationId`); candidate status recomputed server-side at every read and write; a non-candidate gets 404 for the request.
 - `note` and `reason` are encrypted (`encryption.ts`), never in events, push or logs; a candidate sees the note only while the request is open.
 - The monthly summary notices carry counts only; names appear only in the linked report behind its feature check.
-- Lawyer list (D35 items, not blocking the build of phase 1):
+- Lawyer list (D35 items; batched lawyer list, owner decision 2026-12-13 on #1542: they do not block building, only the production release of the affected texts and data):
   - L-CS01 — a coach's reason for not running a session may reveal health data; the field is optional, labelled "not a reason, just a note for colleagues", and retained like the substitution history.
   - L-CS02 — hours led per coach per month: legal basis (contract or legitimate interest of the club) and retention; Vereino states it is not a working-time register (Kodeks pracy art. 149) for employed coaches.
   - L-CS03 — showing candidate coaches that a colleague needs cover (and who accepted) — legitimate interest among staff; no availability profiling.
@@ -374,28 +374,28 @@ Phases 2 and 3 do not depend on phase 1 and may be built in any order after the 
 | Platform-native reuse and extension points were chosen before custom code | pass | DD-CS05, DD-CS06, DD-CS09; reuse map |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 1–3 |
-| Blocking open questions resolved and Ask First items approved | **open** | Q-CS01…Q-CS10 wait for the owner; Q-CS09 is Ask First |
+| Blocking open questions resolved and Ask First items approved | pass | owner decision 2026-12-13 on #1542 and PR #1555: Q-CS01…Q-CS08 defaults, Q-CS09 approved, Q-CS10 one spec |
 
-Verdict: `Draft — waiting for the owner's answers (Q-CS01…Q-CS10) and the Ask First yes (Q-CS09)`.
+Verdict: `Ready for implementation` — owner decision 2026-12-13 (#1542, PR #1555); L-CS01…L-CS03 block only the production release.
 
 ## Open Questions
 
-Each question has a **recommended default**, and the spec is written as if the default were accepted. Nothing is built until the owner answers.
+Each question had a **recommended default**, and the spec is written as if the default were accepted. The owner answered every question on 2026-12-13 ("Owner decision (2026-12-13)" on #1542 and PR #1555).
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-CS01 | Who confirms a substitution a colleague accepted? | Władek Kuć | phase 1 | open — default: the section's coordinators (administrators when the section has none), with a club setting `automatic` that skips confirmation (DD-CS04) |
-| Q-CS02 | Which coaches are offered a cover request? | Władek Kuć | phase 1 | open — default: every coach candidate of the club on that date who is free at that time, same section listed first (DD-CS06); no per-section restriction |
-| Q-CS03 | Does the requesting coach stay responsible until confirmation, and what happens at the deadline? | Władek Kuć | phase 1 | open — default: yes until 2 hours before the start; then an accepted request is confirmed automatically and an open one turns into a reported absence ("needs a coach"), BR-CS4 |
-| Q-CS04 | Must a substitute accept a coordinator's direct assignment? | Władek Kuć | no | open — default: no, it stays direct as built (#95); the substitute is notified |
-| Q-CS05 | Hours: which sessions and how measured? | Władek Kuć | phase 3 | open — default: the calendar length `end_at − start_at` of the `done` sessions the report already counts (training, match/sparring and away sessions led), shown next to units; rows, units and REQ-021 amounts unchanged (DD-CS09) |
-| Q-CS06 | Should the existing `coach_needed` and `substitution_assigned` notices also become web push? | Władek Kuć | no | open — default: yes for `substitution_assigned` (the substitute must know), no change for `coach_needed` (coordinators already get the 2-hour warning in app) |
-| Q-CS07 | Freeze a month once its summary is sent? | Władek Kuć | phase 3 | open — default: no snapshot; the report stays live and corrections are limited to the current and previous month (DD-CS08) |
-| Q-CS08 | On which day is the monthly summary sent? | Władek Kuć | phase 3 | open — default: the 2nd of the month, 07:00 club time, fixed for every club (a club setting later if asked) |
-| Q-CS09 | **Ask First:** approve (1) additive migrations: new tables `activities_cover_requests` and `activities_coach_summary_runs`, `activities_occurrences.completed_by_person_id` and `completed_at`, `club_core_club_settings.cover_confirmation`; (2) the widened history value `coach_corrected`; (3) new routes, commands, events `activities.cover_request.*`, seven notification types, three push allow-list entries, two club job keys; (4) the additive report fields and two appended CSV columns. No new ACL feature, no new module, no dependency | Władek Kuć | phases 1, 2, 3 | open — ⚠ needs the owner's explicit yes |
-| Q-CS10 | The spec bundles three independently deployable parts (cover requests; who ran it and corrections; hours and the monthly summary). Split into separate specs? | Władek Kuć | no | open — default: keep one spec with three separately built phases; the issue asks for one spec file, and they share the substitution history. The design review recommended a split (phase 1 is a new state machine; phases 2–3 change the meaning of the REQ-008/REQ-021 report); the alternative is a second spec for phases 2–3 |
+| Q-CS01 | Who confirms a substitution a colleague accepted? | Władek Kuć | phase 1 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): the section's coordinators (administrators when the section has none), with a club setting `automatic` that skips confirmation (DD-CS04) |
+| Q-CS02 | Which coaches are offered a cover request? | Władek Kuć | phase 1 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): every coach candidate of the club on that date who is free at that time, same section listed first (DD-CS06); no per-section restriction |
+| Q-CS03 | Does the requesting coach stay responsible until confirmation, and what happens at the deadline? | Władek Kuć | phase 1 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): yes until 2 hours before the start; then an accepted request is confirmed automatically and an open one turns into a reported absence ("needs a coach"), BR-CS4 |
+| Q-CS04 | Must a substitute accept a coordinator's direct assignment? | Władek Kuć | no | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): no, it stays direct as built (#95); the substitute is notified |
+| Q-CS05 | Hours: which sessions and how measured? | Władek Kuć | phase 3 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): the calendar length `end_at − start_at` of the `done` sessions the report already counts (training, match/sparring and away sessions led), shown next to units; rows, units and REQ-021 amounts unchanged (DD-CS09) |
+| Q-CS06 | Should the existing `coach_needed` and `substitution_assigned` notices also become web push? | Władek Kuć | no | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): yes for `substitution_assigned` (the substitute must know), no change for `coach_needed` (coordinators already get the 2-hour warning in app) |
+| Q-CS07 | Freeze a month once its summary is sent? | Władek Kuć | phase 3 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): no snapshot; the report stays live and corrections are limited to the current and previous month (DD-CS08) |
+| Q-CS08 | On which day is the monthly summary sent? | Władek Kuć | phase 3 | **resolved 2026-12-13** — default accepted (owner decision 2026-12-13 on #1542): the 2nd of the month, 07:00 club time, fixed for every club (a club setting later if asked) |
+| Q-CS09 | **Ask First:** approve (1) additive migrations: new tables `activities_cover_requests` and `activities_coach_summary_runs`, `activities_occurrences.completed_by_person_id` and `completed_at`, `club_core_club_settings.cover_confirmation`; (2) the widened history value `coach_corrected`; (3) new routes, commands, events `activities.cover_request.*`, seven notification types, three push allow-list entries, two club job keys; (4) the additive report fields and two appended CSV columns. No new ACL feature, no new module, no dependency | Władek Kuć | phases 1, 2, 3 | **approved 2026-12-13** — Ask First yes (owner decision 2026-12-13 on #1542): additive migrations (two new `activities` tables, two occurrence columns, one `club_core` setting), the widened history value `coach_corrected`, the new routes, events, notification types, push entries and two club job keys, and the additive report fields and CSV columns |
+| Q-CS10 | The spec bundles three independently deployable parts (cover requests; who ran it and corrections; hours and the monthly summary). Split into separate specs? | Władek Kuć | no | **resolved 2026-12-13** — keep one spec with phases inside, do not split (owner decision 2026-12-13 on #1542); recorded default: keep one spec with three separately built phases; the issue asks for one spec file, and they share the substitution history. The design review recommended a split (phase 1 is a new state machine; phases 2–3 change the meaning of the REQ-008/REQ-021 report); the alternative is a second spec for phases 2–3 |
 
-Legal items L-CS01…L-CS03 go to the lawyer list (D35); they do not block phase 1 because no new category of data is collected beyond an optional note.
+Legal items L-CS01…L-CS03 go to the batched lawyer list (D35; owner decision 2026-12-13 on #1542). They do not block building any phase; they block only the production release of the affected texts and data.
 
 ## Changelog
 
