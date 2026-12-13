@@ -315,7 +315,7 @@ Every deploy of the **app** service runs, in this order (ADR-013, S14.5):
 2. **Pre-deploy** `sh ./scripts/railway-predeploy.sh` (the service's pre-deploy command, see
    [Railway service settings](#railway-service-settings)): the boot check, then
    `yarn db:migrate`, then `yarn mercato foundation sync-role-acls-if-changed` ([role ACL sync](#role-acl-sync)),
-   then `yarn mercato foundation encryption-keys sync-maps --all` ([encryption map sync](#encryption-map-sync)). It
+   then `yarn mercato foundation encryption-keys sync-maps --all --reencrypt` ([encryption map sync](#encryption-map-sync)). It
    runs once per deploy, never per replica. Any failure fails the deploy and the previous release keeps serving.
 3. **Start** `sh ./scripts/railway-start.sh`: the boot check, then `yarn start`. It never migrates and never runs
    `yarn initialize`: an empty or wrong `DATABASE_URL` fails the start instead of setting up a new, empty database.
@@ -372,9 +372,13 @@ with many clubs it costs tens of thousands of queries per deploy. The pre-deploy
 
 The platform copies the modules' encryption maps (`encryption.ts`) to a tenant only when the tenant is created, so a
 map a module adds or extends later never reached the clubs that existed already, and they wrote the new columns in
-plain text (#1433). The pre-deploy step therefore runs `yarn mercato foundation encryption-keys sync-maps --all` after
-the migrations: per tenant, in one transaction, it adds the declared maps and fields the tenant lacks and encrypts the
-values the added fields already hold; it never removes a map or a field. A second run finds nothing (`unchanged` counts
+plain text (#1433). The pre-deploy step therefore runs `yarn mercato foundation encryption-keys sync-maps --all
+--reencrypt` after the migrations: per tenant, in one transaction, it adds the declared maps and fields the tenant lacks
+and encrypts every plain value a declared field holds; it never removes a map or a field. `--reencrypt` (since #1523)
+covers the values written before a map was completed by something other than the sync: the platform's
+`entities seed-encryption`, or its map seeding of a new organization, adds fields without encrypting what they hold, so
+a sync that encrypted only the fields it added itself left them in plain text (on staging, 2026-12-12: 4 rentals and a
+season series of one club). The read is narrowed in SQL to values that are no ciphertext, so the run stays cheap. A second run finds nothing (`unchanged` counts
 every tenant). `attention` (exit 1, the deploy fails and the previous release keeps serving) names each tenant it could
 not finish (`incomplete`, with the reason): deploy again; that tenant kept nothing of the run, so the next run starts it
 afresh. Details and options: [`key-store.md`](key-store.md) (*Commands*). A new
