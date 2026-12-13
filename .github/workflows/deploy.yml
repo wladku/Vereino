@@ -137,7 +137,8 @@ jobs:
           push-to-registry: true
       # The public shape of the image (no Enterprise overlay). An overlay build would fetch the private package in an
       # earlier step and add `build-args: ENTERPRISE_REF=<commit sha>` and `build-contexts: enterprise-source=<folder>`;
-      # the token never enters the Docker build (no ARG, no secret mount; docs/ops/deploy.md).
+      # the token never enters the Docker build (no ARG, no secret mount; docs/ops/deploy.md). The Railway staging
+      # overlay image is built that way by `enterprise-staging-image.yml` (#1520).
       - name: Build and push vereino-app (runner stage)
         id: app
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
