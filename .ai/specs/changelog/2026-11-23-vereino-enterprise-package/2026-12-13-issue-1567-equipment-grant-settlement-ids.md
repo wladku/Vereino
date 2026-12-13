@@ -1,0 +1,1 @@
+| 2026-12-13 | #1567 (DD-E03, DD-E11): the `enterprise-switch` block of `src/modules.ts` also registers `equipment` and `grant_settlement` from `@vereino/enterprise` (no `overrides`); the public fixture package carries stub modules of both ids (`index.ts` with `metadata`, empty catalogs), so the `enterprise-overlay` job resolves them. The public build is unchanged |
