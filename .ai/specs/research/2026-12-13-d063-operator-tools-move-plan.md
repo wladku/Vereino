@@ -3,7 +3,7 @@ type: plan
 date: 2026-12-13
 author: Claude (cezar run for #1540), for Władek Kuć
 decision: D-063 point 2 and point 4 (`decisions/D-063-source-available-core-and-private-operator-tools.md`)
-status: proposal — the order and the carry-over are the owner's defaults from #1540; the Ask First items below wait for the owner
+status: proposal — the order and the carry-over are the owner's defaults from #1540; the Ask First items below were resolved by the owner on 2026-12-13 (all defaults accepted)
 ---
 
 # D-063: plan for moving the operator tools to `wladku/vereino-enterprise`
@@ -145,14 +145,17 @@ they are not tracked yet. The #1514 findings are added to private #25 by the own
 
 ## Questions for the owner (Ask First)
 
-| Id | Question | Recommended default |
-|---|---|---|
-| Q-MV01 | ⚠ Migrations: may the removal PR (step 4) delete the four shipped `pilot_register` migrations and the snapshot from public `main`, now that they move byte for byte to the private module with the same id? | Yes: same file names and module id, so no database re-runs them; no new migration in either repository |
-| Q-MV02 | ⚠ Tables in a public-only build: leave the `pilot_register_*` tables untouched (orphaned, no code reads them), or drop them with a public migration? | Leave them; a drop destroys operator data and is not needed by any club |
-| Q-MV03 | Specs: `AGENTS.md` says never delete a spec, D-063 says specs move. Archive the three public specs (`Status: Archived`, pointer to the private repository) and keep later changes private, or delete them from public `main`? | Archive in public; the private copy is the live one |
-| Q-MV04 | ⚠ `AGENTS.md`: may the removal PR delete the pilot register paragraph of the system-scope exceptions (the private `AGENTS.md` carries it), keeping only the `club_core` entries of #1529 and #1537? | Yes, in the same removal PR |
-| Q-MV05 | E46: enable the Open Mercato `customers` module only inside the `enterprise-switch` block, and keep the generic club-role feature deny (`foundation/lib/feature-deny.ts`) public? | Yes to both; the deny names no operator feature |
-| Q-MV06 | The three kept branches: delete after their private story merges, or keep for good? | Owner deletes after the private merge; until then they stay |
+All six resolved on 2026-12-13: the owner accepted every recommended default ("Owner decision (2026-12-13)" comment
+on #1540 and PR #1543); that comment is the explicit Ask First yes for the ⚠ items.
+
+| Id | Question | Recommended default | Owner decision |
+|---|---|---|---|
+| Q-MV01 | ⚠ Migrations: may the removal PR (step 4) delete the four shipped `pilot_register` migrations and the snapshot from public `main`, now that they move byte for byte to the private module with the same id? | Yes: same file names and module id, so no database re-runs them; no new migration in either repository | Resolved 2026-12-13: yes, default accepted (owner, #1540) |
+| Q-MV02 | ⚠ Tables in a public-only build: leave the `pilot_register_*` tables untouched (orphaned, no code reads them), or drop them with a public migration? | Leave them; a drop destroys operator data and is not needed by any club | Resolved 2026-12-13: leave them, default accepted (owner, #1540) |
+| Q-MV03 | Specs: `AGENTS.md` says never delete a spec, D-063 says specs move. Archive the three public specs (`Status: Archived`, pointer to the private repository) and keep later changes private, or delete them from public `main`? | Archive in public; the private copy is the live one | Resolved 2026-12-13: archive in public, default accepted (owner, #1540) |
+| Q-MV04 | ⚠ `AGENTS.md`: may the removal PR delete the pilot register paragraph of the system-scope exceptions (the private `AGENTS.md` carries it), keeping only the `club_core` entries of #1529 and #1537? | Yes, in the same removal PR | Resolved 2026-12-13: yes, default accepted (owner, #1540) |
+| Q-MV05 | E46: enable the Open Mercato `customers` module only inside the `enterprise-switch` block, and keep the generic club-role feature deny (`foundation/lib/feature-deny.ts`) public? | Yes to both; the deny names no operator feature | Resolved 2026-12-13: yes to both, default accepted (owner, #1540) |
+| Q-MV06 | The three kept branches: delete after their private story merges, or keep for good? | Owner deletes after the private merge; until then they stay | Resolved 2026-12-13: owner deletes after the private merge, default accepted (owner, #1540) |
 
 ## Exit check for this plan
 
