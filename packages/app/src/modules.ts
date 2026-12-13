@@ -140,5 +140,7 @@ enabledModules.push({ id: 'web_push', from: '@app' })
 // enterprise-switch:start
 if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) {
   enabledModules.push({ id: 'enterprise_demo', from: '@vereino/enterprise' })
+  enabledModules.push({ id: 'equipment', from: '@vereino/enterprise' })
+  enabledModules.push({ id: 'grant_settlement', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end
