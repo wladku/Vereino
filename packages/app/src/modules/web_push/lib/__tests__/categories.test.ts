@@ -46,7 +46,13 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       Object.entries(PUSH_ALLOW_LIST)
         .filter(([, entry]) => entry.category === category)
         .map(([type]) => type)
-    expect(byCategory('session_changes')).toEqual(['activities.occurrence_cancelled', 'activities.occurrence_moved'])
+    expect(byCategory('session_changes')).toEqual([
+      'activities.occurrence_cancelled',
+      'activities.occurrence_moved',
+      'activities.cover_offered',
+      'activities.cover_accepted',
+      'activities.cover_confirmed',
+    ])
     expect(byCategory('messages')).toEqual(['communication.reply', 'communication.announcement'])
     expect(byCategory('attendance')).toEqual([
       'activities.guardian_confirmation_needed',

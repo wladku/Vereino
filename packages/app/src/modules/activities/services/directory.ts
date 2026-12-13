@@ -388,6 +388,16 @@ export async function clubPzpnSchool(
   return { level, timeZone: values.timezone, sectionIds: new Set(sectionIds) }
 }
 
+/** The club setting `cover_confirmation` as stored (#1581, DD-CS04; `coordinator` by default). */
+export async function coverConfirmationSetting(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  em?: EntityManager,
+): Promise<string> {
+  assertRegistered(container, CLUB_CORE_SETTINGS)
+  return (await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope, em)).values.coverConfirmation
+}
+
 /** The club setting `coach_may_cancel` (#199, club spec DD-37; yes by default). */
 export async function coachMayCancel(
   container: AwilixContainer,

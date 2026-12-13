@@ -43,6 +43,7 @@ describe('club settings', () => {
       coachSettlementModel: 'units_per_contract',
       showCalledUpChildren: 'none',
       coachMayCancel: true,
+      coverConfirmation: 'coordinator',
       liftsEnabled: false,
       orderSalesDocument: 'none',
       formerParticipantRetentionMonths: 12,
@@ -126,6 +127,7 @@ describe('club settings', () => {
         currency: 'zloty',
         declarationKinds: { training: 'maybe' },
         coachMayCancel: 'no',
+        coverConfirmation: 'nobody',
         orderSalesDocument: 'invoice',
       }),
     ).toEqual({
@@ -136,6 +138,7 @@ describe('club settings', () => {
         'currency',
         'declarationKinds',
         'coachMayCancel',
+        'coverConfirmation',
         'orderSalesDocument',
       ],
     })

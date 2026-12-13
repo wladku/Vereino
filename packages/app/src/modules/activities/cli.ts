@@ -6,6 +6,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import type { AbsenceNoticesDailyResult } from './commands/absence-notices'
 import type { ExpireJobResult } from './commands/attendance'
+import type { SettleCoverJobResult } from './commands/cover-requests'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
 import type {
   GenerateJobResult,
@@ -145,6 +146,31 @@ const warnUnassignedSessions: ModuleCli = {
       'activities.occurrences.warn_unassigned',
       { input: now ? { now } : {}, ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }) },
     )
+    process.stdout.write(`${JSON.stringify({ now: result.now, ...result.counts })}\n`)
+  },
+}
+
+/**
+ * `activities settle-cover-requests --tenant <id> --org <id> [--now <ISO instant>]` (#1581): runs the 15-minute cover
+ * request job now — the same command the `activities:cover-requests` job dispatches — and prints its counts. `--now`
+ * evaluates the deadlines as of another instant (an operator catching up; the tests' clock).
+ */
+const settleCoverRequests: ModuleCli = {
+  command: 'settle-cover-requests',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities settle-cover-requests --tenant <tenantId> --org <organizationId> [--now <ISO instant>]\n',
+      )
+      throw new Error('[internal] activities settle-cover-requests: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, SettleCoverJobResult>('activities.cover_requests.settle', {
+      input: now ? { now } : {},
+      ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+    })
     process.stdout.write(`${JSON.stringify({ now: result.now, ...result.counts })}\n`)
   },
 }
@@ -320,6 +346,7 @@ const commands: ModuleCli[] = [
   sendDeclarationReminders,
   purgeDeclarationLinks,
   warnUnassignedSessions,
+  settleCoverRequests,
   szspPlanningReminders,
   szspDeadlineReminders,
   releasePictureFiles,

@@ -200,6 +200,66 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     category: 'activities',
     actions: [],
   },
+  // Coach substitutions spec phase 1 (#1581): the free coach candidates of an opened request (push, `session_changes`); the link opens the offer.
+  {
+    type: 'activities.cover_offered',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverOffered.title',
+    bodyKey: 'activities.notifications.coverOffered.body',
+    icon: 'user-plus',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // Coach substitutions spec phase 1 (#1581): a colleague accepted: the coordinators confirm (under `coordinator`), the requester is told (push).
+  {
+    type: 'activities.cover_accepted',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverAccepted.title',
+    bodyKey: 'activities.notifications.coverAccepted.body',
+    icon: 'user-check',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // Coach substitutions spec phase 1 (#1581): the requester: a colleague covers the session (push).
+  {
+    type: 'activities.cover_confirmed',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverConfirmed.title',
+    bodyKey: 'activities.notifications.coverConfirmed.body',
+    icon: 'user-check',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // Coach substitutions spec phase 1 (#1581): a coordinator declined: the requester and the acceptor.
+  {
+    type: 'activities.cover_declined',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverDeclined.title',
+    bodyKey: 'activities.notifications.coverDeclined.body',
+    icon: 'user-x',
+    severity: 'warning',
+    category: 'activities',
+    actions: [],
+  },
+  // Coach substitutions spec phase 1 (#1581): 24 hours before the start a request is still open: the coordinators, once (job `activities:cover-requests`).
+  {
+    type: 'activities.cover_still_open',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverStillOpen.title',
+    bodyKey: 'activities.notifications.coverStillOpen.body',
+    icon: 'user-x',
+    severity: 'warning',
+    category: 'activities',
+    actions: [],
+  },
 ]
 
 export default notificationTypes

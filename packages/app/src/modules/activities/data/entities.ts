@@ -12,6 +12,7 @@ import {
 import type { AbsenceCategory, AbsenceNoticeKind, AbsenceNoticeStatus, AbsenceReportedAs } from '../lib/absence-notices'
 import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventFileKind } from '../lib/club-event-files'
+import type { CoverRequestStatus } from '../lib/cover-requests'
 import type { ClubEventStatus } from '../lib/club-events'
 import type { SubstitutionKind } from '../lib/substitutions'
 import type { SzspEventKind } from '../lib/szsp-dictionary'
@@ -998,6 +999,80 @@ export class SubstitutionEntry extends AppendOnlyEntityBase {
   /** The role the decision was taken in (`coach`, `coordinator`, `club_admin`). */
   @Property({ name: 'acting_role', type: 'text' })
   actingRole!: string
+}
+
+/**
+ * A coach-to-coach cover request (coach substitutions spec *Data Models* → `activities_cover_requests`, phase 1, #1581):
+ * the session's coach asks a colleague to run one planned session; a free candidate accepts; a confirmer (or the club
+ * setting `cover_confirmation = automatic`) confirms, which writes an ordinary substitution entry
+ * (`substitution_entry_id`). At most one `open` or `accepted` request per session (partial unique index, DD-CS03). The
+ * note is encrypted (`encryption.ts`). `occurrence_id` and the person ids are scalar ids. `updated_at` is the version.
+ */
+@Entity({ tableName: 'activities_cover_requests' })
+@Index({ name: 'activities_cover_requests_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'activities_cover_requests_org_status_occurrence_idx',
+  properties: ['organizationId', 'status', 'occurrenceId'],
+})
+@Index({
+  name: 'activities_cover_requests_active_unique',
+  expression:
+    'create unique index "activities_cover_requests_active_unique" on "activities_cover_requests" ("organization_id", "occurrence_id") where status in (\'open\', \'accepted\')',
+})
+@Check({
+  name: 'activities_cover_requests_status',
+  expression: "status in ('open', 'accepted', 'confirmed', 'withdrawn', 'declined', 'expired', 'superseded')",
+})
+export class CoverRequest extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'note'
+    | 'status'
+    | 'acceptedByPersonId'
+    | 'acceptedAt'
+    | 'decidedByPersonId'
+    | 'decidedAt'
+    | 'actingRole'
+    | 'substitutionEntryId'
+    | 'coordinatorNotifiedAt'
+
+  @Property({ name: 'occurrence_id', type: 'uuid' })
+  occurrenceId!: string
+
+  /** The session's coach when they asked. */
+  @Property({ name: 'requested_by_person_id', type: 'uuid' })
+  requestedByPersonId!: string
+
+  /** Up to 200 characters for the colleagues; encrypted. */
+  @Property({ name: 'note', type: 'text', nullable: true })
+  note?: string | null
+
+  @Property({ name: 'status', type: 'text', default: 'open' })
+  status: CoverRequestStatus = 'open'
+
+  @Property({ name: 'accepted_by_person_id', type: 'uuid', nullable: true })
+  acceptedByPersonId?: string | null
+
+  @Property({ name: 'accepted_at', type: Date, nullable: true })
+  acceptedAt?: Date | null
+
+  /** Who ended the request (confirmer, decliner, the requester who withdrew, the acceptor under `automatic`). */
+  @Property({ name: 'decided_by_person_id', type: 'uuid', nullable: true })
+  decidedByPersonId?: string | null
+
+  @Property({ name: 'decided_at', type: Date, nullable: true })
+  decidedAt?: Date | null
+
+  @Property({ name: 'acting_role', type: 'text', nullable: true })
+  actingRole?: string | null
+
+  /** The substitution entry the confirmation wrote. */
+  @Property({ name: 'substitution_entry_id', type: 'uuid', nullable: true })
+  substitutionEntryId?: string | null
+
+  /** When the coordinators were told the request is still open 24 hours before (BR-CS5; once). */
+  @Property({ name: 'coordinator_notified_at', type: Date, nullable: true })
+  coordinatorNotifiedAt?: Date | null
 }
 
 const declarationTokenColumns = tokenLinkColumns({ use: 'until_expiry' })

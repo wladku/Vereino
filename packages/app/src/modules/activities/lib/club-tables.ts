@@ -12,6 +12,8 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_attendance_policies',
   'activities_contact_access_log',
   'activities_substitution_entries',
+  // Coach substitutions spec phase 1 (#1581).
+  'activities_cover_requests',
   'activities_declaration_tokens',
   'activities_szsp_event_types',
   'activities_absence_notices',

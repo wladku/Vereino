@@ -25,6 +25,12 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     description: 'Warn the coordinators and the group leaders two hours before a session without a coach.',
   },
   {
+    key: 'activities:cover-requests',
+    schedule: { everyMinutes: 15 },
+    description:
+      'Settle cover requests two hours before their session (confirm an accepted one, turn an open one into a reported absence) and tell the coordinators about requests still open 24 hours before.',
+  },
+  {
     key: 'activities:szsp-planning-reminders',
     schedule: { dailyAt: '08:00' },
     description:

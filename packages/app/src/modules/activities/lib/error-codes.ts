@@ -122,6 +122,14 @@ export const errorCodes = [
   // Taking over and scores (E10-S07 #272; parity spec REQ-A14, REQ-A15): a coach or assistant of the group takes a
   // session without a coach; a score is recorded on a match or sparring once it has started.
   { code: 'occurrence_has_coach', status: 409, messageKey: 'activities.errors.occurrence_has_coach' },
+  // Cover requests (coach substitutions spec phase 1, #1581): who may ask (`details.problem`: `not_coach`, `started`,
+  // `not_planned`), one open or accepted request per session, the first acceptance wins, only a free candidate accepts,
+  // and a decision on a request that changed meanwhile.
+  { code: 'cover_not_allowed', status: 422, messageKey: 'activities.errors.cover_not_allowed' },
+  { code: 'cover_request_exists', status: 409, messageKey: 'activities.errors.cover_request_exists' },
+  { code: 'cover_request_taken', status: 409, messageKey: 'activities.errors.cover_request_taken' },
+  { code: 'cover_not_candidate', status: 422, messageKey: 'activities.errors.cover_not_candidate' },
+  { code: 'cover_request_changed', status: 409, messageKey: 'activities.errors.cover_request_changed' },
   { code: 'score_not_applicable', status: 422, messageKey: 'activities.errors.score_not_applicable' },
   { code: 'score_before_start', status: 409, messageKey: 'activities.errors.score_before_start' },
   // Any-discipline spec phase 3 (#1503): a competition takes no opponent; participant results of a competition.
