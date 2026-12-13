@@ -27,19 +27,13 @@ import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primiti
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { errorCodeOf } from '@vereino/core'
+import { formatCalendarDate, formatRentalInstant } from '../lib/display-format'
 import { ENTRY_BAN_SUBJECT_TYPES } from '../lib/rentals'
 import { ALL_PLACES, ListEmptyState, PlaceSelect } from './FacilitiesControls'
-import {
-  codedMessage,
-  errorMessage,
-  instantLabel,
-  usePlaceOptions,
-  type TableColumns,
-  type Translate,
-} from './facilities-client'
+import { codedMessage, errorMessage, usePlaceOptions, type TableColumns, type Translate } from './facilities-client'
 import {
   BANS_KEY,
   ENTRY_BANS_API,
@@ -50,7 +44,7 @@ import {
   type BanRow,
   type IncidentRow,
 } from './records-client'
-import { searchInstitutions, searchPersons } from './rentals-client'
+import { searchInstitutions, searchPersons, useRentalTimeZone } from './rentals-client'
 import { StatusTag, TableLoadError, useClubToday } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 
@@ -65,7 +59,8 @@ type SubjectType = (typeof ENTRY_BAN_SUBJECT_TYPES)[number]
 /** The value of "no incident" (a Radix select item cannot have an empty value). */
 const NO_INCIDENT = 'none'
 
-function buildColumns(t: Translate): TableColumns<BanRow> {
+/** Bans read in the reader's language and the club zone (#1532): days as "wt., 15 gru 2026", the revocation with its time. */
+function buildColumns(t: Translate, timeZone: string, locale: string): TableColumns<BanRow> {
   const empty = t('facilities.common.empty')
   return [
     {
@@ -87,7 +82,11 @@ function buildColumns(t: Translate): TableColumns<BanRow> {
       header: t('facilities.fields.from'),
       enableSorting: false,
       meta: { priority: 1 },
-      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{row.original.startsOn ?? empty}</span>,
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap tabular-nums">
+          {row.original.startsOn ? formatCalendarDate(row.original.startsOn, locale) : empty}
+        </span>
+      ),
     },
     {
       id: 'endsOn',
@@ -96,7 +95,9 @@ function buildColumns(t: Translate): TableColumns<BanRow> {
       meta: { priority: 2 },
       cell: ({ row }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {row.original.endsOn ?? t('facilities.records.bans.indefinite')}
+          {row.original.endsOn
+            ? formatCalendarDate(row.original.endsOn, locale)
+            : t('facilities.records.bans.indefinite')}
         </span>
       ),
     },
@@ -137,7 +138,9 @@ function buildColumns(t: Translate): TableColumns<BanRow> {
         row.original.revokedAt ? (
           <span className="flex flex-col">
             <StatusTag status="neutral">{t('facilities.records.bans.state.revoked')}</StatusTag>
-            <span className="text-muted-foreground text-xs tabular-nums">{instantLabel(row.original.revokedAt)}</span>
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {formatRentalInstant(row.original.revokedAt, timeZone, locale)}
+            </span>
           </span>
         ) : (
           <StatusTag status="error">{t('facilities.records.bans.state.active')}</StatusTag>
@@ -149,8 +152,10 @@ function buildColumns(t: Translate): TableColumns<BanRow> {
 /** The recent incidents of a place, offered as the incident a ban follows. */
 function usePlaceIncidents(placeId: string) {
   const t = useT()
+  const locale = useLocale()
+  const timeZone = useRentalTimeZone()
   return useQuery({
-    queryKey: ['facilities-ban-incidents', placeId],
+    queryKey: ['facilities-ban-incidents', placeId, timeZone, locale],
     enabled: Boolean(placeId),
     queryFn: async (): Promise<CrudFieldOption[]> => {
       const data = await fetchCrudList<IncidentRow>(INCIDENTS_API, {
@@ -161,7 +166,7 @@ function usePlaceIncidents(placeId: string) {
       })
       return data.items.map((item) => ({
         value: item.id,
-        label: `${instantLabel(item.occurredAt)} · ${item.kind ? t(`facilities.records.incidentKind.${item.kind}`) : ''}`,
+        label: `${formatRentalInstant(item.occurredAt, timeZone, locale)} · ${item.kind ? t(`facilities.records.incidentKind.${item.kind}`) : ''}`,
       }))
     },
   })
@@ -526,7 +531,9 @@ function BansList({ tab, onCreate }: { tab: BanListTab; onCreate: () => void }) 
     await refresh()
   }
 
-  const columns = React.useMemo(() => buildColumns(t), [t])
+  const locale = useLocale()
+  const timeZone = useRentalTimeZone()
+  const columns = React.useMemo(() => buildColumns(t, timeZone, locale), [t, timeZone, locale])
   const createAction = (
     <Button type="button" data-testid="facilities-bans-create" onClick={onCreate}>
       {t('facilities.records.bans.actions.create')}
