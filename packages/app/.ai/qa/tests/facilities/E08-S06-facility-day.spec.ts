@@ -264,9 +264,10 @@ test('E08-S06 facility day: open, groups, incident with 422, close; log, inciden
     await banDialog.getByTestId('facilities-ban-incident').click()
     const incidentOption = page.getByRole('option', { name: /Damage/ })
     await expect(incidentOption).toContainText(dayIn('en', occurredAt, false))
-    await expect(page.getByRole('listbox')).not.toContainText(ISO_DATE)
+    await expect(page.getByRole('listbox').filter({ has: incidentOption })).not.toContainText(ISO_DATE)
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
+    await expect(incidentOption).toBeHidden()
+    await banDialog.getByRole('button', { name: uiText('facilities.common.cancel', { exact: true }) }).click()
     await expect(banDialog).toBeHidden()
 
     // Polish: the page renders in Polish and reflows at 320 px.
