@@ -31,7 +31,9 @@ formatted in the user's locale, as the order pages do.
 ## Commands and results
 
 - `npx jest src/modules/payments/lib/__tests__/charge-ledger.test.ts` — 39 passed.
-- `yarn verify` — see the PR body.
+- `yarn verify` — all 27 steps passed.
+- `yarn guard` — no blocking findings.
+- `yarn test:integration:vereino --filter TEST-045` — 1 passed (opens `/club/coach/payments` at 375 px).
 
 ## Open problems / next steps
 
