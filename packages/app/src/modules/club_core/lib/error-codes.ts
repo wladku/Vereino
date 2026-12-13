@@ -102,6 +102,8 @@ export const errorCodes = [
   // names no live club (or a lookup off the instance host) — the second answers like any unknown label.
   { code: 'club_finder_label_invalid', status: 400, messageKey: 'club_core.errors.club_finder_label_invalid' },
   { code: 'club_finder_not_found', status: 404, messageKey: 'club_core.errors.club_finder_not_found' },
+  // The club list of the instance (#1537, D-063 point 2): asked by a tenant that holds a club, or without a caller.
+  { code: 'club_list_refused', status: 403, messageKey: 'club_core.errors.club_list_refused' },
 ] as const satisfies ErrorCodeTable
 
 export type ClubCoreErrorCode = (typeof errorCodes)[number]['code']

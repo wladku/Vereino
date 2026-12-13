@@ -102,6 +102,7 @@ describe('club_core error codes', () => {
       },
       { code: 'club_finder_label_invalid', status: 400, messageKey: 'club_core.errors.club_finder_label_invalid' },
       { code: 'club_finder_not_found', status: 404, messageKey: 'club_core.errors.club_finder_not_found' },
+      { code: 'club_list_refused', status: 403, messageKey: 'club_core.errors.club_list_refused' },
     ])
   })
 })
