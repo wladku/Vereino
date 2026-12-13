@@ -1,8 +1,8 @@
 ---
 title: "bug(app): a frontend module page's generateMetadata is never called"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/12484"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

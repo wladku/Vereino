@@ -1,8 +1,8 @@
 ---
 title: "Comment on #4271: e-mail links use one base URL and the origin allow-list takes exact origins only"
-status: draft
+status: filed
 channel: issue
-upstream: "https://github.com/open-mercato/open-mercato/issues/4271"
+upstream: "https://github.com/open-mercato/open-mercato/issues/4271#issuecomment-7679009699"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

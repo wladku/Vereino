@@ -1,8 +1,8 @@
 ---
 title: "bug(create-app): yarn dev falls back to webpack, which no check keeps working"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/12486"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

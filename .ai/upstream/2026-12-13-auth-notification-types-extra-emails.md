@@ -1,8 +1,8 @@
 ---
 title: "bug(auth): password-reset notifications send a second e-mail by default; account.locked and login.new_device are never emitted"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/12483"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

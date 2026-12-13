@@ -1,8 +1,8 @@
 ---
 title: "feat(ui): a client hook for modules before the backend sign-out"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/12487"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

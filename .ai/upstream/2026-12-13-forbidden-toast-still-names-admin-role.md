@@ -1,8 +1,8 @@
 ---
 title: "Follow-up comment on #10124: toasts are translated, the default role \"admin\" is still named"
-status: draft
+status: filed
 channel: issue
-upstream: "https://github.com/open-mercato/open-mercato/issues/10124"
+upstream: "https://github.com/open-mercato/open-mercato/issues/10124#issuecomment-7679010095"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

@@ -1,8 +1,8 @@
 ---
 title: "bug(auth): password reset picks an arbitrary account when the e-mail exists in several tenants"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/12482"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---
