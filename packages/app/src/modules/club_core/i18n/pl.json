@@ -624,7 +624,7 @@
   "club_core.public.footer.privacyPolicy": "Polityka prywatności",
   "club_core.public.classes.title": "Zajęcia",
   "club_core.public.classes.empty": "Nie opublikowano jeszcze zajęć tej sekcji.",
-  "club_core.public.conditions.title": "Warunki",
+  "club_core.public.conditions.title": "Warunki uczestnictwa",
   "club_core.public.materials.title": "Materiały",
   "club_core.public.materials.link": "{title} ({format}, {size})",
   "club_core.public.contact.title": "Kontakt",

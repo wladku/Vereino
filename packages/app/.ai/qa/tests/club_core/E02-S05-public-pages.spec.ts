@@ -31,6 +31,8 @@ async function scanInSchemes(
   return found
 }
 
+const POOL_CONDITIONS = 'Strój kąpielowy, czepek, podpisana deklaracja.'
+
 async function setGuestLocale(page: Page, locale: 'en' | 'pl') {
   const response = await page.request.post('/api/auth/locale', { data: { locale } })
   expect(response.ok()).toBe(true)
@@ -53,7 +55,7 @@ test('E02-S05 public club and section pages: blocks, states, en and pl, 375 px, 
           isPublic: true,
           publicSlug: 'basen',
           publicDescription: 'Nauka pływania dla dzieci od 6 lat, w grupach według umiejętności.',
-          publicConditions: 'Strój kąpielowy, czepek, podpisana deklaracja.',
+          publicConditions: POOL_CONDITIONS,
           publicContactName: 'Koordynator sekcji',
           publicContactEmail: 'basen@example.org',
           publicContactPhone: '+48 600 100 200',
@@ -106,7 +108,15 @@ test('E02-S05 public club and section pages: blocks, states, en and pl, 375 px, 
     await page.getByTestId('public-section-basen').click()
     await expect(page).toHaveURL(new RegExp(`/p/${slug}/sections/basen$`))
     await expect(page.getByRole('heading', { level: 1, name: 'Basen' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Warunki' })).toBeVisible()
+    // The participation requirements: an information notice above the classes (mock-up P-02, #1553).
+    const conditions = page.getByTestId('public-block-conditions')
+    await expect(
+      conditions.getByRole('heading', { level: 2, name: uiText('club_core.public.conditions.title') }),
+    ).toBeVisible()
+    await expect(conditions).toContainText(POOL_CONDITIONS)
+    const conditionsBox = await conditions.boundingBox()
+    const classesBox = await page.getByTestId('public-block-classes').boundingBox()
+    expect(conditionsBox && classesBox && conditionsBox.y < classesBox.y).toBe(true)
     await expect(page.getByTestId('public-block-description')).toContainText('Nauka pływania')
     await expect(page.getByTestId('public-block-materials').getByRole('link')).toContainText('Regulamin sekcji (PDF')
     await expect(page.getByTestId('public-block-contact')).toContainText('basen@example.org')
