@@ -17,17 +17,17 @@ import { deleteCrud, fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
 import { withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import { CLOSURE_REASONS } from '../lib/closures'
+import { formatRentalPeriod } from '../lib/display-format'
 import { ALL_PLACES, ListEmptyState, PlaceCalendarLink, PlaceSelect } from './FacilitiesControls'
 import {
   CLOSURES_API,
   CLOSURES_HREF,
   editHref,
   errorMessage,
-  periodLabel,
   placeLabel,
   useFacilitiesManage,
   usePlaceOptions,
@@ -35,11 +35,17 @@ import {
   type TableColumns,
   type Translate,
 } from './facilities-client'
+import { useRentalTimeZone } from './rentals-client'
 
 const PAGE_SIZE = 50
 const QUERY_KEY = 'facilities-closures'
 
-function buildColumns(t: Translate, names: Map<string, string>): TableColumns<ClosureRow> {
+function buildColumns(
+  t: Translate,
+  timeZone: string,
+  locale: string,
+  names: Map<string, string>,
+): TableColumns<ClosureRow> {
   return [
     {
       id: 'place',
@@ -57,7 +63,7 @@ function buildColumns(t: Translate, names: Map<string, string>): TableColumns<Cl
       meta: { priority: 1 },
       cell: ({ row }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {periodLabel(row.original.startsAt, row.original.endsAt)}
+          {formatRentalPeriod(row.original.startsAt, row.original.endsAt, timeZone, locale)}
         </span>
       ),
     },
@@ -89,6 +95,8 @@ function filterParams(values: FilterValues, now: string): Record<string, string>
 
 export function ClosuresTable() {
   const t = useT()
+  const locale = useLocale()
+  const timeZone = useRentalTimeZone()
   const router = useRouter()
   const queryClient = useQueryClient()
   const manage = useFacilitiesManage()
@@ -114,7 +122,10 @@ export function ClosuresTable() {
       }),
   })
 
-  const columns = React.useMemo(() => buildColumns(t, places.names), [t, places.names])
+  const columns = React.useMemo(
+    () => buildColumns(t, timeZone, locale, places.names),
+    [t, timeZone, locale, places.names],
+  )
   const filterDefs = React.useMemo<FilterDef[]>(
     () => [
       {

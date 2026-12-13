@@ -18,7 +18,7 @@ import { deleteCrud, fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
 import { withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import { ZONES, ZONE_SOURCES } from '../lib/zones'
@@ -45,7 +45,7 @@ import {
 
 const PAGE_SIZE = 50
 
-function buildColumns(t: Translate, names: Map<string, string>): TableColumns<ZoneRuleRow> {
+function buildColumns(t: Translate, locale: string, names: Map<string, string>): TableColumns<ZoneRuleRow> {
   return [
     {
       id: 'place',
@@ -88,7 +88,7 @@ function buildColumns(t: Translate, names: Map<string, string>): TableColumns<Zo
       header: t('facilities.columns.validity'),
       enableSorting: false,
       meta: { priority: 3 },
-      cell: ({ row }) => validityLabel(t, row.original.validFrom, row.original.validTo),
+      cell: ({ row }) => validityLabel(t, locale, row.original.validFrom, row.original.validTo),
     },
     {
       accessorKey: 'source',
@@ -112,6 +112,7 @@ function filterParams(values: FilterValues): Record<string, string> {
 
 export function ZonesTable() {
   const t = useT()
+  const locale = useLocale()
   const router = useRouter()
   const queryClient = useQueryClient()
   const manage = useFacilitiesManage()
@@ -140,7 +141,7 @@ export function ZonesTable() {
   })
   const preview = usePlaceZoneRules(selectedPlace)
 
-  const columns = React.useMemo(() => buildColumns(t, places.names), [t, places.names])
+  const columns = React.useMemo(() => buildColumns(t, locale, places.names), [t, locale, places.names])
   const filterDefs = React.useMemo<FilterDef[]>(
     () => [
       {

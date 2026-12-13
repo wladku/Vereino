@@ -23,10 +23,11 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError, browserTimeZone, StatusTag, useClubTimeZone, useClubToday } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
+import { formatRentalInstant } from '../lib/display-format'
 import { INCIDENT_ACTIONS, INCIDENT_KINDS, INCIDENT_PHOTOS_MAX, type IncidentAction } from '../lib/incidents'
 import { ActionChoices, IncidentDialog, type DialogOutcome } from './club-facility/FacilityDialogs'
 import { BanDialog, type BanPrefill } from './BansTable'
@@ -203,8 +204,9 @@ function filterParams(values: FilterValues): Record<string, string> {
 }
 
 /** The ban form of "Issue ban" (DD-R12): the incident's place, the incident, and its kind and description as the reason. */
-function banPrefillOf(t: Translate, row: IncidentRow): BanPrefill {
-  const when = instantLabel(row.occurredAt)
+function banPrefillOf(t: Translate, row: IncidentRow, timeZone: string, locale: string): BanPrefill {
+  // In the reader's language and the club zone, as the ban dialog's incident picker (#1532).
+  const when = formatRentalInstant(row.occurredAt, timeZone, locale)
   return {
     placeId: row.placeId,
     incidentId: row.id,
@@ -431,6 +433,7 @@ function IncidentEditDialog({
 
 export function IncidentsTable() {
   const t = useT()
+  const locale = useLocale()
   const queryClient = useQueryClient()
   const scopeVersion = useOrganizationScopeVersion()
   const manage = useIncidentsManage()
@@ -566,7 +569,7 @@ export function IncidentsTable() {
                               onSelect: () => {
                                 setBanning((current) => ({
                                   key: (current?.key ?? 0) + 1,
-                                  prefill: banPrefillOf(t, row),
+                                  prefill: banPrefillOf(t, row, timeZone, locale),
                                 }))
                               },
                             },

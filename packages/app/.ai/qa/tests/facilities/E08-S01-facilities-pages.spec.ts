@@ -39,9 +39,10 @@ test('E08-S01 facility pages: accessibility, reflow, booking availability dialog
       validFrom: today,
     })
     expect(zone.status, JSON.stringify(zone.body)).toBe(201)
+    const closureStartsAt = new Date(Date.now() + 30 * 86_400_000)
     const closure = await postClosure(request, admin, {
       placeId: pitch,
-      startsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      startsAt: closureStartsAt.toISOString(),
       endsAt: new Date(Date.now() + 31 * 86_400_000).toISOString(),
       reason: 'snow',
     })
@@ -85,6 +86,32 @@ test('E08-S01 facility pages: accessibility, reflow, booking availability dialog
       await expectNoPageOverflow(page)
     }
     expect(violationsByPage).toEqual({})
+
+    // #1532: the validity of zone rules and rates and the period of a closure read in the reader's language (and the
+    // club zone for a closure), never ISO, in English and Polish.
+    const dayIn = (locale: string, at: Date, withYear: boolean) =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        ...(withYear ? { year: 'numeric' } : {}),
+        timeZone: 'Europe/Warsaw',
+      }).format(at)
+    const todayAt = new Date(`${today}T12:00:00Z`)
+    for (const locale of ['en', 'pl'] as const) {
+      await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
+      for (const [path, day] of [
+        ['/backend/facilities/zones', dayIn(locale, todayAt, true)],
+        ['/backend/facilities/rates', dayIn(locale, todayAt, true)],
+        ['/backend/facilities/closures', dayIn(locale, closureStartsAt, false)],
+      ] as const) {
+        await page.goto(path)
+        const table = page.getByRole('table').first()
+        await expect(table, path).toContainText(day)
+        await expect(table, path).not.toContainText(/\d{4}-\d{2}-\d{2}/)
+      }
+    }
+    await page.context().addCookies([{ name: 'locale', value: 'en', url: new URL(page.url()).origin }])
 
     // Set booking availability: Mon–Fri 16:00–22:00 for the pitch.
     await page.setViewportSize(viewport)
