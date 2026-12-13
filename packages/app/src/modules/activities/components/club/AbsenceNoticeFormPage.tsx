@@ -29,6 +29,7 @@ import {
   fieldProblemProps,
   focusFirstProblem,
   useClubToday,
+  withServerProblem,
   type FieldProblem,
 } from '@vereino/ui'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
@@ -209,8 +210,8 @@ function AbsenceNoticeForm({
   const [reason, setReason] = React.useState('')
   const editable = notice === null || notice.status === 'active'
   const own = submitted ? ownProblems(state, t) : []
-  const problems =
-    serverProblem && !own.some((problem) => problem.fieldId === serverProblem.fieldId) ? [...own, serverProblem] : own
+  // A refused save's problem sits in the fields' reading order (#1331), unless the field has one of its own.
+  const problems = withServerProblem(own, serverProblem, FIELD_ORDER)
 
   const update = (patch: Partial<FormState>) => {
     setState((current) => ({ ...current, ...patch }))
@@ -457,7 +458,7 @@ function AbsenceNoticeForm({
         id={FIELD.category}
         className="flex flex-col gap-2"
         disabled={!editable}
-        aria-invalid={problems.some((p) => p.fieldId === FIELD.category) ? true : undefined}
+        {...fieldProblemProps(problems, FIELD.category)}
         {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
       >
         <legend className="mb-1 text-sm font-medium">

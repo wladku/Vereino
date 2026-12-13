@@ -17,12 +17,24 @@ import type { Translate } from './club-client'
 
 /** The fields of the phone forms that can be missing, each with its own message (#1331). */
 export type RequiredDraftField =
-  'name' | 'sectionId' | 'placeId' | 'title' | 'date' | 'startTime' | 'endTime' | 'groupId' | 'type'
+  | 'name'
+  | 'sectionId'
+  | 'placeId'
+  | 'venueName'
+  | 'venueAddress'
+  | 'title'
+  | 'date'
+  | 'startTime'
+  | 'endTime'
+  | 'groupId'
+  | 'type'
 
 const REQUIRED_KEYS: Record<RequiredDraftField, string> = {
   name: 'activities.club.event.required.name',
   sectionId: 'activities.club.event.required.sectionId',
   placeId: 'activities.club.event.required.placeId',
+  venueName: 'activities.club.event.required.venueName',
+  venueAddress: 'activities.club.event.required.venueAddress',
   title: 'activities.club.event.required.title',
   date: 'activities.club.event.required.date',
   startTime: 'activities.club.event.required.startTime',
@@ -31,10 +43,19 @@ const REQUIRED_KEYS: Record<RequiredDraftField, string> = {
   type: 'activities.club.event.required.type',
 }
 
-/** The message of a draft problem: a missing value names its field, a wrong one names the field's label. */
-export function draftProblemMessage(t: Translate, field: string, problem: DraftProblem, label: string): string {
+/**
+ * The message of a draft problem: a missing value names its field, a wrong one names the field's label; a deadline
+ * with only its day or only its time (the session edit form) asks for both.
+ */
+export function draftProblemMessage(
+  t: Translate,
+  field: string,
+  problem: DraftProblem | 'incomplete',
+  label: string,
+): string {
   if (problem === 'required' && field in REQUIRED_KEYS) return t(REQUIRED_KEYS[field as RequiredDraftField])
   if (problem === 'endBeforeStart') return t('activities.club.event.problems.endBeforeStart')
+  if (problem === 'incomplete') return t('activities.occurrences.fields.confirmBy.incomplete')
   return t('activities.club.event.problems.invalidField', { field: label })
 }
 

@@ -94,8 +94,10 @@ test('ISSUE-140 a coach creates a one-off event for their group from the phone; 
 
     // Sending an empty form names the missing fields and sends nothing.
     await page.getByTestId('club-event-submit').click()
-    await expect(page.getByTestId('club-event-error')).toHaveText('Uzupełnij zaznaczone pola.')
+    // #1331: the problems are listed at the top and marked at their fields; the first one takes the focus.
+    await expect(page.getByTestId('club-event-problems')).toBeVisible()
     await expect(page.getByTestId('club-event-name')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByTestId('club-event-name')).toBeFocused()
 
     // Żaki is the only group, so it is chosen already; the tournament with an invited team.
     await expect(page.getByTestId('club-event-group')).toContainText('Żaki')

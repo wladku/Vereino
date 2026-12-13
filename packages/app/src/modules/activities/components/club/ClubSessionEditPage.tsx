@@ -14,6 +14,9 @@
 // reads it as the coordinator too, so the form never asks for a coach read the API refuses (#483).
 // Club events (REQ-T05, REQ-T12, E14-S05 #380): a part session keeps the club event's place, so the form shows it
 // read-only ("the club event's place") and never sends a place or a venue; the event page's Move opens this form.
+// Required fields (#1331): the date, both times and the place (or the venue's name and address) show the `*` and
+// carry `aria-required`; a failed save lists the problems at the top, each naming its field, marks each field and
+// focuses the first one, and a coded 422 shows at its field instead of a second time above the submit bar.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -30,7 +33,19 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, memberStaffScopes, Notice } from '@vereino/ui'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  MemberSkeleton,
+  memberStaffScopes,
+  Notice,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import type { EventPlaceOption, VenueMode } from '../../lib/member-event'
 import {
   sessionEditBody,
@@ -51,6 +66,7 @@ import { SzspTypeFields } from '../SzspTypeFields'
 import type { SzspSelection } from '../../lib/szsp-dictionary'
 import { OWN_FORBIDDEN_STATE, takesDeadline, type DeclarationKinds, type ScheduleConflict } from '../client-helpers'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
+import { draftProblemMessage } from './ClubEventFormParts'
 import {
   CALENDAR_QUERY_KEY,
   CLUB_CALENDAR_HREF,
@@ -89,25 +105,31 @@ function draftMinutes(draft: SessionEditDraft): number | null {
 
 type SaveAnswer = { code?: string; error?: string; conflicts?: unknown; notified?: number }
 
-const PROBLEM_KEYS: Record<SessionEditProblem, string> = {
-  required: 'activities.club.event.problems.required',
-  invalid: 'activities.club.event.problems.invalid',
-  endBeforeStart: 'activities.club.event.problems.endBeforeStart',
-  incomplete: 'activities.occurrences.fields.confirmBy.incomplete',
-}
-
-/** The fields in reading order: the first one with a problem takes the focus. */
+/** The fields in reading order: the summary lists their problems so, and the first one takes the focus. */
 const FIELD_ORDER: readonly SessionEditField[] = [
   'date',
   'startTime',
   'endTime',
+  'gatheringTime',
   'placeId',
   'venueName',
   'venueAddress',
-  'gatheringTime',
   'confirmByDate',
   'confirmByTime',
 ]
+
+/** The label of each field, which a message about a wrong value names. */
+const FIELD_LABELS: Record<SessionEditField, string> = {
+  date: 'activities.club.event.date',
+  startTime: 'activities.fields.startTime',
+  endTime: 'activities.fields.endTime',
+  gatheringTime: 'activities.gathering.label',
+  placeId: 'activities.fields.place',
+  venueName: 'activities.venue.name',
+  venueAddress: 'activities.venue.address',
+  confirmByDate: 'activities.occurrences.fields.confirmByDate',
+  confirmByTime: 'activities.occurrences.fields.confirmByTime',
+}
 
 /**
  * Why the session cannot be edited, worded for the reader's case, with the way forward (E20-S10, #489): a session
@@ -129,15 +151,6 @@ function EditRefusal({ reason, clubEventName }: { reason: SessionEditRefusal; cl
         </Link>
       ) : null}
     </Notice>
-  )
-}
-
-function FieldProblem({ id, text }: { id: string; text: string | undefined }) {
-  if (!text) return null
-  return (
-    <p id={id} className="text-destructive text-sm" data-testid="club-edit-problem">
-      {text}
-    </p>
   )
 }
 
@@ -197,8 +210,6 @@ function EditForm({
     setDraft((current) => ({ ...current, [key]: value }))
     setProblems((current) => ({ ...current, [key]: undefined }))
   }
-  const describedBy = (field: SessionEditField) => (problems[field] ? `${id}-${field}-problem` : undefined)
-  const invalid = (field: SessionEditField) => (problems[field] ? true : undefined)
   const controlIds: Record<SessionEditField, string> = {
     date: `${id}-date`,
     startTime: `${id}-start`,
@@ -210,20 +221,44 @@ function EditForm({
     confirmByDate: `${id}-confirm-date`,
     confirmByTime: `${id}-confirm-time`,
   }
+  const problemsOf = (map: Partial<Record<SessionEditField, string>>): FieldProblem[] =>
+    FIELD_ORDER.flatMap((field) => {
+      const message = map[field]
+      return message ? [{ fieldId: controlIds[field], message }] : []
+    })
+  const problemList = problemsOf(problems)
   const showProblems = (next: Partial<Record<SessionEditField, string>>) => {
     setProblems(next)
-    const first = FIELD_ORDER.find((field) => next[field])
-    if (first) window.setTimeout(() => document.getElementById(controlIds[first])?.focus(), 0)
+    focusFirstProblem(problemsOf(next))
   }
+  /** A control's ARIA: required when marked so, invalid and described by its problem (and its help) when it has one. */
+  const aria = (field: SessionEditField, { required, help }: { required?: boolean; help?: string } = {}) => ({
+    ...(required ? { 'aria-required': true as const } : {}),
+    ...fieldProblemProps(problemList, controlIds[field], help),
+  })
+  const fieldError = (field: SessionEditField) => (
+    <FieldErrorMessage
+      fieldId={controlIds[field]}
+      message={problemOf(problemList, controlIds[field])}
+      data-testid="club-edit-problem"
+    />
+  )
 
   const submit = async () => {
     const found = sessionEditProblems(draft, deadlineShown)
     const fields = Object.keys(found) as SessionEditField[]
     if (fields.length > 0) {
+      // #1331: each field says what is missing or wrong, the summary lists them and the first one takes the focus.
       showProblems(
-        Object.fromEntries(fields.map((field) => [field, t(PROBLEM_KEYS[found[field] as SessionEditProblem])])),
+        Object.fromEntries(
+          fields.map((field) => [
+            field,
+            draftProblemMessage(t, field, found[field] as SessionEditProblem, t(FIELD_LABELS[field])),
+          ]),
+        ),
       )
-      setError(t('activities.club.event.errors.fix'))
+      setError(null)
+      setConflicts(null)
       return
     }
     setPending(true)
@@ -280,7 +315,13 @@ function EditForm({
     }
     const message = call.status === 422 && typeof answer.error === 'string' && answer.error ? answer.error : null
     const field = call.status === 422 ? sessionEditFieldOfError(code) : null
-    if (field) showProblems({ [field]: message ?? t('activities.club.event.problems.invalid') })
+    // A refusal that names a field shows at that field and in the summary, not a second time above the submit bar.
+    if (field) {
+      showProblems({
+        [field]: message ?? t('activities.club.event.problems.invalidField', { field: t(FIELD_LABELS[field]) }),
+      })
+      return
+    }
     setError(message ?? t('activities.club.edit.errors.save'))
   }
 
@@ -295,47 +336,57 @@ function EditForm({
         void submit()
       }}
     >
+      <ErrorSummary
+        title={t('foundation.forms.problemsTitle')}
+        problems={problemList}
+        data-testid="club-edit-problems"
+      />
+      <RequiredNote text={t('foundation.forms.requiredNote')} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('activities.events.groups.when')}</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-            <Label htmlFor={`${id}-date`}>{t('activities.club.event.date')}</Label>
+            <Label htmlFor={`${id}-date`}>
+              {t('activities.club.event.date')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-date`}
               type="date"
               className="min-h-11"
               value={draft.date}
-              aria-invalid={invalid('date')}
-              aria-describedby={describedBy('date')}
+              {...aria('date', { required: true })}
               onChange={(event) => {
                 update('date', event.target.value)
               }}
               data-testid="club-edit-date"
             />
-            <FieldProblem id={`${id}-date-problem`} text={problems.date} />
+            {fieldError('date')}
           </div>
           {(
             [
-              ['startTime', 'start', 'activities.fields.startTime'],
-              ['endTime', 'end', 'activities.fields.endTime'],
-              ['gatheringTime', 'gathering', 'activities.gathering.label'],
+              ['startTime', 'start', 'activities.fields.startTime', true],
+              ['endTime', 'end', 'activities.fields.endTime', true],
+              ['gatheringTime', 'gathering', 'activities.gathering.label', false],
             ] as const
-          ).map(([field, suffix, label]) => (
+          ).map(([field, suffix, label, required]) => (
             <div key={field} className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-${suffix}`}>{t(label)}</Label>
+              <Label htmlFor={`${id}-${suffix}`}>
+                {t(label)}
+                {required ? <RequiredMark /> : null}
+              </Label>
               <Input
                 id={`${id}-${suffix}`}
                 type="time"
                 className="min-h-11"
                 value={draft[field]}
-                aria-invalid={invalid(field)}
-                aria-describedby={describedBy(field)}
+                {...aria(field, { required })}
                 onChange={(event) => {
                   update(field, event.target.value)
                 }}
                 data-testid={`club-edit-${suffix}`}
               />
-              <FieldProblem id={`${id}-${field}-problem`} text={problems[field]} />
+              {fieldError(field)}
             </div>
           ))}
         </div>
@@ -393,30 +444,34 @@ function EditForm({
           {venueShown ? (
             <>
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${id}-venue-name`}>{t('activities.venue.name')}</Label>
+                <Label htmlFor={`${id}-venue-name`}>
+                  {t('activities.venue.name')}
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={`${id}-venue-name`}
                   className="min-h-11"
                   value={draft.venueName}
                   maxLength={VENUE_NAME_MAX}
-                  aria-invalid={invalid('venueName')}
-                  aria-describedby={describedBy('venueName')}
+                  {...aria('venueName', { required: true })}
                   onChange={(event) => {
                     update('venueName', event.target.value)
                   }}
                   data-testid="club-edit-venue-name"
                 />
-                <FieldProblem id={`${id}-venueName-problem`} text={problems.venueName} />
+                {fieldError('venueName')}
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${id}-venue-address`}>{t('activities.venue.address')}</Label>
+                <Label htmlFor={`${id}-venue-address`}>
+                  {t('activities.venue.address')}
+                  <RequiredMark />
+                </Label>
                 <Input
                   id={`${id}-venue-address`}
                   className="min-h-11"
                   value={draft.venueAddress}
                   maxLength={VENUE_ADDRESS_MAX}
-                  aria-invalid={invalid('venueAddress')}
-                  aria-describedby={[`${id}-venue-address-help`, describedBy('venueAddress')].filter(Boolean).join(' ')}
+                  {...aria('venueAddress', { required: true, help: `${id}-venue-address-help` })}
                   onChange={(event) => {
                     update('venueAddress', event.target.value)
                   }}
@@ -425,12 +480,15 @@ function EditForm({
                 <p id={`${id}-venue-address-help`} className="text-muted-foreground text-sm">
                   {t('activities.venue.address.help')}
                 </p>
-                <FieldProblem id={`${id}-venueAddress-problem`} text={problems.venueAddress} />
+                {fieldError('venueAddress')}
               </div>
             </>
           ) : (
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-place`}>{t('activities.fields.place')}</Label>
+              <Label htmlFor={`${id}-place`}>
+                {t('activities.fields.place')}
+                <RequiredMark />
+              </Label>
               <Select
                 value={draft.placeId}
                 onValueChange={(value) => {
@@ -440,8 +498,7 @@ function EditForm({
                 <SelectTrigger
                   id={`${id}-place`}
                   className="min-h-11 w-full sm:w-96"
-                  aria-invalid={invalid('placeId')}
-                  aria-describedby={describedBy('placeId')}
+                  {...aria('placeId', { required: true })}
                   data-testid="club-edit-place"
                 >
                   <SelectValue placeholder={t('activities.club.event.choosePlace')} />
@@ -454,7 +511,7 @@ function EditForm({
                   ))}
                 </SelectContent>
               </Select>
-              <FieldProblem id={`${id}-placeId-problem`} text={problems.placeId} />
+              {fieldError('placeId')}
             </div>
           )}
         </>
@@ -476,14 +533,13 @@ function EditForm({
                   type={type}
                   className="min-h-11"
                   value={draft[field]}
-                  aria-invalid={invalid(field)}
-                  aria-describedby={[`${id}-confirm-help`, describedBy(field)].filter(Boolean).join(' ')}
+                  {...aria(field, { help: `${id}-confirm-help` })}
                   onChange={(event) => {
                     update(field, event.target.value)
                   }}
                   data-testid={`club-edit-${suffix}`}
                 />
-                <FieldProblem id={`${id}-${field}-problem`} text={problems[field]} />
+                {fieldError(field)}
               </div>
             ))}
           </div>
