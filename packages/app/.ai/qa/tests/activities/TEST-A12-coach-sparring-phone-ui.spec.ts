@@ -75,7 +75,10 @@ test('TEST-A12 the coach creates a typed-venue sparring on the phone, sees the v
     await page.getByTestId('club-event-gathering').fill('08:30')
     // An empty venue is announced on its fields and nothing is sent.
     await page.getByTestId('club-event-submit').click()
-    await expect(page.getByTestId('club-event-error')).toHaveText(uiText('activities.club.event.errors.fix'))
+    await expect(page.getByTestId('club-event-problems').getByRole('link')).toHaveText([
+      uiText('activities.club.event.required.venueName', { exact: true }),
+      uiText('activities.club.event.required.venueAddress', { exact: true }),
+    ])
     await expect(page.getByTestId('club-event-venue-name')).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByTestId('club-event-venue-name')).toBeFocused()
     await expect(page.getByTestId('club-event-venue-address')).toHaveAttribute('aria-invalid', 'true')

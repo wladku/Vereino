@@ -176,6 +176,8 @@
   "activities.club.event.required.name": "Enter the name of the event.",
   "activities.club.event.required.sectionId": "Choose the section.",
   "activities.club.event.required.placeId": "Choose the place.",
+  "activities.club.event.required.venueName": "Enter the venue's name.",
+  "activities.club.event.required.venueAddress": "Enter the venue's address.",
   "activities.club.event.required.title": "Enter the title of the part.",
   "activities.club.event.required.date": "Choose the day.",
   "activities.club.event.required.startTime": "Enter the start time.",

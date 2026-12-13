@@ -176,6 +176,8 @@
   "activities.club.event.required.name": "Podaj nazwę wydarzenia.",
   "activities.club.event.required.sectionId": "Wybierz sekcję.",
   "activities.club.event.required.placeId": "Wybierz miejsce.",
+  "activities.club.event.required.venueName": "Podaj nazwę obiektu.",
+  "activities.club.event.required.venueAddress": "Podaj adres obiektu.",
   "activities.club.event.required.title": "Podaj tytuł części.",
   "activities.club.event.required.date": "Wybierz dzień.",
   "activities.club.event.required.startTime": "Podaj godzinę rozpoczęcia.",

@@ -4,11 +4,24 @@
 // players count or a child's name, birth year and club, the contact, the claimed fee tier and the note — without the
 // two acknowledgements, and with the required "The entrant agreed by phone". The entry is accepted at once and no
 // e-mail goes out. A refusal stays in the sheet and marks the field the API named.
+// Required fields (#1331): a required field shows the `*` and carries `aria-required`, the sheet says once what the
+// star means, and a failed save lists the problems at the top (`ErrorSummary`), each naming its field, marks each field
+// (the message under it through `aria-describedby`), focuses the first one and clears a mark as soon as it is filled.
 import * as React from 'react'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import type { EntryFieldsInput } from '../../data/validators'
 import { ENTRY_LIMITS, normalizePhone } from '../../lib/entries'
@@ -44,7 +57,7 @@ type Draft = {
   agreedByPhone: boolean
 }
 
-type Problems = Partial<Record<keyof Draft | 'form', string>>
+type Problems = Partial<Record<keyof Draft, string>>
 
 const EMPTY: Omit<Draft, 'categoryId'> = {
   teamName: '',
@@ -66,14 +79,34 @@ const EMPTY: Omit<Draft, 'categoryId'> = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** The problems the form finds itself, by field (translation keys). */
+/** The fields in reading order: the summary lists their problems so, and the first one takes the focus. */
+const FIELD_ORDER: readonly (keyof Draft)[] = [
+  'categoryId',
+  'teamName',
+  'clubName',
+  'playersCount',
+  'childFirstName',
+  'childLastName',
+  'birthYear',
+  'childClubName',
+  'contactFirstName',
+  'contactLastName',
+  'email',
+  'phone',
+  'feeTierClaim',
+  'partnerClubId',
+  'note',
+  'agreedByPhone',
+]
+
+/** The problems the form finds itself, by field (translation keys); a missing value names its field (#1331). */
 function localProblems(draft: Draft, kind: EntryKind | null): Problems {
   const problems: Problems = {}
-  const required = 'open_events.entries.add.errors.required'
+  const required = (field: keyof Draft) => `open_events.entries.add.required.${field}`
   if (!draft.categoryId || !kind) problems.categoryId = 'open_events.entries.add.errors.category'
   if (kind === 'team') {
-    if (!draft.teamName.trim()) problems.teamName = required
-    if (!draft.clubName.trim()) problems.clubName = required
+    if (!draft.teamName.trim()) problems.teamName = required('teamName')
+    if (!draft.clubName.trim()) problems.clubName = required('clubName')
     const players = Number(draft.playersCount)
     if (
       !/^\d+$/.test(draft.playersCount.trim()) ||
@@ -84,12 +117,12 @@ function localProblems(draft: Draft, kind: EntryKind | null): Problems {
     }
   }
   if (kind === 'individual') {
-    if (!draft.childFirstName.trim()) problems.childFirstName = required
-    if (!draft.childLastName.trim()) problems.childLastName = required
+    if (!draft.childFirstName.trim()) problems.childFirstName = required('childFirstName')
+    if (!draft.childLastName.trim()) problems.childLastName = required('childLastName')
     if (!/^\d{4}$/.test(draft.birthYear.trim())) problems.birthYear = 'open_events.entries.add.errors.birthYear'
   }
-  if (!draft.contactFirstName.trim()) problems.contactFirstName = required
-  if (!draft.contactLastName.trim()) problems.contactLastName = required
+  if (!draft.contactFirstName.trim()) problems.contactFirstName = required('contactFirstName')
+  if (!draft.contactLastName.trim()) problems.contactLastName = required('contactLastName')
   if (!EMAIL_PATTERN.test(draft.email.trim())) problems.email = 'open_events.entries.add.errors.email'
   if (normalizePhone(draft.phone) === null) problems.phone = 'open_events.entries.add.errors.phone'
   if (draft.feeTierClaim === 'partner' && !draft.partnerClubId) {
@@ -131,8 +164,8 @@ function entryOf(draft: Draft, kind: EntryKind): EntryFieldsInput {
   }
 }
 
-/** The field a refusal code belongs to; `form` for one about the whole entry. */
-const CODE_FIELD: Readonly<Record<string, keyof Draft | 'form'>> = {
+/** The field a refusal code belongs to; a code outside it is about the whole entry. */
+const CODE_FIELD: Readonly<Record<string, keyof Draft>> = {
   category_invalid: 'categoryId',
   entry_kind_mismatch: 'categoryId',
   birth_year_out_of_range: 'birthYear',
@@ -175,16 +208,30 @@ export function AddEntrySheet({
   const locale = useLocale()
   const id = React.useId()
   const [draft, setDraft] = React.useState<Draft>({ categoryId: categories.at(0)?.id ?? '', ...EMPTY })
-  const [problems, setProblems] = React.useState<Problems>({})
+  // A failed save turns the form's own marks on; from then on they follow the typing (#1331).
+  const [attempted, setAttempted] = React.useState(false)
+  // The fields a refused save named (until the field changes) and a refusal about the whole entry (translation keys).
+  const [serverProblems, setServerProblems] = React.useState<Problems>({})
+  const [formProblem, setFormProblem] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
   const category = categories.find((item) => item.id === draft.categoryId) ?? null
   const kind = category?.kind ?? null
+  const fieldId = (name: keyof Draft) => `${id}-${name}`
+
+  /** The problems as the summary and the fields show them: the form's own first, then the server's, in reading order. */
+  const problemsOf = (map: Problems): FieldProblem[] =>
+    FIELD_ORDER.flatMap((name) => {
+      const key = map[name]
+      return key ? [{ fieldId: fieldId(name), message: t(key) }] : []
+    })
+  const problems = problemsOf({ ...serverProblems, ...(attempted ? localProblems(draft, kind) : {}) })
 
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }))
-    setProblems((current) => {
+    setFormProblem(null)
+    setServerProblems((current) => {
       const changed = new Set(Object.keys(patch))
-      return Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'form' && !changed.has(key)))
+      return Object.fromEntries(Object.entries(current).filter(([key]) => !changed.has(key)))
     })
   }
 
@@ -193,13 +240,15 @@ export function AddEntrySheet({
     if (pending) return
     const found = localProblems(draft, kind)
     if (Object.keys(found).length > 0 || !kind) {
-      setProblems(found)
-      const first = Object.keys(found)[0]
-      if (first) document.getElementById(`${id}-${first}`)?.focus()
+      setAttempted(true)
+      setServerProblems({})
+      setFormProblem(null)
+      focusFirstProblem(problemsOf(found))
       return
     }
     setPending(true)
-    setProblems({})
+    setServerProblems({})
+    setFormProblem(null)
     const outcome = await addEntry(clubEventId, entryOf(draft, kind), locale)
     setPending(false)
     if (outcome.status === 'ok') {
@@ -207,7 +256,7 @@ export function AddEntrySheet({
       return
     }
     if (outcome.status === 'not_found') {
-      setProblems({ form: 'open_events.errors.open_event_not_found' })
+      setFormProblem('open_events.errors.open_event_not_found')
       return
     }
     if (outcome.status === 'invalid') {
@@ -221,11 +270,15 @@ export function AddEntrySheet({
           next[field as FieldName] = message ?? 'open_events.entries.add.errors.invalid'
         }
       }
-      if (Object.keys(next).length === 0) next.form = message ?? 'open_events.entries.add.errors.invalid'
-      setProblems(next)
+      if (Object.keys(next).length === 0) {
+        setFormProblem(message ?? 'open_events.entries.add.errors.invalid')
+        return
+      }
+      setServerProblems(next)
+      focusFirstProblem(problemsOf(next))
       return
     }
-    setProblems({ form: 'open_events.entries.errors.save' })
+    setFormProblem('open_events.entries.errors.save')
   }
 
   const field = (
@@ -234,56 +287,63 @@ export function AddEntrySheet({
     input: (aria: {
       id: string
       name: string
-      'aria-invalid': boolean | undefined
-      'aria-describedby': string | undefined
+      'aria-required'?: true
+      'aria-invalid'?: true
+      'aria-describedby'?: string
     }) => React.ReactNode,
-    hint?: string,
+    { hint, required }: { hint?: string; required?: boolean } = {},
   ) => {
-    const fieldId = `${id}-${name}`
-    const problem = problems[name]
-    const describedBy = [hint ? `${fieldId}-hint` : null, problem ? `${fieldId}-problem` : null]
-      .filter(Boolean)
-      .join(' ')
+    const controlId = fieldId(name)
     return (
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId} className="text-sm font-medium">
+        <label htmlFor={controlId} className="text-sm font-medium">
           {label}
+          {required ? <RequiredMark /> : null}
         </label>
         {input({
-          id: fieldId,
+          id: controlId,
           name,
-          'aria-invalid': problem ? true : undefined,
-          'aria-describedby': describedBy || undefined,
+          ...(required ? { 'aria-required': true as const } : {}),
+          ...fieldProblemProps(problems, controlId, hint ? `${controlId}-hint` : undefined),
         })}
         {hint ? (
-          <p id={`${fieldId}-hint`} className="text-muted-foreground text-xs">
+          <p id={`${controlId}-hint`} className="text-muted-foreground text-xs">
             {hint}
           </p>
         ) : null}
-        {problem ? (
-          <p id={`${fieldId}-problem`} className="text-destructive text-sm">
-            {t(problem)}
-          </p>
-        ) : null}
+        <FieldErrorMessage
+          fieldId={controlId}
+          message={problemOf(problems, controlId)}
+          data-testid="open-entry-add-field-problem"
+        />
       </div>
     )
   }
 
-  const text = (name: FieldName, label: string, options: { max?: number; type?: string; autoComplete?: string } = {}) =>
-    field(name, label, (aria) => (
-      <input
-        {...aria}
-        type={options.type ?? 'text'}
-        autoComplete={options.autoComplete ?? 'off'}
-        className={FIELD_CLASS}
-        maxLength={options.max}
-        value={String(draft[name])}
-        disabled={pending}
-        onChange={(event) => {
-          change({ [name]: event.target.value })
-        }}
-      />
-    ))
+  const text = (
+    name: FieldName,
+    label: string,
+    options: { max?: number; type?: string; autoComplete?: string; required?: boolean } = {},
+  ) =>
+    field(
+      name,
+      label,
+      (aria) => (
+        <input
+          {...aria}
+          type={options.type ?? 'text'}
+          autoComplete={options.autoComplete ?? 'off'}
+          className={FIELD_CLASS}
+          maxLength={options.max}
+          value={String(draft[name])}
+          disabled={pending}
+          onChange={(event) => {
+            change({ [name]: event.target.value })
+          }}
+        />
+      ),
+      { required: options.required },
+    )
 
   const tiers: FeeTier[] = kind === 'individual' ? ['standard', 'member', 'partner'] : ['standard', 'partner']
   const availableTiers = tiers.filter((tier) => tier !== 'partner' || partnerClubs.length > 0)
@@ -314,56 +374,84 @@ export function AddEntrySheet({
             void submit(event)
           }}
         >
-          {field('categoryId', t('open_events.entries.add.category'), (aria) => (
-            <select
-              {...aria}
-              className={FIELD_CLASS}
-              value={draft.categoryId}
-              disabled={pending}
-              onChange={(event) => {
-                const next = categories.find((item) => item.id === event.target.value)
-                change({
-                  categoryId: event.target.value,
-                  ...(next?.kind === 'team' && draft.feeTierClaim === 'member' ? { feeTierClaim: 'standard' } : {}),
-                })
-              }}
-            >
-              {categories.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {`${item.name} · ${t(`open_events.kind.${item.kind}`)}`}
-                </option>
-              ))}
-            </select>
-          ))}
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid="open-entry-add-problems"
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
+          {field(
+            'categoryId',
+            t('open_events.entries.add.category'),
+            (aria) => (
+              <select
+                {...aria}
+                className={FIELD_CLASS}
+                value={draft.categoryId}
+                disabled={pending}
+                onChange={(event) => {
+                  const next = categories.find((item) => item.id === event.target.value)
+                  change({
+                    categoryId: event.target.value,
+                    ...(next?.kind === 'team' && draft.feeTierClaim === 'member' ? { feeTierClaim: 'standard' } : {}),
+                  })
+                }}
+              >
+                {categories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {`${item.name} · ${t(`open_events.kind.${item.kind}`)}`}
+                  </option>
+                ))}
+              </select>
+            ),
+            { required: true },
+          )}
 
           {kind === 'team' ? (
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-1 font-semibold">{t('open_events.entries.add.team')}</legend>
-              {text('teamName', t('open_events.entries.fields.teamName'), { max: ENTRY_LIMITS.teamName })}
-              {text('clubName', t('open_events.entries.fields.clubName'), { max: ENTRY_LIMITS.clubName })}
-              {field('playersCount', t('open_events.entries.fields.playersCount'), (aria) => (
-                <input
-                  {...aria}
-                  type="number"
-                  inputMode="numeric"
-                  min={ENTRY_LIMITS.playersMin}
-                  max={ENTRY_LIMITS.playersMax}
-                  className={FIELD_CLASS}
-                  value={draft.playersCount}
-                  disabled={pending}
-                  onChange={(event) => {
-                    change({ playersCount: event.target.value })
-                  }}
-                />
-              ))}
+              {text('teamName', t('open_events.entries.fields.teamName'), {
+                max: ENTRY_LIMITS.teamName,
+                required: true,
+              })}
+              {text('clubName', t('open_events.entries.fields.clubName'), {
+                max: ENTRY_LIMITS.clubName,
+                required: true,
+              })}
+              {field(
+                'playersCount',
+                t('open_events.entries.fields.playersCount'),
+                (aria) => (
+                  <input
+                    {...aria}
+                    type="number"
+                    inputMode="numeric"
+                    min={ENTRY_LIMITS.playersMin}
+                    max={ENTRY_LIMITS.playersMax}
+                    className={FIELD_CLASS}
+                    value={draft.playersCount}
+                    disabled={pending}
+                    onChange={(event) => {
+                      change({ playersCount: event.target.value })
+                    }}
+                  />
+                ),
+                { required: true },
+              )}
             </fieldset>
           ) : null}
 
           {kind === 'individual' ? (
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-1 font-semibold">{t('open_events.entries.add.child')}</legend>
-              {text('childFirstName', t('open_events.entries.fields.childFirstName'), { max: ENTRY_LIMITS.name })}
-              {text('childLastName', t('open_events.entries.fields.childLastName'), { max: ENTRY_LIMITS.name })}
+              {text('childFirstName', t('open_events.entries.fields.childFirstName'), {
+                max: ENTRY_LIMITS.name,
+                required: true,
+              })}
+              {text('childLastName', t('open_events.entries.fields.childLastName'), {
+                max: ENTRY_LIMITS.name,
+                required: true,
+              })}
               {field(
                 'birthYear',
                 t('open_events.entries.fields.birthYear'),
@@ -382,12 +470,16 @@ export function AddEntrySheet({
                     }}
                   />
                 ),
-                category?.birthYearFrom && category.birthYearTo
-                  ? t('open_events.entries.add.birthYears', {
-                      from: category.birthYearFrom,
-                      to: category.birthYearTo,
-                    })
-                  : undefined,
+                {
+                  required: true,
+                  hint:
+                    category?.birthYearFrom && category.birthYearTo
+                      ? t('open_events.entries.add.birthYears', {
+                          from: category.birthYearFrom,
+                          to: category.birthYearTo,
+                        })
+                      : undefined,
+                },
               )}
               {text('childClubName', t('open_events.entries.fields.childClubName'), { max: ENTRY_LIMITS.clubName })}
             </fieldset>
@@ -400,54 +492,70 @@ export function AddEntrySheet({
               </legend>
               {text('contactFirstName', t('open_events.entries.fields.contactFirstName'), {
                 max: ENTRY_LIMITS.name,
+                required: true,
               })}
               {text('contactLastName', t('open_events.entries.fields.contactLastName'), {
                 max: ENTRY_LIMITS.name,
+                required: true,
               })}
-              {text('email', t('open_events.entries.fields.email'), { max: ENTRY_LIMITS.email, type: 'email' })}
-              {text('phone', t('open_events.entries.fields.phone'), { max: 40, type: 'tel' })}
+              {text('email', t('open_events.entries.fields.email'), {
+                max: ENTRY_LIMITS.email,
+                type: 'email',
+                required: true,
+              })}
+              {text('phone', t('open_events.entries.fields.phone'), { max: 40, type: 'tel', required: true })}
             </fieldset>
           ) : null}
 
           {kind ? (
             <>
-              {field('feeTierClaim', t('open_events.entries.fields.tier'), (aria) => (
-                <select
-                  {...aria}
-                  className={FIELD_CLASS}
-                  value={draft.feeTierClaim}
-                  disabled={pending}
-                  onChange={(event) => {
-                    const tier = availableTiers.find((value) => value === event.target.value) ?? 'standard'
-                    change({ feeTierClaim: tier, ...(tier === 'partner' ? {} : { partnerClubId: '' }) })
-                  }}
-                >
-                  {availableTiers.map((tier) => (
-                    <option key={tier} value={tier}>
-                      {t(`open_events.entries.tier.${tier}`)}
-                    </option>
-                  ))}
-                </select>
-              ))}
+              {field(
+                'feeTierClaim',
+                t('open_events.entries.fields.tier'),
+                (aria) => (
+                  <select
+                    {...aria}
+                    className={FIELD_CLASS}
+                    value={draft.feeTierClaim}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const tier = availableTiers.find((value) => value === event.target.value) ?? 'standard'
+                      change({ feeTierClaim: tier, ...(tier === 'partner' ? {} : { partnerClubId: '' }) })
+                    }}
+                  >
+                    {availableTiers.map((tier) => (
+                      <option key={tier} value={tier}>
+                        {t(`open_events.entries.tier.${tier}`)}
+                      </option>
+                    ))}
+                  </select>
+                ),
+                { required: true },
+              )}
               {draft.feeTierClaim === 'partner'
-                ? field('partnerClubId', t('open_events.entries.fields.partnerClub'), (aria) => (
-                    <select
-                      {...aria}
-                      className={FIELD_CLASS}
-                      value={draft.partnerClubId}
-                      disabled={pending}
-                      onChange={(event) => {
-                        change({ partnerClubId: event.target.value })
-                      }}
-                    >
-                      <option value="">{t('open_events.entries.add.choosePartner')}</option>
-                      {partnerClubs.map((club) => (
-                        <option key={club.id} value={club.id}>
-                          {club.name}
-                        </option>
-                      ))}
-                    </select>
-                  ))
+                ? field(
+                    'partnerClubId',
+                    t('open_events.entries.fields.partnerClub'),
+                    (aria) => (
+                      <select
+                        {...aria}
+                        className={FIELD_CLASS}
+                        value={draft.partnerClubId}
+                        disabled={pending}
+                        onChange={(event) => {
+                          change({ partnerClubId: event.target.value })
+                        }}
+                      >
+                        <option value="">{t('open_events.entries.add.choosePartner')}</option>
+                        {partnerClubs.map((club) => (
+                          <option key={club.id} value={club.id}>
+                            {club.name}
+                          </option>
+                        ))}
+                      </select>
+                    ),
+                    { required: true },
+                  )
                 : null}
               {field(
                 'note',
@@ -465,7 +573,7 @@ export function AddEntrySheet({
                     }}
                   />
                 ),
-                t('open_events.entries.add.noteHint'),
+                { hint: t('open_events.entries.add.noteHint') },
               )}
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${id}-agreedByPhone`} className="flex min-h-11 cursor-pointer items-start gap-3">
@@ -476,27 +584,30 @@ export function AddEntrySheet({
                     className="mt-0.5 size-5 shrink-0"
                     checked={draft.agreedByPhone}
                     required
-                    aria-invalid={problems.agreedByPhone ? true : undefined}
-                    aria-describedby={problems.agreedByPhone ? `${id}-agreedByPhone-problem` : undefined}
+                    aria-required
+                    {...fieldProblemProps(problems, fieldId('agreedByPhone'))}
                     disabled={pending}
                     onChange={(event) => {
                       change({ agreedByPhone: event.target.checked })
                     }}
                   />
-                  <span className="text-sm">{t('open_events.entries.add.agreedByPhone')}</span>
+                  <span className="text-sm">
+                    {t('open_events.entries.add.agreedByPhone')}
+                    <RequiredMark />
+                  </span>
                 </label>
-                {problems.agreedByPhone ? (
-                  <p id={`${id}-agreedByPhone-problem`} className="text-destructive text-sm">
-                    {t(problems.agreedByPhone)}
-                  </p>
-                ) : null}
+                <FieldErrorMessage
+                  fieldId={fieldId('agreedByPhone')}
+                  message={problemOf(problems, fieldId('agreedByPhone'))}
+                  data-testid="open-entry-add-field-problem"
+                />
               </div>
             </>
           ) : null}
 
-          {problems.form ? (
+          {formProblem ? (
             <Alert style="light" status="error" data-testid="open-entry-add-problem">
-              <AlertDescription>{t(problems.form)}</AlertDescription>
+              <AlertDescription>{t(formProblem)}</AlertDescription>
             </Alert>
           ) : null}
         </form>
