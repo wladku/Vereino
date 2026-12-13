@@ -70,6 +70,18 @@ export type GroupListRow = GroupRow & {
   participantCount?: number
 }
 
+/**
+ * The group's place in the club as the phone shows it (M-23, #1551): section, age category, level and league, each only
+ * when set — a group without the team fields shows its section alone.
+ */
+export function groupClassParts(
+  group: Pick<GroupRow, 'sectionName' | 'ageCategoryName' | 'levelName' | 'league'>,
+): string[] {
+  return [group.sectionName, group.ageCategoryName, group.levelName, group.league?.trim()].filter(
+    (part): part is string => Boolean(part),
+  )
+}
+
 /** `GET /api/groups/groups/{id}`: the group with the role the caller reads it as. */
 export type GroupDetail = GroupRow & { actingRole: string; participantCount?: number }
 
