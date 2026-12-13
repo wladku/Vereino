@@ -1,8 +1,8 @@
 ---
 title: "fix(ui): forward data-* and other HTML props in TabsList, TabsTrigger and TabsContent"
-status: draft
+status: filed
 channel: pull-request
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/pull/12492"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

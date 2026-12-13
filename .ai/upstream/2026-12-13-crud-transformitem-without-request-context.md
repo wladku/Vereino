@@ -1,8 +1,8 @@
 ---
 title: "feat(shared): pass the request context to makeCrudRoute list.transformItem"
-status: draft
+status: filed
 channel: pull-request
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/pull/12498"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

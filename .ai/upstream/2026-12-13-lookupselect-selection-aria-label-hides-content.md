@@ -1,8 +1,8 @@
 ---
 title: "fix(ui): name the LookupSelect selection button by its content, not \"Change\""
-status: draft
+status: filed
 channel: pull-request
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/pull/12495"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---

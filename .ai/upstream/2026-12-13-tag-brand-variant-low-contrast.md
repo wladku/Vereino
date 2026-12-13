@@ -1,8 +1,8 @@
 ---
 title: "fix(ui): give the Tag brand variant a text color that meets 4.5:1"
-status: draft
+status: filed
 channel: pull-request
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/pull/12494"
 found: 2026-12-13
 open_mercato_version: 0.10.1
 ---
