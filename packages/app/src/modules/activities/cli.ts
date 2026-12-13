@@ -9,6 +9,7 @@ import type { ExpireJobResult } from './commands/attendance'
 import type { PurgeDeclarationLinksResult, RemindersJobResult } from './commands/declaration-links'
 import type {
   GenerateJobResult,
+  MonthlyCoachSummaryJobResult,
   ReleasePictureFilesJobResult,
   SzspDeadlineJobResult,
   SzspPlanningJobResult,
@@ -314,6 +315,35 @@ const releasePictureFiles: ModuleCli = {
   },
 }
 
+/**
+ * `activities monthly-coach-summary --tenant <id> --org <id> [--now <ISO instant>] [--dry-run]`: one run of the monthly
+ * coach summary job (#1583) — what the club job sweep runs every day at 07:00 club time. From the 2nd of a month it
+ * sends the previous month's summary once; `--now` replays another instant (an operator catching up; the integration
+ * tests' clock). Prints the job's counts as JSON.
+ */
+const monthlyCoachSummary: ModuleCli = {
+  command: 'monthly-coach-summary',
+  async run(argv) {
+    const { tenant, org, now } = readOptions(argv, ['tenant', 'org', 'now'])
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato activities monthly-coach-summary --tenant <tenantId> --org <organizationId> [--now <ISO instant>] [--dry-run]\n',
+      )
+      throw new Error('[internal] activities monthly-coach-summary: invalid options')
+    }
+    const container = await createRequestContainer()
+    const commandBus = container.resolve<CommandBus>('commandBus')
+    const { result } = await commandBus.execute<unknown, MonthlyCoachSummaryJobResult>(
+      'activities.coach_summary.monthly',
+      {
+        input: { ...(now ? { now } : {}), ...(argv.includes('--dry-run') ? { dryRun: true } : {}) },
+        ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }),
+      },
+    )
+    process.stdout.write(`${JSON.stringify({ now: result.now, dryRun: result.dryRun, counts: result.counts })}\n`)
+  },
+}
+
 const commands: ModuleCli[] = [
   generateOccurrences,
   expireGuardianConfirmations,
@@ -324,6 +354,7 @@ const commands: ModuleCli[] = [
   szspDeadlineReminders,
   releasePictureFiles,
   absenceNoticesDaily,
+  monthlyCoachSummary,
   setUpClub,
   contactAccessLogCli,
   checkAppendOnlyCli,

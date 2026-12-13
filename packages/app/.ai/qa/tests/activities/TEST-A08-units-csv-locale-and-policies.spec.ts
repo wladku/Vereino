@@ -24,6 +24,8 @@ const CSV_HEADER_KEYS = [
   'activities.reports.coachUnits.columns.matches',
   'activities.reports.coachUnits.columns.trips',
   'activities.reports.coachUnits.columns.amount',
+  'activities.reports.coachUnits.columns.hoursLed',
+  'activities.reports.coachUnits.columns.hoursTakenOver',
 ] as const
 
 /** The keys must exist in both catalogs (`qa-texts:check` reads the `uiText` calls). */
@@ -36,6 +38,8 @@ const CSV_HEADER_PATTERNS = [
   uiText('activities.reports.coachUnits.columns.matches', { exact: true }),
   uiText('activities.reports.coachUnits.columns.trips', { exact: true }),
   uiText('activities.reports.coachUnits.columns.amount', { exact: true }),
+  uiText('activities.reports.coachUnits.columns.hoursLed', { exact: true }),
+  uiText('activities.reports.coachUnits.columns.hoursTakenOver', { exact: true }),
 ]
 
 async function unitsCsv(
@@ -108,8 +112,13 @@ test('TEST-A08 the units CSV in the user locale (pl: Polish headers and `;`, en:
         expect(cell).toMatch(CSV_HEADER_PATTERNS[index])
       })
       expect(header).not.toContain(separator === ';' ? ',' : ';')
-      // Marek: planned 1, handed over 0, taken over 0, balance 1, no matches or trips, no contract → an empty amount.
-      expect(rows).toContain(['Marek Trener', '1', '0', '0', '1', '0', '0', ''].join(separator))
+      // Marek: planned 1, handed over 0, taken over 0, balance 1, no matches or trips, no contract → an empty amount;
+      // then the hours led and taken over (#1583), whose values depend on the session's window (TEST-CS06).
+      const prefix = ['Marek Trener', '1', '0', '0', '1', '0', '0', ''].join(separator) + separator
+      expect(
+        rows.some((row) => row.startsWith(prefix)),
+        rows.join('\n'),
+      ).toBe(true)
     }
     const polish = await unitsCsv(request, club.adminToken, month, 'pl')
     const english = await unitsCsv(request, club.adminToken, month, 'en')

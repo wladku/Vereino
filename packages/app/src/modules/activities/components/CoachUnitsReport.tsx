@@ -7,8 +7,11 @@
 // sessions" list; a warning names the month's unsettled sessions, explains that they do not count until the coach
 // closes the attendance list and links them to "Sessions → Unsettled"; "Export CSV" downloads the same rows with the
 // headers in the user's language and the locale's separator (REQ-A06). The empty state is "No closed sessions this month".
+// "Hours led" and "Hours as substitute" follow the counts (coach substitutions spec REQ-CS07; #1583), with a note that
+// they are session lengths from the calendar; `?month=YYYY-MM` (the monthly summary's link) opens that month.
 import * as React from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -26,6 +29,8 @@ import {
   CoachUnitsSessions,
   coachUnitsUrl,
   formatAmount,
+  formatHours,
+  monthFromSearch,
   type CoachUnitsReportData,
   type CoachUnitsRow,
 } from './coach-units-client'
@@ -56,6 +61,16 @@ function buildColumns(
     count('balance', t('activities.reports.coachUnits.columns.balance')),
     count('matches', t('activities.reports.coachUnits.columns.matches')),
     count('trips', t('activities.reports.coachUnits.columns.trips')),
+    {
+      accessorKey: 'minutesLed',
+      header: t('activities.reports.coachUnits.columns.hoursLed'),
+      cell: ({ row }) => <span className="tabular-nums">{formatHours(row.original.minutesLed, locale)}</span>,
+    },
+    {
+      accessorKey: 'minutesTakenOver',
+      header: t('activities.reports.coachUnits.columns.hoursTakenOver'),
+      cell: ({ row }) => <span className="tabular-nums">{formatHours(row.original.minutesTakenOver, locale)}</span>,
+    },
   ]
   if (report?.withAmounts) {
     columns.push({
@@ -86,7 +101,8 @@ export function CoachUnitsReport() {
   const locale = useLocale()
   const today = useClubToday()
   const scopeVersion = useOrganizationScopeVersion()
-  const [month, setMonth] = React.useState(() => monthOf(today))
+  const search = useSearchParams()
+  const [month, setMonth] = React.useState(() => monthFromSearch(search?.toString() ?? '') ?? monthOf(today))
   const [sectionId, setSectionId] = React.useState<string>(ALL_SECTIONS)
   const section = sectionId === ALL_SECTIONS ? undefined : sectionId
 
@@ -171,7 +187,8 @@ export function CoachUnitsReport() {
         <p className="text-muted-foreground text-sm" data-testid="coach-units-model">
           {t('activities.reports.coachUnits.model', {
             model: t(`activities.reports.coachUnits.models.${data.model}`),
-          })}
+          })}{' '}
+          <span data-testid="coach-units-hours-note">{t('activities.reports.coachUnits.hoursNote')}</span>
         </p>
       ) : null}
       {data && data.unsettledCount > 0 ? (

@@ -62,7 +62,10 @@ async function csv(request: APIRequestContext, token: string, query: string): Pr
   return response.text()
 }
 
-/** The CSV header cells: the report's column headers (coach … trips, then amount when `withAmount`). */
+/**
+ * The CSV header cells: the report's column headers (coach … trips, then amount when `withAmount`), then hours led and
+ * hours as substitute, appended last (coach substitutions spec REQ-CS07, #1583; TEST-CS06 checks their values).
+ */
 function expectCsvHeader(line: string | undefined, withAmount: boolean) {
   const expected = [
     uiText('activities.reports.coachUnits.columns.coach', { exact: true }),
@@ -73,6 +76,8 @@ function expectCsvHeader(line: string | undefined, withAmount: boolean) {
     uiText('activities.reports.coachUnits.columns.matches', { exact: true }),
     uiText('activities.reports.coachUnits.columns.trips', { exact: true }),
     ...(withAmount ? [uiText('activities.reports.coachUnits.columns.amount', { exact: true })] : []),
+    uiText('activities.reports.coachUnits.columns.hoursLed', { exact: true }),
+    uiText('activities.reports.coachUnits.columns.hoursTakenOver', { exact: true }),
   ]
   const cells = (line ?? '').split(',')
   expect(cells, line).toHaveLength(expected.length)
@@ -267,8 +272,9 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
     expect(rowOf(admin.body, family.instructor.personId)).toMatchObject({ planned: 1, balance: 1 })
     const adminCsv = await csv(request, club.adminToken, `month=${month}`)
     expectCsvHeader(adminCsv.split('\r\n')[0], true)
-    expect(adminCsv).toContain('\r\nMarek Trener,2,1,0,1,1,1,1730.00\r\n')
-    expect(adminCsv).toContain('\r\nBartek Zastępca,0,0,1,1,0,0,\r\n')
+    // The old columns keep their places; the hours follow (their values depend on the session windows, TEST-CS06).
+    expect(adminCsv).toContain('\r\nMarek Trener,2,1,0,1,1,1,1730.00,')
+    expect(adminCsv).toContain('\r\nBartek Zastępca,0,0,1,1,0,0,,')
     const invalidMonth = await report(request, club.adminToken, 'month=2026-13')
     expect(invalidMonth.status).toBe(400)
     expect(invalidMonth.body?.code).toBe('report_month_invalid')
