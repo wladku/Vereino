@@ -28,14 +28,14 @@ import {
 import type { EmbeddedPaymentGatewayClientSession } from '@open-mercato/shared/modules/payment_gateways/types'
 import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
-import { formatDueDate, formatPeriodLabel, formatZloty } from '../../lib/charge-ledger'
+import { formatDueDate, formatZloty, memberPeriodText } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
 import { courseChargeText, type ChargeCourseInfo, type Translate } from '../client-helpers'
 
-/** A charge's period on a member card: a course's sessions and term, a month by name, or the label as stored. */
+/** A charge's period on a member card: a course's sessions and term, a month by name, "One-off", or the label. */
 function chargeTermText(t: Translate, charge: Pick<MyCharge, 'periodLabel' | 'course'>, locale: string): string | null {
   if (charge.course) return courseChargeText(t, charge.course, locale)
-  return charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null
+  return charge.periodLabel ? memberPeriodText(charge.periodLabel, locale, t('payments.fees.period.one_off')) : null
 }
 
 export const MY_CHARGES_QUERY_KEY = ['payments-my-charges'] as const
@@ -57,6 +57,8 @@ export type MyCharge = {
   overdue: boolean
   payerMissing: boolean
   payable: boolean
+  /** A course charge a confirmed leave settlement kept (#1492): not listed as still to pay. */
+  settledByLeave?: boolean
 }
 
 export type MyCheckout = { id: string; state: string; total: number; createdAt: string }
@@ -450,7 +452,8 @@ function Payments() {
       />
     )
   }
-  const toPay = charges.data.items.filter((charge) => TO_PAY.includes(charge.status))
+  // A course charge a confirmed leave settlement kept is not to pay: the settlement stands for the rest (#1492).
+  const toPay = charges.data.items.filter((charge) => TO_PAY.includes(charge.status) && !charge.settledByLeave)
   const otherPayers = charges.data.otherPayers
   const history = charges.data.history
   const inProgress = charges.data.checkouts.find((checkout) => checkout.state === 'in_progress')

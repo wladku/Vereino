@@ -11,6 +11,7 @@ import { isActiveAt, type CalendarDate } from '@vereino/core'
 import { Charge, ChargeGeneration, DiscountRule, Fee } from '../data/entities'
 import type { PlanRule } from '../lib/charge-plan'
 import { planCourseCharges, type CourseParticipant, type CoursePlanInput } from '../lib/course-plan'
+import { COURSE_SETTLEMENT_LABEL } from '../lib/course-leave'
 import { courseInstalmentOf, isCoursePeriodLabel, periodOfDate, type LateJoinRule } from '../lib/payments-rules'
 import {
   findPersons,
@@ -224,6 +225,8 @@ export type ChargeCourse = {
   endsOn: CalendarDate
   instalment: number | null
   instalmentCount: number | null
+  /** The settlement charge of a leaver (`course-settlement`, #1492): the lists name it a settlement. */
+  settlement: boolean
 }
 
 /** The course of each course charge among `charges`, by charge id (a deleted course fee still names its course). */
@@ -263,6 +266,7 @@ export async function courseOfCharges(
       endsOn: fee.validTo,
       instalment,
       instalmentCount: instalment !== null ? Math.max(fee.instalments?.length ?? 0, instalment) : null,
+      settlement: charge.periodLabel === COURSE_SETTLEMENT_LABEL,
     })
   }
   return result

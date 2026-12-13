@@ -1,6 +1,6 @@
 // `payments.settings.update` (payments spec *Data Models* → `payments_settings`; R07, DD-32; B-20 "Coaches and
 // payments"; issue #108; the "Automatic charges and reminders" group since #301, DD-C08/DD-C09; the offered online
-// methods of #302, REQ-C14): a partial update of the club's payment settings by the club administrator. `execute`
+// methods of #302, REQ-C14; "Leaving mid-course" of #1492): a partial update of the club's payment settings by the club administrator. `execute`
 // creates the row with its defaults on the first update, row-locks it and authorizes inside one write transaction;
 // undo writes the previous values back after `authorizeReplay` re-checks the scope.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -13,6 +13,7 @@ import { paymentsErrors } from '../api/errors'
 import { paymentsSettingsUpdateSchema } from '../data/validators'
 import { offeredOnlineMethods, onlineMethodsInvalid } from '../lib/online-payment'
 import type { CoachFeeAccess } from '../lib/payments-rules'
+import type { CourseLeaveRule } from '../lib/course-leave'
 import {
   PAYMENTS_WRITE_KINDS,
   emitPaymentsSideEffects,
@@ -37,6 +38,8 @@ export type PaymentsSettingsSnapshot = {
   autoGenerateCharges: boolean
   generationDay: number
   overdueReminders: boolean
+  /** Absent in a snapshot written before the course leave rule (#1492). */
+  courseLeaveRule?: CourseLeaveRule
 }
 
 export type PaymentsSettingsCommandResult = PaymentsCommandResult<PaymentsSettings, PaymentsSettingsSnapshot>
@@ -52,6 +55,7 @@ export function paymentsSettingsSnapshot(row: PaymentsSettings): PaymentsSetting
     autoGenerateCharges: row.autoGenerateCharges,
     generationDay: row.generationDay,
     overdueReminders: row.overdueReminders,
+    courseLeaveRule: row.courseLeaveRule,
   }
 }
 
@@ -110,6 +114,7 @@ const updatePaymentsSettingsCommand: CommandHandler<Record<string, unknown>, Pay
       if (patch.autoGenerateCharges !== undefined) row.autoGenerateCharges = patch.autoGenerateCharges
       if (patch.generationDay !== undefined) row.generationDay = patch.generationDay
       if (patch.overdueReminders !== undefined) row.overdueReminders = patch.overdueReminders
+      if (patch.courseLeaveRule !== undefined) row.courseLeaveRule = patch.courseLeaveRule
       row.updatedAt = new Date()
       await em.flush()
       return { entity: row, actingRole: authorized.actingRole, before }
@@ -140,6 +145,7 @@ const updatePaymentsSettingsCommand: CommandHandler<Record<string, unknown>, Pay
     if (before.autoGenerateCharges !== undefined) row.autoGenerateCharges = before.autoGenerateCharges
     if (before.generationDay !== undefined) row.generationDay = before.generationDay
     if (before.overdueReminders !== undefined) row.overdueReminders = before.overdueReminders
+    if (before.courseLeaveRule !== undefined) row.courseLeaveRule = before.courseLeaveRule
     row.updatedAt = new Date()
     await ctx.transactionalEm?.flush()
     await emitPaymentsSideEffects(ctx, row, 'updated', paymentsSettingsEvents, true)

@@ -1,6 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
+import { createClubCoreClubList } from './services/club-list'
 import { createClubCoreContracts } from './services/contracts'
 import { CLUB_CORE_DATA_EXPORT_CONTRIBUTOR, dataExportContribution } from './services/data-export-contribution'
 import { CLUB_CORE_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/departure-contribution'
@@ -57,6 +58,14 @@ export const CLUB_CORE_CONTRACTS = 'clubCoreContracts' as const
  */
 export { CLUB_CORE_ACCESS_STATE }
 
+/**
+ * DI token of the club list of the instance (#1537, D-063 point 2): `listClubs(caller)` — every live club's tenant,
+ * organization, public slug and club settings id, for callers that work across clubs. `caller` is `{ kind: 'shell' }`
+ * (shell-only code) or `{ kind: 'tenant', tenantId }` (the caller's own tenant); a tenant that holds a club is refused
+ * with 403 `club_list_refused`. Types in `lib/club-list.ts`.
+ */
+export const CLUB_CORE_CLUB_LIST = 'clubCoreClubList' as const
+
 export { PUBLIC_BLOCK_PROVIDER_TOKENS } from './services/public-blocks'
 
 export function register(container: AppContainer) {
@@ -83,6 +92,9 @@ export function register(container: AppContainer) {
       .scoped()
       .proxy(),
     [CLUB_CORE_DIRECTORY]: asFunction((cradle: { em: EntityManager }) => createClubCoreDirectory(() => cradle.em))
+      .scoped()
+      .proxy(),
+    [CLUB_CORE_CLUB_LIST]: asFunction((cradle: { em: EntityManager }) => createClubCoreClubList(() => cradle.em))
       .scoped()
       .proxy(),
     [CLUB_CORE_CONTRACTS]: asFunction((cradle: { em: EntityManager }) => createClubCoreContracts(() => cradle.em))

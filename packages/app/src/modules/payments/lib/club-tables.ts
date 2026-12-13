@@ -18,4 +18,5 @@ export const PAYMENTS_CLUB_TABLES: readonly string[] = [
   'payments_bank_imports',
   'payments_bank_transactions',
   'payments_order_links',
+  'payments_course_leaves',
 ]

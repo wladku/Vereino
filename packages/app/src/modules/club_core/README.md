@@ -54,6 +54,7 @@ A section has a discipline (any-discipline spec phase 1, #1501): `discipline` (`
 - `club_core_contracts`: party (`person` | `institution`, scalar id), `kind` (`coach`, `facility_management`, `rental`, `grant`, `other`), `valid_from` / `valid_to`, `terms` — the encrypted JSON text of a coach's rates in grosz. Rules in `lib/contracts.ts`: a coach contract is with a person and stores only the rates of the club's `coach_settlement_model`, each required (422 `contract_terms_invalid`); live contracts of one kind for one party never overlap (409 `contract_overlap`, checked under a per-party advisory lock, undo included). Party and kind are fixed after create.
 - `/api/club_core/contracts` (CRUD) and `/backend/club/contracts` on `club_core.contracts.manage` (the administrator). A person party is checked and named through the optional `people.personDirectory` (resolved by name, `people` requires `club_core`).
 - DI `clubCoreContracts`: `settlement(scope)` (model and currency) and `coachContracts(scope, personIds, from, to)` for the coach units report of `activities`.
+- DI `clubCoreClubList` (#1537, D-063 point 2): `listClubs(caller)` — every live club's `tenantId`, `organizationId`, `slug` (null without a public address) and `settingsId`, for callers that work across clubs. `caller` is `{ kind: 'shell' }` or `{ kind: 'tenant', tenantId }`; a tenant that holds a club (any settings row, a tombstone included) or a malformed caller is refused with 403 `club_list_refused`. An approved cross-club lookup of `AGENTS.md`.
 
 ## Consent texts (#309)
 

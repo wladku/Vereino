@@ -13,6 +13,7 @@ import {
   formatPeriodLabel,
   formatZloty,
   isOverdue,
+  memberPeriodText,
   paidTotal,
   paymentRefusal,
   perspectiveQuery,
@@ -150,6 +151,18 @@ describe('formatPeriodLabel', () => {
     expect(formatPeriodLabel('2026-00', 'pl')).toBe('2026-00')
     expect(formatPeriodLabel('Lato 2026', 'pl')).toBe('Lato 2026')
     expect(formatPeriodLabel('one_off', 'en')).toBe('one_off')
+  })
+})
+
+describe('memberPeriodText', () => {
+  it('writes a one-off charge as the given translated text (#1533)', () => {
+    expect(memberPeriodText('one_off', 'pl', 'Jednorazowo')).toBe('Jednorazowo')
+    expect(memberPeriodText('one_off', 'en', 'One-off')).toBe('One-off')
+  })
+
+  it('leaves every other label to formatPeriodLabel', () => {
+    expect(memberPeriodText('2026-12', 'pl', 'Jednorazowo')).toBe('grudzień 2026')
+    expect(memberPeriodText('Lato 2026', 'en', 'One-off')).toBe('Lato 2026')
   })
 })
 

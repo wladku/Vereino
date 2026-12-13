@@ -10,6 +10,7 @@ import { fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import type { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import { formatCalendarDate } from '../lib/display-format'
 import type { Zone, ZoneSource } from '../lib/zones'
 import { errorCodes } from '../lib/error-codes'
 
@@ -105,20 +106,13 @@ export function instantLabel(iso: string | null | undefined): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** A closure's "When": "2027-01-05 17:00–20:00" within one day, otherwise both instants (B-26). */
-export function periodLabel(startsAt: string | null | undefined, endsAt: string | null | undefined): string {
-  const from = instantLabel(startsAt)
-  const to = instantLabel(endsAt)
-  if (!from || !to) return from || to
-  return from.slice(0, 10) === to.slice(0, 10) ? `${from}–${to.slice(11)}` : `${from} – ${to}`
-}
-
-/** "from 2027-01-01" or "2027-01-01 – 2027-06-30". */
-export function validityLabel(t: Translate, validFrom: string | null, validTo: string | null): string {
+/** "from Fri, Jan 1, 2027" or "Fri, Jan 1, 2027 – Wed, Jun 30, 2027" in the reader's language (#1532). */
+export function validityLabel(t: Translate, locale: string, validFrom: string | null, validTo: string | null): string {
   if (!validFrom) return t('facilities.common.empty')
+  const from = formatCalendarDate(validFrom, locale)
   return validTo
-    ? t('facilities.validity.range', { from: validFrom, to: validTo })
-    : t('facilities.validity.open', { from: validFrom })
+    ? t('facilities.validity.range', { from, to: formatCalendarDate(validTo, locale) })
+    : t('facilities.validity.open', { from })
 }
 
 export function weekdaysLabel(t: Translate, weekdays: readonly number[]): string {

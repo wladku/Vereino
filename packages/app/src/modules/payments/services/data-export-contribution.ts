@@ -16,6 +16,7 @@ import {
   CashHandover,
   Charge,
   Checkout,
+  CourseLeave,
   Order,
   OrderCampaign,
   OrderLine,
@@ -88,37 +89,41 @@ async function exportPayments(container: AwilixContainer, em: EntityManager, sub
   const scope: Scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
   const live = { ...scope, deletedAt: null }
   const personId = subject.personId
-  const [charges, checkouts, payerRefs, orders, bankTransactions, orderLinks, counts] = await Promise.all([
-    findWithDecryption(
-      em,
-      Charge,
-      { ...live, $or: [{ personId }, { payerPersonId: personId }] },
-      { orderBy: { dueDate: 'asc', createdAt: 'asc' } },
-      scope,
-    ),
-    em.find(Checkout, { ...live, payerPersonId: personId }, { orderBy: { createdAt: 'asc' } }),
-    em.find(PayerRef, { ...live, personId }, { orderBy: { createdAt: 'asc' } }),
-    findWithDecryption(
-      em,
-      Order,
-      { ...live, $or: [{ participantPersonId: personId }, { orderedByPersonId: personId }] },
-      { orderBy: { createdAt: 'asc' } },
-      scope,
-    ),
-    findWithDecryption(
-      em,
-      BankTransaction,
-      { ...live, payerPersonId: personId },
-      { orderBy: { bookedOn: 'asc', line: 'asc' } },
-      scope,
-    ),
-    em.find(
-      OrderLink,
-      { ...live, guardianPersonId: personId },
-      { fields: ['id', 'campaignId', 'expiresAt', 'lastUsedAt', 'createdAt'], orderBy: { createdAt: 'asc' } },
-    ),
-    actorCounts(em, scope, subject),
-  ])
+  const [charges, checkouts, payerRefs, orders, bankTransactions, orderLinks, courseLeaves, counts] = await Promise.all(
+    [
+      findWithDecryption(
+        em,
+        Charge,
+        { ...live, $or: [{ personId }, { payerPersonId: personId }] },
+        { orderBy: { dueDate: 'asc', createdAt: 'asc' } },
+        scope,
+      ),
+      em.find(Checkout, { ...live, payerPersonId: personId }, { orderBy: { createdAt: 'asc' } }),
+      em.find(PayerRef, { ...live, personId }, { orderBy: { createdAt: 'asc' } }),
+      findWithDecryption(
+        em,
+        Order,
+        { ...live, $or: [{ participantPersonId: personId }, { orderedByPersonId: personId }] },
+        { orderBy: { createdAt: 'asc' } },
+        scope,
+      ),
+      findWithDecryption(
+        em,
+        BankTransaction,
+        { ...live, payerPersonId: personId },
+        { orderBy: { bookedOn: 'asc', line: 'asc' } },
+        scope,
+      ),
+      em.find(
+        OrderLink,
+        { ...live, guardianPersonId: personId },
+        { fields: ['id', 'campaignId', 'expiresAt', 'lastUsedAt', 'createdAt'], orderBy: { createdAt: 'asc' } },
+      ),
+      // The subject's course leave settlements (#1492); the reason is decrypted.
+      findWithDecryption(em, CourseLeave, { ...live, personId }, { orderBy: { createdAt: 'asc' } }, scope),
+      actorCounts(em, scope, subject),
+    ],
+  )
   const chargeIds = charges.map((row) => row.id)
   const orderIds = orders.map((row) => row.id)
   const [payments, orderLines] = await Promise.all([
@@ -161,6 +166,7 @@ async function exportPayments(container: AwilixContainer, em: EntityManager, sub
     orderLines,
     bankTransactions,
     orderLinks,
+    courseLeaves,
     names,
     campaignNames,
     productNames,

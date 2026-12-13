@@ -408,6 +408,7 @@
   "club_core.errors.public_slug_taken": "Ten adres jest już zajęty. Wybierz inny.",
   "club_core.errors.slug_reserved": "Ten adres jest zarezerwowany dla samego serwisu. Wybierz inny.",
   "club_core.errors.club_not_found": "Na tej instancji nie ma klubu o tym adresie.",
+  "club_core.errors.club_list_refused": "Lista klubów jest dostępna tylko poza klubem.",
   "club_core.errors.offboarding_not_due": "Klub można usunąć dopiero po upływie okresu wypowiedzenia.",
   "club_core.errors.export_unavailable": "Eksport danych klubu jest dostępny tylko wtedy, gdy klub kończy korzystanie z Vereino.",
   "club_core.errors.export_running": "Eksport danych klubu jest już przygotowywany. Spróbuj ponownie po jego zakończeniu.",

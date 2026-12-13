@@ -14,7 +14,8 @@
 // held by `vereino_coach` and `vereino_coordinator` (`@vereino/core` `roleCatalogue`), and the scope stays the grants'.
 // `payments.cash.settle` is B-33 "Cash to settle" of E07-S11 (#118): who holds the club's cash and accepting a
 // handover; cash accepted by a holder of it goes straight to the club. The club administrator's and the treasurer's
-// (#245).
+// (#245). `payments.course_leaves.manage` is the leave settlement of a course (course fees spec phase 4, #1492):
+// confirming, editing or waiving it, the club administrator's and the treasurer's.
 export const features = [
   { id: 'payments.view', title: 'View charges', module: 'payments' },
   {
@@ -61,6 +62,12 @@ export const features = [
     title: "Accept cash for my groups' charges, remind payers and hand over kit",
     module: 'payments',
     dependsOn: ['payments.groups.view'],
+  },
+  {
+    id: 'payments.course_leaves.manage',
+    title: 'Confirm, edit or waive the settlement of a child leaving a course mid-term',
+    module: 'payments',
+    dependsOn: ['payments.view'],
   },
 ]
 

@@ -408,6 +408,7 @@
   "club_core.errors.public_slug_taken": "This address is already taken. Choose another one.",
   "club_core.errors.slug_reserved": "This address is reserved for the service itself. Choose another one.",
   "club_core.errors.club_not_found": "No club with this address exists on this instance.",
+  "club_core.errors.club_list_refused": "The club list is available only outside any club.",
   "club_core.errors.offboarding_not_due": "The club can be deleted only after its notice period has ended.",
   "club_core.errors.export_unavailable": "The club data export is available only while the club is leaving Vereino.",
   "club_core.errors.export_running": "A club data export is already being prepared. Try again when it has finished.",

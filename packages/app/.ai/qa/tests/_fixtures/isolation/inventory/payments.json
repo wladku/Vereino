@@ -577,6 +577,28 @@
         "body": {}
       }
     },
+    "/api/payments/course-leaves/[id]/confirm": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:courseLeave"
+        },
+        "body": {
+          "updatedAt": "2027-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    "/api/payments/course-leaves/[id]/waive": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:courseLeave"
+        },
+        "body": {
+          "updatedAt": "2027-01-01T00:00:00.000Z"
+        }
+      }
+    },
     "/api/payments/fees/[id]/course-overview": {
       "GET": {
         "probe": "foreign-id",
