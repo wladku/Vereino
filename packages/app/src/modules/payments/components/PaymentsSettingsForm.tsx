@@ -5,7 +5,8 @@
 // DD-C09) the group "Automatic charges and reminders": the daily generation switch, its day of the month (1–28) and
 // the overdue reminders switch. The "Online payment" group (#302, REQ-C14, DD-C11, Q-C01) shows whether Stripe is
 // connected and in which mode, the offered methods as checkboxes (a non-empty subset) and the online fee mode
-// read-only with a link to club settings B-02. `CrudForm` sends the lock token from `initialValues.updatedAt` (null
+// read-only with a link to club settings B-02. The group "Courses" (#1492, course fees spec DD-CF06) holds the leave
+// rule: no refund (default) or a settlement by the unused sessions. `CrudForm` sends the lock token from `initialValues.updatedAt` (null
 // until the first save creates the row).
 import * as React from 'react'
 import Link from 'next/link'
@@ -16,6 +17,7 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { COURSE_LEAVE_RULES } from '../lib/course-leave'
 import { ONLINE_METHODS, type OnlineConnection } from '../lib/online-payment'
 import { COACH_FEE_ACCESS, MAX_GENERATION_DAY, MIN_GENERATION_DAY } from '../lib/payments-rules'
 import { PaymentsNav } from './PaymentsNav'
@@ -33,6 +35,7 @@ type SettingsResponse = {
   autoGenerateCharges: boolean
   generationDay: number
   overdueReminders: boolean
+  courseLeaveRule: string
   onlineMethods: string[]
   onlineConnection: OnlineConnection
   onlineFeeMode: 'club_pays' | 'payer_pays' | null
@@ -137,6 +140,17 @@ export function PaymentsSettingsForm() {
         type: 'checkbox',
         description: t('payments.settings.fields.overdueReminders.help'),
       },
+      {
+        id: 'courseLeaveRule',
+        label: t('payments.settings.fields.courseLeaveRule'),
+        type: 'select',
+        required: true,
+        options: COURSE_LEAVE_RULES.map((value) => ({
+          value,
+          label: t(`payments.settings.courseLeaveRule.${value}`),
+        })),
+        description: t('payments.settings.fields.courseLeaveRule.help'),
+      },
       ...ONLINE_METHODS.map((method): CrudField => ({
         id: methodField(method),
         label: t(`payments.settings.online.method.${method}`),
@@ -153,6 +167,12 @@ export function PaymentsSettingsForm() {
         title: t('payments.settings.groups.automation'),
         column: 1,
         fields: ['autoGenerateCharges', 'generationDay', 'overdueReminders'],
+      },
+      {
+        id: 'courses',
+        title: t('payments.settings.groups.courses'),
+        column: 1,
+        fields: ['courseLeaveRule'],
       },
       {
         id: 'online',
@@ -182,6 +202,7 @@ export function PaymentsSettingsForm() {
           autoGenerateCharges: settings.autoGenerateCharges,
           generationDay: settings.generationDay,
           overdueReminders: settings.overdueReminders,
+          courseLeaveRule: settings.courseLeaveRule,
           ...Object.fromEntries(
             ONLINE_METHODS.map((method) => [methodField(method), settings.onlineMethods.includes(method)]),
           ),
@@ -210,6 +231,7 @@ export function PaymentsSettingsForm() {
                 coachFeeAccess: values.coachFeeAccess,
                 autoGenerateCharges,
                 overdueReminders: values.overdueReminders === true,
+                courseLeaveRule: values.courseLeaveRule,
                 // A hidden day (generation off) keeps the stored one.
                 ...(autoGenerateCharges && day !== null ? { generationDay: day } : {}),
                 onlineMethods,

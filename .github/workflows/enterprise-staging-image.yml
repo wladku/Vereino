@@ -1,0 +1,214 @@
+# The Enterprise overlay image for Railway staging (#1520, epic #646; enterprise package spec DD-E12; runbook
+# `docs/ops/deploy.md`, "Enterprise image for Railway staging"). Railway builds only the public image from this repository
+# and never an overlay; this workflow builds the `runner` stage with the private package `wladku/vereino-enterprise` and
+# pushes it to the **private** GHCR package `ghcr.io/wladku/vereino-enterprise-app`, which the Railway staging `app`
+# and `worker` services run as a ready image (tag `staging`).
+#
+#   workflow_dispatch  on `main` only; input `enterprise_sha` (a full 40-character commit SHA of vereino-enterprise; empty:
+#                      its `main` HEAD, resolved to a full SHA before anything is fetched).
+#   workflow_run       after `CI` succeeds on a push to `main`, only while the repository variable
+#                      `ENTERPRISE_STAGING_IMAGE_ENABLED` is `true`; vereino-enterprise's `main` HEAD.
+#   Never `pull_request`: the secret never reaches pull request code.
+#
+# The closed code must not leave through this public repository, whose run logs and artifacts anyone can read:
+#   - the token `ENTERPRISE_TOKEN` (a fine-grained, read-only token for that one repository) reaches only the SHA
+#     lookup and `actions/checkout` (`persist-credentials: false`); never an `ARG`, a `RUN --mount`, a log or an artifact;
+#   - the package is checked out under `.enterprise-build/` (excluded by `.dockerignore`, so `COPY . .` never sees it),
+#     its `.git` is removed, and it reaches Docker only as the named build context `enterprise-source`;
+#   - the Docker build runs quiet (`BUILDKIT_PROGRESS=quiet`: no step output such as the route list of `next build`),
+#     with no build summary, build record artifact, provenance or SBOM;
+#   - no GitHub Actions cache is written (a pull request can restore the caches of `main`); it only reads the public
+#     image's cache scope;
+#   - before the build and again before the tag `staging` moves, the package's visibility is read through the API and
+#     the run fails loudly unless it is `private` (the first push creates the package: the owner checks it then).
+# Third-party actions are pinned by commit SHA with the release tag in a comment (S14.2), the same pins as `deploy.yml`.
+name: Enterprise staging image
+
+on:
+  workflow_dispatch:
+    inputs:
+      enterprise_sha:
+        description: 'Full 40-character commit SHA of wladku/vereino-enterprise (empty: its main HEAD)'
+        type: string
+        required: false
+        default: ''
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/wladku/vereino-enterprise-app
+  PACKAGE: vereino-enterprise-app
+  ENTERPRISE_REPOSITORY: wladku/vereino-enterprise
+  CONTEXT_DIR: .enterprise-build
+
+jobs:
+  image:
+    name: enterprise-image
+    if: >-
+      (github.event_name == 'workflow_dispatch') ||
+      (vars.ENTERPRISE_STAGING_IMAGE_ENABLED == 'true' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One build at a time (a newer one replaces a waiting one), so `staging` ends on the newest. On the job, not the
+    # workflow: a skipped `workflow_run` run must not replace a waiting manual run.
+    concurrency:
+      group: enterprise-staging-image
+      cancel-in-progress: false
+    # The owner limits this environment to `main` and keeps `ENTERPRISE_TOKEN` in it (docs/ops/github-settings.md 10a),
+    # so a workflow edited on another branch never reaches the token.
+    environment:
+      name: enterprise-staging
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLIC_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Preconditions (main, ENTERPRISE_TOKEN, input)
+        env:
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+          HAS_TOKEN: ${{ secrets.ENTERPRISE_TOKEN != '' }}
+          INPUT_SHA: ${{ inputs.enterprise_sha }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow on main only (got $REF): the staging image is built from main"
+            exit 1
+          fi
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::error::The secret ENTERPRISE_TOKEN is not set. Add a fine-grained read-only token for $ENTERPRISE_REPOSITORY (Contents: read) as the secret ENTERPRISE_TOKEN of the environment enterprise-staging (docs/ops/github-settings.md section 10a)"
+            exit 1
+          fi
+          if [ -n "$INPUT_SHA" ] && ! printf '%s' "$INPUT_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::enterprise_sha must be a full 40-character lowercase commit SHA (a tag or branch name could move)"
+            exit 1
+          fi
+      - name: Package visibility before the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set +e
+          visibility="$(gh api "users/$OWNER/packages/container/$PACKAGE" --jq .visibility 2>/dev/null)"
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "The package $PACKAGE is not readable yet (first push, or no Actions access): checked again after the push"
+          elif [ "$visibility" != private ]; then
+            echo "::error::The GHCR package $PACKAGE is '$visibility', not private: set it to Private before building (docs/ops/deploy.md)"
+            exit 1
+          else
+            echo "The package $PACKAGE is private"
+          fi
+      - name: Resolve the Enterprise commit
+        id: enterprise
+        env:
+          GH_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
+          INPUT_SHA: ${{ inputs.enterprise_sha }}
+        run: |
+          sha="$INPUT_SHA"
+          if [ -z "$sha" ]; then
+            sha="$(gh api "repos/$ENTERPRISE_REPOSITORY/commits/main" --jq .sha)" || {
+              echo "::error::Could not read the main HEAD of $ENTERPRISE_REPOSITORY with ENTERPRISE_TOKEN (expired, or no Contents: read on that repository?)"
+              exit 1
+            }
+          fi
+          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::not a full commit SHA: $sha"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short=${sha:0:12}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PUBLIC_SHA }}
+          persist-credentials: false
+      - name: Release metadata
+        id: meta
+        run: |
+          test "$(git rev-parse HEAD)" = "$PUBLIC_SHA"
+          echo "created=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Fetch vereino-enterprise at that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.ENTERPRISE_REPOSITORY }}
+          ref: ${{ steps.enterprise.outputs.sha }}
+          token: ${{ secrets.ENTERPRISE_TOKEN }}
+          persist-credentials: false
+          path: ${{ env.CONTEXT_DIR }}/enterprise
+      - name: Check the commit and drop its .git
+        env:
+          SHA: ${{ steps.enterprise.outputs.sha }}
+        run: |
+          fetched="$(git -C "$CONTEXT_DIR/enterprise" rev-parse HEAD)"
+          [ "$fetched" = "$SHA" ] || { echo "::error::fetched $fetched, expected $SHA"; exit 1; }
+          rm -rf "$CONTEXT_DIR/enterprise/.git"
+          test -f "$CONTEXT_DIR/enterprise/package.json" || { echo "::error::$ENTERPRISE_REPOSITORY at $SHA has no package.json"; exit 1; }
+          grep -qx "$CONTEXT_DIR" .dockerignore || { echo "::error::.dockerignore must exclude $CONTEXT_DIR"; exit 1; }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Only the immutable tag here; `staging` moves after the visibility check below. A failed build prints the error
+      # of the failing step only: reproduce it locally (docs/ops/deploy.md, "Building an Enterprise image").
+      - name: Build and push the overlay image (runner stage)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          BUILDKIT_PROGRESS: quiet
+          DOCKER_BUILD_SUMMARY: 'false'
+          DOCKER_BUILD_RECORD_UPLOAD: 'false'
+          DOCKER_BUILD_CHECKS_ANNOTATIONS: 'false'
+        with:
+          context: .
+          file: Dockerfile
+          target: runner
+          push: true
+          provenance: false
+          sbom: false
+          build-args: ENTERPRISE_REF=${{ steps.enterprise.outputs.sha }}
+          build-contexts: enterprise-source=${{ env.CONTEXT_DIR }}
+          cache-from: type=gha,scope=vereino-app
+          tags: ${{ env.IMAGE }}:${{ env.PUBLIC_SHA }}-${{ steps.enterprise.outputs.short }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.revision=${{ env.PUBLIC_SHA }}
+            org.vereino.enterprise-revision=${{ steps.enterprise.outputs.sha }}
+      - name: Remove the Enterprise sources
+        if: always()
+        run: rm -rf "$CONTEXT_DIR"
+      - name: Package visibility after the push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          visibility="$(gh api "users/$OWNER/packages/container/$PACKAGE" --jq .visibility)" || {
+            echo "::error::Could not read the visibility of the GHCR package $PACKAGE. The owner checks it by hand now (Private) and grants wladku/Vereino Actions access (docs/ops/github-settings.md section 10a)"
+            exit 1
+          }
+          if [ "$visibility" != private ]; then
+            echo "::error::The GHCR package $PACKAGE holding closed Enterprise code is '$visibility'. Set it to Private NOW and delete its versions (docs/ops/deploy.md)"
+            exit 1
+          fi
+          echo "The package $PACKAGE is private"
+      - name: Move the staging tag
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: docker buildx imagetools create --tag "$IMAGE:staging" "$IMAGE@$DIGEST"
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ENTERPRISE_SHA: ${{ steps.enterprise.outputs.sha }}
+          SHORT: ${{ steps.enterprise.outputs.short }}
+        run: |
+          {
+            echo "Enterprise staging image of \`$PUBLIC_SHA\` with vereino-enterprise \`$ENTERPRISE_SHA\`:"
+            echo "- \`$IMAGE:staging\` = \`$IMAGE:$PUBLIC_SHA-$SHORT\` = \`$IMAGE@$DIGEST\`"
+            echo "- Railway does not pull a moved tag by itself: redeploy the staging \`app\` and \`worker\` services."
+          } >> "$GITHUB_STEP_SUMMARY"

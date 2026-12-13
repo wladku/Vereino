@@ -45,6 +45,11 @@ const itemSchema = z.object({
   payable: z
     .boolean()
     .describe('An `open` or `partially_paid` charge the caller pays: selectable for an online payment of what remains'),
+  settledByLeave: z
+    .boolean()
+    .describe(
+      'A course charge a confirmed leave settlement kept: the settlement stands for what remains, so it is not payable',
+    ),
 })
 
 const responseSchema = z.object({

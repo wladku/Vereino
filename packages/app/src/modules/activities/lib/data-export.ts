@@ -9,6 +9,8 @@
 //   session and the reader's acting role, never the reader's id or name nor the other persons read;
 // - `activities_substitution_entries` (A3): the entries where the subject is the previous or the new coach; the other
 //   coach and the decider by relation only, the decrypted `reason` named in `reviewFields` (it may hold health data).
+// - `activities_competition_results` (A3; any-discipline spec REQ-AD13, #1503): the subject's own results at
+//   competitions — place and value with the session; never another participant's.
 // Rows where the subject only acted as staff are counted (DD-X06). None of the sections is portable: J-X02 lists no
 // attendance or session data.
 import type { DataExportPart, DataExportRow } from '../../people/services/data-export'
@@ -47,6 +49,15 @@ export type ExportAttendance = {
   markedByPersonId?: string | null
   markedAsRole?: string | null
   source: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type ExportCompetitionResult = {
+  id: string
+  occurrenceId: string
+  place?: number | null
+  value?: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -112,6 +123,8 @@ export type ActivitiesExportInput = {
   /** The pictures the subject is marked on (event photos spec REQ-I11); none when absent. */
   pictureMarks?: readonly ExportPictureMark[]
   attendances: readonly ExportAttendance[]
+  /** The subject's live competition results (any-discipline spec REQ-AD13); none when absent. */
+  results?: readonly ExportCompetitionResult[]
   tokens: readonly ExportDeclarationToken[]
   contactReads: readonly ExportContactRead[]
   substitutions: readonly ExportSubstitution[]
@@ -211,7 +224,7 @@ function substitutionRow(row: ExportSubstitution, input: ActivitiesExportInput):
   }
 }
 
-/** The four `activities` sections (none portable) and the actor counts of five tables. */
+/** The `activities` sections (none portable) and the actor counts of five tables. */
 export function activitiesExportPart(input: ActivitiesExportInput): DataExportPart {
   const section = { module: ACTIVITIES_EXPORT_MODULE, portable: false }
   const count = (table: string, value: number) => ({ module: ACTIVITIES_EXPORT_MODULE, table, count: value })
@@ -222,6 +235,20 @@ export function activitiesExportPart(input: ActivitiesExportInput): DataExportPa
         table: 'activities_attendances',
         activity: ACTIVITIES_EXPORT_ACTIVITY,
         rows: input.attendances.map((row) => attendanceRow(row, input)),
+      },
+      {
+        ...section,
+        table: 'activities_competition_results',
+        activity: ACTIVITIES_EXPORT_ACTIVITY,
+        rows: (input.results ?? []).map((row) => ({
+          id: row.id,
+          occurrenceId: row.occurrenceId,
+          ...sessionColumns(input.sessions.get(row.occurrenceId)),
+          place: row.place ?? null,
+          value: row.value ?? null,
+          createdAt: iso(row.createdAt),
+          updatedAt: iso(row.updatedAt),
+        })),
       },
       {
         ...section,

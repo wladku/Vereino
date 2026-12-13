@@ -36,6 +36,7 @@ type GroupCard = {
   ageFrom: number | null
   ageTo: number | null
   level: string | null
+  levelName?: string | null
   ageCategory: string | null
   description: string | null
   conditions?: string | null
@@ -174,6 +175,8 @@ test('TEST-037 public groups with their schedule, next sessions, instructor cons
         ageFrom: 8,
         ageTo: 10,
         level: 'początkujący',
+        // No level entry: the any-discipline level (#1502) is null on a football team.
+        levelName: null,
         ageCategory: null,
         conditions: 'Strój kąpielowy i czepek.',
         instructors: [{ name: null }],

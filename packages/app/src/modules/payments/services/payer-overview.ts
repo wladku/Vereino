@@ -11,6 +11,7 @@ import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { AwilixContainer } from 'awilix'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { Charge, PayerRef } from '../data/entities'
+import { settledCourseChargeIds } from '../data/queries'
 import { OPEN_CHARGE_STATUSES, amountDueOf, remainingOf } from '../lib/charge-ledger'
 import {
   generatePayerCode,
@@ -91,15 +92,23 @@ async function ownCharges(container: AwilixContainer, payer: Payer) {
     },
     { fields: ['id', 'status', 'dueDate', 'amount', 'discountAmount', 'payerPersonId', 'personId'] },
   )
-  const paid = await paidTotals(
-    container,
-    payer.scope,
-    rows.map((row) => row.id),
-  )
+  const [paid, settled] = await Promise.all([
+    paidTotals(
+      container,
+      payer.scope,
+      rows.map((row) => row.id),
+    ),
+    settledCourseChargeIds(
+      em,
+      payer.scope,
+      rows.map((row) => row.id),
+    ),
+  ])
   return rows.map((row) => ({
     status: row.status,
     dueDate: calendarDate(row.dueDate),
-    remaining: remainingOf(amountDueOf(row), paid.get(row.id) ?? 0),
+    // A course charge a confirmed leave settlement kept asks for nothing more (#1492).
+    remaining: settled.has(row.id) ? 0 : remainingOf(amountDueOf(row), paid.get(row.id) ?? 0),
     payerPersonId: row.payerPersonId ?? null,
     personId: row.personId ?? null,
   }))
@@ -116,7 +125,8 @@ export async function otherPayers(container: AwilixContainer, payer: Payer): Pro
   const payers = await primaryPayers(container, payer.scope, payer.wardIds, today)
   const others = [...payers.entries()].filter(([, payerId]) => payerId !== payer.personId)
   if (others.length === 0) return []
-  const owingRows = await freshEm(container).find(
+  const em = freshEm(container)
+  const owingRows = await em.find(
     Charge,
     {
       ...payer.scope,
@@ -127,7 +137,13 @@ export async function otherPayers(container: AwilixContainer, payer: Payer): Pro
     },
     { fields: ['id', 'personId'] },
   )
-  const owing = new Set(owingRows.flatMap((row) => (row.personId ? [row.personId] : [])))
+  // A course charge a confirmed leave settlement kept is owed no more (#1492).
+  const settled = await settledCourseChargeIds(
+    em,
+    payer.scope,
+    owingRows.map((row) => row.id),
+  )
+  const owing = new Set(owingRows.flatMap((row) => (row.personId && !settled.has(row.id) ? [row.personId] : [])))
   if (owing.size === 0) return []
   const persons = await findPersons(container, payer.scope, others.flat())
   const firstNames = new Map([...persons.entries()].map(([id, person]) => [id, person.firstName]))

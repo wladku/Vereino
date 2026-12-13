@@ -33,8 +33,9 @@ import {
   ACTIVITY_TYPES,
   takesOpponent,
   typeLabelKey,
-  typesForGroupKind,
-  type GroupKindLike,
+  isActivityType,
+  offeredTypes,
+  typeAllowedForGroup,
 } from '../lib/activities-rules'
 import { ConflictList } from './ConflictList'
 import { PreviewPanel, type PreviewGate } from './PreviewPanel'
@@ -57,6 +58,7 @@ import {
   externalTeamOptions,
   fieldOfError,
   groupKindOptions,
+  type GroupTypeFacts,
   placeOptions,
   scheduleConflictsOf,
   takesDeadline,
@@ -171,12 +173,15 @@ function CreateSzspGroup({ t, ...ctx }: CrudFormGroupComponentProps & { t: Trans
   )
 }
 
-type GroupKinds = Record<string, GroupKindLike>
+/** Each group's kind and its section's discipline (any-discipline spec REQ-AD07: the types the discipline offers). */
+type GroupKinds = Record<string, GroupTypeFacts>
 
 /** The kinds only when they changed, so a reloaded group list does not rebuild the fields. */
 function mergeKinds(previous: GroupKinds, next: GroupKinds): GroupKinds {
   const keys = Object.keys(next)
-  const same = keys.length === Object.keys(previous).length && keys.every((key) => previous[key] === next[key])
+  const same =
+    keys.length === Object.keys(previous).length &&
+    keys.every((key) => previous[key]?.kind === next[key]?.kind && previous[key]?.discipline === next[key]?.discipline)
   return same ? previous : next
 }
 
@@ -189,12 +194,16 @@ type TypeSelectProps = {
   setFormValue?: (id: string, value: unknown) => void
   kinds: GroupKinds
   declarationKinds: DeclarationKinds | null
+  /** An existing activity: its stored type stays offered even when the section's discipline does not list it. */
+  editing: boolean
   t: Translate
 }
 
 /**
- * The type of the activity, offered per the group's kind (B-14). A type the newly chosen group does not take falls back
- * to `training`; until a group is chosen every type is listed (the server still answers 422 for a forged pair).
+ * The type of the activity, offered per the group's kind (B-14) and its section's discipline (any-discipline spec
+ * DD-AD06): football offers today's six types, swimming and other add `competition`. A type the newly chosen group does
+ * not take falls back to `training`; until a group is chosen every type is listed (the server still answers 422 for a
+ * forged pair).
  */
 function ActivityTypeSelect({
   id,
@@ -205,12 +214,22 @@ function ActivityTypeSelect({
   setFormValue,
   kinds,
   declarationKinds,
+  editing,
   t,
 }: TypeSelectProps) {
   const groupId = typeof values?.groupId === 'string' ? values.groupId : ''
-  const kind = groupId ? (kinds[groupId] ?? null) : null
-  const types = React.useMemo(() => (kind ? typesForGroupKind(kind) : [...ACTIVITY_TYPES]), [kind])
+  const facts = groupId ? (kinds[groupId] ?? null) : null
+  const kind = facts?.kind ?? null
   const current = typeof value === 'string' ? value : ''
+  // The stored type of an edited activity is kept (a section's discipline may have changed since it was created).
+  const stored = editing && isActivityType(current) ? current : null
+  const types = React.useMemo(() => {
+    if (!facts) return [...ACTIVITY_TYPES]
+    const offered = offeredTypes(ACTIVITY_TYPES, facts.kind, facts.discipline)
+    return stored && !offered.includes(stored) && typeAllowedForGroup(stored, facts.kind)
+      ? [...offered, stored]
+      : offered
+  }, [facts, stored])
   const opponentShown = values?.takesOpponent === true
   const invitedShown = values?.isTournament === true
   const deadlineShown = values?.takesDeadline !== false
@@ -362,11 +381,12 @@ function useActivityFields(
           setFormValue={setFormValue}
           kinds={kinds}
           declarationKinds={declarationKinds}
+          editing={editing}
           t={t}
         />
       ),
     }),
-    [t, kinds, declarationKinds],
+    [t, kinds, declarationKinds, editing],
   )
   const fields = React.useMemo<CrudField[]>(
     () => [

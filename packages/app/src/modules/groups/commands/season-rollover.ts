@@ -442,6 +442,7 @@ function applyGroups(
         name: (row.name as string).trim(),
         kind: group.kind,
         ageCategoryEntryId: ageCategories.has(index) ? ageCategories.get(index) : group.ageCategoryEntryId,
+        levelEntryId: group.levelEntryId ?? null,
         league: group.league ?? null,
         seasonId: plan.toSeason.id,
         description: group.description ?? null,

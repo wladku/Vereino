@@ -287,6 +287,8 @@ const chargeReminderParams = z
           description: z.string().max(500),
           remaining: z.number().int(),
           dueDate: z.string().min(10).max(10),
+          /** The settlement charge of a child who left a course (#1492): the line names it a settlement. */
+          settlement: z.boolean().optional(),
         }),
       )
       .min(1)
@@ -309,11 +311,17 @@ function chargeReminderCopy(t: TranslateWithFallbackFn, params: ChargeReminderPa
       values,
     ),
     lines: params.lines.map((line) =>
-      t('payments.email.chargeReminder.line', '{description}: {amount}, due {date}', {
-        description: line.description,
-        amount: formatZloty(line.remaining),
-        date: line.dueDate,
-      }),
+      line.settlement
+        ? t(
+            'payments.email.chargeReminder.settlementLine',
+            '{description} (settlement after leaving the course): {amount}, due {date}',
+            { description: line.description, amount: formatZloty(line.remaining), date: line.dueDate },
+          )
+        : t('payments.email.chargeReminder.line', '{description}: {amount}, due {date}', {
+            description: line.description,
+            amount: formatZloty(line.remaining),
+            date: line.dueDate,
+          }),
     ),
     action: t(
       'payments.email.chargeReminder.action',
@@ -502,6 +510,59 @@ export const cashHandoverRejectedTemplate = decisionTemplate(CASH_HANDOVER_REJEC
 /** `payments.cash_handover_settled`: the club accepted the collector's cash one-sided (the fallback of REQ-033). */
 export const cashHandoverSettledTemplate = decisionTemplate(CASH_HANDOVER_SETTLED_TEMPLATE, 'settled')
 
+// --- Leaving mid-course (course fees spec *Events, Jobs, Notifications* → `payments.course_leave.proposed`; #1492) ---
+
+const courseLeaveProposedParams = z
+  .object({
+    leaveId: z.uuid(),
+    feeId: z.uuid(),
+    courseName: z.string().max(200),
+    participantName: z.string().max(200).nullable(),
+    refundAmount: z.number().int(),
+    settlementAmount: z.number().int(),
+  })
+  .strict()
+
+export type CourseLeaveProposedParams = z.output<typeof courseLeaveProposedParams>
+
+export const COURSE_LEAVE_PROPOSED_TEMPLATE = 'payments.course_leave_proposed'
+
+function courseLeaveCopy(t: TranslateWithFallbackFn, params: CourseLeaveProposedParams) {
+  const values = {
+    participant: params.participantName ?? '',
+    course: params.courseName,
+    refund: formatZloty(params.refundAmount),
+    settlement: formatZloty(params.settlementAmount),
+  }
+  return {
+    subject: t('payments.email.courseLeaveProposed.subject', 'Settlement to review: {participant}, {course}', values),
+    lead: t(
+      'payments.email.courseLeaveProposed.lead',
+      '{participant} left {course} before the end of the term. Vereino proposes a settlement by the sessions used: {refund} to refund, {settlement} still to charge. Confirm, edit or waive it in the course overview.',
+      values,
+    ),
+  }
+}
+
+/**
+ * `payments.course_leave_proposed`: the club administrators and treasurers are told a settlement waits for them; in
+ * the app too. `optOut: 'never'`: the club's own money decision.
+ */
+export const courseLeaveProposedTemplate = defineEmailTemplate<CourseLeaveProposedParams>({
+  id: COURSE_LEAVE_PROPOSED_TEMPLATE,
+  notificationType: COURSE_LEAVE_PROPOSED_TEMPLATE,
+  optOut: 'never',
+  params: courseLeaveProposedParams,
+  subject: (t, params) => courseLeaveCopy(t, params).subject,
+  preheader: (t, params) => courseLeaveCopy(t, params).lead,
+  body: (t, params) =>
+    h('div', null, h('p', { style: { margin: '0', fontWeight: 600 } }, courseLeaveCopy(t, params).lead)),
+  text: (t, params) => courseLeaveCopy(t, params).lead,
+  actionLabel: (t) => t('payments.email.courseLeaveProposed.action', 'Open the course overview'),
+  link: (params) => `/backend/payments/fees/${params.feeId}/course`,
+  inAppLink: (params) => `/backend/payments/fees/${params.feeId}/course`,
+})
+
 export const paymentsEmailTemplates = [
   cashReceivedTemplate,
   orderReminderTemplate,
@@ -512,4 +573,5 @@ export const paymentsEmailTemplates = [
   cashHandoverConfirmedTemplate,
   cashHandoverRejectedTemplate,
   cashHandoverSettledTemplate,
+  courseLeaveProposedTemplate,
 ]

@@ -9,6 +9,9 @@
 // (409) lists the colliding entries in the page and saves nothing — there is no "save anyway"; 403 (a group the coach
 // does not coach) and the coded 422 refusals point at their field. The submit bar stays above the bottom navigation.
 // `ClubEventForm` takes proposed values, so the facility calendar's "Book for group" (phase 5) can reuse it.
+// Required fields (#1331): a required field shows the `*` and its control carries `aria-required`; a failed save lists
+// the problems at the top (`ErrorSummary`), each naming its field, marks each field and focuses the first one, and a
+// refusal that names a field shows there instead of a second time above the submit bar.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -26,8 +29,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone, isCalendarDate } from '@vereino/core'
-import { MemberSkeleton, Notice } from '@vereino/ui'
-import { EVENT_TYPES, MAX_CONFIRM_BY_HOURS, eventTypesForGroupKind, takesOpponent } from '../../lib/activities-rules'
+import {
+  ErrorSummary,
+  FieldErrorMessage,
+  MemberSkeleton,
+  Notice,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  focusFirstProblem,
+  problemOf,
+  type FieldProblem,
+} from '@vereino/ui'
+import {
+  EVENT_TYPES,
+  MAX_CONFIRM_BY_HOURS,
+  fallbackEventType,
+  offeredTypes,
+  takesOpponent,
+  type ActivityType,
+} from '../../lib/activities-rules'
 import { organizesClubEvents } from '../../lib/member-session'
 import { VENUE_ADDRESS_MAX, VENUE_NAME_MAX } from '../../lib/venue'
 import {
@@ -53,6 +74,7 @@ import {
 } from '../client-helpers'
 import { MEMBER_CLUB_EVENT_NEW_HREF } from '../club-events-client'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
+import { draftProblemMessage } from './ClubEventFormParts'
 import { CALENDAR_QUERY_KEY, CLUB_CALENDAR_HREF, sessionHref, type ClubProfile, type Translate } from './club-client'
 
 export const EVENT_OPTIONS_QUERY_KEY = ['activities-event-options'] as const
@@ -94,19 +116,34 @@ export type ProposedEvent = { date?: string | null; placeId?: string | null; gro
 
 type CreateAnswer = { occurrenceId?: string; code?: string; error?: string; field?: string; conflicts?: unknown }
 
-const PROBLEM_KEYS: Record<EventDraftProblem, string> = {
-  required: 'activities.club.event.problems.required',
-  invalid: 'activities.club.event.problems.invalid',
-  endBeforeStart: 'activities.club.event.problems.endBeforeStart',
-}
+/** The fields in reading order: the summary lists their problems so, and the first one takes the focus. */
+const FIELD_ORDER: readonly EventDraftField[] = [
+  'groupId',
+  'type',
+  'name',
+  'placeId',
+  'venueName',
+  'venueAddress',
+  'date',
+  'startTime',
+  'endTime',
+  'gatheringTime',
+  'confirmByHours',
+]
 
-function FieldProblem({ id, text }: { id: string; text: string | undefined }) {
-  if (!text) return null
-  return (
-    <p id={id} className="text-destructive text-sm" data-testid="club-event-problem">
-      {text}
-    </p>
-  )
+/** The label of each field, which a message about a wrong value names. */
+const FIELD_LABELS: Record<EventDraftField, string> = {
+  groupId: 'activities.fields.group',
+  type: 'activities.fields.type',
+  name: 'activities.fields.name',
+  placeId: 'activities.fields.place',
+  venueName: 'activities.venue.name',
+  venueAddress: 'activities.venue.address',
+  date: 'activities.club.event.date',
+  startTime: 'activities.fields.startTime',
+  endTime: 'activities.fields.endTime',
+  gatheringTime: 'activities.gathering.label',
+  confirmByHours: 'activities.fields.confirmByHoursBefore',
 }
 
 export function ClubEventForm({
@@ -127,32 +164,39 @@ export function ClubEventForm({
   const { groups, places } = options
   const known = (list: readonly { id: string }[], value: string | null | undefined) =>
     value && list.some((entry) => entry.id === value) ? value : ''
-  const [draft, setDraft] = React.useState<EventDraft>(() => ({
-    groupId: known(groups, proposed.groupId) || (groups.length === 1 ? groups[0].id : ''),
-    type: 'tournament',
-    name: '',
-    placeId: known(places, proposed.placeId),
-    venueMode: 'place',
-    venueName: '',
-    venueAddress: '',
-    opponentExternalTeamId: '',
-    isAway: false,
-    gatheringTime: '',
-    date: proposed.date && isCalendarDate(proposed.date) ? proposed.date : calendarDateInZone(new Date(), timeZone),
-    startTime: '',
-    endTime: '',
-    invitedExternalTeamIds: [],
-    description: '',
-    confirmByHours: '',
-  }))
+  // REQ-A08: a sparring or a match only for a team; any-discipline spec REQ-AD07: the types of the group's section's
+  // discipline (football: as before). Until a group is chosen every event type is listed.
+  const typesOf = (groupId: string): ActivityType[] => {
+    const group = groups.find((entry) => entry.id === groupId)
+    return group ? offeredTypes(EVENT_TYPES, group.kind, group.discipline) : [...EVENT_TYPES]
+  }
+  const [draft, setDraft] = React.useState<EventDraft>(() => {
+    const groupId = known(groups, proposed.groupId) || (groups.length === 1 ? groups[0].id : '')
+    return {
+      groupId,
+      type: fallbackEventType(typesOf(groupId)),
+      name: '',
+      placeId: known(places, proposed.placeId),
+      venueMode: 'place',
+      venueName: '',
+      venueAddress: '',
+      opponentExternalTeamId: '',
+      isAway: false,
+      gatheringTime: '',
+      date: proposed.date && isCalendarDate(proposed.date) ? proposed.date : calendarDateInZone(new Date(), timeZone),
+      startTime: '',
+      endTime: '',
+      invitedExternalTeamIds: [],
+      description: '',
+      confirmByHours: '',
+    }
+  })
   const [problems, setProblems] = React.useState<Partial<Record<EventDraftField, string>>>({})
   const [conflicts, setConflicts] = React.useState<ScheduleConflict[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState(false)
   const teams = useTeamOptions(draft.type === 'tournament' || takesOpponent(draft.type))
-  // REQ-A08: a sparring or a match only for a team; until a group is chosen every event type is listed.
-  const groupKind = groups.find((group) => group.id === draft.groupId)?.kind ?? null
-  const types = groupKind ? eventTypesForGroupKind(groupKind) : [...EVENT_TYPES]
+  const types = typesOf(draft.groupId)
   const deadlineShown = takesDeadline(options.declarationKinds ?? null, draft.type)
 
   const update = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => {
@@ -161,10 +205,10 @@ export function ClubEventForm({
   }
 
   const chooseGroup = (groupId: string) => {
-    const kind = groups.find((group) => group.id === groupId)?.kind
+    const offered = typesOf(groupId)
     update('groupId', groupId)
-    // A type the newly chosen group does not take falls back to a tournament.
-    if (kind && !eventTypesForGroupKind(kind).some((type) => type === draft.type)) update('type', 'tournament')
+    // A type the newly chosen group does not take falls back to a tournament (or the discipline's first type).
+    if (!offered.some((type) => type === draft.type)) update('type', fallbackEventType(offered))
   }
 
   // "Club place / Other address": another address ticks "away" (Q-A25); back to a club place unticks it.
@@ -175,9 +219,7 @@ export function ClubEventForm({
   }
   const venueShown = draft.venueMode === 'venue'
 
-  const describedBy = (field: EventDraftField) => (problems[field] ? `${id}-${field}-problem` : undefined)
-  const invalid = (field: EventDraftField) => (problems[field] ? true : undefined)
-  // The control each field's problem belongs to, in reading order; the first one with a problem takes the focus.
+  // The control each field's problem belongs to (#1331): the summary links to it and the first one takes the focus.
   const controlIds: Record<EventDraftField, string> = {
     groupId: `${id}-group`,
     type: `${id}-type-${types.some((type) => type === draft.type) ? draft.type : types[0]}`,
@@ -191,20 +233,46 @@ export function ClubEventForm({
     endTime: `${id}-end`,
     confirmByHours: `${id}-confirm-by`,
   }
+  const problemsOf = (map: Partial<Record<EventDraftField, string>>): FieldProblem[] =>
+    FIELD_ORDER.flatMap((field) => {
+      const message = map[field]
+      return message ? [{ fieldId: controlIds[field], message }] : []
+    })
+  const problemList = problemsOf(problems)
   const showProblems = (next: Partial<Record<EventDraftField, string>>) => {
     setProblems(next)
-    const first = (Object.keys(controlIds) as EventDraftField[]).find((field) => next[field])
-    if (first) window.setTimeout(() => document.getElementById(controlIds[first])?.focus(), 0)
+    focusFirstProblem(problemsOf(next))
   }
+  /** A control's ARIA: required when marked so, invalid and described by its problem (and its help) when it has one. */
+  const aria = (field: EventDraftField, { required, help }: { required?: boolean; help?: string } = {}) => ({
+    ...(required ? { 'aria-required': true as const } : {}),
+    ...fieldProblemProps(problemList, controlIds[field], help),
+  })
+  const fieldError = (field: EventDraftField) => (
+    <FieldErrorMessage
+      fieldId={controlIds[field]}
+      message={problemOf(problemList, controlIds[field])}
+      data-testid="club-event-problem"
+    />
+  )
+  const invalidValue = (field: EventDraftField) =>
+    t('activities.club.event.problems.invalidField', { field: t(FIELD_LABELS[field]) })
 
   const submit = async () => {
     const found = eventDraftProblems(draft)
     const fields = Object.keys(found) as EventDraftField[]
     if (fields.length > 0) {
+      // #1331: each field says what is missing or wrong, the summary lists them and the first one takes the focus.
       showProblems(
-        Object.fromEntries(fields.map((field) => [field, t(PROBLEM_KEYS[found[field] as EventDraftProblem])])),
+        Object.fromEntries(
+          fields.map((field) => [
+            field,
+            draftProblemMessage(t, field, found[field] as EventDraftProblem, t(FIELD_LABELS[field])),
+          ]),
+        ),
       )
-      setError(t('activities.club.event.errors.fix'))
+      setError(null)
+      setConflicts(null)
       return
     }
     setPending(true)
@@ -236,22 +304,24 @@ export function ClubEventForm({
       setError(t('activities.club.event.errors.conflict'))
       return
     }
+    // A refusal that names a field shows at that field and in the summary, not a second time above the submit bar.
     if (call.status === 403) {
       showProblems({ groupId: t('activities.events.errors.denied') })
-      setError(t('activities.events.errors.denied'))
       return
     }
     // A place removed since the form loaded answers 404; a 400 carries the platform's English "Validation failed".
     if (call.status === 404) {
-      showProblems({ placeId: t('activities.club.event.problems.invalid') })
-      setError(t('activities.club.event.errors.create'))
+      showProblems({ placeId: invalidValue('placeId') })
       return
     }
     // A 422, or the 409 outside the place's opening hours (REQ-R19), names its field and carries a translated message.
     const fielded = call.status === 422 || code === 'event_place_closed'
     const message = fielded && typeof answer.error === 'string' && answer.error ? answer.error : null
     const field = fielded ? eventFieldOfError(code, answer.field) : null
-    if (field) showProblems({ [field]: message ?? t('activities.club.event.problems.invalid') })
+    if (field) {
+      showProblems({ [field]: message ?? invalidValue(field) })
+      return
+    }
     setError(message ?? t('activities.club.event.errors.create'))
   }
 
@@ -267,8 +337,17 @@ export function ClubEventForm({
         void submit()
       }}
     >
+      <ErrorSummary
+        title={t('foundation.forms.problemsTitle')}
+        problems={problemList}
+        data-testid="club-event-problems"
+      />
+      <RequiredNote text={t('foundation.forms.requiredNote')} />
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-group`}>{t('activities.fields.group')}</Label>
+        <Label htmlFor={`${id}-group`}>
+          {t('activities.fields.group')}
+          <RequiredMark />
+        </Label>
         <Select
           value={draft.groupId}
           onValueChange={(value) => {
@@ -278,8 +357,7 @@ export function ClubEventForm({
           <SelectTrigger
             id={`${id}-group`}
             className="min-h-11 w-full sm:w-96"
-            aria-invalid={invalid('groupId')}
-            aria-describedby={describedBy('groupId')}
+            {...aria('groupId', { required: true })}
             data-testid="club-event-group"
           >
             <SelectValue placeholder={t('activities.club.event.chooseGroup')} />
@@ -292,16 +370,16 @@ export function ClubEventForm({
             ))}
           </SelectContent>
         </Select>
-        <FieldProblem id={`${id}-groupId-problem`} text={problems.groupId} />
+        {fieldError('groupId')}
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend id={`${id}-type`} className="mb-1 text-sm font-medium">
           {t('activities.fields.type')}
+          <RequiredMark />
         </legend>
         <RadioGroup
           aria-labelledby={`${id}-type`}
-          aria-describedby={describedBy('type')}
-          aria-invalid={invalid('type')}
+          {...aria('type', { required: true })}
           className="flex flex-col gap-2 sm:flex-row"
           value={draft.type}
           onValueChange={(value) => {
@@ -320,7 +398,7 @@ export function ClubEventForm({
             </label>
           ))}
         </RadioGroup>
-        <FieldProblem id={`${id}-type-problem`} text={problems.type} />
+        {fieldError('type')}
       </fieldset>
       {takesOpponent(draft.type) ? (
         <div className="flex flex-col gap-1">
@@ -353,20 +431,22 @@ export function ClubEventForm({
         </div>
       ) : null}
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-name`}>{t('activities.fields.name')}</Label>
+        <Label htmlFor={`${id}-name`}>
+          {t('activities.fields.name')}
+          <RequiredMark />
+        </Label>
         <Input
           id={`${id}-name`}
           className="min-h-11"
           value={draft.name}
           maxLength={EVENT_NAME_MAX}
-          aria-invalid={invalid('name')}
-          aria-describedby={describedBy('name')}
+          {...aria('name', { required: true })}
           onChange={(event) => {
             update('name', event.target.value)
           }}
           data-testid="club-event-name"
         />
-        <FieldProblem id={`${id}-name-problem`} text={problems.name} />
+        {fieldError('name')}
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend id={`${id}-venue-mode`} className="mb-1 text-sm font-medium">
@@ -396,30 +476,34 @@ export function ClubEventForm({
       {venueShown ? (
         <>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-venue-name`}>{t('activities.venue.name')}</Label>
+            <Label htmlFor={`${id}-venue-name`}>
+              {t('activities.venue.name')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-venue-name`}
               className="min-h-11"
               value={draft.venueName ?? ''}
               maxLength={VENUE_NAME_MAX}
-              aria-invalid={invalid('venueName')}
-              aria-describedby={describedBy('venueName')}
+              {...aria('venueName', { required: true })}
               onChange={(event) => {
                 update('venueName', event.target.value)
               }}
               data-testid="club-event-venue-name"
             />
-            <FieldProblem id={`${id}-venueName-problem`} text={problems.venueName} />
+            {fieldError('venueName')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-venue-address`}>{t('activities.venue.address')}</Label>
+            <Label htmlFor={`${id}-venue-address`}>
+              {t('activities.venue.address')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-venue-address`}
               className="min-h-11"
               value={draft.venueAddress ?? ''}
               maxLength={VENUE_ADDRESS_MAX}
-              aria-invalid={invalid('venueAddress')}
-              aria-describedby={[`${id}-venue-address-help`, describedBy('venueAddress')].filter(Boolean).join(' ')}
+              {...aria('venueAddress', { required: true, help: `${id}-venue-address-help` })}
               onChange={(event) => {
                 update('venueAddress', event.target.value)
               }}
@@ -428,12 +512,15 @@ export function ClubEventForm({
             <p id={`${id}-venue-address-help`} className="text-muted-foreground text-sm">
               {t('activities.venue.address.help')}
             </p>
-            <FieldProblem id={`${id}-venueAddress-problem`} text={problems.venueAddress} />
+            {fieldError('venueAddress')}
           </div>
         </>
       ) : (
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-place`}>{t('activities.fields.place')}</Label>
+          <Label htmlFor={`${id}-place`}>
+            {t('activities.fields.place')}
+            <RequiredMark />
+          </Label>
           <Select
             value={draft.placeId}
             onValueChange={(value) => {
@@ -443,8 +530,7 @@ export function ClubEventForm({
             <SelectTrigger
               id={`${id}-place`}
               className="min-h-11 w-full sm:w-96"
-              aria-invalid={invalid('placeId')}
-              aria-describedby={describedBy('placeId')}
+              {...aria('placeId', { required: true })}
               data-testid="club-event-place"
             >
               <SelectValue placeholder={t('activities.club.event.choosePlace')} />
@@ -457,7 +543,7 @@ export function ClubEventForm({
               ))}
             </SelectContent>
           </Select>
-          <FieldProblem id={`${id}-placeId-problem`} text={problems.placeId} />
+          {fieldError('placeId')}
         </div>
       )}
       <label
@@ -481,52 +567,58 @@ export function ClubEventForm({
         <legend className="mb-1 text-sm font-medium">{t('activities.events.groups.when')}</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-            <Label htmlFor={`${id}-date`}>{t('activities.club.event.date')}</Label>
+            <Label htmlFor={`${id}-date`}>
+              {t('activities.club.event.date')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-date`}
               type="date"
               className="min-h-11"
               value={draft.date}
-              aria-invalid={invalid('date')}
-              aria-describedby={describedBy('date')}
+              {...aria('date', { required: true })}
               onChange={(event) => {
                 update('date', event.target.value)
               }}
               data-testid="club-event-date"
             />
-            <FieldProblem id={`${id}-date-problem`} text={problems.date} />
+            {fieldError('date')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-start`}>{t('activities.fields.startTime')}</Label>
+            <Label htmlFor={`${id}-start`}>
+              {t('activities.fields.startTime')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-start`}
               type="time"
               className="min-h-11"
               value={draft.startTime}
-              aria-invalid={invalid('startTime')}
-              aria-describedby={describedBy('startTime')}
+              {...aria('startTime', { required: true })}
               onChange={(event) => {
                 update('startTime', event.target.value)
               }}
               data-testid="club-event-start"
             />
-            <FieldProblem id={`${id}-startTime-problem`} text={problems.startTime} />
+            {fieldError('startTime')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-end`}>{t('activities.fields.endTime')}</Label>
+            <Label htmlFor={`${id}-end`}>
+              {t('activities.fields.endTime')}
+              <RequiredMark />
+            </Label>
             <Input
               id={`${id}-end`}
               type="time"
               className="min-h-11"
               value={draft.endTime}
-              aria-invalid={invalid('endTime')}
-              aria-describedby={describedBy('endTime')}
+              {...aria('endTime', { required: true })}
               onChange={(event) => {
                 update('endTime', event.target.value)
               }}
               data-testid="club-event-end"
             />
-            <FieldProblem id={`${id}-endTime-problem`} text={problems.endTime} />
+            {fieldError('endTime')}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-gathering`}>{t('activities.gathering.label')}</Label>
@@ -535,14 +627,13 @@ export function ClubEventForm({
               type="time"
               className="min-h-11"
               value={draft.gatheringTime ?? ''}
-              aria-invalid={invalid('gatheringTime')}
-              aria-describedby={[`${id}-gathering-help`, describedBy('gatheringTime')].filter(Boolean).join(' ')}
+              {...aria('gatheringTime', { help: `${id}-gathering-help` })}
               onChange={(event) => {
                 update('gatheringTime', event.target.value)
               }}
               data-testid="club-event-gathering"
             />
-            <FieldProblem id={`${id}-gatheringTime-problem`} text={problems.gatheringTime} />
+            {fieldError('gatheringTime')}
           </div>
         </div>
         <p id={`${id}-gathering-help`} className="text-muted-foreground text-sm">
@@ -561,8 +652,7 @@ export function ClubEventForm({
               max={MAX_CONFIRM_BY_HOURS}
               className="min-h-11"
               value={draft.confirmByHours ?? ''}
-              aria-invalid={invalid('confirmByHours')}
-              aria-describedby={[`${id}-confirm-by-help`, describedBy('confirmByHours')].filter(Boolean).join(' ')}
+              {...aria('confirmByHours', { help: `${id}-confirm-by-help` })}
               onChange={(event) => {
                 update('confirmByHours', event.target.value)
               }}
@@ -571,7 +661,7 @@ export function ClubEventForm({
             <p id={`${id}-confirm-by-help`} className="text-muted-foreground text-sm">
               {t('activities.fields.confirmByHoursBefore.help')}
             </p>
-            <FieldProblem id={`${id}-confirmByHours-problem`} text={problems.confirmByHours} />
+            {fieldError('confirmByHours')}
           </div>
         ) : null}
       </fieldset>

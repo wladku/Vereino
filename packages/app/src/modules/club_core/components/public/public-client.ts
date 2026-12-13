@@ -151,6 +151,8 @@ export type PublicGroupCard = {
   ageFrom: number | null
   ageTo: number | null
   level: string | null
+  /** The group's level from the club's level dictionary (#1502); absent from older servers. */
+  levelName?: string | null
   /** A team's age category ("category U-11", #263); null otherwise. */
   ageCategory: string | null
   conditions?: string | null
@@ -161,7 +163,14 @@ export type PublicGroupCard = {
 /** A public group's schedule (`activities.publicSchedule`). */
 export type PublicGroupSchedule = {
   groupId: string
-  series: { weekdays: string[]; startTime: string; endTime: string; place: string | null }[]
+  series: {
+    weekdays: string[]
+    /** A daily series' first and last day (any-discipline DD-AD10); null or absent for a weekly one. */
+    daily?: { from: string; to: string } | null
+    startTime: string
+    endTime: string
+    place: string | null
+  }[]
   upcoming: PublicSession[]
 }
 

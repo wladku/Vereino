@@ -83,9 +83,82 @@ export async function chargeIdsWithPayment(
 }
 
 /**
+ * The paid course charges a confirmed leave settlement kept (course fees spec REQ-CF09; #1492): the leaver's live
+ * course charges of the fee other than the settlement's own, while the settlement's refund exceeds what was refunded
+ * on them since the decision (negative payments: reversing entries and online refunds). Binds tenant, organization.
+ */
+const COURSE_LEAVE_TO_REFUND_SQL = `select c.id as charge_id
+       from payments_course_leaves l
+       join payments_charges c
+         on c.organization_id = l.organization_id and c.source_type = 'fee' and c.source_id = l.fee_id
+        and c.person_id = l.person_id and c.period_label like 'course%' and c.period_label <> 'course-settlement'
+        and c.status in ('paid', 'partially_paid') and c.deleted_at is null
+      where l.tenant_id = ? and l.organization_id = ? and l.status = 'confirmed' and l.deleted_at is null
+        and l.refund_amount > coalesce((
+          select -sum(p.amount) from payments_payments p
+            join payments_charges k on k.id = p.charge_id and k.organization_id = p.organization_id
+           where p.organization_id = l.organization_id and p.amount < 0 and p.deleted_at is null
+             and p.created_at >= l.decided_at and k.source_type = 'fee' and k.source_id = l.fee_id
+             and k.person_id = l.person_id and k.period_label like 'course%'
+        ), 0)`
+
+/**
+ * The course charges each confirmed settlement among `leaveIds` (null: every confirmed settlement of the club) kept —
+ * the leaver's live course charges of the fee, the settlement's own charge left out: the charges its refund is paid
+ * back from, and which the settlement stands for, so they are never reminded (#1492).
+ */
+export async function chargeIdsOfConfirmedLeaves(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  leaveIds: readonly string[] | null,
+): Promise<string[]> {
+  if (leaveIds !== null && leaveIds.length === 0) return []
+  const rows = await em.execute<{ id: string }[]>(
+    `select c.id from payments_course_leaves l
+       join payments_charges c
+         on c.organization_id = l.organization_id and c.source_type = 'fee' and c.source_id = l.fee_id
+        and c.person_id = l.person_id and c.period_label like 'course%' and c.period_label <> 'course-settlement'
+        and c.status <> 'cancelled' and c.deleted_at is null
+      where l.tenant_id = ? and l.organization_id = ? and l.status = 'confirmed' and l.deleted_at is null
+        and (?::uuid[] is null or l.id = any(?::uuid[]))`,
+    [
+      scope.tenantId,
+      scope.organizationId,
+      leaveIds === null ? null : `{${leaveIds.join(',')}}`,
+      leaveIds === null ? null : `{${leaveIds.join(',')}}`,
+    ],
+  )
+  return rows.map((row) => row.id)
+}
+
+/**
+ * Those of `chargeIds` a confirmed leave settlement kept (course fees spec REQ-CF09; #1492): the settlement stands for
+ * what remains on them, so the payer's list, Today tile and checkout never ask for it again — as the course overview
+ * and the overdue reminders already treat them. Binds tenant and organization.
+ */
+export async function settledCourseChargeIds(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  chargeIds: readonly string[],
+): Promise<Set<string>> {
+  if (chargeIds.length === 0) return new Set()
+  const rows = await em.execute<{ id: string }[]>(
+    `select c.id from payments_charges c
+       join payments_course_leaves l
+         on l.organization_id = c.organization_id and l.fee_id = c.source_id and l.person_id = c.person_id
+        and l.status = 'confirmed' and l.deleted_at is null
+      where c.tenant_id = ? and c.organization_id = ? and c.id = any(?::uuid[]) and c.source_type = 'fee'
+        and c.period_label like 'course%' and c.period_label <> 'course-settlement' and c.deleted_at is null`,
+    [scope.tenantId, scope.organizationId, `{${chargeIds.join(',')}}`],
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
+/**
  * The live charges of the organization holding an online overpayment "to refund" (Q-049) that its refunds have not
  * covered yet (the B-21 "To refund" perspective and `meta.toRefundCount`, payments parity DD-C10, #296). Distinct
- * charge ids; overpayments are rare.
+ * charge ids; overpayments are rare. Since #1492 also the course charges a confirmed leave settlement still has to refund
+ * from.
  */
 export async function chargeIdsToRefund(
   em: EntityManager,
@@ -101,8 +174,10 @@ export async function chargeIdsToRefund(
         and p.amount + coalesce((
           select sum(r.amount) from payments_payments r
            where r.reverses_payment_id = p.id and r.organization_id = p.organization_id and r.deleted_at is null
-        ), 0) > 0`,
-    [scope.tenantId, scope.organizationId],
+        ), 0) > 0
+     union
+     ${COURSE_LEAVE_TO_REFUND_SQL}`,
+    [scope.tenantId, scope.organizationId, scope.tenantId, scope.organizationId],
   )
   return rows.map((row) => row.charge_id)
 }

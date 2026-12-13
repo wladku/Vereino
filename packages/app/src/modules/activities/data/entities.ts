@@ -1035,3 +1035,49 @@ export class DeclarationToken extends ScopedEntityBase {
   @Property({ name: 'occurrence_id', type: 'uuid' })
   occurrenceId!: string
 }
+
+/**
+ * A participant's result at a competition session (any-discipline spec *Data Models* → `activities_competition_results`,
+ * REQ-AD08, DD-AD08; #1503): an optional place (1–999) and/or an optional short value such as a time ("0:41,27", 1–40
+ * characters), at least one of them. Recorded by the coach of the session for people on its roster; never ranked or
+ * aggregated (brief N01). One live row per session and person (partial unique index); a cleared row is soft-deleted.
+ * `occurrence_id` and `person_id` are scalar ids.
+ */
+@Entity({ tableName: 'activities_competition_results' })
+@Check({
+  name: 'activities_competition_results_place_or_value',
+  expression: '"place" is not null or "value" is not null',
+})
+@Check({
+  name: 'activities_competition_results_place_range',
+  expression: '"place" is null or ("place" >= 1 and "place" <= 999)',
+})
+@Check({
+  name: 'activities_competition_results_value_length',
+  expression: '"value" is null or (char_length("value") >= 1 and char_length("value") <= 40)',
+})
+@Index({
+  name: 'activities_competition_results_occurrence_person_unique',
+  expression:
+    'create unique index "activities_competition_results_occurrence_person_unique" on "activities_competition_results" ("organization_id", "occurrence_id", "person_id") where deleted_at is null',
+})
+@Index({ name: 'activities_competition_results_org_occurrence_idx', properties: ['organizationId', 'occurrenceId'] })
+@Index({ name: 'activities_competition_results_org_person_idx', properties: ['organizationId', 'personId'] })
+@Index({ name: 'activities_competition_results_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class CompetitionResult extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'place' | 'value'
+
+  @Property({ name: 'occurrence_id', type: 'uuid' })
+  occurrenceId!: string
+
+  @Property({ name: 'person_id', type: 'uuid' })
+  personId!: string
+
+  /** The place, 1–999; ties allowed; null when only a value was recorded. */
+  @Property({ name: 'place', type: 'smallint', nullable: true })
+  place?: number | null
+
+  /** A short free value (a time, a distance, points), trimmed, 1–40 characters; null when only a place was recorded. */
+  @Property({ name: 'value', type: 'text', nullable: true })
+  value?: string | null
+}

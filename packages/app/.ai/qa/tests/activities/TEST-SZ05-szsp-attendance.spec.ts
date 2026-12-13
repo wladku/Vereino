@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { addDays, createActivity } from '../_fixtures/activities'
+import { addDays, createActivity, getOccurrence } from '../_fixtures/activities'
 import { scanInColorSchemes } from '../_fixtures/axe'
 import { familyFor, readAttendanceList, rowOf, saveAttendanceList, sessionsOf, startNow } from '../_fixtures/attendance'
 import { calendarDate, createClub } from '../_fixtures/club'
@@ -8,7 +8,7 @@ import { signInBrowser } from '../_fixtures/club-structure'
 import { certifyClub, markCopied, overrideSzspStatus, szspList, type SzspItem } from '../_fixtures/szsp'
 
 // SZSP copy view spec TEST-SZ05 (REQ-SZ07, REQ-SZ08, DD-SZ12, Q-SZ02, J-SZ04; #1022): a gold club (a higher level: the
-// attendance locks 72 h after the start) whose school team Żaki held a session. The coach marked the elder present and
+// attendance locks 72 h after the end, Q-SZ06) whose school team Żaki held a session. The coach marked the elder present and
 // the younger and the other family's child absent; the younger's parent declared the absence the day before, the
 // other's after the start. The view lists the three players by surname in SZSP's terms — present, excused, absent — and
 // tells when SZSP locks the list. The coach cannot override (no control, the route answers 403 `scope_denied`); the
@@ -97,8 +97,8 @@ test('TEST-SZ05 attendance in SZSP terms: mapping, coordinator override, copied 
     await declaredNo(sessionId, younger.personId, -24 * 60)
     await declaredNo(sessionId, child.personId, 10)
 
-    // The view: players by surname, statuses per the mapping, the lock 72 h after the start.
-    const startAt = (await readAttendanceList(request, family.coach.token, sessionId)).body?.occurrence?.startAt
+    // The view: players by surname, statuses per the mapping, the lock 72 h after the end (Q-SZ06, #1526).
+    const endAt = (await getOccurrence(request, club.adminToken, sessionId)).body?.endAt
     const query = { groupId: family.zaki, from: addDays(calendarDate(), -1), to: addDays(calendarDate(), 1) }
     const coordinatorView = await szspList(request, family.academyCoordinator.token, query)
     expect(coordinatorView.canOverride).toBe(true)
@@ -113,7 +113,7 @@ test('TEST-SZ05 attendance in SZSP terms: mapping, coordinator override, copied 
     expect(statusOf(item, elder.personId)).toBe('present')
     expect(statusOf(item, younger.personId)).toBe('excused')
     expect(statusOf(item, child.personId)).toBe('absent')
-    expect(item.lockAt).toBe(new Date(Date.parse(String(startAt)) + 72 * 3_600_000).toISOString())
+    expect(item.lockAt).toBe(new Date(Date.parse(String(endAt)) + 72 * 3_600_000).toISOString())
     expect(item.locked).toBe(false)
     expect(item.copied).toBeNull()
 

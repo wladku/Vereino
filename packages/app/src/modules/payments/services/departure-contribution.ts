@@ -8,12 +8,12 @@
 // - `retentionHoldUntil` gives phase L6 the last day a name must be kept for a booked payment (DD-L07);
 // - `erase` (S9.6, #528), in the anonymisation's transaction: the orders the person placed lose the contact e-mail,
 //   phone and notes, the orders for them as participant lose the print name and notes, and the charges naming them
-//   as debtor or payer lose a typed payer label. Amounts, payments, receipts and payer reference codes stay: they are
+//   as debtor or payer lose a typed payer label, and their course leave settlements lose the decision reason (#1492). Amounts, payments, receipts and payer reference codes stay: they are
 //   accounting records (retention schedule R1).
 // Reads use the caller's EntityManager, one query at a time (it may be the departure's transaction).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { DepartureContributor, DepartureNotice } from '../../people/services/departure'
-import { Charge, Order, Payment } from '../data/entities'
+import { Charge, CourseLeave, Order, Payment } from '../data/entities'
 import { custodyByCollector } from '../lib/cash-handovers'
 import { OPEN_CHARGE_STATUSES } from '../lib/charge-ledger'
 import { openChargesByPerson, retentionHoldUntil } from '../lib/departure'
@@ -71,6 +71,7 @@ export const PAYMENTS_KEPT_ON_ERASURE = {
     'payments_checkouts',
     'payments_bank_transactions',
     'payments_orders',
+    'payments_course_leaves',
   ],
 }
 
@@ -184,10 +185,17 @@ export const departureContribution: DepartureContributor = {
       },
       { payerLabel: null, updatedAt: now },
     )
+    // A leave settlement's reason is free text about the person (#1492); its amounts stay (accounting records).
+    const settlements = await em.nativeUpdate(
+      CourseLeave,
+      { ...scope, personId: subject.personId, decisionReason: { $ne: null } },
+      { decisionReason: null, updatedAt: now },
+    )
     return {
       touched: [
         { table: 'payments_orders', rows: new Set([...placed, ...forThem]).size },
         { table: 'payments_charges', rows: labelled },
+        { table: 'payments_course_leaves', rows: settlements },
       ],
       kept: [PAYMENTS_KEPT_ON_ERASURE],
     }

@@ -25,3 +25,6 @@ packages/app/storage
 packages/enterprise
 packages/node_modules
 packages/app/.mercato/enterprise-ci-trust.json
+# The private package's checkout in `.github/workflows/enterprise-staging-image.yml` (#1520): it reaches the build only as
+# the named context `enterprise-source`, never through `COPY . .`.
+.enterprise-build

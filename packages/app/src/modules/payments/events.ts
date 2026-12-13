@@ -13,7 +13,8 @@ import { createModuleEvents } from '@open-mercato/shared/modules/events'
  * (#295), by hand or from a guardianship, emits `payments.charge.payer_assigned` with the charge and the payer. A
  * deleted bank import (#294) emits `payments.bank_import.deleted` with its id and counts. A cash handover (#118, D-042
  * #791) emits `payments.cash_handover.created` when the club settles cash without the collector's step, and
- * `payments.cash_handover.sent|withdrawn|confirmed|rejected` along the two-sided handover.
+ * `payments.cash_handover.sent|withdrawn|confirmed|rejected` along the two-sided handover. A child leaving a course
+ * mid-term (#1492) emits `payments.course_leave.proposed` and the treasurer's `payments.course_leave.confirmed|waived`.
  */
 const events = [
   { id: 'payments.fee.created', label: 'Fee schedule created', entity: 'fee', category: 'crud' },
@@ -84,6 +85,25 @@ const events = [
     id: 'payments.bank_import.deleted',
     label: 'Bank statement import deleted',
     entity: 'bank_import',
+    category: 'custom',
+  },
+  // Leaving mid-course (course fees spec phase 4, #1492): ids only.
+  {
+    id: 'payments.course_leave.proposed',
+    label: 'Course leave settlement proposed',
+    entity: 'course_leave',
+    category: 'custom',
+  },
+  {
+    id: 'payments.course_leave.confirmed',
+    label: 'Course leave settlement confirmed',
+    entity: 'course_leave',
+    category: 'custom',
+  },
+  {
+    id: 'payments.course_leave.waived',
+    label: 'Course leave settlement waived',
+    entity: 'course_leave',
     category: 'custom',
   },
   {

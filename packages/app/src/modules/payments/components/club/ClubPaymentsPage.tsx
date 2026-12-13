@@ -57,6 +57,8 @@ export type MyCharge = {
   overdue: boolean
   payerMissing: boolean
   payable: boolean
+  /** A course charge a confirmed leave settlement kept (#1492): not listed as still to pay. */
+  settledByLeave?: boolean
 }
 
 export type MyCheckout = { id: string; state: string; total: number; createdAt: string }
@@ -450,7 +452,8 @@ function Payments() {
       />
     )
   }
-  const toPay = charges.data.items.filter((charge) => TO_PAY.includes(charge.status))
+  // A course charge a confirmed leave settlement kept is not to pay: the settlement stands for the rest (#1492).
+  const toPay = charges.data.items.filter((charge) => TO_PAY.includes(charge.status) && !charge.settledByLeave)
   const otherPayers = charges.data.otherPayers
   const history = charges.data.history
   const inProgress = charges.data.checkouts.find((checkout) => checkout.state === 'in_progress')

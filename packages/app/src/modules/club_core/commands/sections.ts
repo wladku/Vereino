@@ -6,9 +6,10 @@
 // is 2–80 characters (422 `section_name_length`, DD-U07) and unique case-insensitively among the club's live sections
 // (409 `section_name_taken` from the partial unique index, DD-U05), on undo too. Any-discipline spec (#1501): a section
 // has a discipline (`football` by default; another id answers 422 `section_discipline_unknown`); creating a section or
-// changing its discipline seeds the club's age categories of that discipline once (`groups.disciplineSeeder`, in the
-// same transaction), and a change is refused with 409 `section_discipline_in_use` while a live group of the section
-// carries an age category (`groups.disciplineUsage`, Q-AD05), on undo too.
+// changing its discipline seeds the club's age categories and levels of that discipline once (`groups.disciplineSeeder`,
+// in the same transaction; a save that keeps the discipline re-runs the idempotent seed, so a section created before the
+// levels existed gets them, #1502), and a change is refused with 409 `section_discipline_in_use` while a live group of
+// the section carries an age category or a level (`groups.disciplineUsage`, Q-AD05), on undo too.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -25,7 +26,7 @@ import {
   sectionUsageConflict,
   type SectionState,
 } from '../lib/section-usage'
-import { disciplineSeederContract, disciplineUsageContract } from '../services/discipline-contracts'
+import { disciplineSeederContracts, disciplineUsageContract } from '../services/discipline-contracts'
 import { sectionUsageContract } from '../services/section-usage'
 import {
   STRUCTURE_WRITE_KINDS,
@@ -153,8 +154,10 @@ async function parseDiscipline(value: string): Promise<DisciplineId> {
 
 /**
  * A discipline change (Q-AD05): refused with 409 `section_discipline_in_use` (`details: { groups }`, field error on
- * `discipline`) while a live group of the section carries an age category; otherwise the new discipline's
- * dictionaries are seeded (idempotent) in the caller's transaction. Without `groups` nothing is checked or seeded.
+ * `discipline`) while a live group of the section carries an age category or a level; otherwise the new discipline's
+ * dictionaries are seeded (idempotent) in the caller's transaction. The same discipline seeds it again (idempotent), so
+ * a dictionary added to the template later (levels, #1502) reaches a section on its next save. Without `groups`
+ * nothing is checked or seeded.
  */
 async function changeDiscipline(
   ctx: CommandRuntimeContext,
@@ -162,8 +165,8 @@ async function changeDiscipline(
   row: Section,
   next: DisciplineId,
 ): Promise<void> {
-  if (next === row.discipline) return
   const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+  if (next === row.discipline) return seedDiscipline(ctx, em, scope, next)
   const usage = disciplineUsageContract(ctx.container)
   const groups = usage ? await usage.groupsUsingDiscipline(em, { ...scope, sectionId: row.id }) : 0
   if (groups > 0) {
@@ -175,7 +178,8 @@ async function changeDiscipline(
 }
 
 /**
- * Seeds the club's dictionaries of `discipline` through `groups.disciplineSeeder` (absent without `groups`). Football's
+ * Seeds the club's dictionaries of `discipline` through `groups.disciplineSeeder` (absent without `groups`) and, for a
+ * discipline offering `competition`, its attendance policy row through `activities.disciplineSeeder` (DD-AD11). Football's
  * dictionary comes with the club (`groups` set-up), so a football section seeds nothing and leaves it as it is.
  */
 async function seedDiscipline(
@@ -185,7 +189,7 @@ async function seedDiscipline(
   discipline: DisciplineId,
 ): Promise<void> {
   if (discipline === DEFAULT_DISCIPLINE) return
-  await disciplineSeederContract(ctx.container)?.seed(em, { ...scope, discipline })
+  for (const seeder of disciplineSeederContracts(ctx.container)) await seeder.seed(em, { ...scope, discipline })
 }
 
 function replayEm(ctx: CommandRuntimeContext): EntityManager {

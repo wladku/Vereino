@@ -290,6 +290,10 @@ export const chargeCourseSchema = z
     endsOn: z.string(),
     instalment: z.number().int().nullable().describe('The instalment of the charge (phase 3); null for one payment'),
     instalmentCount: z.number().int().nullable(),
+    settlement: z
+      .boolean()
+      .optional()
+      .describe('The settlement charge of a child who left the course (`course-settlement`; #1492)'),
   })
   .nullable()
   .optional()

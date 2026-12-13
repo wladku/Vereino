@@ -71,6 +71,19 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/coach/payments',
     actions: [],
   },
+  // A child left a course mid-term and a settlement waits for the treasurer (course fees spec phase 4, #1492).
+  {
+    type: 'payments.course_leave_proposed',
+    module: 'payments',
+    channels: ['in_app'],
+    titleKey: 'payments.notifications.courseLeaveProposed.title',
+    bodyKey: 'payments.notifications.courseLeaveProposed.body',
+    icon: 'wallet',
+    severity: 'info',
+    category: 'payments',
+    linkHref: '/backend/payments/fees',
+    actions: [],
+  },
 ]
 
 export default notificationTypes

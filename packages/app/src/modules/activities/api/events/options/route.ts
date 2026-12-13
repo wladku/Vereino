@@ -23,13 +23,17 @@ const responseSchema = z.object({
       name: z.string(),
       kind: z.enum(['team', 'class_group']),
       sectionName: z.string().nullable(),
+      discipline: z
+        .string()
+        .nullable()
+        .describe('The section’s discipline (any-discipline spec REQ-AD07): the event types the form offers.'),
     }),
   ),
   places: z.array(z.object({ id: z.uuid(), label: z.string(), isExternal: z.boolean() })),
   declarationKinds: z
-    .record(z.enum(ACTIVITY_TYPES), z.enum(DECLARATION_KINDS))
+    .partialRecord(z.enum(ACTIVITY_TYPES), z.enum(DECLARATION_KINDS))
     .describe(
-      'The club setting per activity type (D-026); the forms offer the declaration deadline only for a `confirm` kind (REQ-A07).',
+      'The club setting per activity type (D-026; a type without a setting, such as `competition`, is `confirm`); the forms offer the declaration deadline only for a `confirm` kind (REQ-A07).',
     ),
 })
 
@@ -51,9 +55,12 @@ export async function GET(request: Request): Promise<Response> {
       groups.map((group) => group.sectionId),
     )
     const sectionNames = new Map([...sections.values()].map((section) => [section.id, section.name]))
+    const sectionDisciplines = new Map(
+      [...sections.values()].map((section) => [section.id, section.discipline ?? 'football']),
+    )
     return Response.json(
       {
-        groups: eventGroupOptions(groups, sectionNames),
+        groups: eventGroupOptions(groups, sectionNames, sectionDisciplines),
         places: eventPlaceOptions(places),
         declarationKinds: settings.declarationKinds,
       },

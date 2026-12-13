@@ -42,6 +42,8 @@ export type CheckoutCharge = {
   status: ChargeStatus
   payerMissing: boolean
   visible: boolean
+  /** A course charge a confirmed leave settlement kept: the settlement stands for what remains on it (#1492). */
+  settled?: boolean
 }
 
 export type CheckoutRefusal = 'checkout_charge_forbidden' | 'payer_missing' | 'charge_not_open'
@@ -58,12 +60,13 @@ export function isOnlinePayable(status: ChargeStatus): boolean {
  * Why the charges cannot be paid online, or null: a charge the caller does not see is someone else's (403); a charge
  * without a payer cannot be paid online (422, "no payer — contact the club"); a `paid`, `cancelled` or `forfeited`
  * charge answers 409 `charge_not_open` (the code is kept, Contract 2); `open` and `partially_paid` are paid for what
- * remains (DD-C07).
+ * remains (DD-C07), except a course charge a confirmed leave settlement kept, which answers 409 `charge_not_open` too
+ * (#1492).
  */
 export function checkoutRefusal(charges: readonly CheckoutCharge[]): CheckoutRefusal | null {
   if (charges.some((charge) => !charge.visible)) return 'checkout_charge_forbidden'
   if (charges.some((charge) => charge.payerMissing)) return 'payer_missing'
-  if (charges.some((charge) => !isOnlinePayable(charge.status))) return 'charge_not_open'
+  if (charges.some((charge) => !isOnlinePayable(charge.status) || charge.settled)) return 'charge_not_open'
   return null
 }
 

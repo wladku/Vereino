@@ -53,6 +53,8 @@ test('TEST-AD01 a swimming section seeds the swimming age categories once and le
     expect((await dictionaryKeys(request, token)).filter((key) => key.startsWith('groups.'))).toEqual([
       'groups.age_categories',
       'groups.age_categories.swimming',
+      // Phase 2 (#1502): the swimming levels come with the first swimming section.
+      'groups.levels.swimming',
     ])
 
     // Football is untouched: the same entries with the same ids and ranges.
