@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
-import { formatCalendarDate, formatMoney, formatRentalInstant, formatRentalSlot } from '../display-format'
+import {
+  formatCalendarDate,
+  formatMoney,
+  formatRentalInstant,
+  formatRentalPeriod,
+  formatRentalSlot,
+} from '../display-format'
 
 const ZONE = 'Europe/Warsaw'
 
@@ -18,6 +24,30 @@ describe('formatRentalSlot', () => {
   it('is empty when an end is missing or invalid', () => {
     expect(formatRentalSlot(null, '2026-12-15T20:00:00Z', ZONE, 'pl')).toBe('')
     expect(formatRentalSlot('2026-12-15T18:30:00Z', 'not a date', ZONE, 'pl')).toBe('')
+  })
+})
+
+describe('formatRentalPeriod', () => {
+  const ISO_DATE = /\d{4}-\d{2}-\d{2}/
+
+  it('shows a closure within one club day as a slot, no ISO date (#1532)', () => {
+    for (const locale of ['pl', 'en']) {
+      const label = formatRentalPeriod('2027-01-05T16:00:00Z', '2027-01-05T19:00:00Z', ZONE, locale)
+      expect(label).toBe(locale === 'pl' ? 'wt., 5 sty 17:00–20:00' : 'Tue, Jan 5 17:00–20:00')
+      expect(label).not.toMatch(ISO_DATE)
+    }
+  })
+
+  it('names both days of a closure over several days', () => {
+    expect(formatRentalPeriod('2027-01-05T16:00:00Z', '2027-01-07T19:00:00Z', ZONE, 'en')).toBe(
+      'Tue, Jan 5 17:00 – Thu, Jan 7 20:00',
+    )
+  })
+
+  it('shows the one known end, and nothing without either', () => {
+    expect(formatRentalPeriod('2027-01-05T16:00:00Z', null, ZONE, 'en')).toBe('Tue, Jan 5 17:00')
+    expect(formatRentalPeriod(undefined, '2027-01-05T19:00:00Z', ZONE, 'en')).toBe('Tue, Jan 5 20:00')
+    expect(formatRentalPeriod(null, null, ZONE, 'en')).toBe('')
   })
 })
 

@@ -43,6 +43,22 @@ export function formatRentalSlot(
   return `${from} – ${zoneDay(end, locale, timeZone)} ${zoneTime(end, locale, timeZone)}`
 }
 
+/**
+ * A closure's "When" (B-26, #1532): the slot when both ends are known, otherwise the one known end; '' when neither is.
+ */
+export function formatRentalPeriod(
+  startsAt: string | null | undefined,
+  endsAt: string | null | undefined,
+  timeZone: string,
+  locale: string,
+): string {
+  return (
+    formatRentalSlot(startsAt, endsAt, timeZone, locale) ||
+    formatRentalInstant(startsAt, timeZone, locale) ||
+    formatRentalInstant(endsAt, timeZone, locale)
+  )
+}
+
 /** An instant in the club zone with its weekday: "sob., 12 gru 19:30"; '' when there is none. */
 export function formatRentalInstant(iso: string | null | undefined, timeZone: string, locale: string): string {
   const at = instantOf(iso)
