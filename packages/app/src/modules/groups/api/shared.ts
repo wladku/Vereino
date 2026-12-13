@@ -67,6 +67,7 @@ export function groupListItem(row: Row) {
     name: text(row.name),
     kind: text(row.kind),
     ageCategoryEntryId: text(row.age_category_entry_id),
+    levelEntryId: text(row.level_entry_id),
     league: text(row.league),
     seasonId: text(row.season_id),
     description: text(row.description),
@@ -86,7 +87,9 @@ export function groupListItem(row: Row) {
 
 export type GroupListItem = ReturnType<typeof groupListItem> & {
   sectionName?: string | null
+  sectionDiscipline?: string | null
   ageCategoryName?: string | null
+  levelName?: string | null
   seasonName?: string | null
   coaches?: { personId: string; firstName: string; lastName: string }[]
   participantCount?: number
@@ -161,6 +164,11 @@ export const groupListItemSchema = z.object({
   id: z.uuid(),
   sectionId: z.string().nullable(),
   sectionName: z.string().nullable().optional().describe('The name of the `club_core` section.'),
+  sectionDiscipline: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The discipline of the section (`football`, `swimming`, `other`; any-discipline spec REQ-AD07).'),
   name: z.string().nullable(),
   kind: z.string().nullable(),
   ageCategoryEntryId: z
@@ -172,6 +180,17 @@ export const groupListItemSchema = z.object({
     .nullable()
     .optional()
     .describe('The label of the age category entry; null when the entry was removed from the dictionary.'),
+  levelEntryId: z
+    .string()
+    .nullable()
+    .describe(
+      'An entry of the level dictionary of the section’s discipline (`groups.levels.<discipline>`, `GET /api/groups/options/levels`); any group kind.',
+    ),
+  levelName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The label of the level entry; null when the entry was removed from the dictionary.'),
   league: z.string().nullable(),
   seasonId: z.string().nullable(),
   seasonName: z.string().nullable().optional(),
@@ -182,7 +201,7 @@ export const groupListItemSchema = z.object({
   publicConditions: z.string().nullable(),
   ageFrom: z.number().int().nullable(),
   ageTo: z.number().int().nullable(),
-  levelLabel: z.string().nullable(),
+  levelLabel: z.string().nullable().describe('The free-text level label, kept next to the level entry.'),
   placesLimit: z
     .number()
     .int()

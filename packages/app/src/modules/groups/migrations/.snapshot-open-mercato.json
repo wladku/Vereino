@@ -1,6 +1,8 @@
 {
   "name": "public",
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "tables": [
     {
       "name": "groups_age_category_ranges",
@@ -171,7 +173,9 @@
           "expression": "create unique index \"groups_age_category_ranges_org_entry_unique\" on \"groups_age_category_ranges\" (\"organization_id\", \"entry_id\") where deleted_at is null"
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "groups_age_category_ranges_pkey",
@@ -179,7 +183,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_age_category_ranges_tenant_org_idx",
@@ -386,7 +393,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "name"],
+          "columnNames": [
+            "organization_id",
+            "name"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_external_teams_org_name_idx",
@@ -394,7 +404,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "groups_external_teams_pkey",
@@ -402,7 +414,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_external_teams_tenant_org_idx",
@@ -623,6 +638,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "level_entry_id": {
+          "name": "level_entry_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "level_label": {
           "name": "level_label",
           "type": "text",
@@ -796,7 +828,21 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "season_id"],
+          "columnNames": [
+            "organization_id",
+            "level_entry_id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "groups_groups_org_level_idx",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "organization_id",
+            "season_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_groups_org_season_idx",
@@ -804,7 +850,11 @@
           "unique": false
         },
         {
-          "columnNames": ["organization_id", "section_id", "is_active"],
+          "columnNames": [
+            "organization_id",
+            "section_id",
+            "is_active"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_groups_org_section_active_idx",
@@ -812,7 +862,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "groups_groups_pkey",
@@ -820,7 +872,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_groups_tenant_org_idx",
@@ -1033,7 +1088,11 @@
       },
       "indexes": [
         {
-          "columnNames": ["organization_id", "group_id", "valid_to"],
+          "columnNames": [
+            "organization_id",
+            "group_id",
+            "valid_to"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_memberships_org_group_valid_to_idx",
@@ -1050,7 +1109,10 @@
           "expression": "create unique index \"groups_memberships_org_open_unique\" on \"groups_memberships\" (\"organization_id\", \"group_id\", \"person_id\", \"role\") where deleted_at is null and valid_to is null"
         },
         {
-          "columnNames": ["organization_id", "person_id"],
+          "columnNames": [
+            "organization_id",
+            "person_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_memberships_org_person_idx",
@@ -1058,7 +1120,9 @@
           "unique": false
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "groups_memberships_pkey",
@@ -1066,7 +1130,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_memberships_tenant_org_idx",
@@ -1248,7 +1315,9 @@
           "expression": "create unique index \"groups_seasons_org_name_unique\" on \"groups_seasons\" (\"organization_id\", \"name\") where deleted_at is null"
         },
         {
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "keyName": "groups_seasons_pkey",
@@ -1256,7 +1325,10 @@
           "unique": true
         },
         {
-          "columnNames": ["tenant_id", "organization_id"],
+          "columnNames": [
+            "tenant_id",
+            "organization_id"
+          ],
           "composite": true,
           "constraint": false,
           "keyName": "groups_seasons_tenant_org_idx",

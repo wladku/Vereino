@@ -12,7 +12,10 @@ import {
   disciplineOfAgeCategoryKey,
   disciplineTemplate,
   isDisciplineId,
+  disciplineOfLevelKey,
+  disciplinesWithLevels,
   levelDictionaryKey,
+  levelDictionaryKeys,
 } from '../disciplines.ts'
 
 test('the catalogue holds football, swimming and other, football by default', () => {
@@ -105,6 +108,16 @@ test('dictionary keys: football keeps the club key, the others get a suffix', ()
   for (const key of [...ageCategoryDictionaryKeys(), levelDictionaryKey('other')]) {
     assert.match(key, /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)*$/)
   }
+})
+
+test('level dictionaries exist only for disciplines with levels (phase 2, #1502)', () => {
+  assert.deepEqual(disciplinesWithLevels(), ['swimming', 'other'])
+  assert.deepEqual(levelDictionaryKeys(), ['groups.levels.swimming', 'groups.levels.other'])
+  assert.equal(disciplineOfLevelKey('groups.levels.swimming'), 'swimming')
+  assert.equal(disciplineOfLevelKey('groups.levels.other'), 'other')
+  // Football has no levels, so its key is no level dictionary of the catalogue.
+  assert.equal(disciplineOfLevelKey('groups.levels.football'), null)
+  assert.equal(disciplineOfLevelKey('groups.age_categories.swimming'), null)
 })
 
 test('disciplineAllowsCategory follows the template group kinds', () => {

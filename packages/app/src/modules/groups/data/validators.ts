@@ -53,6 +53,8 @@ export const groupCreateSchema = z
     name: nameSchema,
     kind: z.enum(GROUP_KINDS),
     ageCategoryEntryId: z.uuid().nullable().optional(),
+    /** An entry of the level dictionary of the section's discipline (#1502); null clears it. */
+    levelEntryId: z.uuid().nullable().optional(),
     league: optionalText(200),
     seasonId: z.uuid().nullable().optional(),
     description: optionalText(4000),
@@ -68,6 +70,8 @@ export const groupUpdateSchema = z
     name: nameSchema.optional(),
     kind: z.enum(GROUP_KINDS).optional(),
     ageCategoryEntryId: z.uuid().nullable().optional(),
+    /** An entry of the level dictionary of the section's discipline (#1502); null clears it. */
+    levelEntryId: z.uuid().nullable().optional(),
     league: optionalText(200),
     seasonId: z.uuid().nullable().optional(),
     description: optionalText(4000),
@@ -86,6 +90,7 @@ export const groupListQuerySchema = z.object({
   kind: z.enum(GROUP_KINDS).optional(),
   seasonId: z.uuid().optional(),
   ageCategoryEntryId: z.uuid().optional(),
+  levelEntryId: z.uuid().optional(),
   isActive: booleanQuery,
   isPublic: booleanQuery,
 })
@@ -233,6 +238,15 @@ export const ageCategoryListQuerySchema = z.object({
 
 /** `GET /api/groups/options/age-categories`: the categories of the section's discipline, football without one. */
 export const ageCategoryOptionsQuerySchema = z.object({ sectionId: z.uuid().optional() })
+
+/**
+ * `GET /api/groups/options/levels` (any-discipline spec REQ-AD05, #1502): the levels of `sectionId`'s discipline, of
+ * `discipline`, or of every discipline of the club without either (the group list's filter).
+ */
+export const levelOptionsQuerySchema = z.object({
+  sectionId: z.uuid().optional(),
+  discipline: z.string().trim().min(1).max(40).optional(),
+})
 
 // --- Season rollover (people life-cycle spec REQ-L08, *Vocabulary* → "Season rollover plan"; #311) ---
 

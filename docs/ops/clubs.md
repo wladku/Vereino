@@ -55,7 +55,7 @@ The same command without `--dry-run`. In one run it:
 1. creates the club's tenant and organization through the platform's own setup (`setupInitialTenant`): the tenant's
    data-encryption key, the encryption maps, the platform roles, and the administrator's user **without a password**
    (a map a module declares later reaches the club at the next deploy: the pre-deploy step runs
-   `foundation encryption-keys sync-maps --all`, [`key-store.md`](key-store.md) (*Commands*), #1433);
+   `foundation encryption-keys sync-maps --all --reencrypt`, [`key-store.md`](key-store.md) (*Commands*), #1433);
 2. stores the club's address (the public slug), time zone and language in the club settings;
 3. runs every module's club setup (`seedDefaults`, as `yarn initialize` does): the `vereino_*` roles and their
    features, the dictionaries such as the PZPN age categories, and the club's scheduled jobs (role expiry, import

@@ -28,6 +28,8 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { CANCEL_REASON_LIMITS, cancelReasonProblem, needsCoach } from '../../lib/activities-rules'
 import { errorCodeOf } from '@vereino/core'
 import { ScoreForm } from '../ScoreForm'
+import { showsResults } from '../../lib/competition-results'
+import { CompetitionResultsCard } from './CompetitionResultsCard'
 import { AssignCoachSheet } from './AssignCoachSheet'
 import { MatchSquad, SQUAD_ACTIVITY_TYPES } from './MatchSquad'
 import { ReportAbsence } from './ReportAbsence'
@@ -372,6 +374,21 @@ export function CoachSessionBlock({
             isAway={occurrence.isAway === true}
             onSaved={onCancelled}
           />
+        </section>
+      ) : null}
+      {/* Any-discipline spec REQ-AD08 (#1503): the participants' results of a competition, once it started. */}
+      {occurrence.activityType === 'competition' && occurrence.status !== 'cancelled' ? (
+        <section aria-labelledby="club-session-results-title" className="flex flex-col gap-2 border-t pt-3">
+          <h3 id="club-session-results-title" className="font-semibold">
+            {t('activities.results.title')}
+          </h3>
+          {showsResults(occurrence.activityType, occurrence, new Date()) ? (
+            <CompetitionResultsCard key={occurrence.updatedAt} occurrenceId={occurrence.id} onSaved={onCancelled} />
+          ) : (
+            <p className="text-muted-foreground text-sm" data-testid="results-before-start">
+              {t('activities.results.beforeStart')}
+            </p>
+          )}
         </section>
       ) : null}
       {history.length > 0 ? (

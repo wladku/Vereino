@@ -82,7 +82,16 @@ export function createPublicSchedule(container: AwilixContainer): PublicBlockPro
           $or: [{ endsOn: null }, { endsOn: { $gte: today } }],
         },
         {
-          fields: ['id', 'groupId', 'recurrenceRule', 'defaultStartTime', 'defaultEndTime', 'defaultPlaceId'],
+          fields: [
+            'id',
+            'groupId',
+            'recurrenceRule',
+            'startsOn',
+            'endsOn',
+            'defaultStartTime',
+            'defaultEndTime',
+            'defaultPlaceId',
+          ],
           orderBy: { defaultStartTime: 'asc', id: 'asc' },
         },
       )
@@ -106,6 +115,8 @@ export function createPublicSchedule(container: AwilixContainer): PublicBlockPro
           id: row.id,
           groupId: row.groupId,
           recurrenceRule: row.recurrenceRule ?? null,
+          startsOn: row.startsOn,
+          endsOn: row.endsOn ?? null,
           defaultStartTime: row.defaultStartTime,
           defaultEndTime: row.defaultEndTime,
           defaultPlaceId: row.defaultPlaceId,

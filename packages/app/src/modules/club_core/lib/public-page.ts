@@ -192,3 +192,22 @@ export function signUpTarget(block: unknown): SignUpTarget | null {
     ? { kind: 'form', href: path }
     : null
 }
+
+/** A public group card as the level filter reads it (`groups.publicCatalog`, #1502). */
+type LevelledCard = { readonly levelName?: string | null }
+
+/**
+ * The level filter of a section's public classes (any-discipline spec REQ-AD05, #1502): the distinct level names of the
+ * cards in the order they first appear, or none while fewer than two levels differ (a filter with one choice filters
+ * nothing).
+ */
+export function publicLevels(cards: readonly LevelledCard[]): string[] {
+  const levels = [...new Set(cards.flatMap((card) => (card.levelName ? [card.levelName] : [])))]
+  return levels.length > 1 ? levels : []
+}
+
+/** The cards at `level` (every card for null, or for a level no card has any more). */
+export function cardsAtLevel<T extends LevelledCard>(cards: readonly T[], level: string | null): T[] {
+  if (level === null || !cards.some((card) => card.levelName === level)) return [...cards]
+  return cards.filter((card) => card.levelName === level)
+}

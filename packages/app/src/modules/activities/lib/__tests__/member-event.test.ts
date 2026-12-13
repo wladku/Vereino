@@ -41,14 +41,24 @@ describe('eventGroupOptions', () => {
           { id: 'g-6', name: 'Stara', kind: 'team', sectionId: 's-foot', isActive: false },
         ],
         sections,
+        new Map([
+          ['s-foot', 'football'],
+          ['s-chess', 'other'],
+        ]),
       ),
     ).toEqual([
-      { id: 'g-5', name: 'Bez sekcji', kind: 'team', sectionName: null },
-      { id: 'g-1', name: 'Orliki', kind: 'team', sectionName: 'Piłka nożna' },
-      { id: 'g-2', name: 'Orliki', kind: 'team', sectionName: 'Piłka nożna' },
-      { id: 'g-3', name: 'Żaki', kind: 'team', sectionName: 'Piłka nożna' },
-      { id: 'g-4', name: 'Grupa A', kind: 'class_group', sectionName: 'Szachy' },
+      { id: 'g-5', name: 'Bez sekcji', kind: 'team', sectionName: null, discipline: null },
+      { id: 'g-1', name: 'Orliki', kind: 'team', sectionName: 'Piłka nożna', discipline: 'football' },
+      { id: 'g-2', name: 'Orliki', kind: 'team', sectionName: 'Piłka nożna', discipline: 'football' },
+      { id: 'g-3', name: 'Żaki', kind: 'team', sectionName: 'Piłka nożna', discipline: 'football' },
+      { id: 'g-4', name: 'Grupa A', kind: 'class_group', sectionName: 'Szachy', discipline: 'other' },
     ])
+  })
+
+  it('names no discipline when the sections carry none', () => {
+    expect(
+      eventGroupOptions([{ id: 'g-1', name: 'A', kind: 'team', sectionId: 's-1', isActive: true }], new Map()),
+    ).toEqual([{ id: 'g-1', name: 'A', kind: 'team', sectionName: null, discipline: null }])
   })
 
   it('answers an empty list for a person who coaches nothing', () => {

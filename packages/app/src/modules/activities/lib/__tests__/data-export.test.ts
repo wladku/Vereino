@@ -102,6 +102,7 @@ describe('activitiesExportPart', () => {
       })),
     ).toEqual([
       { table: 'activities_attendances', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
+      { table: 'activities_competition_results', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_declaration_tokens', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_contact_access_log', activity: 'A10', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_substitution_entries', activity: 'A3', portable: false, rows: [], reviewFields: ['reason'] },
@@ -120,6 +121,43 @@ describe('activitiesExportPart', () => {
       { module: 'activities', table: 'activities_attendances', count: 3 },
       { module: 'activities', table: 'activities_substitution_entries', count: 4 },
       { module: 'activities', table: 'activities_contact_access_log', count: 5 },
+    ])
+  })
+
+  it('shows the subject’s competition results with the session, a place or a value or both (REQ-AD13)', () => {
+    const part = activitiesExportPart(
+      input({
+        results: [
+          { id: 'res-1', occurrenceId: 'occ-1', place: 2, value: '0:41,27', createdAt: T0, updatedAt: T1 },
+          { id: 'res-2', occurrenceId: 'occ-gone', createdAt: T0, updatedAt: T1 },
+        ],
+      }),
+    )
+    expect(section(part, 'activities_competition_results').rows).toEqual([
+      {
+        id: 'res-1',
+        occurrenceId: 'occ-1',
+        activityId: 'act-1',
+        groupId: 'grp-1',
+        occurrenceDate: '2026-11-03',
+        startAt: '2026-11-03T16:00:00.000Z',
+        place: 2,
+        value: '0:41,27',
+        createdAt: T0.toISOString(),
+        updatedAt: T1.toISOString(),
+      },
+      {
+        id: 'res-2',
+        occurrenceId: 'occ-gone',
+        activityId: null,
+        groupId: null,
+        occurrenceDate: null,
+        startAt: null,
+        place: null,
+        value: null,
+        createdAt: T0.toISOString(),
+        updatedAt: T1.toISOString(),
+      },
     ])
   })
 

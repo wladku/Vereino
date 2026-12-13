@@ -27,6 +27,11 @@ const listSchema = z.object({
       kind: z.enum(['period', 'course']).describe("A month's generation, or one course fee's issue (#1489)"),
       feeId: z.string().nullable().describe('The course fee of a `course` run'),
       feeName: z.string().nullable().describe('The name of that course fee'),
+      courseStartsOn: z
+        .string()
+        .nullable()
+        .describe('The first day of that course fee’s term; null for a month (#1513)'),
+      courseEndsOn: z.string().nullable().describe('The last day of that course fee’s term; null for a month (#1513)'),
       created: z.number().int(),
       skipped: z.number().int().describe('Charges that already existed'),
       payerMissing: z.number().int().describe('Created charges without a payer'),

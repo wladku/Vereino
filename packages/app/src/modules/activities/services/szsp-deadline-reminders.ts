@@ -53,7 +53,7 @@ type Options = {
 
 type DueSession = SzspLockSessionEntry & { date: CalendarDate; lockAt: Date }
 
-/** The school sessions whose lock reminder is due at `now`, by start. */
+/** The school sessions whose lock reminder is due at `now` (the window is on `end_at`, Q-SZ06), by start. */
 async function dueSessions(
   em: EntityManager,
   scope: ActivitiesScope,
@@ -72,7 +72,7 @@ async function dueSessions(
       status: { $ne: 'cancelled' },
       szspCopiedAt: null,
       szspLockRemindedAt: null,
-      startAt: { $gt: after, $lte: until },
+      endAt: { $gt: after, $lte: until },
     },
     { orderBy: { startAt: 'asc', id: 'asc' } },
   )
@@ -104,7 +104,7 @@ async function withRecipients(
       team: teams.get(session.groupId)?.name ?? '',
       recipientIds: unstaffedWarningRecipients(coordinatorIds, roster),
       date: calendarDateInZone(session.startAt, school.timeZone),
-      lockAt: szspAttendanceLockAt(school.level, session.startAt),
+      lockAt: szspAttendanceLockAt(school.level, session),
     })
   }
   return result

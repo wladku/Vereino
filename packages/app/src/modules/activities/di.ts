@@ -25,6 +25,7 @@ import { ACTIVITIES_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from
 import { ACTIVITIES_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
 import { publicPhotosOf } from './services/club-event-pictures'
 import { ACTIVITIES_GROUP_USAGE, groupUsage } from './services/group-usage'
+import { ACTIVITIES_DISCIPLINE_SEEDER, disciplineSeeder } from './services/discipline-seeder'
 import { ACTIVITIES_CLUB_EVENT_FACTS, createClubEventFacts } from './services/club-event-facts'
 import { ACTIVITIES_OCCURRENCE_FACTS, createOccurrenceFacts } from './services/occurrence-facts'
 import { activitiesPilotSeedContributor } from './services/pilot-seed-contributor'
@@ -106,6 +107,9 @@ export function register(container: AppContainer) {
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
     [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
+    // `activities.disciplineSeeder` (any-discipline spec DD-AD11, #1503): the competition policy row, seeded by the
+    // section commands of `club_core` in their transaction when a discipline offering `competition` is first used.
+    [ACTIVITIES_DISCIPLINE_SEEDER]: asValue(disciplineSeeder),
     [ACTIVITIES_PLACE_USAGE]: asValue(placeUsage),
     // `activities.plannedSessionCount` (course fees spec DD-CF04, Q-CF11; #1489): a group's planned, not cancelled
     // sessions in a window of dates, generated or still in its series rules past the horizon, which `payments` reads

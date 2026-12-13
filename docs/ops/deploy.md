@@ -315,7 +315,7 @@ Every deploy of the **app** service runs, in this order (ADR-013, S14.5):
 2. **Pre-deploy** `sh ./scripts/railway-predeploy.sh` (the service's pre-deploy command, see
    [Railway service settings](#railway-service-settings)): the boot check, then
    `yarn db:migrate`, then `yarn mercato foundation sync-role-acls-if-changed` ([role ACL sync](#role-acl-sync)),
-   then `yarn mercato foundation encryption-keys sync-maps --all` ([encryption map sync](#encryption-map-sync)). It
+   then `yarn mercato foundation encryption-keys sync-maps --all --reencrypt` ([encryption map sync](#encryption-map-sync)). It
    runs once per deploy, never per replica. Any failure fails the deploy and the previous release keeps serving.
 3. **Start** `sh ./scripts/railway-start.sh`: the boot check, then `yarn start`. It never migrates and never runs
    `yarn initialize`: an empty or wrong `DATABASE_URL` fails the start instead of setting up a new, empty database.
@@ -372,9 +372,13 @@ with many clubs it costs tens of thousands of queries per deploy. The pre-deploy
 
 The platform copies the modules' encryption maps (`encryption.ts`) to a tenant only when the tenant is created, so a
 map a module adds or extends later never reached the clubs that existed already, and they wrote the new columns in
-plain text (#1433). The pre-deploy step therefore runs `yarn mercato foundation encryption-keys sync-maps --all` after
-the migrations: per tenant, in one transaction, it adds the declared maps and fields the tenant lacks and encrypts the
-values the added fields already hold; it never removes a map or a field. A second run finds nothing (`unchanged` counts
+plain text (#1433). The pre-deploy step therefore runs `yarn mercato foundation encryption-keys sync-maps --all
+--reencrypt` after the migrations: per tenant, in one transaction, it adds the declared maps and fields the tenant lacks
+and encrypts every plain value a declared field holds; it never removes a map or a field. `--reencrypt` (since #1523)
+covers the values written before a map was completed by something other than the sync: the platform's
+`entities seed-encryption`, or its map seeding of a new organization, adds fields without encrypting what they hold, so
+a sync that encrypted only the fields it added itself left them in plain text (on staging, 2026-12-12: 4 rentals and a
+season series of one club). The read is narrowed in SQL to values that are no ciphertext, so the run stays cheap. A second run finds nothing (`unchanged` counts
 every tenant). `attention` (exit 1, the deploy fails and the previous release keeps serving) names each tenant it could
 not finish (`incomplete`, with the reason): deploy again; that tenant kept nothing of the run, so the next run starts it
 afresh. Details and options: [`key-store.md`](key-store.md) (*Commands*). A new
@@ -697,7 +701,7 @@ test "$(git -C "$CTX/enterprise" rev-parse HEAD)" = "$SHA" && rm -rf "$CTX/enter
 docker buildx build --target runner --build-arg ENTERPRISE_REF="$SHA" --build-context enterprise-source="$CTX" .
 ```
 
-In GitHub Actions, `actions/checkout` fetches the private repository (`repository: wladku/vereino-enterprise`, `ref:` the
+In GitHub Actions (`.github/workflows/enterprise-staging-image.yml`, next section), `actions/checkout` fetches the private repository (`repository: wladku/vereino-enterprise`, `ref:` the
 SHA, `token: ${{ secrets.ENTERPRISE_TOKEN }}`, `persist-credentials: false`, a `path:` under the workspace that
 `.dockerignore` excludes), a step removes its `.git`, and `docker/build-push-action` gets `build-args: ENTERPRISE_REF=<sha>`
 and `build-contexts: enterprise-source=<the parent folder>`. Railway never builds an overlay image. Never put the token
@@ -711,6 +715,50 @@ not installed`, and the other way round). Build the app and the worker from the 
 
 Staging and production never trust the committed test key pair (`packages/app/.ai/qa/fixtures/licence-test-key-pair.json`,
 kid `test-…`): a test-signed key shows as `unknown_kid` there. That is the exit check of phase 1a.
+
+### Enterprise image for Railway staging
+
+Railway builds only the public image, so staging clubs get Enterprise features (grants, skill assessment and the
+other licensed modules) from an overlay image that GitHub Actions builds (#1520):
+`.github/workflows/enterprise-staging-image.yml` builds the `runner` stage exactly as *Building an Enterprise image*
+describes and pushes it to the **private** GHCR package `ghcr.io/wladku/vereino-enterprise-app` with two tags:
+`<public commit sha>-<first 12 characters of the vereino-enterprise sha>` (immutable) and `staging` (moved to the newest
+build). The app and the worker run the same image, so they always have the same variables.
+
+- **When it runs:** by hand (*Actions → Enterprise staging image → Run workflow*, on `main` only; input `enterprise_sha`
+  = a full 40-character commit SHA of `wladku/vereino-enterprise`, empty = its `main` HEAD), and after every successful
+  `CI` on a push to `main` while the repository variable `ENTERPRISE_STAGING_IMAGE_ENABLED` is `true`. Never on a pull
+  request. Without the secret `ENTERPRISE_TOKEN` it fails in its first step with a message naming the secret.
+- **What stays private:** this repository is public, and so are its run logs and artifacts. The token reaches only the
+  SHA lookup and `actions/checkout`; the Docker build runs quiet (`BUILDKIT_PROGRESS=quiet`), uploads no build record or
+  summary, and has no provenance or SBOM; no Actions cache is written. A failed build therefore shows only the error of
+  the failing step: reproduce it with the commands of *Building an Enterprise image*.
+- **Visibility check:** before the build and after the push the workflow reads the package's visibility through the API
+  and fails loudly unless it is `private`; `staging` moves only after that check passes. The first run creates the
+  package: the owner checks it at once (*Package settings* → visibility **Private**, *Manage Actions access* →
+  `wladku/Vereino` with role **Write**). If a run ever reports another visibility, set it to Private and delete the
+  package's versions before anything else.
+
+Owner steps (settings in [`github-settings.md`](github-settings.md) section 10a first):
+
+1. **A read-only token for Railway:** a classic personal access token of a maintainer with only **`read:packages`**
+   (GHCR accepts no fine-grained token), named `vereino-railway-staging-ghcr`. It goes only into Railway's registry
+   credentials of step 2.
+2. **Switch the source:** on the Railway staging `app` and `worker` services, *Settings → Source* → *Docker Image*
+   `ghcr.io/wladku/vereino-enterprise-app:staging`, with the registry credentials (user = the token's owner, password =
+   the token). Keep every other setting of [Railway service settings](#railway-service-settings): the pre-deploy, start
+   command, health check and restart policy are service settings and still apply; the Dockerfile path no longer does.
+   Railway does not pull a moved tag by itself: after a new image, deploy both services (*Deploy*, or
+   `serviceInstanceDeployV2`; not `railway service redeploy`, which repeats the old image). No Railway build variable
+   reaches this image (as for the VPS image), so nothing build-time is set on Railway for it.
+3. **Switch Enterprise on:** set `NEXT_PUBLIC_VEREINO_ENTERPRISE=true` on both services (the image already carries it;
+   the variable keeps the switch visible), `VEREINO_INSTANCE_ID` (for example `staging-1`) and the sealed
+   `VEREINO_LICENCE_KEYS` signed for that instance (*Enterprise licence keys* above).
+4. **Check:** `yarn mercato foundation licence-status` from the app service's shell lists the keys as valid with their
+   features `on`; open a staging club with a key and use one licensed feature.
+5. **Rollback:** switch the source of both services back to this repository, branch `main` (Dockerfile path
+   `Dockerfile`), and deploy. Unset `NEXT_PUBLIC_VEREINO_ENTERPRISE` at the same time, or the public image refuses to
+   start; the licence keys may stay (without the package every Enterprise feature is off).
 
 ## Club addresses
 

@@ -71,7 +71,9 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
       topic: 'gra wewnętrzna',
     })
     expect(row(seeded?.items, 'mecz')).toMatchObject({ kind: 'match', billable: false })
-    expect(seeded?.items?.filter((item) => item.parentCode !== null)).toHaveLength(13)
+    // The camp's "Turniej" joined the default in version 2026-12-12-camp-tournament (#1526).
+    expect(row(seeded?.items, 'oboz_turniej')).toMatchObject({ parentCode: 'oboz', kind: 'match', billable: false })
+    expect(seeded?.items?.filter((item) => item.parentCode !== null)).toHaveLength(14)
 
     // `groupId` (#1108): whether that group is a team of the school; a group unknown in the club answers 404.
     expect((await szspEventTypes(request, admin)).body?.schoolTeam).toBeNull()

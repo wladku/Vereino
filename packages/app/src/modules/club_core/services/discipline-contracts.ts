@@ -8,6 +8,11 @@ import type { DisciplineId } from '@vereino/core'
 
 /** DI token under which `groups` registers its `DisciplineSeederContract` (`groups/di.ts`). */
 export const GROUPS_DISCIPLINE_SEEDER = 'groups.disciplineSeeder'
+/**
+ * DI token under which `activities` registers its `DisciplineSeederContract` (`activities/di.ts`; DD-AD11, #1503): the
+ * attendance policy row of `competition` for a discipline whose template offers it.
+ */
+export const ACTIVITIES_DISCIPLINE_SEEDER = 'activities.disciplineSeeder'
 /** DI token under which `groups` registers its `DisciplineUsageContract` (`groups/di.ts`). */
 export const GROUPS_DISCIPLINE_USAGE = 'groups.disciplineUsage'
 
@@ -26,17 +31,18 @@ export type DisciplineUsageQuery = { tenantId: string; organizationId: string; s
 
 export type DisciplineUsageContract = {
   /**
-   * The number of live groups of the section that carry an age category (or, later, a level) of the section's
+   * The number of live groups of the section that carry an age category or a level (#1502) of the section's
    * discipline — the groups that block a discipline change (409 `section_discipline_in_use`). Reads with `em`, the
    * caller's EntityManager, inside the command's transaction.
    */
   groupsUsingDiscipline(em: EntityManager, query: DisciplineUsageQuery): Promise<number>
 }
 
-/** The registered seeder, or null when `groups` is not enabled. */
-export function disciplineSeederContract(container: AwilixContainer): DisciplineSeederContract | null {
-  if (!container.hasRegistration(GROUPS_DISCIPLINE_SEEDER)) return null
-  return container.resolve<DisciplineSeederContract>(GROUPS_DISCIPLINE_SEEDER)
+/** Every registered discipline seeder: `groups` (dictionaries) and `activities` (the competition policy row). */
+export function disciplineSeederContracts(container: AwilixContainer): DisciplineSeederContract[] {
+  return [GROUPS_DISCIPLINE_SEEDER, ACTIVITIES_DISCIPLINE_SEEDER].flatMap((token) =>
+    container.hasRegistration(token) ? [container.resolve<DisciplineSeederContract>(token)] : [],
+  )
 }
 
 /** The registered usage check, or null when `groups` is not enabled. */
