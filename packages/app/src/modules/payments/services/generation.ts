@@ -189,6 +189,9 @@ export type ChargeGenerationItem = {
   kind: 'period' | 'course'
   feeId: string | null
   feeName: string | null
+  /** The term of that course fee (`validFrom`–`validTo`); null for a month's run (#1513). */
+  courseStartsOn: string | null
+  courseEndsOn: string | null
   created: number
   skipped: number
   payerMissing: number
@@ -228,24 +231,31 @@ export async function listGenerations(
   }
   const feeIds = [...new Set(rows.flatMap((row) => (row.feeId ? [row.feeId] : [])))]
   // A deleted course fee still names its runs.
-  const fees = feeIds.length ? await em.find(Fee, { ...scope, id: { $in: feeIds } }, { fields: ['id', 'name'] }) : []
-  const feeNames = new Map(fees.map((fee) => [fee.id, fee.name]))
+  const fees = feeIds.length
+    ? await em.find(Fee, { ...scope, id: { $in: feeIds } }, { fields: ['id', 'name', 'validFrom', 'validTo'] })
+    : []
+  const feeOf = new Map(fees.map((fee) => [fee.id, fee]))
   return {
     total,
-    items: rows.map((row) => ({
-      id: row.id,
-      period: row.period,
-      kind: row.kind,
-      feeId: row.feeId ?? null,
-      feeName: row.feeId ? (feeNames.get(row.feeId) ?? null) : null,
-      created: row.createdCount,
-      skipped: row.skippedCount,
-      payerMissing: row.payerMissingCount,
-      open: openOf.get(row.id) ?? 0,
-      cancelled: row.undoneAt ? (row.cancelledCount ?? 0) : null,
-      undoneAt: row.undoneAt ? row.undoneAt.toISOString() : null,
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-    })),
+    items: rows.map((row) => {
+      const fee = row.feeId ? feeOf.get(row.feeId) : undefined
+      return {
+        id: row.id,
+        period: row.period,
+        kind: row.kind,
+        feeId: row.feeId ?? null,
+        feeName: fee?.name ?? null,
+        courseStartsOn: row.kind === 'course' && fee ? fee.validFrom : null,
+        courseEndsOn: row.kind === 'course' && fee?.validTo ? fee.validTo : null,
+        created: row.createdCount,
+        skipped: row.skippedCount,
+        payerMissing: row.payerMissingCount,
+        open: openOf.get(row.id) ?? 0,
+        cancelled: row.undoneAt ? (row.cancelledCount ?? 0) : null,
+        undoneAt: row.undoneAt ? row.undoneAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      }
+    }),
   }
 }
