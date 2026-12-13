@@ -1,0 +1,1 @@
+| 2026-12-13 | Owner decision on #1542 and PR #1555: Q-CS01…Q-CS08 recommended defaults accepted, Ask First Q-CS09 approved, Q-CS10 keeps one spec with phases inside; L-CS01…L-CS03 go to the batched lawyer list and block only the production release; status set to Ready for implementation |

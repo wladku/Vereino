@@ -17,6 +17,7 @@ import { coachBadge } from '../../lib/occurrence-list'
 import { sectionSessionsUrl, type SectionListView } from '../../lib/coordinator-sessions'
 import { cardMapHref } from '../../lib/venue'
 import { sessionTitle } from '../../lib/session-title'
+import { todayEntryNotice } from '../../lib/club-today'
 import type {
   CalendarBadgeTone,
   CalendarItem,
@@ -718,6 +719,16 @@ export function toCalendarItem(
       tone: 'info',
     })
   }
+  // M-03 (#1544): a member's card reads like Today's (M-02): a started planned session shows "Declarations closed",
+  // a cancelled one its reason; the staff cards are unchanged.
+  const notice = isStaffPerspective(as) ? null : todayEntryNotice(entry)
+  if (notice?.kind === 'closed') {
+    badges.push({ id: 'closed', label: t('activities.club.today.closed'), tone: 'neutral' })
+  }
+  const reasonNotes: CalendarItemNote[] =
+    notice?.kind === 'cancelled' && notice.reason
+      ? [{ id: 'cancel-reason', text: t('activities.club.today.cancelledReason', { reason: notice.reason }) }]
+      : []
   // REQ-A13 (M-02, M-03): the type badge, as the session page shows it.
   if (occurrence.activityType) {
     badges.unshift({ id: 'type', label: t(`activities.types.${occurrence.activityType}`), tone: 'neutral' })
@@ -768,7 +779,7 @@ export function toCalendarItem(
     subtitle,
     // Club events spec REQ-T03 (M-02, M-03): the event's name, linked to its public page once it is published.
     partOf: occurrence.clubEvent ? { label: occurrence.clubEvent.name, href: occurrence.clubEvent.publicPath } : null,
-    notes: deadlineNotes(entry, as, t, formatAt),
+    notes: [...reasonNotes, ...deadlineNotes(entry, as, t, formatAt)],
     href: sessionHref(occurrence.id, as),
     badges,
     actions,

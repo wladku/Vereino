@@ -1,6 +1,7 @@
 // Raw SQL of `club_core` (engineering standards S5.8: raw SQL lives in a module's data/queries.ts and takes the
 // organization explicitly).
 import type { EntityManager } from '@mikro-orm/postgresql'
+import type { ClubListRow } from '../lib/club-list'
 
 /**
  * Creates the organization's settings row with the column defaults when it does not exist yet; a no-op otherwise
@@ -101,6 +102,32 @@ export async function listLiveClubSlugs(em: EntityManager): Promise<string[]> {
      order by public_slug`,
   )
   return rows.map((row) => row.public_slug)
+}
+
+/**
+ * Every live club of the instance with its settings row id, tenant, organization and public slug (#1537, D-063 point
+ * 2; approved by the owner on the issue, 2026-12-13): the cross-club listing of `clubCoreClubList` only, which answers
+ * a shell caller or a tenant that holds no club (`tenantHoldsClub`). A club is live while its settings row is not
+ * deleted. Ids and slugs only, ordered by tenant and organization.
+ */
+export async function listLiveClubs(em: EntityManager): Promise<ClubListRow[]> {
+  return await em.execute<ClubListRow[]>(
+    `select id, tenant_id, organization_id, public_slug from club_core_club_settings
+     where deleted_at is null
+     order by tenant_id, organization_id`,
+  )
+}
+
+/**
+ * Whether a tenant holds a club: any settings row of the tenant, a deleted club's tombstone included (#1537). The
+ * library and operator tenants hold none. Read in that one tenant only.
+ */
+export async function tenantHoldsClub(em: EntityManager, tenantId: string): Promise<boolean> {
+  const rows = await em.execute<{ id: string }[]>(
+    `select id from club_core_club_settings where tenant_id = ? limit 1`,
+    [tenantId],
+  )
+  return rows.length > 0
 }
 
 /** A club as the offboarding commands see it: its scope, its notice dates and, once deleted, its tombstone's date. */
