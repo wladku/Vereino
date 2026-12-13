@@ -382,6 +382,7 @@ function GroupsList() {
                 ) : null
               }
               emptyState={emptyState}
+              showQueryTime={false}
               searchValue={search}
               searchPlaceholder={t('groups.groups.search')}
               onSearchChange={(value: string) => {
