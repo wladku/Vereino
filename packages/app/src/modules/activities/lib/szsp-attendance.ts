@@ -1,6 +1,7 @@
 // The attendance part of the "Do SZSP" view and its lock reminder (SZSP copy view spec REQ-SZ07…REQ-SZ09, DD-SZ10…
 // DD-SZ12, Q-SZ02; #1022): SZSP keeps every player's attendance per session as present, excused or absent and locks the
-// list 216 h (green) or 72 h (bronze, silver, gold) after the session — counted from its start (DD-SZ11). The status
+// list 216 h (green) or 72 h (bronze, silver, gold) after the session — counted from its end (DD-SZ11 as revised by
+// the owner's answer to Q-SZ06 on #1016, 2026-12-12: "do 72h po godzinie zakończenia wydarzenia"; #1526). The status
 // comes from the PZPN CSV rule (`pzpnAttendanceStatus`: excused = a final "no" declared before the start, the owner's
 // answer to Q-SZ02 on #1017) unless the coordinator overrode it. Pure and safe for the client bundle; the fingerprints
 // and keys, which need `node:crypto`, live in `szsp-fingerprint.ts`.
@@ -42,7 +43,7 @@ export function szspEffectiveStatus(
   return { status: szspMappedStatus(facts, startAt), overridden: false }
 }
 
-/** Hours after the session start at which SZSP locks the attendance list (DD-SZ11). */
+/** Hours after the session end at which SZSP locks the attendance list (DD-SZ11, Q-SZ06). */
 export function szspLockHours(level: SzspLevel): number {
   return isHigherSzspLevel(level) ? 72 : 216
 }
@@ -52,28 +53,41 @@ export const SZSP_LOCK_REMINDER_HOURS = 24
 
 const HOUR_MS = 3_600_000
 
+/** A session's times as the lock reads them; `endAt` may be missing (see `szspLockBase`). */
+export type SzspLockTimes = { startAt: Date; endAt?: Date | null }
+
+/**
+ * The instant SZSP counts the lock from: the session's end (Q-SZ06). A session without an end time — none is stored
+ * today, `end_at` is required, but a caller may not know it — or with an end not after its start falls back to the
+ * start, the rule before #1526, so the lock is never later than SZSP's.
+ */
+export function szspLockBase(session: SzspLockTimes): Date {
+  const { startAt, endAt } = session
+  return endAt && endAt.getTime() > startAt.getTime() ? endAt : startAt
+}
+
 /** The instant SZSP locks a session's attendance. */
-export function szspAttendanceLockAt(level: SzspLevel, startAt: Date): Date {
-  return new Date(startAt.getTime() + szspLockHours(level) * HOUR_MS)
+export function szspAttendanceLockAt(level: SzspLevel, session: SzspLockTimes): Date {
+  return new Date(szspLockBase(session).getTime() + szspLockHours(level) * HOUR_MS)
 }
 
 /** Whether SZSP has locked the session's attendance at `now`. */
-export function szspAttendanceLocked(level: SzspLevel, startAt: Date, now: Date): boolean {
-  return now.getTime() >= szspAttendanceLockAt(level, startAt).getTime()
+export function szspAttendanceLocked(level: SzspLevel, session: SzspLockTimes, now: Date): boolean {
+  return now.getTime() >= szspAttendanceLockAt(level, session).getTime()
 }
 
 /**
- * The starts of the sessions whose lock reminder is due at `now`: `lock − 24 h ≤ now < lock`, i.e. a start in
- * (`now − lock hours`, `now − lock hours + 24 h`]. The job reads that window, then `szspLockReminderDue` decides.
+ * The ends of the sessions whose lock reminder is due at `now`: `lock − 24 h ≤ now < lock`, i.e. an end in
+ * (`now − lock hours`, `now − lock hours + 24 h`]. The job reads that window on `end_at`, then `szspLockReminderDue`
+ * decides.
  */
 export function szspLockReminderWindow(level: SzspLevel, now: Date): { after: Date; until: Date } {
   const after = new Date(now.getTime() - szspLockHours(level) * HOUR_MS)
   return { after, until: new Date(after.getTime() + SZSP_LOCK_REMINDER_HOURS * HOUR_MS) }
 }
 
-export type SzspLockSession = {
+export type SzspLockSession = SzspLockTimes & {
   status: string
-  startAt: Date
   szspCopiedAt?: Date | null
   szspLockRemindedAt?: Date | null
 }
@@ -81,7 +95,7 @@ export type SzspLockSession = {
 /** Spec *Attendance reminder due*: in the window, not cancelled, not marked copied, not reminded before. */
 export function szspLockReminderDue(level: SzspLevel, session: SzspLockSession, now: Date): boolean {
   if (session.status === 'cancelled' || session.szspCopiedAt || session.szspLockRemindedAt) return false
-  const lock = szspAttendanceLockAt(level, session.startAt).getTime()
+  const lock = szspAttendanceLockAt(level, session).getTime()
   return lock - SZSP_LOCK_REMINDER_HOURS * HOUR_MS <= now.getTime() && now.getTime() < lock
 }
 

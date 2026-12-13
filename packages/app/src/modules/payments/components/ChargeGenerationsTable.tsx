@@ -16,7 +16,7 @@ import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimi
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
-import { errorCode, errorMessage, type TableColumns, type Translate } from './client-helpers'
+import { courseTermText, errorCode, errorMessage, type TableColumns, type Translate } from './client-helpers'
 import { StatusTag } from '@vereino/ui'
 
 const PAGE_SIZE = 20
@@ -27,6 +27,8 @@ export type ChargeGenerationRow = {
   /** A month's generation, or one course fee's issue (#1489). */
   kind?: 'period' | 'course'
   feeName?: string | null
+  courseStartsOn?: string | null
+  courseEndsOn?: string | null
   created: number
   skipped: number
   payerMissing: number
@@ -41,6 +43,14 @@ type GenerationList = { items: ChargeGenerationRow[]; total: number; totalPages:
 
 const COUNT_COLUMNS = ['created', 'skipped', 'payerMissing', 'open'] as const
 
+/** A run's name: the month, or a course's fee name and term ("Course: Swimming (15 Feb – 15 Jun 2027)"; #1513). */
+function generationLabel(t: Translate, row: ChargeGenerationRow, locale: string): string {
+  if (row.kind !== 'course') return row.period
+  const term =
+    row.courseStartsOn && row.courseEndsOn ? courseTermText(row.courseStartsOn, row.courseEndsOn, locale) : row.period
+  return t('payments.generations.course', { name: row.feeName ?? '', term })
+}
+
 function buildColumns(t: Translate, locale: string): TableColumns<ChargeGenerationRow> {
   return [
     {
@@ -51,7 +61,7 @@ function buildColumns(t: Translate, locale: string): TableColumns<ChargeGenerati
       cell: ({ row }) =>
         row.original.kind === 'course' ? (
           <span className="font-medium" data-testid="generation-course">
-            {t('payments.generations.course', { name: row.original.feeName ?? '', period: row.original.period })}
+            {generationLabel(t, row.original, locale)}
           </span>
         ) : (
           <span className="font-medium tabular-nums">{row.original.period}</span>
@@ -126,10 +136,7 @@ export function ChargeGenerationsTable() {
   }
 
   const undo = async (row: ChargeGenerationRow) => {
-    const period =
-      row.kind === 'course'
-        ? t('payments.generations.course', { name: row.feeName ?? '', period: row.period })
-        : row.period
+    const period = generationLabel(t, row, locale)
     const confirmed = await confirm({
       title: t('payments.generations.undo.title', { period }),
       text: t('payments.generations.undo.help', { open: row.open }),

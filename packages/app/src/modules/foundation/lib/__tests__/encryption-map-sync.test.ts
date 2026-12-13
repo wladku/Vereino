@@ -1,4 +1,5 @@
 // #1433: the plan of the encryption map sync of existing tenants (what to add, never what to remove).
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { describe, expect, it } from '@jest/globals'
 import {
   addedFieldsByEntity,
@@ -6,7 +7,9 @@ import {
   fieldsJson,
   isEmptyPlan,
   planMapSync,
+  plainValueCondition,
   propertyCandidates,
+  SEALED_VALUE_PATTERN,
   storedFieldRules,
   type DeclaredMap,
   type StoredMap,
@@ -140,5 +143,44 @@ describe('fieldsJson and propertyCandidates', () => {
   it('names the snake_case and camelCase property of a field', () => {
     expect(propertyCandidates('close_reason')).toEqual(['close_reason', 'closeReason'])
     expect(propertyCandidates('note')).toEqual(['note'])
+  })
+})
+
+// #1523: the pre-deploy sync reads only the values that are no ciphertext.
+describe('SEALED_VALUE_PATTERN and plainValueCondition', () => {
+  const sealed = new RegExp(SEALED_VALUE_PATTERN)
+  // The platform's envelope (`encryptWithAesGcm` of `@open-mercato/shared`): base64 IV, ciphertext and tag, then `v1`.
+  const key = randomBytes(32)
+  const seal = (text: string): string => {
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()])
+    return [iv.toString('base64'), ciphertext.toString('base64'), cipher.getAuthTag().toString('base64'), 'v1'].join(
+      ':',
+    )
+  }
+
+  it('matches every value the platform seals, also as JSON text and as a sealed empty string', () => {
+    for (const text of ['a', 'Jan Kowalski', 'PL 123-456-32-18', 'x'.repeat(500), 'zażółć gęślą jaźń']) {
+      const value = seal(text)
+      expect(sealed.test(value)).toBe(true)
+      expect(sealed.test(JSON.stringify(value))).toBe(true)
+    }
+    expect(sealed.test(seal(''))).toBe(true)
+  })
+
+  it('leaves plain text and look-alikes to the read', () => {
+    for (const plain of ['Jan Kowalski', 'a:b:c:v1', 'abc:def:ghi:v2', '"plain"', '{"note":"x"}', '']) {
+      expect(sealed.test(plain)).toBe(false)
+    }
+    const value = seal('note')
+    expect(sealed.test(`${value} `)).toBe(false)
+    expect(sealed.test(`x${value}`)).toBe(false)
+  })
+
+  it('builds a condition over the quoted column that binds nothing', () => {
+    const condition = plainValueCondition('"billing_name"')
+    expect(condition).toBe(`("billing_name" is not null and "billing_name"::text !~ '${SEALED_VALUE_PATTERN}')`)
+    expect(condition).not.toContain('?')
   })
 })

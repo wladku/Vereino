@@ -30,6 +30,7 @@ import {
   tenantRowsWithValues,
   updateRowColumnsIfUnchanged,
 } from '../data/queries'
+import { isSealedEmptyString } from '../lib/key-store'
 
 /** What the sync did (or, in a dry run, would do) in one tenant. */
 export type TenantMapSyncResult = {
@@ -137,6 +138,7 @@ async function encryptExistingValues(
     table: meta.tableName,
     primaryKey,
     columns: [...new Set(columns.values())],
+    valueColumns,
     tenantId: input.tenantId,
   })
   for (const row of rows) {
@@ -145,7 +147,9 @@ async function encryptExistingValues(
     for (const rule of input.fields) {
       const column = columns.get(rule.field)
       const value = column ? row[column] : null
-      if (value === null || value === undefined || isEncryptedPayloadShape(value)) continue
+      // A sealed empty string is ciphertext too (#1523): sealing it again would store a value no read opens once.
+      if (value === null || value === undefined || isEncryptedPayloadShape(value) || isSealedEmptyString(value))
+        continue
       if (typeof value !== 'string') {
         unsupported = true
         continue
