@@ -12,6 +12,7 @@ import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import {
   addCalendarDays,
+  calendarDateInZone,
   findActingRole,
   isServedCalendarRange,
   scopeWhere,
@@ -57,9 +58,16 @@ import {
   type ActivitiesScope,
 } from './directory'
 import { activityLabels, activityTeams, nameMaps } from './read'
-import { substituteForOf, substitutionHistory, type SubstituteFor, type SubstitutionHistoryItem } from './substitutions'
+import {
+  closedByOf,
+  substituteForOf,
+  substitutionHistory,
+  type ClosedBy,
+  type SubstituteFor,
+  type SubstitutionHistoryItem,
+} from './substitutions'
 import { scoreView, showsScore, type ScoreView } from '../lib/score'
-import { takeOverProblem } from '../lib/substitutions'
+import { correctionProblem, takeOverProblem } from '../lib/substitutions'
 
 export type CalendarDeclarationView = {
   attendanceId: string
@@ -173,6 +181,10 @@ export type CalendarEntry = {
   mayScore?: boolean
   /** `GET /calendar/{id}?as=coach` (REQ-A13): the substitution history, oldest first. */
   substitutions?: SubstitutionHistoryItem[]
+  /** `GET /calendar/{id}?as=coach|coordinator` (#1582, REQ-CS05): who closed the session and when, or null. */
+  closedBy?: ClosedBy | null
+  /** `GET /calendar/{id}?as=coach|coordinator` (#1582, REQ-CS06): the caller may correct the done session's coach. */
+  mayCorrectCoach?: boolean
 }
 
 export type CalendarResult = {
@@ -583,7 +595,13 @@ async function staffCalendar(
 }
 
 /** What the staff reads tell the session page about one session (REQ-A10, E10-S08 #273). */
-export type SessionActionFlags = { mayAssign: boolean; mayEdit: boolean; mayTakeOver: boolean }
+export type SessionActionFlags = {
+  mayAssign: boolean
+  mayEdit: boolean
+  mayTakeOver: boolean
+  /** #1582 (REQ-CS06): the caller may correct the coach of the done session; its month is still open. */
+  mayCorrectCoach: boolean
+}
 
 /**
  * The commands' own checks, so a read never offers more than the server accepts: `mayAssign` — a planned session and a
@@ -593,15 +611,22 @@ export type SessionActionFlags = { mayAssign: boolean; mayEdit: boolean; mayTake
  */
 export function sessionActionFlags(
   grants: Scope,
-  row: Pick<Occurrence, 'id' | 'tenantId' | 'organizationId' | 'sectionId' | 'groupId'>,
+  row: Pick<Occurrence, 'id' | 'tenantId' | 'organizationId' | 'sectionId' | 'groupId' | 'occurrenceDate'>,
   state: { status: OccurrenceStatus; coachPersonId: string | null; endAt: Date },
   now: Date,
   part: PartEvent | null = null,
+  today: string | null = null,
 ): SessionActionFlags {
   const target = scheduleTarget(row, row.id)
   const planned = state.status === 'planned'
+  const plans = findActingRole(grants, PLAN_KINDS, target) !== null
   return {
-    mayAssign: planned && findActingRole(grants, PLAN_KINDS, target) !== null,
+    mayAssign: planned && plans,
+    // #1582 (`activities.occurrences.correct_coach`): a done session of the club's current or previous month.
+    mayCorrectCoach:
+      plans &&
+      today !== null &&
+      correctionProblem({ status: state.status, occurrenceDate: row.occurrenceDate }, today) === null,
     // DD-T06: on the session of a club event's part only the event's managers edit (club events spec, #376).
     mayEdit: planned && mayEditSession(grants, row, part),
     mayTakeOver: takeOverProblem(state, now) === null && findActingRole(grants, TAKE_OVER_KINDS, target) !== null,
@@ -650,7 +675,19 @@ export async function readCalendarItem(
   const row = await em.findOne(
     Occurrence,
     { id, ...scope, deletedAt: null },
-    { fields: ['id', 'tenantId', 'organizationId', 'sectionId', 'groupId', 'occurrenceDate', 'activityId'] },
+    {
+      fields: [
+        'id',
+        'tenantId',
+        'organizationId',
+        'sectionId',
+        'groupId',
+        'occurrenceDate',
+        'activityId',
+        'completedByPersonId',
+        'completedAt',
+      ],
+    },
   )
   if (!row) return null
   const grants = await scopeContract.resolve(ctx)
@@ -676,10 +713,13 @@ export async function readCalendarItem(
         { status: occurrence.status, coachPersonId: occurrence.coachPersonId, endAt: new Date(occurrence.endAt) },
         now,
         part,
+        calendarDateInZone(now, timeZone),
       ),
       seriesSession: recurring,
       mayScore: showsScore(occurrence.activityType, occurrence, now),
       substitutions: await substitutionHistory(ctx.container, scope, row.id),
+      // #1582 (REQ-CS05): who closed the session and when.
+      closedBy: await closedByOf(ctx.container, scope, row),
       // SZSP copy view spec phase 2 (#1021): the PZPN type of a school session, for the coach's session edit.
       szsp: await sessionSzsp(ctx.container, scope, row.id, em),
     }

@@ -33,6 +33,7 @@ import { deadlineReached, effectiveConfirmByMinutes, listRank } from '../lib/con
 import type { AbsenceCategory } from '../lib/absence-notices'
 import { noticesByIds } from './absence-notices'
 import { attendanceSettings, consentFlags, findPersons, type ActivitiesScope } from './directory'
+import type { ClosedBy } from './substitutions'
 
 export type AttendanceListRow = {
   personId: string
@@ -75,6 +76,8 @@ export type AttendanceList = {
   actingRole: ActingRole
   /** Whether the caller may cancel the session (`coach_may_cancel`, #199). */
   mayCancel: boolean
+  /** Who closed the session and when (#1582, REQ-CS05), or null. */
+  closedBy: ClosedBy | null
   timeZone: string
   rows: AttendanceListRow[]
 }
@@ -98,7 +101,10 @@ export async function readAttendanceList(
   const attendances = await em.find(Attendance, { ...scope, occurrenceId: occurrence.id, deletedAt: null })
   const byPerson = new Map(attendances.map((row) => [row.personId, row]))
   const { rosterIds, listed } = await listedPersonIds(ctx, em, occurrence, attendances)
-  const markerIds = attendances.flatMap((row) => (row.markedByPersonId ? [row.markedByPersonId] : []))
+  const markerIds = [
+    ...attendances.flatMap((row) => (row.markedByPersonId ? [row.markedByPersonId] : [])),
+    ...(occurrence.completedByPersonId ? [occurrence.completedByPersonId] : []),
+  ]
   const [persons, settings, activity, cancelRole] = await Promise.all([
     findPersons(ctx.container, scope, [...new Set([...listed, ...markerIds])], em),
     attendanceSettings(ctx.container, scope),
@@ -175,6 +181,13 @@ export async function readAttendanceList(
     checkOffOpensAt: checkOffOpensAt(occurrence.startAt).toISOString(),
     actingRole,
     mayCancel: cancelRole !== null,
+    closedBy: occurrence.completedAt
+      ? {
+          personId: occurrence.completedByPersonId ?? null,
+          name: occurrence.completedByPersonId ? fullName(persons.get(occurrence.completedByPersonId)) : null,
+          at: occurrence.completedAt.toISOString(),
+        }
+      : null,
     timeZone: settings.timeZone,
     rows,
   }

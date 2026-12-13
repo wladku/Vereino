@@ -716,6 +716,23 @@
         }
       ]
     },
+    "/api/activities/occurrences/[id]/coach-correction": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:occurrence" } },
+      "POST": [
+        {
+          "probe": "foreign-id",
+          "params": { "id": "$B:occurrence" },
+          "headers": { "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z" },
+          "body": { "coachPersonId": "$A:coordinatorPerson", "reason": "Probe reason" }
+        },
+        {
+          "probe": "foreign-ref",
+          "params": { "id": "$A:occurrence" },
+          "headers": { "x-om-ext-optimistic-lock-expected-updated-at": "$A:occurrenceUpdatedAt" },
+          "body": { "coachPersonId": "$B:coordinatorPerson", "reason": "Probe reason" }
+        }
+      ]
+    },
     "/api/activities/occurrences/[id]/guardian-contacts": {
       "GET": { "probe": "foreign-id", "params": { "id": "$B:occurrence" } }
     },
