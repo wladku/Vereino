@@ -25,7 +25,10 @@ plan otherwise unchanged.
 
 ## Commands and results
 
-See the PR comment of this run.
+- `yarn lessons:check`, `yarn spec-changelogs:check`, `yarn spec-questions:check`: valid.
+- `yarn format:check`: 0 unformatted.
+- `yarn secrets:check`: no findings.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
