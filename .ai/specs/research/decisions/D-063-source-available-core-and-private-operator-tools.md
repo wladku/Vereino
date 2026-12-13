@@ -43,6 +43,7 @@ supersedes: D-035 point 1 (AGPL-3.0-only core). D-035 points 2–6 stay.
      - the module ids in the `modules.ts` switch block;
      - generic public services that name no operator or Enterprise feature, for example a module's own aggregate counts.
    - Grant settlement (D-056, E41) is Enterprise already. Its detailed spec also moves to the private repository.
+   - Update 2026-12-13: the operator tool group is switched on by one licence key issued for the operator tenant.
 3. **What stays in the core** (the Enterprise spec's boundary rule DD-E09 is unchanged):
    - everything a small club needs to run;
    - multi-club for families and staff: one guardian in several clubs (E39), staff across clubs (D-054), the "All clubs" agenda and club subdomains;
