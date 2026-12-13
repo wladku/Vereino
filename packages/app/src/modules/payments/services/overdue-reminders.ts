@@ -16,6 +16,7 @@ import { Charge } from '../data/entities'
 import { chargeIdsOfConfirmedLeaves } from '../data/queries'
 import type { ChargeReminderParams } from '../emails/templates'
 import { OPEN_CHARGE_STATUSES, amountDueOf, remainingOf } from '../lib/charge-ledger'
+import { COURSE_SETTLEMENT_LABEL } from '../lib/course-leave'
 import { MAX_REMINDERS, reminderBatches, type ReminderCandidate } from '../lib/payments-rules'
 import { clubClock, findPersons, type PaymentsScope } from './directory'
 import { paidTotals } from './ledger'
@@ -166,6 +167,7 @@ export async function sendOverdueReminders(
           description: rows.get(charge.id)?.description ?? '',
           remaining: charge.remaining,
           dueDate: charge.dueDate,
+          ...(rows.get(charge.id)?.periodLabel === COURSE_SETTLEMENT_LABEL ? { settlement: true } : {}),
         })),
         total: listed.reduce((sum, charge) => sum + charge.remaining, 0),
         payerCode: await ensurePayerCode(container, scope, payerPersonId),

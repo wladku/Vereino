@@ -287,6 +287,8 @@ const chargeReminderParams = z
           description: z.string().max(500),
           remaining: z.number().int(),
           dueDate: z.string().min(10).max(10),
+          /** The settlement charge of a child who left a course (#1492): the line names it a settlement. */
+          settlement: z.boolean().optional(),
         }),
       )
       .min(1)
@@ -309,11 +311,17 @@ function chargeReminderCopy(t: TranslateWithFallbackFn, params: ChargeReminderPa
       values,
     ),
     lines: params.lines.map((line) =>
-      t('payments.email.chargeReminder.line', '{description}: {amount}, due {date}', {
-        description: line.description,
-        amount: formatZloty(line.remaining),
-        date: line.dueDate,
-      }),
+      line.settlement
+        ? t(
+            'payments.email.chargeReminder.settlementLine',
+            '{description} (settlement after leaving the course): {amount}, due {date}',
+            { description: line.description, amount: formatZloty(line.remaining), date: line.dueDate },
+          )
+        : t('payments.email.chargeReminder.line', '{description}: {amount}, due {date}', {
+            description: line.description,
+            amount: formatZloty(line.remaining),
+            date: line.dueDate,
+          }),
     ),
     action: t(
       'payments.email.chargeReminder.action',

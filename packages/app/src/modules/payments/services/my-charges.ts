@@ -9,6 +9,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { Charge, Checkout, DiscountRule, Payment } from '../data/entities'
+import { settledCourseChargeIds } from '../data/queries'
 import { amountDueOf, isOverdue, paidTotal, remainingOf } from '../lib/charge-ledger'
 import { isOnlinePayable, returnState } from '../lib/checkout-rules'
 import { PAYMENT_HISTORY_LIMIT } from '../lib/payer-summary'
@@ -48,6 +49,11 @@ export type MyChargeItem = {
   payerMissing: boolean
   /** True when the caller may select it for an online payment: an `open` or `partially_paid` charge they pay. */
   payable: boolean
+  /**
+   * A course charge a confirmed leave settlement kept (#1492): the settlement stands for what remains on it, so it is
+   * neither payable nor overdue and the page does not list it as still to pay.
+   */
+  settledByLeave: boolean
 }
 
 export type CheckoutSummary = {
@@ -117,6 +123,11 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
     ruleIds.length ? em.find(DiscountRule, { id: { $in: ruleIds }, ...payer.scope }, { fields: ['id', 'name'] }) : [],
     courseOfCharges(container, payer.scope, rows),
   ])
+  const settled = await settledCourseChargeIds(
+    em,
+    payer.scope,
+    rows.map((row) => row.id),
+  )
   const ruleNames = new Map(rules.map((rule) => [rule.id, rule.name]))
   return rows.map((row): MyChargeItem => {
     const amountDue = amountDueOf(row)
@@ -124,6 +135,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
     const dueDate = calendarDate(row.dueDate)
     const person = row.personId ? persons.get(row.personId) : undefined
     const remaining = remainingOf(amountDue, paid)
+    const settledByLeave = settled.has(row.id)
     return {
       id: row.id,
       description: row.description,
@@ -138,10 +150,15 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
       paid,
       remaining,
       status: row.status,
-      overdue: isOverdue({ status: row.status, dueDate }, clock.today),
+      overdue: !settledByLeave && isOverdue({ status: row.status, dueDate }, clock.today),
       payerMissing: row.payerMissing,
       payable:
-        isOnlinePayable(row.status) && remaining > 0 && !row.payerMissing && row.payerPersonId === payer.personId,
+        !settledByLeave &&
+        isOnlinePayable(row.status) &&
+        remaining > 0 &&
+        !row.payerMissing &&
+        row.payerPersonId === payer.personId,
+      settledByLeave,
     }
   })
 }

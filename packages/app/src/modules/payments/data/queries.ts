@@ -132,6 +132,29 @@ export async function chargeIdsOfConfirmedLeaves(
 }
 
 /**
+ * Those of `chargeIds` a confirmed leave settlement kept (course fees spec REQ-CF09; #1492): the settlement stands for
+ * what remains on them, so the payer's list, Today tile and checkout never ask for it again — as the course overview
+ * and the overdue reminders already treat them. Binds tenant and organization.
+ */
+export async function settledCourseChargeIds(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  chargeIds: readonly string[],
+): Promise<Set<string>> {
+  if (chargeIds.length === 0) return new Set()
+  const rows = await em.execute<{ id: string }[]>(
+    `select c.id from payments_charges c
+       join payments_course_leaves l
+         on l.organization_id = c.organization_id and l.fee_id = c.source_id and l.person_id = c.person_id
+        and l.status = 'confirmed' and l.deleted_at is null
+      where c.tenant_id = ? and c.organization_id = ? and c.id = any(?::uuid[]) and c.source_type = 'fee'
+        and c.period_label like 'course%' and c.period_label <> 'course-settlement' and c.deleted_at is null`,
+    [scope.tenantId, scope.organizationId, `{${chargeIds.join(',')}}`],
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
+/**
  * The live charges of the organization holding an online overpayment "to refund" (Q-049) that its refunds have not
  * covered yet (the B-21 "To refund" perspective and `meta.toRefundCount`, payments parity DD-C10, #296). Distinct
  * charge ids; overpayments are rare. Since #1492 also the course charges a confirmed leave settlement still has to refund

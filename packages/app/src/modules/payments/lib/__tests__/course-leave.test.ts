@@ -8,8 +8,11 @@ import {
   courseLeaveApplies,
   courseLeaveChanged,
   courseLeaveConfirmRefusal,
+  COURSE_LEAVE_HISTORY_FROM,
+  courseJoinDay,
   courseLeaveDay,
   courseLeaveProposal,
+  overlapsTerm,
   courseLeaveRefundOutstanding,
   courseLeaveRefundable,
   type LeaveCharge,
@@ -54,6 +57,100 @@ describe('courseLeaveDay', () => {
     expect(courseLeaveDay([{ validFrom: '2027-02-15', validTo: null }], term)).toBeNull()
     expect(courseLeaveDay([{ validFrom: '2027-02-15', validTo: '2027-06-15' }], term)).toBeNull()
     expect(courseLeaveDay([], term)).toBeNull()
+  })
+})
+
+describe('a leave before the term starts (#1492 manual QA, blocking 1)', () => {
+  // Gosia: a younger sibling charged 3 × 135.00 zł, instalment 1 paid; her membership ended on 2027-02-05, before the
+  // term start — read from the club's history, not only from the memberships overlapping the term.
+  const gosia: LeaveCharge[] = [
+    {
+      id: 'g1',
+      periodLabel: 'course-1',
+      amount: 13500,
+      discountAmount: 0,
+      status: 'paid',
+      paid: 13500,
+      courseBasis: 15,
+    },
+    { id: 'g2', periodLabel: 'course-2', amount: 13500, discountAmount: 0, status: 'open', paid: 0, courseBasis: 15 },
+    { id: 'g3', periodLabel: 'course-3', amount: 13500, discountAmount: 0, status: 'open', paid: 0, courseBasis: 15 },
+  ]
+  const before = [{ validFrom: '2026-09-01', validTo: '2027-02-05' }]
+
+  it('reads the history from a fixed early day', () => {
+    expect(COURSE_LEAVE_HISTORY_FROM).toBe('1900-01-01')
+  })
+
+  it('finds the leave day of a membership that ended before the term start', () => {
+    expect(courseLeaveDay(before, term)).toBe('2027-02-05')
+    expect(courseLeaveApplies('none', '2027-02-05', term.validFrom)).toBe(true)
+    expect(courseLeaveApplies('unused_sessions', '2027-02-05', term.validFrom)).toBe(true)
+  })
+
+  it('is no leave when a later membership is open or reaches the term end', () => {
+    expect(courseLeaveDay([...before, { validFrom: '2027-02-20', validTo: null }], term)).toBeNull()
+  })
+
+  it('proposes owed 0, a refund of what was paid and the unpaid charges cancelled under unused_sessions', () => {
+    expect(courseLeaveProposal({ charges: gosia, usedSessions: 0, beforeTerm: true, rule: 'unused_sessions' })).toEqual(
+      {
+        usedSessions: 0,
+        basisSessions: 15,
+        chargedAmount: 40500,
+        paidAmount: 13500,
+        owedAmount: 0,
+        refundAmount: 13500,
+        settlementAmount: 0,
+        cancelChargeIds: ['g2', 'g3'],
+      },
+    )
+  })
+
+  it('proposes owed = paid, no refund and the unpaid charges cancelled under none', () => {
+    expect(courseLeaveProposal({ charges: gosia, usedSessions: 0, beforeTerm: true, rule: 'none' })).toMatchObject({
+      owedAmount: 13500,
+      refundAmount: 0,
+      settlementAmount: 0,
+      cancelChargeIds: ['g2', 'g3'],
+    })
+  })
+})
+
+describe('overlapsTerm and courseJoinDay', () => {
+  it('tells whether a membership overlaps the term', () => {
+    expect(overlapsTerm({ validFrom: '2026-09-01', validTo: null }, term)).toBe(true)
+    expect(overlapsTerm({ validFrom: '2026-09-01', validTo: '2027-02-15' }, term)).toBe(true)
+    expect(overlapsTerm({ validFrom: '2026-09-01', validTo: '2027-02-14' }, term)).toBe(false)
+    expect(overlapsTerm({ validFrom: '2027-06-16', validTo: null }, term)).toBe(false)
+  })
+
+  it('is the earliest start of the memberships in the term, an older stint before it ignored', () => {
+    expect(
+      courseJoinDay(
+        [
+          { validFrom: '2025-09-01', validTo: '2026-06-30' },
+          { validFrom: '2027-03-01', validTo: '2027-04-01' },
+          { validFrom: '2027-02-20', validTo: '2027-02-25' },
+        ],
+        term,
+      ),
+    ).toBe('2027-02-20')
+  })
+
+  it('is the start of the membership that ended last for a leave before the term, null without any', () => {
+    expect(
+      courseJoinDay(
+        [
+          { validFrom: '2026-09-01', validTo: '2027-02-05' },
+          { validFrom: '2025-09-01', validTo: '2026-06-30' },
+        ],
+        term,
+      ),
+    ).toBe('2026-09-01')
+    expect(courseJoinDay([], term)).toBeNull()
+    // A membership starting after the term end tells no join day.
+    expect(courseJoinDay([{ validFrom: '2027-07-01', validTo: null }], term)).toBeNull()
   })
 })
 

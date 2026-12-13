@@ -5,7 +5,7 @@
 // service reads the charges, the payments and the memberships.
 import type { CalendarDate } from '@vereino/core'
 import { OPEN_CHARGE_STATUSES, amountDueOf, isOverdue, remainingOf } from './charge-ledger'
-import { COURSE_SETTLEMENT_LABEL, courseLeaveDay, type CourseLeaveStatus } from './course-leave'
+import { COURSE_SETTLEMENT_LABEL, courseJoinDay, courseLeaveDay, type CourseLeaveStatus } from './course-leave'
 import type { ChargeStatus } from './payments-rules'
 
 /** A live (not cancelled) course charge of the fee, with what was paid on it. */
@@ -107,7 +107,16 @@ export function courseOverviewRows(input: CourseOverviewInput): CourseOverviewRo
       leave?.status === 'confirmed'
         ? charges.filter((charge) => charge.periodLabel === COURSE_SETTLEMENT_LABEL)
         : charges
-    const charged = charges.reduce((sum, charge) => sum + amountDueOf(charge), 0)
+    // A course charge a confirmed settlement kept counts for what was paid on it: the settlement stands for the rest,
+    // so the row adds up (charged − paid = outstanding) for a partly paid leaver too (#1492).
+    const charged = charges.reduce(
+      (sum, charge) =>
+        sum +
+        (leave?.status === 'confirmed' && charge.periodLabel !== COURSE_SETTLEMENT_LABEL
+          ? Math.min(amountDueOf(charge), Math.max(0, charge.paid))
+          : amountDueOf(charge)),
+      0,
+    )
     const paid = charges.reduce((sum, charge) => sum + charge.paid, 0)
     const outstanding = due.reduce(
       (sum, charge) =>
@@ -116,10 +125,7 @@ export function courseOverviewRows(input: CourseOverviewInput): CourseOverviewRo
     )
     const overdue = due.some((charge) => isOverdue(charge, input.today))
     const own = input.memberships.filter((membership) => membership.personId === personId)
-    const joinedOn = own.reduce<CalendarDate | null>(
-      (first, membership) => (first === null || membership.validFrom < first ? membership.validFrom : first),
-      null,
-    )
+    const joinedOn = courseJoinDay(own, input.term)
     const name = input.names.get(personId)
     return {
       personId,
@@ -127,7 +133,8 @@ export function courseOverviewRows(input: CourseOverviewInput): CourseOverviewRo
       lastName: name?.lastName ?? null,
       joinedOn,
       lateJoiner: joinedOn !== null && joinedOn > input.term.validFrom,
-      // Left: every membership in the term has ended before the term's end (an open-ended one keeps the person in).
+      // Left: every membership has ended before the term's end, before its start included (an open-ended one keeps
+      // the person in).
       leftOn: courseLeaveDay(own, input.term),
       chargeCount: charges.length,
       charged,

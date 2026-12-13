@@ -26,7 +26,7 @@ import {
   type FieldProblem,
 } from '@vereino/ui'
 import { MAX_COURSE_LEAVE_REASON } from '../lib/course-leave'
-import { errorCode, errorMessage, formatMoney, fromGrosz, toGrosz } from './client-helpers'
+import { errorCode, errorMessage, formatMoney, fromGrosz, pluralFormOf, toGrosz } from './client-helpers'
 import { DialogContent } from '@/components/ui/dialog'
 
 export type CourseSettlement = {
@@ -147,7 +147,7 @@ function SettlementDialog({
             <DialogDescription>
               {mode === 'waive'
                 ? t('payments.course.settlement.dialog.waive.help')
-                : t('payments.course.settlement.dialog.confirm.help', {
+                : t(`payments.course.settlement.dialog.confirm.help.${pluralFormOf(leave.cancelCount, locale)}`, {
                     cancel: leave.cancelCount,
                     refund: formatMoney(mode === 'edit' ? (toGrosz(refund) ?? 0) : leave.refundAmount, locale),
                     settlement: formatMoney(leave.settlementAmount, locale),
@@ -266,10 +266,18 @@ function SettlementPanel({
         {facts.join(' · ')}
       </p>
       <ul className="text-muted-foreground list-disc pl-5 text-sm">
-        {leave.cancelCount > 0 ? (
-          <li>{t('payments.course.settlement.cancels', { count: leave.cancelCount })}</li>
+        {/* A waived settlement cancelled and issued nothing: every charge stays as issued (#1492). */}
+        {leave.status === 'waived' ? (
+          <li data-testid="course-settlement-waived">{t('payments.course.settlement.waivedNote')}</li>
         ) : null}
-        {leave.settlementAmount > 0 ? (
+        {leave.status !== 'waived' && leave.cancelCount > 0 ? (
+          <li>
+            {t(`payments.course.settlement.cancels.${pluralFormOf(leave.cancelCount, locale)}`, {
+              count: leave.cancelCount,
+            })}
+          </li>
+        ) : null}
+        {leave.status !== 'waived' && leave.settlementAmount > 0 ? (
           <li>
             {t('payments.course.settlement.settlementCharge', {
               amount: formatMoney(leave.settlementAmount, locale),

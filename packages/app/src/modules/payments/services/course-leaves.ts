@@ -18,6 +18,8 @@ import { emitPaymentsEvent } from '../events'
 import { COURSE_LEAVE_PROPOSED_TEMPLATE, type CourseLeaveProposedParams } from '../emails/templates'
 import { handoverConfirmerIds } from '../lib/cash-handovers'
 import {
+  COURSE_LEAVE_HISTORY_FROM,
+  courseJoinDay,
   courseLeaveApplies,
   courseLeaveChanged,
   courseLeaveDay,
@@ -100,13 +102,14 @@ async function leaveOf(
   personId: string,
 ): Promise<{ leftOn: CalendarDate; membershipId: string; joinedOn: CalendarDate } | null> {
   const term = { validFrom: fee.validFrom, validTo: fee.validTo as string }
+  // A membership that ended before the term starts counts too: that is a leave before the term (#1492).
   const own = (
-    await membershipsOf(container, scope, [personId], { from: term.validFrom, to: term.validTo }, em)
+    await membershipsOf(container, scope, [personId], { from: COURSE_LEAVE_HISTORY_FROM, to: term.validTo }, em)
   ).filter((membership) => membership.groupId === fee.groupId && membership.role === 'participant')
   const leftOn = courseLeaveDay(own, term)
   if (!leftOn) return null
   const ended = own.find((membership) => membership.validTo === leftOn) as (typeof own)[number]
-  const joinedOn = own.map((membership) => membership.validFrom).sort()[0]
+  const joinedOn = courseJoinDay(own, term) as CalendarDate
   return { leftOn, membershipId: ended.id, joinedOn }
 }
 

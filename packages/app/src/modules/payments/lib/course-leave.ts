@@ -29,9 +29,25 @@ export const MAX_COURSE_LEAVE_REASON = 200
 export type LeaveMembership = { validFrom: CalendarDate; validTo: CalendarDate | null }
 
 /**
- * The day a participant left the course's group (*Domain Vocabulary* → Leaver): the last end of their memberships
- * overlapping the term when every one of them has ended before the term's end; null while one is open-ended or
- * reaches the term end, and for no membership at all (nothing tells the leave day).
+ * The window the leave of a participant is read in: every membership of the course's group up to the term's end,
+ * including those that ended before the term starts (a leave before the term, #1492). A membership that ended long
+ * ago counts only when no later one is open: a person with a live course charge and no membership left is a leaver.
+ */
+export const COURSE_LEAVE_HISTORY_FROM: CalendarDate = '1900-01-01'
+
+/** True when the membership overlaps the inclusive term. */
+export function overlapsTerm(
+  membership: LeaveMembership,
+  term: { validFrom: CalendarDate; validTo: CalendarDate },
+): boolean {
+  return membership.validFrom <= term.validTo && (membership.validTo === null || membership.validTo >= term.validFrom)
+}
+
+/**
+ * The day a participant left the course's group (*Domain Vocabulary* → Leaver): the last end of their memberships of
+ * the group up to the term's end (those that ended before the term starts included) when every one of them has ended
+ * before the term's end; null while one is open-ended or reaches the term end, and for no membership at all (nothing
+ * tells the leave day).
  */
 export function courseLeaveDay(
   memberships: readonly LeaveMembership[],
@@ -42,6 +58,23 @@ export function courseLeaveDay(
   if (ends.includes(null)) return null
   const last = (ends as CalendarDate[]).sort().at(-1) as CalendarDate
   return last < term.validTo ? last : null
+}
+
+/**
+ * The join day of a participant in the course: the earliest start of their memberships overlapping the term; for a
+ * leave before the term (no membership overlaps it) the start of the membership that ended last; null without any.
+ */
+export function courseJoinDay(
+  memberships: readonly LeaveMembership[],
+  term: { validFrom: CalendarDate; validTo: CalendarDate },
+): CalendarDate | null {
+  const inTerm = memberships.filter((membership) => overlapsTerm(membership, term))
+  if (inTerm.length > 0) return inTerm.map((membership) => membership.validFrom).sort()[0]
+  const ended = memberships
+    .filter((membership) => membership.validTo !== null)
+    .sort((a, b) => (a.validTo as CalendarDate).localeCompare(b.validTo as CalendarDate))
+    .at(-1)
+  return ended ? ended.validFrom : null
 }
 
 /**

@@ -14,7 +14,7 @@ import {
   type CourseOverviewRow,
   type CourseOverviewSummary,
 } from '../lib/course-overview'
-import type { CourseLeaveRule } from '../lib/course-leave'
+import { COURSE_LEAVE_HISTORY_FROM, type CourseLeaveRule } from '../lib/course-leave'
 import { courseLeaveRuleOf, overviewLeavesOf } from './course-leaves'
 import { findPersons, membershipsOf, type PaymentsScope } from './directory'
 import { paidTotals } from './ledger'
@@ -88,7 +88,8 @@ export async function courseOverview(
     ),
     findPersons(container, scope, personIds),
     fee.groupId && personIds.length > 0
-      ? membershipsOf(container, scope, personIds, { from: fee.validFrom, to: validTo })
+      ? // From the club's history: a membership that ended before the term starts is a leave before the term (#1492).
+        membershipsOf(container, scope, personIds, { from: COURSE_LEAVE_HISTORY_FROM, to: validTo })
       : Promise.resolve([]),
     overviewLeavesOf(container, scope, fee.id),
     courseLeaveRuleOf(em, scope),
