@@ -39,6 +39,7 @@ export type ClubEventRecord = CodedError & {
   sectionId: string | null
   placeId: string
   placeExternal: boolean
+  isPublic: boolean
   status: string
   dateFrom: string | null
   dateTo: string | null
