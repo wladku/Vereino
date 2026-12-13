@@ -539,6 +539,7 @@
   "payments.club.return.title": "Payment result",
   "payments.club.return.loading": "Checking the payment…",
   "payments.club.return.back": "Back to payments",
+  "payments.club.return.backToToday": "Back to “Today”",
   "payments.club.return.forbidden": "This payment is not yours.",
   "payments.club.return.missing": "No payment to show.",
   "payments.club.return.received.title": "Payment received",
