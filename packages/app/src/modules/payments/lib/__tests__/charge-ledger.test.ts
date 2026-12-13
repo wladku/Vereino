@@ -10,6 +10,7 @@ import {
   cancelRefusal,
   csvCell,
   formatDueDate,
+  formatLongDate,
   formatPeriodLabel,
   formatZloty,
   isOverdue,
@@ -136,6 +137,17 @@ describe('formatDueDate', () => {
 
   it('returns a value that is not a day as given', () => {
     expect(formatDueDate('soon', 'pl')).toBe('soon')
+  })
+})
+
+describe('formatLongDate', () => {
+  it('writes a day with the month name in the locale', () => {
+    expect(formatLongDate('2026-12-20', 'pl')).toBe('20 grudnia 2026')
+    expect(formatLongDate('2026-12-20', 'en')).toBe('December 20, 2026')
+  })
+
+  it('returns a value that is not a day as given', () => {
+    expect(formatLongDate('soon', 'en')).toBe('soon')
   })
 })
 
