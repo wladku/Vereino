@@ -152,6 +152,23 @@ export type ExportOrderLink = {
 }
 
 /** The actor rows (DD-X06) counted per table; `people` drops the zero ones. */
+/** A settlement of the subject leaving a course mid-term (#1492); who decided it stays out. */
+export type ExportCourseLeave = {
+  id: string
+  feeId: string
+  leftOn: string | Date
+  usedSessions: number
+  basisSessions: number
+  chargedAmount: number
+  paidAmount: number
+  owedAmount: number
+  refundAmount: number
+  status: string
+  decisionReason?: string | null
+  decidedAt?: Date | null
+  createdAt: Date
+}
+
 export type PaymentsActorCounts = {
   payments: number
   cashHandovers: number
@@ -171,6 +188,7 @@ export type PaymentsExportInput = {
   orderLines: readonly ExportOrderLine[]
   bankTransactions: readonly ExportBankTransaction[]
   orderLinks: readonly ExportOrderLink[]
+  courseLeaves: readonly ExportCourseLeave[]
   /** Display names of the other persons named by `otherPersonIds`. */
   names: ReadonlyMap<string, string>
   campaignNames: ReadonlyMap<string, string>
@@ -367,6 +385,25 @@ export function orderLinkRow(row: ExportOrderLink): DataExportRow {
   }
 }
 
+/** A course leave settlement of the subject: the sessions, the amounts, the decision and its reason. */
+export function courseLeaveRow(row: ExportCourseLeave): DataExportRow {
+  return {
+    id: row.id,
+    feeId: row.feeId,
+    leftOn: row.leftOn instanceof Date ? row.leftOn.toISOString().slice(0, 10) : row.leftOn.slice(0, 10),
+    usedSessions: row.usedSessions,
+    basisSessions: row.basisSessions,
+    chargedAmount: row.chargedAmount,
+    paidAmount: row.paidAmount,
+    owedAmount: row.owedAmount,
+    refundAmount: row.refundAmount,
+    status: row.status,
+    decisionReason: row.decisionReason ?? null,
+    decidedAt: iso(row.decidedAt),
+    createdAt: iso(row.createdAt),
+  }
+}
+
 /** The tables of the actor counts, in `PaymentsActorCounts` order. */
 const ACTOR_TABLES: ReadonlyArray<[keyof PaymentsActorCounts, string]> = [
   ['payments', 'payments_payments'],
@@ -381,7 +418,7 @@ export function paymentsActorCounts(counts: PaymentsActorCounts): DataExportActo
   return ACTOR_TABLES.map(([key, table]) => ({ module: PAYMENTS_EXPORT_MODULE, table, count: counts[key] }))
 }
 
-/** The eight `payments` sections (every one, empty or not) and the actor counts. */
+/** The nine `payments` sections (every one, empty or not) and the actor counts. */
 export function paymentsExportPart(input: PaymentsExportInput): DataExportPart {
   const { subjectId, names } = input
   const paidBySubject = chargesPaidBy(subjectId, input.charges)
@@ -431,6 +468,10 @@ export function paymentsExportPart(input: PaymentsExportInput): DataExportPart {
         reviewFields: ['counterpartyName', 'counterpartyAccount', 'title', 'skipNote'],
       },
       section('payments_order_links', 'A7', false, input.orderLinks.map(orderLinkRow)),
+      {
+        ...section('payments_course_leaves', 'A5', false, input.courseLeaves.map(courseLeaveRow)),
+        reviewFields: ['decisionReason'],
+      },
     ],
     actorCounts: paymentsActorCounts(input.actorCounts),
   }

@@ -707,6 +707,8 @@ export type GenerateDueRun = CodedBody & {
   outcome: { due: boolean; period: string; reason?: string }
   summary: { id: string; period: string; created: number; kind?: string } | null
   courses: { fees: number; issued: number; created: number; failed: number }
+  /** The daily re-check of course leaves (#1492). */
+  leaves?: { proposed: number; refreshed: number; superseded: number; failed: number }
 }
 
 /** One run of the daily `payments.charges.generate_due` job for the club at 06:00 of `day` (club zone). */
@@ -741,6 +743,24 @@ export type CourseOverviewRowItem = {
   paid: number
   outstanding: number
   status: string
+  leave?: CourseLeaveItem | null
+}
+
+/** A leaver's settlement as the course overview shows it (course fees spec phase 4, #1492). */
+export type CourseLeaveItem = {
+  id: string
+  status: 'proposed' | 'confirmed' | 'waived'
+  leftOn: string
+  usedSessions: number
+  basisSessions: number
+  chargedAmount: number
+  paidAmount: number
+  owedAmount: number
+  refundAmount: number
+  settlementAmount: number
+  cancelCount: number
+  refundOutstanding: number
+  updatedAt: string
 }
 
 export type CourseOverviewResult = CodedBody & {
@@ -760,4 +780,27 @@ export async function courseOverview(request: APIRequestContext, token: string, 
     `/api/payments/fees/${feeId}/course-overview?pageSize=100${query}`,
     token,
   )
+}
+
+// --- Leaving mid-course (course fees spec phase 4, REQ-CF09; #1492) ---
+
+export type CourseLeaveDecision = CodedBody & {
+  ok?: boolean
+  id?: string
+  status?: string
+  refundAmount?: number
+  cancelledChargeIds?: string[]
+  settlementChargeId?: string | null
+  updatedAt?: string
+}
+
+/** `POST /api/payments/course-leaves/{id}/confirm|waive`. */
+export async function decideCourseLeave(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  decision: 'confirm' | 'waive',
+  data: Record<string, unknown>,
+) {
+  return call<CourseLeaveDecision>(request, 'POST', `/api/payments/course-leaves/${id}/${decision}`, token, { data })
 }

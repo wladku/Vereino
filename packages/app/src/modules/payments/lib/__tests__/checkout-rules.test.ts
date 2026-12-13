@@ -67,6 +67,11 @@ describe('checkout refusal', () => {
     ).toBe('checkout_charge_forbidden')
   })
 
+  it('refuses a course charge a confirmed leave settlement kept (#1492)', () => {
+    expect(checkoutRefusal([ok, { ...ok, status: 'partially_paid', settled: true }])).toBe('charge_not_open')
+    expect(checkoutRefusal([{ ...ok, settled: false }])).toBeNull()
+  })
+
   it('refuses a charge without a payer', () => {
     expect(checkoutRefusal([ok, { ...ok, payerMissing: true, status: 'paid' }])).toBe('payer_missing')
   })

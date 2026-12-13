@@ -24,6 +24,7 @@ import type { CampaignStatus, OrderStatus, ProductKind } from '../lib/order-camp
 import type { BankFormat, ColumnProfile } from '../lib/bank-statement'
 import type { CashHandoverStatus } from '../lib/cash-handovers'
 import type { BankSkipReason, BankTransactionStatus, MatchReason } from '../lib/bank-matching'
+import type { CourseLeaveRule, CourseLeaveStatus } from '../lib/course-leave'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
 
@@ -604,6 +605,7 @@ export class PaymentsSettings extends ScopedEntityBase {
     | 'generationDay'
     | 'overdueReminders'
     | 'onlineMethods'
+    | 'courseLeaveRule'
 
   @Property({ name: 'auto_book_bank_matches', type: 'boolean', default: true })
   autoBookBankMatches: boolean = true
@@ -625,6 +627,89 @@ export class PaymentsSettings extends ScopedEntityBase {
   /** Whether the daily job reminds payers of overdue charges (DD-C09). */
   @Property({ name: 'overdue_reminders', type: 'boolean', default: true })
   overdueReminders: boolean = true
+
+  /**
+   * "Leaving mid-course" (course fees spec DD-CF06, Q-CF07; #1492): `none` (default — every charge stays as issued) or
+   * `unused_sessions` (each leaver gets a settlement proposal the treasurer confirms or waives).
+   */
+  @Property({ name: 'course_leave_rule', type: 'text', default: 'none' })
+  courseLeaveRule: CourseLeaveRule = 'none'
+}
+
+/**
+ * A leave settlement (course fees spec *Data Models* → `payments_course_leaves`, REQ-CF09, DD-CF05; #1492): a course
+ * participant left the course's group inside the term, and Vereino proposes what the used sessions cost — the course
+ * charges' amounts and payments, the sessions used against the charges' basis, the owed amount, the refund and the
+ * open charges to cancel — for the treasurer to confirm (optionally with an edited refund and a reason) or waive. One
+ * `proposed` row per course fee and person (partial unique index); a changed leave day or a restored membership marks
+ * it `superseded`. Scalar ids only, no cross-module relation; the reason is free text about a person, encrypted.
+ */
+@Entity({ tableName: 'payments_course_leaves' })
+@Index({ name: 'payments_course_leaves_org_fee_idx', properties: ['organizationId', 'feeId'] })
+@Index({ name: 'payments_course_leaves_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'payments_course_leaves_org_fee_person_proposed_unique',
+  expression:
+    'create unique index "payments_course_leaves_org_fee_person_proposed_unique" on "payments_course_leaves" ("organization_id", "fee_id", "person_id") where status = \'proposed\' and deleted_at is null',
+})
+export class CourseLeave extends ScopedEntityBase {
+  [OptionalProps]?:
+    ScopedEntityOptionalProps | 'settlementChargeId' | 'status' | 'decisionReason' | 'decidedAt' | 'decidedByUserId'
+
+  @Property({ name: 'fee_id', type: 'uuid' })
+  feeId!: string
+
+  @Property({ name: 'person_id', type: 'uuid' })
+  personId!: string
+
+  /** The `groups` membership whose end made the leave (the latest one ending in the term). */
+  @Property({ name: 'membership_id', type: 'uuid' })
+  membershipId!: string
+
+  /** The membership's `valid_to`: the leave day. */
+  @Property({ name: 'left_on', type: 'date' })
+  leftOn!: string
+
+  @Property({ name: 'used_sessions', type: 'int' })
+  usedSessions!: number
+
+  @Property({ name: 'basis_sessions', type: 'int' })
+  basisSessions!: number
+
+  /** Grosz, net of discounts. */
+  @Property({ name: 'charged_amount', type: 'int' })
+  chargedAmount!: number
+
+  @Property({ name: 'paid_amount', type: 'int' })
+  paidAmount!: number
+
+  @Property({ name: 'owed_amount', type: 'int' })
+  owedAmount!: number
+
+  /** The refund proposed, or the one the treasurer confirmed (edited with a reason). */
+  @Property({ name: 'refund_amount', type: 'int' })
+  refundAmount!: number
+
+  /** The `course-settlement` charge a confirmation issued when less was paid than is owed. */
+  @Property({ name: 'settlement_charge_id', type: 'uuid', nullable: true })
+  settlementChargeId?: string | null
+
+  /** The open course charges the confirmation cancels. */
+  @Property({ name: 'cancel_charge_ids', type: 'text[]', columnType: 'uuid[]' })
+  cancelChargeIds!: string[]
+
+  @Property({ name: 'status', type: 'text', default: 'proposed' })
+  status: CourseLeaveStatus = 'proposed'
+
+  /** Why the refund was edited or the settlement waived: at most 200 characters, encrypted (`encryption.ts`). */
+  @Property({ name: 'decision_reason', type: 'text', nullable: true })
+  decisionReason?: string | null
+
+  @Property({ name: 'decided_at', type: Date, nullable: true })
+  decidedAt?: Date | null
+
+  @Property({ name: 'decided_by_user_id', type: 'uuid', nullable: true })
+  decidedByUserId?: string | null
 }
 
 /**

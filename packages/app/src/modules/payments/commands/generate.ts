@@ -23,6 +23,7 @@ import { chargeGenerateSchema, chargeGenerationUndoSchema, courseChargesIssueSch
 import { generationDue, periodInGenerationRange, periodOfDate, type GenerationDecision } from '../lib/payments-rules'
 import { clubClock, type PaymentsScope } from '../services/directory'
 import { courseIssuable, issuableCourseFees, writeCourseIssue } from '../services/course-charges'
+import { reconcileDueLeaves } from '../services/course-leaves'
 import { writeGeneration } from '../services/generation'
 import { storedPaymentsSettings } from '../services/read'
 import {
@@ -383,6 +384,8 @@ export type GenerateDueResult = {
   outcome: GenerateDueOutcome
   summary: ChargeGenerationSummary | null
   courses: CoursePassSummary
+  /** The daily re-check of course leaves (course fees spec phase 4, #1492): proposals made, refreshed, superseded. */
+  leaves: Awaited<ReturnType<typeof reconcileDueLeaves>>
 }
 
 /** The club's calendar day on which migration B was applied, or null (logged) when its row cannot be read. */
@@ -524,7 +527,12 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
     const courses = autoGenerate
       ? await issueDueCourses(ctx, scope, clock.today)
       : { fees: 0, issued: 0, created: 0, failed: 0 }
-    return { job, ...monthly, courses }
+    // Every day, whatever the automation switch: a membership event the subscriber missed is caught the next morning.
+    const leaves = await reconcileDueLeaves(ctx.container, scope, clock.today).catch((error: unknown) => {
+      logger.warn('The daily re-check of course leaves failed', { ...scope, err: error })
+      return { proposed: 0, refreshed: 0, superseded: 0, failed: 1 }
+    })
+    return { job, ...monthly, courses, leaves }
   },
   buildLog: ({ result }) =>
     paymentsJobLog({
@@ -537,6 +545,7 @@ const generateDueCommand: CommandHandler<Record<string, unknown>, GenerateDueRes
         reason: result.outcome.due ? null : result.outcome.reason,
         ...(result.summary ? { generationId: result.summary.id, created: result.summary.created } : {}),
         courses: result.courses,
+        leaves: result.leaves,
       },
     }),
 }

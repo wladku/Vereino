@@ -29,6 +29,7 @@ import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type { PaymentsGate } from '../../people/services/payments-gate'
 import { paymentsErrors } from '../api/errors'
 import { Charge, Checkout, Payment } from '../data/entities'
+import { settledCourseChargeIds } from '../data/queries'
 import { amountDueOf, paidTotal, remainingOf, settledStatus } from '../lib/charge-ledger'
 import {
   RECONCILE_WINDOW_MS,
@@ -165,6 +166,7 @@ export async function checkedCharges(
     lock ? { lockMode: LockMode.PESSIMISTIC_WRITE, orderBy: { id: 'asc' } } : {},
   )
   const byId = new Map(charges.map((charge) => [charge.id, charge]))
+  const settled = await settledCourseChargeIds(em, payer.scope, [...byId.keys()])
   const refusal = checkoutRefusal(
     chargeIds.map((id) => {
       const charge = byId.get(id)
@@ -172,6 +174,7 @@ export async function checkedCharges(
         status: charge?.status ?? 'open',
         payerMissing: charge?.payerMissing ?? false,
         visible: !!charge && chargeVisibleTo(payer, charge),
+        settled: settled.has(id),
       }
     }),
   )

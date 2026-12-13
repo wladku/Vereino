@@ -106,13 +106,19 @@ export type ChargeCourseInfo = {
   endsOn: string
   instalment: number | null
   instalmentCount: number | null
+  /** The settlement charge of a child who left the course (#1492). */
+  settlement?: boolean
+}
+
+/** The catalog plural form of `count` in the locale: `one`, `few`, `many` (Polish) or `other`. */
+export function pluralFormOf(count: number, locale: string): 'one' | 'few' | 'many' | 'other' {
+  const form = new Intl.PluralRules(locale).select(count)
+  return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
 }
 
 /** "15 sessions" / "15 spotkań": the catalogs hold the plural forms of the locale. */
 export function courseSessionsText(t: Translate, count: number, locale: string): string {
-  const form = new Intl.PluralRules(locale).select(count)
-  const known = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
-  return t(`payments.course.sessions.${known}`, { count })
+  return t(`payments.course.sessions.${pluralFormOf(count, locale)}`, { count })
 }
 
 /** A course term (`2027-02-15`–`2027-06-15` → "15 Feb – 15 Jun 2027"), in the user's locale. */
@@ -129,13 +135,16 @@ export function courseTermText(startsOn: string, endsOn: string, locale: string)
 }
 
 /**
- * A course charge's label: "15 sessions · 15 Feb – 15 Jun 2027", and for an instalment (#1491) "· instalment 2 of 3".
+ * A course charge's label: "15 sessions · 15 Feb – 15 Jun 2027", and for an instalment (#1491) "· instalment 2 of 3",
+ * for the settlement of a leaver (#1492) "· settlement after leaving the course".
  */
 export function courseChargeText(t: Translate, course: ChargeCourseInfo, locale: string): string {
   const label = t('payments.course.chargeLabel', {
     sessions: courseSessionsText(t, course.sessionCount, locale),
     term: courseTermText(course.startsOn, course.endsOn, locale),
   })
+  // The settlement of a child who left tells the family why the amount changed (#1492).
+  if (course.settlement) return `${label} · ${t('payments.course.settlementLabel')}`
   if (course.instalment === null || course.instalmentCount === null) return label
   return `${label} · ${t('payments.course.instalmentLabel', { index: course.instalment, count: course.instalmentCount })}`
 }

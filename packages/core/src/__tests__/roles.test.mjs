@@ -76,6 +76,7 @@ test('the treasurer holds the finance features only (payments spec DD-33, #245)'
     'payments.cash.record',
     'payments.cash.settle',
     'payments.orders.manage',
+    'payments.course_leaves.manage',
     'gateway_stripe.view',
     'gateway_stripe.configure',
     'dashboards.view',

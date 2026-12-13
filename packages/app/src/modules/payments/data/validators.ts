@@ -28,6 +28,7 @@ import {
   PAYEES,
   PAYMENT_METHODS,
 } from '../lib/charge-ledger'
+import { COURSE_LEAVE_RULES, MAX_COURSE_LEAVE_REASON } from '../lib/course-leave'
 import { CASH_ORIGINS, MAX_CASH_CHARGES } from '../lib/cash'
 import { CASH_HANDOVER_STATUSES, MAX_HANDOVER_PAYMENTS, MAX_REJECTION_REASON } from '../lib/cash-handovers'
 import { BANK_FORMATS } from '../lib/bank-statement'
@@ -467,6 +468,39 @@ export const paymentsSettingsUpdateSchema = z
       .max(MAX_GENERATION_DAY, { message: 'payments.settings.validation.generationDay' })
       .optional(),
     overdueReminders: z.boolean().optional(),
+    // "Leaving mid-course" (course fees spec DD-CF06, Q-CF07; #1492).
+    courseLeaveRule: z.enum(COURSE_LEAVE_RULES).optional(),
+  })
+  .strict()
+
+/** The treasurer's reason for an edited refund or a waiver (course fees spec REQ-CF09; #1492): 1–200 characters. */
+const courseLeaveReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_COURSE_LEAVE_REASON)
+  .describe('Why the refund was edited or the settlement waived; at most 200 characters')
+
+/**
+ * `payments.course_leaves.confirm` (course fees spec *API* → `POST /api/course-leaves/{id}/confirm`; #1492): the
+ * proposal's `updatedAt` (409 `course_leave_stale` for another version), optionally an edited refund in grosz with a
+ * reason.
+ */
+export const courseLeaveConfirmSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: z.string().min(1).describe("The proposal's `updatedAt` as read"),
+    refundAmount: z.number().int().min(0).max(MAX_AMOUNT).optional().describe('An edited refund, grosz'),
+    reason: courseLeaveReasonSchema.optional(),
+  })
+  .strict()
+
+/** `payments.course_leaves.waive` (#1492): the proposal's `updatedAt` and an optional reason. */
+export const courseLeaveWaiveSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: z.string().min(1).describe("The proposal's `updatedAt` as read"),
+    reason: courseLeaveReasonSchema.optional(),
   })
   .strict()
 
