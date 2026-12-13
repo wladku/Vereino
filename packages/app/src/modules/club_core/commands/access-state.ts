@@ -141,7 +141,7 @@ const setAccessStateCommand: CommandHandler<Record<string, unknown>, SetAccessSt
     })
     await publishAccessNotices(
       ctx.container,
-      result,
+      { tenantId: result.tenantId, organizationId: result.organizationId },
       result.notices.flatMap((notice) => notice.dispatchIds),
     )
     return result

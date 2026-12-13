@@ -51,7 +51,19 @@ phase 3.
 
 ## Commands and results
 
-(filled in below)
+- `yarn db:generate` (offline): new `Migration20261213121234_club_core`; second run: `club_core: no changes`.
+- Unit: `npx jest src/modules/club_core src/modules/pilot_register src/modules/web_push` — 643 passed; new `lib/` files
+  at 100 % line/branch/function coverage.
+- `yarn verify`: first runs failed at `lint` (unused variable, `no-base-to-string`, and `boundaries/dependencies`: the
+  alias route value-imported `club_core`'s DI token — now a string token with a type-only import), at `format:check`,
+  and at `test` (`club-title-catalogs.test.ts`: notification keys must be `<module>.notifications.<notice>.title`;
+  renamed to `club_core.notifications.accessEnding|accessRestricted.*`). Then `[verify] all 27 step(s) passed`.
+- Integration (one id per run): TEST-AS01 1 passed; TEST-PR07 1 passed; TEST-PR09 1 passed; ISSUE-628 1 passed;
+  ISSUE-629 2 passed. TEST-PR06 failed first:
+  `expect.poll(() => inAppCount(club)).toBe(1) — Expected: 1, Received: 0`; the server log showed
+  `foundation:dispatch-deliver received a malformed job; skipped` — the command passed its whole result as the publish
+  scope (lesson `dispatch-publish-takes-only-the-scope`). After the fix: TEST-PR06 1 passed; ISSUE-1125 2 passed.
+- Final `yarn verify` and `yarn guard` after the fix: see the PR.
 
 ## Open problems / next steps
 
