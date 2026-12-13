@@ -34,7 +34,7 @@ function deactivated(...codes: string[]): SzspEntry[] {
 
 describe('the default dictionary', () => {
   it('is versioned, uses valid unique codes and parents that are types', () => {
-    expect(SZSP_DICTIONARY_VERSION).toBe('2026-12-08-pzpn-manual')
+    expect(SZSP_DICTIONARY_VERSION).toBe('2026-12-12-camp-tournament')
     const codes = SZSP_DEFAULT_DICTIONARY.map((item) => item.code)
     expect(new Set(codes).size).toBe(codes.length)
     for (const item of SZSP_DEFAULT_DICTIONARY) {
@@ -58,7 +58,7 @@ describe('the default dictionary', () => {
     ])
   })
 
-  it('holds the subtypes of the PZPN manuals, in their order and wording (#1342)', () => {
+  it('holds the subtypes of the PZPN manuals, in their order and wording, and "Turniej" at the camp (#1342, #1526)', () => {
     const subtypes = (type: string) => szspSubtypeChoices(SZSP_DEFAULT_DICTIONARY, type, null).map((item) => item.label)
     expect(subtypes('trening')).toEqual([
       'Trening zwykły',
@@ -78,6 +78,7 @@ describe('the default dictionary', () => {
       'Trening motoryczny/uzupełniający',
       'Trening grupy obozowej',
       'Mecz kontrolny',
+      'Turniej',
     ])
     expect(subtypes('trening_pelny_obszar')).toEqual([])
     expect(subtypes('wydarzenie_zagraniczne')).toEqual([])
@@ -376,6 +377,7 @@ describe('the published default history', () => {
     expect(SZSP_DEFAULT_HISTORY.map((item) => item.version)).toEqual([
       '2026-12-02-provisional',
       '2026-12-06-provisional',
+      '2026-12-08-pzpn-manual',
       SZSP_DICTIONARY_VERSION,
     ])
     expect(SZSP_DEFAULT_HISTORY.at(-1)?.entries).toBe(SZSP_DEFAULT_DICTIONARY)
@@ -389,7 +391,8 @@ describe('the published default history', () => {
 
 describe('szspDefaultUpdatePlan', () => {
   // The first update (2026-12-02 to 2026-12-06) is the fixture of most cases; `current` here is that update's target.
-  const [first, current, pzpn] = SZSP_DEFAULT_HISTORY as [
+  const [first, current, pzpn, campTournament] = SZSP_DEFAULT_HISTORY as [
+    (typeof SZSP_DEFAULT_HISTORY)[number],
     (typeof SZSP_DEFAULT_HISTORY)[number],
     (typeof SZSP_DEFAULT_HISTORY)[number],
     (typeof SZSP_DEFAULT_HISTORY)[number],
@@ -423,6 +426,25 @@ describe('szspDefaultUpdatePlan', () => {
       ['trening_regularny', false, { series: 2, sessions: 14 }],
     ])
     expect(szspDefaultUpdateOffered(plan)).toBe(true)
+  })
+
+  it('adds "Turniej" under the camp to a club seeded with PZPN’s manual table and changes nothing else (#1526)', () => {
+    const turniej = campTournament.entries.find((item) => item.code === 'oboz_turniej')
+    expect(turniej).toMatchObject({ label: 'Turniej', parentCode: 'oboz', kind: 'match', billable: false })
+    const plan = szspDefaultUpdatePlan(sortedSzspEntries(pzpn.entries), SZSP_DEFAULT_HISTORY, campTournament, noUsage)
+    expect(codes(plan.added)).toEqual(['oboz_turniej'])
+    expect(plan.changed).toEqual([])
+    expect(plan.removed).toEqual([])
+    expect(plan.kept).toEqual([])
+    expect(szspDefaultUpdateOffered(plan)).toBe(true)
+    // The camp's subtypes in the picker: PZPN's four, then "Turniej".
+    expect(szspSubtypeChoices(SZSP_DEFAULT_DICTIONARY, 'oboz', null).map((item) => item.code)).toEqual([
+      'oboz_trening_druzynowy',
+      'oboz_trening_motoryczny',
+      'oboz_trening_grupy',
+      'oboz_mecz_kontrolny',
+      'oboz_turniej',
+    ])
   })
 
   it('adds, renames, removes the unused and keeps the used entries of a club seeded with the first default', () => {

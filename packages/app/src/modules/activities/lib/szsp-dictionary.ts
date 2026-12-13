@@ -3,8 +3,9 @@
 // loses the coach-pay hours. Each certified club keeps its own dictionary (`activities_szsp_event_types`), edited by the
 // club administrator and seeded from the default below. The types follow the legend of SZSP's calendar (owner decision
 // on #1016, 2026-12-06); the subtypes are the official table of SZSP's "Dodaj wydarzenie" dialog from PZPN's
-// certification manuals (#1342, 2026-12-08). Which entries count for coach pay is still unseen, so the billable flags
-// stay Vereino's provisional guess.
+// certification manuals (#1342, 2026-12-08), confirmed by a certified club's SZSP screenshots of 2026-12-10, which add
+// "Turniej" under the camp type (#1526). Which entries count for coach pay is still unseen, so the billable flags stay
+// Vereino's provisional guess.
 //
 // Pure and safe for the client bundle: the forms and the view share the effective type, the proposed topic, the
 // billable flag and the rejection warnings.
@@ -15,7 +16,7 @@
  * until "update to the new default" (#1306), which soft-deletes only unused, unchanged old default entries (owner
  * decision on #1342, 2026-12-09).
  */
-export const SZSP_DICTIONARY_VERSION = '2026-12-08-pzpn-manual'
+export const SZSP_DICTIONARY_VERSION = '2026-12-12-camp-tournament'
 
 /** How SZSP treats an entry: a training (counts for coach pay when billable) or a match. */
 export const SZSP_EVENT_KINDS = ['training', 'match'] as const
@@ -46,7 +47,8 @@ export type SzspEntry = {
  * "Wydarzenie zablokowane", "Wydarzenie się nie odbyło / zostało odwołane") are states of an entry, not types. The
  * subtypes of "Trening", "Mecz" and "Obóz sportowy (zgrupowanie)" are the table "Typ wydarzenia / Podtyp wydarzenia" of
  * PZPN's manuals *Instruktaż Grassroots – poziom zielony* and *Instruktaż Elite – poziom złoty* (October 2025, section
- * "Dodawanie wydarzeń do harmonogramu"; #1342), in its order and wording. A training abroad is a location in SZSP, not
+ * "Dodawanie wydarzeń do harmonogramu"; #1342), in its order and wording, plus "Turniej" under the camp, seen in a
+ * certified club's SZSP on 2026-12-10 (`oboz_turniej`, #1526; SZSP's list may hold more). A training abroad is a location in SZSP, not
  * a type. New codes where the meaning moved (a subtype under another type, a type turned subtype): `trening_regularny`,
  * `trening_mecz` and `mecz_ligowy` of the earlier default are not in this one, and `turniej` (a type in 2026-12-02)
  * is not reused for the subtype. The billable flags are still Vereino's guess: Trening subtypes count for coach pay,
@@ -78,6 +80,7 @@ export const SZSP_DEFAULT_DICTIONARY: readonly SzspEntry[] = [
   entry('oboz_trening_motoryczny', 'Trening motoryczny/uzupełniający', 'oboz', false, 'training', null, 84),
   entry('oboz_trening_grupy', 'Trening grupy obozowej', 'oboz', false, 'training', null, 86),
   entry('oboz_mecz_kontrolny', 'Mecz kontrolny', 'oboz', false, 'match', 'mecz kontrolny', 88),
+  entry('oboz_turniej', 'Turniej', 'oboz', false, 'match', null, 89),
   entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
 ]
 
@@ -117,6 +120,38 @@ export const SZSP_DEFAULT_HISTORY: readonly SzspDefaultVersion[] = [
       entry('mecz_ligowy', 'Mecz ligowy', 'mecz', false, 'match', null, 50),
       entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
       entry('oboz', 'Obóz sportowy', null, false, 'training', null, 80),
+      entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
+    ],
+  },
+  {
+    // PZPN's manual table (#1342), before the SZSP screenshots added "Turniej" under the camp (#1526).
+    version: '2026-12-08-pzpn-manual',
+    entries: [
+      entry('trening', 'Trening', null, true, 'training', null, 10),
+      entry('trening_zwykly', 'Trening zwykły', 'trening', true, 'training', null, 12),
+      entry('trening_motoryczny', 'Trening motoryczny/uzupełniający', 'trening', true, 'training', null, 14),
+      entry('trening_dodatkowy', 'Trening dodatkowy', 'trening', true, 'training', null, 16),
+      entry('trening_bramkarski', 'Trening bramkarski', 'trening', true, 'training', null, 18),
+      entry('trening_pelny_obszar', 'Trening na pełnym obszarze (Junior C)', null, true, 'training', null, 35),
+      entry('mecz', 'Mecz', null, false, 'match', null, 40),
+      entry('mecz_mistrzowski', 'Mecz mistrzowski', 'mecz', false, 'match', null, 60),
+      entry('mecz_kontrolny', 'Mecz kontrolny', 'mecz', false, 'match', 'mecz kontrolny', 62),
+      entry('mecz_turniej', 'Turniej', 'mecz', false, 'match', null, 64),
+      entry(
+        'mecz_gra_wewnetrzna',
+        'Jednostka treningowa w formie meczu (gra wewnętrzna)',
+        'mecz',
+        false,
+        'match',
+        'gra wewnętrzna',
+        66,
+      ),
+      entry('mecz_dodatkowy', 'Mecz dodatkowy', 'mecz', false, 'match', 'mecz dodatkowy', 68),
+      entry('oboz', 'Obóz sportowy (zgrupowanie)', null, false, 'training', null, 80),
+      entry('oboz_trening_druzynowy', 'Trening drużynowy', 'oboz', false, 'training', null, 82),
+      entry('oboz_trening_motoryczny', 'Trening motoryczny/uzupełniający', 'oboz', false, 'training', null, 84),
+      entry('oboz_trening_grupy', 'Trening grupy obozowej', 'oboz', false, 'training', null, 86),
+      entry('oboz_mecz_kontrolny', 'Mecz kontrolny', 'oboz', false, 'match', 'mecz kontrolny', 88),
       entry('wydarzenie_zagraniczne', 'Wydarzenie zagraniczne', null, false, 'match', null, 90),
     ],
   },
