@@ -6,7 +6,9 @@
 // REQ-A02, #266). Turning a team with matches into a class group answers 409 `group_has_matches` on the kind field.
 // Under the category, its birth years in the team's season (people life-cycle spec REQ-L16, #384). Any-discipline spec
 // REQ-AD04 (#1501): the category picker offers the categories of the chosen section's discipline and shows on the kinds
-// that discipline allows (football: teams only, as before); `SectionAgeCategoryField.tsx` keeps that rule.
+// that discipline allows (football: teams only, as before); `SectionAgeCategoryField.tsx` keeps that rule. Phase 2
+// (#1502): a group of a discipline with levels picks a level of that discipline (`SectionLevelField.tsx`); the
+// free-text level label stays.
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -24,6 +26,7 @@ import {
   SectionAgeCategoryPicker,
   SectionAgeCategoryYears,
 } from './SectionAgeCategoryField'
+import { LEVEL_ALLOWED, LevelRule, SectionLevelPicker } from './SectionLevelField'
 
 const ENTITY_ID = 'groups:group'
 const NONE = ''
@@ -58,6 +61,16 @@ function useGroupFields(t: Translate) {
         maxLength: 200,
         description: t('groups.groups.fields.levelLabel.help'),
       },
+      { id: 'levelRule', label: '', type: 'custom', component: LevelRule } satisfies CrudField,
+      {
+        id: 'levelEntryId',
+        label: t('groups.groups.fields.level'),
+        type: 'custom',
+        description: t('groups.groups.fields.level.help'),
+        visibleWhen: { field: LEVEL_ALLOWED, equals: true },
+        rendersOwnError: true,
+        component: (props) => <SectionLevelPicker {...props} canCreate={canCreateCategory} />,
+      } satisfies CrudField,
       { id: 'ageCategoryRule', label: '', type: 'custom', component: AgeCategoryRule } satisfies CrudField,
       {
         id: 'ageCategoryEntryId',
@@ -106,7 +119,7 @@ function useGroupFields(t: Translate) {
         id: 'group',
         title: t('groups.groups.groups.group'),
         column: 1,
-        fields: ['name', 'kind', 'sectionId', 'isActive', 'description', 'levelLabel'],
+        fields: ['name', 'kind', 'sectionId', 'isActive', 'description', 'levelRule', 'levelEntryId', 'levelLabel'],
       },
       {
         id: 'team',
@@ -136,6 +149,9 @@ function toFormValues(group: GroupDetail | null): GroupFormValues {
     isActive: group?.isActive ?? true,
     description: group?.description ?? '',
     levelLabel: group?.levelLabel ?? '',
+    levelEntryId: group?.levelEntryId ?? NONE,
+    // Until the section's levels are known: a group that has a level keeps showing it.
+    [LEVEL_ALLOWED]: Boolean(group?.levelEntryId),
     ageCategoryEntryId: group?.ageCategoryEntryId ?? NONE,
     // Until the section's discipline is known: a team may carry a category; a group that has one keeps showing it.
     [AGE_CATEGORY_ALLOWED]: (group?.kind ?? 'team') === 'team' || Boolean(group?.ageCategoryEntryId),
@@ -147,7 +163,8 @@ function toFormValues(group: GroupDetail | null): GroupFormValues {
 
 /**
  * The request body; a class group sends its team fields as null, so switching the kind clears them. The age category
- * goes as chosen while the section's discipline allows it on the kind (#1501), else as null.
+ * goes as chosen while the section's discipline allows it on the kind (#1501), else as null; the level likewise while
+ * the discipline has levels (#1502).
  */
 function toPayload(values: GroupFormValues) {
   const isTeam = values.kind === 'team'
@@ -159,6 +176,7 @@ function toPayload(values: GroupFormValues) {
     isActive: values.isActive === true,
     description: textOrNull(values.description),
     levelLabel: textOrNull(values.levelLabel),
+    levelEntryId: values[LEVEL_ALLOWED] === true ? textOrNull(values.levelEntryId) : null,
     ageCategoryEntryId: categoryAllowed ? textOrNull(values.ageCategoryEntryId) : null,
     league: isTeam ? textOrNull(values.league) : null,
     seasonId: isTeam ? textOrNull(values.seasonId) : null,

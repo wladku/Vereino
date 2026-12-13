@@ -267,6 +267,7 @@ describe('groups error codes', () => {
       ['group_team_fields_on_class_group', 422],
       ['groups_reference_invalid', 422],
       ['age_category_not_in_discipline', 422],
+      ['level_not_in_discipline', 422],
       ['age_category_discipline_unknown', 422],
       ['group_section_inactive', 422],
       ['group_age_range_inverted', 422],

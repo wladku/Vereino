@@ -1,5 +1,6 @@
 // The `groups.publicCatalog` block of a public section page (club spec DD-28, DD-29, REQ-025; #91): one card per
-// public group — its name, age range, level and public description, its requirements only with the club's
+// public group — its name, age range, level (the level entry of the section's discipline, #1502, and the free-text
+// label) and public description, its requirements only with the club's
 // `conditions` block, and its instructors only with the `coaches` block, each named "First L." with that person's
 // consent and anonymous ("Section coach") without it. Pure: the service passes the rows, the published blocks and the
 // consented names; nothing here reads the database.
@@ -15,6 +16,8 @@ export type PublicGroupRow = {
   ageFrom: number | null
   ageTo: number | null
   levelLabel: string | null
+  /** The label of the group's level entry (any-discipline spec REQ-AD05, #1502); null without one. */
+  levelName: string | null
   /** A team's age category label (`dictionaries`, #92); null for a class group or without one. */
   ageCategory: string | null
 }
@@ -30,6 +33,8 @@ export type PublicGroupCard = {
   ageFrom: number | null
   ageTo: number | null
   level: string | null
+  /** The group's level from the club's level dictionary (#1502); the page filters the cards by it. */
+  levelName: string | null
   /** A team's age category (P-02 "category U-11", navigation spec REQ-N13, #263); null otherwise. */
   ageCategory: string | null
   /** Only with the `conditions` block. */
@@ -64,6 +69,7 @@ export function publicCatalogBlock(
         ageFrom: row.ageFrom,
         ageTo: row.ageTo,
         level: filled(row.levelLabel),
+        levelName: filled(row.levelName),
         ageCategory: row.kind === 'team' ? filled(row.ageCategory) : null,
       }
       if (blocks.conditions) card.conditions = filled(row.publicConditions)

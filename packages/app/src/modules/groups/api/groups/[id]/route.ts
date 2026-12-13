@@ -1,4 +1,4 @@
-// `GET /api/groups/groups/{id}` — one group with its section, season and age category names and the caller's acting role, guarded by
+// `GET /api/groups/groups/{id}` — one group with its section, season, age category and level (#1502) names and the caller's acting role, guarded by
 // `assertInScope` with the list's grant kinds. The acting role is the least-privileged grant that contains the group:
 // a coach or assistant of the group reads it as `coach` (club spec *Record scope*; #26's deferred coach acting role).
 import { z } from 'zod'
@@ -11,6 +11,7 @@ import {
   trustedScopeOf,
 } from '@/modules/foundation'
 import { ageCategoryNames } from '../../../services/age-categories'
+import { levelNames } from '../../../services/levels'
 import { clubToday } from '../../../services/club-clock'
 import { findGroup, rosterSummaries, sectionNames, seasonNames } from '../../../services/groups-read'
 import { GROUP_READ_KINDS, errorSchema, groupDetailSchema } from '../../shared'
@@ -36,10 +37,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       sectionId: group.sectionId,
       groupId: group.id,
     })
-    const [sections, seasons, categories, rosters] = await Promise.all([
+    const [sections, seasons, categories, levels, rosters] = await Promise.all([
       sectionNames(ctx.container, scope, [group.sectionId]),
       seasonNames(ctx.container, scope, group.seasonId ? [group.seasonId] : []),
       ageCategoryNames(ctx.container, scope, group.ageCategoryEntryId ? [group.ageCategoryEntryId] : []),
+      levelNames(ctx.container, scope, group.levelEntryId ? [group.levelEntryId] : []),
       clubToday(ctx.container, scope).then((today) => rosterSummaries(ctx.container, scope, [group.id], today)),
     ])
     return Response.json({
@@ -50,6 +52,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       kind: group.kind,
       ageCategoryEntryId: group.ageCategoryEntryId ?? null,
       ageCategoryName: group.ageCategoryEntryId ? (categories.get(group.ageCategoryEntryId) ?? null) : null,
+      levelEntryId: group.levelEntryId ?? null,
+      levelName: group.levelEntryId ? (levels.get(group.levelEntryId) ?? null) : null,
       league: group.league ?? null,
       seasonId: group.seasonId ?? null,
       seasonName: group.seasonId ? (seasons.get(group.seasonId) ?? null) : null,
