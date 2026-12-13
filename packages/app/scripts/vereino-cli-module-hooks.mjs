@@ -14,6 +14,8 @@
 //
 // These hooks change nothing that Node already loads: the resolve hook only retries a failed extensionless bare subpath
 // with `.js` (what the bundler and Next resolve it to), and the load hook only compiles `.tsx` files, which Node refuses.
+// One deliberate exception (#1568): the CLI's `lib/db/index.js` resolves to `vereino-cli-db-overlay.mjs`, which runs the
+// original db commands unchanged unless a module of an overlaid source package (`@vereino/enterprise`) is enabled.
 // `vereino-cli-module-hooks-register.mjs` installs them; `mercato-cli.mjs` imports it, and `NODE_OPTIONS` carries it to
 // the processes the CLI spawns (`server start` starts the queue worker and the scheduler with `node <mercato bin>`).
 import { createRequire } from 'node:module'
@@ -21,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 
 const INSTALLED = Symbol.for('vereino.cliModuleHooks.installed')
 const TSX_FILE = /\.tsx$/
+const TS_FILE = /(?<!\.d)\.ts$/
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
 /** Whether a specifier names a file inside a package without an extension, such as `next/navigation`. */
@@ -48,28 +51,65 @@ export function resolveHook(specifier, context, nextResolve) {
   }
 }
 
-/** A load hook that compiles `.tsx` files with `transformTsx(source, filePath)` and passes every other URL on. */
+/** The platform CLI's `lib/db/index.js`, which every `db` command and `init` import (`vereino-cli-db-overlay.mjs`). */
+export const CLI_DB_INDEX = /\/@open-mercato\/cli\/dist\/lib\/db\/index\.js$/
+
+/** The module that wraps the CLI's db commands for modules of an overlaid source package (#1568). */
+export const CLI_DB_OVERLAY_URL = new URL('./vereino-cli-db-overlay.mjs', import.meta.url).href
+
+/**
+ * `resolveHook`, and the CLI's `lib/db/index.js` resolved to `dbOverlayUrl` for every importer but that module itself;
+ * the original URL goes to `state[Symbol.for('vereino.cliDbOverlay.originalIndexUrl')]` for it to import.
+ */
+export function createResolveHook({ dbOverlayUrl = CLI_DB_OVERLAY_URL, state = globalThis } = {}) {
+  return function resolveWithDbOverlay(specifier, context, nextResolve) {
+    const resolved = resolveHook(specifier, context, nextResolve)
+    if (!CLI_DB_INDEX.test(resolved.url) || context.parentURL === dbOverlayUrl) return resolved
+    state[Symbol.for('vereino.cliDbOverlay.originalIndexUrl')] = resolved.url
+    return { url: dbOverlayUrl, shortCircuit: true }
+  }
+}
+
+/** A decorator at the start of a line (`@Entity({`, `@Property(...)`): a file Node's type stripping cannot load. */
+export const DECORATOR_LINE = /^[ \t]*@[A-Za-z_$][\w$.]*[ \t]*(\(|$)/m
+
+/**
+ * A load hook that compiles `.tsx` files, and `.ts` files with decorators outside `node_modules` (the entities of a
+ * module from an overlaid source package such as `@vereino/enterprise`, which the CLI imports natively; #1568), with
+ * `transformTsx(source, filePath, loader)`, and passes every other URL on.
+ */
 export function createLoadHook({ transformTsx, readFile }) {
   return function loadHook(url, context, nextLoad) {
     if (!url.startsWith('file:')) return nextLoad(url, context)
     const filePath = fileURLToPath(url)
-    if (!TSX_FILE.test(filePath)) return nextLoad(url, context)
-    return { format: 'module', source: transformTsx(readFile(filePath), filePath), shortCircuit: true }
+    if (TSX_FILE.test(filePath)) {
+      return { format: 'module', source: transformTsx(readFile(filePath), filePath), shortCircuit: true }
+    }
+    if (!TS_FILE.test(filePath) || filePath.split(/[\\/]/).includes('node_modules')) return nextLoad(url, context)
+    const source = readFile(filePath)
+    if (!DECORATOR_LINE.test(source)) return nextLoad(url, context)
+    return { format: 'module', source: transformTsx(source, filePath, 'ts'), shortCircuit: true }
   }
 }
 
-/** Compiles TSX to ESM with the esbuild the platform's CLI already uses, loaded on the first `.tsx` file only. */
+/**
+ * Compiles TSX (or, with `loader` `ts`, TypeScript with legacy decorators, as the CLI's own TypeScript loader does:
+ * `experimentalDecorators`, no `useDefineForClassFields`) to ESM with the esbuild the platform's CLI already uses,
+ * loaded on the first file only.
+ */
 export function createTsxTransform(loadEsbuild) {
   let esbuild = null
-  return function transformTsx(source, filePath) {
+  return function transformTsx(source, filePath, loader = 'tsx') {
     esbuild ??= loadEsbuild()
-    return esbuild.transformSync(source, {
-      loader: 'tsx',
-      format: 'esm',
-      jsx: 'automatic',
-      sourcefile: filePath,
-      sourcemap: 'inline',
-    }).code
+    const options = { format: 'esm', sourcefile: filePath, sourcemap: 'inline' }
+    if (loader === 'ts') {
+      return esbuild.transformSync(source, {
+        ...options,
+        loader: 'ts',
+        tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
+      }).code
+    }
+    return esbuild.transformSync(source, { ...options, loader: 'tsx', jsx: 'automatic' }).code
   }
 }
 
@@ -111,7 +151,7 @@ export function installCliModuleHooks({
 }) {
   if (typeof registerHooks !== 'function' || state[INSTALLED]) return false
   registerHooks({
-    resolve: resolveHook,
+    resolve: createResolveHook({ state }),
     load: createLoadHook({ transformTsx: createTsxTransform(esbuildLoader), readFile }),
   })
   state[INSTALLED] = true

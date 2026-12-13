@@ -41,7 +41,36 @@ export type Probe = {
 
 export type InventoryEntry = { route: string; method: string; probe: Probe; index: number }
 
-const INVENTORY_DIR = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'isolation', 'inventory')
+/** Where a package keeps its isolation fixtures: `inventory/<module>.json` and `seed-<key>.ts` (#1568). */
+export const ISOLATION_FIXTURES = path.join('.ai', 'qa', 'tests', '_fixtures', 'isolation')
+const INVENTORY_DIR = path.join(APP_ROOT, ISOLATION_FIXTURES, 'inventory')
+
+/**
+ * The roots of the overlaid packages whose isolation fixtures this run adds (#1568): `VEREINO_ISOLATION_MODULES_ROOT`
+ * names a package's `src/modules` directory, relative to the app (`../enterprise/src/modules`; the same value as
+ * `route-isolation:check --modules-root`), comma-separated for several. Unset: none.
+ */
+export function overlayPackageRoots(value = process.env.VEREINO_ISOLATION_MODULES_ROOT): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const modulesRoot = path.resolve(APP_ROOT, item)
+      if (path.basename(modulesRoot) !== 'modules' || path.basename(path.dirname(modulesRoot)) !== 'src') {
+        throw new Error(
+          `[internal] VEREINO_ISOLATION_MODULES_ROOT ${item}: must name the src/modules directory of a package`,
+        )
+      }
+      const packageRoot = path.dirname(path.dirname(modulesRoot))
+      if (!fs.existsSync(path.join(packageRoot, ISOLATION_FIXTURES))) {
+        throw new Error(
+          `[internal] VEREINO_ISOLATION_MODULES_ROOT ${item}: ${packageRoot} has no ${ISOLATION_FIXTURES}`,
+        )
+      }
+      return packageRoot
+    })
+}
 const REFERENCE = /^\$(A|B):([a-zA-Z][a-zA-Z0-9]*)$/
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 
@@ -49,15 +78,28 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 export const inModules = (key: string, modules: readonly string[]): boolean =>
   modules.some((module) => key === module || key.startsWith(`${module}-`))
 
-/** The inventory files (all, or the given modules), flattened to one entry per probe. */
-export function loadInventory(modules: readonly string[] | null): InventoryEntry[] {
+/**
+ * The inventory files (all, or the given modules), flattened to one entry per probe: the app's, then those of each
+ * overlaid package root (`overlayPackageRoots`).
+ */
+export function loadInventory(
+  modules: readonly string[] | null,
+  packageRoots: readonly string[] = overlayPackageRoots(),
+): InventoryEntry[] {
   const entries: InventoryEntry[] = []
-  for (const name of fs
-    .readdirSync(INVENTORY_DIR)
-    .filter((file) => file.endsWith('.json'))
-    .sort()) {
+  const dirs = [INVENTORY_DIR, ...packageRoots.map((root) => path.join(root, ISOLATION_FIXTURES, 'inventory'))]
+  const files = dirs.flatMap((dir) =>
+    fs.existsSync(dir)
+      ? fs
+          .readdirSync(dir)
+          .filter((file) => file.endsWith('.json'))
+          .sort()
+          .map((name) => ({ dir, name }))
+      : [],
+  )
+  for (const { dir, name } of files) {
     if (modules && !inModules(name.replace(/\.json$/, ''), modules)) continue
-    const parsed = JSON.parse(fs.readFileSync(path.join(INVENTORY_DIR, name), 'utf8')) as {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as {
       routes: Record<string, Record<string, Probe | Probe[]>>
     }
     for (const [route, methods] of Object.entries(parsed.routes)) {

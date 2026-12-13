@@ -213,7 +213,9 @@ current tenant; it exists to be tested, not used.
 
 ## Data Models
 
-No entity, no migration in the public repository (DD-E05). The demo module has no entity.
+No entity, no migration in the public core (DD-E05). The fixture's demo module has one schema-only stub entity,
+`enterprise_demo_markers` (no tenant, read by nothing), and its migration, so public CI proves that the CLI generates,
+applies and rolls back the migrations of an overlaid package's module (#1568; `scripts/vereino-cli-db-overlay.mjs`).
 
 ## API, Command, and Error Contracts
 
