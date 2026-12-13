@@ -28,14 +28,14 @@ import {
 import type { EmbeddedPaymentGatewayClientSession } from '@open-mercato/shared/modules/payment_gateways/types'
 import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
-import { formatDueDate, formatPeriodLabel, formatZloty } from '../../lib/charge-ledger'
+import { formatDueDate, formatZloty, memberPeriodText } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
 import { courseChargeText, type ChargeCourseInfo, type Translate } from '../client-helpers'
 
-/** A charge's period on a member card: a course's sessions and term, a month by name, or the label as stored. */
+/** A charge's period on a member card: a course's sessions and term, a month by name, "One-off", or the label. */
 function chargeTermText(t: Translate, charge: Pick<MyCharge, 'periodLabel' | 'course'>, locale: string): string | null {
   if (charge.course) return courseChargeText(t, charge.course, locale)
-  return charge.periodLabel ? formatPeriodLabel(charge.periodLabel, locale) : null
+  return charge.periodLabel ? memberPeriodText(charge.periodLabel, locale, t('payments.fees.period.one_off')) : null
 }
 
 export const MY_CHARGES_QUERY_KEY = ['payments-my-charges'] as const

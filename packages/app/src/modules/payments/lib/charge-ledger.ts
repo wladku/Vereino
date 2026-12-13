@@ -5,7 +5,7 @@
 // negative payment linked by `reverses_payment_id`), so the sum of a charge's payments is what was paid. Time is a
 // parameter (engineering standards S3.5); nothing here reads the database.
 import type { CalendarDate } from '@vereino/core'
-import type { ChargeStatus } from './payments-rules'
+import { ONE_OFF_PERIOD_LABEL, type ChargeStatus } from './payments-rules'
 
 /** `cash` and `transfer` are recorded by the administrator; `online` arrives through the checkout (step 4). */
 export const PAYMENT_METHODS = ['cash', 'transfer', 'online'] as const
@@ -134,6 +134,14 @@ export function formatPeriodLabel(label: string, locale: string): string {
   if (!match || month < 1 || month > 12) return label
   const date = new Date(Date.UTC(Number(match[1]), month - 1, 15, 12))
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+}
+
+/**
+ * A charge's period on a member card (M-08): a one-off charge (`one_off`) as the caller's translated "One-off"
+ * (`payments.fees.period.one_off`, as on the backend pages), any other label through {@link formatPeriodLabel} (#1533).
+ */
+export function memberPeriodText(label: string, locale: string, oneOffText: string): string {
+  return label === ONE_OFF_PERIOD_LABEL ? oneOffText : formatPeriodLabel(label, locale)
 }
 
 // --- B-21 perspectives ---
