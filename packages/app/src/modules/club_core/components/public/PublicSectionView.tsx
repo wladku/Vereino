@@ -118,7 +118,7 @@ function SectionBody({ page }: { page: PublicSectionPage }) {
       {blocks.conditions ? (
         <section aria-labelledby="public-block-conditions" data-testid="public-block-conditions">
           <Alert style="light" status="information">
-            <h2 id="public-block-conditions" className="mb-1 text-sm font-semibold leading-5">
+            <h2 id="public-block-conditions" className="mb-1 text-sm leading-5 font-semibold">
               {t('club_core.public.conditions.title')}
             </h2>
             <AlertDescription className="max-w-prose whitespace-pre-line">{blocks.conditions.text}</AlertDescription>
