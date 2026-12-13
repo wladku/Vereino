@@ -6,7 +6,7 @@ import { calendarDate, call, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { phoneRental, postEntryBan, postRental, rentalPitch } from '../_fixtures/facilities'
 import { getMe, putMe } from '../_fixtures/members'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // Issue #126 (E08-S06; README M-12 "Today at the facility", B-27 "Log, incidents, bans"): the club administrator runs
 // the day at Boisko A from a phone. On `/club/facility` she opens the facility with the condition before and sees
@@ -20,7 +20,20 @@ test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
 type List<T> = { items?: T[] }
-type IncidentItem = { id: string; description: string | null }
+type IncidentItem = { id: string; description: string | null; occurredAt: string }
+
+const ISO_DATE = /\d{4}-\d{2}-\d{2}/
+
+/** A day as the facilities screens show it (`lib/display-format.ts`): "Tue, Dec 15, 2026"; an instant's day without the year. */
+function dayIn(locale: string, at: Date, withYear: boolean): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: 'Europe/Warsaw',
+  }).format(at)
+}
 
 /** Minutes after midnight of now in the club's zone. */
 function warsawMinutesNow(): number {
@@ -237,6 +250,24 @@ test('E08-S06 facility day: open, groups, incident with 422, close; log, inciden
     await expect(page.getByTestId('facilities-bans-empty-active')).toBeVisible()
     await page.getByRole('tab', { name: 'Revoked' }).click()
     await expect(page.getByTestId('facilities-bans-table')).toContainText('FC Zakazani')
+    // #1532: the ban's days and its revocation read in the reader's language and the club zone, never ISO; the
+    // incident picker of "Issue ban" names the incident the same way. English here, Polish below.
+    const banDay = new Date(`${today}T12:00:00Z`)
+    const occurredAt = new Date(String(incident?.occurredAt))
+    await expect(page.getByTestId('facilities-bans-table')).toContainText(dayIn('en', banDay, true))
+    await expect(page.getByTestId('facilities-bans-table')).not.toContainText(ISO_DATE)
+    await page.getByTestId('facilities-bans-create').click()
+    const banDialog = page.getByTestId('facilities-ban-dialog')
+    await expect(banDialog).toBeVisible()
+    await banDialog.getByTestId('facilities-ban-place').click()
+    await page.getByRole('option', { name: /Boisko A/ }).click()
+    await banDialog.getByTestId('facilities-ban-incident').click()
+    const incidentOption = page.getByRole('option', { name: /Damage/ })
+    await expect(incidentOption).toContainText(dayIn('en', occurredAt, false))
+    await expect(page.getByRole('listbox')).not.toContainText(ISO_DATE)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(banDialog).toBeHidden()
 
     // Polish: the page renders in Polish and reflows at 320 px.
     const current = await getMe(request, adminToken)
@@ -248,6 +279,13 @@ test('E08-S06 facility day: open, groups, incident with 422, close; log, inciden
     await expect(page.getByTestId('club-facility-state')).toContainText(/Obiekt zamknięty \d{2}:\d{2}/)
     await expect(page.getByTestId('club-facility-incident')).toHaveText('Zgłoś incydent')
     await expectNoPageOverflow(page)
+    // #1532: the revoked ban in Polish, no ISO date.
+    await page.context().addCookies([{ name: 'locale', value: 'pl', url: new URL(page.url()).origin }])
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/backend/facilities/bans')
+    await page.getByRole('tab', { name: uiTextIn('pl', 'facilities.records.bans.tabs.revoked') }).click()
+    await expect(page.getByTestId('facilities-bans-table')).toContainText(dayIn('pl', banDay, true))
+    await expect(page.getByTestId('facilities-bans-table')).not.toContainText(ISO_DATE)
     // The browser logs the expected 422 of the short description as a failed resource; nothing else may reach it.
     expect(consoleErrors.filter((text) => !text.includes('status of 422'))).toEqual([])
   } finally {
