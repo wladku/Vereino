@@ -24,6 +24,10 @@
 
 - `yarn generate`, `yarn typecheck` — green.
 - `npx jest src/modules/facilities/lib/__tests__/display-format.test.ts` — 11 passed.
+- `yarn test:integration:vereino --filter E08-S01` — 2 passed (2.1m).
+- `yarn test:integration:vereino --filter E08-S06` — first two runs failed in the new test code, not in the date checks: `expect(banDialog).toBeHidden()` after two Escape presses (the dialog stays open), then `expect(page.getByRole('listbox')).toBeHidden()` (the institution lookup inside the dialog is a listbox too). The dialog now closes through Cancel and the listbox checks are narrowed to the incident option's list. Third run: 1 passed (1.8m).
+- `yarn verify` — all 27 steps passed.
+- `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
