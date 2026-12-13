@@ -37,8 +37,12 @@ On M-08 (`/club/payments`) a one-off charge showed its stored `period_label` `on
 ## Commands and results
 
 - `npx jest src/modules/payments/lib/__tests__/charge-ledger.test.ts` — 37 passed.
-- `yarn test:integration:vereino --filter ISSUE-1533` — see below.
-- `yarn verify` — see below.
+- `yarn test:integration:vereino --filter ISSUE-1533` — first run `1 flaky`: the fix rendered, but the `en` pass still
+  showed Polish (`Received string: "Obóz zimowyKuba Lis · Jednorazowo · termin 1 sty 2027900 zł"`), because a member
+  page follows the club's default locale (DD-34), not only the cookie. The test now sets the club default and the cookie
+  and waits for `<html lang>` (the TEST-C13 pattern); rerun: `1 passed (1.7m)`.
+- `yarn verify` — all 27 steps passed.
+- `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
