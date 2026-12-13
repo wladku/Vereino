@@ -12,6 +12,11 @@ import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { clubCorePilotSeedContributor } from './services/pilot-seed-contributor'
 import { CLUB_CORE_CLUB_TABLES } from './lib/club-tables'
+import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
+import { registerEmailTemplate } from '@/modules/foundation'
+import { accessEnding, accessRestricted, legacyAccessEnding, legacyAccessRestricted } from './emails/templates'
+import notificationTypes from './notifications'
+import { CLUB_CORE_ACCESS_STATE, createClubCoreAccessState } from './services/access-state'
 
 /** DI token of the club settings service (foundation spec DD-F16): `get({ tenantId, organizationId })`. */
 export const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings' as const
@@ -45,12 +50,26 @@ export const CLUB_CORE_PUBLIC_SITE = 'clubCorePublicSite' as const
  */
 export const CLUB_CORE_CONTRACTS = 'clubCoreContracts' as const
 
+/**
+ * DI token of the club access state read (club access state spec REQ-AS02, #1529): `viewOf(club, now?)`, the club
+ * administrator's view of the own club's access state, or null without one. Set only through the command
+ * `club_core.access_state.set`.
+ */
+export { CLUB_CORE_ACCESS_STATE }
+
 export { PUBLIC_BLOCK_PROVIDER_TOKENS } from './services/public-blocks'
 
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'club_core', CLUB_CORE_CLUB_TABLES)
   // `club_core.pilotSeed.club_core` (pilot club seed spec PL-D04, #968): the club's display data, place and section.
   registerPilotSeedContributor(container, clubCorePilotSeedContributor)
+  // The club access state's notices to the club administrators (#1529), with the old ids of the same notices kept
+  // registered for stored notifications and dispatches enqueued before the switch-over (DD-AS08).
+  registerNotificationTypes(notificationTypes)
+  registerEmailTemplate(container, accessEnding)
+  registerEmailTemplate(container, accessRestricted)
+  registerEmailTemplate(container, legacyAccessEnding)
+  registerEmailTemplate(container, legacyAccessRestricted)
   container.register({
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.
     [CLUB_CORE_SETTINGS_SERVICE]: asFunction((cradle: { em: EntityManager }) =>
@@ -82,5 +101,6 @@ export function register(container: AppContainer) {
     )
       .scoped()
       .proxy(),
+    [CLUB_CORE_ACCESS_STATE]: asFunction(() => createClubCoreAccessState(container)).scoped(),
   })
 }

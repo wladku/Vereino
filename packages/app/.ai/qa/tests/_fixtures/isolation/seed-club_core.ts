@@ -2,8 +2,9 @@
 // slug unique to the club, with the club logo; a public section of its own (unique slug, own logo, one public
 // material); a place with a public calendar (unique slug) and one photo; an external place added from the event form
 // with a public club event (unique slug, one open part, a poster); and a contract with the institution of the base seed
-// and a signed PDF. Each public record of the base (`refs.section`, `refs.place`) stays untouched for later seeds.
+// and a signed PDF; and (#1529) a club access state whose contact address is unique to the club. Each public record of the base (`refs.section`, `refs.place`) stays untouched for later seeds.
 import { expect } from '@playwright/test'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { addDays, zoneInstant } from '../activities'
 import { uniqueSuffix } from '../club'
 import { getSection, pdf, png, publish, putSectionPublic, upload } from '../publication'
@@ -131,5 +132,17 @@ export const seedClubCore: ModuleSeed = async ({ request, seeded, api, admin }) 
     ).body?.id ?? ''
   await uploaded(`/api/club_core/contracts/${refs.contract}/attachment`, pdf('umowa.pdf'), {})
 
-  seeded.markers.push(refs.clubSlug, refs.sectionSlug, refs.placeSlug, refs.clubEventSlug)
+  // The club access state (#1529). Only a writer's club job may set it (`club_core.access_state.set`), so the seed
+  // stores the row directly; the read probe of `GET /api/club_core/access-state` must never show club B's contact.
+  const accessContact = `it628-access-${tag}@example.org`
+  await withClient((client) =>
+    client.query(
+      `insert into club_core_access_states
+         (tenant_id, organization_id, created_at, updated_at, source, status, term_ends_on, contact_email)
+       values ($1, $2, now(), now(), 'it628', 'deciding', $3, $4)`,
+      [refs.tenant, refs.organization, addDays(refs.today, 20), accessContact],
+    ),
+  )
+
+  seeded.markers.push(refs.clubSlug, refs.sectionSlug, refs.placeSlug, refs.clubEventSlug, accessContact)
 }

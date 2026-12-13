@@ -1,10 +1,11 @@
 'use client'
-// The read-only "Pilot" section of the club settings (`widget.ts`): status, end date, first paid month, price guarantee
-// and the operator's contact; with the lapse switch on (phase 4, #1027) also the lapse stage, the read-only start and
-// the deletion date. Loading shows a skeleton; no pilot, a refusal or a failed read render nothing.
+// The read-only access section of the club settings (`widget.ts`; moved unchanged from the pilot register, #1529):
+// status, term end, first paid month, price guarantee and the contact; with the restriction switch on also the stage,
+// the read-only start and the deletion date. Loading shows a skeleton; no state, a refusal or a failed read render
+// nothing. The `pilot-register-*` test ids stay (DD-AS09).
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { formatPilotDate, formatPilotMonth, useClubPilot } from '../../../components/club-pilot-client'
+import { formatAccessDate, formatAccessMonth, useClubAccessState } from '../../../components/access-state-client'
 
 function Row({ label, value, testId }: { label: string; value: React.ReactNode; testId: string }) {
   return (
@@ -17,14 +18,14 @@ function Row({ label, value, testId }: { label: string; value: React.ReactNode; 
   )
 }
 
-export default function PilotSettingsSection() {
+export default function AccessSettingsSection() {
   const t = useT()
   const locale = useLocale()
-  const state = useClubPilot()
+  const state = useClubAccessState()
   if (state.isLoading) {
     return (
       <div role="status" aria-busy="true" className="bg-muted mt-6 h-32 animate-pulse rounded-lg">
-        <span className="sr-only">{t('pilot_register.settings.loading')}</span>
+        <span className="sr-only">{t('club_core.access.settings.loading')}</span>
       </div>
     )
   }
@@ -38,51 +39,51 @@ export default function PilotSettingsSection() {
       data-testid="pilot-register-settings"
     >
       <h2 id="pilot-register-settings-title" className="text-base font-semibold">
-        {t('pilot_register.settings.title')}
+        {t('club_core.access.settings.title')}
       </h2>
-      <p className="text-muted-foreground mt-1 text-sm">{t('pilot_register.settings.description')}</p>
+      <p className="text-muted-foreground mt-1 text-sm">{t('club_core.access.settings.description')}</p>
       <dl className="mt-4 flex flex-col gap-3">
         <Row
-          label={t('pilot_register.settings.status')}
-          value={t(`pilot_register.status.${pilot.status}`)}
+          label={t('club_core.access.settings.status')}
+          value={t(`club_core.access.status.${pilot.status}`)}
           testId="pilot-register-settings-status"
         />
         <Row
-          label={t('pilot_register.settings.endDate')}
-          value={pilot.endDate ? formatPilotDate(pilot.endDate, locale) : dash}
+          label={t('club_core.access.settings.endDate')}
+          value={pilot.termEndsOn ? formatAccessDate(pilot.termEndsOn, locale) : dash}
           testId="pilot-register-settings-end"
         />
         <Row
-          label={t('pilot_register.settings.firstPaidMonth')}
-          value={pilot.firstPaidMonth ? formatPilotMonth(pilot.firstPaidMonth, locale) : dash}
+          label={t('club_core.access.settings.firstPaidMonth')}
+          value={pilot.firstPaidMonth ? formatAccessMonth(pilot.firstPaidMonth, locale) : dash}
           testId="pilot-register-settings-first-paid"
         />
         <Row
-          label={t('pilot_register.settings.priceGuaranteedUntil')}
-          value={pilot.priceGuaranteedUntil ? formatPilotDate(pilot.priceGuaranteedUntil, locale) : dash}
+          label={t('club_core.access.settings.priceGuaranteedUntil')}
+          value={pilot.priceGuaranteedUntil ? formatAccessDate(pilot.priceGuaranteedUntil, locale) : dash}
           testId="pilot-register-settings-guarantee"
         />
-        {pilot.lapseStage ? (
+        {pilot.restrictionStage ? (
           <>
             <Row
-              label={t('pilot_register.settings.lapseStage')}
-              value={t(`pilot_register.lapse.stage.${pilot.lapseStage}`)}
+              label={t('club_core.access.settings.restrictionStage')}
+              value={t(`club_core.access.stage.${pilot.restrictionStage}`)}
               testId="pilot-register-settings-lapse"
             />
             <Row
-              label={t('pilot_register.lapse.readOnlyFrom')}
-              value={pilot.readOnlyFrom ? formatPilotDate(pilot.readOnlyFrom, locale) : dash}
+              label={t('club_core.access.readOnlyFrom')}
+              value={pilot.readOnlyFrom ? formatAccessDate(pilot.readOnlyFrom, locale) : dash}
               testId="pilot-register-settings-read-only-from"
             />
             <Row
-              label={t('pilot_register.lapse.deletionDate')}
-              value={pilot.deletionDate ? formatPilotDate(pilot.deletionDate, locale) : dash}
+              label={t('club_core.access.deletionDate')}
+              value={pilot.deletionDate ? formatAccessDate(pilot.deletionDate, locale) : dash}
               testId="pilot-register-settings-deletion-date"
             />
           </>
         ) : null}
         <Row
-          label={t('pilot_register.settings.contact')}
+          label={t('club_core.access.settings.contact')}
           value={
             pilot.contactEmail ? (
               <a className="underline underline-offset-4" href={`mailto:${pilot.contactEmail}`}>
