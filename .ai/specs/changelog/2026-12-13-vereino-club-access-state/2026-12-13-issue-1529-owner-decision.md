@@ -1,0 +1,1 @@
+| 2026-12-13 | #1529: owner decision of 2026-12-13 recorded — Q-AS01 (additive `club_core` migration, no data migration) and Q-AS02 (route move with a deprecated alias, `club_core.access_state.set`, DI renames, new in-app types, `AGENTS.md` entries) approved; Q-AS03…Q-AS05 and the issue's open questions resolved by the Resolved assumptions; status Ready for implementation |
