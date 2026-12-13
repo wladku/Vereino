@@ -1,7 +1,7 @@
 # Vereino — coach substitutions between coaches and the monthly coach-hours summary
 
 **Date**: 2026-12-13
-**Status**: Ready for implementation — spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). The owner accepted the defaults of Q-CS01…Q-CS08, approved the Ask First item Q-CS09 and kept one spec (Q-CS10) on #1542 and PR #1555 (2026-12-13); L-CS01…L-CS03 go to the batched lawyer list and block only the production release of the affected texts and data.
+**Status**: In progress — spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). The owner accepted the defaults of Q-CS01…Q-CS08, approved the Ask First item Q-CS09 and kept one spec (Q-CS10) on #1542 and PR #1555 (2026-12-13); L-CS01…L-CS03 go to the batched lawyer list and block only the production release of the affected texts and data.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
