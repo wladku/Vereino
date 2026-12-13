@@ -37,3 +37,13 @@ See the PR. Main: `packages/core/src/disciplines.ts`, `groups/{data,migrations,s
 ## Open problems / next steps
 
 - Phase 3 (competition, daily series) is a separate story of the spec.
+
+## Merge-train failure fix (2026-12-13, cezar task 01558d47)
+
+- **Trigger:** `merge-train-failed` on PR #1518; batch `950285ae0` (`merge-train/verdict` = failure on `d324b1668`).
+- **Cause:** integration shard 2/9 failed TEST-AD06 twice (with retry) at `expectNoPageOverflow` on the groups list at 320 px:
+  `page wider than 320 px by 16 px: div[data-slot="pagination-info"] right=336 "Wyświetlanie 1 do 1 z 1 wyników w 422ms"`.
+  The platform page info is `shrink-0` text and `DataTable` appends the query time; a three-digit time on the CI fonts is 16 px too wide. Locally the test passed (shorter time, narrower fonts). Same cause as lesson `datatable-query-time-overflows-320-px` (#355).
+- **Fix:** `showQueryTime={false}` on the groups list `DataTable` (`groups/components/GroupsTable.tsx`); the lesson now covers list pages too. No test weakened.
+- Merged `origin/main` (`855e93066`) without conflicts; `main`'s changes do not touch `groups` or `club_core`.
+- Checks: `yarn generate`, `yarn typecheck`, `yarn lessons:check`, prettier passed; TEST-AD06 locally after the fix and the merge: 1 passed (17.9 s). `yarn guard`: see the PR comment.
