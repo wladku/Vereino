@@ -32,6 +32,7 @@ import { showsResults } from '../../lib/competition-results'
 import { CompetitionResultsCard } from './CompetitionResultsCard'
 import { AssignCoachSheet } from './AssignCoachSheet'
 import { MatchSquad, SQUAD_ACTIVITY_TYPES } from './MatchSquad'
+import { CoverRequestBlock } from './CoverRequestBlock'
 import { ReportAbsence } from './ReportAbsence'
 import { SessionAbsentNames } from './SessionAbsentNames'
 import {
@@ -333,6 +334,13 @@ export function CoachSessionBlock({
             </Link>
           </Button>
         ) : null}
+        {/* #1581 (DD-CS02): "Ask for cover" is the planned path; "Report absence" stays for "I can't and I'm not looking". */}
+        <CoverRequestBlock
+          occurrence={occurrence}
+          selfPersonId={selfPersonId}
+          label={absenceLabel}
+          onDone={onCancelled}
+        />
         <ReportAbsence occurrence={occurrence} selfPersonId={selfPersonId} label={absenceLabel} onDone={onCancelled} />
         {cancellable ? (
           <Button

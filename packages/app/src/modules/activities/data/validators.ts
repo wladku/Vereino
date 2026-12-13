@@ -821,3 +821,13 @@ export const absenceNoticeApplyOpenSchema = z.object({ personId: z.uuid().option
 export const absenceNoticesDailySchema = z
   .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
   .strict()
+
+/** `GET /api/activities/cover-requests` (#1581): `for=me` (default) or `for=confirm`, optionally one session. */
+export const coverRequestListQuerySchema = z
+  .object({
+    for: z.enum(['me', 'confirm']).default('me'),
+    occurrenceId: z.uuid().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict()

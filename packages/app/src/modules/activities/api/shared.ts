@@ -21,6 +21,7 @@ import {
   DECLARED_VALUES,
 } from '../lib/policy'
 import { confirmByIso, deadlinePassed } from '../lib/confirm-by'
+import { COVER_CONFIRMATION_RULES, COVER_REQUEST_STATUSES } from '../lib/cover-requests'
 import { gatheringIso } from '../lib/gathering'
 import { clubEventRefs, type ClubEventRef } from '../services/club-events'
 import { activityLabels, nameMaps } from '../services/read'
@@ -762,4 +763,59 @@ export const absenceNoticePreviewSchema = z.object({
     }),
   ),
   skippedStarted: z.number().int(),
+})
+
+/** A cover request as its reader sees it (#1581, coach substitutions spec *API* rows). */
+export const coverRequestItemSchema = z.object({
+  id: z.uuid(),
+  occurrenceId: z.uuid(),
+  status: z.enum(COVER_REQUEST_STATUSES),
+  note: z
+    .string()
+    .nullable()
+    .describe('The requester’s note to colleagues (decrypted; only for a reader of the request)'),
+  requestedByPersonId: z.uuid(),
+  requestedByName: z.string().nullable(),
+  acceptedByPersonId: z.uuid().nullable(),
+  acceptedByName: z.string().nullable(),
+  acceptedAt: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+  role: z
+    .enum(['requester', 'acceptor', 'confirmer', 'candidate'])
+    .describe('How the caller reads it: their own request, one they accepted, one they confirm, or an offer'),
+  rule: z.enum(COVER_CONFIRMATION_RULES).describe('The club setting cover_confirmation'),
+  deadline: z.string().describe('Two hours before the start: the job settles the request then'),
+  createdAt: z.string(),
+  updatedAt: z.string().describe('The version a decision sends back'),
+  occurrence: z.object({
+    id: z.uuid(),
+    status: z.string(),
+    activityName: z.string().nullable(),
+    groupName: z.string().nullable(),
+    sectionName: z.string().nullable(),
+    placeName: z.string().nullable(),
+    occurrenceDate: z.string(),
+    startAt: z.string(),
+    endAt: z.string(),
+  }),
+})
+
+export const coverRequestPageSchema = z.object({
+  items: z.array(coverRequestItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  totalPages: z.number().int(),
+})
+
+export const coverRequestWriteResultSchema = z.object({
+  ok: z.literal(true),
+  id: z.uuid(),
+  occurrenceId: z.uuid(),
+  status: z.enum(COVER_REQUEST_STATUSES),
+  acceptedByPersonId: z.uuid().nullable(),
+  coachPersonId: z.uuid().nullable().describe('The session’s coach after the write'),
+  substitutionEntryId: z.uuid().nullable().describe('The history entry a confirmation wrote'),
+  updatedAt: z.string(),
+  actingRole: z.string(),
 })
