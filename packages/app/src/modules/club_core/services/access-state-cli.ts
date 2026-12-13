@@ -19,7 +19,9 @@ type Output = Record<string, unknown> & { status: string }
 
 function fail(output: Output): never {
   process.stdout.write(`${JSON.stringify(output)}\n`)
-  throw new Error(`[internal] club_core access-state: ${String(output.reason ?? output.status)}`)
+  throw new Error(
+    `[internal] club_core access-state: ${typeof output.reason === 'string' ? output.reason : output.status}`,
+  )
 }
 
 export async function runAccessStateCli(argv: string[]): Promise<Output> {

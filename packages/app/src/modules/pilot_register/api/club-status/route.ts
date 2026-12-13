@@ -7,11 +7,14 @@
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
-import { CLUB_CORE_ACCESS_STATE, type ClubCoreAccessState } from '../../../club_core/services/access-state'
+import type { ClubCoreAccessState } from '../../../club_core/services/access-state'
 import { legacyClubStatusOf } from '../../lib/access-state-map'
 import { LAPSE_STAGES } from '../../lib/lapse'
 import { PILOT_STATUSES } from '../../lib/status'
 import { errorSchema } from '../shared'
+
+/** `club_core`'s DI token of the access state read (a module reaches another only through DI). */
+const CLUB_CORE_ACCESS_STATE = 'clubCore.accessState'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['club_core.manage'] },

@@ -17,7 +17,7 @@ describe('club_core.access_state.set input (club access state spec, #1529)', () 
   })
 
   it('refuses a partial restriction, an unknown status, a bad date or a foreign scope', () => {
-    const { deletionDate: _deletionDate, ...partial } = STATE.restriction
+    const partial = { stage: 'grace', startedOn: '2027-05-02', readOnlyFrom: '2027-05-16' }
     for (const state of [
       { ...STATE, restriction: partial },
       { ...STATE, status: 'pilot' },
