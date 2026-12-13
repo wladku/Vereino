@@ -101,8 +101,9 @@ test('TEST-CS01 a coach asks for cover; free colleagues are offered it, the firs
     expect(winnerBody).toMatchObject({ status: 'accepted', acceptedByPersonId: winner.personId })
     // DD-CS01: the session stays Marek's until the confirmation.
     expect((await getOccurrence(request, club.adminToken, session.id)).body?.coachPersonId).toBe(c.coach.personId)
-    const loserToken = first.status === 409 ? c.piotr.token : c.bartek.token
-    expect((await readCover(request, loserToken, id)).status).toBe(404)
+    const loserToken = first.status === 409 ? c.bartek.token : c.piotr.token
+    const loserRead = await readCover(request, loserToken, id)
+    expect(loserRead.status, JSON.stringify(loserRead.body)).toBe(404)
 
     // The coordinator is asked to confirm; a stale version is refused.
     await expect

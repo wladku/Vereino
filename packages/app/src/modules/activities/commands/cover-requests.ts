@@ -18,6 +18,7 @@
 // counter-step (withdraw; an assignment back to the own coach), and the history is append-only.
 import { LockMode, UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { notFound as notFoundError } from '@open-mercato/shared/lib/crud/errors'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
@@ -154,6 +155,9 @@ async function emitSubstitution(
 async function callerPersonIdOf(ctx: CommandRuntimeContext, em: EntityManager): Promise<string | null> {
   return selfOf(await scopeContract.resolve(ctx, { em }))
 }
+
+/** The request id of any cover input; the command's own schema validates the rest. */
+const requestIdSchema = z.object({ id: z.uuid() })
 
 /** The request of the caller's club, unlocked (only to learn its session), or null. */
 async function peekRequest(
@@ -329,7 +333,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, CoverRequestCommand
   async execute(rawInput, ctx) {
     const result = await inWriteTransaction(ctx, 'activities.cover_requests.accept', async (em) => {
       const callerPersonId = await callerPersonIdOf(ctx, em)
-      const parsedId = coverRequestDecisionSchema.safeParse(rawInput)
+      const parsedId = requestIdSchema.safeParse(rawInput)
       const peek = parsedId.success ? await peekRequest(ctx, em, parsedId.data.id) : null
       const authorized = await authorizeScoped(
         {
@@ -408,7 +412,7 @@ function decisionCommand(
     isUndoable: false,
     async execute(rawInput, ctx) {
       const result = await inWriteTransaction(ctx, id, async (em) => {
-        const parsedId = coverRequestDecisionSchema.pick({ id: true }).safeParse(rawInput)
+        const parsedId = requestIdSchema.safeParse(rawInput)
         const peek = parsedId.success ? await peekRequest(ctx, em, parsedId.data.id) : null
         const authorized = await authorizeScoped(
           {
@@ -478,7 +482,7 @@ const withdrawCommand: CommandHandler<Record<string, unknown>, CoverRequestComma
   isUndoable: false,
   async execute(rawInput, ctx) {
     const result = await inWriteTransaction(ctx, 'activities.cover_requests.withdraw', async (em) => {
-      const parsedId = coverRequestDecisionSchema.safeParse(rawInput)
+      const parsedId = requestIdSchema.safeParse(rawInput)
       const peek = parsedId.success ? await peekRequest(ctx, em, parsedId.data.id) : null
       const requester = peek?.requestedByPersonId ?? null
       const authorized = await authorizeScoped(
