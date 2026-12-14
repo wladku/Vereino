@@ -59,3 +59,14 @@ A section has a discipline (any-discipline spec phase 1, #1501): `discipline` (`
 ## Consent texts (#309)
 
 People life-cycle spec phase L7 (club spec DD-39; REQ-L10, DD-L11): `club_core_club_settings.consent_texts` holds the club's own wording per consent key (`lib/consent-texts.ts`: `regulations`, `image`, `trips`, `share_contact_with_coaches`, `share_presence_with_guardians`, `publish_name_consent`) as `{ text, changedAt }`. `PUT /api/club_core/settings` accepts `consentTexts: { <key>: string }` — at most 1000 characters (422 `consent_text_too_long` on the field `consentTexts.<key>`), an empty string restores the built-in text, an unchanged text keeps its instant — and the read returns `consentTexts`; the settings snapshot of `clubCoreSettings` carries them for `people`. B-02 shows one textarea per key in the group "Consent texts" with the built-in text as the placeholder and "last changed".
+
+## Club access state (#1529)
+
+`club_core_access_states` holds, per club and in the club's own scope, what the club sees and is restricted by because
+of a writer's record (today the operator's pilot register): the access status, the term end, the first paid month,
+the price guarantee, the contact and the restriction stage with its dates (`.ai/specs/2026-12-13-vereino-club-access-state.md`).
+Only a writer's club job changes it, through the command `club_core.access_state.set` (`system_job` grant), which also
+sends the club administrators' end reminders and restriction notices (`lib/access-notices.ts`). The DI service
+`clubCore.accessState` reads it; `GET /api/club_core/access-state` serves the banner (`widgets/injection/access-banner`)
+and the club settings' section (`widgets/injection/access-settings`). No row: nothing is shown. The shell command
+`club_core access-state clear --slug <slug>` clears one club's state.

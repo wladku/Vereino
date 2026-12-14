@@ -3,6 +3,7 @@ import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { signInBrowserContext } from '../_fixtures/auth'
 import { calendarDate, mercato } from '../_fixtures/club'
 import {
+  clubAccessStateOf,
   clubPilotOf,
   createCliClub,
   historyOf,
@@ -21,7 +22,8 @@ import {
 } from '../_fixtures/pilot-register'
 import { uiText } from '../_fixtures/ui-text'
 
-// TEST-PR06 (pilot register spec REQ-PR08, REQ-PR09, REQ-PR10, PR-AC-08…PR-AC-10; #995): a counted Polish club whose
+// TEST-PR06 (pilot register spec REQ-PR08, REQ-PR09, REQ-PR10, PR-AC-08…PR-AC-10; #995; club access state spec
+// REQ-AS02, REQ-AS03, #1529: the administrators' notice, banner and section come from `club_core`): a counted Polish club whose
 // pilot ends within 30 days. The daily club job (`pilot_register:daily`, through the foundation sweep) moves it to
 // Deciding and sends the 30-day reminder once: one in-app notice and one e-mail in Polish to the club administrator
 // and an e-mail to the operator copy address; a rerun sends nothing. The administrator sees the banner and the "Pilot"
@@ -55,7 +57,7 @@ async function sweepDaily(club: CliClub): Promise<void> {
 async function inAppCount(club: CliClub): Promise<number> {
   return withClient(async (client) => {
     const { rows } = await client.query<{ count: string }>(
-      `select count(*)::text as count from notifications where organization_id = $1 and type = 'pilot_register.pilot_ending'`,
+      `select count(*)::text as count from notifications where organization_id = $1 and type = 'club_core.access_ending'`,
       [club.organizationId],
     )
     return Number(rows[0]?.count ?? 0)
@@ -96,8 +98,8 @@ test('TEST-PR06 the pilot reminders go once, in the club’s language, and the a
     const sent30 = await reminderDeliveries(counted.id)
     const key30 = `pilot:${club.organizationId}:${end30}:30`
     expect(sent30.filter((row) => row.idempotency_key === key30)).toEqual([
-      expect.objectContaining({ template_id: 'pilot_register.pilot_ending', channel: 'email', locale: 'pl' }),
-      expect.objectContaining({ template_id: 'pilot_register.pilot_ending', channel: 'in_app' }),
+      expect.objectContaining({ template_id: 'club_core.access_ending', channel: 'email', locale: 'pl' }),
+      expect.objectContaining({ template_id: 'club_core.access_ending', channel: 'in_app' }),
     ])
     expect(sent30.filter((row) => row.idempotency_key === `${key30}:operator`)).toEqual([
       expect.objectContaining({
@@ -114,6 +116,7 @@ test('TEST-PR06 the pilot reminders go once, in the club’s language, and the a
       status: 'ok',
       advance: { done: false, skipped: 'unchanged' },
       reminder: { done: false, skipped: 'not_due' },
+      sync: { done: true, hasState: true, changed: false, notices: [] },
     })
     expect(await reminderDeliveries(counted.id)).toHaveLength(sent30.length)
     const history = await historyOf(request, operator, counted.id)
@@ -128,9 +131,18 @@ test('TEST-PR06 the pilot reminders go once, in the club’s language, and the a
       contactEmail: CONTACT,
       banner: 'ending',
     })
+    // The club access state read (#1529), which the alias above maps back to the old shape.
+    expect(await clubAccessStateOf(request, admin.token)).toMatchObject({
+      status: 'deciding',
+      termEndsOn: end30,
+      contactEmail: CONTACT,
+      banner: 'ending',
+      restrictionStage: null,
+    })
     // Club B (not counted) reads no pilot: never club A's.
     const otherAdmin = await signInWithNewPassword(request, other.adminUserId, other.email)
     expect(await clubPilotOf(request, otherAdmin.token)).toBeNull()
+    expect(await clubAccessStateOf(request, otherAdmin.token)).toBeNull()
 
     await signInBrowserContext(page.request, club.email, admin.password)
     const refused: string[] = []
@@ -149,13 +161,13 @@ test('TEST-PR06 the pilot reminders go once, in the club’s language, and the a
           await page.goto('/backend/club/settings')
           const banner = page.getByTestId('pilot-register-banner')
           await expect(banner).toBeVisible()
-          await expect(banner).toContainText(uiText('pilot_register.banner.endingTitle'))
+          await expect(banner).toContainText(uiText('club_core.access.banner.endingTitle'))
           await expect(page.getByTestId('pilot-register-banner-contact')).toHaveAttribute('href', `mailto:${CONTACT}`)
           const section = page.getByTestId('pilot-register-settings')
           await expect(section).toBeVisible()
-          await expect(section).toContainText(uiText('pilot_register.settings.title'))
+          await expect(section).toContainText(uiText('club_core.access.settings.title'))
           await expect(page.getByTestId('pilot-register-settings-status')).toHaveText(
-            uiText('pilot_register.status.deciding'),
+            uiText('club_core.access.status.deciding'),
           )
           // No horizontal scroll at 375 px.
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
@@ -193,7 +205,8 @@ test('TEST-PR06 the pilot reminders go once, in the club’s language, and the a
     expect(run7).toMatchObject({
       status: 'ok',
       advance: { done: true, to: 'deciding' },
-      reminder: { done: true, days: 7, recipients: 1, operator: 'skipped' },
+      reminder: { done: true, days: 7, operator: 'skipped' },
+      sync: { done: true, notices: [{ kind: 'ending_7', recipients: 1 }] },
     })
     const sent7 = (await reminderDeliveries(counted.id)).filter((row) => row.idempotency_key.includes(`:${end7}:`))
     expect(sent7.map((row) => `${row.idempotency_key}/${row.channel}`)).toEqual([

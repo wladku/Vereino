@@ -70,9 +70,9 @@ test('TEST-PR07 a pilot past its end shows No decision and restricts nothing', a
     await page.goto('/backend/club/settings')
     const banner = page.getByTestId('pilot-register-banner')
     await expect(banner).toBeVisible()
-    await expect(banner).toContainText(uiText('pilot_register.banner.endedTitle'))
+    await expect(banner).toContainText(uiText('club_core.access.banner.endedTitle'))
     await expect(page.getByTestId('pilot-register-settings-status')).toHaveText(
-      uiText('pilot_register.status.no_decision'),
+      uiText('club_core.access.status.no_decision'),
     )
     await testInfo.attach('pr07-no-decision', {
       body: await page.screenshot({ fullPage: true }),
