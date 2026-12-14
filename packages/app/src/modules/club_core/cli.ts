@@ -9,6 +9,7 @@ import { CLUB_CORE_PLACES_SERVICE } from './di'
 import { parseCreateClubOptions } from './lib/club-onboarding'
 import { createClub, CreateClubIncompleteError } from './services/club-onboarding'
 import { runOffboardingCli, OFFBOARDING_COMMANDS } from './services/offboarding-cli'
+import { runAccessStateCli } from './services/access-state-cli'
 import { pilotSeedEnvironment } from './lib/pilot-seed/environment'
 import { parsePilotProfile, PILOT_PROFILE_MAX_BYTES } from './lib/pilot-seed/profile'
 import { refreshSlugs } from './lib/pilot-seed/refresh'
@@ -231,11 +232,20 @@ const offboardingCommands: ModuleCli[] = OFFBOARDING_COMMANDS.map((command) => (
   run: (argv: string[]) => runOffboardingCli(command, argv),
 }))
 
+/** `club_core access-state clear --slug <slug>` (#1529): clears one club's access state (`services/access-state-cli.ts`). */
+const accessStateCommand: ModuleCli = {
+  command: 'access-state',
+  async run(argv) {
+    await runAccessStateCli(argv)
+  },
+}
+
 const commands: ModuleCli[] = [
   checkBookablePlace,
   createClubCommand,
   seedPilotCommand,
   listOriginsCommand,
+  accessStateCommand,
   ...offboardingCommands,
 ]
 

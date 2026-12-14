@@ -16,6 +16,9 @@
 //   `no_decision` clears a lapse (whatever the switch) and, when the club was read-only, withdraws the offboarding
 //   notice the lapse set (not for `end`: a club marked ended is leaving). An undo does not bring a cleared lapse back:
 //   a club still undecided starts a new grace on the next daily run.
+// - The club access state (#1529): after the commit of every command above that changed a row of a live club, and of
+//   the operator's decisions, `pilot_register.pilots.sync_access_state` writes the club's state (`club_core`) without
+//   notices; the daily job syncs with notices. The reminder and lapse-notice steps send only the operator's copy.
 // - `pilot_register.pilots.set_staging_pilot` (operator usage statistics, #1396, DD-US11): marks or unmarks a not
 //   counted row as a staging pilot with a reason; marking is refused (409 `staging_pilot_not_allowed`) on a production
 //   instance and on a counted row. It changes only the mark: `counted`, dates, status, reminders and the lapse stay.
@@ -63,13 +66,7 @@ import {
 } from '../lib/pilot-changes'
 import { daysLeft, effectiveFirstPaidMonth, storedEndDate } from '../lib/pilot-dates'
 import { clubToday } from '../lib/pilot-view'
-import {
-  dueReminder,
-  operatorContactAddress,
-  operatorReminderAddress,
-  reminderSentField,
-  type ReminderDays,
-} from '../lib/reminders'
+import { dueReminder, operatorReminderAddress, reminderSentField, type ReminderDays } from '../lib/reminders'
 import { dailyStatus, statusOnStart } from '../lib/status'
 import { stagingPilotRefusal } from '../lib/staging-pilot'
 import { previousMonth, tierFor } from '../lib/tiers'
@@ -82,6 +79,7 @@ import {
   operatorScopeOf,
   type ClubScope,
 } from '../services/register'
+import { syncAfterCommit } from '../services/access-state-sync'
 import { holdsClubAdmin, setOffboardingNotice } from '../services/lapse'
 import { enqueueLapseNotice } from '../services/lapse-notices'
 import { enqueueReminder, publishReminder, type ReminderOutcome } from '../services/reminders'
@@ -338,6 +336,7 @@ const createForClubCommand: CommandHandler<Record<string, unknown>, PilotCommand
       em.persist(row)
       return { row, before: null, action: 'create' as const, reason: null, scope }
     })
+    if (result.row) await syncAfterCommit(ctx.container, club)
     await emitFor(result, 'pilot_register.pilot.created')
     return result
   },
@@ -378,6 +377,7 @@ const captureStartCommand: CommandHandler<Record<string, unknown>, PilotCommandR
       row.updatedAt = new Date()
       return { row, before, action: 'start' as const, reason: null, scope }
     })
+    if (result.row) await syncAfterCommit(ctx.container, club)
     await emitFor(result, 'pilot_register.pilot.started')
     return result
   },
@@ -534,11 +534,8 @@ const markReminderSentCommand: CommandHandler<Record<string, unknown>, PilotComm
         pilotId: row.id,
         club,
         identity,
-        today,
         days,
         endDate: row.endDate,
-        firstPaidMonth: effectiveFirstPaidMonth(row.endDate, row.firstPaidMonth ?? null, row.firstPaidMonthOverridden),
-        contactEmail: operatorContactAddress(process.env),
         operatorEmail: operatorReminderAddress(process.env),
         // The monthly count and tier come with phase 2 (#994); the operator e-mail shows "—" until then.
         latestCount: null,
@@ -654,11 +651,9 @@ const markLapseNoticeSentCommand: CommandHandler<Record<string, unknown>, PilotC
         pilotId: row.id,
         club,
         identity,
-        today,
         notice,
         endDate: row.endDate,
         lapseStartedOn: row.lapseStartedOn,
-        contactEmail: operatorContactAddress(process.env),
         operatorEmail: operatorReminderAddress(process.env),
       })
       const before = pilotSnapshot(row)
@@ -721,6 +716,16 @@ async function withdrawLapseNotice(ctx: CommandRuntimeContext, result: PilotComm
   )
 }
 
+/**
+ * The club of a changed row for the post-commit access state sync, or null: no change, or a deleted club (its state
+ * row went with the club's tables). An undo is not synced (its replay transaction commits later); the daily job
+ * repairs the state.
+ */
+function liveClubOf(row: PilotRecord | null): ClubScope | null {
+  if (!row || row.clubDeletedAt) return null
+  return { tenantId: row.clubTenantId, organizationId: row.clubOrganizationId }
+}
+
 /** Re-checks an undo on the operator scope inside the replay transaction and returns the row. */
 async function replayRow(ctx: CommandRuntimeContext, id: string | null | undefined): Promise<PilotRecord> {
   const scope = await operatorSession(ctx)
@@ -749,6 +754,7 @@ function operatorCommand(spec: OperatorWrite): CommandHandler<Record<string, unk
         return { row, before, action: spec.action, reason, scope, ...(clearedLapse ? { clearedLapse } : {}) }
       })
       await withdrawLapseNotice(ctx, result)
+      await syncAfterCommit(ctx.container, liveClubOf(result.row))
       await emitFor(result, spec.event)
       return result
     },
@@ -835,6 +841,7 @@ const setStagingPilotCommand: CommandHandler<Record<string, unknown>, PilotComma
       row.updatedAt = now
       return { row, before, action: 'staging_pilot' as const, reason: input.reason, scope }
     })
+    await syncAfterCommit(ctx.container, liveClubOf(result.row))
     await emitFor(result, 'pilot_register.pilot.updated')
     return result
   },

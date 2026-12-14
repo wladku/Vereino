@@ -3,7 +3,9 @@
 // M-09, flow F-07; #110): the result after the payment form confirms or Stripe redirects back. Each read runs the
 // fulfilment (`POST /api/payments/checkouts/{id}/refresh`), so a capture is booked even before its webhook lands.
 // "Payment received"; "Payment in progress" refreshes by itself every 3 s for 30 s, then offers "Refresh status" (a
-// gateway error keeps it in progress); "Payment interrupted — the charges are still open".
+// gateway error keeps it in progress); "Payment interrupted — the charges are still open". Received lists each
+// charge with its status badge and a block "Back to Today"; interrupted offers "Back to payments" as the primary block
+// button (mockup M-09, D-031; #1547).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -14,6 +16,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, Notice } from '@vereino/ui'
 import { formatZloty } from '../../lib/charge-ledger'
+import { ChargeStatusBadge } from '../ChargeStatusBadge'
 import {
   RETURN_POLL_INTERVAL_MS,
   RETURN_POLL_WINDOW_MS,
@@ -32,6 +35,8 @@ type Refreshed = {
 
 type ReturnLoad = { kind: 'ok'; checkout: Refreshed } | { kind: 'pending' } | { kind: 'forbidden' }
 
+const CLUB_TODAY_HREF = '/club'
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function BackLink() {
@@ -40,6 +45,27 @@ function BackLink() {
     <Link href={CLUB_PAYMENTS_HREF} className="text-primary inline-flex min-h-11 items-center underline">
       {t('payments.club.return.back')}
     </Link>
+  )
+}
+
+/** A full-width link styled as a button: "Back to Today" (received) and "Back to payments" (interrupted). */
+function BlockLink({
+  href,
+  label,
+  variant,
+  testId,
+}: {
+  href: string
+  label: string
+  variant: 'default' | 'outline'
+  testId: string
+}) {
+  return (
+    <Button asChild variant={variant} className="min-h-11 w-full">
+      <Link href={href} data-testid={testId}>
+        {label}
+      </Link>
+    </Button>
   )
 }
 
@@ -105,14 +131,27 @@ function Result({ checkoutId }: { checkoutId: string }) {
         {charges.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {charges.map((charge) => (
-              <li key={charge.id} className="flex flex-wrap justify-between gap-2 rounded-lg border p-3">
+              <li
+                key={charge.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                data-testid="club-payment-return-charge"
+                data-charge-status={charge.status}
+              >
                 <span className="break-words">{charge.description}</span>
-                <span>{formatZloty(charge.amountDue)}</span>
+                <span className="flex items-center gap-2">
+                  <span>{formatZloty(charge.amountDue)}</span>
+                  <ChargeStatusBadge status={charge.status} t={t} />
+                </span>
               </li>
             ))}
           </ul>
         ) : null}
-        <BackLink />
+        <BlockLink
+          href={CLUB_TODAY_HREF}
+          label={t('payments.club.return.backToToday')}
+          variant="outline"
+          testId="club-payment-return-today"
+        />
       </>
     )
   }
@@ -125,7 +164,12 @@ function Result({ checkoutId }: { checkoutId: string }) {
             <p>{t('payments.club.return.interrupted.body')}</p>
           </div>
         </Alert>
-        <BackLink />
+        <BlockLink
+          href={CLUB_PAYMENTS_HREF}
+          label={t('payments.club.return.back')}
+          variant="default"
+          testId="club-payment-return-back"
+        />
       </>
     )
   }

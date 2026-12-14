@@ -4,7 +4,7 @@ import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes }
 import { familyFor } from '../_fixtures/attendance'
 import { birthDateTurning, calendarDate, createClub, createPerson } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
-import { getGroup, listGroups, roster } from '../_fixtures/groups'
+import { getGroup, listGroups, roster, updateGroup } from '../_fixtures/groups'
 import { uiText } from '../_fixtures/ui-text'
 
 // TEST-A17 (groups and activities parity spec REQ-A11, AC-A13, J-A01 step 4; E10-S09 #274) on the TEST-008 family:
@@ -50,6 +50,16 @@ test('TEST-A17 coordinator roster on the phone: the section groups, add, edit, e
     const hania = `${family.younger.firstName} ${family.younger.lastName}`
     const coordinatorToken = family.academyCoordinator.token
 
+    // M-23 (#1551): the team's league shows on its card and in its header.
+    const zakiGroup = await getGroup(request, club.adminToken, family.zaki)
+    const league = await updateGroup(
+      request,
+      club.adminToken,
+      { id: family.zaki, league: 'Liga Żaków A17' },
+      zakiGroup.body?.updatedAt,
+    )
+    expect(league.status).toBe(200)
+
     // --- The reads the pages rely on (before the browser sign-ins end the API tokens) -----------------------------
     const ownGroups = await listGroups(request, coordinatorToken, '&isActive=true')
     expect(ownGroups.status).toBe(200)
@@ -87,10 +97,12 @@ test('TEST-A17 coordinator roster on the phone: the section groups, add, edit, e
     await page.goto('/club/groups')
     await expect(page.getByTestId('club-group')).toHaveCount(1)
     await expect(page.getByTestId('club-group')).toContainText('Żaki')
+    await expect(page.getByTestId('club-group')).toContainText('Liga Żaków A17')
     await expect(page.getByTestId('club-groups-scope')).toHaveText(uiText('groups.club.list.sections', { exact: true }))
     await page.getByTestId('club-group').click()
     await expect(page).toHaveURL(new RegExp(`/club/groups/${family.zaki}$`))
     await expect(page.getByTestId('club-group-name')).toHaveText('Żaki')
+    await expect(page.getByTestId('club-group-class')).toContainText('Liga Żaków A17')
     await expect(card(page, hania)).toBeVisible()
     await expect(page.getByTestId('club-roster-read-only')).toHaveCount(0)
 

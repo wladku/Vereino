@@ -33,4 +33,11 @@ if (!entry) {
   process.exit(1)
 }
 
-await import(pathToFileURL(entry).href)
+// Vereino (#1568): `db rollback --module <id> [--all]` has no platform equivalent; `vereino-cli-db-overlay.mjs` runs it.
+const [group, command, ...rest] = process.argv.slice(2)
+if (group === 'db' && command === 'rollback') {
+  const { runDbRollbackCli } = await import('./vereino-cli-db-overlay.mjs')
+  process.exitCode = await runDbRollbackCli({ args: rest })
+} else {
+  await import(pathToFileURL(entry).href)
+}

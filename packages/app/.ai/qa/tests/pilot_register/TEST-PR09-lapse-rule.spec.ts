@@ -109,7 +109,11 @@ async function setLapseStart(pilotId: string, startedOn: string): Promise<void> 
 async function lapseNoticeKeys(pilotId: string): Promise<string[]> {
   const rows = await reminderDeliveries(pilotId)
   return [
-    ...new Set(rows.filter((row) => row.template_id.includes('pilot_lapse')).map((row) => row.idempotency_key)),
+    ...new Set(
+      rows
+        .filter((row) => row.template_id.includes('pilot_lapse') || row.template_id === 'club_core.access_restricted')
+        .map((row) => row.idempotency_key),
+    ),
   ].sort()
 }
 
@@ -252,7 +256,8 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     const grace = runPilotDaily(club, ON)
     expect(grace.lapse, JSON.stringify(grace)).toMatchObject({ done: true, stage: 'grace', startedOn: today })
     expect(grace.lapseNotice).toMatchObject({ done: true, notice: 'grace', operator: 'enqueued' })
-    expect(grace.lapseNotice.recipients).toBeGreaterThan(0)
+    // The administrators' notice comes from the club access state (#1529).
+    expect(grace.sync.notices.find((notice) => notice.kind === 'grace')?.recipients).toBeGreaterThan(0)
     const rerun = runPilotDaily(club, ON)
     expect(rerun.lapse).toMatchObject({ done: false, skipped: 'unchanged' })
     expect(rerun.lapseNotice).toMatchObject({ done: false, skipped: 'not_due' })
@@ -518,9 +523,9 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     const banner = page.getByTestId('pilot-register-banner')
     await expect(banner).toBeVisible()
     await expect(banner).toHaveAttribute('data-lapse-stage', 'read_only')
-    await expect(banner).toContainText(uiText('pilot_register.banner.lapse.read_only.title'))
+    await expect(banner).toContainText(uiText('club_core.access.banner.lapse.read_only.title'))
     await expect(page.getByTestId('pilot-register-settings-lapse')).toHaveText(
-      uiText('pilot_register.lapse.stage.read_only'),
+      uiText('club_core.access.stage.read_only'),
     )
     await testInfo.attach('pr09-admin-read-only', {
       body: await page.screenshot({ fullPage: true }),

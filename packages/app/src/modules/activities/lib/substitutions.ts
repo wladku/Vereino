@@ -3,15 +3,24 @@
 // still report an absence, the coaches the substitute dialog offers with the session that keeps each one busy, and the
 // "unsettled" predicate (a planned session 24 hours after its end, club spec *Events* row). Pure: callers pass "now".
 // E10-S07 (#272, REQ-A14): when a session without a coach is warned about, and to whom. E10-S08 (#273): the coach
-// picker's order (free coaches first) and search.
+// picker's order (free coaches first) and search. Coach substitutions spec phase 2 (#1582; REQ-CS06, DD-CS08, BR-CS6):
+// the `coach_corrected` entry of a closed session and the window in which its coach may still be corrected.
 import { foldForSearch } from './coach-options'
 
-export const SUBSTITUTION_KINDS = ['absence_reported', 'substitute_assigned', 'coach_restored'] as const
+export const SUBSTITUTION_KINDS = [
+  'absence_reported',
+  'substitute_assigned',
+  'coach_restored',
+  'coach_corrected',
+] as const
 
 export type SubstitutionKind = (typeof SUBSTITUTION_KINDS)[number]
 
 /** The longest reason an absence or a substitution takes (README M-04 dialog). */
 export const SUBSTITUTION_REASON_MAX = 200
+
+/** The shortest reason a correction of a closed session's coach takes (BR-CS6). */
+export const CORRECTION_REASON_MIN = 3
 
 /** A trimmed reason, or null for a blank one. */
 export function reasonOrNull(reason: string | null | undefined): string | null {
@@ -206,4 +215,36 @@ export function unstaffedWarningRecipients(
 ): string[] {
   const leaders = roster.filter((member) => member.role === 'coach' || member.role === 'assistant')
   return [...new Set([...coordinatorIds, ...leaders.map((member) => member.personId)])].sort()
+}
+
+/** The `YYYY-MM` month of a `YYYY-MM-DD` date. */
+function monthOf(date: string): string {
+  return date.slice(0, 7)
+}
+
+/** The `YYYY-MM` month before a `YYYY-MM` month. */
+function previousMonth(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return monthNumber === 1 ? `${String(year - 1)}-12` : `${String(year)}-${String(monthNumber - 1).padStart(2, '0')}`
+}
+
+/**
+ * Whether a closed session's coach may still be corrected (DD-CS08, Q-CS07): the session's date (club zone) lies in the
+ * club's current month or the month before it, so a month already reported stays as it was.
+ */
+export function correctionWindowOpen(occurrenceDate: string, today: string): boolean {
+  const month = monthOf(today)
+  const sessionMonth = monthOf(occurrenceDate)
+  return sessionMonth === month || sessionMonth === previousMonth(month)
+}
+
+export type CorrectionProblem = 'not_done' | 'window_closed'
+
+/** Why a session's coach cannot be corrected (REQ-CS06), or null: it is not closed, or its month is no longer open. */
+export function correctionProblem(
+  occurrence: { status: string; occurrenceDate: string },
+  today: string,
+): CorrectionProblem | null {
+  if (occurrence.status !== 'done') return 'not_done'
+  return correctionWindowOpen(occurrence.occurrenceDate, today) ? null : 'window_closed'
 }

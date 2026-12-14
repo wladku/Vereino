@@ -12,13 +12,9 @@ import { Organization } from '@open-mercato/core/modules/directory/data/entities
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { PilotRecord } from '../data/entities'
-import { clubStatusView, type ClubStatusView } from '../lib/club-status'
-import { isLapseRuleEnabled } from '../lib/lapse'
 import { isProductionInstance, readOperatorScope, type OperatorScope } from '../lib/operator-scope'
 import { DEFAULT_LENGTH_MONTHS } from '../lib/pilot-dates'
-import { operatorContactAddress } from '../lib/reminders'
 import {
-  clubToday,
   filterPilots,
   pilotView,
   snapshotChanges,
@@ -296,33 +292,4 @@ export async function pilotHistory(
     pageSize: result.pageSize,
     totalPages: result.totalPages,
   }
-}
-
-/**
- * `GET /api/pilot_register/club-status` (#995): the caller's own club's pilot, narrowed to the row whose club tenant and
- * organization are the session's; null for no operator scope, no row, a row not counted or a deleted club's row.
- */
-export async function readClubStatus(
-  container: AwilixContainer,
-  club: ClubScope,
-  now: Date = new Date(),
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<ClubStatusView | null> {
-  const scope = await operatorScopeOf(container, env)
-  if (!scope) return null
-  const row = await findClubPilot(emOf(container), scope, club.organizationId)
-  if (!row || row.clubTenantId !== club.tenantId || !row.counted || row.clubDeletedAt) return null
-  return clubStatusView(
-    {
-      status: row.status,
-      endDate: row.endDate ?? null,
-      firstPaidMonth: row.firstPaidMonth ?? null,
-      firstPaidMonthOverridden: row.firstPaidMonthOverridden,
-      lapseStage: row.lapseStage ?? null,
-      lapseStartedOn: row.lapseStartedOn ?? null,
-    },
-    clubToday(now, row.clubTimeZone),
-    operatorContactAddress(env),
-    isLapseRuleEnabled(env),
-  )
 }

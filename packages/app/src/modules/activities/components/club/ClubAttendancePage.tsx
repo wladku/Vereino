@@ -62,6 +62,7 @@ import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { AttendanceNoticeTag, ReportForRowLink } from './AttendanceAbsenceNotice'
 import { CancelSessionDialog } from './CoachSessionBlock'
 import { GuardianContacts } from './GuardianContacts'
+import { ClosedByLine } from '../ClosedByLine'
 import { ReportAbsence } from './ReportAbsence'
 import { useMedicalLabels, useMedicalStatuses } from './useMedicalStatuses'
 import {
@@ -489,6 +490,16 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
       {occurrence.status === 'done' ? (
         <Alert style="light" status="success" data-testid="club-attendance-done">
           <p className="max-w-prose">{t('activities.club.attendance.done')}</p>
+          {/* #1582 (REQ-CS05, J-CS03): who led it — a substitute, for whom — and who closed the list, when. */}
+          {occurrence.substituteForName ? (
+            <p className="max-w-prose text-sm" data-testid="club-attendance-substitute-for">
+              {t('activities.substitutions.forLine', {
+                substitute: occurrence.coachName ?? '',
+                coach: occurrence.substituteForName,
+              })}
+            </p>
+          ) : null}
+          <ClosedByLine closedBy={list.closedBy} timeZone={list.timeZone} className="max-w-prose text-sm" />
         </Alert>
       ) : null}
       {list.checkOff === 'not_started' ? (

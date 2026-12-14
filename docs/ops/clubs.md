@@ -477,6 +477,20 @@ club settings show the end date, the first paid month and the contact read-only.
 `yarn mercato pilot_register daily --tenant <id> --org <id>` runs the same steps for one club at once — the monthly
 snapshot first, then the status move and the reminder (its JSON line shows each step done or skipped); `foundation club-jobs status` shows the job's problems.
 
+**The club access state (#1529).** What a club sees — the banner, the club settings' section and the club
+administrators' reminders and lapse notices — comes from `club_core`'s club access state, one row per club in the
+club's own scope. The register writes it: the daily job's `sync` step (its JSON line shows `sync` with the notices
+sent to the club), and right after every operator change of a row. The operator's own copies still come from the
+register (`reminder`, `lapseNotice`). Right after the deploy that adds the state, run once:
+
+```bash
+yarn mercato pilot_register access-state sync          # every club; one club: --tenant <id> --org <id>
+```
+
+Until then the banner and the settings section are absent (nothing is restricted by the state yet). To clear one
+club's state — for example before the register is removed from an instance — run
+`yarn mercato club_core access-state clear --slug <slug>`.
+
 **Lapse rule (phase 4, #1027; off by default).** Turn it on only after the owner's lawyer consultation (Q-PR09 on #983):
 set `VEREINO_PILOT_LAPSE_RULE=on` and restart. It acts on production only (or with the integration runner's allow
 flag). With it on, the daily job moves a counted club with *No decision* through three stages:

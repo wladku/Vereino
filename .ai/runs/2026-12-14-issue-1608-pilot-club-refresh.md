@@ -60,7 +60,7 @@ The issue asks for a spec first (design-only, owner choices as Open Questions wi
 ## Open problems / next steps
 
 - Phase 2 (fees and messages) needs no answer; it waits for phase 1 to merge.
-- The owner answers Q-PF07 (Ask First) before phase 3, the nightly job.
+- Q-PF07 (Ask First) was approved by the owner on #1608 on 2026-12-14 (recorded in the spec by #1609); phase 3, the nightly job, follows phase 2.
 
 ## CI fix run (PR #1610, 2026-12-14)
 

@@ -8,7 +8,7 @@ import {
   registerClubDataContributor,
   registerEmailTemplate,
 } from '@/modules/foundation'
-import { operatorPilotEnding, operatorPilotLapse, pilotEnding, pilotLapse } from './emails/templates'
+import { operatorPilotEnding, operatorPilotLapse } from './emails/templates'
 import { PILOT_REGISTER_CLUB_JOBS } from './lib/club-jobs'
 import { PILOT_REGISTER_CLUB_TABLES } from './lib/club-tables'
 import notificationTypes from './notifications'
@@ -29,9 +29,10 @@ export type ApiRequestGuard = (call: {
 /**
  * `pilot_register` (pilot register spec phases 1–4, #993, #994, #995, #1027): its tables in the club offboarding
  * catalogue (the rows are in the operator tenant, never a club's, so a club's export and deletion touch none of them),
- * the daily club job `pilot_register:daily` (the monthly snapshot, status moves, reminders and the lapse step), the
- * reminder and lapse e-mails with their in-app types (registered for every request and job container, so the dispatch
- * worker finds them), and — only while the lapse switch is on — the API request guard `apiRequestGuard`, which
+ * the daily club job `pilot_register:daily` (the monthly snapshot, status moves, the lapse step, the club access state
+ * sync and the operator's reminder and lapse e-mails), the operator's e-mails with their in-app types (registered for
+ * every request and job container, so the dispatch worker finds them; the club administrators' e-mails, banner and
+ * settings section are `club_core`'s club access state since #1529), and — only while the lapse switch is on — the API request guard `apiRequestGuard`, which
  * refuses the users without `club_admin` of a club made read-only by its lapsed pilot, and the optional service
  * `pilotRegisterPublicIntake`, which the sessionless public intakes call to refuse such a club (#1233, M-2). The
  * optional hook `account_links.clubLapse` (#1262) answers `account_links` the same rule for a linked club; it is inert
@@ -41,9 +42,7 @@ export function register(container: AppContainer) {
   declareClubJobs(PILOT_REGISTER_CLUB_JOBS)
   registerClubDataContributor(container, 'pilot_register', PILOT_REGISTER_CLUB_TABLES)
   registerNotificationTypes(notificationTypes)
-  registerEmailTemplate(container, pilotEnding)
   registerEmailTemplate(container, operatorPilotEnding)
-  registerEmailTemplate(container, pilotLapse)
   registerEmailTemplate(container, operatorPilotLapse)
   container.register({ [ACCOUNT_LINKS_CLUB_LAPSE]: asFunction(() => createAccountLinksClubLapse(container)).scoped() })
   if (lapseGuardsActive()) {

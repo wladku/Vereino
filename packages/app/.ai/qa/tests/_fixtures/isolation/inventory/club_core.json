@@ -1,6 +1,9 @@
 {
   "$comment": "Cross-club isolation probes of the club_core routes (#628). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
   "routes": {
+    "/api/club_core/access-state": {
+      "GET": { "probe": "read" }
+    },
     "/api/club_core/contracts": {
       "GET": [
         { "probe": "read" },

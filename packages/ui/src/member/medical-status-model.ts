@@ -55,6 +55,21 @@ export function isMedicalNotValid(status: MedicalStatus): boolean {
   return status === 'red'
 }
 
+/**
+ * A certificate to renew (M-23 squad header, #1551): red (missing or passed) and orange (under a month left) — the
+ * mockup's "{n} medicals to renew" counts both, while the filter "not valid" keeps red only.
+ */
+export function needsMedicalRenewal(status: MedicalStatus): boolean {
+  return status === 'red' || status === 'orange'
+}
+
+/** How many of the statuses are to renew (red or orange); each person counts once. */
+export function medicalsToRenewCount(statuses: ReadonlyMap<string, MedicalStatusItem>): number {
+  let count = 0
+  for (const item of statuses.values()) if (needsMedicalRenewal(item.status)) count += 1
+  return count
+}
+
 /** The chip's word: the state's label, with the formatted day where the state has one. */
 export function medicalStatusText(
   item: Pick<MedicalStatusItem, 'state' | 'validUntil'>,

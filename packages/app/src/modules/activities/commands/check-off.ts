@@ -7,7 +7,8 @@
 // - the whole list is saved against the session version (`updatedAt`), which the save must send (400
 //   `attendance_version_required`): every save moves it, so a second coach with a stale list gets 409 instead of
 //   overwriting the first;
-// - `complete` closes the session (`planned → done`); a cancelled or done session answers 409;
+// - `complete` closes the session (`planned → done`) and records who closed it and when (`completed_by_person_id`,
+//   `completed_at`; coach substitutions spec REQ-CS05, DD-CS07, #1582); a cancelled or done session answers 409;
 // - the undo reverts the marks of the last save only (never the declaration fields, which the expiry job may have
 //   settled meanwhile) and never reopens a closed session — reopening is an administrator command with a reason.
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -203,6 +204,8 @@ const markCommand: CommandHandler<Record<string, unknown>, CheckOffCommandResult
       if (completed) {
         await assertTransition(sessionTransitions, occurrence.status, 'done')
         occurrence.status = 'done'
+        occurrence.completedByPersonId = markerId
+        occurrence.completedAt = now
       }
       // The session version moves with every save, so the next stale list answers 409.
       occurrence.updatedAt = now
