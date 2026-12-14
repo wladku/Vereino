@@ -154,7 +154,7 @@ function matchName(group: PilotPlanGroup, opponentName: string): string {
 }
 
 /** The training length of a group in minutes, within the outline's bounds (10–240). */
-function sessionMinutes(group: PilotPlanGroup): number {
+function sessionMinutes(group: Pick<PilotPlanGroup, 'start' | 'end'>): number {
   return Math.min(240, Math.max(10, minutesOf(group.end) - minutesOf(group.start)))
 }
 
@@ -203,7 +203,7 @@ export function seriesOutline(group: PilotPlanGroup): PilotPlanOutline {
 }
 
 /** The session outline of group 2's next session: passing and receiving. */
-export function sessionOutline(group: PilotPlanGroup): PilotPlanOutline {
+export function sessionOutline(group: Pick<PilotPlanGroup, 'key' | 'name' | 'start' | 'end'>): PilotPlanOutline {
   return {
     key: 'outline:session:2',
     groupKey: group.key,

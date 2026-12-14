@@ -5,7 +5,13 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { DictionaryEntry } from '@open-mercato/core/modules/dictionaries/data/entities'
-import type { PilotPlanGroup, PilotSeedContributor, PilotSeedScope } from '@/modules/foundation'
+import {
+  PILOT_REFRESH_OPPONENT_KEY,
+  type PilotPlanGroup,
+  type PilotRefreshFacts,
+  type PilotSeedContributor,
+  type PilotSeedScope,
+} from '@/modules/foundation'
 import { ExternalTeam, Group, GroupMembership, Season } from '../data/entities'
 import { findAgeCategoryDictionary, seedAgeCategoryDictionary } from './age-categories'
 
@@ -32,8 +38,70 @@ async function ageCategoryEntryId(
   return entry.id
 }
 
+/**
+ * Refresh facts (pilot club refresh spec *Proposed Solution* 3.1, PF-REQ-04; #1608): the club's active groups, oldest
+ * first, with their participant memberships (and dates) and the coaches valid on the anchor day, and the oldest live
+ * opponent.
+ */
+async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: PilotRefreshFacts): Promise<void> {
+  const groups = await em.find(
+    Group,
+    { ...scope, isActive: true, deletedAt: null },
+    { orderBy: { createdAt: 'asc', id: 'asc' } },
+  )
+  const memberships = groups.length
+    ? await em.find(
+        GroupMembership,
+        { ...scope, groupId: { $in: groups.map((group) => group.id) }, deletedAt: null },
+        { orderBy: { validFrom: 'asc', id: 'asc' } },
+      )
+    : []
+  const anchor = facts.anchorDate
+  facts.groups = groups.map((group) => {
+    const rows = memberships.filter((row) => row.groupId === group.id)
+    return {
+      id: group.id,
+      name: group.name,
+      kind: group.kind,
+      createdAt: group.createdAt.toISOString(),
+      participants: rows
+        .filter((row) => row.role === 'participant')
+        .map((row) => ({ personId: row.personId, validFrom: row.validFrom, validTo: row.validTo ?? null })),
+      coachIds: [
+        ...new Set(
+          rows
+            .filter((row) => row.role !== 'participant' && row.validFrom <= anchor && (!row.validTo || row.validTo >= anchor))
+            .map((row) => row.personId),
+        ),
+      ],
+    }
+  })
+  const opponent = await em.findOne(
+    ExternalTeam,
+    { ...scope, deletedAt: null },
+    { orderBy: { createdAt: 'asc', id: 'asc' } },
+  )
+  facts.opponentId = opponent?.id ?? null
+  facts.opponentName = opponent?.name ?? null
+}
+
 export const groupsPilotSeedContributor: PilotSeedContributor = {
   module: MODULE,
+  refreshFacts: (ctx, facts) => refreshFacts(ctx.container.resolve<EntityManager>('em').fork(), ctx.scope, facts),
+  refreshSteps: [
+    {
+      // The opponent of the refresh's matches when the club has none (Q-PF04): added once, read by its ledger key.
+      name: 'groups.refresh_structure',
+      async apply(em, { scope }, plan, ledger) {
+        if (plan.opponentId !== null || plan.matches.length === 0) return
+        await ledger.ensure(em, { key: PILOT_REFRESH_OPPONENT_KEY, module: MODULE, entity: 'ExternalTeam' }, async () => {
+          const team = em.create(ExternalTeam, { ...scope, name: plan.opponentName })
+          await em.persist(team).flush()
+          return team.id
+        })
+      },
+    },
+  ],
   async preflight(em, scope) {
     const groups = await em.count(Group, { ...scope, deletedAt: null })
     return groups > 0 ? ['groups_groups'] : []

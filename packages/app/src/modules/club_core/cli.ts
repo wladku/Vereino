@@ -11,6 +11,8 @@ import { createClub, CreateClubIncompleteError } from './services/club-onboardin
 import { runOffboardingCli, OFFBOARDING_COMMANDS } from './services/offboarding-cli'
 import { pilotSeedEnvironment } from './lib/pilot-seed/environment'
 import { parsePilotProfile, PILOT_PROFILE_MAX_BYTES } from './lib/pilot-seed/profile'
+import { refreshSlugs } from './lib/pilot-seed/refresh'
+import { runPilotRefresh } from './services/pilot-refresh'
 import { runPilotSeed } from './services/pilot-seed'
 import { liveClubOrigins } from './services/store-app'
 
@@ -112,7 +114,9 @@ const createClubCommand: ModuleCli = {
   },
 }
 
-const SEED_PILOT_USAGE = 'Usage: mercato club_core seed-pilot --slug <slug> --profile <profile.json> [--dry-run]\n'
+const SEED_PILOT_USAGE =
+  'Usage: mercato club_core seed-pilot --slug <slug> --profile <profile.json> [--dry-run]\n' +
+  '       mercato club_core seed-pilot --refresh (--slug <slug> | --slugs <slug>,<slug>,…) [--dry-run]\n'
 
 /** Prints the JSON line and fails the command (the platform CLI exits 1 only on a thrown error). */
 function failWith(output: Record<string, unknown> & { status: string }): never {
@@ -132,6 +136,27 @@ async function readProfile(path: string): Promise<{ text: string } | { problem: 
 }
 
 /**
+ * `seed-pilot --refresh (--slug <slug> | --slugs a,b) [--dry-run]` (pilot club refresh spec, #1608): rolls each club's
+ * living history forward to today, one club after the other, one JSON line each (`refreshed`, `unchanged`, `dry-run`,
+ * `refused`, `incomplete`); a club that fails does not stop the next one, and the command exits 1 when any failed.
+ */
+async function refreshPilots(values: Record<string, unknown>): Promise<void> {
+  const parsed = refreshSlugs(values)
+  if (!parsed.ok) {
+    process.stderr.write(SEED_PILOT_USAGE)
+    return failWith({ status: 'invalid', problems: parsed.problems })
+  }
+  const container = await createRequestContainer()
+  const failed: string[] = []
+  for (const slug of parsed.slugs) {
+    const outcome = await runPilotRefresh(container, { slug, dryRun: values['dry-run'] === true })
+    process.stdout.write(`${JSON.stringify(outcome)}\n`)
+    if (outcome.status === 'refused' || outcome.status === 'incomplete') failed.push(slug)
+  }
+  if (failed.length > 0) throw new Error(`[internal] seed-pilot --refresh: not refreshed: ${failed.join(', ')}`)
+}
+
+/**
  * `club_core seed-pilot --slug <slug> --profile <path> [--dry-run]` (pilot club seed spec, #968): seeds a club that
  * `create-club` made with a fictional section, groups, children, guardians, coaches and two invited test accounts (no
  * e-mail is sent). Runs only on staging or with `OM_INTEGRATION_TEST` on (a developer machine, the integration runner;
@@ -143,7 +168,13 @@ const seedPilotCommand: ModuleCli = {
   async run(argv) {
     const { values } = parseArgs({
       args: argv,
-      options: { slug: { type: 'string' }, profile: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+      options: {
+        slug: { type: 'string' },
+        slugs: { type: 'string' },
+        profile: { type: 'string' },
+        refresh: { type: 'boolean' },
+        'dry-run': { type: 'boolean' },
+      },
       strict: false,
       allowPositionals: true,
     })
@@ -156,6 +187,7 @@ const seedPilotCommand: ModuleCli = {
         value: environment.value,
       })
     }
+    if (values.refresh === true) return refreshPilots(values)
     const slug = typeof values.slug === 'string' ? values.slug.trim().toLowerCase() : ''
     const profilePath = typeof values.profile === 'string' ? values.profile : ''
     const problems = [

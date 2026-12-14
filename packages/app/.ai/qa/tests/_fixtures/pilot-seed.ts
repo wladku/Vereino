@@ -160,3 +160,150 @@ export async function seededCounts(organizationId: string): Promise<Record<strin
     return counts
   })
 }
+
+/** `seed-pilot --refresh` for `--slug <slug>` or `--slugs a,b` (pilot club refresh spec, #1608): every JSON line. */
+export function refreshPilot(
+  slugs: string[],
+  options: { dryRun?: boolean; extra?: string[]; env?: Record<string, string | undefined> } = {},
+): { exitCode: number | null; lines: Record<string, unknown>[]; stderr: string } {
+  const run = spawnSync(
+    'yarn',
+    [
+      'mercato',
+      'club_core',
+      'seed-pilot',
+      '--refresh',
+      ...(slugs.length === 1 ? ['--slug', slugs[0]] : ['--slugs', slugs.join(',')]),
+      ...(options.dryRun ? ['--dry-run'] : []),
+      ...(options.extra ?? []),
+    ],
+    {
+      cwd: APP_ROOT,
+      env: {
+        ...process.env,
+        OM_LOG_DESTINATION: 'stderr',
+        VEREINO_ENVIRONMENT: undefined,
+        RAILWAY_ENVIRONMENT_NAME: undefined,
+        ...options.env,
+      },
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+      timeout: 300_000,
+    },
+  )
+  const lines = run.stdout
+    .split(/\r?\n/)
+    .filter((entry) => entry.trim().startsWith('{'))
+    .map((entry) => JSON.parse(entry) as Record<string, unknown>)
+  return { exitCode: run.status, lines, stderr: run.stderr }
+}
+
+/** Today in Europe/Warsaw (the time zone `create-club` gives a club), `YYYY-MM-DD`. */
+export function clubToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date())
+}
+
+const PROFILE_WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
+
+/** The profile weekday of `today` plus `offset` days. */
+export function weekdayAfter(today: string, offset: number): string {
+  return PROFILE_WEEKDAYS[new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).getUTCDay()]
+}
+
+/**
+ * The example profile with group 1 training two and four days after today (so never yesterday: the reminder count
+ * after a refresh does not depend on the hour) and group 2 one and three days after (pilot club refresh spec TEST-PF01).
+ */
+export function writeRefreshProfile(suffix: string) {
+  const today = clubToday()
+  return writeProfile(suffix, (profile) => {
+    const groups = profile.groups as Record<string, unknown>[]
+    groups[0].weekdays = [weekdayAfter(today, 2), weekdayAfter(today, 4)]
+    groups[1].weekdays = [weekdayAfter(today, 1), weekdayAfter(today, 3)]
+  })
+}
+
+/**
+ * "Four weeks later" (pilot club refresh spec TEST-PF01): moves every dated row of the club's calendar back `days`
+ * days — session dates, and their instants in the club's local time (DST-safe), the series' first, last and generated
+ * days, the declaration instants, the ledger anchor — as if the seed had run `days` days ago.
+ */
+export async function moveClubBack(organizationId: string, days: number, timeZone = 'Europe/Warsaw'): Promise<void> {
+  await withClient(async (client) => {
+    const shift = `interval '${String(days)} days'`
+    await client.query(
+      `update activities_occurrences
+          set occurrence_date = occurrence_date - ${shift},
+              start_at = ((start_at at time zone $2) - ${shift}) at time zone $2,
+              end_at = ((end_at at time zone $2) - ${shift}) at time zone $2
+        where organization_id = $1`,
+      [organizationId, timeZone],
+    )
+    await client.query(
+      `update activities_activities
+          set starts_on = starts_on - ${shift},
+              ends_on = ends_on - ${shift},
+              generated_until = generated_until - ${shift}
+        where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update activities_attendances
+          set declared_at = declared_at - ${shift},
+              guardian_decided_at = guardian_decided_at - ${shift},
+              pending_until = pending_until - ${shift}
+        where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update club_core_pilot_seed_items
+          set value = to_char(value::date - ${shift}, 'YYYY-MM-DD')
+        where organization_id = $1 and item_key = 'anchor'`,
+      [organizationId],
+    )
+  })
+}
+
+export type CalendarRow = {
+  id: string
+  group_id: string
+  occurrence_date: string
+  end_at: Date
+  status: string
+  type: string
+  recurrence_rule: string | null
+}
+
+/** Every live session of the club with its activity's type and rule, oldest first. */
+export async function clubSessions(organizationId: string): Promise<CalendarRow[]> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<CalendarRow>(
+      `select o.id, o.group_id, to_char(o.occurrence_date, 'YYYY-MM-DD') as occurrence_date, o.end_at, o.status,
+              a.type, a.recurrence_rule
+         from activities_occurrences o join activities_activities a on a.id = o.activity_id
+        where o.organization_id = $1 and o.deleted_at is null
+        order by o.start_at, o.id`,
+      [organizationId],
+    )
+    return rows
+  })
+}
+
+/** The live attendance rows of a session (id, person, declaration, mark). */
+export async function attendanceRows(occurrenceId: string) {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{
+      id: string
+      person_id: string
+      declared: string
+      actual: string | null
+      source: string
+      updated_at: Date
+    }>(
+      `select id, person_id, declared, actual, source, updated_at from activities_attendances
+        where occurrence_id = $1 and deleted_at is null order by person_id`,
+      [occurrenceId],
+    )
+    return rows
+  })
+}
