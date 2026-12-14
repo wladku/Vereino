@@ -48,3 +48,12 @@
 
 - None in scope. Follow-up named by the issue as out of scope: a medical count on the group list (needs a new response
   field).
+
+## Step: merge main again (2026-12-14, om-auto-fix-pr, cezar run 97e425d1)
+
+- Trigger: PR #1565 conflicted with `main` after #1548 (PR #1564) landed the coordinator's medical date sheet.
+- Conflicts in `ClubGroupPage.tsx` (header comment) and `groups/i18n/en.json`, `pl.json` (#1548's `medical.setDate…`
+  keys next to this PR's `medical.toRenew.*`): both sides additive, kept both. `TEST-A17` auto-merged.
+- `yarn verify` — all 27 steps passed.
+- `yarn test:integration:vereino --filter TEST-A17` — 1 passed; `--filter TEST-O01` — 2 passed;
+  `--filter ISSUE-1548` — 1 passed (the conflicting area).
