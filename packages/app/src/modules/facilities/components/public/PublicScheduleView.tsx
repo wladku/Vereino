@@ -507,6 +507,19 @@ function SchedulePage({
               ? t('facilities.public.places.onlineRequests')
               : t('facilities.public.places.byPhone')}
           </p>
+          {page.phone ? (
+            // The booking phone sits above the calendar, so a guest on a phone reaches it without scrolling (P-04).
+            <p className="text-sm" data-testid="public-place-phone">
+              {t('facilities.public.schedule.bookingPhone')}{' '}
+              <a
+                className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 sm:min-h-6"
+                href={phoneHref(page.phone)}
+                data-testid="public-place-phone-link"
+              >
+                {page.phone}
+              </a>
+            </p>
+          ) : null}
         </section>
         {place.acceptsOnlineRequests ? <OnlineNotice owner={page.owner} /> : null}
         <section
@@ -532,11 +545,15 @@ function SchedulePage({
         <Block id="hours" title={t('facilities.public.hours.title')}>
           <OpeningHoursBlock hours={page.openingHours} />
         </Block>
-        {page.rates.length > 0 ? (
-          <Block id="rates" title={t('facilities.public.rates.title')}>
+        <Block id="rates" title={t('facilities.public.rates.title')}>
+          {page.rates.length > 0 ? (
             <RatesBlock page={page} />
-          </Block>
-        ) : null}
+          ) : (
+            <p className="text-muted-foreground text-sm" data-testid="public-rates-empty">
+              {t('facilities.public.rates.empty')}
+            </p>
+          )}
+        </Block>
         {place.regulationsText || place.regulationsUrl ? (
           <Block id="rules" title={t('facilities.public.rules.title')}>
             {place.regulationsText ? (
@@ -555,18 +572,6 @@ function SchedulePage({
                 </a>
               </p>
             ) : null}
-          </Block>
-        ) : null}
-        {page.phone ? (
-          <Block id="phone" title={t('facilities.public.phone.title')}>
-            <p className="text-sm">
-              <a
-                className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-6"
-                href={phoneHref(page.phone)}
-              >
-                {page.phone}
-              </a>
-            </p>
           </Block>
         ) : null}
         {place.photoUrls.length > 0 ? (
