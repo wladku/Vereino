@@ -253,7 +253,8 @@ export const coverRequestDecisionSchema = z
   })
   .strict()
 
-/** Decline an accepted cover request (#1581): also an optional reason, told to the requester and the acceptor. */
+/** Decline an accepted cover request (#1581): also an optional reason, kept only in the audit log (the requester and the
+ * acceptor are told of the decline, not of the reason). */
 export const coverRequestDeclineSchema = coverRequestDecisionSchema
   .extend({ reason: z.string().max(SUBSTITUTION_REASON_MAX).nullable().optional() })
   .strict()

@@ -14,6 +14,7 @@ import type { SessionChanges } from '../commands/shared'
 import { ACTIVITY_RECURRENCE, lastSessionDay, ruleYieldsSessions } from '../lib/activities-rules'
 import type { SeriesSessionMove, SessionFacts } from '../lib/session-change'
 import type { ActivitiesScope } from './directory'
+import { supersedeCoverRequests } from './substitution-writes'
 import {
   assertNoConflicts,
   actedOnSessionIds,
@@ -133,6 +134,8 @@ export async function replanSeries(
     ),
   )
   const changes: SessionChanges = { createdIds: [], updatedIds: [], removedIds: [] }
+  // BR-CS4: a session the re-plan moves, hands to another coach or removes ends its open or accepted cover request.
+  const coverEnded: string[] = []
   const now = new Date()
   for (const { occurrence, existing } of plan.upsert) {
     if (existing) {
@@ -147,6 +150,13 @@ export async function replanSeries(
         (row.gatheringMinutesBefore ?? null) === gatheringMinutesBefore &&
         (row.confirmByMinutesBefore ?? null) === confirmByMinutesBefore
       if (unchanged) continue
+      if (
+        row.startAt.getTime() !== occurrence.startAt.getTime() ||
+        row.endAt.getTime() !== occurrence.endAt.getTime() ||
+        (row.coachPersonId ?? null) !== coachPersonId
+      ) {
+        coverEnded.push(row.id)
+      }
       const before = sessionFacts(row)
       row.startAt = occurrence.startAt
       row.endAt = occurrence.endAt
@@ -187,9 +197,11 @@ export async function replanSeries(
     row.deletedAt = now
     row.updatedAt = now
     changes.removedIds.push(row.id)
+    coverEnded.push(row.id)
   }
   activity.generatedUntil = generatedUntil
   await em.flush()
+  await supersedeCoverRequests(em, scope, coverEnded)
   return changes
 }
 

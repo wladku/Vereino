@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { cancelOccurrence, getOccurrence, moveOccurrence, zoneInstant } from '../_fixtures/activities'
+import {
+  cancelOccurrence,
+  getActivity,
+  getOccurrence,
+  moveOccurrence,
+  updateActivity,
+  zoneInstant,
+} from '../_fixtures/activities'
 import { OPTIMISTIC_LOCK_HEADER, call, createClub } from '../_fixtures/club'
 import {
   coverClub,
@@ -13,7 +20,7 @@ import {
 
 // Coach substitutions spec TEST-CS03 (phase 1, REQ-CS04, BR-CS2, BR-CS4, AC-CS03; #1581): a cover request always ends
 // in a defined state. Marek withdraws one (`withdrawn`, and he may ask again); a direct assignment by the coordinator,
-// a cancellation and a move each end the session's request (`superseded`). At the deadline (2 h before the start) the
+// a cancellation, a move and an edit of the activity that moves its session each end the session's request (`superseded`). At the deadline (2 h before the start) the
 // job confirms an accepted request — the acceptor coaches the session — and turns an open one into a reported absence:
 // `expired`, an `absence_reported` entry and the session without a coach ("needs a coach"). A coach who accepted one
 // request cannot accept another at the same time (409 `occurrence_coach_conflict`).
@@ -91,6 +98,20 @@ test('TEST-CS03 cover requests are withdrawn, superseded, confirmed or expired a
     )
     expect(moved.status, JSON.stringify(moved.body)).toBe(200)
     expect(await coverStatus(request, c.coach.token, movedRequest)).toBe('superseded')
+
+    // Superseded by an edit of the activity that moves its session (the series re-plan, not the session's own move).
+    const midMorning = await at('10:00', '11:00', 'Trening przedpołudniowy')
+    const replannedRequest = await openCover(request, c.coach.token, midMorning.id)
+    const activity = await getActivity(request, club.adminToken, String(midMorning.activityId))
+    const replanned = await updateActivity(
+      request,
+      club.adminToken,
+      { id: String(midMorning.activityId), startTime: '10:30', endTime: '11:30' },
+      activity.body?.updatedAt,
+    )
+    expect(replanned.status, JSON.stringify(replanned.body)).toBe(200)
+    expect(replanned.body?.sessions).toMatchObject({ updated: 1 })
+    expect(await coverStatus(request, c.coach.token, replannedRequest)).toBe('superseded')
 
     // BR-CS2: Bartek accepts the 17:00 request; Irena's pool class at 17:00 needs cover too, but Bartek is busy then.
     const evening = await at('17:00', '18:00', 'Trening wieczorny')
