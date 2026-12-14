@@ -2,7 +2,8 @@
 // The body of the coach picker (README B-15; E06-S13 #95), shared by the panel's `AssignCoachDialog` and the phone's
 // `AssignCoachSheet` (E10-S08 #273): an optional search (the sheet's), the coaches as a radio list — the free ones
 // first, a busy one disabled with "Busy: {session}" — the optional reason and the problem line. The state and the save
-// are `useAssignCoach`'s.
+// are `useAssignCoach`'s. The correction of a closed session's coach (#1582) makes the coach and the reason required:
+// the required note and marks, the problems in `ErrorSummary` and at each field (#1331).
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
@@ -10,6 +11,15 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { RadioField } from '@open-mercato/ui/primitives/radio-field'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import {
+  ErrorSummary,
+  FIELD_GROUP_ATTRIBUTE,
+  FieldErrorMessage,
+  RequiredMark,
+  RequiredNote,
+  fieldProblemProps,
+  problemOf,
+} from '@vereino/ui'
 import { SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
 import { instantTime } from './client-helpers'
 import type { useAssignCoach } from './useAssignCoach'
@@ -25,10 +35,11 @@ export function CoachPickerFields({
   listClassName?: string
 }) {
   const t = useT()
-  const reasonId = React.useId()
   const searchId = React.useId()
   const problemId = React.useId()
-  const { options, items, pending, problem } = picker
+  const { options, items, pending, problem, problems, fieldIds } = picker
+  const required = picker.mode === 'correct'
+  const coachProblem = problemOf(problems, fieldIds.coach)
 
   let list: React.ReactNode
   if (options.isLoading) list = <p className="text-muted-foreground text-sm">{t('activities.substitutions.loading')}</p>
@@ -50,10 +61,13 @@ export function CoachPickerFields({
   } else {
     list = (
       <RadioGroup
+        id={fieldIds.coach}
+        {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
         value={picker.coachId}
         aria-label={t('activities.substitutions.coach')}
-        aria-describedby={problem ? problemId : undefined}
-        className={`flex flex-col gap-3 overflow-y-auto ${listClassName}`}
+        aria-required={required || undefined}
+        {...fieldProblemProps(problems, fieldIds.coach, problem ? problemId : undefined)}
+        className={`flex flex-col gap-3 overflow-y-auto ${listClassName} ${coachProblem ? 'border-destructive rounded-md border p-2' : ''}`}
         onValueChange={picker.choose}
       >
         {items.map((item) => (
@@ -79,6 +93,16 @@ export function CoachPickerFields({
 
   return (
     <div className="flex flex-col gap-4">
+      {required ? (
+        <>
+          <ErrorSummary
+            title={t('foundation.forms.problemsTitle')}
+            problems={problems}
+            data-testid="assign-coach-problems"
+          />
+          <RequiredNote text={t('foundation.forms.requiredNote')} />
+        </>
+      ) : null}
       {searchable ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor={searchId}>{t('activities.substitutions.search')}</Label>
@@ -95,19 +119,42 @@ export function CoachPickerFields({
           />
         </div>
       ) : null}
-      {list}
+      {required ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">
+            {t('activities.substitutions.coach')}
+            <RequiredMark />
+          </span>
+          {list}
+          <FieldErrorMessage fieldId={fieldIds.coach} message={coachProblem} data-testid="assign-coach-coach-error" />
+        </div>
+      ) : (
+        list
+      )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={reasonId}>{t('activities.substitutions.reason')}</Label>
+        <Label htmlFor={fieldIds.reason}>
+          {t(required ? 'activities.substitutions.correct.reason' : 'activities.substitutions.reason')}
+          {required ? <RequiredMark /> : null}
+        </Label>
         <Input
-          id={reasonId}
+          id={fieldIds.reason}
           data-testid="assign-coach-reason"
           maxLength={SUBSTITUTION_REASON_MAX}
           value={picker.reason}
           disabled={pending}
+          aria-required={required || undefined}
+          {...fieldProblemProps(problems, fieldIds.reason)}
           onChange={(event) => {
             picker.setReason(event.target.value)
           }}
         />
+        {required ? (
+          <FieldErrorMessage
+            fieldId={fieldIds.reason}
+            message={problemOf(problems, fieldIds.reason)}
+            data-testid="assign-coach-reason-error"
+          />
+        ) : null}
       </div>
       {problem ? (
         <p id={problemId} className="text-destructive text-sm" role="alert" data-testid="assign-coach-problem">

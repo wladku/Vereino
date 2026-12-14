@@ -2,7 +2,8 @@
 // and the caller's acting role (a coach of the group, the coordinator of its section, the club administrator), whom a
 // substitute stands in for and the substitution history (E06-S13 #95), whether the caller may cancel it (`mayCancel`,
 // #215: false where `coach_may_cancel` is off and the caller holds only a coach grant on it), whether they may assign
-// a substitute, edit or take it over (`mayAssign`, `mayEdit`, `mayTakeOver`; REQ-A10, E10-S08 #273), and the move — `activities.occurrences.update`, which detaches the session from its series and is refused with 409 when
+// a substitute, edit or take it over (`mayAssign`, `mayEdit`, `mayTakeOver`; REQ-A10, E10-S08 #273), who closed it and
+// whether the caller may correct its coach (`closedBy`, `mayCorrectCoach`; #1582), and the move — `activities.occurrences.update`, which detaches the session from its series and is refused with 409 when
 // it overbooks the place tree or the coach. Send the lock token in the platform optimistic-lock header.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
@@ -22,7 +23,8 @@ import { gatheringIso } from '../../../lib/gathering'
 import { storedVenue } from '../../../lib/venue'
 import { activityLabels, activityTeams, findOccurrence, nameMaps } from '../../../services/read'
 import { findPlaces } from '../../../services/directory'
-import { substituteForOf, substitutionHistory } from '../../../services/substitutions'
+import { closedByOf, substituteForOf, substitutionHistory } from '../../../services/substitutions'
+import { clubClock } from '../../../services/directory'
 import { countMoveNotified } from '../../../services/session-notice'
 import { sessionActionFlags } from '../../../services/calendar'
 import { sessionClubEvent } from '../../../services/club-events'
@@ -35,6 +37,7 @@ import {
   occurrenceListItemSchema,
   scoreSchema,
   substitutionHistorySchema,
+  closedBySchema,
   updateResponseSchema,
   clubEventRefSchema,
   sessionSzspSchema,
@@ -100,6 +103,12 @@ const detailSchema = occurrenceListItemSchema.extend({
     .describe(
       'The caller — a coach or assistant of the group — may take over the planned session without a coach (REQ-A14).',
     ),
+  mayCorrectCoach: z
+    .boolean()
+    .describe(
+      'The caller — the coordinator of the section or the club administrator — may correct the coach of the done session; its month is the club’s current or previous one (#1582).',
+    ),
+  closedBy: closedBySchema,
 })
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -119,20 +128,23 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       groupId: row.groupId,
       occurrenceId: row.id,
     })
-    const [names, activities, teams, substituted, substitutions, cancelRole, places] = await Promise.all([
-      nameMaps(ctx.container, scope, {
-        groupIds: [row.groupId],
-        sectionIds: [row.sectionId],
-        placeIds: row.placeId ? [row.placeId] : [],
-        personIds: row.coachPersonId ? [row.coachPersonId] : [],
-      }),
-      activityLabels(ctx.container, scope, [row.activityId]),
-      activityTeams(ctx.container, scope, [row.activityId]),
-      substituteForOf(ctx.container, scope, [{ id: row.id, coachPersonId: row.coachPersonId ?? null }]),
-      substitutionHistory(ctx.container, scope, row.id),
-      cancelRoleOf(ctx.container, grants, row),
-      findPlaces(ctx.container, scope, row.placeId ? [row.placeId] : []),
-    ])
+    const [names, activities, teams, substituted, substitutions, cancelRole, places, closedBy, clock] =
+      await Promise.all([
+        nameMaps(ctx.container, scope, {
+          groupIds: [row.groupId],
+          sectionIds: [row.sectionId],
+          placeIds: row.placeId ? [row.placeId] : [],
+          personIds: row.coachPersonId ? [row.coachPersonId] : [],
+        }),
+        activityLabels(ctx.container, scope, [row.activityId]),
+        activityTeams(ctx.container, scope, [row.activityId]),
+        substituteForOf(ctx.container, scope, [{ id: row.id, coachPersonId: row.coachPersonId ?? null }]),
+        substitutionHistory(ctx.container, scope, row.id),
+        cancelRoleOf(ctx.container, grants, row),
+        findPlaces(ctx.container, scope, row.placeId ? [row.placeId] : []),
+        closedByOf(ctx.container, scope, row),
+        clubClock(ctx.container, scope),
+      ])
     // Club events spec REQ-T03, DD-T06 (#376): the club event of a part session, and its managers' flags.
     const { part, clubEvent } = await sessionClubEvent(ctx.container, scope, row.activityId)
     const place = row.placeId ? places.get(row.placeId) : undefined
@@ -212,6 +224,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       mayCancel: cancelRole !== null,
       mayRestore,
       mayReopen,
+      closedBy,
       // REQ-A10 (#273): the commands' own checks, as the member session page reads them.
       ...sessionActionFlags(
         grants,
@@ -219,6 +232,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         { status: row.status, coachPersonId: row.coachPersonId ?? null, endAt: row.endAt },
         new Date(),
         part,
+        clock.today,
       ),
     })
   } catch (error: unknown) {

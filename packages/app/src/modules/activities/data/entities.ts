@@ -509,6 +509,8 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspCopiedFingerprint'
     | 'szspLockRemindedAt'
     | 'szspOutlineRemindedAt'
+    | 'completedByPersonId'
+    | 'completedAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -633,6 +635,17 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
   szspEventSubtype?: string | null
+
+  /**
+   * Who closed the session and when (coach substitutions spec REQ-CS05, DD-CS07; #1582): set by
+   * `activities.attendance.mark` with `complete: true`, cleared by `activities.occurrences.reopen` (whose undo restores
+   * them). Null on a session closed before they were recorded, and the person is null for an account without one.
+   */
+  @Property({ name: 'completed_by_person_id', type: 'uuid', nullable: true })
+  completedByPersonId?: string | null
+
+  @Property({ name: 'completed_at', type: Date, nullable: true })
+  completedAt?: Date | null
 }
 
 /**
@@ -985,7 +998,7 @@ export class SubstitutionEntry extends AppendOnlyEntityBase {
   @Property({ name: 'new_coach_person_id', type: 'uuid', nullable: true })
   newCoachPersonId?: string | null
 
-  /** `absence_reported` / `substitute_assigned` / `coach_restored`. */
+  /** `absence_reported` / `substitute_assigned` / `coach_restored` / `coach_corrected` (a closed session, #1582). */
   @Property({ name: 'kind', type: 'text' })
   kind!: SubstitutionKind
 
