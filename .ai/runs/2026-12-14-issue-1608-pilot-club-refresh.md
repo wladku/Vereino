@@ -4,7 +4,7 @@
 - **Agent / tool:** Claude Code (claude-opus-5-5), cezar run `518ff61c` (`vereino-issue`), `om-auto-fix-issue` feature route with the repo-local override
 - **Trigger:** issue #1608 opened and labelled `cezar` by the owner
 - **Spec / issue / branch:** `.ai/specs/2026-12-14-vereino-pilot-club-refresh.md`; #1608; spec branch `docs/issue-1608-pilot-club-refresh-spec`, implementation branch `feat/issue-1608-pilot-club-refresh-seed`
-- **Status:** in progress
+- **Status:** completed (spec PR #1609, phase 1 implementation PR stacked on it)
 
 ## Goal
 
@@ -47,11 +47,17 @@ The issue asks for a spec first (design-only, owner choices as Open Questions wi
 - `.ai/specs/changelog/2026-12-14-vereino-pilot-club-refresh/2026-12-14-initial-draft.md` (new)
 - `.ai/specs/changelog/2026-11-30-vereino-pilot-club-seed/2026-12-14-issue-1608-refresh-spec.md` (new)
 - `.ai/runs/2026-12-14-issue-1608-pilot-club-refresh.md` (this log)
+- Phase 1: `packages/app/src/modules/foundation/{lib,services}/pilot-seed.ts`, `foundation/index.ts`, `club_core/lib/pilot-seed/{refresh,calendar}.ts`, `club_core/services/{pilot-refresh,pilot-seed}.ts`, `club_core/cli.ts`, `activities/services/{pilot-refresh,pilot-seed-contributor}.ts`, `groups|people|training/services/pilot-seed-contributor.ts`, unit tests, `packages/app/.ai/qa/tests/_fixtures/pilot-seed.ts`, `club_core/TEST-PF01…PF03`, `docs/ops/clubs.md`, `BACKWARD_COMPATIBILITY.md`, `.ai/lessons/session-generator-event-has-side-effects-in-live-clubs.md`, `.ai/specs/changelog/2026-12-14-vereino-pilot-club-refresh/2026-12-14-issue-1608-phase-1.md`
 
 ## Commands and results
 
 - `yarn spec-questions:check`, `yarn spec-changelogs:check`: valid.
+- Unit: `jest pilot-seed-refresh.test.ts pilot-seed.test.ts` — 24 tests pass; `club_core/lib/pilot-seed/refresh.ts` and `foundation/lib/pilot-seed.ts` at 100 % lines, branches, functions.
+- Integration, local (Testcontainers): `yarn test:integration:vereino --filter TEST-PF01` — 1 passed (1.8 m); `--filter TEST-PF02` — 1 passed (1.7 m); `--filter TEST-PF03` — 1 passed (1.8 m).
+- `yarn verify`: first run failed at `lint` with two `no-unnecessary-type-assertion` errors in `refresh.ts` (`facts.anchorDate as CalendarDate`); fixed; then `format:check` failed on unformatted new files; `yarn format`; `yarn verify --from format:check` — all steps passed (generate and typecheck passed in the first run; later changes were lint and format only).
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
-- The owner answers Q-PF07 before phase 3.
+- Phase 2 (fees and messages) needs no answer; it waits for phase 1 to merge.
+- The owner answers Q-PF07 (Ask First) before phase 3, the nightly job.
