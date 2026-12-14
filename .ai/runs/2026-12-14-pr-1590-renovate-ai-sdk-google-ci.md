@@ -58,8 +58,16 @@ the PR's required checks green without changing anything that is not broken.
 
 - New: `.ai/lessons/database-drop-at-the-same-moment-in-several-jobs-is-runner-infra.md`.
 
+## Outcome
+
+- 04:14 UTC: after run 49185537629 finished (all other shards and `image-smoke` green), `gh run rerun --failed`
+  restarted shard 1.
+- 04:25 UTC: Renovate rewrote the branch to `@ai-sdk/google` 4.0.136 (head `06310349`, still on top of `main`), which
+  cancelled the rerun and started a fresh CI run (49212215022 and siblings). The CI wait budget of this run ended there.
+
 ## Open problems / next steps
 
-- Rerun the failed shard of run 49185537629 once the run has finished (`gh run rerun 49185537629 --failed`); a rerun
-  can still be hit by another bot-branch job's hook until #1593 is fixed on the CI host (owner action).
+- The fresh run on `06310349` is nine bot-branch shards again; until #1593 is fixed on the CI host (owner action) a
+  shard may fail the same way. Then rerun only the failed jobs after the run finishes (`gh run rerun <run> --failed`).
+- The 4.0.136 head was not tested locally by this run (lockfile-only patch bump like 4.0.134).
 - The merge train merges #1590 once its required checks are green.
