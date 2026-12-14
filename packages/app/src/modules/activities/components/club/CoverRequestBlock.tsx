@@ -99,7 +99,7 @@ export function CoverRequestBlock({
               ? t('activities.cover.state.accepted', { name: own.acceptedByName ?? '' })
               : t('activities.cover.state.open')}
           </p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             {waitingForCoordinator ? t('activities.cover.state.acceptedHint') : t('activities.cover.state.openHint')}
           </p>
           <Button

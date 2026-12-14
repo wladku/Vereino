@@ -147,14 +147,14 @@ function useCoverFeature(enabled: boolean): boolean {
 }
 
 /**
- * The cover requests Today shows (UI row "Today tile"): `for=me` for a person with a staff context, `for=confirm` only
+ * The cover requests Today shows (UI row "Today tile"): `for=me` for a holder of `activities.coach`, `for=confirm` only
  * for a coordinator or an administrator — and only after the feature check, so Today makes no call that answers 403.
  */
 export function useTodayCoverRequests(contexts: readonly string[]) {
-  const staff = contexts.some((context) => context === 'coach' || context === 'coordinator' || context === 'club_admin')
+  // A club coach without a group of their own has no `coach` context but is offered cover: the feature decides.
   const confirms = contexts.some((context) => context === 'coordinator' || context === 'club_admin')
-  const feature = useCoverFeature(staff)
-  const mine = useCoverRequests('me', null, staff && feature)
+  const feature = useCoverFeature(true)
+  const mine = useCoverRequests('me', null, feature)
   const toConfirm = useCoverRequests('confirm', null, confirms && feature)
   const items = (load: CoverListLoad | undefined) => (load?.status === 'ok' ? load.items : [])
   return { mine: items(mine.data), toConfirm: items(toConfirm.data) }
