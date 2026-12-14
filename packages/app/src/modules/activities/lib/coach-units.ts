@@ -8,6 +8,10 @@
 // led; balance = planned − handed over + taken over (the units led); matches — `match` / `sparring` sessions led;
 // away trips — sessions of an away-trip activity led.
 //
+// Minutes (coach substitutions spec REQ-CS07, DD-CS09, Q-CS05; phase 3, #1583): minutes led — the calendar length
+// (`end_at − start_at`) of the sessions the row lists as led (`unit`, `taken_over`, `match`, `trip`); minutes taken
+// over — of the `taken_over` training sessions. A second figure next to the units: rows, units and amounts unchanged.
+//
 // Amounts (R14), in grosz, in the club's model: `units_per_contract` — base + units × unit rate + matches × match rate
 // + trips × trip rate; `fixed_base_adjusted` — base − handed over × session amount + taken over × session amount +
 // trips × trip amount. Each counted session is priced by the coach contract in force on its own day, so a contract
@@ -35,6 +39,8 @@ export type ReportSession = {
   leaderPersonId: string | null
   /** The coach it had before its first substitution entry, else its coach. */
   ownPersonId: string | null
+  /** Its calendar length in whole minutes (`end_at − start_at`). */
+  minutes: number
 }
 
 /** Why a session is in a coach's list. */
@@ -58,6 +64,10 @@ export type CoachUnitsRow = {
   balance: number
   matches: number
   trips: number
+  /** Minutes of the sessions the coach led (REQ-CS07). */
+  minutesLed: number
+  /** Minutes of the training sessions the coach took over from another coach. */
+  minutesTakenOver: number
   sessions: CoachSessionEntry[]
   /** Grosz; null without a contract or with an incomplete one. */
   amount: number | null
@@ -103,6 +113,8 @@ function emptyRow(personId: string): CoachUnitsRow {
     balance: 0,
     matches: 0,
     trips: 0,
+    minutesLed: 0,
+    minutesTakenOver: 0,
     sessions: [],
     amount: null,
     contractState: 'no_contract',
@@ -137,12 +149,20 @@ export function countCoachUnits(sessions: readonly ReportSession[]): CoachUnitsR
         row(own).handedOver += 1
         row(own).sessions.push(entry('handed_over'))
       }
-      if (leader && leader !== own) row(leader).takenOver += 1
-      if (leader) row(leader).sessions.push(entry(leader === own ? 'unit' : 'taken_over'))
+      if (leader && leader !== own) {
+        row(leader).takenOver += 1
+        row(leader).minutesTakenOver += session.minutes
+      }
+      if (leader) {
+        row(leader).sessions.push(entry(leader === own ? 'unit' : 'taken_over'))
+        row(leader).minutesLed += session.minutes
+      }
     } else if (leader && MATCH_TYPES.has(session.type)) {
       row(leader).matches += 1
+      row(leader).minutesLed += session.minutes
       row(leader).sessions.push(entry('match'))
     } else if (leader && session.isAway) {
+      row(leader).minutesLed += session.minutes
       row(leader).sessions.push(entry('trip'))
     }
     if (leader && session.isAway) row(leader).trips += 1
@@ -200,6 +220,19 @@ export function priceCoachRow(
   return { amount, contractState: 'ok' }
 }
 
+/** The whole minutes between two instants (a session's calendar length; never negative). */
+export function sessionMinutes(startAt: Date, endAt: Date): number {
+  return Math.max(0, Math.round((endAt.getTime() - startAt.getTime()) / 60_000))
+}
+
+/** Minutes as hours with one decimal, rounded half up (`75` → `1.3`, `90` → `1.5`), with the given decimal mark. */
+export function minutesToHours(minutes: number, decimalMark: '.' | ',' = '.'): string {
+  const tenths = Math.round(minutes / 6)
+  const sign = tenths < 0 ? '-' : ''
+  const absolute = Math.abs(tenths)
+  return `${sign}${String(Math.floor(absolute / 10))}${decimalMark}${String(absolute % 10)}`
+}
+
 /** Grosz as a plain decimal with two places (`199000` → `1990.00`), the CSV amount. */
 export function groszToDecimal(grosz: number): string {
   const sign = grosz < 0 ? '-' : ''
@@ -222,12 +255,16 @@ export function csvField(value: string, separator: CsvSeparator): string {
   return safe.includes(separator) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-export type CsvRow = Pick<CoachUnitsRow, 'planned' | 'handedOver' | 'takenOver' | 'balance' | 'matches' | 'trips'> & {
+export type CsvRow = Pick<
+  CoachUnitsRow,
+  'planned' | 'handedOver' | 'takenOver' | 'balance' | 'matches' | 'trips' | 'minutesLed' | 'minutesTakenOver'
+> & {
   coach: string
   amount: number | null
 }
 
-export type CoachUnitsCsvColumn = 'coach' | 'planned' | 'given' | 'taken' | 'balance' | 'matches' | 'trips' | 'amount'
+export type CoachUnitsCsvColumn =
+  'coach' | 'planned' | 'given' | 'taken' | 'balance' | 'matches' | 'trips' | 'amount' | 'hours' | 'hoursTaken'
 
 /** The CSV header texts per column. */
 export type CoachUnitsCsvHeaders = Record<CoachUnitsCsvColumn, string>
@@ -242,6 +279,8 @@ export const COACH_UNITS_CSV_COLUMNS: CoachUnitsCsvHeaders = {
   matches: 'matches',
   trips: 'trips',
   amount: 'amount',
+  hours: 'hours',
+  hoursTaken: 'hours_taken',
 }
 
 /** Each CSV column's i18n key (the report's column header) and its English fallback. */
@@ -254,6 +293,8 @@ const CSV_HEADER_KEYS: Record<CoachUnitsCsvColumn, readonly [string, string]> = 
   matches: ['activities.reports.coachUnits.columns.matches', 'Matches'],
   trips: ['activities.reports.coachUnits.columns.trips', 'Away trips'],
   amount: ['activities.reports.coachUnits.columns.amount', 'Amount'],
+  hours: ['activities.reports.coachUnits.columns.hoursLed', 'Hours led'],
+  hoursTaken: ['activities.reports.coachUnits.columns.hoursTakenOver', 'Hours as substitute'],
 }
 
 /** The CSV headers in the user's language: the report's own column headers (REQ-A06). */
@@ -266,9 +307,11 @@ export type CoachUnitsCsvOptions = { headers?: CoachUnitsCsvHeaders; separator?:
 
 /**
  * The report as CSV (AC: columns coach, planned, given, taken, balance, matches, trips and — for a holder of
- * `club_core.contracts.manage` — amount; an empty amount for a coach without a complete contract). CRLF line ends.
- * The headers and the separator follow the user's locale (REQ-A06); without options the headers are the
- * language-neutral column names and the separator is `,`.
+ * `club_core.contracts.manage` — amount; an empty amount for a coach without a complete contract), then — appended
+ * last, so the earlier columns keep their positions (REQ-CS07, #1583) — hours and hours_taken, in hours with one
+ * decimal. CRLF line ends. The headers and the separator follow the user's locale (REQ-A06); the hours take a decimal
+ * comma where the separator is `;` (a spreadsheet of that locale would read `1.5` as a date). Without options the
+ * headers are the language-neutral column names and the separator is `,`.
  */
 export function coachUnitsCsv(
   rows: readonly CsvRow[],
@@ -284,7 +327,10 @@ export function coachUnitsCsv(
     headers.matches,
     headers.trips,
     ...(withAmount ? [headers.amount] : []),
+    headers.hours,
+    headers.hoursTaken,
   ].map((value) => csvField(value, separator))
+  const decimalMark = separator === ';' ? ',' : '.'
   const lines = rows.map((row) =>
     [
       csvField(row.coach, separator),
@@ -295,6 +341,8 @@ export function coachUnitsCsv(
       String(row.matches),
       String(row.trips),
       ...(withAmount ? [row.amount === null ? '' : groszToDecimal(row.amount)] : []),
+      minutesToHours(row.minutesLed, decimalMark),
+      minutesToHours(row.minutesTakenOver, decimalMark),
     ].join(separator),
   )
   return [header.join(separator), ...lines].join('\r\n') + '\r\n'

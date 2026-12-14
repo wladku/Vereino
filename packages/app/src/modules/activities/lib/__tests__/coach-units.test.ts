@@ -6,9 +6,11 @@ import {
   countCoachUnits,
   csvSeparatorFor,
   groszToDecimal,
+  minutesToHours,
   monthRange,
   ownCoachOf,
   priceCoachRow,
+  sessionMinutes,
   shiftMonth,
   type CoachContract,
   type ReportSession,
@@ -21,6 +23,7 @@ const session = (id: string, over: Partial<ReportSession> = {}): ReportSession =
   isAway: false,
   leaderPersonId: 'marek',
   ownPersonId: 'marek',
+  minutes: 60,
   ...over,
 })
 
@@ -82,6 +85,40 @@ describe('counting units (DD-14, R04, AC-008)', () => {
     expect(marek).toMatchObject({ planned: 1, handedOver: 1, matches: 2, trips: 2, balance: 0 })
     expect(marek?.sessions.map((entry) => entry.role)).toEqual(['handed_over', 'match', 'match', 'trip'])
     expect(bartek).toMatchObject({ planned: 0, takenOver: 2, balance: 2, trips: 1 })
+  })
+
+  it('adds the minutes led and taken over (REQ-CS07, DD-CS09) without changing the units', () => {
+    const rows = countCoachUnits([
+      session('a', { minutes: 60 }),
+      session('b', { minutes: 75, leaderPersonId: 'bartek' }),
+      session('c', { minutes: 90, leaderPersonId: 'bartek', ownPersonId: 'bartek' }),
+      session('m', { minutes: 105, type: 'match' }),
+      session('t', { minutes: 240, type: 'tournament', isAway: true }),
+      session('o', { minutes: 45, type: 'other' }),
+      session('n', { minutes: 30, leaderPersonId: null }),
+    ])
+    const marek = rows.find((row) => row.personId === 'marek')
+    const bartek = rows.find((row) => row.personId === 'bartek')
+    // Marek led a, the match and the away tournament; the handed-over b, the plain `other` session and the session
+    // that ended without a coach add nothing.
+    expect(marek).toMatchObject({
+      planned: 3,
+      handedOver: 2,
+      balance: 1,
+      minutesLed: 60 + 105 + 240,
+      minutesTakenOver: 0,
+    })
+    expect(bartek).toMatchObject({ planned: 1, takenOver: 1, balance: 2, minutesLed: 75 + 90, minutesTakenOver: 75 })
+  })
+
+  it('measures a session in whole minutes and shows minutes as hours with one decimal', () => {
+    expect(sessionMinutes(new Date('2026-11-03T16:00:00Z'), new Date('2026-11-03T17:15:00Z'))).toBe(75)
+    expect(sessionMinutes(new Date('2026-11-03T16:00:00Z'), new Date('2026-11-03T15:00:00Z'))).toBe(0)
+    expect(minutesToHours(0)).toBe('0.0')
+    expect(minutesToHours(75)).toBe('1.3')
+    expect(minutesToHours(225)).toBe('3.8')
+    expect(minutesToHours(90, ',')).toBe('1,5')
+    expect(minutesToHours(-90)).toBe('-1.5')
   })
 })
 
@@ -154,8 +191,17 @@ describe('the CSV export', () => {
     expect(groszToDecimal(-6050)).toBe('-60.50')
   })
 
-  it('has the AC columns, the amount only on request, quoted and formula-safe names', () => {
-    const row = { planned: 2, handedOver: 1, takenOver: 0, balance: 1, matches: 0, trips: 1 }
+  it('has the AC columns, the amount only on request, the hours last, quoted and formula-safe names', () => {
+    const row = {
+      planned: 2,
+      handedOver: 1,
+      takenOver: 0,
+      balance: 1,
+      matches: 0,
+      trips: 1,
+      minutesLed: 135,
+      minutesTakenOver: 0,
+    }
     expect(
       coachUnitsCsv(
         [
@@ -165,12 +211,12 @@ describe('the CSV export', () => {
         true,
       ),
     ).toBe(
-      'coach,planned,given,taken,balance,matches,trips,amount\r\n' +
-        '"Kowalski, Jan",2,1,0,1,0,1,1810.00\r\n' +
-        `"'=cmd ""x""",2,1,0,1,0,1,\r\n`,
+      'coach,planned,given,taken,balance,matches,trips,amount,hours,hours_taken\r\n' +
+        '"Kowalski, Jan",2,1,0,1,0,1,1810.00,2.3,0.0\r\n' +
+        `"'=cmd ""x""",2,1,0,1,0,1,,2.3,0.0\r\n`,
     )
     expect(coachUnitsCsv([{ ...row, coach: 'Marek', amount: 5 }], false)).toBe(
-      'coach,planned,given,taken,balance,matches,trips\r\nMarek,2,1,0,1,0,1\r\n',
+      'coach,planned,given,taken,balance,matches,trips,hours,hours_taken\r\nMarek,2,1,0,1,0,1,2.3,0.0\r\n',
     )
   })
 
@@ -195,13 +241,24 @@ describe('the CSV export', () => {
       matches: 'Matches',
       trips: 'Away trips',
       amount: 'Amount',
+      hours: 'Hours led',
+      hoursTaken: 'Hours as substitute',
     })
     expect(seen).toContain('activities.reports.coachUnits.columns.handedOver')
     expect(Object.keys(headers)).toEqual(Object.keys(COACH_UNITS_CSV_COLUMNS))
   })
 
-  it('writes the localized headers with the `;` separator, quoting fields that hold it', () => {
-    const row = { planned: 2, handedOver: 1, takenOver: 0, balance: 1, matches: 0, trips: 1 }
+  it('writes the localized headers with the `;` separator, quoting fields that hold it, hours with a comma', () => {
+    const row = {
+      planned: 2,
+      handedOver: 1,
+      takenOver: 0,
+      balance: 1,
+      matches: 0,
+      trips: 1,
+      minutesLed: 90,
+      minutesTakenOver: 45,
+    }
     const headers = { ...COACH_UNITS_CSV_COLUMNS, coach: 'Trener', planned: 'Zaplanowane', amount: 'Kwota; zł' }
     expect(
       coachUnitsCsv(
@@ -213,12 +270,12 @@ describe('the CSV export', () => {
         { headers, separator: ';' },
       ),
     ).toBe(
-      'Trener;Zaplanowane;given;taken;balance;matches;trips;"Kwota; zł"\r\n' +
-        'Kowalski, Jan;2;1;0;1;0;1;1810.00\r\n' +
-        '"Nowak; Anna";2;1;0;1;0;1;\r\n',
+      'Trener;Zaplanowane;given;taken;balance;matches;trips;"Kwota; zł";hours;hours_taken\r\n' +
+        'Kowalski, Jan;2;1;0;1;0;1;1810.00;1,5;0,8\r\n' +
+        '"Nowak; Anna";2;1;0;1;0;1;;1,5;0,8\r\n',
     )
     expect(coachUnitsCsv([{ ...row, coach: 'Marek', amount: 5 }], false, { separator: ';' })).toBe(
-      'coach;planned;given;taken;balance;matches;trips\r\nMarek;2;1;0;1;0;1\r\n',
+      'coach;planned;given;taken;balance;matches;trips;hours;hours_taken\r\nMarek;2;1;0;1;0;1;1,5;0,8\r\n',
     )
   })
 })

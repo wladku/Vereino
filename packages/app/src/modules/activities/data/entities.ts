@@ -1169,3 +1169,23 @@ export class CompetitionResult extends ScopedEntityBase {
   @Property({ name: 'value', type: 'text', nullable: true })
   value?: string | null
 }
+
+/**
+ * The marker of a sent monthly coach summary (coach substitutions spec *Data Models* →
+ * `activities_coach_summary_runs`, REQ-CS08, BR-CS7; phase 3, #1583): one row per club and summarised month
+ * (`YYYY-MM`, unique per organization), written by the `activities:monthly-coach-summary` job after its notices went
+ * out, so a second run — or the catch-up run of the next day — sends nothing. Holds no personal data; append-only.
+ */
+@Entity({ tableName: 'activities_coach_summary_runs' })
+@Unique({ name: 'activities_coach_summary_runs_org_month_unique', properties: ['organizationId', 'month'] })
+@Index({ name: 'activities_coach_summary_runs_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class CoachSummaryRun extends AppendOnlyEntityBase {
+  [OptionalProps]?: AppendOnlyEntityOptionalProps
+
+  /** The summarised month, `YYYY-MM`. */
+  @Property({ name: 'month', type: 'text' })
+  month!: string
+
+  @Property({ name: 'sent_at', type: Date })
+  sentAt!: Date
+}

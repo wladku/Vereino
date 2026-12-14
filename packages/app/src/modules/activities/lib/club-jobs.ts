@@ -58,4 +58,10 @@ export const ACTIVITIES_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     schedule: { dailyAt: '04:30' },
     description: 'Release again the stored files of deleted pictures whose release failed.',
   },
+  {
+    key: 'activities:monthly-coach-summary',
+    schedule: { dailyAt: '07:00' },
+    description:
+      'From the 2nd of a month, send the administrators, coordinators and coaches the previous month’s coach summary, once.',
+  },
 ]

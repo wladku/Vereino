@@ -118,6 +118,30 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     category: 'activities',
     actions: [],
   },
+  // Coach substitutions spec REQ-CS08, DD-CS10 (#1583): the monthly coach summary — counts only, linking to the
+  // backend report (administrators and coordinators) or to `/club/coach/units` (each coach); names stay in the report.
+  {
+    type: 'activities.coach_summary_month',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coachSummaryMonth.title',
+    bodyKey: 'activities.notifications.coachSummaryMonth.body',
+    icon: 'clipboard-list',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  {
+    type: 'activities.coach_summary_own',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coachSummaryOwn.title',
+    bodyKey: 'activities.notifications.coachSummaryOwn.body',
+    icon: 'clipboard-list',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
   // SZSP copy view spec REQ-SZ04 (#1020): the in-app twin of the planning digest — sessions of the next week (green)
   // or month (higher levels) not yet marked as planned in PZPN's SZSP; the link opens the "Do SZSP" list.
   {
