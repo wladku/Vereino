@@ -146,6 +146,7 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   enabledModules.push({ id: 'enterprise_demo', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'equipment', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'grant_settlement', from: '@vereino/enterprise' })
+  enabledModules.push({ id: 'skills', from: '@vereino/enterprise' })
   // Replaces the public `pilot_register`, which is registered above only while this switch is off (D-063 point 4, #1601).
   enabledModules.push({ id: 'pilot_register', from: '@vereino/enterprise' })
 }

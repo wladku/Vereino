@@ -87,6 +87,9 @@ export type OccurrenceSnapshot = {
   /** The session's SZSP pair (#1021); absent in a snapshot written before it: none. */
   szspEventType?: string | null
   szspEventSubtype?: string | null
+  /** Who closed the session and when (#1582); absent in a snapshot written before it: not recorded. */
+  completedByPersonId?: string | null
+  completedAt?: string | null
 }
 
 export type OccurrenceCommandResult = ActivitiesCommandResult<Occurrence, OccurrenceSnapshot> & {
@@ -118,6 +121,8 @@ export function occurrenceSnapshot(row: Occurrence): OccurrenceSnapshot {
     resultNote: row.resultNote ?? null,
     szspEventType: row.szspEventType ?? null,
     szspEventSubtype: row.szspEventSubtype ?? null,
+    completedByPersonId: row.completedByPersonId ?? null,
+    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
   }
 }
 
@@ -726,6 +731,9 @@ const reopenOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       await assertTransition(sessionTransitions, row.status, 'planned')
       const before = occurrenceSnapshot(row)
       row.status = 'planned'
+      // An open session has not been closed by anyone (#1582); the undo restores who closed it and when.
+      row.completedByPersonId = null
+      row.completedAt = null
       row.updatedAt = new Date()
       await assertSessionFits(ctx, em, row)
       return {
@@ -764,8 +772,11 @@ const reopenOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
     // The undo closes the session again, only while it is still open: a session cancelled or closed meanwhile stays so.
     if (row.status !== 'planned') await activitiesErrors.throw('occurrence_not_planned', { status: row.status })
     const em = ctx.transactionalEm as EntityManager
-    // Only the status goes back: a move, a coach change or a check-off made since the reopen stays.
+    // Only the status, with who closed the session and when (#1582), goes back: a move, a coach change or a check-off
+    // made since the reopen stays.
     row.status = before.status
+    row.completedByPersonId = before.completedByPersonId ?? null
+    row.completedAt = before.completedAt ? new Date(before.completedAt) : null
     row.updatedAt = new Date()
     await em.flush()
     await emitAfterCommit(

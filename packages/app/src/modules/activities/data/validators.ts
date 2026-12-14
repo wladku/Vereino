@@ -26,7 +26,7 @@ import {
 } from '../lib/club-events'
 import { MAX_CONFIRM_BY_MINUTES } from '../lib/confirm-by'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
-import { SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
+import { CORRECTION_REASON_MIN, SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
 import { VENUE_ADDRESS_MAX, VENUE_ADDRESS_MIN, VENUE_NAME_MAX, VENUE_NAME_MIN } from '../lib/venue'
 import {
   ACTUAL_ATTENDANCE,
@@ -234,6 +234,18 @@ export const occurrenceAssignCoachSchema = z
   })
   .strict()
 
+/**
+ * `POST /api/activities/occurrences/{id}/coach-correction` (coach substitutions spec REQ-CS06, BR-CS6; #1582): the coach
+ * who really led the closed session and the required reason (3–200 characters after trimming).
+ */
+export const occurrenceCorrectCoachSchema = z
+  .object({
+    id: z.uuid(),
+    coachPersonId: z.uuid(),
+    reason: z.string().trim().min(CORRECTION_REASON_MIN).max(SUBSTITUTION_REASON_MAX),
+  })
+  .strict()
+
 /** `activities.occurrences.take_over` (REQ-A14): the caller takes a session without a coach; nothing else is sent. */
 export const occurrenceTakeOverSchema = z.object({ id: z.uuid() }).strict()
 
@@ -297,6 +309,14 @@ export const purgeDeclarationLinksSchema = z.object({ now: instantSchema.optiona
 
 /** `activities.club_event_pictures.release_files` (#1052): the operator CLI's `--now`. */
 export const releasePictureFilesSchema = z.object({ now: instantSchema.optional() }).strict()
+
+/**
+ * `activities.coach_summary.monthly` (coach substitutions spec REQ-CS08; #1583): the operator CLI's `--now` (a replayed
+ * instant; the integration tests' clock) and a dry run that only counts.
+ */
+export const monthlyCoachSummarySchema = z
+  .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
 
 /** `POST /api/activities/attendance/{id}/guardian-decision`. */
 export const guardianDecisionSchema = z.object({ id: z.uuid(), approve: z.boolean() }).strict()

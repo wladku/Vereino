@@ -509,6 +509,8 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspCopiedFingerprint'
     | 'szspLockRemindedAt'
     | 'szspOutlineRemindedAt'
+    | 'completedByPersonId'
+    | 'completedAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -633,6 +635,17 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
   szspEventSubtype?: string | null
+
+  /**
+   * Who closed the session and when (coach substitutions spec REQ-CS05, DD-CS07; #1582): set by
+   * `activities.attendance.mark` with `complete: true`, cleared by `activities.occurrences.reopen` (whose undo restores
+   * them). Null on a session closed before they were recorded, and the person is null for an account without one.
+   */
+  @Property({ name: 'completed_by_person_id', type: 'uuid', nullable: true })
+  completedByPersonId?: string | null
+
+  @Property({ name: 'completed_at', type: Date, nullable: true })
+  completedAt?: Date | null
 }
 
 /**
@@ -985,7 +998,7 @@ export class SubstitutionEntry extends AppendOnlyEntityBase {
   @Property({ name: 'new_coach_person_id', type: 'uuid', nullable: true })
   newCoachPersonId?: string | null
 
-  /** `absence_reported` / `substitute_assigned` / `coach_restored`. */
+  /** `absence_reported` / `substitute_assigned` / `coach_restored` / `coach_corrected` (a closed session, #1582). */
   @Property({ name: 'kind', type: 'text' })
   kind!: SubstitutionKind
 
@@ -1080,4 +1093,24 @@ export class CompetitionResult extends ScopedEntityBase {
   /** A short free value (a time, a distance, points), trimmed, 1–40 characters; null when only a place was recorded. */
   @Property({ name: 'value', type: 'text', nullable: true })
   value?: string | null
+}
+
+/**
+ * The marker of a sent monthly coach summary (coach substitutions spec *Data Models* →
+ * `activities_coach_summary_runs`, REQ-CS08, BR-CS7; phase 3, #1583): one row per club and summarised month
+ * (`YYYY-MM`, unique per organization), written by the `activities:monthly-coach-summary` job after its notices went
+ * out, so a second run — or the catch-up run of the next day — sends nothing. Holds no personal data; append-only.
+ */
+@Entity({ tableName: 'activities_coach_summary_runs' })
+@Unique({ name: 'activities_coach_summary_runs_org_month_unique', properties: ['organizationId', 'month'] })
+@Index({ name: 'activities_coach_summary_runs_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class CoachSummaryRun extends AppendOnlyEntityBase {
+  [OptionalProps]?: AppendOnlyEntityOptionalProps
+
+  /** The summarised month, `YYYY-MM`. */
+  @Property({ name: 'month', type: 'text' })
+  month!: string
+
+  @Property({ name: 'sent_at', type: Date })
+  sentAt!: Date
 }
