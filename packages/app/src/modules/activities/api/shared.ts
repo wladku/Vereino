@@ -26,6 +26,7 @@ import { gatheringIso } from '../lib/gathering'
 import { clubEventRefs, type ClubEventRef } from '../services/club-events'
 import { activityLabels, nameMaps } from '../services/read'
 import { substituteForOf } from '../services/substitutions'
+import { SUBSTITUTION_KINDS } from '../lib/substitutions'
 
 /**
  * Who reads activities and sessions (club spec *Users, Permissions, and Scope*): a coach of the group
@@ -89,7 +90,7 @@ export const substitutionHistorySchema = z
   .array(
     z.object({
       id: z.uuid(),
-      kind: z.enum(['absence_reported', 'substitute_assigned', 'coach_restored']),
+      kind: z.enum(SUBSTITUTION_KINDS),
       previousCoachPersonId: z.string().nullable(),
       previousCoachName: z.string().nullable(),
       newCoachPersonId: z.string().nullable(),
@@ -102,6 +103,18 @@ export const substitutionHistorySchema = z
     }),
   )
   .describe('The substitution history, oldest first (E06-S13); entries are never edited.')
+
+/** Who closed a session and when (coach substitutions spec REQ-CS05, #1582). */
+export const closedBySchema = z
+  .object({
+    personId: z.string().nullable().describe('The person who closed it; null for an account without one.'),
+    name: z.string().nullable(),
+    at: z.string().describe('When the attendance list was closed.'),
+  })
+  .nullable()
+  .describe(
+    'Who closed the session and when (#1582); null while it is open or when it was closed before this was recorded.',
+  )
 
 /** The score of a match or sparring (REQ-A15): "home" is the club's team unless the activity is away. */
 export const scoreSchema = z
@@ -635,6 +648,13 @@ export const calendarEntrySchema = z.object({
     ),
   mayScore: z.boolean().optional().describe('GET /calendar/{id}?as=coach: a started match or sparring takes a score'),
   substitutions: substitutionHistorySchema.optional().describe('GET /calendar/{id}?as=coach: the substitution history'),
+  closedBy: closedBySchema.optional(),
+  mayCorrectCoach: z
+    .boolean()
+    .optional()
+    .describe(
+      'GET /calendar/{id}?as=coach|coordinator: the caller (a coordinator of the section or the club administrator) may correct the coach of the done session; its month is the club’s current or previous one (#1582)',
+    ),
 })
 
 /** `GET`, `PUT /api/activities/occurrences/{id}/attendance` (#33): the coach's attendance list. */
@@ -664,6 +684,7 @@ export const attendanceListSchema = z.object({
   mayCancel: z
     .boolean()
     .describe('False when the club setting coach_may_cancel is off and the caller holds only a coach grant (#199)'),
+  closedBy: closedBySchema,
   timeZone: z.string(),
   rows: z.array(
     z.object({

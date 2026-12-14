@@ -26,7 +26,7 @@ import {
 } from '../lib/club-events'
 import { MAX_CONFIRM_BY_MINUTES } from '../lib/confirm-by'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
-import { SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
+import { CORRECTION_REASON_MIN, SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
 import { VENUE_ADDRESS_MAX, VENUE_ADDRESS_MIN, VENUE_NAME_MAX, VENUE_NAME_MIN } from '../lib/venue'
 import {
   ACTUAL_ATTENDANCE,
@@ -231,6 +231,18 @@ export const occurrenceAssignCoachSchema = z
     id: z.uuid(),
     coachPersonId: z.uuid(),
     reason: z.string().max(SUBSTITUTION_REASON_MAX).nullable().optional(),
+  })
+  .strict()
+
+/**
+ * `POST /api/activities/occurrences/{id}/coach-correction` (coach substitutions spec REQ-CS06, BR-CS6; #1582): the coach
+ * who really led the closed session and the required reason (3–200 characters after trimming).
+ */
+export const occurrenceCorrectCoachSchema = z
+  .object({
+    id: z.uuid(),
+    coachPersonId: z.uuid(),
+    reason: z.string().trim().min(CORRECTION_REASON_MIN).max(SUBSTITUTION_REASON_MAX),
   })
   .strict()
 

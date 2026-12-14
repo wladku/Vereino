@@ -13,6 +13,8 @@ import {
   medicalStatusText,
   medicalStatusUrls,
   medicalStatusesById,
+  medicalsToRenewCount,
+  needsMedicalRenewal,
   notValidPersonIds,
 } from '../member/medical-status-model.ts'
 
@@ -34,6 +36,18 @@ test('only red counts as not valid', () => {
   assert.equal(isMedicalNotValid('red'), true)
   assert.equal(isMedicalNotValid('orange'), false)
   assert.equal(isMedicalNotValid('green'), false)
+})
+
+test('red and orange are to renew, green is not; the count takes each person once', () => {
+  assert.equal(needsMedicalRenewal('red'), true)
+  assert.equal(needsMedicalRenewal('orange'), true)
+  assert.equal(needsMedicalRenewal('green'), false)
+  const item = (personId, status) => [personId, { personId, status, state: 'valid', validUntil: null }]
+  assert.equal(medicalsToRenewCount(new Map()), 0)
+  assert.equal(
+    medicalsToRenewCount(new Map([item('a', 'red'), item('b', 'orange'), item('c', 'green'), item('d', 'red')])),
+    3,
+  )
 })
 
 test('the word follows the state and carries the formatted day', () => {

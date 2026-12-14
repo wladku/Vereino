@@ -16,6 +16,9 @@
 // perspective; the buttons are full width with 44 px targets, "Cancel session" last; each action ends with a toast.
 // Training outlines and medical expiry spec M-O3 (#682): a match, sparring or tournament lists its squad with the
 // medical certificate chips and warns about the players without a valid one, blocking nothing (Q-O05).
+// Coach substitutions spec phase 2 (#1582; REQ-CS05, REQ-CS06, J-CS03): a closed session names who closed it and when,
+// and the section's coordinator or the club administrator corrects its coach ("Correct coach", a bottom sheet with a
+// required reason) while its month is the club's current or previous one (`mayCorrectCoach`).
 import * as React from 'react'
 import Link from 'next/link'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
@@ -31,6 +34,7 @@ import { ScoreForm } from '../ScoreForm'
 import { showsResults } from '../../lib/competition-results'
 import { CompetitionResultsCard } from './CompetitionResultsCard'
 import { AssignCoachSheet } from './AssignCoachSheet'
+import { ClosedByLine } from '../ClosedByLine'
 import { MatchSquad, SQUAD_ACTIVITY_TYPES } from './MatchSquad'
 import { CoverRequestBlock } from './CoverRequestBlock'
 import { ReportAbsence } from './ReportAbsence'
@@ -57,15 +61,22 @@ function HistoryLine({ entry, timeZone }: { entry: SubstitutionHistoryEntry; tim
     new Date(entry.createdAt),
   )
   const empty = t('activities.common.empty')
-  const text =
-    entry.kind === 'absence_reported'
-      ? t('activities.club.session.history.absence', { name: entry.previousCoachName ?? empty })
-      : entry.previousCoachName
-        ? t('activities.club.session.history.substitute', {
-            next: entry.newCoachName ?? empty,
-            prev: entry.previousCoachName,
-          })
-        : t('activities.club.session.history.assigned', { next: entry.newCoachName ?? empty })
+  let text: string
+  if (entry.kind === 'absence_reported') {
+    text = t('activities.club.session.history.absence', { name: entry.previousCoachName ?? empty })
+  } else if (entry.kind === 'coach_corrected') {
+    text = t('activities.club.session.history.corrected', {
+      next: entry.newCoachName ?? empty,
+      prev: entry.previousCoachName ?? empty,
+    })
+  } else {
+    text = entry.previousCoachName
+      ? t('activities.club.session.history.substitute', {
+          next: entry.newCoachName ?? empty,
+          prev: entry.previousCoachName,
+        })
+      : t('activities.club.session.history.assigned', { next: entry.newCoachName ?? empty })
+  }
   return (
     <li className="text-sm" data-testid="club-session-history-entry" data-kind={entry.kind}>
       <time dateTime={entry.createdAt} className="text-muted-foreground">
@@ -228,12 +239,14 @@ export function CoachSessionBlock({
   const [cancelling, setCancelling] = React.useState(false)
   const [takingOver, setTakingOver] = React.useState(false)
   const [assigning, setAssigning] = React.useState(false)
+  const [correcting, setCorrecting] = React.useState(false)
   const { occurrence } = entry
   const cancellable = occurrence.status === 'planned' && entry.mayCancel !== false
   const history = entry.substitutions ?? []
   const fullWidth = 'min-h-11 w-full'
   const assignable = entry.mayAssign === true && occurrence.status === 'planned'
   const assignKey = occurrence.coachPersonId ? 'changeCoach' : 'assignSubstitute'
+  const correctable = entry.mayCorrectCoach === true && occurrence.status === 'done'
 
   const takeOver = async () => {
     setTakingOver(true)
@@ -272,6 +285,7 @@ export function CoachSessionBlock({
           })}
         </p>
       ) : null}
+      <ClosedByLine closedBy={entry.closedBy} timeZone={timeZone} />
       {entry.summary ? (
         <p className="text-sm" data-testid="club-session-summary">
           {summaryLine(t, entry.summary)}
@@ -315,6 +329,20 @@ export function CoachSessionBlock({
             }}
           >
             {t(`activities.club.session.${assignKey}`)}
+          </Button>
+        ) : null}
+        {/* #1582 (REQ-CS06, J-CS03): the coordinator or the administrator records who really led the closed session. */}
+        {correctable ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={fullWidth}
+            data-testid="club-session-correct-coach"
+            onClick={() => {
+              setCorrecting(true)
+            }}
+          >
+            {t('activities.club.session.correctCoach')}
           </Button>
         ) : null}
         {/* DD-A05 (#270): a coach edits the session of their own one-off event; the coordinator any planned session of
@@ -423,6 +451,16 @@ export function CoachSessionBlock({
           title={t(`activities.club.session.${assignKey}Title`, { session: absenceLabel })}
           open={assigning}
           onOpenChange={setAssigning}
+          onDone={() => onCancelled('')}
+        />
+      ) : null}
+      {correctable ? (
+        <AssignCoachSheet
+          mode="correct"
+          occurrence={occurrence}
+          title={t('activities.club.session.correctCoachTitle', { session: absenceLabel })}
+          open={correcting}
+          onOpenChange={setCorrecting}
           onDone={() => onCancelled('')}
         />
       ) : null}

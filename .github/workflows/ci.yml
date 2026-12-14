@@ -364,6 +364,22 @@ jobs:
     timeout-minutes: 45
     env:
       NEXT_PUBLIC_VEREINO_ENTERPRISE: 'true'
+    # A throwaway database for the CLI migration steps of the Enterprise package's modules (#1568); the host port is
+    # random (`job.services.postgres.ports`), never fixed.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+        env:
+          POSTGRES_USER: vereino
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: vereino_cli
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U vereino -d vereino_cli"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: corepack enable
@@ -388,6 +404,26 @@ jobs:
           yarn contracts:check --modules-root ../enterprise/src/modules
           yarn route-isolation:check --modules-root ../enterprise/src/modules
           yarn i18n:check-hardcoded --strict --modules-root ../enterprise/src/modules
+      - name: CLI migrations of the Enterprise package's modules (#1568)
+        # `scripts/vereino-cli-db-overlay.mjs`: the CLI applies, regenerates (nothing new: the committed migration and
+        # snapshot match the entity) and rolls back the migration of the fixture module from `packages/enterprise`.
+        env:
+          DATABASE_URL: postgres://vereino:secret@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/vereino_cli
+          OM_MIGRATION_REINDEX: 'off'
+          OM_ENCRYPTION_BACKFILL_CHECK: 'off'
+        run: |
+          table() { psql "$DATABASE_URL" -Atc "select to_regclass('enterprise_demo_markers') is not null"; }
+          yarn db:migrate
+          test "$(table)" = t
+          yarn db:generate | tee db-generate.log
+          if grep -q 'enterprise_demo: generated' db-generate.log; then
+            echo '::error::db:generate made a new enterprise_demo migration: the fixture snapshot is out of date'
+            exit 1
+          fi
+          yarn db:rollback --module enterprise_demo
+          test "$(table)" = f
+          yarn db:migrate
+          test "$(table)" = t
       - name: Install Playwright browser
         working-directory: packages/app
         # Drops the image's Microsoft apt source (403s, #889) and restores missing Ubuntu sources (#1414) first.
@@ -396,6 +432,12 @@ jobs:
           npx playwright install --with-deps chromium
       # The production build of the overlay shape, then ENT-TEST-03 (skipped by every public run).
       - run: yarn test:integration:vereino --filter ENT-TEST-03
+      # The cross-club isolation guard with the Enterprise package's inventory and seeds (#1568), its modules only.
+      - name: Cross-club isolation of the Enterprise package's modules
+        env:
+          VEREINO_ISOLATION_MODULES_ROOT: ../enterprise/src/modules
+          VEREINO_ISOLATION_MODULES: enterprise_demo
+        run: yarn test:integration:vereino --filter ISSUE-628 --no-build
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

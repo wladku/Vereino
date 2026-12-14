@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createFirstClub, createSecondClub, seedClub } from '../_fixtures/isolation/seed'
 import { disposeGuest, loadInventory, runProbes, snapshotReads } from '../_fixtures/isolation/probe'
-import { moduleChecksFor, moduleSeedsFor } from '../_fixtures/isolation/seeds'
+import { moduleChecksFor, moduleSeedsFor, overlaySeedsFor } from '../_fixtures/isolation/seeds'
 
 // ISSUE-628 (E22-S02, D-034: one production instance serves many clubs): one club never sees another club's data.
 // Two clubs with lookalike data share one tenant (club B is a second organization, so a route that narrows by tenant
@@ -12,21 +12,24 @@ import { moduleChecksFor, moduleSeedsFor } from '../_fixtures/isolation/seeds'
 // existence does not leak. A route keyed by an id the caller chooses answers 2xx for any id; its module's after-probe
 // check proves club B's record is unchanged. `VEREINO_ISOLATION_MODULES=people,groups` narrows a local run to some modules. A read
 // whose before/after pair straddles the club's midnight is not compared (its answer may depend on "today", #989); the
-// report lists those reads.
+// report lists those reads. `VEREINO_ISOLATION_MODULES_ROOT=../enterprise/src/modules` adds the inventory and seeds of an
+// overlaid package (#1568; the CI job `enterprise-overlay` runs it for the fixture package).
 test.describe.configure({ timeout: 3_600_000, retries: 0 })
 
 test('ISSUE-628 no Vereino route shows one club the data of another club', async ({ request }) => {
   const modules = process.env.VEREINO_ISOLATION_MODULES?.split(',').filter(Boolean) ?? null
   const entries = loadInventory(modules)
   expect(entries.length, 'the route inventory is empty').toBeGreaterThan(0)
-  const seeds = moduleSeedsFor(modules)
+  const overlay = await overlaySeedsFor(modules)
+  const seeds = [...moduleSeedsFor(modules), ...overlay.seeds]
   const first = await createFirstClub(request)
   try {
     const A = await seedClub(request, first, 'A', seeds)
     const snapshot = await snapshotReads(request, entries, A)
     const B = await seedClub(request, await createSecondClub(request, first), 'B', seeds)
     const { problems, calls, acrossMidnight } = await runProbes(request, entries, { A, B }, snapshot)
-    for (const check of moduleChecksFor(modules)) problems.push(...(await check({ request, clubs: { A, B } })))
+    for (const check of [...moduleChecksFor(modules), ...overlay.checks])
+      problems.push(...(await check({ request, clubs: { A, B } })))
     if (acrossMidnight.length > 0) {
       test.info().annotations.push({
         type: 'across-midnight',

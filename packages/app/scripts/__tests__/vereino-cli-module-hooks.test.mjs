@@ -6,7 +6,9 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
+  CLI_DB_OVERLAY_URL,
   CLI_MODULE_HOOKS_PRELOAD_URL,
+  createResolveHook,
   cliModuleHooksEnv,
   createLoadHook,
   createTsxTransform,
@@ -123,6 +125,74 @@ test('the load hook compiles .tsx files and passes every other URL on', () => {
   assert.equal(transformed.length, 1)
 })
 
+test('the CLI db index resolves to the overlay wrapper for every importer but the wrapper (#1568)', () => {
+  const state = {}
+  const hook = createResolveHook({ dbOverlayUrl: 'file:///scripts/overlay.mjs', state })
+  const index = 'file:///repo/node_modules/@open-mercato/cli/dist/lib/db/index.js'
+  const next = () => ({ url: index })
+  assert.deepEqual(
+    hook('./lib/db/index.js', { parentURL: 'file:///repo/node_modules/@open-mercato/cli/dist/mercato.js' }, next),
+    {
+      url: 'file:///scripts/overlay.mjs',
+      shortCircuit: true,
+    },
+  )
+  assert.equal(state[Symbol.for('vereino.cliDbOverlay.originalIndexUrl')], index)
+  assert.deepEqual(hook(index, { parentURL: 'file:///scripts/overlay.mjs' }, next), { url: index })
+  assert.deepEqual(
+    hook('react', {}, () => ({ url: 'file:///react.js' })),
+    { url: 'file:///react.js' },
+  )
+  assert.equal(path.basename(new URL(CLI_DB_OVERLAY_URL).pathname), 'vereino-cli-db-overlay.mjs')
+  const fallback = createResolveHook()
+  assert.deepEqual(
+    fallback('react', {}, () => ({ url: 'file:///react.js' })),
+    { url: 'file:///react.js' },
+  )
+})
+
+test('the load hook compiles a .ts file with decorators outside node_modules, and only that (#1568)', () => {
+  const transformed = []
+  const sources = {
+    'entities.ts': "import { Entity } from 'x'\n@Entity({ tableName: 't' })\nexport class T {}\n",
+    'plain.ts': '/**\n * @param x a value\n */\nexport const email = "a@b.c"\n',
+    'types.d.ts': '@Entity()\n',
+  }
+  const load = createLoadHook({
+    transformTsx: (source, filePath, loader) => {
+      transformed.push([path.basename(filePath), loader])
+      return `compiled:${loader}`
+    },
+    readFile: (filePath) => sources[path.basename(filePath)] ?? '@Decorated()\n',
+  })
+  const next = (url) => ({ passedOn: url })
+  const url = (...parts) => pathToFileURL(path.join(os.tmpdir(), ...parts)).href
+  assert.deepEqual(load(url('enterprise', 'entities.ts'), {}, next), {
+    format: 'module',
+    source: 'compiled:ts',
+    shortCircuit: true,
+  })
+  assert.deepEqual(load(url('plain.ts'), {}, next), { passedOn: url('plain.ts') })
+  assert.deepEqual(load(url('types.d.ts'), {}, next), { passedOn: url('types.d.ts') })
+  assert.deepEqual(load(url('node_modules', 'pkg', 'entities.ts'), {}, next), {
+    passedOn: url('node_modules', 'pkg', 'entities.ts'),
+  })
+  assert.deepEqual(transformed, [['entities.ts', 'ts']])
+})
+
+test('the TypeScript transform compiles legacy decorators without define semantics', () => {
+  const transform = createTsxTransform(() => loadEsbuild())
+  const code = transform(
+    "const Entity = (o: object) => (c: unknown) => c\n@Entity({ tableName: 't' })\nexport class T { label!: string; n: number = 1 }\n",
+    '/x/entities.ts',
+    'ts',
+  )
+  assert.match(code, /__decorateClass|__decorate/)
+  assert.doesNotMatch(code, /@Entity/)
+  assert.doesNotMatch(code, /__publicField\(this, "label"/)
+  assert.match(code, /sourceMappingURL=data:/)
+})
+
 test('the TSX transform loads esbuild once and emits ESM with the automatic JSX runtime', () => {
   let loads = 0
   const transform = createTsxTransform(() => {
@@ -184,7 +254,14 @@ test('install registers both hooks once and passes the preload to child processe
   assert.equal(installCliModuleHooks(options), true)
   assert.equal(installCliModuleHooks(options), false)
   assert.equal(registered.length, 1)
-  assert.equal(registered[0].resolve, resolveHook)
+  assert.equal(registered[0].resolve.name, 'resolveWithDbOverlay')
+  const passed = registered[0].resolve('react', {}, () => ({ url: 'file:///react.js' }))
+  assert.deepEqual(passed, { url: 'file:///react.js' })
+  registered[0].resolve('./lib/db/index.js', {}, () => ({ url: 'file:///n/@open-mercato/cli/dist/lib/db/index.js' }))
+  assert.equal(
+    state[Symbol.for('vereino.cliDbOverlay.originalIndexUrl')],
+    'file:///n/@open-mercato/cli/dist/lib/db/index.js',
+  )
   assert.equal(env.NODE_OPTIONS, '--enable-source-maps --import=file:///register.mjs')
   const loaded = registered[0].load('file:///c.tsx', {}, () => assert.fail('not passed on'))
   assert.match(loaded.source, /jsx-runtime/)

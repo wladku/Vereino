@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { initOperatorScope } from './services/operator-scope-init'
+import { syncAllAccessStates } from './services/access-state-sync'
 import { runDaily } from './services/daily'
 import { backfillRegister, lapseStatus, registerStatus } from './services/operator-cli'
 
@@ -110,6 +111,44 @@ const daily: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand]
+const ACCESS_STATE_USAGE =
+  'Usage: mercato pilot_register access-state sync [--tenant <tenant id> --org <organization id>]'
+
+/**
+ * `pilot_register access-state sync [--tenant --org]` (club access state spec *Rollout*, DD-AS07; #1529): writes the
+ * club access state of every club with job state (or of the one named) from its register row, one club's scope at a
+ * time — once right after the deploy that adds the state, and to repair a club. Prints one JSON line; per-club
+ * failures are listed and exit 1.
+ */
+const accessStateCommand: ModuleCli = {
+  command: 'access-state',
+  async run(argv) {
+    let parsed: { values: { tenant?: string; org?: string }; positionals: string[] }
+    try {
+      parsed = parseArgs({
+        args: argv,
+        options: { tenant: { type: 'string' }, org: { type: 'string' } },
+        strict: true,
+        allowPositionals: true,
+      })
+    } catch (error: unknown) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n${ACCESS_STATE_USAGE}\n`)
+      throw new Error('[internal] pilot_register access-state: invalid options')
+    }
+    const tenantId = parsed.values.tenant?.trim().toLowerCase() ?? ''
+    const organizationId = parsed.values.org?.trim().toLowerCase() ?? ''
+    const one = tenantId !== '' || organizationId !== ''
+    if (parsed.positionals[0] !== 'sync' || (one && (!UUID.test(tenantId) || !UUID.test(organizationId)))) {
+      process.stderr.write(`${ACCESS_STATE_USAGE}\n`)
+      throw new Error('[internal] pilot_register access-state: invalid options')
+    }
+    const result = await syncAllAccessStates(await createRequestContainer(), one ? { tenantId, organizationId } : null)
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    if (result.status === 'configuration_missing') throw new Error('[internal] VEREINO_OPERATOR_* is not configured')
+    if (result.failed.length > 0) throw new Error('[internal] pilot_register access-state sync: some clubs failed')
+  },
+}
+
+const commands: ModuleCli[] = [initOperator, backfill, status, daily, lapseStatusCommand, accessStateCommand]
 
 export default commands

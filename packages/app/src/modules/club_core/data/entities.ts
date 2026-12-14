@@ -653,3 +653,91 @@ export class PilotSeedItem extends ScopedEntityBase {
   @Property({ name: 'value', type: 'text', nullable: true })
   value?: string | null
 }
+
+/**
+ * The club access state (club access state spec *Data Models*, REQ-AS01, DD-AS02; Q-AS01 approved by the owner on
+ * #1529, 2026-12-13): at most one live row per club, in the club's own scope, written only by the command
+ * `club_core.access_state.set` from a writer's club job (today `pilot_register`). It holds what the club sees and is
+ * restricted by — the access status, the term end, the first paid month, the price guarantee, the contact address and
+ * the restriction stage with its dates (all computed by the writer, DD-AS03) — and the sent-at timestamps of the club
+ * notices. No row: nothing is shown and nothing is restricted. No personal data. A separate table, not columns on
+ * `ClubSettings`, so the daily write never bumps the settings form's version (DD-AS02).
+ */
+@Entity({ tableName: 'club_core_access_states' })
+@Index({
+  name: 'club_core_access_states_club_unique',
+  expression:
+    'create unique index "club_core_access_states_club_unique" on "club_core_access_states" ("tenant_id", "organization_id") where deleted_at is null',
+})
+@Index({ name: 'club_core_access_states_tenant_stage_idx', properties: ['tenantId', 'restrictionStage'] })
+export class ClubAccessState extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'termEndsOn'
+    | 'firstPaidMonth'
+    | 'priceGuaranteedUntil'
+    | 'contactEmail'
+    | 'restrictionStage'
+    | 'restrictionStartedOn'
+    | 'readOnlyFrom'
+    | 'deletionDate'
+    | 'ending30SentAt'
+    | 'ending7SentAt'
+    | 'graceNoticeSentAt'
+    | 'readOnlyNoticeSentAt'
+    | 'deletion30SentAt'
+    | 'deletion7SentAt'
+
+  /** The writer's module id (`pilot_register`); for the audit only. */
+  @Property({ name: 'source', type: 'text' })
+  source!: string
+
+  /** `awaiting_start`, `trial`, `deciding`, `paid`, `ended` or `no_decision` (`lib/access-state.ts`). */
+  @Property({ name: 'status', type: 'text' })
+  status!: string
+
+  /** `YYYY-MM-DD` in the club's calendar. */
+  @Property({ name: 'term_ends_on', type: 'date', nullable: true })
+  termEndsOn?: string | null
+
+  @Property({ name: 'first_paid_month', type: 'date', nullable: true })
+  firstPaidMonth?: string | null
+
+  @Property({ name: 'price_guaranteed_until', type: 'date', nullable: true })
+  priceGuaranteedUntil?: string | null
+
+  /** The writer's business contact (not personal data). */
+  @Property({ name: 'contact_email', type: 'text', nullable: true })
+  contactEmail?: string | null
+
+  /** `grace`, `read_only` or `due_for_deletion`; set together with the three dates below, or all null. */
+  @Property({ name: 'restriction_stage', type: 'text', nullable: true })
+  restrictionStage?: string | null
+
+  @Property({ name: 'restriction_started_on', type: 'date', nullable: true })
+  restrictionStartedOn?: string | null
+
+  @Property({ name: 'read_only_from', type: 'date', nullable: true })
+  readOnlyFrom?: string | null
+
+  @Property({ name: 'deletion_date', type: 'date', nullable: true })
+  deletionDate?: string | null
+
+  @Property({ name: 'ending_30_sent_at', type: Date, nullable: true })
+  ending30SentAt?: Date | null
+
+  @Property({ name: 'ending_7_sent_at', type: Date, nullable: true })
+  ending7SentAt?: Date | null
+
+  @Property({ name: 'grace_notice_sent_at', type: Date, nullable: true })
+  graceNoticeSentAt?: Date | null
+
+  @Property({ name: 'read_only_notice_sent_at', type: Date, nullable: true })
+  readOnlyNoticeSentAt?: Date | null
+
+  @Property({ name: 'deletion_30_sent_at', type: Date, nullable: true })
+  deletion30SentAt?: Date | null
+
+  @Property({ name: 'deletion_7_sent_at', type: Date, nullable: true })
+  deletion7SentAt?: Date | null
+}

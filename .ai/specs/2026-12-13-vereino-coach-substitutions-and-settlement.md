@@ -261,7 +261,8 @@ Indexes: (`organization_id`, `occurrence_id`) unique where `status in ('open','a
 | `POST` | `/api/activities/cover-requests/{id}/confirm` | `activities.cover_requests.confirm` | `{ updatedAt }` | 409 `cover_request_changed`, 409 `occurrence_coach_conflict` |
 | `POST` | `/api/activities/cover-requests/{id}/decline` | `activities.cover_requests.decline` | `{ updatedAt, reason? }` | 409 |
 | `POST` | `/api/activities/cover-requests/{id}/withdraw` | `activities.cover_requests.withdraw` | `{ updatedAt }` | 409 `cover_request_changed` |
-| `POST` | `/api/activities/occurrences/{id}/coach-correction` | `activities.occurrences.correct_coach` | `{ coachPersonId, reason, updatedAt }` | 422 `correction_window_closed`, 422 `not_done`, 422 `coach_not_candidate`, 409 |
+| `GET` | `/api/activities/occurrences/{id}/coach-correction` | — | the coaches of the club on the session date with the overlapping planned or done session that keeps each busy (as `GET …/coach`) | 403, 404 |
+| `POST` | `/api/activities/occurrences/{id}/coach-correction` | `activities.occurrences.correct_coach` | `{ coachPersonId, reason }`, the session version in the platform optimistic-lock header (as `POST …/coach`) | 422 `correction_window_closed`, 422 `correction_not_done`, 422 `coach_not_candidate`, 422 `occurrence_coach_unchanged`, 409 `occurrence_coach_conflict` / `optimistic_lock_conflict`, 400 (reason under 3 characters) |
 | `GET` | `/api/activities/reports/coach-units` | — | rows gain `minutesLed`, `minutesTakenOver` (additive) | — |
 
 Each route has per-method `metadata` and `openApi`, error codes in `activities/lib/error-codes.ts`, cross-club probes in `_fixtures/isolation/inventory/activities.json`. Undo: `open` → withdraw; `confirm` → the existing coordinator path (assign the original coach again, `coach_restored`); `correct_coach` → another correction. The CSV gains the columns `hours` and `hours_taken` **at the end** (additive; existing column order kept).

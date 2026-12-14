@@ -257,7 +257,16 @@ export async function pilotWrite(
 export type DailyRun = {
   status: string
   advance: { done: boolean; skipped: string | null; to: string | null }
-  reminder: { done: boolean; skipped: string | null; days: number | null; recipients: number; operator: string | null }
+  /** The operator's copy of the end reminder (#1529: the club's notice is in `sync.notices`). */
+  reminder: { done: boolean; skipped: string | null; days: number | null; operator: string | null }
+  /** The club access state sync (#1529): `club_core` stores the state and sends the club notices due today. */
+  sync: {
+    done: boolean
+    skipped: string | null
+    hasState: boolean
+    changed: boolean
+    notices: { kind: string; recipients: number }[]
+  }
   /** Phase 4 (#1027): the lapse step and the lapse notice (`switch_off` unless the run turns the switch on). */
   lapse: {
     done: boolean
@@ -266,11 +275,11 @@ export type DailyRun = {
     startedOn: string | null
     deleteAfter: string | null
   }
+  /** The operator's copy of the lapse notice (#1529: the club's notice is in `sync.notices`). */
   lapseNotice: {
     done: boolean
     skipped: string | null
     notice: string | null
-    recipients: number
     operator: string | null
   }
   /** Operator usage statistics (#1396): the usage step, last and isolated. */
@@ -304,13 +313,19 @@ export type ReminderDelivery = {
   person_id: string | null
 }
 
-/** The deliveries of every dispatch the register enqueued for the row `pilotId` (in the club's scope). */
+/**
+ * The deliveries of every dispatch of the row `pilotId`'s reminders and lapse notices (in the club's scope): the
+ * operator's copies the register enqueued, and (#1529) the club administrators' notices `club_core` enqueued for the
+ * club's access state.
+ */
 export async function reminderDeliveries(pilotId: string): Promise<ReminderDelivery[]> {
   return withClient(async (client) => {
     const { rows } = await client.query<ReminderDelivery>(
       `select d.template_id, d.idempotency_key, r.channel, r.locale, r.person_id
          from foundation_dispatches d join foundation_deliveries r on r.dispatch_id = d.id
-        where d.source_id = $1 and d.source_module = 'pilot_register'
+        where (d.source_id = $1 and d.source_module = 'pilot_register')
+           or (d.source_module = 'club_core' and d.source_type = 'club_core:access_state'
+               and d.organization_id = (select club_organization_id from pilot_register_pilots where id = $1))
         order by d.idempotency_key, r.channel`,
       [pilotId],
     )
@@ -339,11 +354,36 @@ export type ClubPilot = {
   banner: 'ending' | 'ended' | null
 }
 
-/** `GET /api/pilot_register/club-status` as a club administrator. */
+/** `GET /api/pilot_register/club-status` (the deprecated alias of the club access state read, #1529) as a club administrator. */
 export async function clubPilotOf(request: APIRequestContext, token: string): Promise<ClubPilot | null> {
   const answer = await call<{ pilot: ClubPilot | null }>(request, 'GET', '/api/pilot_register/club-status', token)
   expect(answer.status, JSON.stringify(answer.body)).toBe(200)
   return answer.body?.pilot ?? null
+}
+
+export type ClubAccessState = {
+  status: string
+  termEndsOn: string | null
+  daysLeft: number | null
+  firstPaidMonth: string | null
+  priceGuaranteedUntil: string | null
+  contactEmail: string | null
+  banner: 'ending' | 'ended' | null
+  restrictionStage: string | null
+  readOnlyFrom: string | null
+  deletionDate: string | null
+}
+
+/** `GET /api/club_core/access-state` as a club administrator (#1529). */
+export async function clubAccessStateOf(request: APIRequestContext, token: string): Promise<ClubAccessState | null> {
+  const answer = await call<{ accessState: ClubAccessState | null }>(
+    request,
+    'GET',
+    '/api/club_core/access-state',
+    token,
+  )
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+  return answer.body?.accessState ?? null
 }
 
 export type PilotSnapshot = { month: string; activePlayers: number; tierLabel: string | null; takenAt: string }

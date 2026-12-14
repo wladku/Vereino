@@ -18,7 +18,7 @@ import { lockSchedule } from '../data/queries'
 import { ACTIVE_COVER_STATUSES } from '../lib/cover-requests'
 import { assignmentKind, type SubstitutionKind } from '../lib/substitutions'
 import type { ActivitiesScope } from './directory'
-import { busySessionsOf, substitutionStepsOf, type BusyCoachSession } from './substitutions'
+import { busySessionsOf, substitutionStepsOf, type BusyCheck, type BusyCoachSession } from './substitutions'
 
 /** Writes one append-only entry; the decider is a person of the club. */
 export async function appendSubstitutionEntry(
@@ -91,18 +91,21 @@ export async function coverRequestBusyOf(
   }))
 }
 
-/** 409 `occurrence_coach_conflict` with the overlapping sessions (planned ones, and accepted cover requests). */
+/**
+ * 409 `occurrence_coach_conflict` with the overlapping sessions (planned ones, and accepted cover requests; for the
+ * correction of a closed session's coach, `check: 'correct'`, also the done ones — BR-CS6, #1582).
+ */
 export async function assertCoachFree(
   em: EntityManager,
   scope: ActivitiesScope,
   row: Occurrence,
   coachPersonId: string,
-  options: { exceptCoverRequestId?: string | null } = {},
+  options: { exceptCoverRequestId?: string | null; check?: BusyCheck } = {},
 ): Promise<void> {
   // One schedule writer at a time, so two assignments cannot both find the coach free.
   await lockSchedule(em, row.organizationId)
   const busy = [
-    ...(await busySessionsOf(em, scope, row, [coachPersonId])),
+    ...(await busySessionsOf(em, scope, row, [coachPersonId], options.check ?? 'assign')),
     ...(await coverRequestBusyOf(em, scope, row, coachPersonId, options.exceptCoverRequestId ?? null)),
   ]
   if (busy.length === 0) return

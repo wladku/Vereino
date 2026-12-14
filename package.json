@@ -44,6 +44,7 @@
     "db:generate": "yarn workspace @vereino/app db:generate",
     "db:migrate": "yarn workspace @vereino/app db:migrate",
     "db:greenfield": "yarn workspace @vereino/app db:greenfield",
+    "db:rollback": "yarn workspace @vereino/app db:rollback",
     "initialize": "yarn workspace @vereino/app initialize",
     "reinstall": "yarn workspace @vereino/app reinstall",
     "install-skills": "node ./scripts/install-skills.mjs",

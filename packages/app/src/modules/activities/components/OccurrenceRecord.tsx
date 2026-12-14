@@ -12,6 +12,9 @@
 // that has not ended (`mayRestore`) with a reason, and reopens a done session (`mayReopen`, AC-G02, #588) with a
 // reason, so its attendance can be checked off again. E10-S07 (#272, REQ-A15): a match or sparring shows its score, and
 // once it started the session's coach, a coach of the group, the coordinator or the administrator records it here.
+// Coach substitutions spec phase 2 (#1582; REQ-CS05, REQ-CS06): a done session names who closed it and when, and the
+// coordinator or the administrator corrects its coach with a required reason ("Correct coach", `mayCorrectCoach`) while
+// its month is the club's current or previous one.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -24,6 +27,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { AssignCoachDialog } from './AssignCoachDialog'
 import { CancelOccurrenceDialog } from './CancelOccurrenceDialog'
+import { ClosedByLine } from './ClosedByLine'
 import { MoveOccurrenceForm } from './MoveOccurrenceDialog'
 import { OccurrenceBadges, OccurrenceCoach } from './OccurrencesTable'
 import { RestoreOccurrenceDialog } from './RestoreOccurrenceDialog'
@@ -125,6 +129,7 @@ function Details({ occurrence, t }: { occurrence: OccurrenceDetail; t: Translate
             })}
           </span>
         ) : null}
+        <ClosedByLine closedBy={occurrence.closedBy} className="text-muted-foreground text-xs" />
       </span>,
     ],
     ...(occurrence.opponentName
@@ -209,6 +214,7 @@ export function OccurrenceRecord({ id }: { id: string }) {
   const [moving, setMoving] = React.useState(false)
   const [cancelling, setCancelling] = React.useState(false)
   const [staffing, setStaffing] = React.useState(false)
+  const [correcting, setCorrecting] = React.useState(false)
   const [restoring, setRestoring] = React.useState(false)
   const [reopening, setReopening] = React.useState(false)
   const query = useQuery({
@@ -256,6 +262,8 @@ export function OccurrenceRecord({ id }: { id: string }) {
   const canRestore = features.manage && occurrence.mayRestore === true
   // AC-G02 (#588): the club administrator reopens a done session with a reason.
   const canReopen = features.manage && occurrence.mayReopen === true
+  // #1582 (REQ-CS06): the coordinator or the administrator corrects a done session's coach in the open month.
+  const canCorrect = features.manage && occurrence.status === 'done' && occurrence.mayCorrectCoach === true
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -285,7 +293,7 @@ export function OccurrenceRecord({ id }: { id: string }) {
             </Link>
           ) : null}
         </div>
-        {canMove || canCancel || canOpenAttendance || canStaff || canRestore || canReopen ? (
+        {canMove || canCancel || canOpenAttendance || canStaff || canRestore || canReopen || canCorrect ? (
           <div className="flex flex-wrap items-center gap-2">
             {canOpenAttendance ? (
               <Button asChild variant="outline" size="sm">
@@ -309,6 +317,19 @@ export function OccurrenceRecord({ id }: { id: string }) {
                     ? 'activities.substitutions.change.action'
                     : 'activities.substitutions.assign.action',
                 )}
+              </Button>
+            ) : null}
+            {canCorrect ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="occurrence-correct-coach-button"
+                onClick={() => {
+                  setCorrecting(true)
+                }}
+              >
+                {t('activities.substitutions.correct.action')}
               </Button>
             ) : null}
             {canMove ? (
@@ -480,6 +501,16 @@ export function OccurrenceRecord({ id }: { id: string }) {
           occurrence={occurrence}
           open
           onOpenChange={setStaffing}
+          onDone={refetch}
+        />
+      ) : null}
+      {canCorrect && correcting ? (
+        <AssignCoachDialog
+          key={`correct-${occurrence.updatedAt ?? occurrence.id}`}
+          mode="correct"
+          occurrence={occurrence}
+          open
+          onOpenChange={setCorrecting}
           onDone={refetch}
         />
       ) : null}

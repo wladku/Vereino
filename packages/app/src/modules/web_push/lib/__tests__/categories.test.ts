@@ -65,6 +65,7 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       'activities.szsp_planning_due',
       'activities.absence_notice_return_check',
       'pilot_register.pilot_ending',
+      'club_core.access_ending',
     ])
   })
 
@@ -79,6 +80,7 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
     expect(allowListEntry('people.medical_expired')?.template).toBe('medicalReminder')
     expect(allowListEntry('activities.szsp_planning_due')?.template).toBe('reminder')
     expect(allowListEntry('pilot_register.pilot_ending')?.template).toBe('reminder')
+    expect(allowListEntry('club_core.access_ending')?.template).toBe('reminder')
     expect(allowListEntry('pilot_register.operator_pilot_ending')).toBeNull()
   })
 
