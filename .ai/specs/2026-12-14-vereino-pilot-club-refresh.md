@@ -1,7 +1,7 @@
 # Pilot club refresh: `seed-pilot --refresh` rolls a pilot club's living history forward to today
 
 **Date**: 2026-12-14
-**Status**: Draft (Open Questions answered by autonomous defaults on #1608, 2026-12-14; Q-PF07 needs the owner's yes before phase 3)
+**Status**: Ready for implementation (Open Questions answered by autonomous defaults on #1608, 2026-12-14; Q-PF07 approved by the owner on #1608, 2026-12-14)
 
 > Related: #1608 (this story). Extends: the pilot club seed (`.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md`, #968; its command `club_core seed-pilot`, guards, ledger `club_core_pilot_seed_items`, contributors `club_core.pilotSeed.<module>` and their approvals Q-PL01…Q-PL09). Reused: the environment allow-list (#1050), the shell-only slug lookup `lookupClubForOffboarding` (Q-PL03), the session generator's rules (`expandOccurrences`, the unique slot; the generator itself is not run, PF-D08), the outline copy `training.outlines.sync_sessions`, `writeGeneration` (`payments/services/generation.ts`), the attendance and text generators of `club_core/lib/pilot-seed/`. Code read: `club_core/services/pilot-seed.ts`, `club_core/cli.ts`, `foundation/lib/pilot-seed.ts`, `foundation/services/pilot-seed.ts`, the seven contributors (`*/services/pilot-seed-contributor.ts`), `activities/lib/activities-rules.ts` (`generationWindow`, `HORIZON_WEEKS`), `activities/lib/substitutions.ts` (`UNSETTLED_AFTER_HOURS`, no lower bound on the reminder), `activities/api/occurrences/route.ts` (`unsettled=1`), `groups/data/entities.ts` (`Group.isActive`, `kind`), the integration fixtures `_fixtures/pilot-seed.ts` and TEST-PL01…PL07, `docs/ops/clubs.md` "Pilot club on staging". Identifiers: requirements `PF-REQ-01…`, decisions `PF-D01…`, questions `Q-PF01…`, tests `TEST-PF01…`, acceptance `PF-AC-01…`.
 
@@ -67,7 +67,7 @@
 6. **Direct writes, no events** — as in the seed (PL-D05, Q-PL04): sessions, check-off, declarations, cancellation, matches, one-offs, outlines, payments and threads are written through each module's own code and entities, emitting nothing. Unlike the seed, the refresh runs on clubs that live, so it does not run the session generator (its event has side effects in a live club, PF-D08). The outline copy `training.outlines.sync_sessions` and, in phase 2, the charge generation path send nothing at write time. Later scheduled jobs (reminders, overdue fees) follow their normal rules, as for any club.
 7. **Ledger** — refresh rows go to `club_core_pilot_seed_items` under `refresh:<anchor>:…` keys (and `refresh:opponent`); no schema change. The ledger is read once at the start of a club's run, so `seededIds` sees the seed's and every earlier refresh's rows.
 8. **Output** — per club one JSON line (with `--slugs` several lines, one per club, in the given order): `{ status, slug, tenantId, organizationId, anchorDate, counts: { <step>: { created, existing } }, groups: [{ id, name }], testCoach: { personId }, openSession, nextSessions: [{ group, date, start, absent }], cancelledSession, upcomingMatches: [{ group, date, start, confirmByHoursBefore }], pastMatch, todayOrTomorrow, warnings }`; `dry-run` prints the planned counts and dates without writing (the fill is planned in memory).
-9. **Nightly job** (phase 3, Q-PF07) — recommended: the worker registers, at start, one repeatable queue job `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw) only when `VEREINO_PILOT_REFRESH_SLUGS` is non-empty and the environment allow-list passes; the handler runs the same refresh for each listed slug and logs one line per club. It works whether or not staging runs the scheduler. It is not a club job of the many-clubs sweep (DD-M07): a club job runs for every club, while this one runs for a short list of staging clubs found by slug; the club job alternative (`club_core:pilot-refresh` as a daily club job that does nothing unless the club's slug is listed) is offered in Q-PF07, and would raise `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629-retire-club-schedules.spec.ts`. `VEREINO_PILOT_REFRESH_SLUGS` joins the boot check (refused on production) and `packages/app/.env.example`.
+9. **Nightly job** (phase 3, Q-PF07, approved by the owner on #1608, 2026-12-14) — the worker registers, at start, one repeatable queue job `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw) only when `VEREINO_PILOT_REFRESH_SLUGS` is non-empty and the environment allow-list passes; the handler runs the same refresh for each listed slug and logs one line per club. It works whether or not staging runs the scheduler; if staging does not run the scheduler today, phase 3 also makes the worker schedule this job there. It is not a club job of the many-clubs sweep (DD-M07): a club job runs for every club, while this one runs for a short list of staging clubs found by slug; the club job alternative (`club_core:pilot-refresh` as a daily club job that does nothing unless the club's slug is listed) was offered in Q-PF07 and not chosen; it would have raised `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629-retire-club-schedules.spec.ts`. `VEREINO_PILOT_REFRESH_SLUGS` joins the boot check (refused on production) and `packages/app/.env.example`.
 10. **Docs** — `docs/ops/clubs.md`, "Pilot club on staging": the refresh command, the nightly job (phase 3) and what the coach sees after a refresh.
 
 ### Design Decisions and Alternatives
@@ -103,7 +103,7 @@
 | Operator (shell on a staging host) | `seed-pilot --refresh` | each club found by its slug; shell only, never a request | none (shell access, as `seed-pilot`) |
 | Worker (phase 3) | the nightly refresh of the listed slugs | the same slug lookup, run by the worker process, never from a request (Q-PF07) | none |
 
-Scope: `tenantId` and `organizationId` come only from the slug lookup's row of each club; every contributor gets that scope object. The refresh adds no caller to the lookup in phases 1–2 (it is `seed-pilot`, Q-PL03); phase 3 adds the worker as a caller and needs the owner's approval and an `AGENTS.md` line (Q-PF07).
+Scope: `tenantId` and `organizationId` come only from the slug lookup's row of each club; every contributor gets that scope object. The refresh adds no caller to the lookup in phases 1–2 (it is `seed-pilot`, Q-PL03); phase 3 adds the worker as a caller, approved by the owner (Q-PF07, #1608, 2026-12-14), and adds an `AGENTS.md` line for it.
 
 ## Reuse and Ownership Map
 
@@ -183,7 +183,7 @@ No domain events and no notifications from direct writes (PF-REQ-10).
 - Shell only in phases 1–2; staging allow-list first; scope only from the slug lookup; each module reads its own tables.
 - Additive: no deletion, no edit of rows a person entered (TEST-PF01 checks a coach's check-off, a guardian's declaration and a thread stay byte-for-byte equal).
 - All written people data are references to existing fictional persons; thread texts and reasons are fixed Polish texts.
-- Phase 3: a worker-side caller of the slug lookup, staging only, listed slugs only (Q-PF07, Ask First).
+- Phase 3: a worker-side caller of the slug lookup, staging only, listed slugs only (Q-PF07, Ask First approved by the owner on #1608, 2026-12-14).
 
 ## Integration Coverage
 
@@ -218,8 +218,8 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 
 ### Phase 3 — Nightly refresh on staging
 
-- **Depends on:** phase 1 merged; Q-PF07 answered by the owner (Ask First: a new worker-side caller of the slug lookup, a new environment variable).
-- **Outcome:** the repeatable worker job, the boot check and `.env.example` entry, `AGENTS.md` exception line, docs (the nightly job).
+- **Depends on:** phase 1 merged (the owner's order: phase 2 first, then phase 3). Q-PF07 approved by the owner on #1608, 2026-12-14 (Ask First: a new worker-side caller of the slug lookup, a new environment variable).
+- **Outcome:** the repeatable worker job, the boot check and `.env.example` entry, `AGENTS.md` exception line, docs (the nightly job); if staging does not run the scheduler, the change that makes the worker schedule this job on staging.
 - **Tests:** TEST-PF05.
 - **Exit gate:** TEST-PF05 green; on staging the job log shows the listed clubs refreshed at 04:00.
 
@@ -277,11 +277,11 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 | Platform reuse first | pass | generator rules, outline copy, `writeGeneration` |
 | UI contracts | pass | N/A |
 
-Verdict: `Draft — phases 1 and 2 have no blocking question; phase 3 waits for the owner's answer to Q-PF07`.
+Verdict: `Ready for implementation — no blocking question; Q-PF07 approved by the owner on #1608, 2026-12-14`.
 
 ## Open Questions
 
-Every question has an autonomous default (applied in the design above, posted on #1608). ⚠ marks an Ask First item.
+Every question has an autonomous default (applied in the design above, posted on #1608); Q-PF01…Q-PF06 and Q-PF08 stand as resolved defaults, and the owner approved Q-PF07 as recommended on #1608 (2026-12-14). ⚠ marks an Ask First item.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
@@ -292,7 +292,7 @@ Every question has an autonomous default (applied in the design above, posted on
 | Q-PF08 | The past match goes to the oldest found team group (matches are refused on class groups), and a club without a team group gets no match (recommended), or should group 1 get a training instead? | Władek Kuć | no | 2026-12-14 — autonomous default: oldest team group, none without one |
 | Q-PF05 | `--refresh` takes no profile; the texts (cancel reason, outline, thread) come from the seed's fixed lists, rotated by the anchor date (recommended), or should it accept `--profile` for texts? | Władek Kuć | no | 2026-12-14 — autonomous default: no profile |
 | Q-PF06 | With `--slugs`, a refused or failed club does not stop the others and the exit code is 1 when any club failed (recommended), or stop at the first failure? | Władek Kuć | no | 2026-12-14 — autonomous default: continue, exit 1 |
-| Q-PF07 | ⚠ The nightly refresh: a repeatable job the worker registers itself at 04:00 Europe/Warsaw for the slugs in `VEREINO_PILOT_REFRESH_SLUGS`, off when empty, refused on production by the boot check (recommended) — which adds the worker as a caller of the shell-only slug lookup (Q-PL03 approved it for the shell only) and a new environment variable — or a daily club job of the many-clubs sweep that does nothing unless the club's slug is listed (no slug lookup, but runs for every club), or a host cron calling the CLI? Also: does staging run the scheduler today (the issue says no; the app enables it inside the worker)? | Władek Kuć | phase 3 | pending — needs the owner's yes (Ask First: lookup caller outside the shell, new variable) |
+| Q-PF07 | ⚠ The nightly refresh: a repeatable job the worker registers itself at 04:00 Europe/Warsaw for the slugs in `VEREINO_PILOT_REFRESH_SLUGS`, off when empty, refused on production by the boot check (recommended) — which adds the worker as a caller of the shell-only slug lookup (Q-PL03 approved it for the shell only) and a new environment variable — or a daily club job of the many-clubs sweep that does nothing unless the club's slug is listed (no slug lookup, but runs for every club), or a host cron calling the CLI? Also: does staging run the scheduler today (the issue says no; the app enables it inside the worker)? | Władek Kuć | no | 2026-12-14 — owner decision on #1608 ([comment](https://github.com/wladku/Vereino/issues/1608#issuecomment-7701378581)), Ask First approved: the recommended repeatable worker job at 04:00 Europe/Warsaw for `VEREINO_PILOT_REFRESH_SLUGS`, off when empty or unset, refused on production; the worker may call the shell-only slug lookup for this job; the new variable is approved; if staging does not run the scheduler, phase 3 makes the worker schedule the job there |
 
 ## Changelog
 
