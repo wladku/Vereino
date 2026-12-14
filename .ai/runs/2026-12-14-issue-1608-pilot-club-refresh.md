@@ -61,3 +61,12 @@ The issue asks for a spec first (design-only, owner choices as Open Questions wi
 
 - Phase 2 (fees and messages) needs no answer; it waits for phase 1 to merge.
 - The owner answers Q-PF07 (Ask First) before phase 3, the nightly job.
+
+## CI fix run (PR #1610, 2026-12-14)
+
+- Trigger: `om-auto-fix-pr 1610`; required checks `integration (shard 3/9)`, `(5/9)` and `(9/9)` failed (run 49271567039), each on one of TEST-PF01, PF02, PF03, both attempts, with `error: duplicate key value violates unique constraint "activities_occurrences_slot_unique"` at `_fixtures/pilot-seed.ts:234` (`moveClubBack`).
+- Cause: a test-fixture bug, not a product bug. `moveClubBack` moved every session 28 days back in one `update`; Postgres checks the partial unique index `(activity_id, occurrence_date)` row by row, so a weekly session moved onto the date of a later, not yet moved session of the same series. Whether it fails depends on the heap order, which is why the same tests passed locally in the first run. The refresh itself never shifts a session (it creates sessions only on free dates), so the product code is unaffected.
+- Fix: `moveClubBack` parks the dates 36 500 days in the past and then brings them forward to the target. Reproduced on a scratch PostgreSQL 17 (11 weekly rows inserted newest first): the single update fails with the same error, the two-step update moves all 11 rows.
+- Lesson: `.ai/lessons/bulk-date-shift-meets-a-row-by-row-unique-index.md`.
+- Main was not merged: the PR has no conflict with its base `docs/issue-1608-pilot-club-refresh-spec`.
+- Local after the fix: `yarn test:integration:vereino --filter TEST-PF01` — 1 passed (1.8 m); `--filter TEST-PF02` — 1 passed (1.8 m); `--filter TEST-PF03` — 1 passed (1.8 m). `yarn typecheck:qa`, `yarn lint`, `yarn format:check`, `yarn qa-texts:check`, `yarn lessons:check` pass; `yarn guard`: no blocking findings.

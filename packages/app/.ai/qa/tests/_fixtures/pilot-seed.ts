@@ -223,6 +223,9 @@ export function writeRefreshProfile(suffix: string) {
   })
 }
 
+/** How far `moveClubBack` parks the session dates between its two steps (about 100 years). */
+const PARK_DAYS = 36_500
+
 /**
  * "Four weeks later" (pilot club refresh spec TEST-PF01): moves every dated row of the club's calendar back `days`
  * days — session dates, and their instants in the club's local time (DST-safe), the series' first, last and generated
@@ -231,13 +234,24 @@ export function writeRefreshProfile(suffix: string) {
 export async function moveClubBack(organizationId: string, days: number, timeZone = 'Europe/Warsaw'): Promise<void> {
   await withClient(async (client) => {
     const shift = `interval '${String(days)} days'`
+    // `activities_occurrences_slot_unique` (activity, date) is not deferrable, so Postgres checks it row by row: one
+    // update moving every session `days` back collides when a weekly session lands on the date of a later one of the
+    // same activity that has not moved yet. Park the dates far in the past first (no live date is there), then bring
+    // them forward to their target; neither step can meet a date of the other set.
+    const park = `interval '${String(PARK_DAYS)} days'`
     await client.query(
       `update activities_occurrences
-          set occurrence_date = occurrence_date - ${shift},
+          set occurrence_date = occurrence_date - ${shift} - ${park},
               start_at = ((start_at at time zone $2) - ${shift}) at time zone $2,
               end_at = ((end_at at time zone $2) - ${shift}) at time zone $2
         where organization_id = $1`,
       [organizationId, timeZone],
+    )
+    await client.query(
+      `update activities_occurrences
+          set occurrence_date = occurrence_date + ${park}
+        where organization_id = $1`,
+      [organizationId],
     )
     await client.query(
       `update activities_activities
