@@ -23,6 +23,11 @@
 // `activities.club_event_pictures.release_files` — the daily `activities:release-picture-files` job (#1052; event photos
 // spec DD-I12, retention rule R25): releases again the stored files of deleted pictures whose release after the commit
 // failed (`services/club-event-pictures.ts`). `system_job` only; a repeated run finds nothing more.
+//
+// `activities.coach_summary.monthly` — the daily `activities:monthly-coach-summary` job (coach substitutions spec
+// REQ-CS08, BR-CS7, Q-CS08; phase 3, #1583): from the 2nd of a month the previous month's coach summary goes to the
+// administrators, coordinators and coaches, once per club and month (`services/coach-summary.ts`). `system_job` only;
+// `dryRun` counts.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -41,6 +46,7 @@ import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
 import {
   generateOccurrencesSchema,
+  monthlyCoachSummarySchema,
   releasePictureFilesSchema,
   szspDeadlineRemindersSchema,
   szspPlanningRemindersSchema,
@@ -48,6 +54,7 @@ import {
 } from '../data/validators'
 import { horizonEnd, lastSessionDay } from '../lib/activities-rules'
 import { releaseUnreleasedPictureFiles } from '../services/club-event-pictures'
+import { runMonthlyCoachSummary, type CoachSummaryCounts } from '../services/coach-summary'
 import { clubClock, clubTimeZone } from '../services/directory'
 import { findConflicts } from '../services/schedule'
 import { activityRule } from '../services/series'
@@ -464,3 +471,57 @@ const releasePictureFilesCommand: CommandHandler<Record<string, unknown>, Releas
 }
 
 registerCommand(releasePictureFilesCommand)
+
+export type MonthlyCoachSummaryJobResult = {
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+  now: string
+  dryRun: boolean
+  counts: CoachSummaryCounts
+}
+
+const monthlyCoachSummaryCommand: CommandHandler<Record<string, unknown>, MonthlyCoachSummaryJobResult> = {
+  id: 'activities.coach_summary.monthly',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const authorized = await inWriteTransaction(ctx, 'activities.coach_summary.monthly.authorize', (em) =>
+      authorizeScoped(
+        {
+          input: monthlyCoachSummarySchema,
+          resourceKind: 'activities.organization',
+          allowedKinds: ['system_job'],
+          resolveTarget: (_parsed, _entity, scope) => ({ id: scope.organizationId, ...scope }),
+          lock: 'none',
+          scopeSource: { job: true },
+        },
+        rawInput,
+        ctx,
+        em,
+      ),
+    )
+    const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
+    const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
+    const dryRun = authorized.parsed.dryRun === true
+    const counts = await runMonthlyCoachSummary(ctx.container, scope, now, dryRun)
+    if (counts.month && !counts.alreadySent) {
+      logger.info('Monthly coach summary finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
+    }
+    return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), dryRun, counts }
+  },
+  async buildLog({ result }) {
+    // Only the run that sent the month's summary is audited; the daily runs before and after it change nothing.
+    if (result.dryRun || !result.counts.month || result.counts.alreadySent) return null
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('activities.audit.jobs.monthlyCoachSummary', 'Send the monthly coach summary'),
+      resourceKind: 'activities.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: { actingRole: result.actingRole, now: result.now, ...result.counts },
+    }
+  },
+}
+
+registerCommand(monthlyCoachSummaryCommand)

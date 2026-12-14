@@ -310,6 +310,14 @@ export const purgeDeclarationLinksSchema = z.object({ now: instantSchema.optiona
 /** `activities.club_event_pictures.release_files` (#1052): the operator CLI's `--now`. */
 export const releasePictureFilesSchema = z.object({ now: instantSchema.optional() }).strict()
 
+/**
+ * `activities.coach_summary.monthly` (coach substitutions spec REQ-CS08; #1583): the operator CLI's `--now` (a replayed
+ * instant; the integration tests' clock) and a dry run that only counts.
+ */
+export const monthlyCoachSummarySchema = z
+  .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
+
 /** `POST /api/activities/attendance/{id}/guardian-decision`. */
 export const guardianDecisionSchema = z.object({ id: z.uuid(), approve: z.boolean() }).strict()
 
