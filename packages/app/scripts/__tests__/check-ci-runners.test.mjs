@@ -64,7 +64,9 @@ test('the expression keeps dependency-bot branches and actors on GitHub-hosted r
   assert.ok(SELF_HOSTED_RUNS_ON.includes("!startsWith(github.head_ref, 'renovate/')"))
   assert.ok(SELF_HOSTED_RUNS_ON.includes("!startsWith(github.head_ref, 'dependabot/')"))
   assert.ok(SELF_HOSTED_RUNS_ON.includes(`!contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor)`))
-  assert.ok(SELF_HOSTED_RUNS_ON.includes(`!contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor)`))
+  assert.ok(
+    SELF_HOSTED_RUNS_ON.includes(`!contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor)`),
+  )
   const withoutBotGuard = SELF_HOSTED_RUNS_ON.replace(" && !startsWith(github.head_ref, 'renovate/')", '')
   assert.equal(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': withoutBotGuard })).length, 2)
 })
