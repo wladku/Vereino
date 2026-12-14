@@ -13,7 +13,8 @@
 // carries the medical certificate chip, and "Medical: not valid" narrows the loaded roster to the red ones.
 // M-23 squad (D-031 §3; #1548): a writer of medical dates (`people.medical.manage`: a coordinator, the administrator)
 // gets "Medical date" per participant, a bottom sheet that saves the date; a coach reads the hint that the coordinator
-// enters the dates.
+// enters the dates. M-23 (#1551): the header names the team's age category, level and league when set, and
+// "{n} medicals to renew" counts the red and orange chips of the loaded roster; tapping it applies the filter.
 import * as React from 'react'
 import Link from 'next/link'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,6 +34,7 @@ import {
   MemberSkeleton,
   StatusTag,
   isMedicalNotValid,
+  medicalsToRenewCount,
   useClubToday,
   useMemberNavFeatures,
   type MedicalStatusItem,
@@ -46,6 +48,7 @@ import {
 } from '../../lib/groups-rules'
 import {
   OWN_FORBIDDEN_STATE,
+  groupClassParts,
   personName,
   roleLabel,
   rowStatus,
@@ -112,6 +115,13 @@ type Sheets =
   | { kind: 'moveMany' }
   | { kind: 'medical'; personId: string; name: string }
   | null
+
+/** "2 medicals to renew" in the reader's plural form (M-23, #1551). */
+function medicalsToRenewText(t: Translate, locale: string, count: number): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const plural = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`groups.club.medical.toRenew.${plural}`, { count })
+}
 
 function MemberCard({
   row,
@@ -211,6 +221,7 @@ function MemberCard({
 
 function Roster({ group }: { group: GroupDetail }) {
   const t = useT()
+  const locale = useLocale()
   const today = useClubToday()
   const canManage = useCanManageGroups()
   // #1548: who enters medical dates (a coordinator for the own sections, the administrator); the save decides the scope.
@@ -300,6 +311,9 @@ function Roster({ group }: { group: GroupDetail }) {
     row.role === 'participant' && row.personId ? (medicalStatuses.get(row.personId) ?? null) : null
   const medicalFilterShown = medicalStatuses.size > 0
   const filtering = medicalFilterShown && notValidOnly
+  // M-23 (#1551): "{n} medicals to renew" counts red and orange; tapping it applies the filter "Medical: not valid".
+  const toRenew = medicalsToRenewCount(medicalStatuses)
+  const classParts = groupClassParts(group)
   const rows = filtering
     ? loadedRows.filter((row) => {
         const item = medicalOf(row)
@@ -374,7 +388,11 @@ function Roster({ group }: { group: GroupDetail }) {
         <h1 className="text-2xl font-semibold break-words" data-testid="club-group-name">
           {group.name}
         </h1>
-        {group.sectionName ? <p className="text-muted-foreground text-sm">{group.sectionName}</p> : null}
+        {classParts.length > 0 ? (
+          <p className="text-muted-foreground text-sm break-words" data-testid="club-group-class">
+            {classParts.join(' · ')}
+          </p>
+        ) : null}
         <p className="text-muted-foreground text-sm" data-testid="group-places">
           {t('groups.groups.places', {
             places: placesText(group.participantCount ?? 0, group.placesLimit ?? null),
@@ -475,6 +493,21 @@ function Roster({ group }: { group: GroupDetail }) {
               >
                 {t('groups.club.medical.filter')}
               </Button>
+              {toRenew > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-auto min-h-11 rounded-full px-1"
+                  data-testid="club-group-medical-renew"
+                  data-count={toRenew}
+                  onClick={() => {
+                    setNotValidOnly(true)
+                  }}
+                >
+                  <StatusTag status="warning">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
+                </Button>
+              ) : null}
             </div>
           ) : null}
           {body}
