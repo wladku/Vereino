@@ -125,6 +125,17 @@ export function formatDueDate(value: string, locale: string, short = false): str
 }
 
 /**
+ * A calendar day (`YYYY-MM-DD`) written out with the month name in the user's locale, as the order pages show
+ * a campaign's deadline ("20 grudnia 2026", "December 20, 2026"); a value that is not a day is returned as given (#1550).
+ */
+export function formatLongDate(value: string, locale: string): string {
+  const date = new Date(`${value}T12:00:00Z`)
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+}
+
+/**
  * A charge's period label for a member screen: a monthly period (`YYYY-MM`) as the month name in the user's locale
  * ("grudzień 2026", "December 2026"); any other label (a season, a camp) is returned as given (#1466).
  */
