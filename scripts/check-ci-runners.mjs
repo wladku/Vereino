@@ -8,7 +8,8 @@
 // `pull_request_target`/`workflow_run` workflow must never reach them. So for every workflow in `.github/workflows/`:
 //   - every `runs-on` is `ubuntu-latest`, or, in SELF_HOSTED_WORKFLOW only and only on a job of SELF_HOSTED_JOBS,
 //     exactly SELF_HOSTED_RUNS_ON: an allow-list of the trusted events behind the repository variable `CI_SELF_HOSTED`,
-//     narrowed to the matrix shards up to `CI_SELF_HOSTED_SHARDS` (default SELF_HOSTED_SHARDS_DEFAULT), so every CI
+//     with every dependency-bot branch or actor (`renovate/*`, `dependabot/*`, `renovate[bot]`, `dependabot[bot]`)
+//     left on GitHub-hosted runners, narrowed to the matrix shards up to `CI_SELF_HOSTED_SHARDS` (default SELF_HOSTED_SHARDS_DEFAULT), so every CI
 //     run splits its shards between the server and GitHub (#1385);
 //   - every job of SELF_HOSTED_JOBS uses SELF_HOSTED_RUNS_ON, so the set of jobs that move stays the documented one;
 //   - no other line names `self-hosted` or `vereino-ci` (a matrix, an `env` or a second expression could route a job
@@ -33,7 +34,7 @@ export const SELF_HOSTED_WORKFLOW = '.github/workflows/ci.yml'
 export const SELF_HOSTED_JOBS = ['integration-shard']
 /** How many integration shards run on the server while the repository variable `CI_SELF_HOSTED_SHARDS` is unset. */
 export const SELF_HOSTED_SHARDS_DEFAULT = 4
-export const SELF_HOSTED_RUNS_ON = `\${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '${String(SELF_HOSTED_SHARDS_DEFAULT)}') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}`
+export const SELF_HOSTED_RUNS_ON = `\${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/') && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor) && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '${String(SELF_HOSTED_SHARDS_DEFAULT)}') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}`
 
 export const SETUP_SCRIPT = 'scripts/ci-runner-setup.sh'
 /** The lines of SETUP_SCRIPT that keep runner instances apart, each with what it guarantees. */
