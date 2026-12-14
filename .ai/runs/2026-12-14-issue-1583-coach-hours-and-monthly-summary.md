@@ -56,3 +56,15 @@
 ## Open problems / next steps
 
 - Phases 1 and 2 of the spec are separate issues.
+
+## Follow-up run: PR #1588 CI (om-auto-fix-pr, 2026-12-14)
+
+- Trigger: required check `integration (shard 1/9)` failed on PR #1588.
+- Diagnosis: 73 tests passed, then the app server stopped answering (`connect ECONNREFUSED 127.0.0.1:5712` in
+  `_fixtures/auth.ts:65`); the 7 failures (TEST-N16, TEST-PR08, ISSUE-1311 ×4, ISSUE-1125-web-push-07) are outside
+  this PR's scope. Shard 1/9 failed the same way on #1589, #1591 and #1578 in the same window → CI infra, not this diff.
+- Merged `origin/main` (3 commits, no conflicts, no overlap with the PR's files).
+- Local checks on the merged tree: `yarn typecheck` clean; activities coach unit tests 22 passed; integration
+  (`--filter`, one id per run) all passed: TEST-CS06 1, TEST-CS07 1, E06-S14 1, TEST-A08 1, ISSUE-629-retire 1,
+  TEST-N16 1, TEST-PR08 1, ISSUE-1311 4, ISSUE-1125 2.
+- No code change was needed; the push of the merge re-runs CI.
