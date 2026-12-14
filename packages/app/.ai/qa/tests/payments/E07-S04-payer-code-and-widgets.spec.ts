@@ -187,6 +187,10 @@ test('E07-S04 Today tile, M-08 payer code and transfer instructions, B-01 overdu
     const [year, , day] = String(olaNow.dueDate).split('-')
     await expect(tile.getByTestId('club-tile-payments-due')).toContainText(String(Number(day)))
     await expect(tile.getByTestId('club-tile-payments-due')).toContainText(year)
+    // "due {date} · 1 charge": the row counts the open charges (#1545).
+    await expect(tile.getByTestId('club-tile-payments-count')).toHaveText(
+      uiText('payments.club.tile.chargesCount.one', { exact: true, params: { count: 1 } }),
+    )
     await tile.click()
     await expect(page).toHaveURL(/\/club\/payments$/)
     const transfer = page.getByTestId('club-payments-transfer')
