@@ -1664,7 +1664,7 @@
   "activities.cover.errors.ask": "The cover request could not be sent.",
   "activities.cover.errors.decide": "The cover request could not be updated.",
   "activities.cover.errors.load": "The cover request could not be loaded.",
-  "activities.errors.cover_not_allowed": "Only the session’s coach can ask for cover, and only before a planned session starts.",
+  "activities.errors.cover_not_allowed": "Only the session’s coach can ask for cover, and only until 2 hours before a planned session starts. Later, report your absence instead.",
   "activities.errors.cover_request_exists": "This session already has a cover request. Refresh the page.",
   "activities.errors.cover_request_taken": "Someone else was faster: a colleague has already taken this session.",
   "activities.errors.cover_not_candidate": "You cannot take this session: you are not a free coach of the club at that time.",
