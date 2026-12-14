@@ -116,7 +116,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/openai@npm:4.0.128, @ai-sdk/openai@npm:^4.0.50":
+"@ai-sdk/openai@npm:4.0.128":
   version: 4.0.128
   resolution: "@ai-sdk/openai@npm:4.0.128"
   dependencies:
@@ -137,6 +137,18 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/514940f244e236284dc9c1bde57cc043f1856afcc179e0a4e159e96da375d984ee8ad7bcb5f7e95950fb336d016e80600ba45ae333526e4caf568a18f9d1a8b6
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/openai@npm:^4.0.50":
+  version: 4.0.132
+  resolution: "@ai-sdk/openai@npm:4.0.132"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@ai-sdk/provider-utils": "npm:5.0.90"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/61268d77e996736faea2800e8edaa2243c60ddb1a46796a81a62c72e44740480beff972b511d69f85bf6d767b137c4aaf81cfd378a57ee72ee8c8b6c0781e546
   languageName: node
   linkType: hard
 
@@ -180,6 +192,20 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/fad553bfa41ae33a28af5d985619c1ce6d593adc04856e87a0915706c2c15d5114d7ee50f702a940d817f3706bdfc8d03feaecbada1bbe782c2550603b7f7a0e
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider-utils@npm:5.0.90":
+  version: 5.0.90
+  resolution: "@ai-sdk/provider-utils@npm:5.0.90"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/52fdf4046a5f9de9b716d18c55fc756eca142b01b7445f0b67c5a75874dd8d0c9f2fe7f17d34a50fcd1c2fa539fd4dc5b96ffb6a78b2b5ef5921292e58e56fe7
   languageName: node
   linkType: hard
 
