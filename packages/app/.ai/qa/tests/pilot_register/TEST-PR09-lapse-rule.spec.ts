@@ -483,7 +483,7 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     await openAsPhone(page, guardian, '/club')
     await expect(page).toHaveURL(/\/club\/lapsed$/)
     await expect(page.getByTestId('pilot-lapsed-page')).toBeVisible()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(uiText('pilot_register.lapsedPage.title'))
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(uiText('club_core.access.lapsedPage.title'))
     await expect(page.getByTestId('pilot-lapsed-rights')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376)
     await testInfo.attach('pr09-guardian-lapsed-375-pl', { body: await page.screenshot(), contentType: 'image/png' })

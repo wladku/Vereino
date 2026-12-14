@@ -437,9 +437,9 @@ register (`reminder`, `lapseNotice`). Right after the deploy that adds the state
 yarn mercato pilot_register access-state sync          # every club; one club: --tenant <id> --org <id>
 ```
 
-Until then the banner and the settings section are absent (nothing is restricted by the state yet). To clear one
-club's state — for example before the register is removed from an instance — run
-`yarn mercato club_core access-state clear --slug <slug>`.
+Until then the banner and the settings section are absent and no club is restricted by its lapse (the guards read
+the state, not the register, since phase 2 of #1529). To clear one club's state — for example before the register is
+removed from an instance — run `yarn mercato club_core access-state clear --slug <slug>`.
 
 **Lapse rule (phase 4, #1027; off by default).** Turn it on only after the owner's lawyer consultation (Q-PR09 on #983):
 set `VEREINO_PILOT_LAPSE_RULE=on` and restart. It acts on production only (or with the integration runner's allow
@@ -460,8 +460,11 @@ flag). With it on, the daily job moves a counted club with *No decision* through
 
 *Mark as paid*, *Extend* or an Edit of the status to *Deciding* (or *Pilot*) clears the lapse, withdraws the
 offboarding notice and restores full access at once (*Mark as ended* clears the lapse and keeps the notice: the club is
-leaving). Unsetting the switch (and restarting) makes both guards inert at once and stops the stages; stored stages
-stay for the record and continue when the switch is turned on again. `lapse-status` prints the switch, the clubs per
+leaving). Unsetting the switch (and restarting) makes the guards inert at once and stops the stages; stored stages
+stay for the record and continue when the switch is turned on again. The guards — every save, the API, the `/club` and
+`/backend` pages and the public sign-up, entry, rental and order-link forms — belong to `club_core` and read only the
+club's own access state, which the register's `sync` step writes; a decision restores access on the next request
+because the register syncs the state right after the operator's change. `lapse-status` prints the switch, the clubs per
 stage and the deletion commands.
 
 The platform superadmin does not see the register (403): only the operator's account does, and it cannot open any
