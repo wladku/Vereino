@@ -17,6 +17,9 @@
     ]
   },
   "peerDependencies": {
+    "@mikro-orm/core": "7.2.5",
+    "@mikro-orm/decorators": "7.2.5",
+    "@mikro-orm/migrations": "^7.1.14",
     "@open-mercato/shared": "0.10.1",
     "@open-mercato/ui": "0.10.1",
     "react": "19.2.8",
