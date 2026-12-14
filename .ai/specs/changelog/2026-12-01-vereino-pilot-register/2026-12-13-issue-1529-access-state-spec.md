@@ -1,0 +1,1 @@
+| 2026-12-13 | The club-facing parts (REQ-PR08 to REQ-PR12: banner, settings section, club reminders and lapse notices, lapse guards, `/club/lapsed`, public-intake refusal, linked-club hook) are specified to move to `club_core` as the club access state (`2026-12-13-vereino-club-access-state.md`, #1529); this spec stays the source of the rules |

@@ -1,7 +1,8 @@
 'use client'
 // `/club/club-events/[id]` — the club event on the phone (club events spec REQ-T02, REQ-T04, REQ-T08, REQ-T12, UI row
 // `/club/club-events/[id]` and its 375 px drawing; J-T01, the phone half of J-T05; E14-S05, #380): the name and the
-// status, the dates, the place with the external mark and its map link, the Public page link while published and
+// status, the dates, the place with the external mark and its map link, the "On the website" / "Club only" tag with
+// one button that shows or hides the event on the public Events page (#1549), the Public page link while published and
 // **Edit club event**; then the days with a card per part — time in the club's zone, title, category, our group or
 // "No club group", the number of visiting teams and the status — whose menu button (named after the part) opens a
 // bottom sheet with Edit, Copy, Move, Cancel and Remove (`partActions`, as the panel). Move opens the session edit
@@ -157,6 +158,34 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
     await queryClient.invalidateQueries({ queryKey: [CALENDAR_QUERY_KEY] })
   }, [queryClient, event.id])
 
+  // #1549: one tap shows the event on the club's public Events page or takes it off (mockup M-25, D-031).
+  const [switching, setSwitching] = React.useState(false)
+  const toggleVisibility = async () => {
+    const isPublic = !event.isPublic
+    setSwitching(true)
+    try {
+      await withScopedApiRequestHeaders(buildOptimisticLockHeader(event.updatedAt), () =>
+        apiCallOrThrow(
+          '/api/activities/club-events',
+          {
+            method: 'PUT',
+            headers: { ...(OWN_FORBIDDEN_STATE.headers as Record<string, string>), 'content-type': 'application/json' },
+            body: JSON.stringify({ id: event.id, isPublic }),
+          },
+          { errorMessage: t('activities.clubEvents.club.event.visibilityError') },
+        ),
+      )
+      flash(t(`activities.clubEvents.club.event.${isPublic ? 'shown' : 'hidden'}`), 'success')
+      await refresh()
+    } catch (error: unknown) {
+      if (!surfaceRecordConflict(error, t, { onRefresh: () => void refresh() })) {
+        flash(errorMessage(error, t('activities.clubEvents.club.event.visibilityError')), 'error')
+      }
+    } finally {
+      setSwitching(false)
+    }
+  }
+
   /** The part's session as it is now: its lock token is the session's, not the part's. */
   const loadSession = async (part: ClubEventPart): Promise<CancellableSession | null> => {
     if (!part.occurrenceId) return null
@@ -265,6 +294,30 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
             </a>
           ) : null}
         </p>
+        <div
+          className="flex flex-col gap-2"
+          data-testid="club-event-member-visibility"
+          data-public={event.isPublic ? '1' : '0'}
+        >
+          <span>
+            <StatusTag status={event.isPublic ? 'success' : 'neutral'} data-testid="club-event-member-visibility-tag">
+              {t(`activities.clubEvents.club.event.${event.isPublic ? 'onWebsite' : 'clubOnly'}`)}
+            </StatusTag>
+          </span>
+          {editable ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full"
+              disabled={switching}
+              aria-busy={switching}
+              data-testid="club-event-member-visibility-toggle"
+              onClick={() => void toggleVisibility()}
+            >
+              {t(`activities.clubEvents.club.event.${event.isPublic ? 'hide' : 'show'}`)}
+            </Button>
+          ) : null}
+        </div>
         {event.publicUrl ? (
           <ShareableAddress
             url={event.publicUrl}

@@ -44,7 +44,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { resolveLocaleLabel } from '@open-mercato/shared/lib/i18n/locale-label'
 import { useLocale, useSupportedLocales, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSwitchField, StatusTag } from '@vereino/ui'
+import { MedicalStatusTag, MemberSwitchField, StatusTag, type MedicalStatusLabels } from '@vereino/ui'
 import { mayFileDepartureRequest } from '../../lib/departure-rules'
 import { hasPasswordChangedMarker, withoutPasswordChangedMarker } from '../../lib/password-change'
 import { publicPersonName } from '../../lib/member-rules'
@@ -407,6 +407,35 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
   )
 }
 
+/**
+ * The ward card's sports medical certificate chip (README M-10, M-23; mockup `app.ts` ward card; #1546): the same word
+ * and tone as the status tag of the ward page's `MedicalSection` (red missing or expired, orange under a month, green
+ * valid), so the guardian sees every ward's certificate without opening each ward page. Editing stays on the ward page.
+ */
+function WardMedicalChip({ personId, medical }: { personId: string; medical: NonNullable<MemberWard['medical']> }) {
+  const t = useT()
+  const locale = useLocale()
+  const labels: MedicalStatusLabels = {
+    missing: t('people.club.medical.state.missing'),
+    unknown: t('people.club.medical.state.unknown'),
+    expired: (date) => t('people.club.medical.state.expired', { date }),
+    expiring: (date) => t('people.club.medical.state.expiring', { date }),
+    valid: (date) => t('people.club.medical.state.valid', { date }),
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="club-profile-ward-medical">
+      <span className="font-medium">{t('people.club.profile.wards.medical')}</span>
+      <MedicalStatusTag
+        item={medical}
+        labels={labels}
+        formatDate={(day) => formatCalendarDate(day, locale) ?? day}
+        personId={personId}
+        data-testid="club-profile-ward-medical-status"
+      />
+    </p>
+  )
+}
+
 function WardEntry({
   ward,
   guardianPersonId,
@@ -446,6 +475,7 @@ function WardEntry({
       </div>
       <WardNotices ward={ward} />
       <InjectionSpot spotId="vereino:club:ward:groups" context={{ personId: ward.personId, variant: 'compact' }} />
+      {ward.medical ? <WardMedicalChip personId={ward.personId} medical={ward.medical} /> : null}
       <ConsentList
         consents={ward.guardianship.consents}
         timeZone={timeZone}

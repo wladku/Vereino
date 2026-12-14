@@ -34,6 +34,8 @@ export const PRIVATE_NAMES = {
 export type PublicPitch = RentalSetup & {
   clubSlug: string
   placeSlug: string
+  /** The second place, `hala-zaplecza`: not public, no rates. */
+  hall: string
   /**
    * A Wednesday at least 8 days ahead whose Thursday is in the same month: held request 10:00–11:30, internal booking
    * 12:00–13:00, event 17:30–19:00, rental 20:00–21:30.
@@ -114,7 +116,7 @@ export async function publicPitch(request: APIRequestContext, club: Club, clubSl
     note: PRIVATE_NAMES.closureNote,
   })
   expect(closure.status, JSON.stringify(closure.body)).toBe(201)
-  return { ...setup, clubSlug, placeSlug, day, closedDay, month: day.slice(0, 7) }
+  return { ...setup, clubSlug, placeSlug, hall: hidden, day, closedDay, month: day.slice(0, 7) }
 }
 
 /** `GET /api/facilities/public/{clubSlug}/places` without a session. */

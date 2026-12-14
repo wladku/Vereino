@@ -179,6 +179,7 @@
   "people.club.profile.publicName.help": "Bez tej zgody strona publiczna pokazuje „Trener sekcji”. Zgodę możesz wycofać w każdej chwili: wyłącz ją i zapisz.",
   "people.club.profile.publicName.title": "Publiczna strona klubu",
   "people.club.profile.title": "Profil i podopieczni",
+  "people.club.profile.wards.medical": "Orzeczenie lekarskie (sport):",
   "people.club.profile.wards.age": "Wiek: {age}",
   "people.club.profile.wards.changeHint": "Otwórz podopiecznego, aby udzielić lub wycofać zgodę.",
   "people.club.profile.wards.noAccount": "Bez konta",
