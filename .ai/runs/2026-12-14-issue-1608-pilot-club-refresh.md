@@ -16,7 +16,14 @@ The issue asks for a spec first (design-only, owner choices as Open Questions wi
 1. Duplicate guard: no other queued or running run of #1608. Claimed the issue (assignee, `in-progress`, `🤖` comment naming this run, worktree and branches).
 2. FR triage: `seed-pilot` (#968) exists and anchors the history at the first run (Q-PL06, non-goal "re-anchoring"); no refresh exists in code, specs or open PRs. A real, unbuilt feature that extends the implemented pilot seed spec; a new spec is written because the refresh reverses a non-goal of the implemented one.
 3. Read the seed: orchestrator, ledger, CLI, the seven contributors, the plan library, the integration fixtures, the generator window and the unsettled reminder query (no lower bound on age).
-4. Wrote the spec (three phases: calendar and outlines; fees and messages; nightly job) with Open Questions Q-PF01…Q-PF07 and autonomous defaults; Q-PF07 (the worker as a caller of the shell-only slug lookup, a new environment variable) is Ask First and blocks phase 3 only.
+4. Wrote the spec (three phases: calendar and outlines; fees and messages; nightly job) with Open Questions Q-PF01…Q-PF08 and autonomous defaults; Q-PF07 (the worker as a caller of the shell-only slug lookup, a new environment variable) is Ask First and blocks phase 3 only.
+5. A fresh-context subagent reviewed the draft against the code (2 critical, 4 high, 5 medium, 4 low). Applied:
+   - the refresh does not run the session generator: its `activities.occurrence.generated` event supersedes external rental requests (e-mail to the renter) and re-applies absence notices (notifications) in a live club; missing sessions are written directly (PF-D08);
+   - "touched" is a person's check-off (`actual` set, not in the ledger); declarations stay as declared and the close fills only `actual`, so a ledger-less club still ends with one reminder and the unique (session, person) row is respected;
+   - the held sessions and the next session are chosen by date only, so a second refresh of the same day writes nothing;
+   - the past match goes to the oldest team group (matches are refused on class groups, Q-PF08);
+   - TEST-PF01 lists every shifted column (DST-safe local shift, `generated_until`) and picks a profile whose group 1 does not train the day before;
+   - the staging scheduler premise is restated as the issue's report, the club-job alternative is offered in Q-PF07, the `--slugs` multi-line output goes to the BC row, the `item_key` constraint claim was dropped.
 
 ## Decisions
 
