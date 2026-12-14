@@ -52,6 +52,8 @@ without changing anything that is not broken.
 
 ## Open problems / next steps
 
-- Once run 49212215022 finishes, rerun only the failed jobs: `gh run rerun 49212215022 --failed`. A shard may fail again
-  the same way while #1593 is open.
+- Run 49212215022 finished at 07:21 UTC: shards 3–9 and the other jobs passed, only shards 1 and 2 were red. I reran
+  only the failed jobs (`gh run rerun 49212215022 --failed`, attempt 2, started 07:21 UTC). My CI wait budget was used
+  up, so I did not watch the rerun. A shard may fail the same way again while #1593 is open; if so, rerun the failed
+  jobs again after the run finishes, and don't push to the branch.
 - Merging stays with the merge train.
