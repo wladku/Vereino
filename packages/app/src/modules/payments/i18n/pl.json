@@ -543,6 +543,7 @@
   "payments.club.return.title": "Wynik płatności",
   "payments.club.return.loading": "Sprawdzanie płatności…",
   "payments.club.return.back": "Wróć do płatności",
+  "payments.club.return.backToToday": "Wróć do „Dziś”",
   "payments.club.return.forbidden": "To nie jest Twoja płatność.",
   "payments.club.return.missing": "Brak płatności do pokazania.",
   "payments.club.return.received.title": "Płatność przyjęta",
