@@ -1,10 +1,13 @@
 import '@testing-library/jest-dom/jest-globals'
 import { afterAll, expect } from '@jest/globals'
+import { clearInterval, setInterval } from 'node:timers'
 import { installRssGuard } from '../../scripts/test-rss-guard.mjs'
 
 // RSS guard (#977): the heap cap (`--max-old-space-size`) does not count Buffers, ArrayBuffers or native memory.
 // Above `TEST_RSS_LIMIT_MB` the worker prints the file and test that was running and exits. The timers are taken
-// now, before any test can install fake ones; the guard of one test file stops when the file ends.
+// now, before any test can install fake ones; the guard of one test file stops when the file ends. They are Node's own
+// timers (`node:timers`), whose handle has `unref()`, also in a file that runs under `@jest-environment jsdom`, where
+// the global `setInterval` is jsdom's and returns a number (#1599).
 const rssGuard = installRssGuard({
   running: () => {
     const { testPath, currentTestName } = expect.getState()
