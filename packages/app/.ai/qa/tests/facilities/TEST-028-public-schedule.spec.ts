@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { createClub } from '../_fixtures/club'
 import { publish } from '../_fixtures/publication'
-import { PRIVATE_NAMES, publicPitch } from '../_fixtures/public-places'
+import { PRIVATE_NAMES, publicPitch, setPlacePublic } from '../_fixtures/public-places'
 import { uiText } from '../_fixtures/ui-text'
 
 // Issue #124 (E08-S04), facilities spec P-03, P-04, REQ-014, TEST-028: a guest without a session opens the club page,
@@ -68,6 +68,14 @@ test('TEST-028 public facility pages: P-01 link, P-03 cards, P-04 day list and m
     await card.click()
     await expect(page).toHaveURL(new RegExp(`/p/${slug}/places/${setup.placeSlug}$`))
     await expect(page.getByTestId('public-place-title')).toHaveText('Boisko A')
+    // The booking phone in the header, above the calendar: visible at 375 px without scrolling, and it dials (#1552).
+    const phoneLink = page.getByTestId('public-place-phone-link')
+    await expect(page.getByTestId('public-place-phone')).toContainText(
+      uiText('facilities.public.schedule.bookingPhone'),
+    )
+    await expect(phoneLink).toHaveText('600 000 000')
+    await expect(phoneLink).toHaveAttribute('href', /^tel:/)
+    await expect(phoneLink).toBeInViewport()
     await page.goto(`/p/${slug}/places/${setup.placeSlug}?month=${setup.month}`)
     // An old `?month=` permalink opens that month (#784, DD-W08).
     await expect(page.getByTestId('public-schedule-switch')).toHaveAttribute('data-range', 'month')
@@ -101,7 +109,7 @@ test('TEST-028 public facility pages: P-01 link, P-03 cards, P-04 day list and m
     await expect(page.getByTestId('public-block-hours')).toContainText('All year')
     await expect(page.getByTestId('public-block-rates')).toContainText('Municipal club')
     await expect(page.getByTestId('public-block-rates')).toContainText('External / commercial')
-    await expect(page.getByTestId('public-block-phone')).toContainText('600 000 000')
+    await expect(page.getByTestId('public-rates-empty')).toHaveCount(0)
     await expectNoPrivateNames(page)
     await expectNoPageOverflow(page)
 
@@ -155,6 +163,13 @@ test('TEST-028 public facility pages: P-01 link, P-03 cards, P-04 day list and m
     // The hall is not public: the same 404.
     await page.goto(`/p/${slug}/places/hala-zaplecza`)
     await expect(page.getByTestId('public-schedule-not-found')).toBeVisible()
+    // The hall made public has no rates: the rates heading stays with "No rates — ask by phone." (#1552).
+    const hallMade = await setPlacePublic(request, admin, setup.hall, { isPublicSchedule: true })
+    expect(hallMade.status, JSON.stringify(hallMade.body)).toBe(200)
+    await page.goto(`/p/${slug}/places/hala-zaplecza`)
+    await expect(page.getByTestId('public-block-rates')).toContainText(uiText('facilities.public.rates.title'))
+    await expect(page.getByTestId('public-rates-empty')).toHaveText(uiText('facilities.public.rates.empty'))
+    await expect(page.getByTestId('public-place-phone-link')).toHaveText('600 000 000')
 
     // The club stops publishing its facility calendars: no link on the club page, P-03 and P-04 say so.
     await publish(request, admin, slug, ['contact'], { contactPhone: '600 000 000' })
