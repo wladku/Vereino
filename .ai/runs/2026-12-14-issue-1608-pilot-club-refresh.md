@@ -24,12 +24,22 @@ The issue asks for a spec first (design-only, owner choices as Open Questions wi
    - the past match goes to the oldest team group (matches are refused on class groups, Q-PF08);
    - TEST-PF01 lists every shifted column (DST-safe local shift, `generated_until`) and picks a profile whose group 1 does not train the day before;
    - the staging scheduler premise is restated as the issue's report, the club-job alternative is offered in Q-PF07, the `--slugs` multi-line output goes to the BC row, the `item_key` constraint claim was dropped.
+6. Opened the design-only spec PR #1609 (`Refs #1608`) with the assumptions comment on the PR and the issue.
+7. Phase 1 on `feat/issue-1608-pilot-club-refresh-seed` (stacked on the spec branch):
+   - `foundation`: refresh types, `PILOT_REFRESH_STEPS`, `PILOT_REFRESH_FACT_MODULES`, optional `refreshFacts` / `refreshSteps` on the contributor, `seededIds` on the ledger;
+   - `club_core`: the pure planner `lib/pilot-seed/refresh.ts` (100 % unit coverage), `services/pilot-refresh.ts`, the CLI mode `--refresh` with `--slug`/`--slugs`;
+   - contributors: `groups` (groups, memberships, opponent; adds `Rywal (test)` when needed), `people` (test coaches after decryption, guardians, test parent's wards), `activities` (`services/pilot-refresh.ts`: the direct fill, facts, `refresh_history`, `refresh_upcoming`), `training` (outline facts, session outline, series outline copies);
+   - integration tests TEST-PF01 (seeded club moved back 28 days), TEST-PF02 (no ledger), TEST-PF03 (guards, `--slugs`); fixtures `moveClubBack`, `refreshPilot`, `writeRefreshProfile`;
+   - docs: `docs/ops/clubs.md` "Refreshing a pilot club", `BACKWARD_COMPATIBILITY.md` row of `seed-pilot`, lesson `session-generator-event-has-side-effects-in-live-clubs`.
 
 ## Decisions
 
 - One spec for the refresh, separate from the implemented seed spec: it reverses the seed's non-goal "re-anchoring the history to a later day" and has its own phases; the seed spec gets a changelog row pointing to it.
 - The refresh is a mode of `seed-pilot` (PF-D01), so the shell-only slug lookup keeps one caller and the owner's approvals Q-PL01…Q-PL09 cover phases 1–2.
 - "Exactly one reminder" needs more than the issue's 28-day close: the reminder query has no lower bound, so an earlier held session or a past one-off would stay a reminder. Untouched planned sessions of any age are closed; missing sessions are created only in the 28 days (Q-PF01).
+
+- TEST-PF01 picks the profile's weekdays so that group 1 never trains the day before the test day: the reminder count then does not depend on the hour the test runs. The "person's" check-off in TEST-PF01 closes the session, because a partially checked-off session is by design another reminder.
+- The opponent name a refresh adds lives in `club_core`'s planner and travels in the plan: a value import from `@/modules/foundation` in a `lib/` file loads the services barrel and breaks the pure unit tests.
 
 ## Files changed
 

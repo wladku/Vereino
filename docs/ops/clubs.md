@@ -378,6 +378,56 @@ the scheduled jobs; use addresses the pilot's coach controls, never a third part
 
 A pilot club that must go is offboarded and deleted like any club (the ledger is in its table list).
 
+### Refreshing a pilot club
+
+The seed anchors the history at its first run, so two weeks later the coach finds open, unmarked sessions and an
+upcoming match that already lies in the past. A refresh rolls the living history forward to **today** (the club's
+time zone) — pilot club refresh spec
+[`2026-12-14-vereino-pilot-club-refresh.md`](../../.ai/specs/2026-12-14-vereino-pilot-club-refresh.md), #1608. It runs
+under the same markers as the seed (staging, or `OM_INTEGRATION_TEST=true` locally), takes no profile, and also works on
+pilot clubs that the older scripts seeded without a ledger:
+
+```bash
+yarn mercato club_core seed-pilot --refresh --slug orly-testowo --dry-run
+yarn mercato club_core seed-pilot --refresh --slug orly-testowo
+yarn mercato club_core seed-pilot --refresh --slugs orly-testowo,sokoly-probne     # one JSON line per club
+```
+
+It finds its actors in the club: the **groups** are the active groups with a weekly training series (groups 1 and 2
+are the two oldest), the **test coach** is their coach whose last name ends with "(test)" (else the series' coach), the
+**opponent** is the club's oldest one (`Rywal (test)` is added once when there is none). Then, each only when missing:
+
+- the series sessions of the 28 days before and after today that do not exist are written (as the daily generator
+  writes them, without its notices);
+- every past session that is still planned and that nobody checked off is closed with attendance (about 80 % present,
+  8 % late, 12 % absent, half of the absences declared by the guardian the evening before), marked by its coach; a
+  guardian's declaration stays as declared;
+- group 1's latest session two or more days back stays open — the coach's **Obecność** reminder — and so do group 1's
+  sessions of yesterday (tomorrow's refresh holds or closes them);
+- two absences declared by guardians on each group's next session; one session of group 1 in the second week cancelled
+  with a reason, unless a session of the next 14 days is already cancelled;
+- an upcoming match of each team group about 12 days ahead (deadline two days before), unless it has one in the next
+  21 days; a past match of the oldest team group in the last 14 days with a score, unless it has one;
+- a one-off training of group 1 tomorrow when neither group 1 nor group 2 has a session today or tomorrow;
+- a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions.
+
+A refresh **never deletes anything and never changes what people entered**: a session someone checked off, a cancelled
+or closed session and every declaration stay as they are. Nothing is announced (no notification, e-mail or push). A
+second refresh on the same day prints `unchanged`. Its writes go to the seed ledger under `refresh:<date>:…` keys.
+
+**Output** (one line per club): `refreshed`, `unchanged` or `dry-run` (exit 0) with `counts`, `filled` (sessions
+written for missing series dates), `groups`, `testCoach`, and the dates for the pilot guide: `openSession` (the
+reminder), `nextSessions` (with `declaredAbsences`), `cancelledSession`, `upcomingMatches`, `pastMatch` and
+`todayOrTomorrow`; or `refused` with a `reason` — `environment_refused`, `club_not_found`, `club_deleted`,
+`seed_running`, `no_groups` (no active group with a weekly training series), `no_coach` — or `invalid` / `incomplete`
+as for the seed (exit 1 when any club was not refreshed; the other clubs still run).
+
+**What the coach sees after a refresh**: Today with a session today or tomorrow and one Obecność reminder (group 1's
+session two or more days back); the calendar with the last four weeks closed, the next sessions with two declared
+absences, a cancelled session in the second week and a match per team group ahead. Refresh late in the day after group
+1 trained and that session already counts as a second reminder until the next refresh. Fees and new group threads
+follow in phase 2 of the spec, a nightly refresh on staging in phase 3.
+
 ## The pilot register (start, end, first paid month)
 
 Every club joins through a free pilot (3 months, 6 for clubs promised earlier; D-048). The register keeps, per club,
