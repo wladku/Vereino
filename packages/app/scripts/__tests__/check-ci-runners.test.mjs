@@ -60,6 +60,15 @@ test('the expression sends only pushes and same-repository PRs to vereino-ci, be
   assert.match(SELF_HOSTED_RUNS_ON, /\|\| 'ubuntu-latest' \}\}$/)
 })
 
+test('the expression keeps dependency-bot branches and actors on GitHub-hosted runners', () => {
+  assert.ok(SELF_HOSTED_RUNS_ON.includes("!startsWith(github.head_ref, 'renovate/')"))
+  assert.ok(SELF_HOSTED_RUNS_ON.includes("!startsWith(github.head_ref, 'dependabot/')"))
+  assert.ok(SELF_HOSTED_RUNS_ON.includes(`!contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor)`))
+  assert.ok(SELF_HOSTED_RUNS_ON.includes(`!contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor)`))
+  const withoutBotGuard = SELF_HOSTED_RUNS_ON.replace(" && !startsWith(github.head_ref, 'renovate/')", '')
+  assert.equal(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': withoutBotGuard })).length, 2)
+})
+
 test('the expression sends only the shards up to CI_SELF_HOSTED_SHARDS to vereino-ci, default 4 (#1385)', () => {
   assert.equal(SELF_HOSTED_SHARDS_DEFAULT, 4)
   assert.ok(
