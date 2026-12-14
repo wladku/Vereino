@@ -1674,7 +1674,7 @@
   "activities.cover.errors.ask": "Nie udało się wysłać prośby o zastępstwo.",
   "activities.cover.errors.decide": "Nie udało się zmienić prośby o zastępstwo.",
   "activities.cover.errors.load": "Nie udało się wczytać prośby o zastępstwo.",
-  "activities.errors.cover_not_allowed": "O zastępstwo może poprosić tylko prowadzący, przed rozpoczęciem zaplanowanego terminu.",
+  "activities.errors.cover_not_allowed": "O zastępstwo może poprosić tylko prowadzący, najpóźniej 2 godziny przed rozpoczęciem zaplanowanego terminu. Później zgłoś nieobecność.",
   "activities.errors.cover_request_exists": "Ten termin ma już prośbę o zastępstwo. Odśwież stronę.",
   "activities.errors.cover_request_taken": "Ktoś był szybszy: inny trener już przejął ten termin.",
   "activities.errors.cover_not_candidate": "Nie możesz przejąć tego terminu: nie jesteś wtedy wolnym trenerem klubu.",
