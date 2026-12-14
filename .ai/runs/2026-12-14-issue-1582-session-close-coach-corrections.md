@@ -29,7 +29,7 @@
 - `yarn test:integration:vereino --filter TEST-CS05`: first run failed (the test read the panel detail as the coach, who lacks `activities.view`: `{"error":"Forbidden","requiredFeatures":["activities.view"]}`); fixed the test to use the coach's calendar read; second run 1 passed (2.5m).
 - `yarn test:integration:vereino --filter ISSUE-628`: 1 passed (8.0m), including the new route's probes.
 - `yarn test:integration:vereino --filter E06-S13` (club spec TEST-010): 1 passed (2.6m).
-- `yarn verify`: failed at `typecheck:qa` (`substituteForPersonId` missing on the fixture's occurrence type; cast in the test), then at `lint` (`restrict-template-expressions` in `previousMonth`; numbers wrapped in `String`); resumed runs passed every step, then a final full run (below).
+- `yarn verify`: failed at `typecheck:qa` (`substituteForPersonId` missing on the fixture's occurrence type; cast in the test), then at `lint` (`restrict-template-expressions` in `previousMonth`; numbers wrapped in `String`); resumed runs passed every step; the final full run passed all 27 steps on the commit, and `yarn guard` reported no blocking findings.
 
 ## Open problems / next steps
 
