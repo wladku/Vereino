@@ -44,8 +44,14 @@
 - `yarn typecheck`: clean.
 - `yarn test:integration:vereino --filter TEST-CS06`: 1 passed (first run failed: `event_type_not_allowed` — a one-off
   event cannot be a training; the test now moves a series session into last month).
-- `yarn test:integration:vereino --filter TEST-CS07`: see the PR (first runs failed on the administrator's role date and
-  on an assumed empty job state; both fixed).
+- `yarn test:integration:vereino --filter TEST-CS07`: 1 passed. Earlier runs failed with `monthNotified: 2` instead of
+  3 (the administrator's role starts on the test day, the replayed clock was the 3rd → recipients now read on the real
+  date) and on `expect(await jobRows(club)).toEqual([])` (a settings change in `familyFor` already re-registers the job
+  through `activities:reregister-schedule`; the assertion was dropped).
+- Reruns: `--filter E06-S14` (TEST-013) 1 passed; `--filter TEST-A08` passed; `--filter ISSUE-629` 2 passed.
+- `git merge origin/main`: already up to date.
+- `yarn verify`: all 27 steps passed.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
