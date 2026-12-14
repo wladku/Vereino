@@ -2,4 +2,4 @@
 // imports it (`forbidden-packages:check`); the platform generator imports `@vereino/enterprise/modules/<id>/…`.
 
 /** The modules of this package; `src/modules.ts` lists the same ids inside its `enterprise-switch` block. */
-export const ENTERPRISE_MODULE_IDS = ['enterprise_demo', 'equipment', 'grant_settlement'] as const
+export const ENTERPRISE_MODULE_IDS = ['enterprise_demo', 'equipment', 'grant_settlement', 'pilot_register'] as const
