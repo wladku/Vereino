@@ -92,7 +92,9 @@ export function refreshAttendance(rng: Rng, personId: string, guardianId: string
 
 function attendanceOf(p: Planner, seed: string, group: FoundGroup, date: CalendarDate): PilotRefreshAttendance[] {
   const rng = seededRng(`${p.anchor}:${seed}`)
-  return participantsOn(group, date).map((personId) => refreshAttendance(rng, personId, p.facts.guardianOf[personId] ?? null))
+  return participantsOn(group, date).map((personId) =>
+    refreshAttendance(rng, personId, p.facts.guardianOf[personId] ?? null),
+  )
 }
 
 function byStart(a: PilotRefreshSession, b: PilotRefreshSession): number {
@@ -169,7 +171,7 @@ function absences(p: Planner): PilotRefreshPlan['absences'] {
     if (need <= 0) continue
     const marked = new Set(next.attendancePersonIds)
     const free = participantsOn(group, next.date).filter(
-      (personId) => !marked.has(personId) && p.facts.guardianOf[personId] !== undefined,
+      (personId) => !marked.has(personId) && personId in p.facts.guardianOf,
     )
     // The test parent's own wards are chosen last, so the test parent's view stays plain.
     const others = free.filter((personId) => !testWards.has(personId))
@@ -205,7 +207,9 @@ function cancellation(p: Planner): PilotRefreshPlan['cancellation'] {
   const from = addCalendarDays(p.anchor, REFRESH_CANCEL_FROM_DAY)
   const session = p
     .sessionsOf(p.found[0].id)
-    .filter((entry) => entry.series && entry.status === 'planned' && !entry.touched && inDays(entry.date, from, windowEnd))
+    .filter(
+      (entry) => entry.series && entry.status === 'planned' && !entry.touched && inDays(entry.date, from, windowEnd),
+    )
     .sort(byStart)[0]
   if (!session) {
     p.warnings.push('no_session_to_cancel')
@@ -305,7 +309,9 @@ function oneOff(p: Planner): PilotRefreshOneOff | null {
   const busy = p.found
     .slice(0, 2)
     .some((group) =>
-      p.sessionsOf(group.id).some((session) => session.status === 'planned' && inDays(session.date, p.anchor, tomorrow)),
+      p
+        .sessionsOf(group.id)
+        .some((session) => session.status === 'planned' && inDays(session.date, p.anchor, tomorrow)),
     )
   if (busy) return null
   const first = p.found[0]
@@ -344,7 +350,10 @@ function outlineCopies(p: Planner): PilotRefreshPlan['outlineCopies'] {
     .sessionsOf(p.found[0].id)
     .some(
       (session) =>
-        session.activityId === seriesId && session.status === 'planned' && session.date > p.anchor && !session.hasOutline,
+        session.activityId === seriesId &&
+        session.status === 'planned' &&
+        session.date > p.anchor &&
+        !session.hasOutline,
     )
   return missing ? { key: p.key('outline_copies'), seriesId } : null
 }
@@ -362,7 +371,7 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     if (!foundIds.has(session.groupId)) continue
     byGroup.set(session.groupId, [...(byGroup.get(session.groupId) ?? []), session])
   }
-  const anchor = facts.anchorDate as CalendarDate
+  const anchor = facts.anchorDate
   const p: Planner = {
     facts,
     anchor,
@@ -428,7 +437,13 @@ export function refreshPlanCounts(plan: PilotRefreshPlan, filled: number): Recor
 }
 
 /** A session of the refresh output: its group's name, date and wall times. */
-export type RefreshSummarySession = { group: string; date: string; start: string; end: string; occurrenceId: string | null }
+export type RefreshSummarySession = {
+  group: string
+  date: string
+  start: string
+  end: string
+  occurrenceId: string | null
+}
 
 export type RefreshSummary = {
   anchorDate: string
@@ -468,7 +483,7 @@ export function refreshSummary(
     end: entry.end,
     occurrenceId: idOf(`${entry.key}:session`),
   })
-  const anchor = facts.anchorDate as CalendarDate
+  const anchor = facts.anchorDate
   const found = facts.sessions.filter((session) => names.has(session.groupId)).sort(byStart)
   const nextSessions = plan.groups.flatMap((group) => {
     const next = nextSessionOf(found, group.id, anchor)
@@ -485,7 +500,8 @@ export function refreshSummary(
   const matchEnd = addCalendarDays(anchor, REFRESH_MATCH_WINDOW_DAYS)
   const upcomingMatches = plan.groups.flatMap((group): RefreshSummary['upcomingMatches'] => {
     const planned = plan.matches.find((entry) => entry.groupId === group.id && entry.past === null)
-    if (planned) return [{ ...fromOneOff(planned), confirmByHoursBefore: (planned.confirmByMinutesBefore as number) / 60 }]
+    if (planned)
+      return [{ ...fromOneOff(planned), confirmByHoursBefore: (planned.confirmByMinutesBefore as number) / 60 }]
     const existing = found.find(
       (session) =>
         session.groupId === group.id &&

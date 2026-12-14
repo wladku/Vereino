@@ -14,13 +14,7 @@
 // records come from the facts and the plan only.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import {
-  addCalendarDays,
-  expandOccurrences,
-  normalizeLocalTime,
-  zonedInstant,
-  type CalendarDate,
-} from '@vereino/core'
+import { addCalendarDays, expandOccurrences, normalizeLocalTime, zonedInstant, type CalendarDate } from '@vereino/core'
 import {
   PILOT_REFRESH_OPPONENT_KEY,
   type PilotRefreshAttendance,
@@ -53,7 +47,11 @@ export function wallTimeIn(instant: Date, timeZone: string): string {
   )
 }
 
-type SeriesRow = { activity: Activity; weekdays: string[]; dates: (from: CalendarDate, to: CalendarDate) => CalendarDate[] }
+type SeriesRow = {
+  activity: Activity
+  weekdays: string[]
+  dates: (from: CalendarDate, to: CalendarDate) => CalendarDate[]
+}
 
 /** The active weekly training series of the active groups that still run on the anchor day, oldest first. */
 async function weeklySeries(em: EntityManager, scope: PilotSeedScope, facts: PilotRefreshFacts): Promise<SeriesRow[]> {
@@ -61,7 +59,14 @@ async function weeklySeries(em: EntityManager, scope: PilotSeedScope, facts: Pil
   if (groupIds.length === 0) return []
   const activities = await em.find(
     Activity,
-    { ...scope, groupId: { $in: groupIds }, type: 'training', recurrenceRule: { $ne: null }, isActive: true, deletedAt: null },
+    {
+      ...scope,
+      groupId: { $in: groupIds },
+      type: 'training',
+      recurrenceRule: { $ne: null },
+      isActive: true,
+      deletedAt: null,
+    },
     { orderBy: { createdAt: 'asc', id: 'asc' } },
   )
   const rows: SeriesRow[] = []
@@ -364,7 +369,11 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
     async apply(em, ctx, plan, ledger) {
       for (const entry of plan.close) {
         await ledger.ensure(em, { key: entry.key, module: MODULE, entity: 'Occurrence' }, async () => {
-          const occurrence = await em.findOneOrFail(Occurrence, { ...ctx.scope, id: entry.occurrenceId, deletedAt: null })
+          const occurrence = await em.findOneOrFail(Occurrence, {
+            ...ctx.scope,
+            id: entry.occurrenceId,
+            deletedAt: null,
+          })
           // Re-checked in the step's transaction: a session closed or checked off since the facts is left alone.
           if (occurrence.status !== 'planned' || (await touchedNow(em, ctx.scope, occurrence.id, ledger))) {
             return occurrence.id

@@ -70,7 +70,9 @@ async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: Pil
       coachIds: [
         ...new Set(
           rows
-            .filter((row) => row.role !== 'participant' && row.validFrom <= anchor && (!row.validTo || row.validTo >= anchor))
+            .filter(
+              (row) => row.role !== 'participant' && row.validFrom <= anchor && (!row.validTo || row.validTo >= anchor),
+            )
             .map((row) => row.personId),
         ),
       ],
@@ -94,11 +96,15 @@ export const groupsPilotSeedContributor: PilotSeedContributor = {
       name: 'groups.refresh_structure',
       async apply(em, { scope }, plan, ledger) {
         if (plan.opponentId !== null || plan.matches.length === 0) return
-        await ledger.ensure(em, { key: PILOT_REFRESH_OPPONENT_KEY, module: MODULE, entity: 'ExternalTeam' }, async () => {
-          const team = em.create(ExternalTeam, { ...scope, name: plan.opponentName })
-          await em.persist(team).flush()
-          return team.id
-        })
+        await ledger.ensure(
+          em,
+          { key: PILOT_REFRESH_OPPONENT_KEY, module: MODULE, entity: 'ExternalTeam' },
+          async () => {
+            const team = em.create(ExternalTeam, { ...scope, name: plan.opponentName })
+            await em.persist(team).flush()
+            return team.id
+          },
+        )
       },
     },
   ],

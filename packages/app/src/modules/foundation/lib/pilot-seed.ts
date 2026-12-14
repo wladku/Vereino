@@ -481,7 +481,13 @@ export type PilotRefreshPlan = {
   /** A one-off training tomorrow when neither group 1 nor group 2 has a session today or tomorrow. */
   oneOff: PilotRefreshOneOff | null
   /** A session outline on group 2's next session. */
-  sessionOutline: { key: string; occurrenceId: string; groupId: string; sectionId: string; outline: PilotPlanOutline } | null
+  sessionOutline: {
+    key: string
+    occurrenceId: string
+    groupId: string
+    sectionId: string
+    outline: PilotPlanOutline
+  } | null
   /** Group 1's series outline copied into its upcoming sessions without one (`training.outlines.sync_sessions`). */
   outlineCopies: { key: string; seriesId: string } | null
   /** What the plan could not place (a group without participants, no free day …), one code each. */

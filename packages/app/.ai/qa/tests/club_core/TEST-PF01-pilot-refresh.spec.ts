@@ -151,7 +151,8 @@ test('TEST-PF01 seed-pilot --refresh rolls a seeded pilot club forward to today'
     }
     expect(
       after.some(
-        (row) => row.status === 'planned' && (row.occurrence_date === today || row.occurrence_date === addDays(today, 1)),
+        (row) =>
+          row.status === 'planned' && (row.occurrence_date === today || row.occurrence_date === addDays(today, 1)),
       ),
     ).toBe(true)
 
@@ -175,12 +176,9 @@ test('TEST-PF01 seed-pilot --refresh rolls a seeded pilot club forward to today'
       profile.coachEmail,
       await confirmPassword(request, String(started.body?.url)),
     )
-    const calendar = await call<{ items: { occurrence: { id: string; status: string | null; endAt: string | null } }[] }>(
-      request,
-      'GET',
-      `/api/activities/calendar?as=coach&from=${addDays(today, -60)}&to=${today}`,
-      coachToken,
-    )
+    const calendar = await call<{
+      items: { occurrence: { id: string; status: string | null; endAt: string | null } }[]
+    }>(request, 'GET', `/api/activities/calendar?as=coach&from=${addDays(today, -60)}&to=${today}`, coachToken)
     expect(calendar.status, JSON.stringify(calendar.body)).toBe(200)
     const cutoff = Date.now() - 24 * 3_600_000
     const reminders = (calendar.body?.items ?? [])

@@ -168,7 +168,9 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
     })
     const result = plan(facts)
     expect(result.heldSessionId).toBe(held.id)
-    expect(result.close.map((entry) => entry.occurrenceId).sort()).toEqual([old.id, pastMatch.id, 'g2-yesterday'].sort())
+    expect(result.close.map((entry) => entry.occurrenceId).sort()).toEqual(
+      [old.id, pastMatch.id, 'g2-yesterday'].sort(),
+    )
     const match = result.close.find((entry) => entry.occurrenceId === pastMatch.id)
     expect(match?.score).toEqual({ home: 3, away: 1 })
     expect(match?.markedById).toBe('test-coach')
@@ -224,7 +226,11 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
   it('cancels group 1 session of the second week unless one of the next 14 days is cancelled', () => {
     const second = session('g1', 9)
     const result = plan(baseFacts((entry) => (entry.sessions = [session('g1', 2), session('g1', 7), second])))
-    expect(result.cancellation).toEqual({ key: `refresh:${ANCHOR}:cancel`, occurrenceId: second.id, reason: PILOT_CANCEL_REASON })
+    expect(result.cancellation).toEqual({
+      key: `refresh:${ANCHOR}:cancel`,
+      occurrenceId: second.id,
+      reason: PILOT_CANCEL_REASON,
+    })
     const already = baseFacts((entry) => (entry.sessions = [second, session('g2', 3, { status: 'cancelled' })]))
     expect(plan(already).cancellation).toBeNull()
     const none = plan(baseFacts())
@@ -307,7 +313,11 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       }),
     )
     expect(result.sessionOutline).toMatchObject({ occurrenceId: g2Next.id, groupId: 'g2', sectionId: 'section-1' })
-    expect(result.sessionOutline?.outline).toMatchObject({ groupKey: 'g2', durationMinutes: 60, ageCategory: 'Grupa g2' })
+    expect(result.sessionOutline?.outline).toMatchObject({
+      groupKey: 'g2',
+      durationMinutes: 60,
+      ageCategory: 'Grupa g2',
+    })
     expect(result.outlineCopies).toEqual({ key: `refresh:${ANCHOR}:outline_copies`, seriesId: 'series-g1' })
     const covered = plan(
       baseFacts((entry) => {
@@ -370,7 +380,9 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       ['Grupa g2', 2],
     ])
     expect(summary.cancelledSession).toMatchObject({ occurrenceId: cancelled.id, reason: PILOT_CANCEL_REASON })
-    expect(summary.upcomingMatches.map((entry) => [entry.group, entry.confirmByHoursBefore, entry.occurrenceId])).toEqual([
+    expect(
+      summary.upcomingMatches.map((entry) => [entry.group, entry.confirmByHoursBefore, entry.occurrenceId]),
+    ).toEqual([
       ['Grupa g1', 48, 'written-id'],
       ['Grupa g2', 48, 'written-id'],
     ])
@@ -455,8 +467,16 @@ describe('pilot club refresh helpers', () => {
     }
     expect(refreshAttendance(draws([0.1]), 'p', 'g')).toEqual({ personId: 'p', actual: 'present', declaredById: null })
     expect(refreshAttendance(draws([0.85]), 'p', 'g')).toEqual({ personId: 'p', actual: 'late', declaredById: null })
-    expect(refreshAttendance(draws([0.95, 0.1]), 'p', 'g')).toEqual({ personId: 'p', actual: 'absent', declaredById: 'g' })
-    expect(refreshAttendance(draws([0.95, 0.9]), 'p', 'g')).toEqual({ personId: 'p', actual: 'absent', declaredById: null })
+    expect(refreshAttendance(draws([0.95, 0.1]), 'p', 'g')).toEqual({
+      personId: 'p',
+      actual: 'absent',
+      declaredById: 'g',
+    })
+    expect(refreshAttendance(draws([0.95, 0.9]), 'p', 'g')).toEqual({
+      personId: 'p',
+      actual: 'absent',
+      declaredById: null,
+    })
     expect(refreshAttendance(draws([0.95]), 'p', null)).toEqual({ personId: 'p', actual: 'absent', declaredById: null })
   })
 
@@ -473,6 +493,9 @@ describe('pilot club refresh helpers', () => {
     })
     const many = Array.from({ length: REFRESH_MAX_SLUGS + 1 }, (_, index) => `club-${String(index)}`).join(',')
     expect(refreshSlugs({ slugs: many })).toEqual({ ok: false, problems: [{ option: 'slugs', problem: 'too_many' }] })
-    expect(refreshSlugs({ slug: 7, slugs: 7 })).toEqual({ ok: false, problems: [{ option: 'slug', problem: 'required' }] })
+    expect(refreshSlugs({ slug: 7, slugs: 7 })).toEqual({
+      ok: false,
+      problems: [{ option: 'slug', problem: 'required' }],
+    })
   })
 })
