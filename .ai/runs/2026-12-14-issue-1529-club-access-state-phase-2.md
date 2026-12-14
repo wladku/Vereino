@@ -47,6 +47,12 @@ guard, middleware, page, intake service or `account_links` hook; the seams get g
   `yarn verify --from lint`: all 23 steps passed (typecheck, lint, format, contracts, unit tests, build).
 - `yarn test:integration:vereino --filter <id>`, one id per run: TEST-AS02 1 passed, TEST-PR09 1 passed,
   ISSUE-1262 1 passed, ISSUE-1282 1 passed.
+- Exit gate (spec phase 2): with `pilot_register` commented out in `src/modules.ts` (not committed), `yarn generate`
+  and `yarn typecheck` passed, `node scripts/vereino-ephemeral.mjs start --port 5701` built and started the app,
+  `GET /api/pilot_register/club-status` answered 404, and `login-smoke.mjs` (agent-browser v0.38.2, the CI pin, checksum
+  verified) printed "signed in and reached …/backend" (exit 0). The first smoke attempt failed because Chromium's
+  singleton socket path under the long cezar `TMPDIR` was too long; a short private dir under `$HOME/tmp` fixed it.
+  `src/modules.ts` restored and regenerated afterwards.
 
 ## Open problems / next steps
 
