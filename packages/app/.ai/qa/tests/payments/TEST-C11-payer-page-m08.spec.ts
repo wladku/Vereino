@@ -48,6 +48,8 @@ import { uiText } from '../_fixtures/ui-text'
 // - A checkout of a partially paid charge and an open one charges the sum of the remainders; the capture books the
 //   partially paid charge for its remainder only, with no overpayment.
 // - Basia: M-08 and the Today tile read "Jaś: paid by Kasia"; the API response holds no charge and no amount of Jaś.
+// - The transfer card reads "Cash is accepted by the coach or the treasurer." for Kasia with open charges and, once
+//   everything is paid, without them (#1572).
 test.describe.configure({ timeout: 420_000 })
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000'
@@ -56,6 +58,8 @@ const RULE = 'Rodzeństwo 30%'
 const FEE_CLUB = uiText('payments.club.quote.feeClub', { exact: true, params: { amount: '0 zł' } })
 const ORDER_FOR_CHILD = uiText('payments.club.campaign.orderForChild')
 const JAS_PAID_BY_KASIA = uiText('payments.club.otherPayer', { exact: true, params: { child: 'Jaś', name: 'Kasia' } })
+// #1572 (R07, D-042): the transfer card names who accepts cash, with and without open charges.
+const CASH_ACCEPTED = uiText('payments.club.transfer.cash', { exact: true })
 const TILE_PAID_BY_KASIA = uiText('payments.club.tile.otherPays', {
   exact: true,
   params: { child: 'Jaś', name: 'Kasia' },
@@ -249,6 +253,7 @@ test('TEST-C11 M-08 ticks everything, pays what remains, names the rule and who 
       ).toContainText(RULE)
       await expect(page.getByTestId('club-payments-campaign'), locale).toContainText(ORDER_FOR_CHILD)
       await expect(page.getByTestId('club-other-payer')).toHaveCount(0)
+      await expect(page.getByTestId('club-payments-cash'), locale).toHaveText(CASH_ACCEPTED)
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await page.reload()
@@ -360,6 +365,16 @@ test('TEST-C11 M-08 ticks everything, pays what remains, names the rule and who 
       expect.objectContaining({ amount: remainder, overpayment: false }),
     ])
     expect((await getCharge(request, admin, jasNow.id)).status).toBe('paid')
+
+    // --- Kasia again, with every charge paid: no open charge, the cash line still shows (#1572) ---
+    await signInBrowser(page, request, club, kasiaUserId, kasiaEmail)
+    for (const locale of LOCALES) {
+      await openIn(page, locale, '/club/payments')
+      await expect(page.getByTestId('club-payments-empty'), locale).toBeVisible()
+      await expect(page.getByTestId('club-payments-pay')).toHaveCount(0)
+      await expect(page.getByTestId('club-payments-cash'), locale).toHaveText(CASH_ACCEPTED)
+      await expectNoPageOverflow(page)
+    }
 
     expect(violations).toEqual({})
   } finally {
