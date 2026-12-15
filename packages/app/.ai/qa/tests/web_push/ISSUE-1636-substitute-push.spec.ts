@@ -22,7 +22,7 @@ import {
 test.describe.configure({ timeout: 600_000 })
 
 /** The note and the people's names: none may reach a lock screen. */
-const PERSONAL = /Wesele|Marek|Bartek|Piotr|Zastępca|Wolny/
+const PERSONAL = new RegExp(['Wesele', 'Marek', 'Bartek', 'Piotr', 'Zastępca', 'Wolny'].join('|'))
 
 async function assignedNotice(request: APIRequestContext, token: string, occurrenceId: string): Promise<boolean> {
   return (await readNotifications(request, token)).some(
