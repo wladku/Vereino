@@ -6,6 +6,7 @@ import {
   countCoachUnits,
   csvSeparatorFor,
   groszToDecimal,
+  monthLabel,
   minutesToHours,
   monthRange,
   ownCoachOf,
@@ -189,6 +190,14 @@ describe('the CSV export', () => {
     expect(groszToDecimal(199000)).toBe('1990.00')
     expect(groszToDecimal(5)).toBe('0.05')
     expect(groszToDecimal(-6050)).toBe('-60.50')
+    // A CSV split on `;` writes the amount with the hours' decimal comma (#1606).
+    expect(groszToDecimal(199000, ',')).toBe('1990,00')
+  })
+
+  it('names a month in the locale (#1606)', () => {
+    expect(monthLabel('2026-10', 'pl')).toBe('październik 2026')
+    expect(monthLabel('2026-10', 'en')).toBe('October 2026')
+    expect(monthLabel('2027-01', 'en')).toBe('January 2027')
   })
 
   it('has the AC columns, the amount only on request, the hours last, quoted and formula-safe names', () => {
@@ -271,7 +280,7 @@ describe('the CSV export', () => {
       ),
     ).toBe(
       'Trener;Zaplanowane;given;taken;balance;matches;trips;"Kwota; zł";hours;hours_taken\r\n' +
-        'Kowalski, Jan;2;1;0;1;0;1;1810.00;1,5;0,8\r\n' +
+        'Kowalski, Jan;2;1;0;1;0;1;1810,00;1,5;0,8\r\n' +
         '"Nowak; Anna";2;1;0;1;0;1;;1,5;0,8\r\n',
     )
     expect(coachUnitsCsv([{ ...row, coach: 'Marek', amount: 5 }], false, { separator: ';' })).toBe(

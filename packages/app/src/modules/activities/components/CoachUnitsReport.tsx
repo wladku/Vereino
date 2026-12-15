@@ -11,7 +11,6 @@
 // they are session lengths from the calendar; `?month=YYYY-MM` (the monthly summary's link) opens that month.
 import * as React from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -30,7 +29,7 @@ import {
   coachUnitsUrl,
   formatAmount,
   formatHours,
-  monthFromSearch,
+  useReportMonth,
   type CoachUnitsReportData,
   type CoachUnitsRow,
 } from './coach-units-client'
@@ -101,8 +100,7 @@ export function CoachUnitsReport() {
   const locale = useLocale()
   const today = useClubToday()
   const scopeVersion = useOrganizationScopeVersion()
-  const search = useSearchParams()
-  const [month, setMonth] = React.useState(() => monthFromSearch(search?.toString() ?? '') ?? monthOf(today))
+  const [month, setMonth] = useReportMonth(monthOf(today))
   const [sectionId, setSectionId] = React.useState<string>(ALL_SECTIONS)
   const section = sectionId === ALL_SECTIONS ? undefined : sectionId
 
@@ -125,7 +123,7 @@ export function CoachUnitsReport() {
           variant="outline"
           aria-label={t('activities.reports.coachUnits.previousMonth')}
           onClick={() => {
-            setMonth((value) => shiftMonth(value, -1))
+            setMonth(shiftMonth(month, -1))
           }}
         >
           ‹
@@ -148,7 +146,7 @@ export function CoachUnitsReport() {
           variant="outline"
           aria-label={t('activities.reports.coachUnits.nextMonth')}
           onClick={() => {
-            setMonth((value) => shiftMonth(value, 1))
+            setMonth(shiftMonth(month, 1))
           }}
         >
           ›
@@ -184,12 +182,14 @@ export function CoachUnitsReport() {
   return (
     <div className="flex flex-col gap-4">
       {data ? (
-        <p className="text-muted-foreground text-sm" data-testid="coach-units-model">
-          {t('activities.reports.coachUnits.model', {
-            model: t(`activities.reports.coachUnits.models.${data.model}`),
-          })}{' '}
-          <span data-testid="coach-units-hours-note">{t('activities.reports.coachUnits.hoursNote')}</span>
-        </p>
+        <div className="text-muted-foreground flex flex-col gap-1 text-sm">
+          <p data-testid="coach-units-model">
+            {t('activities.reports.coachUnits.model', {
+              model: t(`activities.reports.coachUnits.models.${data.model}`),
+            })}
+          </p>
+          <p data-testid="coach-units-hours-note">{t('activities.reports.coachUnits.hoursNote')}</p>
+        </div>
       ) : null}
       {data && data.unsettledCount > 0 ? (
         <Alert style="light" status="warning" data-testid="coach-units-unsettled">

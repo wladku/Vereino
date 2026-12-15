@@ -53,9 +53,14 @@ async function report(request: APIRequestContext, token: string, query: string) 
 }
 
 /** The CSV as an English user reads it (the headers and the separator follow the locale, REQ-A06). */
-async function csv(request: APIRequestContext, token: string, query: string): Promise<string> {
+async function csv(
+  request: APIRequestContext,
+  token: string,
+  query: string,
+  locale: 'en' | 'pl' = 'en',
+): Promise<string> {
   const response = await request.get(`/api/activities/reports/coach-units?${query}&format=csv`, {
-    headers: { authorization: `Bearer ${token}`, cookie: 'locale=en' },
+    headers: { authorization: `Bearer ${token}`, cookie: `locale=${locale}` },
   })
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toContain('text/csv')
@@ -275,6 +280,10 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
     // The old columns keep their places; the hours follow (their values depend on the session windows, TEST-CS06).
     expect(adminCsv).toContain('\r\nMarek Trener,2,1,0,1,1,1,1730.00,')
     expect(adminCsv).toContain('\r\nBartek Zastępca,0,0,1,1,0,0,,')
+    // In Polish the CSV splits on `;` and the amount takes the hours' decimal comma (#1606).
+    expect(await csv(request, club.adminToken, `month=${month}`, 'pl')).toContain(
+      '\r\nMarek Trener;2;1;0;1;1;1;1730,00;',
+    )
     const invalidMonth = await report(request, club.adminToken, 'month=2026-13')
     expect(invalidMonth.status).toBe(400)
     expect(invalidMonth.body?.code).toBe('report_month_invalid')
