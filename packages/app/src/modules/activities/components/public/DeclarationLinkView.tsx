@@ -8,7 +8,9 @@
 // retry, saving per person, "Saved", 409 (closed meanwhile, or changed meanwhile by another guardian or the ward — the
 // page sends each person's lock token and refreshes after either 409). "Request a new one" opens the request page of the
 // link's session when the 410 names it, else the untargeted explanation (#192); a declaration waiting for a guardian's
-// confirmation says so under its controls.
+// confirmation says so under its controls. The place shows under the time, and a `confirm` session with a deadline
+// shows "Confirm by …" in the club zone (REQ-A07, D-031 §5); once it passed, "Deadline passed" with every control
+// disabled — a stale page whose declaration answers 409 `declaration_deadline_passed` refreshes into that state (#1570).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -26,6 +28,7 @@ import {
   type MemberLinkProps,
   type TokenPageState,
 } from '@vereino/ui'
+import { formatDeadline } from '../../lib/confirm-by'
 
 type DeclarationStatus = 'final' | 'pending_guardian' | 'rejected_by_guardian'
 
@@ -48,6 +51,8 @@ type LinkPage = {
     status: 'planned' | 'done' | 'cancelled'
     kind: 'absence_only' | 'confirm'
     window: 'open' | 'closed' | 'not_planned'
+    place: string | null
+    confirmBy: string | null
   }
   persons: LinkPerson[]
 }
@@ -60,6 +65,8 @@ const SIGN_IN_HREF = '/login'
 const REQUEST_LINK_HREF = '/club/link'
 /** The platform's optimistic-lock 409 code: the declaration changed since the page was read. */
 const LOCK_CONFLICT_CODE = 'optimistic_lock_conflict'
+/** The 409 code of a member declaration after the deadline of a `confirm` session (DD-A02). */
+const DEADLINE_PASSED_CODE = 'declaration_deadline_passed'
 
 function RouterLink(props: MemberLinkProps) {
   return (
@@ -100,6 +107,8 @@ export function DeclarationLinkView({ token }: { token: string }) {
   const query = useDeclarationLink(token)
   const [people, setPeople] = React.useState<Partial<Record<string, PersonState>>>({})
   const [expired, setExpired] = React.useState(false)
+  // The server refused a declaration after the deadline: trust it over this device's clock.
+  const [deadlineRefused, setDeadlineRefused] = React.useState(false)
   const load = query.data
 
   const labels: DeclarationControlsLabels = {
@@ -140,10 +149,19 @@ export function DeclarationLinkView({ token }: { token: string }) {
       } else if (call.status === 409) {
         // Either way the page is stale: read it again, so the controls show the current declaration or the closed state.
         reload = true
-        const changed = call.result?.code === LOCK_CONFLICT_CODE
+        const code = call.result?.code
+        if (code === DEADLINE_PASSED_CODE) setDeadlineRefused(true)
+        // After the deadline the refreshed page itself says "Deadline passed" and disables the controls.
         next = {
           busy: false,
-          error: t(changed ? 'activities.declarationLink.errors.changed' : 'activities.declarationLink.errors.closed'),
+          error:
+            code === DEADLINE_PASSED_CODE
+              ? null
+              : t(
+                  code === LOCK_CONFLICT_CODE
+                    ? 'activities.declarationLink.errors.changed'
+                    : 'activities.declarationLink.errors.closed',
+                ),
         }
       } else {
         const error =
@@ -162,6 +180,10 @@ export function DeclarationLinkView({ token }: { token: string }) {
 
   const state: TokenPageState = expired ? 'expired' : load ? load.status : query.isError ? 'error' : 'loading'
   const page = load?.status === 'ok' ? load.page : null
+  // Compared with the time the page was read: a refetch (after a 409) reads it again past the deadline.
+  const confirmBy = page?.session.window === 'open' && page.session.confirmBy ? new Date(page.session.confirmBy) : null
+  const deadlinePassed = confirmBy !== null && (deadlineRefused || query.dataUpdatedAt >= confirmBy.getTime())
+  const controlsOff = page?.session.window !== 'open' || deadlinePassed
   const requestLinkHref = (load?.status === 'expired' ? load.requestLinkPath : null) ?? REQUEST_LINK_HREF
   const shellLabels = {
     title: t('activities.declarationLink.title'),
@@ -204,6 +226,23 @@ export function DeclarationLinkView({ token }: { token: string }) {
                 page.session.timeZone,
               )}
             </p>
+            {page.session.place ? (
+              <p className="text-muted-foreground" data-testid="declaration-link-place">
+                {page.session.place}
+              </p>
+            ) : null}
+            {confirmBy ? (
+              <p
+                className={deadlinePassed ? 'font-medium' : undefined}
+                role={deadlinePassed ? 'status' : undefined}
+                data-testid="declaration-link-deadline"
+                data-passed={deadlinePassed ? 'true' : 'false'}
+              >
+                {t(deadlinePassed ? 'activities.deadline.passed' : 'activities.deadline.confirmBy', {
+                  at: formatDeadline(confirmBy, locale, page.session.timeZone),
+                })}
+              </p>
+            ) : null}
             {page.session.window !== 'open' ? (
               <p className="font-medium" role="status" data-testid="declaration-link-closed">
                 {page.session.status === 'cancelled'
@@ -243,7 +282,7 @@ export function DeclarationLinkView({ token }: { token: string }) {
                         declared={current?.saved?.declared ?? person.declared}
                         labels={labels}
                         busy={current?.busy === true}
-                        disabled={page.session.window !== 'open'}
+                        disabled={controlsOff}
                         error={current?.error ?? null}
                         onDeclare={(value) => void declare(person, value)}
                       />

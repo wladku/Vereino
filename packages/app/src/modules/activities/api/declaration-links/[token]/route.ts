@@ -1,7 +1,8 @@
 // `GET`, `POST /api/activities/declaration-links/{token}` — the declaration from a personal link (club spec REQ-017,
 // AC-017, TEST-017; foundation P-10, DD-35; UX concept M-14). Sessionless and rate-limited per client IP; the token in
-// the path is the only credential. `GET` peeks (spends nothing): the session, what may be declared and the persons the
-// link's holder may declare for — first names only. `POST` declares for one of them through
+// the path is the only credential. `GET` peeks (spends nothing): the session (with its place and, for a `confirm`
+// session, its "confirm by" deadline — #1570), what may be declared and the persons the link's holder may declare
+// for — first names only. `POST` declares for one of them through
 // `activities.attendance.declare_by_link` (`source = link`). An unknown, malformed or foreign token answers 404
 // `declaration_link_not_found`; an expired one 410 `token_link_expired` (the read also names the request page of the
 // link's session, #192); a person outside the link 403 `scope_denied`. The page is personal: never cached, and the
@@ -104,6 +105,8 @@ const pageSchema = z.object({
     status: z.enum(OCCURRENCE_STATUSES),
     kind: z.enum(['absence_only', 'confirm']),
     window: z.enum(['open', 'closed', 'not_planned']),
+    place: z.string().nullable(),
+    confirmBy: z.string().nullable(),
   }),
   persons: z.array(
     z.object({
@@ -149,7 +152,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Read the session and the persons of a personal link',
       description:
-        'Sessionless (REQ-017). Spends nothing. The session (activity name, date, time, status, what may be declared and whether declarations are still open) and the persons the link holder may declare for — themself when a participant, and their wards among the participants — with first names and current declarations.',
+        'Sessionless (REQ-017). Spends nothing. The session (activity name, date, time, status, what may be declared and whether declarations are still open; `place` — the club place name or the typed venue name of an away session, null when none; `confirmBy` — the ISO deadline instant of a `confirm` session, null for `absence_only` or without a deadline, after which a declaration answers 409 `declaration_deadline_passed`) and the persons the link holder may declare for — themself when a participant, and their wards among the participants — with first names and current declarations.',
       responses: [{ status: 200, description: 'The link page', schema: pageSchema }],
       errors: readErrors,
     },
