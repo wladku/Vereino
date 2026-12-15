@@ -22,6 +22,7 @@ import {
   generateVapidPair,
   parseArgs,
   runEphemeral,
+  SMOKE_CLI_COMMAND,
   runYarn,
   startApp,
   startDatabase,
@@ -45,6 +46,7 @@ test('parseArgs reads the mode and options', () => {
 test('parseArgs rejects unknown modes and incomplete options', () => {
   assert.throws(() => parseArgs([]), /usage/)
   assert.throws(() => parseArgs(['run']), /usage/)
+  assert.equal(parseArgs(['smoke', '--no-build']).mode, 'smoke')
   assert.throws(() => parseArgs(['test', '--filter']), /incomplete option: --filter/)
   assert.throws(() => parseArgs(['test', '--port', 'abc']), /incomplete option: --port/)
   assert.throws(() => parseArgs(['test', '--port']), /incomplete option: --port/)
@@ -467,6 +469,43 @@ test('runEphemeral start mode skips the build on request and waits for a signal'
     deps.calls.map(([kind, detail]) => (kind === 'yarn' ? `yarn ${detail}` : kind)),
     ['db', 'yarn initialize', 'app', 'ready', 'signal', 'app-stop', 'db-stop'],
   )
+})
+
+test('runEphemeral smoke mode runs the CLI command after the build, serves once and stops (#1629)', async () => {
+  const deps = fakeDeps()
+  const lines = []
+  const code = await runEphemeral({ argv: ['smoke'], deps, log: (line) => lines.push(line) })
+  assert.equal(code, 0)
+  assert.deepEqual(
+    deps.calls.map(([kind, detail]) => (kind === 'yarn' ? `yarn ${detail}` : kind)),
+    [
+      'db',
+      'port',
+      'yarn initialize',
+      'yarn build',
+      'yarn mercato auth sync-role-acls',
+      'app',
+      'ready',
+      'app-stop',
+      'db-stop',
+    ],
+  )
+  assert.ok(lines.includes('[ephemeral] smoke passed: the CLI commands ran and the server answered'))
+})
+
+test('runEphemeral smoke mode fails on the CLI command and never starts the app (#1629)', async () => {
+  const deps = fakeDeps({
+    runYarnImpl: (args) => (deps.calls.push(['yarn', args.join(' ')]), args[0] === 'mercato' ? 1 : 0),
+  })
+  await assert.rejects(
+    runEphemeral({ argv: ['smoke', '--no-build'], deps, log: () => undefined }),
+    /yarn mercato auth sync-role-acls failed/,
+  )
+  assert.deepEqual(
+    deps.calls.map(([kind, detail]) => (kind === 'yarn' ? `yarn ${detail}` : kind)),
+    ['db', 'port', 'yarn initialize', 'yarn mercato auth sync-role-acls', 'db-stop'],
+  )
+  assert.deepEqual(SMOKE_CLI_COMMAND, ['mercato', 'auth', 'sync-role-acls'])
 })
 
 test('runEphemeral returns the Playwright status without a filter', async () => {

@@ -107,6 +107,18 @@ describe('heavyJobsFor', () => {
       vps_smoke: true,
       enterprise_overlay: true,
     })
+    for (const file of [
+      'packages/app/scripts/vereino-cli-module-hooks.mjs',
+      'packages/app/scripts/vereino-cli-db-overlay.mjs',
+      'packages/app/scripts/mercato-cli.mjs',
+    ]) {
+      assert.deepEqual(heavyJobsFor([file]), { ...none, enterprise_overlay: true }, file)
+    }
+    assert.deepEqual(heavyJobsFor(['packages/app/scripts/vereino-ephemeral.mjs']), {
+      ...none,
+      enterprise_overlay: true,
+      perf: true,
+    })
   })
 
   it('runs perf for the app shell, the shared UI and the styles', () => {

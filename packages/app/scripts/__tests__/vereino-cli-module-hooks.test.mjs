@@ -6,7 +6,14 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
+  APP_ROOT_URL,
   CLI_DB_OVERLAY_URL,
+  ENTERPRISE_ROOT_URL,
+  SOURCE_SUFFIXES,
+  completeSourcePath,
+  createSourcePathResolver,
+  isFileUrl,
+  isOverlaySourceImporter,
   CLI_MODULE_HOOKS_PRELOAD_URL,
   createResolveHook,
   cliModuleHooksEnv,
@@ -149,6 +156,197 @@ test('the CLI db index resolves to the overlay wrapper for every importer but th
     fallback('react', {}, () => ({ url: 'file:///react.js' })),
     { url: 'file:///react.js' },
   )
+})
+
+/** A repository tree with the app sources and an overlaid Enterprise package, as file URLs (#1629). */
+function overlayTree() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-hooks-overlay-'))
+  const files = [
+    'app/src/modules/foundation/index.ts',
+    'app/src/modules/foundation/api/errors.ts',
+    'app/src/modules/foundation/lib/scope.ts',
+    'app/src/components/Widget.tsx',
+    'app/src/lib/plain.js',
+    'app/src/lib/esm.mjs',
+    'app/src/lib/data.json',
+    'app/src/ui/index.tsx',
+    'app/src/legacy/index.js',
+    'app/src/modern/index.mjs',
+    'app/.mercato/generated/entities/user/index.ts',
+    'enterprise/src/modules/demo/setup.ts',
+    'enterprise/node_modules/pkg/index.ts',
+  ]
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    fs.writeFileSync(path.join(root, file), '')
+  }
+  const url = (file) => pathToFileURL(path.join(root, file)).href
+  return {
+    root,
+    url,
+    options: { appRootUrl: url('app/'), enterpriseRootUrl: url('enterprise/') },
+    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+  }
+}
+
+test('the app and Enterprise roots sit next to the scripts folder', () => {
+  assert.equal(new URL('scripts/vereino-cli-module-hooks.mjs', APP_ROOT_URL).href, new URL('../vereino-cli-module-hooks.mjs', import.meta.url).href)
+  assert.equal(new URL('../enterprise/', APP_ROOT_URL).href, ENTERPRISE_ROOT_URL)
+  assert.deepEqual(SOURCE_SUFFIXES.slice(0, 3), ['', '.ts', '.tsx'])
+})
+
+test('isFileUrl is true for a file only', () => {
+  const tree = overlayTree()
+  try {
+    assert.equal(isFileUrl(tree.url('app/src/lib/plain.js')), true)
+    assert.equal(isFileUrl(tree.url('app/src/lib')), false)
+    assert.equal(isFileUrl(tree.url('app/src/missing.ts')), false)
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('a source path is completed like TypeScript: file, extension, then folder index (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    const at = (file) => tree.url(file)
+    assert.equal(completeSourcePath(at('app/src/lib/plain.js')), at('app/src/lib/plain.js'))
+    assert.equal(completeSourcePath(at('app/src/modules/foundation/api/errors')), at('app/src/modules/foundation/api/errors.ts'))
+    assert.equal(completeSourcePath(at('app/src/components/Widget')), at('app/src/components/Widget.tsx'))
+    assert.equal(completeSourcePath(at('app/src/lib/plain')), at('app/src/lib/plain.js'))
+    assert.equal(completeSourcePath(at('app/src/lib/esm')), at('app/src/lib/esm.mjs'))
+    assert.equal(completeSourcePath(at('app/src/modules/foundation')), at('app/src/modules/foundation/index.ts'))
+    assert.equal(completeSourcePath(`${at('app/src/modules/foundation')}/`), at('app/src/modules/foundation/index.ts'))
+    assert.equal(completeSourcePath(at('app/src/ui')), at('app/src/ui/index.tsx'))
+    assert.equal(completeSourcePath(at('app/src/legacy')), at('app/src/legacy/index.js'))
+    assert.equal(completeSourcePath(at('app/src/modern')), at('app/src/modern/index.mjs'))
+    assert.equal(completeSourcePath(at('app/src/lib/data')), null)
+    assert.equal(completeSourcePath('file:///x', (candidate) => candidate === 'file:///x.tsx'), 'file:///x.tsx')
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('overlay source importers are the Enterprise package and the app sources, outside node_modules (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    assert.equal(isOverlaySourceImporter(tree.url('enterprise/src/modules/demo/setup.ts'), tree.options), true)
+    assert.equal(isOverlaySourceImporter(tree.url('app/src/modules/foundation/index.ts'), tree.options), true)
+    assert.equal(isOverlaySourceImporter(tree.url('enterprise/node_modules/pkg/index.ts'), tree.options), false)
+    assert.equal(isOverlaySourceImporter(tree.url('app/scripts/mercato-cli.mjs'), tree.options), false)
+    assert.equal(isOverlaySourceImporter(tree.url('app/.mercato/generated/x.ts'), tree.options), false)
+    assert.equal(isOverlaySourceImporter(undefined, tree.options), false)
+    assert.equal(isOverlaySourceImporter(new URL('src/x.ts', APP_ROOT_URL).href), true)
+    assert.equal(isOverlaySourceImporter(new URL('src/x.ts', ENTERPRISE_ROOT_URL).href), true)
+    assert.equal(isOverlaySourceImporter('file:///elsewhere/x.ts'), false)
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('an @/ import of an overlay source resolves like the app tsconfig paths (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    const resolve = createSourcePathResolver(tree.options)
+    const next = (specifier) => ({ url: specifier })
+    const fromEnterprise = { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }
+    const fromApp = { parentURL: tree.url('app/src/modules/foundation/index.ts') }
+    assert.deepEqual(resolve('@/modules/foundation', fromEnterprise, next), {
+      url: tree.url('app/src/modules/foundation/index.ts'),
+    })
+    assert.deepEqual(resolve('@/components/Widget', fromApp, next), { url: tree.url('app/src/components/Widget.tsx') })
+    assert.deepEqual(resolve('@/.mercato/generated/entities/user', fromEnterprise, next), {
+      url: tree.url('app/.mercato/generated/entities/user/index.ts'),
+    })
+    assert.equal(resolve('@/modules/missing', fromEnterprise, next), null)
+    assert.equal(resolve('@/modules/foundation', { parentURL: tree.url('app/scripts/x.mjs') }, next), null)
+    assert.equal(resolve('@/modules/foundation', {}, next), null)
+    assert.equal(resolve('react', fromEnterprise, () => assert.fail('bare specifiers are not touched')), null)
+    assert.equal(resolve('#tsx/x', fromEnterprise, () => assert.fail('imports maps are not touched')), null)
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('a relative import of an overlay source is completed only when Node cannot load it (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    const resolve = createSourcePathResolver(tree.options)
+    const context = { parentURL: tree.url('app/src/modules/foundation/index.ts') }
+    const failing = (code) => (specifier) => {
+      if (specifier.startsWith('file:')) return { url: specifier }
+      throw Object.assign(new Error(`cannot load ${specifier}`), { code })
+    }
+    assert.deepEqual(resolve('./api/errors', context, failing('ERR_MODULE_NOT_FOUND')), {
+      url: tree.url('app/src/modules/foundation/api/errors.ts'),
+    })
+    assert.deepEqual(resolve('../foundation', context, failing('ERR_UNSUPPORTED_DIR_IMPORT')), {
+      url: tree.url('app/src/modules/foundation/index.ts'),
+    })
+    assert.deepEqual(resolve('./lib/scope.ts', context, (specifier) => ({ url: `resolved:${specifier}` })), {
+      url: 'resolved:./lib/scope.ts',
+    })
+    assert.throws(() => resolve('./api/missing', context, failing('ERR_MODULE_NOT_FOUND')), /cannot load \.\/api\/missing/)
+    assert.throws(() => resolve('./api/errors', context, failing('ERR_INVALID_URL')), /cannot load \.\/api\/errors/)
+    assert.throws(
+      () =>
+        resolve('./x', context, () => {
+          throw null
+        }),
+      (error) => error === null,
+    )
+    const elsewhere = { parentURL: tree.url('app/scripts/x.mjs') }
+    assert.equal(resolve('./api/errors', elsewhere, () => assert.fail('other importers are not touched')), null)
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('the resolve hook puts the overlay source paths first and defaults to the real roots (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    const hook = createResolveHook({ state: {}, sourcePaths: tree.options })
+    const next = (specifier) => ({ url: specifier })
+    assert.deepEqual(hook('@/modules/foundation', { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }, next), {
+      url: tree.url('app/src/modules/foundation/index.ts'),
+    })
+    assert.deepEqual(hook('react', { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }, next), {
+      url: 'react',
+    })
+    const real = createResolveHook({ state: {} })
+    const foundation = new URL('src/modules/foundation/index.ts', APP_ROOT_URL).href
+    assert.deepEqual(real('@/modules/foundation', { parentURL: new URL('src/x.ts', ENTERPRISE_ROOT_URL).href }, next), {
+      url: foundation,
+    })
+  } finally {
+    tree.cleanup()
+  }
+})
+
+test('the load hook compiles every .ts overlay source, also without decorators (#1629)', () => {
+  const tree = overlayTree()
+  try {
+    const transformed = []
+    const load = createLoadHook({
+      transformTsx: (source, filePath, loader) => (transformed.push([path.basename(filePath), loader]), `compiled:${loader}`),
+      readFile: () => 'export class A { constructor(private readonly b: number) {} }\n',
+      sourcePaths: tree.options,
+    })
+    const next = (url) => ({ passedOn: url })
+    for (const file of ['app/src/modules/foundation/index.ts', 'enterprise/src/modules/demo/setup.ts']) {
+      assert.deepEqual(load(tree.url(file), {}, next), { format: 'module', source: 'compiled:ts', shortCircuit: true })
+    }
+    assert.deepEqual(load(tree.url('enterprise/node_modules/pkg/index.ts'), {}, next), {
+      passedOn: tree.url('enterprise/node_modules/pkg/index.ts'),
+    })
+    assert.deepEqual(load(tree.url('app/scripts/x.ts'), {}, next), { passedOn: tree.url('app/scripts/x.ts') })
+    assert.deepEqual(transformed, [
+      ['index.ts', 'ts'],
+      ['setup.ts', 'ts'],
+    ])
+  } finally {
+    tree.cleanup()
+  }
 })
 
 test('the load hook compiles a .ts file with decorators outside node_modules, and only that (#1568)', () => {
