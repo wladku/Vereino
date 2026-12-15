@@ -68,6 +68,8 @@ export type GroupRow = {
 export type GroupListRow = GroupRow & {
   coaches?: { personId: string; firstName: string; lastName: string }[]
   participantCount?: number
+  /** With `includeMedicals=true` (M-23, #1575): a team's medicals to renew, null when unknown or a class group. */
+  medicalsToRenew?: number | null
 }
 
 /**
@@ -194,6 +196,13 @@ export function periodLabel(t: Translate, validFrom: string | null, validTo: str
 }
 
 /** The kind label: "team" or "class group". */
+/** "2 medicals to renew" in the reader's plural form (M-23, #1551, #1575). */
+export function medicalsToRenewText(t: Translate, locale: string, count: number): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const plural = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`groups.club.medical.toRenew.${plural}`, { count })
+}
+
 export function kindLabel(t: Translate, kind: string | null): string {
   return kind ? t(`groups.groups.kind.${kind}`) : t('groups.common.empty')
 }

@@ -3,17 +3,19 @@
 // a section coordinator sees the active groups of their sections, a coach the groups they coach — the record scope of
 // `GET /api/groups/groups` decides which, the page only names it. Each card shows the group, its section, its coaches
 // with the team's age category, level and league when set (M-23, #1551), its coaches
-// and the number of active participants, and opens the roster. States: loading, error with retry, empty. Phone-first.
+// and the number of active participants, a team's "{n} medicals to renew" when any (M-23, #1575; the list asks for it
+// with `includeMedicals=true`, the server counts through `people.medicalStatus`), and opens the roster. States:
+// loading, error with retry, empty. Phone-first.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { CLUB_GROUPS_HREF, MemberSkeleton } from '@vereino/ui'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { CLUB_GROUPS_HREF, MemberSkeleton, StatusTag } from '@vereino/ui'
 import { placesText } from '../../lib/groups-rules'
-import { groupClassParts, personName, type GroupListRow } from '../client-helpers'
+import { groupClassParts, medicalsToRenewText, personName, type GroupListRow } from '../client-helpers'
 import { useCanManageGroups } from '../useCanManageGroups'
 import { GroupsClubFrame } from './GroupsClubFrame'
 
@@ -29,7 +31,7 @@ function useClubGroups() {
     queryKey: ['groups-club-groups'],
     queryFn: async () => {
       const call = await apiCall<{ items?: GroupListRow[] }>(
-        '/api/groups/groups?isActive=true&sortField=name&sortDir=asc&pageSize=100',
+        '/api/groups/groups?isActive=true&includeMedicals=true&sortField=name&sortDir=asc&pageSize=100',
       )
       if (!call.ok || !call.result) throw new GroupsLoadError(String(call.status))
       const items = call.result.items ?? []
@@ -43,6 +45,8 @@ function useClubGroups() {
 
 function GroupCard({ group }: { group: GroupListRow }) {
   const t = useT()
+  const locale = useLocale()
+  const toRenew = group.medicalsToRenew ?? 0
   const coaches = (group.coaches ?? []).map((coach) => personName(coach)).filter(Boolean)
   return (
     <Link
@@ -63,6 +67,11 @@ function GroupCard({ group }: { group: GroupListRow }) {
           .filter((part): part is string => Boolean(part))
           .join(' · ')}
       </span>
+      {toRenew > 0 ? (
+        <span className="self-start" data-testid="club-group-medicals" data-count={toRenew}>
+          <StatusTag status="warning">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
+        </span>
+      ) : null}
     </Link>
   )
 }

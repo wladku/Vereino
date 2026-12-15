@@ -93,6 +93,7 @@ export type GroupListItem = ReturnType<typeof groupListItem> & {
   seasonName?: string | null
   coaches?: { personId: string; firstName: string; lastName: string }[]
   participantCount?: number
+  medicalsToRenew?: number | null
 }
 
 export function membershipListItem(row: Row) {
@@ -225,6 +226,14 @@ export const groupListRowSchema = groupListItemSchema.extend({
     .int()
     .optional()
     .describe('The number of distinct persons with an active `participant` membership; ended ones do not count.'),
+  medicalsToRenew: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe(
+      "Only with `includeMedicals=true` (M-23, #1575): for a team, the number of its active participants the caller may read whose medical certificate status is red (missing, unreadable, passed) or orange (under a month left), read through `people.medicalStatus`; a coordinator's or coach's read is logged (ids only). Null for a class group, without the `people` module or without `people.medical.view`.",
+    ),
 })
 
 export const groupDetailSchema = groupListItemSchema.extend({
