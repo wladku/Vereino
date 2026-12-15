@@ -68,14 +68,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.90
-  resolution: "@ai-sdk/cohere@npm:4.0.90"
+  version: 4.0.95
+  resolution: "@ai-sdk/cohere@npm:4.0.95"
   dependencies:
     "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.87"
+    "@ai-sdk/provider-utils": "npm:5.0.91"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/35817c92cbdc3ecf94b013064c105f07435c2d448033f8f0a557ccb1620280f11949809e2e1c88bb3edf79737ea3dcee229ce9f4f64d675bcc5ed6d644da4e44
+  checksum: 10c0/be2814bd035c5ad5efa027604bdd2be2289b0e7fc5517b07eeeb426516b82c410a72cbfb92ca39c8de4f2b234bb020e6950057577342bba38905739a6d7f40ed
   languageName: node
   linkType: hard
 
@@ -218,6 +218,20 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/5d628e4e841774d9c110517ec7fa463d15a8804afe58c635b6a11323b32fe312a7a50a67a3b929a43722519c38d2871455b519b1483af4005b1b5367d1abaaf1
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider-utils@npm:5.0.91":
+  version: 5.0.91
+  resolution: "@ai-sdk/provider-utils@npm:5.0.91"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/b6e6274d8cde1e070aa6678bf966fd0e7e6e22cf9201d221efe5cdc25d4efb875ac9ad4c4a9f37da5b449e760d8f893ce4b119d82a86fe262cd601e508b60cd9
   languageName: node
   linkType: hard
 
