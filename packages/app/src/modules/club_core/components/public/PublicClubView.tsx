@@ -241,7 +241,11 @@ export function PublicClubView({
             data-testid="public-club-places-link"
           >
             <span>{t('club_core.public.places.title')}</span>
-            <span className="text-muted-foreground text-sm font-normal">{t('club_core.public.places.hint')}</span>
+            <span className="text-muted-foreground text-sm font-normal">
+              {places.onlineRequests
+                ? t('club_core.public.places.checkFreeOnline')
+                : t('club_core.public.places.checkFree')}
+            </span>
           </Link>
         </section>
       ) : null}

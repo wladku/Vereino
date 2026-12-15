@@ -132,8 +132,11 @@ export type PublicClubPage = {
   blocks: {
     /** The number of public groups per public section slug (`groups.publicCatalog`, #89). */
     groups?: { counts: Record<string, number> }
-    /** The club's places with a public calendar and their list (`facilities.publicPlaces`, #124; P-01 → P-03). */
-    places?: { count: number; path: string }
+    /**
+     * The club's places with a public calendar, their list and whether the club takes booking requests online
+     * (`facilities.publicPlaces`, #124, #1573; P-01 → P-03).
+     */
+    places?: { count: number; path: string; onlineRequests?: boolean }
     /** The class finder by birth year (`enrolment.publicFinder`, #1448; `lib/public-finder.ts`). */
     finder?: unknown
     /** The sections whose sign-up form is open (`enrolment.publicSignUp`, #1447); absent while none is. */

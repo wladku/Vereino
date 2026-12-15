@@ -314,8 +314,8 @@ export const publicPlacesPath = (clubSlug: string): string => `/p/${encodeURICom
 
 /**
  * The `facilities.publicPlaces` block of the club page (club spec DD-28; P-01 → P-03): the number of places with a
- * public calendar and the link to their list, while the club publishes its `places_calendar` block; none without a
- * public place.
+ * public calendar, the link to their list and the club's booking mode (`onlineRequests`, as in the P-03 intro; #1573),
+ * while the club publishes its `places_calendar` block; none without a public place.
  */
 export function createPublicPlacesBlock(container: AwilixContainer): PublicBlockProvider {
   return {
@@ -324,7 +324,11 @@ export function createPublicPlacesBlock(container: AwilixContainer): PublicBlock
     async clubBlock(ctx) {
       const result = await publicPlacesView(container, ctx.clubSlug)
       if (result.status !== 'ok' || result.value.places.length === 0) return null
-      return { count: result.value.places.length, path: publicPlacesPath(ctx.clubSlug) }
+      return {
+        count: result.value.places.length,
+        path: publicPlacesPath(ctx.clubSlug),
+        onlineRequests: result.value.onlineRequests,
+      }
     },
   }
 }
