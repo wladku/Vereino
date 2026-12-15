@@ -62,6 +62,14 @@ export const VEREINO_ENVIRONMENTS = ['staging', 'production']
  */
 export const onDeployedHost = (env) =>
   (env.RAILWAY_ENVIRONMENT_NAME ?? '').trim() !== '' || (env.VEREINO_ENVIRONMENT ?? '').trim() !== ''
+/**
+ * A deployed host whose marker says anything but `staging` (every marker that is set must say `staging`).
+ * @param {Record<string, string | undefined>} env
+ */
+export const notStagingHost = (env) =>
+  ['RAILWAY_ENVIRONMENT_NAME', 'VEREINO_ENVIRONMENT'].some(
+    (name) => isSet(env, name) && String(env[name]).trim().toLowerCase() !== 'staging',
+  )
 /** @param {string | undefined} value */
 const isFalse = (value) => ['false', '0', 'no', 'off'].includes((value ?? '').trim().toLowerCase())
 /** @param {string | undefined} value */
@@ -118,6 +126,12 @@ export const RATE_LIMIT_RULES = [
     problem:
       'VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION must not be set on a deployed host (it lets staging act on pilots)',
     when: (env) => onDeployedHost(env) && (env.VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION ?? '').trim() !== '',
+  },
+  {
+    // The nightly pilot club refresh (pilot club refresh spec phase 3, Q-PF07 approved on #1608, 2026-12-14) writes
+    // fictional history into the listed clubs: only a staging host may list any.
+    problem: 'VEREINO_PILOT_REFRESH_SLUGS must not be set outside staging (it refreshes pilot clubs every night)',
+    when: (env) => isSet(env, 'VEREINO_PILOT_REFRESH_SLUGS') && notStagingHost(env),
   },
   {
     // Push (web push spec DD-WP06, #1123): the switch admits plain-http loopback push endpoints for the integration

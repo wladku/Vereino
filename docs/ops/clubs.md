@@ -383,7 +383,7 @@ A pilot club that must go is offboarded and deleted like any club (the ledger is
 The seed anchors the history at its first run, so two weeks later the coach finds open, unmarked sessions and an
 upcoming match that already lies in the past. A refresh rolls the living history forward to **today** (the club's
 time zone) — pilot club refresh spec
-[`2026-12-14-vereino-pilot-club-refresh.md`](../../.ai/specs/2026-12-14-vereino-pilot-club-refresh.md), #1608. It runs
+[`2026-12-14-vereino-pilot-club-refresh.md`](../../.ai/specs/implemented/2026-12-14-vereino-pilot-club-refresh.md), #1608. It runs
 under the same markers as the seed (staging, or `OM_INTEGRATION_TEST=true` locally), takes no profile, and also works on
 pilot clubs that the older scripts seeded without a ledger:
 
@@ -435,7 +435,32 @@ session two or more days back); the calendar with the last four weeks closed, th
 absences, a cancelled session in the second week and a match per team group ahead; this month's fees open and last
 month's paid except three children; a thread from today in each group's messages (unread for the parents, read for the
 coach). Refresh late in the day after group 1 trained and that session already counts as a second reminder until the
-next refresh. A nightly refresh on staging follows in phase 3 of the spec.
+next refresh; the nightly job below runs at 04:00, so its clubs never show that.
+
+### The nightly refresh on staging
+
+Staging keeps its pilot clubs fresh on its own (spec phase 3, Q-PF07 approved by the owner on #1608): set
+`VEREINO_PILOT_REFRESH_SLUGS` on the staging **worker** to the comma-separated slugs (at most 20), for example
+`orly-testowo,sokoly-probne`, and redeploy the worker. Every night at **04:00 Europe/Warsaw** the worker refreshes each
+listed club exactly as `seed-pilot --refresh --slugs <list>` does, one club after the other; a club that fails is logged
+and the next one still runs, and the next night tries again.
+
+- **How it is scheduled.** The worker's start script (`scripts/vereino-worker.sh`) runs
+  `yarn mercato club_core pilot-refresh-nightly schedule` while the variable is set. That registers one system-scope
+  schedule `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw) in the platform scheduler, which staging already
+  runs inside its worker (`QUEUE_STRATEGY=async`: the scheduler's jobs live in Redis as BullMQ repeatable jobs and the
+  worker processes them; the 06:00 and 09:00 club jobs run the same way). No scheduler service is needed. The start
+  goes on even if the registration fails (the worker log then says `the nightly pilot refresh was not scheduled`).
+- **Off.** Empty or remove the variable. The next 04:00 run refreshes nothing and removes the schedule
+  (`Nightly pilot refresh is off`); `pilot-refresh-nightly schedule` without the variable removes it at once.
+- **Never on production.** The boot check refuses the variable on any host whose `VEREINO_ENVIRONMENT` or
+  `RAILWAY_ENVIRONMENT_NAME` is not `staging`, and the job itself refreshes nothing outside the seed's markers
+  (`environment_refused` in the log).
+- **The log** (worker, component `pilot-refresh-nightly`): one `Nightly pilot refresh` line per club with its `slug`
+  and `status` (`refreshed`, `unchanged`, or `refused` / `incomplete` with the `reason` or `step`).
+- **By hand.** `yarn mercato club_core pilot-refresh-nightly run` does now what the job does at 04:00 (one JSON line
+  `{ status: "ran", outcomes }`, one outcome per club as `seed-pilot --refresh` prints it; exit 1 when a club was not
+  refreshed). `yarn mercato scheduler list` shows the schedule.
 
 ## The pilot register (start, end, first paid month)
 

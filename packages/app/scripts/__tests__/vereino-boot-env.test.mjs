@@ -180,6 +180,25 @@ test('a complete VPS environment has no rate-limit problems or warnings', () => 
   assert.deepEqual(findBootEnvProblems({ ...VPS, VEREINO_ENVIRONMENT: ' staging ' }), [])
 })
 
+test('only a staging host may list the clubs of the nightly pilot refresh (#1608)', () => {
+  const slugs = { VEREINO_PILOT_REFRESH_SLUGS: 'club-a,club-b' }
+  const refused = ['VEREINO_PILOT_REFRESH_SLUGS must not be set outside staging (it refreshes pilot clubs every night)']
+  assert.deepEqual(findBootEnvProblems({ ...VPS, ...slugs }), refused)
+  assert.deepEqual(findBootEnvProblems({ ...RAILWAY, ...slugs, RAILWAY_ENVIRONMENT_NAME: 'production' }), refused)
+  assert.deepEqual(findBootEnvProblems({ ...VPS, VEREINO_PILOT_REFRESH_SLUGS: ' ' }), [])
+  assert.deepEqual(findBootEnvProblems({ ...VPS, ...slugs, VEREINO_ENVIRONMENT: ' staging ' }), [])
+  assert.deepEqual(findBootEnvProblems({ ...RAILWAY, ...slugs, RAILWAY_ENVIRONMENT_NAME: 'Staging' }), [])
+  assert.deepEqual(
+    findBootEnvProblems({
+      ...RAILWAY,
+      ...slugs,
+      RAILWAY_ENVIRONMENT_NAME: 'staging',
+      VEREINO_ENVIRONMENT: 'production',
+    }),
+    refused,
+  )
+})
+
 for (const [name, host] of DEPLOYED_HOSTS) {
   test(`${name} refuses the memory strategy, disabled limits and the integration-test switch`, () => {
     assert.deepEqual(
