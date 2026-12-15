@@ -66,6 +66,8 @@
   "web_push.push.coverConfirmed.title": "Your session is covered",
   "web_push.push.coverOffered.body": "{activity} · {date} {time}",
   "web_push.push.coverOffered.title": "Cover needed",
+  "web_push.push.coverWithdrawn.body": "{activity} · {date} {time}",
+  "web_push.push.coverWithdrawn.title": "Cover no longer needed",
   "web_push.push.generic.body": "You have a new notification in Vereino",
   "web_push.push.generic.title": "Vereino",
   "web_push.push.lift.body": "There is news about a lift in Vereino",

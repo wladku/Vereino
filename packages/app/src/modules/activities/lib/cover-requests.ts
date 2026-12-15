@@ -81,17 +81,34 @@ export function canAskForCover(
   return coverOpenProblem({ ...occurrence, startAt }, selfPersonId, now) === null
 }
 
-export type CoverAcceptProblem = 'taken' | 'past_deadline'
+export type CoverAcceptProblem = 'taken' | 'withdrawn' | 'expired' | 'superseded' | 'past_deadline'
+
+/** The request ended without a colleague taking it: each reason answers its own 409 (#1605). */
+const ENDED_WITHOUT_TAKER: ReadonlyMap<string, CoverAcceptProblem> = new Map([
+  ['withdrawn', 'withdrawn'],
+  ['expired', 'expired'],
+  ['superseded', 'superseded'],
+])
 
 /**
- * Why an acceptance is refused (BR-CS2), or null: someone else was faster or the request ended (409
- * `cover_request_taken`), or the deadline passed (409 `cover_request_changed`). The candidate and busy checks are the
- * service's.
+ * Why an acceptance is refused (BR-CS2), or null: someone else was faster (accepted, confirmed or declined: 409
+ * `cover_request_taken`), the requester withdrew it (409 `cover_request_withdrawn`), it expired at the deadline (409
+ * `cover_request_expired`), the session was cancelled, moved or got another coach (409 `cover_request_superseded`), or
+ * the deadline passed on an open request (409 `cover_request_changed`). The candidate and busy checks are the service's.
  */
 export function coverAcceptProblem(request: { status: string }, startAt: Date, now: Date): CoverAcceptProblem | null {
-  if (request.status !== 'open') return 'taken'
+  if (request.status !== 'open') return ENDED_WITHOUT_TAKER.get(request.status) ?? 'taken'
   return pastCoverDeadline(startAt, now) ? 'past_deadline' : null
 }
+
+/** The 409 error code of a refused acceptance (#1605). */
+export const COVER_ACCEPT_ERROR_CODES = {
+  taken: 'cover_request_taken',
+  withdrawn: 'cover_request_withdrawn',
+  expired: 'cover_request_expired',
+  superseded: 'cover_request_superseded',
+  past_deadline: 'cover_request_changed',
+} as const satisfies Record<CoverAcceptProblem, string>
 
 export type CoverDecision = 'confirm' | 'decline' | 'withdraw'
 

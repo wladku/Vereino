@@ -5,6 +5,7 @@
 //   to confirm, and the requester (push);
 // - `activities.cover_confirmed` — the requester: a colleague covers the session (push);
 // - `activities.cover_declined` — the requester and the acceptor;
+// - `activities.cover_withdrawn` — the acceptor of a request the requester withdrew (push; #1605);
 // - `activities.cover_still_open` — the coordinators, once, 24 hours before a session whose request is still open.
 // Never the user who acted; nothing when the request moved on meanwhile. Grouped by request and type, so a retried
 // delivery refreshes the same notice. The note is never put in a notice (it is read on the request's page).
@@ -24,6 +25,7 @@ export const COVER_NOTICE_TYPES = {
   accepted: 'activities.cover_accepted',
   confirmed: 'activities.cover_confirmed',
   declined: 'activities.cover_declined',
+  withdrawn: 'activities.cover_withdrawn',
   stillOpen: 'activities.cover_still_open',
 } as const
 
@@ -178,6 +180,22 @@ export async function notifyCoverDeclined(
     (id): id is string => typeof id === 'string',
   )
   return send(container, scope, loaded, { type: COVER_NOTICE_TYPES.declined, personIds, actorUserId })
+}
+
+/**
+ * Tells the colleague who accepted that the requester withdrew the request (#1605): the cover is no longer needed.
+ * Nothing for a request withdrawn while still open (nobody accepted it).
+ */
+export async function notifyCoverWithdrawn(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  requestId: string,
+  actorUserId: string | null,
+): Promise<string[]> {
+  const loaded = await load(container, scope, requestId, ['withdrawn'])
+  const acceptor = loaded?.request.acceptedByPersonId
+  if (!loaded || !acceptor) return []
+  return send(container, scope, loaded, { type: COVER_NOTICE_TYPES.withdrawn, personIds: [acceptor], actorUserId })
 }
 
 /** Tells the coordinators about a request still open 24 hours before (BR-CS5; the job marks it once). */
