@@ -1,5 +1,12 @@
 import { describe, expect, it } from '@jest/globals'
-import { PILOT_SEED_STEPS, checkPilotSeedSteps, pilotSeedContributorToken, pilotSeedModules } from '../pilot-seed'
+import {
+  PILOT_REFRESH_STEPS,
+  PILOT_SEED_STEPS,
+  checkPilotSeedSteps,
+  emptyPilotRefreshFacts,
+  pilotSeedContributorToken,
+  pilotSeedModules,
+} from '../pilot-seed'
 
 describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
   it('names the token and the modules in first-step order', () => {
@@ -32,5 +39,32 @@ describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
     expect(() => {
       checkPilotSeedSteps('groups', ['groups.structure', 'groups.structure'])
     }).toThrow('twice')
+  })
+
+  it('checks refresh steps against the refresh list (pilot club refresh spec PF-D02, #1608)', () => {
+    expect(() => {
+      checkPilotSeedSteps('activities', ['activities.refresh_history'], PILOT_REFRESH_STEPS)
+    }).not.toThrow()
+    expect(() => {
+      checkPilotSeedSteps('activities', ['activities.calendar'], PILOT_REFRESH_STEPS)
+    }).toThrow('unknown step')
+  })
+
+  it('starts a refresh with empty facts', () => {
+    expect(emptyPilotRefreshFacts('2026-12-14', '2026-12-14T09:00:00.000Z', 'Europe/Warsaw')).toEqual({
+      anchorDate: '2026-12-14',
+      now: '2026-12-14T09:00:00.000Z',
+      timeZone: 'Europe/Warsaw',
+      groups: [],
+      opponentId: null,
+      opponentName: null,
+      testCoachIds: [],
+      guardianOf: {},
+      testParentWardIds: [],
+      series: [],
+      sessions: [],
+      filled: 0,
+      outlinedSeriesIds: [],
+    })
   })
 })

@@ -10,8 +10,14 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import { emailHashLookupValues } from '@open-mercato/core/modules/auth/lib/emailHash'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
-import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
-import { jobCommandContext, type PilotSeedContributor, type PilotSeedContext } from '@/modules/foundation'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import {
+  jobCommandContext,
+  type PilotRefreshFacts,
+  type PilotSeedContributor,
+  type PilotSeedContext,
+  type PilotSeedScope,
+} from '@/modules/foundation'
 import { Guardianship, Person, RoleAssignment } from '../data/entities'
 import { personExternalId } from '../encryption'
 import { createPersonAccount } from './person-accounts'
@@ -61,8 +67,65 @@ async function adoptUser(em: EntityManager, ctx: PilotSeedContext, email: string
   return user.id
 }
 
+/** A last name of a test person: it ends with "(test)" (pilot club refresh spec PF-REQ-04; #1608). */
+export function isTestLastName(lastName: string | null | undefined): boolean {
+  return (lastName ?? '').trim().toLowerCase().endsWith('(test)')
+}
+
+/**
+ * Refresh facts (pilot club refresh spec *Proposed Solution* 3.1, PF-REQ-04; #1608): among the found groups' coaches
+ * the test coaches (last name ending with "(test)", matched after decryption: the name is encrypted at rest), the
+ * guardian who declares for each participant (the main payer first), and the wards of every guardian with a platform
+ * account (the test parent's), whose children the refresh picks last.
+ */
+async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: PilotRefreshFacts): Promise<void> {
+  const coachIds = [...new Set(facts.groups.flatMap((group) => group.coachIds))]
+  if (coachIds.length > 0) {
+    const coaches = await findWithDecryption(
+      em,
+      Person,
+      { ...scope, id: { $in: coachIds }, deletedAt: null },
+      { orderBy: { createdAt: 'asc', id: 'asc' } },
+      scope,
+    )
+    // A test coach with an account first: that is the one a pilot coach signs in as.
+    facts.testCoachIds = coaches
+      .filter((person) => isTestLastName(person.lastName))
+      .sort((a, b) => Number(Boolean(b.userId)) - Number(Boolean(a.userId)))
+      .map((person) => person.id)
+  }
+  const participantIds = [
+    ...new Set(facts.groups.flatMap((group) => group.participants.map((member) => member.personId))),
+  ]
+  if (participantIds.length === 0) return
+  const anchor = facts.anchorDate
+  const guardianships = (
+    await em.find(
+      Guardianship,
+      { ...scope, wardPersonId: { $in: participantIds }, deletedAt: null },
+      { orderBy: { isPrimaryPayer: 'desc', validFrom: 'asc', id: 'asc' } },
+    )
+  ).filter((row) => row.validFrom <= anchor && (!row.validTo || row.validTo >= anchor))
+  const guardianOf: Record<string, string> = {}
+  for (const row of guardianships) guardianOf[row.wardPersonId] ??= row.guardianPersonId
+  facts.guardianOf = guardianOf
+  const guardianIds = [...new Set(guardianships.map((row) => row.guardianPersonId))]
+  const withAccount = guardianIds.length
+    ? await em.find(
+        Person,
+        { ...scope, id: { $in: guardianIds }, userId: { $ne: null }, deletedAt: null },
+        { fields: ['id'] },
+      )
+    : []
+  const accountIds = new Set(withAccount.map((person) => person.id))
+  facts.testParentWardIds = [
+    ...new Set(guardianships.filter((row) => accountIds.has(row.guardianPersonId)).map((row) => row.wardPersonId)),
+  ]
+}
+
 export const peoplePilotSeedContributor: PilotSeedContributor = {
   module: MODULE,
+  refreshFacts: (ctx, facts) => refreshFacts(ctx.container.resolve<EntityManager>('em').fork(), ctx.scope, facts),
   steps: [
     {
       name: 'people.persons',
