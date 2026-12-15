@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { expectNoPageOverflow } from '../_fixtures/axe'
+import { uiText } from '../_fixtures/ui-text'
 import {
   OPTIMISTIC_LOCK_HEADER,
   birthDateTurning,
@@ -54,7 +55,7 @@ type GroupView = CodedBody & {
   groupId?: string | null
   group?: { totalDue: number; peopleToPay: number; peopleOverdue: number } | null
   children?: { personId: string; due: number; payerMissing: boolean; charges: GroupCharge[] }[]
-  campaigns?: { id: string; missing: number; shareText: string; link: string }[]
+  campaigns?: { id: string; missing: number; ordered: number; children: number; shareText: string; link: string }[]
   cash?: { items: { receiptNumber: string; amount: number }[]; total: number; paymentCount: number }
 }
 
@@ -258,7 +259,7 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     expect(kubaRow.payerMissing).toBe(true)
     expect(kubaRow.charges.every((charge) => !charge.collectible)).toBe(true)
     expect(seen.body?.children?.some((row) => row.personId === ada)).toBe(false)
-    expect(seen.body?.campaigns?.[0]).toMatchObject({ id: campaignId, missing: 1 })
+    expect(seen.body?.campaigns?.[0]).toMatchObject({ id: campaignId, missing: 1, ordered: 2, children: 3 })
     expect(seen.body?.campaigns?.[0]?.shareText).toContain(`/club/orders/${campaignId}`)
     expect(seen.body?.cash).toMatchObject({ total: 0, paymentCount: 0 })
 
@@ -452,6 +453,38 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     })
     expect(tennisCash.status).toBe(403)
 
+    // A second campaign collecting orders for Żaki (#1574): Bartek and Adam have ordered, Kuba not yet.
+    const tracksuits = await postCampaign(request, admin, {
+      name: 'Dresy akademii',
+      sectionId: academy,
+      groupIds: [zaki],
+      closesOn: calendarDate(10),
+      paymentDueOn: calendarDate(21),
+      products: [
+        { key: 'tracksuit', name: 'Dres', sizesChild: ['128', '140'], priceChild: 6000, requiredAnswer: true },
+      ],
+      open: true,
+    })
+    expect(tracksuits.status, JSON.stringify(tracksuits.body)).toBe(201)
+    const tracksuitsId = String(tracksuits.body?.id)
+    const [tracksuitProduct] = (await getCampaign(request, admin, tracksuitsId)).products
+    const tracksuitOrder = (participantPersonId: string, orderedByPersonId: string) =>
+      seedOrder(scope, {
+        campaignId: tracksuitsId,
+        participantPersonId,
+        orderedByPersonId,
+        paymentDueOn: calendarDate(21),
+        lines: [{ productId: tracksuitProduct.id, size: '128', unitPrice: 6000 }],
+      })
+    await tracksuitOrder(bartek, anna)
+    await tracksuitOrder(adam, piotr)
+    const progress = await view(request, coach.token)
+    expect(progress.body?.campaigns?.find((campaign) => campaign.id === tracksuitsId)).toMatchObject({
+      missing: 1,
+      ordered: 2,
+      children: 3,
+    })
+
     // M-18 in the browser on a phone: the coach's children, the cash with them, 375 px.
     page.setDefaultTimeout(30_000)
     const password = await signInBrowser(page, request, club, coach.userId, coach.email)
@@ -463,6 +496,25 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     await page.getByTestId('coach-filter-due').click()
     await expect(page.getByTestId('coach-child')).toHaveCount(3)
     await expectNoPageOverflow(page)
+
+    // The campaign cards (#1574): the open one reads "… 2 of 3 children have ordered" (3 takes the `few` form in
+    // Polish, `other` in English: the same text), the delivered one its stage; all ordered disables the reminder.
+    const tracksuitCard = page.getByTestId('coach-campaign').filter({ hasText: 'Dresy akademii' })
+    const kitCard = page.getByTestId('coach-campaign').filter({ hasText: 'Strój akademii' })
+    await expect(tracksuitCard.getByTestId('coach-campaign-state')).toHaveText(
+      uiText('payments.coach.campaigns.progress.few', { exact: true, params: { ordered: '2', total: '3' } }),
+    )
+    await expect(tracksuitCard.getByTestId('coach-campaign-remind')).toBeEnabled()
+    await expect(kitCard.getByTestId('coach-campaign-state')).toHaveText(
+      uiText('payments.orders.stage.delivered', { exact: true }),
+    )
+    await expect(kitCard.getByTestId('coach-campaign-remind')).toHaveCount(0)
+    await tracksuitOrder(kuba, anna)
+    await page.reload()
+    await expect(tracksuitCard.getByTestId('coach-campaign-state')).toHaveText(
+      uiText('payments.coach.campaigns.progress.few', { exact: true, params: { ordered: '3', total: '3' } }),
+    )
+    await expect(tracksuitCard.getByTestId('coach-campaign-remind')).toBeDisabled()
   } finally {
     await club.cleanup()
   }

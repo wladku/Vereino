@@ -84,6 +84,8 @@ const responseSchema = z.object({
       status: z.string(),
       closesOn: z.string(),
       missing: z.number().int().describe('Children of the group without an order'),
+      ordered: z.number().int().describe('Children of the group with an order'),
+      children: z.number().int().describe('Children of the group in the campaign (`ordered + missing`)'),
       shareText: z.string(),
       link: z.string(),
     }),
@@ -125,6 +127,8 @@ export async function GET(request: Request): Promise<Response> {
         status: campaign.status,
         closesOn: campaign.closesOn,
         missing: campaign.missing,
+        ordered: campaign.ordered,
+        children: campaign.children,
         shareText: share.text,
         link: share.link,
       })
