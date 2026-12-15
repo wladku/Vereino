@@ -515,13 +515,16 @@ snapshot first, then the status move and the reminder (its JSON line shows each 
 administrators' reminders and lapse notices — comes from `club_core`'s club access state, one row per club in the
 club's own scope. The register writes it: the daily job's `sync` step (its JSON line shows `sync` with the notices
 sent to the club), and right after every operator change of a row. The operator's own copies still come from the
-register (`reminder`, `lapseNotice`). Right after the deploy that adds the state, run once:
+register (`reminder`, `lapseNotice`). Every deploy writes the state of every counted club itself: the pre-deploy step
+(`scripts/vereino-predeploy.sh`, #1580) runs `pilot_register access-state sync` when `VEREINO_OPERATOR_*` is set. It
+is idempotent: an unchanged state writes nothing and a notice already sent is never sent again. A failed sync only
+warns in the deploy log (the deploy goes on, the next daily run repairs the state); to repair a club at once, run:
 
 ```bash
 yarn mercato pilot_register access-state sync          # every club; one club: --tenant <id> --org <id>
 ```
 
-Until then the banner and the settings section are absent (nothing is restricted by the state yet). To clear one
+To clear one
 club's state — for example before the register is removed from an instance — run
 `yarn mercato club_core access-state clear --slug <slug>`.
 
