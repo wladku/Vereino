@@ -171,7 +171,9 @@ describe('kitOrdersForHandOver', () => {
     ]
     const [view] = kitOrdersForHandOver(source({ orders, lines, charges: [], payments: [] }))
     expect(view.paid).toBe(true)
-    expect(view.lines.map((line) => [line.lineId, line.productName, line.size, line.printName, line.printNumber])).toEqual([
+    expect(
+      view.lines.map((line) => [line.lineId, line.productName, line.size, line.printName, line.printNumber]),
+    ).toEqual([
       ['l-c', 'Bag', null, null, null],
       ['l-a', '', null, null, null],
       ['l-b', '', null, null, null],

@@ -205,7 +205,15 @@ export async function linePrices(orderId: string): Promise<Record<string, number
   return Object.fromEntries(result.rows.map((row) => [row.product_id, row.unit_price]))
 }
 
-const KIT_ORDERS_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'payments-kit-orders-probe', 'probe.mjs')
+const KIT_ORDERS_PROBE = path.join(
+  APP_ROOT,
+  '.ai',
+  'qa',
+  'tests',
+  '_fixtures',
+  'payments-kit-orders-probe',
+  'probe.mjs',
+)
 
 export type KitOrderLine = {
   lineId: string
@@ -217,7 +225,13 @@ export type KitOrderLine = {
   printNumber: number | null
   quantity: number
 }
-export type KitOrder = { orderId: string; personId: string; paid: boolean; handedOverAt: string | null; lines: KitOrderLine[] }
+export type KitOrder = {
+  orderId: string
+  personId: string
+  paid: boolean
+  handedOverAt: string | null
+  lines: KitOrderLine[]
+}
 export type KitOrdersProbeResult = { registered: boolean; results: { campaignId: string; items: KitOrder[] }[] }
 
 /**

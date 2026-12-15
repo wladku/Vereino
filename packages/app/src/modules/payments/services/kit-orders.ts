@@ -15,7 +15,13 @@ import type { PaymentsScope } from './directory'
 
 export const PAYMENTS_KIT_ORDERS = 'payments.kitOrders' as const
 
-export type { KitOrderComponent, KitOrderLineView, KitOrderView, KitOrdersInput, KitOrdersResult } from '../lib/kit-orders'
+export type {
+  KitOrderComponent,
+  KitOrderLineView,
+  KitOrderView,
+  KitOrdersInput,
+  KitOrdersResult,
+} from '../lib/kit-orders'
 
 export type PaymentsKitOrders = {
   /** The hand-over-ready orders of `input.campaignId` in the caller's club; empty for any other club's campaign. */

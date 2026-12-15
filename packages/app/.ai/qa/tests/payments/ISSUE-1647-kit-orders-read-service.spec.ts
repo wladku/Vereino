@@ -17,7 +17,11 @@ test.describe.configure({ timeout: 420_000 })
 
 type Campaign = { id: string; shirt: string; shorts: string; kit: string }
 
-async function kitCampaign(request: APIRequestContext, club: Club, label: string): Promise<Campaign & { group: string }> {
+async function kitCampaign(
+  request: APIRequestContext,
+  club: Club,
+  label: string,
+): Promise<Campaign & { group: string }> {
   const admin = club.adminToken
   const section = await createStructure(request, admin, 'sections', { name: `Akademia ${label}` })
   const group = await createGroup(request, admin, { sectionId: section, name: `Żaki ${label}`, kind: 'team' })
@@ -69,7 +73,11 @@ test('ISSUE-1647 payments.kitOrders reads the delivered orders of a kit campaign
     const delivered = await kitCampaign(request, clubA, 'A')
     const collecting = await kitCampaign(request, clubA, 'A2')
     const kasia = await person(clubA, 'Kasia', 38)
-    const [jas, ada, ola] = [await person(clubA, 'Jaś', 8), await person(clubA, 'Ada', 9), await person(clubA, 'Ola', 9)]
+    const [jas, ada, ola] = [
+      await person(clubA, 'Jaś', 8),
+      await person(clubA, 'Ada', 9),
+      await person(clubA, 'Ola', 9),
+    ]
     for (const child of [jas, ada, ola]) {
       await addMembership(request, admin, {
         groupId: delivered.group,
@@ -91,11 +99,19 @@ test('ISSUE-1647 payments.kitOrders reads the delivered orders of a kit campaign
       printName: 'JAŚ',
       printNumber: 7,
       lines: [
-        { productId: delivered.kit, componentSizes: { [delivered.shirt]: '128', [delivered.shorts]: '116' }, unitPrice: 9000 },
+        {
+          productId: delivered.kit,
+          componentSizes: { [delivered.shirt]: '128', [delivered.shorts]: '116' },
+          unitPrice: 9000,
+        },
       ],
     })
-    const adaOrder = await order(delivered, ada, { lines: [{ productId: delivered.shirt, size: '116', unitPrice: 6000 }] })
-    const olaOrder = await order(delivered, ola, { lines: [{ productId: delivered.shirt, size: '128', unitPrice: 6000 }] })
+    const adaOrder = await order(delivered, ada, {
+      lines: [{ productId: delivered.shirt, size: '116', unitPrice: 6000 }],
+    })
+    const olaOrder = await order(delivered, ola, {
+      lines: [{ productId: delivered.shirt, size: '128', unitPrice: 6000 }],
+    })
     await order(collecting, jas, { lines: [{ productId: collecting.shirt, size: '128', unitPrice: 6000 }] })
     const jasCharge = await getCharge(request, admin, jasOrder.chargeId)
     const paid = await recordPayment(request, admin, jasCharge.id, jasCharge.updatedAt, {
@@ -168,7 +184,9 @@ test('ISSUE-1647 payments.kitOrders reads the delivered orders of a kit campaign
       personId: ada,
       paid: false,
       handedOverAt: null,
-      lines: [{ productName: 'Koszulka', size: '116', components: [], printName: null, printNumber: null, quantity: 1 }],
+      lines: [
+        { productName: 'Koszulka', size: '116', components: [], printName: null, printNumber: null, quantity: 1 },
+      ],
     })
     // No prices, payer details or contact data leave the service.
     expect(JSON.stringify(ownDelivered)).not.toMatch(/unitPrice|amount|payer|contact|email|chargeId/i)
