@@ -20,4 +20,12 @@ if [ ! -d "packages/app/.mercato/generated" ]; then
   yarn generate
 fi
 
+# The nightly pilot club refresh (pilot club refresh spec phase 3, Q-PF07; #1608): while staging lists clubs in
+# VEREINO_PILOT_REFRESH_SLUGS, register its 04:00 Europe/Warsaw schedule (the scheduler runs inside this worker). A
+# failure never stops the worker; once the variable is emptied, the next 04:00 run removes the schedule itself.
+if [ -n "${VEREINO_PILOT_REFRESH_SLUGS:-}" ]; then
+  yarn mercato club_core pilot-refresh-nightly schedule ||
+    echo "[vereino-worker] the nightly pilot refresh was not scheduled; the worker starts anyway" >&2
+fi
+
 exec yarn mercato queue worker --all
