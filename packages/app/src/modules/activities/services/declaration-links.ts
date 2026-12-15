@@ -33,13 +33,20 @@ import {
   reminderOwners,
 } from '../lib/declaration-links'
 import { declarationWindow, type Declared, type DeclarationStatus } from '../lib/policy'
-import { MAX_CONFIRM_BY_MINUTES, confirmByAt, confirmByIso, reminderDue } from '../lib/confirm-by'
+import {
+  MAX_CONFIRM_BY_MINUTES,
+  confirmByAt,
+  confirmByIso,
+  effectiveConfirmByMinutes,
+  reminderDue,
+} from '../lib/confirm-by'
 import type { OccurrenceStatus } from '../lib/activities-rules'
 import {
   activeGuardians,
   attendanceSettings,
   clubClock,
   findPersons,
+  findPlaces,
   rosterOn,
   type ActivitiesScope,
 } from './directory'
@@ -260,6 +267,11 @@ export type DeclarationLinkPage = {
     kind: 'absence_only' | 'confirm'
     /** `open` until the session starts; `closed` after; `not_planned` when cancelled or done. */
     window: 'open' | 'closed' | 'not_planned'
+    /** The club place's name, or the typed venue's name of an away session (REQ-A08); null when none (#1570). */
+    place: string | null
+    /** The declaration deadline of a `confirm` session (REQ-A07, D-031 §5), an ISO instant; null for `absence_only`
+     * or without a deadline (#1570). */
+    confirmBy: string | null
   }
   persons: DeclarationLinkPerson[]
   expiresAt: string
@@ -313,13 +325,16 @@ export async function readDeclarationLink(
   const facts = await sessionFacts(container, scope, occurrence, em)
   const settings = await attendanceSettings(container, scope)
   const personIds = await linkPersons(container, view.link, occurrence, em)
-  const [persons, rows, club] = await Promise.all([
+  const kind = settings.declarationKinds[facts.activityType] ?? 'confirm'
+  const [persons, rows, club, places] = await Promise.all([
     findPersons(container, scope, personIds, em),
     personIds.length > 0
       ? em.find(Attendance, { ...scope, occurrenceId: occurrence.id, personId: { $in: personIds }, deletedAt: null })
       : Promise.resolve([] as Attendance[]),
     contactResolver(container).club({ container, ...scope, scope: [], em }),
+    occurrence.placeId ? findPlaces(container, scope, [occurrence.placeId], em) : Promise.resolve(null),
   ])
+  const place = occurrence.placeId ? (places?.get(occurrence.placeId)?.name ?? null) : (occurrence.venueName ?? null)
   const declarations = new Map(rows.map((row) => [row.personId, row]))
   return {
     club: { name: club.name },
@@ -330,8 +345,10 @@ export async function readDeclarationLink(
       endAt: occurrence.endAt.toISOString(),
       timeZone: facts.timeZone,
       status: occurrence.status,
-      kind: settings.declarationKinds[facts.activityType] ?? 'confirm',
+      kind,
       window: declarationWindow(occurrence, now),
+      place,
+      confirmBy: confirmByIso(occurrence.startAt, effectiveConfirmByMinutes(kind, occurrence.confirmByMinutesBefore)),
     },
     persons: personIds.map((id) => ({
       id,
