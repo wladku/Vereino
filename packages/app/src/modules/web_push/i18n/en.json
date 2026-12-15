@@ -84,6 +84,8 @@
   "web_push.push.occurrenceRestored.title": "Session takes place after all",
   "web_push.push.reminder.body": "You have a reminder — open Vereino",
   "web_push.push.reminder.title": "Reminder",
+  "web_push.push.substitutionAssigned.body": "{activity} · {date} {time}",
+  "web_push.push.substitutionAssigned.title": "You lead a session",
   "web_push.push.test.body": "Push notifications work",
   "web_push.push.test.title": "Vereino",
   "web_push.today.body": "Want to know at once when a training is cancelled? Turn on notifications on this device.",
