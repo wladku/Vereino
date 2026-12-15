@@ -151,7 +151,7 @@ export function createPublicEvents(container: AwilixContainer): PublicEventsProv
         isActive: true,
         deletedAt: null,
       },
-      { fields: ['id', 'name', 'type', 'sectionId'] },
+      { fields: ['id', 'name', 'type', 'sectionId', 'publicNotes'] },
     )
     if (events.length === 0) return NONE
     // One day of slack before the 60 days: the exact cut is the club-zone date in `publicEventLists`.
@@ -179,7 +179,13 @@ export function createPublicEvents(container: AwilixContainer): PublicEventsProv
       em,
     )
     return publicEventLists(
-      events.map((event) => ({ id: event.id, name: event.name, type: event.type, sectionId: event.sectionId })),
+      events.map((event) => ({
+        id: event.id,
+        name: event.name,
+        type: event.type,
+        sectionId: event.sectionId,
+        publicNotes: event.publicNotes ?? null,
+      })),
       sessions.map((row) => ({
         activityId: row.activityId,
         groupId: row.groupId,

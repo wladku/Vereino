@@ -1,0 +1,1 @@
+| 2026-12-15 | #1576 (owner decision item 7 on #1541, 2026-12-13): P-06 (REQ-N13) shows the organiser's public notes of a one-off event under its card's facts line as plain text (line breaks kept); `GET /api/club_core/public/{clubSlug}/events` adds `notes: string \| null` to each entry (null for a club event); the internal description is never published |

@@ -136,6 +136,25 @@ describe('eventDraftProblems', () => {
   })
 })
 
+describe('public notes of a one-off event (#1576)', () => {
+  it('sends the notes trimmed only when filled in', () => {
+    expect(eventRequestBody({ ...draft, publicNotes: '  Entry free\r\nStart 10:00 ' }, 'Europe/Warsaw')).toMatchObject({
+      publicNotes: 'Entry free\nStart 10:00',
+    })
+    expect(eventRequestBody({ ...draft, publicNotes: '   ' }, 'Europe/Warsaw')).not.toHaveProperty('publicNotes')
+    expect(eventRequestBody(draft, 'Europe/Warsaw')).not.toHaveProperty('publicNotes')
+  })
+
+  it('marks notes above 2000 characters as invalid', () => {
+    expect(eventDraftProblems({ ...draft, publicNotes: 'x'.repeat(2001) })).toEqual({ publicNotes: 'invalid' })
+    expect(eventDraftProblems({ ...draft, publicNotes: ` ${'x'.repeat(2000)} ` })).toEqual({})
+  })
+
+  it('points the refusal of too long notes at the field', () => {
+    expect(eventFieldOfError('public_notes_too_long')).toBe('publicNotes')
+  })
+})
+
 describe('eventRequestBody', () => {
   it('turns the club-zone wall times into instants and keeps the invited teams of a tournament once', () => {
     expect(eventRequestBody(draft, 'Europe/Warsaw')).toEqual({

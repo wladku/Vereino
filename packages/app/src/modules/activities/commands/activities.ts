@@ -18,9 +18,11 @@ import { checkedSzspSelection } from '../services/szsp-dictionary'
 import { Activity, Occurrence } from '../data/entities'
 import { activityCreateSchema, activityDeleteSchema, activityUpdateSchema } from '../data/validators'
 import type { ActivityType } from '../lib/activities-rules'
+import { normalizePublicNotes } from '../lib/public-notes'
 import { awayByDefault, chooseLocation, storedVenue, type TypedVenue } from '../lib/venue'
 import { scheduleChangeOf, type SeriesRule, type SeriesSessionMove } from '../lib/session-change'
 import { clubClock } from '../services/directory'
+import { assertPublicNotes } from './one-off-event'
 import { assertSeriesShape, replanSeries, restoreSessions, storedRule, type Clock } from '../services/series'
 import {
   PLAN_KINDS,
@@ -65,6 +67,8 @@ export type ActivitySnapshot = {
   /** Absent in a snapshot written before REQ-A07 (#269): no deadline. */
   confirmByMinutesBefore?: number | null
   description: string | null
+  /** The organiser's public notes (#1576); absent in a snapshot written before it: none. */
+  publicNotes?: string | null
   isActive: boolean
   /** Absent in a snapshot written before #96: not an away trip. */
   isAway?: boolean
@@ -122,6 +126,7 @@ export function activitySnapshot(row: Activity): ActivitySnapshot {
     gatheringMinutesBefore: row.gatheringMinutesBefore ?? null,
     confirmByMinutesBefore: row.confirmByMinutesBefore ?? null,
     description: row.description ?? null,
+    publicNotes: row.publicNotes ?? null,
     isActive: row.isActive,
     isAway: row.isAway,
     clubEventId: row.clubEventId ?? null,
@@ -156,6 +161,7 @@ function restoreActivity(row: Activity, before: ActivitySnapshot): void {
   row.gatheringMinutesBefore = before.gatheringMinutesBefore ?? null
   row.confirmByMinutesBefore = before.confirmByMinutesBefore ?? null
   row.description = before.description
+  row.publicNotes = before.publicNotes ?? null
   row.isActive = before.isActive
   row.isAway = before.isAway ?? false
   row.szspEventType = before.szspEventType ?? null
@@ -324,6 +330,8 @@ const createActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       const szsp = await checkedSzspSelection(em, scope, { type: null, subtype: null }, parsed)
       const clock = await clubClock(ctx.container, scope, undefined, em)
       const { rule, text } = await storedRule(parsed.recurrenceRule, parsed.exdates, parsed.startsOn)
+      const publicNotes = normalizePublicNotes(parsed.publicNotes) ?? null
+      await assertPublicNotes(publicNotes, text)
       await assertSeriesShape(
         {
           startTime: parsed.startTime,
@@ -355,6 +363,7 @@ const createActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
         gatheringMinutesBefore: parsed.gatheringMinutesBefore ?? null,
         confirmByMinutesBefore: parsed.confirmByMinutesBefore ?? null,
         description: parsed.description ?? null,
+        publicNotes,
         isActive: parsed.isActive ?? true,
         isAway: awayByDefault(location.venue, parsed.isAway),
         szspEventType: szsp.type,
@@ -446,6 +455,9 @@ const updateActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       const startTime = patch.startTime ?? row.defaultStartTime
       const endTime = patch.endTime ?? row.defaultEndTime
       await assertSeriesShape({ startTime, endTime, startsOn, endsOn, rule }, clock)
+      const submittedNotes = normalizePublicNotes(patch.publicNotes)
+      const publicNotes = submittedNotes !== undefined ? submittedNotes : (row.publicNotes ?? null)
+      await assertPublicNotes(publicNotes, text)
       row.name = patch.name ?? row.name
       row.type = type
       row.defaultPlaceId = location.placeId
@@ -463,6 +475,7 @@ const updateActivityCommand: CommandHandler<Record<string, unknown>, ActivityCom
       if (patch.gatheringMinutesBefore !== undefined) row.gatheringMinutesBefore = patch.gatheringMinutesBefore
       if (patch.confirmByMinutesBefore !== undefined) row.confirmByMinutesBefore = patch.confirmByMinutesBefore
       if (patch.description !== undefined) row.description = patch.description
+      row.publicNotes = publicNotes
       if (patch.isActive !== undefined) row.isActive = patch.isActive
       if (patch.isAway !== undefined) row.isAway = patch.isAway
       const szsp = await checkedSzspSelection(

@@ -13,6 +13,7 @@ import {
   type GroupKindLike,
 } from './activities-rules'
 import { MAX_GATHERING_MINUTES } from './gathering'
+import { normalizePublicNotes, publicNotesError } from './public-notes'
 import { VENUE_ADDRESS_MAX, VENUE_ADDRESS_MIN, VENUE_NAME_MAX, VENUE_NAME_MIN, type TypedVenue } from './venue'
 
 /** The limits of the event's name and note, as `eventCreateSchema` sets them. */
@@ -106,6 +107,8 @@ export type EventDraft = {
   description: string
   /** The declaration deadline in whole hours before the start (REQ-A07); empty or absent = none. */
   confirmByHours?: string
+  /** The organiser's public notes, shown on the public Events page (#1576); empty or absent = none. */
+  publicNotes?: string
 }
 
 export type EventDraftField =
@@ -120,6 +123,7 @@ export type EventDraftField =
   | 'gatheringTime'
   | 'endTime'
   | 'confirmByHours'
+  | 'publicNotes'
 export type EventDraftProblem = 'required' | 'invalid' | 'endBeforeStart'
 export type EventDraftProblems = Partial<Record<EventDraftField, EventDraftProblem>>
 
@@ -206,6 +210,7 @@ export function eventDraftProblems(draft: EventDraft): EventDraftProblems {
   if (gatheringMinutes(draft.gatheringTime, draft.startTime) === 'invalid') problems.gatheringTime = 'invalid'
   const hours = draft.confirmByHours?.trim() ?? ''
   if (hours && confirmByHours(hours) === null) problems.confirmByHours = 'invalid'
+  if (publicNotesError(normalizePublicNotes(draft.publicNotes) ?? null, null)) problems.publicNotes = 'invalid'
   return problems
 }
 
@@ -223,6 +228,7 @@ export type EventRequestBody = {
   invitedExternalTeamIds: string[]
   description: string | null
   confirmByMinutesBefore?: number
+  publicNotes?: string
 }
 
 /**
@@ -230,7 +236,7 @@ export type EventRequestBody = {
  * instants, the invited teams only for a tournament (REQ-027), a blank note as null, and the deadline in minutes only
  * when the form offers it for the type (`takesDeadline`, a `confirm` kind, REQ-A07) and it is filled in. REQ-A08: a club
  * place or a typed venue, the opponent only for a sparring or a match, "away" when the form set it, and the gathering
- * time as minutes before the start.
+ * time as minutes before the start. The public notes (#1576) only when filled in, trimmed.
  */
 export function eventRequestBody(draft: EventDraft, timeZone: string, takesDeadline = true): EventRequestBody {
   const description = draft.description.trim()
@@ -238,6 +244,7 @@ export function eventRequestBody(draft: EventDraft, timeZone: string, takesDeadl
   const venue = locationVenue(draft)
   const gathering = gatheringMinutes(draft.gatheringTime, draft.startTime)
   const opponent = takesOpponent(draft.type) ? draft.opponentExternalTeamId : undefined
+  const publicNotes = normalizePublicNotes(draft.publicNotes)
   return {
     groupId: draft.groupId,
     type: draft.type,
@@ -251,6 +258,7 @@ export function eventRequestBody(draft: EventDraft, timeZone: string, takesDeadl
     invitedExternalTeamIds: draft.type === 'tournament' ? [...new Set(draft.invitedExternalTeamIds)] : [],
     description: description ? description : null,
     ...(hours === null ? {} : { confirmByMinutesBefore: hours * 60 }),
+    ...(publicNotes ? { publicNotes } : {}),
   }
 }
 
@@ -268,6 +276,7 @@ const FIELD_OF_CODE: ReadonlyMap<string, EventDraftField> = new Map([
   ['occurrence_confirm_by_after_start', 'confirmByHours'],
   ['occurrence_confirm_by_too_early', 'confirmByHours'],
   ['occurrence_confirm_by_in_past', 'confirmByHours'],
+  ['public_notes_too_long', 'publicNotes'],
 ])
 
 const FIELD_OF_REFERENCE: ReadonlyMap<string, EventDraftField> = new Map([

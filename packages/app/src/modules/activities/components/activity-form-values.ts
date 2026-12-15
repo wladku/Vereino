@@ -4,7 +4,8 @@
 // `Recurrence.parse`. A daily series (any-discipline DD-AD10) takes no weekdays or interval and needs an end within
 // `MAX_DAILY_SESSIONS` days. A one-off activity sends `recurrenceRule: null` and no end date. The series end is entered once
 // (#268, REQ-A04): the rule's "Last day" is also the activity's `endsOn`. Only a match or a sparring sends an opponent
-// (#93), "No coach" sends `coachPersonId: null`, and a tournament sends its invited teams (#268).
+// (#93), "No coach" sends `coachPersonId: null`, and a tournament sends its invited teams (#268). Only a one-off
+// activity sends its public notes (#1576); a series sends null.
 import { MAX_DAILY_SESSIONS, Recurrence, WEEKDAYS, calendarDaysBetween, type Weekday } from '@vereino/core'
 import { ACTIVITY_RECURRENCE, takesOpponent } from '../lib/activities-rules'
 import { MAX_GATHERING_MINUTES } from '../lib/gathering'
@@ -25,6 +26,8 @@ export type ActivityFormValues = Record<string, unknown> & {
   /** Derived from the type: the opponent field is shown (a match or a sparring). Never sent. */
   takesOpponent?: boolean
   description?: string
+  /** The organiser's public notes, shown on the public Events page (#1576); sent for a one-off activity only. */
+  publicNotes?: string
   isActive?: boolean
   /** An away trip (#96). */
   isAway?: boolean
@@ -66,6 +69,8 @@ export type ActivityBody = {
   gatheringMinutesBefore: number | null
   confirmByMinutesBefore: number | null
   description: string | null
+  /** Null for a series (#1576: only a one-off activity carries public notes). */
+  publicNotes: string | null
   isActive: boolean
   isAway: boolean
 }
@@ -91,6 +96,7 @@ export function activityToFormValues(activity: ActivityDetail | null, today: str
     invitedExternalTeamIds: [...(activity?.invitedExternalTeamIds ?? [])],
     takesOpponent: takesOpponent(activity?.type),
     description: activity?.description ?? '',
+    publicNotes: activity?.publicNotes ?? '',
     isActive: activity?.isActive ?? true,
     isAway: activity?.isAway ?? false,
     repeat: activity && !activity.recurrenceRule ? 'once' : 'weekly',
@@ -244,6 +250,7 @@ export function buildActivityBody(values: ActivityFormValues, t: Translate): Act
       gatheringMinutesBefore,
       confirmByMinutesBefore: confirmByHoursBefore === null ? null : confirmByHoursBefore * 60,
       description: textOrNull(values.description),
+      publicNotes: weekly ? null : textOrNull(values.publicNotes),
       isActive: values.isActive !== false,
       isAway: values.isAway === true,
     },
