@@ -1,5 +1,6 @@
 // Activities records of the cross-club isolation guard (#628): a weekly training series of Żaki with its sessions (one
-// moved so it has started, for the check-off), the member's absence declaration and absence notice, a group
+// moved so it has started, for the check-off), the member's absence declaration and absence notice, the coach's cover
+// request (#1581), a group
 // declaration policy, a club
 // event with a group part and a poster, an external team, and a personal declaration link of the guardian (the club's
 // public page comes from the club_core seed; without it this seed publishes one).
@@ -72,6 +73,14 @@ export const seedActivities: ModuleSeed = async ({ request, seeded, api, admin }
     status: 201,
   })
   refs.absenceNotice = String(notice.body?.id)
+
+  // A cover request of the coach of Żaki for the third session (coach substitutions spec phase 1, #1581).
+  const cover = await api<Created>('POST', `/api/activities/occurrences/${items[2].id}/cover-requests`, {
+    token: seeded.tokens.coach,
+    data: { note: 'Kurs trenerski' },
+    status: 201,
+  })
+  refs.coverRequest = String(cover.body?.id)
 
   // A declaration policy of the group.
   const policy = await api<Created>('POST', '/api/activities/attendance-policies', {

@@ -29,7 +29,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/anthropic@npm:4.0.116":
+"@ai-sdk/anthropic@npm:4.0.116, @ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
   version: 4.0.116
   resolution: "@ai-sdk/anthropic@npm:4.0.116"
   dependencies:
@@ -38,18 +38,6 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/5c2ee2a84024da8984690aad6b71bc9611acda9650c3abc5c3a8885986051f2f9117debc485db6e962eb127df769e4102530c03921ebb2e71155135b775c34de
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
-  version: 4.0.113
-  resolution: "@ai-sdk/anthropic@npm:4.0.113"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.87"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/5188235702d7b8a7c83f100923351c7694730c57d451e209b83a762035dc2eeefc33493050773bc8a781ddc92995a3c82d6876d1d1f3dbcf94ca9394fd12791b
   languageName: node
   linkType: hard
 
@@ -68,14 +56,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.90
-  resolution: "@ai-sdk/cohere@npm:4.0.90"
+  version: 4.0.95
+  resolution: "@ai-sdk/cohere@npm:4.0.95"
   dependencies:
     "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.87"
+    "@ai-sdk/provider-utils": "npm:5.0.91"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/35817c92cbdc3ecf94b013064c105f07435c2d448033f8f0a557ccb1620280f11949809e2e1c88bb3edf79737ea3dcee229ce9f4f64d675bcc5ed6d644da4e44
+  checksum: 10c0/be2814bd035c5ad5efa027604bdd2be2289b0e7fc5517b07eeeb426516b82c410a72cbfb92ca39c8de4f2b234bb020e6950057577342bba38905739a6d7f40ed
   languageName: node
   linkType: hard
 
@@ -105,14 +93,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/google@npm:^4.0.2, @ai-sdk/google@npm:^4.0.56":
-  version: 4.0.130
-  resolution: "@ai-sdk/google@npm:4.0.130"
+  version: 4.0.137
+  resolution: "@ai-sdk/google@npm:4.0.137"
   dependencies:
     "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.87"
+    "@ai-sdk/provider-utils": "npm:5.0.91"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/e0c4d98b5e5467a38a2a796d76037695894efe63e92475c9c3b149cfbeb0313be0bc893247c1e03cc5de132c214035ef2271254f3e1b953196034e1ad070072e
+  checksum: 10c0/67af2e3b7b2562377989013d7f2222c7d9f7f38aa573207c87bf1b676ea8139aebc245a81910c7f1ee54a3bcaad532a3a42648141a4914e8d6c32e027c8152d6
   languageName: node
   linkType: hard
 
@@ -193,20 +181,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/provider-utils@npm:5.0.87":
-  version: 5.0.87
-  resolution: "@ai-sdk/provider-utils@npm:5.0.87"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@standard-schema/spec": "npm:^1.1.0"
-    "@workflow/serde": "npm:4.1.0"
-    eventsource-parser: "npm:^3.1.1"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/fad553bfa41ae33a28af5d985619c1ce6d593adc04856e87a0915706c2c15d5114d7ee50f702a940d817f3706bdfc8d03feaecbada1bbe782c2550603b7f7a0e
-  languageName: node
-  linkType: hard
-
 "@ai-sdk/provider-utils@npm:5.0.89":
   version: 5.0.89
   resolution: "@ai-sdk/provider-utils@npm:5.0.89"
@@ -232,6 +206,20 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/52fdf4046a5f9de9b716d18c55fc756eca142b01b7445f0b67c5a75874dd8d0c9f2fe7f17d34a50fcd1c2fa539fd4dc5b96ffb6a78b2b5ef5921292e58e56fe7
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider-utils@npm:5.0.91":
+  version: 5.0.91
+  resolution: "@ai-sdk/provider-utils@npm:5.0.91"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.40"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/b6e6274d8cde1e070aa6678bf966fd0e7e6e22cf9201d221efe5cdc25d4efb875ac9ad4c4a9f37da5b449e760d8f893ce4b119d82a86fe262cd601e508b60cd9
   languageName: node
   linkType: hard
 

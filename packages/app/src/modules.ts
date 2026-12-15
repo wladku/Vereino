@@ -110,8 +110,12 @@ enabledModules.push({ id: 'lifts', from: '@app' })
 enabledModules.push({ id: 'duties', from: '@app' })
 // `pilot_register` requires `club_core`: the operator's pilot register in its own operator scope (pilot register spec
 // phase 1, DD-PR01, DD-PR02, #993; the module, its tables and the operator scope approved by default on #984,
-// 2026-12-01, Q-PR01, Q-PR02).
-enabledModules.push({ id: 'pilot_register', from: '@app' })
+// 2026-12-01, Q-PR01, Q-PR02). Registered from `@app` only while the Enterprise switch is off: an overlay build
+// registers it from the Enterprise package inside the `enterprise-switch` block below instead (D-063 point 4, #1601).
+// The generator evaluates `!` and `parseBooleanWithDefault` statically, so exactly one of the two is registered.
+if (!parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) {
+  enabledModules.push({ id: 'pilot_register', from: '@app' })
+}
 // `open_events` requires `activities`, `club_core` and `people`: sign-up settings of public club events for teams and
 // players from outside the club (open tournaments spec phase 1, DD-OE01, #1111; the module and its additive migrations
 // pre-approved by the owner on #1075, 2026-12-02).
@@ -143,5 +147,7 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   enabledModules.push({ id: 'equipment', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'grant_settlement', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'skills', from: '@vereino/enterprise' })
+  // Replaces the public `pilot_register`, which is registered above only while this switch is off (D-063 point 4, #1601).
+  enabledModules.push({ id: 'pilot_register', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end

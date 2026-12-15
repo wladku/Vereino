@@ -14,8 +14,10 @@ access to the private repository. The private repository starts as a copy of thi
 - Isolation fixtures under `.ai/qa/tests/_fixtures/isolation/`: `inventory/enterprise_demo.json` (read by
   `route-isolation:check --modules-root`) and `seed-enterprise_demo.ts` (loaded by ISSUE-628 with
   `VEREINO_ISOLATION_MODULES_ROOT=../enterprise/src/modules`; default export = the module seed, optional `check`).
-- Stub modules `equipment` and `grant_settlement` (#1567) and `skills` (#1598): `index.ts` with `metadata` and empty
-  catalogs only, so the overlay build resolves the ids `src/modules.ts` registers for the private package's real modules.
+- Stub modules `equipment` and `grant_settlement` (#1567), `skills` (#1598) and `pilot_register` (#1601): `index.ts`
+  with `metadata` and empty catalogs only, so the overlay build resolves the ids `src/modules.ts` registers for the
+  private package's real modules. In an overlay build `pilot_register` comes from this package instead of the public
+  module.
 - No third-party dependency of its own: every import is a `peerDependency` with exactly the app's range, so the overlay
   install resolves nothing the public lockfile does not already lock (DD-E02). The overlay links `packages/node_modules`
   to the app's, so the imports resolve to the app's single copies of React, zod and `@open-mercato/*`.

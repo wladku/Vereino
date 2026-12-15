@@ -249,6 +249,31 @@ export const occurrenceCorrectCoachSchema = z
 /** `activities.occurrences.take_over` (REQ-A14): the caller takes a session without a coach; nothing else is sent. */
 export const occurrenceTakeOverSchema = z.object({ id: z.uuid() }).strict()
 
+/** `POST /api/activities/occurrences/{id}/cover-requests` (#1581, BR-CS1): the session and an optional note. */
+export const coverRequestOpenSchema = z
+  .object({
+    id: z.uuid(),
+    note: z.string().max(SUBSTITUTION_REASON_MAX).nullable().optional(),
+  })
+  .strict()
+
+/** Accept, confirm and withdraw a cover request (#1581): the request and the version the client saw. */
+export const coverRequestDecisionSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: z.string().min(1).optional(),
+  })
+  .strict()
+
+/** Decline an accepted cover request (#1581): also an optional reason, kept only in the audit log (the requester and the
+ * acceptor are told of the decline, not of the reason). */
+export const coverRequestDeclineSchema = coverRequestDecisionSchema
+  .extend({ reason: z.string().max(SUBSTITUTION_REASON_MAX).nullable().optional() })
+  .strict()
+
+/** `activities.cover_requests.settle` — the `activities:cover-requests` job (#1581, BR-CS4, BR-CS5). */
+export const settleCoverRequestsSchema = z.object({ now: instantSchema.optional() }).strict()
+
 export const occurrenceListQuerySchema = z.object({
   ...listQueryBase,
   sortField: z.enum(['startAt', 'occurrenceDate', 'createdAt', 'updatedAt']).optional(),
@@ -816,4 +841,14 @@ export const absenceNoticeApplyOpenSchema = z.object({ personId: z.uuid().option
  */
 export const absenceNoticesDailySchema = z
   .object({ now: instantSchema.optional(), dryRun: z.boolean().optional() })
+  .strict()
+
+/** `GET /api/activities/cover-requests` (#1581): `for=me` (default) or `for=confirm`, optionally one session. */
+export const coverRequestListQuerySchema = z
+  .object({
+    for: z.enum(['me', 'confirm']).default('me'),
+    occurrenceId: z.uuid().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  })
   .strict()

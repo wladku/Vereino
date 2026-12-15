@@ -32,6 +32,7 @@ import {
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import type { ActivityType } from '../lib/activities-rules'
 import { clubClock } from './directory'
+import { activitiesRefreshFacts, activitiesRefreshSteps } from './pilot-refresh'
 
 const MODULE = 'activities'
 /** Past absences were declared the evening before (18 hours before the start). */
@@ -186,6 +187,9 @@ async function generatedSession(w: Writer, slot: PilotPlanSlot): Promise<Occurre
 
 export const activitiesPilotSeedContributor: PilotSeedContributor = {
   module: MODULE,
+  // `seed-pilot --refresh` (pilot club refresh spec, #1608): the fill, the facts and the two write steps.
+  refreshFacts: activitiesRefreshFacts,
+  refreshSteps: activitiesRefreshSteps,
   steps: [
     {
       name: 'activities.calendar',

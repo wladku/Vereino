@@ -29,6 +29,7 @@ import {
   type MembershipRole,
   type PeriodStatus,
 } from '../lib/groups-rules'
+import { BACKEND_GROUP_STAFF_ROW_SPOT } from '../lib/staff-row-spots'
 import {
   personHref,
   personName,
@@ -46,6 +47,7 @@ import {
   personOptionLabel,
   type PersonOption,
 } from './MembershipDialogs'
+import { StaffRowSpot } from './StaffRowSpot'
 import { useHasFeature } from './useCanManageGroups'
 import { useRemoveMembership } from './useRemoveMembership'
 
@@ -67,6 +69,7 @@ function roleFrom(value: string | null): MembershipRole | null {
 
 function buildColumns(
   t: Translate,
+  groupId: string,
   groupKind: string | null,
   today: string,
   canViewPeople: boolean,
@@ -80,12 +83,18 @@ function buildColumns(
       meta: { priority: 1 },
       cell: ({ row }) => {
         const name = personName(row.original.person) || t('groups.memberships.unknownPerson')
-        return canViewPeople && row.original.personId && row.original.person ? (
-          <Link className="font-medium underline-offset-4 hover:underline" href={personHref(row.original.personId)}>
-            {name}
-          </Link>
-        ) : (
-          <span className="font-medium">{name}</span>
+        return (
+          <>
+            {canViewPeople && row.original.personId && row.original.person ? (
+              <Link className="font-medium underline-offset-4 hover:underline" href={personHref(row.original.personId)}>
+                {name}
+              </Link>
+            ) : (
+              <span className="font-medium">{name}</span>
+            )}
+            {/* What other modules show next to a staff member (#1599); nothing while no widget is registered. */}
+            <StaffRowSpot spotId={BACKEND_GROUP_STAFF_ROW_SPOT} groupId={groupId} row={row.original} />
+          </>
         )
       },
     },
@@ -280,8 +289,8 @@ export function RosterPanel({
   }
 
   const columns = React.useMemo(
-    () => buildColumns(t, groupKind, today, canViewPeople),
-    [t, groupKind, today, canViewPeople],
+    () => buildColumns(t, groupId, groupKind, today, canViewPeople),
+    [t, groupId, groupKind, today, canViewPeople],
   )
   const counts = countsQuery.data
   // Several participants move together (REQ-L15); coaches and assistants move one by one with "Move…" (Q-L23).

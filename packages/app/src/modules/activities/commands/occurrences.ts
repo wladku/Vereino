@@ -22,6 +22,7 @@ import { activitiesErrors } from '../api/errors'
 import { checkedSzspSelection } from '../services/szsp-dictionary'
 import { Activity, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
+import { supersedeCoverRequests } from '../services/substitution-writes'
 import {
   occurrenceCancelSchema,
   occurrenceReopenSchema,
@@ -431,6 +432,14 @@ const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       row.needsReschedule = false
       row.updatedAt = new Date()
       await assertSessionFits(ctx, em, row, part)
+      // #1581 (BR-CS4): a new day or time, or another coach, ends the session's open or accepted cover request.
+      if (
+        row.startAt.getTime() !== new Date(before.startAt).getTime() ||
+        row.endAt.getTime() !== new Date(before.endAt).getTime() ||
+        (row.coachPersonId ?? null) !== (before.coachPersonId ?? null)
+      ) {
+        await supersedeCoverRequests(em, scope, [row.id])
+      }
       return {
         entity: row,
         actingRole,
@@ -465,9 +474,18 @@ const updateOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
     const { row, scope, actingRole } = await authorizeSessionEditReplay(ctx, before.id)
     const em = ctx.transactionalEm as EntityManager
     const beforeFacts = sessionFacts(row)
+    const coachBefore = row.coachPersonId ?? null
     restoreOccurrence(row, before)
     row.updatedAt = new Date()
     await assertSessionFits(ctx, em, row)
+    // BR-CS4: the undo moves the session or changes its coach just like the update, so it ends a cover request too.
+    if (
+      row.startAt.getTime() !== beforeFacts.startAt.getTime() ||
+      row.endAt.getTime() !== beforeFacts.endAt.getTime() ||
+      (row.coachPersonId ?? null) !== coachBefore
+    ) {
+      await supersedeCoverRequests(em, { tenantId: row.tenantId, organizationId: row.organizationId }, [row.id])
+    }
     await em.flush()
     // A move back by undo is a move and is announced again (J-A03 step 5).
     await emitSessionUpdated(row, sessionChangeOf(beforeFacts, sessionFacts(row), row.updatedAt), {
@@ -557,6 +575,8 @@ const cancelOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       row.status = 'cancelled'
       row.cancelReason = authorized.parsed.reason
       row.updatedAt = new Date()
+      // #1581 (BR-CS4): a cancelled session needs no cover; a restore does not revive the request.
+      await supersedeCoverRequests(em, { tenantId: row.tenantId, organizationId: row.organizationId }, [row.id])
       return {
         entity: row,
         actingRole,
