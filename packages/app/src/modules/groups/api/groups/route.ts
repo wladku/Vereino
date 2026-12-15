@@ -1,7 +1,7 @@
 // `/api/groups/groups` — groups of both kinds (club spec API table, REQ-004, TEST-030): the list is filtered by the
 // record scope (`scopeWhere`: the coach's groups, the coordinator's sections, the club administrator's club) and by
 // section, kind, season, age category (#92), level (#1502), status and public visibility (`isPublic`, #266), and adds the section, season, age category and level names, the
-// coaches and the number of active participants (E06-S08 #90); create, update and delete run the `groups` commands (a coordinator of another section
+// coaches and the number of active participants (E06-S08 #90) and, with `includeMedicals=true`, each team's medicals to renew (M-23, #1575); create, update and delete run the `groups` commands (a coordinator of another section
 // → 403, team fields on a class group → 422, a group with memberships → 409 on delete).
 import { z } from 'zod'
 import { makeCrudRoute, type CrudCtx } from '@open-mercato/shared/lib/crud/factory'
@@ -10,8 +10,10 @@ import { createCrudOpenApiFactory, createPagedListResponseSchema } from '@open-m
 import type { Where } from '@open-mercato/shared/lib/query/types'
 import { scopeWhere } from '@vereino/core'
 import { scopeContract } from '@/modules/foundation'
+import type { MedicalStatusReader } from '../../../people/services/medical'
 import type { GroupCommandResult } from '../../commands/groups'
 import { Group } from '../../data/entities'
+import { medicalsToRenewByGroup } from '../../lib/group-list'
 import { groupCreateSchema, groupDeleteSchema, groupListQuerySchema, groupUpdateSchema } from '../../data/validators'
 import { clubToday } from '../../services/club-clock'
 import { ageCategoryNames } from '../../services/age-categories'
@@ -29,13 +31,36 @@ import {
 
 type GroupListQuery = z.infer<typeof groupListQuerySchema>
 
+/** The `people` status reader's DI token (`PEOPLE_MEDICAL_STATUS`, DD-O03), resolved with `hasRegistration`. */
+const PEOPLE_MEDICAL_STATUS = 'people.medicalStatus'
+
+/**
+ * "{n} medicals to renew" of each team among `items` (M-23, #1575), or null for every item when `people` is not
+ * enabled or the caller may not read the statuses. One read for the whole page; the reader drops the persons outside the
+ * caller's grants and records a coordinator's or coach's read (DPIA D-14).
+ */
+async function medicalsToRenew(
+  ctx: CrudCtx,
+  items: readonly GroupListItem[],
+  rosters: ReadonlyMap<string, { participantIds: readonly string[] }>,
+): Promise<Map<string, number> | null> {
+  const teams = new Map(
+    items.filter((item) => item.kind === 'team').map((item) => [item.id, rosters.get(item.id)?.participantIds ?? []]),
+  )
+  if (teams.size === 0 || !ctx.container.hasRegistration(PEOPLE_MEDICAL_STATUS)) return null
+  const reader = ctx.container.resolve<MedicalStatusReader>(PEOPLE_MEDICAL_STATUS)
+  const statuses = await reader.callerStatuses(ctx, [...new Set([...teams.values()].flat())])
+  return statuses ? medicalsToRenewByGroup(teams, statuses) : null
+}
+
 const rawBodySchema = z.object({}).loose()
 
 /**
  * Adds the section, season and age category names, the coaches and the number of active participants (E06-S08 #90, on the club
- * day) to the rows the scope filter already admitted.
+ * day) to the rows the scope filter already admitted, and with `includeMedicals=true` each team's "medicals to renew"
+ * (M-23, #1575).
  */
-async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx): Promise<void> {
+async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx & { query: GroupListQuery }): Promise<void> {
   const items = (payload.items ?? []) as GroupListItem[]
   const tenantId = ctx.auth?.tenantId
   const organizationId = ctx.selectedOrganizationId ?? ctx.auth?.orgId
@@ -60,7 +85,11 @@ async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx): Promis
     ),
   ])
   const coachIds = [...rosters.values()].flatMap((roster) => roster.coachIds)
-  const coaches = await personNames(ctx.container, scope, coachIds)
+  const includeMedicals = ctx.query.includeMedicals === 'true'
+  const [coaches, medicals] = await Promise.all([
+    personNames(ctx.container, scope, coachIds),
+    includeMedicals ? medicalsToRenew(ctx, items, rosters) : null,
+  ])
   for (const item of items) {
     const section = item.sectionId ? sections.get(item.sectionId) : undefined
     item.sectionName = section?.name ?? null
@@ -74,6 +103,7 @@ async function attachNames(payload: { items?: unknown[] }, ctx: CrudCtx): Promis
       const name = coaches.get(personId)
       return name ? [{ personId, ...name }] : []
     })
+    if (includeMedicals) item.medicalsToRenew = medicals?.get(item.id) ?? null
   }
 }
 

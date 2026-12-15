@@ -123,6 +123,8 @@ export type GroupRosterSummary = {
   readonly coachIds: string[]
   /** The distinct persons with an active `participant` membership. */
   readonly participantCount: number
+  /** Those persons' ids, in the order first met. */
+  readonly participantIds: string[]
 }
 
 /**
@@ -152,7 +154,31 @@ export function summarizeRosters(
   for (const [id, roster] of rosters) {
     // `sort` is stable, so persons of the same role keep the order the memberships came in.
     const coachIds = [...roster.coaches.entries()].sort((a, b) => a[1] - b[1]).map(([personId]) => personId)
-    summaries.set(id, { coachIds, participantCount: roster.participants.size })
+    summaries.set(id, {
+      coachIds,
+      participantCount: roster.participants.size,
+      participantIds: [...roster.participants],
+    })
   }
   return summaries
+}
+
+/** A medical certificate status colour (`people.medicalStatus`, DD-O02): red and orange are due for renewal. */
+export type MedicalStatusColor = 'red' | 'orange' | 'green'
+
+/**
+ * "{n} medicals to renew" of each group among `participantsByGroup` (M-23, #1575): the number of its participants whose
+ * status is red (missing, unreadable, passed) or orange (under a month left). A participant without a status — outside
+ * the caller's scope, or no live person — is not counted.
+ */
+export function medicalsToRenewByGroup(
+  participantsByGroup: ReadonlyMap<string, readonly string[]>,
+  statuses: readonly { personId: string; status: MedicalStatusColor }[],
+): Map<string, number> {
+  const toRenew = new Set(statuses.filter((entry) => entry.status !== 'green').map((entry) => entry.personId))
+  const counts = new Map<string, number>()
+  for (const [groupId, personIds] of participantsByGroup) {
+    counts.set(groupId, new Set(personIds.filter((personId) => toRenew.has(personId))).size)
+  }
+  return counts
 }

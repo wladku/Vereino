@@ -6,25 +6,15 @@
 // coordinator's or coach's grant is recorded first through `auditedRead` (DPIA D-14), ids only.
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { z } from 'zod'
-import {
-  auditedRead,
-  commandContextForRequest,
-  errorResponse,
-  scopeContract,
-  trustedScopeOf,
-} from '@/modules/foundation'
+import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { peopleErrors } from '../../api/errors'
-import { PersonDataExportLog } from '../../data/entities'
 import { clubToday } from '../../services/club-clock'
-import { MEDICAL_STATUS_MAX_IDS, medicalStatusRead } from '../../services/medical'
+import { MEDICAL_STATUS_MAX_IDS, auditedMedicalStatuses } from '../../services/medical'
 import { errorSchema } from '../shared'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['people.medical.view'] },
 }
-
-/** The purpose recorded for a staff read of the status (ropa A15). */
-export const MEDICAL_STATUS_PURPOSE = 'medical_status_read'
 
 const querySchema = z.object({
   personIds: z
@@ -56,23 +46,7 @@ export async function GET(request: Request): Promise<Response> {
     if (personIds.length > MEDICAL_STATUS_MAX_IDS) await peopleErrors.throw('medical_status_too_many')
     const today = await clubToday(ctx.container, scope)
     const grants = await scopeContract.resolve(ctx)
-    const { allowed, read } = await medicalStatusRead(ctx.container, scope, grants, personIds, today)
-    const items =
-      allowed.staff && allowed.ids.length > 0
-        ? await auditedRead(
-            ctx,
-            {
-              log: PersonDataExportLog,
-              scope,
-              actingRole: allowed.actingRole,
-              resourceKind: 'people:person',
-              resourceIds: allowed.ids,
-              purpose: MEDICAL_STATUS_PURPOSE,
-              fields: ['medical_valid_until'],
-            },
-            read,
-          )
-        : await read()
+    const items = await auditedMedicalStatuses(ctx, scope, grants, personIds, today)
     return Response.json({ items, today }, { headers: { 'cache-control': 'private, no-store' } })
   } catch (error: unknown) {
     return errorResponse(error, 'people.medical_status')
