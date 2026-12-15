@@ -18,7 +18,7 @@
 ## Decisions
 
 - `started` stays its own problem after the start, so existing clients keep their meaning; `past_deadline` is a new value of `details.problem` (additive).
-- The route asks the real clock, so TEST-CS09 picks session times from the current minute. Between 21:28 and 21:59 club time one session would cross midnight; the test skips itself then with a stated reason.
+- The route asks the real clock, so TEST-CS09 picks session times from the current minute. A one-off session ends on its start day, so run `0dd83d3e` let the test skip itself between 21:28 and 21:59 club time. Run `bed3ab5e` found that `yarn guard` blocks the `test.skip`. It replaced the skip: near midnight the session's end is cut to 23:59, and in the two minutes a day when a session would start at 23:59 (21:57 and 21:59 club time) the test waits for the next minute. The test now runs at any time of day.
 
 ## Commands and results
 
@@ -28,6 +28,7 @@ Run `bed3ab5e`, on `main` after the cherry-pick (2026-12-15):
 - `yarn test:integration:vereino --filter TEST-CS09`: 1 passed (1.8 min).
 - `yarn test:integration:vereino --filter TEST-CS03`: 1 passed (1.9 min).
 - `yarn verify`: all 27 steps passed.
+- `yarn guard`: blocked on `test.skip` in TEST-CS09 (`[test-skip]`); fixed as above (no skip), then TEST-CS09, `yarn verify` and `yarn guard` were rerun (results in the PR body).
 
 ## Open problems / next steps
 

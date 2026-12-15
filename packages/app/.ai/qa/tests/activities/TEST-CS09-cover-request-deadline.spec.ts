@@ -12,29 +12,32 @@ test.describe.configure({ timeout: 300_000 })
 
 const MINUTE_MS = 60_000
 
-/** The club-zone date and `HH:mm` of a session starting `minutes` after the current whole minute, ending 30 min later. */
-function sessionAt(minutes: number): { date: string; start: string; end: string; crossesMidnight: boolean } {
+/**
+ * The club-zone date and `HH:mm` of a session starting `minutes` after the current whole minute, ending 30 min later.
+ * A one-off session ends on its start day, so near midnight the end is cut to 23:59; a session starting at 23:59
+ * itself has no valid end (`valid: false`), and the test waits for the next minute.
+ */
+function sessionAt(minutes: number): { date: string; start: string; end: string; valid: boolean } {
   const startMs = Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS + minutes * MINUTE_MS
   const start = new Date(startMs).toISOString()
-  const end = new Date(startMs + 30 * MINUTE_MS).toISOString()
-  return {
-    date: zoneDate(start, CLUB_ZONE),
-    start: wallTime(start, CLUB_ZONE),
-    end: wallTime(end, CLUB_ZONE),
-    crossesMidnight: zoneDate(end, CLUB_ZONE) !== zoneDate(start, CLUB_ZONE),
-  }
+  const endAt = new Date(startMs + 30 * MINUTE_MS).toISOString()
+  const date = zoneDate(start, CLUB_ZONE)
+  const startTime = wallTime(start, CLUB_ZONE)
+  const end = zoneDate(endAt, CLUB_ZONE) === date ? wallTime(endAt, CLUB_ZONE) : '23:59'
+  return { date, start: startTime, end, valid: startTime < end }
 }
 
 test('TEST-CS09 a cover request opens until 2 hours before the start and is refused after the deadline', async ({
   request,
 }) => {
-  const open = sessionAt(122)
-  const late = sessionAt(120)
-  // A one-off session ends on its start day; between 21:28 and 21:59 club time one of them would cross midnight.
-  test.skip(
-    open.crossesMidnight || late.crossesMidnight,
-    'a session from now + 2 hours would cross midnight in the club zone',
-  )
+  let open = sessionAt(122)
+  let late = sessionAt(120)
+  // At most two minutes a day (21:57 and 21:59 club time) a session would start at 23:59: wait for the next minute.
+  while (!open.valid || !late.valid) {
+    await new Promise((resolve) => setTimeout(resolve, MINUTE_MS - (Date.now() % MINUTE_MS) + 1_000))
+    open = sessionAt(122)
+    late = sessionAt(120)
+  }
   const club = await createClub(request, 'test-cs09')
   try {
     const c = await coverClub(request, club)
