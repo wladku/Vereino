@@ -1718,6 +1718,8 @@
   "activities.substitutions.correct.reasonRequired": "Give a reason of at least 3 characters.",
   "activities.substitutions.correct.submit": "Save correction",
   "activities.substitutions.correct.done": "{name} is now recorded as the session's coach.",
+  "activities.substitutions.correct.conflict": "Someone else changed this session meanwhile. Load its current version and save the correction again; your choice and reason are kept.",
+  "activities.substitutions.correct.reload": "Reload",
   "activities.substitutions.errors.correct": "The coach could not be corrected.",
   "activities.club.session.history.corrected": "{next} led the session instead of {prev} (corrected)",
   "activities.club.session.correctCoach": "Correct coach",

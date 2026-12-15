@@ -263,6 +263,8 @@ export type SubstitutionHistoryEntry = {
   kind: 'absence_reported' | 'substitute_assigned' | 'coach_restored' | 'coach_corrected'
   previousCoachName: string | null
   newCoachName: string | null
+  /** The reason the change was recorded with (a correction always has one, #1607); the panel shows it too. */
+  reason?: string | null
   decidedByName: string | null
   createdAt: string
 }

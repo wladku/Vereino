@@ -3,6 +3,7 @@ import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { assignRole, birthDateTurning, createClub, createStaff, expectRoles, uniqueSuffix } from '../_fixtures/club'
 import { create, getOne, signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
+import { calendarDateText } from '../_fixtures/facilities'
 import { createGroup } from '../_fixtures/groups'
 import { publish, putSectionPublic } from '../_fixtures/publication'
 import { uiText } from '../_fixtures/ui-text'
@@ -103,7 +104,11 @@ test('TEST-U07 sections list, deactivation dialog, tabs, coordinator end date, s
     await panel.getByRole('option', { name: /Ewa Wrona/ }).click()
     await panel.getByTestId('section-coordinator-valid-to').fill('2030-06-30')
     await panel.getByRole('button', { name: uiText('club_core.coordinators.actions.assign') }).click()
-    await expect(panel.getByRole('listitem').filter({ hasText: 'Ewa Wrona' })).toContainText('2030-06-30')
+    // The end date shows as a calendar date in the reader's language, not the raw ISO date (#1577).
+    const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
+    const coordinatorItem = panel.getByRole('listitem').filter({ hasText: 'Ewa Wrona' })
+    await expect(coordinatorItem).toContainText(calendarDateText('2030-06-30', lang))
+    await expect(coordinatorItem).not.toContainText('2030-06-30')
     Object.assign(
       violations,
       await scanInColorSchemes(

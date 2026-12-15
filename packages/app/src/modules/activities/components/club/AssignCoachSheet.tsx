@@ -64,7 +64,7 @@ export function AssignCoachSheet({
             type="button"
             className="min-h-11 w-full sm:w-auto"
             data-testid="assign-coach-submit"
-            disabled={picker.pending || picker.options.isLoading}
+            disabled={picker.pending || picker.options.isLoading || picker.conflict}
             onClick={() => {
               void picker.submit()
             }}

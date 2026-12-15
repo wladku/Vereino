@@ -14,6 +14,7 @@ import { Activity, Attendance, ClubEvent, ClubEventPart, Occurrence } from '../d
 import type { ActivityType, OccurrenceStatus } from '../lib/activities-rules'
 import type { ClubEventStatus } from '../lib/club-events'
 import { awaitsAnswer, countsAsPresent } from '../lib/policy'
+import { scoreFact } from '../lib/score'
 import { attendanceSettings, findPlaces, type ActivitiesScope } from './directory'
 
 /** The DI token `training` resolves (`training/services/session-facts.ts`). */
@@ -34,6 +35,13 @@ export type OccurrenceFact = {
   coachPersonId: string | null
   /** The club place's name, else the typed venue, else null. */
   placeLabel: string | null
+  /** Whether the session's activity is an away trip (#96; #1632). */
+  isAway: boolean
+  /**
+   * The recorded score of a match or sparring (#1632), as the score route stores it: `home` is the club's team unless
+   * the activity is away (`isAway`); null when no score is recorded.
+   */
+  score: { home: number; away: number } | null
 }
 
 export type ActivityFact = {
@@ -127,7 +135,7 @@ async function toFacts(
   const activityIds = [...new Set(rows.map((row) => row.activityId))]
   const placeIds = [...new Set(rows.flatMap((row) => (row.placeId ? [row.placeId] : [])))]
   const [activities, places] = await Promise.all([
-    em.find(Activity, { id: { $in: activityIds }, ...scope }, { fields: ['id', 'name', 'type'] }),
+    em.find(Activity, { id: { $in: activityIds }, ...scope }, { fields: ['id', 'name', 'type', 'isAway'] }),
     findPlaces(container, scope, placeIds, em),
   ])
   const byId = new Map(activities.map((row) => [row.id, row]))
@@ -146,6 +154,8 @@ async function toFacts(
       endAt: row.endAt.toISOString(),
       coachPersonId: row.coachPersonId ?? null,
       placeLabel: (row.placeId ? places.get(row.placeId)?.name : null) ?? row.venueName ?? null,
+      isAway: activity?.isAway ?? false,
+      score: scoreFact(row),
     }
   })
 }

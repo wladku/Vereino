@@ -18,7 +18,8 @@
 // medical certificate chips and warns about the players without a valid one, blocking nothing (Q-O05).
 // Coach substitutions spec phase 2 (#1582; REQ-CS05, REQ-CS06, J-CS03): a closed session names who closed it and when,
 // and the section's coordinator or the club administrator corrects its coach ("Correct coach", a bottom sheet with a
-// required reason) while its month is the club's current or previous one (`mayCorrectCoach`).
+// required reason) while its month is the club's current or previous one (`mayCorrectCoach`). The history shows each
+// entry's reason, as the panel's record does (#1607).
 import * as React from 'react'
 import Link from 'next/link'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
@@ -78,11 +79,22 @@ function HistoryLine({ entry, timeZone }: { entry: SubstitutionHistoryEntry; tim
       : t('activities.club.session.history.assigned', { next: entry.newCoachName ?? empty })
   }
   return (
-    <li className="text-sm" data-testid="club-session-history-entry" data-kind={entry.kind}>
-      <time dateTime={entry.createdAt} className="text-muted-foreground">
-        {when}
-      </time>{' '}
-      — {text}
+    <li className="flex flex-col gap-0.5 text-sm" data-testid="club-session-history-entry" data-kind={entry.kind}>
+      <span>
+        <time dateTime={entry.createdAt} className="text-muted-foreground">
+          {when}
+        </time>{' '}
+        — {text}
+      </span>
+      {/* #1607: the reason, as on the panel's record; the history is read only as the coach or the coordinator. */}
+      {entry.reason ? (
+        <span
+          className="text-muted-foreground text-xs break-words whitespace-pre-wrap"
+          data-testid="club-session-history-reason"
+        >
+          {t('activities.substitutions.history.reason', { reason: entry.reason })}
+        </span>
+      ) : null}
     </li>
   )
 }
