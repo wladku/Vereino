@@ -24,6 +24,7 @@ import { clubSettingsUpdateSchema } from '../../data/validators'
 import {
   CALLED_UP_CHILDREN_VISIBILITY,
   COACH_SETTLEMENT_MODELS,
+  COVER_CONFIRMATIONS,
   ONLINE_FEE_MODES,
   ORDER_SALES_DOCUMENTS,
   OUTLINE_LIBRARY_LEVELS,
@@ -162,6 +163,11 @@ const settingsResponseSchema = z.object({
   coachSettlementModel: z.enum(COACH_SETTLEMENT_MODELS),
   showCalledUpChildren: z.enum(CALLED_UP_CHILDREN_VISIBILITY),
   coachMayCancel: z.boolean().describe('Whether a coach may cancel a session; false leaves only reporting an absence'),
+  coverConfirmation: z
+    .enum(COVER_CONFIRMATIONS)
+    .describe(
+      'Who confirms a cover request a colleague accepted: the section coordinators, or nobody (automatic; #1581)',
+    ),
   liftsEnabled: z.boolean().describe('Whether parent lifts are on for the whole club (off by default; #922)'),
   orderSalesDocument: z.enum(ORDER_SALES_DOCUMENTS),
   formerParticipantRetentionMonths: z

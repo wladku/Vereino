@@ -18,6 +18,9 @@
 //   `occurrence_already_ended` after its end, 409 `occurrence_coach_conflict` when the caller is busy then, 403 outside
 //   the group or without a coach or assistant membership on the session's date. It records the entry and notifies
 //   as an assignment does.
+// - #1581 (coach substitutions spec DD-CS05, BR-CS4): the assignment's effect lives in `applySubstitution`
+//   (`services/substitution-writes.ts`), which a confirmed cover request reuses; each of the three ends the session's
+//   open or accepted cover request as `superseded`.
 // - coach substitutions spec phase 2 (#1582; REQ-CS06, DD-CS08, BR-CS6): `activities.occurrences.correct_coach` — the
 //   coordinator of the section or the club administrator corrects the coach of a closed session whose date lies in the
 //   club's current or previous month (422 `correction_window_closed`; 422 `correction_not_done` for another status),
@@ -31,8 +34,7 @@ import type { z } from 'zod'
 import type { GrantKind, ScopeTarget } from '@vereino/core'
 import { authorizeScoped, foundationErrors, scopeDenialCode, type TargetLock } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
-import { Occurrence, SubstitutionEntry } from '../data/entities'
-import { lockSchedule } from '../data/queries'
+import { Occurrence } from '../data/entities'
 import {
   occurrenceAbsenceSchema,
   occurrenceAssignCoachSchema,
@@ -41,7 +43,6 @@ import {
 } from '../data/validators'
 import {
   absenceProblem,
-  assignmentKind,
   correctionProblem,
   leadsGroup,
   reasonOrNull,
@@ -49,7 +50,12 @@ import {
   type SubstitutionKind,
 } from '../lib/substitutions'
 import { clubClock, coachCandidateIds, rosterOn } from '../services/directory'
-import { busySessionsOf, substitutionStepsOf, type BusyCheck } from '../services/substitutions'
+import {
+  appendSubstitutionEntry,
+  applySubstitution,
+  assertCoachFree,
+  supersedeCoverRequests,
+} from '../services/substitution-writes'
 import { OCCURRENCE_RESOURCE_KIND, occurrenceSnapshot, type OccurrenceSnapshot } from './occurrences'
 import {
   PLAN_KINDS,
@@ -93,64 +99,6 @@ function absenceTarget(row: Occurrence): ScopeTarget {
   }
 }
 
-/** Writes the entry; the decider is the caller's own person (an account without one was refused by the scope). */
-async function appendEntry(
-  em: EntityManager,
-  row: Occurrence,
-  entry: {
-    kind: SubstitutionKind
-    previousCoachPersonId: string | null
-    newCoachPersonId: string | null
-    reason: string | null
-    decidedByPersonId: string
-    actingRole: string
-  },
-): Promise<SubstitutionEntry> {
-  const created = em.create(SubstitutionEntry, {
-    tenantId: row.tenantId,
-    organizationId: row.organizationId,
-    occurrenceId: row.id,
-    ...entry,
-  })
-  em.persist(created)
-  await em.flush()
-  return created
-}
-
-/** 409 `occurrence_coach_conflict` with the overlapping sessions when the coach is busy at the session's time. */
-async function assertCoachFree(
-  em: EntityManager,
-  scope: { tenantId: string; organizationId: string },
-  row: Occurrence,
-  coachPersonId: string,
-  check: BusyCheck = 'assign',
-): Promise<void> {
-  // One schedule writer at a time, so two assignments cannot both find the coach free.
-  await lockSchedule(em, row.organizationId)
-  const busy = await busySessionsOf(em, scope, row, [coachPersonId], check)
-  if (busy.length === 0) return
-  await activitiesErrors.throw('occurrence_coach_conflict', {
-    conflicts: [
-      {
-        key: row.id,
-        startAt: row.startAt.toISOString(),
-        endAt: row.endAt.toISOString(),
-        kind: 'coach',
-        sessions: busy.map((session) => ({
-          id: session.id,
-          activityId: session.activityId,
-          activityName: session.activityName,
-          groupId: session.groupId,
-          placeId: session.placeId,
-          startAt: session.startAt.toISOString(),
-          endAt: session.endAt.toISOString(),
-        })),
-        blocks: [],
-      },
-    ],
-  })
-}
-
 function substitutionLog(labelKey: string, fallback: string) {
   return ({ result }: { result: SubstitutionCommandResult }) =>
     activitiesLog({
@@ -164,7 +112,7 @@ function substitutionLog(labelKey: string, fallback: string) {
     })
 }
 
-async function emitCoachEvent(
+export async function emitCoachEvent(
   eventId: 'activities.occurrence.coach_unassigned' | 'activities.occurrence.coach_changed',
   result: SubstitutionCommandResult,
   ctx: CommandRuntimeContext,
@@ -215,7 +163,9 @@ const reportAbsenceCommand: CommandHandler<Record<string, unknown>, Substitution
       const before = occurrenceSnapshot(row)
       row.coachPersonId = null
       row.updatedAt = now
-      const entry = await appendEntry(em, row, {
+      // #1581 (BR-CS4): an absence ends the session's open or accepted cover request.
+      await supersedeCoverRequests(em, { tenantId: row.tenantId, organizationId: row.organizationId }, [row.id])
+      const entry = await appendSubstitutionEntry(em, row, {
         kind: 'absence_reported',
         previousCoachPersonId: coachPersonId,
         newCoachPersonId: null,
@@ -270,26 +220,21 @@ const assignCoachCommand: CommandHandler<Record<string, unknown>, SubstitutionCo
       if (!(await coachCandidateIds(ctx.container, scope, row.occurrenceDate, em)).includes(coachPersonId)) {
         await activitiesErrors.throw('activities_reference_invalid', { field: 'coachPersonId' })
       }
-      await assertCoachFree(em, scope, row, coachPersonId)
-      const steps = (await substitutionStepsOf(em, scope, [row.id])).get(row.id) ?? []
-      const kind = assignmentKind(steps, previousCoachPersonId, coachPersonId)
       const before = occurrenceSnapshot(row)
-      row.coachPersonId = coachPersonId
-      row.updatedAt = new Date()
-      const entry = await appendEntry(em, row, {
-        kind,
-        previousCoachPersonId,
-        newCoachPersonId: coachPersonId,
+      const applied = await applySubstitution(em, row, {
+        coachPersonId,
         reason: reasonOrNull(reason),
         decidedByPersonId,
         actingRole: authorized.actingRole,
       })
+      // #1581 (BR-CS4): a direct assignment ends the session's open or accepted cover request.
+      await supersedeCoverRequests(em, scope, [row.id])
       return {
         entity: row,
         actingRole: authorized.actingRole,
         before,
-        entryId: entry.id,
-        kind,
+        entryId: applied.entry.id,
+        kind: applied.kind,
         previousCoachPersonId,
         newCoachPersonId: coachPersonId,
       }
@@ -333,26 +278,21 @@ const takeOverCommand: CommandHandler<Record<string, unknown>, SubstitutionComma
       if (!leadsGroup(await rosterOn(ctx.container, scope, row.groupId, row.occurrenceDate, em), coachPersonId)) {
         return foundationErrors.throw('scope_denied')
       }
-      await assertCoachFree(em, scope, row, coachPersonId)
-      const steps = (await substitutionStepsOf(em, scope, [row.id])).get(row.id) ?? []
-      const kind = assignmentKind(steps, null, coachPersonId)
       const before = occurrenceSnapshot(row)
-      row.coachPersonId = coachPersonId
-      row.updatedAt = new Date()
-      const entry = await appendEntry(em, row, {
-        kind,
-        previousCoachPersonId: null,
-        newCoachPersonId: coachPersonId,
+      const applied = await applySubstitution(em, row, {
+        coachPersonId,
         reason: null,
         decidedByPersonId: coachPersonId,
         actingRole: authorized.actingRole,
       })
+      // #1581: a session without a coach holds no open request; this only keeps the rule in one place.
+      await supersedeCoverRequests(em, scope, [row.id])
       return {
         entity: row,
         actingRole: authorized.actingRole,
         before,
-        entryId: entry.id,
-        kind,
+        entryId: applied.entry.id,
+        kind: applied.kind,
         previousCoachPersonId: null,
         newCoachPersonId: coachPersonId,
       }
@@ -398,11 +338,11 @@ const correctCoachCommand: CommandHandler<Record<string, unknown>, SubstitutionC
         await activitiesErrors.throw('coach_not_candidate', { field: 'coachPersonId' })
       }
       // A coach cannot have led two overlapping sessions: the busy check counts the done sessions too.
-      await assertCoachFree(em, scope, row, coachPersonId, 'correct')
+      await assertCoachFree(em, scope, row, coachPersonId, { check: 'correct' })
       const before = occurrenceSnapshot(row)
       row.coachPersonId = coachPersonId
       row.updatedAt = new Date()
-      const entry = await appendEntry(em, row, {
+      const entry = await appendSubstitutionEntry(em, row, {
         kind: 'coach_corrected',
         previousCoachPersonId,
         newCoachPersonId: coachPersonId,

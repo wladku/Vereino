@@ -538,6 +538,40 @@
     "/api/activities/club-events/options": {
       "GET": { "probe": "read" }
     },
+    "/api/activities/cover-requests": {
+      "GET": [{ "probe": "read" }, { "probe": "read", "query": { "for": "confirm" } }]
+    },
+    "/api/activities/cover-requests/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:coverRequest" } }
+    },
+    "/api/activities/cover-requests/[id]/accept": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:coverRequest" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
+    "/api/activities/cover-requests/[id]/confirm": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:coverRequest" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
+    "/api/activities/cover-requests/[id]/decline": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:coverRequest" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
+    "/api/activities/cover-requests/[id]/withdraw": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:coverRequest" },
+        "body": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+      }
+    },
     "/api/activities/declaration-links": {
       "POST": [
         {
@@ -715,6 +749,9 @@
           "body": { "coachPersonId": "$B:coordinatorPerson" }
         }
       ]
+    },
+    "/api/activities/occurrences/[id]/cover-requests": {
+      "POST": { "probe": "foreign-id", "params": { "id": "$B:occurrence" }, "body": { "note": "probe" } }
     },
     "/api/activities/occurrences/[id]/coach-correction": {
       "GET": { "probe": "foreign-id", "params": { "id": "$B:occurrence" } },

@@ -30,6 +30,7 @@ import {
   Attendance,
   ClubEventFilePerson,
   CompetitionResult,
+  CoverRequest,
   Occurrence,
   SubstitutionEntry,
 } from '../data/entities'
@@ -37,6 +38,7 @@ import { handOverEntryKind, handOverNeeds, handOverTarget, restorable } from '..
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { deletePictureRows, picturesMarking, releasePictureFiles } from './club-event-pictures'
 import { clubClock, coachCandidateIds, findGroups } from './directory'
+import { supersedeCoverRequests } from './substitution-writes'
 import { substitutionStepsOf } from './substitutions'
 
 /** The token `people` reads (`departureContributorToken('activities')` in `people/services/departure.ts`). */
@@ -172,6 +174,7 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         sessions.map((row) => row.id),
       )
       const now = new Date()
+      const handedOver: string[] = []
       for (const row of sessions) {
         const next = handOverTarget(choices.handOver, row.groupId)
         if (next === undefined) continue
@@ -185,6 +188,7 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         })
         row.coachPersonId = next
         row.updatedAt = now
+        handedOver.push(row.id)
         snapshot.sessions.push({ id: row.id, previous, next })
         changes.push({ kind: 'substitution_entry', recordId: entry.id, action: 'created' })
       }
@@ -197,6 +201,8 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         changes.push({ kind: 'activity', recordId: row.id, action: 'updated' })
       }
       await em.flush()
+      // #1581 (BR-CS4): a hand-over ends the sessions' open or accepted cover requests.
+      await supersedeCoverRequests(em, scope, handedOver)
       return { snapshot, changes }
     },
 
@@ -318,6 +324,12 @@ export function createDepartureContribution(container: AwilixContainer): Departu
       const noticesDeleted =
         noticeIds.length > 0 ? await em.nativeDelete(AbsenceNotice, { ...scope, id: { $in: noticeIds } }) : 0
       const resultsDeleted = await em.nativeDelete(CompetitionResult, { ...scope, personId: subject.personId })
+      // Coach substitutions spec *Data Models* (#1581): the person's notes on their cover requests are cleared.
+      const coverNotesCleared = await em.nativeUpdate(
+        CoverRequest,
+        { ...scope, requestedByPersonId: subject.personId, note: { $ne: null } },
+        { note: null, updatedAt: new Date() },
+      )
       return {
         touched: [
           { table: 'activities_club_event_files', rows: deleted.length },
@@ -325,6 +337,7 @@ export function createDepartureContribution(container: AwilixContainer): Departu
           { table: 'activities_absence_notices', rows: noticesDeleted },
           { table: 'activities_attendances', rows: unlinked },
           { table: 'activities_competition_results', rows: resultsDeleted },
+          { table: 'activities_cover_requests', rows: coverNotesCleared },
         ],
         kept: [],
         erased: [

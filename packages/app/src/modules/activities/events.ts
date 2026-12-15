@@ -63,6 +63,39 @@ const events = [
     entity: 'occurrence',
     category: 'custom',
   },
+  // Coach substitutions spec phase 1 (#1581): a cover request was opened, accepted, confirmed, declined, withdrawn or
+  // expired. Ids and scope only (`id`, `occurrenceId`, the person ids) — never the note.
+  { id: 'activities.cover_request.opened', label: 'Cover request opened', entity: 'cover_request', category: 'custom' },
+  {
+    id: 'activities.cover_request.accepted',
+    label: 'Cover request accepted',
+    entity: 'cover_request',
+    category: 'custom',
+  },
+  {
+    id: 'activities.cover_request.confirmed',
+    label: 'Cover request confirmed',
+    entity: 'cover_request',
+    category: 'custom',
+  },
+  {
+    id: 'activities.cover_request.declined',
+    label: 'Cover request declined',
+    entity: 'cover_request',
+    category: 'custom',
+  },
+  {
+    id: 'activities.cover_request.withdrawn',
+    label: 'Cover request withdrawn',
+    entity: 'cover_request',
+    category: 'custom',
+  },
+  {
+    id: 'activities.cover_request.expired',
+    label: 'Cover request expired',
+    entity: 'cover_request',
+    category: 'custom',
+  },
   // Open tournaments spec DD-OE03, Q-OE03 (#1111): ids only. `updated` follows every change of a club event, its parts
   // or a part's session (`subscribers/club-event-session-changed.ts`); `cancelled` follows the cancel command.
   { id: 'activities.club_event.updated', label: 'Club event updated', entity: 'club_event', category: 'custom' },

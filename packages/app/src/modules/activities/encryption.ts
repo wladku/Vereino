@@ -16,9 +16,16 @@ export const ABSENCE_NOTICE_ENTITY_ID = 'activities:absence_notice'
 export const absenceNoticeNote = encryptedField({ entityId: ABSENCE_NOTICE_ENTITY_ID, field: 'note' })
 export const absenceNoticeCloseReason = encryptedField({ entityId: ABSENCE_NOTICE_ENTITY_ID, field: 'close_reason' })
 
+// Coach substitutions spec phase 1 (#1581): the requesting coach's note to colleagues is free text about a person
+// (L-CS01: it may reveal health data); no lookup, no hash sibling.
+export const COVER_REQUEST_ENTITY_ID = 'activities:cover_request'
+
+export const coverRequestNote = encryptedField({ entityId: COVER_REQUEST_ENTITY_ID, field: 'note' })
+
 export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   { entityId: SUBSTITUTION_ENTRY_ENTITY_ID, fields: [substitutionReason.mapEntry] },
   { entityId: ABSENCE_NOTICE_ENTITY_ID, fields: [absenceNoticeNote.mapEntry, absenceNoticeCloseReason.mapEntry] },
+  { entityId: COVER_REQUEST_ENTITY_ID, fields: [coverRequestNote.mapEntry] },
 ]
 
 export default defaultEncryptionMaps

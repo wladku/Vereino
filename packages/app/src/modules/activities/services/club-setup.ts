@@ -4,8 +4,9 @@
 // rows; REQ-017), the 15-minute `activities:warn-unassigned-sessions` schedule (parity spec REQ-A14, #272), the daily
 // `activities:purge-declaration-links` schedule (engineering standards S9.5, #525), the daily
 // `activities:absence-notices-daily` schedule at 08:00 in the club's time zone (absence notices spec REQ-AN10, REQ-AN12;
-// #1421), the daily `activities:monthly-coach-summary` schedule at 07:00 in the club's time zone (coach substitutions
-// spec REQ-CS08; #1583), plus the default declaration policies (#32). The jobs are declared in `lib/club-jobs.ts`; `setUpClubJob` gives the club its job state and,
+// #1421), the 15-minute `activities:cover-requests` schedule (coach substitutions spec BR-CS4, #1581), the daily
+// `activities:monthly-coach-summary` schedule at 07:00 in the club's time zone (coach substitutions spec REQ-CS08;
+// #1583), plus the default declaration policies (#32). The jobs are declared in `lib/club-jobs.ts`; `setUpClubJob` gives the club its job state and,
 // until the operator moved a job type onto its sweep, its per-club schedule (many-clubs spec DD-M04, #629).
 // Idempotent (an upsert on the stable id, a find-or-create of the policies); used by `setup.ts` `seedDefaults` and
 // re-run when the club's time zone changes.
@@ -33,6 +34,14 @@ export async function registerWarnUnassignedSchedule(
   scope: ActivitiesScope,
 ): Promise<boolean> {
   return setUpClubJob(container, scope, 'activities:warn-unassigned-sessions')
+}
+
+/** The 15-minute `activities:cover-requests` schedule (coach substitutions spec BR-CS4, BR-CS5; #1581). */
+export async function registerCoverRequestsSchedule(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+): Promise<boolean> {
+  return setUpClubJob(container, scope, 'activities:cover-requests')
 }
 
 export async function registerPurgeLinksSchedule(container: AwilixContainer, scope: ActivitiesScope): Promise<boolean> {
@@ -94,6 +103,7 @@ export type ClubActivitiesSetUp = {
     expireGuardianConfirmations: boolean
     sendDeclarationReminders: boolean
     warnUnassignedSessions: boolean
+    coverRequests: boolean
     purgeDeclarationLinks: boolean
     absenceNoticesDaily: boolean
     monthlyCoachSummary: boolean
@@ -114,6 +124,7 @@ export async function setUpClubActivities(
   const expireGuardianConfirmations = await registerExpireSchedule(container, scope)
   const sendDeclarationReminders = await registerRemindersSchedule(container, scope)
   const warnUnassignedSessions = await registerWarnUnassignedSchedule(container, scope)
+  const coverRequests = await registerCoverRequestsSchedule(container, scope)
   const purgeDeclarationLinks = await registerPurgeLinksSchedule(container, scope)
   const absenceNoticesDaily = await registerAbsenceNoticesDailySchedule(container, scope)
   const monthlyCoachSummary = await registerMonthlyCoachSummarySchedule(container, scope)
@@ -124,6 +135,7 @@ export async function setUpClubActivities(
       expireGuardianConfirmations,
       sendDeclarationReminders,
       warnUnassignedSessions,
+      coverRequests,
       purgeDeclarationLinks,
       absenceNoticesDaily,
       monthlyCoachSummary,
