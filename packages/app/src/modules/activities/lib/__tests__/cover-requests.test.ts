@@ -67,12 +67,16 @@ describe('asking for cover (BR-CS1)', () => {
   const session = { status: 'planned', startAt: START, coachPersonId: 'marek' }
   const now = at('2026-12-14T10:00:00Z')
 
-  it('lets only the coach ask, for a planned session that has not started', () => {
+  it('lets only the coach ask, for a planned session, until the deadline two hours before the start', () => {
     expect(coverOpenProblem(session, 'marek', now)).toBeNull()
     expect(coverOpenProblem(session, 'bartek', now)).toBe('not_coach')
     expect(coverOpenProblem(session, null, now)).toBe('not_coach')
     expect(coverOpenProblem({ ...session, status: 'cancelled' }, 'marek', now)).toBe('not_planned')
     expect(coverOpenProblem(session, 'marek', START)).toBe('started')
+    // #1592: two hours and one minute before the start asking is open; one minute later the deadline has passed.
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T13:59:00Z'))).toBeNull()
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T14:00:00Z'))).toBe('past_deadline')
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T15:59:00Z'))).toBe('past_deadline')
   })
 
   it('shows the button only when asking is possible and no request holds the session', () => {
@@ -81,6 +85,7 @@ describe('asking for cover (BR-CS1)', () => {
     expect(canAskForCover(shown, 'marek', true, now)).toBe(false)
     expect(canAskForCover(shown, 'bartek', false, now)).toBe(false)
     expect(canAskForCover({ ...shown, startAt: 'not a date' }, 'marek', false, now)).toBe(false)
+    expect(canAskForCover(shown, 'marek', false, at('2026-12-15T14:01:00Z'))).toBe(false)
   })
 })
 

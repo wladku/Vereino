@@ -109,11 +109,11 @@ All new behaviour lives in `activities`, beside the existing substitution comman
 
 Rules:
 
-- BR-CS1 — Only the session's current coach may ask for cover, only for a `planned` session that has not started (`absenceProblem` rule), and only once at a time.
+- BR-CS1 — Only the session's current coach may ask for cover, only for a `planned` session, only until the deadline 2 hours before the start (BR-CS4), and only once at a time. After the deadline asking is refused with 422 `cover_not_allowed`, problem `past_deadline` (after the start: `started`), and "Ask for cover" is hidden; the coach reports the absence the usual way (owner decision on #1592, 2026-12-14: a request opened later could not be accepted and would expire into a reported absence at the next job run).
 - BR-CS2 — A candidate may accept an `open` request only before the deadline (BR-CS4) and only when they are not busy at that time. "Busy" counts their planned sessions **and** their other accepted, unconfirmed cover requests that overlap (rechecked at acceptance and at confirmation; 409 `occurrence_coach_conflict` otherwise).
 - BR-CS3 — While a request is `open` or `accepted`, the session keeps its coach and stays off the "needs a coach" list.
 - BR-CS4 — The **deadline** is 2 hours before the start (`UNSTAFFED_WARNING_HOURS`). At the deadline the job settles the request: an `accepted` request is confirmed (the coordinators were told and did not decline; `acting_role` `coach`, decided by the acceptor) — so the person who runs the session is the recorded coach; an `open` request ends `expired` **and the session is unassigned as a reported absence** (`absence_reported` entry decided by the requester, event `coach_unassigned`), so the existing "needs a coach" notice and the 2-hour warning take over. Before the deadline a request ends `superseded` when the session is cancelled, moved (date or time changed), its coach changes by any other path (direct assignment, absence report, departure hand-over of `people`), and `withdrawn` by the requester while not confirmed, `declined` by a confirmer (the requester and the acceptor are told). Restoring a cancelled session does not revive a superseded request.
-- BR-CS5 — An open request 24 hours before the start (or at creation, when the session is sooner) notifies the coordinators once.
+- BR-CS5 — An open request 24 hours before the start (or at creation, when the session is sooner) notifies the coordinators once, and only while the requester still coaches the planned session (#1592).
 - BR-CS6 — A correction (`coach_corrected`) needs a reason (3–200 characters, encrypted, as `SUBSTITUTION_REASON_MAX`), the new coach must be a candidate on that date and must not have led another `done` or `planned` session overlapping it (the busy check is widened to `done` sessions for corrections); it changes only `coach_person_id`, never attendance.
 - BR-CS7 — The monthly summary counts the previous calendar month in the club's time zone and names the sessions of that month still unsettled.
 
@@ -296,6 +296,7 @@ Each route has per-method `metadata` and `openApi`, error codes in `activities/l
 | TEST-CS06 | 3 | sessions of 60, 75 and 90 min, one match, one substitution | report, CSV, own page | `minutesLed` and `minutesTakenOver` correct; CSV old columns unchanged, new ones last; units unchanged |
 | TEST-CS07 | 3 | job on the club's day, twice; a club whose run was missed on its day | | one month notice per admin/coordinator, one per coach; second run sends nothing; the missed club gets it on the next run; unsettled count named |
 | TEST-CS08 | 1–3 | two clubs | cross-club probes for every new route | club B ids answer 404; export and deletion include `activities_cover_requests` and `activities_coach_summary_runs` |
+| TEST-CS09 | 1 | two sessions starting 2 h + 1 min and 2 h − 1 min from now, in club time | each coach asks for cover | the first request opens; the second is refused with 422 `cover_not_allowed`, problem `past_deadline`, and no request exists (BR-CS1, #1592) |
 
 Existing tests to rerun: TEST-010, TEST-013 (club spec), `ISSUE-629`, `ISSUE-483` (Today tile, no 403/404), `ISSUE-628`.
 

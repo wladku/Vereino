@@ -49,11 +49,12 @@ export function pastCoverDeadline(startAt: Date, now: Date): boolean {
   return now.getTime() >= coverDeadline(startAt).getTime()
 }
 
-export type CoverOpenProblem = 'not_coach' | 'not_planned' | 'started'
+export type CoverOpenProblem = 'not_coach' | 'not_planned' | 'started' | 'past_deadline'
 
 /**
  * Why the caller may not ask for cover (BR-CS1; 422 `cover_not_allowed` with this `problem`), or null: only the
- * session's current coach, only for a planned session that has not started.
+ * session's current coach, only for a planned session, and only until the deadline two hours before the start (#1592):
+ * a request opened later could not be accepted and would expire into a reported absence at the next job run.
  */
 export function coverOpenProblem(
   occurrence: { status: string; startAt: Date; coachPersonId?: string | null },
@@ -62,7 +63,8 @@ export function coverOpenProblem(
 ): CoverOpenProblem | null {
   if (!callerPersonId || occurrence.coachPersonId !== callerPersonId) return 'not_coach'
   if (occurrence.status !== 'planned') return 'not_planned'
-  return occurrence.startAt.getTime() <= now.getTime() ? 'started' : null
+  if (occurrence.startAt.getTime() <= now.getTime()) return 'started'
+  return pastCoverDeadline(occurrence.startAt, now) ? 'past_deadline' : null
 }
 
 /**

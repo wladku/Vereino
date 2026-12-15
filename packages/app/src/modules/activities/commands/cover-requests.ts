@@ -630,7 +630,8 @@ async function settleOne(
       await em.flush()
       return { ...none, kind: 'expired', applied }
     }
-    if (coverStillOpenDue(row, occurrence.startAt, now)) {
+    // #1592: the notice only while the requester still holds the session (an event cancellation is caught above).
+    if (held && coverStillOpenDue(row, occurrence.startAt, now)) {
       row.coordinatorNotifiedAt = now
       await em.flush()
       return { ...none, kind: 'still_open' }
