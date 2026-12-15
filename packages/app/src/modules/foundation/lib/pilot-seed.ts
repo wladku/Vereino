@@ -316,11 +316,20 @@ export const PILOT_REFRESH_STEPS = [
   'activities.refresh_upcoming',
   'training.refresh_outlines',
   'training.refresh_outline_copies',
+  'payments.refresh_fees',
+  'communication.refresh_messages',
 ] as const
 export type PilotRefreshStepName = (typeof PILOT_REFRESH_STEPS)[number]
 
 /** The modules whose facts a refresh reads, in this order (a later module may use an earlier one's facts). */
-export const PILOT_REFRESH_FACT_MODULES = ['groups', 'people', 'activities', 'training'] as const
+export const PILOT_REFRESH_FACT_MODULES = [
+  'groups',
+  'people',
+  'activities',
+  'training',
+  'payments',
+  'communication',
+] as const
 
 /** A membership of a found group's roster: who, with which role, from when to when (club-zone dates). */
 export type PilotRefreshMember = { personId: string; validFrom: string; validTo: string | null }
@@ -394,6 +403,8 @@ export type PilotRefreshFacts = {
   guardianOf: Record<string, string>
   /** `people`: the wards of a guardian with a platform account (the test parent). */
   testParentWardIds: string[]
+  /** `people`: every guardian of each participant valid on the anchor day (the participants of a new thread). */
+  guardiansOf: Record<string, string[]>
   /** `activities`: the weekly training series of the active groups. */
   series: PilotRefreshSeries[]
   /** `activities`: the sessions of the active groups from the oldest planned one to 28 days after the anchor. */
@@ -402,6 +413,21 @@ export type PilotRefreshFacts = {
   filled: number
   /** `training`: the series with a live outline. */
   outlinedSeriesIds: string[]
+  /** `payments`: the club has a live fee valid in the anchor's month (no fee, no generation). */
+  hasFees: boolean
+  /** `payments`: the months (`YYYY-MM`) of the previous and the anchor's month that have a month's generation (an undone one counts, as for the daily job). */
+  generatedPeriods: string[]
+  /** `payments`: the previous month's live generation and its live charges (whether any payment is on each); null when there is none. */
+  previousMonth: PilotRefreshMonth | null
+  /** `communication`: the club-zone date (`YYYY-MM-DD`) of each found group's newest thread. */
+  lastThreadDateOf: Record<string, string>
+}
+
+/** A month's live charge generation as the refresh reads it: its charges, each with its debtor and whether it carries a payment. */
+export type PilotRefreshMonth = {
+  period: string
+  generationId: string
+  charges: { id: string; personId: string | null; paid: boolean }[]
 }
 
 /** The empty facts of a run; each module fills its part. */
@@ -420,6 +446,11 @@ export function emptyPilotRefreshFacts(anchorDate: string, now: string, timeZone
     sessions: [],
     filled: 0,
     outlinedSeriesIds: [],
+    guardiansOf: {},
+    hasFees: false,
+    generatedPeriods: [],
+    previousMonth: null,
+    lastThreadDateOf: {},
   }
 }
 
@@ -459,6 +490,43 @@ export type PilotRefreshOneOff = {
   past: { score: { home: number; away: number }; attendance: PilotRefreshAttendance[]; markedById: string } | null
 }
 
+/** A payment the refresh records on a charge of a fully open previous month: the whole amount due. */
+export type PilotRefreshPayment = {
+  key: string
+  chargeId: string
+  method: 'transfer' | 'cash'
+  /** `YYYY-MM-DD`, in the first ten days of the charge's month. */
+  paidOn: string
+  /** The transfer title; null for cash. */
+  reference: string | null
+}
+
+/** Step 7 (fees): the anchor's month generated when it is not, and a fully open previous month paid except three children. */
+export type PilotRefreshFees = {
+  /** The anchor's month to generate (`refresh:<anchor>:generation:<YYYY-MM>`); null when it is generated or the club has no fee. */
+  generation: { key: string; period: string } | null
+  /** The previous month's payments; empty unless that month is fully open. */
+  payments: PilotRefreshPayment[]
+  /** The persons whose previous month's charges stay unpaid; never a ward of the test parent. */
+  unpaidPersonIds: string[]
+}
+
+/** Why a person takes part in a refreshed thread (the communication module's participant reasons). */
+export type PilotRefreshThreadReason = 'author' | 'participant' | 'guardian' | 'coach'
+
+/** Step 8 (messages): one thread of a found group by the test coach, dated the anchor day. */
+export type PilotRefreshThread = {
+  key: string
+  groupId: string
+  sectionId: string
+  authorPersonId: string
+  subject: string
+  body: string
+  /** ISO instant of the thread and its one message. */
+  at: string
+  participants: { personId: string; reasons: PilotRefreshThreadReason[] }[]
+}
+
 /** The refresh plan of one club on one anchor day: every write with its natural key `refresh:<anchor>:…`. */
 export type PilotRefreshPlan = {
   anchorDate: string
@@ -490,6 +558,10 @@ export type PilotRefreshPlan = {
   } | null
   /** Group 1's series outline copied into its upcoming sessions without one (`training.outlines.sync_sessions`). */
   outlineCopies: { key: string; seriesId: string } | null
+  /** Step 7: this month's charges and the previous month's payments. */
+  fees: PilotRefreshFees
+  /** Step 8: a new thread per found group without one from the last 7 days. */
+  threads: PilotRefreshThread[]
   /** What the plan could not place (a group without participants, no free day …), one code each. */
   warnings: string[]
 }

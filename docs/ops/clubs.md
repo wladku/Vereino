@@ -409,13 +409,21 @@ are the two oldest), the **test coach** is their coach whose last name ends with
 - an upcoming match of each team group about 12 days ahead (deadline two days before), unless it has one in the next
   21 days; a past match of the oldest team group in the last 14 days with a score, unless it has one;
 - a one-off training of group 1 tomorrow when neither group 1 nor group 2 has a session today or tomorrow;
-- a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions.
+- a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions;
+- this month's charges, generated as the daily job generates them, unless the month already has a generation (an undone
+  one counts) or the club has no fee;
+- when last month's charges carry no payment at all, they are paid in the month's first ten days (by transfer or in
+  cash, with a `KP` receipt number) except those of three children, never the test parent's;
+- a new thread by the test coach for each group without a thread from the last 7 days, dated today at 09:00 (or at the
+  run's time when it runs earlier), to the group's children, their guardians and its coaches; nobody is notified.
 
 A refresh **never deletes anything and never changes what people entered**: a session someone checked off, a cancelled
 or closed session and every declaration stay as they are. Nothing is announced (no notification, e-mail or push). A
 second refresh on the same day prints `unchanged`. Its writes go to the seed ledger under `refresh:<date>:…` keys.
 
-**Output** (one line per club): `refreshed`, `unchanged` or `dry-run` (exit 0) with `counts`, `filled` (sessions
+**Output** (one line per club): `refreshed`, `unchanged` or `dry-run` (exit 0) with `counts` (per record kind, among
+them `ChargeGeneration`, `Payment` and `Thread`; a dry run's `planned` adds `chargeGenerations`, `payments`,
+`unpaidPersons` and `threads`), `filled` (sessions
 written for missing series dates), `groups`, `testCoach`, and the dates for the pilot guide: `openSession` (the
 reminder), `nextSessions` (with `declaredAbsences`), `cancelledSession`, `upcomingMatches`, `pastMatch` and
 `todayOrTomorrow`; or `refused` with a `reason` — `environment_refused`, `club_not_found`, `club_deleted`,
@@ -424,9 +432,10 @@ as for the seed (exit 1 when any club was not refreshed; the other clubs still r
 
 **What the coach sees after a refresh**: Today with a session today or tomorrow and one Obecność reminder (group 1's
 session two or more days back); the calendar with the last four weeks closed, the next sessions with two declared
-absences, a cancelled session in the second week and a match per team group ahead. Refresh late in the day after group
-1 trained and that session already counts as a second reminder until the next refresh. Fees and new group threads
-follow in phase 2 of the spec, a nightly refresh on staging in phase 3.
+absences, a cancelled session in the second week and a match per team group ahead; this month's fees open and last
+month's paid except three children; a thread from today in each group's messages (unread for the parents, read for the
+coach). Refresh late in the day after group 1 trained and that session already counts as a second reminder until the
+next refresh. A nightly refresh on staging follows in phase 3 of the spec.
 
 ## The pilot register (start, end, first paid month)
 
