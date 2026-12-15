@@ -20,7 +20,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { startWithPortRetry } from './vereino-container-start.mjs'
+import { ciSlotLabels, startWithPortRetry } from './vereino-container-start.mjs'
 import { startKeyStore } from './vereino-ephemeral-vault.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
 import { SHARD_ENV } from './vereino-shard-plan.mjs'
@@ -274,6 +274,7 @@ export async function startDatabase({ image = DEFAULT_POSTGRES_IMAGE, testcontai
       { content: POSTGRES_INIT_SQL, target: '/docker-entrypoint-initdb.d/00-extensions.sql' },
     ])
     .withExposedPorts(5432)
+    .withLabels(ciSlotLabels(env))
     .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
   // A shared rootless Docker may hand out a host port the host already uses (#1351).
   const container = await startWithPortRetry(() => definition.start(), { ...retry, label: 'PostgreSQL' })

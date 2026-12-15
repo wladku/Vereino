@@ -69,6 +69,7 @@ export class Activity extends ScopedEntityBase {
     | 'gatheringMinutesBefore'
     | 'confirmByMinutesBefore'
     | 'description'
+    | 'publicNotes'
     | 'isActive'
     | 'isAway'
     | 'venueName'
@@ -148,8 +149,16 @@ export class Activity extends ScopedEntityBase {
   @Property({ name: 'confirm_by_minutes_before', type: 'integer', nullable: true })
   confirmByMinutesBefore?: number | null
 
+  /** Internal: never published (#1576 keeps it off every public response). */
   @Property({ name: 'description', type: 'text', nullable: true })
   description?: string | null
+
+  /**
+   * The organiser's public notes on a one-off event (#1576; owner decision item 7 on #1541): plain text of at most
+   * 2000 characters (`lib/public-notes.ts`), shown on the public Events page P-06; null for a series and for no notes.
+   */
+  @Property({ name: 'public_notes', type: 'text', nullable: true })
+  publicNotes?: string | null
 
   @Property({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean = true

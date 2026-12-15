@@ -6,6 +6,7 @@ import {
   hasGroupFilters,
   parseGroupListState,
   perspectiveOf,
+  medicalsToRenewByGroup,
   summarizeRosters,
   withPerspective,
 } from '../group-list'
@@ -132,12 +133,38 @@ describe('summarizeRosters', () => {
     expect(summaries.get('g1')).toEqual({
       coachIds: ['coach-1', 'coach-2', 'both', 'assistant-1'],
       participantCount: 3,
+      participantIds: ['p1', 'p2', 'coach-1'],
     })
-    expect(summaries.get('g2')).toEqual({ coachIds: [], participantCount: 0 })
+    expect(summaries.get('g2')).toEqual({ coachIds: [], participantCount: 0, participantIds: [] })
     expect(summaries.has('other')).toBe(false)
   })
 
   it('returns an empty map for no groups', () => {
     expect(summarizeRosters([], [{ groupId: 'g1', personId: 'p1', role: 'participant' }]).size).toBe(0)
+  })
+})
+
+describe('medicalsToRenewByGroup', () => {
+  it('counts the red and orange participants of each group once, ignoring unknown and green ones', () => {
+    const counts = medicalsToRenewByGroup(
+      new Map([
+        ['g1', ['expired-1', 'expired-2', 'expiring', 'valid', 'outside-scope', 'expired-1']],
+        ['g2', ['valid']],
+        ['g3', []],
+      ]),
+      [
+        { personId: 'expired-1', status: 'red' },
+        { personId: 'expired-2', status: 'red' },
+        { personId: 'expiring', status: 'orange' },
+        { personId: 'valid', status: 'green' },
+      ],
+    )
+    expect(counts).toEqual(
+      new Map([
+        ['g1', 3],
+        ['g2', 0],
+        ['g3', 0],
+      ]),
+    )
   })
 })

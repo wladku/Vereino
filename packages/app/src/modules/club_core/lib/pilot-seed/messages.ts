@@ -98,3 +98,37 @@ export function pilotMessagesCounts(messages: PilotPlanMessages): Record<string,
     threadMessages: all.reduce((sum, thread) => sum + thread.messages.length, 0),
   }
 }
+
+/**
+ * The texts of the thread a refresh adds to a group (pilot club refresh spec *Proposed Solution* 4.9; #1608), one per
+ * anchor day in turn: short, everyday coach messages that stay true on any day of the season.
+ */
+const REFRESH_THREADS: readonly { subject: (groupName: string) => string; body: string }[] = [
+  {
+    subject: (groupName) => `${groupName}: plan na ten tydzień`,
+    body:
+      'Dzień dobry! W tym tygodniu trenujemy zgodnie z kalendarzem w aplikacji. Prosimy o zgłaszanie nieobecności ' +
+      'przed treningiem.',
+  },
+  {
+    subject: (groupName) => `${groupName}: strój i woda`,
+    body: 'Przypominam o bidonie z wodą i stroju dopasowanym do pogody. Dziękuję!',
+  },
+  {
+    subject: (groupName) => `${groupName}: obecności`,
+    body:
+      'Dziękuję za zgłaszanie nieobecności w aplikacji – to bardzo pomaga w planowaniu zajęć. Pozostałych rodziców ' +
+      'prosimy o to samo.',
+  },
+  {
+    subject: (groupName) => `${groupName}: najbliższy mecz`,
+    body: 'Szczegóły najbliższego meczu są w kalendarzu. Prosimy potwierdzić obecność dziecka najpóźniej dwa dni przed meczem.',
+  },
+]
+
+/** The subject and the body of a refresh thread of `groupName` on `anchor`, rotated by the anchor day. */
+export function refreshThreadText(groupName: string, anchor: CalendarDate): { subject: string; body: string } {
+  const day = Math.floor(Date.parse(`${anchor}T00:00:00Z`) / 86_400_000)
+  const text = REFRESH_THREADS[day % REFRESH_THREADS.length]
+  return { subject: text.subject(groupName), body: text.body }
+}

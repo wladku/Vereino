@@ -8,7 +8,9 @@
 //   same day plans the same writes;
 // - two guardian declarations on each found group's next session, a cancellation in group 1's second week, an upcoming
 //   match per team group, a past match of the oldest team group, a one-off training tomorrow when groups 1 and 2 have no session
-//   today or tomorrow, a session outline on group 2's next session and the copy of group 1's series outline.
+//   today or tomorrow, a session outline on group 2's next session and the copy of group 1's series outline;
+// - phase 2: this month's charges, a fully open previous month paid except three, a thread per stale group
+//   (`refresh-fees-messages.ts`).
 // Texts and shares come from the seed's calendar module. Pure: the facts carry the clock.
 import { addCalendarDays, weekdayOf, type CalendarDate } from '@vereino/core'
 import type {
@@ -33,6 +35,7 @@ import {
   wallTime,
 } from './calendar'
 import { pickIndex, seededRng, type Rng } from './names'
+import { refreshFees, refreshThreads } from './refresh-fees-messages'
 
 /** The opponent a refresh adds for its matches when the club has none (Q-PF04). */
 export const PILOT_REFRESH_OPPONENT_NAME = 'Rywal (test)'
@@ -398,6 +401,8 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     oneOff: oneOff(p),
     sessionOutline: sessionOutlinePlan(p),
     outlineCopies: outlineCopies(p),
+    fees: refreshFees(facts, p.key),
+    threads: refreshThreads(facts, found, { key: p.key, testCoachId, participantsOn }),
     warnings: p.warnings,
   }
   return { ok: true, plan }
@@ -418,6 +423,9 @@ export function refreshPlanKeys(plan: PilotRefreshPlan): string[] {
     ...(plan.oneOff ? [plan.oneOff.key] : []),
     ...(plan.sessionOutline ? [plan.sessionOutline.key] : []),
     ...(plan.outlineCopies ? [plan.outlineCopies.key] : []),
+    ...(plan.fees.generation ? [plan.fees.generation.key] : []),
+    ...plan.fees.payments.map((entry) => entry.key),
+    ...plan.threads.map((entry) => entry.key),
   ]
 }
 
@@ -433,6 +441,10 @@ export function refreshPlanCounts(plan: PilotRefreshPlan, filled: number): Recor
     sessionOutlines: plan.sessionOutline ? 1 : 0,
     outlineCopies: plan.outlineCopies ? 1 : 0,
     opponents: refreshNeedsOpponent(plan) ? 1 : 0,
+    chargeGenerations: plan.fees.generation ? 1 : 0,
+    payments: plan.fees.payments.length,
+    unpaidPersons: plan.fees.unpaidPersonIds.length,
+    threads: plan.threads.length,
   }
 }
 

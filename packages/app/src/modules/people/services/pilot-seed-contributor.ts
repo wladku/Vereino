@@ -75,7 +75,8 @@ export function isTestLastName(lastName: string | null | undefined): boolean {
 /**
  * Refresh facts (pilot club refresh spec *Proposed Solution* 3.1, PF-REQ-04; #1608): among the found groups' coaches
  * the test coaches (last name ending with "(test)", matched after decryption: the name is encrypted at rest), the
- * guardian who declares for each participant (the main payer first), and the wards of every guardian with a platform
+ * guardian who declares for each participant (the main payer first), every guardian of each participant (the
+ * participants of a refreshed thread, phase 2), and the wards of every guardian with a platform
  * account (the test parent's), whose children the refresh picks last.
  */
 async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: PilotRefreshFacts): Promise<void> {
@@ -107,8 +108,14 @@ async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: Pil
     )
   ).filter((row) => row.validFrom <= anchor && (!row.validTo || row.validTo >= anchor))
   const guardianOf: Record<string, string> = {}
-  for (const row of guardianships) guardianOf[row.wardPersonId] ??= row.guardianPersonId
+  const guardiansOf: Record<string, string[]> = {}
+  for (const row of guardianships) {
+    guardianOf[row.wardPersonId] ??= row.guardianPersonId
+    const list = (guardiansOf[row.wardPersonId] ??= [])
+    if (!list.includes(row.guardianPersonId)) list.push(row.guardianPersonId)
+  }
   facts.guardianOf = guardianOf
+  facts.guardiansOf = guardiansOf
   const guardianIds = [...new Set(guardianships.map((row) => row.guardianPersonId))]
   const withAccount = guardianIds.length
     ? await em.find(

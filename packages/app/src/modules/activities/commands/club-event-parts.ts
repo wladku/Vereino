@@ -262,6 +262,7 @@ const createPartCommand: CommandHandler<Record<string, unknown>, ClubEventPartCo
               ? parsed.confirmByMinutesBefore
               : (event.confirmByMinutesBefore ?? null),
           description: null,
+          publicNotes: null,
           opponentExternalTeamId: null,
           invitedExternalTeamIds: visitingTeamIds,
           isAway: false,

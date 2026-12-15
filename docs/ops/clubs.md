@@ -383,7 +383,7 @@ A pilot club that must go is offboarded and deleted like any club (the ledger is
 The seed anchors the history at its first run, so two weeks later the coach finds open, unmarked sessions and an
 upcoming match that already lies in the past. A refresh rolls the living history forward to **today** (the club's
 time zone) — pilot club refresh spec
-[`2026-12-14-vereino-pilot-club-refresh.md`](../../.ai/specs/2026-12-14-vereino-pilot-club-refresh.md), #1608. It runs
+[`2026-12-14-vereino-pilot-club-refresh.md`](../../.ai/specs/implemented/2026-12-14-vereino-pilot-club-refresh.md), #1608. It runs
 under the same markers as the seed (staging, or `OM_INTEGRATION_TEST=true` locally), takes no profile, and also works on
 pilot clubs that the older scripts seeded without a ledger:
 
@@ -409,13 +409,21 @@ are the two oldest), the **test coach** is their coach whose last name ends with
 - an upcoming match of each team group about 12 days ahead (deadline two days before), unless it has one in the next
   21 days; a past match of the oldest team group in the last 14 days with a score, unless it has one;
 - a one-off training of group 1 tomorrow when neither group 1 nor group 2 has a session today or tomorrow;
-- a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions.
+- a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions;
+- this month's charges, generated as the daily job generates them, unless the month already has a generation (an undone
+  one counts) or the club has no fee;
+- when last month's charges carry no payment at all, they are paid in the month's first ten days (by transfer or in
+  cash, with a `KP` receipt number) except those of three children, never the test parent's;
+- a new thread by the test coach for each group without a thread from the last 7 days, dated today at 09:00 (or at the
+  run's time when it runs earlier), to the group's children, their guardians and its coaches; nobody is notified.
 
 A refresh **never deletes anything and never changes what people entered**: a session someone checked off, a cancelled
 or closed session and every declaration stay as they are. Nothing is announced (no notification, e-mail or push). A
 second refresh on the same day prints `unchanged`. Its writes go to the seed ledger under `refresh:<date>:…` keys.
 
-**Output** (one line per club): `refreshed`, `unchanged` or `dry-run` (exit 0) with `counts`, `filled` (sessions
+**Output** (one line per club): `refreshed`, `unchanged` or `dry-run` (exit 0) with `counts` (per record kind, among
+them `ChargeGeneration`, `Payment` and `Thread`; a dry run's `planned` adds `chargeGenerations`, `payments`,
+`unpaidPersons` and `threads`), `filled` (sessions
 written for missing series dates), `groups`, `testCoach`, and the dates for the pilot guide: `openSession` (the
 reminder), `nextSessions` (with `declaredAbsences`), `cancelledSession`, `upcomingMatches`, `pastMatch` and
 `todayOrTomorrow`; or `refused` with a `reason` — `environment_refused`, `club_not_found`, `club_deleted`,
@@ -424,9 +432,35 @@ as for the seed (exit 1 when any club was not refreshed; the other clubs still r
 
 **What the coach sees after a refresh**: Today with a session today or tomorrow and one Obecność reminder (group 1's
 session two or more days back); the calendar with the last four weeks closed, the next sessions with two declared
-absences, a cancelled session in the second week and a match per team group ahead. Refresh late in the day after group
-1 trained and that session already counts as a second reminder until the next refresh. Fees and new group threads
-follow in phase 2 of the spec, a nightly refresh on staging in phase 3.
+absences, a cancelled session in the second week and a match per team group ahead; this month's fees open and last
+month's paid except three children; a thread from today in each group's messages (unread for the parents, read for the
+coach). Refresh late in the day after group 1 trained and that session already counts as a second reminder until the
+next refresh; the nightly job below runs at 04:00, so its clubs never show that.
+
+### The nightly refresh on staging
+
+Staging keeps its pilot clubs fresh on its own (spec phase 3, Q-PF07 approved by the owner on #1608): set
+`VEREINO_PILOT_REFRESH_SLUGS` on the staging **worker** to the comma-separated slugs (at most 20), for example
+`orly-testowo,sokoly-probne`, and redeploy the worker. Every night at **04:00 Europe/Warsaw** the worker refreshes each
+listed club exactly as `seed-pilot --refresh --slugs <list>` does, one club after the other; a club that fails is logged
+and the next one still runs, and the next night tries again.
+
+- **How it is scheduled.** The worker's start script (`scripts/vereino-worker.sh`) runs
+  `yarn mercato club_core pilot-refresh-nightly schedule` while the variable is set. That registers one system-scope
+  schedule `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw) in the platform scheduler, which staging already
+  runs inside its worker (`QUEUE_STRATEGY=async`: the scheduler's jobs live in Redis as BullMQ repeatable jobs and the
+  worker processes them; the 06:00 and 09:00 club jobs run the same way). No scheduler service is needed. The start
+  goes on even if the registration fails (the worker log then says `the nightly pilot refresh was not scheduled`).
+- **Off.** Empty or remove the variable. The next 04:00 run refreshes nothing and removes the schedule
+  (`Nightly pilot refresh is off`); `pilot-refresh-nightly schedule` without the variable removes it at once.
+- **Never on production.** The boot check refuses the variable on any host whose `VEREINO_ENVIRONMENT` or
+  `RAILWAY_ENVIRONMENT_NAME` is not `staging`, and the job itself refreshes nothing outside the seed's markers
+  (`environment_refused` in the log).
+- **The log** (worker, component `pilot-refresh-nightly`): one `Nightly pilot refresh` line per club with its `slug`
+  and `status` (`refreshed`, `unchanged`, or `refused` / `incomplete` with the `reason` or `step`).
+- **By hand.** `yarn mercato club_core pilot-refresh-nightly run` does now what the job does at 04:00 (one JSON line
+  `{ status: "ran", outcomes }`, one outcome per club as `seed-pilot --refresh` prints it; exit 1 when a club was not
+  refreshed). `yarn mercato scheduler list` shows the schedule.
 
 ## The pilot register (start, end, first paid month)
 

@@ -30,6 +30,10 @@ export type ActivityItem = {
   generatedUntil: string | null
   /** The default gathering time in minutes before the start (club spec DD-43). */
   gatheringMinutesBefore?: number | null
+  /** The internal description; never published. */
+  description?: string | null
+  /** The organiser's public notes of a one-off activity (#1576). */
+  publicNotes?: string | null
   isActive: boolean
   updatedAt: string | null
   actingRole?: string

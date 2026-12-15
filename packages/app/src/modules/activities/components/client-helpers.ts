@@ -63,6 +63,8 @@ export type ActivityRow = {
   /** The default declaration deadline of the sessions in minutes before the start (REQ-A07). */
   confirmByMinutesBefore?: number | null
   description: string | null
+  /** The organiser's public notes of a one-off activity, shown on the public Events page (#1576). */
+  publicNotes?: string | null
   isActive: boolean
   /** An away trip (#96). */
   isAway: boolean
@@ -505,6 +507,9 @@ export function scheduleConflictsOf(error: unknown): ScheduleConflict[] | null {
 }
 
 const FIELD_OF_CODE = new Map<string, string>([
+  // The organiser's public notes (#1576).
+  ['public_notes_too_long', 'publicNotes'],
+  ['public_notes_requires_one_off', 'publicNotes'],
   ['recurrence_unsupported', 'recurrence'],
   ['recurrence_invalid', 'recurrence'],
   ['daily_too_long', 'recurrence'],

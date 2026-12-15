@@ -37,6 +37,13 @@ export const errorCodes = [
   // A typed venue (REQ-A08, #270): a club place or a typed venue, exactly one; a venue only on a one-off activity.
   { code: 'venue_or_place_required', status: 422, messageKey: 'activities.errors.venue_or_place_required' },
   { code: 'venue_requires_one_off', status: 422, messageKey: 'activities.errors.venue_requires_one_off' },
+  // The organiser's public notes (#1576): at most 2000 characters, only on a one-off event; both with `field`.
+  { code: 'public_notes_too_long', status: 422, messageKey: 'activities.errors.public_notes_too_long' },
+  {
+    code: 'public_notes_requires_one_off',
+    status: 422,
+    messageKey: 'activities.errors.public_notes_requires_one_off',
+  },
   // A coach edits only the sessions of one-off events of the groups they coach, never a session of a series (DD-A05).
   { code: 'coach_edit_series_session', status: 403, messageKey: 'activities.errors.coach_edit_series_session' },
   // The gathering time of a session (DD-43, #136).

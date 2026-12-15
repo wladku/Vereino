@@ -42,6 +42,7 @@ import { PreviewPanel, type PreviewGate } from './PreviewPanel'
 import { perspectiveHref } from '../lib/occurrence-list'
 import { RecurrenceEditor } from './RecurrenceEditor'
 import { SzspTypeFields } from './SzspTypeFields'
+import { PUBLIC_NOTES_MAX } from '../lib/public-notes'
 import type { SzspEntry, SzspSelection } from '../lib/szsp-dictionary'
 import {
   activityToFormValues,
@@ -431,6 +432,14 @@ function useActivityFields(
         allowCustomValues: false,
       },
       { id: 'description', label: t('activities.fields.description'), type: 'textarea', maxLength: 4000 },
+      {
+        id: 'publicNotes',
+        label: t('activities.fields.publicNotes'),
+        type: 'textarea',
+        maxLength: PUBLIC_NOTES_MAX,
+        description: t('activities.fields.publicNotes.help'),
+        visibleWhen: { field: 'repeat', equals: 'once' },
+      },
       { id: 'isActive', label: t('activities.fields.isActive'), type: 'checkbox' },
       {
         id: 'isAway',
@@ -474,6 +483,7 @@ function useActivityFields(
           'placeId',
           'coachPersonId',
           'description',
+          'publicNotes',
           'isActive',
           'isAway',
         ],

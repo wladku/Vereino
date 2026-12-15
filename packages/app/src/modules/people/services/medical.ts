@@ -11,7 +11,8 @@ import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { ActingRole, CalendarDate, Scope } from '@vereino/core'
 import { personEvents } from '../commands/shared'
-import { Guardianship, Person } from '../data/entities'
+import { auditedRead, scopeContract, trustedScopeOf } from '@/modules/foundation'
+import { Guardianship, Person, PersonDataExportLog } from '../data/entities'
 import { emitPeopleEvent } from '../events'
 import { medicalConsentInForce, medicalStatus, type MedicalStatusColor, type MedicalStatusState } from '../lib/medical'
 import { parseStoredConsents } from '../lib/people-rules'
@@ -31,12 +32,23 @@ export type MedicalStatusEntry = {
   validUntil: CalendarDate | null
 }
 
+/** The purpose recorded for a staff read of the status (ropa A15). */
+export const MEDICAL_STATUS_PURPOSE = 'medical_status_read'
+
 export type MedicalStatusReader = {
   /**
    * The status of each of `personIds` that is a live person of the club, in the given order. The caller guarantees the
    * ids are in its scope; an unknown id is left out.
    */
   statuses(scope: ClubScope, personIds: readonly string[], today?: CalendarDate): Promise<MedicalStatusEntry[]>
+  /**
+   * The statuses of the `personIds` the request's caller may read, with the rules of `GET /api/people/medical-status`
+   * (the groups list's "medicals to renew" count, M-23, #1575): null without a session in a trusted club scope or
+   * without `people.medical.view`; ids outside the caller's grants are dropped (`medicalStatusScopedIds`), and a read
+   * through a coordinator's or coach's grant is recorded first through `auditedRead` (DPIA D-14), ids only. Unlike the
+   * route it takes any number of ids, so a caller reads one batch for a whole list.
+   */
+  callerStatuses(ctx: CommandRuntimeContext, personIds: readonly string[]): Promise<MedicalStatusEntry[] | null>
 }
 
 /** Reads the statuses with `em` on the club's `today`. */
@@ -69,7 +81,45 @@ export function createMedicalStatusReader(container: AwilixContainer): MedicalSt
       const day = today ?? (await clubToday(container, scope))
       return readMedicalStatuses(container.resolve<EntityManager>('em').fork(), scope, personIds, day)
     },
+    async callerStatuses(ctx, personIds) {
+      const scope = trustedScopeOf(ctx)
+      if (!ctx.auth?.sub || !scope) return null
+      const rbac = ctx.container.resolve<RbacService>('rbacService')
+      if (!(await rbac.userHasAllFeatures(ctx.auth.sub, ['people.medical.view'], scope))) return null
+      if (personIds.length === 0) return []
+      const today = await clubToday(ctx.container, scope)
+      const grants = await scopeContract.resolve(ctx)
+      return auditedMedicalStatuses(ctx, scope, grants, personIds, today)
+    },
   }
+}
+
+/**
+ * The statuses of the ids among `requested` the caller's grants cover (`medicalStatusRead`); a read through a
+ * coordinator's or coach's grant is recorded first through `auditedRead` (DPIA D-14), ids only.
+ */
+export async function auditedMedicalStatuses(
+  ctx: CommandRuntimeContext,
+  scope: ClubScope,
+  grants: Scope,
+  requested: readonly string[],
+  today: CalendarDate,
+): Promise<MedicalStatusEntry[]> {
+  const { allowed, read } = await medicalStatusRead(ctx.container, scope, grants, requested, today)
+  if (!allowed.staff || allowed.ids.length === 0) return read()
+  return auditedRead(
+    ctx,
+    {
+      log: PersonDataExportLog,
+      scope,
+      actingRole: allowed.actingRole,
+      resourceKind: 'people:person',
+      resourceIds: allowed.ids,
+      purpose: MEDICAL_STATUS_PURPOSE,
+      fields: ['medical_valid_until'],
+    },
+    read,
+  )
 }
 
 /**
