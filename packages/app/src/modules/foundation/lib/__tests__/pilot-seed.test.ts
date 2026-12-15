@@ -65,6 +65,11 @@ describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
       sessions: [],
       filled: 0,
       outlinedSeriesIds: [],
+      guardiansOf: {},
+      hasFees: false,
+      generatedPeriods: [],
+      previousMonth: null,
+      lastThreadDateOf: {},
     })
   })
 })

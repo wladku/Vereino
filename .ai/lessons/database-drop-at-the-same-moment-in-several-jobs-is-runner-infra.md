@@ -28,5 +28,14 @@ same hour (`gh api repos/<repo>/actions/jobs/<id>/logs`). The same second in ano
 change nothing, run the named tests locally for evidence, and once the run has finished rerun only the failed jobs
 (`gh run rerun <run> --failed`); do not push to a bot branch to rerun CI while #1593 is open.
 
+The fix (#1593) shows the general rule for anything that cleans up the shared Docker daemon of the runner slots: a
+time window ("created since this job started") is no ownership, because the slots run side by side. Select by owner:
+the integration harness labels its containers `ci-runner.slot=<slot>` (`ciSlotLabels` in
+`packages/app/scripts/vereino-container-start.mjs`, from the unit's `CI_RUNNER_SLOT`), and the hook keeps every
+container a job still running could own. A new container a CI job starts (another Testcontainers service, a `docker run`
+in a smoke script) also carries that label, or it stays on the daemon after a bot job whenever another job runs next to
+it. The hook change reaches the server only when the owner re-runs `scripts/ci-runner-setup.sh install`; until then the
+old hook still drops databases.
+
 **Applies to**: `.github/workflows` integration shards on the self-hosted runners, `scripts/ci-runner-setup.sh`,
 `om-auto-fix-pr` runs on Renovate and other PRs.

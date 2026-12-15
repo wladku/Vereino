@@ -6,12 +6,17 @@
 // as the audience of the thread would make them — the group's children, their guardians and its coaches; for the
 // club-wide announcement every child, guardian and coach — and the test coach's read marker. Ids of other modules'
 // records (section, groups, persons) come from the ledger only.
+// `seed-pilot --refresh` (pilot club refresh spec PF-REQ-09, #1608, phase 2) writes the same way: step
+// `communication.refresh_messages` adds the plan's thread for each found group without one from the last 7 days, with
+// the participants the plan computed from the facts; ids come from the facts and the plan.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { normalizeLocalTime, zonedInstant } from '@vereino/core'
+import { calendarDateInZone, normalizeLocalTime, zonedInstant } from '@vereino/core'
 import type {
   PilotPlan,
   PilotPlanThread,
+  PilotRefreshContext,
+  PilotRefreshFacts,
   PilotSeedContributor,
   PilotSeedLedger,
   PilotSeedScope,
@@ -46,33 +51,40 @@ export function threadParticipantKeys(plan: PilotPlan, groupKey: string | null):
   return new Map([...rows].map(([key, reasons]) => [key, [...reasons].sort()]))
 }
 
-async function writeThread(
+/**
+ * Writes one thread with its messages (all by `authorPersonId`, acting as a coach, to everyone), its participants and
+ * the author's read marker: no dispatch, no event.
+ */
+async function insertThread(
   em: EntityManager,
   scope: PilotSeedScope,
-  plan: PilotPlan,
-  ledger: PilotSeedLedger,
-  timeZone: string,
-  entry: PilotPlanThread,
+  entry: {
+    groupId: string | null
+    sectionId: string | null
+    subject: string
+    authorPersonId: string
+    messages: { body: string; at: Date }[]
+    participants: { personId: string; reasons: readonly string[] }[]
+  },
 ): Promise<string> {
-  const authorPersonId = ledger.requireId(AUTHOR_KEY)
-  const at = entry.messages.map((message) => zonedInstant(message.date, normalizeLocalTime(message.time), timeZone))
-  const lastAt = at[at.length - 1]
-  const groupId = entry.groupKey ? ledger.requireId(entry.groupKey) : null
+  const { authorPersonId, groupId } = entry
+  const firstAt = entry.messages[0].at
+  const lastAt = entry.messages[entry.messages.length - 1].at
   const thread = em.create(Thread, {
     id: randomUUID(),
     ...scope,
     scopeType: groupId ? 'group' : 'club',
     scopeId: groupId,
-    sectionId: groupId ? ledger.requireId(plan.section.key) : null,
+    sectionId: entry.sectionId,
     groupId,
     subject: entry.subject,
     authorPersonId,
     lastMessageAt: lastAt,
-    createdAt: at[0],
+    createdAt: firstAt,
     updatedAt: lastAt,
   })
   em.persist(thread)
-  entry.messages.forEach((message, index) => {
+  for (const message of entry.messages) {
     em.persist(
       em.create(ThreadMessage, {
         id: randomUUID(),
@@ -85,23 +97,87 @@ async function writeThread(
         body: message.body,
         dispatchId: null,
         recipientCount: 0,
-        createdAt: at[index],
+        createdAt: message.at,
       }),
     )
-  })
+  }
   await em.flush()
-  const participants = [...threadParticipantKeys(plan, entry.groupKey)].map(([key, reasons]) => ({
-    personId: ledger.requireId(key),
-    reasons,
-  }))
-  await insertParticipants(em, scope, thread.id, participants)
+  await insertParticipants(em, scope, thread.id, entry.participants)
   // The author has read their own thread.
   await upsertReadMarker(em, scope, thread.id, authorPersonId, lastAt)
   return thread.id
 }
 
+function writeThread(
+  em: EntityManager,
+  scope: PilotSeedScope,
+  plan: PilotPlan,
+  ledger: PilotSeedLedger,
+  timeZone: string,
+  entry: PilotPlanThread,
+): Promise<string> {
+  const groupId = entry.groupKey ? ledger.requireId(entry.groupKey) : null
+  return insertThread(em, scope, {
+    groupId,
+    sectionId: groupId ? ledger.requireId(plan.section.key) : null,
+    subject: entry.subject,
+    authorPersonId: ledger.requireId(AUTHOR_KEY),
+    messages: entry.messages.map((message) => ({
+      body: message.body,
+      at: zonedInstant(message.date, normalizeLocalTime(message.time), timeZone),
+    })),
+    participants: [...threadParticipantKeys(plan, entry.groupKey)].map(([key, reasons]) => ({
+      personId: ledger.requireId(key),
+      reasons,
+    })),
+  })
+}
+
+/**
+ * Refresh facts (pilot club refresh spec PF-REQ-09, *Proposed Solution* 4.9; #1608, phase 2): the club-zone date of
+ * each found group's newest live group thread (the module's own table; the group ids come from the groups facts).
+ */
+async function refreshFacts(ctx: PilotRefreshContext, facts: PilotRefreshFacts): Promise<void> {
+  const groupIds = facts.groups.map((group) => group.id)
+  if (groupIds.length === 0) return
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const threads = await em.find(
+    Thread,
+    { ...ctx.scope, scopeType: 'group', groupId: { $in: groupIds }, deletedAt: null },
+    { fields: ['id', 'groupId', 'createdAt'] },
+  )
+  const lastOf: Record<string, string> = {}
+  for (const thread of threads) {
+    const date = calendarDateInZone(thread.createdAt, facts.timeZone)
+    const groupId = thread.groupId as string
+    if (!lastOf[groupId] || lastOf[groupId] < date) lastOf[groupId] = date
+  }
+  facts.lastThreadDateOf = lastOf
+}
+
 export const communicationPilotSeedContributor: PilotSeedContributor = {
   module: MODULE,
+  refreshFacts,
+  refreshSteps: [
+    {
+      // One thread by the test coach for each found group without a thread from the last 7 days; nobody is told.
+      name: 'communication.refresh_messages',
+      async apply(em, { scope }, plan, ledger) {
+        for (const entry of plan.threads) {
+          await ledger.ensure(em, { key: entry.key, module: MODULE, entity: 'Thread' }, () =>
+            insertThread(em, scope, {
+              groupId: entry.groupId,
+              sectionId: entry.sectionId,
+              subject: entry.subject,
+              authorPersonId: entry.authorPersonId,
+              messages: [{ body: entry.body, at: new Date(entry.at) }],
+              participants: entry.participants,
+            }),
+          )
+        }
+      },
+    },
+  ],
   steps: [
     {
       name: 'communication.messages',

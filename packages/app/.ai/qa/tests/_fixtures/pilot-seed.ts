@@ -229,7 +229,8 @@ const PARK_DAYS = 36_500
 /**
  * "Four weeks later" (pilot club refresh spec TEST-PF01): moves every dated row of the club's calendar back `days`
  * days — session dates, and their instants in the club's local time (DST-safe), the series' first, last and generated
- * days, the declaration instants, the ledger anchor — as if the seed had run `days` days ago.
+ * days, the declaration instants, the threads and their messages, the ledger anchor — as if the seed had run `days`
+ * days ago.
  */
 export async function moveClubBack(organizationId: string, days: number, timeZone = 'Europe/Warsaw'): Promise<void> {
   await withClient(async (client) => {
@@ -270,9 +271,68 @@ export async function moveClubBack(organizationId: string, days: number, timeZon
       [organizationId],
     )
     await client.query(
+      `update communication_threads
+          set created_at = created_at - ${shift}, updated_at = updated_at - ${shift},
+              last_message_at = last_message_at - ${shift}
+        where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update communication_thread_messages set created_at = created_at - ${shift} where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update communication_thread_reads set last_read_at = last_read_at - ${shift} where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
       `update club_core_pilot_seed_items
           set value = to_char(value::date - ${shift}, 'YYYY-MM-DD')
         where organization_id = $1 and item_key = 'anchor'`,
+      [organizationId],
+    )
+  })
+}
+
+/** `YYYY-MM` of the month `offset` months after `period`. */
+export function shiftMonth(period: string, offset: number): string {
+  const index = Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1 + offset
+  return `${String(Math.floor(index / 12))}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+/**
+ * "A month later" for the fees (pilot club refresh spec TEST-PF04): the seed's two months move one month back — the
+ * previous month (paid except three) becomes the one before it, the current month (open) becomes the previous one —
+ * with the generations, the charges' periods and due dates, the payments' days and their `KP` receipt numbers, and the
+ * fees' first day; the current month is left without a generation.
+ */
+export async function moveFeesBackOneMonth(organizationId: string, currentPeriod: string): Promise<void> {
+  await withClient(async (client) => {
+    // Oldest month first, so a moved charge never meets one of the same fee, person and period still to move.
+    for (const period of [shiftMonth(currentPeriod, -1), currentPeriod]) {
+      const target = shiftMonth(period, -1)
+      await client.query(
+        `update payments_charge_generations set period = $3 where organization_id = $1 and period = $2`,
+        [organizationId, period, target],
+      )
+      await client.query(
+        `update payments_payments p
+            set paid_on = p.paid_on - interval '1 month',
+                receipt_number = case when p.receipt_number is null then null
+                  else 'KP/' || to_char(p.paid_on - interval '1 month', 'YYYY/MM') || '/' || split_part(p.receipt_number, '/', 4)
+                end
+           from payments_charges c
+          where c.id = p.charge_id and c.organization_id = $1 and c.period_label = $2`,
+        [organizationId, period],
+      )
+      await client.query(
+        `update payments_charges set period_label = $3, due_date = due_date - interval '1 month'
+          where organization_id = $1 and period_label = $2`,
+        [organizationId, period, target],
+      )
+    }
+    await client.query(
+      `update payments_fees set valid_from = valid_from - interval '1 month' where organization_id = $1`,
       [organizationId],
     )
   })

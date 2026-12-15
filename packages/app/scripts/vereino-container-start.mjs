@@ -53,3 +53,15 @@ export async function startWithPortRetry(
   }
   return attempt(1)
 }
+
+// The owner mark of a CI job's containers (#1593). Every slot of a self-hosted runner shares one rootless Docker, and
+// the slot's systemd unit sets CI_RUNNER_SLOT. The job-completed hook of a dependency-bot job
+// (`scripts/ci-runner-setup.sh`) removes the containers that carry its own slot, and keeps a container another job
+// still running may own, so a finishing shard no longer removes the test database of a shard running next to it.
+export const CI_SLOT_LABEL = 'ci-runner.slot'
+
+/** The labels that mark a container as this CI slot's: `{ 'ci-runner.slot': '<slot>' }`, or none outside a slot. */
+export function ciSlotLabels(env = process.env) {
+  const slot = env.CI_RUNNER_SLOT ?? ''
+  return /^[1-9][0-9]*$/.test(slot) ? { [CI_SLOT_LABEL]: slot } : {}
+}

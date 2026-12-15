@@ -177,6 +177,10 @@ function fakeTestcontainers(calls) {
       calls.push(['port', port])
       return this
     }
+    withLabels(labels) {
+      calls.push(['labels', labels])
+      return this
+    }
     withWaitStrategy(strategy) {
       calls.push(['wait', strategy])
       return this
@@ -202,8 +206,15 @@ test('startDatabase starts PostgreSQL with the extensions and returns its URL', 
   assert.deepEqual(calls[0], ['image', 'pg:test'])
   assert.equal(calls.find(([kind]) => kind === 'copy')[1][0].content, POSTGRES_INIT_SQL)
   assert.equal(calls.find(([kind]) => kind === 'wait')[1].times, 2)
+  assert.deepEqual(calls.find(([kind]) => kind === 'labels')[1], {})
   await database.stop()
   assert.deepEqual(calls.at(-1), ['stop'])
+})
+
+test("startDatabase marks the container with the CI slot so the bot-job hook keeps other slots' databases (#1593)", async () => {
+  const calls = []
+  await startDatabase({ image: 'pg:test', testcontainers: fakeTestcontainers(calls), env: { CI_RUNNER_SLOT: '7' } })
+  assert.deepEqual(calls.find(([kind]) => kind === 'labels')[1], { 'ci-runner.slot': '7' })
 })
 
 test('startDatabase starts PostgreSQL again when the shared rootless Docker hands out a taken host port (#1351)', async () => {
