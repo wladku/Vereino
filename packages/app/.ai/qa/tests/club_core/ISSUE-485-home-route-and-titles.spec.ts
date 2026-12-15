@@ -64,8 +64,13 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
   }
 
   const club = await createClub(request, 'issue-485')
+  const email = club.tenant.email
+  // The administrator's current password, which signing in the browser replaces (ending the earlier API token).
+  let password = club.tenant.password
+  let published = false
   try {
     await publish(request, club.adminToken, HOME_SLUG, [])
+    published = true
     const clubPage = await publicGet(request, `/api/club_core/public/${HOME_SLUG}`)
     expect(clubPage.status).toBe(200)
     const clubName = (clubPage.body as { club: { name: string } }).club.name
@@ -92,8 +97,7 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
 
     // A signed-in administrator at `/` goes into the panel: "Vereino" on the dashboard, "{page} — Vereino" on a page,
     // and the Vereino mark in the sidebar while the club has no logo.
-    const email = club.tenant.email
-    const password = await signInBrowser(page, request, club, club.adminUserId, email)
+    password = await signInBrowser(page, request, club, club.adminUserId, email)
     for (const locale of LOCALES) {
       await setLocale(page, locale)
       for (const viewport of VIEWPORTS) {
@@ -115,9 +119,19 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
     const adminToken = await getAuthToken(request, email, password)
     const off = await putSettings(request, adminToken, { publication: { enabled: false } })
     expect(off.status, JSON.stringify(off.body)).toBe(200)
+    published = false
     await page.goto('/')
     await expect(page).toHaveURL(/\/login(?:\?|$)/)
   } finally {
+    // Deleting the club leaves its published page under the home slug, so a failed attempt switches it off first:
+    // otherwise the retry starts with `/` on the leftover club page instead of the sign-in page (PR #1562, shard 7).
+    if (published) {
+      try {
+        await putSettings(request, await getAuthToken(request, email, password), { publication: { enabled: false } })
+      } catch (error) {
+        console.warn(`ISSUE-485: could not switch the home club page off: ${String(error)}`)
+      }
+    }
     await club.cleanup()
   }
 })

@@ -2,6 +2,7 @@
 // `/club/groups` — the groups on the phone (groups and activities parity spec REQ-A11, J-A01 step 4; D-031 §3; #274):
 // a section coordinator sees the active groups of their sections, a coach the groups they coach — the record scope of
 // `GET /api/groups/groups` decides which, the page only names it. Each card shows the group, its section, its coaches
+// with the team's age category, level and league when set (M-23, #1551), its coaches
 // and the number of active participants, and opens the roster. States: loading, error with retry, empty. Phone-first.
 import * as React from 'react'
 import Link from 'next/link'
@@ -12,7 +13,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { CLUB_GROUPS_HREF, MemberSkeleton } from '@vereino/ui'
 import { placesText } from '../../lib/groups-rules'
-import { personName, type GroupListRow } from '../client-helpers'
+import { groupClassParts, personName, type GroupListRow } from '../client-helpers'
 import { useCanManageGroups } from '../useCanManageGroups'
 import { GroupsClubFrame } from './GroupsClubFrame'
 
@@ -53,7 +54,7 @@ function GroupCard({ group }: { group: GroupListRow }) {
       <span className="font-semibold break-words">{group.name}</span>
       <span className="text-muted-foreground text-sm break-words">
         {[
-          group.sectionName,
+          ...groupClassParts(group),
           t('groups.club.list.participants', {
             count: placesText(group.participantCount ?? 0, group.placesLimit ?? null),
           }),

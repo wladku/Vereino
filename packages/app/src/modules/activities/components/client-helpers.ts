@@ -129,7 +129,7 @@ export type OccurrenceRow = {
 /** One entry of a session's substitution history (E06-S13 #95), oldest first. */
 export type SubstitutionHistoryEntry = {
   id: string
-  kind: 'absence_reported' | 'substitute_assigned' | 'coach_restored'
+  kind: 'absence_reported' | 'substitute_assigned' | 'coach_restored' | 'coach_corrected'
   previousCoachName: string | null
   newCoachName: string | null
   reason: string | null
@@ -156,6 +156,10 @@ export type OccurrenceDetail = OccurrenceRow & {
   mayRestore?: boolean
   /** The caller may reopen the done session with a reason (the club administrator; AC-G02, #588). */
   mayReopen?: boolean
+  /** The caller may correct the done session's coach in the open month (coordinator or administrator; #1582). */
+  mayCorrectCoach?: boolean
+  /** Who closed the session and when (#1582), or null. */
+  closedBy?: { personId: string | null; name: string | null; at: string } | null
   /** The activity is an away trip (REQ-A15: the club's team is `away` in the score). */
   isAway?: boolean
   /** The recorded score of a match or sparring (REQ-A15), or null. */

@@ -9,6 +9,7 @@ import {
   type CoachTermField,
   type FacilityTermField,
 } from '../lib/contracts'
+import { ACCESS_STATUSES, RESTRICTION_STAGES } from '../lib/access-state'
 import { CONSENT_TEXT_KEYS } from '../lib/consent-texts'
 import {
   EXTERNAL_PLACE_ADDRESS_MAX,
@@ -381,3 +382,47 @@ export type PlaceAddExternalInput = z.output<typeof placeAddExternalSchema>
 export type PlaceUpdateInput = z.output<typeof placeUpdateSchema>
 export type InstitutionCreateInput = z.output<typeof institutionCreateSchema>
 export type InstitutionUpdateInput = z.output<typeof institutionUpdateSchema>
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The club access state (club access state spec *API, Command, and Error Contracts*, REQ-AS01; #1529)
+
+const accessDate = z.string().refine(isCalendarDate, { message: 'Expected a calendar date (YYYY-MM-DD)' })
+
+/** A restriction: the stage with its three dates, all set together (a partial set fails the parse, 422). */
+export const accessRestrictionSchema = z
+  .object({
+    stage: z.enum(RESTRICTION_STAGES),
+    startedOn: accessDate,
+    readOnlyFrom: accessDate,
+    deletionDate: accessDate,
+  })
+  .strict()
+
+export const accessStateInputSchema = z
+  .object({
+    status: z.enum(ACCESS_STATUSES),
+    termEndsOn: accessDate.nullable(),
+    firstPaidMonth: accessDate.nullable(),
+    priceGuaranteedUntil: accessDate.nullable(),
+    contactEmail: z.email().max(320).nullable(),
+    restriction: accessRestrictionSchema.nullable(),
+  })
+  .strict()
+
+/**
+ * `club_core.access_state.set`: the writer's module id and the new state (null clears it). `notify: false` stores the
+ * state without deciding the due club notices (a writer's sync right after an operator decision; the daily sync
+ * sends them), so the notices keep their daily rhythm.
+ */
+export const accessStateSetSchema = z
+  .object({
+    source: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]*$/)
+      .max(64),
+    state: accessStateInputSchema.nullable(),
+    notify: z.boolean().optional(),
+  })
+  .strict()
+
+export type AccessStateSetInput = z.output<typeof accessStateSetSchema>

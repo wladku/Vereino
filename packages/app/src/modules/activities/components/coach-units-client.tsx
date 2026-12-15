@@ -25,6 +25,8 @@ export type CoachUnitsRow = {
   balance: number
   matches: number
   trips: number
+  minutesLed: number
+  minutesTakenOver: number
   sessions: CoachUnitsSession[]
   amount?: number | null
   contractState?: 'ok' | 'no_contract' | 'incomplete'
@@ -50,6 +52,17 @@ export function coachUnitsUrl(query: { month: string; sectionId?: string; mine?:
   if (query.mine) params.set('mine', '1')
   if (query.format) params.set('format', query.format)
   return `/api/activities/reports/coach-units?${params.toString()}`
+}
+
+/** Minutes as hours with one decimal in the user's locale ("22.5", "22,5"). */
+export function formatHours(minutes: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(minutes / 60)
+}
+
+/** The `?month=YYYY-MM` a link opens the report on (the monthly coach summary's notice, #1583), else null. */
+export function monthFromSearch(search: string): string | null {
+  const month = new URLSearchParams(search).get('month')
+  return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null
 }
 
 /** Grosz in the club currency, in the user's locale. */

@@ -1,7 +1,7 @@
 'use client'
 // The body of the "Payments" tile on `/club` — Today (README M-02; payments spec REQ-012, REQ-002; issue #111
-// E07-S04): the open total with the nearest due date and "Pay" (an overdue marker when that date has passed),
-// "Everything is paid", or "The guardian pays" for an adult participant whose charges someone else pays; since #298
+// E07-S04): the open total with the nearest due date, the number of open charges (#1545) and "Pay" (an overdue
+// marker when that date has passed), "Everything is paid", or "The guardian pays" for an adult participant whose charges someone else pays; since #298
 // "{child}: paid by {first name}" for each ward another guardian pays, instead of a false "Everything is paid"
 // (DD-C06). It renders
 // inside `people`'s tile link to `/club/payments`, which `people` shows only when the R10 gate allows it, so a minor
@@ -12,6 +12,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { formatDueDate, formatZloty } from '../../../lib/charge-ledger'
+import { pluralFormOf } from '../../../components/client-helpers'
 
 type Summary =
   | { state: 'due'; openTotal: number; openCount: number; nearestDueDate: string; overdue: boolean }
@@ -74,6 +75,11 @@ export default function ClubTodayPaymentsWidget() {
         </span>
         <span className="text-muted-foreground text-sm" data-testid="club-tile-payments-due">
           {t('payments.club.tile.due', { date: formatDueDate(data.nearestDueDate, locale) })}
+          {' · '}
+          {/* "due 15 Dec · 2 charges" (mockup M-02, #1545): one fee or several waiting. */}
+          <span data-testid="club-tile-payments-count">
+            {t(`payments.club.tile.chargesCount.${pluralFormOf(data.openCount, locale)}`, { count: data.openCount })}
+          </span>
         </span>
         {data.overdue ? <StatusTag status="error">{t('payments.club.charges.overdue')}</StatusTag> : null}
       </span>

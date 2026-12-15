@@ -22,7 +22,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorMessage, fromGrosz, personName, toGrosz, type Translate } from '../../client-helpers'
-import { formatDueDate, formatZloty } from '../../../lib/charge-ledger'
+import { formatDueDate, formatLongDate, formatZloty } from '../../../lib/charge-ledger'
 import {
   chargeBadgeShown,
   coachChargeBadge,
@@ -500,7 +500,17 @@ function ChildCard({
   )
 }
 
-function CampaignCard({ campaign, groupId, t }: { campaign: CoachCampaign; groupId: string; t: Translate }) {
+function CampaignCard({
+  campaign,
+  groupId,
+  t,
+  locale,
+}: {
+  campaign: CoachCampaign
+  groupId: string
+  t: Translate
+  locale: string
+}) {
   const [showText, setShowText] = React.useState(false)
   const [pending, setPending] = React.useState(false)
   const textId = React.useId()
@@ -530,7 +540,10 @@ function CampaignCard({ campaign, groupId, t }: { campaign: CoachCampaign; group
         <span className="font-medium">{campaign.name}</span>
         <span className="text-muted-foreground text-sm">
           {collecting
-            ? t('payments.coach.campaigns.collecting', { date: campaign.closesOn, count: campaign.missing })
+            ? t('payments.coach.campaigns.collecting', {
+                date: formatLongDate(campaign.closesOn, locale),
+                count: campaign.missing,
+              })
             : t(`payments.orders.stage.${campaign.status}`, campaign.status)}
         </span>
       </div>
@@ -722,7 +735,7 @@ function CoachPayments() {
               </h2>
               <ul className="flex flex-col gap-2">
                 {view.campaigns.map((campaign) => (
-                  <CampaignCard key={campaign.id} campaign={campaign} groupId={selected} t={t} />
+                  <CampaignCard key={campaign.id} campaign={campaign} groupId={selected} t={t} locale={locale} />
                 ))}
               </ul>
             </section>

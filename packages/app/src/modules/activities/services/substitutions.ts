@@ -149,6 +149,28 @@ export async function substitutionHistory(
   }))
 }
 
+/** Who closed a session and when (coach substitutions spec REQ-CS05, DD-CS07; #1582). */
+export type ClosedBy = { personId: string | null; name: string | null; at: string }
+
+/**
+ * Who closed the session and when, with the closer's name; null for a session not closed, or closed before this was
+ * recorded. The person is null for an account without one.
+ */
+export async function closedByOf(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  row: Pick<Occurrence, 'completedByPersonId' | 'completedAt'>,
+): Promise<ClosedBy | null> {
+  if (!row.completedAt) return null
+  const personId = row.completedByPersonId ?? null
+  const person = personId ? (await findPersons(container, scope, [personId])).get(personId) : undefined
+  return {
+    personId,
+    name: person ? `${person.firstName} ${person.lastName}` : null,
+    at: row.completedAt.toISOString(),
+  }
+}
+
 /** A session that keeps a coach busy, with what the 409 conflict list names. */
 export type BusyCoachSession = BusySession & {
   activityId: string
@@ -159,14 +181,21 @@ export type BusyCoachSession = BusySession & {
 }
 
 /**
- * The planned sessions of `coachPersonIds` that overlap `occurrence` (other than itself), with their activity names —
- * the sessions that keep a candidate coach busy at that time.
+ * What keeps a coach busy: a planned session for an assignment; a planned or done session for the correction of a
+ * closed session's coach (BR-CS6, #1582), since a coach cannot have led two overlapping sessions.
+ */
+export type BusyCheck = 'assign' | 'correct'
+
+/**
+ * The planned sessions (`correct`: also the done ones) of `coachPersonIds` that overlap `occurrence` (other than
+ * itself), with their activity names — the sessions that keep a candidate coach busy at that time.
  */
 export async function busySessionsOf(
   em: EntityManager,
   scope: ActivitiesScope,
   occurrence: Pick<Occurrence, 'id' | 'startAt' | 'endAt'>,
   coachPersonIds: readonly string[],
+  check: BusyCheck = 'assign',
 ): Promise<BusyCoachSession[]> {
   const ids = [...new Set(coachPersonIds)]
   if (ids.length === 0) return []
@@ -175,7 +204,7 @@ export async function busySessionsOf(
     {
       ...scope,
       deletedAt: null,
-      status: 'planned',
+      status: check === 'correct' ? { $in: ['planned', 'done'] } : 'planned',
       id: { $ne: occurrence.id },
       coachPersonId: { $in: ids },
       startAt: { $lt: occurrence.endAt },
@@ -210,12 +239,14 @@ const MAX_SUBSTITUTE_OPTIONS = 200
 
 /**
  * The coaches a session can be given to (README B-15 "Assign substitute"): an active coach role or a coach / assistant
- * membership on the session date, by last name, without the current coach, each with the session that keeps them busy.
+ * membership on the session date, by last name, without the current coach, each with the session that keeps them busy
+ * (`correct`, #1582: a planned or done one).
  */
 export async function substituteOptionsFor(
   container: AwilixContainer,
   scope: ActivitiesScope,
   occurrence: Pick<Occurrence, 'id' | 'occurrenceDate' | 'startAt' | 'endAt' | 'coachPersonId'>,
+  check: BusyCheck = 'assign',
 ): Promise<SubstituteOption[]> {
   const em = container.resolve<EntityManager>('em').fork()
   const persons = await findPersons(
@@ -230,6 +261,7 @@ export async function substituteOptionsFor(
     scope,
     occurrence,
     candidates.map((candidate) => candidate.id),
+    check,
   )
   return substituteOptions(candidates, busy, occurrence.coachPersonId ?? null)
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@jest/globals'
-import { bannerOf, clubStatusView } from '../club-status'
 import {
   dueReminder,
   operatorContactAddress,
@@ -79,77 +78,5 @@ describe('operator addresses (#995, Q-PR08)', () => {
       'hello@vereino.example',
     )
     expect(operatorContactAddress({ VEREINO_OPERATOR_CONTACT_EMAIL: '' })).toBeNull()
-  })
-})
-
-describe('club status view (#995)', () => {
-  it('shows the banner only while deciding or without a decision', () => {
-    expect(bannerOf('deciding')).toBe('ending')
-    expect(bannerOf('no_decision')).toBe('ended')
-    expect(bannerOf('pilot')).toBeNull()
-    expect(bannerOf('paid')).toBeNull()
-  })
-
-  it('computes the dates the administrator reads', () => {
-    expect(
-      clubStatusView(
-        { status: 'deciding', endDate: '2027-04-14', firstPaidMonth: null, firstPaidMonthOverridden: false },
-        '2027-04-02',
-        'hello@vereino.example',
-      ),
-    ).toEqual({
-      status: 'deciding',
-      endDate: '2027-04-14',
-      daysLeft: 12,
-      firstPaidMonth: '2027-05-01',
-      priceGuaranteedUntil: '2028-04-30',
-      contactEmail: 'hello@vereino.example',
-      banner: 'ending',
-      lapseStage: null,
-      readOnlyFrom: null,
-      deletionDate: null,
-    })
-  })
-
-  it('shows a lapse stage and its dates only while the lapse switch is on (#1027)', () => {
-    const lapsed = {
-      status: 'no_decision' as const,
-      endDate: '2027-07-14',
-      firstPaidMonth: null,
-      firstPaidMonthOverridden: false,
-      lapseStage: 'read_only' as const,
-      lapseStartedOn: '2027-07-15',
-    }
-    expect(clubStatusView(lapsed, '2027-08-01', null, true)).toMatchObject({
-      banner: 'ended',
-      lapseStage: 'read_only',
-      readOnlyFrom: '2027-07-29',
-      deletionDate: '2027-10-27',
-    })
-    expect(clubStatusView(lapsed, '2027-08-01', null)).toMatchObject({
-      lapseStage: null,
-      readOnlyFrom: null,
-      deletionDate: null,
-    })
-    expect(clubStatusView({ ...lapsed, lapseStartedOn: null }, '2027-08-01', null, true)).toMatchObject({
-      lapseStage: null,
-    })
-  })
-
-  it('keeps the operator’s first paid month and shows no dates before the start', () => {
-    expect(
-      clubStatusView(
-        { status: 'paid', endDate: '2027-04-14', firstPaidMonth: '2027-06-01', firstPaidMonthOverridden: true },
-        '2027-05-02',
-        null,
-      ),
-    ).toMatchObject({ firstPaidMonth: '2027-06-01', priceGuaranteedUntil: '2028-05-31', banner: null })
-    expect(
-      clubStatusView(
-        { status: 'awaiting_activation', endDate: null, firstPaidMonth: null, firstPaidMonthOverridden: false },
-        '2027-05-02',
-        null,
-      ),
-    ).toMatchObject({ endDate: null, daysLeft: null, firstPaidMonth: null, priceGuaranteedUntil: null })
   })
 })

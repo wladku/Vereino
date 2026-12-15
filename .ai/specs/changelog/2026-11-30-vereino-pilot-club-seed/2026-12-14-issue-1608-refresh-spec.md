@@ -1,0 +1,1 @@
+| 2026-12-14 | #1608: the refresh mode `seed-pilot --refresh` is specified in `.ai/specs/2026-12-14-vereino-pilot-club-refresh.md`; it supersedes the non-goal "re-anchoring the history to a later day" by an additive roll-forward |
