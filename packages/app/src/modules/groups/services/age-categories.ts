@@ -92,17 +92,27 @@ export async function ageCategoryNames(
   scope: GroupsScope,
   ids: readonly string[],
 ): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const entries = await ageCategoryEntries(container.resolve<EntityManager>('em').fork(), scope, ids)
+  return new Map(entries.map((entry) => [entry.id, entry.label]))
+}
+
+/** The entries among `ids` of the club's age category dictionaries (any discipline), read in the caller's EntityManager. */
+export async function ageCategoryEntries(
+  em: EntityManager,
+  scope: GroupsScope,
+  ids: readonly string[],
+): Promise<{ id: string; label: string }[]> {
   const unique = [...new Set(ids)]
-  if (unique.length === 0) return new Map()
-  const em = container.resolve<EntityManager>('em').fork()
+  if (unique.length === 0) return []
   const dictionaries = await findAgeCategoryDictionaries(em, scope)
-  if (dictionaries.length === 0) return new Map()
+  if (dictionaries.length === 0) return []
   const entries = await em.find(
     DictionaryEntry,
     { id: { $in: unique }, ...scope, dictionary: { $in: dictionaries } },
     { fields: ['id', 'label'] },
   )
-  return new Map(entries.map((entry) => [entry.id, entry.label]))
+  return entries.map((entry) => ({ id: entry.id, label: entry.label }))
 }
 
 /** The names of the seeded dictionaries; football keeps the name every club has had since #92. */

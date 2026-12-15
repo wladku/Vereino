@@ -1,14 +1,23 @@
 // `groups.directory` (club spec *Architecture*: modules that require `groups` reach its records through DI, never
 // through its entities): the groups of one organization by id, a group's roster on a club-zone date and external
 // teams by id — for `activities` (an activity's group and section, the people a cancelled session concerns, a
-// tournament's invited teams; #31). Callers have already authorized the records that carry these ids.
+// tournament's invited teams; #31), and a group's age category with its upper age bound (#1632). Callers have
+// already authorized the records that carry these ids.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CalendarDate } from '@vereino/core'
-import { ExternalTeam, Group, GroupMembership } from '../data/entities'
-import { COACHING_ROLES, type GroupKind, type MembershipRole } from '../lib/groups-rules'
+import { AgeCategoryRange, ExternalTeam, Group, GroupMembership } from '../data/entities'
+import {
+  GROUP_DIRECTORY_FIELDS,
+  ageCategoryFacts,
+  groupDirectoryEntry,
+  type AgeCategoryFact,
+  type GroupDirectoryEntry,
+} from '../lib/group-directory'
+import { COACHING_ROLES, type MembershipRole } from '../lib/groups-rules'
+import { ageCategoryEntries } from './age-categories'
 import type { GroupsScope } from './directory'
 
-export type GroupDirectoryEntry = { id: string; sectionId: string; name: string; kind: GroupKind; isActive: boolean }
+export type { AgeCategoryFact, GroupDirectoryEntry }
 
 export type RosterEntry = { personId: string; role: MembershipRole }
 
@@ -72,6 +81,16 @@ export type GroupDirectory = {
     ids: readonly string[],
     em?: EntityManager,
   ): Promise<Map<string, ExternalTeamDirectoryEntry>>
+  /**
+   * The club's age categories among `entryIds` (a group's `ageCategoryEntryId`), by entry id (#1632): each entry's name
+   * and the upper bound of its "U" range (`maxAge`, null for an open range or none). An entry of another club or a
+   * removed one is missing from the answer.
+   */
+  ageCategories(
+    scope: GroupsScope,
+    entryIds: readonly string[],
+    em?: EntityManager,
+  ): Promise<Map<string, AgeCategoryFact>>
 }
 
 export async function findGroups(
@@ -84,14 +103,9 @@ export async function findGroups(
   const rows = await em.find(
     Group,
     { id: { $in: unique }, ...scope, deletedAt: null },
-    { fields: ['id', 'sectionId', 'name', 'kind', 'isActive'] },
+    { fields: [...GROUP_DIRECTORY_FIELDS] },
   )
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      { id: row.id, sectionId: row.sectionId, name: row.name, kind: row.kind, isActive: row.isActive },
-    ]),
-  )
+  return new Map(rows.map((row) => [row.id, groupDirectoryEntry(row)]))
 }
 
 export async function rosterOn(
@@ -163,15 +177,9 @@ export async function listGroups(
   const rows = await em.find(
     Group,
     { ...scope, deletedAt: null, isActive: true, ...(or.length > 0 ? { $or: or } : {}) },
-    { fields: ['id', 'sectionId', 'name', 'kind', 'isActive'], orderBy: { name: 'asc' }, limit: 500 },
+    { fields: [...GROUP_DIRECTORY_FIELDS], orderBy: { name: 'asc' }, limit: 500 },
   )
-  return rows.map((row) => ({
-    id: row.id,
-    sectionId: row.sectionId,
-    name: row.name,
-    kind: row.kind,
-    isActive: row.isActive,
-  }))
+  return rows.map(groupDirectoryEntry)
 }
 
 export async function publicGroups(
@@ -184,15 +192,9 @@ export async function publicGroups(
   const rows = await em.find(
     Group,
     { ...scope, sectionId: { $in: unique }, isPublic: true, isActive: true, deletedAt: null },
-    { fields: ['id', 'sectionId', 'name', 'kind', 'isActive'], orderBy: { name: 'asc', id: 'asc' } },
+    { fields: [...GROUP_DIRECTORY_FIELDS], orderBy: { name: 'asc', id: 'asc' } },
   )
-  return rows.map((row) => ({
-    id: row.id,
-    sectionId: row.sectionId,
-    name: row.name,
-    kind: row.kind,
-    isActive: row.isActive,
-  }))
+  return rows.map(groupDirectoryEntry)
 }
 
 export async function leaderIdsOn(em: EntityManager, scope: GroupsScope, date: CalendarDate): Promise<string[]> {
@@ -239,6 +241,21 @@ export async function findExternalTeams(
   return new Map(rows.map((row) => [row.id, { id: row.id, name: row.name, clubName: row.clubName ?? null }]))
 }
 
+export async function ageCategories(
+  em: EntityManager,
+  scope: GroupsScope,
+  entryIds: readonly string[],
+): Promise<Map<string, AgeCategoryFact>> {
+  const entries = await ageCategoryEntries(em, scope, entryIds)
+  if (entries.length === 0) return new Map()
+  const ranges = await em.find(
+    AgeCategoryRange,
+    { ...scope, entryId: { $in: entries.map((entry) => entry.id) }, deletedAt: null },
+    { fields: ['id', 'entryId', 'uTo'] },
+  )
+  return ageCategoryFacts(entries, ranges)
+}
+
 export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory {
   return {
     findGroups: (scope, ids, em) => findGroups(em ?? getEm().fork(), scope, ids),
@@ -249,5 +266,6 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
     participantIdsOn: (scope, date, em) => participantIdsOn(em ?? getEm().fork(), scope, date),
     publicGroups: (scope, sectionIds, em) => publicGroups(em ?? getEm().fork(), scope, sectionIds),
     findExternalTeams: (scope, ids, em) => findExternalTeams(em ?? getEm().fork(), scope, ids),
+    ageCategories: (scope, entryIds, em) => ageCategories(em ?? getEm().fork(), scope, entryIds),
   }
 }

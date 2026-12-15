@@ -59,3 +59,15 @@ export function showsScore(
   if (!activityType) return false
   return scoreProblem(activityType, { status: occurrence.status, startAt: new Date(occurrence.startAt) }, now) === null
 }
+
+/**
+ * The score another module reads through `activities.occurrenceFacts` (#1632): `home` and `away` as the score route
+ * stores them (`home` is the club's team unless the activity is away), without the note; null when none was recorded.
+ */
+export function scoreFact(row: {
+  readonly scoreHome?: number | null
+  readonly scoreAway?: number | null
+}): Pick<ScoreView, 'home' | 'away'> | null {
+  const view = scoreView(row)
+  return view ? { home: view.home, away: view.away } : null
+}
