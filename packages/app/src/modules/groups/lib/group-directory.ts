@@ -1,5 +1,5 @@
 // The pure shapes of the `groups.directory` read contract (`services/group-directory.ts`): a group as another module
-// reads it, and the club's age categories with their upper age bound (#1632). Nothing here reads the database.
+// reads it (with its level name and age category, #1632, #1648), and the club's age categories with their upper age bound (#1632). Nothing here reads the database.
 import type { GroupKind } from './groups-rules'
 
 export type GroupDirectoryEntry = {
@@ -10,6 +10,8 @@ export type GroupDirectoryEntry = {
   isActive: boolean
   /** The `dictionaries` entry of the group's age category (a team's field), null without one (#1632). */
   ageCategoryEntryId: string | null
+  /** The group's free-text level name (`level_label`) as stored, null without one (#1648). */
+  levelLabel: string | null
 }
 
 /** One age category as `groups.directory.ageCategories` returns it (#1632). */
@@ -21,7 +23,15 @@ export type AgeCategoryFact = {
 }
 
 /** The group fields the directory selects. */
-export const GROUP_DIRECTORY_FIELDS = ['id', 'sectionId', 'name', 'kind', 'isActive', 'ageCategoryEntryId'] as const
+export const GROUP_DIRECTORY_FIELDS = [
+  'id',
+  'sectionId',
+  'name',
+  'kind',
+  'isActive',
+  'ageCategoryEntryId',
+  'levelLabel',
+] as const
 
 /** A group row as the directory returns it. */
 export function groupDirectoryEntry(row: {
@@ -31,6 +41,7 @@ export function groupDirectoryEntry(row: {
   readonly kind: GroupKind
   readonly isActive: boolean
   readonly ageCategoryEntryId?: string | null
+  readonly levelLabel?: string | null
 }): GroupDirectoryEntry {
   return {
     id: row.id,
@@ -39,6 +50,7 @@ export function groupDirectoryEntry(row: {
     kind: row.kind,
     isActive: row.isActive,
     ageCategoryEntryId: row.ageCategoryEntryId ?? null,
+    levelLabel: row.levelLabel ?? null,
   }
 }
 
