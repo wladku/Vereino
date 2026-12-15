@@ -33,7 +33,9 @@ Write the design-only feature spec for D-065: the words for the person who runs 
 ## Commands and results
 
 - `yarn spec-questions:check` — valid; `yarn spec-changelogs:check` — valid; `yarn glossary:check` — 0 problems.
-- `yarn verify` — see the PR body for the result of the full run.
+- `yarn verify` — all 27 steps passed.
+- `yarn guard` — no blocking findings.
+- No integration test: the PR changes documents only.
 
 ## Open problems / next steps
 
