@@ -14,7 +14,9 @@ import { uiText } from '../_fixtures/ui-text'
 // the gateway's embedded form, confirming it goes to M-09, which shows "Payment in progress" until the webhook lands
 // and then "Payment received" by itself; the charges are paid. A payment cancelled at the provider shows "Payment
 // interrupted — the charges are still open". M-09 received lists each charge with its "Paid" badge and a "Back to
-// “Today”" block button that opens `/club`; interrupted offers "Back to payments" as the primary button (#1547). No new critical or serious axe violation outside the platform baseline
+// “Today”" block button that opens `/club`; interrupted offers "Back to payments" as the primary button (#1547).
+// Only received says that the payment provider sends the receipt, and no text there claims an e-mail (#1571). No new
+// critical or serious axe violation outside the platform baseline
 // on M-08 and M-09 in light and dark mode, and no overflow.
 test.describe.configure({ timeout: 300_000 })
 
@@ -24,6 +26,7 @@ const INTERRUPTED = uiText('payments.club.return.interrupted.title')
 const PAID = uiText('payments.charges.status.paid', { exact: true })
 const BACK_TO_TODAY = uiText('payments.club.return.backToToday', { exact: true })
 const BACK_TO_PAYMENTS = uiText('payments.club.return.back', { exact: true })
+const RECEIPT = uiText('payments.club.return.received.receipt', { exact: true })
 const NO_PAYER = uiText('payments.club.charges.noPayer')
 const FEE_CLUB = uiText('payments.club.quote.feeClub', { exact: true, params: { amount: '0 zł' } })
 
@@ -140,6 +143,7 @@ test('E07-S03 M-08 selection and payment, M-09 in progress, received and interru
     const result = page.getByTestId('club-payment-return')
     await expect(result).toHaveAttribute('data-state', 'in_progress')
     await expect(result).toContainText(IN_PROGRESS)
+    await expect(page.getByTestId('club-payment-return-receipt')).toHaveCount(0)
     await gatewayWebhook(request, { sessionId, status: 'captured', amountReceived: 450 })
     await expect(result).toHaveAttribute('data-state', 'received', { timeout: 25_000 })
     await expect(result).toContainText(RECEIVED)
@@ -151,6 +155,9 @@ test('E07-S03 M-08 selection and payment, M-09 in progress, received and interru
       await expect(returned.nth(index)).toHaveAttribute('data-charge-status', 'paid')
       await expect(returned.nth(index).getByText(PAID)).toBeVisible()
     }
+    // The receipt comes from the payment provider; Vereino sends no e-mail after an online payment (#1571).
+    await expect(page.getByTestId('club-payment-return-receipt')).toHaveText(RECEIPT)
+    await expect(page.locator('body')).not.toContainText(/e-?mail/i)
     await scan('/club/payments/return (received)', async () => {
       await expect(page.getByTestId('club-payment-return')).toHaveAttribute('data-state', 'received')
     })
@@ -171,6 +178,7 @@ test('E07-S03 M-08 selection and payment, M-09 in progress, received and interru
     await gatewayWebhook(request, { sessionId: cancelledSession, status: 'cancelled' })
     await expect(result).toHaveAttribute('data-state', 'interrupted', { timeout: 25_000 })
     await expect(result).toContainText(INTERRUPTED)
+    await expect(page.getByTestId('club-payment-return-receipt')).toHaveCount(0)
     expect((await getCharge(request, admin, lastId)).status).toBe('open')
     await scan('/club/payments/return (interrupted)', async () => {
       await expect(page.getByTestId('club-payment-return')).toHaveAttribute('data-state', 'interrupted')

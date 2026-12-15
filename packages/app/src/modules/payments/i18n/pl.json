@@ -548,6 +548,7 @@
   "payments.club.return.missing": "Brak płatności do pokazania.",
   "payments.club.return.received.title": "Płatność przyjęta",
   "payments.club.return.received.body": "Dziękujemy. Te należności są opłacone:",
+  "payments.club.return.received.receipt": "Potwierdzenie płatności wyśle Ci operator płatności.",
   "payments.club.return.inProgress.title": "Płatność w toku",
   "payments.club.return.inProgress.polling": "Czekamy na potwierdzenie. Ta strona odświeża się sama.",
   "payments.club.return.inProgress.stopped": "Potwierdzenie jeszcze nie dotarło. Sprawdź ponownie za chwilę.",
