@@ -49,7 +49,7 @@
   `yarn mercato configs restore-defaults` (both exit 0); `yarn db:migrate` exit 0.
 - `node --test` of `vereino-cli-module-hooks`, `vereino-ephemeral`, `vereino-cli-db-overlay`: 82 pass, 0 fail; coverage
   of both changed scripts 100 % lines/branches/functions. `ci-heavy-jobs.test.mjs`: 16 pass.
-- `yarn verify`: see the PR body.
+- `yarn verify`: first full run failed at `format:check` (`vereino-cli-module-hooks.mjs` and its test not formatted); after `yarn format` a full run passed all 27 steps. `yarn guard`: no blocking findings (1 warning: `.github/workflows/ci.yml` changed).
 
 ## Files changed
 
