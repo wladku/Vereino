@@ -5,6 +5,7 @@ import {
   SCORE_TYPES,
   clubFirstScore,
   resultNoteOrNull,
+  scoreFact,
   scoreProblem,
   scoreView,
   showsScore,
@@ -65,5 +66,24 @@ describe('showsScore', () => {
     expect(showsScore(null, started, NOW)).toBe(false)
     expect(showsScore(undefined, started, NOW)).toBe(false)
     expect(showsScore('match', { status: 'planned', startAt: TOMORROW.startAt.toISOString() }, NOW)).toBe(false)
+  })
+})
+
+// #1632: the score `activities.occurrenceFacts` exposes to other modules, mapped as the score route stores it.
+describe('scoreFact', () => {
+  it('returns a scored home match as stored: the club first', () => {
+    expect(scoreFact({ scoreHome: 3, scoreAway: 1 })).toEqual({ home: 3, away: 1 })
+  })
+
+  it('returns a scored away match as stored: the host first, so the club is `away`', () => {
+    const fact = scoreFact({ scoreHome: 2, scoreAway: 4 }) ?? { home: -1, away: -1 }
+    expect(fact).toEqual({ home: 2, away: 4 })
+    expect(clubFirstScore(fact, true)).toBe('4:2')
+  })
+
+  it('is null for an unscored session, and never carries the note', () => {
+    expect(scoreFact({})).toBeNull()
+    expect(scoreFact({ scoreHome: null, scoreAway: null })).toBeNull()
+    expect(scoreFact({ scoreHome: 0, scoreAway: 0, resultNote: 'walkover' } as never)).toEqual({ home: 0, away: 0 })
   })
 })
