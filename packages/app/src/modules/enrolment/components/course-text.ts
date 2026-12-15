@@ -29,15 +29,40 @@ export function courseTermText(startsOn: string, endsOn: string, locale: string)
   }).formatRange(start, end)
 }
 
-/** The course line of a group on the sign-up form: "{price} for {N} sessions, {term}". */
+/** "3 instalments" / "3 ratach": the catalogs hold the plural forms of the locale (`one`, `few`, `many`, `other`). */
+export function courseInstalmentsText(t: Translate, count: number, locale: string): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const known = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`enrolment.courseInstalments.${known}`, { count })
+}
+
+/**
+ * The course line of a group on the sign-up form: "{price} for {N} sessions, {term}", followed by "or in {k}
+ * instalments" when the club split the course (#1640).
+ */
 export function publicCourseText(
   t: Translate,
-  course: { amount: number; currency: string; sessionCount: number; startsOn: string; endsOn: string },
+  course: {
+    amount: number
+    currency: string
+    sessionCount: number
+    startsOn: string
+    endsOn: string
+    instalmentCount?: number
+  },
   locale: string,
 ): string {
-  return t('enrolment.public.group.course', {
+  const params = {
     amount: courseAmountText(course.amount, course.currency, locale),
     sessions: courseSessionsText(t, course.sessionCount, locale),
     term: courseTermText(course.startsOn, course.endsOn, locale),
-  })
+  }
+  const instalments = course.instalmentCount
+  if (instalments && instalments > 1) {
+    return t('enrolment.public.group.courseInstalments', {
+      ...params,
+      instalments: courseInstalmentsText(t, instalments, locale),
+    })
+  }
+  return t('enrolment.public.group.course', params)
 }

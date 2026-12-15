@@ -82,6 +82,13 @@ const formSchema = z.object({
             sessionCount: z.number().int(),
             startsOn: z.string(),
             endsOn: z.string(),
+            instalmentCount: z
+              .number()
+              .int()
+              .optional()
+              .describe(
+                'The number of instalments (2–12) when the club split the course (#1640); absent for one payment',
+              ),
           }),
         )
         .optional()

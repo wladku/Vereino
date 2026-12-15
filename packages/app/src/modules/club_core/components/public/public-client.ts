@@ -176,8 +176,11 @@ export type PublicGroupSchedule = {
   upcoming: PublicSession[]
 }
 
-/** A course on a public group card: its sessions and term (`payments.publicPrices`, #1489). */
-export type PublicCourse = { sessionCount: number; startsOn: string; endsOn: string }
+/**
+ * A course on a public group card: its sessions and term (`payments.publicPrices`, #1489) and, when the club split it,
+ * the number of instalments (#1640).
+ */
+export type PublicCourse = { sessionCount: number; startsOn: string; endsOn: string; instalmentCount?: number }
 
 /** A public group's fees (`payments.publicPrices`, #112): grosz, the period and the sibling discount in percent. */
 export type PublicGroupPrices = {
@@ -370,7 +373,21 @@ export function courseSessionsText(
   return t(`club_core.public.classes.courseSessions.${known}`, { count })
 }
 
-/** The text of a public fee: "{amount} / month", or a course's "{amount} for {N} sessions, {term}" (#1489). */
+/** "3 instalments" / "3 ratach": the catalogs hold the plural forms of the locale (`one`, `few`, `many`, `other`). */
+export function courseInstalmentsText(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  count: number,
+  locale: string,
+): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const known = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`club_core.public.classes.courseInstalments.${known}`, { count })
+}
+
+/**
+ * The text of a public fee: "{amount} / month", or a course's "{amount} for {N} sessions, {term}" (#1489), followed by
+ * "or in {k} instalments" when the club split it (#1640).
+ */
 export function publicFeeText(
   t: (key: string, params?: Record<string, string | number>) => string,
   fee: { amount: number; currency: string; period: string; course?: PublicCourse },
@@ -378,11 +395,19 @@ export function publicFeeText(
 ): string {
   const amount = formatPublicAmount(fee.amount, fee.currency, locale)
   if (fee.period === 'course' && fee.course) {
-    return t('club_core.public.classes.feePeriod.course', {
+    const params = {
       amount,
       sessions: courseSessionsText(t, fee.course.sessionCount, locale),
       term: formatPublicTerm(fee.course.startsOn, fee.course.endsOn, locale),
-    })
+    }
+    const instalments = fee.course.instalmentCount
+    if (instalments && instalments > 1) {
+      return t('club_core.public.classes.feePeriod.courseInstalments', {
+        ...params,
+        instalments: courseInstalmentsText(t, instalments, locale),
+      })
+    }
+    return t('club_core.public.classes.feePeriod.course', params)
   }
   return t(`club_core.public.classes.feePeriod.${fee.period}`, { amount })
 }

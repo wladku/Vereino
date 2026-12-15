@@ -113,4 +113,18 @@ describe('course fees on the public page (#1489)', () => {
     expect(publicPricesBlock(['swim'], [course({ validTo: null })], [], today)).toBeNull()
     expect(publicPricesBlock(['swim'], [course({ sessionCount: null })], [], today)).toBeNull()
   })
+
+  it('names the instalment count of a split course and nothing for one payment (#1640)', () => {
+    const courseOf = (extra: Partial<PublicFeeRow>) =>
+      publicPricesBlock(['swim'], [course(extra)], [], today)?.groups[0].fees[0].course
+    expect(courseOf({ instalmentCount: 3 })).toEqual({
+      sessionCount: 15,
+      startsOn: '2027-02-15',
+      endsOn: '2027-06-15',
+      instalmentCount: 3,
+    })
+    expect(courseOf({ instalmentCount: null })).not.toHaveProperty('instalmentCount')
+    expect(courseOf({ instalmentCount: 1 })).not.toHaveProperty('instalmentCount')
+    expect(courseOf({ instalmentCount: 0 })).not.toHaveProperty('instalmentCount')
+  })
 })
