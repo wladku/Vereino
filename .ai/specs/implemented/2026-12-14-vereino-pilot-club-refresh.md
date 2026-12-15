@@ -1,7 +1,7 @@
 # Pilot club refresh: `seed-pilot --refresh` rolls a pilot club's living history forward to today
 
 **Date**: 2026-12-14
-**Status**: Ready for implementation (Open Questions answered by autonomous defaults on #1608, 2026-12-14; Q-PF07 approved by the owner on #1608, 2026-12-14)
+**Status**: Implemented (Open Questions answered by autonomous defaults on #1608, 2026-12-14; Q-PF07 approved by the owner on #1608, 2026-12-14)
 
 > Related: #1608 (this story). Extends: the pilot club seed (`.ai/specs/implemented/2026-11-30-vereino-pilot-club-seed.md`, #968; its command `club_core seed-pilot`, guards, ledger `club_core_pilot_seed_items`, contributors `club_core.pilotSeed.<module>` and their approvals Q-PL01…Q-PL09). Reused: the environment allow-list (#1050), the shell-only slug lookup `lookupClubForOffboarding` (Q-PL03), the session generator's rules (`expandOccurrences`, the unique slot; the generator itself is not run, PF-D08), the outline copy `training.outlines.sync_sessions`, `writeGeneration` (`payments/services/generation.ts`), the attendance and text generators of `club_core/lib/pilot-seed/`. Code read: `club_core/services/pilot-seed.ts`, `club_core/cli.ts`, `foundation/lib/pilot-seed.ts`, `foundation/services/pilot-seed.ts`, the seven contributors (`*/services/pilot-seed-contributor.ts`), `activities/lib/activities-rules.ts` (`generationWindow`, `HORIZON_WEEKS`), `activities/lib/substitutions.ts` (`UNSETTLED_AFTER_HOURS`, no lower bound on the reminder), `activities/api/occurrences/route.ts` (`unsettled=1`), `groups/data/entities.ts` (`Group.isActive`, `kind`), the integration fixtures `_fixtures/pilot-seed.ts` and TEST-PL01…PL07, `docs/ops/clubs.md` "Pilot club on staging". Identifiers: requirements `PF-REQ-01…`, decisions `PF-D01…`, questions `Q-PF01…`, tests `TEST-PF01…`, acceptance `PF-AC-01…`.
 
@@ -12,7 +12,7 @@
 ## Problem Statement
 
 - `seed-pilot` anchors the history at its first run (PL-D07, Q-PL06). Two weeks later the test coach signs in to a club where the last two weeks of sessions are open and unmarked (many Obecność reminders), the declared absences, the cancelled session and the upcoming matches lie in the past, and no thread is new.
-- The issue reports that staging runs no scheduler service. The app enables `@open-mercato/scheduler` inside the worker (`yarn mercato queue worker --all`), so whether the daily club jobs (the session generator among them) run on staging is to be checked; the refresh does not depend on it either way: it writes the missing sessions of the 28 days before and after the anchor itself.
+- The issue reports that staging runs no scheduler service. The app enables `@open-mercato/scheduler` inside the worker (`yarn mercato queue worker --all`), so whether the daily club jobs (the session generator among them) run on staging is to be checked (phase 3 checked it, 2026-12-15: they do — staging's worker runs with `QUEUE_STRATEGY=async`, the scheduler keeps its schedules as BullMQ repeatable jobs in Redis, synced when the worker's container starts, and the worker processes them; `docs/ops/deploy.md` lists the 06:00 and 09:00 club jobs as running there); the refresh does not depend on it either way: it writes the missing sessions of the 28 days before and after the anchor itself.
 - The pilot clubs seeded before #968 by the maintainers' scripts have no seed ledger and the same problem; today the only fix is SQL by hand.
 
 ## Overview and Success Measures
@@ -67,7 +67,7 @@
 6. **Direct writes, no events** — as in the seed (PL-D05, Q-PL04): sessions, check-off, declarations, cancellation, matches, one-offs, outlines, payments and threads are written through each module's own code and entities, emitting nothing. Unlike the seed, the refresh runs on clubs that live, so it does not run the session generator (its event has side effects in a live club, PF-D08). The outline copy `training.outlines.sync_sessions` and, in phase 2, the charge generation path send nothing at write time. Later scheduled jobs (reminders, overdue fees) follow their normal rules, as for any club.
 7. **Ledger** — refresh rows go to `club_core_pilot_seed_items` under `refresh:<anchor>:…` keys (and `refresh:opponent`); no schema change. The ledger is read once at the start of a club's run, so `seededIds` sees the seed's and every earlier refresh's rows.
 8. **Output** — per club one JSON line (with `--slugs` several lines, one per club, in the given order): `{ status, slug, tenantId, organizationId, anchorDate, counts: { <step>: { created, existing } }, groups: [{ id, name }], testCoach: { personId }, openSession, nextSessions: [{ group, date, start, absent }], cancelledSession, upcomingMatches: [{ group, date, start, confirmByHoursBefore }], pastMatch, todayOrTomorrow, warnings }`; `dry-run` prints the planned counts and dates without writing (the fill is planned in memory).
-9. **Nightly job** (phase 3, Q-PF07, approved by the owner on #1608, 2026-12-14) — the worker registers, at start, one repeatable queue job `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw) only when `VEREINO_PILOT_REFRESH_SLUGS` is non-empty and the environment allow-list passes; the handler runs the same refresh for each listed slug and logs one line per club. It works whether or not staging runs the scheduler; if staging does not run the scheduler today, phase 3 also makes the worker schedule this job there. It is not a club job of the many-clubs sweep (DD-M07): a club job runs for every club, while this one runs for a short list of staging clubs found by slug; the club job alternative (`club_core:pilot-refresh` as a daily club job that does nothing unless the club's slug is listed) was offered in Q-PF07 and not chosen; it would have raised `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629-retire-club-schedules.spec.ts`. `VEREINO_PILOT_REFRESH_SLUGS` joins the boot check (refused on production) and `packages/app/.env.example`.
+9. **Nightly job** (phase 3, Q-PF07, approved by the owner on #1608, 2026-12-14) — one system-scope schedule of the platform scheduler, `club_core:pilot-refresh` (cron `0 4 * * *`, Europe/Warsaw, target queue `club_core-pilot-refresh`, stable id from the key `club_core:pilot-refresh:system`), runs the worker `club_core/workers/pilot-refresh.ts`, whose handler (`runNightlyPilotRefresh` in `club_core/services/pilot-refresh-nightly.ts`) runs the same refresh (`runPilotRefresh`) for each slug of `VEREINO_PILOT_REFRESH_SLUGS` (parsed like `--slugs`, at most 20) one after the other, logs one line per club, and never throws into the queue (a failed club is logged, the next one runs, the next night tries again). The job payload carries no scope and is not read. The worker registers the schedule at start: `scripts/vereino-worker.sh` runs `club_core pilot-refresh-nightly schedule` while the variable is set (a failure is logged and the worker starts anyway); a run that finds the job off (variable emptied) or refused (outside the seed's staging allow-list, `pilotRefreshNightly` in `club_core/lib/pilot-seed/nightly.ts`) refreshes nothing and removes the schedule. `pilot-refresh-nightly run` does by hand what the job does. Staging runs the scheduler inside its worker already (see *Problem Statement*), so no extra service is needed. It is not a club job of the many-clubs sweep (DD-M07): a club job runs for every club, while this one runs for a short list of staging clubs found by slug; the club job alternative was offered in Q-PF07 and not chosen. `VEREINO_PILOT_REFRESH_SLUGS` joins the boot check (refused on any host whose marker is not `staging`), `packages/app/.env.example` and `docs/ops/deploy.md`.
 10. **Docs** — `docs/ops/clubs.md`, "Pilot club on staging": the refresh command, the nightly job (phase 3) and what the coach sees after a refresh.
 
 ### Design Decisions and Alternatives
@@ -165,7 +165,8 @@ No schema change. New ledger keys in `club_core_pilot_seed_items`: `refresh:oppo
 | CLI | `yarn mercato club_core seed-pilot --refresh` | shell | `--slug` or `--slugs` (≤ 20, comma-separated), `--dry-run` | one JSON line per club (several lines with `--slugs`; the `BACKWARD_COMPATIBILITY.md` row of `seed-pilot` says so): `refreshed`, `unchanged`, `dry-run` | `invalid` (arguments; `--profile` with `--refresh`), `refused` (`environment_refused`, `club_not_found`, `club_deleted`, `seed_running`, `no_groups`, `no_coach`), `incomplete` (step, code); exit 1 if any | PF-REQ-01…11 |
 | type | `PilotSeedContributor.refreshFacts?`, `.refreshSteps?` | internal | facts / plan / ledger | — | a thrown module error → `incomplete` | PF-REQ-04…09 |
 | type | `PilotSeedLedger.seededIds(entity)` | internal | entity name | set of ids | — | PF-REQ-03 |
-| env (phase 3) | `VEREINO_PILOT_REFRESH_SLUGS` | worker | comma-separated slugs | nightly job on | boot check refuses it on production | PF-REQ-12 |
+| env (phase 3) | `VEREINO_PILOT_REFRESH_SLUGS` | worker | comma-separated slugs (≤ 20) | nightly job on | boot check refuses it on any host that is not staging | PF-REQ-12 |
+| CLI (phase 3) | `yarn mercato club_core pilot-refresh-nightly schedule\|run` | shell, worker start script | `VEREINO_PILOT_REFRESH_SLUGS` | `scheduled` / `off` (`removed`); `ran` with one `--refresh` outcome per club | `refused` (`environment_refused`), `invalid`, `unavailable` (no scheduler); exit 1, also when a club was not refreshed | PF-REQ-12 |
 
 ## Events, Jobs, Notifications, and Cross-Module Flows
 
@@ -174,7 +175,7 @@ No schema change. New ledger keys in `club_core_pilot_seed_items`: `refresh:oppo
 | refresh | `club_core` CLI | contributors | rows + ledger | per anchor key and club state |
 | fill | `activities` contributor (direct writes, no event) | — | missing series sessions of the 28 days before and after the anchor | unique slot (activity, date) of live attached sessions |
 | outline copy | `training` contributor | `training.outlines.sync_sessions` | outlines on upcoming sessions | the job keeps existing outlines |
-| nightly (phase 3) | worker repeatable job | the refresh | as above | as above |
+| nightly (phase 3) | system-scope schedule `club_core:pilot-refresh` (04:00 Europe/Warsaw) | worker `club_core:pilot-refresh` | the refresh of each listed club | as above; the schedule is an upsert by stable id |
 
 No domain events and no notifications from direct writes (PF-REQ-10).
 
@@ -193,7 +194,7 @@ No domain events and no notifications from direct writes (PF-REQ-10).
 | TEST-PF02 | integration (CLI) | a seeded club whose ledger rows are deleted (a club "of the older scripts") and dated rows moved back 28 days | `--refresh` | `refreshed`; the same assertions on history, the one reminder and upcoming items (the seed's past declarations no longer in a ledger still close, since a declaration is not a check-off); a second run `unchanged` | PF-REQ-04 |
 | TEST-PF03 | security | two clubs; environment variants | `--refresh --slugs <unknown>,<club A>`; `VEREINO_ENVIRONMENT=production`; `--profile` with `--refresh`; a club without groups | unknown → `refused` and A still refreshed, exit 1; production → `environment_refused`; `invalid`; `no_groups`; club B's rows unchanged | PF-REQ-01 |
 | TEST-PF04 | integration | as TEST-PF01 (phase 2) | `--refresh` | current month generated once; previous month paid except three when it was fully open; one thread per group dated today, none for a group with a thread from the last 7 days; `payments.invariants.verify` clean | PF-REQ-08, 09 |
-| TEST-PF05 | integration (worker) | phase 3 | run the job handler with `VEREINO_PILOT_REFRESH_SLUGS` | the listed club refreshed; unset variable → no job registered | PF-REQ-12 |
+| TEST-PF05 | integration (CLI) | phase 3; a seeded club moved back 28 days | `pilot-refresh-nightly schedule` without and with `VEREINO_PILOT_REFRESH_SLUGS`, `run` with `VEREINO_ENVIRONMENT=production`, `run` twice, `run` with the variable emptied | unset → `off`, no schedule; set → one system-scope cron schedule at 04:00 Europe/Warsaw on `club_core-pilot-refresh`; production → `environment_refused`, schedule removed; first run `refreshed`, second `unchanged` with equal counts; emptied → `off`, schedule removed, nothing written | PF-REQ-12 |
 
 Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh.ts` (group choice, test coach fallback, held session and the day-before sessions, close set, next-session absences, cancellation guard, match day choice and 21-day guard, past match guard, today-or-tomorrow, outline choice, unpaid three, thread guard, keys unique and ≤ 200 characters, DST and month ends), the CLI argument parser, `checkPilotRefreshSteps`.
 
@@ -219,7 +220,7 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 ### Phase 3 — Nightly refresh on staging
 
 - **Depends on:** phase 1 merged (the owner's order: phase 2 first, then phase 3). Q-PF07 approved by the owner on #1608, 2026-12-14 (Ask First: a new worker-side caller of the slug lookup, a new environment variable).
-- **Outcome:** the repeatable worker job, the boot check and `.env.example` entry, `AGENTS.md` exception line, docs (the nightly job); if staging does not run the scheduler, the change that makes the worker schedule this job on staging.
+- **Outcome:** the worker job and its system-scope schedule registered from the worker's start script, the boot check and `.env.example` entry, `AGENTS.md` exception line, docs (the nightly job). Staging already runs the scheduler inside its worker (checked 2026-12-15), so no further change was needed for it.
 - **Tests:** TEST-PF05.
 - **Exit gate:** TEST-PF05 green; on staging the job log shows the listed clubs refreshed at 04:00.
 
@@ -259,13 +260,13 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 
 ## Acceptance Criteria
 
-- [ ] **PF-AC-01** — `--refresh` writes only into the named clubs; unknown slugs are refused per club with exit 1, the others still refreshed; the JSON line carries the counts and the dates of PF-REQ-11. Evidence: TEST-PF01, TEST-PF03.
-- [ ] **PF-AC-02** — A second refresh on the same day prints `unchanged` and row counts are equal. Evidence: TEST-PF01, TEST-PF02.
-- [ ] **PF-AC-03** — Nothing a person entered changed, and no e-mail was captured. Evidence: TEST-PF01.
-- [ ] **PF-AC-04** — A club without a ledger is refreshed. Evidence: TEST-PF02.
-- [ ] **PF-AC-05** — After a refresh the last 28 days are closed except exactly one reminder; next sessions with two declared absences, a cancellation, matches, a session today or tomorrow and the outlines lie ahead. Evidence: TEST-PF01, TEST-PF02.
-- [ ] **PF-AC-06** — Current month generated; a fully open previous month paid except three; one thread per stale group dated today. Evidence: TEST-PF04.
-- [ ] **PF-AC-07** — The nightly job refreshes the listed slugs on staging and is off without the variable. Evidence: TEST-PF05.
+- [x] **PF-AC-01** — `--refresh` writes only into the named clubs; unknown slugs are refused per club with exit 1, the others still refreshed; the JSON line carries the counts and the dates of PF-REQ-11. Evidence: TEST-PF01, TEST-PF03.
+- [x] **PF-AC-02** — A second refresh on the same day prints `unchanged` and row counts are equal. Evidence: TEST-PF01, TEST-PF02.
+- [x] **PF-AC-03** — Nothing a person entered changed, and no e-mail was captured. Evidence: TEST-PF01.
+- [x] **PF-AC-04** — A club without a ledger is refreshed. Evidence: TEST-PF02.
+- [x] **PF-AC-05** — After a refresh the last 28 days are closed except exactly one reminder; next sessions with two declared absences, a cancellation, matches, a session today or tomorrow and the outlines lie ahead. Evidence: TEST-PF01, TEST-PF02.
+- [x] **PF-AC-06** — Current month generated; a fully open previous month paid except three; one thread per stale group dated today. Evidence: TEST-PF04.
+- [x] **PF-AC-07** — The nightly job refreshes the listed slugs on staging and is off without the variable. Evidence: TEST-PF05.
 
 ## Final Compliance Report
 

@@ -14,6 +14,7 @@ import { pilotSeedEnvironment } from './lib/pilot-seed/environment'
 import { parsePilotProfile, PILOT_PROFILE_MAX_BYTES } from './lib/pilot-seed/profile'
 import { refreshSlugs } from './lib/pilot-seed/refresh'
 import { runPilotRefresh } from './services/pilot-refresh'
+import { runNightlyPilotRefresh, syncPilotRefreshSchedule } from './services/pilot-refresh-nightly'
 import { runPilotSeed } from './services/pilot-seed'
 import { liveClubOrigins } from './services/store-app'
 
@@ -227,6 +228,45 @@ const listOriginsCommand: ModuleCli = {
   },
 }
 
+const PILOT_REFRESH_NIGHTLY_USAGE = 'Usage: mercato club_core pilot-refresh-nightly (schedule | run)\n'
+
+/**
+ * `club_core pilot-refresh-nightly schedule|run` (pilot club refresh spec phase 3, PF-REQ-12, Q-PF07; #1608): the
+ * nightly refresh of the staging pilot clubs listed in `VEREINO_PILOT_REFRESH_SLUGS`. `schedule` registers its 04:00
+ * Europe/Warsaw schedule, or removes it while the job is off (the worker's start script runs it while the variable is
+ * set); `run` does now what the worker does at 04:00. One JSON line; exit 1 when the job is refused or invalid, the
+ * scheduler is missing, or a listed club was not refreshed.
+ */
+const pilotRefreshNightlyCommand: ModuleCli = {
+  command: 'pilot-refresh-nightly',
+  async run(argv) {
+    const action = argv.find((entry) => !entry.startsWith('-'))
+    if (action !== 'schedule' && action !== 'run') {
+      process.stderr.write(PILOT_REFRESH_NIGHTLY_USAGE)
+      throw new Error('[internal] pilot-refresh-nightly: invalid action')
+    }
+    const container = await createRequestContainer()
+    if (action === 'schedule') {
+      const outcome = await syncPilotRefreshSchedule(container, process.env)
+      process.stdout.write(`${JSON.stringify(outcome)}\n`)
+      if (outcome.status !== 'scheduled' && outcome.status !== 'off') {
+        throw new Error(`[internal] pilot-refresh-nightly schedule: ${outcome.status}`)
+      }
+      return
+    }
+    const outcome = await runNightlyPilotRefresh(container, process.env)
+    process.stdout.write(`${JSON.stringify(outcome)}\n`)
+    if (outcome.status === 'off') return
+    const failed =
+      outcome.status === 'ran'
+        ? outcome.outcomes
+            .filter((entry) => entry.status !== 'refreshed' && entry.status !== 'unchanged')
+            .map((entry) => entry.slug)
+        : [outcome.status]
+    if (failed.length > 0) throw new Error(`[internal] pilot-refresh-nightly run: not refreshed: ${failed.join(', ')}`)
+  },
+}
+
 const offboardingCommands: ModuleCli[] = OFFBOARDING_COMMANDS.map((command) => ({
   command,
   run: (argv: string[]) => runOffboardingCli(command, argv),
@@ -244,6 +284,7 @@ const commands: ModuleCli[] = [
   checkBookablePlace,
   createClubCommand,
   seedPilotCommand,
+  pilotRefreshNightlyCommand,
   listOriginsCommand,
   accessStateCommand,
   ...offboardingCommands,
