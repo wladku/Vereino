@@ -41,7 +41,11 @@ publishes `online_requests`, else "Check free slots.".
 
 ## Commands and results
 
-See the PR body for the final results of `yarn test:integration:vereino --filter TEST-028` and `yarn verify`.
+- `yarn generate`: done.
+- `yarn typecheck`: clean.
+- `yarn test:integration:vereino --filter TEST-028`: `1 passed (2.0m)`.
+- `yarn verify`: `[verify] all 27 step(s) passed`.
+- `yarn guard`: `No blocking findings.`
 
 ## Open problems / next steps
 
