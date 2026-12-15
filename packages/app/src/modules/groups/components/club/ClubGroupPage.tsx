@@ -46,6 +46,7 @@ import {
   type MembershipAction,
   type PeriodStatus,
 } from '../../lib/groups-rules'
+import { CLUB_GROUP_STAFF_ROW_SPOT } from '../../lib/staff-row-spots'
 import {
   OWN_FORBIDDEN_STATE,
   groupClassParts,
@@ -58,6 +59,7 @@ import {
 } from '../client-helpers'
 import { EndMembershipDialog, MembershipDialog } from '../MembershipDialogs'
 import { MoveChildrenDialog, MoveChildrenNotice, type MoveChildrenResult } from '../MoveChildrenDialog'
+import { StaffRowSpot } from '../StaffRowSpot'
 import { useCanManageGroups, useHasFeature } from '../useCanManageGroups'
 import { useRemoveMembership } from '../useRemoveMembership'
 import { GroupsClubFrame } from './GroupsClubFrame'
@@ -125,6 +127,7 @@ function medicalsToRenewText(t: Translate, locale: string, count: number): strin
 
 function MemberCard({
   row,
+  groupId,
   groupKind,
   today,
   canManage,
@@ -133,6 +136,7 @@ function MemberCard({
   onMedicalDate,
 }: {
   row: MembershipRow
+  groupId: string
   groupKind: string | null
   today: string
   canManage: boolean
@@ -164,6 +168,8 @@ function MemberCard({
       <p className="text-muted-foreground text-sm break-words">
         {[roleLabel(t, row.role, groupKind), age].filter(Boolean).join(' · ')}
       </p>
+      {/* What other modules show next to a staff member (#1599); nothing while no widget is registered. */}
+      <StaffRowSpot spotId={CLUB_GROUP_STAFF_ROW_SPOT} groupId={groupId} row={row} />
       {medical ? (
         <MedicalStatusTag
           item={medical}
@@ -357,6 +363,7 @@ function Roster({ group }: { group: GroupDetail }) {
             <MemberCard
               key={row.id}
               row={row}
+              groupId={group.id}
               groupKind={group.kind}
               today={today}
               canManage={canManage}
