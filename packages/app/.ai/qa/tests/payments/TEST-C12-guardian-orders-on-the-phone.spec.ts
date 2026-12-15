@@ -296,7 +296,7 @@ test('TEST-C12 a guardian follows a kit order on the phone: stage, deadlines, pi
       page.locator(`[data-testid="club-charge"][data-charge-id="${id}"]`).getByRole('checkbox')
     await expect(charge(chargeId)).toBeChecked()
     const others = page.locator(`[data-testid="club-charge"]:not([data-charge-id="${chargeId}"])`).getByRole('checkbox')
-    expect(await others.count()).toBeGreaterThan(0)
+    await expect.poll(() => others.count()).toBeGreaterThan(0)
     for (const box of await others.all()) await expect(box).not.toBeChecked()
 
     // Closed: the tile is gone and M-16 says "closed on".
