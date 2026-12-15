@@ -506,7 +506,8 @@ export function OccurrenceRecord({ id }: { id: string }) {
       ) : null}
       {canCorrect && correcting ? (
         <AssignCoachDialog
-          key={`correct-${occurrence.updatedAt ?? occurrence.id}`}
+          // #1607: keyed by the session only, so "Reload" after a version conflict keeps the typed reason.
+          key={`correct-${occurrence.id}`}
           mode="correct"
           occurrence={occurrence}
           open

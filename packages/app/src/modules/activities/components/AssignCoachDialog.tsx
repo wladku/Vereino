@@ -74,7 +74,7 @@ export function AssignCoachDialog({
           <Button
             type="button"
             data-testid="assign-coach-submit"
-            disabled={picker.pending || picker.options.isLoading}
+            disabled={picker.pending || picker.options.isLoading || picker.conflict}
             onClick={() => {
               void picker.submit()
             }}
