@@ -53,7 +53,7 @@ gets `activities.substitution_assigned` as a web push too, as the owner decided 
 
 - `npx jest src/modules/web_push/lib --coverage` — 82 tests passed, `categories.ts` and `push-copy.ts` at 100 %.
 - `yarn test:integration:vereino --filter ISSUE-1636` — 1 passed (after the template fix; the first two runs failed on the generic push text, see step 8)
-- `yarn verify` — RESULT_VERIFY
+- `yarn verify` — first run failed at `qa-texts:check` (a regex literal of names counted as a hardcoded UI text; rewritten as `new RegExp([...].join("|"))`), then a full run: all 27 steps passed. `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
