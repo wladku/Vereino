@@ -190,7 +190,10 @@ function overlayTree() {
 }
 
 test('the app and Enterprise roots sit next to the scripts folder', () => {
-  assert.equal(new URL('scripts/vereino-cli-module-hooks.mjs', APP_ROOT_URL).href, new URL('../vereino-cli-module-hooks.mjs', import.meta.url).href)
+  assert.equal(
+    new URL('scripts/vereino-cli-module-hooks.mjs', APP_ROOT_URL).href,
+    new URL('../vereino-cli-module-hooks.mjs', import.meta.url).href,
+  )
   assert.equal(new URL('../enterprise/', APP_ROOT_URL).href, ENTERPRISE_ROOT_URL)
   assert.deepEqual(SOURCE_SUFFIXES.slice(0, 3), ['', '.ts', '.tsx'])
 })
@@ -211,7 +214,10 @@ test('a source path is completed like TypeScript: file, extension, then folder i
   try {
     const at = (file) => tree.url(file)
     assert.equal(completeSourcePath(at('app/src/lib/plain.js')), at('app/src/lib/plain.js'))
-    assert.equal(completeSourcePath(at('app/src/modules/foundation/api/errors')), at('app/src/modules/foundation/api/errors.ts'))
+    assert.equal(
+      completeSourcePath(at('app/src/modules/foundation/api/errors')),
+      at('app/src/modules/foundation/api/errors.ts'),
+    )
     assert.equal(completeSourcePath(at('app/src/components/Widget')), at('app/src/components/Widget.tsx'))
     assert.equal(completeSourcePath(at('app/src/lib/plain')), at('app/src/lib/plain.js'))
     assert.equal(completeSourcePath(at('app/src/lib/esm')), at('app/src/lib/esm.mjs'))
@@ -221,7 +227,10 @@ test('a source path is completed like TypeScript: file, extension, then folder i
     assert.equal(completeSourcePath(at('app/src/legacy')), at('app/src/legacy/index.js'))
     assert.equal(completeSourcePath(at('app/src/modern')), at('app/src/modern/index.mjs'))
     assert.equal(completeSourcePath(at('app/src/lib/data')), null)
-    assert.equal(completeSourcePath('file:///x', (candidate) => candidate === 'file:///x.tsx'), 'file:///x.tsx')
+    assert.equal(
+      completeSourcePath('file:///x', (candidate) => candidate === 'file:///x.tsx'),
+      'file:///x.tsx',
+    )
   } finally {
     tree.cleanup()
   }
@@ -261,8 +270,14 @@ test('an @/ import of an overlay source resolves like the app tsconfig paths (#1
     assert.equal(resolve('@/modules/missing', fromEnterprise, next), null)
     assert.equal(resolve('@/modules/foundation', { parentURL: tree.url('app/scripts/x.mjs') }, next), null)
     assert.equal(resolve('@/modules/foundation', {}, next), null)
-    assert.equal(resolve('react', fromEnterprise, () => assert.fail('bare specifiers are not touched')), null)
-    assert.equal(resolve('#tsx/x', fromEnterprise, () => assert.fail('imports maps are not touched')), null)
+    assert.equal(
+      resolve('react', fromEnterprise, () => assert.fail('bare specifiers are not touched')),
+      null,
+    )
+    assert.equal(
+      resolve('#tsx/x', fromEnterprise, () => assert.fail('imports maps are not touched')),
+      null,
+    )
   } finally {
     tree.cleanup()
   }
@@ -283,10 +298,16 @@ test('a relative import of an overlay source is completed only when Node cannot 
     assert.deepEqual(resolve('../foundation', context, failing('ERR_UNSUPPORTED_DIR_IMPORT')), {
       url: tree.url('app/src/modules/foundation/index.ts'),
     })
-    assert.deepEqual(resolve('./lib/scope.ts', context, (specifier) => ({ url: `resolved:${specifier}` })), {
-      url: 'resolved:./lib/scope.ts',
-    })
-    assert.throws(() => resolve('./api/missing', context, failing('ERR_MODULE_NOT_FOUND')), /cannot load \.\/api\/missing/)
+    assert.deepEqual(
+      resolve('./lib/scope.ts', context, (specifier) => ({ url: `resolved:${specifier}` })),
+      {
+        url: 'resolved:./lib/scope.ts',
+      },
+    )
+    assert.throws(
+      () => resolve('./api/missing', context, failing('ERR_MODULE_NOT_FOUND')),
+      /cannot load \.\/api\/missing/,
+    )
     assert.throws(() => resolve('./api/errors', context, failing('ERR_INVALID_URL')), /cannot load \.\/api\/errors/)
     assert.throws(
       () =>
@@ -296,7 +317,10 @@ test('a relative import of an overlay source is completed only when Node cannot 
       (error) => error === null,
     )
     const elsewhere = { parentURL: tree.url('app/scripts/x.mjs') }
-    assert.equal(resolve('./api/errors', elsewhere, () => assert.fail('other importers are not touched')), null)
+    assert.equal(
+      resolve('./api/errors', elsewhere, () => assert.fail('other importers are not touched')),
+      null,
+    )
   } finally {
     tree.cleanup()
   }
@@ -307,9 +331,12 @@ test('the resolve hook puts the overlay source paths first and defaults to the r
   try {
     const hook = createResolveHook({ state: {}, sourcePaths: tree.options })
     const next = (specifier) => ({ url: specifier })
-    assert.deepEqual(hook('@/modules/foundation', { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }, next), {
-      url: tree.url('app/src/modules/foundation/index.ts'),
-    })
+    assert.deepEqual(
+      hook('@/modules/foundation', { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }, next),
+      {
+        url: tree.url('app/src/modules/foundation/index.ts'),
+      },
+    )
     assert.deepEqual(hook('react', { parentURL: tree.url('enterprise/src/modules/demo/setup.ts') }, next), {
       url: 'react',
     })
@@ -328,7 +355,10 @@ test('the load hook compiles every .ts overlay source, also without decorators (
   try {
     const transformed = []
     const load = createLoadHook({
-      transformTsx: (source, filePath, loader) => (transformed.push([path.basename(filePath), loader]), `compiled:${loader}`),
+      transformTsx: (source, filePath, loader) => (
+        transformed.push([path.basename(filePath), loader]),
+        `compiled:${loader}`
+      ),
       readFile: () => 'export class A { constructor(private readonly b: number) {} }\n',
       sourcePaths: tree.options,
     })

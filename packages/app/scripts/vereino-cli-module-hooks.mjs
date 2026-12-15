@@ -98,7 +98,10 @@ export function completeSourcePath(base, isFile = isFileUrl) {
  * package (`packages/enterprise/`) or a file of `packages/app/src/` that it imports (`@/modules/foundation` and what that
  * imports), never one inside `node_modules`.
  */
-export function isOverlaySourceImporter(parentURL, { appRootUrl = APP_ROOT_URL, enterpriseRootUrl = ENTERPRISE_ROOT_URL } = {}) {
+export function isOverlaySourceImporter(
+  parentURL,
+  { appRootUrl = APP_ROOT_URL, enterpriseRootUrl = ENTERPRISE_ROOT_URL } = {},
+) {
   if (typeof parentURL !== 'string' || parentURL.includes('/node_modules/')) return false
   return parentURL.startsWith(enterpriseRootUrl) || parentURL.startsWith(new URL('src/', appRootUrl).href)
 }
@@ -110,7 +113,11 @@ export function isOverlaySourceImporter(parentURL, { appRootUrl = APP_ROOT_URL, 
  *   - a relative specifier Node cannot load (no extension, a folder) is retried completed by `SOURCE_SUFFIXES`.
  * Everything else, and every other importer, resolves as before; when no candidate exists Node's own error stands.
  */
-export function createSourcePathResolver({ appRootUrl = APP_ROOT_URL, enterpriseRootUrl = ENTERPRISE_ROOT_URL, isFile = isFileUrl } = {}) {
+export function createSourcePathResolver({
+  appRootUrl = APP_ROOT_URL,
+  enterpriseRootUrl = ENTERPRISE_ROOT_URL,
+  isFile = isFileUrl,
+} = {}) {
   return function resolveSourcePath(specifier, context, nextResolve) {
     if (!isOverlaySourceImporter(context.parentURL, { appRootUrl, enterpriseRootUrl })) return null
     if (specifier.startsWith('@/')) {
