@@ -2,7 +2,7 @@
 
 - **Goal and trigger:** cezar run `0dd83d3e` (`vereino-issue`, label `cezar` on #1592), `om-auto-fix-issue`. Implement the owner decision recorded on #1592 (2026-12-14): option (a) and the "still open" nit.
 - **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (BR-CS1, BR-CS5, TEST-CS09).
-- **Branch:** `feat/issue-1592-cover-request-deadline-absence`.
+- **Branch:** `feat/issue-1592-cover-request-deadline-absence` (run `0dd83d3e`, on top of #1591), then `feat/issue-1592-cover-request-deadline-absence-v2` (run `bed3ab5e`, on `main`).
 
 ## Steps
 
@@ -13,6 +13,8 @@
 5. Route OpenAPI text, error-code comment and the `cover_not_allowed` message (en, pl) name the deadline; the spec's BR-CS1 and BR-CS5 record the rules, TEST-CS09 is added to the test table, and a changelog file records the change.
 6. New integration test `TEST-CS09-cover-request-deadline.spec.ts`: two sessions at club-zone (Europe/Warsaw) wall times taken from the real clock, 2 h + 1…2 min and 2 h − 0…1 min ahead; the first opens, the second answers 422 `cover_not_allowed`, problem `past_deadline`, and no request is left behind.
 
+7. Run `0dd83d3e` stopped with the branch pushed and no PR while #1591 was open; it ended as failed. After #1591 merged (2026-12-15) the owner released its claim and re-queued the issue. Cezar run `bed3ab5e` (2026-12-15) ran the duplicate guard (no other live run), claimed the issue again, and cherry-picked the 3 commits onto `main` on branch `feat/issue-1592-cover-request-deadline-absence-v2` without conflicts. It then reran the unit tests, TEST-CS09, TEST-CS03 and `yarn verify`, and opened the PR.
+
 ## Decisions
 
 - `started` stays its own problem after the start, so existing clients keep their meaning; `past_deadline` is a new value of `details.problem` (additive).
@@ -20,7 +22,12 @@
 
 ## Commands and results
 
-See the PR body for the final list (unit tests, `yarn verify`, integration tests).
+Run `bed3ab5e`, on `main` after the cherry-pick (2026-12-15):
+
+- `npx jest src/modules/activities/lib/__tests__/cover-requests.test.ts`: 12 passed.
+- `yarn test:integration:vereino --filter TEST-CS09`: 1 passed (1.8 min).
+- `yarn test:integration:vereino --filter TEST-CS03`: 1 passed (1.9 min).
+- `yarn verify`: all 27 steps passed.
 
 ## Open problems / next steps
 
