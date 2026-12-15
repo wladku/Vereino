@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { birthDateTurning, call, calendarDate, createClub, createPerson, createStaff } from '../_fixtures/club'
 import { create, getOne, signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
+import { calendarDateText } from '../_fixtures/facilities'
 import { signedInStaff } from '../_fixtures/groups'
 import { setUserFeatures } from '../_fixtures/members'
 import { uiText } from '../_fixtures/ui-text'
@@ -166,7 +167,15 @@ test('TEST-N13 sections, contracts and people leftovers of the panel', async ({ 
     await banner
       .getByRole('link', { name: uiText('club_core.contracts.institutionFilter.all', { exact: true }) })
       .click()
-    await expect(page.getByRole('row').filter({ hasText: 'Marek Stawka' })).toContainText(/1\s?500,00\s?zł|1,500\.00/)
+    const coachRow = page.getByRole('row').filter({ hasText: 'Marek Stawka' })
+    await expect(coachRow).toContainText(/1\s?500,00\s?zł|1,500\.00/)
+    // From and Until show a calendar date in the reader's language and "open" for an open-ended contract (#1577).
+    const lang = (await page.locator('html').getAttribute('lang')) ?? 'en'
+    await expect(coachRow).toContainText(calendarDateText(calendarDate(-30), lang))
+    await expect(coachRow).not.toContainText(calendarDate(-30))
+    await expect(
+      coachRow.getByRole('cell', { name: uiText('club_core.contracts.periodOpen', { exact: true }) }),
+    ).toBeVisible()
     await page.goto(`/backend/club/contracts?institutionId=${school}`)
     await page
       .getByTestId('contracts-institution-filter')

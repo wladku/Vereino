@@ -20,22 +20,26 @@ import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimi
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { formatCalendarDate } from '../lib/display-format'
 import { errorMessage } from './client-helpers'
 import { coordinatorName, type SectionCoordinatorView, type SectionRow } from './sections-shared'
 import { StatusTag, useClubToday } from '@vereino/ui'
 
 type PersonItem = { id: string; firstName: string | null; lastName: string | null; birthDate: string | null }
 
-/** The coordinator candidates of a search: adults only (`ageFrom=18`), by last name, 20 at a time. */
-export async function fetchCoordinatorCandidates(query: string): Promise<LookupSelectItem[]> {
+/**
+ * The coordinator candidates of a search: adults only (`ageFrom=18`), by last name, 20 at a time; the subtitle is the
+ * birth date in the reader's language (#1577).
+ */
+export async function fetchCoordinatorCandidates(query: string, locale: string): Promise<LookupSelectItem[]> {
   const params = new URLSearchParams({ pageSize: '20', ageFrom: '18' })
   if (query.trim()) params.set('lastName', query.trim())
   const data = await readApiResultOrThrow<{ items?: PersonItem[] }>(`/api/people/persons?${params.toString()}`)
   return (data.items ?? []).map((person) => ({
     id: person.id,
     title: coordinatorName(person),
-    subtitle: person.birthDate,
+    subtitle: person.birthDate ? formatCalendarDate(person.birthDate, locale) : null,
   }))
 }
 
@@ -50,11 +54,13 @@ export function CoordinatorPicker({
   disabled?: boolean
 }) {
   const t = useT()
+  const locale = useLocale()
+  const fetchItems = React.useCallback((query: string) => fetchCoordinatorCandidates(query, locale), [locale])
   return (
     <LookupSelect
       value={value}
       onChange={onChange}
-      fetchItems={fetchCoordinatorCandidates}
+      fetchItems={fetchItems}
       minQuery={0}
       placeholder={t('club_core.coordinators.fields.person.placeholder')}
       searchPlaceholder={t('club_core.coordinators.fields.person.search')}
@@ -79,6 +85,7 @@ export function SectionCoordinators({
   readOnly?: boolean
 }) {
   const t = useT()
+  const locale = useLocale()
   const today = useClubToday()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [personId, setPersonId] = React.useState<string | null>(null)
@@ -170,9 +177,9 @@ export function SectionCoordinators({
                     <span className="font-medium">{coordinatorName(coordinator)}</span>
                     <span className="text-muted-foreground text-xs">
                       {coordinator.active
-                        ? t('club_core.coordinators.since', { date: coordinator.validFrom })
-                        : t('club_core.coordinators.from', { date: coordinator.validFrom })}
-                      {coordinator.validTo ? ` – ${coordinator.validTo}` : ''}
+                        ? t('club_core.coordinators.since', { date: formatCalendarDate(coordinator.validFrom, locale) })
+                        : t('club_core.coordinators.from', { date: formatCalendarDate(coordinator.validFrom, locale) })}
+                      {coordinator.validTo ? ` – ${formatCalendarDate(coordinator.validTo, locale)}` : ''}
                     </span>
                   </span>
                   {readOnly ? null : (
