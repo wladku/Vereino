@@ -33,7 +33,10 @@ export spec, #527). The file is a JSON document (`vereino.person-data-export`, v
 every table of [`ropa.md`](ropa.md) that refers to them, encrypted values decrypted — including the medical certificate
 date (`medicalValidUntil` in the people subject record) and the `medical` consent (A15, #682), the history of the
 image consent (`people_consent_events`, A2, #871) and the event pictures the person is marked on
-(`activities_club_event_file_people`, A18, #872). Every export is recorded in
+(`activities_club_event_file_people`, A18, #872), and the training outlines the person authored with the library
+terms they accepted (the `training` sections `training_outlines` and `training_authors`, A16, #1638; images by
+attachment id only, a library copy without its origin's credit; the name consent is `publishNameConsentAt` in the
+subject record; the library tenant's entries are not read). Every export is recorded in
 `people_data_export_log` (who, when, which person, why) before any data is read.
 
 1. Check the requester's identity (§1), then download the export from the person record.

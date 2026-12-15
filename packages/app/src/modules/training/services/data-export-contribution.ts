@@ -1,0 +1,76 @@
+// The `training` data export contributor (training outlines spec *Security* → *Export and anonymisation*, REQ-O04;
+// person data export spec DD-X01; #1638): `people` declares the contract (`people/services/data-export.ts`) and reads
+// it with `hasRegistration`; `training` registers it in `di.ts` under `people.dataExport.training`, an optional module
+// outside `DATA_EXPORT_CONTRIBUTOR_MODULES` (#1409), so its sections carry the module id `training`. Every read is
+// narrowed to the subject's tenant and organization; the library tenant is never read (its entries are snapshots the
+// library service alone touches). The name consent itself is `people`'s (`publishNameConsentAt` of the subject record).
+// Both sections are always present, empty for a person who wrote no outline.
+import type { DataExportRow, PersonDataExportContributor } from '../../people/services/data-export'
+import { Outline, OutlineAuthor } from '../data/entities'
+import {
+  TRAINING_EXPORT_ACTIVITY,
+  TRAINING_EXPORT_MODULE,
+  authorTermsExportRow,
+  outlineExportRow,
+} from '../lib/data-export'
+
+/** The token `people` reads (`dataExportContributorToken('training')`). */
+export const TRAINING_DATA_EXPORT_CONTRIBUTOR = 'people.dataExport.training'
+
+export function createDataExportContribution(): PersonDataExportContributor {
+  return {
+    async export(em, subject) {
+      const scope = { tenantId: subject.tenantId, organizationId: subject.organizationId }
+      const outlines = await em.find(
+        Outline,
+        { ...scope, authorPersonId: subject.personId, deletedAt: null },
+        { orderBy: { createdAt: 'asc', id: 'asc' } },
+      )
+      const terms = await em.find(
+        OutlineAuthor,
+        { ...scope, personId: subject.personId, deletedAt: null },
+        { orderBy: { acceptedAt: 'asc', id: 'asc' } },
+      )
+      const section = (table: string, rows: object[]) => ({
+        module: TRAINING_EXPORT_MODULE,
+        table,
+        activity: TRAINING_EXPORT_ACTIVITY,
+        portable: true,
+        rows: rows as unknown as DataExportRow[],
+      })
+      return {
+        sections: [
+          section(
+            'training_outlines',
+            outlines.map((row) =>
+              outlineExportRow({
+                id: row.id,
+                language: row.language,
+                topic: row.topic,
+                goal: row.goal,
+                specificGoals: row.specificGoals,
+                ageCategory: row.ageCategory,
+                durationMinutes: row.durationMinutes,
+                playersCount: row.playersCount ?? null,
+                equipment: row.equipment,
+                parts: row.parts,
+                sectionId: row.sectionId ?? null,
+                groupId: row.groupId ?? null,
+                activityId: row.activityId ?? null,
+                occurrenceId: row.occurrenceId ?? null,
+                sourceOutlineId: row.sourceOutlineId ?? null,
+                originEntryId: row.originEntryId ?? null,
+                publishedEntryId: row.publishedEntryId ?? null,
+                publishedVisibility: row.publishedVisibility ?? null,
+                createdAt: row.createdAt,
+                updatedAt: row.updatedAt,
+              }),
+            ),
+          ),
+          section('training_authors', terms.map(authorTermsExportRow)),
+        ],
+        actorCounts: [],
+      }
+    },
+  }
+}
