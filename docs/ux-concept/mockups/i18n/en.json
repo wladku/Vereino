@@ -386,7 +386,7 @@
   "m.screenPayReturn.pendingText": "Waiting for confirmation from the payment provider (webhook). Refresh in a moment.",
   "m.screenPayReturn.refresh": "Refresh status",
   "m.screenPayReturn.receivedTitle": "Payment received",
-  "m.screenPayReturn.receivedText": "Thank you! We have sent a confirmation by e-mail.",
+  "m.screenPayReturn.receivedText": "Thank you! The payment provider sends you the payment receipt.",
   "m.screenPayReturn.backToToday": "Back to “Today”",
   "m.screenProfile.myDetails": "My details",
   "m.screenProfile.phoneHint": "e.g. 600 100 200",

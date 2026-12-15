@@ -548,6 +548,7 @@
   "payments.club.return.missing": "No payment to show.",
   "payments.club.return.received.title": "Payment received",
   "payments.club.return.received.body": "Thank you. These charges are paid:",
+  "payments.club.return.received.receipt": "The payment provider sends you the payment receipt.",
   "payments.club.return.inProgress.title": "Payment in progress",
   "payments.club.return.inProgress.polling": "We are waiting for the confirmation. This page refreshes by itself.",
   "payments.club.return.inProgress.stopped": "The confirmation has not arrived yet. Check again in a moment.",
