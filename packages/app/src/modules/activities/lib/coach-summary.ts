@@ -9,9 +9,13 @@
 //   sections; coordinators of the same sections share one notice batch.
 // - Counts: coaches (report rows), sessions led, minutes led, substitutions (training sessions taken over) and the
 //   month's sessions still unsettled; each coach's own line counts their sessions led, minutes and substitutions.
+// - Text (#1606): the platform renders a notice by plain `{name}` interpolation, so the variables are written in each
+//   recipient's locale when the notice is sent — the month by name, the hours and counts as that locale writes numbers
+//   ("6,9" / "6.9") — and the catalog texts label every count ("Sessions: 1") instead of inflecting a noun, which the
+//   interpolation cannot do.
 import type { CalendarDate } from '@vereino/core'
 import type { CoachSessionRole } from './coach-units'
-import { shiftMonth } from './coach-units'
+import { monthLabel, shiftMonth } from './coach-units'
 
 /** The day of the month from which the previous month is summarised (Q-CS08: the 2nd, fixed for every club). */
 export const COACH_SUMMARY_DAY = 2
@@ -95,4 +99,42 @@ export function sectionsByCoordinator(
 /** The notice's group key: one month notice and one own line per recipient and month. */
 export function coachSummaryGroupKey(type: string, month: string): string {
   return `${type}:${month}`
+}
+
+/** The figures of one notice: the month's counts and minutes (`coaches` only in the month notice, not the own line). */
+export type SummaryFigures = {
+  month: string
+  coaches?: number
+  sessions: number
+  minutes: number
+  substitutions: number
+  unsettled: number
+}
+
+/**
+ * The notice's title and body variables in `locale` (#1606): the month by name ("październik 2026"), the minutes as
+ * hours with one decimal rounded half up like the report's CSV (`minutesToHours`), and the counts, all as the locale
+ * writes numbers ("6,9" in Polish, "6.9" in English).
+ */
+export function coachSummaryVariables(locale: string, figures: SummaryFigures): Record<string, string> {
+  const count = new Intl.NumberFormat(locale)
+  const hours = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return {
+    month: monthLabel(figures.month, locale),
+    ...(figures.coaches === undefined ? {} : { coaches: count.format(figures.coaches) }),
+    sessions: count.format(figures.sessions),
+    hours: hours.format(Math.round(figures.minutes / 6) / 10),
+    substitutions: count.format(figures.substitutions),
+    unsettled: count.format(figures.unsettled),
+  }
+}
+
+/** One recipient of a notice: the user and the locale their notice is written in. */
+export type SummaryRecipient = { userId: string; locale: string }
+
+/** The recipients' user ids by locale (locales and user ids sorted, each user once), one notice batch per locale. */
+export function recipientsByLocale(recipients: readonly SummaryRecipient[]): Array<[string, string[]]> {
+  const byLocale = new Map<string, Set<string>>()
+  for (const { userId, locale } of recipients) byLocale.set(locale, (byLocale.get(locale) ?? new Set()).add(userId))
+  return [...byLocale.keys()].sort().map((locale) => [locale, [...(byLocale.get(locale) as Set<string>)].sort()])
 }
