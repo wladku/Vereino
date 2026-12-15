@@ -2,7 +2,7 @@
   ".ai/qa/tests/activities/E03-S02-activities-pages.spec.ts": 1,
   ".ai/qa/tests/activities/E03-S04-coach-attendance-ui.spec.ts": 2,
   ".ai/qa/tests/activities/E06-S12-sessions-list-perspectives.spec.ts": 1,
-  ".ai/qa/tests/activities/E06-S13-coach-absence-substitutes.spec.ts": 3,
+  ".ai/qa/tests/activities/E06-S13-coach-absence-substitutes.spec.ts": 2,
   ".ai/qa/tests/activities/E06-S14-coach-contracts-units-report.spec.ts": 1,
   ".ai/qa/tests/activities/E06-S15-coach-runs-session.spec.ts": 4,
   ".ai/qa/tests/activities/E06-S16-today-declarations.spec.ts": 5,

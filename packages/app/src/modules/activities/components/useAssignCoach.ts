@@ -7,7 +7,10 @@
 // that was cancelled or closed meanwhile closes the picker and refreshes the caller. Coach substitutions spec phase 2
 // (#1582, REQ-CS06): the `correct` mode corrects a closed session's coach — the options of
 // `GET /coach-correction` (busy counts the done sessions too), a required reason of 3–200 characters, the problems
-// listed and marked at their fields, and a session whose month closed meanwhile closes the picker and refreshes.
+// listed and marked at their fields, and a session whose month closed meanwhile closes the picker and refreshes. A
+// correction saved over a session someone else changed (409 version conflict, #1607) keeps the picker open with the
+// chosen coach and the typed reason, says so, and offers "Reload": the caller reads the session's new version (and its
+// lock token) and the options again, and the user saves once more.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -17,7 +20,7 @@ import {
   readApiResultOrThrow,
   withScopedApiRequestHeaders,
 } from '@open-mercato/ui/backend/utils/apiCall'
-import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
+import { buildOptimisticLockHeader, extractOptimisticLockConflict } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { focusFirstProblem, type FieldProblem } from '@vereino/ui'
@@ -65,6 +68,9 @@ export function useAssignCoach({
   const [search, setSearch] = React.useState('')
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  /** #1607: the correction met a version conflict; "Reload" reads the session again and keeps the typed input. */
+  const [conflict, setConflict] = React.useState(false)
+  const [reloading, setReloading] = React.useState(false)
   const options = useQuery({
     queryKey: ['activities-occurrence-coach-options', occurrence.id, mode],
     queryFn: () => readApiResultOrThrow<SubstituteOptions>(path, OWN_FORBIDDEN_STATE),
@@ -94,6 +100,7 @@ export function useAssignCoach({
       setSearch('')
       setProblem(null)
       setAttempted(false)
+      setConflict(false)
     }
     onOpenChange(next)
   }
@@ -104,6 +111,8 @@ export function useAssignCoach({
   }
 
   const submit = async () => {
+    // After a version conflict the save waits for "Reload" (also for Ctrl+Enter).
+    if (conflict || reloading) return
     const missing = ownProblems()
     if (missing.length > 0) {
       setAttempted(true)
@@ -117,6 +126,7 @@ export function useAssignCoach({
     }
     setPending(true)
     setProblem(null)
+    setConflict(false)
     try {
       await withScopedApiRequestHeaders(buildOptimisticLockHeader(occurrence.updatedAt), () =>
         apiCallOrThrow(
@@ -141,7 +151,10 @@ export function useAssignCoach({
       await onDone()
     } catch (error: unknown) {
       const code = errorCodeOf(error)
-      if (surfaceRecordConflict(error, t, { onRefresh: () => void onDone() })) {
+      if (correcting && extractOptimisticLockConflict(error)) {
+        setConflict(true)
+        setProblem(t('activities.substitutions.correct.conflict'))
+      } else if (surfaceRecordConflict(error, t, { onRefresh: () => void onDone() })) {
         close(false)
       } else if (code && STALE_SESSION_CODES.has(code)) {
         flash(errorMessage(error, failed), 'error')
@@ -160,6 +173,20 @@ export function useAssignCoach({
     }
   }
 
+  /** #1607: after a conflict, the session's current version and the options; the coach and the reason stay. */
+  const reload = async () => {
+    setReloading(true)
+    try {
+      await Promise.all([onDone(), options.refetch()])
+      setConflict(false)
+      setProblem(null)
+    } catch {
+      // The read failed: the conflict message and "Reload" stay, so the user tries again.
+    } finally {
+      setReloading(false)
+    }
+  }
+
   return {
     mode,
     fieldIds,
@@ -174,6 +201,9 @@ export function useAssignCoach({
     setSearch,
     pending,
     problem,
+    conflict,
+    reloading,
+    reload,
     close,
     submit,
   }

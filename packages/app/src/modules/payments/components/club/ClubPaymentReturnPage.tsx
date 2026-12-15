@@ -5,7 +5,8 @@
 // "Payment received"; "Payment in progress" refreshes by itself every 3 s for 30 s, then offers "Refresh status" (a
 // gateway error keeps it in progress); "Payment interrupted — the charges are still open". Received lists each
 // charge with its status badge and a block "Back to Today"; interrupted offers "Back to payments" as the primary block
-// button (mockup M-09, D-031; #1547).
+// button (mockup M-09, D-031; #1547). Received also says that the payment provider sends the receipt: Vereino sends no
+// e-mail after an online payment (owner decision on #1541; #1571).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -146,6 +147,9 @@ function Result({ checkoutId }: { checkoutId: string }) {
             ))}
           </ul>
         ) : null}
+        <p className="text-muted-foreground" data-testid="club-payment-return-receipt">
+          {t('payments.club.return.received.receipt')}
+        </p>
         <BlockLink
           href={CLUB_TODAY_HREF}
           label={t('payments.club.return.backToToday')}

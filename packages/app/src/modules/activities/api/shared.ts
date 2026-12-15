@@ -157,6 +157,7 @@ export function activityListItem(row: Row) {
     gatheringMinutesBefore: integer(row.gathering_minutes_before),
     confirmByMinutesBefore: integer(row.confirm_by_minutes_before),
     description: text(row.description),
+    publicNotes: text(row.public_notes),
     isActive: bool(row.is_active),
     isAway: bool(row.is_away),
     clubEventId: text(row.club_event_id),
@@ -409,7 +410,11 @@ export const activityListItemSchema = z.object({
     .int()
     .nullable()
     .describe('The default declaration deadline in minutes before the start (REQ-A07); only for a `confirm` kind.'),
-  description: z.string().nullable(),
+  description: z.string().nullable().describe('Internal; never published.'),
+  publicNotes: z
+    .string()
+    .nullable()
+    .describe("The organiser's public notes of a one-off activity, shown on the public Events page (#1576)."),
   isActive: z.boolean(),
   isAway: z.boolean().describe('An away trip: its sessions count as trips in the coach units report (#96).'),
   clubEventId: z

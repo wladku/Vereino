@@ -51,7 +51,7 @@ export const openApi: OpenApiRouteDoc = {
         {
           status: 409,
           description:
-            '`cover_request_taken` (someone was faster, or the request ended), `cover_request_changed` (past the deadline), `occurrence_coach_conflict` with `conflicts` (the caller is busy then)',
+            '`cover_request_taken` (someone was faster), `cover_request_withdrawn`, `cover_request_expired`, `cover_request_superseded` (the request ended: withdrawn, expired at the deadline, or the session was cancelled, moved or got another coach), `cover_request_changed` (past the deadline), `occurrence_coach_conflict` with `conflicts` (the caller is busy then)',
           schema: conflictErrorSchema,
         },
         { status: 422, description: '`cover_not_candidate`', schema: errorSchema },

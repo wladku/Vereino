@@ -93,6 +93,9 @@ export const groupListQuerySchema = z.object({
   levelEntryId: z.uuid().optional(),
   isActive: booleanQuery,
   isPublic: booleanQuery,
+  // M-23 "{n} medicals to renew" (#1575): only the screen that shows the count asks for it, so no other list read
+  // reads (and records) health data.
+  includeMedicals: booleanQuery,
 })
 
 // --- Memberships ---

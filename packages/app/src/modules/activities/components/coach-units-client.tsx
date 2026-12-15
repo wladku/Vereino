@@ -3,6 +3,7 @@
 // the response types of `GET /api/activities/reports/coach-units`, its URL, the amount in the club currency, and the
 // "n sessions" disclosure — a native `<details>`, so it opens with the keyboard and needs no state.
 import * as React from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 export type CoachUnitsSessionRole = 'unit' | 'handed_over' | 'taken_over' | 'match' | 'trip'
 
@@ -63,6 +64,37 @@ export function formatHours(minutes: number, locale: string): string {
 export function monthFromSearch(search: string): string | null {
   const month = new URLSearchParams(search).get('month')
   return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null
+}
+
+/**
+ * The report's month, kept in `?month=YYYY-MM` (#1606): the URL's month wins whenever the URL changes — a summary
+ * notice opened while the report already shows another month switches it — and a month chosen on the page is written
+ * back to the URL, so the address always names the month on screen. Without a month in the URL, `fallback`.
+ */
+export function useReportMonth(fallback: string): [string, (next: string) => void] {
+  const search = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const query = search.toString()
+  const fromUrl = monthFromSearch(query)
+  const [state, setState] = React.useState(() => ({ month: fromUrl ?? fallback, url: fromUrl }))
+  // A changed URL month replaces the shown one while rendering (React's "adjust state on a prop change"), not in an
+  // effect, so no render shows the old month.
+  let month = state.month
+  if (fromUrl !== state.url) {
+    month = fromUrl ?? state.month
+    setState({ month, url: fromUrl })
+  }
+  const changeMonth = React.useCallback(
+    (next: string) => {
+      setState((current) => ({ ...current, month: next }))
+      const params = new URLSearchParams(query)
+      params.set('month', next)
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+    },
+    [query, router, pathname],
+  )
+  return [month, changeMonth]
 }
 
 /** Grosz in the club currency, in the user's locale. */

@@ -101,6 +101,11 @@ function baseFacts(change?: (facts: PilotRefreshFacts) => void): PilotRefreshFac
     sessions: [],
     filled: 0,
     outlinedSeriesIds: [],
+    guardiansOf: {},
+    hasFees: false,
+    generatedPeriods: [],
+    previousMonth: null,
+    lastThreadDateOf: {},
   }
   facts.groups = [group('g1'), group('g2', { createdAt: '2026-02-01T00:00:00.000Z' })]
   facts.series = [series('g1', ['MO', 'WE']), series('g2', ['TU', 'TH'])]
@@ -338,6 +343,16 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       entry.sessions = [session('g1', -5), session('g1', -12), session('g1', 2), session('g2', 1), session('g1', 9)]
       entry.outlinedSeriesIds = ['series-g1']
       entry.opponentId = null
+      entry.hasFees = true
+      entry.previousMonth = {
+        period: '2026-11',
+        generationId: 'generation-11',
+        charges: ['g1-b', 'g1-c', 'g1-d', 'g2-b', 'g2-c'].map((personId) => ({
+          id: `charge-${personId}`,
+          personId,
+          paid: false,
+        })),
+      }
     })
     const result = plan(facts)
     const keys = refreshPlanKeys(result)
@@ -356,8 +371,16 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       sessionOutlines: 1,
       outlineCopies: 1,
       opponents: 1,
+      chargeGenerations: 1,
+      payments: 2,
+      unpaidPersons: 3,
+      threads: 2,
     })
-    expect(refreshPlanKeys(plan(baseFacts((entry) => (entry.series = [series('g1', ['MO'])]))))).toEqual([
+    const single = baseFacts((entry) => {
+      entry.series = [series('g1', ['MO'])]
+      entry.lastThreadDateOf = { g1: ANCHOR }
+    })
+    expect(refreshPlanKeys(plan(single))).toEqual([
       `refresh:${ANCHOR}:match:next:g1`,
       `refresh:${ANCHOR}:match:past`,
       `refresh:${ANCHOR}:oneoff`,

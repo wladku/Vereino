@@ -328,7 +328,7 @@ test('E06-S13 a coach reports an absence, the coordinator assigns a free substit
     ])
     await page.goto(`/backend/activities/occurrences/${session.id}`)
     await expect(page.getByTestId('occurrence-substitute-for')).toHaveText(
-      /Bartek Zastępca for Marek Trener|Bartek Zastępca za Marek Trener/,
+      uiText('activities.substitutions.forLine', { params: { substitute: 'Bartek Zastępca', coach: 'Marek Trener' } }),
     )
     await expect(page.getByTestId('occurrence-substitutions').getByRole('listitem')).toHaveCount(2)
     // A closed session takes no more assignment, and the history is never rewritten by one.

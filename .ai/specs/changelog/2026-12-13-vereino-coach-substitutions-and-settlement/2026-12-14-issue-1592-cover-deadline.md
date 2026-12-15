@@ -1,0 +1,1 @@
+| 2026-12-14 | BR-CS1 (owner decision on #1592): a coach can ask for cover only until the deadline 2 hours before the start; later 422 `cover_not_allowed` with problem `past_deadline`, and the button is hidden. BR-CS5: the "still open" notice goes out only while the requester still coaches the session. New TEST-CS09. |

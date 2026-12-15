@@ -1,0 +1,1 @@
+| 2026-12-15 | #1600 (DD-E03, DD-E11): the `enterprise-switch` block of `src/modules.ts` also registers `staff_checks` from `@vereino/enterprise` (no `overrides`); the public fixture package carries a stub module `staff_checks` (`index.ts` with `metadata`, empty catalogs), so the `enterprise-overlay` job resolves it. The public build is unchanged |

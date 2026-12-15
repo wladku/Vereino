@@ -21,6 +21,7 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import { CONTRACT_KINDS, contractRateColumns } from '../lib/contracts'
+import { formatOptionalCalendarDate } from '../lib/display-format'
 import { errorMessage, type TableColumns, type Translate } from './client-helpers'
 import { formatRate, type ContractRow } from './contracts-shared'
 import type { InstitutionRow } from './places-shared'
@@ -53,14 +54,18 @@ function buildColumns(t: Translate, locale: string): TableColumns<ContractRow> {
       accessorKey: 'validFrom',
       header: t('club_core.contracts.columns.from'),
       meta: { priority: 3 },
-      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.validFrom ?? '—'}</span>,
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap">{formatOptionalCalendarDate(row.original.validFrom, locale, '—')}</span>
+      ),
     },
     {
       accessorKey: 'validTo',
       header: t('club_core.contracts.columns.until'),
       meta: { priority: 6 },
       cell: ({ row }) => (
-        <span className="whitespace-nowrap">{row.original.validTo ?? t('club_core.contracts.periodOpen')}</span>
+        <span className="whitespace-nowrap">
+          {formatOptionalCalendarDate(row.original.validTo, locale, t('club_core.contracts.periodOpen'))}
+        </span>
       ),
     },
     ...RATE_COLUMNS.map<TableColumns<ContractRow>[number]>((column, index) => ({

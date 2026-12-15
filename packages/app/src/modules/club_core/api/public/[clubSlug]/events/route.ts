@@ -62,6 +62,10 @@ const eventSchema = z.object({
   clubEventSlug: z.string().nullable().describe("A club event's page slug (`/p/{clubSlug}/events/{clubEventSlug}`)"),
   partsCount: z.number().int().nullable().describe("A club event's number of parts"),
   posterUrl: z.string().nullable().describe("A club event's poster"),
+  notes: z
+    .string()
+    .nullable()
+    .describe("The organiser's public notes of a one-off event, plain text (never HTML); null for a club event"),
 })
 
 const eventsPageSchema = z.object({

@@ -93,6 +93,11 @@ export {
   type PilotRefreshFacts,
   type PilotRefreshGroup,
   type PilotRefreshMember,
+  type PilotRefreshMonth,
+  type PilotRefreshFees,
+  type PilotRefreshPayment,
+  type PilotRefreshThread,
+  type PilotRefreshThreadReason,
   type PilotRefreshOneOff,
   type PilotRefreshPlan,
   type PilotRefreshSeries,
@@ -150,7 +155,12 @@ export {
   type OccupancyReason,
 } from './services/occupancy'
 export { parseRecurrence, type ParseRecurrenceInput } from './services/recurrence'
-export { registerModuleSchedule, type ModuleScheduleRegistration } from './services/register-module-schedule'
+export {
+  registerModuleSchedule,
+  stableScheduleUuid,
+  type ModuleScheduleRegistration,
+  type SchedulerServiceLike,
+} from './services/register-module-schedule'
 export {
   clubJobWorker,
   declareClubJobs,

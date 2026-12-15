@@ -55,6 +55,7 @@ import {
   rowStatus,
   type GroupDetail,
   type MembershipRow,
+  medicalsToRenewText,
   type Translate,
 } from '../client-helpers'
 import { EndMembershipDialog, MembershipDialog } from '../MembershipDialogs'
@@ -117,13 +118,6 @@ type Sheets =
   | { kind: 'moveMany' }
   | { kind: 'medical'; personId: string; name: string }
   | null
-
-/** "2 medicals to renew" in the reader's plural form (M-23, #1551). */
-function medicalsToRenewText(t: Translate, locale: string, count: number): string {
-  const form = new Intl.PluralRules(locale).select(count)
-  const plural = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
-  return t(`groups.club.medical.toRenew.${plural}`, { count })
-}
 
 function MemberCard({
   row,

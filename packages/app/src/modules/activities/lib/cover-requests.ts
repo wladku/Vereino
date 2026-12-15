@@ -49,11 +49,12 @@ export function pastCoverDeadline(startAt: Date, now: Date): boolean {
   return now.getTime() >= coverDeadline(startAt).getTime()
 }
 
-export type CoverOpenProblem = 'not_coach' | 'not_planned' | 'started'
+export type CoverOpenProblem = 'not_coach' | 'not_planned' | 'started' | 'past_deadline'
 
 /**
  * Why the caller may not ask for cover (BR-CS1; 422 `cover_not_allowed` with this `problem`), or null: only the
- * session's current coach, only for a planned session that has not started.
+ * session's current coach, only for a planned session, and only until the deadline two hours before the start (#1592):
+ * a request opened later could not be accepted and would expire into a reported absence at the next job run.
  */
 export function coverOpenProblem(
   occurrence: { status: string; startAt: Date; coachPersonId?: string | null },
@@ -62,7 +63,8 @@ export function coverOpenProblem(
 ): CoverOpenProblem | null {
   if (!callerPersonId || occurrence.coachPersonId !== callerPersonId) return 'not_coach'
   if (occurrence.status !== 'planned') return 'not_planned'
-  return occurrence.startAt.getTime() <= now.getTime() ? 'started' : null
+  if (occurrence.startAt.getTime() <= now.getTime()) return 'started'
+  return pastCoverDeadline(occurrence.startAt, now) ? 'past_deadline' : null
 }
 
 /**
@@ -81,17 +83,34 @@ export function canAskForCover(
   return coverOpenProblem({ ...occurrence, startAt }, selfPersonId, now) === null
 }
 
-export type CoverAcceptProblem = 'taken' | 'past_deadline'
+export type CoverAcceptProblem = 'taken' | 'withdrawn' | 'expired' | 'superseded' | 'past_deadline'
+
+/** The request ended without a colleague taking it: each reason answers its own 409 (#1605). */
+const ENDED_WITHOUT_TAKER: ReadonlyMap<string, CoverAcceptProblem> = new Map([
+  ['withdrawn', 'withdrawn'],
+  ['expired', 'expired'],
+  ['superseded', 'superseded'],
+])
 
 /**
- * Why an acceptance is refused (BR-CS2), or null: someone else was faster or the request ended (409
- * `cover_request_taken`), or the deadline passed (409 `cover_request_changed`). The candidate and busy checks are the
- * service's.
+ * Why an acceptance is refused (BR-CS2), or null: someone else was faster (accepted, confirmed or declined: 409
+ * `cover_request_taken`), the requester withdrew it (409 `cover_request_withdrawn`), it expired at the deadline (409
+ * `cover_request_expired`), the session was cancelled, moved or got another coach (409 `cover_request_superseded`), or
+ * the deadline passed on an open request (409 `cover_request_changed`). The candidate and busy checks are the service's.
  */
 export function coverAcceptProblem(request: { status: string }, startAt: Date, now: Date): CoverAcceptProblem | null {
-  if (request.status !== 'open') return 'taken'
+  if (request.status !== 'open') return ENDED_WITHOUT_TAKER.get(request.status) ?? 'taken'
   return pastCoverDeadline(startAt, now) ? 'past_deadline' : null
 }
+
+/** The 409 error code of a refused acceptance (#1605). */
+export const COVER_ACCEPT_ERROR_CODES = {
+  taken: 'cover_request_taken',
+  withdrawn: 'cover_request_withdrawn',
+  expired: 'cover_request_expired',
+  superseded: 'cover_request_superseded',
+  past_deadline: 'cover_request_changed',
+} as const satisfies Record<CoverAcceptProblem, string>
 
 export type CoverDecision = 'confirm' | 'decline' | 'withdraw'
 

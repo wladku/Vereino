@@ -30,11 +30,17 @@ const sections = new Map([
   ['s2', 'basen'],
 ])
 
-const event = (id: string, sectionId = 's1', type = 'tournament'): PublicEventActivityRow => ({
+const event = (
+  id: string,
+  sectionId = 's1',
+  type = 'tournament',
+  publicNotes: string | null = null,
+): PublicEventActivityRow => ({
   id,
   name: `Event ${id}`,
   type,
   sectionId,
+  publicNotes,
 })
 
 // 09:00–13:00 in Warsaw (CET, UTC+1) in winter; `endDate` moves the end for a camp.
@@ -108,10 +114,24 @@ describe('publicEventLists', () => {
       clubEventSlug: null,
       partsCount: null,
       posterFileId: null,
+      notes: null,
     })
     expect(lists.upcoming[1]).toMatchObject({ place: null, mapUrl: null })
     expect(lists.upcoming[2]).toMatchObject({ type: 'sparring', sectionSlug: 'basen', mapUrl: null })
     expect(lists.past[0]).toMatchObject({ past: true, cancelled: true })
+  })
+
+  it("carries the organiser's public notes of a one-off event (#1576)", () => {
+    const lists = publicEventLists(
+      [event('match', 's1', 'match', 'Entry free\nStart 10:00'), event('plain')],
+      [session('match', '2026-11-20'), session('plain', '2026-11-10')],
+      sections,
+      places,
+      ZONE,
+      TODAY,
+    )
+    expect(lists.upcoming[0]).toMatchObject({ name: 'Event match', notes: 'Entry free\nStart 10:00' })
+    expect(lists.past[0]).toMatchObject({ name: 'Event plain', notes: null })
   })
 
   it('names a typed venue and searches it on the map (#270)', () => {
@@ -246,6 +266,7 @@ describe('publicClubEventItems', () => {
         clubEventSlug: 'cup-cup',
         partsCount: 3,
         posterFileId: 'poster-1',
+        notes: null,
       },
     ])
   })
@@ -340,6 +361,7 @@ describe('withClubEvents', () => {
     clubEventSlug: null,
     partsCount: null,
     posterFileId: null,
+    notes: null,
   })
 
   it('merges upcoming soonest first and past newest first', () => {

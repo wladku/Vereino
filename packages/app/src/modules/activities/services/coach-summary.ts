@@ -11,23 +11,29 @@
 // - "once": a transaction-level advisory lock on the club and month serializes two runs; the notices are created with
 //   the platform's `skipExistingGroup` (one per recipient, type and month), then the marker is written in the same
 //   transaction that holds the lock. A run that failed half way repeats no notice and writes the marker next time.
+// - text (#1606): each recipient's notice is written in their locale (`localeForPerson` through the contact resolver):
+//   one batch per locale, with the month by name and the numbers as that locale writes them.
 // `dryRun` counts and writes nothing.
 import type { FilterQuery } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
 import { calendarDateInZone } from '@vereino/core'
-import { createClubNotificationBatch } from '@/modules/foundation'
+import { contactResolver, createClubNotificationBatch } from '@/modules/foundation'
 import { CoachSummaryRun, Occurrence } from '../data/entities'
 import {
   coachSummaryGroupKey,
   coachSummaryMonth,
+  coachSummaryVariables,
   monthTotals,
+  recipientsByLocale,
   sectionsByCoordinator,
   sessionsLed,
   summaryAudiences,
+  type SummaryFigures,
+  type SummaryRecipient,
 } from '../lib/coach-summary'
-import { minutesToHours, monthRange } from '../lib/coach-units'
+import { monthRange } from '../lib/coach-units'
 import { unsettledCutoff } from '../lib/substitutions'
 import notificationTypes from '../notifications'
 import { buildCoachUnitsReport, ranInMonth, type CoachUnitsReport } from './coach-units'
@@ -101,7 +107,28 @@ async function coordinatorSections(
   return sectionsByCoordinator(bySection)
 }
 
-type Notice = { userIds: string[]; linkHref: string; variables: Record<string, string> }
+type Notice = { recipients: SummaryRecipient[]; linkHref: string; figures: SummaryFigures }
+
+/** The users of `personIds` with the locale each one's notice is written in; a person without a user is left out. */
+async function summaryRecipients(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  personIds: readonly string[],
+  em: EntityManager,
+): Promise<Map<string, SummaryRecipient>> {
+  const unique = [...new Set(personIds)]
+  // One after the other: both read on the same EntityManager fork.
+  const userIds = await findUserIds(container, scope, unique, em)
+  const contacts = await contactResolver(container).contacts(unique, { container, ...scope, scope: [], em })
+  const locales = new Map(contacts.map((contact) => [contact.personId, contact.locale]))
+  const recipients = new Map<string, SummaryRecipient>()
+  for (const personId of unique) {
+    const userId = userIds.get(personId)
+    const locale = locales.get(personId)
+    if (userId && locale) recipients.set(personId, { userId, locale })
+  }
+  return recipients
+}
 
 async function monthNotices(
   container: AwilixContainer,
@@ -117,7 +144,7 @@ async function monthNotices(
     coordinatorSections(container, scope, today, em),
   ])
   const audiences = summaryAudiences(adminIds, coordinators)
-  const userIds = await findUserIds(
+  const recipients = await summaryRecipients(
     container,
     scope,
     audiences.flatMap((audience) => audience.personIds),
@@ -138,18 +165,20 @@ async function monthNotices(
     const totals = monthTotals(report.items)
     // A part of the club with nothing to report (no closed session, nothing unsettled) gets no notice.
     if (totals.coaches === 0 && report.unsettledCount === 0) continue
-    const users = audience.personIds.map((id) => userIds.get(id)).filter((id): id is string => !!id)
+    const users = audience.personIds
+      .map((id) => recipients.get(id))
+      .filter((recipient): recipient is SummaryRecipient => !!recipient)
     if (users.length === 0) continue
     notices.push({
-      userIds: [...new Set(users)].sort(),
+      recipients: users,
       linkHref: `/backend/activities/reports/coach-units?month=${month}`,
-      variables: {
+      figures: {
         month,
-        coaches: String(totals.coaches),
-        sessions: String(totals.sessions),
-        hours: minutesToHours(totals.minutes),
-        substitutions: String(totals.substitutions),
-        unsettled: String(report.unsettledCount),
+        coaches: totals.coaches,
+        sessions: totals.sessions,
+        minutes: totals.minutes,
+        substitutions: totals.substitutions,
+        unsettled: report.unsettledCount,
       },
     })
   }
@@ -168,21 +197,21 @@ async function ownNotices(
   const unsettled = await unsettledByCoach(em, scope, month, timeZone, now)
   const rows = new Map(clubReport.items.map((row) => [row.personId, row]))
   const coachIds = [...new Set([...rows.keys(), ...unsettled.keys()])].sort()
-  const userIds = await findUserIds(container, scope, coachIds, em)
+  const recipients = await summaryRecipients(container, scope, coachIds, em)
   const notices: Notice[] = []
   for (const personId of coachIds) {
-    const userId = userIds.get(personId)
-    if (!userId) continue
+    const recipient = recipients.get(personId)
+    if (!recipient) continue
     const row = rows.get(personId)
     notices.push({
-      userIds: [userId],
+      recipients: [recipient],
       linkHref: `/club/coach/units?month=${month}`,
-      variables: {
+      figures: {
         month,
-        sessions: String(row ? sessionsLed(row) : 0),
-        hours: minutesToHours(row?.minutesLed ?? 0),
-        substitutions: String(row?.takenOver ?? 0),
-        unsettled: String(unsettled.get(personId) ?? 0),
+        sessions: row ? sessionsLed(row) : 0,
+        minutes: row?.minutesLed ?? 0,
+        substitutions: row?.takenOver ?? 0,
+        unsettled: unsettled.get(personId) ?? 0,
       },
     })
   }
@@ -196,21 +225,26 @@ async function send(
   month: string,
   notice: Notice,
 ): Promise<number> {
-  const created = await createClubNotificationBatch(
-    container,
-    buildBatchNotificationFromType(notificationType(type), {
-      recipientUserIds: notice.userIds,
-      sourceEntityType: 'activities:organization',
-      sourceEntityId: scope.organizationId,
-      linkHref: notice.linkHref,
-      groupKey: coachSummaryGroupKey(type, month),
-      titleVariables: notice.variables,
-      bodyVariables: notice.variables,
-    }),
-    scope,
-    { skipExistingGroup: true },
-  )
-  return created.length
+  let sent = 0
+  for (const [locale, userIds] of recipientsByLocale(notice.recipients)) {
+    const variables = coachSummaryVariables(locale, notice.figures)
+    const created = await createClubNotificationBatch(
+      container,
+      buildBatchNotificationFromType(notificationType(type), {
+        recipientUserIds: userIds,
+        sourceEntityType: 'activities:organization',
+        sourceEntityId: scope.organizationId,
+        linkHref: notice.linkHref,
+        groupKey: coachSummaryGroupKey(type, month),
+        titleVariables: variables,
+        bodyVariables: variables,
+      }),
+      scope,
+      { skipExistingGroup: true },
+    )
+    sent += created.length
+  }
+  return sent
 }
 
 /** One run of the monthly coach summary for the club; returns what it sent (or, with `dryRun`, would send). */
@@ -250,7 +284,7 @@ export async function runMonthlyCoachSummary(
     if (dryRun) {
       return {
         ...counts,
-        monthNotified: toStaff.reduce((sum, notice) => sum + notice.userIds.length, 0),
+        monthNotified: toStaff.reduce((sum, notice) => sum + new Set(notice.recipients.map((r) => r.userId)).size, 0),
         ownNotified: toCoaches.length,
       }
     }

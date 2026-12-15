@@ -30,8 +30,9 @@ import { GROUPS_CLUB_TABLES } from './lib/club-tables'
  * `groups.directory` (#31): `findGroups(scope, ids, em?)`, `rosterOn(scope, groupId, date, em?)`,
  * `leaderIdsOn(scope, date, em?)` (#93), `participantIdsOn(scope, date, em?)` (#1396),
  * `publicGroups(scope, sectionIds, em?)` (#91) and
- * `findExternalTeams(scope, ids, em?)` — the groups, rosters, group leaders
- * and external teams of a club, for the modules that require `groups` (`activities`).
+ * `findExternalTeams(scope, ids, em?)` and `ageCategories(scope, entryIds, em?)` (#1632) — the groups (with their age
+ * category entry), rosters, group leaders, external teams and age categories (name, upper age bound) of a club, for the
+ * modules that require `groups` (`activities`).
  */
 export const GROUPS_DIRECTORY = 'groups.directory' as const
 

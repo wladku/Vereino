@@ -37,6 +37,13 @@ export const errorCodes = [
   // A typed venue (REQ-A08, #270): a club place or a typed venue, exactly one; a venue only on a one-off activity.
   { code: 'venue_or_place_required', status: 422, messageKey: 'activities.errors.venue_or_place_required' },
   { code: 'venue_requires_one_off', status: 422, messageKey: 'activities.errors.venue_requires_one_off' },
+  // The organiser's public notes (#1576): at most 2000 characters, only on a one-off event; both with `field`.
+  { code: 'public_notes_too_long', status: 422, messageKey: 'activities.errors.public_notes_too_long' },
+  {
+    code: 'public_notes_requires_one_off',
+    status: 422,
+    messageKey: 'activities.errors.public_notes_requires_one_off',
+  },
   // A coach edits only the sessions of one-off events of the groups they coach, never a session of a series (DD-A05).
   { code: 'coach_edit_series_session', status: 403, messageKey: 'activities.errors.coach_edit_series_session' },
   // The gathering time of a session (DD-43, #136).
@@ -128,11 +135,15 @@ export const errorCodes = [
   // session without a coach; a score is recorded on a match or sparring once it has started.
   { code: 'occurrence_has_coach', status: 409, messageKey: 'activities.errors.occurrence_has_coach' },
   // Cover requests (coach substitutions spec phase 1, #1581): who may ask (`details.problem`: `not_coach`, `started`,
-  // `not_planned`), one open or accepted request per session, the first acceptance wins, only a free candidate accepts,
+  // `not_planned`, `past_deadline` within 2 hours of the start, #1592), one open or accepted request per session, the first acceptance wins, only a free candidate accepts,
   // and a decision on a request that changed meanwhile.
   { code: 'cover_not_allowed', status: 422, messageKey: 'activities.errors.cover_not_allowed' },
   { code: 'cover_request_exists', status: 409, messageKey: 'activities.errors.cover_request_exists' },
   { code: 'cover_request_taken', status: 409, messageKey: 'activities.errors.cover_request_taken' },
+  // An acceptance of a request that ended without a taker names the reason (#1605).
+  { code: 'cover_request_withdrawn', status: 409, messageKey: 'activities.errors.cover_request_withdrawn' },
+  { code: 'cover_request_expired', status: 409, messageKey: 'activities.errors.cover_request_expired' },
+  { code: 'cover_request_superseded', status: 409, messageKey: 'activities.errors.cover_request_superseded' },
   { code: 'cover_not_candidate', status: 422, messageKey: 'activities.errors.cover_not_candidate' },
   { code: 'cover_request_changed', status: 409, messageKey: 'activities.errors.cover_request_changed' },
   { code: 'score_not_applicable', status: 422, messageKey: 'activities.errors.score_not_applicable' },

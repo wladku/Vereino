@@ -16,6 +16,7 @@ import { authorizeScoped } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
 import { Activity, Occurrence } from '../data/entities'
 import { eventCreateSchema } from '../data/validators'
+import { normalizePublicNotes } from '../lib/public-notes'
 import { awayByDefault, chooseLocation } from '../lib/venue'
 import { activitySnapshot, ACTIVITY_RESOURCE_KIND, type ActivitySnapshot } from './activities'
 import { writeOneOffEvent } from './one-off-event'
@@ -93,6 +94,7 @@ const createEventCommand: CommandHandler<Record<string, unknown>, EventCommandRe
         gatheringMinutesBefore: parsed.gatheringMinutesBefore ?? null,
         confirmByMinutesBefore: parsed.confirmByMinutesBefore ?? null,
         description: parsed.description ?? null,
+        publicNotes: normalizePublicNotes(parsed.publicNotes) ?? null,
         opponentExternalTeamId: parsed.opponentExternalTeamId ?? null,
         invitedExternalTeamIds: parsed.invitedExternalTeamIds ?? [],
         isAway: awayByDefault(venue, parsed.isAway),

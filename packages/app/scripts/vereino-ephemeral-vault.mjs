@@ -6,7 +6,7 @@
 // `VEREINO_QA_VAULT_*` (the app ignores them) to seal, rotate and delete keys. Test-only values, never real secrets.
 import fs from 'node:fs'
 import path from 'node:path'
-import { startWithPortRetry } from './vereino-container-start.mjs'
+import { ciSlotLabels, startWithPortRetry } from './vereino-container-start.mjs'
 import { REPO_ROOT } from './vereino-paths.mjs'
 
 export const VAULT_DIR = path.join(REPO_ROOT, 'docker', 'vault')
@@ -32,6 +32,7 @@ export async function startVault({
   network = null,
   alias = null,
   retry = {},
+  env = process.env,
 } = {}) {
   const { GenericContainer, Wait } = testcontainers ?? (await import('testcontainers'))
   const image = vaultImageFromDockerfile(readFile(path.join(vaultDir, 'Dockerfile'), 'utf8'))
@@ -55,6 +56,7 @@ export async function startVault({
     })
     .withEntrypoint(['/usr/local/bin/vereino-vault-entry.sh'])
     .withExposedPorts(8200)
+    .withLabels(ciSlotLabels(env))
     .withWaitStrategy(Wait.forLogMessage(/\[vereino-vault\] Vault is not initialised/))
   // A shared rootless Docker may hand out a host port the host already uses (#1351).
   const container = await startWithPortRetry(() => definition.start(), { ...retry, label: 'Vault' })

@@ -53,7 +53,8 @@
         { "probe": "read", "query": { "ids": "$B:seasonGroup" } },
         { "probe": "read", "query": { "sectionId": "$B:section" } },
         { "probe": "read", "query": { "seasonId": "$B:season" } },
-        { "probe": "read", "query": { "ageCategoryEntryId": "$B:ageCategory" } }
+        { "probe": "read", "query": { "ageCategoryEntryId": "$B:ageCategory" } },
+        { "probe": "read", "query": { "includeMedicals": "true" } }
       ],
       "POST": [
         { "probe": "foreign-ref", "body": { "sectionId": "$B:section", "name": "Probe", "kind": "team" } },

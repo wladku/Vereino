@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   ACTIVE_COVER_STATUSES,
+  COVER_ACCEPT_ERROR_CODES,
   COVER_CONFIRMATION_RULES,
   COVER_REQUEST_STATUSES,
   COVER_STILL_OPEN_HOURS,
@@ -66,12 +67,16 @@ describe('asking for cover (BR-CS1)', () => {
   const session = { status: 'planned', startAt: START, coachPersonId: 'marek' }
   const now = at('2026-12-14T10:00:00Z')
 
-  it('lets only the coach ask, for a planned session that has not started', () => {
+  it('lets only the coach ask, for a planned session, until the deadline two hours before the start', () => {
     expect(coverOpenProblem(session, 'marek', now)).toBeNull()
     expect(coverOpenProblem(session, 'bartek', now)).toBe('not_coach')
     expect(coverOpenProblem(session, null, now)).toBe('not_coach')
     expect(coverOpenProblem({ ...session, status: 'cancelled' }, 'marek', now)).toBe('not_planned')
     expect(coverOpenProblem(session, 'marek', START)).toBe('started')
+    // #1592: two hours and one minute before the start asking is open; one minute later the deadline has passed.
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T13:59:00Z'))).toBeNull()
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T14:00:00Z'))).toBe('past_deadline')
+    expect(coverOpenProblem(session, 'marek', at('2026-12-15T15:59:00Z'))).toBe('past_deadline')
   })
 
   it('shows the button only when asking is possible and no request holds the session', () => {
@@ -80,6 +85,7 @@ describe('asking for cover (BR-CS1)', () => {
     expect(canAskForCover(shown, 'marek', true, now)).toBe(false)
     expect(canAskForCover(shown, 'bartek', false, now)).toBe(false)
     expect(canAskForCover({ ...shown, startAt: 'not a date' }, 'marek', false, now)).toBe(false)
+    expect(canAskForCover(shown, 'marek', false, at('2026-12-15T14:01:00Z'))).toBe(false)
   })
 })
 
@@ -88,6 +94,23 @@ describe('accepting (BR-CS2) and deciding', () => {
     expect(coverAcceptProblem({ status: 'open' }, START, at('2026-12-15T10:00:00Z'))).toBeNull()
     expect(coverAcceptProblem({ status: 'accepted' }, START, at('2026-12-15T10:00:00Z'))).toBe('taken')
     expect(coverAcceptProblem({ status: 'open' }, START, at('2026-12-15T14:30:00Z'))).toBe('past_deadline')
+  })
+
+  it('names the real reason of a request that ended without a taker (#1605)', () => {
+    const now = at('2026-12-15T10:00:00Z')
+    expect(coverAcceptProblem({ status: 'confirmed' }, START, now)).toBe('taken')
+    expect(coverAcceptProblem({ status: 'declined' }, START, now)).toBe('taken')
+    expect(coverAcceptProblem({ status: 'withdrawn' }, START, now)).toBe('withdrawn')
+    expect(coverAcceptProblem({ status: 'expired' }, START, now)).toBe('expired')
+    expect(coverAcceptProblem({ status: 'superseded' }, START, now)).toBe('superseded')
+    expect(coverAcceptProblem({ status: 'toString' }, START, now)).toBe('taken')
+    expect(COVER_ACCEPT_ERROR_CODES).toEqual({
+      taken: 'cover_request_taken',
+      withdrawn: 'cover_request_withdrawn',
+      expired: 'cover_request_expired',
+      superseded: 'cover_request_superseded',
+      past_deadline: 'cover_request_changed',
+    })
   })
 
   it('confirms and declines accepted requests; withdraws open and accepted ones', () => {

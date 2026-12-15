@@ -27,6 +27,9 @@ import { uiText } from '../_fixtures/ui-text'
 // Refused: a coach or the pool coordinator (403), a short reason (400), a planned session (422 `correction_not_done`),
 // a non-coach (422 `coach_not_candidate`), the same coach (422), a busy coach (409), and a session whose month is
 // neither the current nor the previous one (422 `correction_window_closed`).
+// #1607: a save over a session someone else changed (409) keeps the sheet open with the coach and the reason, and
+// "Reload" lets the coordinator save again; the phone history shows the correction's reason; the panel's "Correct
+// coach" dialog keeps the reason after a 409 the same way.
 test.describe.configure({ timeout: 360_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -67,6 +70,16 @@ async function correct(
   return call<Coded>(request, 'POST', `/api/activities/occurrences/${id}/coach-correction`, token, {
     data,
     headers: lock(updatedAt),
+  })
+}
+
+/** Someone else changes the session: its version moves on, so a save with the old lock token answers 409. */
+async function bumpVersion(id: string): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `update activities_occurrences set updated_at = updated_at + interval '1 second' where id = $1`,
+      [id],
+    )
   })
 }
 
@@ -304,6 +317,18 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
     await sheet.getByRole('radio', { name: /Piotr Pomocny/ }).check()
     await sheet.getByTestId('assign-coach-reason').fill(CORRECTION_REASON)
     await expect(problems).toHaveCount(0)
+    // #1607: someone else changed the session meanwhile; the 409 keeps the sheet, the choice and the reason.
+    await bumpVersion(wrong.id)
+    await sheet.getByTestId('assign-coach-submit').click()
+    await expect(sheet.getByTestId('assign-coach-problem')).toContainText(
+      uiText('activities.substitutions.correct.conflict'),
+    )
+    await expect(sheet.getByTestId('assign-coach-reason')).toHaveValue(CORRECTION_REASON)
+    await expect(sheet.getByTestId('assign-coach-submit')).toBeDisabled()
+    await sheet.getByTestId('assign-coach-reload').click()
+    await expect(sheet.getByTestId('assign-coach-problem')).toHaveCount(0)
+    await expect(sheet.getByTestId('assign-coach-reason')).toHaveValue(CORRECTION_REASON)
+    await expect(sheet.getByRole('radio', { name: /Piotr Pomocny/ })).toBeChecked()
     const answer = page.waitForResponse(
       (response) =>
         response.url().includes(`/api/activities/occurrences/${wrong.id}/coach-correction`) &&
@@ -319,6 +344,10 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
     await expect(
       page.getByTestId('club-session-history-entry').and(page.locator('[data-kind="coach_corrected"]')),
     ).toHaveCount(1)
+    // #1607: the phone history shows the correction's reason, as the panel does.
+    await expect(
+      page.getByTestId('club-session-history-entry').and(page.locator('[data-kind="coach_corrected"]')),
+    ).toContainText(uiText('activities.substitutions.history.reason', { params: { reason: CORRECTION_REASON } }))
     await expectNoPageOverflow(page)
 
     // The record: Piotr leads it, the entry keeps Marek and the reason; at rest the reason is encrypted.
@@ -364,6 +393,36 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
     expect(rowOf(bartek.personId)?.sessions).toContainEqual(
       expect.objectContaining({ id: substituted.id, role: 'taken_over' }),
     )
+
+    // --- #1607: the panel's "Correct coach" dialog keeps the reason after a 409 and saves after "Reload" ---
+    const DESK_REASON = 'Marek jednak prowadził, potwierdzone'
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/backend/activities/occurrences/${wrong.id}`)
+    await page.getByTestId('occurrence-correct-coach-button').click()
+    const dialog = page.getByTestId('assign-coach-dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('radio', { name: /Marek Trener/ }).check()
+    await dialog.getByTestId('assign-coach-reason').fill(DESK_REASON)
+    await bumpVersion(wrong.id)
+    await dialog.getByTestId('assign-coach-submit').click()
+    await expect(dialog.getByTestId('assign-coach-problem')).toContainText(
+      uiText('activities.substitutions.correct.conflict'),
+    )
+    await expect(dialog.getByTestId('assign-coach-reason')).toHaveValue(DESK_REASON)
+    await dialog.getByTestId('assign-coach-reload').click()
+    await expect(dialog.getByTestId('assign-coach-problem')).toHaveCount(0)
+    await expect(dialog.getByTestId('assign-coach-reason')).toHaveValue(DESK_REASON)
+    const deskAnswer = page.waitForResponse(
+      (response) =>
+        response.url().includes(`/api/activities/occurrences/${wrong.id}/coach-correction`) &&
+        response.request().method() === 'POST',
+    )
+    await dialog.getByTestId('assign-coach-submit').click()
+    expect((await deskAnswer).status()).toBe(200)
+    await expect(dialog).toHaveCount(0)
+    const back = await detail(request, admin, wrong.id)
+    expect(back.coachPersonId).toBe(marek.personId)
+    expect(back.substitutions.at(-1)).toMatchObject({ kind: 'coach_corrected', reason: DESK_REASON })
 
     // --- The month closes: a session of four months ago is no longer corrected ---
     await withClient(async (client) => {

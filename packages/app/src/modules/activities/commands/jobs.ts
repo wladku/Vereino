@@ -63,7 +63,14 @@ import { runSzspPlanningReminders, type SzspPlanningCounts } from '../services/s
 import { unstaffedSessions, warnUnstaffedSession } from '../services/unstaffed-warning'
 import { emitAfterCommit, inWriteTransaction } from './shared'
 
-const logger = createLogger('activities').child({ component: 'generate-occurrences' })
+// One component per job (#1606), so a job's log lines carry its own tag.
+const activitiesLogger = createLogger('activities')
+const logger = activitiesLogger.child({ component: 'generate-occurrences' })
+const unassignedLogger = activitiesLogger.child({ component: 'warn-unassigned-sessions' })
+const szspPlanningLogger = activitiesLogger.child({ component: 'szsp-planning-reminders' })
+const szspDeadlineLogger = activitiesLogger.child({ component: 'szsp-deadline-reminders' })
+const pictureFilesLogger = activitiesLogger.child({ component: 'release-picture-files' })
+const coachSummaryLogger = activitiesLogger.child({ component: 'monthly-coach-summary' })
 
 export type GenerateCounts = { processed: number; skipped: number; failed: number; created: number; flagged: number }
 
@@ -276,7 +283,7 @@ const warnUnassignedCommand: CommandHandler<Record<string, unknown>, WarnUnassig
         counts.notified += notified.length
       } catch (error: unknown) {
         counts.failed += 1
-        logger.warn('The unstaffed warning failed for one session; the next run retries it', {
+        unassignedLogger.warn('The unstaffed warning failed for one session; the next run retries it', {
           ...scope,
           occurrenceId: id,
           err: error,
@@ -284,7 +291,7 @@ const warnUnassignedCommand: CommandHandler<Record<string, unknown>, WarnUnassig
         getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.warn_unassigned.failed' })
       }
     }
-    logger.info('Unstaffed session warnings finished', { ...scope, now: now.toISOString(), ...counts })
+    unassignedLogger.info('Unstaffed session warnings finished', { ...scope, now: now.toISOString(), ...counts })
     return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), counts }
   },
   async buildLog({ result }) {
@@ -337,14 +344,14 @@ const szspPlanningRemindersCommand: CommandHandler<Record<string, unknown>, Szsp
       today,
       dryRun,
       onFailure: (error) => {
-        logger.warn('An SZSP planning digest failed for one recipient; the next run retries it', {
+        szspPlanningLogger.warn('An SZSP planning digest failed for one recipient; the next run retries it', {
           ...scope,
           err: error,
         })
         getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_planning.failed' })
       },
     })
-    logger.info('SZSP planning reminders finished', { ...scope, today, dryRun, ...counts })
+    szspPlanningLogger.info('SZSP planning reminders finished', { ...scope, today, dryRun, ...counts })
     return { ...scope, actingRole: authorized.actingRole, today, dryRun, counts }
   },
   async buildLog({ result }) {
@@ -397,14 +404,14 @@ const szspDeadlineRemindersCommand: CommandHandler<Record<string, unknown>, Szsp
       now,
       dryRun,
       onFailure: (error) => {
-        logger.warn('The SZSP deadline reminders failed for a club; the next run retries them', {
+        szspDeadlineLogger.warn('The SZSP deadline reminders failed for a club; the next run retries them', {
           ...scope,
           err: error,
         })
         getTelemetryRuntime()?.reportError(error, { module: 'activities', code: 'activities.szsp_deadline.failed' })
       },
     })
-    logger.info('SZSP deadline reminders finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
+    szspDeadlineLogger.info('SZSP deadline reminders finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
     return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), dryRun, counts }
   },
   async buildLog({ result }) {
@@ -453,7 +460,7 @@ const releasePictureFilesCommand: CommandHandler<Record<string, unknown>, Releas
     const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
     const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
     const { found, released } = await releaseUnreleasedPictureFiles(ctx, scope, now)
-    if (found > 0) logger.info('Unreleased picture files released again', { ...scope, found, released })
+    if (found > 0) pictureFilesLogger.info('Unreleased picture files released again', { ...scope, found, released })
     return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), found, released }
   },
   async buildLog({ result }) {
@@ -505,7 +512,7 @@ const monthlyCoachSummaryCommand: CommandHandler<Record<string, unknown>, Monthl
     const dryRun = authorized.parsed.dryRun === true
     const counts = await runMonthlyCoachSummary(ctx.container, scope, now, dryRun)
     if (counts.month && !counts.alreadySent) {
-      logger.info('Monthly coach summary finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
+      coachSummaryLogger.info('Monthly coach summary finished', { ...scope, now: now.toISOString(), dryRun, ...counts })
     }
     return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), dryRun, counts }
   },

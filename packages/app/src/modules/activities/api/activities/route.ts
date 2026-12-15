@@ -69,6 +69,7 @@ export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
       'gathering_minutes_before',
       'confirm_by_minutes_before',
       'description',
+      'public_notes',
       'is_active',
       'is_away',
       'club_event_id',
@@ -155,7 +156,7 @@ export const openApi = buildOpenApi({
     schema: activityCreateSchema,
     responseSchema: z.object({ id: z.uuid(), sessionsCreated: z.number(), generatedUntil: z.string().nullable() }),
     description:
-      'Creates an activity of a group (the coordinator of its section or the club administrator) and generates its sessions for the 16-week horizon. `recurrenceRule` is the RRULE subset (`FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630`); without it the activity is a one-off on `startsOn`. It takes a club place (`placeId`) or, as a one-off only, a typed `venue` (REQ-A08). Errors: 403 `scope_denied`, 404 unknown place, 409 `occurrence_place_conflict` / `occurrence_coach_conflict` with `conflicts`, 422 `recurrence_unsupported`, `recurrence_invalid`, `activity_no_sessions`, `activity_type_requires_team`, `activity_times_inverted`, `activity_dates_inverted`, `activities_reference_invalid`, `activity_group_inactive`, `place_not_bookable`, `venue_or_place_required`, `venue_requires_one_off`.',
+      'Creates an activity of a group (the coordinator of its section or the club administrator) and generates its sessions for the 16-week horizon. `recurrenceRule` is the RRULE subset (`FREQ=WEEKLY;BYDAY=TU;UNTIL=20270630`); without it the activity is a one-off on `startsOn`. It takes a club place (`placeId`) or, as a one-off only, a typed `venue` (REQ-A08). Errors: 403 `scope_denied`, 404 unknown place, 409 `occurrence_place_conflict` / `occurrence_coach_conflict` with `conflicts`, 422 `recurrence_unsupported`, `recurrence_invalid`, `activity_no_sessions`, `activity_type_requires_team`, `activity_times_inverted`, `activity_dates_inverted`, `activities_reference_invalid`, `activity_group_inactive`, `place_not_bookable`, `venue_or_place_required`, `venue_requires_one_off`, `public_notes_too_long` / `public_notes_requires_one_off` (with `field: "publicNotes"`: the organiser\'s public notes of a one-off activity, at most 2000 characters after trimming, #1576).',
   },
   update: {
     schema: activityUpdateSchema,
