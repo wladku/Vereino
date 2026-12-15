@@ -7,7 +7,8 @@
 // link. Dates are club-zone dates, formatted in the reader's locale. A published club event (club events spec REQ-T10,
 // DD-T12; #381) is one card: its poster thumbnail (else the section's or the club's logo), its name linking to its
 // tournament page, its date range, its place (a map link for an external place), "{n} parts" and its section (none for
-// a whole-club event); struck through when cancelled.
+// a whole-club event); struck through when cancelled. A one-off event shows the organiser's public notes (#1576) under
+// its facts line as plain text, keeping their line breaks.
 import * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -154,6 +155,11 @@ export function PublicEventCard({ clubSlug, event }: { clubSlug: string; event: 
             </span>
           ) : null}
         </p>
+        {event.notes ? (
+          <p className="text-sm break-words whitespace-pre-line" data-testid="public-event-notes">
+            {event.notes}
+          </p>
+        ) : null}
       </div>
     </li>
   )

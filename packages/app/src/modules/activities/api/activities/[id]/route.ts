@@ -81,6 +81,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       gatheringMinutesBefore: row.gatheringMinutesBefore ?? null,
       confirmByMinutesBefore: row.confirmByMinutesBefore ?? null,
       description: row.description ?? null,
+      publicNotes: row.publicNotes ?? null,
       isActive: row.isActive,
       isAway: row.isAway,
       clubEventId: row.clubEventId ?? null,

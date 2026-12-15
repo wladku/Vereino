@@ -50,6 +50,7 @@ import {
   type ActivityType,
 } from '../../lib/activities-rules'
 import { organizesClubEvents } from '../../lib/member-session'
+import { PUBLIC_NOTES_MAX } from '../../lib/public-notes'
 import { VENUE_ADDRESS_MAX, VENUE_NAME_MAX } from '../../lib/venue'
 import {
   EVENT_NAME_MAX,
@@ -129,6 +130,7 @@ const FIELD_ORDER: readonly EventDraftField[] = [
   'endTime',
   'gatheringTime',
   'confirmByHours',
+  'publicNotes',
 ]
 
 /** The label of each field, which a message about a wrong value names. */
@@ -144,6 +146,7 @@ const FIELD_LABELS: Record<EventDraftField, string> = {
   endTime: 'activities.fields.endTime',
   gatheringTime: 'activities.gathering.label',
   confirmByHours: 'activities.fields.confirmByHoursBefore',
+  publicNotes: 'activities.fields.publicNotes',
 }
 
 export function ClubEventForm({
@@ -189,6 +192,7 @@ export function ClubEventForm({
       invitedExternalTeamIds: [],
       description: '',
       confirmByHours: '',
+      publicNotes: '',
     }
   })
   const [problems, setProblems] = React.useState<Partial<Record<EventDraftField, string>>>({})
@@ -232,6 +236,7 @@ export function ClubEventForm({
     gatheringTime: `${id}-gathering`,
     endTime: `${id}-end`,
     confirmByHours: `${id}-confirm-by`,
+    publicNotes: `${id}-public-notes`,
   }
   const problemsOf = (map: Partial<Record<EventDraftField, string>>): FieldProblem[] =>
     FIELD_ORDER.flatMap((field) => {
@@ -708,6 +713,24 @@ export function ClubEventForm({
           }}
           data-testid="club-event-note"
         />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={controlIds.publicNotes}>{t('activities.fields.publicNotes')}</Label>
+        <Textarea
+          id={controlIds.publicNotes}
+          className="min-h-24"
+          value={draft.publicNotes ?? ''}
+          maxLength={PUBLIC_NOTES_MAX}
+          onChange={(event) => {
+            update('publicNotes', event.target.value)
+          }}
+          {...aria('publicNotes', { help: `${id}-public-notes-help` })}
+          data-testid="club-event-public-notes"
+        />
+        <p id={`${id}-public-notes-help`} className="text-muted-foreground text-xs">
+          {t('activities.fields.publicNotes.help')}
+        </p>
+        {fieldError('publicNotes')}
       </div>
       {conflicts ? <ConflictList conflicts={conflicts} linkSessions={false} /> : null}
       {error && !conflicts ? (

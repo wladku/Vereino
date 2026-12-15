@@ -5,7 +5,8 @@
 // venue, its section and its type. A published club event with a live part is one entry of its own (club events spec
 // REQ-T10, DD-T12; #381): its name, the span of its parts, its place, the number of its parts and its poster; its parts
 // are never listed one by one. Pure: the service passes the rows, the places, the sections and the club day; no
-// participant, roster or coach ever enters these lists.
+// participant, roster or coach ever enters these lists. A one-off event carries the organiser's public notes (#1576),
+// never the internal description.
 import { addCalendarDays, type CalendarDate } from '@vereino/core'
 import { localDateTime } from './activities-rules'
 import { shortTime, type PublicSessionRow } from './public-schedule'
@@ -17,8 +18,14 @@ export const PAST_EVENT_DAYS = 60
 /** The most events one list carries. */
 export const PUBLIC_EVENTS_LIMIT = 50
 
-/** A one-off activity as the service reads it, with its section. */
-export type PublicEventActivityRow = { id: string; name: string; type: string; sectionId: string }
+/** A one-off activity as the service reads it, with its section and the organiser's public notes (#1576). */
+export type PublicEventActivityRow = {
+  id: string
+  name: string
+  type: string
+  sectionId: string
+  publicNotes: string | null
+}
 
 /** A place as the service reads it: an external venue gets a map link (from its pin, else its address). */
 export type PublicEventPlace = {
@@ -49,6 +56,11 @@ export type PublicEventItem = {
   clubEventSlug: string | null
   partsCount: number | null
   posterFileId: string | null
+  /**
+   * The organiser's public notes on a one-off event (#1576), plain text; null without notes and for a club event (it
+   * has its own page). Never the internal description.
+   */
+  notes: string | null
 }
 
 export type PublicEventLists = { upcoming: PublicEventItem[]; past: PublicEventItem[] }
@@ -116,6 +128,7 @@ export function publicEventLists(
       clubEventSlug: null,
       partsCount: null,
       posterFileId: null,
+      notes: event.publicNotes,
     }
     if (isPast) past.push(item)
     else upcoming.push(item)
@@ -211,6 +224,7 @@ export function publicClubEventItems(input: PublicClubEventEntryInput): PublicEv
       clubEventSlug: event.slug,
       partsCount: spans.length,
       posterFileId: input.posters.get(event.id) ?? null,
+      notes: null,
     })
   }
   return items

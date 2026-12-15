@@ -88,6 +88,11 @@ export type PublicEventEntry = {
   partsCount: number | null
   /** The club event's poster file (served by `club_core` under the event's page); null without one. */
   posterFileId: string | null
+  /**
+   * The organiser's public notes of a one-off event (#1576), plain text; null without notes and for a club event.
+   * Never the activity's internal description.
+   */
+  notes: string | null
 }
 
 /**

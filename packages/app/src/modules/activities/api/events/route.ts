@@ -75,7 +75,7 @@ export const openApi: OpenApiRouteDoc = {
         {
           status: 422,
           description:
-            '`activity_type_requires_team` (`sparring` or `match` for a class group), `event_type_not_allowed` (`training`, `camp`), `venue_or_place_required` (both a place and a venue, or neither), `activity_times_inverted`, `activities_reference_invalid`, `activity_group_inactive`, `place_not_bookable`, `occurrence_confirm_by_*`',
+            '`activity_type_requires_team` (`sparring` or `match` for a class group), `event_type_not_allowed` (`training`, `camp`), `venue_or_place_required` (both a place and a venue, or neither), `activity_times_inverted`, `activities_reference_invalid`, `activity_group_inactive`, `place_not_bookable`, `occurrence_confirm_by_*`, `public_notes_too_long` (with `field: "publicNotes"`: the organiser\'s public notes, shown on the public Events page, are at most 2000 characters after trimming; #1576)',
           schema: errorSchema,
         },
       ],
