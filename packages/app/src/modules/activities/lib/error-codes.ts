@@ -133,6 +133,10 @@ export const errorCodes = [
   { code: 'cover_not_allowed', status: 422, messageKey: 'activities.errors.cover_not_allowed' },
   { code: 'cover_request_exists', status: 409, messageKey: 'activities.errors.cover_request_exists' },
   { code: 'cover_request_taken', status: 409, messageKey: 'activities.errors.cover_request_taken' },
+  // An acceptance of a request that ended without a taker names the reason (#1605).
+  { code: 'cover_request_withdrawn', status: 409, messageKey: 'activities.errors.cover_request_withdrawn' },
+  { code: 'cover_request_expired', status: 409, messageKey: 'activities.errors.cover_request_expired' },
+  { code: 'cover_request_superseded', status: 409, messageKey: 'activities.errors.cover_request_superseded' },
   { code: 'cover_not_candidate', status: 422, messageKey: 'activities.errors.cover_not_candidate' },
   { code: 'cover_request_changed', status: 409, messageKey: 'activities.errors.cover_request_changed' },
   { code: 'score_not_applicable', status: 422, messageKey: 'activities.errors.score_not_applicable' },

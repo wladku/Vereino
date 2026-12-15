@@ -66,6 +66,8 @@
   "web_push.push.coverConfirmed.title": "Masz zastępstwo",
   "web_push.push.coverOffered.body": "{activity} · {date} {time}",
   "web_push.push.coverOffered.title": "Potrzebne zastępstwo",
+  "web_push.push.coverWithdrawn.body": "{activity} · {date} {time}",
+  "web_push.push.coverWithdrawn.title": "Zastępstwo już niepotrzebne",
   "web_push.push.generic.body": "Masz nowe powiadomienie w Vereino",
   "web_push.push.generic.title": "Vereino",
   "web_push.push.lift.body": "Jest nowa informacja o podwózce w Vereino",

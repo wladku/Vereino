@@ -3,7 +3,8 @@
 // - `activities.cover_requests.open` — the session's coach asks for cover on a planned session that has not started
 //   (422 `cover_not_allowed` with `problem`), once at a time (409 `cover_request_exists`); the session keeps its coach;
 // - `activities.cover_requests.accept` — a free coach candidate of the club takes an open request before the deadline:
-//   the first acceptance wins (409 `cover_request_taken` for the next), a non-candidate gets 422 `cover_not_candidate`,
+//   the first acceptance wins (409 `cover_request_taken` for the next; a request withdrawn, expired or superseded meanwhile
+//   answers `cover_request_withdrawn`, `_expired` or `_superseded`, #1605), a non-candidate gets 422 `cover_not_candidate`,
 //   a busy one 409 `occurrence_coach_conflict`. Under the club setting `cover_confirmation = automatic` the acceptance
 //   is the confirmation (`acting_role` `coach`);
 // - `activities.cover_requests.confirm` / `.decline` — a coordinator of the session's section or an administrator
@@ -37,6 +38,7 @@ import {
 } from '../data/validators'
 import {
   ACTIVE_COVER_STATUSES,
+  COVER_ACCEPT_ERROR_CODES,
   coverAcceptProblem,
   coverDecisionAllowed,
   coverJobHorizon,
@@ -365,8 +367,7 @@ const acceptCommand: CommandHandler<Record<string, unknown>, CoverRequestCommand
       const before = coverRequestSnapshot(row)
       const now = new Date()
       const problem = coverAcceptProblem(row, occurrence.startAt, now)
-      if (problem === 'taken') await activitiesErrors.throw('cover_request_taken', { status: row.status })
-      if (problem === 'past_deadline') await activitiesErrors.throw('cover_request_changed', { status: row.status })
+      if (problem) await activitiesErrors.throw(COVER_ACCEPT_ERROR_CODES[problem], { status: row.status })
       const acceptor = callerPersonId as string
       const scope = { tenantId: occurrence.tenantId, organizationId: occurrence.organizationId }
       if (

@@ -75,7 +75,7 @@ function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
   return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
 }
 
-function coverEntry(template: 'coverOffered' | 'coverAccepted' | 'coverConfirmed'): AllowListEntry {
+function coverEntry(template: 'coverOffered' | 'coverAccepted' | 'coverConfirmed' | 'coverWithdrawn'): AllowListEntry {
   return {
     category: 'session_changes',
     template,
@@ -112,6 +112,8 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.cover_offered': coverEntry('coverOffered'),
   'activities.cover_accepted': coverEntry('coverAccepted'),
   'activities.cover_confirmed': coverEntry('coverConfirmed'),
+  // #1605: the acceptor of a request the requester withdrew — the cover is no longer needed.
+  'activities.cover_withdrawn': coverEntry('coverWithdrawn'),
   'communication.reply': {
     category: 'messages',
     template: 'message',

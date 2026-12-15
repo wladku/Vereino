@@ -52,6 +52,7 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       'activities.cover_offered',
       'activities.cover_accepted',
       'activities.cover_confirmed',
+      'activities.cover_withdrawn',
     ])
     expect(byCategory('messages')).toEqual(['communication.reply', 'communication.announcement'])
     expect(byCategory('attendance')).toEqual([

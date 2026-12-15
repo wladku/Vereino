@@ -3,7 +3,7 @@
 // (coordinator); #1581): one cover request on the phone, the page every cover notice links to. The session — activity,
 // group, day, time, place — the requesting coach and their note, then what the reader may do:
 // - a free coach candidate while it is open: "I'll take it"; a colleague who was faster answers 409 and the page says
-//   "Already taken by a colleague";
+//   "Already taken by a colleague"; a request withdrawn, expired or superseded meanwhile names that reason (#1605);
 // - a coordinator of the section or an administrator, once a colleague accepted: "Confirm" / "Decline";
 // - the requester: the state and "Withdraw request"; the acceptor: the state and, once confirmed, the session link.
 // A reader who may no longer read it (taken by another, withdrawn) gets "no longer available". Coach candidates are
@@ -17,6 +17,7 @@ import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import { COVER_ACCEPT_ERROR_CODES } from '../../lib/cover-requests'
 import { MemberSkeleton, Notice, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { errorText } from './club-client'
@@ -29,6 +30,11 @@ import {
 } from './cover-client'
 
 type Translate = ReturnType<typeof useT>
+
+/** The 409 codes of an acceptance refused because the request is no longer open; each shows its own reason (#1605). */
+const ENDED_ACCEPT_CODES: ReadonlySet<string> = new Set(
+  Object.values(COVER_ACCEPT_ERROR_CODES).filter((code) => code !== 'cover_request_changed'),
+)
 
 /** The state line of a request as its reader sees it. */
 function stateText(t: Translate, request: CoverRequestView): string {
@@ -48,7 +54,8 @@ function CoverRequestDetail({ id, timeZone }: { id: string; timeZone: string }) 
   const queryClient = useQueryClient()
   const query = useCoverRequest(id)
   const [pending, setPending] = React.useState(false)
-  const [taken, setTaken] = React.useState(false)
+  /** The code of an acceptance refused because the request ended, or null. */
+  const [endedCode, setEndedCode] = React.useState<string | null>(null)
   const [announcement, setAnnouncement] = React.useState('')
 
   const back = (
@@ -70,12 +77,19 @@ function CoverRequestDetail({ id, timeZone }: { id: string; timeZone: string }) 
       />
     )
   }
-  if (taken || query.data.status === 'not_found') {
+  if (endedCode || query.data.status === 'not_found') {
+    const taken = endedCode === 'cover_request_taken'
+    const testId = taken ? 'club-cover-taken' : endedCode ? 'club-cover-ended' : 'club-cover-gone'
+    const text = taken
+      ? t('activities.cover.page.taken')
+      : endedCode
+        ? t(`activities.errors.${endedCode}`)
+        : t('activities.cover.page.gone')
     return (
       <>
         {back}
-        <Alert style="light" status="warning" data-testid={taken ? 'club-cover-taken' : 'club-cover-gone'}>
-          <p className="max-w-prose">{t(taken ? 'activities.cover.page.taken' : 'activities.cover.page.gone')}</p>
+        <Alert style="light" status="warning" data-testid={testId}>
+          <p className="max-w-prose">{text}</p>
         </Alert>
         <p className="sr-only" aria-live="polite">
           {announcement}
@@ -94,9 +108,11 @@ function CoverRequestDetail({ id, timeZone }: { id: string; timeZone: string }) 
       flash(success, 'success')
     } catch (error: unknown) {
       const code = errorCodeOf(error)
-      if (action === 'accept' && code === 'cover_request_taken') {
-        setTaken(true)
-        setAnnouncement(t('activities.cover.page.taken'))
+      if (action === 'accept' && code && ENDED_ACCEPT_CODES.has(code)) {
+        setEndedCode(code)
+        setAnnouncement(
+          code === 'cover_request_taken' ? t('activities.cover.page.taken') : t(`activities.errors.${code}`),
+        )
       } else {
         flash(errorText(error, t('activities.cover.errors.decide')), 'error')
       }
