@@ -457,6 +457,7 @@ cat > "\$dir/.env" <<ENV
 DOCKER_HOST=unix:///run/user/\$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/\$uid
 HOME=\$dir/home
+CI_RUNNER_SLOT=\$slot
 $(printf '%s\n' "${JOB_YARN_ENV[@]}")
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
 ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
@@ -486,11 +487,17 @@ esac
 EOF
   # Runs as the runner user at the end of every job (ACTIONS_RUNNER_HOOK_JOB_COMPLETED), root-owned like job-started.
   # All slots share one rootless Docker daemon, and only the slot directory is rebuilt before a job. A dependency-bot
-  # branch runs newly published third-party code, so after its job this removes what the job left in that daemon:
-  # every container created since the job started, then every unused image, tag, volume and network and the build
-  # cache, so no later job (a push to the base branch included) uses an image or a cache layer that job planted
-  # (#1238). Other jobs keep their images for the next one. PATH and DOCKER_HOST are written here, not taken from the
-  # job, and the branch and actor come from the runner's GITHUB_* variables, which a job step cannot change.
+  # branch runs newly published third-party code, so after its job this removes what the job left in that daemon, then
+  # every unused image, tag, volume and network and the build cache, so no later job (a push to the base branch
+  # included) uses an image or a cache layer that job planted (#1238). Other jobs keep their images for the next one.
+  # The jobs of the other slots run in the same daemon at the same time (the integration shards of a run start within
+  # seconds), so a container is removed only when this job owns it or no job still running can (#1593): the job's own
+  # containers carry the label ci-runner.slot=<its slot> (the integration harness sets it from CI_RUNNER_SLOT); a
+  # container that carries another slot, or none, stays while a job still running could have created it (that job
+  # started before it and runs on the slot it names, or it names none). Every other container created since this job
+  # started goes, and so does every container whose slot label names no job still running (left by an ended job).
+  # PATH and DOCKER_HOST are written here, not taken from the job, and the branch, actor and slot come from the
+  # runner's environment, which a job step cannot change.
   cat > "$LIBEXEC_DIR/job-completed.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
@@ -502,23 +509,56 @@ case " \${GITHUB_ACTOR:-} \${GITHUB_TRIGGERING_ACTOR:-} " in *" renovate[bot] "*
 [ -n "\$bot" ] || exit 0
 failed=0
 warn() { echo "::warning::Docker clean-up after this bot-branch job: \$1 (docs/ops/ci-runners.md)" >&2; failed=1; }
+slot="\${CI_RUNNER_SLOT:-}"
+[[ "\$slot" =~ ^[1-9][0-9]*$ ]] || slot=
+now=\$(date +%s)
 # The job started with the runner's Runner.Worker process; when it is not found, every container counts as the job's.
 since=0
+self=
 pid=\$\$
 while [[ "\$pid" =~ ^[0-9]+$ ]] && [ "\$pid" -gt 1 ]; do
   if [ "\$(ps -o comm= -p "\$pid" | tr -d ' ')" = Runner.Worker ]; then
+    self="\$pid"
     age="\$(ps -o etimes= -p "\$pid" | tr -d ' ')"
-    [[ "\$age" =~ ^[0-9]+$ ]] && since=\$(( \$(date +%s) - age - 5 ))
+    [[ "\$age" =~ ^[0-9]+$ ]] && since=\$(( now - age - 5 ))
     break
   fi
   pid="\$(ps -o ppid= -p "\$pid" | tr -d ' ')"
 done
+# The other jobs still running, as "<start> <slot>": every other Runner.Worker of this user. The slot comes from the
+# worker's path (runners/<slot>/bin/Runner.Worker); a worker whose slot is unknown may own any container.
+others=()
+workers="\$(ps -u "\$(id -u)" -o pid=,etimes=,comm=)" || warn "cannot list the running jobs"
+while read -r wpid wage wcomm; do
+  [ "\$wcomm" = Runner.Worker ] && [ "\$wpid" != "\$self" ] && [[ "\$wage" =~ ^[0-9]+$ ]] || continue
+  wslot=
+  [[ "\$(readlink "/proc/\$wpid/exe" 2>/dev/null)" =~ /runners/([1-9][0-9]*)/bin/Runner\.Worker$ ]] && wslot="\${BASH_REMATCH[1]}"
+  others+=("\$(( now - wage - 5 )) \$wslot")
+done <<< "\$workers"
 ids=()
+kept=0
 containers="\$(docker ps --all --quiet --no-trunc)" || warn "cannot list the containers"
 for id in \$containers; do
-  created="\$(docker inspect --format '{{.Created}}' "\$id")" || { warn "cannot inspect container \$id"; continue; }
-  at="\$(date -d "\$created" +%s 2>/dev/null)" || at=0
-  [ "\$at" -lt "\$since" ] || ids+=("\$id")
+  info="\$(docker inspect --format '{{.Created}} {{index .Config.Labels "ci-runner.slot"}}' "\$id")" || { warn "cannot inspect container \$id"; continue; }
+  owner=
+  [[ "\$info" != *" "* ]] || owner="\${info#* }"
+  [ "\$owner" != "<no value>" ] || owner=
+  at="\$(date -d "\${info%% *}" +%s 2>/dev/null)" || at=0
+  # Older than this job and not marked by a slot: another job's, or the daemon's own; the daily prune handles it.
+  [ "\$at" -ge "\$since" ] || [ -n "\$owner" ] || continue
+  if [ -z "\$slot" ] || [ "\$owner" != "\$slot" ]; then
+    theirs=
+    for other in "\${others[@]}"; do
+      ostart="\${other%% *}"
+      oslot="\${other#* }"
+      if [ "\$at" -ge "\$ostart" ] && { [ -z "\$owner" ] || [ -z "\$oslot" ] || [ "\$owner" = "\$oslot" ]; }; then
+        theirs=yes
+        break
+      fi
+    done
+    if [ -n "\$theirs" ]; then kept=\$(( kept + 1 )); continue; fi
+  fi
+  ids+=("\$id")
 done
 if [ "\${#ids[@]}" -gt 0 ]; then
   docker rm --force --volumes "\${ids[@]}" >/dev/null || warn "cannot remove the job's containers"
@@ -527,7 +567,7 @@ docker image prune --all --force >/dev/null || warn "cannot remove the unused im
 docker volume prune --all --force >/dev/null || warn "cannot remove the unused volumes"
 docker network prune --force >/dev/null || warn "cannot remove the unused networks"
 docker builder prune --all --force >/dev/null || warn "cannot remove the build cache"
-echo "Docker state of this bot-branch job removed: \${#ids[@]} container(s), unused images, volumes, networks, build cache"
+echo "Docker state of this bot-branch job removed: \${#ids[@]} container(s), unused images, volumes, networks, build cache; kept \${kept} container(s) of other running jobs"
 exit "\$failed"
 EOF
   chmod 0755 "$LIBEXEC_DIR/jit-config" "$LIBEXEC_DIR/run-slot" "$LIBEXEC_DIR/reset-slot" "$LIBEXEC_DIR/job-started.sh" \
@@ -570,6 +610,8 @@ WorkingDirectory=-$home/runners/%i
 Environment=HOME=$home/runners/%i/home
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DOCKER_HOST=unix:///run/user/$uid/docker.sock
+# The slot that marks this job's containers (ci-runner.slot), so the job-completed hook tells them apart (#1593).
+Environment=CI_RUNNER_SLOT=%i
 Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=$LIBEXEC_DIR/job-started.sh
 Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh
 $(printf 'Environment=%s\n' "${JOB_YARN_ENV[@]}")

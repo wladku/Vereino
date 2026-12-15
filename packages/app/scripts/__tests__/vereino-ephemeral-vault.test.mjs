@@ -44,6 +44,10 @@ function fakeTestcontainers(calls) {
       calls.push(['port', port])
       return this
     }
+    withLabels(labels) {
+      calls.push(['labels', labels])
+      return this
+    }
     withWaitStrategy(strategy) {
       calls.push(['wait', strategy])
       return this
@@ -69,8 +73,10 @@ test('startVault runs the production image, config and entry script and returns 
     testcontainers: fakeTestcontainers(calls),
     readFile: () => 'FROM hashicorp/vault:9@sha256:def\n',
     vaultDir: '/v',
+    env: { CI_RUNNER_SLOT: '3' },
   })
   assert.equal(vault.addr, 'http://localhost:58200')
+  assert.deepEqual(calls.find(([kind]) => kind === 'labels')[1], { 'ci-runner.slot': '3' })
   assert.deepEqual(calls[0], ['image', 'hashicorp/vault:9@sha256:def'])
   const copies = calls.find(([kind]) => kind === 'copy')[1]
   assert.deepEqual(

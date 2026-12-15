@@ -661,6 +661,7 @@ function jobCompletedRunner() {
   const stubs = tempDir({
     'bin/ps': [
       '#!/usr/bin/env bash',
+      'if [ "$1" = -u ]; then printf "%b" "${FAKE_WORKERS:-}"; exit 0; fi',
       'field="$2"; pid="$4"',
       'case "$field" in',
       '  comm=) [ "$pid" = 4242 ] && [ -z "${FAKE_NO_WORKER:-}" ] && echo Runner.Worker || echo bash ;;',
@@ -674,15 +675,27 @@ function jobCompletedRunner() {
       'echo "$DOCKER_HOST $*" >> "$FAKE_LOG"',
       'case " ${FAKE_FAIL:-} " in *" $1 "*) exit 1 ;; esac',
       'case "$1" in',
-      '  ps) printf "old\\nnew\\n" ;;',
-      '  inspect) if [ "$4" = old ]; then date -u -d "1 hour ago" +%Y-%m-%dT%H:%M:%S.123456789Z; else date -u +%Y-%m-%dT%H:%M:%S.123456789Z; fi ;;',
+      '  ps) printf "%s\\n" ${FAKE_CONTAINERS:-old new} ;;',
+      '  inspect)',
+      '    label="FAKE_LABEL_${4//-/_}"',
+      '    case "$4" in old*) at="1 hour ago" ;; *) at=now ;; esac',
+      '    if [ -n "${FAKE_BARE_INSPECT:-}" ]; then date -u -d "$at" +%Y-%m-%dT%H:%M:%S.123456789Z',
+      '    else echo "$(date -u -d "$at" +%Y-%m-%dT%H:%M:%S.123456789Z) ${!label:-<no value>}"; fi ;;',
       'esac',
+      '',
+    ].join('\n'),
+    // FAKE_EXE: "<pid>:<path> …", the executable of each worker FAKE_WORKERS lists.
+    'bin/readlink': [
+      '#!/usr/bin/env bash',
+      'pid="${1#/proc/}"; pid="${pid%/exe}"',
+      'for entry in ${FAKE_EXE:-}; do [ "${entry%%:*}" = "$pid" ] && echo "${entry#*:}"; done',
+      'exit 0',
       '',
     ].join('\n'),
     // A job could put its own docker first on PATH; the hook must not use it.
     'job/docker': '#!/usr/bin/env bash\necho "job docker $*" >> "$FAKE_LOG"\n',
   })
-  for (const name of ['bin/ps', 'bin/docker', 'job/docker']) fs.chmodSync(path.join(stubs, name), 0o755)
+  for (const name of ['bin/ps', 'bin/docker', 'bin/readlink', 'job/docker']) fs.chmodSync(path.join(stubs, name), 0o755)
   const dir = render({ HOOK_PATH: `${path.join(stubs, 'bin')}:/usr/bin:/bin` })
   return (env) => {
     const log = path.join(stubs, `log-${String(Math.random()).slice(2)}`)
@@ -722,8 +735,8 @@ test('after a bot-branch job the hook removes its containers, unused images, vol
   const sock = `unix:///run/user/${String(process.getuid?.() ?? '')}/docker.sock`
   const expected = [
     `${sock} ps --all --quiet --no-trunc`,
-    `${sock} inspect --format {{.Created}} old`,
-    `${sock} inspect --format {{.Created}} new`,
+    `${sock} inspect --format {{.Created}} {{index .Config.Labels "ci-runner.slot"}} old`,
+    `${sock} inspect --format {{.Created}} {{index .Config.Labels "ci-runner.slot"}} new`,
     `${sock} rm --force --volumes new`,
     `${sock} image prune --all --force`,
     `${sock} volume prune --all --force`,
@@ -742,6 +755,51 @@ test('after a bot-branch job the hook removes its containers, unused images, vol
     assert.deepEqual(result.calls, expected, JSON.stringify(env))
     assert.match(result.stdout, /bot-branch job removed: 1 container\(s\)/)
   }
+  // Docker printing the creation time alone (no label part) still reads as no owner.
+  const bare = run({ GITHUB_HEAD_REF: 'renovate/x', FAKE_BARE_INSPECT: '1', CI_RUNNER_SLOT: '2' })
+  assert.deepEqual(bare.calls, expected)
+})
+
+test('a bot-branch job removes its own containers and keeps those of the jobs still running next to it (#1593)', () => {
+  const run = jobCompletedRunner()
+  const bot = {
+    GITHUB_HEAD_REF: 'renovate/x',
+    CI_RUNNER_SLOT: '2',
+    // This job (4242, slot 2); slot 1's job, started before this one's containers; slot 5's, started 10 s ago; a
+    // listener (no job); a worker whose path is unreadable, started a minute ago (it could own any later container).
+    FAKE_WORKERS:
+      '  4242   100 Runner.Worker\\n  5000   200 Runner.Worker\\n  6000    10 Runner.Worker\\n  7000   900 Runner.Listener\\n',
+    FAKE_EXE:
+      '4242:/h/runners/2/bin/Runner.Worker 5000:/h/runners/1/bin/Runner.Worker 6000:/h/runners/5/bin/Runner.Worker',
+    FAKE_CONTAINERS: 'mine peer ryuk old old-forged old-orphan old-mine',
+    FAKE_LABEL_mine: '2',
+    FAKE_LABEL_peer: '1',
+    FAKE_LABEL_old_forged: '5',
+    FAKE_LABEL_old_orphan: '9',
+    FAKE_LABEL_old_mine: '2',
+  }
+  const result = run(bot)
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(
+    result.calls.some((call) => call.endsWith(' rm --force --volumes mine old-forged old-orphan old-mine')),
+    result.calls.join('\n'),
+  )
+  assert.match(result.stdout, /removed: 4 container\(s\).*kept 2 container\(s\) of other running jobs/)
+  // A worker whose slot cannot be read may own any container created after it started, whatever its label.
+  const unknown = run({ ...bot, FAKE_EXE: '5000:/elsewhere', FAKE_WORKERS: '  5000   200 Runner.Worker\\n' })
+  assert.ok(
+    unknown.calls.some((call) => call.endsWith(' rm --force --volumes mine old-forged old-orphan old-mine')),
+    unknown.calls.join('\n'),
+  )
+  assert.match(unknown.stdout, /kept 2 container\(s\)/)
+  // Without a valid slot of its own the hook removes a slot-2 container only because no other job runs on slot 2.
+  const noSlot = run({ ...bot, CI_RUNNER_SLOT: 'x', FAKE_LABEL_mine: '1' })
+  assert.ok(
+    noSlot.calls.some((call) => call.endsWith(' rm --force --volumes old-forged old-orphan old-mine')),
+    noSlot.calls.join('\n'),
+  )
+  const listFails = run({ ...bot, FAKE_FAIL: 'ps' })
+  assert.equal(listFails.status, 1)
 })
 
 test('without its Runner.Worker the hook removes every container; a failed step fails the hook', () => {
