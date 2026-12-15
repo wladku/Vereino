@@ -53,6 +53,8 @@ export type PublicEvent = {
   clubEventSlug: string | null
   partsCount: number | null
   posterUrl: string | null
+  /** The organiser's public notes of a one-off event (#1576), plain text; null for none and for a club event. */
+  notes: string | null
 }
 
 /** Our team of a part on P-T1: a public group with its section, the club's name, or none (an open part). */

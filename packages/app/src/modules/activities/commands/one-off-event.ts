@@ -11,6 +11,7 @@ import { lockSchedule } from '../data/queries'
 import { EVENT_TYPES, localDateTime, type ActivityType } from '../lib/activities-rules'
 import { confirmByAt } from '../lib/confirm-by'
 import { eventOutsideOpeningHours, openingLine } from '../lib/opening-hours'
+import { publicNotesError } from '../lib/public-notes'
 import type { TypedVenue } from '../lib/venue'
 import { clubClock, placeOpeningHours, type ActivitiesScope } from '../services/directory'
 import { assertNoConflicts, findConflicts } from '../services/schedule'
@@ -30,6 +31,8 @@ export type OneOffEventWrite = {
   gatheringMinutesBefore: number | null
   confirmByMinutesBefore: number | null
   description: string | null
+  /** The organiser's public notes (#1576), already normalized; null for none and for a club event's part. */
+  publicNotes: string | null
   opponentExternalTeamId: string | null
   invitedExternalTeamIds: readonly string[]
   isAway: boolean
@@ -42,6 +45,15 @@ export type OneOffEventWrite = {
   coachOnly: boolean
 }
 
+/**
+ * #1576: 422 at `publicNotes` for notes above 2000 characters (`public_notes_too_long`) or on a recurring activity
+ * (`public_notes_requires_one_off`). `notes` is the normalized value the activity will keep.
+ */
+export async function assertPublicNotes(notes: string | null, recurrenceRule: string | null): Promise<void> {
+  const code = publicNotesError(notes, recurrenceRule)
+  if (code) await activitiesErrors.throw(code, { field: 'publicNotes' })
+}
+
 /** Validates and writes a one-off activity with its one session; returns the activity (persisted, not flushed). */
 export async function writeOneOffEvent(
   ctx: CommandRuntimeContext,
@@ -51,6 +63,7 @@ export async function writeOneOffEvent(
 ): Promise<Activity> {
   // `match` / `sparring` on a class group already answered 422 `activity_type_requires_team` in `assertReferences`.
   if (!EVENT_TYPES.includes(input.type)) await activitiesErrors.throw('event_type_not_allowed', { type: input.type })
+  await assertPublicNotes(input.publicNotes, null)
   const { startAt, endAt, placeId } = input
   if (endAt.getTime() <= startAt.getTime()) await activitiesErrors.throw('activity_times_inverted')
   // REQ-A07: the event's own deadline must still be ahead (a series default is not checked: it is an offset).
@@ -102,6 +115,7 @@ export async function writeOneOffEvent(
     gatheringMinutesBefore: input.gatheringMinutesBefore,
     confirmByMinutesBefore: input.confirmByMinutesBefore,
     description: input.description,
+    publicNotes: input.publicNotes,
     isActive: true,
     isAway: input.isAway,
     clubEventId: input.clubEventId,

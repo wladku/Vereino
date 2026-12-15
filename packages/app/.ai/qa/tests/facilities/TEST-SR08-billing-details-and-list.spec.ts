@@ -510,7 +510,8 @@ test('TEST-SR08 billing details: validation, encryption, prefill, attendant, lis
     const headings = treasurerReport.getByTestId('billing-list-series')
     await expect(headings.first()).toBeVisible()
     await expect(headings.filter({ hasText: seriesHeading }).first()).toBeVisible()
-    expect(await headings.count()).toBeGreaterThanOrEqual(2)
+    // #1611: `count()` does not retry; the table re-renders when the treasurer's access resolves, so poll the count.
+    await expect.poll(() => headings.count()).toBeGreaterThanOrEqual(2)
     await expect(treasurerReport.locator('a[data-testid="billing-list-series"]')).toHaveCount(0)
     await expect(treasurerReport.locator('a[href*="/rentals/series/"]')).toHaveCount(0)
     expect(consoleErrors).toEqual([])

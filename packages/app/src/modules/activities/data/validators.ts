@@ -36,6 +36,7 @@ import {
   POLICY_SCOPES,
   TIMEOUT_DEFAULTS,
 } from '../lib/policy'
+import { PUBLIC_NOTES_INPUT_MAX } from '../lib/public-notes'
 import { RESULT_NOTE_MAX, SCORE_MAX } from '../lib/score'
 import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
 
@@ -51,6 +52,11 @@ const flagQuery = z.enum(['1', 'true', '0', 'false']).optional()
 const gatheringMinutesSchema = z.number().int().min(1).max(MAX_GATHERING_MINUTES).nullable().optional()
 /** The default declaration deadline of a series or event in minutes before the start (REQ-A07); null clears it. */
 const confirmByMinutesSchema = z.number().int().min(1).max(MAX_CONFIRM_BY_MINUTES).nullable().optional()
+/**
+ * The organiser's public notes on a one-off event (#1576): plain text; the command trims it, stores an empty one as
+ * null and answers 422 `public_notes_too_long` above 2000 characters or `public_notes_requires_one_off` on a series.
+ */
+const publicNotesSchema = z.string().max(PUBLIC_NOTES_INPUT_MAX).nullable().optional()
 
 /**
  * A venue typed in instead of a club place (REQ-A08, DD-A03): a public address, plain text. The commands answer 422
@@ -104,6 +110,7 @@ const activityShape = {
   gatheringMinutesBefore: gatheringMinutesSchema,
   confirmByMinutesBefore: confirmByMinutesSchema,
   description: optionalText(4000),
+  publicNotes: publicNotesSchema,
   isActive: z.boolean().optional(),
   /** An away trip (#96). */
   isAway: z.boolean().optional(),
@@ -133,6 +140,7 @@ export const activityUpdateSchema = z
     gatheringMinutesBefore: gatheringMinutesSchema,
     confirmByMinutesBefore: confirmByMinutesSchema,
     description: optionalText(4000),
+    publicNotes: publicNotesSchema,
     isActive: z.boolean().optional(),
     isAway: z.boolean().optional(),
     ...szspSelectionShape,
@@ -175,6 +183,7 @@ export const eventCreateSchema = z
     gatheringMinutesBefore: gatheringMinutesSchema,
     confirmByMinutesBefore: confirmByMinutesSchema,
     description: optionalText(4000),
+    publicNotes: publicNotesSchema,
   })
   .strict()
 
