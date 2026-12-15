@@ -41,7 +41,15 @@ Add an additive, generic DI read service `payments.kitOrders` so an optional mod
 
 - `npx jest src/modules/payments/lib/__tests__/kit-orders.test.ts --coverage` — 11 passed; `kit-orders.ts` 100 % statements, branches, functions, lines.
 - `yarn generate` then `yarn typecheck` — clean.
+- `yarn test:integration:vereino --filter ISSUE-1647` — 1 passed (2.3m).
+- `yarn verify` — failed at `format:check` ("packages/app/.ai/qa/tests/_fixtures/orders.ts is not formatted (run yarn format)" and three more new files); after Prettier, `yarn verify --from format:check` — "all 21 step(s) passed".
+- `yarn guard` — "No blocking findings."
+- PR #1657 opened with `review`, `feature`, `skip-qa`, `priority-high`, `risk-medium`; claim released on #1647.
 
 ## Open problems
 
+None. The duplicate run `ed61b996…` of #1647 should stop on its own duplicate guard.
+
 ## Next steps
+
+Review of PR #1657; a consuming module (hand-out with the family's confirmation) can resolve `payments.kitOrders`.
