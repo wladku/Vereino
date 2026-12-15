@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Public CI fixture of the private Vereino Enterprise package (enterprise package spec DD-E11): one demo module, enterprise_demo, and the stubs equipment, grant_settlement, skills and pilot_register. Never shipped.",
+  "description": "Public CI fixture of the private Vereino Enterprise package (enterprise package spec DD-E11): one demo module, enterprise_demo, and the stubs equipment, grant_settlement, skills, pilot_register and staff_checks. Never shipped.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
