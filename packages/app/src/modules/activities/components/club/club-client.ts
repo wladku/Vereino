@@ -247,13 +247,20 @@ export type CalendarEntry = {
   mayAssign?: boolean
   /** `as=coach` (REQ-A13): the substitution history, oldest first. */
   substitutions?: SubstitutionHistoryEntry[]
+  /** `as=coach|coordinator` (#1582, REQ-CS05): who closed the session and when, or null. */
+  closedBy?: ClosedBy | null
+  /** `as=coach|coordinator` (#1582, REQ-CS06): the caller may correct the done session's coach. */
+  mayCorrectCoach?: boolean
 }
+
+/** Who closed a session and when (#1582); the person and name are null for an account without a person. */
+export type ClosedBy = { personId: string | null; name: string | null; at: string }
 
 export type SessionScore = { home: number; away: number; note: string | null }
 
 export type SubstitutionHistoryEntry = {
   id: string
-  kind: 'absence_reported' | 'substitute_assigned' | 'coach_restored'
+  kind: 'absence_reported' | 'substitute_assigned' | 'coach_restored' | 'coach_corrected'
   previousCoachName: string | null
   newCoachName: string | null
   decidedByName: string | null
@@ -386,6 +393,8 @@ export type AttendanceList = {
   actingRole: string
   /** False when the club setting `coach_may_cancel` keeps the caller from cancelling (#199). */
   mayCancel: boolean
+  /** Who closed the session and when (#1582); null while open or when not recorded. */
+  closedBy?: ClosedBy | null
   timeZone: string
   rows: AttendanceRow[]
 }

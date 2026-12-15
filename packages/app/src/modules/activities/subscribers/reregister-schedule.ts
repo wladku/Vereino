@@ -1,11 +1,12 @@
 // `activities:reregister-schedule` (foundation II *Events* row `club_core.settings.updated`): the generator's, the
-// reminders' and the absence notices' daily job's (#1421) crons run in the club's time zone, so a settings change re-registers them (an upsert on the stable id; a
+// reminders', the absence notices' daily job's (#1421) and the monthly coach summary's (#1583) crons run in the club's time zone, so a settings change re-registers them (an upsert on the stable id; a
 // no-op when the zone did not change). Persistent, so a failed registration is retried by the queue.
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import {
   registerAbsenceNoticesDailySchedule,
   registerGenerateSchedule,
+  registerMonthlyCoachSummarySchedule,
   registerRemindersSchedule,
 } from '../services/club-setup'
 
@@ -31,4 +32,5 @@ export default async function handle(payload: unknown, ctx: SubscriberContext): 
   await registerGenerateSchedule(container, scope)
   await registerRemindersSchedule(container, scope)
   await registerAbsenceNoticesDailySchedule(container, scope)
+  await registerMonthlyCoachSummarySchedule(container, scope)
 }

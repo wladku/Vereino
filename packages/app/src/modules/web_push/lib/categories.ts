@@ -129,13 +129,16 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   },
   ...liftsEntries(),
   // Phase 3 (#1125): the medical certificate reminders (`people`), the SZSP planning digest (`activities`) and the
-  // club's pilot reminder (`pilot_register`; not `operator_pilot_ending`, an e-mail to the operator).
+  // club's pilot reminder (`pilot_register`; not `operator_pilot_ending`, an e-mail to the operator). Since #1529 the
+  // club's end reminder is `club_core`'s club access state notice `club_core.access_ending`; the old type stays listed
+  // (registered by `club_core`) for one deprecation window.
   'people.medical_expiring': reminder('medicalReminder'),
   'people.medical_expired': reminder('medicalReminder'),
   'activities.szsp_planning_due': reminder('reminder'),
   // REQ-AN10 (#1421): "is … back?" — the generic reminder text, no name.
   'activities.absence_notice_return_check': reminder('reminder'),
   'pilot_register.pilot_ending': reminder('reminder'),
+  'club_core.access_ending': reminder('reminder'),
 }
 
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */

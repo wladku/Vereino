@@ -1,6 +1,8 @@
 // The daily steps of one club (`pilot_register:daily`; pilot register spec *Proposed Solution* 5, DD-PR05; #994, #995):
-// the monthly snapshot, the status move, the reminder, then (phase 4, #1027; only while `VEREINO_PILOT_LAPSE_RULE` is
-// on) the lapse step and the lapse notice, each a system command with a job context in the club's own scope (so they log in the
+// the monthly snapshot, the status move, then (phase 4, #1027; only while `VEREINO_PILOT_LAPSE_RULE` is on) the lapse
+// step, then (club access state spec, #1529) the club access state sync — `club_core` stores the club's state and sends
+// the club administrators' notices due today — and the operator's copies of the reminder and the lapse notice, each a
+// system command with a job context in the club's own scope (so they log in the
 // operator scope and touch only that club's row). Used by the club job worker and by the shell command
 // `pilot_register daily`. Without the operator scope it logs `configuration_missing` and does nothing. A failure of the
 // snapshot (`groups` missing) throws before the status move, so the job records the problem and retries the whole day:
@@ -14,6 +16,7 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { jobCommandContext } from '@/modules/foundation'
 import type { PilotCommandResult } from '../commands/pilots'
 import type { RecordUsageResult } from '../commands/usage'
+import { syncAccessState } from './access-state-sync'
 import { operatorScopeOf, type ClubScope } from './register'
 
 const logger = createLogger('pilot_register').child({ component: 'daily' })
@@ -26,9 +29,13 @@ export type DailyResult =
       status: 'ok'
       snapshot: DailyStep & { month: string | null; activePlayers: number | null; tierLabel: string | null }
       advance: DailyStep & { to: string | null }
-      reminder: DailyStep & { days: number | null; recipients: number; operator: string | null }
       lapse: DailyStep & { stage: string | null; startedOn: string | null; deleteAfter: string | null }
-      lapseNotice: DailyStep & { notice: string | null; recipients: number; operator: string | null }
+      /** The club access state (#1529): whether the club has one, whether it changed, the club notices sent. */
+      sync: DailyStep & { hasState: boolean; changed: boolean; notices: { kind: string; recipients: number }[] }
+      /** The operator's copy of the end reminder (the club's is in `sync.notices`). */
+      reminder: DailyStep & { days: number | null; operator: string | null }
+      /** The operator's copy of the lapse notice (the club's is in `sync.notices`). */
+      lapseNotice: DailyStep & { notice: string | null; operator: string | null }
       usage: DailyStep & { days: string[]; written: number; failed: string[]; problem: string | null }
     }
 
@@ -78,8 +85,9 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
   }
   const snapshot = await step(container, club, 'pilot_register.pilots.record_snapshot')
   const advance = await step(container, club, 'pilot_register.pilots.advance_status')
-  const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
   const lapse = await step(container, club, 'pilot_register.pilots.advance_lapse')
+  const sync = await syncAccessState(container, club)
+  const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
   const lapseNotice = await step(container, club, 'pilot_register.pilots.mark_lapse_notice_sent')
   const usage = await usageStep(container, club)
   return {
@@ -96,7 +104,6 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       done: reminder.row !== null,
       skipped: reminder.skipped ?? null,
       days: reminder.reminder?.days ?? null,
-      recipients: reminder.reminder?.recipients ?? 0,
       operator: reminder.reminder?.operator ?? null,
     },
     lapse: {
@@ -106,11 +113,17 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       startedOn: lapse.lapse?.startedOn ?? null,
       deleteAfter: lapse.lapse?.deleteAfter ?? null,
     },
+    sync: {
+      done: sync.skipped === null,
+      skipped: sync.skipped,
+      hasState: sync.hasState,
+      changed: sync.changed,
+      notices: sync.notices,
+    },
     lapseNotice: {
       done: lapseNotice.row !== null,
       skipped: lapseNotice.skipped ?? null,
       notice: lapseNotice.notice?.notice ?? null,
-      recipients: lapseNotice.notice?.recipients ?? 0,
       operator: lapseNotice.notice?.operator ?? null,
     },
     usage: usageOf(usage),

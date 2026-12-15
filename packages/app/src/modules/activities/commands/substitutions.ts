@@ -18,6 +18,13 @@
 //   `occurrence_already_ended` after its end, 409 `occurrence_coach_conflict` when the caller is busy then, 403 outside
 //   the group or without a coach or assistant membership on the session's date. It records the entry and notifies
 //   as an assignment does.
+// - coach substitutions spec phase 2 (#1582; REQ-CS06, DD-CS08, BR-CS6): `activities.occurrences.correct_coach` — the
+//   coordinator of the section or the club administrator corrects the coach of a closed session whose date lies in the
+//   club's current or previous month (422 `correction_window_closed`; 422 `correction_not_done` for another status),
+//   with a required reason, to a coach of the club on that date (422 `coach_not_candidate`) who led no other planned or
+//   done session at that time (409 `occurrence_coach_conflict`). It writes a `coach_corrected` entry and changes only
+//   `coach_person_id`, never the attendance; the units report then credits the corrected coach. Not undoable: a wrong
+//   correction is corrected again.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { z } from 'zod'
@@ -26,17 +33,23 @@ import { authorizeScoped, foundationErrors, scopeDenialCode, type TargetLock } f
 import { activitiesErrors } from '../api/errors'
 import { Occurrence, SubstitutionEntry } from '../data/entities'
 import { lockSchedule } from '../data/queries'
-import { occurrenceAbsenceSchema, occurrenceAssignCoachSchema, occurrenceTakeOverSchema } from '../data/validators'
+import {
+  occurrenceAbsenceSchema,
+  occurrenceAssignCoachSchema,
+  occurrenceCorrectCoachSchema,
+  occurrenceTakeOverSchema,
+} from '../data/validators'
 import {
   absenceProblem,
   assignmentKind,
+  correctionProblem,
   leadsGroup,
   reasonOrNull,
   takeOverProblem,
   type SubstitutionKind,
 } from '../lib/substitutions'
-import { coachCandidateIds, rosterOn } from '../services/directory'
-import { busySessionsOf, substitutionStepsOf } from '../services/substitutions'
+import { clubClock, coachCandidateIds, rosterOn } from '../services/directory'
+import { busySessionsOf, substitutionStepsOf, type BusyCheck } from '../services/substitutions'
 import { OCCURRENCE_RESOURCE_KIND, occurrenceSnapshot, type OccurrenceSnapshot } from './occurrences'
 import {
   PLAN_KINDS,
@@ -110,10 +123,11 @@ async function assertCoachFree(
   scope: { tenantId: string; organizationId: string },
   row: Occurrence,
   coachPersonId: string,
+  check: BusyCheck = 'assign',
 ): Promise<void> {
   // One schedule writer at a time, so two assignments cannot both find the coach free.
   await lockSchedule(em, row.organizationId)
-  const busy = await busySessionsOf(em, scope, row, [coachPersonId])
+  const busy = await busySessionsOf(em, scope, row, [coachPersonId], check)
   if (busy.length === 0) return
   await activitiesErrors.throw('occurrence_coach_conflict', {
     conflicts: [
@@ -349,6 +363,70 @@ const takeOverCommand: CommandHandler<Record<string, unknown>, SubstitutionComma
   buildLog: substitutionLog('activities.audit.occurrences.takeOver', 'Take over a session'),
 }
 
+const correctCoachCommand: CommandHandler<Record<string, unknown>, SubstitutionCommandResult> = {
+  id: 'activities.occurrences.correct_coach',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const load = loadOccurrence(ctx)
+    const result = await inWriteTransaction(ctx, 'activities.occurrences.correct_coach', async (em) => {
+      // The default lock compares the session version the client sent (409 when the session changed meanwhile).
+      const authorized = await authorizeScoped(
+        {
+          input: occurrenceCorrectCoachSchema,
+          resourceKind: OCCURRENCE_RESOURCE_KIND,
+          allowedKinds: PLAN_KINDS,
+          loadTarget: (parsed: z.output<typeof occurrenceCorrectCoachSchema>, txEm, lock) =>
+            load(txEm, parsed.id, lock),
+          resolveTarget: (_parsed, entity) => scheduleTarget(entity as Occurrence, (entity as Occurrence).id),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const row = authorized.entity as Occurrence
+      const { coachPersonId, reason } = authorized.parsed
+      const decidedByPersonId = selfPersonId(authorized.scope)
+      if (!decidedByPersonId) return foundationErrors.throw(scopeDenialCode(authorized.scope))
+      const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+      const { today } = await clubClock(ctx.container, scope, new Date(), em)
+      const problem = correctionProblem(row, today)
+      if (problem === 'not_done') await activitiesErrors.throw('correction_not_done', { status: row.status })
+      if (problem === 'window_closed') await activitiesErrors.throw('correction_window_closed')
+      const previousCoachPersonId = row.coachPersonId ?? null
+      if (coachPersonId === previousCoachPersonId) await activitiesErrors.throw('occurrence_coach_unchanged')
+      if (!(await coachCandidateIds(ctx.container, scope, row.occurrenceDate, em)).includes(coachPersonId)) {
+        await activitiesErrors.throw('coach_not_candidate', { field: 'coachPersonId' })
+      }
+      // A coach cannot have led two overlapping sessions: the busy check counts the done sessions too.
+      await assertCoachFree(em, scope, row, coachPersonId, 'correct')
+      const before = occurrenceSnapshot(row)
+      row.coachPersonId = coachPersonId
+      row.updatedAt = new Date()
+      const entry = await appendEntry(em, row, {
+        kind: 'coach_corrected',
+        previousCoachPersonId,
+        newCoachPersonId: coachPersonId,
+        reason,
+        decidedByPersonId,
+        actingRole: authorized.actingRole,
+      })
+      return {
+        entity: row,
+        actingRole: authorized.actingRole,
+        before,
+        entryId: entry.id,
+        kind: 'coach_corrected' as const,
+        previousCoachPersonId,
+        newCoachPersonId: coachPersonId,
+      }
+    })
+    await emitCoachEvent('activities.occurrence.coach_changed', result, ctx)
+    return result
+  },
+  buildLog: substitutionLog('activities.audit.occurrences.correctCoach', "Correct a closed session's coach"),
+}
+
 registerCommand(reportAbsenceCommand)
 registerCommand(assignCoachCommand)
 registerCommand(takeOverCommand)
+registerCommand(correctCoachCommand)

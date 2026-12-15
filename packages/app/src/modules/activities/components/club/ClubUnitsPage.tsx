@@ -3,9 +3,11 @@
 // of the month's coach units report from `GET /api/activities/reports/coach-units?mine=1` — planned, handed over,
 // taken over, balance, matches and away trips, with the sessions behind them — and never an amount. Previous / next
 // month; "No closed sessions this month" when the coach closed none; a warning counts the month's sessions still
-// waiting for their attendance list. Reached from More → My units.
+// waiting for their attendance list. Reached from More → My units. Hours led and hours as substitute follow the counts
+// (coach substitutions spec REQ-CS07; #1583); `?month=YYYY-MM` (the monthly summary's link) opens that month.
 import * as React from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
@@ -14,7 +16,13 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { shiftMonth } from '../../lib/coach-units'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
-import { CoachUnitsSessions, coachUnitsUrl, type CoachUnitsReportData } from '../coach-units-client'
+import {
+  CoachUnitsSessions,
+  coachUnitsUrl,
+  formatHours,
+  monthFromSearch,
+  type CoachUnitsReportData,
+} from '../coach-units-client'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { CLUB_CALENDAR_HREF, MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
 
@@ -42,7 +50,7 @@ function useMyUnits(month: string) {
   })
 }
 
-function Stat({ label, value, testId }: { label: string; value: number; testId: string }) {
+function Stat({ label, value, testId }: { label: string; value: number | string; testId: string }) {
   return (
     <div className="bg-muted/40 flex flex-col gap-1 rounded-md p-3">
       <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -56,7 +64,8 @@ function Stat({ label, value, testId }: { label: string; value: number; testId: 
 function MyUnits({ t }: { t: Translate }) {
   const locale = useLocale()
   const today = useClubToday()
-  const [month, setMonth] = React.useState(() => monthOf(today))
+  const search = useSearchParams()
+  const [month, setMonth] = React.useState(() => monthFromSearch(search?.toString() ?? '') ?? monthOf(today))
   const query = useMyUnits(month)
   const row = query.data?.status === 'ok' ? query.data.report.items[0] : undefined
 
@@ -119,7 +128,20 @@ function MyUnits({ t }: { t: Translate }) {
             testId="club-units-matches"
           />
           <Stat label={t('activities.reports.coachUnits.columns.trips')} value={row.trips} testId="club-units-trips" />
+          <Stat
+            label={t('activities.reports.coachUnits.columns.hoursLed')}
+            value={formatHours(row.minutesLed, locale)}
+            testId="club-units-hours-led"
+          />
+          <Stat
+            label={t('activities.reports.coachUnits.columns.hoursTakenOver')}
+            value={formatHours(row.minutesTakenOver, locale)}
+            testId="club-units-hours-taken-over"
+          />
         </dl>
+        <p className="text-muted-foreground text-xs" data-testid="club-units-hours-note">
+          {t('activities.reports.coachUnits.hoursNote')}
+        </p>
         <CoachUnitsSessions row={row} t={t} locale={locale} />
       </div>
     )

@@ -17,4 +17,6 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_absence_notices',
   // Any-discipline spec phase 3 (#1503).
   'activities_competition_results',
+  // Coach substitutions spec phase 3 (#1583): the monthly coach summary's marker.
+  'activities_coach_summary_runs',
 ]

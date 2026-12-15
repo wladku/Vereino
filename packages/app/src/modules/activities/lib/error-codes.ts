@@ -119,6 +119,11 @@ export const errorCodes = [
   // an assignment names a coach of the club other than the session's current one.
   { code: 'absence_after_start', status: 409, messageKey: 'activities.errors.absence_after_start' },
   { code: 'occurrence_coach_unchanged', status: 422, messageKey: 'activities.errors.occurrence_coach_unchanged' },
+  // Correcting a closed session's coach (coach substitutions spec REQ-CS06, DD-CS08, BR-CS6; #1582): only a done
+  // session, only in the club's current or previous month, and only to a coach of the club on the session's date.
+  { code: 'correction_not_done', status: 422, messageKey: 'activities.errors.correction_not_done' },
+  { code: 'correction_window_closed', status: 422, messageKey: 'activities.errors.correction_window_closed' },
+  { code: 'coach_not_candidate', status: 422, messageKey: 'activities.errors.coach_not_candidate' },
   // Taking over and scores (E10-S07 #272; parity spec REQ-A14, REQ-A15): a coach or assistant of the group takes a
   // session without a coach; a score is recorded on a match or sparring once it has started.
   { code: 'occurrence_has_coach', status: 409, messageKey: 'activities.errors.occurrence_has_coach' },

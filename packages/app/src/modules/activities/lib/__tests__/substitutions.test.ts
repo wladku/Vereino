@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  CORRECTION_REASON_MIN,
   SUBSTITUTION_KINDS,
   SUBSTITUTION_REASON_MAX,
   UNSETTLED_AFTER_HOURS,
@@ -7,6 +8,8 @@ import {
   absenceProblem,
   assignmentKind,
   canReportAbsence,
+  correctionProblem,
+  correctionWindowOpen,
   isUnsettled,
   leadsGroup,
   originalCoach,
@@ -27,9 +30,10 @@ import {
 const NOW = new Date('2026-11-06T12:00:00Z')
 
 describe('substitution entries', () => {
-  it('knows the three kinds and the 200-character reason', () => {
-    expect(SUBSTITUTION_KINDS).toEqual(['absence_reported', 'substitute_assigned', 'coach_restored'])
+  it('knows the four kinds, the 200-character reason and the 3-character correction reason', () => {
+    expect(SUBSTITUTION_KINDS).toEqual(['absence_reported', 'substitute_assigned', 'coach_restored', 'coach_corrected'])
     expect(SUBSTITUTION_REASON_MAX).toBe(200)
+    expect(CORRECTION_REASON_MIN).toBe(3)
   })
 
   it('stores a trimmed reason and nothing for a blank one', () => {
@@ -233,5 +237,29 @@ describe('the coach picker (E10-S08 #273)', () => {
     expect(pickerOptions(options, ' bart  luk ').map((option) => option.id)).toEqual(['b'])
     expect(pickerOptions(options, 'irena').map((option) => option.id)).toEqual(['a'])
     expect(pickerOptions(options, 'zenon')).toEqual([])
+  })
+})
+
+// Coach substitutions spec phase 2 (#1582; REQ-CS06, DD-CS08): a closed session's coach is corrected in the club's
+// current month or the month before it.
+describe("correcting a closed session's coach (#1582)", () => {
+  it('is open in the current and the previous month only', () => {
+    expect(correctionWindowOpen('2026-12-01', '2026-12-14')).toBe(true)
+    expect(correctionWindowOpen('2026-11-30', '2026-12-14')).toBe(true)
+    expect(correctionWindowOpen('2026-11-01', '2026-12-01')).toBe(true)
+    expect(correctionWindowOpen('2026-10-31', '2026-12-01')).toBe(false)
+    expect(correctionWindowOpen('2027-01-02', '2026-12-14')).toBe(false)
+  })
+
+  it('crosses the year in January', () => {
+    expect(correctionWindowOpen('2026-12-31', '2027-01-05')).toBe(true)
+    expect(correctionWindowOpen('2026-11-30', '2027-01-05')).toBe(false)
+  })
+
+  it('names why a correction is refused', () => {
+    expect(correctionProblem({ status: 'done', occurrenceDate: '2026-12-02' }, '2026-12-14')).toBeNull()
+    expect(correctionProblem({ status: 'planned', occurrenceDate: '2026-12-02' }, '2026-12-14')).toBe('not_done')
+    expect(correctionProblem({ status: 'cancelled', occurrenceDate: '2026-12-02' }, '2026-12-14')).toBe('not_done')
+    expect(correctionProblem({ status: 'done', occurrenceDate: '2026-10-02' }, '2026-12-14')).toBe('window_closed')
   })
 })

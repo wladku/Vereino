@@ -11,6 +11,10 @@
 // "Move to another group" opens the panel's bulk move as a full-screen sheet; the success notice offers Undo.
 // Training outlines and medical expiry spec M-O1 (#682): for a reader holding `people.medical.view` each participant
 // carries the medical certificate chip, and "Medical: not valid" narrows the loaded roster to the red ones.
+// M-23 squad (D-031 §3; #1548): a writer of medical dates (`people.medical.manage`: a coordinator, the administrator)
+// gets "Medical date" per participant, a bottom sheet that saves the date; a coach reads the hint that the coordinator
+// enters the dates. M-23 (#1551): the header names the team's age category, level and league when set, and
+// "{n} medicals to renew" counts the red and orange chips of the loaded roster; tapping it applies the filter.
 import * as React from 'react'
 import Link from 'next/link'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,6 +34,7 @@ import {
   MemberSkeleton,
   StatusTag,
   isMedicalNotValid,
+  medicalsToRenewCount,
   useClubToday,
   useMemberNavFeatures,
   type MedicalStatusItem,
@@ -43,6 +48,7 @@ import {
 } from '../../lib/groups-rules'
 import {
   OWN_FORBIDDEN_STATE,
+  groupClassParts,
   personName,
   roleLabel,
   rowStatus,
@@ -52,9 +58,10 @@ import {
 } from '../client-helpers'
 import { EndMembershipDialog, MembershipDialog } from '../MembershipDialogs'
 import { MoveChildrenDialog, MoveChildrenNotice, type MoveChildrenResult } from '../MoveChildrenDialog'
-import { useCanManageGroups } from '../useCanManageGroups'
+import { useCanManageGroups, useHasFeature } from '../useCanManageGroups'
 import { useRemoveMembership } from '../useRemoveMembership'
 import { GroupsClubFrame } from './GroupsClubFrame'
+import { MedicalDateSheet } from './MedicalDateSheet'
 import { useMedicalLabels, useMedicalStatuses } from './useMedicalStatuses'
 
 const PAGE_SIZE = 50
@@ -106,7 +113,15 @@ type Sheets =
   | { kind: 'edit'; row: MembershipRow }
   | { kind: 'end'; row: MembershipRow }
   | { kind: 'moveMany' }
+  | { kind: 'medical'; personId: string; name: string }
   | null
+
+/** "2 medicals to renew" in the reader's plural form (M-23, #1551). */
+function medicalsToRenewText(t: Translate, locale: string, count: number): string {
+  const form = new Intl.PluralRules(locale).select(count)
+  const plural = form === 'one' || form === 'few' || form === 'many' ? form : 'other'
+  return t(`groups.club.medical.toRenew.${plural}`, { count })
+}
 
 function MemberCard({
   row,
@@ -115,6 +130,7 @@ function MemberCard({
   canManage,
   onAction,
   medical,
+  onMedicalDate,
 }: {
   row: MembershipRow
   groupKind: string | null
@@ -123,6 +139,8 @@ function MemberCard({
   onAction: (action: MembershipAction, row: MembershipRow) => void
   /** The participant's medical status, when the reader may see it (M-O1). */
   medical: MedicalStatusItem | null
+  /** Opens the medical date sheet, for a writer of medical dates (#1548). */
+  onMedicalDate: ((personId: string, name: string) => void) | null
 }) {
   const t = useT()
   const locale = useLocale()
@@ -154,6 +172,22 @@ function MemberCard({
           personId={row.personId ?? undefined}
           data-testid="club-group-medical"
         />
+      ) : null}
+      {medical && onMedicalDate && row.personId ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11 self-start"
+          aria-label={t('groups.club.medical.setDateFor', { name })}
+          data-testid="club-group-medical-date"
+          data-person-id={row.personId}
+          onClick={() => {
+            if (row.personId) onMedicalDate(row.personId, name)
+          }}
+        >
+          {t('groups.club.medical.setDate')}
+        </Button>
       ) : null}
       <p className="text-muted-foreground text-sm tabular-nums" data-testid="club-roster-dates">
         {datesLine(t, row, locale)}
@@ -187,8 +221,11 @@ function MemberCard({
 
 function Roster({ group }: { group: GroupDetail }) {
   const t = useT()
+  const locale = useLocale()
   const today = useClubToday()
   const canManage = useCanManageGroups()
+  // #1548: who enters medical dates (a coordinator for the own sections, the administrator); the save decides the scope.
+  const canWriteMedical = useHasFeature('people.medical.manage')
   // The families of this group with a pending invitation (`people`, #868), for a coach or coordinator who shares links.
   const canInvite = useMemberNavFeatures(apiCall)?.includes('people.invitations.share') === true
   const queryClient = useQueryClient()
@@ -246,6 +283,12 @@ function Roster({ group }: { group: GroupDetail }) {
   const close = (open: boolean) => {
     if (!open) setSheet(null)
   }
+  const openMedicalDate = React.useCallback((personId: string, name: string) => {
+    setSheet({ kind: 'medical', personId, name })
+  }, [])
+  const refreshMedical = React.useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['groups-medical-status'] })
+  }, [queryClient])
 
   const addButton = canManage ? (
     <Button
@@ -268,6 +311,9 @@ function Roster({ group }: { group: GroupDetail }) {
     row.role === 'participant' && row.personId ? (medicalStatuses.get(row.personId) ?? null) : null
   const medicalFilterShown = medicalStatuses.size > 0
   const filtering = medicalFilterShown && notValidOnly
+  // M-23 (#1551): "{n} medicals to renew" counts red and orange; tapping it applies the filter "Medical: not valid".
+  const toRenew = medicalsToRenewCount(medicalStatuses)
+  const classParts = groupClassParts(group)
   const rows = filtering
     ? loadedRows.filter((row) => {
         const item = medicalOf(row)
@@ -316,6 +362,7 @@ function Roster({ group }: { group: GroupDetail }) {
               canManage={canManage}
               onAction={onAction}
               medical={medicalOf(row)}
+              onMedicalDate={canWriteMedical ? openMedicalDate : null}
             />
           ))}
         </ul>
@@ -341,7 +388,11 @@ function Roster({ group }: { group: GroupDetail }) {
         <h1 className="text-2xl font-semibold break-words" data-testid="club-group-name">
           {group.name}
         </h1>
-        {group.sectionName ? <p className="text-muted-foreground text-sm">{group.sectionName}</p> : null}
+        {classParts.length > 0 ? (
+          <p className="text-muted-foreground text-sm break-words" data-testid="club-group-class">
+            {classParts.join(' · ')}
+          </p>
+        ) : null}
         <p className="text-muted-foreground text-sm" data-testid="group-places">
           {t('groups.groups.places', {
             places: placesText(group.participantCount ?? 0, group.placesLimit ?? null),
@@ -423,6 +474,11 @@ function Roster({ group }: { group: GroupDetail }) {
         </TabsList>
         <TabsContent value={view} className="flex flex-col gap-2">
           {medicalFilterShown ? (
+            <p className="text-muted-foreground text-sm" data-testid="club-group-medical-hint">
+              {t(canWriteMedical ? 'groups.club.medical.hintCoordinator' : 'groups.club.medical.hintCoach')}
+            </p>
+          ) : null}
+          {medicalFilterShown ? (
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -437,6 +493,21 @@ function Roster({ group }: { group: GroupDetail }) {
               >
                 {t('groups.club.medical.filter')}
               </Button>
+              {toRenew > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-auto min-h-11 rounded-full px-1"
+                  data-testid="club-group-medical-renew"
+                  data-count={toRenew}
+                  onClick={() => {
+                    setNotValidOnly(true)
+                  }}
+                >
+                  <StatusTag status="warning">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
+                </Button>
+              ) : null}
             </div>
           ) : null}
           {body}
@@ -484,6 +555,19 @@ function Roster({ group }: { group: GroupDetail }) {
             setMoveResult(result)
             await refresh()
           }}
+        />
+      ) : null}
+      {sheet?.kind === 'medical' ? (
+        <MedicalDateSheet
+          open
+          onOpenChange={close}
+          personId={sheet.personId}
+          name={sheet.name}
+          onSaved={async () => {
+            flash(t('groups.club.medical.dateSaved'), 'success')
+            await refreshMedical()
+          }}
+          onRefresh={() => void refreshMedical()}
         />
       ) : null}
       {ConfirmDialogElement}
