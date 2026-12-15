@@ -45,7 +45,9 @@ isolation inventory, the new integration test, spec changelog file).
 
 - `yarn typecheck` — green.
 - `jest src/modules/groups/lib/__tests__/group-list.test.ts` — 13 passed.
-- Integration and gate results: see the PR body.
+- `yarn test:integration:vereino --filter ISSUE-1575` — 1 passed (first two runs failed: the test pinned the English locale with a cookie on the wrong origin; it now matches the catalog text of either locale).
+- `--filter TEST-O01` — 2 passed (status route refactored onto the shared audited read); `--filter ISSUE-628` — 1 passed (new isolation probe).
+- `yarn verify` — all 27 steps passed; `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
