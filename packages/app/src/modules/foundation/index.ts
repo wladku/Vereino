@@ -57,8 +57,12 @@ export {
 } from './services/club-data'
 export { mapSyncEnabled, syncTenantEncryptionMaps, type TenantMapSyncResult } from './services/encryption-map-sync'
 export {
+  PILOT_REFRESH_FACT_MODULES,
+  PILOT_REFRESH_OPPONENT_KEY,
+  PILOT_REFRESH_STEPS,
   PILOT_SEED_STEPS,
   checkPilotSeedSteps,
+  emptyPilotRefreshFacts,
   pilotSeedContributorToken,
   pilotSeedModules,
   type PilotPersonRole,
@@ -84,12 +88,24 @@ export {
   type PilotPlanSeries,
   type PilotPlanSlot,
   type PilotPlanThread,
+  type PilotRefreshAttendance,
+  type PilotRefreshClose,
+  type PilotRefreshFacts,
+  type PilotRefreshGroup,
+  type PilotRefreshMember,
+  type PilotRefreshOneOff,
+  type PilotRefreshPlan,
+  type PilotRefreshSeries,
+  type PilotRefreshSession,
+  type PilotRefreshStepName,
   type PilotSeedScope,
   type PilotSeedStepName,
   type PilotWeekday,
 } from './lib/pilot-seed'
 export {
   registerPilotSeedContributor,
+  type PilotRefreshContext,
+  type PilotRefreshStep,
   type PilotSeedContext,
   type PilotSeedContributor,
   type PilotSeedLedger,

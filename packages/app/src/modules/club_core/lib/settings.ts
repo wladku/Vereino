@@ -130,6 +130,11 @@ export function isPzpnCertificationLevel(value: unknown): value is PzpnCertifica
 export const ONLINE_FEE_MODES = ['club_pays', 'payer_pays'] as const
 /** How coaches are settled (R14); a stored setting only until the settlement work (A05). */
 export const COACH_SETTLEMENT_MODELS = ['units_per_contract', 'fixed_base_adjusted'] as const
+/**
+ * Who confirms a substitution a colleague accepted (coach substitutions spec DD-CS04, Q-CS01; #1581): the section's
+ * coordinators (`coordinator`, the default) or nobody — an acceptance takes effect at once (`automatic`).
+ */
+export const COVER_CONFIRMATIONS = ['coordinator', 'automatic'] as const
 /** Whether guardians see the other called-up children (R15). */
 export const CALLED_UP_CHILDREN_VISIBILITY = ['none', 'consented'] as const
 /** The sales document of an order (R16); version 1.0 offers only `none`. */
@@ -204,6 +209,8 @@ export const clubSettingFieldSchemas = {
   showCalledUpChildren: z.enum(CALLED_UP_CHILDREN_VISIBILITY),
   /** Whether a coach may cancel a session; `false` leaves the coach only reporting an absence (#199, DD-37). */
   coachMayCancel: z.boolean(),
+  /** Who confirms a cover request a colleague accepted (#1581, DD-CS04). */
+  coverConfirmation: z.enum(COVER_CONFIRMATIONS),
   /** Whether parent lifts are on for the whole club (parent lifts spec REQ-LF01, #922); off by default. */
   liftsEnabled: z.boolean(),
   orderSalesDocument: z
@@ -264,6 +271,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   coachSettlementModel: 'units_per_contract',
   showCalledUpChildren: 'none',
   coachMayCancel: true,
+  coverConfirmation: 'coordinator',
   liftsEnabled: false,
   orderSalesDocument: 'none',
   formerParticipantRetentionMonths: 12,

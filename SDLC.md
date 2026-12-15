@@ -196,6 +196,41 @@ One production instance serves every club, and one deploy updates every club at 
 
 Production releases happen inside the release window (Tuesday to Thursday, 20:30–22:30 Europe/Warsaw); only a `priority-extreme` fix goes outside it.
 
+## Reporting to Open Mercato
+
+Vereino is built on Open Mercato. Whatever we find wrong in the platform we report upstream, so the fix lands where every Open Mercato application gets it and our local workaround can go away (owner decision, 2026-12-13).
+
+**What counts as a finding:**
+- a defect or gap in `@open-mercato/*`, in the application scaffold, in the create-app template or in an `om-*` skill;
+- the same thing surfacing indirectly, as a new row in CONTRIBUTING.md "Local patches to platform files", a workaround in Vereino code, a lesson whose cause is the platform, or a Vereino skill override that fixes an upstream skill.
+
+Vereino misuse of the platform is not a finding.
+
+**Steps:**
+1. **Verify on upstream `main`.**
+   - Reproduce the behaviour, or point to the code, on the current upstream `main` rather than only on the version Vereino pins.
+   - Search the upstream issues and pull requests (open and closed) for the same report.
+   - If it is fixed already, record that with the fixing pull request and plan to drop the workaround at the next platform upgrade.
+2. **Record it in the same pull request** as the workaround or lesson. Add one file `.ai/upstream/YYYY-MM-DD-slug.md` from `.ai/upstream/_template.md`:
+   - status `draft`;
+   - the channel;
+   - the upstream evidence;
+   - the Vereino workaround;
+   - the ready-to-file text.
+
+   One file per finding, so parallel pull requests share no file.
+3. **Owner approval.** Filing upstream is public and is done as the owner's GitHub account. The owner approves each filing on the record's pull request, or by naming the record in chat. Agents never open, comment on or label upstream issues or pull requests without that approval.
+4. **Channel.**
+   - A small fix with a test goes as a pull request from the owner's fork (Contributor License Agreement signed, upstream pull request template, target `main`).
+   - Anything else goes as an issue.
+   - An `om-*` skill finding goes to the skills repository.
+   - Follow the upstream CONTRIBUTING and issue templates.
+5. **Follow up.**
+   - Set the record's status (`filed`, `fixed-upstream`, `declined`) and link.
+   - Every platform upgrade run reads `.ai/upstream/` and removes the workaround of each `fixed-upstream` record that the new version includes.
+
+**Security findings** never go into this repository, an upstream issue or a pull request description. The agent stops, tells the owner (Ask First) and writes nothing public. The owner reports them privately to the Open Mercato security address in their SECURITY.md.
+
 ## Amending this process
 
 This document and `.ai/agentic.config.json` describe the same process: change them together, and re-run the `om-setup-agent-pipeline` skill when the toolchain or label taxonomy changes. Per-skill deviations — extra review rules, a different PR body template, an added gate step — belong in a repo-local skill of the same name at `.ai/skills/<skill-name>/SKILL.md`, which takes precedence over the installed skill (and can `@`-import or reference it to extend rather than replace it); local rules win, but a repo-local skill cannot grant what the installed skill's safety rules forbid.

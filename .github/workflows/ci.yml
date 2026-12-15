@@ -23,8 +23,9 @@
 # `vereino-ci` runners, the other shards and every other job on `ubuntu-latest`, so one run uses the 8 server slots
 # and GitHub's 20 concurrent jobs at once. A shard goes to the server only when the repository variable
 # `CI_SELF_HOSTED` is `true` and the event is trusted: a `push`, or a `pull_request` whose head branch is in this
-# repository. Every other event (fork PRs above all) stays on `ubuntu-latest`; unsetting the variable sends every job
-# back there. Only `integration-shard` carries the self-hosted expression; `yarn ci-runners:check` fails on any other
+# repository. Every other event (fork PRs above all) stays on `ubuntu-latest`, and so does every run of a
+# dependency-bot branch or actor (`renovate/*`, `dependabot/*`), so the bot-branch Docker clean-up never runs on the
+# shared server daemon while other jobs use it; unsetting the variable sends every job back there. Only `integration-shard` carries the self-hosted expression; `yarn ci-runners:check` fails on any other
 # runner value.
 # The jobs never use a fixed host port and never need sudo on a self-hosted runner, where several jobs share one host.
 name: CI
@@ -149,7 +150,7 @@ jobs:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/') && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor) && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     # The shard numbers come from `changes`: 1-9 for the full suite, fewer for a scoped PR (#1405).
     strategy:

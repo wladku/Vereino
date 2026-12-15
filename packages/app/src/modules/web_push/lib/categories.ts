@@ -75,6 +75,16 @@ function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
   return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
 }
 
+function coverEntry(template: 'coverOffered' | 'coverAccepted' | 'coverConfirmed'): AllowListEntry {
+  return {
+    category: 'session_changes',
+    template,
+    params: ['activity', 'date', 'time'],
+    sessionChange: false,
+    topic: 'session',
+  }
+}
+
 export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.occurrence_cancelled': {
     category: 'session_changes',
@@ -97,6 +107,11 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
       },
     },
   },
+  // Coach substitutions spec REQ-CS09 (#1581): "Cover needed · Żaki · 2026-12-15 17:00" — the activity, day and time,
+  // never the note or a name; not a session change (the session itself did not move).
+  'activities.cover_offered': coverEntry('coverOffered'),
+  'activities.cover_accepted': coverEntry('coverAccepted'),
+  'activities.cover_confirmed': coverEntry('coverConfirmed'),
   'communication.reply': {
     category: 'messages',
     template: 'message',

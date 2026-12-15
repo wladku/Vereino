@@ -48,15 +48,17 @@ export type PilotSeedOutcome =
   | { status: 'refused'; reason: string; slug: string; tables?: string[] }
   | { status: 'incomplete'; step: string; code: string; slug: string; tenantId: string; organizationId: string }
 
-type LedgerRow = { recordId: string | null; value: string | null }
+export type LedgerRow = { recordId: string | null; value: string | null; entity: string }
 
-function emOf(container: AwilixContainer): EntityManager {
+export function emOf(container: AwilixContainer): EntityManager {
   return container.resolve<EntityManager>('em').fork()
 }
 
-async function ledgerRows(em: EntityManager, scope: PilotSeedScope): Promise<Map<string, LedgerRow>> {
+export async function ledgerRows(em: EntityManager, scope: PilotSeedScope): Promise<Map<string, LedgerRow>> {
   const rows = await em.find(PilotSeedItem, { ...scope, deletedAt: null })
-  return new Map(rows.map((row) => [row.itemKey, { recordId: row.recordId ?? null, value: row.value ?? null }]))
+  return new Map(
+    rows.map((row) => [row.itemKey, { recordId: row.recordId ?? null, value: row.value ?? null, entity: row.entity }]),
+  )
 }
 
 /** The ledger of one run over the rows read at its start; `counts` grows with every `ensure`. */
@@ -73,6 +75,11 @@ export function createPilotLedger(
   return {
     counts,
     idOf,
+    seededIds(entity) {
+      const ids = new Set<string>()
+      for (const row of rows.values()) if (row.entity === entity && row.recordId) ids.add(row.recordId)
+      return ids
+    },
     requireId(key) {
       const id = idOf(key)
       if (!id) throw new Error(`[internal] pilot seed, a key no earlier step seeded: ${key}`)
@@ -90,7 +97,7 @@ export function createPilotLedger(
         em.create(PilotSeedItem, { ...scope, itemKey: item.key, module: item.module, entity: item.entity, recordId }),
       )
       await em.flush()
-      rows.set(item.key, { recordId, value: null })
+      rows.set(item.key, { recordId, value: null, entity: item.entity })
       count(item.entity, adopted ? 'existing' : 'created')
       return recordId
     },
@@ -110,7 +117,7 @@ function contributorsOf(container: AwilixContainer): { contributors: PilotSeedCo
 }
 
 /** Takes the run's lease in its own transaction; false when another run holds a live one. */
-async function takeLease(container: AwilixContainer, scope: PilotSeedScope, now: Date): Promise<boolean> {
+export async function takeLease(container: AwilixContainer, scope: PilotSeedScope, now: Date): Promise<boolean> {
   return emOf(container).transactional(async (em) => {
     await em.execute(`select pg_advisory_xact_lock(hashtext('club_core.pilot_seed:' || ?))`, [scope.organizationId])
     const lease = await em.findOne(PilotSeedItem, { ...scope, itemKey: LEASE_KEY, deletedAt: null })
@@ -136,7 +143,7 @@ async function takeLease(container: AwilixContainer, scope: PilotSeedScope, now:
 }
 
 /** Ends the run's lease: the row goes, so a refused or finished run leaves no trace of it. */
-async function releaseLease(container: AwilixContainer, scope: PilotSeedScope): Promise<void> {
+export async function releaseLease(container: AwilixContainer, scope: PilotSeedScope): Promise<void> {
   await emOf(container).nativeDelete(PilotSeedItem, { ...scope, itemKey: LEASE_KEY })
 }
 
@@ -156,7 +163,7 @@ async function writeAnchor(container: AwilixContainer, scope: PilotSeedScope, an
 }
 
 /** The error code of a failed step: a module error's `code`, else `unexpected`. */
-function failureCode(error: unknown): string {
+export function failureCode(error: unknown): string {
   if (isCrudHttpError(error) && typeof error.body.code === 'string') return error.body.code
   return 'unexpected'
 }

@@ -1,0 +1,1 @@
+| 2026-12-14 | Q-PF07 resolved by the owner on #1608 (Ask First approved): phase 3 is a repeatable worker job at 04:00 Europe/Warsaw for `VEREINO_PILOT_REFRESH_SLUGS`, off when empty, refused on production; if staging does not run the scheduler, phase 3 makes the worker schedule it; status set to Ready for implementation |

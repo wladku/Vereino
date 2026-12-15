@@ -13,13 +13,17 @@ import { uiText } from '../_fixtures/ui-text'
 // unticking one leaves three, whose total shows with the fee line "0 zł — paid by the club"; "Pay" opens
 // the gateway's embedded form, confirming it goes to M-09, which shows "Payment in progress" until the webhook lands
 // and then "Payment received" by itself; the charges are paid. A payment cancelled at the provider shows "Payment
-// interrupted — the charges are still open". No new critical or serious axe violation outside the platform baseline
+// interrupted — the charges are still open". M-09 received lists each charge with its "Paid" badge and a "Back to
+// “Today”" block button that opens `/club`; interrupted offers "Back to payments" as the primary button (#1547). No new critical or serious axe violation outside the platform baseline
 // on M-08 and M-09 in light and dark mode, and no overflow.
 test.describe.configure({ timeout: 300_000 })
 
 const IN_PROGRESS = uiText('payments.club.return.inProgress.title')
 const RECEIVED = uiText('payments.club.return.received.title')
 const INTERRUPTED = uiText('payments.club.return.interrupted.title')
+const PAID = uiText('payments.charges.status.paid', { exact: true })
+const BACK_TO_TODAY = uiText('payments.club.return.backToToday', { exact: true })
+const BACK_TO_PAYMENTS = uiText('payments.club.return.back', { exact: true })
 const NO_PAYER = uiText('payments.club.charges.noPayer')
 const FEE_CLUB = uiText('payments.club.quote.feeClub', { exact: true, params: { amount: '0 zł' } })
 
@@ -140,9 +144,21 @@ test('E07-S03 M-08 selection and payment, M-09 in progress, received and interru
     await expect(result).toHaveAttribute('data-state', 'received', { timeout: 25_000 })
     await expect(result).toContainText(RECEIVED)
     for (const chargeId of chargeIds) expect((await getCharge(request, admin, chargeId)).status).toBe('paid')
+    // Each paid charge shows its status badge (#1547).
+    const returned = page.getByTestId('club-payment-return-charge')
+    await expect(returned).toHaveCount(3)
+    for (const index of [0, 1, 2]) {
+      await expect(returned.nth(index)).toHaveAttribute('data-charge-status', 'paid')
+      await expect(returned.nth(index).getByText(PAID)).toBeVisible()
+    }
     await scan('/club/payments/return (received)', async () => {
       await expect(page.getByTestId('club-payment-return')).toHaveAttribute('data-state', 'received')
     })
+    // "Back to “Today”" is a block button that opens `/club`.
+    const today = page.getByRole('link', { name: BACK_TO_TODAY })
+    await expect(today).toHaveAttribute('href', '/club')
+    await today.click()
+    await expect(page).toHaveURL(/\/club\/?(\?|$)/)
 
     // The last payable charge, cancelled at the provider: "interrupted", and it stays open and selectable.
     await page.goto('/club/payments')
@@ -159,6 +175,13 @@ test('E07-S03 M-08 selection and payment, M-09 in progress, received and interru
     await scan('/club/payments/return (interrupted)', async () => {
       await expect(page.getByTestId('club-payment-return')).toHaveAttribute('data-state', 'interrupted')
     })
+    // "Back to payments" is the primary button and leads back to the still open charge.
+    const back = page.getByRole('link', { name: BACK_TO_PAYMENTS })
+    await expect(back).toHaveAttribute('data-testid', 'club-payment-return-back')
+    await expect(back).toHaveClass(/bg-primary/)
+    await back.click()
+    await expect(page).toHaveURL(/\/club\/payments\/?(\?|$)/)
+    await expect(page.locator(`[data-charge-id="${lastId}"]`)).toBeVisible()
 
     expect(violations).toEqual({})
   } finally {

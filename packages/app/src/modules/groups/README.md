@@ -73,3 +73,15 @@ Groups and activities parity spec phase 9 (REQ-A11, J-A01 step 4, D-031 §3). `/
 ## Moving several children (#383)
 
 People life-cycle spec phase L11 (REQ-L15, DD-L16, J-L09). `POST /api/groups/memberships/move-many` runs `groups.memberships.move_many` (`commands/memberships.ts`): with `dryRun` it previews, for 1–100 participant memberships of one group, per child `move`, `skip_already_member` or `skip_not_active` (the single move's rule, `planMove`), the declarations for the old group's sessions from the move day on, the fee note and the age fit (`fitsAgeRange`), with a 15-minute preview token (`lib/rollover-token.ts`); the apply moves every movable child or none in one transaction, drops those declarations there through `activities.groupUsage` (`pendingDeclarations`, `dropDeclarations`) and records them in the log, so one undo restores both groups and the declarations (`restoreDeclarations`). `{ undoToken }` on the same route undoes the caller's own move: a coordinator holds `groups.manage` but not the platform's `audit_logs.undo_self`. The roster's Active view selects rows for the bulk action "Move to another group"; `MoveChildrenDialog` (a dialog on the panel, a full-screen sheet on `/club/groups/[id]`) lists the active participants, ticks the selection, offers the chip **Fits {group}** once the target has an age range, and **Move {n}** previews the ticked children again and applies with that token (409 `move_preview_stale` refreshes the preview with a notice). `MoveChildrenNotice` shows the result with Undo. TEST-L21, TEST-L22.
+
+## Injection spots of the group pages
+
+The group pages host spots that other modules fill with widgets (`widgets/injection-table.ts` of the contributing module), so `groups` never imports them. Without a registered widget a spot renders nothing and makes no request.
+
+| Spot | Where it renders | Context |
+| ---- | ---------------- | ------- |
+| `vereino:club:group:actions` | once, among the actions under the header of `/club/groups/[id]` (#869) | `{ groupId }` |
+| `vereino:club:group:staff-row` | once per staff card (role `coach` or `assistant`, with a person) of the roster on `/club/groups/[id]`, under the role line (#1599) | `{ groupId, personId, role }` |
+| `vereino:backend:group:staff-row` | once per staff row (role `coach` or `assistant`, with a person) of the Roster tab of `/backend/groups/groups/[id]`, in the Person cell after the name (#1599) | `{ groupId, personId, role }` |
+
+The staff-row spots and the rule which rows are staff rows live in `lib/staff-row-spots.ts` (`staffRowSpotContext`); both pages render them through `components/StaffRowSpot.tsx`. A participant row and a row without a person get no spot. A widget on a `/club` spot follows the `AGENTS.md` rule for club spot widgets: it makes no call the caller would be refused.

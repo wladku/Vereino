@@ -14,6 +14,8 @@ import {
   jobCommandContext,
   type PilotPlan,
   type PilotPlanOutline,
+  type PilotRefreshContext,
+  type PilotRefreshFacts,
   type PilotSeedContributor,
   type PilotSeedLedger,
   type PilotSeedScope,
@@ -71,8 +73,110 @@ async function writeOutline(
   )
 }
 
+/** The outline fields of a planned outline, authored by `authorPersonId`, for a series or a session of the group. */
+function outlineFields(
+  scope: PilotSeedScope,
+  outline: PilotPlanOutline,
+  ids: { authorPersonId: string; sectionId: string; groupId: string },
+  target: { activityId: string } | { occurrenceId: string },
+) {
+  return {
+    ...scope,
+    ...ids,
+    ...target,
+    language: 'pl' as const,
+    topic: outline.topic,
+    goal: outline.goal,
+    specificGoals: outline.specificGoals,
+    ageCategory: outline.ageCategory,
+    durationMinutes: outline.durationMinutes,
+    playersCount: null,
+    equipment: outline.equipment,
+    parts: pilotOutlineParts(outline),
+  }
+}
+
+/**
+ * Refresh facts (pilot club refresh spec *Proposed Solution* 3.1, 4.7; #1608): which of the found sessions and series
+ * have a live outline (training's own table; the ids come from the activities facts).
+ */
+async function refreshFacts(ctx: PilotRefreshContext, facts: PilotRefreshFacts): Promise<void> {
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const sessionIds = facts.sessions.map((session) => session.id).filter((id) => !id.startsWith('planned:'))
+  const outlined = sessionIds.length
+    ? await em.find(
+        Outline,
+        { ...ctx.scope, occurrenceId: { $in: sessionIds }, deletedAt: null },
+        { fields: ['id', 'occurrenceId'] },
+      )
+    : []
+  const withOutline = new Set(outlined.map((row) => row.occurrenceId))
+  for (const session of facts.sessions) session.hasOutline = withOutline.has(session.id)
+  const seriesIds = facts.series.map((series) => series.id)
+  const seriesOutlines = seriesIds.length
+    ? await em.find(
+        Outline,
+        { ...ctx.scope, activityId: { $in: seriesIds }, deletedAt: null },
+        { fields: ['id', 'activityId'] },
+      )
+    : []
+  facts.outlinedSeriesIds = [...new Set(seriesOutlines.map((row) => row.activityId as string))]
+}
+
 export const trainingPilotSeedContributor: PilotSeedContributor = {
   module: MODULE,
+  refreshFacts,
+  refreshSteps: [
+    {
+      // A session outline by the test coach on group 2's next session that has none.
+      name: 'training.refresh_outlines',
+      async apply(em, { scope }, plan, ledger) {
+        const entry = plan.sessionOutline
+        if (!entry) return
+        const target = { occurrenceId: entry.occurrenceId }
+        await ledger.ensure(
+          em,
+          { key: entry.key, module: MODULE, entity: 'Outline' },
+          async () => {
+            const row = em.create(
+              Outline,
+              outlineFields(
+                scope,
+                entry.outline,
+                { authorPersonId: plan.testCoachId, sectionId: entry.sectionId, groupId: entry.groupId },
+                target,
+              ),
+            )
+            await em.persist(row).flush()
+            return row.id
+          },
+          async () => (await em.findOne(Outline, { ...scope, ...target, deletedAt: null }))?.id ?? null,
+        )
+      },
+    },
+    {
+      // Group 1's series outline copied into its upcoming sessions without one, by the job's own copy rules.
+      name: 'training.refresh_outline_copies',
+      async apply(em, ctx, plan, ledger) {
+        const entry = plan.outlineCopies
+        if (!entry) return
+        const seriesOutline = await em.findOne(
+          Outline,
+          { ...ctx.scope, activityId: entry.seriesId, deletedAt: null },
+          { fields: ['id'] },
+        )
+        if (!seriesOutline) return
+        await ledger.ensure(em, { key: entry.key, module: MODULE, entity: 'OutlineCopies' }, async () => {
+          const sessions = await upcomingSessions(ctx.container, ctx.scope, entry.seriesId, new Date())
+          await ctx.container.resolve<CommandBus>('commandBus').execute('training.outlines.sync_sessions', {
+            input: { createdIds: sessions.map((session) => session.id), removedIds: [] },
+            ctx: jobCommandContext(ctx.container, ctx.scope),
+          })
+          return seriesOutline.id
+        })
+      },
+    },
+  ],
   steps: [
     {
       name: 'training.outlines',

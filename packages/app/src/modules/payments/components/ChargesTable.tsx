@@ -53,23 +53,11 @@ import {
   type Translate,
 } from './client-helpers'
 import { StatusTag } from '@vereino/ui'
+import { ChargeStatusBadge } from './ChargeStatusBadge'
 
 const PAGE_SIZE = 50
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_PAGES = 50
-
-const STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'error' | 'info' | 'neutral'> = {
-  open: 'info',
-  partially_paid: 'warning',
-  paid: 'success',
-  cancelled: 'neutral',
-  forfeited: 'error',
-}
-
-export function ChargeStatusBadge({ status, t }: { status: string | null; t: Translate }) {
-  if (!status) return null
-  return <StatusTag status={STATUS_VARIANTS[status] ?? 'neutral'}>{t(`payments.charges.status.${status}`)}</StatusTag>
-}
 
 export function OverdueBadge({ t }: { t: Translate }) {
   return (

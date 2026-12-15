@@ -49,6 +49,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'coachSettlementModel'
     | 'showCalledUpChildren'
     | 'coachMayCancel'
+    | 'coverConfirmation'
     | 'liftsEnabled'
     | 'pzpnCertificationLevel'
     | 'orderSalesDocument'
@@ -124,6 +125,10 @@ export class ClubSettings extends ScopedEntityBase {
   /** Whether a coach may cancel a session (#199); `false` leaves only reporting an absence. */
   @Property({ name: 'coach_may_cancel', type: 'boolean', default: true })
   coachMayCancel: boolean = true
+
+  /** `coordinator` | `automatic`: who confirms a cover request a colleague accepted (#1581, DD-CS04). */
+  @Property({ name: 'cover_confirmation', type: 'text', default: 'coordinator' })
+  coverConfirmation: string = 'coordinator'
 
   /** Whether parent lifts are on for the whole club (parent lifts spec REQ-LF01, #922); off by default. */
   @Property({ name: 'lifts_enabled', type: 'boolean', default: false })

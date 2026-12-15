@@ -19,7 +19,9 @@
 // grid, in the mockup's order — Calendar (the member's sessions and, for a person who coaches, "My sessions today and
 // tomorrow" as its second part) and Attendance (the section counts of a coordinator, the coach's unsettled sessions and
 // the guardian's waiting decisions, or "Nothing waits for you") — so with the Messages tile Today never holds more than
-// three tiles. Sessions are rows separated by a line, not cards inside the card.
+// three tiles. Sessions are rows separated by a line, not cards inside the card. #1581 (coach substitutions spec UI row
+// "Today tile"): the Attendance tile lists the cover requests offered to a coach (and their own and accepted ones) and,
+// for a coordinator or an administrator, those waiting for confirmation; the reads run only after a feature check.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -69,6 +71,8 @@ import {
   type DeclaredValue,
   type MemberPerspective,
 } from '../../../components/club/club-client'
+import { CoverRequestsToday } from '../../../components/club/CoverRequestsToday'
+import { useTodayCoverRequests } from '../../../components/club/cover-client'
 import { needsCoach } from '../../../lib/activities-rules'
 import { formatDeadline } from '../../../lib/confirm-by'
 import { coachesAGroup } from '../../../lib/member-session'
@@ -395,6 +399,8 @@ export default function ClubTodayTilesWidget({
   const pastCoachQuery = useMemberCalendar(
     coaches ? { as: 'coach', from: addCalendarDays(today, -UNSETTLED_WINDOW_DAYS), to: today } : null,
   )
+  // #1581: the cover requests offered to the coach, their own and those a coordinator confirms.
+  const cover = useTodayCoverRequests(profile?.contexts ?? [])
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
   const entries = query.data?.items ?? []
@@ -545,7 +551,12 @@ export default function ClubTodayTilesWidget({
   }
 
   const unsettled = coaches ? unsettledEntries(pastCoachQuery.data?.items ?? [], new Date()) : []
-  const nothingWaits = !coordinates && unsettled.length === 0 && pending.length === 0
+  const nothingWaits =
+    !coordinates &&
+    unsettled.length === 0 &&
+    pending.length === 0 &&
+    cover.mine.length === 0 &&
+    cover.toConfirm.length === 0
 
   return (
     <>
@@ -589,6 +600,7 @@ export default function ClubTodayTilesWidget({
         </h2>
         {coordinates ? <SectionCounts today={today} /> : null}
         <UnsettledAlerts entries={unsettled} timeZone={timeZone} />
+        <CoverRequestsToday mine={cover.mine} toConfirm={cover.toConfirm} timeZone={timeZone} />
         {pending.length > 0 ? (
           <ul className="flex flex-col" data-testid="club-tile-attendance">
             {pending.map(({ entry, person }) => (
