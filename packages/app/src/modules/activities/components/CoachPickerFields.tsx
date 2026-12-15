@@ -3,7 +3,8 @@
 // `AssignCoachSheet` (E10-S08 #273): an optional search (the sheet's), the coaches as a radio list — the free ones
 // first, a busy one disabled with "Busy: {session}" — the optional reason and the problem line. The state and the save
 // are `useAssignCoach`'s. The correction of a closed session's coach (#1582) makes the coach and the reason required:
-// the required note and marks, the problems in `ErrorSummary` and at each field (#1331).
+// the required note and marks, the problems in `ErrorSummary` and at each field (#1331); after a version conflict it
+// offers "Reload" under the problem line (#1607).
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
@@ -160,6 +161,21 @@ export function CoachPickerFields({
         <p id={problemId} className="text-destructive text-sm" role="alert" data-testid="assign-coach-problem">
           {problem}
         </p>
+      ) : null}
+      {/* #1607: a version conflict keeps the input; "Reload" reads the session's current version. */}
+      {picker.conflict ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 self-start"
+          data-testid="assign-coach-reload"
+          disabled={picker.reloading}
+          onClick={() => {
+            void picker.reload()
+          }}
+        >
+          {t('activities.substitutions.correct.reload')}
+        </Button>
       ) : null}
     </div>
   )
