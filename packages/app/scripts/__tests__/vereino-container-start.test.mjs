@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  CI_SLOT_LABEL,
+  ciSlotLabels,
   DEFAULT_RETRY_DELAY_MS,
   DEFAULT_START_ATTEMPTS,
   isPortBindError,
@@ -96,4 +98,20 @@ test('startWithPortRetry defaults: five attempts, a real wait, a warning on stde
   assert.equal(started, 'container')
   assert.equal(warn.mock.callCount(), 1)
   assert.match(warn.mock.calls[0].arguments[0], /^\[ephemeral\] container: host port taken/)
+})
+
+test('ciSlotLabels marks a container with the CI slot of the job, and with nothing outside a slot (#1593)', () => {
+  assert.equal(CI_SLOT_LABEL, 'ci-runner.slot')
+  assert.deepEqual(ciSlotLabels({ CI_RUNNER_SLOT: '12' }), { 'ci-runner.slot': '12' })
+  assert.deepEqual(ciSlotLabels({}), {})
+  assert.deepEqual(ciSlotLabels({ CI_RUNNER_SLOT: '0' }), {})
+  assert.deepEqual(ciSlotLabels({ CI_RUNNER_SLOT: '1 x' }), {})
+  const saved = process.env.CI_RUNNER_SLOT
+  process.env.CI_RUNNER_SLOT = '4'
+  try {
+    assert.deepEqual(ciSlotLabels(), { 'ci-runner.slot': '4' })
+  } finally {
+    if (saved === undefined) delete process.env.CI_RUNNER_SLOT
+    else process.env.CI_RUNNER_SLOT = saved
+  }
 })

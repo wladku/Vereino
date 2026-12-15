@@ -57,6 +57,11 @@ export const SETUP_ISOLATION = [
   { line: 'Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$LIBEXEC_DIR/job-completed.sh', why: 'the Docker state of a bot-branch job is removed when it ends' },
   { line: 'case "\\${GITHUB_HEAD_REF:-}" in renovate/*|dependabot/*) bot=yes ;; esac', why: 'the job-completed hook recognises the dependency-bot branches' },
   { line: 'docker builder prune --all --force', why: 'no build cache layer of a bot-branch job reaches a later build' },
+  { line: 'Environment=CI_RUNNER_SLOT=%i', why: "a job's containers carry its slot, so the slots' jobs tell them apart (#1593)" },
+  {
+    line: `info="\\$(docker inspect --format '{{.Created}} {{index .Config.Labels "ci-runner.slot"}}' "\\$id")"`,
+    why: "a bot-branch job's clean-up removes its own containers only, never those of a job still running (#1593)",
+  },
 ]
 
 /** Lines SETUP_SCRIPT must not have, each with what it would break. */
