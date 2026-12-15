@@ -7,12 +7,14 @@
 // A breadcrumb "Club › Sections › {name}" leads back to the club page (E06-S07, #89).
 // The spot `vereino:public:section:actions` (context `{ clubSlug, sectionSlug, placement }`) renders once under the
 // section's header and once after the classes: `enrolment` puts its "Apply" button there (sign-up form spec P-J1, #799).
+// The conditions show as an information notice "Participation requirements" above the classes (mock-up P-02, #1553).
 // Headings: h1 section, h2 blocks. States: loading, error with retry, 404 with a link back to the club page (#263) and
 // "the club does not publish a page".
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
+import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton } from '@vereino/ui'
@@ -113,6 +115,16 @@ function SectionBody({ page }: { page: PublicSectionPage }) {
         </div>
       </section>
       <SectionActions page={page} placement="header" />
+      {blocks.conditions ? (
+        <section aria-labelledby="public-block-conditions" data-testid="public-block-conditions">
+          <Alert style="light" status="information">
+            <h2 id="public-block-conditions" className="mb-1 text-sm leading-5 font-semibold">
+              {t('club_core.public.conditions.title')}
+            </h2>
+            <AlertDescription className="max-w-prose whitespace-pre-line">{blocks.conditions.text}</AlertDescription>
+          </Alert>
+        </section>
+      ) : null}
       <Block id="classes" title={t('club_core.public.classes.title')}>
         <PublicClasses
           groups={blocks.groups}
@@ -132,11 +144,6 @@ function SectionBody({ page }: { page: PublicSectionPage }) {
         />
       </Block>
       <SectionActions page={page} placement="footer" />
-      {blocks.conditions ? (
-        <Block id="conditions" title={t('club_core.public.conditions.title')}>
-          <p className="max-w-prose whitespace-pre-line">{blocks.conditions.text}</p>
-        </Block>
-      ) : null}
       {blocks.materials ? (
         <Block id="materials" title={t('club_core.public.materials.title')}>
           <ul className="flex flex-col gap-2">
