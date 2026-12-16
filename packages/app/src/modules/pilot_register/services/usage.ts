@@ -2,7 +2,7 @@
 // REQ-US01, REQ-US03; #1396). Two sides, both through the register's operator scope (`VEREINO_OPERATOR_*`):
 //
 // - the counting side, run by the daily job's last step in one club's scope: each source module's optional DI
-//   contributor `pilotRegisterUsage.<module>` counts its own records in that club's scope and returns integers only;
+//   contributor `clubUsageCounts.<module>` counts its own records in that club's scope and returns integers only;
 //   `pilot_register` never queries another module's table. What comes back is validated (`lib/usage-metrics.ts`) and
 //   stored as rows of `pilot_register_usage_days` in the operator scope, keyed by the club's register row (insert or
 //   no-op on the unique key);
@@ -15,9 +15,9 @@ import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import {
   USAGE_CONTRIBUTOR_MODULES,
   addCalendarDays,
-  pilotRegisterUsageToken,
+  clubUsageCountsToken,
   type CalendarDate,
-  type PilotRegisterUsageContributor,
+  type ClubUsageCountsContributor,
   type UsageContributorModule,
   type UsageMetricKey,
 } from '@vereino/core'
@@ -38,7 +38,7 @@ import type { ClubScope } from './register'
 
 const logger = createLogger('pilot_register').child({ component: 'usage' })
 
-type Contributor = PilotRegisterUsageContributor<EntityManager>
+type Contributor = ClubUsageCountsContributor<EntityManager>
 
 function emOf(container: AwilixContainer): EntityManager {
   return container.resolve<EntityManager>('em').fork()
@@ -48,7 +48,7 @@ function emOf(container: AwilixContainer): EntityManager {
 export function usageContributors(container: AwilixContainer): Map<UsageContributorModule, Contributor> {
   const found = new Map<UsageContributorModule, Contributor>()
   for (const source of USAGE_CONTRIBUTOR_MODULES) {
-    const token = pilotRegisterUsageToken(source)
+    const token = clubUsageCountsToken(source)
     if (container.hasRegistration(token)) found.set(source, container.resolve<Contributor>(token))
   }
   return found

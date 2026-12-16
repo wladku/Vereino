@@ -1,4 +1,4 @@
-// `pilotRegisterUsage.activities` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*,
+// `clubUsageCounts.activities` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*,
 // DD-US02; #1396): the event metrics of one club day that `activities` owns, which `pilot_register`'s daily club job
 // reads with `hasRegistration` in the club's scope. Only integers leave `activities`: no id, no name.
 //
@@ -10,10 +10,10 @@
 //   declaration link (`link`), never by staff (`staff`);
 // - `club_events.created`: club events created during the club day, not deleted.
 import type { EntityManager } from '@mikro-orm/postgresql'
-import type { PilotRegisterUsageContributor } from '@vereino/core'
+import type { ClubUsageCountsContributor } from '@vereino/core'
 import { Attendance, ClubEvent, Occurrence } from '../data/entities'
 
-export const activitiesUsageContributor: PilotRegisterUsageContributor<EntityManager> = {
+export const activitiesUsageContributor: ClubUsageCountsContributor<EntityManager> = {
   async count(em, scope, request) {
     const clubScope = { tenantId: scope.tenantId, organizationId: scope.organizationId }
     const createdOnDay = { $gte: request.from, $lt: request.to }

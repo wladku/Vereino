@@ -2,7 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { CONTACT_RESOLVER_TOKEN, audienceProviderToken, pilotRegisterUsageToken } from '@vereino/core'
+import { CONTACT_RESOLVER_TOKEN, audienceProviderToken, clubUsageCountsToken } from '@vereino/core'
 import {
   SCOPE_PROVIDER_TOKEN,
   createTokenLinkService,
@@ -127,8 +127,8 @@ export function register(container: AppContainer) {
     [PEOPLE_INVITATION_LINKS]: asValue(invitationLinks),
     // Guardian account spec phase 1 (#1139): the invitation helpers `account_links` reads with `hasRegistration`.
     [PEOPLE_ACCOUNT_LINK_CONTRIBUTION]: asFunction(() => createAccountLinkContribution(container)).scoped(),
-    // `pilotRegisterUsage.people` (operator usage statistics spec DD-US02, DD-US05; #1396): the rolling sign-in counts
+    // `clubUsageCounts.people` (operator usage statistics spec DD-US02, DD-US05; #1396): the rolling sign-in counts
     // per role that `pilot_register`'s daily club job reads with `hasRegistration`. Integers only, in the caller's `em`.
-    [pilotRegisterUsageToken('people')]: asFunction(() => createPeopleUsageContributor(container)).scoped(),
+    [clubUsageCountsToken('people')]: asFunction(() => createPeopleUsageContributor(container)).scoped(),
   })
 }

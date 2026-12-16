@@ -2,7 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { audienceProviderToken, pilotRegisterUsageToken } from '@vereino/core'
+import { audienceProviderToken, clubUsageCountsToken } from '@vereino/core'
 import {
   createTokenLinkService,
   declareClubJobs,
@@ -117,10 +117,10 @@ export function register(container: AppContainer) {
     // for a course term. Stateless, in the caller's scope and EntityManager.
     [ACTIVITIES_PLANNED_SESSION_COUNT]: asValue(plannedSessionCount),
     [ACTIVITIES_SEASON_CONTRIBUTOR]: asValue(seasonContribution),
-    // `pilotRegisterUsage.activities` (operator usage statistics spec DD-US02; #1396): sessions held, recorded and
+    // `clubUsageCounts.activities` (operator usage statistics spec DD-US02; #1396): sessions held, recorded and
     // cancelled, family declarations and club events of a club day, which `pilot_register`'s daily club job reads with
     // `hasRegistration`. Integers only; stateless, in the caller's `em`.
-    [pilotRegisterUsageToken('activities')]: asValue(activitiesUsageContributor),
+    [clubUsageCountsToken('activities')]: asValue(activitiesUsageContributor),
     [audienceProviderToken('activity')]: asValue(activityAudienceProvider),
     [audienceProviderToken('occurrence')]: asValue(occurrenceAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

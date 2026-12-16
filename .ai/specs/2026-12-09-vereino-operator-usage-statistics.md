@@ -61,7 +61,7 @@ The operator runs Vereino instances for many clubs and keeps a pilot register pe
 1. **Extend `pilot_register`, not a new module** (Q-US01, approved). The statistics share the register's operator scope (`pilotRegisterScope()`, DD-PR01), its `operator` role and `pilot_register.view` feature (DD-PR10, Q-US02), its daily club job (DD-PR05), its operator e-mail address (`VEREINO_OPERATOR_EMAIL`) and its "Operator" menu group. Each usage row points at the register row (`pilot_id`), so status filters, not counted clubs and staging pilots come from the register without a copy.
 2. **One instance, one panel.** Staging and production are separate Vereino instances, each with its own database, operator tenant, register and operator panel. The statistics of an instance cover that instance's clubs only; nothing crosses between instances.
 3. **Staging pilots** (REQ-US06, DD-US11). Two new columns on `pilot_register_pilots`: `staging_pilot` (boolean, default false) and `staging_pilot_since` (date). The operator marks or unmarks a row on the register detail (`POST /api/pilot_register/pilots/{id}/staging-pilot`, `pilot_register.manage`), with a required reason that goes to the audit log, like the register's `end` action. The mark is refused on a production instance (`isProductionInstance()`) and on a counted row (it already has the full statistics). The daily job's earlier steps never read the mark, so dates, status moves, reminders and the lapse rule behave as today. A staging copy of the production database never carries a mark (production refuses it).
-4. **Counts cross through optional DI contributors, one per owning module** (DD-US02), the pattern of `groupsActiveParticipantCount` (DD-PR06) and `payments.paidOnTime` (#820). `pilot_register` resolves the token `pilotRegisterUsage.<module>` with `hasRegistration`; each contributor has one method `count(em, clubScope, day)` that returns `{ [metricKey]: integer }` for the keys it owns, and nothing else. A missing module (switched off) means its metrics are absent (stored as no row, shown as "—"), not 0.
+4. **Counts cross through optional DI contributors, one per owning module** (DD-US02), the pattern of `groupsActiveParticipantCount` (DD-PR06) and `payments.paidOnTime` (#820). `pilot_register` resolves the token `clubUsageCounts.<module>` with `hasRegistration`; each contributor has one method `count(em, clubScope, day)` that returns `{ [metricKey]: integer }` for the keys it owns, and nothing else. A missing module (switched off) means its metrics are absent (stored as no row, shown as "—"), not 0.
    - `people`: sign-ins by role (it owns persons, guardianships and `roleHolderIdsOn`, and reads the platform user's `last_login_at` through the foundation's account helpers) and the staff last sign-in date (an integer day count, see the vocabulary);
    - `activities`: sessions held, sessions with attendance recorded, sessions cancelled, club events, attendance declarations by families;
    - `communication`: messages sent, by staff and by families;
@@ -179,16 +179,16 @@ No operator code reads any club table. The register keeps reading only `club_cor
 | Usage rows, quiet state, staging pilot mark | app-own (extend) | `pilot_register` | new table, four columns on `pilot_register_pilots` | DD-US01, DD-US03, DD-US11 |
 | Daily run per club | reuse | `foundation` club jobs, job `pilot_register:daily` | new last step | DD-US04 |
 | Weekly run of the operator organization | reuse | `foundation` `registerModuleSchedule` + scheduled-job scope guard | worker `pilot_register:weekly-summary` | DD-US12 |
-| Sign-in counts | extend | `people` (new contributor `pilotRegisterUsage.people`) | optional DI, integers | DD-US02, DD-US05 |
-| Session, attendance, club event counts | extend | `activities` (`pilotRegisterUsage.activities`) | optional DI | DD-US02 |
-| Message counts | extend | `communication` (`pilotRegisterUsage.communication`) | optional DI | DD-US02 |
-| Charge and payment counts | extend | `payments` (`pilotRegisterUsage.payments`) | optional DI | DD-US02 |
+| Sign-in counts | extend | `people` (new contributor `clubUsageCounts.people`) | optional DI, integers | DD-US02, DD-US05 |
+| Session, attendance, club event counts | extend | `activities` (`clubUsageCounts.activities`) | optional DI | DD-US02 |
+| Message counts | extend | `communication` (`clubUsageCounts.communication`) | optional DI | DD-US02 |
+| Charge and payment counts | extend | `payments` (`clubUsageCounts.payments`) | optional DI | DD-US02 |
 | Active players | reuse | `pilot_register_snapshots` | — | — |
 | Operator e-mails | reuse | `foundation` dispatch, the register's operator e-mail path | `VEREINO_OPERATOR_EMAIL` | — |
 | Charts | reuse | `@open-mercato/ui/backend/charts` | components | DD-US10 |
 | Club list for backfill | reuse | `pilot_register/data/queries.ts` `clubsWithJobState` (DD-M07 key) | shell only | — |
 
-The contributor contract type (`PilotRegisterUsageContributor`) lives in `@vereino/core` (framework-free types; DD-US02) so the four modules do not import `pilot_register`.
+The contributor contract type (`ClubUsageCountsContributor`) lives in `@vereino/core` (framework-free types; DD-US02) so the four modules do not import `pilot_register`.
 
 ## Architecture and Data Flow
 
@@ -196,7 +196,7 @@ The contributor contract type (`PilotRegisterUsageContributor`) lives in `@verei
 foundation sweep ── pilot_register:daily {club scope} (02:30 club tz)
    ├─ (existing) snapshot, status moves, reminders, lapse        (never read the staging pilot mark)
    └─ usage step (last, isolated)
-        ├─ for each registered pilotRegisterUsage.<module>:
+        ├─ for each registered clubUsageCounts.<module>:
         │     count(em, clubScope, day) → { metricKey: integer }      (club scope, module's own query)
         ├─ pilotRegister.recordUsage(pilotId, day, values)              (operator scope, insert or no-op)
         └─ watched row? quiet rule → set/clear quiet_since;
@@ -215,7 +215,7 @@ shell    ── pilot_register usage-backfill [--days 90] | usage-status
 ```
 
 - **Module boundaries:** `pilot_register` owns the usage table, the quiet state and the staging pilot mark; each source module owns its count query; nothing else changes in those modules.
-- **Extension points:** optional DI tokens `pilotRegisterUsage.people|activities|communication|payments`; the existing club job; a module schedule of the operator organization; a link and an action on the register's club detail.
+- **Extension points:** optional DI tokens `clubUsageCounts.people|activities|communication|payments`; the existing club job; a module schedule of the operator organization; a link and an action on the register's club detail.
 - **Alternatives considered:** a read-time query across clubs (rejected: system-scope reads of club tables on every page view); a platform analytics module (none installed for cross-tenant aggregates).
 - **Compatibility:** additive. No existing route, payload, event or column changes; the daily job's earlier steps behave as today; the `club_core.club.deleted` subscriber does not change.
 
@@ -380,7 +380,7 @@ Error codes added to `pilot_register/lib/error-codes.ts`: `usage_range_too_long`
 | Trigger | Producer | Consumer | Side effect | Retry / idempotency / audit behavior |
 |---|---|---|---|---|
 | daily `pilot_register:daily` (usage step) | `foundation` club jobs | `pilot_register` worker → contributors | usage rows, quiet state, quiet e-mails | step isolated: an error is the job's problem, the earlier steps stay; unique key makes reruns no-ops; catch-up 7 days |
-| `pilotRegisterUsage.<module>.count` | `people`, `activities`, `communication`, `payments` | `pilot_register` | integers | read-only, club scope; absent token = absent metrics |
+| `clubUsageCounts.<module>.count` | `people`, `activities`, `communication`, `payments` | `pilot_register` | integers | read-only, club scope; absent token = absent metrics |
 | quiet spell start, reminder n, back | `pilot_register` | operator e-mails `pilot_register.usage_quiet_started`, `.usage_quiet_reminder`, `.usage_quiet_back` (en/pl templates) | club name, slug, group, last staff sign-in day, days quiet, link | `idempotencyKey` `usage-quiet:<clubOrg>:<quietSince>:start|reminder:<n>|back`; (production ∧ counted) ∨ staging pilot; unset address skipped and logged |
 | Monday 07:00 Europe/Warsaw | scheduler (operator organization, `registerModuleSchedule`) | `pilot_register:weekly-summary` worker | one e-mail `pilot_register.usage_weekly` (en/pl) | `idempotencyKey` `usage-weekly:<operatorOrg>:<ISO week>`; a missed Monday is not caught up later in the week |
 | `club_core.club.deleted` | `club_core` | existing `pilot_register` subscriber | unchanged: ends the register row; usage rows stay | idempotent |
