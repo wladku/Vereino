@@ -66,3 +66,12 @@
 ## Open problems / next steps
 
 - Production and staging pick the grant up through the pre-deploy `foundation sync-role-acls-if-changed`.
+
+## Merge of main (2026-12-16, run 64d3ab5c, label `merge-train-conflict`)
+
+- Detached HEAD at `origin/fix/issue-1665-club-roles-cannot-see-notifications` (`f795a741e`), `git merge origin/main`.
+- One conflict, `BACKWARD_COMPATIBILITY.md` §4: main added the #1648 `groups.directory` `levelLabel` entry at the same
+  place as this PR's #1665 entry. Kept both (main's first). No code file was changed on both sides; main's new code
+  (activities, groups, payments, web_push read services) does not touch the bell, the member frames or role defaults.
+- `yarn generate`, `yarn typecheck`, `yarn typecheck:qa`, `yarn format:check`, `yarn contracts:check`,
+  `yarn qa-texts:check` — all ok; `yarn guard` — no blocking findings. No integration rerun: the conflict was docs only.
