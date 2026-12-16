@@ -1,10 +1,14 @@
 // Fixtures of the order campaign tests (payments spec phase 4 step 9, REQ-032; issue #115 E07-S08): the campaign
 // routes, and — until guardians place orders (E07-S09) — a submitted order with its `order` charge and lines written
 // straight into the test database, the way E07-S09's command will store them.
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
-import { OPTIMISTIC_LOCK_HEADER, call } from './club'
+import { APP_ROOT, OPTIMISTIC_LOCK_HEADER, call } from './club'
 
 export type CampaignBody = {
   error?: string
@@ -199,4 +203,61 @@ export async function linePrices(orderId: string): Promise<Record<string, number
     ),
   )
   return Object.fromEntries(result.rows.map((row) => [row.product_id, row.unit_price]))
+}
+
+const KIT_ORDERS_PROBE = path.join(
+  APP_ROOT,
+  '.ai',
+  'qa',
+  'tests',
+  '_fixtures',
+  'payments-kit-orders-probe',
+  'probe.mjs',
+)
+
+export type KitOrderLine = {
+  lineId: string
+  productId: string
+  productName: string
+  size: string | null
+  components: { productId: string; productName: string; size: string | null }[]
+  printName: string | null
+  printNumber: number | null
+  quantity: number
+}
+export type KitOrder = {
+  orderId: string
+  personId: string
+  paid: boolean
+  handedOverAt: string | null
+  lines: KitOrderLine[]
+}
+export type KitOrdersProbeResult = { registered: boolean; results: { campaignId: string; items: KitOrder[] }[] }
+
+/**
+ * Calls the DI read service `payments.kitOrders` (#1647) in a probe process, once per `{ scope, input }`, and returns
+ * whether the token is registered and each result. The probe gets its own private queue directory.
+ */
+export function kitOrdersInProbe(
+  calls: { scope: { tenantId: string; organizationId: string }; input: unknown }[],
+): KitOrdersProbeResult {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(process.execPath, [KIT_ORDERS_PROBE, JSON.stringify({ calls })], {
+      cwd: APP_ROOT,
+      env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the payments kit orders probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return JSON.parse(last) as KitOrdersProbeResult
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
 }
