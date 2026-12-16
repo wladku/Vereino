@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { undoByToken } from '@open-mercato/core/helpers/integration/undoHarness'
 import {
   addDays,
   createActivity,
@@ -14,12 +15,14 @@ import { signInBrowser } from '../_fixtures/club-structure'
 import {
   addSzspEventType,
   certifyClub,
+  deleteSzspEventType,
   mondayOf,
   szspEventTypes,
   szspList,
   updateSzspEventType,
   type SzspEventTypeRow,
 } from '../_fixtures/szsp'
+import { actionLogEntries } from '../_fixtures/people'
 import { uiText } from '../_fixtures/ui-text'
 
 // SZSP copy view spec TEST-SZ04 (REQ-SZ05, REQ-SZ06, J-SZ03; owner decision on #1021): a silver club turns certification
@@ -32,6 +35,10 @@ import { uiText } from '../_fixtures/ui-text'
 // of a class group carries no SZSP facts. In the browser the coach's session edit shows the pickers and the warnings
 // (375 px), and the club settings list the dictionary. The series create form (#1108) offers the pickers for a team of the
 // school only (`schoolTeam` of the dictionary read; a group of another club 404) and saves the chosen pair (375 px).
+// Deleting an entry (REQ-SZ12, SZ-AC-10; #1639): an unused entry is deleted for good against its version (stale 409, no
+// version 400, coach 403), written to the action log and undoable; a type with subtypes, a code a series stores and a
+// code only a session stores answer 409 `szsp_code_in_use`. In the settings the administrator deletes an unused entry
+// after a confirmation, and a used one shows the 409 at its row.
 test.describe.configure({ timeout: 360_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -123,6 +130,43 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     })
     expect(stale.status, JSON.stringify(stale.body)).toBe(409)
 
+    // --- Deleting an entry (REQ-SZ12, #1639) ---
+    const mistake = await addSzspEventType(request, admin, {
+      code: 'trening_pomylka',
+      label: 'Trening dodany przez pomyłkę',
+      parentCode: 'trening',
+      kind: 'training',
+    })
+    expect(mistake.status, JSON.stringify(mistake.body)).toBe(201)
+    const mistakeId = String(mistake.body?.id)
+    expect((await deleteSzspEventType(request, family.coach.token, mistakeId, mistake.body?.updatedAt)).status).toBe(
+      403,
+    )
+    const noVersion = await deleteSzspEventType(request, admin, mistakeId)
+    expect(noVersion.status, JSON.stringify(noVersion.body)).toBe(400)
+    expect(noVersion.body?.code).toBe('lock_token_required')
+    const staleDelete = await deleteSzspEventType(request, admin, mistakeId, '2020-01-01T00:00:00.000Z')
+    expect(staleDelete.status, JSON.stringify(staleDelete.body)).toBe(409)
+    const deleted = await deleteSzspEventType(request, admin, mistakeId, mistake.body?.updatedAt)
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200)
+    const codesNow = async () => ((await szspEventTypes(request, admin)).body?.items ?? []).map((item) => item.code)
+    expect(await codesNow()).not.toContain('trening_pomylka')
+    expect((await deleteSzspEventType(request, admin, mistakeId, mistake.body?.updatedAt)).status).toBe(404)
+    // The delete is in the action log and its undo puts the entry back with its id.
+    const deleteEntry = (await actionLogEntries(request, admin, mistakeId)).find(
+      (item) => item.commandId === 'activities.szsp_event_types.delete',
+    )
+    expect(deleteEntry?.undoToken, 'the delete is in the action log and undoable').toBeTruthy()
+    const undone = await undoByToken(request, admin, String(deleteEntry?.undoToken))
+    expect(undone.ok(), `undo ${String(undone.status())} ${await undone.text()}`).toBe(true)
+    const restored = row((await szspEventTypes(request, admin)).body?.items, 'trening_pomylka')
+    expect(restored).toMatchObject({ id: mistakeId, parentCode: 'trening', label: 'Trening dodany przez pomyłkę' })
+    // A type with subtypes answers 409 `szsp_code_in_use`.
+    const trainingType = row(seeded?.items, 'trening')
+    const typeInUse = await deleteSzspEventType(request, admin, String(trainingType.id), trainingType.updatedAt)
+    expect(typeInUse.status, JSON.stringify(typeInUse.body)).toBe(409)
+    expect(typeInUse.body?.code).toBe('szsp_code_in_use')
+
     // --- Series: the type and subtype of the dictionary; unknown or deactivated codes 400 ---
     const day = addDays(mondayOf(today), 8)
     const series = {
@@ -153,6 +197,11 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
     const trainingDetail = await getActivity(request, admin, training.id)
     expect(trainingDetail.body).toMatchObject({ szspEventType: 'trening', szspEventSubtype: 'trening_wlasny' })
     expect(Array.isArray((trainingDetail.body as { szspDictionary?: unknown }).szspDictionary)).toBe(true)
+    // A code the series stores cannot be deleted.
+    const own = row((await szspEventTypes(request, admin)).body?.items, 'trening_wlasny')
+    const seriesInUse = await deleteSzspEventType(request, admin, String(own.id), own.updatedAt)
+    expect(seriesInUse.status, JSON.stringify(seriesInUse.body)).toBe(409)
+    expect(seriesInUse.body?.code).toBe('szsp_code_in_use')
 
     // A single 2 h 30 match: the kind proposes the match type, not billable, with the 2-hour warning.
     const match = await createActivity(request, admin, {
@@ -251,6 +300,11 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
       String(internalSaved.body?.updatedAt),
     )
     expect(back.status, JSON.stringify(back.body)).toBe(200)
+    // `trening_zwykly` is stored only by that session (no series carries it): it cannot be deleted either.
+    const ordinary = row((await szspEventTypes(request, admin)).body?.items, 'trening_zwykly')
+    const sessionInUse = await deleteSzspEventType(request, admin, String(ordinary.id), ordinary.updatedAt)
+    expect(sessionInUse.status, JSON.stringify(sessionInUse.body)).toBe(409)
+    expect(sessionInUse.body?.code).toBe('szsp_code_in_use')
 
     // A session of a class group (no school team): no SZSP facts.
     const pool = await createActivity(request, admin, {
@@ -301,6 +355,31 @@ test('TEST-SZ04 SZSP type and subtype: club dictionary, series and session types
         .locator('[data-testid="szsp-dictionary-row"][data-code="mecz_mistrzowski"]')
         .getByTestId('szsp-dictionary-inactive'),
     ).toBeVisible()
+    // Deleting an entry in use: confirmed, then the 409 shows at its row and the entry stays.
+    const usedRow = dictionary.locator('[data-testid="szsp-dictionary-row"][data-code="trening_wlasny"]')
+    await usedRow.getByTestId('szsp-dictionary-delete').click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: uiText('activities.common.delete', { exact: true }) })
+      .click()
+    await expect(usedRow.getByTestId('szsp-dictionary-row-problem')).toContainText(
+      uiText('activities.errors.szsp_code_in_use'),
+    )
+    // Deleting the unused entry: cancelled first, then confirmed; the row goes.
+    const mistakeRow = dictionary.locator('[data-testid="szsp-dictionary-row"][data-code="trening_pomylka"]')
+    await mistakeRow.getByTestId('szsp-dictionary-delete').click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: uiText('activities.common.cancel', { exact: true }) })
+      .click()
+    await expect(mistakeRow).toBeVisible()
+    await mistakeRow.getByTestId('szsp-dictionary-delete').click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: uiText('activities.common.delete', { exact: true }) })
+      .click()
+    await expect(mistakeRow).toHaveCount(0)
+    await expect(usedRow).toBeVisible()
 
     // --- The series create form (#1108) at 375 px: the pickers only for a team of the school ---
     await page.setViewportSize({ width: 375, height: 812 })

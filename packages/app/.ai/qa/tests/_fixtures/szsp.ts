@@ -240,6 +240,17 @@ export function updateSzspEventType(
   })
 }
 
+/** `DELETE /api/activities/szsp/event-types/{id}`: deletes an unused entry against `updatedAt` (REQ-SZ12, #1639). */
+export function deleteSzspEventType(request: APIRequestContext, token: string, id: string, updatedAt?: string | null) {
+  return call<Coded & { id?: string }>(
+    request,
+    'DELETE',
+    `/api/activities/szsp/event-types/${id}`,
+    token,
+    updatedAt ? { data: { updatedAt } } : {},
+  )
+}
+
 /** The first published SZSP default (`2026-12-02-provisional`, #1029), as clubs certified before #1245 were seeded. */
 export const SZSP_FIRST_DEFAULT: readonly Omit<SzspEventTypeRow, 'id' | 'updatedAt'>[] = [
   {

@@ -108,6 +108,8 @@ export const errorCodes = [
   { code: 'szsp_entry_duplicate', status: 409, messageKey: 'activities.errors.szsp_entry_duplicate' },
   { code: 'szsp_entry_parent_invalid', status: 400, messageKey: 'activities.errors.szsp_entry_parent_invalid' },
   { code: 'szsp_attendance_not_found', status: 404, messageKey: 'activities.errors.szsp_attendance_not_found' },
+  // Deleting a dictionary entry (REQ-SZ12, #1639): a series or session stores the code, or a subtype hangs under the type.
+  { code: 'szsp_code_in_use', status: 409, messageKey: 'activities.errors.szsp_code_in_use' },
   // "Update to the new default" (#1306): the club's dictionary or the default changed since the preview; nothing to
   // update (not seeded, or only kept entries differ).
   { code: 'szsp_default_update_stale', status: 409, messageKey: 'activities.errors.szsp_default_update_stale' },

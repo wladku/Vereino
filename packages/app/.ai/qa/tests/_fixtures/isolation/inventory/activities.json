@@ -878,6 +878,13 @@
           "params": { "id": "$B:szspEventType" },
           "body": { "label": "Obcy", "updatedAt": "2020-01-01T00:00:00.000Z" }
         }
+      ],
+      "DELETE": [
+        {
+          "probe": "foreign-id",
+          "params": { "id": "$B:szspEventType" },
+          "query": { "updatedAt": "2020-01-01T00:00:00.000Z" }
+        }
       ]
     },
     "/api/activities/szsp/marks": {

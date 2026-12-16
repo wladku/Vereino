@@ -1,7 +1,9 @@
 // `activities.szsp_event_types.create` and `activities.szsp_event_types.update` (SZSP copy view spec phase 2; owner
 // decision on #1021, 2026-12-02): the club administrator maintains the club's SZSP event type and subtype dictionary —
 // adds a type or a subtype, edits its label, parent, billable flag, kind, proposed topic and order, and deactivates or
-// reactivates it. Codes never change and entries are never deleted (sessions and series store the code). Both seed
+// reactivates it. Codes never change. `activities.szsp_event_types.delete` (REQ-SZ12, SZ-AC-10; owner decision on
+// #1639) deletes an entry for good only while no series or session stores its code and no subtype hangs under it
+// (409 `szsp_code_in_use` otherwise: deactivate it instead). Create and update seed
 // the provisional default first when the club has no dictionary yet, so the first edit never starts from an empty
 // list. Club administrator only (`club_admin` grant, club-wide target); the update is versioned by `updated_at` (409
 // when stale) and undoable.
@@ -12,9 +14,20 @@ import { authorizeScoped, type TargetLock } from '@/modules/foundation'
 import type { ActingRole } from '@vereino/core'
 import { activitiesErrors } from '../api/errors'
 import { SzspEventType } from '../data/entities'
-import { szspDefaultUpdateApplySchema, szspEventTypeCreateSchema, szspEventTypeUpdateSchema } from '../data/validators'
-import { szspEntryError, type SzspDefaultUpdatePlan, type SzspEntry } from '../lib/szsp-dictionary'
-import { seedSzspDictionary, szspDefaultUpdate, szspDictionary, szspEntryOf } from '../services/szsp-dictionary'
+import {
+  szspDefaultUpdateApplySchema,
+  szspEventTypeCreateSchema,
+  szspEventTypeDeleteSchema,
+  szspEventTypeUpdateSchema,
+} from '../data/validators'
+import { isSzspCodeInUse, szspEntryError, type SzspDefaultUpdatePlan, type SzspEntry } from '../lib/szsp-dictionary'
+import {
+  seedSzspDictionary,
+  szspDefaultUpdate,
+  szspDictionary,
+  szspEntryOf,
+  szspUsedCodes,
+} from '../services/szsp-dictionary'
 import { activitiesLog, inWriteTransaction, trustedTenantId } from './shared'
 
 export const SZSP_EVENT_TYPE_RESOURCE_KIND = 'activities.szsp_event_type'
@@ -179,6 +192,106 @@ const updateCommand: CommandHandler<Record<string, unknown>, SzspEventTypeComman
   },
 }
 
+export type SzspEventTypeDeleteResult = {
+  entity: { id: string; tenantId: string; organizationId: string }
+  actingRole: ActingRole
+  before: SzspEventTypeSnapshot
+}
+
+/**
+ * `activities.szsp_event_types.delete` (REQ-SZ12, SZ-AC-10; owner decision on #1639): deletes an entry of the club's
+ * dictionary for good. Club administrator only, versioned by `updated_at` (409 when stale); 409 `szsp_code_in_use` while
+ * a series or session of the club stores the code (as type or subtype, cancelled and past sessions included) or a
+ * subtype hangs under the type. The row is locked, so a concurrent edit of the same entry waits. Undoable: the undo
+ * puts the entry back with its id and fields (409 `szsp_entry_duplicate` when the club added the code again meanwhile,
+ * 400 `szsp_entry_parent_invalid` when its type is gone).
+ */
+const deleteCommand: CommandHandler<Record<string, unknown>, SzspEventTypeDeleteResult> = {
+  id: 'activities.szsp_event_types.delete',
+  isUndoable: true,
+  atomicReplay: true,
+  async execute(rawInput, ctx) {
+    const load = loadEntry(ctx)
+    return inWriteTransaction(ctx, 'activities.szsp_event_types.delete', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: szspEventTypeDeleteSchema,
+          resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+          allowedKinds: ADMIN_KINDS,
+          loadTarget: (parsed, txEm, lock) => load(txEm, parsed.id, lock),
+          resolveTarget: (_parsed, entity) =>
+            clubTarget((entity as SzspEventType).id, {
+              tenantId: (entity as SzspEventType).tenantId,
+              organizationId: (entity as SzspEventType).organizationId,
+            }),
+          expectedUpdatedAt: (parsed) => parsed.updatedAt,
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const row = authorized.entity as SzspEventType
+      const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+      const entries = await szspDictionary(em, scope)
+      if (isSzspCodeInUse(entries, row.code, (await szspUsedCodes(em, scope)).get(row.code))) {
+        return activitiesErrors.throw('szsp_code_in_use')
+      }
+      const before = snapshotOf(row)
+      em.remove(row)
+      return { entity: { id: before.id, ...scope }, actingRole: authorized.actingRole, before }
+    })
+  },
+  buildLog: ({ result }) =>
+    activitiesLog({
+      result,
+      resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+      labelKey: 'activities.audit.szsp.eventTypes.delete',
+      fallback: 'Delete an SZSP event type',
+      after: null,
+    }),
+  async undo({ ctx, logEntry }) {
+    const before = logEntry.snapshotBefore as SzspEventTypeSnapshot | null | undefined
+    const em = ctx.transactionalEm
+    if (!before?.id || !em) throw new Error('[internal] missing SZSP event type snapshot for undo')
+    const authorized = await authorizeScoped(
+      {
+        input: szspEventTypeDeleteSchema.pick({ id: true }),
+        resourceKind: SZSP_EVENT_TYPE_RESOURCE_KIND,
+        allowedKinds: ADMIN_KINDS,
+        resolveTarget: (_parsed, _entity, scope) => clubTarget(scope.organizationId, scope),
+      },
+      { id: before.id },
+      ctx,
+      em,
+      { mode: 'replay' },
+    )
+    // The snapshot's club must be the caller's own: an entry of another club answers like an unknown one.
+    if (authorized.tenantId !== before.tenantId || authorized.organizationId !== before.organizationId) {
+      throw new Error('[internal] the SZSP event type snapshot belongs to another club')
+    }
+    const scope = { tenantId: before.tenantId, organizationId: before.organizationId }
+    await assertEntry(em, scope, { code: before.code, parentCode: before.parentCode }, 'create')
+    const now = new Date()
+    em.persist(
+      em.create(SzspEventType, {
+        id: before.id,
+        ...scope,
+        code: before.code,
+        label: before.label,
+        parentCode: before.parentCode,
+        billable: before.billable,
+        kind: before.kind,
+        topic: before.topic,
+        isActive: before.isActive,
+        position: before.position,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    )
+    await em.flush()
+  },
+}
+
 /** The club's dictionary as the audit log keeps it before and after "Update to the new default". */
 export type SzspDictionarySnapshot = { version: string; entries: SzspEventTypeSnapshot[] }
 
@@ -299,4 +412,5 @@ async function replayEntry(ctx: CommandRuntimeContext, id: string | null | undef
 
 registerCommand(createCommand)
 registerCommand(updateCommand)
+registerCommand(deleteCommand)
 registerCommand(updateDefaultCommand)
