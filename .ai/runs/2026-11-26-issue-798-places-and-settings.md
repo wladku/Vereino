@@ -1,6 +1,6 @@
 # Run: issue #798 — E26-S02 places and settings for section sign-ups (phase 1)
 
-- **Goal and trigger:** cezar task (om-auto-fix-issue) for issue #798: build phase 1 of `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (D-041) — group places and the settings the sign-up form will use; nothing public yet.
+- **Goal and trigger:** cezar task (om-auto-fix-issue) for issue #798: build phase 1 of `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (D-041) — group places and the settings the sign-up form will use; nothing public yet.
 - **Spec / issue / branch:** spec phase 1 (REQ-J01, REQ-J02, TEST-J01, AC-J01); issue #798 (epic #787); branch `feat/issue-798-places-and-settings`.
 - **Approvals:** Ask First items of phase 1 approved by the owner on #788 (2026-11-26, comment 7183799608) and restated on #798: the three migrations, the fit rule in `@vereino/core`, the `groups.applicationTargets` contract; Q-J01…Q-J10 take the recommended defaults.
 

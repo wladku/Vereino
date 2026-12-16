@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-06
 - **Trigger:** cezar quick task (owner request): record the owner decision of 2026-12-06 on #1212 in the spec on draft PR #1227, set it Ready, mark the PR ready for review.
-- **Spec:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`
+- **Spec:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`
 - **Issue / PR / branch:** #1212 / #1227 / `docs/issue-1212-facility-renters-spec` (worked on a detached HEAD at its origin tip)
 
 ## Steps
@@ -21,7 +21,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`
+- `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`
 - `.ai/specs/changelog/2026-12-06-vereino-facility-season-rentals-and-renter-billing/2026-12-06-owner-approval.md`
 - `.ai/runs/2026-12-06-issue-1212-facility-renters-spec-2.md`
 

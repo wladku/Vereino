@@ -1,7 +1,7 @@
 # Vereino — facility season rentals and renter billing details (brief phase 5, follow-up)
 
 **Date**: 2026-12-06
-**Status**: In progress — spec story #1212; approved by the owner on #1212 (2026-12-06): Q-SR01…Q-SR12 resolved with their recommended defaults, Q-SR04 clarified (staff may turn an outside club's request into a series), Q-SR10 Ask First approved (the two additive migrations and the additive contract changes; no new module, no new dependency).
+**Status**: Implemented — phase 1 (#1243, PR #1295), phase 2 (#1244, PR #1294) and follow-ups #1302 (PR #1305), #1313 (PR #1327), #1350 (PR #1371) on `main` (close-out #1644, 2026-12-16); spec story #1212; approved by the owner on #1212 (2026-12-06): Q-SR01…Q-SR12 resolved with their recommended defaults, Q-SR04 clarified (staff may turn an outside club's request into a series), Q-SR10 Ask First approved (the two additive migrations and the additive contract changes; no new module, no new dependency).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -412,15 +412,15 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 
 ## Acceptance Criteria
 
-- [ ] **AC-SR01** — On the example club, a season preview of 40 Tuesday dates lists each date with free or its exact existing issue code, and writes nothing.
-- [ ] **AC-SR02** — Saving with the issue dates skipped creates exactly the free dates as rentals with one `series_id`, per-date amounts and deadlines, and charges when `payments` is on. A date taken in between refuses the whole save with 409.
-- [ ] **AC-SR03** — "Cancel from date" cancels every `requested` or `confirmed` date on or after the chosen date by `cancellationOutcome` against its stored deadline (free / late), cancels or forfeits charges per DD-19, sends one e-mail, and sets the series status.
-- [ ] **AC-SR04** — A series date can be confirmed, moved, cancelled by its link and marked no-show like a one-off rental, and still appears in its series.
-- [ ] **AC-SR05** — The renter receives one confirmation e-mail per series and no per-date summaries, in their language, with dates, amounts, total, payee account and rules.
-- [ ] **AC-SR06** — Billing details are optional, validated (NIP checksum), encrypted at rest, prefilled only for a registered renter, hidden from the attendant, erased with the person, included in their data export, and cleared on a request that ends without a rental.
-- [ ] **AC-SR07** — The billing list for a month shows each renter's owed rentals, totals, payment state and billing details, filters by "needs an invoice", and downloads as CSV.
-- [ ] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes.
+- [x] **AC-SR01** — On the example club, a season preview of 40 Tuesday dates lists each date with free or its exact existing issue code, and writes nothing. — PR #1295, `facilities/TEST-SR01-season-quote.spec.ts`
+- [x] **AC-SR02** — Saving with the issue dates skipped creates exactly the free dates as rentals with one `series_id`, per-date amounts and deadlines, and charges when `payments` is on. A date taken in between refuses the whole save with 409. — PR #1295, `facilities/TEST-SR02-season-create.spec.ts`, `facilities/TEST-SR03-season-conflict.spec.ts`
+- [x] **AC-SR03** — "Cancel from date" cancels every `requested` or `confirmed` date on or after the chosen date by `cancellationOutcome` against its stored deadline (free / late), cancels or forfeits charges per DD-19, sends one e-mail, and sets the series status. — PR #1295, `facilities/TEST-SR04-season-cancel-from.spec.ts`; the attendant on the phone PR #1327 (`facilities/TEST-SR09-season-attendant-phone.spec.ts`)
+- [x] **AC-SR04** — A series date can be confirmed, moved, cancelled by its link and marked no-show like a one-off rental, and still appears in its series. — PR #1295, `facilities/TEST-SR05-season-dates.spec.ts`; PR #1327 (`facilities/TEST-SR09-season-attendant-phone.spec.ts`)
+- [x] **AC-SR05** — The renter receives one confirmation e-mail per series and no per-date summaries, in their language, with dates, amounts, total, payee account and rules. — PR #1295, `facilities/TEST-SR02-season-create.spec.ts` (one e-mail in the club's language, no per-date summary)
+- [x] **AC-SR06** — Billing details are optional, validated (NIP checksum), encrypted at rest, prefilled only for a registered renter, hidden from the attendant, erased with the person, included in their data export, and cleared on a request that ends without a rental. — PR #1294 (rentals), PR #1295 (series columns, erasure, export), `facilities/TEST-SR08-billing-details-and-list.spec.ts`, `facilities/TEST-SR06-season-security.spec.ts`
+- [x] **AC-SR07** — The billing list for a month shows each renter's owed rentals, totals, payment state and billing details, filters by "needs an invoice", and downloads as CSV. — PR #1294, PR #1305 (series named), PR #1371 (series link only for staff who can open it), `facilities/TEST-SR08-billing-details-and-list.spec.ts`
+- [x] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. — `facilities/TEST-SR07-season-ui.spec.ts` and `facilities/TEST-SR09-season-attendant-phone.spec.ts` (375 px, pl and en, axe, no overflow), the billing tab in `facilities/TEST-SR08-billing-details-and-list.spec.ts` (cards below `md`, #1309)
+- [x] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. — TEST-SR01…TEST-SR09 on `main`; the series and billing routes in `_fixtures/isolation/inventory/facilities.json` (`foundation/ISSUE-628-cross-club-isolation.spec.ts`)
 
 ## Final Compliance Report
 
@@ -433,7 +433,7 @@ No new club job key, so `SWEEP_SCHEDULES` and `CLUB_JOBS` in `ISSUE-629` are unc
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table and mockup |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
 
-Verdict: `Ready — approved by the owner on #1212 (2026-12-06): every Open Question resolved, migrations approved (Q-SR10)`.
+Verdict: `Implemented — approved by the owner on #1212 (2026-12-06): every Open Question resolved, migrations approved (Q-SR10); phases 1 and 2 on main (close-out #1644)`.
 
 ## Open Questions
 

@@ -1,7 +1,7 @@
 # Run: facilities phase 2 — renter billing details and the monthly billing list (#1244)
 
 - **Trigger:** cezar run `c950df33-0f28-435d-9067-85b18a13ca87` (`vereino-issue`, label `cezar` added to #1244 on 2026-12-07); skill `om-auto-fix-issue` (feature route, spec already approved).
-- **Spec / issue / branch:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` phase 2 (REQ-SR06, REQ-SR07, TEST-SR08); #1244 (owner approval of the spec and the Ask First migrations on #1212, 2026-12-06); branch `feat/issue-1244-renter-billing-details`.
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` phase 2 (REQ-SR06, REQ-SR07, TEST-SR08); #1244 (owner approval of the spec and the Ask First migrations on #1212, 2026-12-06); branch `feat/issue-1244-renter-billing-details`.
 
 ## Goal
 

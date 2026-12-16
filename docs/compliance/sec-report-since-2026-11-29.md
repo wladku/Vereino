@@ -3229,7 +3229,7 @@ Details withheld for private disclosure: this weakness is live on the base branc
 
 **Next steps — go deeper**
 
-- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md` — re-read DD-J10/DD-J11 for every way an applicant-typed field reaches an existing person's record (guardianship, payer, contact, consents).
+- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` — re-read DD-J10/DD-J11 for every way an applicant-typed field reaches an existing person's record (guardianship, payer, contact, consents).
 - Audit `people.guardianships.create` callers for an implicit `isPrimaryPayer` on a reused adult.
 - `om-auto-sec-report-pr pr:1084 --deep-scan` — sweep for other flows where public input selects or edits an existing person.
 

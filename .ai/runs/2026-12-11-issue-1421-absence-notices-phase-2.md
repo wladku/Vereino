@@ -1,7 +1,7 @@
 # Run — #1421 absence notices phase 2 (E44-S03, D-059)
 
 - **Trigger:** cezar task `40ebfa83-2d31-4b40-9333-ee8e23af892a` (workflow `vereino-issue`), skill `om-auto-fix-issue` (feature route). An earlier run (`f70f2652`) declined the issue until phase 1 (#1420) merged; it merged as e08f1fe5b.
-- **Spec:** `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` — Phase 2 (Ready; Q-AN05…Q-AN07 resolved with their defaults, Q-AN11 Ask First approved on PR #1373, including the notification types and the daily club job).
+- **Spec:** `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` — Phase 2 (Ready; Q-AN05…Q-AN07 resolved with their defaults, Q-AN11 Ask First approved on PR #1373, including the notification types and the daily club job).
 - **Issue:** #1421 · **Branch:** `feat/issue-1421-absence-notices-phase-2`
 
 ## Goal

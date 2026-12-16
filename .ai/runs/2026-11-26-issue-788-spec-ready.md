@@ -2,7 +2,7 @@
 
 - **Trigger:** Cezar task 29aae245 for issue #788 (label `cezar`), after the owner decision of 2026-11-26
   (https://github.com/wladku/Vereino/issues/788#issuecomment-7183799608).
-- **Spec:** `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (merged as Draft in PR #789).
+- **Spec:** `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (merged as Draft in PR #789).
 - **Branch:** `docs/issue-788-spec-ready`.
 
 ## Goal
@@ -28,7 +28,7 @@ per phase (E26-S02…S05) with the approvals recorded, and label the phase 1 sto
   from 2026-11-27.
 
 ## Files changed
-- `.ai/specs/2026-11-25-vereino-section-sign-up-form.md`
+- `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md`
 - `.ai/specs/changelog/2026-11-25-vereino-section-sign-up-form/2026-11-26-issue-788-ready.md`
 - `.ai/runs/2026-11-26-issue-788-spec-ready.md`
 

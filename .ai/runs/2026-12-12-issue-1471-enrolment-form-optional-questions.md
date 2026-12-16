@@ -1,7 +1,7 @@
 # Run: #1471 — optional modules add questions to the section sign-up form
 
 - **Trigger:** cezar task `b6df9d41` (workflow `vereino-issue`, skill `om-auto-fix-issue`), issue labelled `cezar` by the owner.
-- **Issue / spec:** #1471 (feature, priority-medium, risk-medium), opened by the owner; Ask First (new extension point in `enrolment`) approved on the issue (2026-12-11, and "approved as specified, additive, optional DI, no migration" on 2026-12-12). Covering spec reused and extended: `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (phase 5, DD-J17, BR-J7).
+- **Issue / spec:** #1471 (feature, priority-medium, risk-medium), opened by the owner; Ask First (new extension point in `enrolment`) approved on the issue (2026-12-11, and "approved as specified, additive, optional DI, no migration" on 2026-12-12). Covering spec reused and extended: `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (phase 5, DD-J17, BR-J7).
 - **Branch:** `feat/issue-1471-enrolment-form-optional-questions`.
 
 ## Steps

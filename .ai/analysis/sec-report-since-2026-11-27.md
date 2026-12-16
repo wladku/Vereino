@@ -2510,7 +2510,7 @@ No findings.
 
 - 3 findings: 0 blocker, 0 major, 1 minor, 1 nit, 1 info; 0 withheld.
 - Top OWASP categories: A04, A01. Deep vectors surfaced: identity binding when reusing a possible duplicate, elevated job context for a delegated decider.
-- Recommended next run: `om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md` — re-review DD-J11 (reuse of duplicates) as an abuse case.
+- Recommended next run: `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` — re-review DD-J11 (reuse of duplicates) as an abuse case.
 
 The accept runs under the application's row lock after `authorizeDecision` (BR-J5); the nested `people` writes run in a server-only job context of the application's club (`sessionOrJob` accepts `system_job` only when the context has no session and the system-actor flag, `people/commands/shared.ts:64-77`), so no route gains the club administrator's write outside this flow; reused persons must be among the stored duplicate candidates and are re-read in scope (`enrolment/commands/accept.ts:197-204`). The applicant CLI is shell-only, takes the club on the command line and finds rows by the keyed e-mail hash; address erasure touches only person-less deliveries in that club.
 
@@ -2557,7 +2557,7 @@ The accept runs under the application's row lock after `authorizeDecision` (BR-J
 
 **Next steps — go deeper**
 
-- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md` — treat DD-J11 reuse plus invitation as an abuse case and decide the binding rule.
+- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` — treat DD-J11 reuse plus invitation as an abuse case and decide the binding rule.
 - Audit `people.persons.create_account` callers for the e-mail source (session input versus the person's stored address).
 - Audit every persistent subscriber for the payload-scope fallback (shared with #905).
 
@@ -2807,7 +2807,7 @@ The group QR code is not a credential: the URL carries only the public club and 
 
 **Next steps — go deeper**
 
-- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md` — the close-out touched its acceptance criteria and it defines a sessionless public route.
+- **[recommended]** `om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` — the close-out touched its acceptance criteria and it defines a sessionless public route.
 - `om-auto-sec-report-pr spec:.ai/specs/2026-10-27-vereino-social-sign-in.md` — criteria ticked here cover the D-027 system-scope lookup.
 - Audit `.github/workflows/merge-train.yml` token permissions (`MERGE_TRAIN_TOKEN`) — the train holds write access to `main`.
 

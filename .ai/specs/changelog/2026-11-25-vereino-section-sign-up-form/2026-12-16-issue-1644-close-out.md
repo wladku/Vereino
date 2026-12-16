@@ -1,0 +1,1 @@
+| 2026-12-16 | Close-out #1644: status Implemented and moved to `implemented/` (phases 1–5 on `main`, AC-J01…AC-J12 ticked); production gate: the release of phase 2 waits for the lawyer's confirmation of Q-J09 |

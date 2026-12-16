@@ -1,7 +1,7 @@
 # Run — issue #1309: season rentals' Series tab and billing list as cards on a phone
 
 - **Trigger:** cezar `vereino-issue` run `bfccd9a0` on the `cezar` label of #1309 (2026-12-08), skill `om-auto-fix-issue` (route: bug → direct fix, `backend-ui` + `testing`).
-- **Spec:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (lines 202, 218, 220, REQ-SR07: "cards on a phone, table from `md`").
+- **Spec:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (lines 202, 218, 220, REQ-SR07: "cards on a phone, table from `md`").
 - **Branch:** `fix/issue-1309-season-rentals-mobile-scroll`.
 
 ## Steps

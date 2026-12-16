@@ -1,7 +1,7 @@
 # Run: PR #1294, fix the failing integration shard 8/9 (TEST-R13)
 
 - **Trigger:** cezar `vereino-pr` run: the required check `integration (shard 8/9)` on PR #1294 (issue #1244) concluded FAILURE.
-- **Spec:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (phase 2, REQ-SR06)
+- **Spec:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (phase 2, REQ-SR06)
 - **Branch:** `feat/issue-1244-renter-billing-details` (worked on a detached HEAD, pushed with `HEAD:` to the branch)
 
 ## Cause

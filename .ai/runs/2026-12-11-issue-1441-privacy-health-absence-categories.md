@@ -2,7 +2,7 @@
 
 - **Trigger:** Cezar run `1636779f-c41c-4ca4-b1b0-9b58387531e5`, label `cezar` on #1441 (owner-filed), skill `om-auto-fix-issue`.
 - **Issue:** #1441 — refs D-059, #1358, PR #1431 (absence notices phase 2).
-- **Spec:** `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (read only; DD-AN05, DD-AN06, REQ-AN12, Q-AN05, Q-AN06). Not changed.
+- **Spec:** `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (read only; DD-AN05, DD-AN06, REQ-AN12, Q-AN05, Q-AN06). Not changed.
 - **Branch:** `docs/issue-1441-privacy-health-absence-categories`.
 - **Route:** `direct` (docs and catalog texts only; no contract, schema or migration).
 

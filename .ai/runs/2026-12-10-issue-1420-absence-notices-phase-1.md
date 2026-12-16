@@ -1,7 +1,7 @@
 # Run — #1420 absence notices phase 1 (E44-S02, D-059)
 
 - **Trigger:** cezar task `f2933d6c-337a-4757-b03b-401e3845f2ea` (workflow `vereino-issue`, label `cezar` on #1420), skill `om-auto-fix-issue` (feature route).
-- **Spec:** `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` — Phase 1 (Ready; Q-AN11 Ask First approved on PR #1373).
+- **Spec:** `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` — Phase 1 (Ready; Q-AN11 Ask First approved on PR #1373).
 - **Issue:** #1420 · **Branch:** `feat/issue-1420-report-notice-attendance`
 
 ## Goal

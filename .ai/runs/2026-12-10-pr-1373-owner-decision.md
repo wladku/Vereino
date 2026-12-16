@@ -1,6 +1,6 @@
 # Run: PR #1373 — apply the owner decision of 2026-12-10 to the absence and injury notices spec
 
-- **Goal and trigger:** cezar run (task `a58644f0`) at the owner's request: apply the owner decision recorded on PR #1373 (2026-12-10) to `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (issue #1359, epic #1358, D-059).
+- **Goal and trigger:** cezar run (task `a58644f0`) at the owner's request: apply the owner decision recorded on PR #1373 (2026-12-10) to `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (issue #1359, epic #1358, D-059).
 - **Branch:** `docs/issue-1359-absence-injury-notices-spec` (worked on a detached HEAD at its origin tip, pushed with `git push origin HEAD:<branch>`; no force-push, no merge).
 
 ## Steps
@@ -19,7 +19,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md`
+- `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md`
 - `.ai/specs/changelog/2026-12-09-vereino-absence-and-injury-notices/2026-12-10-issue-1359-owner-decision.md`
 - `.ai/specs/product-brief.md` (D59 row status cell)
 - this run log

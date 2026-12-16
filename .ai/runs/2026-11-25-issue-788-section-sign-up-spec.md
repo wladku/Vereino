@@ -10,7 +10,7 @@
 1. Claimed #788 (assignee, `in-progress`, `🤖` claim comment naming this run, worktree and branch).
 2. Read D-041 from PR #786's branch `docs/d-041-section-sign-up` (not merged yet) and the epic #787.
 3. Two read-only subagents collected code facts: `groups` (groups, memberships, the #601 fit rule in `groups/lib/groups-rules.ts`), `club_core` (sections, settings, public page P-02, `clubCorePublicSite`), `people` (persons, guardianships, accounts, departure and data-export contributors, no existing duplicate check), `activities` (attendance list from `rosterOn`, `activities.occurrenceFacts`, spots), `facilities` request pattern (token link service, honeypot `website`, rate limits, expiry job), `foundation` helpers, payments generation (no pro-rata), the isolation inventory format and the compliance pack numbering (A16, R21, D-14).
-4. Wrote `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (Draft) after the structure of the training outlines spec; checked the nested-command pattern of the people import (`people/commands/imports.ts` `nestedContext`) before citing it in DD-J10.
+4. Wrote `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (Draft) after the structure of the training outlines spec; checked the nested-command pattern of the people import (`people/commands/imports.ts` `nestedContext`) before citing it in DD-J10.
 5. Amended CM Q-027 (resolution cell) and added changelog files for both specs.
 6. `yarn verify` on the first draft: all 22 steps passed.
 7. A staff-engineer review subagent (read-only) checked the draft against the code and returned 15 findings (1 blocker). All were applied: confirmation tokens moved to a dedicated `enrolment_confirmation_links` table because `createTokenLinkService.issue()` always creates a row (the blocker: "send again" and BR-J3 re-sends were impossible); token routes carry `[clubSlug]` and pass the club scope to the lookup, so no new system-scope exception is needed; accept locks the group and re-counts (DD-J10a), emits the nested commands' events itself (the import's `nestedContext` sets `skipEvents`) and is not undoable; waiting numbers rank by `waiting_since`; season rollover and reference-date season handled (DD-J15a); anonymised columns listed, keyed hashes instead of plain SHA-256, no names in stored notifications; the information text gets its own settings column (consent texts are a closed list capped at 1000 characters); a per-kind field matrix; coaches added as trial recipients with `auditedRead`; `activities.occurrenceFacts.upcomingSessionsOfGroup` added; phase 2 now holds DD-J09 and the switch stays hidden until phase 3.
@@ -30,7 +30,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (new)
+- `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (new)
 - `.ai/specs/2026-10-20-vereino-club-management.md` (Q-027 row)
 - `.ai/specs/changelog/2026-11-25-vereino-section-sign-up-form/2026-11-25-issue-788-spec-created.md`
 - `.ai/specs/changelog/2026-10-20-vereino-club-management/2026-11-25-issue-788-q-027-sign-up-form.md`
