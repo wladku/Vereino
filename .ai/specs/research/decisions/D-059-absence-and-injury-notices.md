@@ -55,7 +55,7 @@ supersedes: none
 ## Applied in
 
 - The product brief: row D59, scope.
-- Epic E44 (#1358) and its spec story #1359: `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md`.
+- Epic E44 (#1358) and its spec story #1359: `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md`.
 
 **To change:** a superseding record approved by the owner.
 

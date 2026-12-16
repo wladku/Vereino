@@ -2,7 +2,7 @@
 
 - **Trigger:** cezar `vereino-issue` task e4e1bb39 (`om-auto-fix-issue 1053`, label `cezar`).
 - **Issue / branch:** #1053 (owner-filed from the security report #1032, A04) / `fix/issue-1053-enrolment-invite-stored-email`.
-- **Spec:** `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (DD-J10, DD-J11, Q-J08); changelog file
+- **Spec:** `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (DD-J10, DD-J11, Q-J08); changelog file
   `.ai/specs/changelog/2026-11-25-vereino-section-sign-up-form/2026-12-02-issue-1053-reused-person.md`.
 
 ## Steps

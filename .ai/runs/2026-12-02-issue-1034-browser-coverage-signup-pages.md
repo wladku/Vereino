@@ -1,7 +1,7 @@
 # Run — #1034 browser coverage of the sign-up confirmation, status and back-office pages
 
 - **Trigger:** cezar run `a155712a-1ea0-4e8a-981d-f6ea9bfe6561` (`om-auto-fix-issue`, label `cezar` on #1034, 2026-12-02).
-- **Issue:** #1034 (AC-J05 and the coverage criterion of `.ai/specs/2026-11-25-vereino-section-sign-up-form.md`).
+- **Issue:** #1034 (AC-J05 and the coverage criterion of `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md`).
 - **Branch:** `test/issue-1034-browser-coverage-signup-pages`.
 
 ## Goal

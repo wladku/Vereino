@@ -1,7 +1,7 @@
 # Run: facilities phase 1 — season rentals for a regular renter (#1243)
 
 - **Trigger:** cezar run `de47e099` (`om-auto-fix-issue`, label `cezar` on #1243), 2026-12-07.
-- **Spec / issue / branch:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` phase 1; issue #1243 (refs #1212); branch `feat/issue-1243-facilities-season-rentals`.
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` phase 1; issue #1243 (refs #1212); branch `feat/issue-1243-facilities-season-rentals`.
 - **Approval:** the spec and the Ask First migration (`facilities_rental_series` + `facilities_rentals.series_id`, Q-SR10) were approved by the owner on #1212 (2026-12-06, comment by `wladku`, author association OWNER). No new module, no new dependency.
 
 ## Goal

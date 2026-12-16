@@ -2,7 +2,7 @@
 
 - **Trigger:** cezar task `023ed591-94b0-4499-9744-2db29c2e3e7f` (workflow `vereino-pr`), skill `om-auto-fix-pr`; the
   owner's comment "## Manual QA: fail" on PR #1431 (2026-12-11T06:58Z, head `4ad63d7`).
-- **Spec:** `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (phase 2; REQ-AN10, REQ-AN12).
+- **Spec:** `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (phase 2; REQ-AN10, REQ-AN12).
 - **Issue / PR / branch:** #1421 · #1431 · `feat/issue-1421-absence-notices-phase-2` (worked on a detached HEAD).
 
 ## Goal

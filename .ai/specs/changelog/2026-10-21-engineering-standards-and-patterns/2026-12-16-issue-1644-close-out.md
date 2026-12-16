@@ -1,0 +1,1 @@
+| 2026-12-16 | Close-out #1644: ENG-AC-05 ticked after the owner's decision on #578 (2026-12-09: the Windows 11 half of ENG-TEST-19 dropped; Linux evidence PR #810, PR #939, `docs/ops/clean-clone-setup.md`); ENG-TEST-19 names the dropped half; the closed #578 removed from the status line and the open-criteria line |

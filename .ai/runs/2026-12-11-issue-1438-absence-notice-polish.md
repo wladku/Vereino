@@ -2,7 +2,7 @@
 
 - **Trigger:** cezar `vereino-issue` run `00ba0b88-cc82-47ae-ad45-2014c4e00f2e` (task "1438"), skill `om-auto-fix-issue`.
 - **Issue:** #1438 (follow-up of the owner's manual QA of PR #1431). Owner decision on the issue (2026-12-11): build once #1431 has merged — it had (`e153c5cfb`).
-- **Spec:** `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (DD-AN10, *Events, Jobs, Notifications* row updated; changelog file `2026-12-11-issue-1438-notice-polish.md`).
+- **Spec:** `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (DD-AN10, *Events, Jobs, Notifications* row updated; changelog file `2026-12-11-issue-1438-notice-polish.md`).
 - **Branch:** `fix/issue-1438-absence-notice-polish`.
 
 ## Steps

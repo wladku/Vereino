@@ -1,7 +1,7 @@
 # Run log — #799 E26-S03 sign-up form, confirmation, coordinator inbox and waiting list (phase 2)
 
 - **Goal / trigger:** Cezar run (task 980a1da2) of `om-auto-fix-issue` for #799; phase 2 of
-  `.ai/specs/2026-11-25-vereino-section-sign-up-form.md`.
+  `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md`.
 - **Branch:** `feat/issue-799-sign-up-form-inbox-waiting-list`; started 2026-11-26.
 - **Approvals:** owner decision on #788 (2026-11-26): module `enrolment`, its three tables, `people.duplicateCandidates`,
   `emailSubjectLimit` in `foundation`, the spot `vereino:public:section:actions`. The slug-free system-scope exception

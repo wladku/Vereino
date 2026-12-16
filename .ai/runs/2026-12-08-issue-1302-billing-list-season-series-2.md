@@ -1,7 +1,7 @@
 # Run: issue #1302 — billing list names the season series (REQ-SR07), second run
 
 - **Trigger:** cezar `vereino-issue` run `e7166407` (label `cezar` re-added on #1302 after #1295 merged, 2026-12-08), skill `om-auto-fix-issue`.
-- **Issue:** #1302; spec `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR07, TEST-SR08). Owner decision on the issue (2026-12-08): build it, no migration, no dependency, no contract change beyond reading `series_id`.
+- **Issue:** #1302; spec `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR07, TEST-SR08). Owner decision on the issue (2026-12-08): build it, no migration, no dependency, no contract change beyond reading `series_id`.
 - **Branch:** `feat/issue-1302-billing-list-season-series-2` (the first run's branch `feat/issue-1302-billing-list-season-series` holds only its log, `.ai/runs/2026-12-08-issue-1302-billing-list-season-series.md`, and stays untouched).
 
 ## Steps

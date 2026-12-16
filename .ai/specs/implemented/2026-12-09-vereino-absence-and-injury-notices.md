@@ -1,7 +1,7 @@
 # Vereino — absence and injury notices from guardians, visible in attendance (E44, D-059)
 
 **Date**: 2026-12-09
-**Status**: Ready for implementation — owner decision 2026-12-10 on PR #1373 (spec story #1359, epic #1358, decision D-059): every recommended default of Q-AN01…Q-AN10 accepted and the Ask First item Q-AN11 approved. Phases 1 and 2 may be built; production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06 (batched lawyer list).
+**Status**: Implemented — phase 1 (#1420, PR #1424), phase 2 (#1421, PR #1431) and follow-ups #1438 (PR #1481), #1469 (PR #1477) on `main` (close-out #1644, 2026-12-16); approved by the owner on 2026-12-10 on PR #1373 (spec story #1359, epic #1358, decision D-059). Production gate: enabling phase 2 in production waits for the lawyer's answers on Q-AN05 and Q-AN06 (batched lawyer list).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -166,7 +166,7 @@ coordinator (phone) -> GET /api/activities/absence-notices?groupId=…&open=true
 
 ### Journey J-AN03 — The coordinator looks at open injuries (phone)
 
-1. On the group page (`/club/groups/[id]`) the coordinator opens the tab **Nieobecności**.
+1. On the group page (`/club/groups/[id]`) the coordinator follows the link **Nieobecności** to the page `/club/absence-notices?groupId=…` (built as a page linked from the group page's actions spot instead of a tab, since `groups` may not import `activities`; #1421).
 2. The list shows open notices, injuries first, then illness and other, each with since, until or expected return, and the number of sessions covered in the next 14 days.
 3. A row opens the notice; the coordinator can end it or withdraw it (a mistake) with a reason.
 
@@ -178,7 +178,7 @@ coordinator (phone) -> GET /api/activities/absence-notices?groupId=…&open=true
 
 ### Journey J-AN05 — A coach records a notice on the phone after a parent's call
 
-1. From the attendance list or the group's **Nieobecności** tab the coach taps **Dodaj zgłoszenie**, chooses the child from the group's roster and fills the same form.
+1. From the attendance list the coach taps **Dodaj zgłoszenie** (built on the attendance list only, not on the group's absences page; #1421), chooses the child from the group's roster and fills the same form.
 2. The notice records the coach as reporter (`source = staff` on the declarations); the guardians are notified "Trener zgłosił nieobecność Jana" so a wrong notice is noticed.
 
 ## UI and Interaction Contracts
@@ -191,7 +191,7 @@ Phone first for every surface (D-029); all routes are member pages under `/club`
 | `/club/absence-notices/new` and `/club/absence-notices/[id]` | the form: person, kind, dates, category, note, expected return; preview "Obejmie N terminów"; end, withdraw | `POST`, `PUT`, `POST …/end`, `POST …/withdraw`; preview `GET /api/activities/absence-notices/preview` | `activities/components/club/ReportAbsence.tsx` (coach's absence form) | member form primitives, radio cards for the category (44 px targets), date inputs, character counter | validation, saving, conflict (409 stale → reload), started sessions skipped, success toast | REQ-AN01–AN05 |
 | `/club/occurrences/[id]` (session page) | "Nie będzie → Dłużej?" link into the form; covered state banner | existing session read + notice fields | `ClubSessionPage.tsx` | existing | covered, not covered | REQ-AN01, REQ-AN06 |
 | `/club/occurrences/[id]/attendance` | tag "Usprawiedliwiony · {category}", summary count, note on tap, **Wrócił**, **Dodaj zgłoszenie** | `GET /api/activities/occurrences/{id}/attendance` (+ fields); `GET /api/activities/absence-notices/{id}` | `ClubAttendancePage.tsx` | existing rows, `Tag` (status variant, never `brand`) | loading, empty, error; filter "Usprawiedliwieni" | REQ-AN06 |
-| `/club/groups/[id]` tab **Nieobecności** | open notices of the group, injuries first | `GET /api/activities/absence-notices?groupId=&open=true` | `groups/frontend/club/groups/[id]/page.tsx` | tabs picked by role (lesson `tabs-primitives-drop-data-testid`), list rows | loading, empty ("Nikt nie zgłosił nieobecności"), error, no access (hidden tab, `nullWhenForbidden`) | REQ-AN07 |
+| `/club/absence-notices?groupId=` (built instead of a `/club/groups/[id]` tab **Nieobecności**, linked from the group page's actions spot; #1421) | open notices of the group, injuries first | `GET /api/activities/absence-notices?groupId=&open=true` | `groups/frontend/club/groups/[id]/page.tsx` | tabs picked by role (lesson `tabs-primitives-drop-data-testid`), list rows | loading, empty ("Nikt nie zgłosił nieobecności"), error, no access (hidden tab, `nullWhenForbidden`) | REQ-AN07 |
 
 ### UI architecture
 
@@ -345,7 +345,7 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 - **Depends on:** phase 1 exit gate; Q-AN05, Q-AN06 and Q-AN07 resolved with their defaults (owner, 2026-12-10). Production enablement (not building) waits for the lawyer's answers on Q-AN05 and Q-AN06.
 - **Outcome:** the coordinator sees open injuries per group; coaches are told about late notices; reporters are asked about the return; categories and notes are cleared after retention.
 - **Why this order / value delivered:** notifications and the coordinator view add value only once notices exist; retention must exist before production enablement.
-- **Deliverables:** group tab; notification types and the web push allow-list; notify subscriber; the daily club job (`SWEEP_SCHEDULES`/`CLUB_JOBS` raised in `ISSUE-629`); "All clubs" contributor change; Today card.
+- **Deliverables:** group tab (built as the page `/club/absence-notices?groupId=` linked from the group page, #1421); notification types and the web push allow-list; notify subscriber; the daily club job (`SWEEP_SCHEDULES`/`CLUB_JOBS` raised in `ISSUE-629`); "All clubs" contributor change; Today card.
 - **Independent slices / estimated commits:** (a) group tab; (b) notifications and push; (c) daily job; (d) "All clubs" and Today. About 4 commits.
 - **Requirements closed:** REQ-AN07, REQ-AN09–REQ-AN12.
 - **Tests:** TEST-AN06, TEST-AN08, TEST-AN09, TEST-AN12; rerun TEST-AN13 and `ISSUE-629`.
@@ -388,19 +388,19 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 
 ## Acceptance Criteria
 
-- [ ] **AC-AN01** — A guardian reports an injury for a range on a 375 px phone in pl and en; the notice holds the category and the note; the preview count equals the sessions covered.
-- [ ] **AC-AN02** — An adult member reports for themself; a ward with an own account reports for themself under the club's declaration policy.
-- [ ] **AC-AN03** — Every planned, not started session of the person's groups in the range carries a "no" declaration linked to the notice, including sessions created or moved into the range later.
-- [ ] **AC-AN04** — Ending or withdrawing restores only declarations the notice wrote and nobody changed since; a stale edit gets 409.
-- [ ] **AC-AN05** — The coach sees "excused · category" and the note on tap on the attendance list; other guardians see nothing.
-- [ ] **AC-AN06** — The section coordinator sees the group's open notices, injuries first, on the phone.
-- [ ] **AC-AN07** — The SZSP view and the PZPN CSV show a covered absence as excused; coach units and the grant statement are unchanged.
-- [ ] **AC-AN08** — The coach of a session within 24 hours gets one notification; the push text has no surname and no category.
-- [ ] **AC-AN09** — The reporter gets one reminder on the expected return date and can end the notice from it.
-- [ ] **AC-AN10** — Club B ids answer 404 on every new route; "All clubs" stops asking to declare covered sessions and shows nothing of another club's notices.
-- [ ] **AC-AN11** — After the retention period the category and the note are empty; departure and club deletion delete notices.
-- [ ] Every listed surface uses the member page shell, `@vereino/ui` primitives, semantic tokens and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-AN01** — A guardian reports an injury for a range on a 375 px phone in pl and en; the notice holds the category and the note; the preview count equals the sessions covered. — PR #1424 (#1420), `activities/TEST-AN01-guardian-reports-injury.spec.ts`
+- [x] **AC-AN02** — An adult member reports for themself; a ward with an own account reports for themself under the club's declaration policy. — #1420, `activities/TEST-AN02-adult-and-ward-report-self.spec.ts`; #1438 (`activities/ISSUE-1438-teen-notice-one-notification-and-end-hint.spec.ts`)
+- [x] **AC-AN03** — Every planned, not started session of the person's groups in the range carries a "no" declaration linked to the notice, including sessions created or moved into the range later. — #1420, `activities/TEST-AN01-guardian-reports-injury.spec.ts`, `activities/TEST-AN03-coverage-follows-sessions.spec.ts`; the daily job's re-apply #1421
+- [x] **AC-AN04** — Ending or withdrawing restores only declarations the notice wrote and nobody changed since; a stale edit gets 409. — #1420, `activities/TEST-AN04-end-and-withdraw.spec.ts`
+- [x] **AC-AN05** — The coach sees "excused · category" and the note on tap on the attendance list; other guardians see nothing. — #1420, `activities/TEST-AN05-coach-sees-excused.spec.ts`, `activities/TEST-AN11-notice-grants.spec.ts`; the session page names the absent with the category, #1469 (`activities/ISSUE-1469-coach-session-absent-names.spec.ts`)
+- [x] **AC-AN06** — The section coordinator sees the group's open notices, injuries first, on the phone. — #1421, `activities/TEST-AN06-coordinator-sees-group-absences.spec.ts` (the page `/club/absence-notices?groupId=` instead of a group tab, J-AN03)
+- [x] **AC-AN07** — The SZSP view and the PZPN CSV show a covered absence as excused; coach units and the grant statement are unchanged. — #1420, `activities/TEST-AN07-excused-in-reports.spec.ts`
+- [x] **AC-AN08** — The coach of a session within 24 hours gets one notification; the push text has no surname and no category. — #1421, `activities/TEST-AN08-coach-told-of-late-notice.spec.ts`
+- [x] **AC-AN09** — The reporter gets one reminder on the expected return date and can end the notice from it. — #1421, `activities/TEST-AN09-return-check-and-retention.spec.ts` (the reminder links to the notice, where "Back from today" ends it)
+- [x] **AC-AN10** — Club B ids answer 404 on every new route; "All clubs" stops asking to declare covered sessions and shows nothing of another club's notices. — #1420, #1421, the routes in `_fixtures/isolation/inventory/activities.json` run by `foundation/ISSUE-628-cross-club-isolation.spec.ts` (TEST-AN10), `activities/TEST-AN12-all-clubs-and-notices.spec.ts`
+- [x] **AC-AN11** — After the retention period the category and the note are empty; departure and club deletion delete notices. — #1421 (retention, `activities/TEST-AN09-return-check-and-retention.spec.ts`, `activities/ISSUE-1421-absence-notices-daily-set-up.spec.ts`), #1420 (`activities/TEST-AN13-notices-leave-with-the-person-and-the-club.spec.ts`)
+- [x] Every listed surface uses the member page shell, `@vereino/ui` primitives, semantic tokens and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states. — the browser checks of TEST-AN01, TEST-AN05, TEST-AN06 at 375 px; #1438 (localized hint on a disabled action)
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — TEST-AN01…TEST-AN13 (TEST-AN10 through `ISSUE-628`), `ISSUE-1421`, `ISSUE-1438`, `ISSUE-1469`
 
 ## Final Compliance Report
 
@@ -414,7 +414,7 @@ Unit tests (100 % lines, branches, functions): `lib/absence-notices.ts` (range v
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
 | Blocking open questions resolved and Ask First items approved | pass | owner decision 2026-12-10 on PR #1373: Q-AN01…Q-AN10 defaults accepted, Q-AN11 approved; Q-AN05 and Q-AN06 stay on the batched lawyer list (production enablement of phase 2 only) |
 
-Verdict: `Ready for implementation — phases 1 and 2; production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06`.
+Verdict: `Implemented — phases 1 and 2 on main (close-out #1644); production enablement of phase 2 waits for the lawyer's answers on Q-AN05 and Q-AN06`.
 
 ## Open Questions
 
