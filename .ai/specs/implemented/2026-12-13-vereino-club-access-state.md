@@ -1,6 +1,6 @@
 # Club access state in the core: what a club sees and is restricted by, set through one public command
 
-**Date**: 2026-12-13
+**Status**: Implemented — owner decision 2026-12-13 on #1529 ("Owner decision (2026-12-13)" comment) approved Q-AS01 and Q-AS02; phases 1–3 landed (#1534, #1613, phase 3 on #1529).
 **Status**: Ready for implementation — owner decision 2026-12-13 on #1529 ("Owner decision (2026-12-13)" comment): the Ask First items Q-AS01 and Q-AS02 approved; Q-AS03…Q-AS05 and the issue's five open questions resolved by the *Resolved assumptions*. Phase 1 may be built.
 
 > Related: #1529 (this story), decisions D-063 (`research/decisions/D-063-source-available-core-and-private-operator-tools.md`, points 2 and 4: operator tools leave the public core, public services name no operator feature) and D-048 (pilot register), the pilot register spec (`implemented/2026-12-01-vereino-pilot-register.md`: REQ-PR08 to REQ-PR12, DD-PR07, DD-PR09, DD-PR11; #995, #1027, #1233, #1262, #1282), the operator usage statistics spec (DD-US02, `pilotRegisterUsage.<module>`, #1396), the many-clubs spec (one club = one tenant, DD-M01; `club_core.clubs.offboard`, DD-M09 club tables). Code read: `pilot_register/lib/club-status.ts` (`ClubStatusView`), `lib/lapse.ts`, `lib/reminders.ts`, `lib/operator-scope.ts` (`registerMayAct`), `services/lapse.ts`, `services/lapse-pages.ts`, `services/lapse-notices.ts`, `services/reminders.ts`, `services/account-links-lapse.ts`, `services/daily.ts`, `services/register.ts` (`readClubStatus`), `commands/pilots.ts` (`advance_lapse`, `mark_reminder_sent`, `mark_lapse_notice_sent`), `commands/interceptors.ts`, `backend/middleware.ts`, `frontend/middleware.ts`, `frontend/club/lapsed/page.tsx`, `widgets/injection-table.ts` (`pilot-banner`, `pilot-settings`), `notifications.ts`, `di.ts`, `api/club-status/route.ts`; `foundation/lib/public-intake.ts` (`PUBLIC_INTAKE_SERVICE`, `assertClubTakesPublicData`); `account_links/services/club-lapse.ts` (`CLUB_LAPSE_TOKEN`); `club_core/data/entities.ts` (`ClubSettings`: `timezone`, `default_locale`, offboarding dates), `club_core/commands/offboarding.ts`, `club_core/lib/club-tables.ts`, `club_core/widgets/injection/offboarding-banner`; `packages/core/src/usage-metrics.ts`; `web_push/lib/categories.ts`; `src/app/api/[...slug]/route.ts` (`apiRequestGuard`). Identifiers: decisions `DD-AS01…`, requirements `REQ-AS01…`, journeys `J-AS01…`, tests `TEST-AS01…`, acceptance `AS-AC-01…`, questions `Q-AS01…`.
@@ -302,14 +302,14 @@ No new UI. Three existing surfaces move module and keep their markup, texts (cat
 
 ## Acceptance Criteria
 
-- [ ] **AS-AC-01** — `club_core.access_state.set` upserts and clears one club's state with an audit entry; a club administrator's call is refused (403).
-- [ ] **AS-AC-02** — The banner and the settings section show the same texts and dates as before for `deciding`, `no_decision` and each stage, read from `GET /api/club_core/access-state`.
-- [ ] **AS-AC-03** — REQ-PR08 and the REQ-PR12 notices hold: each club notice once, the operator's copy once, same keys.
-- [ ] **AS-AC-04** — REQ-PR12 holds with the same codes `club_read_only`, `club_access_lapsed`, `club_unavailable`, the same allow-lists and `/club/lapsed`.
-- [ ] **AS-AC-05** — With `pilot_register` disabled the app builds and starts and nobody is restricted; with the switch off a stored stage restricts nothing and is not shown.
-- [ ] **AS-AC-06** — No source file names `pilotRegisterUsage`, `pilotRegisterPublicIntake` or `account_links.clubLapse`; usage counts are unchanged (TEST-US01).
-- [ ] **AS-AC-07** — TEST-AS06 passes: `pilot_register` reaches clubs only through the command and the DI service.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AS-AC-01** — `club_core.access_state.set` upserts and clears one club's state with an audit entry; a club administrator's call is refused (403).
+- [x] **AS-AC-02** — The banner and the settings section show the same texts and dates as before for `deciding`, `no_decision` and each stage, read from `GET /api/club_core/access-state`.
+- [x] **AS-AC-03** — REQ-PR08 and the REQ-PR12 notices hold: each club notice once, the operator's copy once, same keys.
+- [x] **AS-AC-04** — REQ-PR12 holds with the same codes `club_read_only`, `club_access_lapsed`, `club_unavailable`, the same allow-lists and `/club/lapsed`.
+- [x] **AS-AC-05** — With `pilot_register` disabled the app builds and starts and nobody is restricted; with the switch off a stored stage restricts nothing and is not shown.
+- [x] **AS-AC-06** — No source file names `pilotRegisterUsage`, `pilotRegisterPublicIntake` or `account_links.clubLapse`; usage counts are unchanged (TEST-US01).
+- [x] **AS-AC-07** — TEST-AS06 passes: `pilot_register` reaches clubs only through the command and the DI service.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
 ## Final Compliance Report
 
@@ -322,7 +322,7 @@ No new UI. Three existing surfaces move module and keep their markup, texts (cat
 | UI contracts identify references, canonical components, and theme/state coverage | pass | no new UI; moved surfaces unchanged |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | *Implementation Phases* |
 
-Verdict: `Blocked — Q-AS01 and Q-AS02 (Ask First: migration, route move and renamed seams) need the owner's approval`.
+Verdict: `Implemented — phase 1 (#1534), phase 2 (#1613) and phase 3 (#1529, usage counter names) landed; Q-AS01 and Q-AS02 approved by the owner on #1529 (2026-12-13)`.
 
 ## Resolved assumptions (autonomous defaults)
 

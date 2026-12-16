@@ -1,4 +1,4 @@
-// `pilotRegisterUsage.payments` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*,
+// `clubUsageCounts.payments` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*,
 // DD-US02; #1396): the event metrics of one club day that `payments` owns, which `pilot_register`'s daily club job
 // reads with `hasRegistration` in the club's scope. Only integers leave `payments`: no id, no amount.
 //
@@ -6,10 +6,10 @@
 // - `payments.recorded`: payments created during the club day, any method, with a positive amount, that are neither a
 //   reversing entry nor an overpayment, and that no live reversing entry names (not reversed).
 import type { EntityManager } from '@mikro-orm/postgresql'
-import type { PilotRegisterUsageContributor } from '@vereino/core'
+import type { ClubUsageCountsContributor } from '@vereino/core'
 import { Charge } from '../data/entities'
 
-export const paymentsUsageContributor: PilotRegisterUsageContributor<EntityManager> = {
+export const paymentsUsageContributor: ClubUsageCountsContributor<EntityManager> = {
   async count(em, scope, request) {
     const charges = await em.count(Charge, {
       tenantId: scope.tenantId,

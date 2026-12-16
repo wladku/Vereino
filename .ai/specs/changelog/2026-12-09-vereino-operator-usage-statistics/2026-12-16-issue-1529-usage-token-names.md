@@ -1,0 +1,1 @@
+| 2026-12-16 | The contributor seams are renamed by the club access state spec phase 3 (#1529, REQ-AS06, D-063 point 2): DI tokens `pilotRegisterUsage.<module>` → `clubUsageCounts.<module>`, `pilotRegisterUsageToken` → `clubUsageCountsToken`, `PilotRegisterUsageContributor` → `ClubUsageCountsContributor`; this spec's text follows. Catalogue, counts and contract unchanged. |

@@ -1,7 +1,7 @@
 // The usage metric catalogue and the contributor contract of the operator usage statistics (operator usage statistics
 // spec *Domain Vocabulary* → Metric catalogue, DD-US02, REQ-US02; #1396). `pilot_register` stores one integer per
 // club, club day and key; each source module (`people`, `activities`, `communication`, `payments`) registers one
-// optional DI service `pilotRegisterUsage.<module>` that counts its own records in the club's scope and returns only
+// optional DI service `clubUsageCounts.<module>` that counts its own records in the club's scope and returns only
 // integers keyed by the catalogue. The type lives here, framework-free, so the four modules never import
 // `pilot_register` (and `pilot_register` never imports them).
 import type { CalendarDate } from '#src/calendar-date'
@@ -62,8 +62,8 @@ export type UsageCountRequest = {
   rolling: boolean
 }
 
-/** The optional DI service each source module registers under `pilotRegisterUsageToken(<module>)`. */
-export type PilotRegisterUsageContributor<Em = unknown> = {
+/** The optional DI service each source module registers under `clubUsageCountsToken(<module>)`. */
+export type ClubUsageCountsContributor<Em = unknown> = {
   count(em: Em, scope: UsageClubScope, request: UsageCountRequest): Promise<UsageCounts>
 }
 
@@ -85,9 +85,9 @@ export const USAGE_MODULE_METRICS: Readonly<Record<UsageContributorModule, reado
   payments: ['charges.issued', 'payments.recorded'],
 }
 
-/** The DI token of a module's contributor (`pilotRegisterUsage.people`, …). */
-export function pilotRegisterUsageToken(module: UsageContributorModule): string {
-  return `pilotRegisterUsage.${module}`
+/** The DI token of a module's contributor (`clubUsageCounts.people`, …). */
+export function clubUsageCountsToken(module: UsageContributorModule): string {
+  return `clubUsageCounts.${module}`
 }
 
 const ROLLING = new Set<string>(ROLLING_USAGE_METRICS)
