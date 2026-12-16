@@ -204,6 +204,25 @@ export async function rangesByEntry(
   return new Map(rows.map((row) => [row.entryId, row]))
 }
 
+/**
+ * The "U" ranges of the teams' age categories among `groups`, by entry id: only entries that are live entries of the
+ * club's dictionary and carry a range (the sign-up form's targets, the public catalog's youngest-first order; #1676).
+ */
+export async function categoryRanges(
+  em: EntityManager,
+  scope: GroupsScope,
+  groups: readonly { readonly kind: string; readonly ageCategoryEntryId?: string | null }[],
+): Promise<Map<string, AgeCategoryRange>> {
+  const entryIds = [
+    ...new Set(
+      groups.flatMap((group) => (group.kind === 'team' && group.ageCategoryEntryId ? [group.ageCategoryEntryId] : [])),
+    ),
+  ]
+  const live: string[] = []
+  for (const entryId of entryIds) if (await isAgeCategoryEntry(em, scope, entryId)) live.push(entryId)
+  return rangesByEntry(em, scope, live)
+}
+
 /** The season of `seasonId`, or else the live season that contains `today` (the latest start when several do). */
 export async function seasonForReference(
   em: EntityManager,

@@ -7,6 +7,7 @@
 // A `PublicBlockProvider` (`club_core/services/public-blocks.ts`): `club_core` calls it only for a club that publishes
 // its page and the `description_schedule` block, inside the tenant and organization its slug lookup found, and passes
 // the public sections; every read here carries that scope. Nothing beyond what the section pages already publish.
+// The groups come youngest first across sections (`youngestFirstGroups`, #1676).
 import type { AwilixContainer } from 'awilix'
 import type {
   PublicBlockProvider,
@@ -17,6 +18,7 @@ import type { PublicFinderBlock, PublicFinderGroup } from '../../club_core/lib/p
 import type { PublicScheduleBlock } from '../../activities/lib/public-schedule'
 import type { PublicPricesBlock } from '../../payments/lib/public-prices'
 import { ageReferenceDate } from '../lib/age'
+import { youngestFirstGroups } from '../lib/finder-order'
 import { applyPath } from '../lib/paths'
 import { applicationTargets, clubDay, enrolmentSettings, isOfferedGroup, type EnrolmentScope } from './directory'
 
@@ -97,7 +99,7 @@ export function createPublicFinder(container: AwilixContainer): PublicBlockProvi
           })
         }
       }
-      return groups.length > 0 ? { referenceDate, groups } : null
+      return groups.length > 0 ? { referenceDate, groups: youngestFirstGroups(groups) } : null
     },
   }
 }

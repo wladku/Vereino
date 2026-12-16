@@ -108,3 +108,41 @@ export function birthYearFit(year: number, date: CalendarDate, rule: FitRule | n
   const lastOlder = isCalendarDate(candidate) ? candidate : `${prefix}-02-28`
   return older ? { kind: 'until', date: lastOlder } : { kind: 'from', date: addDays(lastOlder, 1) }
 }
+
+/**
+ * The youngest age a group takes, as the public lists order groups youngest first (#1676), from the same inputs as
+ * `fitRuleOf`: a "U" range of a team's age category counts first (a child of "U{from}" is `from − 1` at the end of the
+ * reference year), else the group's own ages (an age range open below starts at 0). Null for a group with neither.
+ */
+export function youngestAge(
+  category: AgeCategoryRange | null,
+  ages: { ageFrom: number | null; ageTo: number | null },
+): number | null {
+  if (category) return category.uFrom - 1
+  if (ages.ageFrom === null && ages.ageTo === null) return null
+  return ages.ageFrom ?? 0
+}
+
+/** What `sortYoungestFirst` orders by. */
+export type YoungestFirstKey = { readonly youngestAge: number | null; readonly name: string; readonly id: string }
+
+/**
+ * `items` youngest first (#1676): by `youngestAge` ascending, groups without an age after all others, then by name,
+ * then by id, so the order never depends on the database. Returns a new array.
+ */
+export function sortYoungestFirst<T>(items: readonly T[], keyOf: (item: T) => YoungestFirstKey): T[] {
+  const keyed = items.map((item) => ({ item, key: keyOf(item) }))
+  keyed.sort((a, b) => compareYoungestFirst(a.key, b.key))
+  return keyed.map((entry) => entry.item)
+}
+
+function compareYoungestFirst(a: YoungestFirstKey, b: YoungestFirstKey): number {
+  if (a.youngestAge !== b.youngestAge) {
+    if (a.youngestAge === null) return 1
+    if (b.youngestAge === null) return -1
+    return a.youngestAge - b.youngestAge
+  }
+  const byName = a.name.localeCompare(b.name)
+  if (byName !== 0) return byName
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
