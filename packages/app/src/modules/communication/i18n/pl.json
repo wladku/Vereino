@@ -283,5 +283,16 @@
   "communication.direct.errors.subjectRequired": "Wpisz temat.",
   "communication.direct.errors.bodyRequired": "Wpisz treść wiadomości.",
   "communication.reply.errors.bodyRequired": "Wpisz treść odpowiedzi.",
-  "communication.message.edit.errors.bodyRequired": "Wiadomość nie może być pusta."
+  "communication.message.edit.errors.bodyRequired": "Wiadomość nie może być pusta.",
+  "communication.notifications.title": "Powiadomienia",
+  "communication.notifications.bell": "Powiadomienia",
+  "communication.notifications.bellUnread": "Powiadomienia, nieprzeczytane: {count}",
+  "communication.notifications.unread": "Nieprzeczytane",
+  "communication.notifications.markRead": "Oznacz jako przeczytane",
+  "communication.notifications.markAllRead": "Oznacz wszystkie jako przeczytane",
+  "communication.notifications.more": "Pokaż więcej",
+  "communication.notifications.empty": "Nie masz jeszcze powiadomień.",
+  "communication.notifications.loading": "Wczytywanie powiadomień…",
+  "communication.notifications.errors.load": "Nie udało się wczytać powiadomień.",
+  "communication.notifications.errors.markRead": "Nie udało się oznaczyć powiadomienia jako przeczytanego. Spróbuj ponownie."
 }

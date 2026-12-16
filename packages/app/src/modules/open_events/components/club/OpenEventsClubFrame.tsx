@@ -11,6 +11,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { useLocale, useLocaleLocked, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   BACKEND_HREF,
@@ -131,6 +132,8 @@ export function OpenEventsClubFrame({
       signOutLabel={labels.signOut}
       onSignOut={memberContextStore.clear}
       switchers={switchers}
+      // The member header's actions (the notification bell, #1665; the club switcher of linked accounts, #1139).
+      headerAction={profile ? <InjectionSpot spotId="vereino:club:shell:header" context={{}} /> : null}
       Link={MemberLink}
       banner={<RecordConflictBanner />}
     >
