@@ -516,5 +516,10 @@
   "enrolment.courseSessions.few": "{count} terminy",
   "enrolment.courseSessions.many": "{count} terminów",
   "enrolment.courseSessions.other": "{count} terminu",
-  "enrolment.public.group.course": "{amount} za {sessions}, {term}"
+  "enrolment.public.group.course": "{amount} za {sessions}, {term}",
+  "enrolment.public.group.courseInstalments": "{amount} za {sessions}, {term}, lub w {instalments}",
+  "enrolment.courseInstalments.one": "{count} racie",
+  "enrolment.courseInstalments.few": "{count} ratach",
+  "enrolment.courseInstalments.many": "{count} ratach",
+  "enrolment.courseInstalments.other": "{count} ratach"
 }

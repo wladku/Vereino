@@ -1,7 +1,7 @@
 # Vereino — course fees paid upfront (a course of N sessions) next to monthly membership fees
 
 **Date**: 2026-12-11
-**Status**: Ready for implementation — spec story #1456 (owner's decision session of 2026-12-11). The owner accepted the defaults of Q-CF01…Q-CF10 and Q-CF12 and approved the Ask First item Q-CF11 on #1456 (2026-12-12). Phase stories: #1489, #1490, #1491, #1492.
+**Status**: Implemented — every phase landed (#1489, #1490, #1491, #1492) and the public "or in {k} instalments" wording of REQ-CF05 with #1640 (2026-12-16). Spec story #1456 (owner's decision session of 2026-12-11). The owner accepted the defaults of Q-CF01…Q-CF10 and Q-CF12 and approved the Ask First item Q-CF11 on #1456 (2026-12-12). Phase stories: #1489, #1490, #1491, #1492.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -435,8 +435,8 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
   - isolation probes;
   - i18n.
 - **Independent slices / estimated commits:** (a) rules + generator; (b) editor; (c) overview route + page. About 3 commits.
-- **Requirements closed:** REQ-CF07, REQ-CF08
-- **Tests:** TEST-CF07, TEST-CF10 (overview probe)
+- **Requirements closed:** REQ-CF07, REQ-CF08; REQ-CF05 (the "or in {k} instalments" wording, landed separately with #1640)
+- **Tests:** TEST-CF07, TEST-CF10 (overview probe); TEST-CF04 and TEST-CF06 (instalment wording, #1640)
 - **Validation:** as phase 1
 - **Exit gate:** J-CF04 passes; the overview passes its loading, empty, error, keyboard, dark mode and 375 px states.
 
@@ -498,16 +498,16 @@ The cross-club probes join `ISSUE-628-cross-club-isolation` through the inventor
 
 ## Acceptance Criteria
 
-- [ ] **AC-CF01** — The Dev Academy treasurer creates a 15-session course fee for the swim group. One generation gives each of the participants one charge of 450.00 zł due on the set date, and a second run creates nothing.
-- [ ] **AC-CF02** — A child accepted with 10 of 15 sessions left is charged 300.00 zł by the next run with the default rule, or 450.00 zł with `full`. A child accepted with no sessions left is not charged.
-- [ ] **AC-CF03** — A guardian sees the course name, the sessions and the term on `/club/payments`, and pays by cash, transfer or Stripe. A missed or club-cancelled session leaves the charge unchanged.
-- [ ] **AC-CF04** — The public group page and (phase 2) the sign-up form show "{price} for {N} sessions, {term}" in en and pl when prices are published.
-- [ ] **AC-CF05** — (phase 3) A course of 3 instalments gives 3 charges per participant, and the course overview shows charged, paid and outstanding per participant.
-- [ ] **AC-CF06** — (phase 4) With `unused_sessions`, ending a membership mid-course creates a proposal with the formula's values. Confirming cancels the open instalments and puts the excess on "to refund". With `none`, nothing is proposed.
-- [ ] **AC-CF07** — Monthly, one-off and per-session charges of a club are identical with and without the course feature.
-- [ ] **AC-CF08** — Club B never reads or changes club A's course fees, overviews or settlements (404). Club export and deletion include `payments_course_leaves`.
-- [ ] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states.
-- [ ] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes.
+- [x] **AC-CF01** — The Dev Academy treasurer creates a 15-session course fee for the swim group. One generation gives each of the participants one charge of 450.00 zł due on the set date, and a second run creates nothing. Evidence: TEST-CF01 (#1489).
+- [x] **AC-CF02** — A child accepted with 10 of 15 sessions left is charged 300.00 zł by the next run with the default rule, or 450.00 zł with `full`. A child accepted with no sessions left is not charged. Evidence: TEST-CF02 (#1489); the accept sheet quote in TEST-CF06 (#1490).
+- [x] **AC-CF03** — A guardian sees the course name, the sessions and the term on `/club/payments`, and pays by cash, transfer or Stripe. A missed or club-cancelled session leaves the charge unchanged. Evidence: TEST-CF03 (#1489); TEST-CF01 checks the charge after a cancelled session.
+- [x] **AC-CF04** — The public group page and (phase 2) the sign-up form show "{price} for {N} sessions, {term}" in en and pl when prices are published. Evidence: TEST-CF04 (#1489) and TEST-CF06 (#1490), both extended with the "or in {k} instalments" wording in en and pl (#1640).
+- [x] **AC-CF05** — (phase 3) A course of 3 instalments gives 3 charges per participant, and the course overview shows charged, paid and outstanding per participant. Evidence: TEST-CF07 (#1491); ISSUE-1512 for the instalment validation messages.
+- [x] **AC-CF06** — (phase 4) With `unused_sessions`, ending a membership mid-course creates a proposal with the formula's values. Confirming cancels the open instalments and puts the excess on "to refund". With `none`, nothing is proposed. Evidence: TEST-CF08 (#1492).
+- [x] **AC-CF07** — Monthly, one-off and per-session charges of a club are identical with and without the course feature. Evidence: TEST-CF09 (#1489, #1492).
+- [x] **AC-CF08** — Club B never reads or changes club A's course fees, overviews or settlements (404). Club export and deletion include `payments_course_leaves`. Evidence: the course probes in `_fixtures/isolation/inventory/payments.json` run by `ISSUE-628-cross-club-isolation` (#1489, #1491, #1492); `payments_course_leaves` in `payments/lib/club-tables.ts` (#1492).
+- [x] Every listed backend surface matches its recorded Open Mercato reference and uses the canonical shell/components, shared API helpers, semantic tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode, and dark-mode states. Evidence: the axe, 375 px and colour-scheme checks of TEST-CF03, TEST-CF04, TEST-CF06, TEST-CF07 and TEST-CF08; QA follow-ups #1513 and the manual QA fix of PR #1519.
+- [x] Every affected API and UI path has self-contained integration coverage and the configured validation gate passes. Evidence: TEST-CF01–TEST-CF09, ISSUE-1512, ISSUE-1513 and the cross-club probes; `yarn verify` green on each phase PR and on #1640.
 
 ## Final Compliance Report
 

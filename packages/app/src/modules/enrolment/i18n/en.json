@@ -516,5 +516,10 @@
   "enrolment.courseSessions.few": "{count} sessions",
   "enrolment.courseSessions.many": "{count} sessions",
   "enrolment.courseSessions.other": "{count} sessions",
-  "enrolment.public.group.course": "{amount} for {sessions}, {term}"
+  "enrolment.public.group.course": "{amount} for {sessions}, {term}",
+  "enrolment.public.group.courseInstalments": "{amount} for {sessions}, {term}, or in {instalments}",
+  "enrolment.courseInstalments.one": "{count} instalment",
+  "enrolment.courseInstalments.few": "{count} instalments",
+  "enrolment.courseInstalments.many": "{count} instalments",
+  "enrolment.courseInstalments.other": "{count} instalments"
 }
