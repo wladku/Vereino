@@ -69,7 +69,17 @@
 
 ## Results
 
-(filled in below as the runs finish)
+- `yarn test:integration:vereino --filter TEST-SV03`: first run failed at the 401 check. `Expected: 401 Received: 200`: the shared Playwright request context keeps the cookies of earlier sign-ins. Fixed with a fresh context; then `1 passed (1.9m)`.
+- `--filter TEST-SV04`:
+  - first run failed: `locator('dt').filter({ hasText: 'Instructor' })` was not found, because the `en` pass rendered Polish. The club's `defaultLocale` wins over the cookie (lesson `member-pages-locale-follows-the-member-not-the-cookie`, recurrence recorded).
+  - after the fix: `1 passed (2.1m)`; again after a lint rename: `1 passed (2.3m)`.
+- `--filter TEST-SV05`:
+  - failed twice with `Expected: 200 Received: 401` on the coach's cancellation after `signInBrowser`, which ends the coach's API tokens. A fresh `getAuthToken` with the new password still answered 401.
+  - Moved the cancellation (of a later session) before the browser sign-in: `1 passed (1.9m)`; again after the lint fix: `1 passed (1.9m)`.
+- `yarn verify`:
+  - first run failed at `lint`: `react-hooks/rules-of-hooks` on a test helper named `useLocale`. Renamed it to `switchLocale`.
+  - `--from lint`: all 23 steps passed; final full run: `[verify] all 27 step(s) passed`.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
