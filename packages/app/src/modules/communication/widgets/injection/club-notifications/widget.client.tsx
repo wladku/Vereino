@@ -33,13 +33,15 @@ export default function ClubNotificationsBellWidget() {
       ? t('communication.notifications.bellUnread', { count: String(count) })
       : t('communication.notifications.bell')
   const current = pathname === CLUB_NOTIFICATIONS_HREF
+  // `-my-1`: the 44 px target overlaps the club bar's own padding instead of growing it, so the bar keeps the 36 px of
+  // its text and the phone header stays the bar plus one switcher row (at most 92 px, #1467; E06-S20).
   return (
     <Link
       href={CLUB_NOTIFICATIONS_HREF}
       aria-label={label}
       aria-current={current ? 'page' : undefined}
       title={label}
-      className="text-club-accent-foreground hover:bg-club-accent-foreground/10 focus-visible:focus-indicator relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md outline-none"
+      className="text-club-accent-foreground hover:bg-club-accent-foreground/10 focus-visible:focus-indicator relative -my-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md outline-none"
       data-testid="club-notifications-bell"
       data-count={String(count)}
     >

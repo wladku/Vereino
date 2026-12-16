@@ -26,6 +26,12 @@ every assignable role implies. A new member frame (any component that renders `M
 test of a new in-app notice for a person who works on `/club` checks it on `/club/notifications` (or the bell's
 `data-count`), not only through `GET /api/notifications`.
 
+A header action is a 44 px tap target in a club bar whose text sets it to 36 px. Without `-my-1` on the bell, the bar grew
+to 44 px, the 375 px header of a guardian with wards reached 97 px, and `E06-S20` (header at most 92 px, #1467) failed
+in CI shard 9 while the bell's own test passed. A new header action keeps its 44 px box and overlaps the bar's padding
+(`-my-1`) rather than growing the bar, and runs `E06-S20` before the PR.
+
 **Applies to**: every module's `notifications.ts`, `packages/core/src/roles.ts` (`roleCatalogue.member.features`), the
-member frames `*/components/club/*Frame.tsx`, `communication/components/club/ClubNotificationsPage.tsx`, the test
-`packages/app/.ai/qa/tests/communication/ISSUE-1665-club-notifications.spec.ts`.
+member frames `*/components/club/*Frame.tsx`, `communication/components/club/ClubNotificationsPage.tsx`, the tests
+`packages/app/.ai/qa/tests/communication/ISSUE-1665-club-notifications.spec.ts` and
+`packages/app/.ai/qa/tests/communication/E06-S20-member-case-share-announce.spec.ts`.
