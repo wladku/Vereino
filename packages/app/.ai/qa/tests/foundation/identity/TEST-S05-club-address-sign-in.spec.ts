@@ -29,8 +29,10 @@ async function publishedClub(request: Parameters<typeof createClub>[0], label: s
   return { club, slug, origin: app.clubUrl(slug) }
 }
 
-function startUrl(origin: string, redirect = '/club'): string {
-  return `${origin}/api/foundation/identity/google/start?redirect=${encodeURIComponent(redirect)}`
+type Provider = 'google' | 'facebook'
+
+function startUrl(origin: string, redirect = '/club', provider: Provider = 'google'): string {
+  return `${origin}/api/foundation/identity/${provider}/start?redirect=${encodeURIComponent(redirect)}`
 }
 
 async function authCookie(page: Page, origin: string): Promise<string | undefined> {
@@ -71,10 +73,16 @@ function rawGet(
 /**
  * Runs a round trip from a club's address up to the hand-off without opening it (its token stays unspent): `start` on
  * the club's host, the fake's `/authorize`, the callback on `APP_URL`. Returns the hand-off URL and the state cookie
- * `start` set on the club's host (which only that "browser" holds).
+ * `start` set on the club's host (which only that "browser" holds). `session` is the `Cookie` of a signed-in browser
+ * on the club's host (a link round trip); empty for a sign-in.
  */
-async function stoppedAtHandoff(origin: string): Promise<{ handoff: URL; stateCookie: string }> {
-  const start = await rawGet(startUrl(origin))
+async function stoppedAtHandoff(
+  origin: string,
+  provider: Provider = 'google',
+  session = '',
+  redirect = '/club',
+): Promise<{ handoff: URL; stateCookie: string }> {
+  const start = await rawGet(startUrl(origin, redirect, provider), session)
   expect(start.status).toBe(302)
   const stateCookie = start.cookies[STATE_COOKIE]
   expect(stateCookie).toBeTruthy()
@@ -84,8 +92,20 @@ async function stoppedAtHandoff(origin: string): Promise<{ handoff: URL; stateCo
   expect(callback.status).toBe(303)
   const handoff = new URL(String(callback.location))
   expect(handoff.origin).toBe(origin)
-  expect(handoff.pathname).toBe('/api/foundation/identity/google/handoff')
+  expect(handoff.pathname).toBe(`/api/foundation/identity/${provider}/handoff`)
   return { handoff, stateCookie }
+}
+
+/** The whole round trip from a club's address in one browser: the hand-off opened with that browser's cookies. */
+async function finishedOnClub(
+  origin: string,
+  provider: Provider,
+  session = '',
+  redirect = '/club',
+): ReturnType<typeof rawGet> {
+  const { handoff, stateCookie } = await stoppedAtHandoff(origin, provider, session, redirect)
+  const cookie = [session, `${STATE_COOKIE}=${stateCookie}`].filter(Boolean).join('; ')
+  return rawGet(handoff.toString(), cookie)
 }
 
 async function freshPage(browser: Browser): Promise<Page> {
@@ -199,4 +219,50 @@ test('TEST-S05 Google sign-in from a club address returns there through the cent
   expect(await authCookie(atB, clubB.origin)).toBeUndefined()
   expect(await authCookie(atB, clubA.origin)).toBeUndefined()
   await atB.context().close()
+})
+
+test('TEST-S05 linking Google and Facebook from the profile on a club address, and Facebook sign-in there (#1677)', async ({
+  request,
+}) => {
+  // Bea of club B, signed in on B's address, connects both providers from her profile there.
+  const marker = uniqueSuffix()
+  const bea = await createStaff(request, clubB.club, {
+    firstName: 'Bea',
+    lastName: `S05${marker}`,
+    birthDate: '1986-05-03',
+  })
+  const beaSession = `auth_token=${await signInAs(request, clubB.club, bea.userId, bea.email)}`
+  for (const provider of ['google', 'facebook'] as const) {
+    fake.next({ sub: `${provider}-bea-s05-${marker}`, email: `bea.s05.${marker}@${provider}.test` })
+    const linked = await finishedOnClub(clubB.origin, provider, beaSession)
+    expect(linked.status, `${provider} link`).toBe(303)
+    expect(linked.location).toBe(`${clubB.origin}/club/profile?identity=linked&provider=${provider}`)
+  }
+
+  // Facebook sign-in from B's address: the session is set there and the landing path opens there.
+  fake.next({ sub: `facebook-bea-s05-${marker}` })
+  const signedIn = await finishedOnClub(clubB.origin, 'facebook', '', '/club/calendar')
+  expect(signedIn.status).toBe(303)
+  expect(signedIn.location).toBe(`${clubB.origin}/club/calendar`)
+  expect(signedIn.cookies.auth_token).toBeTruthy()
+
+  // One provider account links to one user of the whole instance (DD-S03): Carl of club A cannot link Bea's Google
+  // on A's address — the generic `failed` outcome on A's profile, and Bea's Google still signs in only on B's address.
+  const carl = await createStaff(request, clubA.club, {
+    firstName: 'Carl',
+    lastName: `S05${marker}`,
+    birthDate: '1984-06-04',
+  })
+  const carlSession = `auth_token=${await signInAs(request, clubA.club, carl.userId, carl.email)}`
+  fake.next({ sub: `google-bea-s05-${marker}` })
+  const conflict = await finishedOnClub(clubA.origin, 'google', carlSession)
+  expect(conflict.location).toBe(`${clubA.origin}/club/profile?identity=failed&provider=google`)
+  fake.next({ sub: `google-bea-s05-${marker}` })
+  const onA = await finishedOnClub(clubA.origin, 'google')
+  expect(onA.location).toBe(`${clubA.origin}/login?identity=unlinked`)
+  expect(onA.cookies.auth_token).toBeUndefined()
+  fake.next({ sub: `google-bea-s05-${marker}` })
+  const onB = await finishedOnClub(clubB.origin, 'google')
+  expect(onB.location).toBe(`${clubB.origin}/club`)
+  expect(onB.cookies.auth_token).toBeTruthy()
 })
