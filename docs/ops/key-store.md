@@ -274,14 +274,22 @@ Precondition: the environment's Vault is set up (*Setup*), the backup job has `B
 
 ## Upstream (DD-K07)
 
-Platform gaps to report to Open Mercato (the owner files them; link each issue here when filed):
+Platform gaps to report to Open Mercato (the owner files them; link each issue here when filed). Each has a record in
+`.ai/upstream/` (verified on upstream `main` at `dfb5dded5`, 2026-12-16):
 
 - fail-closed writes while no DEK is reachable (encryption mode `unavailable` should refuse the write — Vereino's
-  guard covers the unit of work only);
-- versioned DEKs with a key id in the envelope, so a DEK can rotate online;
-- rotation of DEK-sealed data outside the encryption maps (integration credentials);
-- Vault token renewal and AppRole login in `HashicorpVaultKmsService`;
+  guard covers the unit of work only) — **fixed upstream** by #11616 (`OM_ENCRYPTION_UNAVAILABLE_POLICY=reject`), not
+  yet released:
+  [record](../../.ai/upstream/2026-12-16-encrypted-writes-without-dek-go-out-in-plaintext.md);
+- versioned DEKs with a key id in the envelope, so a DEK can rotate online — draft:
+  [record](../../.ai/upstream/2026-12-16-versioned-deks-key-id-in-envelope.md);
+- rotation of DEK-sealed data outside the encryption maps (integration credentials) — **fixed upstream** by #11818, not
+  yet released: [record](../../.ai/upstream/2026-12-16-key-rotation-skips-integration-credentials.md);
+- Vault token renewal and AppRole login in `HashicorpVaultKmsService` (upstream #12330 reads a rotating
+  `VAULT_TOKEN_FILE`, but nothing renews or logs in) — draft:
+  [record](../../.ai/upstream/2026-12-16-vault-token-renewal-and-approle-login.md);
 - invalidating a tenant's cached DEK in every process (the 15-minute cache keeps a destroyed key alive after a club
-  deletion, so a restore within that window needs a restart, `backups.md` → *Restoring one club*);
+  deletion, so a restore within that window needs a restart, `backups.md` → *Restoring one club*) — no record yet;
+  the owner decides how it is reported (#1643);
 - a check-and-set conflict answered with 403 by a policy without `update` (the `vereino-app` policy) is treated as a
-  Vault fault, not a lost race.
+  Vault fault, not a lost race — draft: [record](../../.ai/upstream/2026-12-16-vault-cas-create-403-not-a-lost-race.md).
