@@ -430,6 +430,8 @@ const mergeCommand: CommandHandler<unknown, MergeResult> = {
       organizationId: result.organizationId,
       // One club's ids only (*Security*).
       context: { linkedVia: 'merge', requestId: result.requestId },
+      // No redo input: the raw input holds a one-time code (#1664).
+      replayable: false,
     }
   },
 }

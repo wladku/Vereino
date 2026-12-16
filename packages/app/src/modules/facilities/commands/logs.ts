@@ -214,14 +214,17 @@ const createLogCommand: CommandHandler<Record<string, unknown>, LogCommandResult
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: LOG_RESOURCE_KIND,
       labelKey: 'facilities.audit.logs.create',
       fallback: 'Start the facility log',
       after: logSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds the free-text entries of a facility log (#1664).
+    replayable: false,
+  }),
 }
 
 const updateLogCommand: CommandHandler<Record<string, unknown>, LogCommandResult> = {
@@ -261,14 +264,17 @@ const updateLogCommand: CommandHandler<Record<string, unknown>, LogCommandResult
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: LOG_RESOURCE_KIND,
       labelKey: 'facilities.audit.logs.update',
       fallback: 'Update the facility log',
       after: logSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds the free-text entries of a facility log (#1664).
+    replayable: false,
+  }),
 }
 
 registerCommand(createLogCommand)

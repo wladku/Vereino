@@ -498,14 +498,17 @@ const approveRequestCommand: CommandHandler<Record<string, unknown>, RentalComma
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: RENTAL_RESOURCE_KIND,
       labelKey: 'facilities.audit.requests.approve',
       fallback: 'Approve a booking request',
       after: rentalSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds the renter's name and a free-text note (#1664).
+    replayable: false,
+  }),
 }
 
 const rejectRequestCommand: CommandHandler<Record<string, unknown>, RentalCommandResult> = {
@@ -540,14 +543,17 @@ const rejectRequestCommand: CommandHandler<Record<string, unknown>, RentalComman
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: RENTAL_RESOURCE_KIND,
       labelKey: 'facilities.audit.requests.reject',
       fallback: 'Reject a booking request',
       after: rentalSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds a free-text rejection reason (#1664).
+    replayable: false,
+  }),
 }
 
 // --- The expiry job ---

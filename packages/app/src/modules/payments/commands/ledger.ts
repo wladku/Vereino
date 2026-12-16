@@ -232,14 +232,17 @@ const recordPaymentCommand: CommandHandler<Record<string, unknown>, PaymentComma
     )
     return result
   },
-  buildLog: ({ result }) =>
-    paymentsLog({
+  buildLog: async ({ result }) => ({
+    ...(await paymentsLog({
       result,
       resourceKind: PAYMENT_RESOURCE_KIND,
       labelKey: 'payments.audit.payments.record',
       fallback: 'Record a payment',
       after: paymentSnapshot(result.entity, result.charge),
-    }),
+    })),
+    // No redo input: the raw input holds a free-text transfer title or receipt reference (#1664).
+    replayable: false,
+  }),
 }
 
 const cancelChargeCommand: CommandHandler<Record<string, unknown>, ChargeCancelResult> = {
@@ -269,15 +272,18 @@ const cancelChargeCommand: CommandHandler<Record<string, unknown>, ChargeCancelR
     )
     return result
   },
-  buildLog: ({ result }) =>
-    paymentsLog({
+  buildLog: async ({ result }) => ({
+    ...(await paymentsLog({
       result,
       resourceKind: CHARGE_RESOURCE_KIND,
       labelKey: 'payments.audit.charges.cancel',
       fallback: 'Cancel a charge',
       after: chargeSnapshot(result.entity, 0),
       context: { reason: result.reason },
-    }),
+    })),
+    // No redo input: the raw input holds a free-text cancellation reason (#1664).
+    replayable: false,
+  }),
 }
 
 const reversePaymentCommand: CommandHandler<Record<string, unknown>, PaymentCommandResult> = {
@@ -366,15 +372,18 @@ const reversePaymentCommand: CommandHandler<Record<string, unknown>, PaymentComm
     )
     return result
   },
-  buildLog: ({ result }) =>
-    paymentsLog({
+  buildLog: async ({ result }) => ({
+    ...(await paymentsLog({
       result,
       resourceKind: PAYMENT_RESOURCE_KIND,
       labelKey: 'payments.audit.payments.reverse',
       fallback: 'Reverse a payment',
       after: paymentSnapshot(result.entity, result.charge),
       context: { reason: result.reason },
-    }),
+    })),
+    // No redo input: the raw input holds a free-text reversal reason (#1664).
+    replayable: false,
+  }),
 }
 
 async function personNotFound(): Promise<never> {
@@ -475,14 +484,17 @@ const createManualChargeCommand: CommandHandler<Record<string, unknown>, ManualC
     )
     return result
   },
-  buildLog: ({ result }) =>
-    paymentsLog({
+  buildLog: async ({ result }) => ({
+    ...(await paymentsLog({
       result,
       resourceKind: CHARGE_RESOURCE_KIND,
       labelKey: 'payments.audit.charges.createManual',
       fallback: 'Add a charge by hand',
       after: chargePayerSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds a free-text charge description for a person (#1664).
+    replayable: false,
+  }),
 }
 
 /** B-22 "Assign payer": one charge and the payer the administrator chose. */

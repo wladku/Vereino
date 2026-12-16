@@ -251,8 +251,8 @@ const createThreadCommand: CommandHandler<Record<string, unknown>, ThreadCommand
     })
     return result
   },
-  buildLog: ({ result }) =>
-    communicationLog({
+  buildLog: async ({ result }) => ({
+    ...(await communicationLog({
       labelKey: 'communication.audit.threads.create',
       fallback: 'Post an announcement',
       resourceKind: THREAD_RESOURCE_KIND,
@@ -260,7 +260,10 @@ const createThreadCommand: CommandHandler<Record<string, unknown>, ThreadCommand
       scope: result.scope,
       actingRole: result.actingRole,
       context: { messageId: result.messageId, dispatchId: result.dispatchId },
-    }),
+    })),
+    // No redo input: the raw input holds the free-text message body (#1664).
+    replayable: false,
+  }),
 }
 
 // --- communication.threads.start_direct ---------------------------------------------------------------------------
@@ -390,8 +393,8 @@ const startDirectCommand: CommandHandler<Record<string, unknown>, ThreadCommandR
     })
     return result
   },
-  buildLog: ({ result }) =>
-    communicationLog({
+  buildLog: async ({ result }) => ({
+    ...(await communicationLog({
       labelKey: 'communication.audit.threads.start_direct',
       fallback: 'Write to the coach',
       resourceKind: THREAD_RESOURCE_KIND,
@@ -399,7 +402,10 @@ const startDirectCommand: CommandHandler<Record<string, unknown>, ThreadCommandR
       scope: result.scope,
       actingRole: result.actingRole,
       context: { messageId: result.messageId, dispatchId: result.dispatchId },
-    }),
+    })),
+    // No redo input: the raw input holds the free-text message body (#1664).
+    replayable: false,
+  }),
 }
 
 // --- communication.threads.reply ----------------------------------------------------------------------------------
@@ -535,8 +541,8 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
     })
     return result
   },
-  buildLog: ({ result }) =>
-    communicationLog({
+  buildLog: async ({ result }) => ({
+    ...(await communicationLog({
       labelKey: 'communication.audit.threads.reply',
       fallback: 'Reply in a thread',
       resourceKind: MESSAGE_RESOURCE_KIND,
@@ -545,7 +551,10 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
       actingRole: result.actingRole,
       parent: { resourceKind: THREAD_RESOURCE_KIND, resourceId: result.threadId },
       context: { dispatchId: result.dispatchId },
-    }),
+    })),
+    // No redo input: the raw input holds the free-text message body (#1664).
+    replayable: false,
+  }),
 }
 
 // --- communication.messages.revise / communication.messages.delete ------------------------------------------------
@@ -647,8 +656,8 @@ function changeMessageCommand(
       )
       return result
     },
-    buildLog: ({ result }) =>
-      communicationLog({
+    buildLog: async ({ result }) => ({
+      ...(await communicationLog({
         labelKey: kind === 'revision' ? 'communication.audit.messages.revise' : 'communication.audit.messages.delete',
         fallback: kind === 'revision' ? 'Edit a message' : 'Delete a message',
         resourceKind: MESSAGE_RESOURCE_KIND,
@@ -656,7 +665,10 @@ function changeMessageCommand(
         scope: result.scope,
         actingRole: result.actingRole,
         parent: { resourceKind: THREAD_RESOURCE_KIND, resourceId: result.threadId },
-      }),
+      })),
+      // No redo input: the raw input of a revision holds the free-text message body (#1664).
+      replayable: false,
+    }),
   }
 }
 

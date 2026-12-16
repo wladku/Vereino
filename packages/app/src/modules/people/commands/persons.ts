@@ -15,6 +15,12 @@ import { peopleErrors } from '../api/errors'
 import { Person } from '../data/entities'
 import { personCreateSchema, personUpdateSchema } from '../data/validators'
 import { personExternalId, personPesel } from '../encryption'
+import {
+  personCreateRedoProjection,
+  personUpdateRedoInput,
+  personUpdateRedoProjection,
+  type PersonRedoSnapshot,
+} from '../lib/audit-redo'
 import { isValidPesel } from '../lib/people-rules'
 import {
   assertNotAnonymized,
@@ -191,6 +197,9 @@ const createPersonCommand: CommandHandler<Record<string, unknown>, PersonCommand
       organizationId: result.person.organizationId,
       snapshotAfter: personSnapshot(result.person),
       context: { actingRole: result.actingRole },
+      // No raw input in the audit log: it holds the names, the birth date, the PESEL and the contact data (#1664).
+      // A redo of the create is refused anyway: the undone person is soft-deleted and `authorizeReplay` finds none.
+      redoInput: personCreateRedoProjection(),
     }
   },
   async authorizeReplay({ ctx, logEntry }) {
@@ -299,10 +308,18 @@ const updatePersonCommand: CommandHandler<Record<string, unknown>, PersonCommand
       snapshotBefore: result.before,
       snapshotAfter: personSnapshot(result.person),
       context: { actingRole: result.actingRole },
+      // The person id only (#1664): the raw input holds personal data; `redo` rebuilds it from `snapshotAfter`.
+      redoInput: personUpdateRedoProjection(result.person.id),
     }
   },
   async authorizeReplay({ ctx, logEntry }) {
     await authorizePersonReplay(ctx, logEntry.resourceId, UPDATE_KINDS)
+  },
+  /** Puts back the fields the undo restored, from the entry's `snapshotAfter` (`lib/audit-redo.ts`, #1664). */
+  async redo({ ctx, logEntry }) {
+    const input = personUpdateRedoInput(logEntry.snapshotAfter as PersonRedoSnapshot | null | undefined)
+    if (!input) throw new Error('[internal] missing person snapshot for redo')
+    return updatePersonCommand.execute(input, ctx)
   },
   async undo({ ctx, logEntry }) {
     const before = logEntry.snapshotBefore as PersonSnapshot | null | undefined

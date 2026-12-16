@@ -118,14 +118,17 @@ const createEntryBanCommand: CommandHandler<Record<string, unknown>, EntryBanCom
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: ENTRY_BAN_RESOURCE_KIND,
       labelKey: 'facilities.audit.entryBans.create',
       fallback: 'Issue an entry ban',
       after: entryBanSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds the free-text reason of a person's entry ban (#1664).
+    replayable: false,
+  }),
 }
 
 const revokeEntryBanCommand: CommandHandler<Record<string, unknown>, EntryBanCommandResult> = {

@@ -176,7 +176,7 @@ test('TEST-R17 renter e-mails and cancellation link: summary, moved, free and la
     // --- DD-44: the token only in the delivery secret, wiped once sent ---
     for (const raw of [summaryToken, token, lateToken, startedToken]) expect(queueFilesContain(raw)).toBe(false)
     const audit = await requestAuditRows(first)
-    // The staff entry and move keep their payloads; the renter's cancellation keeps none.
+    // The move keeps its payload; the staff entry (#1664) and the renter's cancellation keep none.
     expect(audit.at(-1)?.has_payload).toBe(false)
     await expect
       .poll(async () => (await rentalDeliveries(first)).map((row) => [row.template_id, row.status, row.has_secret]))

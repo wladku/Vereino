@@ -72,6 +72,8 @@ const createAccountCommand: CommandHandler<Record<string, unknown>, CreateAccoun
       relatedResourceKind: 'auth.user',
       relatedResourceId: result.userId,
       context: { actingRole: result.actingRole, inviteEmailFailed: result.warning === 'invite_email_failed' },
+      // No redo input: the raw input holds the login e-mail (#1664).
+      replayable: false,
     }
   },
 }
@@ -417,6 +419,8 @@ const updateAccountCommand: CommandHandler<Record<string, unknown>, UpdateAccoun
         ...(result.blocked !== undefined ? { blocked: result.blocked } : {}),
         inviteEmailFailed: result.warning === 'invite_email_failed',
       },
+      // No redo input: the raw input holds the new login e-mail (#1664).
+      replayable: false,
     }
   },
 }

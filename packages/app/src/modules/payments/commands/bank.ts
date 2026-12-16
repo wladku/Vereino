@@ -546,8 +546,8 @@ function decisionCommand(action: BankAction): CommandHandler<Record<string, unkn
       }
       return result
     },
-    buildLog: ({ result }) =>
-      paymentsLog({
+    buildLog: async ({ result }) => ({
+      ...(await paymentsLog({
         result,
         resourceKind: BANK_TRANSACTION_RESOURCE_KIND,
         labelKey: `payments.audit.bank.${action}`,
@@ -561,7 +561,10 @@ function decisionCommand(action: BankAction): CommandHandler<Record<string, unkn
           payments: result.recorded,
           reversals: result.reversed,
         },
-      }),
+      })),
+      // No redo input: the raw input holds a free-text note about a transfer (#1664).
+      replayable: false,
+    }),
   }
 }
 

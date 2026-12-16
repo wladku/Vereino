@@ -425,8 +425,8 @@ async function emitNoticeEvents(result: AbsenceNoticeCommandResult, actorUserId:
 }
 
 function noticeLog(labelKey: string, fallback: string) {
-  return ({ result }: { result: AbsenceNoticeCommandResult }) =>
-    activitiesLog({
+  return async ({ result }: { result: AbsenceNoticeCommandResult }) => ({
+    ...(await activitiesLog({
       result,
       resourceKind: ABSENCE_NOTICE_RESOURCE_KIND,
       labelKey,
@@ -437,7 +437,10 @@ function noticeLog(labelKey: string, fallback: string) {
         skippedStarted: result.skippedStarted.length,
         changedDeclarations: result.changed.length,
       },
-    })
+    })),
+    // No redo input: the raw input holds the free-text note of an absence (#1664).
+    replayable: false,
+  })
 }
 
 // --- Commands ---
