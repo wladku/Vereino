@@ -133,7 +133,8 @@ export function ClubFrame({
       signOutLabel={labels.signOut}
       onSignOut={memberContextStore.clear}
       switchers={switchers}
-      // The club switcher of `account_links` (guardian account spec J-GA02, #1139); renders nothing for a single club.
+      // The member header's actions: the notification bell of `communication` (#1665) and the club switcher of
+      // `account_links` (guardian account spec J-GA02, #1139), which renders nothing for a single club.
       headerAction={profile ? <InjectionSpot spotId="vereino:club:shell:header" context={{}} /> : null}
       Link={MemberLink}
       banner={<RecordConflictBanner />}

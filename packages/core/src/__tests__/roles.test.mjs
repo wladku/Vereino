@@ -118,7 +118,12 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'duties.use',
     'web_push.use',
     'account_links.use',
+    'notifications.view',
   ])
+  // In-app notifications (#1665): every assignable role implies `member`, so each of them sees its own notices.
+  for (const role of ['club_admin', 'coordinator', 'coach', 'facility_operator', 'treasurer']) {
+    assert.ok(expandImpliedRoles([role]).includes('member'), role)
+  }
   // Parent lifts (#923): the coach and the coordinator see the Transport tab and the counts; a member does not.
   assert.ok(features.vereino_coach.includes('lifts.transport.view'))
   assert.ok(features.vereino_coordinator.includes('lifts.transport.view'))

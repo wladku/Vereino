@@ -241,6 +241,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // One guardian account across clubs (guardian account spec Q-GA07, #1139): every member and staff role may link
       // their own accounts in other clubs and switch between them; every assignable role implies `member`.
       'account_links.use',
+      // In-app notifications (#1665): the own notices of every module, on the member header's bell and the panel's.
+      // The platform routes answer only the caller's own notifications in the request's tenant and organization;
+      // every assignable role implies `member`, so the administrator's panel bell appears as well.
+      'notifications.view',
     ],
     requiresScope: null,
     memberSession: true,

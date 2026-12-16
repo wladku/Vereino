@@ -283,5 +283,16 @@
   "communication.direct.errors.subjectRequired": "Enter a subject.",
   "communication.direct.errors.bodyRequired": "Write the message.",
   "communication.reply.errors.bodyRequired": "Write your reply.",
-  "communication.message.edit.errors.bodyRequired": "The message cannot be empty."
+  "communication.message.edit.errors.bodyRequired": "The message cannot be empty.",
+  "communication.notifications.title": "Notifications",
+  "communication.notifications.bell": "Notifications",
+  "communication.notifications.bellUnread": "Notifications, {count} unread",
+  "communication.notifications.unread": "Unread",
+  "communication.notifications.markRead": "Mark as read",
+  "communication.notifications.markAllRead": "Mark all as read",
+  "communication.notifications.more": "Show more",
+  "communication.notifications.empty": "No notifications yet.",
+  "communication.notifications.loading": "Loading notifications…",
+  "communication.notifications.errors.load": "The notifications could not be loaded.",
+  "communication.notifications.errors.markRead": "The notification could not be marked as read. Try again."
 }
