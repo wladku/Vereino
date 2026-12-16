@@ -53,6 +53,7 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       'activities.cover_accepted',
       'activities.cover_confirmed',
       'activities.cover_withdrawn',
+      'activities.substitution_assigned',
     ])
     expect(byCategory('messages')).toEqual(['communication.reply', 'communication.announcement'])
     expect(byCategory('attendance')).toEqual([
@@ -68,6 +69,18 @@ describe('push allow-list (REQ-WP05, DD-WP04)', () => {
       'pilot_register.pilot_ending',
       'club_core.access_ending',
     ])
+  })
+
+  it('pushes the substitute the activity, day and time only, grouped by session (Q-CS06, #1636)', () => {
+    expect(allowListEntry('activities.substitution_assigned')).toEqual({
+      category: 'session_changes',
+      template: 'substitutionAssigned',
+      params: ['activity', 'date', 'time'],
+      sessionChange: false,
+      topic: 'session',
+    })
+    // Q-CS06: the coordinators' "a session needs a coach" stays in the app.
+    expect(allowListEntry('activities.coach_needed')).toBeNull()
   })
 
   it('gives every reminder a generic text without parameters; the medical one its own (#1125)', () => {

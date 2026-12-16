@@ -38,6 +38,13 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   lift: { title: 'Lifts', body: 'There is news about a lift in Vereino' },
   // Absence notices spec REQ-AN09 (#1421): the coach's notice — first name and the session's day and time only.
   absenceReported: { title: 'Absence', body: '{firstName} · {date} {time}' },
+  // Coach substitutions spec REQ-CS09 (#1581, #1605) and Q-CS06 (#1636): the activity, day and time only, never the
+  // note or a name. A template missing here renders the generic text (#1636 found the cover ones missing).
+  coverOffered: { title: 'Cover needed', body: '{activity} · {date} {time}' },
+  coverAccepted: { title: 'A colleague takes over a session', body: '{activity} · {date} {time}' },
+  coverConfirmed: { title: 'Your session is covered', body: '{activity} · {date} {time}' },
+  coverWithdrawn: { title: 'Cover no longer needed', body: '{activity} · {date} {time}' },
+  substitutionAssigned: { title: 'You lead a session', body: '{activity} · {date} {time}' },
   // Phase 3 (#1125): reminders. The medical one names neither the person nor the exam (spec *Security* → content
   // minimisation); the SZSP and pilot ones say only that a reminder waits.
   reminder: { title: 'Reminder', body: 'You have a reminder — open Vereino' },
