@@ -142,6 +142,9 @@
         { "probe": "foreign-id", "params": { "id": "$A:publicPlace", "fileId": "$B:placeFile" } }
       ]
     },
+    "/api/club_core/vocabulary": {
+      "GET": { "probe": "read" }
+    },
     "/api/club_core/club-finder": {
       "GET": {
         "probe": "exempt",
