@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { setRoleAclFeatures } from '@open-mercato/core/helpers/integration/authFixtures'
 import { redoByLogId, undoByToken } from '@open-mercato/core/helpers/integration/undoHarness'
 import { decryptedActionLogs, type DecryptedActionLog } from '../_fixtures/action-log-rows'
 import {
@@ -69,16 +70,21 @@ test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no person
     })
     expect(updated.status, JSON.stringify(updated.body)).toBe(200)
 
-    // The stored redo inputs: nothing for the create, the person id for the edit.
+    // The stored redo inputs (the bus's whole envelope): nothing for the create, the person id for the edit.
     const beforeErasure = await decryptedActionLogs(club.tenant.tenantId, personId)
-    expect(rowOf(beforeErasure, 'people.persons.create').commandPayload).toEqual({ __redoInput: {} })
+    expect(rowOf(beforeErasure, 'people.persons.create').commandPayload).toEqual({ __redoInput: {}, value: null })
     const update = rowOf(beforeErasure, 'people.persons.update')
-    expect(update.commandPayload).toEqual({ __redoInput: { id: personId } })
+    expect(update.commandPayload).toEqual({ __redoInput: { id: personId }, value: null })
 
     // Undo and redo still work: the redo puts the edited values back from the entry's `snapshotAfter`.
     const undone = await undoByToken(request, admin, String(update.undoToken))
     expect(undone.status(), await undone.text()).toBe(200)
     expect(await lastNameOf(request, admin, personId)).toBe(lastName)
+    // No Vereino role grants redo today (as TEST-F01), so the administrator's platform role gets the feature.
+    await setRoleAclFeatures(request, club.superToken, {
+      roleId: club.tenant.roleId,
+      features: ['audit_logs.view_self', 'audit_logs.undo_self', 'audit_logs.redo_self'],
+    })
     const redone = await redoByLogId(request, admin, update.id)
     expect(redone.status(), await redone.text()).toBe(200)
     expect(await lastNameOf(request, admin, personId)).toBe(newLastName)
