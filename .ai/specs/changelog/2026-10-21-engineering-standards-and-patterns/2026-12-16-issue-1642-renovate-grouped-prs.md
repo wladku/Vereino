@@ -1,0 +1,1 @@
+| 2026-12-16 | #1642: `renovate.json` sets `prHourlyLimit: 0` and gives the three S16.2 groups (development dependencies non-major, GitHub Actions, Docker digests) `prPriority: 5`, so the `config:recommended` limit of two PRs per hour no longer uses up the Monday window before the groups open. ENG-AC-12 stays unticked until a grouped PR opens and merges. |

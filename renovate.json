@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Engineering standards S16.2 and ADR-016: weekly grouped updates, 5-day release-age gate, weekly lock-file maintenance, majors in their own pull requests, P1/P2 packages ignored, no automerge.",
+  "description": "Engineering standards S16.2 and ADR-016: weekly grouped updates, 5-day release-age gate, weekly lock-file maintenance, majors in their own pull requests, P1/P2 packages ignored, no automerge. prHourlyLimit 0 lifts the two-PRs-per-hour limit of config:recommended, which used up the short Monday window before the three groups opened (#1642); prConcurrentLimit (10) still caps open PRs.",
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
@@ -17,6 +17,7 @@
   "internalChecksFilter": "strict",
   "separateMajorMinor": true,
   "automerge": false,
+  "prHourlyLimit": 0,
   "labels": [
     "dependencies",
     "priority-low"
@@ -52,7 +53,7 @@
       "enabled": false
     },
     {
-      "description": "Development dependencies, minor and patch updates, in one pull request.",
+      "description": "Development dependencies, minor and patch updates, in one pull request; prPriority 5 opens it before the single-package PRs in the weekly window (#1642).",
       "matchDepTypes": [
         "devDependencies"
       ],
@@ -60,17 +61,19 @@
         "minor",
         "patch"
       ],
-      "groupName": "development dependencies (non-major)"
+      "groupName": "development dependencies (non-major)",
+      "prPriority": 5
     },
     {
-      "description": "GitHub Actions, pinned by commit SHA (S14.2), in one pull request.",
+      "description": "GitHub Actions, pinned by commit SHA (S14.2), in one pull request; prPriority 5 opens it before the single-package PRs in the weekly window (#1642).",
       "matchManagers": [
         "github-actions"
       ],
-      "groupName": "GitHub Actions"
+      "groupName": "GitHub Actions",
+      "prPriority": 5
     },
     {
-      "description": "Docker base image digests (S14.8) in one pull request.",
+      "description": "Docker base image digests (S14.8) in one pull request; prPriority 5 opens it before the single-package PRs in the weekly window (#1642).",
       "matchDatasources": [
         "docker"
       ],
@@ -79,7 +82,8 @@
         "pin",
         "pinDigest"
       ],
-      "groupName": "Docker digests"
+      "groupName": "Docker digests",
+      "prPriority": 5
     }
   ]
 }
