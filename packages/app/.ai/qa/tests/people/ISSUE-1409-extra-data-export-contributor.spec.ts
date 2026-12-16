@@ -57,8 +57,10 @@ test('ISSUE-1409 an extra module registers a data export contributor and its sec
         note: 'Fixture free text',
       },
     ])
-    // Last in the file, after the listed modules; its actor count and review item carry its module id.
-    expect(document.sections.at(-1)?.table).toBe('qa_fixture_rows')
+    // After the listed modules, among the extra modules by module id: only an extra module whose id sorts after
+    // `qa_fixture` (such as `training`, #1638) may follow it. Its actor count and review item carry its module id.
+    const at = document.sections.findIndex((entry) => entry.table === 'qa_fixture_rows')
+    expect(document.sections.slice(at + 1).filter((entry) => entry.module <= 'qa_fixture')).toEqual([])
     expect(document.actorCounts).toContainEqual({ module: 'qa_fixture', table: 'qa_fixture_rows', count: 1 })
     expect(document.reviewRequired).toContainEqual({
       module: 'qa_fixture',
