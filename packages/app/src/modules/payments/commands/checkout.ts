@@ -332,8 +332,8 @@ const refundPaymentCommand: CommandHandler<Record<string, unknown>, RefundComman
       replayed: false,
     }
   },
-  buildLog: ({ result }) =>
-    paymentsLog({
+  buildLog: async ({ result }) => ({
+    ...(await paymentsLog({
       result,
       resourceKind: PAYMENT_RESOURCE_KIND,
       labelKey: 'payments.audit.payments.refund',
@@ -347,7 +347,10 @@ const refundPaymentCommand: CommandHandler<Record<string, unknown>, RefundComman
         chargeStatus: result.charge.status,
       },
       context: { reason: result.reason, replayed: result.replayed },
-    }),
+    })),
+    // No redo input: the raw input holds a free-text refund reason (#1664).
+    replayable: false,
+  }),
 }
 
 // --- payments.checkouts.reconcile (the `payments:reconcile-checkouts` job; DD-42, payments parity spec DD-C08) ---

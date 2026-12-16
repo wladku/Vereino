@@ -77,7 +77,11 @@ const createOfferCommand: CommandHandler<Record<string, unknown>, LiftsCommandRe
     await afterCommit(ctx, result)
     return result
   },
-  buildLog: ({ result }) => liftsLog(result, 'lifts.audit.offers.create', 'Offer seats'),
+  buildLog: async ({ result }) => ({
+    ...(await liftsLog(result, 'lifts.audit.offers.create', 'Offer seats')),
+    // No redo input: the raw input holds a pickup place and a free-text note (#1664).
+    replayable: false,
+  }),
 }
 
 /** The caller's own offer, row-locked; another driver's offer reads as unknown. */
@@ -163,7 +167,11 @@ const updateOfferCommand: CommandHandler<Record<string, unknown>, LiftsCommandRe
     await afterCommit(ctx, result)
     return result
   },
-  buildLog: ({ result }) => liftsLog(result, 'lifts.audit.offers.update', 'Edit offered seats'),
+  buildLog: async ({ result }) => ({
+    ...(await liftsLog(result, 'lifts.audit.offers.update', 'Edit offered seats')),
+    // No redo input: the raw input holds a pickup place and a free-text note (#1664).
+    replayable: false,
+  }),
 }
 
 const withdrawOfferCommand: CommandHandler<Record<string, unknown>, LiftsCommandResult> = {

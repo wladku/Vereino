@@ -162,6 +162,8 @@ const setAccessStateCommand: CommandHandler<Record<string, unknown>, SetAccessSt
         state: result.state,
         notices: result.notices.map((notice) => ({ kind: notice.kind, recipients: notice.recipients })),
       },
+      // No redo input: the raw input holds a contact e-mail address (#1664).
+      replayable: false,
     }
   },
 }

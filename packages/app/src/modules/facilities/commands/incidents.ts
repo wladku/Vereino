@@ -110,14 +110,17 @@ const createIncidentCommand: CommandHandler<Record<string, unknown>, IncidentCom
     )
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: INCIDENT_RESOURCE_KIND,
       labelKey: 'facilities.audit.incidents.create',
       fallback: 'Report an incident',
       after: incidentSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds an incident's free-text description (#1664).
+    replayable: false,
+  }),
 }
 
 const updateIncidentCommand: CommandHandler<Record<string, unknown>, IncidentCommandResult> = {
