@@ -221,8 +221,8 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
     })
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: RENTAL_SERIES_RESOURCE_KIND,
       labelKey: 'facilities.audit.rentalSeries.create',
@@ -231,7 +231,10 @@ const createSeriesCommand: CommandHandler<Record<string, unknown>, RentalSeriesC
         result.entity,
         result.rentals.map((row) => row.id),
       ),
-    }),
+    })),
+    // No redo input: the raw input holds the renter's name, contact and notes (#1664).
+    replayable: false,
+  }),
 }
 
 /** Cancels (free) or forfeits (late) the rental's charge in `em`'s transaction; nothing without `payments` or a charge. */

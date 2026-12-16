@@ -417,7 +417,11 @@ function decisionCommand(
       return result
     },
     // The reason stays out of the log's context; the encrypted snapshot carries it.
-    buildLog: ({ result }) => handoverLog(result, log.labelKey, log.fallback),
+    buildLog: async ({ result }) => ({
+      ...(await handoverLog(result, log.labelKey, log.fallback)),
+      // No redo input: the raw input holds a free-text rejection reason (#1664).
+      replayable: false,
+    }),
   }
 }
 

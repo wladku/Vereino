@@ -511,15 +511,18 @@ const reportCommand: CommandHandler<Record<string, unknown>, ReportResult> = {
       return { entryId, club, actingRole: authorized.actingRole, hidden }
     })
   },
-  buildLog: ({ result }) =>
-    libraryLog({
+  buildLog: async ({ result }) => ({
+    ...(await libraryLog({
       club: result.club,
       entryId: result.entryId,
       actingRole: result.actingRole,
       labelKey: 'training.audit.library.report',
       fallback: 'Report a library training outline',
       after: { hidden: result.hidden },
-    }),
+    })),
+    // No redo input: the raw input holds a free-text report note (#1664).
+    replayable: false,
+  }),
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

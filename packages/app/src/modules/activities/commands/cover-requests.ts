@@ -326,7 +326,11 @@ const openCommand: CommandHandler<Record<string, unknown>, CoverRequestCommandRe
     await emitCoverEvent('activities.cover_request.opened', result.entity, ctx.auth?.sub ?? null)
     return result
   },
-  buildLog: coverLog('activities.audit.coverRequests.open', 'Ask for cover'),
+  buildLog: async (args) => ({
+    ...(await coverLog('activities.audit.coverRequests.open', 'Ask for cover')(args)),
+    // No redo input: the raw input holds a free-text note about a coach's absence (#1664).
+    replayable: false,
+  }),
 }
 
 const acceptCommand: CommandHandler<Record<string, unknown>, CoverRequestCommandResult> = {
@@ -474,7 +478,11 @@ function decisionCommand(
     buildLog:
       decision === 'confirm'
         ? coverLog('activities.audit.coverRequests.confirm', 'Confirm a cover')
-        : coverLog('activities.audit.coverRequests.decline', 'Decline a cover'),
+        : async (args) => ({
+            ...(await coverLog('activities.audit.coverRequests.decline', 'Decline a cover')(args)),
+            // No redo input: the raw input holds a free-text decline reason (#1664).
+            replayable: false,
+          }),
   }
 }
 

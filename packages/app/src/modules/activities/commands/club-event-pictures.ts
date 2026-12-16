@@ -250,7 +250,11 @@ const updatePictureCommand: CommandHandler<Record<string, unknown>, PictureComma
       return { entity: file, actingRole: authorized.actingRole, before, after: await snapshot(em, file) }
     })
   },
-  buildLog: ({ result }) => pictureLog(result, 'activities.audit.clubEventPictures.update', 'Edit a picture'),
+  buildLog: async ({ result }) => ({
+    ...(await pictureLog(result, 'activities.audit.clubEventPictures.update', 'Edit a picture')),
+    // No redo input: the raw input holds a picture's free-text description (#1664).
+    replayable: false,
+  }),
 }
 
 const setPeopleCommand: CommandHandler<Record<string, unknown>, PictureCommandResult> = {

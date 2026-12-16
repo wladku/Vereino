@@ -100,8 +100,8 @@ function absenceTarget(row: Occurrence): ScopeTarget {
 }
 
 function substitutionLog(labelKey: string, fallback: string) {
-  return ({ result }: { result: SubstitutionCommandResult }) =>
-    activitiesLog({
+  return async ({ result }: { result: SubstitutionCommandResult }) => ({
+    ...(await activitiesLog({
       result,
       resourceKind: OCCURRENCE_RESOURCE_KIND,
       labelKey,
@@ -109,7 +109,10 @@ function substitutionLog(labelKey: string, fallback: string) {
       after: occurrenceSnapshot(result.entity),
       parent: { resourceKind: 'activities.activity', resourceId: result.entity.activityId },
       context: { substitutionEntryId: result.entryId, kind: result.kind },
-    })
+    })),
+    // No redo input: the raw input holds a free-text reason about a coach (#1664).
+    replayable: false,
+  })
 }
 
 export async function emitCoachEvent(

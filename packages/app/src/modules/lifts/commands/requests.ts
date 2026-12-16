@@ -193,7 +193,11 @@ const createRequestCommand: CommandHandler<Record<string, unknown>, LiftsCommand
     await afterCommit(ctx, outcome)
     return outcome
   },
-  buildLog: ({ result: outcome }) => liftsLog(outcome, 'lifts.audit.requests.create', 'Ask for a seat'),
+  buildLog: async ({ result: outcome }) => ({
+    ...(await liftsLog(outcome, 'lifts.audit.requests.create', 'Ask for a seat')),
+    // No redo input: the raw input holds a pickup place and a free-text note (#1664).
+    replayable: false,
+  }),
 }
 
 type Step<TParsed> = {
@@ -270,7 +274,11 @@ function requestCommand<TSchema extends z.ZodType<{ id: string; updatedAt: strin
       await afterCommit(ctx, outcome)
       return outcome
     },
-    buildLog: ({ result: outcome }) => liftsLog(outcome, spec.labelKey, spec.fallback),
+    buildLog: async ({ result: outcome }) => ({
+      ...(await liftsLog(outcome, spec.labelKey, spec.fallback)),
+      // No redo input: the raw input may hold a pickup place and a free-text message (#1664).
+      replayable: false,
+    }),
   }
 }
 

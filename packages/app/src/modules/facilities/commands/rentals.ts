@@ -307,14 +307,17 @@ const createRentalCommand: CommandHandler<Record<string, unknown>, RentalCommand
     await emitRental(result.entity, 'requested')
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: RENTAL_RESOURCE_KIND,
       labelKey: 'facilities.audit.rentals.create',
       fallback: 'Enter a rental',
       after: rentalSnapshot(result.entity),
-    }),
+    })),
+    // No redo input: the raw input holds the renter's name and contact (#1664).
+    replayable: false,
+  }),
 }
 
 type TransitionSpec = {
@@ -380,14 +383,17 @@ function transitionCommand(spec: TransitionSpec): CommandHandler<Record<string, 
       await emitRental(result.entity, spec.event)
       return chargeWarning ? { ...result, chargeWarning } : result
     },
-    buildLog: ({ result }) =>
-      facilitiesLog({
+    buildLog: async ({ result }) => ({
+      ...(await facilitiesLog({
         result,
         resourceKind: RENTAL_RESOURCE_KIND,
         labelKey: spec.labelKey,
         fallback: spec.fallback,
         after: rentalSnapshot(result.entity),
-      }),
+      })),
+      // No redo input: the raw input holds a free-text cancellation reason (#1664).
+      replayable: false,
+    }),
   }
 }
 
