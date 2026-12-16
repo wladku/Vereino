@@ -46,8 +46,9 @@ describe('personUpdateRedoInput (#1664)', () => {
   })
 
   it('leaves the phone out of a snapshot written before #26', () => {
-    const { phone: _phone, ...old } = snapshot
-    expect(personUpdateRedoInput(old)).not.toHaveProperty('phone')
+    const old: Partial<typeof snapshot> = { ...snapshot }
+    delete old.phone
+    expect(personUpdateRedoInput(old as typeof snapshot)).not.toHaveProperty('phone')
   })
 
   it('answers null without a snapshot', () => {
@@ -81,8 +82,10 @@ describe('selfUpdateRedoInput (#1664)', () => {
   })
 
   it('leaves a consent an old snapshot does not carry as it is', () => {
-    const { publishNameConsentAt: _p, joinLiftsAt: _j, ...old } = snapshot
-    const input = selfUpdateRedoInput(old)
+    const old: Partial<typeof snapshot> = { ...snapshot }
+    delete old.publishNameConsentAt
+    delete old.joinLiftsAt
+    const input = selfUpdateRedoInput(old as typeof snapshot)
     expect(input).not.toHaveProperty('publishNameConsent')
     expect(input).not.toHaveProperty('joinLifts')
   })
