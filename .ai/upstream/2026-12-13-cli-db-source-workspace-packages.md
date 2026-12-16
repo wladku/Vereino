@@ -19,6 +19,12 @@ commands and the CLI bootstrap do not:
 3. The CLI bootstrap (`bootstrapFromAppRoot`, every `mercato <module> <command>` and `mercato init`) imports the same
    entities natively from the generated registry, with the same `SyntaxError`.
 4. There is no `db rollback` (the migrator's `down`) for one module.
+5. (#1629) The same native import of a source package's modules ignores the app's tsconfig `paths` and TypeScript's
+   extensionless paths: a module file that imports an app helper as `@/modules/<id>` (what `next build` resolves through
+   `tsconfig.json` `paths`) stops every bootstrapping command (`mercato init`, `auth sync-role-acls`,
+   `configs restore-defaults`, `server start`) with `Cannot find package '@/modules'`; the app files it reaches then
+   fail on `./x` imports without an extension and on TypeScript that Node's type stripping refuses (parameter
+   properties, type-only named imports).
 
 ## Reproduction
 
@@ -35,10 +41,14 @@ commands and the CLI bootstrap do not:
   `src/modules/<id>/migrations`, exactly as monorepo mode does.
 - Let the bootstrap's registry loader compile decorated TypeScript of such packages (or bundle them like `@app` code).
 - Add `mercato db rollback --module <id> [--all]` around `migrator.down`.
+- Resolve a source package's imports like the app's TypeScript (tsconfig `paths`, extensionless and folder-index
+  paths), for example by bundling its module files with the app's tsconfig as the `@app` registry entries are.
 
 ## Vereino's workaround (until upstream lands)
 
 `packages/app/scripts/vereino-cli-db-overlay.mjs` (wraps the db commands: the modules of a source package run in
 monorepo mode after the others; adds `db rollback`), installed by the resolve and load hooks of
 `packages/app/scripts/vereino-cli-module-hooks.mjs` (the load hook compiles a decorated `.ts` file outside
-`node_modules` with esbuild). Both go away when the CLI handles source packages itself.
+`node_modules` with esbuild). Since #1629 the hooks also resolve `@/` (as the app's tsconfig paths) and complete
+extensionless relative paths for files of `packages/enterprise/` and the `packages/app/src/` files they import, and
+compile every such `.ts` file with esbuild. All of it goes away when the CLI handles source packages itself.

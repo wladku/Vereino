@@ -43,6 +43,7 @@
     "test:integration:ephemeral:start:verbose": "yarn mercato test:ephemeral --verbose",
     "test:integration:vereino": "node scripts/vereino-ephemeral.mjs test",
     "test:integration:vereino:start": "node scripts/vereino-ephemeral.mjs start",
+    "test:cli-smoke:vereino": "node scripts/vereino-ephemeral.mjs smoke",
     "generate": "yarn mercato generate",
     "framework:context": "node ./scripts/framework-context.mjs",
     "db:generate": "yarn mercato db generate",
