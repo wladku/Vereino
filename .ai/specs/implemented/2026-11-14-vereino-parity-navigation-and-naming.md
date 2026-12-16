@@ -7,7 +7,7 @@
 
 Sources: the parity audit of 2026-11-14 (the application on `main` at `a312199` against the clickable mockup, the specifications and `docs/ux-concept/README.md`); the owner's decisions D-029 (phone first), D-030 (the administrator does the treasurer's work) and D-031 (the mockup is the model for layout and names); issue #246 (the Club group is missing from the sidebar). Design authority: the mockup `docs/ux-concept/mockups/app.ts` (`backendShell`, `memberShell`, `publicShell`, `screenProfile`, `screenLogin`, `screenDashboard`) and its catalogs `docs/ux-concept/mockups/i18n/pl.json` and `en.json`.
 
-This spec is an addendum to `.ai/specs/2026-10-20-vereino-club-management.md` (the club spec), which owns the navigation of every role (`implemented/2026-10-27-vereino-facilities.md:137` and `2026-10-27-vereino-club-payments.md:124` both point there). It does not change that spec's status or phases. Ids carry the letter **N** (`REQ-N01`, `DD-N01`, `J-N01`, `TEST-N01`, `AC-N01`, `Q-N01`, `V-N01`), so they never collide with the club spec's ids (D-028).
+This spec is an addendum to `.ai/specs/2026-10-20-vereino-club-management.md` (the club spec), which owns the navigation of every role (`implemented/2026-10-27-vereino-facilities.md:137` and `implemented/2026-10-27-vereino-club-payments.md:124` both point there). It does not change that spec's status or phases. Ids carry the letter **N** (`REQ-N01`, `DD-N01`, `J-N01`, `TEST-N01`, `AC-N01`, `Q-N01`, `V-N01`), so they never collide with the club spec's ids (D-028).
 
 It is one of five specs of 2026-11-14. The other four cite two parts of this one and do not repeat them:
 
