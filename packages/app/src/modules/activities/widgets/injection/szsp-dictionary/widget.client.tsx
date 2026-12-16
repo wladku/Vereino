@@ -1,9 +1,11 @@
 'use client'
 // The "SZSP event types" section of the club settings (`widget.ts`; SZSP copy view spec phase 2, owner decision on
 // #1021): the club's dictionary as a phone-friendly list — types, each followed by its subtypes, with the label, the
-// code, "training" or "match", "not billable" and "inactive" — and one form to add an entry or edit one. Entries are
-// never deleted, only deactivated, because sessions keep their code. The list shows only while the club holds a PZPN
-// certification level; a refused or failed read renders nothing (the settings form above stays usable).
+// code, "training" or "match", "not billable" and "inactive" — and one form to add an entry or edit one. An entry
+// added by mistake can be deleted after a confirmation (REQ-SZ12, #1639); an entry a series or session stores, or a type
+// with subtypes, answers 409 `szsp_code_in_use`, shown at its row (deactivate it instead). The list shows only while the
+// club holds a PZPN certification level; a refused or failed read renders nothing (the settings form above stays
+// usable).
 // "Update to the new default" (#1306, J-SZ06 step 4): for the club administrator of a seeded club whose list differs
 // from the current default, a button opens a dialog that previews the four groups (added, renamed or changed, removed,
 // kept and marked); nothing changes until they confirm. A stale preview (409) reloads it in place. Entries the update
@@ -11,6 +13,7 @@
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
@@ -415,6 +418,8 @@ export default function SzspDictionarySection() {
   const [draft, setDraft] = React.useState<Draft | null>(null)
   const [pending, setPending] = React.useState(false)
   const [updateOpen, setUpdateOpen] = React.useState(false)
+  const [rowProblem, setRowProblem] = React.useState<{ code: string; message: string } | null>(null)
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const reload = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
@@ -450,6 +455,45 @@ export default function SzspDictionarySection() {
         error instanceof Error && error.message ? error.message : t('activities.szsp.dictionary.errors.save'),
         'error',
       )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const remove = async (row: Row) => {
+    if (!row.id) return
+    const confirmed = await confirm({
+      title: t('activities.szsp.dictionary.confirmDelete', { label: row.label }),
+      text: t('activities.szsp.dictionary.confirmDeleteText'),
+      confirmText: t('activities.common.delete'),
+      cancelText: t('activities.common.cancel'),
+      variant: 'destructive',
+    })
+    if (!confirmed) return
+    setPending(true)
+    setRowProblem(null)
+    try {
+      await apiCallOrThrow(
+        `${API}/${encodeURIComponent(row.id)}`,
+        {
+          method: 'DELETE',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ updatedAt: row.updatedAt }),
+        },
+        { errorMessage: t('activities.szsp.dictionary.errors.delete') },
+      )
+      flash(t('activities.szsp.dictionary.deleted'), 'success')
+      if (draft?.id === row.id) setDraft(null)
+      await reload()
+    } catch (error: unknown) {
+      if (errorCodeOf(error) === 'szsp_code_in_use') {
+        setRowProblem({ code: row.code, message: t('activities.errors.szsp_code_in_use') })
+      } else if (!surfaceRecordConflict(error, t, { onRefresh: () => void reload() })) {
+        flash(
+          error instanceof Error && error.message ? error.message : t('activities.szsp.dictionary.errors.delete'),
+          'error',
+        )
+      }
     } finally {
       setPending(false)
     }
@@ -546,7 +590,7 @@ export default function SzspDictionarySection() {
         {rows.map((row) => (
           <li
             key={row.code}
-            className={`flex flex-col gap-2 py-2 sm:flex-row sm:items-center ${row.parentCode ? 'pl-6' : ''}`}
+            className={`flex flex-col gap-2 py-2 sm:flex-row sm:flex-wrap sm:items-center ${row.parentCode ? 'pl-6' : ''}`}
             data-testid="szsp-dictionary-row"
             data-code={row.code}
           >
@@ -612,12 +656,36 @@ export default function SzspDictionarySection() {
                   >
                     {t(row.isActive ? 'activities.szsp.dictionary.deactivate' : 'activities.szsp.dictionary.activate')}
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={pending}
+                    onClick={() => void remove(row)}
+                    aria-label={t('activities.szsp.dictionary.deleteLabel', { label: row.label })}
+                    aria-describedby={rowProblem?.code === row.code ? `szsp-dictionary-problem-${row.code}` : undefined}
+                    data-testid="szsp-dictionary-delete"
+                  >
+                    {t('activities.szsp.dictionary.delete')}
+                  </Button>
                 </>
               ) : null}
             </div>
+            {rowProblem?.code === row.code ? (
+              <p
+                id={`szsp-dictionary-problem-${row.code}`}
+                role="alert"
+                className="text-destructive text-sm sm:basis-full"
+                data-testid="szsp-dictionary-row-problem"
+              >
+                {rowProblem.message}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>
+      {ConfirmDialogElement}
       <DefaultUpdateDialog
         open={updateOpen}
         preview={preview}

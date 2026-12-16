@@ -6,6 +6,7 @@ import {
   SZSP_DICTIONARY_VERSION,
   SZSP_KIND_DEFAULTS,
   effectiveSzspSelection,
+  isSzspCodeInUse,
   isAllowedSzspSelection,
   isKnownSzspSelection,
   nextSzspSelection,
@@ -350,6 +351,32 @@ describe('szspEntryError', () => {
     expect(szspEntryError(withoutMecz, { code: 'mecz', parentCode: 'trening' }, 'update')).toBe(
       'szsp_entry_parent_invalid',
     )
+  })
+})
+
+describe('isSzspCodeInUse (REQ-SZ12, #1639)', () => {
+  const entries = SZSP_DEFAULT_DICTIONARY
+
+  it('lets an unused entry without subtypes go', () => {
+    expect(isSzspCodeInUse(entries, 'trening_zwykly', null)).toBe(false)
+    expect(isSzspCodeInUse(entries, 'trening_zwykly', undefined)).toBe(false)
+    expect(isSzspCodeInUse(entries, 'trening_zwykly', { series: 0, sessions: 0 })).toBe(false)
+  })
+
+  it('keeps an entry a series or a session stores', () => {
+    expect(isSzspCodeInUse(entries, 'trening_zwykly', { series: 1, sessions: 0 })).toBe(true)
+    expect(isSzspCodeInUse(entries, 'trening_zwykly', { series: 0, sessions: 2 })).toBe(true)
+  })
+
+  it('keeps a type that subtypes hang under', () => {
+    expect(isSzspCodeInUse(entries, 'trening', null)).toBe(true)
+    expect(
+      isSzspCodeInUse(
+        entries.filter((item) => item.parentCode !== 'trening'),
+        'trening',
+        null,
+      ),
+    ).toBe(false)
   })
 })
 

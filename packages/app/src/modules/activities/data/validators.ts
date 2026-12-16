@@ -767,6 +767,14 @@ export const szspEventTypeUpdateSchema = z
   })
   .strict()
 
+/** `DELETE /api/activities/szsp/event-types/{id}` (REQ-SZ12, #1639): the entry and the version read. */
+export const szspEventTypeDeleteSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: z.string().optional(),
+  })
+  .strict()
+
 // --- Absence notices (absence notices spec *API, Command, and Error Contracts*; D-059; #1420) ---
 
 /**
