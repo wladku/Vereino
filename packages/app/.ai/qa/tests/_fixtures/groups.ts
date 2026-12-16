@@ -274,3 +274,53 @@ export function updateKindWithoutGroupUsage(
     fs.rmSync(queueDir, { recursive: true, force: true })
   }
 }
+
+const GROUPS_DIRECTORY_PROBE = path.join(
+  APP_ROOT,
+  '.ai',
+  'qa',
+  'tests',
+  '_fixtures',
+  'groups-directory-probe',
+  'probe.mjs',
+)
+
+/** One group as `groups.directory.listGroups` returns it (#1632, #1648). */
+export type GroupDirectoryProbeItem = {
+  id: string
+  sectionId: string
+  name: string
+  kind: string
+  isActive: boolean
+  ageCategoryEntryId: string | null
+  levelLabel: string | null
+}
+
+/**
+ * The groups of `sectionId` read through the DI service `groups.directory` in `scope` (#1648), in a probe process with
+ * its own private queue directory.
+ */
+export function sectionGroupsThroughDirectory(
+  scope: { tenantId: string; organizationId: string },
+  sectionId: string,
+): GroupDirectoryProbeItem[] {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(process.execPath, [GROUPS_DIRECTORY_PROBE, JSON.stringify({ ...scope, sectionId })], {
+      cwd: APP_ROOT,
+      env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the groups directory probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return (JSON.parse(last) as { items: GroupDirectoryProbeItem[] }).items
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
+}

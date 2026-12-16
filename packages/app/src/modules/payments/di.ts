@@ -29,6 +29,7 @@ import { PAYMENTS_CHARGE_SERVICE, createChargeService } from './services/charge-
 import { PAYMENTS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
 import { PAYMENTS_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/departure-contribution'
 import { PAYMENTS_ORDER_LINKS } from './services/order-links'
+import { PAYMENTS_KIT_ORDERS, createKitOrders } from './services/kit-orders'
 import { PAYMENTS_PAID_ON_TIME, createPaidOnTime } from './services/paid-on-time'
 import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-prices'
 import { PAYMENTS_COURSE_QUOTE, createCourseQuote } from './services/course-quote'
@@ -132,6 +133,9 @@ export function register(container: AppContainer) {
     // `payments.paidOnTime` (E27-S03, #820): the "Paid on time" indicator of the pilot report, which `activities`
     // reads with `hasRegistration`; without `payments` the report hides it. Read only, counts per section.
     [PAYMENTS_PAID_ON_TIME]: asFunction(() => createPaidOnTime(container)).scoped(),
+    // `payments.kitOrders` (#1647): the generic read of a kit campaign's hand-over-ready orders, resolved as optional by
+    // any module that helps hand kit out; it writes nothing, the hand-over stays `payments.orders.hand_over`.
+    [PAYMENTS_KIT_ORDERS]: asFunction(() => createKitOrders(container)).scoped(),
     // `clubUsageCounts.payments` (operator usage statistics spec DD-US02; #1396): the charges issued and payments
     // recorded on a club day, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
     // stateless, in the caller's `em`.

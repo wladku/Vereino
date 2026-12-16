@@ -1714,6 +1714,8 @@
   "activities.errors.correction_not_done": "Only the coach of a closed session can be corrected.",
   "activities.errors.correction_window_closed": "This session's month is closed for corrections: only sessions of this month and the previous one can be corrected.",
   "activities.errors.coach_not_candidate": "This person is not a coach of the club on the session's date.",
+  "activities.errors.attendance_summary_too_many_groups": "Ask for at most 200 groups at a time.",
+  "activities.errors.attendance_summary_query_invalid": "Choose dates no more than 400 days apart, with the start before the end.",
   "activities.substitutions.history.coach_corrected": "Coach corrected after the session: {next}",
   "activities.substitutions.closedBy": "Closed by {name}, {when}",
   "activities.substitutions.closedAt": "Closed {when}",

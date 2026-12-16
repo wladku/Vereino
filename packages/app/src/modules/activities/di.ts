@@ -19,6 +19,7 @@ import {
 } from './emails/templates'
 import { DECLARATION_LINK_TTL_MS } from './lib/declaration-links'
 import notificationTypes from './notifications'
+import { ACTIVITIES_ATTENDANCE_SUMMARY, createAttendanceSummary } from './services/attendance-summary'
 import { activityAudienceProvider, occurrenceAudienceProvider } from './services/audience'
 import { ACTIVITIES_DECLARATION_LINKS } from './services/declaration-links'
 import { ACTIVITIES_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
@@ -151,6 +152,10 @@ export function register(container: AppContainer) {
     // `activities.clubEventFacts` (open tournaments spec DD-OE03, Q-OE03; #1111): the facts of club events by id or
     // public slug, with the span of their live parts, which `open_events` reads with `hasRegistration`. Read only.
     [ACTIVITIES_CLUB_EVENT_FACTS]: asFunction(() => createClubEventFacts(container)).scoped(),
+    // `activitiesAttendanceSummary` (#1646; grant settlement spec DD-G11): the sessions of some groups in a range of
+    // club-zone days with length, lead coaches, stored status and present count (and, with `named`, each person's
+    // mark), in the caller's club scope. A generic, optional read for any module; read only, no command import.
+    [ACTIVITIES_ATTENDANCE_SUMMARY]: asFunction(() => createAttendanceSummary(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.
