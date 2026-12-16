@@ -104,6 +104,14 @@ export const errorCodes = [
   { code: 'club_finder_not_found', status: 404, messageKey: 'club_core.errors.club_finder_not_found' },
   // The club list of the instance (#1537, D-063 point 2): asked by a tenant that holds a club, or without a caller.
   { code: 'club_list_refused', status: 403, messageKey: 'club_core.errors.club_list_refused' },
+  // The club access state's guards (club access state spec REQ-AS04, #1529; moved from the pilot register, #1027), only
+  // while restrictions are active: a write in a restricted club …
+  { code: 'club_read_only', status: 403, messageKey: 'club_core.errors.club_read_only' },
+  // … any request of a user without the `club_admin` grant of such a club …
+  { code: 'club_access_lapsed', status: 403, messageKey: 'club_core.errors.club_access_lapsed' },
+  // … and a sessionless public flow (application, entry, rental request, order link) that would take a new person's
+  // data into such a club (#1233, security report M-2).
+  { code: 'club_unavailable', status: 403, messageKey: 'club_core.errors.club_unavailable' },
 ] as const satisfies ErrorCodeTable
 
 export type ClubCoreErrorCode = (typeof errorCodes)[number]['code']

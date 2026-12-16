@@ -4,11 +4,15 @@
 // without a row has no state: nothing is shown and nothing is restricted.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { scopeContract } from '@/modules/foundation'
 import { ClubAccessState } from '../data/entities'
 import {
+  RESTRICTION_STAGES,
   accessStateView,
   clubTodayIn,
   restrictionSwitchOn,
+  restrictionsActive as restrictionsActiveIn,
+  stageRestricts,
   type AccessStatus,
   type ClubAccessStateView,
   type RestrictionStage,
@@ -25,7 +29,19 @@ export type ClubScope = { tenantId: string; organizationId: string }
 export type ClubCoreAccessState = {
   /** The club administrator's read model on the club's today, or null without a state. */
   viewOf(club: ClubScope, now?: Date): Promise<ClubAccessStateView | null>
+  /** Whether restrictions act at all: the switch is on and the instance may act (DD-AS05). */
+  restrictionsActive(): boolean
+  /**
+   * The restricted club of a tenant (one club = one tenant, DD-M01): its live state's stage is `read_only` or
+   * `due_for_deletion` and restrictions are active; null otherwise (no state, another stage, restrictions off). Reads
+   * only that tenant's row.
+   */
+  restrictedClubOf(tenantId: string): Promise<ClubScope | null>
+  /** True when the user holds `club_admin` in the club (the scope contract's grants, never a role name). */
+  holdsClubAdmin(club: ClubScope, userId: string): Promise<boolean>
 }
+
+const RESTRICTING_STAGES = RESTRICTION_STAGES.filter((stage) => stageRestricts(stage))
 
 /** A stored row as the pure rules see it. */
 export function storedStateOf(row: ClubAccessState): StoredAccessState {
@@ -66,6 +82,29 @@ export function createClubCoreAccessState(container: AwilixContainer, env: Env =
       if (!row) return null
       const settings = await container.resolve<ClubCoreSettingsService>('clubCoreSettings').get(club, em)
       return accessStateView(storedStateOf(row), clubTodayIn(now, settings.values.timezone), restrictionSwitchOn(env))
+    },
+    restrictionsActive() {
+      return restrictionsActiveIn(env)
+    },
+    async restrictedClubOf(tenantId) {
+      if (!restrictionsActiveIn(env)) return null
+      const row = await container
+        .resolve<EntityManager>('em')
+        .fork()
+        .findOne(
+          ClubAccessState,
+          { tenantId, restrictionStage: { $in: RESTRICTING_STAGES }, deletedAt: null },
+          { fields: ['id', 'tenantId', 'organizationId'] },
+        )
+      return row ? { tenantId: row.tenantId, organizationId: row.organizationId } : null
+    },
+    async holdsClubAdmin(club, userId) {
+      const grants = await scopeContract.resolve({
+        container,
+        auth: { sub: userId, tenantId: club.tenantId, orgId: club.organizationId },
+        selectedOrganizationId: club.organizationId,
+      })
+      return grants.some((grant) => grant.kind === 'club_admin')
     },
   }
 }

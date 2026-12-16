@@ -25,7 +25,7 @@ import {
   type HandoffPurpose,
   type MembershipRow,
 } from '../lib/rules'
-import { assertClubsWritable } from './club-lapse'
+import { assertClubsWritable } from './club-access'
 import { clubDisplay, clubForSlug, type ClubDisplay } from './clubs'
 import { inspectHandoff, issueHandoff, spendHandoff } from './handoffs'
 import { passwordSyncedAtOf } from './password-sync'

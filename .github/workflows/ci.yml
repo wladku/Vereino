@@ -433,6 +433,11 @@ jobs:
           npx playwright install --with-deps chromium
       # The production build of the overlay shape, then ENT-TEST-03 (skipped by every public run).
       - run: yarn test:integration:vereino --filter ENT-TEST-03
+      # The CLI loads the Enterprise package's modules (#1629): `yarn initialize`, `yarn mercato auth sync-role-acls` and
+      # `yarn start` (`mercato server start`) until it serves, on the build above; the fixture's `setup.ts` imports
+      # `@/modules/foundation`, which plain Node resolves only through `scripts/vereino-cli-module-hooks.mjs`. A private
+      # overlay CI runs the same `yarn test:cli-smoke:vereino`.
+      - run: yarn test:cli-smoke:vereino --no-build
       # The cross-club isolation guard with the Enterprise package's inventory and seeds (#1568), its modules only.
       - name: Cross-club isolation of the Enterprise package's modules
         env:

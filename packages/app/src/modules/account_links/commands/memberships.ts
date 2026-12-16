@@ -19,7 +19,7 @@
 //
 // Link, merge and unlink write into a club restricted by its lapsed pilot only through these commands, whose job
 // context has no user, so the pilot register's command interceptor lets them through: each asks the optional hook
-// `account_links.clubLapse` about every club it writes into and answers 403 `club_read_only` (#1262).
+// `account_links.clubAccess` about every club it writes into and answers 403 `club_read_only` (#1262).
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -47,7 +47,7 @@ import {
   versionMatches,
   type MembershipRow,
 } from '../lib/rules'
-import { assertClubsWritable } from '../services/club-lapse'
+import { assertClubsWritable } from '../services/club-access'
 import { purgeHandoffs } from '../services/handoffs'
 import { purgeMergeRequests } from '../services/merge-requests'
 import { clubUser, peopleContribution } from '../services/links'

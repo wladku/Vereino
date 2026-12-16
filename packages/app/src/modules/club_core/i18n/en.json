@@ -413,6 +413,9 @@
   "club_core.errors.slug_reserved": "This address is reserved for the service itself. Choose another one.",
   "club_core.errors.club_not_found": "No club with this address exists on this instance.",
   "club_core.errors.club_list_refused": "The club list is available only outside any club.",
+  "club_core.errors.club_read_only": "The club is read-only: its pilot ended without a decision. You can read and export the club's data; contact the operator to continue.",
+  "club_core.errors.club_access_lapsed": "The club's pilot has ended. Contact the club's administrator.",
+  "club_core.errors.club_unavailable": "This club is not taking sign-ups in Vereino at the moment. Contact the club directly.",
   "club_core.errors.offboarding_not_due": "The club can be deleted only after its notice period has ended.",
   "club_core.errors.export_unavailable": "The club data export is available only while the club is leaving Vereino.",
   "club_core.errors.export_running": "A club data export is already being prepared. Try again when it has finished.",
@@ -1066,5 +1069,14 @@
   "club_core.access.readOnlyFrom": "Read-only from",
   "club_core.access.deletionDate": "Due for deletion from",
   "club_core.audit.accessState.set": "Set the club access state",
-  "club_core.access.settings.restrictionStage": "After the pilot"
+  "club_core.access.settings.restrictionStage": "After the pilot",
+  "club_core.access.lapsedPage.body": "Access to the club in Vereino is paused. Contact the club's administrator: they can restore it.",
+  "club_core.access.lapsedPage.call": "Call the club: {phone}",
+  "club_core.access.lapsedPage.leave": "Leave the club or erase your data",
+  "club_core.access.lapsedPage.pageTitle": "Club access paused",
+  "club_core.access.lapsedPage.profile": "Your data and consents",
+  "club_core.access.lapsedPage.rightsBody": "You can still see and correct your data, withdraw consents and ask to leave the club or to have your data erased.",
+  "club_core.access.lapsedPage.rightsTitle": "Your data",
+  "club_core.access.lapsedPage.signOut": "Sign out",
+  "club_core.access.lapsedPage.title": "The club's pilot has ended"
 }

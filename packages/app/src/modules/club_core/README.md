@@ -70,3 +70,11 @@ sends the club administrators' end reminders and restriction notices (`lib/acces
 `clubCore.accessState` reads it; `GET /api/club_core/access-state` serves the banner (`widgets/injection/access-banner`)
 and the club settings' section (`widgets/injection/access-settings`). No row: nothing is shown. The shell command
 `club_core access-state clear --slug <slug>` clears one club's state.
+
+While restrictions are active (`VEREINO_PILOT_LAPSE_RULE=on` on production or with the runner's allow flag; DD-AS05), a
+club whose stage is `read_only` or `due_for_deletion` is restricted by `club_core`'s own guards (`services/access-guards.ts`,
+allow-lists in `lib/access-guards.ts`): the command interceptor `club_core.access-read-only` (403 `club_read_only`), the
+API request guard `apiRequestGuard` (403 `club_access_lapsed` for users without `club_admin`), the page middleware
+`club_core.access-restriction` with the message page `/club/lapsed`, the optional service `clubCore.publicIntake` for
+the sessionless public intakes (403 `club_unavailable`) and the hook `account_links.clubAccess` for linked clubs. Each
+reads only the club's own row. With restrictions off, or with no writer, nobody is restricted.

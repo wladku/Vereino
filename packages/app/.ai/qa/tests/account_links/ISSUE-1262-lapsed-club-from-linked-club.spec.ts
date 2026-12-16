@@ -13,13 +13,14 @@ import {
   type ClubAtAddress,
 } from '../_fixtures/account-links'
 import { addDays } from '../_fixtures/activities'
-import { calendarDate, testEmailFor } from '../_fixtures/club'
+import { calendarDate, mercato, testEmailFor } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { initOperator, type OperatorInit } from '../_fixtures/pilot-register'
 
 // ISSUE-1262 (owner decision of 2026-12-07 on #1262, option 1): a club made read-only by its lapsed pilot stays out of
 // reach from a linked club. Clubs A and C are healthy, club B is restricted (its register row in the operator scope is
-// counted and `read_only`; the app runs with the lapse switch and linked accounts on). Guardian G, linked A↔B before
+// counted and `read_only`, synced into B's club access state, which `club_core`'s guards read since #1529; the app runs
+// with the lapse switch and linked accounts on). Guardian G, linked A↔B before
 // the lapse with a ward in B, is refused at B itself (403 `club_access_lapsed`); from A, "All clubs" answers B as
 // `unavailable` with no item and no session of B's ward, and an unlink of B's row answers 403 `club_read_only` and
 // removes nothing. A new link into B (confirmed at C) and a merge into or out of B (started at C, or by B's
@@ -59,8 +60,25 @@ test.afterAll(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
 })
 
-/** Gives `club` a counted register row at `stage` (inserted once in the operator scope), or deletes it (`remove`). */
+/**
+ * Gives `club` a counted register row at `stage` (inserted once in the operator scope), or deletes it (`remove`), and
+ * syncs the club's access state from it (`pilot_register access-state sync`, as the daily job does; #1529).
+ */
 async function setLapse(club: ClubAtAddress, stage: 'read_only' | null, remove = false): Promise<void> {
+  await writeLapse(club, stage, remove)
+  const synced = mercato([
+    'pilot_register',
+    'access-state',
+    'sync',
+    '--tenant',
+    club.tenantId,
+    '--org',
+    club.organizationId,
+  ])
+  expect(synced).toMatchObject({ status: 'done', clubs: 1, failed: [] })
+}
+
+async function writeLapse(club: ClubAtAddress, stage: 'read_only' | null, remove: boolean): Promise<void> {
   await withClient(async (client) => {
     if (remove) {
       await client.query(`delete from pilot_register_pilots where club_organization_id = $1`, [club.organizationId])
