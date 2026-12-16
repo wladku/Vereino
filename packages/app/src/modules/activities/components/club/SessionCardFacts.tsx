@@ -6,7 +6,7 @@
 import * as React from 'react'
 import { ChartLegendDot } from '@open-mercato/ui/primitives/chart-legend'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { sectionMarkerColors, StatusTag } from '@vereino/ui'
+import { sectionMarkerColors, StatusTag, useVocabularyT } from '@vereino/ui'
 import { cardMapHref } from '../../lib/venue'
 import type { CalendarOccurrence } from './club-client'
 
@@ -23,7 +23,7 @@ export function SessionCardFacts({
   /** False where the page shows the place with its own map link (the session page). */
   showMap?: boolean
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const color = sectionMarkerColors(sectionIds ?? [occurrence.sectionId]).get(occurrence.sectionId)
   const mapHref = !showMap
     ? null

@@ -11,6 +11,7 @@ import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { errorCodeOf } from '@vereino/core'
 import { errorMessage, personName, rowStatus, type MembershipRow } from './client-helpers'
 
@@ -24,7 +25,7 @@ export function useRemoveMembership({
   /** Opens "End membership" for a used active row the coordinator chose to end instead. */
   onEndInstead: (row: MembershipRow) => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const remove = React.useCallback(
     async (row: MembershipRow) => {

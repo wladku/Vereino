@@ -12,7 +12,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { Notice } from '@vereino/ui'
+import { Notice, useVocabularyT } from '@vereino/ui'
 import { canAskForCover } from '../../lib/cover-requests'
 import { SUBSTITUTION_REASON_MAX } from '../../lib/substitutions'
 import { errorText, type CalendarOccurrence } from './club-client'
@@ -32,7 +32,7 @@ export function CoverRequestBlock({
   /** Called with the success message (empty after a refusal that only needs a refresh). */
   onDone: (message: string) => Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const queryClient = useQueryClient()
   const noteId = React.useId()
   const hintId = React.useId()

@@ -88,5 +88,8 @@ test('pickVocabularyKey returns the variant only when the dictionary knows it', 
   assert.equal(pickVocabularyKey(has, 'k', 'instruction'), 'k__instruction')
   assert.equal(pickVocabularyKey(has, 'k', 'classes'), 'k')
   assert.equal(pickVocabularyKey(has, 'k', 'sport'), 'k')
-  assert.equal(pickVocabularyKey(() => true, 'k', 'sport'), 'k')
+  assert.equal(
+    pickVocabularyKey(() => true, 'k', 'sport'),
+    'k',
+  )
 })

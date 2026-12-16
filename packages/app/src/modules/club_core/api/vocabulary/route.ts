@@ -46,7 +46,9 @@ export async function GET(request: Request): Promise<Response> {
 const vocabularyId = z.enum(VOCABULARY_IDS)
 
 export const vocabularyMapSchema = z.object({
-  club: vocabularyId.describe('The words of club-wide screens: shared by all live sections, `classes` when they differ'),
+  club: vocabularyId.describe(
+    'The words of club-wide screens: shared by all live sections, `classes` when they differ',
+  ),
   sections: z
     .array(z.object({ sectionId: z.uuid(), vocabulary: vocabularyId }))
     .describe("The sections the caller may know of, each with its discipline's words"),

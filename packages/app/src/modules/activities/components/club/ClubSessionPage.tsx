@@ -28,6 +28,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   badgeVariant,
@@ -38,6 +39,11 @@ import {
   memberStaffScopes,
   Notice,
   StatusTag,
+  sectionVocabulary,
+  useVocabulary,
+  useVocabularyT,
+  VocabularyScope,
+  vocabularyT,
 } from '@vereino/ui'
 import { sessionPageView, sessionPerspectives, type SessionReadState } from '../../lib/member-session'
 import { coachBadge } from '../../lib/occurrence-list'
@@ -107,7 +113,7 @@ function PersonDeclaration({
   onDeclare: (person: CalendarPerson, declared: DeclaredValue) => void
   onDecide: (person: CalendarPerson, approve: boolean) => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const state = declarationState(entry.declarationKind, person.declaration)
   const pending = person.declaration?.declarationStatus === 'pending_guardian'
   return (
@@ -198,7 +204,7 @@ function PersonDeclaration({
 
 /** The coach of the session with "Needs a coach" or "substitute: {name}" (README M-04, E06-S13 #95, REQ-A13). */
 function CoachName({ occurrence }: { occurrence: CalendarEntry['occurrence'] }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const badge = coachBadge(occurrence)
   if (badge === 'needs_coach') {
     return (
@@ -218,7 +224,7 @@ function CoachName({ occurrence }: { occurrence: CalendarEntry['occurrence'] }) 
 }
 
 function Session({ profile, id }: { profile: ClubProfile; id: string }) {
-  const t = useT()
+  const baseT = useT()
   const locale = useLocale()
   const queryClient = useQueryClient()
   const searchParams = useSearchParams()
@@ -236,6 +242,14 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   const staffAs = perspectives.staff ?? 'coach'
   const coachQuery = useMemberSession(id, staffAs, null, perspectives.staff !== null)
   const view = sessionPageView(readState(memberRead, query), readState(perspectives.staff !== null, coachQuery))
+  // Section vocabulary spec REQ-SV02 (#1680): the session's section speaks its own words for people; the base texts
+  // until the vocabulary map answers (J-SV01 step 5).
+  const vocabularyMap = useVocabulary(apiCall)
+  const readEntry =
+    (query.data?.status === 'ok' ? query.data.entry : null) ??
+    (coachQuery.data?.status === 'ok' ? coachQuery.data.entry : null)
+  const vocabulary = sectionVocabulary(vocabularyMap, readEntry?.occurrence.sectionId ?? null)
+  const t = React.useMemo(() => vocabularyT(baseT, vocabulary), [baseT, vocabulary])
   // Any-discipline spec REQ-AD09 (#1503): a member reads the results of their own and their wards' only.
   const memberType = query.data?.status === 'ok' ? query.data.entry.occurrence.activityType : null
   const resultsQuery = useCompetitionResults(id, memberRead && memberType === 'competition')
@@ -422,7 +436,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   }
 
   return (
-    <>
+    <VocabularyScope vocabulary={vocabulary}>
       {back}
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold" data-testid="club-session-title">
@@ -596,7 +610,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           )}
         </section>
       ) : null}
-    </>
+    </VocabularyScope>
   )
 }
 

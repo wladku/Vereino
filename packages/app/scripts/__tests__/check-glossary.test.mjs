@@ -428,7 +428,11 @@ test('checkVocabularyCatalogs needs every variant in both locales, a base for ev
     `m: "m.coach" names the default words for people and lacks the variant(s) pl:m.coach__classes, en:m.coach__instruction, en:m.coach__classes; write whole-sentence variants or list it in ${VOCABULARY_STAYS_FILE}`,
   ])
 
-  assert.deepEqual(checkVocabularyCatalogs('m', missing, new Set(['m.coach'])), { errors: [], inventory: 0, covered: 0 })
+  assert.deepEqual(checkVocabularyCatalogs('m', missing, new Set(['m.coach'])), {
+    errors: [],
+    inventory: 0,
+    covered: 0,
+  })
 
   const orphanAndDefault = {
     pl: { 'm.gone__classes': 'Prowadzący', ...full('m.coach', 'Trener', 'Coach').pl, 'm.coach__classes': 'Trener' },
@@ -460,7 +464,9 @@ test('readVocabularyStays reads the entries and rejects malformed ones', () => {
     entries: [],
     errors: [`${VOCABULARY_STAYS_FILE}: "entries" must be an array`],
   })
-  const bad = readVocabularyStays(writeVocabularyApp('stays-bad', { stays: { entries: [{ key: 'k' }, { reason: 'r' }] } }))
+  const bad = readVocabularyStays(
+    writeVocabularyApp('stays-bad', { stays: { entries: [{ key: 'k' }, { reason: 'r' }] } }),
+  )
   assert.equal(bad.entries.length, 2)
   assert.deepEqual(bad.errors, [
     `${VOCABULARY_STAYS_FILE}: every entry needs "key" and "reason" ({"key":"k"})`,
@@ -507,8 +513,16 @@ test('runCli prints the variant coverage of every covered module', () => {
   const appRoot = writeVocabularyApp('cli-vocabulary', {
     modules: {
       groups: {
-        pl: { 'groups.coach': 'Trener', 'groups.coach__instruction': 'Instruktor', 'groups.coach__classes': 'Prowadzący' },
-        en: { 'groups.coach': 'Coach', 'groups.coach__instruction': 'Instructor', 'groups.coach__classes': 'Instructor' },
+        pl: {
+          'groups.coach': 'Trener',
+          'groups.coach__instruction': 'Instruktor',
+          'groups.coach__classes': 'Prowadzący',
+        },
+        en: {
+          'groups.coach': 'Coach',
+          'groups.coach__instruction': 'Instructor',
+          'groups.coach__classes': 'Instructor',
+        },
       },
     },
   })

@@ -59,7 +59,13 @@ describe('vocabularyMap', () => {
 
   it('lists every live section for a caller with club_core.view', () => {
     expect(
-      vocabularyMap({ sections, seesAllSections: true, ownSectionIds: [], coachSectionIds: [], participantSectionIds: [] }),
+      vocabularyMap({
+        sections,
+        seesAllSections: true,
+        ownSectionIds: [],
+        coachSectionIds: [],
+        participantSectionIds: [],
+      }),
     ).toEqual({
       club: 'classes',
       sections: [

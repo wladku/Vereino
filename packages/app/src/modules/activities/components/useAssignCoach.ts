@@ -23,7 +23,7 @@ import {
 import { buildOptimisticLockHeader, extractOptimisticLockConflict } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { focusFirstProblem, type FieldProblem } from '@vereino/ui'
+import { focusFirstProblem, type FieldProblem, useVocabularyT } from '@vereino/ui'
 import { CORRECTION_REASON_MIN, pickerOptions, type SubstituteOption } from '../lib/substitutions'
 import { OWN_FORBIDDEN_STATE, errorMessage } from './client-helpers'
 
@@ -56,7 +56,7 @@ export function useAssignCoach({
   onDone: () => Promise<void>
   mode?: CoachPickerMode
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const correcting = mode === 'correct'
   const path = `/api/activities/occurrences/${encodeURIComponent(occurrence.id)}/${correcting ? 'coach-correction' : 'coach'}`
   const failed = t(correcting ? 'activities.substitutions.errors.correct' : 'activities.substitutions.errors.assign')

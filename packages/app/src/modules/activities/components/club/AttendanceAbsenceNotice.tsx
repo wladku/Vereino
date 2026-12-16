@@ -11,7 +11,7 @@ import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag, useClubToday } from '@vereino/ui'
+import { StatusTag, useClubToday, useVocabularyT } from '@vereino/ui'
 import {
   CATEGORY_TONE,
   endAbsenceNotice,
@@ -24,7 +24,7 @@ import { ATTENDANCE_LIST_QUERY_KEY, errorText, type AttendanceRow } from './club
 type RowNotice = NonNullable<AttendanceRow['absenceNotice']>
 
 function NoticeDetails({ notice, occurrenceId, name }: { notice: RowNotice; occurrenceId: string; name: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const today = useClubToday()
   const queryClient = useQueryClient()
   const query = useAbsenceNotice(notice.id, occurrenceId)
@@ -93,7 +93,7 @@ export function AttendanceNoticeTag({
   occurrenceId: string
   name: string
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const [open, setOpen] = React.useState(false)
   const detailsId = React.useId()
@@ -140,7 +140,7 @@ export function ReportForRowLink({
   occurrenceId: string
   name: string
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const pathname = usePathname()
   return (
     <Link

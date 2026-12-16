@@ -6,10 +6,7 @@
 // must be its trusted scope; returns section ids only.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import type {
-  PersonSectionsContract,
-  PersonSectionsRole,
-} from '../../club_core/services/vocabulary'
+import type { PersonSectionsContract, PersonSectionsRole } from '../../club_core/services/vocabulary'
 import { Group, GroupMembership } from '../data/entities'
 import { COACHING_ROLES, type MembershipRole } from '../lib/groups-rules'
 import { memberGroupRows } from '../lib/member-groups'

@@ -56,7 +56,7 @@ export function createClubCoreVocabulary(getEm: () => EntityManager, container: 
         { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null, isActive: true },
         { fields: ['id', 'discipline', 'isPublic'], orderBy: { name: 'asc' } },
       )
-    return rows.map((row) => ({ id: row.id, discipline: row.discipline ?? null, isPublic: row.isPublic === true }))
+    return rows.map((row) => ({ id: row.id, discipline: row.discipline, isPublic: row.isPublic }))
   }
   const personSections = async (
     scope: VocabularyScope,
@@ -80,7 +80,9 @@ export function createClubCoreVocabulary(getEm: () => EntityManager, container: 
     async mapFor(scope, viewer) {
       const [sections, ownSectionIds, coachSectionIds, participantSectionIds] = await Promise.all([
         liveSections(scope),
-        viewer.seesAllSections ? Promise.resolve([]) : personSections(scope, [...viewer.selfIds, ...viewer.wardIds], 'any'),
+        viewer.seesAllSections
+          ? Promise.resolve([])
+          : personSections(scope, [...viewer.selfIds, ...viewer.wardIds], 'any'),
         personSections(scope, viewer.selfIds, 'coach'),
         personSections(scope, viewer.selfIds, 'participant'),
       ])

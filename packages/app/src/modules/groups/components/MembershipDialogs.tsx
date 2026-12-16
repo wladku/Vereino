@@ -19,6 +19,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { ROSTER_ROLE_ORDER, moveDateBounds, type MembershipRole } from '../lib/groups-rules'
 import {
   errorMessage,
@@ -114,7 +115,7 @@ export function FormFrame({
   /** A long form (the bulk move): a full-height sheet, a wider dialog whose body scrolls. */
   fullScreen?: boolean
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   if (surface === 'sheet') {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
@@ -186,7 +187,7 @@ export function MembershipDialog({
   onSaved,
   onRefresh,
 }: MembershipDialogProps) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const ids = React.useId()
   const editing = Boolean(membership)
   const [personId, setPersonId] = React.useState<string | null>(membership?.personId ?? initialPerson?.id ?? null)
@@ -413,7 +414,7 @@ export function EndMembershipDialog({
   onSaved,
   onRefresh,
 }: EndMembershipDialogProps) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const ids = React.useId()
   const firstDay = membership.validFrom ?? undefined
   const [lastDay, setLastDay] = React.useState(firstDay && firstDay > today ? firstDay : today)
@@ -546,7 +547,7 @@ export function MoveMembershipDialog({
   onSaved,
   onRefresh,
 }: MoveMembershipDialogProps) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const ids = React.useId()
   const bounds = moveDateBounds(today, membership.validFrom)
   const [toGroupId, setToGroupId] = React.useState<string | null>(null)
