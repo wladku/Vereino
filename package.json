@@ -39,6 +39,7 @@
     "test:integration:ephemeral:start:verbose": "yarn workspace @vereino/app test:integration:ephemeral:start:verbose",
     "test:integration:vereino": "yarn workspace @vereino/app test:integration:vereino",
     "test:integration:vereino:start": "yarn workspace @vereino/app test:integration:vereino:start",
+    "test:cli-smoke:vereino": "yarn workspace @vereino/app test:cli-smoke:vereino",
     "generate": "yarn workspace @vereino/app generate",
     "framework:context": "yarn workspace @vereino/app framework:context",
     "db:generate": "yarn workspace @vereino/app db:generate",

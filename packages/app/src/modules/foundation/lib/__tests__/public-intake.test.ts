@@ -23,8 +23,8 @@ function containerWith(guard: PublicIntakeGuard | null): PublicIntakeContainer &
 }
 
 describe('assertClubTakesPublicData', () => {
-  it('names the service pilot_register registers', () => {
-    expect(PUBLIC_INTAKE_SERVICE).toBe('pilotRegisterPublicIntake')
+  it('names the service club_core registers', () => {
+    expect(PUBLIC_INTAKE_SERVICE).toBe('clubCore.publicIntake')
   })
 
   it('refuses nothing and resolves nothing without the service (switch off)', async () => {

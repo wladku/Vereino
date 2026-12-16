@@ -55,7 +55,8 @@ export const openApi: OpenApiRouteDoc = {
         },
         {
           status: 422,
-          description: '`cover_not_allowed` with `details.problem`: `not_coach`, `started`, `not_planned`',
+          description:
+            '`cover_not_allowed` with `details.problem`: `not_coach`, `started`, `not_planned`, `past_deadline` (less than 2 hours before the start)',
           schema: errorSchema,
         },
       ],

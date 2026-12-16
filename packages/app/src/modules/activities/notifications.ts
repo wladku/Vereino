@@ -272,6 +272,18 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     category: 'activities',
     actions: [],
   },
+  // #1605: the requester withdrew a request a colleague had accepted: the acceptor, once (push).
+  {
+    type: 'activities.cover_withdrawn',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.coverWithdrawn.title',
+    bodyKey: 'activities.notifications.coverWithdrawn.body',
+    icon: 'user-x',
+    severity: 'warning',
+    category: 'activities',
+    actions: [],
+  },
   // Coach substitutions spec phase 1 (#1581): 24 hours before the start a request is still open: the coordinators, once (job `activities:cover-requests`).
   {
     type: 'activities.cover_still_open',

@@ -7,34 +7,25 @@
 // (coach substitutions spec REQ-CS07; #1583); `?month=YYYY-MM` (the monthly summary's link) opens that month.
 import * as React from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { shiftMonth } from '../../lib/coach-units'
+import { monthLabel, shiftMonth } from '../../lib/coach-units'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 import {
   CoachUnitsSessions,
   coachUnitsUrl,
   formatHours,
-  monthFromSearch,
+  useReportMonth,
   type CoachUnitsReportData,
 } from '../coach-units-client'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { CLUB_CALENDAR_HREF, MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
-
-/** "November 2026" in the user's locale. */
-function monthLabel(month: string, locale: string): string {
-  const [year, monthNumber] = month.split('-').map(Number)
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, monthNumber - 1, 1)),
-  )
-}
 
 type Answer = { status: 'ok'; report: CoachUnitsReportData } | { status: 'forbidden' }
 
@@ -64,8 +55,7 @@ function Stat({ label, value, testId }: { label: string; value: number | string;
 function MyUnits({ t }: { t: Translate }) {
   const locale = useLocale()
   const today = useClubToday()
-  const search = useSearchParams()
-  const [month, setMonth] = React.useState(() => monthFromSearch(search?.toString() ?? '') ?? monthOf(today))
+  const [month, setMonth] = useReportMonth(monthOf(today))
   const query = useMyUnits(month)
   const row = query.data?.status === 'ok' ? query.data.report.items[0] : undefined
 
@@ -160,7 +150,7 @@ function MyUnits({ t }: { t: Translate }) {
           className="min-h-11 min-w-11"
           aria-label={t('activities.reports.coachUnits.previousMonth')}
           onClick={() => {
-            setMonth((value) => shiftMonth(value, -1))
+            setMonth(shiftMonth(month, -1))
           }}
         >
           ‹
@@ -174,7 +164,7 @@ function MyUnits({ t }: { t: Translate }) {
           className="min-h-11 min-w-11"
           aria-label={t('activities.reports.coachUnits.nextMonth')}
           onClick={() => {
-            setMonth((value) => shiftMonth(value, 1))
+            setMonth(shiftMonth(month, 1))
           }}
         >
           ›

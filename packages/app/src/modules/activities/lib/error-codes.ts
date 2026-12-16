@@ -135,11 +135,15 @@ export const errorCodes = [
   // session without a coach; a score is recorded on a match or sparring once it has started.
   { code: 'occurrence_has_coach', status: 409, messageKey: 'activities.errors.occurrence_has_coach' },
   // Cover requests (coach substitutions spec phase 1, #1581): who may ask (`details.problem`: `not_coach`, `started`,
-  // `not_planned`), one open or accepted request per session, the first acceptance wins, only a free candidate accepts,
+  // `not_planned`, `past_deadline` within 2 hours of the start, #1592), one open or accepted request per session, the first acceptance wins, only a free candidate accepts,
   // and a decision on a request that changed meanwhile.
   { code: 'cover_not_allowed', status: 422, messageKey: 'activities.errors.cover_not_allowed' },
   { code: 'cover_request_exists', status: 409, messageKey: 'activities.errors.cover_request_exists' },
   { code: 'cover_request_taken', status: 409, messageKey: 'activities.errors.cover_request_taken' },
+  // An acceptance of a request that ended without a taker names the reason (#1605).
+  { code: 'cover_request_withdrawn', status: 409, messageKey: 'activities.errors.cover_request_withdrawn' },
+  { code: 'cover_request_expired', status: 409, messageKey: 'activities.errors.cover_request_expired' },
+  { code: 'cover_request_superseded', status: 409, messageKey: 'activities.errors.cover_request_superseded' },
   { code: 'cover_not_candidate', status: 422, messageKey: 'activities.errors.cover_not_candidate' },
   { code: 'cover_request_changed', status: 409, messageKey: 'activities.errors.cover_request_changed' },
   { code: 'score_not_applicable', status: 422, messageKey: 'activities.errors.score_not_applicable' },

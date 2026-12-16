@@ -25,7 +25,7 @@ import {
   type AllClubsWindow,
 } from '../lib/all-clubs'
 import type { MembershipRow } from '../lib/rules'
-import { clubReadRefused } from './club-lapse'
+import { clubReadRefused } from './club-access'
 import { clubsOfAccount, type AccountClub } from './links'
 
 const logger = createLogger('account_links').child({ component: 'all-clubs' })

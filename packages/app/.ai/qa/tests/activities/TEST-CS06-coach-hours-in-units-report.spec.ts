@@ -216,6 +216,18 @@ test('TEST-CS06 the coach units report, its CSV and My units show the hours led 
     await expect(page.getByTestId('coach-units-hours-note')).toHaveText(
       uiText('activities.reports.coachUnits.hoursNote'),
     )
+    // The month follows the URL (#1606): a month chosen on the page is written to `?month=`, and a URL change without
+    // a reload — as when a summary notice for another month is opened on this page — shows the URL's month.
+    const earlier = previousMonth(month)
+    await page.getByRole('button', { name: uiText('activities.reports.coachUnits.previousMonth') }).click()
+    await expect(page).toHaveURL(new RegExp(`[?&]month=${earlier}(&|$)`))
+    await expect(page.getByTestId('coach-units-month')).toHaveValue(earlier)
+    await expect(page.getByRole('row').filter({ hasText: 'Marek Trener' })).toHaveCount(0)
+    await page.evaluate((target) => {
+      window.history.pushState(null, '', `/backend/activities/reports/coach-units?month=${target}`)
+    }, month)
+    await expect(page.getByTestId('coach-units-month')).toHaveValue(month)
+    await expect(page.getByRole('row').filter({ hasText: 'Marek Trener' })).toContainText('4.5')
 
     // --- My units on the phone: Marek's hours, both locales and both modes ---
     await page.setViewportSize({ width: 375, height: 812 })

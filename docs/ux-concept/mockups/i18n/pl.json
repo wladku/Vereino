@@ -389,7 +389,7 @@
   "m.screenPayReturn.pendingText": "Czekamy na potwierdzenie od operatora płatności (webhook). Odśwież za chwilę.",
   "m.screenPayReturn.refresh": "Odśwież status",
   "m.screenPayReturn.receivedTitle": "Płatność przyjęta",
-  "m.screenPayReturn.receivedText": "Dziękujemy! Potwierdzenie wysłaliśmy e-mailem.",
+  "m.screenPayReturn.receivedText": "Dziękujemy! Potwierdzenie płatności wyśle Ci operator płatności.",
   "m.screenPayReturn.backToToday": "Wróć do „Dziś”",
   "m.screenProfile.myDetails": "Moje dane",
   "m.screenProfile.phoneHint": "np. 600 100 200",

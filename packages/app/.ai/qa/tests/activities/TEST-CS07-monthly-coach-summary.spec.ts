@@ -4,6 +4,7 @@ import { createActivity, getOccurrence, moveOccurrence, readNotifications, zoneI
 import { familyFor, saveAttendanceList, sessionsOf } from '../_fixtures/attendance'
 import { OPTIMISTIC_LOCK_HEADER, calendarDate, call, createClub, mercato, type Club } from '../_fixtures/club'
 import { signedInStaff } from '../_fixtures/groups'
+import { getMe, putMe } from '../_fixtures/members'
 
 // Coach substitutions spec TEST-CS07 (REQ-CS08, BR-CS7, AC-CS06, J-CS04, Q-CS08; phase 3, #1583): last month Marek
 // led a 60-minute training and a 90-minute match, handed a 75-minute training over to Bartek and left a training
@@ -23,6 +24,14 @@ const JOB = 'activities:monthly-coach-summary'
 
 type Counts = { month: string | null; alreadySent: boolean; monthNotified: number; ownNotified: number }
 type Run = { now: string; dryRun: boolean; counts: Counts }
+
+/** A `YYYY-MM` month by name, as the notice writes it in the recipient's locale (#1606). */
+function monthName(month: string, locale: 'en' | 'pl'): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, monthNumber - 1, 1)),
+  )
+}
 
 function previousMonth(month: string): string {
   const [year, monthNumber] = month.split('-').map(Number)
@@ -128,6 +137,11 @@ test('TEST-CS07 the monthly coach summary goes out once per month, with a catch-
     const irena = family.instructor
     const bartek = await signedInStaff(request, club, { firstName: 'Bartek', lastName: 'Zastępca', role: 'coach' })
     const zaki = { groupId: family.zaki, placeId: family.pitch, coachPersonId: marek.personId }
+    // Irena reads in English; everyone else in the club's Polish: each notice is written in its reader's locale (#1606).
+    const irenaMe = await getMe(request, irena.token)
+    const english = await putMe(request, irena.token, { preferredLocale: 'en' }, irenaMe.body?.person.updatedAt)
+    expect(english.status, JSON.stringify(english.body)).toBe(200)
+    const polishMonth = monthName(month, 'pl')
 
     // --- Last month ---
     const own = await pastSession(
@@ -201,24 +215,45 @@ test('TEST-CS07 the monthly coach summary goes out once per month, with a catch-
     expect(adminNotices).toHaveLength(1)
     expect(adminNotices[0]).toMatchObject({
       linkHref: link,
-      bodyVariables: { month, coaches: '3', sessions: '4', hours: '4.5', substitutions: '1', unsettled: '1' },
+      bodyVariables: {
+        month: polishMonth,
+        coaches: '3',
+        sessions: '4',
+        hours: '4,5',
+        substitutions: '1',
+        unsettled: '1',
+      },
     })
     const academy = await summaries(request, family.academyCoordinator.token, 'activities.coach_summary_month')
     expect(academy).toHaveLength(1)
     expect(academy[0]).toMatchObject({
       linkHref: link,
-      bodyVariables: { month, coaches: '2', sessions: '3', hours: '3.8', substitutions: '1', unsettled: '1' },
+      bodyVariables: {
+        month: polishMonth,
+        coaches: '2',
+        sessions: '3',
+        hours: '3,8',
+        substitutions: '1',
+        unsettled: '1',
+      },
     })
     const poolSummary = await summaries(request, family.poolCoordinator.token, 'activities.coach_summary_month')
     expect(poolSummary).toHaveLength(1)
     expect(poolSummary[0]).toMatchObject({
-      bodyVariables: { month, coaches: '1', sessions: '1', hours: '0.8', substitutions: '0', unsettled: '0' },
+      bodyVariables: {
+        month: polishMonth,
+        coaches: '1',
+        sessions: '1',
+        hours: '0,8',
+        substitutions: '0',
+        unsettled: '0',
+      },
     })
     const ownLink = `/club/coach/units?month=${month}`
     const lines: Array<[string, Record<string, string>]> = [
-      [marek.token, { month, sessions: '2', hours: '2.5', substitutions: '0', unsettled: '1' }],
-      [bartek.token, { month, sessions: '1', hours: '1.3', substitutions: '1', unsettled: '0' }],
-      [irena.token, { month, sessions: '1', hours: '0.8', substitutions: '0', unsettled: '0' }],
+      [marek.token, { month: polishMonth, sessions: '2', hours: '2,5', substitutions: '0', unsettled: '1' }],
+      [bartek.token, { month: polishMonth, sessions: '1', hours: '1,3', substitutions: '1', unsettled: '0' }],
+      [irena.token, { month: monthName(month, 'en'), sessions: '1', hours: '0.8', substitutions: '0', unsettled: '0' }],
     ]
     for (const [token, variables] of lines) {
       const mine = await summaries(request, token, 'activities.coach_summary_own')

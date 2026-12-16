@@ -1,13 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   GRACE_DAYS,
-  LAPSED_PAGE_PATH,
   READ_ONLY_DAYS,
-  DATA_SUBJECT_RIGHTS_COMMANDS,
-  RIGHTS_PAGE_PATTERNS,
-  apiPathAllowedWhileLapsed,
   deleteClubCommands,
-  commandAllowedWhileReadOnly,
   dueLapseNotice,
   isLapseRuleEnabled,
   isLapseStage,
@@ -19,7 +14,6 @@ import {
   lapseRestricts,
   lapseStageOn,
   noLapseNotices,
-  pagePathAllowedWhileLapsed,
   type LapseNoticeState,
   type LapseRow,
 } from '../lapse'
@@ -171,81 +165,6 @@ describe('lapse notice fields and keys (#1027)', () => {
   it('keys each dispatch by club, lapse start and step', () => {
     expect(lapseNoticeKey('org-1', '2027-07-15', 'grace', 'club')).toBe('pilot-lapse:org-1:2027-07-15:grace')
     expect(lapseNoticeKey('org-1', '2027-07-15', 'del7', 'operator')).toBe('pilot-lapse:org-1:2027-07-15:del7:operator')
-  })
-})
-
-describe('the guards’ allow-lists (#1027)', () => {
-  it('lets the register, the export request and the own profile update through', () => {
-    expect(commandAllowedWhileReadOnly('pilot_register.pilots.advance_lapse', {}, null)).toBe(true)
-    expect(commandAllowedWhileReadOnly('club_core.clubs.export_request', {}, 'u-1')).toBe(true)
-    expect(commandAllowedWhileReadOnly('auth.users.update', { id: 'u-1' }, 'u-1')).toBe(true)
-  })
-
-  it('refuses every other write', () => {
-    expect(commandAllowedWhileReadOnly('auth.users.update', { id: 'u-2' }, 'u-1')).toBe(false)
-    expect(commandAllowedWhileReadOnly('auth.users.update', { id: 'u-1' }, null)).toBe(false)
-    expect(commandAllowedWhileReadOnly('auth.users.update', null, 'u-1')).toBe(false)
-    expect(commandAllowedWhileReadOnly('club_core.settings.update', {}, 'u-1')).toBe(false)
-    expect(commandAllowedWhileReadOnly('people.persons.create', undefined, 'u-1')).toBe(false)
-  })
-
-  it('lets sign-in, session and own-profile API paths through', () => {
-    expect(apiPathAllowedWhileLapsed('/auth')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/auth/session/refresh')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/auth/logout')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/foundation/profile/email')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/authors')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/persons')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/club_core/settings')).toBe(false)
-  })
-
-  it('lets the data-subject rights through in every lapse stage (#1233, M-1)', () => {
-    for (const commandId of DATA_SUBJECT_RIGHTS_COMMANDS) {
-      expect(commandAllowedWhileReadOnly(commandId, {}, 'u-1')).toBe(true)
-      expect(commandAllowedWhileReadOnly(commandId, null, null)).toBe(true)
-    }
-    expect(DATA_SUBJECT_RIGHTS_COMMANDS).toEqual(
-      expect.arrayContaining([
-        'people.persons.set_own_consents',
-        'people.guardianships.set_consents',
-        'people.persons.update_self',
-        'people.departure_requests.file',
-        'people.persons.anonymize',
-      ]),
-    )
-    expect(commandAllowedWhileReadOnly('people.guardianships.create', {}, 'u-1')).toBe(false)
-    expect(commandAllowedWhileReadOnly('people.departure_requests.decline', {}, 'u-1')).toBe(false)
-  })
-
-  it('lets the member routes of the data-subject rights through, and nothing beside them (#1233, M-1)', () => {
-    expect(apiPathAllowedWhileLapsed('/people/me')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/me/consents')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/me/consents/p-1/image-history')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/me/consents/p-1/other')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests/batch-1')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1/consents')).toBe(true)
-    expect(apiPathAllowedWhileLapsed('/people/me/calendar')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/me/departure-requests/batch-1/extra')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/guardianships/g-1/consents/x')).toBe(false)
-    expect(apiPathAllowedWhileLapsed('/people/meetings')).toBe(false)
-  })
-
-  it('lets the message page and the pages of the data-subject rights through', () => {
-    expect(LAPSED_PAGE_PATH).toBe('/club/lapsed')
-    expect(RIGHTS_PAGE_PATTERNS).toHaveLength(3)
-    expect(pagePathAllowedWhileLapsed('/club/lapsed')).toBe(true)
-    expect(pagePathAllowedWhileLapsed('/club/profile')).toBe(true)
-    expect(pagePathAllowedWhileLapsed('/club/profile/leave')).toBe(true)
-    // A ward's page holds the guardian's consents for the ward (the review of #1255).
-    expect(pagePathAllowedWhileLapsed('/club/wards/p-1')).toBe(true)
-    expect(pagePathAllowedWhileLapsed('/club/wards')).toBe(false)
-    expect(pagePathAllowedWhileLapsed('/club/wards/p-1/edit')).toBe(false)
-    expect(pagePathAllowedWhileLapsed('/club/profile/leave/x')).toBe(false)
-    expect(pagePathAllowedWhileLapsed('/club/profile/password')).toBe(false)
-    expect(pagePathAllowedWhileLapsed('/club')).toBe(false)
-    expect(pagePathAllowedWhileLapsed('/backend')).toBe(false)
   })
 })
 

@@ -233,11 +233,22 @@ export function minutesToHours(minutes: number, decimalMark: '.' | ',' = '.'): s
   return `${sign}${String(Math.floor(absolute / 10))}${decimalMark}${String(absolute % 10)}`
 }
 
-/** Grosz as a plain decimal with two places (`199000` → `1990.00`), the CSV amount. */
-export function groszToDecimal(grosz: number): string {
+/**
+ * Grosz as a plain decimal with two places (`199000` → `1990.00`), the CSV amount, with the given decimal mark — the
+ * same mark as the hours columns (`1990,00` in a CSV that splits on `;`, #1606).
+ */
+export function groszToDecimal(grosz: number, decimalMark: '.' | ',' = '.'): string {
   const sign = grosz < 0 ? '-' : ''
   const absolute = Math.abs(grosz)
-  return `${sign}${String(Math.floor(absolute / 100))}.${String(absolute % 100).padStart(2, '0')}`
+  return `${sign}${String(Math.floor(absolute / 100))}${decimalMark}${String(absolute % 100).padStart(2, '0')}`
+}
+
+/** A `YYYY-MM` month by name in the locale ("październik 2026", "October 2026"; #1606). */
+export function monthLabel(month: string, locale: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, monthNumber - 1, 1)),
+  )
 }
 
 /** The CSV field separator: `,` or — in a locale whose decimal separator is a comma (REQ-A06) — `;`. */
@@ -309,8 +320,8 @@ export type CoachUnitsCsvOptions = { headers?: CoachUnitsCsvHeaders; separator?:
  * The report as CSV (AC: columns coach, planned, given, taken, balance, matches, trips and — for a holder of
  * `club_core.contracts.manage` — amount; an empty amount for a coach without a complete contract), then — appended
  * last, so the earlier columns keep their positions (REQ-CS07, #1583) — hours and hours_taken, in hours with one
- * decimal. CRLF line ends. The headers and the separator follow the user's locale (REQ-A06); the hours take a decimal
- * comma where the separator is `;` (a spreadsheet of that locale would read `1.5` as a date). Without options the
+ * decimal. CRLF line ends. The headers and the separator follow the user's locale (REQ-A06); the hours and the amount
+ * take a decimal comma where the separator is `;` (a spreadsheet of that locale would read `1.5` as a date; #1606). Without options the
  * headers are the language-neutral column names and the separator is `,`.
  */
 export function coachUnitsCsv(
@@ -340,7 +351,7 @@ export function coachUnitsCsv(
       String(row.balance),
       String(row.matches),
       String(row.trips),
-      ...(withAmount ? [row.amount === null ? '' : groszToDecimal(row.amount)] : []),
+      ...(withAmount ? [row.amount === null ? '' : groszToDecimal(row.amount, decimalMark)] : []),
       minutesToHours(row.minutesLed, decimalMark),
       minutesToHours(row.minutesTakenOver, decimalMark),
     ].join(separator),

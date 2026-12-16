@@ -38,10 +38,10 @@ const warnedDeprecatedRequireRoles = new Set<string>()
 const clubRequestLimit = readClubRequestLimit(process.env)
 
 // Vereino local patch (#1027, owner decision of 2026-12-02 on #1027, option A): after authorization, an optional request
-// guard registered in DI (`apiRequestGuard`, provided by `pilot_register` only while its lapse switch
-// `VEREINO_PILOT_LAPSE_RULE` is on) may refuse an authenticated request: the users without `club_admin` of a club made
-// read-only by its lapsed pilot get 403 `club_access_lapsed` (sign-in, session and own-profile routes stay open). With
-// the switch off nothing is registered; the presence is read once per process (the DI registrars and the environment
+// guard registered in DI (`apiRequestGuard`, provided by `club_core`'s club access state only while its restrictions are
+// active, `VEREINO_PILOT_LAPSE_RULE=on`; #1529) may refuse an authenticated request: the users without `club_admin` of a
+// restricted club get 403 `club_access_lapsed` (sign-in, session and own-profile routes stay open). With restrictions
+// off nothing is registered; the presence is read once per process (the DI registrars and the environment
 // do not change while it runs), so no request pays for a container after the first.
 type ApiRequestGuard = (call: { auth: AuthContext; method: string; pathname: string; request: Request }) => Promise<Response | null>
 let apiRequestGuardRegistered: boolean | null = null

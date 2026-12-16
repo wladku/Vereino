@@ -83,6 +83,10 @@ export const HEAVY_JOBS = {
     'scripts/check-forbidden-packages.mjs',
     'packages/app/.ai/qa/fixtures/enterprise-overlay/',
     /^packages\/app\/\.ai\/qa\/tests\/.*ENT-TEST-/,
+    // The CLI loading the Enterprise package's modules: migrations (#1568), `@/` paths and the CLI smoke (#1629).
+    'packages/app/scripts/mercato-cli.mjs',
+    /^packages\/app\/scripts\/vereino-cli-/,
+    'packages/app/scripts/vereino-ephemeral.mjs',
     'packages/app/scripts/check-vereino-contracts.mjs',
     'packages/app/scripts/check-route-isolation.mjs',
     'packages/app/scripts/i18n-check-hardcoded.mjs',

@@ -5,6 +5,10 @@
 // a production build and `yarn start`.
 // Usage: node scripts/vereino-ephemeral.mjs test [--filter <text>] [--shard <i>/<n>] [--no-build] [--port <n>]
 //        node scripts/vereino-ephemeral.mjs start [--no-build] [--port <n>]   (runs until Ctrl+C)
+//        node scripts/vereino-ephemeral.mjs smoke [--no-build] [--port <n>]
+// `smoke` (#1629, `yarn test:cli-smoke:vereino`) proves that the CLI loads every module's registry: `yarn initialize`,
+// `yarn mercato auth sync-role-acls`, then `yarn start` (`mercato server start`) until it serves, and stops. The
+// `enterprise-overlay` CI job runs it on the overlay shape; a private overlay CI can call the same script.
 // Without --port, `test` takes a free port from 5001–5999 (never Next's reserved 5060/5061), so several worktrees can
 // run their tests at once; `start` stays on 5001. `--shard i/n` lets CI split the suite over several jobs, each with
 // its own database and build: it sets VEREINO_SHARD, and the Playwright config runs that shard of a duration-balanced
@@ -45,10 +49,13 @@ export const POSTGRES_INIT_SQL = [
   '',
 ].join('\n')
 const PLAYWRIGHT_CONFIG = '.ai/qa/tests/playwright.config.ts'
+const MODES = new Set(['test', 'start', 'smoke'])
+/** The CLI command the `smoke` mode runs between `yarn initialize` and `yarn start` (#1629). */
+export const SMOKE_CLI_COMMAND = ['mercato', 'auth', 'sync-role-acls']
 
 export function parseArgs(argv) {
   const [mode, ...rest] = argv
-  if (mode !== 'test' && mode !== 'start') throw new Error('usage: vereino-ephemeral.mjs <test|start> [options]')
+  if (!MODES.has(mode)) throw new Error('usage: vereino-ephemeral.mjs <test|start|smoke> [options]')
   const options = { mode, filter: null, shard: null, build: true, port: null }
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index]
@@ -391,14 +398,20 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
       oauthFakePort,
       keyStoreEnv: keyStore ? keyStore.env : null,
     })
-    for (const step of options.build ? ['initialize', 'build'] : ['initialize']) {
-      log(`[ephemeral] yarn ${step}`)
-      if (runYarnImpl([step], { env }) !== 0) throw new Error(`[internal] yarn ${step} failed`)
+    const steps = options.build ? [['initialize'], ['build']] : [['initialize']]
+    if (options.mode === 'smoke') steps.push(SMOKE_CLI_COMMAND)
+    for (const step of steps) {
+      log(`[ephemeral] yarn ${step.join(' ')}`)
+      if (runYarnImpl(step, { env }) !== 0) throw new Error(`[internal] yarn ${step.join(' ')} failed`)
     }
     log(`[ephemeral] starting the app on ${env.BASE_URL}`)
     app = startAppImpl({ env })
     await waitForReadyImpl({ baseUrl: env.BASE_URL, hasExited: app.hasExited })
     log(`[ephemeral] ready at ${env.BASE_URL} (sign in as ${SEEDED_ADMIN.email})`)
+    if (options.mode === 'smoke') {
+      log('[ephemeral] smoke passed: the CLI commands ran and the server answered')
+      return 0
+    }
     if (options.mode === 'start') {
       await waitForSignalImpl()
       return 0

@@ -18,6 +18,15 @@ import { registerEmailTemplate } from '@/modules/foundation'
 import { accessEnding, accessRestricted, legacyAccessEnding, legacyAccessRestricted } from './emails/templates'
 import notificationTypes from './notifications'
 import { CLUB_CORE_ACCESS_STATE, createClubCoreAccessState } from './services/access-state'
+import {
+  ACCOUNT_LINKS_CLUB_ACCESS,
+  createAccountLinksClubAccess,
+  createPublicIntakeGuard,
+  restrictedApiRefusal,
+  type ApiRequestGuard,
+} from './services/access-guards'
+import { restrictionsActive } from './lib/access-state'
+import { PUBLIC_INTAKE_SERVICE } from '@/modules/foundation'
 
 /** DI token of the club settings service (foundation spec DD-F16): `get({ tenantId, organizationId })`. */
 export const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings' as const
@@ -52,8 +61,9 @@ export const CLUB_CORE_PUBLIC_SITE = 'clubCorePublicSite' as const
 export const CLUB_CORE_CONTRACTS = 'clubCoreContracts' as const
 
 /**
- * DI token of the club access state read (club access state spec REQ-AS02, #1529): `viewOf(club, now?)`, the club
- * administrator's view of the own club's access state, or null without one. Set only through the command
+ * DI token of the club access state read (club access state spec REQ-AS02, REQ-AS04, #1529): `viewOf(club, now?)`, the
+ * club administrator's view of the own club's access state, or null without one; `restrictionsActive()`,
+ * `restrictedClubOf(tenantId)` and `holdsClubAdmin(club, userId)` for the guards. Set only through the command
  * `club_core.access_state.set`.
  */
 export { CLUB_CORE_ACCESS_STATE }
@@ -114,5 +124,22 @@ export function register(container: AppContainer) {
       .scoped()
       .proxy(),
     [CLUB_CORE_ACCESS_STATE]: asFunction(() => createClubCoreAccessState(container)).scoped(),
+    // `account_links.clubAccess` (#1262, moved from the pilot register and renamed in #1529): the club access rule for a
+    // linked club, which `account_links` reads with `hasRegistration`; inert while restrictions are off.
+    [ACCOUNT_LINKS_CLUB_ACCESS]: asFunction(() => createAccountLinksClubAccess(container)).scoped(),
   })
+  // The club access state's guards (#1529, moved from the pilot register; REQ-PR12, #1027, #1233), registered only while
+  // restrictions are active (`VEREINO_PILOT_LAPSE_RULE=on` on an instance that may act): the API request guard, which
+  // refuses the users without `club_admin` of a restricted club (403 `club_access_lapsed`), and the optional service
+  // `clubCore.publicIntake`, which the sessionless public intakes call to refuse such a club (403 `club_unavailable`).
+  // The command interceptor and the page middleware are discovered from `commands/interceptors.ts` and
+  // `backend|frontend/middleware.ts` and read nothing while restrictions are off.
+  if (restrictionsActive(process.env)) {
+    const guard: ApiRequestGuard = (call) =>
+      restrictedApiRefusal({ auth: call.auth, pathname: call.pathname, container })
+    container.register({
+      apiRequestGuard: asValue(guard),
+      [PUBLIC_INTAKE_SERVICE]: asValue(createPublicIntakeGuard(container)),
+    })
+  }
 }
