@@ -34,6 +34,7 @@ describe('club settings', () => {
         match: 'confirm',
         sparring: 'confirm',
         tournament: 'confirm',
+        competition: 'confirm',
         camp: 'confirm',
         other: 'confirm',
       },
@@ -156,6 +157,7 @@ describe('club settings', () => {
     expect(clubSettingsPatchSchema.safeParse({ shortName: null }).success).toBe(true)
     expect(clubSettingsPatchSchema.safeParse({ declarationKinds: { training: 'confirm' } }).success).toBe(true)
     expect(clubSettingsPatchSchema.safeParse({ declarationKinds: { lesson: 'confirm' } }).success).toBe(false)
+    expect(clubSettingsPatchSchema.safeParse({ declarationKinds: { competition: 'absence_only' } }).success).toBe(true)
     expect(clubSettingsPatchSchema.safeParse({ orderSalesDocument: 'receipt' }).success).toBe(false)
     expect(clubSettingsPatchSchema.safeParse({ onlineFeePercent: 1.555 }).success).toBe(false)
     expect(clubSettingsPatchSchema.safeParse({ onlineFeeFixed: 1.5 }).success).toBe(false)
@@ -176,6 +178,17 @@ describe('club settings', () => {
       onlineFeeMode: 'payer_pays',
       declarationKinds: { ...DEFAULT_DECLARATION_KINDS, match: 'absence_only' },
     })
+  })
+
+  it('reads competition as confirm for kinds stored before the type existed (REQ-AD07, #1637)', () => {
+    const stored = { training: 'absence_only', match: 'confirm', sparring: 'confirm', tournament: 'absence_only' }
+    const { values, invalidKeys } = resolveClubSettings({ declarationKinds: stored })
+    expect(invalidKeys).toEqual([])
+    expect(values.declarationKinds).toEqual({ ...DEFAULT_DECLARATION_KINDS, tournament: 'absence_only' })
+    expect(values.declarationKinds.competition).toBe('confirm')
+    expect(
+      applyClubSettingsPatch(values, { declarationKinds: { competition: 'absence_only' } }).declarationKinds,
+    ).toEqual({ ...DEFAULT_DECLARATION_KINDS, tournament: 'absence_only', competition: 'absence_only' })
   })
 
   it('reads stored decimals as numbers', () => {

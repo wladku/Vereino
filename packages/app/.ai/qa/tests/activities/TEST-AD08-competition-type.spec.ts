@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { addDays, createActivity, createEvent, postActivity, zoneInstant } from '../_fixtures/activities'
-import { familyFor, listPolicies } from '../_fixtures/attendance'
+import { declare, familyFor, listPolicies, readAttendanceList, readCalendarItem } from '../_fixtures/attendance'
 import { calendarDate, call, createClub } from '../_fixtures/club'
 import { clubEventId, partIds } from '../_fixtures/club-events'
 import { updateSection } from '../_fixtures/disciplines'
+import { updateClubSettings } from '../_fixtures/members'
 
 // TEST-AD08 (any-discipline spec REQ-AD07, DD-AD06, DD-AD07, DD-AD11; #1503): the pool section of the Dev Academy
 // example becomes swimming, which seeds the `competition` attendance policy row (guardian_confirm) once; the coach's
 // event options carry each group's discipline. A series, a one-off event and a club event part of type `competition`
 // are created for the pool group; an opponent on a competition is refused with 422 `opponent_not_applicable` (a
-// tournament still takes one); the PZPN schedule export of Żaki shows a competition as "Inne".
+// tournament still takes one); the PZPN schedule export of Żaki shows a competition as "Inne". The club settings carry
+// a declaration kind for `competition` (default `confirm`; #1637): once the administrator saves `absence_only`, the
+// competition's calendar entry and attendance list read it and a guardian's "yes" is refused.
 test.describe.configure({ timeout: 300_000 })
 
 test('TEST-AD08 a swimming section takes competitions without an opponent; the policy row is seeded once; PZPN reads Inne', async ({
@@ -88,6 +91,31 @@ test('TEST-AD08 a swimming section takes competitions without an opponent; the p
     expect(withOpponent.body?.code).toBe('opponent_not_applicable')
     const created = await createEvent(request, family.instructor.token, event)
     expect(created.status, JSON.stringify(created.body)).toBe(201)
+
+    // The club settings choose the declaration kind of a competition (#1637): `confirm` by default, then `absence_only`.
+    type KindsBody = { declarationKinds?: Record<string, string> }
+    const readKinds = async () =>
+      (await call<KindsBody>(request, 'GET', '/api/club_core/settings', admin)).body?.declarationKinds
+    expect((await readKinds())?.competition).toBe('confirm')
+    const competitionId = String(created.body?.occurrenceId)
+    const before = await readCalendarItem(request, family.guardian.token, competitionId, 'as=guardian')
+    expect(before.status, JSON.stringify(before.body)).toBe(200)
+    expect(before.body?.declarationKind).toBe('confirm')
+    const savedKind = await updateClubSettings(request, admin, { declarationKinds: { competition: 'absence_only' } })
+    expect(savedKind.status, JSON.stringify(savedKind.body)).toBe(200)
+    expect(await readKinds()).toMatchObject({ competition: 'absence_only', tournament: 'confirm', match: 'confirm' })
+    const after = await readCalendarItem(request, family.guardian.token, competitionId, 'as=guardian')
+    expect(after.body?.declarationKind).toBe('absence_only')
+    const list = await readAttendanceList(request, family.instructor.token, competitionId)
+    expect(list.status, JSON.stringify(list.body)).toBe(200)
+    expect(list.body?.declarationKind).toBe('absence_only')
+    const yes = await declare(request, family.guardian.token, {
+      occurrenceId: competitionId,
+      personId: family.younger.personId,
+      declared: 'yes',
+    })
+    expect(yes.status, JSON.stringify(yes.body)).toBe(422)
+    expect(yes.body?.code).toBe('declaration_kind_absence_only')
     const seriesWithOpponent = await postActivity(request, family.poolCoordinator.token, {
       groupId: family.poolGroup,
       placeId: family.poolPlace,
