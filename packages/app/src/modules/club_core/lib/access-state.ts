@@ -1,4 +1,4 @@
-// The club access state (club access state spec, `.ai/specs/2026-12-13-vereino-club-access-state.md`: REQ-AS01,
+// The club access state (club access state spec, `.ai/specs/implemented/2026-12-13-vereino-club-access-state.md`: REQ-AS01,
 // REQ-AS02, DD-AS02, DD-AS03, DD-AS05; #1529). What a club sees and is restricted by because of a writer's record (today
 // the operator's pilot register): the access status, the term end, the first paid month, the price guarantee, the
 // contact address and the restriction stage with its dates. The writer computes every date; this file derives only

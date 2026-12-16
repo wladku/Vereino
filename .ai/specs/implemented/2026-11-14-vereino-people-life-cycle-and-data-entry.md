@@ -8,7 +8,7 @@
 Sources: the parity audit of 2026-11-14 (`main` at `a312199`) and the owner's decision D-031 §8 (`.ai/specs/research/decisions/D-031-mockup-is-the-model-and-eight-parity-decisions.md`), with D-029 (phone-first) and D-030. This spec is an addendum, in the form of `.ai/specs/implemented/2026-11-03-vereino-ux-parity-phases-1-3.md`. It completes three base specs and does not edit their bodies:
 
 - `.ai/specs/2026-10-20-vereino-club-management.md` (**CM**): REQ-001, REQ-002, REQ-019, REQ-036, REQ-037, DD-39, V-2, Q-019, Q-027, and the vocabulary rows *Account*, *Legal guardianship*, *Consents* and *Role assignment*.
-- `.ai/specs/2026-10-27-vereino-club-payments.md` (**PAY**): the vocabulary row *Payer*.
+- `.ai/specs/implemented/2026-10-27-vereino-club-payments.md` (**PAY**): the vocabulary row *Payer*.
 - `.ai/specs/implemented/2026-10-27-vereino-foundation-messaging-primitives.md` (**MSG**): the vocabulary row *Expansion* and DD-M10 (message revisions).
 
 Ids carry the letter **L** (`REQ-L01`, `DD-L01`, `J-L01`, `TEST-L01`, `AC-L01`, `Q-L01`). Screen ids (M-xx, B-xx) are those of `docs/ux-concept/README.md`. Names follow the mockup: see "Glossary (D-031 §2)" in `.ai/specs/implemented/2026-11-14-vereino-parity-navigation-and-naming.md`; this spec does not repeat the rename table.

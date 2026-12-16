@@ -1,7 +1,7 @@
 # Run: issue #1350 — billing list series link only for staff who can open the series page
 
 - **Trigger:** cezar `vereino-issue` run `33028ccb` (label `cezar` on #1350, 2026-12-09), skill `om-auto-fix-issue`.
-- **Issue:** #1350, follow-up of #1305 (#1302); spec `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR07, TEST-SR08). Owner decision on the issue (2026-12-09): plain text without `facilities.rentals.manage`, checked through `POST /api/auth/feature-check`; cover it in TEST-SR08 with a treasurer session.
+- **Issue:** #1350, follow-up of #1305 (#1302); spec `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR07, TEST-SR08). Owner decision on the issue (2026-12-09): plain text without `facilities.rentals.manage`, checked through `POST /api/auth/feature-check`; cover it in TEST-SR08 with a treasurer session.
 - **Branch:** `fix/issue-1350-billing-list-series-link`.
 
 ## Steps

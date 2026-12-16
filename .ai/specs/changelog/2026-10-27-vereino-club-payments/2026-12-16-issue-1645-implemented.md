@@ -1,0 +1,1 @@
+| 2026-12-16 | Close-out (#1645): AC-012 ticked from the owner's Stripe test-mode run on staging (#594 parts 1–3, closed 2026-12-09) plus `TEST-019-online-checkout` and `TEST-021-checkout-security`; phase 4 and step 1 marked done; status `Implemented`; moved to `implemented/`, links fixed. Przelewy24 was not run (AC-012 names no payment method) |

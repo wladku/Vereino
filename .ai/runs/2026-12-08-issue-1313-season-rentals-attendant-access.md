@@ -1,7 +1,7 @@
 # Run: #1313 — season rentals for the facility attendant (owner decision)
 
 - **Trigger:** cezar task `256694e8` (workflow `vereino-issue`, skill `om-auto-fix-issue`), issue labelled `cezar` after the owner's decision comment (2026-12-08).
-- **Issue / spec:** #1313; `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR03, REQ-SR04, REQ-SR06, *Users, Permissions, and Scope*, UI table, D-029 exception).
+- **Issue / spec:** #1313; `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (REQ-SR03, REQ-SR04, REQ-SR06, *Users, Permissions, and Scope*, UI table, D-029 exception).
 - **Branch:** `fix/issue-1313-season-rentals-attendant-access`.
 
 ## Steps

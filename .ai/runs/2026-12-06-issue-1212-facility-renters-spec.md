@@ -1,7 +1,7 @@
 # Run: spec for facility season rentals and renter billing (#1212)
 
 - **Trigger:** cezar issue run (`vereino-issue`, task `12d07223`), 2026-12-06; skill `om-auto-fix-issue` → feature route `om-auto-write-spec`.
-- **Spec / issue / branch:** `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`; #1212 (author OWNER); branch `docs/issue-1212-facility-renters-spec` from `origin/main` at `fe029a07`.
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md`; #1212 (author OWNER); branch `docs/issue-1212-facility-renters-spec` from `origin/main` at `fe029a07`.
 
 ## Goal
 
@@ -41,7 +41,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (new)
+- `.ai/specs/implemented/2026-12-06-vereino-facility-season-rentals-and-renter-billing.md` (new)
 - `.ai/specs/changelog/2026-12-06-vereino-facility-season-rentals-and-renter-billing/2026-12-06-initial-draft.md` (new)
 - `.ai/runs/2026-12-06-issue-1212-facility-renters-spec.md` (this log)
 

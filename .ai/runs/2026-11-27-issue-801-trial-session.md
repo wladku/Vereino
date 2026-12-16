@@ -1,7 +1,7 @@
 # Run: E26-S05 trial session for an applicant (#801, phase 4)
 
 - **Goal / trigger:** Cezar run (label `cezar` on #801, 2026-11-27) — `om-auto-fix-issue 801`: build phase 4 of
-  `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (trial session, REQ-J12 trial, REQ-J16, TEST-J10).
+  `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (trial session, REQ-J12 trial, REQ-J16, TEST-J10).
 - **Issue / branch:** #801, `feat/issue-801-trial-session-applicant`, worktree
   `.ai/cezar/worktrees/35d59d64-3fe8-4889-a2c5-f249e597ab96`. Epic #787; depends on #800 (merged, PR #891).
 - **Approvals used:** owner decision 2026-11-26 on #788 — Q-J07 (free trial, one at a time), the phase 1–4 migrations,

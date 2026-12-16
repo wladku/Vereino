@@ -4,7 +4,7 @@
   the PR so the owner reviews the defaults". Skill `om-auto-fix-issue` with the repo-local override.
 - **Decision source:** the `## Default applied` comment on #800 (2026-11-27 10:00, Cezar, owner's rule of
   2026-11-26): option 1, delegated acceptance. Override: a `## Owner decision` comment before the PR merges.
-- **Spec:** `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` (J-J03, J-J05, BR-J5, DD-J10).
+- **Spec:** `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` (J-J03, J-J05, BR-J5, DD-J10).
 - **Branch:** commits pushed to `feat/issue-800-accepting-applications-freed-places` (PR #891) from the local branch
   `feat/issue-800-defaults` of worktree `.ai/cezar/worktrees/2ab2aabe-…`.
 - **Claim:** run 6fca424f (ended, no live process in its worktree) handed over with a `🤖` hand-over comment on #800.

@@ -1,6 +1,6 @@
 # `enrolment` — section sign-up applications (E26)
 
-Section sign-up form spec `.ai/specs/2026-11-25-vereino-section-sign-up-form.md`, phases 2 (E26-S03, #799), 3
+Section sign-up form spec `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md`, phases 2 (E26-S03, #799), 3
 (E26-S04, #800) and 4 (E26-S05, #801). The module and its migration were approved by the product owner on 2026-11-26 (#788, Q-J01).
 
 | Area | What |

@@ -1,4 +1,4 @@
-// `pilotRegisterUsage.people` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*, DD-US02,
+// `clubUsageCounts.people` (operator usage statistics spec *Proposed Solution* point 4, *Metric catalogue*, DD-US02,
 // DD-US05; #1396): the rolling sign-in metrics of one club day — per role (`club_admin`, `coach`, `guardian`,
 // `participant`, `any`) the active accounts and how many signed in within 7 and 30 days of the run, and the staff's
 // whole days since the last sign-in. `pilot_register` resolves it with `hasRegistration` in the club's own job, in the
@@ -10,7 +10,7 @@
 // users and their last sign-ins come from the platform user (`last_login_at`) through the foundation's account helper.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
-import type { PilotRegisterUsageContributor, UsageClubScope } from '@vereino/core'
+import type { ClubUsageCountsContributor, UsageClubScope } from '@vereino/core'
 import { activeAccountSignIns } from '@/modules/foundation'
 import type { GroupDirectory } from '../../groups/services/group-directory'
 import { Guardianship, Person } from '../data/entities'
@@ -29,7 +29,7 @@ function userIdsOf(personUsers: ReadonlyMap<string, string>, personIds: Iterable
   return [...users]
 }
 
-export function createPeopleUsageContributor(container: AwilixContainer): PilotRegisterUsageContributor<EntityManager> {
+export function createPeopleUsageContributor(container: AwilixContainer): ClubUsageCountsContributor<EntityManager> {
   return {
     async count(em, scope: UsageClubScope, request) {
       if (!request.rolling) return {}

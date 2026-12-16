@@ -1,7 +1,7 @@
 # Run: #1359 — spec for absence and injury notices, decision record D-059 and brief update
 
 - **Trigger:** cezar task `2f1c8316` (workflow `vereino-issue`, skill `om-auto-fix-issue`), issue #1359 labelled `cezar` (epic #1358, E44).
-- **Issue / spec:** #1359; new spec `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (Draft); decision `.ai/specs/research/decisions/D-059-absence-and-injury-notices.md`.
+- **Issue / spec:** #1359; new spec `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (Draft); decision `.ai/specs/research/decisions/D-059-absence-and-injury-notices.md`.
 - **Branch:** `docs/issue-1359-absence-injury-notices-spec`.
 - **Route:** `spec-pr` (docs only, design only; no code, no migration).
 
@@ -30,7 +30,7 @@
 
 - `.ai/specs/research/decisions/D-059-absence-and-injury-notices.md` (new)
 - `.ai/specs/product-brief.md`
-- `.ai/specs/2026-12-09-vereino-absence-and-injury-notices.md` (new)
+- `.ai/specs/implemented/2026-12-09-vereino-absence-and-injury-notices.md` (new)
 - `.ai/specs/changelog/2026-12-09-vereino-absence-and-injury-notices/2026-12-09-initial-draft.md` (new)
 - this run log
 

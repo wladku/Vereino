@@ -64,7 +64,7 @@ People life-cycle spec phase L7 (club spec DD-39; REQ-L10, DD-L11): `club_core_c
 
 `club_core_access_states` holds, per club and in the club's own scope, what the club sees and is restricted by because
 of a writer's record (today the operator's pilot register): the access status, the term end, the first paid month,
-the price guarantee, the contact and the restriction stage with its dates (`.ai/specs/2026-12-13-vereino-club-access-state.md`).
+the price guarantee, the contact and the restriction stage with its dates (`.ai/specs/implemented/2026-12-13-vereino-club-access-state.md`).
 Only a writer's club job changes it, through the command `club_core.access_state.set` (`system_job` grant), which also
 sends the club administrators' end reminders and restriction notices (`lib/access-notices.ts`). The DI service
 `clubCore.accessState` reads it; `GET /api/club_core/access-state` serves the banner (`widgets/injection/access-banner`)

@@ -24,12 +24,21 @@ import { uiText } from '../_fixtures/ui-text'
 // for a start after five sessions (10 of 15 left) and nothing once the term ended; the accept sheet shows the course
 // rule instead of the monthly rule and the amount for the chosen start day, at 375 px in both locales and colour
 // schemes without blocking axe findings. Accepted through the sheet on that day, the child is charged exactly the
-// quoted 300.00 by the daily job's course pass.
+// quoted 300.00 by the daily job's course pass. A second group, "Pływanie — średni", sells its 600.00 zł course in 3
+// instalments: the form's API carries `instalmentCount: 3` and its group line adds "or in 3 instalments", while the
+// one-payment course keeps today's line (REQ-CF05 phase 3 wording, #1640).
 test.describe.configure({ timeout: 420_000 })
 
 type FormGroup = {
   id: string
-  courses?: { amount: number; currency: string; sessionCount: number; startsOn: string; endsOn: string }[]
+  courses?: {
+    amount: number
+    currency: string
+    sessionCount: number
+    startsOn: string
+    endsOn: string
+    instalmentCount?: number
+  }[]
 }
 
 type QuoteAnswer = {
@@ -92,7 +101,12 @@ test('TEST-CF06 the sign-up form shows the course price and the accept sheet the
       startTime: '16:00',
       endTime: '17:00',
     })
-    await openApplications(request, club, { clubSlug, sectionId: pool, sectionSlug, groupIds: [swim] })
+    const middle = await createGroup(request, admin, {
+      sectionId: pool,
+      name: 'Pływanie — średni',
+      kind: 'class_group',
+    })
+    await openApplications(request, club, { clubSlug, sectionId: pool, sectionSlug, groupIds: [swim, middle] })
     await publish(request, admin, clubSlug, ['description_schedule', 'conditions', 'contact', 'prices'])
     const fee = await createFee(request, admin, {
       name: 'Pływanie — wiosna',
@@ -104,13 +118,31 @@ test('TEST-CF06 the sign-up form shows the course price and the accept sheet the
       validFrom: termStart,
       validTo: termEnd,
     })
+    await createFee(request, admin, {
+      name: 'Pływanie — średni, wiosna',
+      groupId: middle,
+      period: 'course',
+      amount: 60000,
+      dueDay: 1,
+      sessionCount: 15,
+      validFrom: termStart,
+      validTo: termEnd,
+      instalments: [
+        { dueOn: addDays(termStart, -1), amount: 20000 },
+        { dueOn: addDays(termStart, 27), amount: 20000 },
+        { dueOn: addDays(termStart, 55), amount: 20000 },
+      ],
+    })
 
-    // The sign-up form's group carries the course (REQ-CF05).
+    // The sign-up form's group carries the course (REQ-CF05), and the split course its instalment count (#1640).
     const form = await publicGet(request, `/api/enrolment/public/${clubSlug}/sections/${sectionSlug}/form`)
     expect(form.status, JSON.stringify(form.body)).toBe(200)
     const groups = (form.body as { groups: FormGroup[] }).groups
     expect(groups.find((group) => group.id === swim)?.courses).toEqual([
       { amount: 45000, currency: 'PLN', sessionCount: 15, startsOn: termStart, endsOn: termEnd },
+    ])
+    expect(groups.find((group) => group.id === middle)?.courses).toEqual([
+      { amount: 60000, currency: 'PLN', sessionCount: 15, startsOn: termStart, endsOn: termEnd, instalmentCount: 3 },
     ])
 
     page.setDefaultTimeout(30_000)
@@ -130,6 +162,13 @@ test('TEST-CF06 the sign-up form shows the course price and the accept sheet the
       await expect(course).toContainText(uiText('enrolment.courseSessions.many', { params: { count: 15 } }))
       await expect(course).toContainText(termText(termStart, termEnd, locale))
       await expect(course).toContainText('450')
+      await expect(course).not.toContainText(uiText('enrolment.courseInstalments.few'))
+      const split = page
+        .locator(`[data-testid="enrolment-group-option"][data-group-id="${middle}"]`)
+        .getByTestId('enrolment-group-course')
+      await expect(split).toContainText('600')
+      await expect(split).toContainText(termText(termStart, termEnd, locale))
+      await expect(split).toContainText(uiText('enrolment.courseInstalments.few', { params: { count: 3 } }))
       await expectNoPageOverflow(page, 375)
     }
     await page.context().clearCookies()

@@ -8,7 +8,7 @@ import {
   USAGE_MODULE_METRICS,
   isRollingUsageMetric,
   isUsageMetricKey,
-  pilotRegisterUsageToken,
+  clubUsageCountsToken,
 } from '../usage-metrics.ts'
 
 test('the catalogue holds the 16 rolling and 9 event metrics of the spec', () => {
@@ -30,11 +30,11 @@ test('keys are recognised and classified', () => {
 })
 
 test('every contributor module has its token', () => {
-  assert.deepEqual(USAGE_CONTRIBUTOR_MODULES.map(pilotRegisterUsageToken), [
-    'pilotRegisterUsage.people',
-    'pilotRegisterUsage.activities',
-    'pilotRegisterUsage.communication',
-    'pilotRegisterUsage.payments',
+  assert.deepEqual(USAGE_CONTRIBUTOR_MODULES.map(clubUsageCountsToken), [
+    'clubUsageCounts.people',
+    'clubUsageCounts.activities',
+    'clubUsageCounts.communication',
+    'clubUsageCounts.payments',
   ])
 })
 

@@ -4646,7 +4646,7 @@ Partial or failed units: <a rel="noopener noreferrer" href="https://github.com/w
 <ul>
 <li>3 findings: 0 blocker, 0 major, 1 minor, 1 nit, 1 info; 0 withheld.</li>
 <li>Top OWASP categories: A04, A01. Deep vectors surfaced: identity binding when reusing a possible duplicate, elevated job context for a delegated decider.</li>
-<li>Recommended next run: <code>om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md</code> — re-review DD-J11 (reuse of duplicates) as an abuse case.</li>
+<li>Recommended next run: <code>om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md</code> — re-review DD-J11 (reuse of duplicates) as an abuse case.</li>
 </ul>
 <p>The accept runs under the application&#39;s row lock after <code>authorizeDecision</code> (BR-J5); the nested <code>people</code> writes run in a server-only job context of the application&#39;s club (<code>sessionOrJob</code> accepts <code>system_job</code> only when the context has no session and the system-actor flag, <code>people/commands/shared.ts:64-77</code>), so no route gains the club administrator&#39;s write outside this flow; reused persons must be among the stored duplicate candidates and are re-read in scope (<code>enrolment/commands/accept.ts:197-204</code>). The applicant CLI is shell-only, takes the club on the command line and finds rows by the keyed e-mail hash; address erasure touches only person-less deliveries in that club.</p>
 <h3>[Minor] A04 Insecure Design — <code>packages/app/src/modules/enrolment/commands/accept.ts:306</code></h3>
@@ -4747,7 +4747,7 @@ Partial or failed units: <a rel="noopener noreferrer" href="https://github.com/w
 </tbody></table>
 <p><strong>Next steps — go deeper</strong></p>
 <ul>
-<li><strong>[recommended]</strong> <code>om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md</code> — treat DD-J11 reuse plus invitation as an abuse case and decide the binding rule.</li>
+<li><strong>[recommended]</strong> <code>om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md</code> — treat DD-J11 reuse plus invitation as an abuse case and decide the binding rule.</li>
 <li>Audit <code>people.persons.create_account</code> callers for the e-mail source (session input versus the person&#39;s stored address).</li>
 <li>Audit every persistent subscriber for the payload-scope fallback (shared with <a rel="noopener noreferrer" href="https://github.com/wladku/Vereino/issues/905">#905</a>).</li>
 </ul>
@@ -5215,7 +5215,7 @@ Partial or failed units: <a rel="noopener noreferrer" href="https://github.com/w
 </tbody></table>
 <p><strong>Next steps — go deeper</strong></p>
 <ul>
-<li><strong>[recommended]</strong> <code>om-auto-sec-report-pr spec:.ai/specs/2026-11-25-vereino-section-sign-up-form.md</code> — the close-out touched its acceptance criteria and it defines a sessionless public route.</li>
+<li><strong>[recommended]</strong> <code>om-auto-sec-report-pr spec:.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md</code> — the close-out touched its acceptance criteria and it defines a sessionless public route.</li>
 <li><code>om-auto-sec-report-pr spec:.ai/specs/2026-10-27-vereino-social-sign-in.md</code> — criteria ticked here cover the D-027 system-scope lookup.</li>
 <li>Audit <code>.github/workflows/merge-train.yml</code> token permissions (<code>MERGE_TRAIN_TOKEN</code>) — the train holds write access to <code>main</code>.</li>
 </ul>

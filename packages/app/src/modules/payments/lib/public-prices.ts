@@ -2,7 +2,8 @@
 // E07-S05): for each public group of the section, the fee schedules valid on the club's today — amount in grosz and
 // period — and the sibling discount that covers the fee's period. Only what a guest may see: no fee or rule name, no
 // custom discount (those name persons), no charge. A course fee (course fees spec REQ-CF05, #1489) is shown from the
-// day it is saved until its term ends, with its sessions and term. Pure: the rows and the club's today are passed in.
+// day it is saved until its term ends, with its sessions and term, and the number of instalments when the club split it
+// (REQ-CF05 phase 3 wording, #1640). Pure: the rows and the club's today are passed in.
 import { isActiveAt, type CalendarDate } from '@vereino/core'
 import { FEE_PERIODS, type DiscountConditions, type DiscountKind, type FeePeriod } from './payments-rules'
 
@@ -15,6 +16,8 @@ export type PublicFeeRow = {
   validTo: CalendarDate | null
   /** A course fee's number of sessions; null for other periods. */
   sessionCount?: number | null
+  /** A course fee's number of instalments (2–12, REQ-CF08); null or absent for one payment. */
+  instalmentCount?: number | null
 }
 
 /** A discount rule row as the provider reads it. */
@@ -36,8 +39,16 @@ export type PublicFee = {
   course?: PublicCourse
 }
 
-/** A course on a group card: "{price} for {N} sessions, {start}–{end}". */
-export type PublicCourse = { sessionCount: number; startsOn: CalendarDate; endsOn: CalendarDate }
+/**
+ * A course on a group card: "{price} for {N} sessions, {start}–{end}", and "or in {k} instalments" when the fee is split
+ * (`instalmentCount`, absent for one payment; #1640). Only the count: amounts and due dates stay off public pages.
+ */
+export type PublicCourse = {
+  sessionCount: number
+  startsOn: CalendarDate
+  endsOn: CalendarDate
+  instalmentCount?: number
+}
 
 export type PublicGroupPrices = { groupId: string; fees: PublicFee[] }
 
@@ -98,6 +109,7 @@ export function publicPricesBlock(
                 sessionCount: fee.sessionCount as number,
                 startsOn: fee.validFrom,
                 endsOn: fee.validTo as string,
+                ...(fee.instalmentCount && fee.instalmentCount > 1 ? { instalmentCount: fee.instalmentCount } : {}),
               },
             }
           : {}),

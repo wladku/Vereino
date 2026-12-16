@@ -385,6 +385,16 @@ not finish (`incomplete`, with the reason): deploy again; that tenant kept nothi
 afresh. Details and options: [`key-store.md`](key-store.md) (*Commands*). A new
 `encryption.ts` therefore needs no backfill migration (`buildEncryptionMapBackfillSql`) of its own.
 
+### Club access state sync
+
+Last, on an instance with the pilot register (`VEREINO_OPERATOR_TENANT_ID` set), the pre-deploy step runs
+`yarn mercato pilot_register access-state sync` (#1580; club access state spec DD-AS07): it writes every counted
+club's access state from its register row, so the banner and the club settings' access section never wait for the next
+daily run. It is idempotent: an unchanged state writes nothing, and a notice already sent (its dispatch key and the
+register's sent stamps) is never sent again. Unlike the steps above, a failure does not fail the deploy: the migrations
+are in, the log shows `[predeploy] club access state sync failed`, and the next `pilot_register:daily` run repairs each
+club (or run the command by hand, see [`clubs.md`](clubs.md)). Without `VEREINO_OPERATOR_*` the step is skipped.
+
 ### First deploy of a new environment (one time)
 
 The start and pre-deploy commands never initialise a database. On a new, empty database:

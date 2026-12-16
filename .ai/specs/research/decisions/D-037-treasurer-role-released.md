@@ -9,7 +9,7 @@ supersedes: D-030 point 2 (the treasurer hold) and its "Still held back" line, a
 # D-037 The treasurer role is no longer held back
 
 **Decision:**
-- The hold that D-030 point 2 put on the separate treasurer role and its screens (REQ-034, DD-33 of `.ai/specs/2026-10-27-vereino-club-payments.md`, phase 4 step 10, #245) is lifted. The owner wrote on #245: "the hold A02/D21 is lifted for this story. Build it after #118 closes (B-33 for the administrator, PR #421)."
+- The hold that D-030 point 2 put on the separate treasurer role and its screens (REQ-034, DD-33 of `.ai/specs/implemented/2026-10-27-vereino-club-payments.md`, phase 4 step 10, #245) is lifted. The owner wrote on #245: "the hold A02/D21 is lifted for this story. Build it after #118 closes (B-33 for the administrator, PR #421)."
 - The Ask First of that story is approved: "Build the treasurer role exactly as DD-33 … (features, scope, menu with only the dashboard and Finance, phone-first)."
 - The rest of D-030 is unchanged: the club administrator may still do the treasurer's work, and every other module, dependency or migration stays Ask First.
 

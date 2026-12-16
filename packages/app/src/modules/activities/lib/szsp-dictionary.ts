@@ -376,6 +376,20 @@ export function szspEntryError(
 /** How many series and sessions of the club store a code (as type or subtype, cancelled and past ones included). */
 export type SzspCodeUsage = { series: number; sessions: number }
 
+/**
+ * Whether the club administrator may delete the entry `code` for good (REQ-SZ12, SZ-AC-10; #1639): only while no series
+ * or session of the club stores it (`usage`, cancelled and past sessions included) and no entry of the club's dictionary
+ * (`entries`) is a subtype of it. Otherwise the answer is 409 `szsp_code_in_use` and the entry can only be deactivated.
+ */
+export function isSzspCodeInUse(
+  entries: readonly Pick<SzspEntry, 'code' | 'parentCode'>[],
+  code: string,
+  usage: SzspCodeUsage | null | undefined,
+): boolean {
+  if (usage && usage.series + usage.sessions > 0) return true
+  return entries.some((item) => item.parentCode === code)
+}
+
 /** An entry the update leaves as it is although it differs from the current default. */
 export type SzspKeptEntry = {
   entry: SzspEntry

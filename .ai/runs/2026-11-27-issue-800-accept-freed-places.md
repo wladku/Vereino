@@ -1,7 +1,7 @@
 # Run: issue #800 — E26-S04 accepting an application, freed places and season changes (phase 3)
 
 - **Trigger:** cezar task (label `cezar` on #800, 2026-11-27), skill `om-auto-fix-issue` (feature route, existing spec).
-- **Spec:** `.ai/specs/2026-11-25-vereino-section-sign-up-form.md` → *Phase 3*; owner approvals on #788
+- **Spec:** `.ai/specs/implemented/2026-11-25-vereino-section-sign-up-form.md` → *Phase 3*; owner approvals on #788
   (2026-11-26): Q-J05, Q-J06, Q-J08, `enrolment` in the `people.dataExport.*` / `people.departure.*` allow-lists,
   delivery erasure by address hash in `foundation`.
 - **Branch:** `feat/issue-800-accepting-applications-freed-places` (worktree of cezar run 6fca424f).

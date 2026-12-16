@@ -272,13 +272,17 @@ export async function groupFees(
   return new Map((block?.groups ?? []).map((group) => [group.groupId, group.fees]))
 }
 
-/** A course on the sign-up form's group choice: "{price} for {N} sessions, {start}–{end}" (course fees REQ-CF05). */
+/**
+ * A course on the sign-up form's group choice: "{price} for {N} sessions, {start}–{end}" (course fees REQ-CF05), and
+ * "or in {k} instalments" with `instalmentCount` when the club split it (absent for one payment; #1640).
+ */
 export type PublicCourseFee = {
   amount: number
   currency: 'PLN'
   sessionCount: number
   startsOn: string
   endsOn: string
+  instalmentCount?: number
 }
 
 /**
