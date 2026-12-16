@@ -1,0 +1,57 @@
+{
+  "$comment": "Stays-list of the vocabulary rule of scripts/check-glossary.mjs (section vocabulary spec REQ-SV12, DD-SV07; #1680): catalog keys that name the default words for people (\"trener\", \"zawodnik\", \"coach\", \"player\") and keep them in every vocabulary, each with its reason. An entry whose key is no inventory key fails the check.",
+  "entries": [
+    {
+      "key": "activities.audit.coverRequests.accept",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.jobs.monthlyCoachSummary",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.jobs.warnUnassigned",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.occurrences.assignCoach",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.occurrences.correctCoach",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.occurrences.reportAbsence",
+      "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
+    },
+    {
+      "key": "activities.audit.szsp.attendanceOverride",
+      "reason": "Audit-log label of the SZSP (football federation) view (DD-SV07)."
+    },
+    {
+      "key": "activities.club.szsp.attendance.empty",
+      "reason": "SZSP is a football-federation feature (pzpnFeatures, DD-SV07)."
+    },
+    {
+      "key": "activities.club.szsp.attendance.notMarkedCount",
+      "reason": "SZSP is a football-federation feature (pzpnFeatures, DD-SV07)."
+    },
+    {
+      "key": "activities.errors.szsp_attendance_not_found",
+      "reason": "SZSP is a football-federation feature (pzpnFeatures, DD-SV07)."
+    },
+    {
+      "key": "activities.szsp.dictionary.description",
+      "reason": "SZSP is a football-federation feature (pzpnFeatures, DD-SV07)."
+    },
+    {
+      "key": "activities.szsp.dictionary.fields.billable",
+      "reason": "SZSP is a football-federation feature (pzpnFeatures, DD-SV07)."
+    },
+    {
+      "key": "activities.reports.pzpn.schedule.columns.coach",
+      "reason": "PZPN report column: a football-federation feature (pzpnFeatures, DD-SV07)."
+    }
+  ]
+}
