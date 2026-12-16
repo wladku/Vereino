@@ -308,7 +308,7 @@ Every gap listed in research A §12 is closed by at least one rule.
 
 ### S10 — Money and payments
 
-These rules apply to the `payments` and `facilities` modules, specified since D-028 in `2026-10-27-vereino-club-payments.md` and `implemented/2026-10-27-vereino-facilities.md`; the entities stay in those specifications (E5 hands the required additions over).
+These rules apply to the `payments` and `facilities` modules, specified since D-028 in `implemented/2026-10-27-vereino-club-payments.md` and `implemented/2026-10-27-vereino-facilities.md`; the entities stay in those specifications (E5 hands the required additions over).
 
 - **S10.1** Amounts are integer grosz with a currency; discount rates are `numeric`; a derived amount (discount, share) is rounded half-up once, when it is stored, and the charge records the rounding rule used.
 - **S10.2** Splitting one amount over several lines uses largest-remainder allocation and asserts that the parts sum to the whole.
@@ -859,4 +859,4 @@ Rows up to 2026-11-05 stay in this table. Each later change is its own file in `
 | 2026-10-30 | S3.1 local-patch list: `ClientBootstrap.tsx` gains the `member` profile for `/club` (#32) — the member "Today" page mounts an injection spot that `activities` fills; without the patch the route counts as public and loads no injection registry (lesson `club-routes-need-the-member-bootstrap-profile`). An upgrade run re-applies it |
 | 2026-10-31 | S5.2 enforced in the foundation (found in the review of PR #62, #33): the platform's command lock check is a no-op without a token, so `authorizeScoped` now answers 400 `lock_token_required` (new foundation code, en/pl) for a missing or malformed token on a loaded target with the default lock; redo through the audit route and a singleton's first save (`acceptsMissingToken`, club settings and club logo) are exempt; `people.persons.update` also accepts the token as `expectedUpdatedAt`, which the import commit sends for each matched person. Route docs name the 400; TEST-F01 (missing, malformed, redo), TEST-001, TEST-009 and E03-S01 cover it. Run log `.ai/runs/2026-10-31-require-lock-token.md` |
 | 2026-11-02 | Local patch to the platform-owned `packages/app/scripts/dev-runtime-supervisor.mjs`: the supervisor exposes `appendDiagnosticLine`, so the dev banner's recovery actions ("Apply migrations", "Regenerate") no longer crash `yarn dev` with `devRuntime.appendDiagnosticLine is not a function`; drop the patch when the Open Mercato template ships the method |
-| 2026-11-03 | S10.8: pointer to DD-42 of `2026-10-27-vereino-club-payments.md` — V-5 (#107) found that `gateway_stripe` 0.9.0 creates PaymentIntents for the embedded Payment Element, not hosted Checkout Sessions |
+| 2026-11-03 | S10.8: pointer to DD-42 of `implemented/2026-10-27-vereino-club-payments.md` — V-5 (#107) found that `gateway_stripe` 0.9.0 creates PaymentIntents for the embedded Payment Element, not hosted Checkout Sessions |
