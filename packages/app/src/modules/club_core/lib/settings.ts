@@ -98,8 +98,11 @@ export function clubSettingsRuleProblem(patch: {
 const BCP47_LANGUAGE_PATTERN = /^[a-z]{2,3}(-[A-Z]{2})?$/
 const CURRENCY_PATTERN = /^[A-Z]{3}$/
 
-/** Activity types a club sets the declaration kind for (club spec glossary *Activity*; D-026). */
-export const ACTIVITY_TYPES = ['training', 'match', 'sparring', 'tournament', 'camp', 'other'] as const
+/**
+ * Activity types a club sets the declaration kind for (club spec glossary *Activity*; D-026), in the order of
+ * `activities`' types; `competition` is the any-discipline spec's event type (REQ-AD07, #1637).
+ */
+export const ACTIVITY_TYPES = ['training', 'match', 'sparring', 'tournament', 'competition', 'camp', 'other'] as const
 export type ActivityType = (typeof ACTIVITY_TYPES)[number]
 
 /** What a participant declares: only an absence, or a confirmation of attendance (R11). */
@@ -157,6 +160,7 @@ export const DEFAULT_DECLARATION_KINDS: Readonly<DeclarationKinds> = {
   match: 'confirm',
   sparring: 'confirm',
   tournament: 'confirm',
+  competition: 'confirm',
   camp: 'confirm',
   other: 'confirm',
 }
@@ -170,6 +174,7 @@ export const declarationKindsPatchSchema = z
     match: declarationKindSchema,
     sparring: declarationKindSchema,
     tournament: declarationKindSchema,
+    competition: declarationKindSchema,
     camp: declarationKindSchema,
     other: declarationKindSchema,
   })

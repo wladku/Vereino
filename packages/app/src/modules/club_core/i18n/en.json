@@ -160,6 +160,7 @@
   "club_core.settings.activityType.match": "Match",
   "club_core.settings.activityType.sparring": "Friendly match",
   "club_core.settings.activityType.tournament": "Tournament",
+  "club_core.settings.activityType.competition": "Competition",
   "club_core.settings.activityType.camp": "Camp",
   "club_core.settings.activityType.other": "Other",
   "club_core.settings.declarationKind.absence_only": "Absence only",
