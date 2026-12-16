@@ -1,7 +1,7 @@
 // `groups.directory` (club spec *Architecture*: modules that require `groups` reach its records through DI, never
 // through its entities): the groups of one organization by id, a group's roster on a club-zone date and external
 // teams by id — for `activities` (an activity's group and section, the people a cancelled session concerns, a
-// tournament's invited teams; #31), and a group's age category with its upper age bound (#1632). Callers have
+// tournament's invited teams; #31), and a group's level name and age category with its upper age bound (#1632, #1648). Callers have
 // already authorized the records that carry these ids.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CalendarDate } from '@vereino/core'
@@ -53,7 +53,8 @@ export type GroupDirectory = {
   /**
    * The live active groups of the organization, by name: all of them (`filter` null), or those in `sectionIds` or
    * among `groupIds` — the targets an author may address (foundation III `AudiencePicker`, #35). The caller derives
-   * the filter from the author's grants.
+   * the filter from the author's grants. `{ sectionIds: [sectionId] }` is one section's groups, each with its level
+   * name and age category (a section coordinator's planning, #1648); a section of another club returns nothing.
    */
   listGroups(
     scope: GroupsScope,

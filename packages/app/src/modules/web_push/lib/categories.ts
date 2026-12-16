@@ -75,7 +75,9 @@ function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
   return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
 }
 
-function coverEntry(template: 'coverOffered' | 'coverAccepted' | 'coverConfirmed' | 'coverWithdrawn'): AllowListEntry {
+function coverEntry(
+  template: 'coverOffered' | 'coverAccepted' | 'coverConfirmed' | 'coverWithdrawn' | 'substitutionAssigned',
+): AllowListEntry {
   return {
     category: 'session_changes',
     template,
@@ -114,6 +116,9 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.cover_confirmed': coverEntry('coverConfirmed'),
   // #1605: the acceptor of a request the requester withdrew — the cover is no longer needed.
   'activities.cover_withdrawn': coverEntry('coverWithdrawn'),
+  // Q-CS06 (#1636): the substitute of a session — assigned directly or by a coordinator's confirmation — must know;
+  // the same text rule as the cover entries. Never the acting user (the notice already leaves them out).
+  'activities.substitution_assigned': coverEntry('substitutionAssigned'),
   'communication.reply': {
     category: 'messages',
     template: 'message',

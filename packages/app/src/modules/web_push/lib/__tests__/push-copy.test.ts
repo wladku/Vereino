@@ -150,6 +150,44 @@ describe('absence notice copy (#1421)', () => {
   })
 })
 
+describe('cover and substitution copy (REQ-CS09, Q-CS06; #1636)', () => {
+  it('names the activity, day and time, never the note or a person', () => {
+    const variables = {
+      activity: 'Żaki 2018',
+      date: '2026-12-17',
+      time: '17:00',
+      coach: 'Marek Kowalski',
+      substitute: 'Bartek Zastępca',
+      note: 'Wesele kuzyna',
+    }
+    const titles: Record<string, string> = {
+      'activities.cover_offered': 'Cover needed',
+      'activities.cover_accepted': 'A colleague takes over a session',
+      'activities.cover_confirmed': 'Your session is covered',
+      'activities.cover_withdrawn': 'Cover no longer needed',
+      'activities.substitution_assigned': 'You lead a session',
+    }
+    for (const [type, title] of Object.entries(titles)) {
+      const copy = renderPushCopy(t, PUSH_ALLOW_LIST[type], variables, 'en')
+      expect(copy).toEqual({ title, body: 'Żaki 2018 · Thu, Dec 17 17:00' })
+    }
+  })
+
+  it('has a template for every entry with parameters, so none falls back to the generic text', () => {
+    const full = { activity: 'A', date: '2026-12-17', time: '17:00', to: 'B', firstName: 'C' }
+    for (const listed of Object.values(PUSH_ALLOW_LIST)) {
+      const entries = [listed, ...Object.keys(listed.variants ?? {}).map((key) => entryForTitleKey(listed, key))]
+      for (const entry of entries) {
+        if (entry.params.length === 0) continue
+        expect([entry.template, renderPushCopy(t, entry, full, 'en').title]).not.toEqual([
+          entry.template,
+          GENERIC_COPY.title,
+        ])
+      }
+    }
+  })
+})
+
 describe('phase 3 reminder copy (#1125)', () => {
   it('renders the fixed reminder texts; the medical one names neither the person nor the exam', () => {
     const variables = { name: 'Jan Kowalski', date: '2026-12-31', exam: 'orzeczenie sportowe', week: '2026-12-07' }

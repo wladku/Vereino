@@ -248,6 +248,18 @@ export const errorCodes = [
     status: 409,
     messageKey: 'activities.errors.activities_absence_notice_closed',
   },
+  // The read service `activitiesAttendanceSummary` (#1646): more than 200 group ids, or a malformed range, a range over
+  // 400 days or a group id that is no uuid. A caller maps them to its own 400.
+  {
+    code: 'attendance_summary_too_many_groups',
+    status: 400,
+    messageKey: 'activities.errors.attendance_summary_too_many_groups',
+  },
+  {
+    code: 'attendance_summary_query_invalid',
+    status: 400,
+    messageKey: 'activities.errors.attendance_summary_query_invalid',
+  },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']
