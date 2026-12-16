@@ -39,8 +39,9 @@ test('TEST-SV05 a football-only club keeps every text, and the stored notice key
       start: '17:00',
       end: '18:30',
     })
-    const [session, later] = upcoming(series.sessions)
-    if (!session || !later) throw new Error('[test] the series has fewer than two upcoming sessions')
+    const sessions = upcoming(series.sessions)
+    expect(sessions.length).toBeGreaterThan(1)
+    const [session, later] = sessions
 
     // The coach cancels the later session (before the browser sign-in, which ends the coach's API tokens): the
     // coordinator's stored notice keeps the base key, with no vocabulary suffix (REQ-SV07).
@@ -64,12 +65,12 @@ test('TEST-SV05 a football-only club keeps every text, and the stored notice key
     await page.goto(`/club/occurrences/${session.id}?as=coach`)
     const origin = new URL(page.url()).origin
     // The club's default locale and the cookie agree (the user has no preferred one, DD-34), as in ISSUE-1464.
-    const useLocale = async (locale: 'pl' | 'en') => {
+    const switchLocale = async (locale: 'pl' | 'en') => {
       expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
       await page.context().addCookies([{ name: 'locale', value: locale, url: origin }])
     }
     for (const locale of ['pl', 'en'] as const) {
-      await useLocale(locale)
+      await switchLocale(locale)
       await page.goto(`/club/occurrences/${session.id}?as=coach`)
       await expect(page.getByTestId('club-session-title')).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', locale)

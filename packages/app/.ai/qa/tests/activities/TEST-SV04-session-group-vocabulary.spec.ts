@@ -84,7 +84,7 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
     await page.goto(`/club/occurrences/${swim.id}?as=coach`)
     const origin = new URL(page.url()).origin
     // The club's default locale and the cookie agree (the user has no preferred one, DD-34), as in ISSUE-1464.
-    const useLocale = async (locale: 'pl' | 'en') => {
+    const switchLocale = async (locale: 'pl' | 'en') => {
       expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
       await page.context().addCookies([{ name: 'locale', value: locale, url: origin }])
     }
@@ -92,7 +92,7 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
     const sessionCase = async (id: string, vocabulary: 'instruction' | null) => {
       const key = (base: string) => (vocabulary ? `${base}__${vocabulary}` : base)
       for (const locale of ['pl', 'en'] as const) {
-        await useLocale(locale)
+        await switchLocale(locale)
         await page.goto(`/club/occurrences/${id}?as=coach`)
         await expect(page.getByTestId('club-session-title')).toBeVisible()
         await expect(page.locator('html')).toHaveAttribute('lang', locale)
@@ -114,7 +114,7 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
     const groupCase = async (groupId: string, vocabulary: 'instruction' | null) => {
       const roleKey = vocabulary ? `groups.memberships.role.coach__${vocabulary}` : 'groups.memberships.role.coach'
       for (const locale of ['pl', 'en'] as const) {
-        await useLocale(locale)
+        await switchLocale(locale)
         await page.goto(`/club/groups/${groupId}`)
         const row = page.locator(`[data-testid="club-roster-member"][data-person-id="${family.instructor.personId}"]`)
         // The role line starts with the role ("Instruktor · 34 lata"); the name above it is Irena Instruktor.
