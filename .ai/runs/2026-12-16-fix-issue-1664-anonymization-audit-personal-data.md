@@ -31,7 +31,14 @@ The command bus stores each command's raw input in `action_logs.command_payload.
 
 ## Results
 
-(filled at the end of the run)
+- Sweep fix (worktree subagent, commit `4d005c37a`, merged `--no-ff`): `replayable: false` on the non-undoable commands of activities (absence notices, substitutions, cover open/decline, picture update), communication (threads, messages), facilities (incidents, entry bans, rentals create/transitions, series create, approve/reject, logs), lifts (offers, requests), payments (ledger, refund, cash handovers, bank decisions), training (library report), account_links (merge codes), club_core (access state). Every handler checked non-undoable; no log helper returns null. TEST-R17's comment updated (the staff entry keeps no payload any more).
+- Unit: `people/lib/__tests__/audit-redo.test.ts` 7 passed, 100 % coverage of `audit-redo.ts`.
+- Integration (local, Testcontainers):
+  - `ISSUE-1664`: run 1 failed — the bus stores `{ __redoInput, value: null }` (assertion fixed to the whole envelope); run 2 failed — `403 {"requiredFeatures":["audit_logs.redo_self"]}` (no Vereino role grants redo; the test grants it like TEST-F01); run 3 passed.
+  - `TEST-F01` passed (it redoes `people.persons.update`, now through the new `redo`).
+  - `TEST-R17` passed.
+- `yarn verify`: first run failed at `lint` (unused destructured vars in the new unit test), then at `format:check` (two new files); after the fixes every step passed (`--from lint`, `--from format:check`; generate/typecheck passed in the first run).
+- `yarn guard`: no blocking findings (warning: `AGENTS.md` changed — the new Never rule).
 
 ## Open problems / next steps
 
