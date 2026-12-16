@@ -1714,6 +1714,8 @@
   "activities.errors.correction_not_done": "Poprawić można tylko prowadzącego zakończonego terminu.",
   "activities.errors.correction_window_closed": "Miesiąc tego terminu jest już zamknięty dla poprawek: poprawić można tylko terminy z bieżącego i poprzedniego miesiąca.",
   "activities.errors.coach_not_candidate": "Ta osoba nie jest trenerem klubu w dniu terminu.",
+  "activities.errors.attendance_summary_too_many_groups": "Można pytać o najwyżej 200 grup naraz.",
+  "activities.errors.attendance_summary_query_invalid": "Wybierz daty odległe o najwyżej 400 dni, z początkiem przed końcem.",
   "activities.substitutions.history.coach_corrected": "Poprawiony prowadzący po terminie: {next}",
   "activities.substitutions.closedBy": "Zamknięte przez: {name}, {when}",
   "activities.substitutions.closedAt": "Zamknięte {when}",
