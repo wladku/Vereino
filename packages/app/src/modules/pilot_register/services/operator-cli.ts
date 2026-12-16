@@ -9,7 +9,7 @@ import { LAPSE_STAGES, deleteClubCommands, isLapseRuleEnabled, type LapseStage }
 import { isProductionInstance } from '../lib/operator-scope'
 import { PILOT_STATUSES, type PilotStatus } from '../lib/status'
 import { addClub } from './club-events'
-import { lapseGuardsActive } from './lapse'
+import { lapseRestrictionsActive } from './lapse'
 import { listPilots, operatorScopeOf } from './register'
 
 export type BackfillResult =
@@ -108,7 +108,7 @@ export async function lapseStatus(container: AwilixContainer): Promise<LapseStat
   return {
     status: 'ok',
     switchOn: isLapseRuleEnabled(process.env),
-    active: lapseGuardsActive(process.env),
+    active: lapseRestrictionsActive(process.env),
     byStage,
     dueForDeletion: all.items
       .filter((view) => view.lapseStage === 'due_for_deletion' && !view.clubDeletedAt)

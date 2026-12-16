@@ -413,6 +413,9 @@
   "club_core.errors.slug_reserved": "Ten adres jest zarezerwowany dla samego serwisu. Wybierz inny.",
   "club_core.errors.club_not_found": "Na tej instancji nie ma klubu o tym adresie.",
   "club_core.errors.club_list_refused": "Lista klubów jest dostępna tylko poza klubem.",
+  "club_core.errors.club_read_only": "Klub jest w trybie tylko do odczytu: jego pilotaż zakończył się bez decyzji. Możesz przeglądać i eksportować dane klubu; aby kontynuować, skontaktuj się z operatorem.",
+  "club_core.errors.club_access_lapsed": "Pilotaż klubu zakończył się — skontaktuj się z administratorem klubu.",
+  "club_core.errors.club_unavailable": "Ten klub nie przyjmuje teraz zgłoszeń w Vereino. Skontaktuj się bezpośrednio z klubem.",
   "club_core.errors.offboarding_not_due": "Klub można usunąć dopiero po upływie okresu wypowiedzenia.",
   "club_core.errors.export_unavailable": "Eksport danych klubu jest dostępny tylko wtedy, gdy klub kończy korzystanie z Vereino.",
   "club_core.errors.export_running": "Eksport danych klubu jest już przygotowywany. Spróbuj ponownie po jego zakończeniu.",
@@ -1066,5 +1069,14 @@
   "club_core.access.readOnlyFrom": "Tylko do odczytu od",
   "club_core.access.deletionDate": "Do usunięcia od",
   "club_core.audit.accessState.set": "Ustaw stan dostępu klubu",
-  "club_core.access.settings.restrictionStage": "Po pilotażu"
+  "club_core.access.settings.restrictionStage": "Po pilotażu",
+  "club_core.access.lapsedPage.body": "Dostęp do klubu w Vereino jest wstrzymany. Skontaktuj się z administratorem klubu — może go przywrócić.",
+  "club_core.access.lapsedPage.call": "Zadzwoń do klubu: {phone}",
+  "club_core.access.lapsedPage.leave": "Wypisz się z klubu lub usuń dane",
+  "club_core.access.lapsedPage.pageTitle": "Dostęp do klubu wstrzymany",
+  "club_core.access.lapsedPage.profile": "Twoje dane i zgody",
+  "club_core.access.lapsedPage.rightsBody": "Nadal możesz zobaczyć i poprawić swoje dane, wycofać zgody oraz poprosić o wypisanie z klubu lub usunięcie danych.",
+  "club_core.access.lapsedPage.rightsTitle": "Twoje dane",
+  "club_core.access.lapsedPage.signOut": "Wyloguj się",
+  "club_core.access.lapsedPage.title": "Pilotaż klubu zakończył się"
 }

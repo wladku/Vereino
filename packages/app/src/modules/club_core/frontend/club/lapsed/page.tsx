@@ -1,17 +1,18 @@
-// `/club/lapsed` (pilot register spec *UI* → message page, REQ-PR12; #1027): "Pilotaż klubu zakończył się — skontaktuj się
-// z administratorem klubu", with the club's public contact phone (its own settings, read in the caller's club scope)
-// and sign-out. Phone first: one column, large touch targets, no other request from the browser (every club API answers
-// 403 to this user while the club is read-only). The links to the profile and the leave page keep the data-subject
-// rights (consents, correction, departure and erasure) reachable in every lapse stage (#1233, security report M-1).
+// `/club/lapsed` (club access state spec REQ-AS04, #1529; moved from the pilot register, *UI* → message page, REQ-PR12,
+// #1027): "Pilotaż klubu zakończył się — skontaktuj się z administratorem klubu", with the club's public contact phone
+// (its own settings, read in the caller's club scope) and sign-out. Phone first: one column, large touch targets, no
+// other request from the browser (every club API answers 403 to this user while the club is restricted). The links to
+// the profile and the leave page keep the data-subject rights (consents, correction, departure and erasure) reachable
+// in every restriction stage (#1233, security report M-1).
 import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
-import type { ClubCoreSettingsService } from '../../../../club_core/services/settings'
+import type { ClubCoreSettingsService } from '../../../services/settings'
 
-const logger = createLogger('pilot_register').child({ component: 'lapsed-page' })
+const logger = createLogger('club_core').child({ component: 'access-restricted-page' })
 
 type ClubContact = { name: string | null; phone: string | null }
 
@@ -41,7 +42,7 @@ export default async function ClubLapsedPage() {
         data-testid="pilot-lapsed-page"
       >
         <h1 id="pilot-lapsed-title" className="text-xl font-semibold">
-          {t('pilot_register.lapsedPage.title', 'The club’s pilot has ended')}
+          {t('club_core.access.lapsedPage.title', 'The club’s pilot has ended')}
         </h1>
         {contact.name ? (
           <p className="text-muted-foreground text-sm" data-testid="pilot-lapsed-club">
@@ -50,14 +51,14 @@ export default async function ClubLapsedPage() {
         ) : null}
         <p className="text-base">
           {t(
-            'pilot_register.lapsedPage.body',
+            'club_core.access.lapsedPage.body',
             'Access to the club in Vereino is paused. Contact the club’s administrator: they can restore it.',
           )}
         </p>
         {contact.phone ? (
           <Button asChild className="min-h-11 w-full">
             <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} data-testid="pilot-lapsed-phone">
-              {t('pilot_register.lapsedPage.call', 'Call the club: {phone}', { phone: contact.phone })}
+              {t('club_core.access.lapsedPage.call', 'Call the club: {phone}', { phone: contact.phone })}
             </a>
           </Button>
         ) : null}
@@ -68,28 +69,28 @@ export default async function ClubLapsedPage() {
         data-testid="pilot-lapsed-rights"
       >
         <h2 id="pilot-lapsed-rights-title" className="text-lg font-semibold">
-          {t('pilot_register.lapsedPage.rightsTitle', 'Your data')}
+          {t('club_core.access.lapsedPage.rightsTitle', 'Your data')}
         </h2>
         <p className="text-base">
           {t(
-            'pilot_register.lapsedPage.rightsBody',
+            'club_core.access.lapsedPage.rightsBody',
             'You can still see and correct your data, withdraw consents and ask to leave the club or to have your data erased.',
           )}
         </p>
         <Button asChild variant="outline" className="text-foreground min-h-11 w-full">
           <Link href="/club/profile" data-testid="pilot-lapsed-profile">
-            {t('pilot_register.lapsedPage.profile', 'Your data and consents')}
+            {t('club_core.access.lapsedPage.profile', 'Your data and consents')}
           </Link>
         </Button>
         <Button asChild variant="outline" className="text-foreground min-h-11 w-full">
           <Link href="/club/profile/leave" data-testid="pilot-lapsed-leave">
-            {t('pilot_register.lapsedPage.leave', 'Leave the club or erase your data')}
+            {t('club_core.access.lapsedPage.leave', 'Leave the club or erase your data')}
           </Link>
         </Button>
       </section>
       <form action="/api/auth/logout" method="POST">
         <Button type="submit" variant="outline" className="text-foreground min-h-11 w-full">
-          {t('pilot_register.lapsedPage.signOut', 'Sign out')}
+          {t('club_core.access.lapsedPage.signOut', 'Sign out')}
         </Button>
       </form>
     </main>

@@ -103,6 +103,9 @@ describe('club_core error codes', () => {
       { code: 'club_finder_label_invalid', status: 400, messageKey: 'club_core.errors.club_finder_label_invalid' },
       { code: 'club_finder_not_found', status: 404, messageKey: 'club_core.errors.club_finder_not_found' },
       { code: 'club_list_refused', status: 403, messageKey: 'club_core.errors.club_list_refused' },
+      { code: 'club_read_only', status: 403, messageKey: 'club_core.errors.club_read_only' },
+      { code: 'club_access_lapsed', status: 403, messageKey: 'club_core.errors.club_access_lapsed' },
+      { code: 'club_unavailable', status: 403, messageKey: 'club_core.errors.club_unavailable' },
     ])
   })
 })

@@ -17,7 +17,7 @@
 // charge somebody may already be paying — and each is audited (a link's raw token never reaches the audit log).
 // While the pilot lapse rule is on, a link write in a club that is read-only or due for deletion answers 403
 // `club_unavailable` before its transaction opens and stores nothing (#1282; the session's writes are refused by the
-// `pilot_register.lapse-read-only` interceptor).
+// `club_core.access-read-only` interceptor of the club access state, #1529).
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
