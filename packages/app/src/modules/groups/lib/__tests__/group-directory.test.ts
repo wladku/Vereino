@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import { GROUP_DIRECTORY_FIELDS, ageCategoryFacts, groupDirectoryEntry } from '../group-directory'
 
-// #1632: `groups.directory` exposes a group's age category and each category's name and upper age bound.
+// #1632: `groups.directory` exposes a group's age category and each category's name and upper age bound; #1648 its
+// level name.
 const TEAM = { id: 'g1', sectionId: 's1', name: 'U12 Lions', kind: 'team' as const, isActive: true }
 
 describe('groupDirectoryEntry', () => {
@@ -9,6 +10,7 @@ describe('groupDirectoryEntry', () => {
     expect(groupDirectoryEntry({ ...TEAM, ageCategoryEntryId: 'e-u12' })).toEqual({
       ...TEAM,
       ageCategoryEntryId: 'e-u12',
+      levelLabel: null,
     })
   })
 
@@ -18,11 +20,31 @@ describe('groupDirectoryEntry', () => {
       ...TEAM,
       kind: 'class_group',
       ageCategoryEntryId: null,
+      levelLabel: null,
     })
   })
 
-  it('selects the age category field with the existing ones', () => {
-    expect(GROUP_DIRECTORY_FIELDS).toEqual(['id', 'sectionId', 'name', 'kind', 'isActive', 'ageCategoryEntryId'])
+  // #1648: a section coordinator's planning reads each group's level name next to its age category.
+  it('carries the level name as stored, null when it is null or not read', () => {
+    expect(groupDirectoryEntry({ ...TEAM, levelLabel: 'Advanced', ageCategoryEntryId: 'e-u12' })).toEqual({
+      ...TEAM,
+      ageCategoryEntryId: 'e-u12',
+      levelLabel: 'Advanced',
+    })
+    expect(groupDirectoryEntry({ ...TEAM, levelLabel: null }).levelLabel).toBeNull()
+    expect(groupDirectoryEntry(TEAM).levelLabel).toBeNull()
+  })
+
+  it('selects the age category and level fields with the existing ones', () => {
+    expect(GROUP_DIRECTORY_FIELDS).toEqual([
+      'id',
+      'sectionId',
+      'name',
+      'kind',
+      'isActive',
+      'ageCategoryEntryId',
+      'levelLabel',
+    ])
   })
 })
 
