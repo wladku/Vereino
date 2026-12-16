@@ -51,7 +51,14 @@ platform features Vereino does not run in production; one gets a row here before
 
 The code of phases 2 and 3 (#740) is in place: `encryption-keys status|import-derived|verify`, the fail-closed write
 guard, `delete-club` step 5 and the Vault snapshot of the backup job. The platform gaps of DD-K07 are listed in
-[`key-store.md`](../ops/key-store.md) → *Upstream*; link each upstream issue there once filed.
+[`key-store.md`](../ops/key-store.md) → *Upstream* with their records in `.ai/upstream/`:
+[fail-closed writes](../../.ai/upstream/2026-12-16-encrypted-writes-without-dek-go-out-in-plaintext.md) and
+[rotation of integration credentials](../../.ai/upstream/2026-12-16-key-rotation-skips-integration-credentials.md)
+(both fixed upstream, not yet released),
+[versioned DEKs](../../.ai/upstream/2026-12-16-versioned-deks-key-id-in-envelope.md),
+[token renewal and AppRole](../../.ai/upstream/2026-12-16-vault-token-renewal-and-approle-login.md) and
+[the check-and-set 403](../../.ai/upstream/2026-12-16-vault-cas-create-403-not-a-lost-race.md) (drafts); link each
+upstream issue there once filed.
 
 ## Decisions to revisit
 
