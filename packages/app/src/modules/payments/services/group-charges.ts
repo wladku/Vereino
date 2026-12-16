@@ -325,6 +325,10 @@ export type GroupCampaign = {
   closesOn: CalendarDate
   /** Children of the group without an order (while the campaign collects orders). */
   missing: number
+  /** Children of the group with an order (#1574). */
+  ordered: number
+  /** Children of the group in the campaign: `ordered + missing` (#1574). */
+  children: number
 }
 
 export type HeldCash = { items: (ReceiptSummary & { payer: PersonName | null })[]; total: number; paymentCount: number }
@@ -441,13 +445,16 @@ async function groupCampaigns(
     const ordered = new Set(
       orders.filter((order) => order.campaignId === campaign.id).map((order) => order.participantPersonId),
     )
+    const withOrder = participantIds.filter((id) => ordered.has(id)).length
     return {
       id: campaign.id,
       name: campaign.name,
       description: campaign.description ?? null,
       status: campaign.status,
       closesOn: calendarDate(campaign.closesOn),
-      missing: participantIds.filter((id) => !ordered.has(id)).length,
+      missing: participantIds.length - withOrder,
+      ordered: withOrder,
+      children: participantIds.length,
     }
   })
 }

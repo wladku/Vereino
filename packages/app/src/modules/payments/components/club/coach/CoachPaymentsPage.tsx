@@ -21,7 +21,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { errorMessage, fromGrosz, personName, toGrosz, type Translate } from '../../client-helpers'
+import { errorMessage, fromGrosz, personName, pluralFormOf, toGrosz, type Translate } from '../../client-helpers'
 import { formatDueDate, formatLongDate, formatZloty } from '../../../lib/charge-ledger'
 import {
   chargeBadgeShown,
@@ -538,11 +538,12 @@ function CampaignCard({
     <li className="flex flex-col gap-2 rounded-md border p-4" data-testid="coach-campaign">
       <div className="flex flex-col">
         <span className="font-medium">{campaign.name}</span>
-        <span className="text-muted-foreground text-sm">
+        <span className="text-muted-foreground text-sm" data-testid="coach-campaign-state">
           {collecting
-            ? t('payments.coach.campaigns.collecting', {
+            ? t(`payments.coach.campaigns.progress.${pluralFormOf(campaign.children, locale)}`, {
                 date: formatLongDate(campaign.closesOn, locale),
-                count: campaign.missing,
+                ordered: campaign.ordered,
+                total: campaign.children,
               })
             : t(`payments.orders.stage.${campaign.status}`, campaign.status)}
         </span>

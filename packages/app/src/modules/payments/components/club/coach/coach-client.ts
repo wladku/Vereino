@@ -50,6 +50,8 @@ export type CoachCampaign = {
   status: string
   closesOn: string
   missing: number
+  ordered: number
+  children: number
   shareText: string
   link: string
 }
