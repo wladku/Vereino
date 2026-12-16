@@ -54,7 +54,7 @@ const clubPageSchema = z.object({
   blocks: z
     .record(z.string(), z.unknown())
     .describe(
-      'Blocks of optional providers of other modules (DD-28); `signUp: { sections: [{ sectionSlug, path }] }` lists the open sign-up forms (#1447)',
+      'Blocks of optional providers of other modules (DD-28); `signUp: { sections: [{ sectionSlug, path }] }` lists the open sign-up forms (#1447); `places: { count, path, onlineRequests }` counts the places with a public calendar, links their list and tells whether the club takes booking requests online (#1573)',
     ),
 })
 

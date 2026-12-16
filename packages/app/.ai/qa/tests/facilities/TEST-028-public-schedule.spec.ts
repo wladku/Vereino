@@ -3,7 +3,7 @@ import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes }
 import { createClub } from '../_fixtures/club'
 import { publish } from '../_fixtures/publication'
 import { PRIVATE_NAMES, publicPitch, setPlacePublic } from '../_fixtures/public-places'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // Issue #124 (E08-S04), facilities spec P-03, P-04, REQ-014, TEST-028: a guest without a session opens the club page,
 // follows "Facilities" to the club's public facilities (the public pitch, never the hall that is not public) and opens
@@ -51,9 +51,19 @@ test('TEST-028 public facility pages: P-01 link, P-03 cards, P-04 day list and m
     await page.setViewportSize({ width: 375, height: 812 })
     await setGuestLocale(page, 'en')
 
-    // P-01 → P-03: the club page links to its facilities.
+    // P-01 → P-03: the club page links to its facilities, and its tile names the booking mode: the club takes
+    // booking requests online (#1573), in English and Polish.
+    await setGuestLocale(page, 'pl')
     await page.goto(`/p/${slug}`)
-    await page.getByTestId('public-club-places-link').click()
+    await expect(page.getByTestId('public-club-places-link')).toContainText(
+      uiTextIn('pl', 'club_core.public.places.checkFreeOnline'),
+    )
+    await setGuestLocale(page, 'en')
+    await page.goto(`/p/${slug}`)
+    const placesLink = page.getByTestId('public-club-places-link')
+    await expect(placesLink).toContainText(uiText('club_core.public.places.checkFreeOnline'))
+    await expectNoPageOverflow(page)
+    await placesLink.click()
     await expect(page).toHaveURL(new RegExp(`/p/${slug}/places$`))
     await expect(page.getByTestId('public-places-title')).toHaveText('Facilities')
     const card = page.getByTestId(`public-place-${setup.placeSlug}`)
@@ -170,6 +180,14 @@ test('TEST-028 public facility pages: P-01 link, P-03 cards, P-04 day list and m
     await expect(page.getByTestId('public-block-rates')).toContainText(uiText('facilities.public.rates.title'))
     await expect(page.getByTestId('public-rates-empty')).toHaveText(uiText('facilities.public.rates.empty'))
     await expect(page.getByTestId('public-place-phone-link')).toHaveText('600 000 000')
+
+    // Without online requests the P-01 tile only offers to check free slots (#1573).
+    await publish(request, admin, slug, ['places_calendar', 'contact'], { contactPhone: '600 000 000' })
+    await page.goto(`/p/${slug}`)
+    await expect(page.getByTestId('public-club-places-link')).toContainText(uiText('club_core.public.places.checkFree'))
+    await expect(page.getByTestId('public-club-places-link')).not.toContainText(
+      uiText('club_core.public.places.checkFreeOnline'),
+    )
 
     // The club stops publishing its facility calendars: no link on the club page, P-03 and P-04 say so.
     await publish(request, admin, slug, ['contact'], { contactPhone: '600 000 000' })

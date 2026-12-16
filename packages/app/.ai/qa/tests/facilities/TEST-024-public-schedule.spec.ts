@@ -166,12 +166,13 @@ test('TEST-024 public facilities and month: states without names or ids; 404 for
     expect(taken.status, JSON.stringify(taken.body)).toBe(409)
     expect(taken.body?.code).toBe('public_slug_taken')
 
-    // The club page links the public places (P-01 → P-03).
+    // The club page links the public places (P-01 → P-03) and names the booking mode (#1573).
     const clubPage = await publicGet(request, `/api/club_core/public/${slug}`)
     expect(clubPage.status).toBe(200)
     expect((clubPage.body?.blocks as Record<string, unknown>)?.places).toEqual({
       count: 1,
       path: `/p/${slug}/places`,
+      onlineRequests: true,
     })
 
     // Online requests off for the club: the cards say so and no slot can be requested.
@@ -182,6 +183,12 @@ test('TEST-024 public facilities and month: states without names or ids; 404 for
     expect(noRequestDays.flatMap((entry) => entry.slots).some((slot) => slot.canRequest)).toBe(false)
     expect(((await publicPlaces(request, slug)).body?.places as Array<Record<string, unknown>>)[0]).toMatchObject({
       acceptsOnlineRequests: false,
+    })
+    const noRequestsClubPage = await publicGet(request, `/api/club_core/public/${slug}`)
+    expect((noRequestsClubPage.body?.blocks as Record<string, unknown>)?.places).toEqual({
+      count: 1,
+      path: `/p/${slug}/places`,
+      onlineRequests: false,
     })
 
     // An inactive place: 404.
