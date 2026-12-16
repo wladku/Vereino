@@ -100,7 +100,9 @@ export function selfUpdateRedoInput(snapshot: SelfRedoSnapshot | null | undefine
     phone: snapshot.phone,
     shareContactWithCoaches: snapshot.shareContactWithCoachesAt !== null,
     sharePresenceWithGuardians: snapshot.sharePresenceWithGuardiansAt !== null,
-    ...(snapshot.publishNameConsentAt !== undefined ? { publishNameConsent: snapshot.publishNameConsentAt !== null } : {}),
+    ...(snapshot.publishNameConsentAt !== undefined
+      ? { publishNameConsent: snapshot.publishNameConsentAt !== null }
+      : {}),
     ...(snapshot.joinLiftsAt !== undefined ? { joinLifts: snapshot.joinLiftsAt !== null } : {}),
   }
 }

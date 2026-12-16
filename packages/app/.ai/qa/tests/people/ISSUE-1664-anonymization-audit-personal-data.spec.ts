@@ -41,7 +41,10 @@ async function lastNameOf(request: APIRequestContext, token: string, personId: s
 
 function rowOf(rows: DecryptedActionLog[], commandId: string): DecryptedActionLog {
   const found = rows.filter((row) => row.commandId === commandId)
-  expect(found.map((row) => row.commandId), `rows of ${commandId}`).toEqual([commandId])
+  expect(
+    found.map((row) => row.commandId),
+    `rows of ${commandId}`,
+  ).toEqual([commandId])
   return found[0]
 }
 
@@ -63,7 +66,15 @@ test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no person
     const birthDate = '1987-06-15'
     const personal = [firstName, lastName, newLastName, email, newEmail, phone, newPhone, notes, PESEL, birthDate]
 
-    const personId = await createPerson(request, admin, { firstName, lastName, birthDate, email, phone, notes, pesel: PESEL })
+    const personId = await createPerson(request, admin, {
+      firstName,
+      lastName,
+      birthDate,
+      email,
+      phone,
+      notes,
+      pesel: PESEL,
+    })
     const updated = await call(request, 'PUT', '/api/people/persons', admin, {
       data: { id: personId, lastName: newLastName, email: newEmail, phone: newPhone },
       headers: { [OPTIMISTIC_LOCK_HEADER]: await versionOf(request, admin, personId) },
