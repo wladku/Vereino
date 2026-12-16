@@ -23,6 +23,7 @@ import { peopleErrors } from '../api/errors'
 import { emitPeopleEvent } from '../events'
 import { Person } from '../data/entities'
 import { selfUpdateSchema } from '../data/validators'
+import { selfUpdateRedoInput, selfUpdateRedoProjection, type SelfRedoSnapshot } from '../lib/audit-redo'
 import { applySelfConsent, type SelfConsentKind } from '../lib/member-rules'
 import {
   assertNotAnonymized,
@@ -210,10 +211,18 @@ const updateSelfCommand: CommandHandler<Record<string, unknown>, UpdateSelfResul
       snapshotBefore: result.before,
       snapshotAfter: selfProfileSnapshot(result.person),
       context: { actingRole: result.actingRole, consentsChanged: result.consentsChanged },
+      // No raw input (#1664): it holds the e-mail and the phone; `redo` rebuilds it from `snapshotAfter`.
+      redoInput: selfUpdateRedoProjection(),
     }
   },
   async authorizeReplay({ ctx, logEntry }) {
     await authorizeSelfReplay(ctx, logEntry.resourceId)
+  },
+  /** Puts back the contact details and consents the undo restored, from `snapshotAfter` (`lib/audit-redo.ts`, #1664). */
+  async redo({ ctx, logEntry }) {
+    const input = selfUpdateRedoInput(logEntry.snapshotAfter as SelfRedoSnapshot | null | undefined)
+    if (!input) throw new Error('[internal] missing self-profile snapshot for redo')
+    return updateSelfCommand.execute(input, ctx)
   },
   async undo({ ctx, logEntry }) {
     const before = logEntry.snapshotBefore as SelfProfileSnapshot | null | undefined

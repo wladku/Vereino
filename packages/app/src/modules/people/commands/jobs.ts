@@ -249,6 +249,8 @@ const bootstrapAdminCommand: CommandHandler<Record<string, unknown>, BootstrapAd
       relatedResourceKind: 'auth.user',
       relatedResourceId: result.userId,
       context: { actingRole: result.actingRole, created: result.created, roleSync: result.roleSync },
+      // No redo input: the raw input holds the administrator's name and e-mail (#1664).
+      replayable: false,
     }
   },
 }

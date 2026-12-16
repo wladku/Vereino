@@ -87,6 +87,8 @@ async function requestLog(result: DepartureRequestCommandResult, labelKey: strin
       requestIds: result.requestIds,
       subjectPersonIds: result.subjectPersonIds,
     },
+    // No redo input (none of these commands is undoable): a request's note and a decline's reason are free text (#1664).
+    replayable: false,
   }
 }
 

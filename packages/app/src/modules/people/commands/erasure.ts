@@ -278,6 +278,9 @@ const anonymizeCommand: CommandHandler<Record<string, unknown>, AnonymizeCommand
         // The tombstone list of BR-I07 (event photos spec): ids of the records deleted for good, by kind.
         ...(result.audit.erasedRecords ? { erasedRecords: result.audit.erasedRecords } : {}),
       },
+      // No redo input: the raw input holds the typed last name (`confirmLastName`), which would outlive the erasure
+      // in the audit log (#1664). The command is not undoable, so nothing replays it.
+      replayable: false,
     }
   },
 }

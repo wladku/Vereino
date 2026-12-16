@@ -112,6 +112,8 @@ const setMedicalCommand: CommandHandler<Record<string, unknown>, MedicalSetResul
       organizationId: result.person.organizationId,
       // Never the date itself (health data): only what happened.
       context: { actingRole: result.actingRole, medical: result.change },
+      // No redo input either: the raw input holds the date (#1664).
+      replayable: false,
     }
   },
 }
