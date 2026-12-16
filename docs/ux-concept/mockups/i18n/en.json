@@ -374,7 +374,7 @@
   "m.screenPayments.noPayer": "no payer — contact the club",
   "m.screenPayments.toPay": "To pay",
   "m.screenPayments.payButton": "Pay {amount}",
-  "m.screenPayments.payHint": "Payments are handled by Stripe (card, Apple Pay, Google Pay). You can also pay by bank transfer to the club's account PL 00 1020 0000 0000 0000 0000 0000 — put <b>{code}</b> (your payer code) in the transfer title and the payment will be matched automatically. Cash is accepted by the treasurer.",
+  "m.screenPayments.payHint": "Payments are handled by Stripe (card, Apple Pay, Google Pay). You can also pay by bank transfer to the club's account PL 00 1020 0000 0000 0000 0000 0000 — put <b>{code}</b> (your payer code) in the transfer title and the payment will be matched automatically. Cash is accepted by the coach or the treasurer.",
   "m.screenPayments.guardianPays": "Your guardian pays the charges.",
   "m.screenPayments.allPaidTitle": "Everything is paid",
   "m.screenPayments.allPaidText": "New charges will appear at the start of the month.",

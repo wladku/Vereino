@@ -476,6 +476,7 @@
   "payments.club.transfer.reference": "Transfer title",
   "payments.club.transfer.noAccount": "The club has not set a bank account yet — ask the club for transfer details.",
   "payments.club.transfer.hint": "Always put your payer code {code} in the transfer title, so the club can match the payment to your family.",
+  "payments.club.transfer.cash": "Cash is accepted by the coach or the treasurer.",
   "payments.club.tile.loading": "Checking your charges…",
   "payments.club.tile.description": "Charges and online payment",
   "payments.club.tile.due": "due {date}",

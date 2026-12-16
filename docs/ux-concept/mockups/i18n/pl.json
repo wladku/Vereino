@@ -377,7 +377,7 @@
   "m.screenPayments.noPayer": "brak płatnika — skontaktuj się z klubem",
   "m.screenPayments.toPay": "Do zapłaty",
   "m.screenPayments.payButton": "Zapłać {amount}",
-  "m.screenPayments.payHint": "Płatność obsługuje Stripe (karta, Apple Pay, Google Pay). Możesz też zapłacić przelewem na konto klubu PL 00 1020 0000 0000 0000 0000 0000 — w tytule wpisz <b>{code}</b> (Twój kod płatnika), a wpłata rozliczy się sama. Gotówkę przyjmuje skarbnik.",
+  "m.screenPayments.payHint": "Płatność obsługuje Stripe (karta, Apple Pay, Google Pay). Możesz też zapłacić przelewem na konto klubu PL 00 1020 0000 0000 0000 0000 0000 — w tytule wpisz <b>{code}</b> (Twój kod płatnika), a wpłata rozliczy się sama. Gotówkę przyjmuje trener lub skarbnik.",
   "m.screenPayments.guardianPays": "Należności opłaca Twój opiekun.",
   "m.screenPayments.allPaidTitle": "Wszystko opłacone",
   "m.screenPayments.allPaidText": "Nowe należności pojawią się na początku miesiąca.",

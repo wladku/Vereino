@@ -476,6 +476,7 @@
   "payments.club.transfer.reference": "Tytuł przelewu",
   "payments.club.transfer.noAccount": "Klub nie podał jeszcze numeru rachunku — zapytaj klub o dane do przelewu.",
   "payments.club.transfer.hint": "Zawsze wpisuj w tytule przelewu swój kod płatnika {code}, aby klub mógł przypisać wpłatę do Twojej rodziny.",
+  "payments.club.transfer.cash": "Gotówkę przyjmuje trener lub skarbnik.",
   "payments.club.tile.loading": "Sprawdzamy Twoje należności…",
   "payments.club.tile.description": "Należności i płatność online",
   "payments.club.tile.due": "termin {date}",

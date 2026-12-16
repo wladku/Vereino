@@ -324,7 +324,14 @@ function PaymentForm({ started, onCancel }: { started: Started; onCancel: () => 
   )
 }
 
-export function TransferDetails({ transfer }: { transfer: TransferInstructions }) {
+/** `cashHint` adds who accepts cash (R07, D-042: a coach or the treasurer); M-08 shows it, the order form does not. */
+export function TransferDetails({
+  transfer,
+  cashHint = false,
+}: {
+  transfer: TransferInstructions
+  cashHint?: boolean
+}) {
   const t = useT()
   return (
     <section
@@ -366,6 +373,11 @@ export function TransferDetails({ transfer }: { transfer: TransferInstructions }
         </>
       )}
       <p className="text-muted-foreground text-sm">{t('payments.club.transfer.hint', { code: transfer.payerCode })}</p>
+      {cashHint ? (
+        <p className="text-muted-foreground text-sm" data-testid="club-payments-cash">
+          {t('payments.club.transfer.cash')}
+        </p>
+      ) : null}
     </section>
   )
 }
@@ -579,7 +591,7 @@ function Payments() {
           </ul>
         </section>
       ) : null}
-      {charges.data.transfer ? <TransferDetails transfer={charges.data.transfer} /> : null}
+      {charges.data.transfer ? <TransferDetails transfer={charges.data.transfer} cashHint /> : null}
     </>
   )
 }
