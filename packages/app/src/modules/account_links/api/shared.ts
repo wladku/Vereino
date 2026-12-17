@@ -1,5 +1,6 @@
 // Shared pieces of the `account_links` routes (guardian account spec *API, Command, and Error Contracts*; #1139).
 import { z } from 'zod'
+import { VOCABULARY_IDS } from '@vereino/core'
 import { accountLinksEnabled } from '../lib/rules'
 import { accountLinksErrors } from './errors'
 
@@ -38,6 +39,9 @@ export const clubSchema = z.object({
     .describe(
       '`unavailable`: this club could not be read now, or it is read-only after its pilot lapsed and the caller is no club administrator there; the others could',
     ),
+  vocabulary: z
+    .enum(VOCABULARY_IDS)
+    .describe('The club’s words for people, read in that club’s own scope (#1683); `sport` for an unavailable club'),
 })
 
 export const codeSchema = z.object({ code: z.string().min(1).max(200) })

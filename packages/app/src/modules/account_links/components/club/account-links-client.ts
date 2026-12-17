@@ -3,7 +3,7 @@
 // outside react-query, so a refusal never raises the platform's "Access denied" toast; each caller renders its own
 // state from the status.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import type { ClubAccent } from '@vereino/core'
+import type { ClubAccent, VocabularyId } from '@vereino/core'
 
 export const ACCOUNT_LINKS_API = '/api/account_links'
 
@@ -142,6 +142,8 @@ export type AllClubsClub = {
   accent: ClubAccent | null
   current: boolean
   state: 'ok' | 'unavailable'
+  /** The club's words for people, read in that club's scope (#1683); absent from older servers (the base texts). */
+  vocabulary?: VocabularyId
 }
 
 export type AllClubsAction = {
