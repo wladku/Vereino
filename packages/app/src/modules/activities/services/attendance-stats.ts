@@ -397,7 +397,12 @@ export async function readGroupList(
       reach.set(group.id, group)
     }
   }
-  const sections = await listSectionsAmong(ctx.container, scope, [...new Set([...reach.values()].map((group) => group.sectionId))], em)
+  const sections = await listSectionsAmong(
+    ctx.container,
+    scope,
+    [...new Set([...reach.values()].map((group) => group.sectionId))],
+    em,
+  )
   const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
   let groups = [...reach.values()].filter((group) => sectionNames.has(group.sectionId))
   if (query.sectionId) {
@@ -426,13 +431,11 @@ export async function readGroupList(
     })),
   )
   const page = pageOf(rows, query.page, query.pageSize)
-  const numbers = await ctx.container
-    .resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS)
-    .groupSummaries(
-      scope,
-      page.items.map((row) => row.group),
-      { em },
-    )
+  const numbers = await ctx.container.resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS).groupSummaries(
+    scope,
+    page.items.map((row) => row.group),
+    { em },
+  )
   return {
     ...page,
     items: page.items.flatMap(({ group, ...row }) => {

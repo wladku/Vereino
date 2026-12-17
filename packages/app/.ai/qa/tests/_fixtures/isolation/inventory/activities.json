@@ -248,10 +248,7 @@
       }
     },
     "/api/activities/attendance-stats/groups": {
-      "GET": [
-        { "probe": "read" },
-        { "probe": "foreign-ref", "query": { "sectionId": "$B:section" } }
-      ]
+      "GET": [{ "probe": "read" }, { "probe": "foreign-ref", "query": { "sectionId": "$B:section" } }]
     },
     "/api/activities/attendance-stats/overview": {
       "GET": [{ "probe": "read" }]

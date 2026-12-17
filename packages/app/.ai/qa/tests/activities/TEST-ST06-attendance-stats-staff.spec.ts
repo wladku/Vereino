@@ -244,7 +244,9 @@ test('TEST-ST06 the Start card and the staff list of groups: reach, numbers, the
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/club')
     const card = page.getByTestId('club-today-attendance-tile').getByTestId('club-today-attendance-stats')
-    await expect(card.getByRole('heading')).toHaveText(uiText('activities.attendanceStats.today.title', { exact: true }))
+    await expect(card.getByRole('heading')).toHaveText(
+      uiText('activities.attendanceStats.today.title', { exact: true }),
+    )
     await expect(card.getByTestId('club-today-attendance-stats-season')).toContainText('75%')
     const tiles = await page
       .getByTestId('club-today-tiles')
@@ -261,7 +263,9 @@ test('TEST-ST06 the Start card and the staff list of groups: reach, numbers, the
 
     await settle.click()
     const sheet = page.getByTestId('attendance-stats-unsettled-sheet')
-    await expect(sheet.getByRole('heading')).toHaveText(uiText('activities.attendanceStats.sheet.title', { exact: true }))
+    await expect(sheet.getByRole('heading')).toHaveText(
+      uiText('activities.attendanceStats.sheet.title', { exact: true }),
+    )
     const item = sheet.getByTestId('attendance-stats-unsettled-sheet-item')
     await expect(item).toHaveCount(1)
     await expect(item).toContainText('Żaki')
@@ -318,9 +322,7 @@ test('TEST-ST06 the Start card and the staff list of groups: reach, numbers, the
     await expect(rows.first()).toHaveAttribute('data-group-id', family.poolGroup)
     expect((await updateClubSettings(request, freshAdmin, { defaultLocale: 'pl' })).status).toBe(200)
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      uiTextIn('pl', 'activities.attendanceStats.title'),
-    )
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(uiTextIn('pl', 'activities.attendanceStats.title'))
     expect((await updateClubSettings(request, freshAdmin, { defaultLocale: 'en' })).status).toBe(200)
 
     // --- The guardian: no card, no link, no refused call on Today ---

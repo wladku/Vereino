@@ -48,7 +48,11 @@ test('TEST-ST10 the Start card and a group view of a coach with 15 groups of 25 
     const seasonFrom = addDays(T, -SEASON_DAYS)
 
     // --- Templates through the API: 14 more groups the coach coaches, the season, 25 children, one training ---
-    const season = await createSeason(request, admin, { name: 'Sezon ST10', startsOn: seasonFrom, endsOn: addDays(T, 60) })
+    const season = await createSeason(request, admin, {
+      name: 'Sezon ST10',
+      startsOn: seasonFrom,
+      endsOn: addDays(T, 60),
+    })
     const groups = [family.zaki]
     for (let index = 1; index < GROUPS; index += 1) {
       const groupId = await createGroup(request, admin, {

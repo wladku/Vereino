@@ -143,7 +143,10 @@ function AttendanceGroups() {
           ))}
         </ul>
         {view.totalPages > 1 ? (
-          <nav className="flex flex-wrap items-center justify-between gap-2" aria-label={t('activities.attendanceStats.list.pageOf', { page: view.page, pages: view.totalPages })}>
+          <nav
+            className="flex flex-wrap items-center justify-between gap-2"
+            aria-label={t('activities.attendanceStats.list.pageOf', { page: view.page, pages: view.totalPages })}
+          >
             <Button
               type="button"
               variant="outline"
