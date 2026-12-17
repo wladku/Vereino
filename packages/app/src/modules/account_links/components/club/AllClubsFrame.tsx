@@ -25,6 +25,10 @@ import {
   useMemberContext,
   useMemberNavFeatures,
   type MemberLinkProps,
+  VocabularyScope,
+  clubVocabularyOf,
+  personVocabularyOf,
+  useVocabulary,
 } from '@vereino/ui'
 
 export type MemberProfile = {
@@ -125,7 +129,9 @@ export function AllClubsFrame({ children }: { children: React.ReactNode }) {
     body = children
   }
 
-  const labels = memberShellLabels(t, 'account_links.club.nav')
+  // The person's coach words on the context switcher (REQ-SV04) and the club's words on the pages (REQ-SV03; #1682).
+  const vocabulary = useVocabulary(apiCall)
+  const labels = memberShellLabels(t, 'account_links.club.nav', personVocabularyOf(vocabulary, 'coach'))
   const [context, setContext] = useMemberContext(profile)
   // The same bar on every member page: one feature check per session, shared by the member frames (#258).
   const features = useMemberNavFeatures(apiCall)
@@ -156,7 +162,7 @@ export function AllClubsFrame({ children }: { children: React.ReactNode }) {
       Link={MemberLink}
       headerAction={profile ? <InjectionSpot spotId="vereino:club:shell:header" context={{}} /> : null}
     >
-      {body}
+      <VocabularyScope vocabulary={clubVocabularyOf(vocabulary)}>{body}</VocabularyScope>
     </MemberShell>
   )
 }

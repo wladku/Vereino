@@ -12,8 +12,9 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useContentSecurityPolicyNonce } from '@open-mercato/ui/theme/ContentSecurityPolicyProvider'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
 import { clubEntriesHref, startListApi } from '../../lib/paths'
 import { useStartList, type StartList, type StartListCategory } from './day-client'
 import { eventDatesLabel, moneyLabel, useClubProfile } from './open-events-client'
@@ -39,7 +40,7 @@ function CategorySheet({
   category: StartListCategory
   club: { name: string; logoUrl: string | null }
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const team = category.kind === 'team'
   const columns = team
@@ -121,7 +122,7 @@ function CategorySheet({
 }
 
 export function StartListPrintPage({ clubEventId }: { clubEventId: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const nonce = useContentSecurityPolicyNonce()
   const query = useStartList(clubEventId)
   const profile = useClubProfile()

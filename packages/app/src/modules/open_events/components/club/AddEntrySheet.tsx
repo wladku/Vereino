@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import {
   ErrorSummary,
   FieldErrorMessage,
@@ -21,6 +22,7 @@ import {
   focusFirstProblem,
   problemOf,
   type FieldProblem,
+  useClubVocabularyT,
 } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import type { EntryFieldsInput } from '../../data/validators'
@@ -204,7 +206,7 @@ export function AddEntrySheet({
   onOpenChange: (open: boolean) => void
   onAdded: (id: string) => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const id = React.useId()
   const [draft, setDraft] = React.useState<Draft>({ categoryId: categories.at(0)?.id ?? '', ...EMPTY })

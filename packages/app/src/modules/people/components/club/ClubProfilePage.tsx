@@ -33,7 +33,7 @@ import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { normalizeCrudServerError } from '@open-mercato/ui/backend/utils/serverErrors'
-import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -44,7 +44,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { resolveLocaleLabel } from '@open-mercato/shared/lib/i18n/locale-label'
 import { useLocale, useSupportedLocales, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MedicalStatusTag, MemberSwitchField, StatusTag, type MedicalStatusLabels } from '@vereino/ui'
+import {
+  MedicalStatusTag,
+  MemberSwitchField,
+  StatusTag,
+  type MedicalStatusLabels,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { mayFileDepartureRequest } from '../../lib/departure-rules'
 import { hasPasswordChangedMarker, withoutPasswordChangedMarker } from '../../lib/password-change'
 import { publicPersonName } from '../../lib/member-rules'
@@ -112,7 +118,7 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 function ProfileForm({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const supportedLocales = useSupportedLocales()
   const queryClient = useQueryClient()
@@ -413,7 +419,7 @@ function ProfileForm({ profile }: { profile: MemberProfile }) {
  * valid), so the guardian sees every ward's certificate without opening each ward page. Editing stays on the ward page.
  */
 function WardMedicalChip({ personId, medical }: { personId: string; medical: NonNullable<MemberWard['medical']> }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const labels: MedicalStatusLabels = {
     missing: t('people.club.medical.state.missing'),
@@ -447,7 +453,7 @@ function WardEntry({
   timeZone: string
   texts?: ConsentTexts
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <li className="flex flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0" data-testid="club-profile-ward">
       <div className="flex flex-col gap-1">
@@ -488,7 +494,7 @@ function WardEntry({
 
 /** "Wards and consents" — a guardian only (README M-10: for a person without children the section is hidden). */
 function WardsSection({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   if (profile.wards.length === 0) return null
   return (
     <section
@@ -525,7 +531,7 @@ function GuardianEntry({
   timeZone: string
   texts?: ConsentTexts
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <li className="flex flex-col gap-2 border-t pt-4 first:border-t-0 first:pt-0" data-testid="club-profile-guardian">
       <span className="font-semibold">
@@ -541,7 +547,7 @@ function GuardianEntry({
 
 /** "My guardians" — a member who is a ward: who the guardians are and the consents, read-only (R10). */
 function GuardiansSection({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   if (profile.guardians.length === 0) return null
   const names = profile.guardians.map((guardian) => fullName(guardian)).join(', ')
   return (
@@ -574,7 +580,7 @@ function GuardiansSection({ profile }: { profile: MemberProfile }) {
  * renders), kept once seen, and dropped from the address so a reload does not repeat it. A status region.
  */
 function PasswordChangedNotice() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const searchParams = useSearchParams()
   const marked = hasPasswordChangedMarker(`?${searchParams.toString()}`)
   const [shown, setShown] = React.useState(marked)
@@ -596,7 +602,7 @@ function PasswordChangedNotice() {
 }
 
 function PasswordSection() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <section
       id={PROFILE_SECTION_IDS.account}
@@ -619,7 +625,7 @@ function PasswordSection() {
 
 /** "Leave the club" (people life-cycle spec M-10 row, #306): the link to `/club/profile/leave`; a minor has none. */
 function LeaveSection({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   if (!mayFileDepartureRequest(profile.person.birthDate, calendarDateInZone(new Date(), profile.club.timezone))) {
     return null
   }
@@ -642,7 +648,7 @@ function LeaveSection({ profile }: { profile: MemberProfile }) {
 
 /** "Delete account" (Google Play spec REQ-GP06, #1192): the link to `/club/profile/delete-account`, for every member. */
 function DeleteAccountSection() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <section
       aria-labelledby="club-profile-delete-account"

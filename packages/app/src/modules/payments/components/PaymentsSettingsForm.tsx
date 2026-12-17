@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { COURSE_LEAVE_RULES } from '../lib/course-leave'
@@ -23,7 +23,7 @@ import { COACH_FEE_ACCESS, MAX_GENERATION_DAY, MIN_GENERATION_DAY } from '../lib
 import { PaymentsNav } from './PaymentsNav'
 import { errorMessage } from './client-helpers'
 import { useClubSettingsAccess } from './useRecordLinks'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useClubVocabularyT } from '@vereino/ui'
 
 const SETTINGS_API = '/api/payments/settings'
 /** Club settings B-02, where the online fee is set (Q-C01). */
@@ -52,7 +52,7 @@ const CONNECTION_VARIANTS: Record<OnlineConnection, 'success' | 'warning' | 'err
 const methodField = (method: string) => `method_${method}`
 
 function OnlinePaymentFacts({ settings }: { settings: SettingsResponse }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const linkSettings = useClubSettingsAccess()
   // A `<dl>` holds only `dt`/`dd` groups (axe `definition-list`), so the hint sits after it.
   return (
@@ -98,7 +98,7 @@ function dayOf(value: unknown): number | null {
 type FormValues = Record<string, unknown> & { updatedAt: string | null }
 
 export function PaymentsSettingsForm() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const { data: settings, error } = useQuery({
     queryKey: ['payments-settings'],

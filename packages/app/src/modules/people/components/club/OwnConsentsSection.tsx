@@ -12,10 +12,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSwitchField } from '@vereino/ui'
+import { MemberSwitchField, useClubVocabularyT } from '@vereino/ui'
 import { ConsentEffect, EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
 import { ImageConsentSection } from './ImageConsentSection'
 import { PROFILE_SECTION_IDS } from './ProfileJumpList'
@@ -32,7 +32,7 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 export function OwnConsentsSection({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const status = useConsentStatus(profile.club.timezone)
   const label = useConsentLabel(profile.consentTexts)

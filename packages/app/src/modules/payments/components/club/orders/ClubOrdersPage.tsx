@@ -12,7 +12,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { campaignDeadlineLine, childPaymentState, type ChildOrderState } from '../../../lib/orders'
 import { formatMoney } from '../../client-helpers'
 import { STAGE_VARIANTS } from '../../orders/orders-client'
@@ -27,7 +27,7 @@ const STATE_VARIANT: Record<ChildOrderState, 'neutral' | 'warning' | 'success' |
 }
 
 function DeadlineLine({ campaign }: { campaign: MyCampaign }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const line = campaignDeadlineLine(campaign)
   const date = formatDate(campaign.closesOn, locale)
@@ -45,7 +45,7 @@ function formatDate(value: string, locale: string): string {
 }
 
 function Campaigns() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const query = useQuery({
     queryKey: MY_ORDERS_QUERY_KEY,

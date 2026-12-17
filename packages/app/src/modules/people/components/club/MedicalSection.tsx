@@ -10,13 +10,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSwitchField, StatusTag } from '@vereino/ui'
+import { MemberSwitchField, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
 import {
   MEMBER_PROFILE_QUERY_KEY,
@@ -35,7 +35,7 @@ function errorText(error: unknown, fallback: string): string {
 
 /** The status tag's word: "Missing", "Expired on {date}", "Valid until {date}" (under a month: the same, orange). */
 export function useMedicalStatusText() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   return (medical: Pick<MemberMedical, 'state' | 'validUntil'>): string => {
     const date = formatCalendarDate(medical.validUntil, locale) ?? ''
@@ -73,7 +73,7 @@ export function MedicalSection({
    */
   neutralWhenMissing?: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const label = useConsentLabel(texts)
   const status = useConsentStatus(timeZone)

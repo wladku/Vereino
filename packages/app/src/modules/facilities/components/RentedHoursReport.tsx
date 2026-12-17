@@ -6,7 +6,7 @@
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
-import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { EmptyState } from '@open-mercato/ui/primitives/empty-state'
@@ -19,7 +19,7 @@ import { presetPeriod, shiftPeriod } from '../lib/owner-report'
 import type { RentedHoursReport as Report, RentedHoursRow, RentedHoursTotal } from '../lib/rented-hours'
 import { ALL_PLACES, PlaceSelect } from './FacilitiesControls'
 import { codedMessage, type TableColumns, type Translate } from './facilities-client'
-import { useClubToday } from '@vereino/ui'
+import { useClubToday, useClubVocabularyT } from '@vereino/ui'
 
 type PeriodKind = 'month' | 'quarter'
 
@@ -110,7 +110,7 @@ function rowColumns(t: Translate, locale: string): TableColumns<RentedHoursRow> 
 }
 
 export function RentedHoursReport() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const today = useClubToday()
   const locale = useLocale()
   const scopeVersion = useOrganizationScopeVersion()

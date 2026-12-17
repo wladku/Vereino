@@ -28,6 +28,7 @@ import {
   focusFirstProblem,
   problemOf,
   type FieldProblem,
+  useClubVocabularyT,
 } from '@vereino/ui'
 import {
   CLUB_MESSAGES_HREF,
@@ -99,7 +100,7 @@ function sendError(t: Translate, status: number, code: string | null): string {
  * member who is also a guardian or a participant still reads why their household has nobody to write to.
  */
 function NobodyToWrite({ staff }: { staff: boolean }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <div className="flex flex-col items-start gap-2" data-testid="club-direct-empty" data-staff={staff ? '1' : '0'}>
       <p className="text-muted-foreground max-w-prose">
@@ -123,7 +124,7 @@ function problemsOf(t: Translate, id: string, subject: string, body: string): Fi
 }
 
 function Composer({ options, staff }: { options: DirectOption[]; staff: boolean }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const router = useRouter()
   const queryClient = useQueryClient()
   const id = React.useId()
@@ -306,7 +307,7 @@ function Composer({ options, staff }: { options: DirectOption[]; staff: boolean 
 }
 
 function NewMessage({ profile }: { profile: MessagesProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const query = useDirectOptions()
   let body: React.ReactNode
   if (!query.data && query.isFetching) {

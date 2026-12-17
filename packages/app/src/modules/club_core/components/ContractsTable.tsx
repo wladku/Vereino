@@ -14,12 +14,12 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { deleteCrud, fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
-import { withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
-import { TableLoadError } from '@vereino/ui'
+import { TableLoadError, useClubVocabularyT } from '@vereino/ui'
 import { CONTRACT_KINDS, contractRateColumns } from '../lib/contracts'
 import { formatOptionalCalendarDate } from '../lib/display-format'
 import { errorMessage, type TableColumns, type Translate } from './client-helpers'
@@ -99,7 +99,7 @@ function filterParams(values: FilterValues): Record<string, string> {
 }
 
 export function ContractsTable() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const router = useRouter()
   const queryClient = useQueryClient()

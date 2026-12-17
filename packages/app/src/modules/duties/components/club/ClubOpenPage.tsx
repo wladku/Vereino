@@ -13,8 +13,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag, formatClockTime, formatDayHeading, formatTimeRange } from '@vereino/ui'
+import {
+  MemberSkeleton,
+  StatusTag,
+  formatClockTime,
+  formatDayHeading,
+  formatTimeRange,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { buildShareText, type ShareSlot } from '../../lib/share-text'
 import {
@@ -69,7 +77,7 @@ function bySession(items: readonly UnfilledSlot[]): SessionGroup[] {
 type Problem = { text: string } | null
 
 function OpenDuties({ timeZone }: { timeZone: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const granted = useQuery({
@@ -366,7 +374,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
 
 /** The share text in a read-only field with **Copy**; the field stays selectable when the clipboard is refused. */
 function ShareDialog({ text, onClose, onCopied }: { text: string | null; onClose: () => void; onCopied: () => void }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   // The page remounts the dialog for each text (`key`), so "Copied." never carries over to another session's text.
   const [copied, setCopied] = React.useState(false)
   return (

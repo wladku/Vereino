@@ -5,6 +5,7 @@ import { calendarDate, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { addMembership, createGroup } from '../_fixtures/groups'
 import { updateClubSettings } from '../_fixtures/members'
+import { createGuardianship } from '../_fixtures/people'
 import { uiTextIn } from '../_fixtures/ui-text'
 import { mixedClub } from '../_fixtures/vocabulary'
 
@@ -12,7 +13,8 @@ import { mixedClub } from '../_fixtures/vocabulary'
 // team "Delfinki" and the football team "Żaki" of one club. On the swimming session the coach row says "Instructor"
 // and the cancel dialog names the "instruktor"; on the football session both keep today's words. On the group pages
 // the coach's role reads "Instruktor" in Delfinki and "Trener" in Żaki. Both locales, 375 px and desktop, light and
-// dark, no console error and no refused API call.
+// dark, no console error and no refused API call. Phase 2 (REQ-SV04, J-SV01 step 4; #1682): once the instructor also
+// guards a ward, the member context switcher offers "jako prowadzący", because the instructor's coach sections differ.
 test.describe.configure({ timeout: 420_000 })
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -147,6 +149,31 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
     )
     expect(violations).toEqual({})
     expect(instructorPage.errors).toEqual([])
+
+    // The member context switcher (phase 2), last, because the ward changes the instructor's member pages: a coach
+    // with a ward gets "as member" and the coach context, whose label follows the person rule — football and swimming
+    // differ, so the club's neutral words.
+    await createGuardianship(request, club.adminToken, {
+      guardianPersonId: family.instructor.personId,
+      wardPersonId: family.other.child.personId,
+      isPrimaryPayer: false,
+      consents: { regulations: true },
+      validFrom: calendarDate(-30),
+    })
+    for (const locale of ['pl', 'en'] as const) {
+      await switchLocale(locale)
+      await page.goto('/club')
+      const context = page.locator('#club-switcher-context')
+      await expect(context).toBeVisible()
+      await context.click()
+      await expect(
+        page.getByRole('option', { name: uiTextIn(locale, 'people.club.nav.contextCoach__classes'), exact: true }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole('option', { name: uiTextIn(locale, 'people.club.nav.contextCoach'), exact: true }),
+      ).toHaveCount(0)
+      await page.keyboard.press('Escape')
+    }
   } finally {
     await club.cleanup()
   }

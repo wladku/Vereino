@@ -11,7 +11,8 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { SectionHeader } from '@open-mercato/ui/backend/SectionHeader'
-import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
@@ -53,7 +54,7 @@ function stateLine(consent: OwnConsent, t: Translate): string {
 }
 
 export function OwnConsentsPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const consents = person.ownConsents
   const [flags, setFlags] = React.useState<Flags | null>(() => (consents ? flagsOf(consents) : null))

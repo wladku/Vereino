@@ -224,6 +224,8 @@
   "lifts.transport.requestLine": "{passengers} · prosi {requester}",
   "lifts.transport.seats": "Miejsca {taken}/{seats}",
   "lifts.transport.staffDriver": "Trener {name}",
+  "lifts.transport.staffDriver__instruction": "Instruktor {name}",
+  "lifts.transport.staffDriver__classes": "Prowadzący {name}",
   "lifts.transport.title": "Transport",
   "lifts.transport.unanswered": "Bez odpowiedzi o obecności ({count})",
   "lifts.transport.withoutLift": "Bez transportu ({count})"

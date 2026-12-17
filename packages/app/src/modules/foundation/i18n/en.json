@@ -23,6 +23,8 @@
   "foundation.email.footer": "This message was sent by {club} through Vereino.",
   "foundation.email.preferences": "Manage your e-mail preferences",
   "foundation.email.reason.coach": "You receive this e-mail because you coach at {club}.",
+  "foundation.email.reason.coach__instruction": "You receive this e-mail because you are an instructor at {club}.",
+  "foundation.email.reason.coach__classes": "You receive this e-mail because you are an instructor at {club}.",
   "foundation.email.reason.direct": "You receive this e-mail because {club} wrote to you.",
   "foundation.email.reason.guardian": "You receive this e-mail because you are the guardian of a member of {club}.",
   "foundation.email.reason.participant": "You receive this e-mail because you are a member of {club}.",

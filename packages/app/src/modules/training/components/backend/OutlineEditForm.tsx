@@ -15,6 +15,8 @@ import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { OUTLINE_LANGUAGES, OUTLINE_LIMITS } from '../../lib/outline'
 import { OutlineReadView } from '../club/OutlineReadView'
 import { outlineHref, outlinePrintHref, useOutline, type Outline } from '../club/club-client'
@@ -189,7 +191,7 @@ function saveError(error: unknown, t: Translate): unknown {
 }
 
 export function OutlineEditForm({ id }: { id: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const query = useOutline(id)
   const outline = query.data?.status === 'ok' ? query.data.outline : null
   const { fields, groups } = useOutlineFields(t, outline)

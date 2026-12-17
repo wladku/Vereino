@@ -9,10 +9,10 @@ import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
 import { InvitationShareDialog } from '../InvitationShareDialog'
 import { ClubFrame } from './ClubFrame'
 
@@ -38,7 +38,7 @@ function usePendingFamilies(groupId: string | null) {
 }
 
 function Families() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const params = useSearchParams()
   const groupId = params.get('groupId')
   const query = usePendingFamilies(groupId)
@@ -108,7 +108,7 @@ function Families() {
 }
 
 export function ClubInvitationsPage() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <ClubFrame>
       {() => (

@@ -34,7 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { StatusTag, useClubToday } from '@vereino/ui'
+import { StatusTag, useClubToday, useClubVocabularyT } from '@vereino/ui'
 import { errorMessage, personName, textOrNull, type PersonDetail, type Translate } from './client-helpers'
 import { AnonymiseAction, AnonymisedState, DeleteAction } from './ErasurePanel'
 
@@ -172,7 +172,7 @@ export function LeavingPanel({
   onChanged: () => Promise<void>
   canAnonymize?: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const today = useClubToday()
   const leftOn = person.leftOn ?? null
@@ -231,7 +231,7 @@ function LeftSection({
   canAnonymize: boolean
   onChanged: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [busy, setBusy] = React.useState(false)
@@ -279,7 +279,7 @@ function LeftSection({
 }
 
 function RequestsSection({ person, onOpen }: { person: PersonDetail; onOpen: (lastDay: string | null) => void }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const [recording, setRecording] = React.useState(false)
   const [declining, setDeclining] = React.useState<DepartureRequestRow | null>(null)
@@ -396,7 +396,7 @@ function DeclineForm({
   onClose: () => void
   onDone: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const submit = async () => {
@@ -464,7 +464,7 @@ function RecordForm({
   onClose: () => void
   onDone: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const [kind, setKind] = React.useState<'self' | 'guardian' | 'club'>('club')
   const [lastDay, setLastDay] = React.useState('')
   const [note, setNote] = React.useState('')
@@ -572,7 +572,7 @@ function DepartureSection({
   locale: string
   onDone: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [selected, setSelected] = React.useState<string[]>([person.id])
   const [lastDay, setLastDay] = React.useState(initialLastDay)

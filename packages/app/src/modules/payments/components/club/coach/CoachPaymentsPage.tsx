@@ -21,6 +21,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { errorMessage, fromGrosz, personName, pluralFormOf, toGrosz, type Translate } from '../../client-helpers'
 import { formatDueDate, formatLongDate, formatZloty } from '../../../lib/charge-ledger'
 import {
@@ -47,7 +48,15 @@ import {
   type CoachChild,
   type GroupChargesView,
 } from './coach-client'
-import { clubToday, MemberSkeleton, MemberSwitchField, StatusTag, useClubTimeZone, useClubToday } from '@vereino/ui'
+import {
+  clubToday,
+  MemberSkeleton,
+  MemberSwitchField,
+  StatusTag,
+  useClubTimeZone,
+  useClubToday,
+  useClubVocabularyT,
+} from '@vereino/ui'
 
 const BADGES: Record<CoachBadge, { status: 'error' | 'success' | 'warning' | 'neutral'; key: string }> = {
   overdue: { status: 'error', key: 'payments.charges.overdue' },
@@ -132,7 +141,7 @@ function CashForm({
   onDone: () => Promise<void>
   onCancel: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const timeZone = useClubTimeZone()
   const today = useClubToday()
   const ids = { amount: React.useId(), date: React.useId(), problem: React.useId(), charges: React.useId() }
@@ -599,7 +608,7 @@ const MODE_KEYS = {
 } as const
 
 function CoachPayments() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -748,7 +757,7 @@ function CoachPayments() {
 }
 
 export function CoachPaymentsPage() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <PaymentsClubFrame payerOnly={false}>
       {() => (

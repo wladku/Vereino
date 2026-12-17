@@ -21,7 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, browserTimeZone, useClubTimeZone, useGrantedFeatures } from '@vereino/ui'
+import { MemberSkeleton, browserTimeZone, useClubTimeZone, useGrantedFeatures, useClubVocabularyT } from '@vereino/ui'
 import { APPLICATION_QUESTIONS_SPOT } from '../../lib/questions'
 import { FlagTags, StateTag, ageLabel, groupLabel } from './ApplicationParts'
 import { AcceptSheet } from './AcceptSheet'
@@ -79,7 +79,7 @@ function Details({
   application: ApplicationDetail
   personHref?: (personId: string) => string
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const timeZone = useClubTimeZone() ?? browserTimeZone()
   const [showNote, setShowNote] = React.useState(false)
@@ -297,7 +297,7 @@ function Details({
 }
 
 export function ApplicationView({ id, listHref, personHref, shell }: ApplicationViewProps) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const query = useApplication(id)
   const grants = useGrantedFeatures(DECIDE_FEATURES, apiCall)

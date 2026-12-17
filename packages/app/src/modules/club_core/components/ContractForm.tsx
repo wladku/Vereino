@@ -10,13 +10,13 @@ import { useQuery } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { ErrorMessage, RecordNotFoundState } from '@open-mercato/ui/backend/detail'
 import { ComboboxInput, type ComboboxOption } from '@open-mercato/ui/backend/inputs'
-import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrud, deleteCrud, fetchCrudList, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
-import { PickerEmptyHint, PickerSelect, dateField } from '@vereino/ui'
+import { PickerEmptyHint, PickerSelect, dateField, useClubVocabularyT } from '@vereino/ui'
 import {
   COACH_TERMS_BY_MODEL,
   CONTRACT_KINDS,
@@ -325,7 +325,7 @@ function rateValues(row: ContractRow | null): Record<CoachTermField, string> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function ContractCreateForm() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const model = useSettlementModel()
   // "Add a contract" of the person's "Staff setup" checklist (REQ-L09, #312) names the person as the coach party.
   const presetPerson = useSearchParams().get('personId')
@@ -430,7 +430,7 @@ export function ContractCreateForm() {
 }
 
 export function ContractEditForm({ id }: { id: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const model = useSettlementModel()
   const query = useQuery({
     queryKey: ['club_core-contracts-record', id],

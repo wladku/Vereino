@@ -146,11 +146,14 @@ test('a failed or refused read keeps nothing, so the next load asks again', asyn
 test('the read calls the route and parses only an ok answer', async () => {
   const calls = []
   const ok = vocabularyReadOver(async (url, init) => {
-    calls.push([url, init.method])
+    calls.push([url, init.method, init.headers])
     return { ok: true, result: MAP }
   })
   assert.deepEqual(await ok(), MAP)
-  assert.deepEqual(calls, [[VOCABULARY_ROUTE, 'GET']])
+  // A silent read: a 401 or 403 on a sessionless page never redirects to the sign-in page (#1682).
+  assert.deepEqual(calls, [
+    [VOCABULARY_ROUTE, 'GET', { 'x-om-unauthorized-redirect': '0', 'x-om-forbidden-redirect': '0' }],
+  ])
   assert.equal(await vocabularyReadOver(async () => ({ ok: false, result: MAP }))(), null)
 })
 
@@ -161,6 +164,9 @@ test('the shared store is one per page, the effect loads it and the server snaps
     sharedVocabularyStore(async () => ({ ok: false })),
     store,
   )
+  vocabularyLoadEffect(store, false)()
+  await tick()
+  assert.equal(store.snapshot(), null)
   vocabularyLoadEffect(store)()
   await tick()
   assert.deepEqual(store.snapshot(), MAP)
@@ -207,4 +213,46 @@ test('SectionVocabularyScope renders the base texts until the map answers (serve
     ),
   )
   assert.equal(html, '<i>Trener</i>')
+})
+
+test("clubVocabularyOf and personVocabularyOf answer the club's and the person's words, null without a map (#1682)", async () => {
+  const { clubVocabularyOf, personVocabularyOf } = await import('../i18n/vocabulary.ts')
+  assert.equal(clubVocabularyOf(MAP), MAP.club)
+  assert.equal(clubVocabularyOf(null), null)
+  assert.equal(personVocabularyOf(MAP, 'coach'), MAP.person.coach)
+  assert.equal(personVocabularyOf(MAP, 'participant'), MAP.person.participant)
+  assert.equal(personVocabularyOf(null, 'coach'), null)
+})
+
+test('ClubVocabularyScope renders the base texts until the map answers (server render)', async () => {
+  const React = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { ClubVocabularyScope, useVocabularyT } = await import('../i18n/use-vocabulary.tsx')
+  function Label() {
+    return React.createElement('i', null, useVocabularyT(t)('m.coach'))
+  }
+  const html = renderToStaticMarkup(
+    React.createElement(
+      ClubVocabularyScope,
+      { call: async () => ({ ok: true, result: MAP }) },
+      React.createElement(Label),
+    ),
+  )
+  assert.equal(html, '<i>Trener</i>')
+})
+
+test('useClubVocabularyT renders the base texts until the map answers (server render)', async () => {
+  const React = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { useClubVocabularyT } = await import('../i18n/use-vocabulary.tsx')
+  function Label() {
+    return React.createElement('i', null, useClubVocabularyT(t, async () => ({ ok: true, result: MAP }))('m.coach'))
+  }
+  assert.equal(renderToStaticMarkup(React.createElement(Label)), '<i>Trener</i>')
+  const { VocabularyScope } = await import('../i18n/use-vocabulary.tsx')
+  const scoped = (vocabulary) =>
+    renderToStaticMarkup(React.createElement(VocabularyScope, { vocabulary }, React.createElement(Label)))
+  // An enclosing scope wins over the club's words, a pending one (null) keeps the base texts.
+  assert.equal(scoped('instruction'), '<i>Instruktor</i>')
+  assert.equal(scoped(null), '<i>Trener</i>')
 })

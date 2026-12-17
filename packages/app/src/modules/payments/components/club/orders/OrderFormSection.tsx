@@ -25,8 +25,9 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { cn } from '@open-mercato/shared/lib/utils'
-import { Notice, StatusTag, useClubTimeZone } from '@vereino/ui'
+import { Notice, StatusTag, useClubTimeZone, useClubVocabularyT } from '@vereino/ui'
 import { unitPrice } from '../../../lib/order-campaigns'
 import { NOT_ORDERING, ORDERING, PRINT_NAME_MAX, orderPickup, type ChildOrderState } from '../../../lib/orders'
 import { formatMoney } from '../../client-helpers'
@@ -126,7 +127,7 @@ function FieldProblem({ id, text }: { id: string; text?: string }) {
 
 /** "Ready for pickup from the coach" after the delivery; "Picked up — {time} · handed over by {name}" after it. */
 function OrderPickup({ status, order }: { status: OrderForm['campaign']['status']; order: FormOrder }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const timeZone = useClubTimeZone()
   const pickup = orderPickup(status, order.handedOverAt)
@@ -172,7 +173,7 @@ export function OrderFormSection({
   childId: requested,
   childHref,
 }: OrderFormSectionProps) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const timeZone = useClubTimeZone()
   const queryClient = useQueryClient()

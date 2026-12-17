@@ -341,7 +341,7 @@ test('checkGlossary passes a clean catalog and an allow-listed retired term', ()
   })
   assert.deepEqual(checkGlossary({ appRoot }), {
     catalogsChecked: 1,
-    coverage: [{ module: 'activities', inventory: 0, covered: 0 }],
+    coverage: [],
     errors: [],
   })
 })
@@ -377,7 +377,7 @@ test('the real catalogs pass', () => {
 
 // TEST-SV02 of the section vocabulary spec — the vocabulary rule (REQ-SV12; #1680).
 
-test('the vocabulary rule follows the core catalogue and covers activities and groups in phase 1', () => {
+test('the vocabulary rule follows the core catalogue and covers every module from phase 2', () => {
   assert.deepEqual(VARIANT_VOCABULARIES, [...VARIANT_VOCABULARY_IDS])
   for (const locale of LOCALES) {
     const pattern = new RegExp(DEFAULT_WORD_PATTERNS[locale], 'iu')
@@ -388,7 +388,7 @@ test('the vocabulary rule follows the core catalogue and covers activities and g
       for (const word of [...other.lead, ...other.member]) assert.doesNotMatch(word, pattern)
     }
   }
-  assert.deepEqual(VOCABULARY_MODULES, ['activities', 'groups'])
+  assert.equal(VOCABULARY_MODULES, null)
 })
 
 test('variantBase splits a variant key and refuses anything else', () => {
@@ -524,11 +524,13 @@ test('runCli prints the variant coverage of every covered module', () => {
           'groups.coach__classes': 'Instructor',
         },
       },
+      lifts: { pl: { 'lifts.title': 'Podwózki' }, en: { 'lifts.title': 'Lifts' } },
     },
   })
   assert.equal(runCli({ appRoot, log: (line) => lines.push(line), error: () => {} }), 0)
+  // Every module is checked; a module without inventory keys prints no coverage line.
   assert.deepEqual(lines, [
     'glossary:check: vocabulary variants of groups: 1/1 key(s)',
-    'glossary:check: 2 Polish and English catalog(s), 0 problem(s)',
+    'glossary:check: 4 Polish and English catalog(s), 0 problem(s)',
   ])
 })

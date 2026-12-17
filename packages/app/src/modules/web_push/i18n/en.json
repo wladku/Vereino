@@ -62,6 +62,8 @@
   "web_push.push.collapsed.title": "Vereino",
   "web_push.push.coverAccepted.body": "{activity} · {date} {time}",
   "web_push.push.coverAccepted.title": "A colleague takes over a session",
+  "web_push.push.coverAccepted.title__instruction": "A colleague takes over a session",
+  "web_push.push.coverAccepted.title__classes": "A colleague takes over a session",
   "web_push.push.coverConfirmed.body": "{activity} · {date} {time}",
   "web_push.push.coverConfirmed.title": "Your session is covered",
   "web_push.push.coverOffered.body": "{activity} · {date} {time}",

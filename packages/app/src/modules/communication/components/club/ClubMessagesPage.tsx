@@ -17,7 +17,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, StatusTag, memberWardFilter, useMemberContext } from '@vereino/ui'
+import { MemberSkeleton, StatusTag, memberWardFilter, useMemberContext, useClubVocabularyT } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { composePreset, memberComposerKinds } from '../../lib/member-inbox'
 import {
@@ -54,7 +54,7 @@ function useInbox(wardId: string | null) {
 /** "Write to the coach", offered only when a household member takes part in a group with staff today. */
 /** "Write to the coach" when the household has staff to write to: a button in the header, a link under an empty inbox. */
 function WriteAction({ link = false }: { link?: boolean }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const options = useDirectOptions()
   if (!options.data?.some(hasStaff)) return null
   if (link) {
@@ -92,7 +92,7 @@ function threadMeta(t: Translate, thread: ThreadListItem, locale: string): strin
 
 /** "New announcement": the composer in a dialog; after posting, the recipients are counted and the thread opens. */
 function NewAnnouncement() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const router = useRouter()
   const queryClient = useQueryClient()
   // `?compose=occurrence:<id>` (#272): "Message the group" on a session page opens the composer addressed to it.
@@ -141,7 +141,7 @@ function NewAnnouncement() {
 }
 
 function Inbox({ profile }: { profile: MessagesProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const canPost = useCanPost()
   // The header's ward switcher is the page's only ward filter (#1467): one ward of several narrows the inbox to it.

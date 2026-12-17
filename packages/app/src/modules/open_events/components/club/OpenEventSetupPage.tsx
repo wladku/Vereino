@@ -18,7 +18,15 @@ import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Switch } from '@open-mercato/ui/primitives/switch'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, ShareableAddress, StatusTag, shareableAddressLabels } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import {
+  MemberSkeleton,
+  Notice,
+  ShareableAddress,
+  StatusTag,
+  shareableAddressLabels,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { errorCodes } from '../../lib/error-codes'
 import { CATEGORY_KINDS, SETUP_LIMITS, type CategoryKind } from '../../lib/setup'
@@ -285,7 +293,7 @@ function CategoryRow({
   onMove: (offset: -1 | 1) => void
   disabled: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const base = `open-event-category-${category.key}`
   const at = `categories.${String(index)}`
   const headingId = `${base}-heading`
@@ -523,7 +531,7 @@ function SetupForm({
   detail: OpenEventDetail
   reload: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const formId = React.useId()
@@ -1096,7 +1104,7 @@ function SetupForm({
 }
 
 function OpenEventSetup({ clubEventId }: { clubEventId: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const query = useOpenEvent(clubEventId)
   const reload = React.useCallback(() => {
     dismissRecordConflict()

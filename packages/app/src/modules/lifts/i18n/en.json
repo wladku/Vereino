@@ -224,6 +224,8 @@
   "lifts.transport.requestLine": "{passengers} · asked by {requester}",
   "lifts.transport.seats": "{taken}/{seats} seats",
   "lifts.transport.staffDriver": "Coach {name}",
+  "lifts.transport.staffDriver__instruction": "Instructor {name}",
+  "lifts.transport.staffDriver__classes": "Instructor {name}",
   "lifts.transport.title": "Transport",
   "lifts.transport.unanswered": "No attendance answer ({count})",
   "lifts.transport.withoutLift": "Without a lift ({count})"

@@ -5,12 +5,14 @@
 // session page widget and on the outline page.
 import * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { outlineImageUrl } from '../../lib/images'
 import { OUTLINE_PARTS, type OutlineExercise } from '../../lib/outline'
 import type { Outline } from './club-client'
 
 function Exercise({ outlineId, exercise, index }: { outlineId: string; exercise: OutlineExercise; index: number }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <li className="flex flex-col gap-2 rounded-md border p-3" data-testid="training-outline-exercise">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -50,7 +52,7 @@ function Exercise({ outlineId, exercise, index }: { outlineId: string; exercise:
 
 /** `facts={false}` shows the parts only (the back-office form edits the header itself; #847). */
 export function OutlineReadView({ outline, facts: showFacts = true }: { outline: Outline; facts?: boolean }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const facts: Array<[string, React.ReactNode]> = [
     [t('training.outline.fields.ageCategory'), outline.ageCategory],
     [

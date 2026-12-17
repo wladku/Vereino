@@ -6,12 +6,12 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { STAFF_STEP_VARIANT, isActiveAt, periodStep } from '@vereino/core'
-import { StatusTag, useClubToday } from '@vereino/ui'
+import { StatusTag, useClubToday, useClubVocabularyT } from '@vereino/ui'
 import type { ContractRow } from '../../../components/contracts-shared'
 
 /** What `people`'s person record passes as the spot context. */
@@ -22,7 +22,7 @@ const CONTRACTS_HREF = '/backend/club/contracts'
 export default function StaffSetupContractWidget({
   context,
 }: InjectionWidgetComponentProps<StaffSetupContractContext, Record<string, unknown>>) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const today = useClubToday()
   const personId = context.personId ?? null
   const query = useQuery({
