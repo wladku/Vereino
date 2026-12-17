@@ -5,6 +5,7 @@
 // is a sibling catalog key — the type's title key plus `WithClub` ("{club}: New message") — and the club's short name
 // travels as the `club` variable. Pure: the service (`services/club-title.ts`) asks the optional hook which recipients
 // are linked.
+import { withoutVocabulary } from './notification-vocabulary'
 
 /** The suffix of a club title key: `communication.notifications.reply.title` → `…reply.titleWithClub`. */
 export const CLUB_TITLE_SUFFIX = 'WithClub'
@@ -17,10 +18,14 @@ export function clubTitleKey(titleKey: string): string {
   return `${titleKey}${CLUB_TITLE_SUFFIX}`
 }
 
-/** The title key without the club variant's suffix: what the sending module chose (web push picks its text by it). */
+/**
+ * The title key without the club variant's suffix and without the words' suffix (`__instruction`, #1683): what the
+ * sending module chose (web push picks its text by it).
+ */
 export function baseTitleKey(titleKey: string | null | undefined): string | null | undefined {
-  if (!titleKey || !titleKey.endsWith(CLUB_TITLE_SUFFIX)) return titleKey
-  return titleKey.slice(0, -CLUB_TITLE_SUFFIX.length)
+  const key = withoutVocabulary(titleKey)
+  if (!key || !key.endsWith(CLUB_TITLE_SUFFIX)) return key
+  return key.slice(0, -CLUB_TITLE_SUFFIX.length)
 }
 
 /** Which recipients of one club get the prefix, and the club's short name. */

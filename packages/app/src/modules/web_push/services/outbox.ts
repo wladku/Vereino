@@ -14,7 +14,15 @@ import type { AwilixContainer } from 'awilix'
 import { createModuleQueue, type Queue } from '@open-mercato/queue'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { CLUB_TITLE_SUFFIX, CLUB_TITLE_VARIABLE, baseTitleKey, renderLocalized } from '@/modules/foundation'
+import { vocabularyFallbackT } from '@vereino/core'
+import {
+  CLUB_TITLE_SUFFIX,
+  CLUB_TITLE_VARIABLE,
+  baseTitleKey,
+  notificationVocabulary,
+  renderLocalized,
+  withoutVocabulary,
+} from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
 import { COLLAPSED_TAG, capDecision, capWindowStart, type CapDecision } from '../lib/cap'
 import { entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
@@ -171,16 +179,19 @@ export async function enqueueForNotification(
   const url = pushUrl(notification)
   const variables = { ...(notification.titleVariables ?? {}), ...(notification.bodyVariables ?? {}) }
   // A linked person's push names the club too (D-054 §3, #1219); only the club variant's title key carries it.
-  const clubName = clubForTitle(notification.titleKey, notification.titleVariables, {
+  const clubName = clubForTitle(withoutVocabulary(notification.titleKey), notification.titleVariables, {
     suffix: CLUB_TITLE_SUFFIX,
     variable: CLUB_TITLE_VARIABLE,
   })
+  // The push speaks the words the notification was stored in (section vocabulary spec DD-SV06, #1683).
+  const vocabulary = notificationVocabulary(notification)
   const written: { id: string; due: boolean }[] = []
   for (const subscription of fresh) {
     const locale = subscription.locale ?? club.locale
-    const copy = await renderLocalized(locale, (t, resolved) =>
-      renderPushCopy((key, fallback, params) => t(key, fallback, params), allowed, variables, resolved, clubName),
-    )
+    const copy = await renderLocalized(locale, (baseT, resolved) => {
+      const t = vocabularyFallbackT(baseT, vocabulary)
+      return renderPushCopy((key, fallback, params) => t(key, fallback, params), allowed, variables, resolved, clubName)
+    })
     const row = em.create(PushDelivery, {
       id: randomUUID(),
       ...scope,

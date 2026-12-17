@@ -9,7 +9,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
 import { cancellingRole, type CancellingRole } from '@vereino/core'
-import { createClubNotificationBatch, renderLocalized } from '@/modules/foundation'
+import { createClubNotificationBatch, messageVocabulary, renderLocalized } from '@/modules/foundation'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { Activity, Occurrence } from '../data/entities'
 import {
@@ -106,6 +106,8 @@ async function send(
     titleKey: string
     bodyKey: string
     variables: Record<string, string>
+    /** The session's section: the notice speaks its words (section vocabulary spec REQ-SV08, #1683). */
+    sectionId: string | null
   },
 ): Promise<void> {
   const type = notificationTypes.find((entry) => entry.type === 'activities.occurrence_moved')
@@ -122,6 +124,8 @@ async function send(
     container,
     { ...notification, titleKey: input.titleKey, title: input.titleKey, bodyKey: input.bodyKey, body: input.bodyKey },
     scope,
+    undefined,
+    await messageVocabulary(container, scope, { sectionId: input.sectionId }),
   )
 }
 
@@ -171,6 +175,7 @@ export async function notifySessionMoved(
     recipientUserIds,
     sourceEntityId: occurrence.id,
     groupKey: `activities.occurrence_moved:${occurrence.id}:${event.updatedAt}`,
+    sectionId: occurrence.sectionId ?? null,
     titleKey: restored ? `${NOTICE}.restoredTitle` : `${NOTICE}.title`,
     bodyKey: restored ? `${NOTICE}.restoredBody` : name && role ? BODY_KEY_BY_ROLE[role] : `${NOTICE}.body`,
     variables: { activity: activity?.name ?? '', date: onDate, from: from ?? '', to: to ?? '', name: name ?? '' },
@@ -228,6 +233,7 @@ export async function notifyScheduleChanged(
     recipientUserIds,
     sourceEntityId: first.id,
     groupKey: `activities.occurrence_moved:${activity.id}:${event.updatedAt}`,
+    sectionId: first.sectionId ?? null,
     titleKey: `${NOTICE}.seriesTitle`,
     bodyKey: `${NOTICE}.seriesBody`,
     variables: {

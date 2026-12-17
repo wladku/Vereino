@@ -46,7 +46,7 @@ export function VocabularyScope({
  */
 export function useVocabularyT<T extends VocabularyTranslate>(t: T): T {
   const vocabulary = React.useContext(VocabularyContext) ?? null
-  return React.useMemo(() => vocabularyT(t, vocabulary) as T, [t, vocabulary])
+  return React.useMemo(() => vocabularyT(t, vocabulary), [t, vocabulary])
 }
 
 /** A `VocabularyScope` with the words of one section, read from the vocabulary map (base texts until it answers). */
@@ -88,5 +88,5 @@ export function useClubVocabularyT<T extends VocabularyTranslate>(t: T, call: Vo
   const scoped = React.useContext(VocabularyContext)
   const map = useVocabulary(call, scoped === undefined)
   const vocabulary = scoped === undefined ? clubVocabularyOf(map) : scoped
-  return React.useMemo(() => vocabularyT(t, vocabulary) as T, [t, vocabulary])
+  return React.useMemo(() => vocabularyT(t, vocabulary), [t, vocabulary])
 }

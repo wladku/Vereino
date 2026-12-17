@@ -16,7 +16,7 @@ import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { addCalendarDays, calendarDateInZone, type ClubAccent } from '@vereino/core'
-import { ClubAccentRoot, MemberSkeleton, StatusTag } from '@vereino/ui'
+import { ClubAccentRoot, MemberSkeleton, StatusTag, vocabularyT } from '@vereino/ui'
 import { AllClubsFrame } from './AllClubsFrame'
 import {
   fetchAllClubsActions,
@@ -120,6 +120,8 @@ function TodoSection({
               <ul className="flex flex-col">
                 {club.items.map((item) => {
                   const key = `${club.membershipId}:${item.kind}`
+                  // Each club's part in that club's words (section vocabulary spec REQ-SV10, #1683).
+                  const clubT = vocabularyT(t, club.vocabulary)
                   return (
                     <li key={key}>
                       <button
@@ -136,7 +138,7 @@ function TodoSection({
                       >
                         <ClubChip shortName={club.shortName || club.name} accent={club.accent} />
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span>{t(`account_links.all.kind.${item.kind}`, { count: item.count })}</span>
+                          <span>{clubT(`account_links.all.kind.${item.kind}`, { count: item.count })}</span>
                           {item.detail || item.dueDate ? (
                             <span className="text-muted-foreground text-xs">
                               {[
@@ -231,6 +233,7 @@ function AgendaSection({
                 const club = clubById.get(item.membershipId)
                 const key = `${item.membershipId}:${item.occurrenceId}`
                 if (!club) return null
+                const clubT = vocabularyT(t, club.vocabulary)
                 return (
                   <li key={key}>
                     <button
@@ -261,7 +264,7 @@ function AgendaSection({
                         <span className="text-muted-foreground text-xs">
                           {[
                             item.personFirstName
-                              ? t('account_links.all.agenda.for', { names: item.personFirstName })
+                              ? clubT('account_links.all.agenda.for', { names: item.personFirstName })
                               : null,
                             item.timezone !== device
                               ? t('account_links.all.agenda.timeZone', { zone: item.timezone })

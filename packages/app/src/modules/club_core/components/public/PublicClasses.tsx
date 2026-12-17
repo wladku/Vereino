@@ -22,7 +22,7 @@ import {
 } from './public-client'
 import { cardsAtLevel, groupAgeLabel, publicLevels } from '../../lib/public-page'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useVocabularyT } from '@vereino/ui'
 
 type Translate = ReturnType<typeof useT>
 
@@ -36,7 +36,7 @@ function instructorsText(t: Translate, card: PublicGroupCard): string | null {
 }
 
 function SessionDate({ session, locale }: { session: PublicSession; locale: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const label = t('club_core.public.classes.sessionTime', {
     date: formatPublicDate(session.date, locale),
     start: session.startTime,
@@ -64,7 +64,7 @@ function GroupCard({
   schedule: PublicGroupSchedule | undefined
   prices: PublicGroupPrices | undefined
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const age = groupAgeLabel(t, locale, card.ageFrom, card.ageTo)
   const instructors = instructorsText(t, card)
@@ -153,7 +153,7 @@ function LevelFilter({
   value: string | null
   onChange: (level: string | null) => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   if (levels.length === 0) return null
   // A level no card has any more shows every card, so "All levels" is the pressed choice then.
   const selected = value !== null && levels.includes(value) ? value : null
@@ -203,7 +203,7 @@ export function PublicClasses({
   /** The next step under "no classes yet" (REQ-N15): the section's contact or the club page. */
   emptyAction?: React.ReactNode
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const [level, setLevel] = React.useState<string | null>(null)
   if (!groups || groups.items.length === 0) {
     return (
