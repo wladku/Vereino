@@ -150,13 +150,13 @@ function OpenRow({
           type="button"
           variant="outline"
           className="min-h-11 w-full sm:w-auto sm:self-start"
-          aria-label={t('club_documents.staff.paper.actionFor', { name })}
           data-testid="club-documents-paper-open"
           onClick={() => {
             onPaper({ document, row })
           }}
         >
           {t('club_documents.staff.paper.action')}
+          <span className="sr-only">{`: ${name}`}</span>
         </Button>
       ) : null}
     </li>
@@ -184,10 +184,10 @@ function ConfirmedRow({ row, canRemind, timeZone }: { row: StatusRow; canRemind:
         <Link
           href={confirmationPrintHref(row.confirmationId)}
           className="text-primary inline-flex min-h-11 items-center self-start text-sm underline"
-          aria-label={t('club_documents.staff.status.downloadFor', { name })}
           data-testid="club-documents-status-download"
         >
           {t('club_documents.staff.status.download')}
+          <span className="sr-only">{`: ${name}`}</span>
         </Link>
       ) : null}
     </li>

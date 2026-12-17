@@ -48,10 +48,10 @@ export function StaffPrintSection() {
             <Link
               href={versionPrintHref(document.currentVersion.id)}
               className="text-primary inline-flex min-h-11 items-center self-start text-sm underline"
-              aria-label={t('club_documents.staff.print.actionFor', { title: document.title })}
               data-testid="club-documents-staff-print-open"
             >
               {t('club_documents.staff.print.action')}
+              <span className="sr-only">{`: ${document.title}`}</span>
             </Link>
           </li>
         ))}
