@@ -9,14 +9,18 @@
 // - two guardian declarations on each found group's next session, a cancellation in group 1's second week, an upcoming
 //   match per team group, a past match of the oldest team group, a one-off training tomorrow when groups 1 and 2 have no session
 //   today or tomorrow, a session outline on group 2's next session and the copy of group 1's series outline;
+// - the parent lifts demo (#1686): a near away match two to four days ahead for each team group of the test parent's
+//   children without an away match in the next four days and, while lifts are on, an open offer and an open request
+//   of two families who joined lifts on the first of them;
 // - phase 2: this month's charges, a fully open previous month paid except three, a thread per stale group
 //   (`refresh-fees-messages.ts`).
 // Texts and shares come from the seed's calendar module. Pure: the facts carry the clock.
-import { addCalendarDays, weekdayOf, type CalendarDate } from '@vereino/core'
+import { addCalendarDays, normalizeLocalTime, weekdayOf, zonedInstant, type CalendarDate } from '@vereino/core'
 import type {
   PilotRefreshAttendance,
   PilotRefreshFacts,
   PilotRefreshGroup,
+  PilotRefreshLiftsDemo,
   PilotRefreshOneOff,
   PilotRefreshPlan,
   PilotRefreshSeries,
@@ -25,16 +29,31 @@ import type {
 import {
   PILOT_CANCEL_REASON,
   PILOT_DECLARED_ABSENCE_SHARE,
+  PILOT_AWAY_VENUE,
   PILOT_HISTORY_DAYS,
   PILOT_LATE_SHARE,
+  PILOT_LIFTS_MATCH_CONFIRM_BY_MINUTES,
+  PILOT_LIFTS_MATCH_MAX_DAYS,
   PILOT_MATCH_CONFIRM_BY_MINUTES,
   PILOT_MATCH_DAYS_AHEAD,
   PILOT_NEXT_ABSENCES,
   PILOT_PRESENT_SHARE,
+  liftsMatchDay,
+  liftsMatchName,
+  liftsMatchTimes,
+  minutesOf,
   sessionOutline,
   wallTime,
 } from './calendar'
 import { pickIndex, seededRng, type Rng } from './names'
+import {
+  PILOT_LIFT_OFFER_NOTE,
+  PILOT_LIFT_OFFER_PLACE,
+  PILOT_LIFT_PICKUP_LEAD_MINUTES,
+  PILOT_LIFT_REQUEST_MESSAGE,
+  PILOT_LIFT_REQUEST_PLACE,
+  PILOT_LIFT_SEATS,
+} from './plan'
 import { refreshFees, refreshThreads } from './refresh-fees-messages'
 
 /** The opponent a refresh adds for its matches when the club has none (Q-PF04). */
@@ -137,14 +156,18 @@ function closeSessions(p: Planner, held: PilotRefreshSession | null): PilotRefre
         occurrenceId: session.id,
         markedById: session.coachPersonId ?? p.testCoachId,
         attendance: attendanceOf(p, session.id, group, session.date),
-        score: session.type === 'match' ? { ...PAST_MATCH_SCORE } : null,
+        // The club's team is `away` on an away match (the score route's rule), so it wins there too.
+        score: session.type !== 'match' ? null : session.away ? { home: 1, away: 3 } : { ...PAST_MATCH_SCORE },
       })
     }
   }
   return close
 }
 
-/** The first planned session of a group dated after `anchor` (the same all day, at least an hour after any run). */
+/**
+ * The first planned session of a group dated after `anchor` (the same all day, at least an hour after any run); never a
+ * near away match of the lifts demo, whose children all declared "yes" (#1686).
+ */
 export function nextSessionOf(
   sessions: readonly PilotRefreshSession[],
   groupId: string,
@@ -152,7 +175,10 @@ export function nextSessionOf(
 ): PilotRefreshSession | null {
   return (
     sessions
-      .filter((session) => session.groupId === groupId && session.status === 'planned' && session.date > anchor)
+      .filter(
+        (session) =>
+          session.groupId === groupId && session.status === 'planned' && !session.away && session.date > anchor,
+      )
       .sort(byStart)[0] ?? null
   )
 }
@@ -221,10 +247,17 @@ function cancellation(p: Planner): PilotRefreshPlan['cancellation'] {
   return { key: p.key('cancel'), occurrenceId: session.id, reason: PILOT_CANCEL_REASON }
 }
 
-function hasMatch(p: Planner, groupId: string, from: CalendarDate, to: CalendarDate): boolean {
+/** True when the group has a live match from `from` to `to`; only home or only away ones when `away` is given. */
+function hasMatch(p: Planner, groupId: string, from: CalendarDate, to: CalendarDate, away?: boolean): boolean {
   return p
     .sessionsOf(groupId)
-    .some((session) => session.type === 'match' && session.status !== 'cancelled' && inDays(session.date, from, to))
+    .some(
+      (session) =>
+        session.type === 'match' &&
+        session.status !== 'cancelled' &&
+        (away === undefined || session.away === away) &&
+        inDays(session.date, from, to),
+    )
 }
 
 /** The first day from `from` (within a week) when no found group trains, else when `group` itself does not. */
@@ -252,6 +285,7 @@ function oneOffBase(p: Planner, group: FoundGroup) {
     sectionId: group.seriesRow.sectionId,
     placeId: group.seriesRow.placeId,
     coachPersonId: p.testCoachId,
+    venue: null,
   }
 }
 
@@ -262,7 +296,8 @@ function matches(p: Planner): PilotRefreshOneOff[] {
   const upcomingFrom = addCalendarDays(p.anchor, PILOT_MATCH_DAYS_AHEAD)
   for (const group of p.found) {
     if (group.kind !== 'team') continue
-    if (hasMatch(p, group.id, p.anchor, addCalendarDays(p.anchor, REFRESH_MATCH_WINDOW_DAYS))) continue
+    // The near away matches of the lifts demo are not the regular upcoming match.
+    if (hasMatch(p, group.id, p.anchor, addCalendarDays(p.anchor, REFRESH_MATCH_WINDOW_DAYS), false)) continue
     const date = refreshMatchDay(allSeries, group.seriesRow, upcomingFrom)
     if (!date) {
       p.warnings.push(`no_match_day:${group.id}`)
@@ -305,6 +340,127 @@ function matches(p: Planner): PilotRefreshOneOff[] {
     }
   }
   return rows
+}
+
+/** The found team groups with a ward of the test parent on the anchor day, in group order. */
+export function testParentGroups<T extends Pick<FoundGroup, 'kind' | 'participants'>>(
+  found: readonly T[],
+  testParentWardIds: readonly string[],
+  anchor: CalendarDate,
+): T[] {
+  const wards = new Set(testParentWardIds)
+  return found.filter(
+    (group) => group.kind === 'team' && participantsOn(group, anchor).some((personId) => wards.has(personId)),
+  )
+}
+
+/** A live away match of the group dated after the anchor and at most four days ahead, else null. */
+function nearAwayMatch(p: Planner, groupId: string): PilotRefreshSession | null {
+  const to = addCalendarDays(p.anchor, PILOT_LIFTS_MATCH_MAX_DAYS)
+  return (
+    p
+      .sessionsOf(groupId)
+      .filter(
+        (session) =>
+          session.type === 'match' &&
+          session.away &&
+          session.status === 'planned' &&
+          session.date > p.anchor &&
+          session.date <= to,
+      )
+      .sort(byStart)[0] ?? null
+  )
+}
+
+/** The near away match of each test group without one in the next four days (#1686). */
+function liftsMatches(p: Planner): PilotRefreshOneOff[] {
+  const opponent = p.facts.opponentName ?? PILOT_REFRESH_OPPONENT_NAME
+  const date = liftsMatchDay(p.anchor)
+  return testParentGroups(p.found, p.facts.testParentWardIds, p.anchor).flatMap((group, order) =>
+    nearAwayMatch(p, group.id)
+      ? []
+      : [
+          {
+            key: p.key('match', 'lifts', group.id),
+            ...oneOffBase(p, group),
+            placeId: null,
+            venue: { ...PILOT_AWAY_VENUE },
+            name: liftsMatchName(group.name, opponent),
+            type: 'match' as const,
+            date,
+            ...liftsMatchTimes(date, order),
+            confirmByMinutesBefore: PILOT_LIFTS_MATCH_CONFIRM_BY_MINUTES,
+            past: null,
+          },
+        ],
+  )
+}
+
+/** A guardian's final "yes" for each participant of each new lifts match with a guardian, never a test parent's ward. */
+function liftsDeclarations(p: Planner, matches: readonly PilotRefreshOneOff[]): PilotRefreshPlan['liftsDeclarations'] {
+  const testWards = new Set(p.facts.testParentWardIds)
+  return matches.flatMap((match) => {
+    const group = p.found.find((entry) => entry.id === match.groupId) as FoundGroup
+    return participantsOn(group, match.date)
+      .filter((personId) => !testWards.has(personId) && personId in p.facts.guardianOf)
+      .map((personId) => ({
+        key: p.key('lifts', 'yes', match.groupId, personId),
+        matchKey: match.key,
+        personId,
+        guardianId: p.facts.guardianOf[personId],
+      }))
+  })
+}
+
+/**
+ * The lifts demo on the first new lifts match: while lifts are on, the first two families of its group (in roster
+ * order) who joined lifts and are not the test parent — the first offers seats, the second asks for their child.
+ */
+function liftsDemo(p: Planner, matches: readonly PilotRefreshOneOff[]): PilotRefreshLiftsDemo | null {
+  const match = matches.at(0)
+  if (!match || !p.facts.liftsEnabled) return null
+  const group = p.found.find((entry) => entry.id === match.groupId) as FoundGroup
+  const testWards = new Set(p.facts.testParentWardIds)
+  const testParents = new Set([...testWards].flatMap((wardId) => p.facts.guardiansOf[wardId] ?? []))
+  const joined = new Set(p.facts.liftsJoinedIds)
+  const families: { guardianId: string; wardId: string }[] = []
+  for (const wardId of participantsOn(group, match.date)) {
+    if (testWards.has(wardId)) continue
+    const guardianId = (p.facts.guardiansOf[wardId] ?? []).find(
+      (id) => joined.has(id) && !testParents.has(id) && !families.some((entry) => entry.guardianId === id),
+    )
+    if (guardianId) families.push({ guardianId, wardId })
+  }
+  if (families.length < 2) {
+    p.warnings.push(`no_lifts_families:${group.id}`)
+    return null
+  }
+  const [driver, requester] = families
+  return {
+    matchKey: match.key,
+    groupId: match.groupId,
+    sectionId: match.sectionId,
+    sessionEndAt: zonedInstant(match.date, normalizeLocalTime(match.end), p.facts.timeZone).toISOString(),
+    offer: {
+      key: p.key('lifts', 'offer'),
+      driverId: driver.guardianId,
+      seats: PILOT_LIFT_SEATS,
+      pickupPlace: PILOT_LIFT_OFFER_PLACE,
+      pickupTime: wallTime(minutesOf(match.start) - PILOT_LIFT_PICKUP_LEAD_MINUTES),
+      note: PILOT_LIFT_OFFER_NOTE,
+    },
+    request: {
+      key: p.key('lifts', 'request'),
+      requesterId: requester.guardianId,
+      passengerIds: [requester.wardId],
+      pickupPlace: PILOT_LIFT_REQUEST_PLACE,
+      message: PILOT_LIFT_REQUEST_MESSAGE,
+    },
+    noticeAcks: [driver, requester].map((entry) => ({
+      key: p.key('lifts', 'notice', entry.guardianId),
+      personId: entry.guardianId,
+    })),
+  }
 }
 
 function oneOff(p: Planner): PilotRefreshOneOff | null {
@@ -398,6 +554,9 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     absences: absences(p),
     cancellation: cancellation(p),
     matches: matches(p),
+    liftsMatches: [],
+    liftsDeclarations: [],
+    liftsDemo: null,
     oneOff: oneOff(p),
     sessionOutline: sessionOutlinePlan(p),
     outlineCopies: outlineCopies(p),
@@ -405,12 +564,15 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     threads: refreshThreads(facts, found, { key: p.key, testCoachId, participantsOn }),
     warnings: p.warnings,
   }
+  plan.liftsMatches = liftsMatches(p)
+  plan.liftsDeclarations = liftsDeclarations(p, plan.liftsMatches)
+  plan.liftsDemo = liftsDemo(p, plan.liftsMatches)
   return { ok: true, plan }
 }
 
 /** True when the plan adds a match against the opponent while the club has none (`groups.refresh_structure` adds it). */
 export function refreshNeedsOpponent(plan: PilotRefreshPlan): boolean {
-  return plan.opponentId === null && plan.matches.length > 0
+  return plan.opponentId === null && plan.matches.length + plan.liftsMatches.length > 0
 }
 
 /** Every natural key of the plan (unique, at most 200 characters, the ledger's key pattern). */
@@ -420,6 +582,11 @@ export function refreshPlanKeys(plan: PilotRefreshPlan): string[] {
     ...plan.absences.map((entry) => entry.key),
     ...(plan.cancellation ? [plan.cancellation.key] : []),
     ...plan.matches.map((entry) => entry.key),
+    ...plan.liftsMatches.map((entry) => entry.key),
+    ...plan.liftsDeclarations.map((entry) => entry.key),
+    ...(plan.liftsDemo
+      ? [plan.liftsDemo.offer.key, plan.liftsDemo.request.key, ...plan.liftsDemo.noticeAcks.map((entry) => entry.key)]
+      : []),
     ...(plan.oneOff ? [plan.oneOff.key] : []),
     ...(plan.sessionOutline ? [plan.sessionOutline.key] : []),
     ...(plan.outlineCopies ? [plan.outlineCopies.key] : []),
@@ -437,6 +604,10 @@ export function refreshPlanCounts(plan: PilotRefreshPlan, filled: number): Recor
     declaredAbsences: plan.absences.length,
     cancellations: plan.cancellation ? 1 : 0,
     matches: plan.matches.length,
+    liftsMatches: plan.liftsMatches.length,
+    liftsDeclarations: plan.liftsDeclarations.length,
+    liftsOffers: plan.liftsDemo ? 1 : 0,
+    liftsRequests: plan.liftsDemo ? 1 : 0,
     oneOffs: plan.oneOff ? 1 : 0,
     sessionOutlines: plan.sessionOutline ? 1 : 0,
     outlineCopies: plan.outlineCopies ? 1 : 0,
@@ -466,6 +637,8 @@ export type RefreshSummary = {
   nextSessions: (RefreshSummarySession & { declaredAbsences: number })[]
   cancelledSession: (RefreshSummarySession & { reason: string | null }) | null
   upcomingMatches: (RefreshSummarySession & { confirmByHoursBefore: number | null })[]
+  /** The near away match of the test parent's first group for the lifts demo (#1686): new, else the one ahead. */
+  liftsMatch: RefreshSummarySession | null
   pastMatch: RefreshSummarySession | null
   todayOrTomorrow: RefreshSummarySession | null
 }
@@ -518,11 +691,23 @@ export function refreshSummary(
       (session) =>
         session.groupId === group.id &&
         session.type === 'match' &&
+        !session.away &&
         session.status !== 'cancelled' &&
         inDays(session.date, anchor, matchEnd),
     )
     return existing ? [{ ...fromSession(existing), confirmByHoursBefore: null }] : []
   })
+  const plannedLifts = plan.liftsMatches.at(0)
+  const liftsGroup = testParentGroups(foundGroups(facts), facts.testParentWardIds, anchor).at(0)
+  const existingLifts = found.find(
+    (session) =>
+      session.groupId === liftsGroup?.id &&
+      session.type === 'match' &&
+      session.away &&
+      session.status === 'planned' &&
+      session.date > anchor &&
+      session.date <= addCalendarDays(anchor, PILOT_LIFTS_MATCH_MAX_DAYS),
+  )
   const plannedPast = plan.matches.find((entry) => entry.past !== null)
   const pastGroup = plan.groups.find((group) => group.kind === 'team')
   const existingPast = found
@@ -557,6 +742,7 @@ export function refreshSummary(
       ? { ...fromSession(cancelled), reason: plan.cancellation && cancelledPlanned ? plan.cancellation.reason : null }
       : null,
     upcomingMatches,
+    liftsMatch: plannedLifts ? fromOneOff(plannedLifts) : existingLifts ? fromSession(existingLifts) : null,
     pastMatch: plannedPast ? fromOneOff(plannedPast) : existingPast ? fromSession(existingPast) : null,
     todayOrTomorrow,
   }

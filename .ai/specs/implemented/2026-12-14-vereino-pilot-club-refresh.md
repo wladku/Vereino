@@ -36,6 +36,7 @@
 - **PF-REQ-10** — Nothing is announced: no notification, e-mail, push or in-app message; no domain event from a direct write.
 - **PF-REQ-11** — Output: one JSON line per club with `status` (`refreshed`, `unchanged`, `dry-run`, `refused`, `invalid`, `incomplete`), counts per step and the dates the pilot guide refers to: the open session, the next sessions with declared absences, the cancelled session, the upcoming matches. Exit code 1 when any club ends `refused`, `invalid` or `incomplete`.
 - **PF-REQ-12** — Phase 3: on staging the worker refreshes the slugs listed in `VEREINO_PILOT_REFRESH_SLUGS` every night at 04:00 Europe/Warsaw; an empty or unset variable turns the job off.
+- **PF-REQ-13** — Phase 4, parent lifts demo (#1686): the seed and the refresh give each team group of the test parent's children a near away match two to four days after the anchor (the first Saturday or Sunday of that window, else the fourth day) at a fictional typed venue (`is_away`, no club place), with the deadline a day before and a guardian's final "yes" for every participant but the test parent's wards (the Transport tab's children without a lift), unless the group has a planned away match in the next four days; away matches never count as the regular upcoming match, and a past one closes with the club winning. With the seed profile's `lifts` flag (default `true`) the seed switches lifts on, records `join_lifts` for two fictional families of group 1 (never the test parent: the consent has no source that could mark it as seeded, so the presenter gives it), their notice acknowledgements, an open offer and an open request on group 1's near match; the refresh adds an offer and a request on the first match it adds while lifts are on, by the first two families of the group who joined lifts (never the test parent, never a consent written). Both outputs name the match (`liftsMatch`).
 
 ## Non-goals
 
@@ -194,6 +195,7 @@ No domain events and no notifications from direct writes (PF-REQ-10).
 | TEST-PF02 | integration (CLI) | a seeded club whose ledger rows are deleted (a club "of the older scripts") and dated rows moved back 28 days | `--refresh` | `refreshed`; the same assertions on history, the one reminder and upcoming items (the seed's past declarations no longer in a ledger still close, since a declaration is not a check-off); a second run `unchanged` | PF-REQ-04 |
 | TEST-PF03 | security | two clubs; environment variants | `--refresh --slugs <unknown>,<club A>`; `VEREINO_ENVIRONMENT=production`; `--profile` with `--refresh`; a club without groups | unknown → `refused` and A still refreshed, exit 1; production → `environment_refused`; `invalid`; `no_groups`; club B's rows unchanged | PF-REQ-01 |
 | TEST-PF04 | integration | as TEST-PF01 (phase 2) | `--refresh` | current month generated once; previous month paid except three when it was fully open; one thread per group dated today, none for a group with a thread from the last 7 days; `payments.invariants.verify` clean | PF-REQ-08, 09 |
+| TEST-PL08 | integration (CLI + API) | phase 4; a club made by `create-club`, the example profile | `seed-pilot`, again; the test parent's and the test coach's lifts reads; dated rows moved back 28 days, `--refresh` twice; a second club with `lifts: false` | the near match two to four days ahead at an away venue with no place; lifts on, two families joined, one offer, one request; the parent reads the match open for lifts without their own consent; the coach's Transport tab shows one car, one open request and children without a lift; second seed `unchanged`; the refresh adds a new match two to four days ahead with its own offer and request, the second refresh `unchanged`; `lifts: false` → lifts off, no lift, no consent | PF-REQ-13 |
 | TEST-PF05 | integration (CLI) | phase 3; a seeded club moved back 28 days | `pilot-refresh-nightly schedule` without and with `VEREINO_PILOT_REFRESH_SLUGS`, `run` with `VEREINO_ENVIRONMENT=production`, `run` twice, `run` with the variable emptied | unset → `off`, no schedule; set → one system-scope cron schedule at 04:00 Europe/Warsaw on `club_core-pilot-refresh`; production → `environment_refused`, schedule removed; first run `refreshed`, second `unchanged` with equal counts; emptied → `off`, schedule removed, nothing written | PF-REQ-12 |
 
 Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh.ts` (group choice, test coach fallback, held session and the day-before sessions, close set, next-session absences, cancellation guard, match day choice and 21-day guard, past match guard, today-or-tomorrow, outline choice, unpaid three, thread guard, keys unique and ≤ 200 characters, DST and month ends), the CLI argument parser, `checkPilotRefreshSteps`.
@@ -224,6 +226,14 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 - **Tests:** TEST-PF05.
 - **Exit gate:** TEST-PF05 green; on staging the job log shows the listed clubs refreshed at 04:00.
 
+### Phase 4 — Parent lifts demo (#1686)
+
+- **Depends on:** phases 1–3 merged. The issue's open question (may a seeded consent be given for the fictional test family under D-046?) was answered by its own default: `join_lifts_at` records no source, so the test parent's consent is not seeded; the consents of the other, fully fictional families are seeded as the guardianships' consents already are.
+- **Outcome:** PF-REQ-13: near away matches in the seed and the refresh, the profile flag `lifts`, the lifts demo, `liftsMatch` in both outputs.
+- **Deliverables:** `club_core/lib/pilot-seed/{calendar,plan,profile,summary,refresh}.ts` + tests; the seed step `lifts.demo` and the refresh step `lifts.refresh_demo` (`lifts/services/pilot-seed-contributor.ts`, `club_core.pilotSeed.lifts`); the switch in `club_core.club`, the consents in `people.persons`, the refresh facts `liftsEnabled` (`club_core`) and `liftsJoinedIds` (`people`), `away` on the activities facts; `docs/ops/clubs.md`.
+- **Tests:** TEST-PL08; TEST-PL04 (the near match is no series session).
+- **Exit gate:** TEST-PL08 green.
+
 ## Requirement Traceability
 
 | Requirement | Journey | Contracts | Phase | Tests | Acceptance |
@@ -240,6 +250,7 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 | PF-REQ-10 | J-PF02 | direct writes | 1, 2 | TEST-PF01, 04 | PF-AC-03 |
 | PF-REQ-11 | J-PF01 | output | 1, 2 | TEST-PF01, 03 | PF-AC-01 |
 | PF-REQ-12 | — | worker job, env | 3 | TEST-PF05 | PF-AC-07 |
+| PF-REQ-13 | J-PF02 | seed and refresh steps of `activities`, `people`, `club_core`, `lifts` | 4 | TEST-PL08 | PF-AC-08 |
 
 ## Rollout, Migration, and Rollback
 
@@ -267,6 +278,7 @@ Unit tests (100 % lines, branches, functions): `club_core/lib/pilot-seed/refresh
 - [x] **PF-AC-05** — After a refresh the last 28 days are closed except exactly one reminder; next sessions with two declared absences, a cancellation, matches, a session today or tomorrow and the outlines lie ahead. Evidence: TEST-PF01, TEST-PF02.
 - [x] **PF-AC-06** — Current month generated; a fully open previous month paid except three; one thread per stale group dated today. Evidence: TEST-PF04.
 - [x] **PF-AC-07** — The nightly job refreshes the listed slugs on staging and is off without the variable. Evidence: TEST-PF05.
+- [x] **PF-AC-08** — After `seed-pilot` (and after each refresh) the test parent sees a match within four days in one of their children's groups, open for lifts; with the `lifts` flag the coach's Transport tab on it shows an offer and an open request; `lifts: false` leaves lifts off. Evidence: TEST-PL08, unit tests `pilot-seed-lifts.test.ts` (an anchor on each weekday → a match two to four days ahead).
 
 ## Final Compliance Report
 

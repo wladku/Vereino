@@ -84,6 +84,8 @@ export async function runPilotRefresh(
     const rows = await ledgerRows(emOf(container), scope)
     const ledger = createPilotLedger(scope, rows)
     const facts = emptyPilotRefreshFacts(anchorDate, now.toISOString(), settings.timezone)
+    // The club's own fact: parent lifts on or off (the lifts demo needs them on; #1686).
+    facts.liftsEnabled = settings.liftsEnabled
     for (const moduleId of PILOT_REFRESH_FACT_MODULES) {
       step = `${moduleId}.facts`
       await contributors.get(moduleId)?.refreshFacts?.(ctx, facts, ledger)

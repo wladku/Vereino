@@ -136,6 +136,11 @@ export const SEEDED_TABLES = [
   'communication_thread_messages',
   'communication_thread_participants',
   'communication_thread_reads',
+  // The lifts demo (#1686).
+  'lifts_offers',
+  'lifts_requests',
+  'lifts_request_children',
+  'lifts_notice_acknowledgements',
 ] as const
 
 /** Append-only tables: no `deleted_at`, every row counts. */
@@ -268,6 +273,14 @@ export async function moveClubBack(organizationId: string, days: number, timeZon
               guardian_decided_at = guardian_decided_at - ${shift},
               pending_until = pending_until - ${shift}
         where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update lifts_offers set session_end_at = session_end_at - ${shift} where organization_id = $1`,
+      [organizationId],
+    )
+    await client.query(
+      `update lifts_requests set session_end_at = session_end_at - ${shift} where organization_id = $1`,
       [organizationId],
     )
     await client.query(

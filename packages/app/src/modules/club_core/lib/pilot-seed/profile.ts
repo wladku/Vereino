@@ -59,6 +59,11 @@ export const pilotProfileSchema = z
       parentEmail: z.string().trim().toLowerCase().regex(EMAIL),
     }),
     childrenPerGroup: z.number().int().min(1).max(20).default(PILOT_DEFAULT_CHILDREN_PER_GROUP),
+    /**
+     * The parent lifts demo (#1686): lifts switched on, an open offer and an open request of fictional families on
+     * group 1's near away match. On unless set to false.
+     */
+    lifts: z.boolean().default(true),
   })
   .superRefine((profile, ctx) => {
     if (profile.accounts.coachEmail === profile.accounts.parentEmail) {

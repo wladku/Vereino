@@ -4,8 +4,15 @@
 // the ledger and writes nothing. People are fictional: names from fixed lists, guardians and the second coach without
 // e-mail or phone; only the two test persons carry the profile's test e-mails. Pure.
 import { addDays, type CalendarDate } from '@vereino/core'
-import type { PilotPlan, PilotPlanGuardianship, PilotPlanMembership, PilotPlanPerson } from '@/modules/foundation'
-import { buildPilotCalendar, pilotCalendarCounts, pilotCalendarKeys } from './calendar'
+import type {
+  PilotPlan,
+  PilotPlanCalendar,
+  PilotPlanGuardianship,
+  PilotPlanLifts,
+  PilotPlanMembership,
+  PilotPlanPerson,
+} from '@/modules/foundation'
+import { buildPilotCalendar, minutesOf, pilotCalendarCounts, pilotCalendarKeys, wallTime } from './calendar'
 import { buildPilotMessages, pilotMessagesCounts, pilotMessagesKeys } from './messages'
 import { buildPilotMoney, pilotMoneyCounts, pilotMoneyKeys } from './money'
 import { childNames, guardianName, pick, pickIndex, seededRng, ADULT_MALE_NAMES, SURNAMES, type Rng } from './names'
@@ -17,6 +24,64 @@ export const PILOT_HISTORY_LEAD_DAYS = 35
 export const PILOT_GRANTED_CONSENTS: readonly string[] = ['regulations', 'trips']
 export const TEST_PARENT_NAME = { firstName: 'Rodzic', lastName: 'Testowy' } as const
 export const TEST_COACH_LAST_NAME = 'Trener (test)'
+
+/** The lifts demo's texts (Polish data, not UI) and the offer's seats; the driver picks the children up 45 minutes early. */
+export const PILOT_LIFT_SEATS = 3
+export const PILOT_LIFT_PICKUP_LEAD_MINUTES = 45
+export const PILOT_LIFT_OFFER_PLACE = 'Parking przy hali klubowej'
+export const PILOT_LIFT_OFFER_NOTE = 'Mam trzy wolne miejsca, wyjeżdżamy punktualnie.'
+export const PILOT_LIFT_REQUEST_PLACE = 'Przystanek przy kościele'
+export const PILOT_LIFT_REQUEST_MESSAGE = 'Czy ktoś może zabrać nasze dziecko na mecz? Pracujemy do późna.'
+
+/**
+ * The lifts demo (#1686): on group 1's near away match, the guardian of group 1's second child offers seats and the
+ * guardian of its third child asks for one for that child; both joined lifts and acknowledged the notice. The test
+ * parent's consent is not seeded (no source marks a seeded consent; the presenter gives it in the profile). With fewer
+ * than three children in group 1 there is no offer and no request, only the switch.
+ */
+export function buildPilotLifts(calendar: PilotPlanCalendar, persons: readonly PilotPlanPerson[]): PilotPlanLifts {
+  const match = calendar.liftsMatches.find((entry) => entry.groupKey === 'group:1')
+  const has = (key: string) => persons.some((person) => person.key === key)
+  const driverKey = 'guardian:1:2'
+  const requesterKey = 'guardian:1:3'
+  const lifts: PilotPlanLifts = { switchKey: 'lifts:switch', consents: [], noticeAcks: [], offer: null, request: null }
+  if (!match || !has(driverKey) || !has(requesterKey)) return lifts
+  const families = [driverKey, requesterKey]
+  lifts.consents = families.map((personKey) => ({ key: `lifts:consent:${personKey}`, personKey }))
+  lifts.noticeAcks = families.map((personKey) => ({ key: `lifts:notice:${personKey}`, personKey }))
+  lifts.offer = {
+    key: 'lifts:offer:1',
+    sessionKey: match.sessionKey,
+    groupKey: match.groupKey,
+    driverKey,
+    seats: PILOT_LIFT_SEATS,
+    pickupPlace: PILOT_LIFT_OFFER_PLACE,
+    pickupTime: wallTime(minutesOf(match.start) - PILOT_LIFT_PICKUP_LEAD_MINUTES),
+    note: PILOT_LIFT_OFFER_NOTE,
+  }
+  lifts.request = {
+    key: 'lifts:request:1',
+    sessionKey: match.sessionKey,
+    groupKey: match.groupKey,
+    requesterKey,
+    passengerKeys: ['child:1:3'],
+    pickupPlace: PILOT_LIFT_REQUEST_PLACE,
+    message: PILOT_LIFT_REQUEST_MESSAGE,
+  }
+  return lifts
+}
+
+/** Every natural key of a lifts demo. */
+export function pilotLiftsKeys(lifts: PilotPlanLifts | null): string[] {
+  if (!lifts) return []
+  return [
+    lifts.switchKey,
+    ...lifts.consents.map((entry) => entry.key),
+    ...lifts.noticeAcks.map((entry) => entry.key),
+    ...(lifts.offer ? [lifts.offer.key] : []),
+    ...(lifts.request ? [lifts.request.key] : []),
+  ]
+}
 
 /** The season (1 September – 31 August) holding `date`, named `YYYY/YYYY`. */
 export function pilotSeason(date: CalendarDate): { name: string; startsOn: CalendarDate; endsOn: CalendarDate } {
@@ -166,6 +231,15 @@ export function buildPilotPlan(slug: string, profile: PilotProfile, anchorDate: 
     personKey: secondCoach.key,
     role: 'coach',
   })
+  const calendar = buildPilotCalendar({
+    slug,
+    anchorDate,
+    groups,
+    persons,
+    guardianships,
+    opponentName: profile.opponentName,
+    testParentKey: testParent.key,
+  })
   const plan: PilotPlan = {
     slug,
     anchorDate,
@@ -192,15 +266,7 @@ export function buildPilotPlan(slug: string, profile: PilotProfile, anchorDate: 
       { key: 'account:test_coach', personKey: testCoach.key, email: profile.accounts.coachEmail, role: 'coach' },
       { key: 'account:test_parent', personKey: testParent.key, email: profile.accounts.parentEmail, role: 'guardian' },
     ],
-    calendar: buildPilotCalendar({
-      slug,
-      anchorDate,
-      groups,
-      persons,
-      guardianships,
-      opponentName: profile.opponentName,
-      testParentKey: testParent.key,
-    }),
+    calendar,
     money: buildPilotMoney({ slug, anchorDate, groups, persons, guardianships, testParentKey: testParent.key }),
     messages: buildPilotMessages({
       anchorDate,
@@ -208,6 +274,7 @@ export function buildPilotPlan(slug: string, profile: PilotProfile, anchorDate: 
       groups,
       opponentName: profile.opponentName,
     }),
+    lifts: profile.lifts ? buildPilotLifts(calendar, persons) : null,
   }
   return plan
 }
@@ -229,6 +296,7 @@ export function pilotPlanKeys(plan: PilotPlan): string[] {
     ...pilotCalendarKeys(plan.calendar),
     ...pilotMoneyKeys(plan.money),
     ...pilotMessagesKeys(plan.messages),
+    ...pilotLiftsKeys(plan.lifts),
   ]
 }
 
@@ -251,5 +319,9 @@ export function pilotPlanCounts(plan: PilotPlan): Record<string, number> {
     ...pilotCalendarCounts(plan.calendar),
     ...pilotMoneyCounts(plan.money),
     ...pilotMessagesCounts(plan.messages),
+    liftsSwitch: plan.lifts ? 1 : 0,
+    liftsConsents: plan.lifts?.consents.length ?? 0,
+    liftsOffers: plan.lifts?.offer ? 1 : 0,
+    liftsRequests: plan.lifts?.request ? 1 : 0,
   }
 }

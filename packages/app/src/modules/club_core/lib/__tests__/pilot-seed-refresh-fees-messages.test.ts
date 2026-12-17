@@ -34,6 +34,8 @@ function facts(change?: (entry: PilotRefreshFacts) => void): PilotRefreshFacts {
     generatedPeriods: [],
     previousMonth: null,
     lastThreadDateOf: {},
+    liftsEnabled: false,
+    liftsJoinedIds: [],
   }
   change?.(entry)
   return entry
