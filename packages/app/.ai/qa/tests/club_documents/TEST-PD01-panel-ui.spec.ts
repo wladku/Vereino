@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
-import { documentDetail, documentsClubFor, draftDocument } from '../_fixtures/club-documents'
+import { documentsClubFor, draftDocument } from '../_fixtures/club-documents'
 
 // TEST-PD01 in the panel (participation declarations spec REQ-PD01, REQ-PD06, REQ-PD14, J-PD01; #1697): the
 // administrator opens a section rules draft from the documents list, publishes it through the dialog that says how
@@ -31,11 +31,10 @@ test('TEST-PD01 the administrator publishes from the panel and sees the status t
     await expect(dialog).toBeHidden()
 
     await expect(page.getByTestId('club-documents-version-1')).toBeVisible()
-    const detail = await documentDetail(request, docs.admin, id)
-    const versionId = detail.body?.versions[0]?.id
+    // The browser sign-in ended the administrator's API token (lesson `sign-in-browser-ends-the-api-token`).
     await expect(page.getByTestId('club-documents-version-1-print')).toHaveAttribute(
       'href',
-      `/club/documents/versions/${String(versionId)}/print`,
+      /^\/club\/documents\/versions\/[0-9a-f-]{36}\/print$/,
     )
     await expect(page.getByTestId('club-documents-status-counts')).toBeVisible()
     await expect(page.getByTestId('club-documents-status-table')).toBeVisible()
