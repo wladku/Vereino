@@ -71,7 +71,7 @@ function liftsEntries(): Record<string, AllowListEntry> {
   return entries
 }
 
-function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
+function reminder(template: 'reminder' | 'medicalReminder' | 'documentReminder'): AllowListEntry {
   return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
 }
 
@@ -161,6 +161,9 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.absence_notice_return_check': reminder('reminder'),
   'pilot_register.pilot_ending': reminder('reminder'),
   'club_core.access_ending': reminder('reminder'),
+  // Participation declarations spec *Notifications* (D-066, #1697): "the club asks you to confirm a document" —
+  // generic, no child's name and no document title (D-053).
+  'club_documents.confirmation_requested': reminder('documentReminder'),
 }
 
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */

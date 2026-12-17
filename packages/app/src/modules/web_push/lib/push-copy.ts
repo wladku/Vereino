@@ -49,6 +49,8 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   // minimisation); the SZSP and pilot ones say only that a reminder waits.
   reminder: { title: 'Reminder', body: 'You have a reminder — open Vereino' },
   medicalReminder: { title: 'Reminder', body: 'You have a reminder about documents — open Vereino' },
+  // #1697: a club document waits for a confirmation; names neither the document nor a child.
+  documentReminder: { title: 'Document to confirm', body: 'The club asks you to confirm a document — open Vereino' },
 }
 
 /** A linked person's title: the club's short name in front (D-054 §3). */
