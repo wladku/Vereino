@@ -24,6 +24,7 @@ import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { createCrudFormError, normalizeCrudServerError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatBankAccount } from '@vereino/core'
@@ -222,7 +223,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string, 
 }
 
 export function ClubSettingsForm() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()

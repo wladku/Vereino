@@ -12,8 +12,9 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag, browserTimeZone, useClubTimeZone } from '@vereino/ui'
+import { MemberSkeleton, StatusTag, browserTimeZone, useClubTimeZone, useClubVocabularyT } from '@vereino/ui'
 import { arrivedCount } from '../../lib/check-in'
 import type { FeeState } from '../../lib/fees'
 import { clubEntriesHref } from '../../lib/paths'
@@ -77,7 +78,7 @@ function CheckInRow({
   today: string
   onChange: (update: (previous: RowState) => RowState) => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const { title, subtitle } = titleOf(entry)
   const arrived = state.checkedInAt !== null
@@ -239,7 +240,7 @@ function CategoryBlock({
   today: string
   setRow: (id: string, update: (previous: RowState) => RowState) => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const states = category.entries.map((entry) => rows.get(entry.id) ?? rowStateOf(entry))
   const counter = arrivedCount(states)
   const headingId = `open-checkin-category-${category.id}`
@@ -282,7 +283,7 @@ function CategoryBlock({
 }
 
 function CheckIn({ clubEventId }: { clubEventId: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const timeZone = useClubTimeZone() ?? browserTimeZone()

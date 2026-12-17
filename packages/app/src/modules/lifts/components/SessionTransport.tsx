@@ -10,7 +10,8 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
 import { withoutLiftState, type WithoutLiftState } from '../lib/transport'
 import {
@@ -41,7 +42,7 @@ function DirectionBlock({
   data: TransportDirection
   attendance: Transport['attendance']
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const state = withoutLiftState(data.withoutLift.length, attendance.present, attendance.unanswered.length)
   const seats = data.cars.reduce((sum, car) => sum + car.seats, 0)
   const headingId = `lifts-transport-${direction}`
@@ -126,7 +127,7 @@ function DirectionBlock({
 }
 
 export function SessionTransport({ occurrenceId }: { occurrenceId: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const feature = useQuery({ queryKey: [TRANSPORT_FEATURE_QUERY_KEY], queryFn: canViewTransport, retry: false })
   const query = useQuery({
     queryKey: [TRANSPORT_QUERY_KEY, occurrenceId],

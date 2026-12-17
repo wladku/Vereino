@@ -17,7 +17,8 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, browserTimeZone, useClubTimeZone } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { MemberSkeleton, browserTimeZone, useClubTimeZone, useClubVocabularyT } from '@vereino/ui'
 import {
   AcceptSheet,
   CancelFeeSheet,
@@ -76,7 +77,7 @@ function entryTitle(entry: EntryDetail): string {
 }
 
 function Details({ entry }: { entry: EntryDetail }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const timeZone = useClubTimeZone() ?? browserTimeZone()
   const [showNote, setShowNote] = React.useState(false)
@@ -261,7 +262,7 @@ function Details({ entry }: { entry: EntryDetail }) {
 }
 
 export function EntryView({ id, listHref, shell }: EntryViewProps) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const query = useEntry(id)
   const [sheet, setSheet] = React.useState<'accept' | 'reject' | 'withdraw' | 'cash' | 'transfer' | 'cancelFee' | null>(

@@ -11,7 +11,8 @@
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { FieldErrorMessage, fieldProblemProps, focusField } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { FieldErrorMessage, fieldProblemProps, focusField, useClubVocabularyT } from '@vereino/ui'
 import { mayEditMessage } from '../lib/case-rules'
 import { systemMessageHeadingKey } from '../lib/thread-rules'
 import { formatDateTime, roleLabel, type ThreadMessageItem } from './client-helpers'
@@ -32,7 +33,7 @@ function MessageEditor({
   onSave: (body: string) => Promise<boolean>
   onCancel: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const id = React.useId()
   const [body, setBody] = React.useState(message.body ?? '')
   const [pending, setPending] = React.useState(false)
@@ -121,7 +122,7 @@ export function MessageList({
   /** Saves the author's new text; true closes the editor. Without it no "Edit" is offered. */
   onEdit?: (message: ThreadMessageItem, body: string) => Promise<boolean>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const [editingId, setEditingId] = React.useState<string | null>(null)
   return (
@@ -232,7 +233,7 @@ export function ReplyBox({
   hint: string | null
   pending: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const id = React.useId()
   const [body, setBody] = React.useState('')
   const [attempted, setAttempted] = React.useState(false)

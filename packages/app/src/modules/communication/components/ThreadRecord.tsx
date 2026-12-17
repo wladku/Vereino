@@ -23,7 +23,7 @@ import { AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { type DeliveryPage, DeliveryStatusList, Notice, StatusTag } from '@vereino/ui'
+import { type DeliveryPage, DeliveryStatusList, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import {
   OWN_FORBIDDEN_STATE,
   errorMessage,
@@ -95,7 +95,7 @@ export async function postReply(t: Translate, threadId: string, body: string): P
  * with a refresh and keeps the editor open, so the text can be sent again.
  */
 export function useEditMessage(thread: ThreadDetail | null, refresh: () => void) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return React.useCallback(
     async (message: ThreadMessageItem, body: string): Promise<boolean> => {
       if (!thread) return false
@@ -129,7 +129,7 @@ export function useEditMessage(thread: ThreadDetail | null, refresh: () => void)
 
 /** "Copy text for group chat" (DD-M14): the text with the link to the clipboard, shown, and confirmed live. */
 export function ShareTextPanel({ thread }: { thread: ThreadDetail }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const [text, setText] = React.useState<string | null>(null)
   const [status, setStatus] = React.useState<'idle' | 'copied' | 'manual' | 'error'>('idle')
   const copy = async () => {
@@ -185,7 +185,7 @@ export function ShareTextPanel({ thread }: { thread: ThreadDetail }) {
 
 /** The read-only banner of a case: who marked it and when; its messages can no longer be edited or deleted. */
 export function CaseBanner({ thread }: { thread: ThreadDetail }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const opened = thread.caseOpenedAt ? formatDateTime(thread.caseOpenedAt, locale) : ''
   return (
@@ -205,7 +205,7 @@ export function CaseBanner({ thread }: { thread: ThreadDetail }) {
 
 /** "Mark as case": confirmed first (it cannot be undone), then sent with the thread's version. */
 export function useMarkCase(thread: ThreadDetail | null, refresh: () => void) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [marking, setMarking] = React.useState(false)
   const markCase = React.useCallback(async () => {
@@ -285,7 +285,7 @@ const NO_DELIVERIES: DeliveryCounts = { queued: 0, sent: 0, failed: 0, skipped: 
 
 /** The delivery counts of one message by status: always the sent ones, the others when there are any. */
 function DeliveryCountsLine({ counts }: { counts: DeliveryCounts }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <div
       className="flex flex-wrap items-center gap-2 text-sm"
@@ -328,7 +328,7 @@ function MessageDeliveries({
   message: ThreadMessageItem
   initiallyOpen: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const listId = React.useId()
   const [open, setOpen] = React.useState(initiallyOpen)
@@ -389,7 +389,7 @@ export function useDeleteMessage(
   afterDelete: () => void,
   onRefused?: (reason: string) => void,
 ) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [deleting, setDeleting] = React.useState<string | null>(null)
   const deleteMessage = React.useCallback(
@@ -435,7 +435,7 @@ export function useDeleteMessage(
 }
 
 export function ThreadRecord({ id }: { id: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const query = useThread(id)

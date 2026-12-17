@@ -6,6 +6,7 @@
 // reads "given to an earlier wording" and stays valid (DD-L11), and `ConsentEffect` states what withdrawing changes.
 import * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { imageGrantNotCounting } from '../../lib/image-consent'
 import { givenToEarlierWording } from '../../lib/people-rules'
 import {
@@ -17,11 +18,11 @@ import {
   type WardConsentKind,
   type WardConsents,
 } from './member-client'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useClubVocabularyT } from '@vereino/ui'
 
 /** The club's own text of a consent, else the built-in text under `builtInKey` (club spec DD-39). */
 export function useConsentLabel(texts: ConsentTexts | undefined) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (key: ConsentTextKey, builtInKey: string, params?: Record<string, string>): string =>
     texts?.[key]?.text ?? t(builtInKey, params)
 }
@@ -36,7 +37,7 @@ export function EarlierWording({
   textKey: ConsentTextKey
   texts: ConsentTexts | undefined
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   if (!givenToEarlierWording(consent, texts?.[textKey]?.changedAt)) return null
   return (
     <span data-testid={`club-consent-earlier-${textKey}`}>
@@ -47,7 +48,7 @@ export function EarlierWording({
 
 /** What withdrawing (or not giving) the consent changes (people life-cycle spec *What withdrawing a consent changes*). */
 export function ConsentEffect({ kind }: { kind: WardConsentKind }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <p className="text-muted-foreground max-w-prose text-xs" data-testid={`club-consent-effect-${kind}`}>
       {t(`people.club.profile.consents.effect.${kind}`)}
@@ -57,7 +58,7 @@ export function ConsentEffect({ kind }: { kind: WardConsentKind }) {
 
 /** "Given on {date} by {author}", "Withdrawn on …", or "Not given" — the state line of one consent. */
 export function useConsentStatus(timeZone: string): (consent: WardConsent) => string {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   return (consent) => {
     const date = formatInstant(consent.at, locale, timeZone)
@@ -88,7 +89,7 @@ export function ConsentList({
   /** The person whose own grant of `image` counts (the guardian of the row); a grant by anyone else is qualified (#1005). */
   imageOwner?: string
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const status = useConsentStatus(timeZone)
   const label = useConsentLabel(texts)
   return (

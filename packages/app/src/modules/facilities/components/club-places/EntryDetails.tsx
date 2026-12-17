@@ -11,7 +11,8 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { Tag } from '@open-mercato/ui/primitives/tag'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { formatDayHeading, StatusTag } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { formatDayHeading, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { dayEntryText } from '../day-axis/DayEntries'
 import { KIND_TAGS } from '../day-axis/tags'
@@ -47,7 +48,7 @@ export function EntryDetails({
   onOpenChange: (open: boolean) => void
   onCancel: (entry: CalendarEntry) => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const cancellable = !redacted && entry.kind === 'booking' && (entry.own || entry.canCancel)
   const status = !redacted && (entry.kind === 'rental' || entry.kind === 'request') ? entry.status : null

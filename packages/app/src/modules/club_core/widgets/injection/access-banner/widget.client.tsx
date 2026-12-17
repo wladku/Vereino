@@ -7,6 +7,8 @@
 import * as React from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { formatAccessDate, useClubAccessState, type ClubAccessStateView } from '../../../components/access-state-client'
 
 function Contact({ pilot, t }: { pilot: ClubAccessStateView; t: ReturnType<typeof useT> }) {
@@ -26,7 +28,7 @@ function Contact({ pilot, t }: { pilot: ClubAccessStateView; t: ReturnType<typeo
 }
 
 export default function AccessBanner() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const state = useClubAccessState()
   const pilot = state.data

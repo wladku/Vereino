@@ -62,6 +62,8 @@
   "web_push.push.collapsed.title": "Vereino",
   "web_push.push.coverAccepted.body": "{activity} · {date} {time}",
   "web_push.push.coverAccepted.title": "Trener przejmuje termin",
+  "web_push.push.coverAccepted.title__instruction": "Instruktor przejmuje termin",
+  "web_push.push.coverAccepted.title__classes": "Prowadzący przejmuje termin",
   "web_push.push.coverConfirmed.body": "{activity} · {date} {time}",
   "web_push.push.coverConfirmed.title": "Masz zastępstwo",
   "web_push.push.coverOffered.body": "{activity} · {date} {time}",

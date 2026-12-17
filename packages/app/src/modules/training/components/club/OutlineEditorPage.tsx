@@ -23,7 +23,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice } from '@vereino/ui'
+import { MemberSkeleton, Notice, useClubVocabularyT } from '@vereino/ui'
 import { outlineImageUrl } from '../../lib/images'
 import {
   OUTLINE_LANGUAGES,
@@ -356,7 +356,7 @@ function Editor({
   outline: Outline | null
   target: { occurrenceId?: string; activityId?: string }
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -690,7 +690,7 @@ function Editor({
 }
 
 function SessionLine({ outline }: { outline: Outline }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   if (!outline.session) return null
   const start = new Date(outline.session.startAt)
@@ -708,7 +708,7 @@ function SessionLine({ outline }: { outline: Outline }) {
 }
 
 function ExistingOutline({ id }: { id: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const query = useOutline(id)
   if (!query.data && query.isFetching) return <MemberSkeleton shape="fields" label={t('training.editor.loading')} />
   if (!query.data) {
@@ -763,7 +763,7 @@ function ExistingOutline({ id }: { id: string }) {
 }
 
 export function OutlineEditorPage({ id }: { id: string | null }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const searchParams = useSearchParams()
   const target = {
     occurrenceId: searchParams.get('occurrenceId') ?? undefined,

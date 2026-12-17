@@ -12,7 +12,7 @@ import { LookupSelect, type LookupSelectItem } from '@open-mercato/ui/backend/in
 import { SectionHeader } from '@open-mercato/ui/backend/SectionHeader'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
-import { apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
@@ -27,6 +27,7 @@ import {
   reloadOnFocusEffect,
   StatusTag,
   useClubToday,
+  useClubVocabularyT,
 } from '@vereino/ui'
 import { useGrantedFeatures } from './useGrantedFeatures'
 import { RoleAssignmentDialog, type RoleAssignmentDialogMode } from './RoleAssignmentDialog'
@@ -84,7 +85,7 @@ export function RolesPanel({
   /** Opens the record's "Guardianship and consents" tab: a parent is a guardianship there, not a staff role. */
   onOpenGuardianship?: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const today = useClubToday()
   const queryClient = useQueryClient()
   const [busy, setBusy] = React.useState(false)

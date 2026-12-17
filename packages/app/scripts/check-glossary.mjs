@@ -139,8 +139,9 @@ export function readAllowList(appRoot = APP_ROOT) {
 export const VARIANT_VOCABULARIES = ['instruction', 'classes']
 export const DEFAULT_WORD_PATTERNS = { pl: 'trener|zawodni', en: '\\b(?:coach|coaches|player|players)\\b' }
 
-// The modules the vocabulary rule covers (phase 1: the session and group pages).
-export const VOCABULARY_MODULES = ['activities', 'groups']
+// The modules the vocabulary rule covers: `null` for every module (phase 2, #1682); phase 1 covered only `activities`
+// and `groups`. A list narrows the rule (the unit tests use one).
+export const VOCABULARY_MODULES = null
 
 const VARIANT_SUFFIX = new RegExp(`__(?:${VARIANT_VOCABULARIES.join('|')})$`)
 
@@ -215,10 +216,11 @@ export function checkVocabulary({ appRoot = APP_ROOT, modules = VOCABULARY_MODUL
       catalogs[locale] = fs.existsSync(path.join(appRoot, file)) ? readCatalog(appRoot, file) : {}
     }
     for (const key of vocabularyInventory(catalogs.pl, catalogs.en)) inventoryKeys.add(key)
-    if (!modules.includes(id)) continue
+    if (modules && !modules.includes(id)) continue
     const result = checkVocabularyCatalogs(id, catalogs, stayKeys)
     errors.push(...result.errors)
-    coverage.push({ module: id, inventory: result.inventory, covered: result.covered })
+    // A module without inventory keys reports no coverage row.
+    if (result.inventory > 0) coverage.push({ module: id, inventory: result.inventory, covered: result.covered })
   }
   for (const entry of stays.entries) {
     if (entry.key && !inventoryKeys.has(entry.key)) errors.push(`${VOCABULARY_STAYS_FILE}: the entry "${entry.key}" names no inventory key; remove it`)

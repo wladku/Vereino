@@ -1,0 +1,44 @@
+# Run log: issue #1682, section vocabulary phase 2 (D-065)
+
+- **Goal and trigger:** Cezar run `74ed72ad-7e9f-4156-b9bf-809cd415ac32` (workflow `vereino-issue`, issue labelled `cezar`). Build phase 2 of `.ai/specs/2026-12-16-vereino-section-vocabulary-for-roles.md`: every other screen, the club-wide and person rules, guardian views.
+- **Spec / issue / branch:** spec above (epic #1649, story #1653); issue #1682; branch `feat/issue-1682-every-other-screen-rules`.
+- **Approvals:** Q-SV01…Q-SV08, Q-SV10, Q-SV12 by the `## Default applied` comment on #1649 (owner account). Q-SV09 and Q-SV11 (phase 4) still open: no migration, nothing of phase 4.
+
+## Steps
+
+1. Duplicate guard: only this run for #1682. Claimed the issue (assignee, `in-progress`, `🤖` comment).
+2. `check-glossary.mjs`: `VOCABULARY_MODULES = null` (every module); a module without inventory keys reports no coverage row. Stays-list: the nine `pilot_register` operator keys, `communication.audit.threads.start_direct`, `club_core.settings.groups.pzpn.description` (DD-SV07).
+3. Variants (`__instruction`, `__classes`, pl and en) for every remaining inventory key: `club_core` 33, `people` 28, `payments` 16, `open_events` 13, `communication` 9, `facilities` 7, `training` 7, `duties` 4, `enrolment` 3, `account_links` 2, `foundation` 1, `lifts` 1, `web_push` 1. Written by three subagents with disjoint catalogue files (`club_core` finally by the coordinator), each checked by `glossary:check` and `contracts:check`.
+4. `@vereino/ui`: `clubVocabularyOf`, `personVocabularyOf`, `ClubVocabularyScope`, `useClubVocabularyT` (the enclosing scope wins, else the club's words); `memberShellLabels` takes the person's coach vocabulary for `contextCoach*` only. The scope context now distinguishes "no scope" (`undefined`) from "scope pending" (`null`); `useVocabularyT` behaves as before.
+5. Wiring: the eleven member frames read the map once, pass `personVocabularyOf(map, 'coach')` to the context switcher labels (REQ-SV04) and wrap their pages in the club's words (REQ-SV03); section-scoped parts keep their phase 1 `SectionVocabularyScope`. 42 club-wide panel and member components read `useClubVocabularyT(useT(), apiCall)`; the training print sheet picks `coach__<vocabulary>` with `pickVocabularyKey`.
+6. Tests: TEST-SV04 gains the context switcher (the instructor guards a ward, so the switcher shows; "jako prowadzący" in a mixed club); new TEST-SV07 (people list role chip and payment settings title, swimming-only vs mixed club) and TEST-SV09 (guardian: the ward's swimming session in `instruction`, football in base words, the profile in the club's words).
+
+## Decisions
+
+- **Club scope in the frames plus `useClubVocabularyT`**: one rule for member pages and panel pages, and a component inside a section scope still reads the section's words.
+- **Role chips of other people use the club's words**: the map (phase 1 contract) carries only the caller's own person words; per-row person words would need a new contract.
+- **Not wired in this phase (variants exist, base text shown):** server-translated error messages, e-mails, push, the privacy notice and the public pages (phase 3 resolves server-side texts); platform page titles (`pageTitleKey`, breadcrumbs) and CSV headers (DD-SV08).
+
+## Files changed
+
+- `packages/app/scripts/check-glossary.mjs`, `check-glossary.vocabulary-stays.json`, `__tests__/check-glossary.test.mjs`
+- `packages/app/src/modules/*/i18n/{pl,en}.json` (13 modules)
+- `packages/ui/src/i18n/{vocabulary.ts,use-vocabulary.tsx}`, `src/member/member-nav.ts`, tests
+- member frames and club-wide components of `account_links`, `activities`, `club_core`, `communication`, `duties`, `enrolment`, `facilities`, `groups`, `lifts`, `open_events`, `payments`, `people`, `training`
+- `packages/app/.ai/qa/tests/activities/TEST-SV04-*.spec.ts`, `people/TEST-SV07-*.spec.ts`, `people/TEST-SV09-*.spec.ts`
+- `.ai/specs/changelog/2026-12-16-vereino-section-vocabulary-for-roles/2026-12-17-issue-1682-phase-2.md`
+
+## Commands and results
+
+- `yarn workspace @vereino/ui test`: 361+ pass, 100 % lines/branches/functions.
+- `node --test scripts/__tests__/check-glossary.test.mjs`: 22 pass, `check-glossary.mjs` 100 %.
+- `node scripts/check-glossary.mjs`: every module at full coverage, 0 problems; `contracts:check`: 0 problems.
+- `yarn generate`, `yarn typecheck`: pass.
+- Integration and `yarn verify`: see *Results*.
+
+## Results
+
+## Open problems / next steps
+
+- Phase 3: server-side resolution for messages, error messages, the privacy notice and the public pages.
+- Phase 4 waits for Q-SV09 and Q-SV11.

@@ -53,6 +53,24 @@ test('reads every label from the module prefix, `label` for the navigation name'
   assert.equal(SIGN_OUT_ACTION, '/api/auth/logout')
 })
 
+test("the coach context labels read the person's coach vocabulary; every other label keeps the base text", () => {
+  const dict = {
+    'm.nav.contextCoach': 'jako trener',
+    'm.nav.contextCoach__classes': 'jako prowadzący',
+    'm.nav.contextCoachCoordinator': 'jako trener / koordynator',
+    'm.nav.contextCoachCoordinator__classes': 'jako prowadzący / koordynator',
+    'm.nav.myUnits': 'Moje jednostki',
+    'm.nav.myUnits__classes': 'never read',
+  }
+  const t = (key) => dict[key] ?? key
+  const classes = memberShellLabels(t, 'm.nav', 'classes')
+  assert.equal(classes.contextCoach, 'jako prowadzący')
+  assert.equal(classes.contextCoachCoordinator, 'jako prowadzący / koordynator')
+  assert.equal(classes.myUnits, 'Moje jednostki')
+  assert.equal(memberShellLabels(t, 'm.nav', null).contextCoach, 'jako trener')
+  assert.equal(memberShellLabels(t, 'm.nav', 'instruction').contextCoach, 'jako trener')
+})
+
 test('checks one fixed feature list: the Facilities tab and every built More entry, once each', () => {
   assert.deepEqual(MEMBER_NAV_FEATURES, [
     'facilities.view',

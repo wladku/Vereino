@@ -31,6 +31,10 @@ import {
   Notice,
   useMemberContext,
   useMemberNavFeatures,
+  VocabularyScope,
+  clubVocabularyOf,
+  personVocabularyOf,
+  useVocabulary,
 } from '@vereino/ui'
 
 export const CLUB_PAYMENTS_HREF = '/club/payments'
@@ -170,7 +174,9 @@ export function PaymentsClubFrame({
   }
 
   // The navigation and the switchers appear once the profile is loaded; a user linked to no person sees none of it.
-  const labels = memberShellLabels(t, 'payments.club.nav')
+  // The person's coach words on the context switcher (REQ-SV04) and the club's words on the pages (REQ-SV03; #1682).
+  const vocabulary = useVocabulary(apiCall)
+  const labels = memberShellLabels(t, 'payments.club.nav', personVocabularyOf(vocabulary, 'coach'))
   const [context, setContext] = useMemberContext(profile)
   // The same bar on every member page: one feature check per session, shared by the five frames (#258).
   const features = useMemberNavFeatures(apiCall)
@@ -203,7 +209,7 @@ export function PaymentsClubFrame({
       Link={MemberLink}
       banner={<RecordConflictBanner />}
     >
-      {body}
+      <VocabularyScope vocabulary={clubVocabularyOf(vocabulary)}>{body}</VocabularyScope>
     </MemberShell>
   )
 }

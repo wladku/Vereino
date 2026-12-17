@@ -29,6 +29,7 @@ import {
   type FieldProblem,
   focusFirstProblem,
   Notice,
+  useClubVocabularyT,
 } from '@vereino/ui'
 import { retryAfterMinutes } from '../../lib/account-limits'
 import { mayFileDepartureRequest } from '../../lib/departure-rules'
@@ -59,7 +60,7 @@ export function ClubLeavePage() {
 }
 
 function LeaveContent({ profile }: { profile: MemberProfile }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const today = calendarDateInZone(new Date(), profile.club.timezone)
   const requests = useQuery({
@@ -137,7 +138,7 @@ function OpenRequest({
   locale: string
   onWithdrawn: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const [busy, setBusy] = React.useState(false)
   const first = rows[0]
   const withdraw = async () => {
@@ -199,7 +200,7 @@ function LeaveForm({
   coach: boolean
   onSent: () => Promise<void>
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const people = [
     { id: profile.person.id, label: t('people.club.leave.me', { name: fullName(profile.person) }) },
     ...profile.wards.map((ward) => ({ id: ward.personId, label: fullName(ward) })),

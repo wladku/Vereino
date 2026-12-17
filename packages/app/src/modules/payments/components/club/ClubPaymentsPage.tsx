@@ -27,7 +27,7 @@ import {
 } from '@open-mercato/shared/modules/payment_gateways/client'
 import type { EmbeddedPaymentGatewayClientSession } from '@open-mercato/shared/modules/payment_gateways/types'
 import { formatBankAccount } from '@vereino/core'
-import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { formatDueDate, formatZloty, memberPeriodText } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
 import { courseChargeText, type ChargeCourseInfo, type Translate } from '../client-helpers'
@@ -129,7 +129,7 @@ function ChargeRow({
   onToggle: (id: string) => void
   disabled: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const inputId = `club-charge-${charge.id}`
   const hint = charge.payerMissing
@@ -202,7 +202,7 @@ function ChargeRow({
 }
 
 function QuoteLines({ quote }: { quote: Quote }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <dl className="flex flex-col gap-1 text-sm" data-testid="club-payments-quote">
       <div className="flex justify-between gap-3">
@@ -226,7 +226,7 @@ function QuoteLines({ quote }: { quote: Quote }) {
 }
 
 function OtherPayerRow({ other }: { other: OtherPayer }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <li className="bg-card text-muted-foreground rounded-lg border p-4 text-sm" data-testid="club-other-payer">
       {t('payments.club.otherPayer', { child: other.wardFirstName, name: other.payerFirstName })}
@@ -236,7 +236,7 @@ function OtherPayerRow({ other }: { other: OtherPayer }) {
 
 /** The first open campaign covering the caller's children (the mockup's `kitPayHint`); nothing when there is none. */
 function CampaignCard() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const campaigns = useQuery({
     // Its own key: this read answers [] on any failure, which must not stand in for M-16's list.
@@ -274,7 +274,7 @@ function CampaignCard() {
 }
 
 function PaymentForm({ started, onCancel }: { started: Started; onCancel: () => void }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const router = useRouter()
   const [error, setError] = React.useState('')
   const session = started.clientSession
@@ -332,7 +332,7 @@ export function TransferDetails({
   transfer: TransferInstructions
   cashHint?: boolean
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <section
       aria-labelledby="club-payments-transfer"
@@ -383,7 +383,7 @@ export function TransferDetails({
 }
 
 function Payments() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const queryClient = useQueryClient()
   const pay = useSearchParams().get('pay')

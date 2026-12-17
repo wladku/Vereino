@@ -13,7 +13,9 @@ import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useContentSecurityPolicyNonce } from '@open-mercato/ui/theme/ContentSecurityPolicyProvider'
-import { MemberSkeleton } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { pickVocabularyKey } from '@vereino/core'
+import { MemberSkeleton, clubVocabularyOf, useVocabulary } from '@vereino/ui'
 import { outlineImageUrl } from '../../lib/images'
 import { OUTLINE_PARTS, type OutlineLanguage } from '../../lib/outline'
 import { outlineHref, useOutline, type Outline } from './club-client'
@@ -44,7 +46,9 @@ function formatTime(value: string, language: OutlineLanguage): string {
 }
 
 function Sheet({ outline, clubName, labels }: { outline: Outline; clubName: string; labels: Record<string, string> }) {
-  const label = (key: string) => labels[key] ?? key
+  // The club's words for people (section vocabulary REQ-SV03; #1682): `coach__classes` when the club's sections differ.
+  const vocabulary = clubVocabularyOf(useVocabulary(apiCall)) ?? 'sport'
+  const label = (key: string) => labels[pickVocabularyKey((variant) => variant in labels, key, vocabulary)] ?? key
   const session = outline.session
   const when = session
     ? `${formatDate(session.occurrenceDate, outline.language)} ${formatTime(session.startAt, outline.language)}–${formatTime(session.endAt, outline.language)}`

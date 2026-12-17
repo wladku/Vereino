@@ -12,7 +12,8 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import {
   CAPACITY_MAX,
@@ -48,7 +49,7 @@ const FIELD_CLASS =
 type SheetState = { kind: 'create' } | { kind: 'edit'; template: TemplateView } | null
 
 function Templates() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_COORDINATE_FEATURE],
@@ -310,7 +311,7 @@ function TemplateSheet({
   onSaved: (message: string) => Promise<void>
   onConflict: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const id = React.useId()
   const template = state.kind === 'edit' ? state.template : null
   const [sectionId, setSectionId] = React.useState(template?.sectionId ?? data.sections.at(0)?.id ?? '')

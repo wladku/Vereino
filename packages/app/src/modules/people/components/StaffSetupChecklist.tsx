@@ -10,9 +10,10 @@ import * as React from 'react'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { STAFF_STEP_VARIANT, accountStep, periodStep, type StaffStep } from '@vereino/core'
 import type { PersonAccount, RoleAssignmentRow } from './client-helpers'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useClubVocabularyT } from '@vereino/ui'
 
 /** The injection spot of the checklist's module rows (`groups`, `club_core` injection tables). */
 export const STAFF_SETUP_SPOT_ID = 'vereino:people:person-record:staff-setup'
@@ -30,7 +31,7 @@ function StepRow({
   detail?: string | null
   action?: React.ReactNode
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <div
       className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
@@ -68,7 +69,7 @@ export function StaffSetupChecklist({
   onOpenAccount?: () => void
   onAssignCoachRole: () => void
 }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const accountState = account?.state ?? 'none'
   const periods = roles.flatMap((row) =>
     row.validFrom ? [{ role: row.role, validFrom: row.validFrom, validTo: row.validTo ?? null }] : [],

@@ -7,6 +7,9 @@
 // comes in through `memberShellLabels`, which reads one fixed list of keys under the calling module's catalog prefix,
 // so the five frames share the definition and keep their own catalogs.
 
+import type { VocabularyId } from '@vereino/core'
+import { vocabularyT } from '#src/i18n/vocabulary'
+
 export const CLUB_HOME_HREF = '/club'
 export const CLUB_CALENDAR_HREF = '/club/calendar'
 export const CLUB_MESSAGES_HREF = '/club/messages'
@@ -103,10 +106,25 @@ export const MEMBER_SHELL_LABEL_KEYS: readonly (keyof MemberShellLabels)[] = [
   'me',
 ]
 
-/** The shell labels read from `<prefix>.<key>` of the calling module's catalog (`label` for `nav`). */
-export function memberShellLabels(t: (key: string) => string, prefix: string): MemberShellLabels {
+// The member context labels "jako trener" that name the person's own coach role (section vocabulary REQ-SV04; #1682).
+const COACH_CONTEXT_LABELS: readonly (keyof MemberShellLabels)[] = ['contextCoach', 'contextCoachCoordinator']
+
+/**
+ * The shell labels read from `<prefix>.<key>` of the calling module's catalog (`label` for `nav`). `coachVocabulary`
+ * is the person's coach vocabulary (`personVocabularyOf(map, 'coach')`): the coach context labels read its variants,
+ * every other label and a `null` vocabulary keep the base texts.
+ */
+export function memberShellLabels(
+  t: (key: string) => string,
+  prefix: string,
+  coachVocabulary: VocabularyId | null = null,
+): MemberShellLabels {
+  const coachT = vocabularyT(t, coachVocabulary)
   const labels = {} as MemberShellLabels
-  for (const key of MEMBER_SHELL_LABEL_KEYS) labels[key] = t(`${prefix}.${key === 'nav' ? 'label' : key}`)
+  for (const key of MEMBER_SHELL_LABEL_KEYS) {
+    const translate = COACH_CONTEXT_LABELS.includes(key) ? coachT : t
+    labels[key] = translate(`${prefix}.${key === 'nav' ? 'label' : key}`)
+  }
   return labels
 }
 

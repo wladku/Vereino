@@ -28,6 +28,10 @@ import {
   MemberSkeleton,
   type MemberLinkProps,
   type MemberSkeletonShape,
+  VocabularyScope,
+  clubVocabularyOf,
+  personVocabularyOf,
+  useVocabulary,
 } from '@vereino/ui'
 
 export type PlacesProfile = {
@@ -146,7 +150,9 @@ export function FacilitiesClubFrame({
   }
 
   // The navigation and the switchers appear once the profile is loaded; a user linked to no person sees none of it.
-  const labels = memberShellLabels(t, 'facilities.places.nav')
+  // The person's coach words on the context switcher (REQ-SV04) and the club's words on the pages (REQ-SV03; #1682).
+  const vocabulary = useVocabulary(apiCall)
+  const labels = memberShellLabels(t, 'facilities.places.nav', personVocabularyOf(vocabulary, 'coach'))
   const [context, setContext] = useMemberContext(profile)
   // The same bar on every member page: one feature check per session, shared by the five frames (#258).
   const features = useMemberNavFeatures(apiCall)
@@ -179,7 +185,7 @@ export function FacilitiesClubFrame({
       Link={MemberLink}
       banner={<RecordConflictBanner />}
     >
-      {body}
+      <VocabularyScope vocabulary={clubVocabularyOf(vocabulary)}>{body}</VocabularyScope>
     </MemberShell>
   )
 }

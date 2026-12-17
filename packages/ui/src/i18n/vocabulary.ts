@@ -61,6 +61,22 @@ export function sectionVocabulary(
   return map.sections.find((row) => row.sectionId === sectionId)?.vocabulary ?? map.club
 }
 
+/**
+ * The words of a club-wide screen (REQ-SV03; #1682): the club's vocabulary from the map, `null` (the base texts) while
+ * the map is unknown.
+ */
+export function clubVocabularyOf(map: VocabularyMap | null): VocabularyId | null {
+  return map ? map.club : null
+}
+
+/**
+ * The words of a label about the signed-in person's own role across the club (REQ-SV04; #1682), such as the member
+ * context "jako trener": the person's vocabulary for that role, `null` (the base texts) while the map is unknown.
+ */
+export function personVocabularyOf(map: VocabularyMap | null, role: 'coach' | 'participant'): VocabularyId | null {
+  return map ? map.person[role] : null
+}
+
 /** The app's API client (the platform `apiCall`), passed in by the pages. */
 export type VocabularyApiCall = (url: string, init?: RequestInit) => Promise<{ ok: boolean; result?: unknown }>
 

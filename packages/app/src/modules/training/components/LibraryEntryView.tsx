@@ -5,11 +5,13 @@
 // page; text is rendered as text (React escapes it).
 import * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { OUTLINE_PARTS } from '../lib/outline'
 import type { LibraryCredit, LibraryEntry } from './club/library-client'
 
 export function CreditLine({ credit }: { credit: LibraryCredit }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const by = credit.authorName
     ? t('training.library.credit.byAuthor', { author: credit.authorName, club: credit.clubName })
     : t('training.library.credit.byClub', { club: credit.clubName })
@@ -29,7 +31,7 @@ export function CreditLine({ credit }: { credit: LibraryCredit }) {
 }
 
 export function RatingLine({ entry }: { entry: Pick<LibraryEntry, 'averageRating' | 'ratingCount' | 'userCount'> }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   return (
     <span className="text-muted-foreground text-sm" data-testid="training-library-rating">
       {entry.averageRating === null
@@ -42,7 +44,7 @@ export function RatingLine({ entry }: { entry: Pick<LibraryEntry, 'averageRating
 }
 
 export function LibraryEntryView({ entry }: { entry: LibraryEntry }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const facts: Array<[string, React.ReactNode]> = [
     [t('training.outline.fields.ageCategory'), entry.ageCategory],
     [t('training.outline.fields.duration'), String(entry.durationMinutes)],

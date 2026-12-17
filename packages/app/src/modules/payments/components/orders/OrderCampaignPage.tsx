@@ -33,7 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { TableLoadError } from '@vereino/ui'
+import { TableLoadError, useClubVocabularyT } from '@vereino/ui'
 import { CAMPAIGN_STATUSES, isCampaignEditable, type CampaignAction } from '../../lib/order-campaigns'
 import { AcceptCashButton } from '../AcceptCashButton'
 import { ChargeStatusBadge } from '../ChargeStatusBadge'
@@ -734,7 +734,7 @@ function advanceDialog(
 }
 
 export function OrderCampaignPage({ id }: { id: string }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()

@@ -17,8 +17,9 @@ import { fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
-import { StatusTag, TableLoadError } from '@vereino/ui'
+import { StatusTag, TableLoadError, useClubVocabularyT } from '@vereino/ui'
 import {
   PERSON_ATTENTION_FILTERS,
   PERSON_FILTER_ROLES,
@@ -176,7 +177,7 @@ function filtersFrom(values: FilterValues): PersonListUrlState['filters'] {
 }
 
 export function PersonsTable() {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const features = useGrantedFeatures()
   const router = useRouter()
   const pathname = usePathname()

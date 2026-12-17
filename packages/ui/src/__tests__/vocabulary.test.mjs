@@ -208,3 +208,41 @@ test('SectionVocabularyScope renders the base texts until the map answers (serve
   )
   assert.equal(html, '<i>Trener</i>')
 })
+
+test("clubVocabularyOf and personVocabularyOf answer the club's and the person's words, null without a map (#1682)", async () => {
+  const { clubVocabularyOf, personVocabularyOf } = await import('../i18n/vocabulary.ts')
+  assert.equal(clubVocabularyOf(MAP), MAP.club)
+  assert.equal(clubVocabularyOf(null), null)
+  assert.equal(personVocabularyOf(MAP, 'coach'), MAP.person.coach)
+  assert.equal(personVocabularyOf(MAP, 'participant'), MAP.person.participant)
+  assert.equal(personVocabularyOf(null, 'coach'), null)
+})
+
+test('ClubVocabularyScope renders the base texts until the map answers (server render)', async () => {
+  const React = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { ClubVocabularyScope, useVocabularyT } = await import('../i18n/use-vocabulary.tsx')
+  function Label() {
+    return React.createElement('i', null, useVocabularyT(t)('m.coach'))
+  }
+  const html = renderToStaticMarkup(
+    React.createElement(ClubVocabularyScope, { call: async () => ({ ok: true, result: MAP }) }, React.createElement(Label)),
+  )
+  assert.equal(html, '<i>Trener</i>')
+})
+
+test('useClubVocabularyT renders the base texts until the map answers (server render)', async () => {
+  const React = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { useClubVocabularyT } = await import('../i18n/use-vocabulary.tsx')
+  function Label() {
+    return React.createElement('i', null, useClubVocabularyT(t, async () => ({ ok: true, result: MAP }))('m.coach'))
+  }
+  assert.equal(renderToStaticMarkup(React.createElement(Label)), '<i>Trener</i>')
+  const { VocabularyScope } = await import('../i18n/use-vocabulary.tsx')
+  const scoped = (vocabulary) =>
+    renderToStaticMarkup(React.createElement(VocabularyScope, { vocabulary }, React.createElement(Label)))
+  // An enclosing scope wins over the club's words, a pending one (null) keeps the base texts.
+  assert.equal(scoped('instruction'), '<i>Instruktor</i>')
+  assert.equal(scoped(null), '<i>Trener</i>')
+})

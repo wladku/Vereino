@@ -5,6 +5,8 @@ import type * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { useClubVocabularyT } from '@vereino/ui'
 import { DISCOUNTS_HREF, FEES_HREF, PAYMENT_SETTINGS_HREF } from './client-helpers'
 
 const TABS = [
@@ -16,7 +18,7 @@ const TABS = [
 export type PaymentsTab = (typeof TABS)[number]['value']
 
 export function PaymentsNav({ current, children }: { current: PaymentsTab; children: React.ReactNode }) {
-  const t = useT()
+  const t = useClubVocabularyT(useT(), apiCall)
   const router = useRouter()
   return (
     <Tabs
