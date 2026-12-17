@@ -14,7 +14,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { isActiveAt, type CalendarDate } from '@vereino/core'
-import { resolveMembers, type DispatchService } from '@/modules/foundation'
+import { messageVocabulary, resolveMembers, type DispatchService } from '@/modules/foundation'
 import { Guardianship, Person } from '../data/entities'
 import { MEDICAL_EXPIRED_TEMPLATE, MEDICAL_EXPIRING_TEMPLATE } from '../emails/templates'
 import { decideMedical, medicalReminderKey, type MedicalGuardianRow, type MedicalReminderKind } from '../lib/medical'
@@ -137,6 +137,8 @@ async function remind(
   const recipients = audience.recipients.filter((recipient) => recipient.channels.length > 0)
   if (recipients.length === 0) return false
   const dispatch = container.resolve<DispatchService>(FOUNDATION_DISPATCH)
+  // The reminder speaks the words of the person's groups' sections (section vocabulary spec REQ-SV08, #1683).
+  const vocabulary = await messageVocabulary(container, scope, { personId: person.id, role: 'participant' })
   const em = container.resolve<EntityManager>('em').fork()
   const dispatchId = await em.transactional(async (tx) => {
     const enqueued = await dispatch.enqueue(
@@ -148,6 +150,7 @@ async function remind(
         source: { module: 'people', type: 'people:person', id: person.id },
         idempotencyKey: medicalReminderKey(person.id, validUntil, kind),
         actor: { userId: null, actingRole: 'system' },
+        vocabulary,
       },
       { ...context, em: tx },
     )

@@ -5,6 +5,7 @@
 // 404 `signup_closed` while sign-up is not open (switched off, past the deadline, cancelled, not public, unknown, or
 // not allowed on this instance, Q-OE11). Per-IP 60 per minute; `no-store`.
 import { z } from 'zod'
+import { VOCABULARY_IDS } from '@vereino/core'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { publicForm } from '../../../../../../services/entry-views'
@@ -44,6 +45,9 @@ const formSchema = z.object({
   informationText: z.string().nullable().describe('Null: the built-in default text'),
   partnerClubs: z.array(z.object({ id: z.uuid(), name: z.string() })),
   categories: z.array(categorySchema.extend({ full: z.boolean() })),
+  vocabulary: z
+    .enum(VOCABULARY_IDS)
+    .describe('The words for people of the event section, or of the club for a whole-club event (#1683)'),
 })
 
 export const openApi: OpenApiRouteDoc = {

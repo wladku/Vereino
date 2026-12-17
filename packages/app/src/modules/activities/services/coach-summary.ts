@@ -19,7 +19,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
 import { calendarDateInZone } from '@vereino/core'
-import { contactResolver, createClubNotificationBatch } from '@/modules/foundation'
+import { contactResolver, createClubNotificationBatch, messageVocabulary } from '@/modules/foundation'
 import { CoachSummaryRun, Occurrence } from '../data/entities'
 import {
   coachSummaryGroupKey,
@@ -226,6 +226,9 @@ async function send(
   notice: Notice,
 ): Promise<number> {
   let sent = 0
+  // The club's summary speaks the club's words (REQ-SV03, REQ-SV08, #1683); a coach's own summary names nobody's role.
+  const vocabulary =
+    type === COACH_SUMMARY_MONTH_TYPE ? await messageVocabulary(container, scope, { club: true }) : null
   for (const [locale, userIds] of recipientsByLocale(notice.recipients)) {
     const variables = coachSummaryVariables(locale, notice.figures)
     const created = await createClubNotificationBatch(
@@ -241,6 +244,7 @@ async function send(
       }),
       scope,
       { skipExistingGroup: true },
+      vocabulary,
     )
     sent += created.length
   }

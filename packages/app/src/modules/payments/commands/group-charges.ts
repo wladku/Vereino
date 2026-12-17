@@ -23,6 +23,7 @@ import type { CalendarDate, GrantKind, Recipient } from '@vereino/core'
 import {
   authorizeScoped,
   contactResolver,
+  messageVocabulary,
   prefetchSessionScope,
   trustedScopeOf,
   type DispatchService,
@@ -283,6 +284,11 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
         byPayer.size > 0 ? await contactResolver(ctx.container).contacts([...byPayer.keys()], resolverCtx) : []
       const dispatchIds: string[] = []
       let overdue = 0
+      // The reminder speaks the words of the child's groups' sections (section vocabulary spec REQ-SV08, #1683).
+      const vocabulary =
+        byPayer.size > 0
+          ? await messageVocabulary(ctx.container, scope, { personId: parsed.participantPersonId, role: 'participant' })
+          : null
       for (const [payerPersonId, payerCharges] of byPayer) {
         overdue += payerCharges.length
         const contact = contacts.find((row) => row.personId === payerPersonId)
@@ -314,6 +320,7 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
             // Each "Send reminder" is its own send.
             idempotencyKey: `payments:charge-reminder:${parsed.participantPersonId}:${payerPersonId}:${randomUUID()}`,
             actor: { userId: ctx.auth?.sub ?? null, actingRole: authorized.actingRole },
+            vocabulary,
           },
           { ...scope, scope: authorized.scope, em },
         )

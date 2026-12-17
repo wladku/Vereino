@@ -349,6 +349,15 @@ export {
   type ClubTitleHook,
   type ClubTitleScope,
 } from './services/club-title'
+// Section vocabulary spec phase 3 (#1683, REQ-SV08, DD-SV06): the words for people of a notification, e-mail or push.
+export { notificationVocabulary, withVocabularyKeys, withoutVocabulary } from './lib/notification-vocabulary'
+export {
+  CLUB_CORE_VOCABULARY_TOKEN,
+  catalogueHas,
+  messageVocabulary,
+  type MessageVocabularyScope,
+  type MessageVocabularySubject,
+} from './services/vocabulary'
 export { withSecondFactorGate } from './services/second-factor/gate-entry'
 export { holdsSecondFactorRequirement } from './services/second-factor/requirement'
 export { isStaffSessionForAuth } from './services/staff-session'

@@ -6,7 +6,8 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { AwilixContainer } from 'awilix'
-import type { ActingRole } from '@vereino/core'
+import { DEFAULT_VOCABULARY, type ActingRole, type VocabularyId } from '@vereino/core'
+import { messageVocabulary } from '@/modules/foundation'
 import type { ClubEventFact } from '../../activities/services/club-event-facts'
 import { OpenEvent, OpenEventCategory, OpenEventEntry } from '../data/entities'
 import type { EntryListQuery } from '../data/validators'
@@ -36,6 +37,11 @@ export type PublicForm = {
   informationText: string | null
   partnerClubs: { id: string; name: string }[]
   categories: PublicFormCategory[]
+  /**
+   * The words for people of the event's section, or the club's for a whole-club event (section vocabulary spec REQ-SV08,
+   * Q-SV07; #1683).
+   */
+  vocabulary: VocabularyId
 }
 
 /** The form of an open event while sign-up is open; null otherwise (404 `signup_closed`). */
@@ -70,6 +76,8 @@ export async function publicForm(
       ...categoryView(category),
       full: categoryFull(category.places ?? null, taken.get(category.id) ?? 0),
     })),
+    vocabulary:
+      (await messageVocabulary(container, target.scope, { sectionId: target.fact.sectionId })) ?? DEFAULT_VOCABULARY,
   }
 }
 

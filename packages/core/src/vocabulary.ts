@@ -101,3 +101,50 @@ export function pickVocabularyKey(has: (key: string) => boolean, baseKey: string
   const key = vocabularyKey(baseKey, vocabulary)
   return key !== baseKey && has(key) ? key : baseKey
 }
+
+export type VocabularyTranslateParams = Record<string, string | number>
+
+/** The shape of the platform translator (`TranslateFn`, `TranslateWithFallbackFn`): key, fallback or params, params. */
+export type VocabularyTranslate = (
+  key: string,
+  fallbackOrParams?: string | VocabularyTranslateParams,
+  params?: VocabularyTranslateParams,
+) => string
+
+/**
+ * `t` reading the variants of `vocabulary` (REQ-SV05; #1680, moved here for the server in #1683); for `sport` (or no
+ * vocabulary) `t` itself, the base texts. The platform translator answers `dict[key] ?? fallback ?? key`, so the
+ * variant is asked for WITHOUT the call site's fallback string: with it, a missing variant would answer the fallback
+ * instead of the base text. Used by pages (`@vereino/ui`), e-mails and push messages.
+ */
+export function vocabularyT<T extends VocabularyTranslate>(t: T, vocabulary: VocabularyId | null | undefined): T {
+  if (!vocabulary || vocabulary === DEFAULT_VOCABULARY) return t
+  const translate: VocabularyTranslate = (key, fallbackOrParams, params) => {
+    const variant = vocabularyKey(key, vocabulary)
+    const variantParams = typeof fallbackOrParams === 'string' ? params : fallbackOrParams
+    const text = variantParams ? t(variant, variantParams) : t(variant)
+    return text !== variant ? text : t(key, fallbackOrParams, params)
+  }
+  return translate as T
+}
+
+/** The shape of the server's fallback translator (`TranslateWithFallbackFn`): key, fallback, params. */
+export type VocabularyFallbackTranslate = (key: string, fallback?: string, params?: VocabularyTranslateParams) => string
+
+/**
+ * `vocabularyT` for the server's fallback translator (`renderLocalized`, e-mails and push; #1683): the variant asked for
+ * without a fallback answers the key itself when the catalogue lacks it, and then the base key with the call site's
+ * fallback answers.
+ */
+export function vocabularyFallbackT<T extends VocabularyFallbackTranslate>(
+  t: T,
+  vocabulary: VocabularyId | null | undefined,
+): T {
+  if (!vocabulary || vocabulary === DEFAULT_VOCABULARY) return t
+  const translate: VocabularyFallbackTranslate = (key, fallback, params) => {
+    const variant = vocabularyKey(key, vocabulary)
+    const text = t(variant, undefined, params)
+    return text !== variant ? text : t(key, fallback, params)
+  }
+  return translate as T
+}

@@ -12,7 +12,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Notification } from '@open-mercato/core/modules/notifications/data/entities'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { createClubNotificationBatch } from '@/modules/foundation'
+import { createClubNotificationBatch, messageVocabulary } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { wallTimeInZone } from '../lib/activities-rules'
 import { unstaffedWarningDue, unstaffedWarningRecipients, unstaffedWarningWindow } from '../lib/substitutions'
@@ -94,6 +94,7 @@ export async function warnUnstaffedSession(
       date: occurrence.occurrenceDate,
       time: wallTimeInZone(occurrence.startAt, timeZone).slice(0, 5),
     }
+    const vocabulary = await messageVocabulary(container, scope, { sectionId: occurrence.sectionId ?? null })
     const notified: string[] = []
     for (const [linkHref, users] of byLink) {
       const recipientUserIds = [...users].sort()
@@ -109,6 +110,8 @@ export async function warnUnstaffedSession(
           bodyVariables: variables,
         }),
         scope,
+        undefined,
+        vocabulary,
       )
       notified.push(...recipientUserIds)
     }

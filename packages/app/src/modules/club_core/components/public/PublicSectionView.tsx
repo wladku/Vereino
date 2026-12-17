@@ -17,7 +17,7 @@ import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, VocabularyScope } from '@vereino/ui'
 import { PublicClasses } from './PublicClasses'
 import { LogoMark, PublicFrame, PublicNotice } from './PublicFrame'
 import { phoneHref } from '../../lib/public-page'
@@ -126,22 +126,25 @@ function SectionBody({ page }: { page: PublicSectionPage }) {
         </section>
       ) : null}
       <Block id="classes" title={t('club_core.public.classes.title')}>
-        <PublicClasses
-          groups={blocks.groups}
-          schedule={blocks.schedule}
-          prices={blocks.prices}
-          emptyAction={
-            contact ? (
-              <a href="#public-block-contact" className={EMPTY_ACTION_CLASS}>
-                {t('club_core.public.askSection')}
-              </a>
-            ) : (
-              <Link href={`${clubHref(club.slug)}#sections`} className={EMPTY_ACTION_CLASS}>
-                {t('club_core.public.events.seeSections')}
-              </Link>
-            )
-          }
-        />
+        {/* The cards name the section's instructors in the section's words (REQ-SV08, #1683). */}
+        <VocabularyScope vocabulary={section.vocabulary ?? null}>
+          <PublicClasses
+            groups={blocks.groups}
+            schedule={blocks.schedule}
+            prices={blocks.prices}
+            emptyAction={
+              contact ? (
+                <a href="#public-block-contact" className={EMPTY_ACTION_CLASS}>
+                  {t('club_core.public.askSection')}
+                </a>
+              ) : (
+                <Link href={`${clubHref(club.slug)}#sections`} className={EMPTY_ACTION_CLASS}>
+                  {t('club_core.public.events.seeSections')}
+                </Link>
+              )
+            }
+          />
+        </VocabularyScope>
       </Block>
       <SectionActions page={page} placement="footer" />
       {blocks.materials ? (

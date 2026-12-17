@@ -11,7 +11,8 @@ import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
-import type { ClubAccent } from '@vereino/core'
+import { DEFAULT_VOCABULARY, type ClubAccent, type VocabularyId } from '@vereino/core'
+import { messageVocabulary } from '@/modules/foundation'
 import type { ClubScope } from '../data/queries'
 import {
   ALL_CLUBS_MODULES,
@@ -61,6 +62,11 @@ export type AllClubsClub = {
   accent: ClubAccent | null
   current: boolean
   state: 'ok' | 'unavailable'
+  /**
+   * The club's words for people (section vocabulary spec REQ-SV10, #1683), resolved in that club's own scope; the base
+   * words (`sport`) for an unavailable club, of which nothing is read.
+   */
+  vocabulary: VocabularyId
 }
 
 function scopeOf(row: { tenantId: string; organizationId: string }): ClubScope {
@@ -94,7 +100,11 @@ function contributorsOf(container: AwilixContainer): AllClubsContributor[] {
     .map((token) => container.resolve<AllClubsContributor>(token))
 }
 
-function clubOf(club: AccountClub, state: AllClubsClub['state']): AllClubsClub {
+function clubOf(
+  club: AccountClub,
+  state: AllClubsClub['state'],
+  vocabulary: VocabularyId = DEFAULT_VOCABULARY,
+): AllClubsClub {
   return {
     membershipId: club.row.id,
     name: club.display.name,
@@ -102,6 +112,7 @@ function clubOf(club: AccountClub, state: AllClubsClub['state']): AllClubsClub {
     accent: club.display.accent,
     current: club.current,
     state,
+    vocabulary,
   }
 }
 
@@ -128,11 +139,16 @@ async function readClub<T>(
   label: string,
   now: Date,
   read: (subject: AllClubsSubject) => Promise<T>,
-): Promise<T | null> {
+): Promise<{ value: T; vocabulary: VocabularyId } | null> {
   return perClub(club, label, async () => {
     const subject = await subjectOf(club.row, now)
     if (await clubReadRefused(subject.ctx.container, subject.scope, subject.userId)) return null
-    return read(subject)
+    const [value, vocabulary] = await Promise.all([
+      read(subject),
+      // Each club's part in that club's words, read in that club's own container and scope (REQ-SV10).
+      messageVocabulary(subject.ctx.container, subject.scope, { club: true }),
+    ])
+    return { value, vocabulary: vocabulary ?? DEFAULT_VOCABULARY }
   })
 }
 
@@ -148,7 +164,7 @@ export async function allClubsActions(
   const clubs = await clubsOfAccount(container, scope, userId)
   const answers = await Promise.all(
     clubs.map(async (club) => {
-      const items = await readClub(club, 'actions', now, async (subject) => {
+      const read = await readClub(club, 'actions', now, async (subject) => {
         const lists = await Promise.all(
           contributorsOf(subject.ctx.container).map(async (contributor) =>
             contributor.actions ? checkedList(await contributor.actions(subject), actionOf) : [],
@@ -156,7 +172,9 @@ export async function allClubsActions(
         )
         return lists.flat()
       })
-      return items === null ? { ...clubOf(club, 'unavailable'), items: [] } : { ...clubOf(club, 'ok'), items }
+      return read === null
+        ? { ...clubOf(club, 'unavailable'), items: [] }
+        : { ...clubOf(club, 'ok', read.vocabulary), items: read.value }
     }),
   )
   return { clubs: answers }
@@ -182,7 +200,7 @@ export async function allClubsCalendar(
   const clubs = await clubsOfAccount(container, scope, userId)
   const answers = await Promise.all(
     clubs.map(async (club) => {
-      const entries = await readClub(club, 'calendar', now, async (subject) => {
+      const read = await readClub(club, 'calendar', now, async (subject) => {
         const lists = await Promise.all(
           contributorsOf(subject.ctx.container).map(async (contributor) =>
             contributor.calendar ? checkedList(await contributor.calendar(subject, window), calendarEntryOf) : [],
@@ -190,12 +208,12 @@ export async function allClubsCalendar(
         )
         return lists.flat()
       })
-      const items = (entries ?? []).map((entry) => ({
+      const items = (read?.value ?? []).map((entry) => ({
         ...entry,
         membershipId: club.row.id,
         clubShortName: club.display.shortName,
       }))
-      return { club: clubOf(club, entries === null ? 'unavailable' : 'ok'), items }
+      return { club: read === null ? clubOf(club, 'unavailable') : clubOf(club, 'ok', read.vocabulary), items }
     }),
   )
   return {

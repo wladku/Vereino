@@ -6,6 +6,7 @@
 // is known. Neither state shows anything about the guardian or the child.
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { vocabularyT } from '@vereino/core'
 import { InvitationActionsSpot } from '../../../../components/club/InvitationActionsSpot'
 import { InvitationStartButton } from '../../../../components/club/InvitationStartButton'
 import { inspectInvitationLink } from '../../../../services/invitation-links'
@@ -14,8 +15,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function InvitationLinkRoute({ params }: { params?: { token?: string } }) {
   const token = params?.token ?? ''
-  const { t } = await resolveTranslations()
+  const { t: baseT } = await resolveTranslations()
   const page = await inspectInvitationLink(await createRequestContainer(), token)
+  const t = vocabularyT(baseT, page.vocabulary)
   const clubName = page.club?.name || t('people.invitationLink.page.product', 'Vereino')
   return (
     <div className="bg-background text-foreground min-h-svh">
