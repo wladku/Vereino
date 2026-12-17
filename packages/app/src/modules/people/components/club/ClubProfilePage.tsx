@@ -44,7 +44,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { resolveLocaleLabel } from '@open-mercato/shared/lib/i18n/locale-label'
 import { useLocale, useSupportedLocales, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MedicalStatusTag, MemberSwitchField, StatusTag, type MedicalStatusLabels, useClubVocabularyT } from '@vereino/ui'
+import {
+  MedicalStatusTag,
+  MemberSwitchField,
+  StatusTag,
+  type MedicalStatusLabels,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { mayFileDepartureRequest } from '../../lib/departure-rules'
 import { hasPasswordChangedMarker, withoutPasswordChangedMarker } from '../../lib/password-change'
 import { publicPersonName } from '../../lib/member-rules'

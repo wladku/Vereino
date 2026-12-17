@@ -48,7 +48,15 @@ import {
   type CoachChild,
   type GroupChargesView,
 } from './coach-client'
-import { clubToday, MemberSkeleton, MemberSwitchField, StatusTag, useClubTimeZone, useClubToday, useClubVocabularyT } from '@vereino/ui'
+import {
+  clubToday,
+  MemberSkeleton,
+  MemberSwitchField,
+  StatusTag,
+  useClubTimeZone,
+  useClubToday,
+  useClubVocabularyT,
+} from '@vereino/ui'
 
 const BADGES: Record<CoachBadge, { status: 'error' | 'success' | 'warning' | 'neutral'; key: string }> = {
   overdue: { status: 'error', key: 'payments.charges.overdue' },

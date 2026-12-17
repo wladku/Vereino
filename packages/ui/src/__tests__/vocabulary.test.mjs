@@ -226,7 +226,11 @@ test('ClubVocabularyScope renders the base texts until the map answers (server r
     return React.createElement('i', null, useVocabularyT(t)('m.coach'))
   }
   const html = renderToStaticMarkup(
-    React.createElement(ClubVocabularyScope, { call: async () => ({ ok: true, result: MAP }) }, React.createElement(Label)),
+    React.createElement(
+      ClubVocabularyScope,
+      { call: async () => ({ ok: true, result: MAP }) },
+      React.createElement(Label),
+    ),
   )
   assert.equal(html, '<i>Trener</i>')
 })

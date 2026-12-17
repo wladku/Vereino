@@ -15,7 +15,14 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag, formatClockTime, formatDayHeading, formatTimeRange, useClubVocabularyT } from '@vereino/ui'
+import {
+  MemberSkeleton,
+  StatusTag,
+  formatClockTime,
+  formatDayHeading,
+  formatTimeRange,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { buildShareText, type ShareSlot } from '../../lib/share-text'
 import {

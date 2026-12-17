@@ -83,7 +83,12 @@ test("TEST-SV09 a guardian reads the child's swimming session in the swimming wo
         await page.goto(`/club/occurrences/${id}`)
         await expect(page.getByTestId('club-session-title')).toBeVisible()
         await expect(page.locator('html')).toHaveAttribute('lang', locale)
-        await expect(page.locator('dt').filter({ hasText: uiTextIn(locale, key) }).first()).toBeVisible()
+        await expect(
+          page
+            .locator('dt')
+            .filter({ hasText: uiTextIn(locale, key) })
+            .first(),
+        ).toBeVisible()
         await expectNoPageOverflow(page)
       }
 

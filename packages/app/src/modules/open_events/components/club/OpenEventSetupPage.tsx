@@ -19,7 +19,14 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Switch } from '@open-mercato/ui/primitives/switch'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { MemberSkeleton, Notice, ShareableAddress, StatusTag, shareableAddressLabels, useClubVocabularyT } from '@vereino/ui'
+import {
+  MemberSkeleton,
+  Notice,
+  ShareableAddress,
+  StatusTag,
+  shareableAddressLabels,
+  useClubVocabularyT,
+} from '@vereino/ui'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { errorCodes } from '../../lib/error-codes'
 import { CATEGORY_KINDS, SETUP_LIMITS, type CategoryKind } from '../../lib/setup'

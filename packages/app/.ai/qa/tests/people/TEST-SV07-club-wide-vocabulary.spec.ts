@@ -17,7 +17,12 @@ test.describe.configure({ timeout: 420_000 })
 
 type Vocabulary = 'instruction' | 'classes'
 
-async function switchLocale(page: Page, request: Parameters<typeof updateClubSettings>[0], club: Club, locale: 'pl' | 'en') {
+async function switchLocale(
+  page: Page,
+  request: Parameters<typeof updateClubSettings>[0],
+  club: Club,
+  locale: 'pl' | 'en',
+) {
   expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)
   await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
 }
