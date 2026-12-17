@@ -95,18 +95,20 @@ export function useExercise(id: string) {
 
 /**
  * A club's age categories with their values (a caller without `groups.view` gets none, never the platform's 403 toast)
- * — the dictionary of the discipline's section, football by default.
+ * — the dictionary of the discipline's section, football by default — and that discipline.
  */
 export function useAgeCategoryOptions(sectionId?: string | null) {
   return useQuery({
     queryKey: ['training-age-category-options', sectionId ?? null],
-    queryFn: async (): Promise<{ value: string; label: string }[]> => {
+    queryFn: async (): Promise<{ items: { value: string; label: string }[]; discipline: string | null }> => {
       const query = sectionId ? `?sectionId=${encodeURIComponent(sectionId)}` : ''
-      const call = await apiCall<{ items?: { value: string; label: string }[] }>(
+      const call = await apiCall<{ items?: { value: string; label: string }[]; discipline?: string }>(
         `/api/groups/options/age-categories${query}`,
         { headers: { ...OWN_FORBIDDEN_HEADERS } },
       )
-      return call.ok ? (call.result?.items ?? []) : []
+      return call.ok
+        ? { items: call.result?.items ?? [], discipline: call.result?.discipline ?? null }
+        : { items: [], discipline: null }
     },
   })
 }

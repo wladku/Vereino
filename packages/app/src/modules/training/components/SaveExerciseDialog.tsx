@@ -62,10 +62,14 @@ export function SaveExerciseDialog({
   const [busy, setBusy] = React.useState(false)
   // Until the coach picks age categories, the outline's own (a label) is preselected once the club's list is known.
   const [agesTouched, setAgesTouched] = React.useState(false)
-  const outlineAge = ages.data?.find(
+  const outlineAge = ages.data?.items.find(
     (option) => option.label === outlineAgeCategory || option.value === outlineAgeCategory,
   )
-  const form: ExerciseFormState = agesTouched || !outlineAge ? draft : { ...draft, ageCategories: [outlineAge.value] }
+  const withAges: ExerciseFormState =
+    agesTouched || !outlineAge ? draft : { ...draft, ageCategories: [outlineAge.value] }
+  // An outline of a section saves in its section's discipline: its tag lists are offered.
+  const sectionDiscipline = sectionId ? (ages.data?.discipline ?? null) : null
+  const form: ExerciseFormState = sectionDiscipline ? { ...withAges, discipline: sectionDiscipline } : withAges
   const own = exerciseProblems(form, idBase, t)
   const problems = withServerProblem(own, server, [])
   const save = async () => {
@@ -118,7 +122,7 @@ export function SaveExerciseDialog({
             }}
             problems={problems}
             attempted={attempted}
-            ageOptions={ages.data ?? []}
+            ageOptions={ages.data?.items ?? []}
             disciplineEditable={!sectionId}
             clubSwitch="on"
             t={t}

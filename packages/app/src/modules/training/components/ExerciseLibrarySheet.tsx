@@ -199,16 +199,19 @@ export function ExerciseLibrarySheet({
     setEquipment('')
     setPlayers('')
   }
-  // The search field takes the focus when the sheet opens.
+  // The search field takes the focus when the sheet opens (instead of the dialog's first button).
   const searchRef = React.useRef<HTMLInputElement>(null)
-  React.useEffect(() => {
-    if (open) searchRef.current?.focus()
-  }, [open])
   const catalogue = discipline ? exerciseTagCatalogue(discipline) : null
   const partLabel = t(`training.outline.parts.${part}`)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-dvh w-full max-w-lg flex-col gap-3 overflow-y-auto">
+      <DialogContent
+        className="flex max-h-dvh w-full max-w-lg flex-col gap-3 overflow-y-auto"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          searchRef.current?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('training.exercises.sheet.title', { part: partLabel })}</DialogTitle>
           <DialogDescription>{t('training.exercises.sheet.tabMine')}</DialogDescription>

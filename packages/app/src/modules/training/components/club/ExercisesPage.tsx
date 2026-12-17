@@ -284,7 +284,7 @@ function ExerciseEditor({ exercise, t }: { exercise: Exercise; t: Translate }) {
         }}
         problems={withServerProblem(own, server, [])}
         attempted={attempted}
-        ageOptions={ages.data ?? []}
+        ageOptions={ages.data?.items ?? []}
         disciplineEditable={!exercise.sectionId}
         clubSwitch={exercise.mine || exercise.visibility === 'own' ? 'on' : 'locked'}
         t={t}
