@@ -235,7 +235,11 @@ export async function activitiesRefreshFacts(
   )
   const activityIds = [...new Set(occurrences.map((row) => row.activityId))]
   const activities = activityIds.length
-    ? await em.find(Activity, { ...ctx.scope, id: { $in: activityIds } }, { fields: ['id', 'type', 'recurrenceRule', 'isAway'] })
+    ? await em.find(
+        Activity,
+        { ...ctx.scope, id: { $in: activityIds } },
+        { fields: ['id', 'type', 'recurrenceRule', 'isAway'] },
+      )
     : []
   const activityById = new Map(activities.map((row) => [row.id, row]))
   const rows: AttendanceRow[] = occurrences.length

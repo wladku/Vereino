@@ -35,4 +35,3 @@ export async function declareYes(
     async () => (await em.findOne(Attendance, { ...scope, occurrenceId, personId, deletedAt: null }))?.id ?? null,
   )
 }
-

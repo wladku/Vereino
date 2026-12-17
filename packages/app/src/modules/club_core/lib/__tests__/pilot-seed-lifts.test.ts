@@ -161,12 +161,20 @@ describe('the seed plan of the lifts demo (#1686)', () => {
   })
 
   it('leaves lifts out when the profile turns them off, and seeds only the switch with too few children', () => {
-    const off = buildPilotPlan('orly-testowo', profile((raw) => (raw.lifts = false)), '2026-12-16')
+    const off = buildPilotPlan(
+      'orly-testowo',
+      profile((raw) => (raw.lifts = false)),
+      '2026-12-16',
+    )
     expect(off.lifts).toBeNull()
     expect(off.calendar.liftsMatches).toHaveLength(2)
     expect(pilotLiftsKeys(off.lifts)).toEqual([])
     expect(pilotPlanCounts(off)).toMatchObject({ liftsSwitch: 0, liftsConsents: 0, liftsOffers: 0, liftsRequests: 0 })
-    const small = buildPilotPlan('orly-testowo', profile((raw) => (raw.childrenPerGroup = 2)), '2026-12-16')
+    const small = buildPilotPlan(
+      'orly-testowo',
+      profile((raw) => (raw.childrenPerGroup = 2)),
+      '2026-12-16',
+    )
     expect(small.lifts).toEqual({ switchKey: 'lifts:switch', consents: [], noticeAcks: [], offer: null, request: null })
     expect(pilotLiftsKeys(small.lifts)).toEqual(['lifts:switch'])
     expect(pilotPlanCounts(small)).toMatchObject({ liftsSwitch: 1, liftsOffers: 0, liftsRequests: 0 })
@@ -375,7 +383,13 @@ describe('the refresh of the lifts demo (#1686)', () => {
     })
     // Never the test parent's wards, never a participant without a guardian.
     const noGuardian = plan(facts((entry) => delete entry.guardianOf['g1-d']))
-    expect(noGuardian.liftsDeclarations.map((entry) => entry.personId)).toEqual(['g1-b', 'g1-c', 'g2-b', 'g2-c', 'g2-d'])
+    expect(noGuardian.liftsDeclarations.map((entry) => entry.personId)).toEqual([
+      'g1-b',
+      'g1-c',
+      'g2-b',
+      'g2-c',
+      'g2-d',
+    ])
   })
 
   it('plans no demo while lifts are off, and warns when fewer than two families joined', () => {
@@ -433,10 +447,7 @@ describe('the refresh of the lifts demo (#1686)', () => {
       facts((entry) => {
         entry.opponentId = null
         entry.groups = [group('g1', { kind: 'class_group' }), group('g2')]
-        entry.sessions = [
-          awayMatch('g2', 15, { away: false }),
-          awayMatch('g2', -6, { away: false, status: 'done' }),
-        ]
+        entry.sessions = [awayMatch('g2', 15, { away: false }), awayMatch('g2', -6, { away: false, status: 'done' })]
       }),
     )
     expect(result.matches).toEqual([])
@@ -473,7 +484,11 @@ describe('the refresh of the lifts demo (#1686)', () => {
       entry.sessions = [awayMatch('g1', 3), awayMatch('g2', 2)]
     })
     const aheadSummary = refreshSummary(ahead, plan(ahead), () => null)
-    expect(aheadSummary.liftsMatch).toMatchObject({ group: 'Grupa g1', date: day(3), occurrenceId: `away-g1-${day(3)}` })
+    expect(aheadSummary.liftsMatch).toMatchObject({
+      group: 'Grupa g1',
+      date: day(3),
+      occurrenceId: `away-g1-${day(3)}`,
+    })
     // An away match is no regular upcoming match.
     expect(aheadSummary.upcomingMatches.map((entry) => entry.occurrenceId)).toEqual([null, null])
     const none = facts((entry) => {

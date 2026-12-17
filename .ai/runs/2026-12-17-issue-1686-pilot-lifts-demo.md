@@ -75,8 +75,14 @@ an open offer and an open request so the coach's Transport tab is not empty.
 - `yarn generate` — ok.
 - `yarn typecheck` — clean.
 - `npx jest src/modules/club_core/lib/__tests__/pilot-seed src/modules/foundation/lib/__tests__/pilot-seed --coverage` — 109 passed; 100 % statements, branches, functions and lines on `club_core/lib/pilot-seed/*.ts` and `foundation/lib/pilot-seed.ts`.
-- Integration and gate results: see below.
+- TEST-PL08 runs 1–4 failed and were fixed (step 9 above, then: (c) the second refresh found the near match as a
+  group's "next session" and declared absences on it — `nextSessionOf` now skips away matches). Run 5: `1 passed (2.2m)`.
+- `yarn test:integration:vereino --filter <id>`, one id per run, after the last change: TEST-PL04 passed (2.0m),
+  TEST-PF01 (2.1m), TEST-PL01 (2.8m), TEST-PF02 (2.3m), TEST-PL07 (2.4m), TEST-PF05 (2.8m), TEST-PL08 (2.2m).
+- `yarn verify`: first run failed at `format:check` (three files); `yarn format`, then `yarn verify --from format:check`
+  passed every remaining step (test, test:scripts, build included); the steps before it passed in the first run.
 
 ## Open problems / next steps
 
-- None known yet; see the results section.
+- None. On staging, the next nightly refresh gives each listed pilot a near away match; the first `seed-pilot` of a new
+  pilot switches lifts on unless its profile says `lifts: false`.
