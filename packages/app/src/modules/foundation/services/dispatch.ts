@@ -9,7 +9,7 @@ import { createModuleQueue, type Queue } from '@open-mercato/queue'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
-import type { ActingRole, AudienceReason, AudienceSpec, Recipient, RecipientChannel } from '@vereino/core'
+import type { ActingRole, AudienceReason, AudienceSpec, Recipient, RecipientChannel, VocabularyId } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
 import { Delivery, Dispatch } from '../data/entities'
 import { deliveryEmail } from '../encryption'
@@ -33,6 +33,7 @@ import {
   type SkipReason,
 } from '../lib/dispatch-rules'
 import { isOptOutAvailable } from '../lib/email-templates'
+import { paramsWithVocabulary } from '../lib/notification-vocabulary'
 import { contactResolver, resolveAudience, type AudienceContext } from './audience'
 import { resolveEmailTemplate } from './email-templates'
 
@@ -77,6 +78,11 @@ export type DispatchRequest = {
   secrets?: ReadonlyMap<string, Record<string, unknown>>
   /** From `authorizeScoped`: the acting user (null for a job) and the acting role. */
   actor: { userId: string | null; actingRole: ActingRole }
+  /**
+   * The words for people of the message (section vocabulary spec REQ-SV08, #1683; from `messageVocabulary`): the
+   * e-mail and its in-app notice use the variants of this vocabulary. Absent or null: today's words.
+   */
+  vocabulary?: VocabularyId | null
 }
 
 export type EnqueueResult = { dispatchId: string; created: boolean }
@@ -157,7 +163,7 @@ export async function enqueueDispatch(
     sourceId: request.source.id,
     idempotencyKey: request.idempotencyKey,
     audience: request.audience ? { kind: request.audience.kind, ids: [...(request.audience.ids ?? [])] } : null,
-    params: JSON.stringify(parsed.data),
+    params: JSON.stringify(paramsWithVocabulary(parsed.data, request.vocabulary)),
     actorUserId: request.actor.userId,
     actingRole: request.actor.actingRole,
     recipientCount: recipients.length + addresses.length,

@@ -11,7 +11,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { calendarDateInZone, type Recipient } from '@vereino/core'
-import { contactResolver, type DispatchService } from '@/modules/foundation'
+import { contactResolver, messageVocabulary, type DispatchService } from '@/modules/foundation'
 import { Charge } from '../data/entities'
 import { chargeIdsOfConfirmedLeaves } from '../data/queries'
 import type { ChargeReminderParams } from '../emails/templates'
@@ -172,6 +172,13 @@ export async function sendOverdueReminders(
         total: listed.reduce((sum, charge) => sum + charge.remaining, 0),
         payerCode: await ensurePayerCode(container, scope, payerPersonId),
       }
+      // The words of the one child's groups' sections, or the club's for several children (REQ-SV08, #1683).
+      const childIds = [...new Set(listed.flatMap((charge) => rows.get(charge.id)?.personId ?? []))]
+      const vocabulary = await messageVocabulary(
+        container,
+        scope,
+        childIds.length === 1 ? { personId: childIds[0], role: 'participant' } : { club: true },
+      )
       const enqueued = await freshEm(container).transactional(async (tx) => {
         for (const charge of reminded) {
           // Only the charges due a reminder count it (#404). The marker moves only from the count this run read and
@@ -199,6 +206,7 @@ export async function sendOverdueReminders(
             source: { module: 'payments', type: 'payments:charge', id: listed[0].id },
             idempotencyKey: reminderKey(payerPersonId, today, listed),
             actor: { userId: null, actingRole: 'system' },
+            vocabulary,
           },
           { ...resolverCtx, em: tx },
         )

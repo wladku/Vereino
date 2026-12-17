@@ -12,7 +12,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { createClubNotificationBatch } from '@/modules/foundation'
+import { createClubNotificationBatch, messageVocabulary } from '@/modules/foundation'
 import { Activity, CoverRequest, Occurrence } from '../data/entities'
 import { wallTimeInZone } from '../lib/activities-rules'
 import type { CoverRequestStatus } from '../lib/cover-requests'
@@ -91,6 +91,8 @@ async function send(
       bodyVariables: variables,
     }),
     scope,
+    undefined,
+    await messageVocabulary(container, scope, { sectionId: occurrence.sectionId ?? null }),
   )
   return recipientUserIds
 }

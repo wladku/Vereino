@@ -8,7 +8,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { CalendarDate } from '@vereino/core'
-import { resolveMembers, type DispatchService } from '@/modules/foundation'
+import { messageVocabulary, resolveMembers, type DispatchService } from '@/modules/foundation'
 import type { PersonDirectory } from '../../people/services/person-directory'
 import {
   ACCESS_ENDING_TEMPLATE,
@@ -113,6 +113,8 @@ export async function enqueueAccessNotice(
     return { kind: request.kind, recipients: 0, dispatchIds: [] }
   }
   const { template, params, key } = templateOf(request)
+  // A club-wide notice speaks the club's words (section vocabulary spec REQ-SV03, REQ-SV08, #1683).
+  const vocabulary = await messageVocabulary(container, request.club, { club: true })
   const result = await dispatch.enqueue(
     em,
     {
@@ -122,6 +124,7 @@ export async function enqueueAccessNotice(
       source: { module: 'club_core', type: 'club_core:access_state', id: request.stateId },
       idempotencyKey: key,
       actor: { userId: null, actingRole: 'system' as const },
+      vocabulary,
     },
     ctx,
   )

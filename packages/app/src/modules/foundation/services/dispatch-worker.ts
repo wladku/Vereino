@@ -13,7 +13,7 @@ import { classifyOutboundError } from '@open-mercato/core/modules/communication_
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
 import { getNotificationType } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import type { AudienceReason } from '@vereino/core'
+import type { AudienceReason, VocabularyId } from '@vereino/core'
 import {
   deliveryExists,
   dispatchExists,
@@ -43,6 +43,7 @@ import {
   createSendRateLimiter,
 } from '../lib/dispatch-rules'
 import { inAppLinkHref, isOptOutAvailable } from '../lib/email-templates'
+import { splitDispatchVocabulary } from '../lib/notification-vocabulary'
 import { contactResolver } from './audience'
 import { enqueuePacedEmails, getDispatchQueue, loadDelivery, loadDispatch, type DispatchJob } from './dispatch'
 import { emailSender, isEmailDeliveryDisabled } from './email-sender'
@@ -219,10 +220,19 @@ async function deliverEmail(
 function inAppLinkOf(template: EmailTemplate, params: string): string | undefined {
   if (!template.inAppLink) return undefined
   try {
-    const parsed = template.params.safeParse(JSON.parse(params) as unknown)
+    const parsed = template.params.safeParse(splitDispatchVocabulary(JSON.parse(params) as unknown).params)
     return (parsed.success ? inAppLinkHref(template.inAppLink(parsed.data)) : null) ?? undefined
   } catch {
     return undefined
+  }
+}
+
+/** The vocabulary stored with a dispatch's params (#1683), or null; params that are no JSON have none. */
+function dispatchVocabularyOf(params: string): VocabularyId | null {
+  try {
+    return splitDispatchVocabulary(JSON.parse(params) as unknown).vocabulary
+  } catch {
+    return null
   }
 }
 
@@ -254,6 +264,7 @@ async function deliverInApp(
   }
   const userIds = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))]
   const linkHref = inAppLinkOf(template, dispatch.params)
+  const vocabulary = dispatchVocabularyOf(dispatch.params)
   try {
     for (const batch of chunk(userIds, IN_APP_BATCH_SIZE)) {
       // DD-M07: ids and generic keys only (the notifications tables are not encrypted); `channels: ['in_app']` on
@@ -272,6 +283,8 @@ async function deliverInApp(
           channels: ['in_app'],
         },
         scope,
+        undefined,
+        vocabulary,
       )
     }
   } catch (error: unknown) {

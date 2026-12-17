@@ -26,7 +26,13 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { ActingRole, GrantKind, ScopeTarget } from '@vereino/core'
-import { assertClubTakesPublicData, authorizeScoped, contactResolver, type DispatchService } from '@/modules/foundation'
+import {
+  assertClubTakesPublicData,
+  authorizeScoped,
+  contactResolver,
+  messageVocabulary,
+  type DispatchService,
+} from '@/modules/foundation'
 import { paymentsErrors } from '../api/errors'
 import { Charge, Checkout, Order, OrderCampaign, OrderLine, type OrderProduct } from '../data/entities'
 import { orderCancelSchema, orderPlaceSchema, orderUpdateSchema } from '../data/validators'
@@ -372,6 +378,13 @@ async function sendCopy(ctx: CommandRuntimeContext, result: OrderCommandResult):
       contactResolver(ctx.container).contacts([personId], { container: ctx.container, ...scope, scope: [], em }),
     ])
     const copy = result.copy
+    // The copy speaks the words of the campaign's section (section vocabulary spec REQ-SV08, #1683).
+    const campaign = await em.findOne(
+      OrderCampaign,
+      { id: copy.params.campaignId, ...scope },
+      { fields: ['sectionId'] },
+    )
+    const vocabulary = await messageVocabulary(ctx.container, scope, { sectionId: campaign?.sectionId ?? null })
     const dispatch = ctx.container.resolve<DispatchService>('foundationDispatch')
     const { dispatchId } = await em.transactional((tx) =>
       dispatch.enqueue(
@@ -392,6 +405,7 @@ async function sendCopy(ctx: CommandRuntimeContext, result: OrderCommandResult):
           source: { module: 'payments', type: 'payments:order', id: result.entity.id },
           idempotencyKey: `payments:order-copy:${result.entity.id}:${result.entity.updatedAt.toISOString()}`,
           actor: { userId: ctx.auth?.sub ?? null, actingRole: result.actingRole },
+          vocabulary,
         },
         { ...scope, scope: [], em: tx },
       ),

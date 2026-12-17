@@ -4,27 +4,12 @@
 // answers `dict[key] ?? fallback ?? key`, so the variant is asked for WITHOUT the call site's fallback string: with it,
 // a missing variant would answer the fallback instead of the base text. Takes `t` as an argument, so this package
 // imports no platform client source.
-import { DEFAULT_VOCABULARY, isVocabularyId, vocabularyKey, type VocabularyId } from '@vereino/core'
+import { isVocabularyId, vocabularyT, type VocabularyId, type VocabularyTranslate } from '@vereino/core'
 
-export type VocabularyTranslateParams = Record<string, string | number>
-
-/** The shape of the platform `TranslateFn` (`@open-mercato/shared/lib/i18n/context`). */
-export type VocabularyTranslate = (
-  key: string,
-  fallbackOrParams?: string | VocabularyTranslateParams,
-  params?: VocabularyTranslateParams,
-) => string
-
-/** `t` reading the variants of `vocabulary`; for `sport` (or no vocabulary yet) `t` itself, the base texts. */
-export function vocabularyT(t: VocabularyTranslate, vocabulary: VocabularyId | null | undefined): VocabularyTranslate {
-  if (!vocabulary || vocabulary === DEFAULT_VOCABULARY) return t
-  return (key, fallbackOrParams, params) => {
-    const variant = vocabularyKey(key, vocabulary)
-    const variantParams = typeof fallbackOrParams === 'string' ? params : fallbackOrParams
-    const text = variantParams ? t(variant, variantParams) : t(variant)
-    return text !== variant ? text : t(key, fallbackOrParams, params)
-  }
-}
+// `vocabularyT` moved to `@vereino/core` (phase 3, #1683) so the server's e-mails and push messages use the same rule;
+// re-exported here for the pages.
+export { vocabularyT }
+export type { VocabularyTranslate, VocabularyTranslateParams } from '@vereino/core'
 
 /** The answer of `GET /api/club_core/vocabulary` (section vocabulary spec DD-SV05). */
 export type VocabularyMap = {

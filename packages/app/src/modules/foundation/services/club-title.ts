@@ -13,7 +13,10 @@ import {
   type NotificationServiceContext,
 } from '@open-mercato/core/modules/notifications/lib/notificationService'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import type { VocabularyId } from '@vereino/core'
 import { splitByClubTitle, type ClubTitlePrefix } from '../lib/club-title'
+import { withVocabularyKeys } from '../lib/notification-vocabulary'
+import { catalogueHas } from './vocabulary'
 
 /** DI token of the hook (optional; read with `hasRegistration`). */
 export const CLUB_TITLE_TOKEN = 'foundation.clubTitle'
@@ -53,19 +56,24 @@ export async function clubTitlePrefix(
 
 /**
  * `notificationService.createBatch` with the club name in front of the title for linked recipients (DD-GA12): one call
- * for the others, unchanged, and one with the club title key. Returns every notification created.
+ * for the others, unchanged, and one with the club title key. With a `vocabulary` (section vocabulary spec DD-SV06,
+ * #1683; from `messageVocabulary`), each part stores the variant keys of its title and body where the catalogues hold
+ * them, after the club title is chosen. Returns every notification created.
  */
 export async function createClubNotificationBatch(
   container: AwilixContainer,
   input: CreateBatchNotificationInput,
   ctx: NotificationServiceContext,
   options?: CreateBatchNotificationOptions,
+  vocabulary?: VocabularyId | null,
 ): Promise<Notification[]> {
   const prefix = await clubTitlePrefix(container, input.recipientUserIds, ctx)
   const service = resolveNotificationService(container)
+  const has = vocabulary ? await catalogueHas() : null
   const created: Notification[] = []
   for (const part of splitByClubTitle(input, prefix)) {
-    created.push(...(await service.createBatch(part, ctx, options)))
+    const worded = has ? withVocabularyKeys(part, vocabulary, has) : part
+    created.push(...(await service.createBatch(worded, ctx, options)))
   }
   return created
 }

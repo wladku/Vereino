@@ -15,6 +15,7 @@ import {
   pickVocabularyKey,
   toVocabularyId,
   vocabularyKey,
+  vocabularyT,
 } from '../vocabulary.ts'
 
 test('the catalogue holds sport, instruction and classes; sport by default, classes neutral', () => {
@@ -92,4 +93,85 @@ test('pickVocabularyKey returns the variant only when the dictionary knows it', 
     pickVocabularyKey(() => true, 'k', 'sport'),
     'k',
   )
+})
+
+// vocabularyT (moved from @vereino/ui in #1683): the variant, else the base text, never the call site's fallback.
+// The platform translator's rule: dict[key] ?? fallback ?? key, with {param} replaced.
+function translator(dict) {
+  return (key, fallbackOrParams, params) => {
+    const fallback = typeof fallbackOrParams === 'string' ? fallbackOrParams : undefined
+    const values = typeof fallbackOrParams === 'string' ? params : fallbackOrParams
+    const template = dict[key] ?? fallback ?? key
+    return values
+      ? template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match))
+      : template
+  }
+}
+
+const dict = {
+  'm.coach': 'Trener',
+  'm.coach__instruction': 'Instruktor',
+  'm.cancelled': 'Odwołany przez: {name} (trener)',
+  'm.cancelled__classes': 'Odwołany przez: {name} (prowadzący)',
+  'm.count.few': '{count} zawodników',
+  'm.count.few__instruction': '{count} uczestników',
+}
+const t = translator(dict)
+
+test('sport and a missing vocabulary are the base translator itself', () => {
+  assert.equal(vocabularyT(t, 'sport'), t)
+  assert.equal(vocabularyT(t, null), t)
+  assert.equal(vocabularyT(t, undefined), t)
+})
+
+test('a vocabulary reads its variant, with or without params and fallback', () => {
+  const instruction = vocabularyT(t, 'instruction')
+  assert.equal(instruction('m.coach'), 'Instruktor')
+  assert.equal(instruction('m.coach', 'Coach'), 'Instruktor')
+  assert.equal(instruction('m.count.few', { count: 3 }), '3 uczestników')
+  const classes = vocabularyT(t, 'classes')
+  assert.equal(classes('m.cancelled', 'Cancelled by {name}', { name: 'Anna' }), 'Odwołany przez: Anna (prowadzący)')
+})
+
+test('a missing variant falls back to the base text, not to the call site fallback, and keeps the params', () => {
+  const classes = vocabularyT(t, 'classes')
+  assert.equal(classes('m.coach', 'Coach (fallback)'), 'Trener')
+  assert.equal(classes('m.count.few', { count: 5 }), '5 zawodników')
+  assert.equal(vocabularyT(t, 'instruction')('m.cancelled', 'x', { name: 'Ola' }), 'Odwołany przez: Ola (trener)')
+})
+
+test('a key missing everywhere answers the call site fallback, else the key, as the platform does', () => {
+  const instruction = vocabularyT(t, 'instruction')
+  assert.equal(instruction('m.unknown', 'Fallback'), 'Fallback')
+  assert.equal(instruction('m.unknown'), 'm.unknown')
+})
+
+// vocabularyFallbackT (#1683): the server's (key, fallback, params) translator, as `createFallbackTranslator` builds it.
+import { vocabularyFallbackT } from '../vocabulary.ts'
+
+function fallbackTranslator(dict) {
+  const base = translator(dict)
+  return (key, fallback, params) => {
+    const value = params ? base(key, params) : base(key)
+    if (value !== key) return value
+    if (fallback === undefined) return key
+    return params
+      ? fallback.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+      : fallback
+  }
+}
+const ft = fallbackTranslator(dict)
+
+test('the fallback translator: sport and no vocabulary are the translator itself', () => {
+  assert.equal(vocabularyFallbackT(ft, 'sport'), ft)
+  assert.equal(vocabularyFallbackT(ft, null), ft)
+})
+
+test('the fallback translator reads the variant, else the base text, else the call site fallback', () => {
+  const classes = vocabularyFallbackT(ft, 'classes')
+  assert.equal(classes('m.cancelled', 'Cancelled by {name}', { name: 'Anna' }), 'Odwołany przez: Anna (prowadzący)')
+  assert.equal(classes('m.coach', 'Coach'), 'Trener')
+  assert.equal(vocabularyFallbackT(ft, 'instruction')('m.coach'), 'Instruktor')
+  assert.equal(classes('m.unknown', 'Fallback {x}', { x: 1 }), 'Fallback 1')
+  assert.equal(classes('m.unknown'), 'm.unknown')
 })
