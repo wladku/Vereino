@@ -19,7 +19,7 @@ import {
 /** Registers an allow-list entry in a module's `di.ts`; throws on an invalid entry so the mistake shows at boot. */
 export function registerPushAllowListEntry(container: AwilixContainer, entry: RegisteredAllowListEntry): void {
   const problem = registeredEntryProblem(entry)
-  if (problem) throw new Error(`[internal] push allow-list entry ${String(entry?.type)}: ${problem}`)
+  if (problem) throw new Error(`[internal] push allow-list entry ${entry.type}: ${problem}`)
   container.register({ [pushAllowListToken(entry.type)]: asValue(entry) })
 }
 

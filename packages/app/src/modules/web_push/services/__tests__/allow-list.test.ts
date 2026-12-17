@@ -38,12 +38,12 @@ describe('push allow-list registration (#1700)', () => {
 
   it('refuses an invalid entry at registration and ignores one registered by hand', () => {
     const container = createContainer()
-    expect(() => registerPushAllowListEntry(container, { ...ENTRY, category: 'venues' as never })).toThrow(
-      'push allow-list entry some_module.session_soon: category',
-    )
-    expect(() => registerPushAllowListEntry(container, { ...ENTRY, type: 'activities.occurrence_cancelled' })).toThrow(
-      'type_built_in',
-    )
+    expect(() => {
+      registerPushAllowListEntry(container, { ...ENTRY, category: 'venues' as never })
+    }).toThrow('push allow-list entry some_module.session_soon: category')
+    expect(() => {
+      registerPushAllowListEntry(container, { ...ENTRY, type: 'activities.occurrence_cancelled' })
+    }).toThrow('type_built_in')
     container.register({
       [pushAllowListToken('some_module.bad')]: asValue({ ...ENTRY, type: 'some_module.bad', params: ['reason'] }),
       // Registered under another type's token: never used.

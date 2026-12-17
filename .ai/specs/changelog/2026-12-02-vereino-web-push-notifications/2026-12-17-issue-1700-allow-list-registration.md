@@ -1,0 +1,1 @@
+| 2026-12-17 | #1700 (D-067 PC-3): the allow-list takes entries registered by other modules from their `di.ts` (`registerPushAllowListEntry`, token `web_push.allowList.<type>`): closed categories, own catalogue template, closed parameters without free-text or person variables; built-in types cannot be overridden and an invalid registration is never pushed |
