@@ -40,6 +40,10 @@
 - `TEST-PD08` first run: 422 `declaration_kind_absence_only` (the training only takes absence reports; the test now declares `no`): passed. `TEST-PD02`, `TEST-PD06`: passed.
 - `TEST-PD10`: failed twice on test setup (a guardian who is the only guardian of other wards cannot leave; an open account and an active guardianship block anonymisation); the test now erases the second guardian G3 after ending the guardianship and closing the account.
 
+- Final rebuild with both children merged: `TEST-PD10`, `TEST-PD01` (API and panel), `TEST-N01`, `ISSUE-628` (club_documents), `ISSUE-483` (Today without refusals): passed (TEST-PD01 panel and TEST-N01 needed test fixes first: the preview counts the confirmers, the ended API token after the browser sign-in, the new Club menu item in both lists of TEST-N01).
+- `yarn verify`: failed at `lint` (a `Number()` in TEST-PD06; earlier also the local Playwright HTML report under the ignored `test-results/`, removed), then at `test` (`club-title-catalogs`: the notification title needs its `titleWithClub` variant; and the `@vereino/core` role test lists the new member feature); after the fixes `yarn verify --from lint` and `--from test`: every step passed, build included.
+- `yarn guard`: no blocking findings (warning: `AGENTS.md` changed — the new Never rule).
+
 ## Open problems
 
 - Production enablement waits for the lawyer's answers L1, L3, L4 (Q-PD01, Q-PD02, Q-PD11), as the spec says.
