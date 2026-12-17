@@ -40,7 +40,7 @@ import {
 
 const M = 'packages/app/src/modules'
 const T = 'packages/app/.ai/qa/tests'
-const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 /** A workflow with the four heavy jobs, each naming its own scripts the ways `ci.yml` does. */
 const WORKFLOW = [
