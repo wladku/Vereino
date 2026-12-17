@@ -23,6 +23,7 @@ import { cancellationCoordinatorIds, findActingRole, type AudienceSpec, type Gra
 import {
   authorizeScoped,
   contactResolver,
+  messageVocabulary,
   renderLocalized,
   type TargetLock,
   foundationErrors,
@@ -209,6 +210,8 @@ const createThreadCommand: CommandHandler<Record<string, unknown>, ThreadCommand
           source: { module: 'communication', type: 'communication:thread_message', id: messageId },
           idempotencyKey: `communication:thread:${messageId}`,
           actor: { userId: ctx.auth?.sub ?? null, actingRole },
+          // The e-mail speaks the words of the thread's section (section vocabulary spec REQ-SV08, #1683).
+          vocabulary: await messageVocabulary(ctx.container, scope, { sectionId: target.sectionId ?? null }),
         },
         { ...scope, scope: authorized.scope, em },
       )
@@ -351,6 +354,7 @@ const startDirectCommand: CommandHandler<Record<string, unknown>, ThreadCommandR
           source: { module: 'communication', type: 'communication:thread_message', id: messageId },
           idempotencyKey: `communication:thread:${messageId}`,
           actor: { userId: ctx.auth?.sub ?? null, actingRole },
+          vocabulary: await messageVocabulary(ctx.container, scope, { sectionId: group.sectionId ?? null }),
         },
         { ...scope, scope: authorized.scope, em },
       )
@@ -880,6 +884,8 @@ const recordCancellationCommand: CommandHandler<Record<string, unknown>, Cancell
           // Keyed by the cancellation event (S4.6): a replayed event finds this dispatch and adds nothing.
           idempotencyKey: `communication:cancel:${parsed.eventKey}`,
           actor: { userId: null, actingRole: 'system' },
+          // J-SV02: the e-mail speaks the words of the session's section (REQ-SV08, #1683).
+          vocabulary: await messageVocabulary(ctx.container, scope, { sectionId: occurrence.sectionId ?? null }),
         },
         { ...scope, scope: authorized.scope, em },
       )
@@ -1140,6 +1146,7 @@ const recordRescheduleCommand: CommandHandler<Record<string, unknown>, Cancellat
           // Keyed by the change event (DD-A09): a replayed event finds this dispatch and adds nothing.
           idempotencyKey: `communication:reschedule:${parsed.eventKey}`,
           actor: { userId: null, actingRole: 'system' },
+          vocabulary: await messageVocabulary(ctx.container, scope, { sectionId: target.sectionId ?? null }),
         },
         { ...scope, scope: authorized.scope, em },
       )
