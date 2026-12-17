@@ -57,6 +57,16 @@ function Sheet({ data }: { data: VersionPrint }) {
   )
 }
 
+const noSubscription = () => () => {}
+
+function openedFromPanel(): boolean {
+  try {
+    return new URL(document.referrer).pathname.startsWith('/backend')
+  } catch {
+    return false
+  }
+}
+
 export function VersionPrintPage({ id }: { id: string }) {
   const t = useT()
   const query = useQuery({
@@ -69,7 +79,11 @@ export function VersionPrintPage({ id }: { id: string }) {
       t('club_documents.print.version.fileName', { title: data.documentTitle, number: data.number }),
     [t],
   )
-  const backHref = query.data ? `/backend/club/documents/${encodeURIComponent(query.data.documentId)}` : '/backend'
+  // Opened from the panel editor: back to it; from the phone print list (coordinator, treasurer; #1698): back to
+  // `/club/documents`, never into the panel.
+  const fromPanel = React.useSyncExternalStore(noSubscription, openedFromPanel, () => false)
+  const backHref =
+    fromPanel && query.data ? `/backend/club/documents/${encodeURIComponent(query.data.documentId)}` : '/club/documents'
   return (
     <PrintShell load={query} fileName={fileName} backHref={backHref} testId="club-version-print">
       {(data) => <Sheet data={data} />}
