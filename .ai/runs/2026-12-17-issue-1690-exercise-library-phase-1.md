@@ -74,7 +74,24 @@
 
 ## Results
 
-(filled in below as the runs finish)
+- `yarn test:integration:vereino --filter …` (one id per run):
+  - TEST-EX03: run 1 `1 passed (2.2m)`.
+  - ISSUE-628 (cross-club isolation, the new inventory entries): `1 passed (6.0m)`.
+  - TEST-O05 (phone editor, changed): `1 passed (2.3m)`.
+  - TEST-EX11: run 1 failed — the save dialog of a swimming outline offered the football topics (the dialog did not
+    know the section's discipline). Fixed: the dialog takes the discipline the age category route returns for the
+    outline's section. Run 2: `1 passed (1.8m)`.
+  - ISSUE-847 (panel editor, changed): run 1 failed with a strict-mode violation — the new panel list repeats the
+    exercise names. The assertion now looks in the read view (`training-outline-read`). Run 2: `1 passed (1.9m)`.
+  - TEST-EX04: run 1 strict-mode violation on the panel's sr-only button text (`{ exact: true }` added); run 2
+    `Cannot read properties of undefined (reading 'main')` — the browser sign-in ended the administrator's API token
+    (lesson `sign-in-browser-ends-the-api-token`), now read as the coach; run 3 `1 passed (1.9m)`.
+  - TEST-EX02: run 1 `toBeFocused` failed — the dialog's own autofocus took the focus from the search field; the sheet
+    now focuses it in `onOpenAutoFocus`. Run 2 expected an empty warm-up list, but the own warm-up exercise fits the
+    warm-up (test mistake, fixed). Run 3 the axe scan reloads the page and closes the sheet; the `ready` callback now
+    opens it. Run 4 `1 passed (2.1m)`.
+- `yarn verify`: all 27 steps passed.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
