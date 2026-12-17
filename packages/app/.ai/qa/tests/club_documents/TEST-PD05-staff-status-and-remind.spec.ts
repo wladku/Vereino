@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { calendarDate, createClub } from '../_fixtures/club'
+import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
 import { addMembership, signedInStaff } from '../_fixtures/groups'
 import {
   ageReminders,
@@ -17,10 +18,11 @@ import {
 // group A reads who in A is missing — names and states, no confirmers, no "Remind" — and nothing of group B or of the
 // club outside A; the section's coordinator reads A and B with "Remind". "Remind" on the publish day answers 429 (the
 // reminder at publish counts); three days later it reminds the guardians and adults of A's missing people only, and
-// again the same day answers 429. A coach cannot remind.
+// again the same day answers 429. A coach cannot remind. On a 375 px phone the coach reaches the list from the group
+// page and sees no buttons; the coordinator sees "Remind" (disabled until the next date) and "Record paper".
 test.describe.configure({ timeout: 600_000 })
 
-test('TEST-PD05 the coach reads, the coordinator reminds within the 3-day window', async ({ request }) => {
+test('TEST-PD05 the coach reads, the coordinator reminds within the 3-day window', async ({ page, request }) => {
   const club = await createClub(request, 'test-pd05-staff')
   try {
     const docs = await documentsClubFor(request, club)
@@ -99,6 +101,31 @@ test('TEST-PD05 the coach reads, the coordinator reminds within the 3-day window
     expect((await remind(request, coordinator.token, id, { groupId: docs.groupB })).status).toBe(429)
     // Another section's group is outside the coordinator's reach.
     expect((await remind(request, coordinator.token, id, { groupId: docs.groupC })).status).toBe(404)
+
+    // On the phone: the coach follows the group page's link and reads the list without buttons; the coordinator sees
+    // "Remind" (disabled until the next allowed date) and "Record paper".
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInBrowser(page, request, club, coach.userId, coach.email)
+    await page.goto(`/club/groups/${docs.groupA}`)
+    await page.getByTestId('club-group-documents').click()
+    await expect(page).toHaveURL(new RegExp(`/club/documents/status\\?groupId=${docs.groupA}`))
+    const card = page.getByTestId('club-documents-status-document').first()
+    await expect(card).toBeVisible()
+    await expect(card.getByTestId('club-documents-status-count')).toContainText('0/5')
+    await expect(card.getByTestId('club-documents-status-missing').first()).toBeVisible()
+    await expect(card).toContainText('Jan Kowalski')
+    await expect(page.getByTestId('club-documents-status-no-confirmer')).toHaveCount(1)
+    await expect(page.getByTestId('club-documents-remind')).toHaveCount(0)
+    await expect(page.getByTestId('club-documents-paper-open')).toHaveCount(0)
+    await page.goto(`/club/documents/status?groupId=${docs.groupB}`)
+    await expect(page.getByTestId('club-documents-status-not-found').first()).toBeVisible()
+
+    await switchBrowserUser(page, request, club, coordinator.userId, coordinator.email)
+    await page.goto(`/club/documents/status?groupId=${docs.groupA}`)
+    await expect(page.getByTestId('club-documents-status-document').first()).toBeVisible()
+    await expect(page.getByTestId('club-documents-remind').first()).toBeDisabled()
+    await expect(page.getByTestId('club-documents-remind-hint').first()).toBeVisible()
+    await expect(page.getByTestId('club-documents-paper-open').first()).toBeVisible()
   } finally {
     await club.cleanup()
   }
