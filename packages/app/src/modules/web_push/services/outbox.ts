@@ -17,7 +17,7 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { CLUB_TITLE_SUFFIX, CLUB_TITLE_VARIABLE, baseTitleKey, renderLocalized } from '@/modules/foundation'
 import { PushDelivery, PushPreference, PushSubscription } from '../data/entities'
 import { COLLAPSED_TAG, capDecision, capWindowStart, type CapDecision } from '../lib/cap'
-import { allowListEntry, entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
+import { entryForTitleKey, storedCategories, type PushCategory } from '../lib/categories'
 import { clubSendsPerSecond } from '../lib/config'
 import {
   LEASE_MS,
@@ -52,6 +52,7 @@ import {
   type StoredNotification,
   type WebPushScope,
 } from './directory'
+import { resolveAllowListEntry } from './allow-list'
 import { sendPush } from './sender'
 import { pushAvailability } from './vapid'
 
@@ -137,7 +138,8 @@ export async function enqueueForNotification(
     organizationId: event.organizationId,
   })
   if (!notification || !notification.organizationId || notification.recipientUserId !== event.recipientUserId) return []
-  const listed = allowListEntry(notification.type)
+  // Built-in or registered by a module (#1700); a type on neither list is never pushed.
+  const listed = resolveAllowListEntry(container, notification.type)
   if (!listed) return []
   // A linked person's title key carries the club variant's suffix (DD-GA12, #1143); the variant is chosen by the base.
   const allowed = entryForTitleKey(listed, baseTitleKey(notification.titleKey))
