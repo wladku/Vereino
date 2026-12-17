@@ -13,7 +13,44 @@ Phase 2: staff on the phone (group link, status page), "Remind", paper confirmat
 
 1. Duplicate guard: no other queued or running run for #1698. Phase 1 (#1697) merged as PR #1704 the same day. Claimed the issue (assignee, `in-progress`, `🤖` comment).
 2. Backend slice (commit `0ddb73efa`), see *Decisions*.
-3. UI in two child tasks with disjoint scopes (briefs below).
+3. UI in two child tasks with disjoint scopes (briefs below): `55431c7a` phone UI (branch `feat/issue-1698-club-documents-phone-ui`), `e25d477f` panel UI (branch `feat/issue-1698-club-documents-panel-ui`). Both branches had been created at `main` by the orchestrator and were reset to the parent tip by the children before any work. Each diff reviewed and merged with `--no-ff`; the i18n catalogs merged without conflict (disjoint prefixes), both stay sorted with 376 keys.
+4. Integration tests written by the root: TEST-PD05 (API and the phone page of the coach and the coordinator), TEST-PD07 (API) and TEST-PD07 panel (made from child B's throwaway spec), TEST-PD11, TEST-PD12; TEST-PD06 extended to the phase 2 grants.
+5. Child A's finding fixed by the root: the version print's back link led a coordinator or treasurer from the phone into the panel; it now goes back to `/club/documents` unless the page was opened from `/backend`.
+
+## Decisions
+
+- **Two new read routes** beyond the spec's table (recorded in the API table and the changelog file): `GET /groups/{id}/status` (the phone page needs one group's documents in one read, with the reminder availability and the paper picker) and `GET /staff/documents` (the coordinator's and treasurer's print list; an empty list for plain members, never a 403, so the member page may always ask).
+- **Paper is its own command** `club_documents.confirmations.record_paper` on the same route (the body's `channel: 'paper'` selects it): its grants (club administrator, or the coordinator of a section of the subject's group, with `remind` or `manage`) differ from the member's confirm. A subject outside the document's scope or the caller's reach is skipped as `not_in_scope`, so the answer tells nothing about another section. Any published version of the document may be recorded (the version on the paper); the date may be neither after today nor before that version's publish date (club dates). The date is stored at noon UTC.
+- **Reach from grants, never role names** (`lib/staff.ts`): club administrator everything; coordinator the groups of their sections (status, remind, paper, confirmation print, version print of their sections' and their groups' documents, never a club-wide one); coach the groups they coach, read-only; treasurer prints every version and reads no status.
+- **"Remind"** shares the 3-day key window with the reminder at publish (`services/reminders.ts` refactored into `enqueueReminders` + `publishReminders`); 429 `club_documents_reminder_too_soon` with `nextAllowedOn` only when there were confirmers and all were inside the window; no missing people answers 202 with 0. A coordinator reminding a club-wide document must name a group (the reach is the group's section).
+- **Copy** takes no lock token (it does not change the source); the copy holds the current version's text (a never-published source: its draft), the same kind and scope, and the given dates; undoable while it is an unpublished draft.
+- **"All clubs"** counts only (`documents_unconfirmed`, path `/club/documents`); no title, id or child leaves the club.
+- TEST-PD05's "3 days later" moves the reminder keys' dates back in `foundation_dispatches` (`ageReminders`): the server clock cannot move.
+
+## Files changed
+
+- `club_documents`: `acl.ts`, `di.ts`, `lib/staff.ts` (new), `lib/reminders.ts`, `lib/documents.ts`, `lib/error-codes.ts`, `data/validators.ts`, `commands/{documents,confirmations,reminders}.ts`, `services/{staff,all-clubs-contribution}.ts` (new), `services/{reminders,status,views}.ts`, routes `api/status`, `api/versions/[id]/print`, `api/documents/[id]/{confirmations,reminders,copy}`, `api/groups/[id]/status`, `api/staff/documents`, `api/shared.ts`; phone UI (`components/member/*`, `frontend/club/documents/status`, the version print meta, widget `club-group-documents`); panel UI (`components/panel/*`, `backend/club/documents/[id]/page.tsx`); `components/print/VersionPrintPage.tsx`; i18n en and pl.
+- `account_links`: `lib/all-clubs.ts` (+ test), `components/club/account-links-client.ts`, i18n.
+- `@vereino/core` `roles.ts`: coordinator `club_documents.status` + `.remind`, coach `club_documents.status`.
+- Tests: `_fixtures/club-documents.ts`, isolation inventory, TEST-PD05, PD06, PD07, PD07 panel, PD11, PD12.
+- Spec API table and changelog file `2026-12-17-issue-1698-phase-2.md`.
+
+## Commands and results
+
+- `yarn jest src/modules/club_documents --coverage` (lib): 49 passed, 100 % lines, branches, functions (first run 83 % branches in `lib/reminders.ts`: an optional chain and an untested order; rewritten and a test added). `@vereino/core` `yarn test`: 247 passed.
+- `yarn typecheck`, `npx tsc -p .ai/qa/tests/tsconfig.json`, eslint on the module: clean. `yarn route-isolation:check`: 437 routes, 890 probes, 0 problems.
+- `yarn test:integration:vereino --filter …`, each run locally: TEST-PD07 (API) passed; TEST-PD12, PD11, PD05 (API) passed; TEST-PD06 failed at the treasurer's print page (`club-version-print-sheet` not found — the page still required `club_documents.manage` before child A's change), passed after the merge; TEST-PD05 with the phone part, ISSUE-483: passed; TEST-PD07 (API + panel), TEST-PD01 (API + panel): passed.
+- `yarn verify`: failed at `i18n:check-hardcoded` (`PaperConfirmationSheet.tsx`: `throw new Error('no version')`), fixed with an `[internal]` message; `yarn verify --from i18n:check-hardcoded`: every step passed, build included.
+- `yarn guard`: no blocking findings.
+
+## Open problems
+
+- Production enablement still waits for the lawyer's answers L1, L3, L4 (Q-PD01, Q-PD02, Q-PD11).
+- Polish for later (child A): at 375 px the paper sheet's footer covers the last radio until scrolled.
+
+## Next steps
+
+- Phase 3 (E49-S04): documents in the sign-up form.
 
 ## Child briefs
 
