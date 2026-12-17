@@ -242,14 +242,14 @@ function ExerciseEditor({
   const label = `${t(`training.outline.parts.${part}`)} ${String(index + 1)}`
   return (
     <li className="flex flex-col gap-3 rounded-md border p-3" data-testid="training-exercise-editor">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{label}</span>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap justify-end gap-2">
           {onSaveToLibrary ? (
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              className="h-auto min-h-11 whitespace-normal"
               onClick={onSaveToLibrary}
               disabled={busy}
               data-testid="training-exercise-save-to-library"
