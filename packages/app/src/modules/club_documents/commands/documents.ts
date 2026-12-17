@@ -359,6 +359,7 @@ const publishDocumentCommand: CommandHandler<Record<string, unknown>, DocumentsC
       const asksAgain = versionAsksAgain(nextNumber, parsed.asksAgain)
       const grants = await scopeContract.resolve(ctx, { em })
       const version = em.create(ClubDocumentVersion, {
+        id: randomUUID(),
         ...scope,
         documentId: row.id,
         number: nextNumber,

@@ -6,6 +6,7 @@
 // after version 2 was published (409 `club_documents_version_changed`). A subject the document no longer covers is
 // skipped and reported; a subject the caller may not confirm for refuses the whole request (403
 // `club_documents_not_confirmer`). Not undoable: the log is append-only.
+import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
@@ -104,6 +105,7 @@ const confirmCommand: CommandHandler<Record<string, unknown>, DocumentsCommandRe
           continue
         }
         const row = em.create(ClubDocumentConfirmation, {
+          id: randomUUID(),
           ...scope,
           documentId: document.id,
           versionId: version.id,
