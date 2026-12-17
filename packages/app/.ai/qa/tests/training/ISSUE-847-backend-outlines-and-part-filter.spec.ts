@@ -132,7 +132,7 @@ test('ISSUE-847 the outline list filters by part, and the administrator lists, e
     await expect(page).toHaveURL(new RegExp(`/backend/training/outlines/${fullId}$`))
     const parts = page.getByTestId('training-backend-outline-parts')
     await expect(parts.getByTestId('training-outline-exercise')).toHaveCount(3)
-    await expect(parts.getByText('Strzały z dystansu')).toBeVisible()
+    await expect(parts.getByTestId('training-outline-read').getByText('Strzały z dystansu')).toBeVisible()
     await expect(parts.getByTestId('training-backend-outline-exercises')).toHaveAttribute(
       'href',
       `/club/training/outlines/${fullId}`,

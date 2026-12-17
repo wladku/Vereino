@@ -6,6 +6,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone } from '@vereino/core'
 import type { ActivityFact, OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
+import type { ClubCoreDirectory } from '../../club_core/services/directory'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type { GroupDirectory, GroupDirectoryEntry } from '../../groups/services/group-directory'
 import type { PersonDirectory, PersonDirectoryEntry } from '../../people/services/person-directory'
@@ -156,4 +157,23 @@ export async function clubLibraryLevel(
   assertRegistered(container, CLUB_CORE_SETTINGS)
   const { values } = await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope, em)
   return values.outlineLibraryMaxVisibility
+}
+
+/** `club_core`'s directory token (`CLUB_CORE_DIRECTORY` in `club_core/di.ts`). */
+const CLUB_CORE_DIRECTORY = 'clubCoreDirectory'
+
+/**
+ * The discipline of a section of the club (any-discipline spec REQ-AD04), or null for no section or an unknown one: a
+ * saved exercise takes its outline's section's discipline (exercise library spec *Domain Vocabulary*; #1690).
+ */
+export async function sectionDiscipline(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  sectionId: string | null | undefined,
+  em?: EntityManager,
+): Promise<string | null> {
+  if (!sectionId) return null
+  assertRegistered(container, CLUB_CORE_DIRECTORY)
+  const sections = await container.resolve<ClubCoreDirectory>(CLUB_CORE_DIRECTORY).findSections(scope, [sectionId], em)
+  return sections.get(sectionId)?.discipline ?? null
 }

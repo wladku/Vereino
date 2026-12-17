@@ -1,6 +1,7 @@
 // training records of the cross-club isolation guard (#628; training outlines spec phase 2, #683): a weekly training
 // series of Żaki of its own (three sessions) with a series outline, so each session holds its own copy; an own outline
-// of Żaki's coach with an image on its first exercise; and the session outline of the first session. Phase 4 (#685):
+// of Żaki's coach with an image on its first exercise; the session outline of the first session; and (#1690) a club
+// exercise saved from the own outline's main exercise, with a copy of its image (`exercise`). Phase 4 (#685):
 // the club opens its library level to `public`, shares the own outline (with its image) with the public
 // (`libraryPublicEntry`) and the series outline with clubs on Vereino (`libraryEntry`) — the library tenant is created
 // first (`training library-init`, idempotent; the harness configures it).
@@ -93,7 +94,20 @@ export const seedTraining: ModuleSeed = async ({ request, seeded, api }) => {
     { token: coach },
   )
   refs.sessionOutline = String(listed.body?.items?.[0]?.id)
-  seeded.markers.push(refs.outline, refs.seriesOutline, refs.sessionOutline, refs.outlineImage)
+  // The exercise library (#1690): the coach saves the image's exercise for the club (its image is copied).
+  const saved = await api<Created>('POST', '/api/training/exercises', {
+    token: coach,
+    data: {
+      ...exercise('Gra 1×1 na małe bramki', 40),
+      visibility: 'club',
+      parts: ['main'],
+      topics: ['dribbling_1v1'],
+      fromOutline: { outlineId: refs.outline, part: 'main', index: 0 },
+    },
+    status: 201,
+  })
+  refs.exercise = String(saved.body?.id)
+  seeded.markers.push(refs.outline, refs.seriesOutline, refs.sessionOutline, refs.outlineImage, refs.exercise)
 }
 
 /** Opens the club's library level to `public` and shares two outlines (#685): `libraryPublicEntry`, `libraryEntry`. */
