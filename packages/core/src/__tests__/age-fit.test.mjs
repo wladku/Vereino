@@ -8,6 +8,8 @@ import {
   fitsAgeRange,
   fitsRule,
   referenceYear,
+  sortYoungestFirst,
+  youngestAge,
 } from '../age-fit.ts'
 
 const orlik = { uFrom: 10, uTo: 11 }
@@ -102,4 +104,41 @@ test('birthYearFit is null without a rule or for a year outside 1–9999 (#1448)
   assert.equal(birthYearFit(0, '2026-09-01', rule), null)
   assert.equal(birthYearFit(10000, '2026-09-01', rule), null)
   assert.equal(birthYearFit(2019.5, '2026-09-01', rule), null)
+})
+
+test('youngestAge takes a team category range first, else the ages, else null (#1676)', () => {
+  assert.equal(youngestAge({ uFrom: 6, uTo: 7 }, { ageFrom: 12, ageTo: 13 }), 5)
+  assert.equal(youngestAge(null, skrzaty), 6)
+  assert.equal(youngestAge(null, { ageFrom: null, ageTo: 9 }), 0)
+  assert.equal(youngestAge(null, { ageFrom: null, ageTo: null }), null)
+})
+
+test('sortYoungestFirst orders by youngest age, ageless last, then name, then id (#1676)', () => {
+  const groups = [
+    { id: 'g1', name: 'Juniorzy młodsi', youngestAge: 15 },
+    { id: 'g2', name: 'Młodziki', youngestAge: 11 },
+    { id: 'g9', name: 'Bez wieku B', youngestAge: null },
+    { id: 'g3', name: 'Orliki', youngestAge: 9 },
+    { id: 'g4', name: 'Skrzaty', youngestAge: 5 },
+    { id: 'g8', name: 'Bez wieku A', youngestAge: null },
+    { id: 'g6', name: 'Żaki', youngestAge: 7 },
+    { id: 'g7', name: 'Orliki', youngestAge: 9 },
+    { id: 'g5', name: 'Trampkarze starsi', youngestAge: 13 },
+    { id: 'g0', name: 'Orliki', youngestAge: 9 },
+    { id: 'g10', name: 'Adepci', youngestAge: 9 },
+  ]
+  const sorted = sortYoungestFirst(groups, (group) => group)
+  assert.deepEqual(
+    sorted.map((group) => group.id),
+    ['g4', 'g6', 'g10', 'g0', 'g3', 'g7', 'g2', 'g5', 'g1', 'g8', 'g9'],
+  )
+  assert.equal(groups[0].id, 'g1', 'the input is not reordered')
+  const same = [
+    { id: 'a', name: 'X', youngestAge: 1 },
+    { id: 'a', name: 'X', youngestAge: 1 },
+  ]
+  assert.deepEqual(
+    sortYoungestFirst(same, (group) => group),
+    same,
+  )
 })
