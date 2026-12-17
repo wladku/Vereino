@@ -15,6 +15,7 @@ import { authorizeScoped, scopeContract, trustedScopeOf, type TargetLock } from 
 import { clubDocumentsErrors } from '../api/errors'
 import { ClubDocument, ClubDocumentVersion } from '../data/entities'
 import {
+  copyDocumentSchema,
   createDocumentSchema,
   publishDocumentSchema,
   updateDocumentSchema,
@@ -309,6 +310,78 @@ const updateDocumentCommand: CommandHandler<Record<string, unknown>, DocumentsCo
   },
 }
 
+/**
+ * `club_documents.documents.copy` — "Copy for the next term" (J-PD07, DD-PD07, REQ-PD01; phase 2, #1698): a new draft
+ * with the source's kind, scope and title (or a new title), the given term dates and the text of the source's current
+ * version (a never-published source: its draft text). The source is left as it is; once its `valid_until` passes it
+ * asks nobody. Undoable like a create: the undo removes the copy while it is still an unpublished draft.
+ */
+const copyDocumentCommand: CommandHandler<Record<string, unknown>, DocumentsCommandResult> = {
+  id: 'club_documents.documents.copy',
+  isUndoable: true,
+  atomicReplay: true,
+  async execute(rawInput, ctx) {
+    const load = loader(ctx)
+    const id = randomUUID()
+    const done = await inWriteTransaction(ctx, 'club_documents.documents.copy', async (em) => {
+      const { parsed, entity, tenantId, organizationId } = await authorizeScoped(
+        {
+          input: copyDocumentSchema,
+          resourceKind: DOCUMENT_RESOURCE_KIND,
+          allowedKinds: ADMIN_KINDS,
+          loadTarget: (input, txEm, lock) => load(txEm, input.id, lock),
+          resolveTarget: (_parsed, row, scope) => target(row as ClubDocument, scope),
+          lock: 'none',
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const scope = { tenantId, organizationId }
+      const source = entity as ClubDocument
+      const value: DocumentScope = {
+        scopeKind: source.scopeKind,
+        sectionId: source.sectionId ?? null,
+        groupId: source.groupId ?? null,
+      }
+      // A section or group removed since cannot be copied into (404); the administrator picks another one.
+      await assertScopeIds(ctx, em, scope, value)
+      const validFrom = parsed.validFrom ?? null
+      const validUntil = parsed.validUntil ?? null
+      if (datesProblem(validFrom, validUntil)) await invalid('validUntil')
+      const current = source.currentVersionId
+        ? await em.findOne(ClubDocumentVersion, { id: source.currentVersionId, ...scope })
+        : null
+      const row = em.create(ClubDocument, {
+        id,
+        ...scope,
+        kind: source.kind,
+        title: parsed.title ?? current?.title ?? source.title,
+        ...value,
+        validFrom,
+        validUntil,
+        status: 'draft',
+        draftBody: current ? current.body : (source.draftBody ?? null),
+      })
+      em.persist(row)
+      await em.flush()
+      return result(row, scope, null, { ...documentSnapshot(row), copiedFromId: source.id }, [
+        { id: 'club_documents.document.created', payload: { id: row.id, copiedFromId: source.id } },
+      ])
+    })
+    await afterCommit(done)
+    return done
+  },
+  buildLog: ({ result: done }) =>
+    documentsLog(done, 'club_documents.audit.documents.copy', 'Copy a club document for the next term'),
+  async authorizeReplay({ ctx, logEntry }) {
+    await authorizeUndo(ctx, logEntry.resourceId)
+  },
+  async undo(args) {
+    await createDocumentCommand.undo?.(args)
+  },
+}
+
 const PUBLISH_CODES = {
   wrong_status: 'club_documents_wrong_status',
   empty_body: 'club_documents_empty_body',
@@ -454,6 +527,7 @@ function statusCommand(action: 'archive' | 'restore'): CommandHandler<Record<str
 }
 
 registerCommand(createDocumentCommand)
+registerCommand(copyDocumentCommand)
 registerCommand(updateDocumentCommand)
 registerCommand(publishDocumentCommand)
 registerCommand(statusCommand('archive'))

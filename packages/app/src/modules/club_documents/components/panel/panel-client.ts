@@ -154,6 +154,66 @@ export function documentAction(id: string, action: 'publish' | 'archive' | 'rest
   )
 }
 
+/** "Copy for the next term" (phase 2, J-PD07, #1698): a new draft with the same kind, scope and text. */
+export function copyDocument(
+  id: string,
+  body: { title: string | null; validFrom: string | null; validUntil: string | null },
+) {
+  return sendJson<{ id?: string }>(`${DOCUMENTS_API}/${encodeURIComponent(id)}/copy`, 'POST', body)
+}
+
+/** "Remind" (phase 2, REQ-PD07, #1698): the confirmers of every missing person of the club, at most every 3 days. */
+export function remindDocument(id: string) {
+  return sendJson<{ recipients?: number; nextAllowedAt?: string | null }>(
+    `${DOCUMENTS_API}/${encodeURIComponent(id)}/reminders`,
+    'POST',
+    {},
+  )
+}
+
+/** "Record paper" (phase 2, REQ-PD09, #1698): a signed paper received by staff, for one person. */
+export function recordPaper(
+  id: string,
+  body: {
+    versionId: string
+    subjectPersonId: string
+    confirmedOn: string
+    byPersonId: string | null
+    note: string | null
+  },
+) {
+  return sendJson<{ items?: Array<{ confirmationId: string }>; skipped?: Array<{ reason: string }> }>(
+    `${DOCUMENTS_API}/${encodeURIComponent(id)}/confirmations`,
+    'POST',
+    {
+      channel: 'paper',
+      versionId: body.versionId,
+      subjectPersonIds: [body.subjectPersonId],
+      confirmedOn: body.confirmedOn,
+      byPersonId: body.byPersonId,
+      note: body.note,
+    },
+  )
+}
+
+export type Confirmer = { personId: string; displayName: string | null; role: 'guardian' | 'self' }
+
+export type GroupStatus = {
+  items: Array<{ id: string; rows: Array<{ personId: string; confirmers: Confirmer[] | null }> }>
+}
+
+/** One group's published documents (`GET /groups/{id}/status`): the paper picker's confirmers of a person. */
+export function readGroupStatus(groupId: string) {
+  return readApiResultOrThrow<GroupStatus>(`/api/club_documents/groups/${encodeURIComponent(groupId)}/status`)
+}
+
+/** The `nextAllowedOn` date a refused reminder (429 `club_documents_reminder_too_soon`) names, or null. */
+export function nextAllowedOnOf(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+  const value = (error as { nextAllowedOn?: unknown }).nextAllowedOn
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
+}
+
 /** The club's sections by name, for the section scope picker and the status table's section filter. */
 export async function sectionOptions(): Promise<CrudFieldOption[]> {
   const data = await fetchCrudList<{ id: string; name: string | null }>('club_core/sections', {

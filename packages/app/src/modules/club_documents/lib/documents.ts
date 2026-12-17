@@ -16,6 +16,8 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]
 export const TITLE_MAX = 120
 export const BODY_MAX = 20_000
 export const REASON_MAX = 200
+/** The longest staff note of a paper confirmation (encrypted; phase 2). */
+export const NOTE_MAX = 200
 
 /** The scope of a document as stored: the ids that fit its kind, the others null. */
 export type DocumentScope = { scopeKind: ScopeKind; sectionId: string | null; groupId: string | null }

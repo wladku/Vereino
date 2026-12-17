@@ -3,15 +3,20 @@
 // Contracts*, J-PD01, *Domain Vocabulary* → Current, No confirmer; REQ-PD06; #1697): who in the document's scope has a
 // current confirmation, is missing one, or has nobody who may confirm, from `GET /api/club_documents/status`. Filters:
 // section (club-wide documents) and group (club- and section-wide), and the state; a summary of today's counts above
-// the table. A confirmed row links to the printable confirmation in a new tab.
+// the table. A confirmed row links to the printable confirmation in a new tab. Phase 2 (#1698, REQ-PD09): on a
+// published document a missing or no-confirmer row offers "Record paper" (`PaperDialog`).
 import * as React from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { flash } from '@open-mercato/ui/backend/FlashMessages'
+import { Button } from '@open-mercato/ui/primitives/button'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import type { FilterDef, FilterValues } from '@open-mercato/ui/backend/FilterOverlay'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag, TableLoadError, browserTimeZone, useClubTimeZone } from '@vereino/ui'
 import type { ScopeKind } from '../../lib/documents'
+import { PaperDialog } from './PaperDialog'
 import {
+  DOCUMENTS_KEY,
   STATUS_KEY,
   STATUS_STATES,
   confirmationPrintHref,
@@ -23,13 +28,19 @@ import {
   type StatusRow,
   type TableColumns,
   type Translate,
+  type VersionRow,
 } from './panel-client'
 
 const PAGE_SIZE = 50
 
-function buildColumns(t: Translate, locale: string, timeZone: string): TableColumns<StatusRow> {
+function buildColumns(
+  t: Translate,
+  locale: string,
+  timeZone: string,
+  onRecordPaper: ((row: StatusRow) => void) | null,
+): TableColumns<StatusRow> {
   const empty = t('club_documents.panel.noValue')
-  return [
+  const columns: TableColumns<StatusRow> = [
     {
       id: 'name',
       header: t('club_documents.panel.statusTable.columns.name'),
@@ -99,6 +110,33 @@ function buildColumns(t: Translate, locale: string, timeZone: string): TableColu
           : t('club_documents.panel.version.number', { number: row.original.versionNumber }),
     },
   ]
+  if (onRecordPaper) {
+    columns.push({
+      id: 'actions',
+      header: t('club_documents.panel.statusTable.columns.actions'),
+      enableSorting: false,
+      meta: { priority: 1 },
+      cell: ({ row }) =>
+        row.original.state === 'confirmed' ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid={`club-documents-status-paper-${row.original.personId}`}
+            aria-label={t('club_documents.panel.paper.openFor', {
+              name: row.original.displayName ?? empty,
+            })}
+            onClick={(event) => {
+              event.stopPropagation()
+              onRecordPaper(row.original)
+            }}
+          >
+            {t('club_documents.panel.paper.open')}
+          </Button>
+        ),
+    })
+  }
+  return columns
 }
 
 function filterParams(values: FilterValues): Record<string, string> {
@@ -114,12 +152,20 @@ export function DocumentStatusTable({
   documentId,
   scopeKind,
   sectionId,
+  paper,
 }: {
   documentId: string
   scopeKind: ScopeKind
   sectionId: string | null
+  /** The document's versions, when it is published and staff may record paper confirmations. */
+  paper: { versions: VersionRow[]; currentVersionId: string | null } | null
 }) {
   const t = useT()
+  const queryClient = useQueryClient()
+  const [paperRow, setPaperRow] = React.useState<StatusRow | null>(null)
+  const [paperOpen, setPaperOpen] = React.useState(false)
+  // A new key per opening starts the dialog fresh (today, the current version, nobody named).
+  const [paperKey, setPaperKey] = React.useState(0)
   const locale = useLocale()
   const timeZone = useClubTimeZone() ?? browserTimeZone()
   const headingId = React.useId()
@@ -132,7 +178,23 @@ export function DocumentStatusTable({
     queryFn: () => readStatus({ documentId, ...params, page, pageSize: PAGE_SIZE }),
   })
 
-  const columns = React.useMemo(() => buildColumns(t, locale, timeZone), [t, locale, timeZone])
+  const canRecordPaper = paper !== null && paper.versions.length > 0
+  const columns = React.useMemo(
+    () =>
+      buildColumns(
+        t,
+        locale,
+        timeZone,
+        canRecordPaper
+          ? (row) => {
+              setPaperRow(row)
+              setPaperKey((current) => current + 1)
+              setPaperOpen(true)
+            }
+          : null,
+      ),
+    [t, locale, timeZone, canRecordPaper],
+  )
   const filterDefs = React.useMemo<FilterDef[]>(() => {
     const defs: FilterDef[] = []
     if (scopeKind === 'club') {
@@ -178,7 +240,9 @@ export function DocumentStatusTable({
           })}
         </p>
       ) : null}
-      <div data-testid="club-documents-status-table">
+      {/* `embedded` drops the platform's scroll wrapper: the table scrolls here on a phone instead of the page
+      (`relative` keeps the absolute `sr-only` texts of its links inside the scroll box). */}
+      <div className="relative overflow-x-auto" data-testid="club-documents-status-table">
         <DataTable<StatusRow>
           embedded
           entityId="club_documents:status"
@@ -221,6 +285,30 @@ export function DocumentStatusTable({
           }}
         />
       </div>
+      {paper && paperRow ? (
+        <PaperDialog
+          key={paperKey}
+          documentId={documentId}
+          row={paperRow}
+          versions={paper.versions}
+          currentVersionId={paper.currentVersionId}
+          timeZone={timeZone}
+          open={paperOpen}
+          onOpenChange={setPaperOpen}
+          onRecorded={async () => {
+            flash(
+              t('club_documents.panel.paper.recorded', {
+                name: paperRow.displayName ?? t('club_documents.panel.noValue'),
+              }),
+              'success',
+            )
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: [STATUS_KEY, documentId] }),
+              queryClient.invalidateQueries({ queryKey: [DOCUMENTS_KEY] }),
+            ])
+          }}
+        />
+      ) : null}
     </section>
   )
 }

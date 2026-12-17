@@ -53,6 +53,13 @@ export const errorCodes = [
     status: 403,
     messageKey: 'club_documents.errors.club_documents_not_confirmer',
   },
+  // "Remind" when every confirmer of the missing people was reminded about this document within the last 3 days
+  // (phase 2, REQ-PD07, Q-PD05): the answer names `nextAllowedOn`.
+  {
+    code: 'club_documents_reminder_too_soon',
+    status: 429,
+    messageKey: 'club_documents.errors.club_documents_reminder_too_soon',
+  },
 ] as const satisfies ErrorCodeTable
 
 export type ClubDocumentsErrorCode = (typeof errorCodes)[number]['code']

@@ -5,8 +5,11 @@
 import { addCalendarDays, calendarDaysBetween, isCalendarDate, type CalendarDate } from '@vereino/core'
 import { returnPathOf } from './rules'
 
-/** The modules whose contributor `account_links` calls, in the order their actions are listed. */
-export const ALL_CLUBS_MODULES = ['people', 'activities', 'payments', 'communication'] as const
+/**
+ * The modules whose contributor `account_links` calls, in the order their actions are listed (`club_documents`:
+ * participation declarations spec phase 2, REQ-PD12; #1698).
+ */
+export const ALL_CLUBS_MODULES = ['people', 'activities', 'payments', 'communication', 'club_documents'] as const
 export type AllClubsModule = (typeof ALL_CLUBS_MODULES)[number]
 
 /** The optional DI token of a module's contributor (DD-GA08), e.g. `account_links.allClubs.payments`. */
@@ -15,7 +18,13 @@ export function allClubsContributorToken(module: AllClubsModule): string {
 }
 
 /** What needs action, per kind (each module contributes its own kinds; the page words them). */
-export const ACTION_KINDS = ['consents_missing', 'attendance_undeclared', 'charges_open', 'messages_unread'] as const
+export const ACTION_KINDS = [
+  'consents_missing',
+  'attendance_undeclared',
+  'charges_open',
+  'messages_unread',
+  'documents_unconfirmed',
+] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 
 /** One thing to do in one club, as a contributor answers it. */

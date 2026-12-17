@@ -8,14 +8,15 @@ import {
   documentsClubFor,
   draftDocument,
   published,
+  staffDocuments,
   versionPrint,
 } from '../_fixtures/club-documents'
 
-// TEST-PD06 (participation declarations spec REQ-PD08, REQ-PD14; #1697), phase 1: the guardian and the administrator
-// open the printable confirmation — title, version, body, the child's birth year only, who confirmed, the hash — while
-// a treasurer and another family get 404; the administrator prints the document version with the blank name, date and
-// signature lines and no person; a guardian and a treasurer cannot open the version print (the coordinator's and the
-// treasurer's version print is phase 2).
+// TEST-PD06 (participation declarations spec REQ-PD08, REQ-PD14; #1697, #1698): the guardian, the administrator and
+// the section's coordinator open the printable confirmation — title, version, body, the child's birth year only, who
+// confirmed, the hash — while a treasurer, a coach, another section's coordinator and another family get 404; the
+// administrator, the treasurer and the section's coordinator print the document version with the blank name, date and
+// signature lines and no person (phase 2 on the phone), another section's coordinator and a guardian get 404.
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-PD06 the printable confirmation and the printable document version', async ({ page, request }) => {
@@ -32,6 +33,18 @@ test('TEST-PD06 the printable confirmation and the printable document version', 
       lastName: 'Skarbnik',
       role: 'treasurer',
     })
+    const coordinator = await signedInStaff(request, club, {
+      firstName: 'Celina',
+      lastName: 'Koordynator',
+      role: 'coordinator',
+      sectionId: docs.section,
+    })
+    const otherCoordinator = await signedInStaff(request, club, {
+      firstName: 'Olaf',
+      lastName: 'Inny',
+      role: 'coordinator',
+      sectionId: docs.otherSection,
+    })
 
     // API grants.
     const asGuardian = await confirmationPrint(request, docs.g1.token, confirmationId)
@@ -41,11 +54,32 @@ test('TEST-PD06 the printable confirmation and the printable document version', 
     expect([birthYear, birthYear - 1]).toContain((asGuardian.body?.subject as { birthYear: number }).birthYear)
     expect(JSON.stringify(asGuardian.body)).not.toContain('birthDate')
     expect((await confirmationPrint(request, docs.admin, confirmationId)).status).toBe(200)
+    expect((await confirmationPrint(request, coordinator.token, confirmationId)).status).toBe(200)
+    expect((await confirmationPrint(request, otherCoordinator.token, confirmationId)).status).toBe(404)
     expect((await confirmationPrint(request, treasurer.token, confirmationId)).status).toBe(404)
     expect((await confirmationPrint(request, docs.g2.token, confirmationId)).status).toBe(404)
     expect((await versionPrint(request, docs.admin, versionId)).status).toBe(200)
-    expect((await versionPrint(request, docs.g1.token, versionId)).status).toBe(403)
-    expect((await versionPrint(request, treasurer.token, versionId)).status).toBe(403)
+    const asTreasurer = await versionPrint(request, treasurer.token, versionId)
+    expect(asTreasurer.status, JSON.stringify(asTreasurer.body)).toBe(200)
+    expect(JSON.stringify(asTreasurer.body)).not.toContain('Jan Kowalski')
+    expect((await versionPrint(request, coordinator.token, versionId)).status).toBe(200)
+    expect((await versionPrint(request, otherCoordinator.token, versionId)).status).toBe(404)
+    expect((await versionPrint(request, docs.g1.token, versionId)).status).toBe(404)
+    // A club-wide document: the administrator and the treasurer print it, no section's coordinator.
+    const clubWide = await draftDocument(request, docs.admin, { scopeKind: 'club', title: 'Deklaracja członkowska' })
+    const clubVersion = (await published(request, docs.admin, clubWide)).versionId
+    expect((await versionPrint(request, treasurer.token, clubVersion)).status).toBe(200)
+    expect((await versionPrint(request, coordinator.token, clubVersion)).status).toBe(404)
+    // The phone print list: the treasurer every published document, the coordinator their section's, a guardian none.
+    const listed = async (token: string) => {
+      const result = await staffDocuments(request, token)
+      expect(result.status, JSON.stringify(result.body)).toBe(200)
+      return (result.body?.items ?? []).map((item) => item.id).sort()
+    }
+    expect(await listed(treasurer.token)).toEqual([id, clubWide].sort())
+    expect(await listed(coordinator.token)).toEqual([id])
+    expect(await listed(otherCoordinator.token)).toEqual([])
+    expect(await listed(docs.g1.token)).toEqual([])
 
     // The pages.
     await signInBrowser(page, request, club, docs.g1.userId, docs.g1.email)
@@ -60,9 +94,17 @@ test('TEST-PD06 the printable confirmation and the printable document version', 
     await expect(page.getByTestId('club-confirmation-print-subject')).toContainText('Jan Kowalski')
     await expect(page.getByTestId('club-confirmation-print-confirmer')).toContainText('Anna Kowalska')
     await page.goto(`/club/documents/versions/${versionId}/print`)
-    // The page needs `club_documents.manage`: a guardian never sees the sheet.
+    // The route decides by grants: a guardian never sees the sheet.
     await expect(page.getByTestId('club-version-print-sheet')).toHaveCount(0)
 
+    // The treasurer prints the version on the phone (phase 2).
+    await page.setViewportSize({ width: 375, height: 812 })
+    await switchBrowserUser(page, request, club, treasurer.userId, treasurer.email)
+    await page.goto(`/club/documents/versions/${versionId}/print`)
+    await expect(page.getByTestId('club-version-print-sheet')).toBeVisible()
+    await expect(page.getByTestId('club-version-print-signature')).toBeVisible()
+
+    await page.setViewportSize({ width: 1280, height: 900 })
     await switchBrowserUser(page, request, club, club.adminUserId, club.tenant.email)
     await page.goto(`/club/documents/versions/${versionId}/print`)
     const version = page.getByTestId('club-version-print-sheet')

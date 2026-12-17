@@ -10,6 +10,7 @@ import { ClubDocument, ClubDocumentConfirmation, ClubDocumentVersion } from '../
 import { confirmerRole, confirmersOf } from '../lib/confirmers'
 import type { DocumentKind, DocumentStatus, ScopeKind } from '../lib/documents'
 import { birthYear, hashLabel, referenceNumber } from '../lib/print'
+import { printsVersion, staffReach } from '../lib/staff'
 import { askingFloor, currentConfirmation, isAsking, scopeCovers, stateCounts } from '../lib/status'
 import {
   activeGuardians,
@@ -22,6 +23,7 @@ import {
   participantMemberships,
   type DocumentsScope,
 } from './directory'
+import { documentSectionId } from './staff'
 import { documentStatus, subjectsInScope, versionsOf, type StatusRow } from './status'
 
 export const PAGE_SIZE_DEFAULT = 25
@@ -194,7 +196,11 @@ export async function publishPreview(
   }
 }
 
-/** The panel status table of one document, filtered by group and state, paged. */
+/**
+ * The status table of one document, filtered by section, group and state, paged. `onlyGroupIds` is the caller's reach
+ * below the administrator (a coordinator's sections' groups, a coach's groups; phase 2, #1698): only those groups'
+ * participants are listed and counted, and a section or group filter outside it answers 404.
+ */
 export async function statusTable(
   container: AwilixContainer,
   em: EntityManager,
@@ -208,10 +214,14 @@ export async function statusTable(
     pageSize: number
   },
   now: Date,
+  onlyGroupIds: ReadonlySet<string> | null = null,
 ) {
   const row = await loadDocument(em, scope, filter.documentId)
+  if (onlyGroupIds !== null && filter.groupId && !onlyGroupIds.has(filter.groupId)) {
+    return clubDocumentsErrors.throw('club_documents_scope_not_found')
+  }
   const { today } = await clubClock(container, scope, now, em)
-  const all = await documentStatus(container, em, scope, row, today)
+  const all = await documentStatus(container, em, scope, row, today, onlyGroupIds)
   let sectionGroups: Set<string> | null = null
   if (filter.sectionId) {
     const groups = await findGroups(
@@ -468,6 +478,22 @@ function readsConfirmation(grants: Scope, subjectPersonId: string): boolean {
   )
 }
 
+/** Whether a section coordinator reaches the subject: a participant today of a group in one of their sections. */
+async function coordinatorReadsConfirmation(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: DocumentsScope,
+  grants: Scope,
+  subjectPersonId: string,
+  now: Date,
+): Promise<boolean> {
+  const reach = staffReach(grants)
+  if (reach.coordinatorSectionIds.size === 0) return false
+  const { today } = await clubClock(container, scope, now, em)
+  const memberships = await participantMemberships(container, scope, [subjectPersonId], today, em)
+  return (memberships.get(subjectPersonId) ?? []).some((row) => reach.coordinatorSectionIds.has(row.sectionId))
+}
+
 /** The print payload of a confirmation (REQ-PD08); 404 for an unknown one or one outside the caller's grants. */
 export async function confirmationPrint(
   container: AwilixContainer,
@@ -477,7 +503,15 @@ export async function confirmationPrint(
   id: string,
 ) {
   const row = await em.findOne(ClubDocumentConfirmation, { id, ...scope })
-  if (!row || !readsConfirmation(grants, row.subjectPersonId)) {
+  // The coordinator of a section reaches the confirmations of its participants (phase 2, #1698); a treasurer or a coach
+  // none.
+  if (
+    !row ||
+    !(
+      readsConfirmation(grants, row.subjectPersonId) ||
+      (await coordinatorReadsConfirmation(container, em, scope, grants, row.subjectPersonId, new Date()))
+    )
+  ) {
     return clubDocumentsErrors.throw('club_documents_confirmation_not_found')
   }
   const version = await em.findOne(ClubDocumentVersion, { id: row.versionId, ...scope })
@@ -525,13 +559,26 @@ export async function confirmationPrint(
   }
 }
 
-/** The print payload of a document version for a paper signature (REQ-PD14): club texts only, no person. */
-export async function versionPrint(container: AwilixContainer, em: EntityManager, scope: DocumentsScope, id: string) {
+/**
+ * The print payload of a document version for a paper signature (REQ-PD14): club texts only, no person. The
+ * administrator and the treasurer print every version, the section coordinator those of their sections' documents
+ * (phase 2, #1698); anyone else reads it as unknown (404).
+ */
+export async function versionPrint(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: DocumentsScope,
+  grants: Scope,
+  id: string,
+) {
   const version = await em.findOne(ClubDocumentVersion, { id, ...scope })
   const document = version
     ? await em.findOne(ClubDocument, { id: version.documentId, ...scope, deletedAt: null })
     : null
   if (!version || !document) return clubDocumentsErrors.throw('club_documents_version_not_found')
+  if (!printsVersion(staffReach(grants), await documentSectionId(container, scope, document, em))) {
+    return clubDocumentsErrors.throw('club_documents_version_not_found')
+  }
   const nameOf = await scopeNames(container, scope, [document], em)
   const { timeZone } = await clubClock(container, scope, version.publishedAt, em)
   return {

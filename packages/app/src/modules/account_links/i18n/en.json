@@ -11,6 +11,7 @@
   "account_links.all.kind.attendance_undeclared": "Sessions to answer: {count}",
   "account_links.all.kind.charges_open": "Charges to pay: {count}",
   "account_links.all.kind.consents_missing": "Children without consent to the club rules: {count}",
+  "account_links.all.kind.documents_unconfirmed": "Documents to confirm: {count}",
   "account_links.all.kind.messages_unread": "Unread messages: {count}",
   "account_links.all.loadError": "All clubs could not be loaded.",
   "account_links.all.offline": "You are offline. The page shows what was loaded last.",

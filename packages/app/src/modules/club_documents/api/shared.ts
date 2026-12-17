@@ -126,7 +126,8 @@ export async function documentId(
   code:
     | 'club_documents_not_found'
     | 'club_documents_version_not_found'
-    | 'club_documents_confirmation_not_found' = 'club_documents_not_found',
+    | 'club_documents_confirmation_not_found'
+    | 'club_documents_scope_not_found' = 'club_documents_not_found',
 ): Promise<string> {
   const id = await routeParam(context, 'id')
   if (!isUuid(id)) return clubDocumentsErrors.throw(code)
