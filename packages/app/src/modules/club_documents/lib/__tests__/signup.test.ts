@@ -4,6 +4,7 @@ import {
   isPublicDocument,
   isUuid,
   publicDocumentPath,
+  signupAnswerAllowed,
   signupConfirmer,
   signupDocuments,
   signupQuestionKey,
@@ -76,6 +77,16 @@ describe('the public text page', () => {
     expect(isPublicDocument({ status: 'draft', scopeKind: 'club' })).toBe(false)
     expect(isPublicDocument({ status: 'archived', scopeKind: 'club' })).toBe(false)
     expect(isPublicDocument({ status: 'published', scopeKind: 'club', deletedAt: new Date() })).toBe(false)
+  })
+})
+
+describe('signupAnswerAllowed', () => {
+  it("stores an answer to a published club-wide document or one of the form's section", () => {
+    expect(signupAnswerAllowed({ status: 'published', scopeKind: 'club' }, 'a')).toBe(true)
+    expect(signupAnswerAllowed({ status: 'published', scopeKind: 'section', sectionId: 'a' }, 'a')).toBe(true)
+    expect(signupAnswerAllowed({ status: 'published', scopeKind: 'section', sectionId: 'b' }, 'a')).toBe(false)
+    expect(signupAnswerAllowed({ status: 'archived', scopeKind: 'club' }, 'a')).toBe(false)
+    expect(signupAnswerAllowed({ status: 'published', scopeKind: 'group' }, 'a')).toBe(false)
   })
 })
 

@@ -88,6 +88,19 @@ export function isPublicDocument(document: {
 }
 
 /**
+ * Whether a submit may store an answer to a version of this document for the form's section: a published (not
+ * archived, not deleted) club-wide document, or a section-wide one of that section. The version itself need not be
+ * the current one: the answer names the exact version the form showed, even when a newer one was published meanwhile.
+ */
+export function signupAnswerAllowed(
+  document: { status: DocumentStatus; scopeKind: ScopeKind; sectionId?: string | null; deletedAt?: Date | null },
+  sectionId: string,
+): boolean {
+  if (!isPublicDocument(document)) return false
+  return document.scopeKind === 'club' || document.sectionId === sectionId
+}
+
+/**
  * Whose confirmation an accepted application records: the guardian of a child's application (the acceptance always
  * names one), the applicant themself for an adult's own application (no guardian).
  */

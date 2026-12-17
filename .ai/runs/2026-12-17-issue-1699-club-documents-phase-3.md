@@ -53,9 +53,18 @@ Phase 3: the D-041 sign-up form asks for the club's documents; on acceptance the
 - `yarn verify`: all 27 steps passed (build included).
 - `yarn guard`: no blocking findings; one warning (`AGENTS.md` changed: the Q-PD15 exception line).
 
+## Review
+
+A fresh reviewer agent read the diff (correctness, isolation, AGENTS.md rules). It found no blocking defect; isolation, the `link` rule, transactions, idempotency and the repository rules checked clean. Its three points:
+
+1. **Fixed:** `store` re-listed the current versions inside the submit transaction and silently skipped a "yes" whose version had been superseded between the submit's check and the write, so the application kept no answer. `store` now records the exact version the applicant answered while its document is still a published club-wide document or a section-wide one of the section (`signupAnswerAllowed`, unit-tested).
+2. **Known gap, not changed:** a resubmit that matches an open application (BR-J3 of the sign-up form spec, #1471) returns the existing application without calling any contributor's `store`, so answers given only on the resubmit are dropped. Changing it would change the DD-J17 contract for every contributor. Acceptance then records nothing for that document, and the child shows as missing (staff remind or record paper).
+3. **By design:** a contributor that fails is left out of the form (DD-J17 fails open). With Q-PD07 (shown only), a broken `club_documents` lets an application through without the documents, and they show as missing later.
+
 ## Open problems
 
 - Production enablement still waits for the lawyer's answers L1, L3, L4 (Q-PD01, Q-PD02, Q-PD11).
+- Review points 2 and 3 above (owner's call whether to change the DD-J17 resubmit or fail-open behaviour).
 
 ## Next steps
 

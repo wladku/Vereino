@@ -6,8 +6,9 @@
 //   number, linked to the version's public text (`/p/[club]/documents/[versionId]`) and to be agreed to (only "yes"
 //   answers it);
 // - `store` (the submit's transaction): the versions answered "yes" go into `club_documents_signup_answers` with the
-//   submit time and the version's hash; a key that no longer names a current version is ignored (the submit lists the
-//   questions again first, so it has none);
+//   submit time and the version's hash — the exact version the form showed, also when a newer one was published
+//   between the submit's check and this write, as long as its document is still a published club-wide document or a
+//   section-wide one of this section (`signupAnswerAllowed`);
 // - `answers` (the review page): each stored document with its title and version;
 // - `clear` (anonymisation and deletion of applications): deletes their rows;
 // - `accepted` (the acceptance's transaction): records a confirmation with channel `signup` per stored version for
@@ -23,9 +24,11 @@ import type { EnrolmentQuestionsContributor } from '../../enrolment/services/que
 import { ClubDocument, ClubDocumentConfirmation, ClubDocumentSignupAnswer, ClubDocumentVersion } from '../data/entities'
 import {
   publicDocumentPath,
+  signupAnswerAllowed,
   signupConfirmer,
   signupDocuments,
   signupQuestionKey,
+  versionIdOfKey,
   type SignupCandidate,
 } from '../lib/signup'
 import { clubClock, clubPublicSlug, type DocumentsScope } from './directory'
@@ -105,21 +108,35 @@ export function createSignupQuestionsContributor(container: AwilixContainer): En
     },
 
     async store(em, subject, answers) {
+      const versionIds = [
+        ...new Set(
+          Object.entries(answers).flatMap(([key, value]) => {
+            const versionId = value === true ? versionIdOfKey(key) : null
+            return versionId ? [versionId] : []
+          }),
+        ),
+      ]
+      if (versionIds.length === 0) return
+      const versions = await em.find(ClubDocumentVersion, { ...subject.scope, id: { $in: versionIds } })
+      const documents = await em.find(
+        ClubDocument,
+        { ...subject.scope, id: { $in: [...new Set(versions.map((version) => version.documentId))] } },
+        { fields: ['id', 'status', 'scopeKind', 'sectionId', 'deletedAt'] },
+      )
+      const documentsById = new Map(documents.map((document) => [document.id, document]))
       const now = new Date()
-      const asked = await askedVersions(container, em, subject.scope, subject.sectionId, now)
-      const byKey = new Map(asked.map((entry) => [signupQuestionKey(entry.version.id), entry]))
       let written = false
-      for (const [key, value] of Object.entries(answers)) {
-        const entry = byKey.get(key)
-        if (value !== true || !entry) continue
+      for (const version of versions) {
+        const document = documentsById.get(version.documentId)
+        if (!document || !signupAnswerAllowed(document, subject.sectionId)) continue
         em.persist(
           em.create(ClubDocumentSignupAnswer, {
             id: randomUUID(),
             ...subject.scope,
             applicationId: subject.applicationId,
-            documentId: entry.document.id,
-            versionId: entry.version.id,
-            bodySha256: entry.version.bodySha256,
+            documentId: document.id,
+            versionId: version.id,
+            bodySha256: version.bodySha256,
             answeredAt: now,
           }),
         )
