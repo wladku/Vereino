@@ -52,6 +52,7 @@ Phase 3: the D-041 sign-up form asks for the club's documents; on acceptance the
 - TEST-PD13's review-answers check was made order-insensitive before its run: both answers share the submit time, so their order follows random ids.
 - `yarn verify`: all 27 steps passed (build included).
 - `yarn guard`: no blocking findings; one warning (`AGENTS.md` changed: the Q-PD15 exception line).
+- After the review fix (`store` records the answered version): `signup.test.ts` 100 % again; TEST-PD13 passed again (1 passed); `yarn verify`: all 27 steps passed; `yarn guard`: no blocking findings.
 
 ## Review
 
