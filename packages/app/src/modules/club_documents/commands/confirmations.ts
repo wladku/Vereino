@@ -9,7 +9,6 @@
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { randomUUID } from 'node:crypto'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { authorizeScoped, scopeContract } from '@/modules/foundation'
