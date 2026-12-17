@@ -146,11 +146,14 @@ test('TEST-PD10 confirmations in the export, departure, erasure and club deletio
       await rowCount('select count(*) from club_documents_confirmations where subject_person_id = $1', [docs.c3]),
     ).toBe(0)
 
-    // G1 is erased: the rows G1 gave for C1 and C2 stay, and the print shows the guardian as deleted.
-    await depart(request, admin, docs.g1.personId)
-    await anonymize(request, admin, docs.g1.personId, 'Kowalska')
-    const kept = (await confirmationRows(id)).filter((row) => row.by_person_id === docs.g1.personId)
-    expect(kept.map((row) => row.subject_person_id).sort()).toEqual([docs.c1, docs.c2].sort())
+    // G3 (the second guardian of C1, who has G1 too) confirms for C1 and is erased: the row G3 gave stays, and the print
+    // shows the guardian as deleted.
+    const g3 = await confirmDocument(request, docs.g3.token, id, versionId, [docs.c1])
+    expect(g3.status, JSON.stringify(g3.body)).toBe(201)
+    await depart(request, admin, docs.g3.personId)
+    await anonymize(request, admin, docs.g3.personId, 'Kowalski')
+    const kept = (await confirmationRows(id)).filter((row) => row.by_person_id === docs.g3.personId)
+    expect(kept.map((row) => row.subject_person_id)).toEqual([docs.c1])
     const print = await confirmationPrint(request, admin, kept[0].id)
     expect(print.status, JSON.stringify(print.body)).toBe(200)
     expect(print.body?.confirmer).toEqual({ name: null, erased: true })
@@ -168,7 +171,7 @@ test('TEST-PD10 confirmations in the export, departure, erasure and club deletio
     const tables = JSON.parse(await entry.async('string')) as Record<string, unknown[]>
     expect(tables.club_documents_documents).toHaveLength(1)
     expect(tables.club_documents_versions).toHaveLength(1)
-    expect(tables.club_documents_confirmations).toHaveLength(2)
+    expect(tables.club_documents_confirmations).toHaveLength(3)
     await withClient((client) =>
       client.query(
         `update club_core_club_settings set offboarding_delete_after = now() - interval '1 minute' where tenant_id = $1`,

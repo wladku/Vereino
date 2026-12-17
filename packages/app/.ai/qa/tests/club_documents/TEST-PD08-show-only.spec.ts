@@ -47,7 +47,7 @@ test('TEST-PD08 a missing confirmation blocks nothing', async ({ request }) => {
     const declared = await declare(request, family.guardian.token, {
       occurrenceId: session.id,
       personId: family.younger.personId,
-      declared: 'yes',
+      declared: 'no',
     })
     expect([200, 201], JSON.stringify(declared.body)).toContain(declared.status)
 
