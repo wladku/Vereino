@@ -30,5 +30,5 @@
 
 ## Open problems / next steps
 
-- PR #1709 will conflict on the status line and the Open Questions rows; keep its `In progress` status and this PR's Q-EX08/Q-EX15 rows.
+- Resolved: #1709 merged first, so this PR got the conflict instead (follow-up run, om-auto-fix-pr, 2026-12-17). Merged `main` in (no rebase, no force-push): kept `main`'s `In progress` status line with its last sentence now naming the owner decision, took this PR's Q-EX08/Q-EX15 rows, and changed the changelog row from "status → Ready for implementation" to "the status stays `In progress`".
 - ⚠ L-EX2 (the lawyer's wording of the new terms) still before the production release of phase 3.

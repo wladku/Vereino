@@ -1,7 +1,7 @@
 # An exercise library for training outlines (D-069)
 
 **Date**: 2026-12-17
-**Status**: Ready for implementation — spec story #1691 (epic E52, #1690; decision D-069 in PR #1689). The recommended defaults applied on #1690 (2026-12-17, `## Default applied`): Q-EX01…Q-EX07, Q-EX09, Q-EX14, Q-EX16 as recommended; the Ask First items Q-EX10…Q-EX13 approved as specified. Q-EX08 and Q-EX15 answered by the owner on #1690 (2026-12-17, `## Owner decision`).
+**Status**: In progress — the recommended defaults applied on #1690 (2026-12-17, `## Default applied`): Q-EX01…Q-EX07, Q-EX09, Q-EX14, Q-EX16 as recommended; the Ask First items Q-EX10…Q-EX13 approved as specified. Q-EX08 and Q-EX15 answered by the owner on #1690 (2026-12-17, `## Owner decision`).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
