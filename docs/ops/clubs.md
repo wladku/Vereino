@@ -296,7 +296,7 @@ yarn mercato club_core seed-pilot --slug orly-testowo --profile pilot.json
 description, colour and main place; one section with its public description and sign-up conditions; 1–6 groups (name,
 kind `team`, age category as the value or label of the club's dictionary, e.g. `zak`, birth years, weekdays, start and
 end time, monthly fee); the opponent's name; the test coach's first name and the two test e-mails; `childrenPerGroup`
-(default 9). Unknown keys are refused. Public contact data stay fictional (`kontakt@<slug>.example`, `600 000 001`)
+(default 9); `lifts` (default `true`: the parent lifts demo below, #1686). Unknown keys are refused. Public contact data stay fictional (`kontakt@<slug>.example`, `600 000 001`)
 unless `club.contact` names the club's real ones; replace or remove the placeholder phone before a coach shows the
 public page to anyone.
 
@@ -321,6 +321,10 @@ parent accounts, **invited, with no e-mail sent**. All names are fictional and t
   with a reason;
 - a session today or tomorrow for the test coach: a one-off training of group 1 tomorrow when no group trains on either
   day;
+- a **near away match** of each group of the test parent's children (groups 1 and 2) two to four days ahead — the first
+  Saturday or Sunday of that window, else the fourth day — at the fictional away venue "Boisko LKS Testowo" (never the
+  club's place), with the declaration deadline a day before, and every child but the test parent's declared "yes" by
+  their guardian (so the Transport tab lists them without a lift; #1686);
 - outlines by the test coach: a series outline on group 1's series, copied into its upcoming sessions, and a session
   outline on group 2's next session.
 
@@ -333,6 +337,14 @@ parent accounts, **invited, with no e-mail sent**. All names are fictional and t
 - the previous month paid in its first ten days, by transfer (with a title) or in cash (a `KP/YYYY/MM/NNN` receipt, the
   cash with the club), except **three children** (never the test parent's); the current month open. The nightly
   payment invariants stay clean.
+
+**Parent lifts demo** (#1686; profile `lifts`, on unless `false`): lifts are switched on for the club; two fictional
+families of group 1 (the guardians of its second and third child) join lifts and acknowledge the notice; on group 1's
+near away match the first offers three seats and the second asks for a seat for their child. The test parent's own
+`join_lifts` consent is **not** seeded (a consent records no source that would mark it as seeded): before showing lifts
+as the parent, turn on "Join lifts" in the test parent's profile. With `lifts: false` the near away match is still
+seeded, lifts stay off and no family joins. The summary names the match (`liftsMatch`) and the seeded offer and
+request (`lifts`).
 
 **Messages** (phase 3): two threads per group written by the test coach in the days before the anchor (the first with
 one follow-up, the second, about the upcoming match, with two) and one club-wide announcement by the test coach, each
@@ -409,6 +421,10 @@ are the two oldest), the **test coach** is their coach whose last name ends with
 - an upcoming match of each team group about 12 days ahead (deadline two days before), unless it has one in the next
   21 days; a past match of the oldest team group in the last 14 days with a score, unless it has one;
 - a one-off training of group 1 tomorrow when neither group 1 nor group 2 has a session today or tomorrow;
+- a near away match two to four days ahead for each team group of the test parent's children without a planned away
+  match in the next four days, with every child but the test parent's declared "yes" by their guardian; while lifts are on, an open offer and an open request on the first of them by the first
+  two families of its group who joined lifts (never the test parent; warning `no_lifts_families:<group id>` when fewer
+  than two did). The regular upcoming match ignores away matches. A refresh never gives a consent (#1686);
 - a session outline on group 2's next session, and group 1's series outline copied into its upcoming sessions;
 - this month's charges, generated as the daily job generates them, unless the month already has a generation (an undone
   one counts) or the club has no fee;
@@ -425,8 +441,8 @@ second refresh on the same day prints `unchanged`. Its writes go to the seed led
 them `ChargeGeneration`, `Payment` and `Thread`; a dry run's `planned` adds `chargeGenerations`, `payments`,
 `unpaidPersons` and `threads`), `filled` (sessions
 written for missing series dates), `groups`, `testCoach`, and the dates for the pilot guide: `openSession` (the
-reminder), `nextSessions` (with `declaredAbsences`), `cancelledSession`, `upcomingMatches`, `pastMatch` and
-`todayOrTomorrow`; or `refused` with a `reason` — `environment_refused`, `club_not_found`, `club_deleted`,
+reminder), `nextSessions` (with `declaredAbsences`), `cancelledSession`, `upcomingMatches`, `liftsMatch` (the near away
+match of the lifts demo), `pastMatch` and `todayOrTomorrow`; or `refused` with a `reason` — `environment_refused`, `club_not_found`, `club_deleted`,
 `seed_running`, `no_groups` (no active group with a weekly training series), `no_coach` — or `invalid` / `incomplete`
 as for the seed (exit 1 when any club was not refreshed; the other clubs still run).
 

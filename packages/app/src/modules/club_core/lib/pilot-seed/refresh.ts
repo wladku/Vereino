@@ -164,7 +164,10 @@ function closeSessions(p: Planner, held: PilotRefreshSession | null): PilotRefre
   return close
 }
 
-/** The first planned session of a group dated after `anchor` (the same all day, at least an hour after any run). */
+/**
+ * The first planned session of a group dated after `anchor` (the same all day, at least an hour after any run); never a
+ * near away match of the lifts demo, whose children all declared "yes" (#1686).
+ */
 export function nextSessionOf(
   sessions: readonly PilotRefreshSession[],
   groupId: string,
@@ -172,7 +175,10 @@ export function nextSessionOf(
 ): PilotRefreshSession | null {
   return (
     sessions
-      .filter((session) => session.groupId === groupId && session.status === 'planned' && session.date > anchor)
+      .filter(
+        (session) =>
+          session.groupId === groupId && session.status === 'planned' && !session.away && session.date > anchor,
+      )
       .sort(byStart)[0] ?? null
   )
 }
@@ -390,6 +396,22 @@ function liftsMatches(p: Planner): PilotRefreshOneOff[] {
   )
 }
 
+/** A guardian's final "yes" for each participant of each new lifts match with a guardian, never a test parent's ward. */
+function liftsDeclarations(p: Planner, matches: readonly PilotRefreshOneOff[]): PilotRefreshPlan['liftsDeclarations'] {
+  const testWards = new Set(p.facts.testParentWardIds)
+  return matches.flatMap((match) => {
+    const group = p.found.find((entry) => entry.id === match.groupId) as FoundGroup
+    return participantsOn(group, match.date)
+      .filter((personId) => !testWards.has(personId) && personId in p.facts.guardianOf)
+      .map((personId) => ({
+        key: p.key('lifts', 'yes', match.groupId, personId),
+        matchKey: match.key,
+        personId,
+        guardianId: p.facts.guardianOf[personId],
+      }))
+  })
+}
+
 /**
  * The lifts demo on the first new lifts match: while lifts are on, the first two families of its group (in roster
  * order) who joined lifts and are not the test parent — the first offers seats, the second asks for their child.
@@ -533,6 +555,7 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     cancellation: cancellation(p),
     matches: matches(p),
     liftsMatches: [],
+    liftsDeclarations: [],
     liftsDemo: null,
     oneOff: oneOff(p),
     sessionOutline: sessionOutlinePlan(p),
@@ -542,6 +565,7 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     warnings: p.warnings,
   }
   plan.liftsMatches = liftsMatches(p)
+  plan.liftsDeclarations = liftsDeclarations(p, plan.liftsMatches)
   plan.liftsDemo = liftsDemo(p, plan.liftsMatches)
   return { ok: true, plan }
 }
@@ -559,6 +583,7 @@ export function refreshPlanKeys(plan: PilotRefreshPlan): string[] {
     ...(plan.cancellation ? [plan.cancellation.key] : []),
     ...plan.matches.map((entry) => entry.key),
     ...plan.liftsMatches.map((entry) => entry.key),
+    ...plan.liftsDeclarations.map((entry) => entry.key),
     ...(plan.liftsDemo
       ? [plan.liftsDemo.offer.key, plan.liftsDemo.request.key, ...plan.liftsDemo.noticeAcks.map((entry) => entry.key)]
       : []),
@@ -580,6 +605,7 @@ export function refreshPlanCounts(plan: PilotRefreshPlan, filled: number): Recor
     cancellations: plan.cancellation ? 1 : 0,
     matches: plan.matches.length,
     liftsMatches: plan.liftsMatches.length,
+    liftsDeclarations: plan.liftsDeclarations.length,
     liftsOffers: plan.liftsDemo ? 1 : 0,
     liftsRequests: plan.liftsDemo ? 1 : 0,
     oneOffs: plan.oneOff ? 1 : 0,

@@ -29,6 +29,7 @@ import {
 } from '@/modules/foundation'
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import { lastSessionDay } from '../lib/activities-rules'
+import { declareYes } from './pilot-declarations'
 import { activityRule } from './series'
 
 const MODULE = 'activities'
@@ -453,6 +454,15 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
       const opponentId = plan.opponentId ?? ledger.idOf(PILOT_REFRESH_OPPONENT_KEY)
       for (const entry of [...plan.matches, ...plan.liftsMatches, ...(plan.oneOff ? [plan.oneOff] : [])]) {
         await writeOneOff(em, ctx, ledger, entry, opponentId, plan.timeZone)
+      }
+      // The guardians' final "yes" on the new near away matches (#1686).
+      for (const entry of plan.liftsDeclarations) {
+        await declareYes(em, ctx.scope, ledger, {
+          key: entry.key,
+          occurrenceId: ledger.requireId(`${entry.matchKey}:session`),
+          personId: entry.personId,
+          guardianId: entry.guardianId,
+        })
       }
     },
   },

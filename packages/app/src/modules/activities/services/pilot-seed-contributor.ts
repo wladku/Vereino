@@ -33,6 +33,7 @@ import {
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import type { ActivityType } from '../lib/activities-rules'
 import { clubClock } from './directory'
+import { declareYes } from './pilot-declarations'
 import { activitiesRefreshFacts, activitiesRefreshSteps } from './pilot-refresh'
 
 const MODULE = 'activities'
@@ -307,6 +308,15 @@ export const activitiesPilotSeedContributor: PilotSeedContributor = {
         )
         for (const match of [...calendar.upcomingMatches, ...calendar.liftsMatches]) {
           await oneOff(w, match, { type: 'match', match })
+        }
+        // The guardians' final "yes" on the near away matches (#1686): those children come and need a ride.
+        for (const entry of calendar.liftsDeclarations) {
+          await declareYes(em, ctx.scope, ledger, {
+            key: entry.key,
+            occurrenceId: ledger.requireId(entry.sessionKey),
+            personId: ledger.requireId(entry.childKey),
+            guardianId: ledger.requireId(entry.guardianKey),
+          })
         }
         if (calendar.oneOff) await oneOff(w, calendar.oneOff, { type: 'training', match: null })
       },

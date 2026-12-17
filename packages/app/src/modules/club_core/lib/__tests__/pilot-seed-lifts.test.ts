@@ -32,6 +32,7 @@ import {
 import { parsePilotProfile, type PilotProfile } from '../pilot-seed/profile'
 import {
   buildRefreshPlan,
+  nextSessionOf,
   refreshNeedsOpponent,
   refreshPlanCounts,
   refreshPlanKeys,
@@ -109,6 +110,17 @@ describe('the seed plan of the lifts demo (#1686)', () => {
       expect.arrayContaining(['match:lifts:1', 'match:lifts:1:session', 'match:lifts:2:session']),
     )
     expect(pilotCalendarCounts(plan.calendar).liftsMatches).toBe(2)
+    // A final "yes" by the guardian for every child of the two groups but the test parent's.
+    const { liftsDeclarations } = plan.calendar
+    expect(liftsDeclarations).toHaveLength(16)
+    expect(liftsDeclarations[0]).toEqual({
+      key: 'lifts:yes:1:2',
+      sessionKey: 'match:lifts:1:session',
+      childKey: 'child:1:2',
+      guardianKey: 'guardian:1:2',
+    })
+    expect(liftsDeclarations.some((entry) => entry.guardianKey === 'person:test_parent')).toBe(false)
+    expect(pilotCalendarKeys(plan.calendar)).toContain('lifts:yes:2:9')
     expect(plan.calendar.upcomingMatches.every((match) => match.venue === null)).toBe(true)
     expect(plan.calendar.pastMatch.venue).toBeNull()
   })
@@ -194,7 +206,8 @@ describe('the seed plan of the lifts demo (#1686)', () => {
     )
     expect(off.liftsMatch).toBeNull()
     expect(off.lifts).toEqual({ enabled: false, offerId: null, requestId: null })
-    const switchOnly = pilotSummary({ ...plan, lifts: { ...(plan.lifts as never), offer: null, request: null } }, SCOPE, () => 'x')
+    const lifts = plan.lifts as NonNullable<typeof plan.lifts>
+    const switchOnly = pilotSummary({ ...plan, lifts: { ...lifts, offer: null, request: null } }, SCOPE, () => 'x')
     expect(switchOnly.lifts).toEqual({ enabled: true, offerId: null, requestId: null })
   })
 })
@@ -348,7 +361,21 @@ describe('the refresh of the lifts demo (#1686)', () => {
     expect(keys).toEqual(
       expect.arrayContaining([`refresh:${ANCHOR}:lifts:offer`, `refresh:${ANCHOR}:lifts:notice:g1-c-parent`]),
     )
-    expect(refreshPlanCounts(result, 0)).toMatchObject({ liftsMatches: 2, liftsOffers: 1, liftsRequests: 1 })
+    expect(refreshPlanCounts(result, 0)).toMatchObject({
+      liftsMatches: 2,
+      liftsDeclarations: 6,
+      liftsOffers: 1,
+      liftsRequests: 1,
+    })
+    expect(result.liftsDeclarations[0]).toEqual({
+      key: `refresh:${ANCHOR}:lifts:yes:g1:g1-b`,
+      matchKey: `refresh:${ANCHOR}:match:lifts:g1`,
+      personId: 'g1-b',
+      guardianId: 'g1-b-parent',
+    })
+    // Never the test parent's wards, never a participant without a guardian.
+    const noGuardian = plan(facts((entry) => delete entry.guardianOf['g1-d']))
+    expect(noGuardian.liftsDeclarations.map((entry) => entry.personId)).toEqual(['g1-b', 'g1-c', 'g2-b', 'g2-c', 'g2-d'])
   })
 
   it('plans no demo while lifts are off, and warns when fewer than two families joined', () => {
@@ -415,6 +442,12 @@ describe('the refresh of the lifts demo (#1686)', () => {
     expect(result.matches).toEqual([])
     expect(result.liftsMatches.map((entry) => entry.groupId)).toEqual(['g2'])
     expect(refreshNeedsOpponent(result)).toBe(true)
+  })
+
+  it('never takes a near away match for the next session', () => {
+    const away = awayMatch('g1', 1)
+    const training = { ...awayMatch('g1', 2), id: 'training-g1', type: 'training', series: true, away: false }
+    expect(nextSessionOf([away, training], 'g1', ANCHOR)?.id).toBe('training-g1')
   })
 
   it('finds the test parent’s team groups on the anchor day', () => {

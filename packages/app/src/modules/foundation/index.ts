@@ -72,6 +72,7 @@ export {
   type PilotPlanAttendance,
   type PilotPlanCalendar,
   type PilotPlanCharge,
+  type PilotPlanDeclaration,
   type PilotPlanFee,
   type PilotPlanGroup,
   type PilotPlanGuardianship,

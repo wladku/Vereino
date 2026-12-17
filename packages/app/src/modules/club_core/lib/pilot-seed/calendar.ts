@@ -12,6 +12,7 @@ import type {
   PilotPlanAbsence,
   PilotPlanAttendance,
   PilotPlanCalendar,
+  PilotPlanDeclaration,
   PilotPlanGroup,
   PilotPlanGuardianship,
   PilotPlanMatch,
@@ -409,6 +410,19 @@ export function buildPilotCalendar(input: {
       confirmByMinutesBefore: PILOT_LIFTS_MATCH_CONFIRM_BY_MINUTES,
       attendance: [],
     }))
+  const testWards = new Set(
+    input.guardianships.filter((entry) => entry.guardianKey === input.testParentKey).map((entry) => entry.childKey),
+  )
+  const liftsDeclarations: PilotPlanDeclaration[] = liftsMatches.flatMap((match) =>
+    (children.get(match.groupKey) as Child[])
+      .filter((child) => !testWards.has(child.key))
+      .map((child) => ({
+        key: `lifts:yes:${child.key.slice(child.key.indexOf(':') + 1)}`,
+        sessionKey: match.sessionKey,
+        childKey: child.key,
+        guardianKey: child.guardianKey,
+      })),
+  )
 
   const tomorrow = addCalendarDays(anchor, 1)
   const trainsSoon = groups.some((group) => trainsOn(group, anchor) || trainsOn(group, tomorrow))
@@ -437,6 +451,7 @@ export function buildPilotCalendar(input: {
     cancelled,
     upcomingMatches,
     liftsMatches,
+    liftsDeclarations,
     oneOff,
     seriesOutline: seriesOutline(first),
     sessionOutline: groups.length > 1 ? sessionOutline(groups[1]) : null,
@@ -454,6 +469,7 @@ export function pilotCalendarKeys(calendar: PilotPlanCalendar): string[] {
     calendar.cancelled.key,
     ...calendar.upcomingMatches.flatMap((match) => [match.key, match.sessionKey]),
     ...calendar.liftsMatches.flatMap((match) => [match.key, match.sessionKey]),
+    ...calendar.liftsDeclarations.map((entry) => entry.key),
     ...(calendar.oneOff ? [calendar.oneOff.key, calendar.oneOff.sessionKey] : []),
     calendar.seriesOutline.key,
     'outline:copies:1',
@@ -471,6 +487,7 @@ export function pilotCalendarCounts(calendar: PilotPlanCalendar): Record<string,
     unsettledSessions: 1,
     matches: 1 + calendar.upcomingMatches.length,
     liftsMatches: calendar.liftsMatches.length,
+    liftsDeclarations: calendar.liftsDeclarations.length,
     declaredAbsences: calendar.nextSessions.reduce((sum, session) => sum + session.absences.length, 0),
     cancelledSessions: 1,
     oneOffSessions: calendar.oneOff ? 1 : 0,

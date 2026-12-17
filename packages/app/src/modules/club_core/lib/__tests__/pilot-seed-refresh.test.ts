@@ -373,6 +373,7 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       cancellations: 1,
       matches: 3,
       liftsMatches: 2,
+      liftsDeclarations: 6,
       liftsOffers: 0,
       liftsRequests: 0,
       oneOffs: 0,
@@ -392,6 +393,7 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       `refresh:${ANCHOR}:match:next:g1`,
       `refresh:${ANCHOR}:match:past`,
       `refresh:${ANCHOR}:match:lifts:g1`,
+      ...['g1-b', 'g1-c', 'g1-d'].map((id) => `refresh:${ANCHOR}:lifts:yes:g1:${id}`),
       `refresh:${ANCHOR}:oneoff`,
     ])
     expect(refreshPlanCounts(plan(baseFacts()), 0)).toMatchObject({ cancellations: 0, oneOffs: 1, opponents: 0 })

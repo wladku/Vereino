@@ -114,6 +114,7 @@ describe('buildPilotPlan (pilot club seed spec PL-REQ-04, PL-REQ-05)', () => {
       unsettledSessions: 1,
       matches: 3,
       liftsMatches: 2,
+      liftsDeclarations: 16,
       declaredAbsences: 4,
       cancelledSessions: 1,
       oneOffSessions: 0,

@@ -189,7 +189,7 @@ export const peoplePilotSeedContributor: PilotSeedContributor = {
         }
         // The lifts demo's families join lifts (#1686): a fictional person's consent, as the guardianships' consents.
         for (const consent of plan.lifts?.consents ?? []) {
-          await ledger.ensure(em, { key: consent.key, module: MODULE, entity: 'Person' }, async () => {
+          await ledger.ensure(em, { key: consent.key, module: MODULE, entity: 'PersonConsent' }, async () => {
             const person = await em.findOneOrFail(Person, {
               ...ctx.scope,
               id: ledger.requireId(consent.personKey),

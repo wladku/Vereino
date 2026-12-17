@@ -146,6 +146,9 @@ export type PilotPlanMatch = PilotPlanSlot & {
   attendance: PilotPlanAttendance[]
 }
 
+/** A guardian's final "yes" on a near away match (`lifts:yes:<group>:<n>`, #1686): the child comes, so needs a ride. */
+export type PilotPlanDeclaration = { key: string; sessionKey: string; childKey: string; guardianKey: string }
+
 /** An absence a guardian declared on a group's next session (`absence:<group>:<n>`). */
 export type PilotPlanAbsence = { key: string; childKey: string; guardianKey: string }
 
@@ -188,6 +191,11 @@ export type PilotPlanCalendar = {
    * after the anchor day, at a fictional away venue, so a family can be shown parent lifts.
    */
   liftsMatches: PilotPlanMatch[]
+  /**
+   * The guardians' final "yes" on each near away match for every child of its group but the test parent's (whose answer
+   * is the presenter's): the children who come, and so are listed without a lift until one is agreed.
+   */
+  liftsDeclarations: PilotPlanDeclaration[]
   /** A one-off training tomorrow (`oneoff:tomorrow`) when no group trains on the anchor day or the day after. */
   oneOff: (PilotPlanSlot & { sessionKey: string; name: string }) | null
   /** The series outline of group 1 (`outline:series:1`), copied into its upcoming sessions (`outline:copies:1`). */
@@ -635,6 +643,8 @@ export type PilotRefreshPlan = {
   matches: PilotRefreshOneOff[]
   /** The near away matches of the test parent's children's groups without one in the next days (#1686). */
   liftsMatches: PilotRefreshOneOff[]
+  /** Guardians' final "yes" on each new lifts match (`<matchKey>:session`), never for a ward of the test parent. */
+  liftsDeclarations: { key: string; matchKey: string; personId: string; guardianId: string }[]
   /** The offer and the request on the first new lifts match; null while lifts are off or too few families joined. */
   liftsDemo: PilotRefreshLiftsDemo | null
   /** A one-off training tomorrow when neither group 1 nor group 2 has a session today or tomorrow. */
