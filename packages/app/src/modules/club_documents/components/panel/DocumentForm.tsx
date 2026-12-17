@@ -5,7 +5,10 @@
 // the draft text of the next version (≤ 20 000 characters, club text without personal data). Kind and scope are fixed
 // once a version was published; an archived document is read-only. The editor adds Publish (`PublishDialog`), Archive
 // and Restore, the versions with their print links, and the status table. A stale save (409) shows the platform's
-// conflict bar and reloads the document; a 422 with a `field` shows at that field.
+// conflict bar and reloads the document; a 422 with a `field` shows at that field. Phase 2 (#1698): "Copy for the next
+// term" (`CopyDialog`, J-PD07) on a published or archived document, "Remind" (REQ-PD07: a confirm dialog, then the
+// count and the next allowed date; a 429 names that date) on a published document that asks, and "Record paper" in the
+// status table (REQ-PD09).
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,8 +21,9 @@ import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors
 import { withFlash } from '@open-mercato/ui/backend/utils/flash'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag } from '@vereino/ui'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { calendarDateInZone } from '@vereino/core'
+import { StatusTag, browserTimeZone, useClubTimeZone } from '@vereino/ui'
 import {
   BODY_MAX,
   DOCUMENT_KINDS,
@@ -28,6 +32,8 @@ import {
   type DocumentKind,
   type ScopeKind,
 } from '../../lib/documents'
+import { isAsking } from '../../lib/status'
+import { CopyDialog } from './CopyDialog'
 import { DocumentStatusTable } from './DocumentStatusTable'
 import { DocumentVersions } from './DocumentVersions'
 import { PublishDialog } from './PublishDialog'
@@ -38,13 +44,17 @@ import {
   STATUS_KEY,
   codedMessage,
   createDocument,
+  dateLabel,
   documentAction,
   documentStatusTag,
   groupOptions,
   kindLabel,
+  nextAllowedOnOf,
+  pluralKey,
   readDocument,
   readVersionBody,
   refusalOf,
+  remindDocument,
   sectionOptions,
   updateDocument,
   type DocumentDetail,
@@ -341,6 +351,9 @@ export function DocumentCreateForm() {
 
 export function DocumentEditForm({ id }: { id: string }) {
   const t = useT()
+  const locale = useLocale()
+  const router = useRouter()
+  const timeZone = useClubTimeZone() ?? browserTimeZone()
   const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [publishOpen, setPublishOpen] = React.useState(false)
@@ -348,6 +361,10 @@ export function DocumentEditForm({ id }: { id: string }) {
   const [publishKey, setPublishKey] = React.useState(0)
   const [dirty, setDirty] = React.useState(false)
   const [acting, setActing] = React.useState(false)
+  const [copyOpen, setCopyOpen] = React.useState(false)
+  const [copyKey, setCopyKey] = React.useState(0)
+  // The date "Remind" is allowed again, once a reminder was sent or refused as too soon.
+  const [remindAgainOn, setRemindAgainOn] = React.useState<string | null>(null)
   const query = useQuery({ queryKey: [DOCUMENT_KEY, id], queryFn: () => readDocument(id), retry: false })
   const document: DocumentDetail | null = query.data ?? null
   const latest = document?.versions[0] ?? null
@@ -401,6 +418,44 @@ export function DocumentEditForm({ id }: { id: string }) {
     await reload()
   }
 
+  const remind = async () => {
+    if (!document || acting) return
+    const confirmed = await confirm({
+      title: t('club_documents.panel.remind.confirmTitle'),
+      text: t('club_documents.panel.remind.confirmText'),
+      confirmText: t('club_documents.panel.remind.confirm'),
+    })
+    if (!confirmed) return
+    setActing(true)
+    try {
+      const result = await remindDocument(document.id)
+      const recipients = result?.recipients ?? 0
+      const next = result?.nextAllowedAt ?? null
+      setRemindAgainOn(next)
+      const sent =
+        recipients === 0
+          ? t('club_documents.panel.remind.sentNone')
+          : t(pluralKey('club_documents.panel.remind.sent', recipients, locale), { count: recipients })
+      flash(
+        next ? `${sent} ${t('club_documents.panel.remind.againOn', { date: dateLabel(next, locale) })}` : sent,
+        'success',
+      )
+    } catch (error: unknown) {
+      const next = nextAllowedOnOf(error)
+      if (refusalOf(error).code === 'club_documents_reminder_too_soon' && next) {
+        setRemindAgainOn(next)
+        flash(t('club_documents.panel.remind.againOn', { date: dateLabel(next, locale) }), 'error')
+      } else {
+        flash(codedMessage(t, error, t('club_documents.panel.remind.failed')), 'error')
+      }
+    } finally {
+      setActing(false)
+    }
+  }
+
+  const today = calendarDateInZone(new Date(), timeZone)
+  const asking = document ? isAsking({ status: document.status, validUntil: document.validUntil }, today) : false
+  const remindBlocked = remindAgainOn !== null && today < remindAgainOn
   const savedDraftEmpty = !document?.draftBody
   const publishHint = dirty
     ? t('club_documents.panel.publish.saveFirst')
@@ -462,7 +517,42 @@ export function DocumentEditForm({ id }: { id: string }) {
                   {t('club_documents.panel.actions.restore')}
                 </Button>
               ) : null}
+              {asking ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={acting || remindBlocked}
+                  aria-describedby={remindAgainOn ? 'club-documents-remind-hint' : undefined}
+                  onClick={() => void remind()}
+                  data-testid="club-documents-remind"
+                >
+                  {t('club_documents.panel.remind.action')}
+                </Button>
+              ) : null}
+              {document.status !== 'draft' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={acting}
+                  onClick={() => {
+                    setCopyKey((current) => current + 1)
+                    setCopyOpen(true)
+                  }}
+                  data-testid="club-documents-copy"
+                >
+                  {t('club_documents.panel.copy.action')}
+                </Button>
+              ) : null}
             </div>
+            {asking && remindAgainOn ? (
+              <p
+                id="club-documents-remind-hint"
+                className="text-muted-foreground text-sm"
+                data-testid="club-documents-remind-hint"
+              >
+                {t('club_documents.panel.remind.againOn', { date: dateLabel(remindAgainOn, locale) })}
+              </p>
+            ) : null}
             {!archived && publishHint ? (
               <p id="club-documents-publish-hint" className="text-muted-foreground text-sm">
                 {publishHint}
@@ -521,7 +611,16 @@ export function DocumentEditForm({ id }: { id: string }) {
       />
       {document ? <DocumentVersions versions={document.versions} currentVersionId={document.currentVersionId} /> : null}
       {document && document.status !== 'draft' ? (
-        <DocumentStatusTable documentId={document.id} scopeKind={document.scopeKind} sectionId={document.sectionId} />
+        <DocumentStatusTable
+          documentId={document.id}
+          scopeKind={document.scopeKind}
+          sectionId={document.sectionId}
+          paper={
+            document.status === 'published'
+              ? { versions: document.versions, currentVersionId: document.currentVersionId }
+              : null
+          }
+        />
       ) : null}
       {document ? (
         <PublishDialog
@@ -540,6 +639,24 @@ export function DocumentEditForm({ id }: { id: string }) {
             await reload()
           }}
           onConflict={reload}
+        />
+      ) : null}
+      {document && document.status !== 'draft' ? (
+        <CopyDialog
+          key={copyKey}
+          document={document}
+          open={copyOpen}
+          onOpenChange={setCopyOpen}
+          onCopied={async (copyId) => {
+            await queryClient.invalidateQueries({ queryKey: [DOCUMENTS_KEY] })
+            router.push(
+              withFlash(
+                copyId ? `${LIST_HREF}/${copyId}` : LIST_HREF,
+                t('club_documents.panel.flash.copied'),
+                'success',
+              ),
+            )
+          }}
         />
       ) : null}
       {ConfirmDialogElement}

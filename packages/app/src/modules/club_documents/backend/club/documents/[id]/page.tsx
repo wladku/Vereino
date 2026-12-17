@@ -7,7 +7,8 @@ export default function ClubDocumentsEditPage({ params }: { params?: { id?: stri
   return (
     <Page>
       <PageBody>
-        <DocumentEditForm id={id} />
+        {/* A new document (a copy for the next term) starts the editor fresh. */}
+        <DocumentEditForm key={id} id={id} />
       </PageBody>
     </Page>
   )
