@@ -44,7 +44,16 @@
 
 ## Results
 
-(filled in below as the runs finish)
+- `yarn test:integration:vereino --filter TEST-SV06`: `1 passed (1.8m)` on the first run.
+- `--filter TEST-SV07` (both files):
+  - run 1: the people-list file passed; the new public-page file failed with `getByTestId('public-block-classes').getByText(/^(?:Section coach|Trener sekcji)$/) … element(s) not found`. The card reads "Led by: Section coach" in one text node, so the exact match never hit. Switched to a substring match, which also gives the swimming page's negative check some force.
+  - run 2: `2 passed (2.2m)`.
+- `--filter TEST-SV10`: `1 passed (1.9m)`.
+- Unit tests: `@vereino/ui` 361 pass, 100 %; jest over `foundation`, `web_push`, `account_links`, `open_events`, `club_core/lib`, `people/lib`: 1477 pass.
+- `yarn verify`:
+  - run 1: failed at `lint` with three errors (`no-unnecessary-type-assertion` twice in `use-vocabulary.tsx`, an unused `VocabularyTranslate` import in `ui/src/i18n/vocabulary.ts`), all left by the now-generic `vocabularyT`. Fixed.
+  - `yarn verify --from lint`: all 23 steps passed. `yarn typecheck` and `typecheck:packages` re-run after the fix: pass.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
