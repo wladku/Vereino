@@ -35,7 +35,9 @@ import {
 import {
   droppedImages,
   isUneditedCopy,
+  emptyParts,
   keepKnownImages,
+  keepKnownOrigins,
   outlineContent,
   outlineImages,
   readParts,
@@ -157,7 +159,10 @@ const createOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
       const scope = { tenantId, organizationId }
       const author = selfPersonId(authorized.scope)
       if (!author) return foundationErrors.throw('scope_unlinked')
-      const content: OutlineContent = { ...parsed, parts: keepKnownImages(parsed.parts, []) }
+      const content: OutlineContent = {
+        ...parsed,
+        parts: keepKnownOrigins(keepKnownImages(parsed.parts, []), emptyParts()),
+      }
       let row: Outline
       let copies: Outline[] = []
       if (parsed.occurrenceId) {
@@ -294,7 +299,7 @@ const updateOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
       if (patch.equipment !== undefined) row.equipment = patch.equipment
       if (patch.parts !== undefined) {
         const current = readParts(row.parts)
-        const next = keepKnownImages(patch.parts, outlineImages(current))
+        const next = keepKnownOrigins(keepKnownImages(patch.parts, outlineImages(current)), current)
         box.dropped = droppedImages(current, next)
         row.parts = next
       }

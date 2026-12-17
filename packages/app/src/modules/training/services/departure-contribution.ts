@@ -8,7 +8,7 @@
 // person.
 import type { AwilixContainer } from 'awilix'
 import type { DepartureContributor } from '../../people/services/departure'
-import { Outline } from '../data/entities'
+import { Exercise, Outline } from '../data/entities'
 import { TRAINING_LIBRARY, type TrainingLibrary } from './library'
 import { stripAuthorIn } from './library-club'
 
@@ -22,15 +22,15 @@ export function createDepartureContribution(container: AwilixContainer): Departu
     apply: () => Promise.resolve({ snapshot: null, changes: [] }),
     undo: () => Promise.resolve([]),
     afterCommit: () => Promise.resolve(),
-    // A mistaken person wrote no outline, ever (*Mistaken person*).
+    // A mistaken person wrote no outline and saved no exercise, ever (*Mistaken person*; exercise library Q-EX09,
+    // #1690: a departure ends nothing, the exercises stay with the club).
     async hasHistory(em, subject) {
-      return (
-        (await em.count(Outline, {
-          tenantId: subject.tenantId,
-          organizationId: subject.organizationId,
-          authorPersonId: subject.personId,
-        })) > 0
-      )
+      const where = {
+        tenantId: subject.tenantId,
+        organizationId: subject.organizationId,
+        authorPersonId: subject.personId,
+      }
+      return (await em.count(Outline, where)) > 0 || (await em.count(Exercise, where)) > 0
     },
     async erase(em, subject) {
       const service = library()

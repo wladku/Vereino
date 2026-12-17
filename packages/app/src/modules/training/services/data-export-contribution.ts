@@ -4,13 +4,15 @@
 // outside `DATA_EXPORT_CONTRIBUTOR_MODULES` (#1409), so its sections carry the module id `training`. Every read is
 // narrowed to the subject's tenant and organization; the library tenant is never read (its entries are snapshots the
 // library service alone touches). The name consent itself is `people`'s (`publishNameConsentAt` of the subject record).
-// Both sections are always present, empty for a person who wrote no outline.
+// Every section is always present, empty for a person who wrote no outline; the exercise library (#1690) adds the
+// exercises the person saved.
 import type { DataExportRow, PersonDataExportContributor } from '../../people/services/data-export'
-import { Outline, OutlineAuthor } from '../data/entities'
+import { Exercise, Outline, OutlineAuthor } from '../data/entities'
 import {
   TRAINING_EXPORT_ACTIVITY,
   TRAINING_EXPORT_MODULE,
   authorTermsExportRow,
+  exerciseExportRow,
   outlineExportRow,
 } from '../lib/data-export'
 
@@ -30,6 +32,11 @@ export function createDataExportContribution(): PersonDataExportContributor {
         OutlineAuthor,
         { ...scope, personId: subject.personId, deletedAt: null },
         { orderBy: { acceptedAt: 'asc', id: 'asc' } },
+      )
+      const exercises = await em.find(
+        Exercise,
+        { ...scope, authorPersonId: subject.personId, deletedAt: null },
+        { orderBy: { createdAt: 'asc', id: 'asc' } },
       )
       const section = (table: string, rows: object[]) => ({
         module: TRAINING_EXPORT_MODULE,
@@ -68,6 +75,19 @@ export function createDataExportContribution(): PersonDataExportContributor {
             ),
           ),
           section('training_authors', terms.map(authorTermsExportRow)),
+          section(
+            'training_exercises',
+            exercises.map((row) =>
+              exerciseExportRow({
+                ...row,
+                sectionId: row.sectionId ?? null,
+                image: row.image ?? null,
+                playersMin: row.playersMin ?? null,
+                playersMax: row.playersMax ?? null,
+                origin: row.origin ?? null,
+              }),
+            ),
+          ),
         ],
         actorCounts: [],
       }

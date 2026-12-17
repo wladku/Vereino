@@ -281,5 +281,15 @@
   "training.backend.groups.parts": "Części i ćwiczenia",
   "training.backend.problems.players": "Podaj od {min} do {max} zawodników albo zostaw puste.",
   "training.backend.problems.players__instruction": "Podaj od {min} do {max} uczestników albo zostaw puste.",
-  "training.backend.problems.players__classes": "Podaj od {min} do {max} uczestników albo zostaw puste."
+  "training.backend.problems.players__classes": "Podaj od {min} do {max} uczestników albo zostaw puste.",
+  "training.audit.exercises.create": "Zapisanie ćwiczenia treningowego",
+  "training.audit.exercises.delete": "Usunięcie ćwiczenia treningowego",
+  "training.audit.exercises.imageRemove": "Usunięcie obrazka z ćwiczenia treningowego",
+  "training.audit.exercises.imageSet": "Dodanie obrazka do ćwiczenia treningowego",
+  "training.audit.exercises.update": "Zmiana ćwiczenia treningowego",
+  "training.audit.outlines.loadExercise": "Wczytanie ćwiczenia do konspektu",
+  "training.errors.exercise_not_editable": "To ćwiczenie może zmienić tylko jego autor, koordynator sekcji albo administrator klubu.",
+  "training.errors.exercise_not_found": "To ćwiczenie nie istnieje albo nie masz do niego dostępu.",
+  "training.errors.exercise_tag_unknown": "Tego tagu nie ma na liście dla tej dyscypliny.",
+  "training.errors.part_full": "Ta część ma już 12 ćwiczeń."
 }

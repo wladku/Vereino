@@ -281,5 +281,15 @@
   "training.backend.groups.parts": "Parts and exercises",
   "training.backend.problems.players": "Enter from {min} to {max} players or leave it empty.",
   "training.backend.problems.players__instruction": "Enter from {min} to {max} participants or leave it empty.",
-  "training.backend.problems.players__classes": "Enter from {min} to {max} participants or leave it empty."
+  "training.backend.problems.players__classes": "Enter from {min} to {max} participants or leave it empty.",
+  "training.audit.exercises.create": "Save a training exercise",
+  "training.audit.exercises.delete": "Delete a training exercise",
+  "training.audit.exercises.imageRemove": "Remove the image of a training exercise",
+  "training.audit.exercises.imageSet": "Set the image of a training exercise",
+  "training.audit.exercises.update": "Change a training exercise",
+  "training.audit.outlines.loadExercise": "Load an exercise into a training outline",
+  "training.errors.exercise_not_editable": "Only the author, the section's coordinator or the club administrator can change this exercise.",
+  "training.errors.exercise_not_found": "This exercise does not exist or you cannot see it.",
+  "training.errors.exercise_tag_unknown": "This tag is not on the list for the discipline.",
+  "training.errors.part_full": "This part already has 12 exercises."
 }
