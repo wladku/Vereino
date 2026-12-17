@@ -23,7 +23,9 @@ test('TEST-PD01 the administrator publishes from the panel and sees the status t
     await page.getByTestId('club-documents-publish').click()
     const dialog = page.getByTestId('club-documents-publish-dialog')
     await expect(dialog).toBeVisible()
-    await expect(page.getByTestId('club-documents-publish-preview')).toContainText('6')
+    // The people who confirm: three guardians and the adult (the sixth participant has nobody).
+    await expect(page.getByTestId('club-documents-publish-preview')).toContainText('4')
+    await expect(page.getByTestId('club-documents-publish-preview')).toContainText('3')
     await expect(page.getByTestId('club-documents-publish-no-confirmer')).toBeVisible()
     await page.getByTestId('club-documents-publish-confirm').click()
     await expect(dialog).toBeHidden()
