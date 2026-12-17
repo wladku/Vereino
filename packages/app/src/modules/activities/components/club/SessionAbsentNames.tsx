@@ -7,11 +7,12 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { absentCount, namedAbsences } from '../../lib/session-absences'
 import { attendanceHref, useAttendanceList, type CalendarSummary } from './club-client'
 
 export function SessionAbsentNames({ occurrenceId, summary }: { occurrenceId: string; summary: CalendarSummary }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const list = useAttendanceList(occurrenceId, absentCount(summary) > 0)
   if (list.data?.status !== 'ok') return null

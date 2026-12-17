@@ -32,6 +32,7 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
+import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   CLUB_HOME_HREF,
@@ -44,6 +45,8 @@ import {
   Notice,
   StatusTag,
   type MedicalStatusItem,
+  SectionVocabularyScope,
+  useVocabularyT,
 } from '@vereino/ui'
 import {
   closesEarly,
@@ -120,7 +123,7 @@ function AttendanceRowItem({
   /** The person's medical status, when the reader may see it (M-O2). */
   medical: MedicalStatusItem | null
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const { labels: medicalLabels, formatDate: medicalDate } = useMedicalLabels()
   const name = rowName(row, t('activities.common.empty'))
   const groupId = `attendance-${row.personId}`
@@ -215,7 +218,7 @@ function AttendanceRowItem({
 }
 
 function Attendance({ id, selfPersonId }: { id: string; selfPersonId: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const query = useAttendanceList(id)
 
   if (!query.data && query.isFetching)
@@ -248,11 +251,16 @@ function Attendance({ id, selfPersonId }: { id: string; selfPersonId: string }) 
       </>
     )
   }
-  return <AttendanceSheet id={id} list={query.data.list} selfPersonId={selfPersonId} />
+  // Section vocabulary spec REQ-SV02 (#1680): the attendance list speaks the session's section's words for people.
+  return (
+    <SectionVocabularyScope call={apiCall} sectionId={query.data.list.occurrence.sectionId}>
+      <AttendanceSheet id={id} list={query.data.list} selfPersonId={selfPersonId} />
+    </SectionVocabularyScope>
+  )
 }
 
 function BackLink() {
-  const t = useT()
+  const t = useVocabularyT(useT())
   return (
     <Link href={CLUB_CALENDAR_HREF} className="text-primary inline-flex min-h-11 items-center text-sm underline">
       {t('activities.club.session.back')}
@@ -261,7 +269,7 @@ function BackLink() {
 }
 
 function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: AttendanceList; selfPersonId: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const router = useRouter()
   const queryClient = useQueryClient()

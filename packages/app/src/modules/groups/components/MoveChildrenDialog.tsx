@@ -19,7 +19,7 @@ import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useVocabularyT } from '@vereino/ui'
 import { MOVE_MANY_LIMIT, formatBirthYears, moveDateBounds, type FitRule, type MoveOutcome } from '../lib/groups-rules'
 import { personName, type GroupRow, type MembershipRow, type Translate } from './client-helpers'
 import { FormFrame, buttonClass, type FormSurface } from './MembershipDialogs'
@@ -136,7 +136,7 @@ export function MoveChildrenDialog({
   initialSelectedIds,
   onMoved,
 }: MoveChildrenDialogProps) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const ids = React.useId()
   const bounds = moveDateBounds(today, null)
@@ -569,7 +569,7 @@ export function MoveChildrenNotice({
   onDismiss: () => void
   onUndone: () => void | Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const [pending, setPending] = React.useState(false)
   const [failed, setFailed] = React.useState(false)
   const undo = async () => {

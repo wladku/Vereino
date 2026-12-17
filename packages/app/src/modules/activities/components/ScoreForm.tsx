@@ -10,6 +10,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { RESULT_NOTE_MAX, SCORE_MAX, clubFirstScore, type ScoreView } from '../lib/score'
 import { errorText, saveScore } from './club/club-client'
 
@@ -35,7 +36,7 @@ export function ScoreForm({
   /** Called after a save or a conflict, so the page reads the session again. */
   onSaved: (message: string) => Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const ids = { club: React.useId(), opponent: React.useId(), note: React.useId(), problem: React.useId() }
   // The form shows the club's team first; the API stores "home" and "away".
   const clubGoals = score ? (isAway ? score.away : score.home) : null

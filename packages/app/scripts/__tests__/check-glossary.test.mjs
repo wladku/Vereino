@@ -6,15 +6,25 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import {
   ALLOW_LIST_FILE,
+  DEFAULT_WORD_PATTERNS,
   LOCALES,
   RETIRED_TERMS,
+  VARIANT_VOCABULARIES,
+  VOCABULARY_MODULES,
+  VOCABULARY_STAYS_FILE,
   applyAllowList,
   catalogFiles,
   checkGlossary,
+  checkVocabulary,
+  checkVocabularyCatalogs,
   findRetiredTerms,
   readAllowList,
+  readVocabularyStays,
   runCli,
+  variantBase,
+  vocabularyInventory,
 } from '../check-glossary.mjs'
+import { VARIANT_VOCABULARY_IDS, VOCABULARY_WORDS } from '../../../core/src/vocabulary.ts'
 
 const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-glossary-'))
 after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }))
@@ -277,6 +287,7 @@ test('checkGlossary fails on "Złóż wniosek" outside the allow-list and names 
   const file = path.join('src', 'modules', 'facilities', 'i18n', 'pl.json')
   assert.deepEqual(checkGlossary({ appRoot }), {
     catalogsChecked: 2,
+    coverage: [],
     errors: [
       `${file}: "facilities.public.cta" uses the retired term /wnios/ ("Złóż wniosek"); write "zgłoszenie" or allow-list the key in ${ALLOW_LIST_FILE}`,
     ],
@@ -306,6 +317,8 @@ test('checkGlossary fails on every case of #494 and names the key: retired Engli
   })
   const result = checkGlossary({ appRoot })
   assert.equal(result.catalogsChecked, 6)
+  // The vocabulary rule also reports the activities keys; this test reads the retired-term problems only.
+  result.errors = result.errors.filter((error) => error.includes(' uses the retired term '))
   const keys = result.errors.map((error) => error.match(/"([^"]+)" uses/)[1])
   assert.deepEqual(keys, [
     'activities.club.edit.title',
@@ -326,7 +339,11 @@ test('checkGlossary passes a clean catalog and an allow-listed retired term', ()
     modules: { activities: { 'activities.nav.group': 'Harmonogram', 'activities.title': 'Aktywności' } },
     allowList: { entries: [{ key: 'activities.nav.group', pattern: 'harmonogram', reason: 'r' }] },
   })
-  assert.deepEqual(checkGlossary({ appRoot }), { catalogsChecked: 1, errors: [] })
+  assert.deepEqual(checkGlossary({ appRoot }), {
+    catalogsChecked: 1,
+    coverage: [{ module: 'activities', inventory: 0, covered: 0 }],
+    errors: [],
+  })
 })
 
 test('checkGlossary reports a malformed allow-list', () => {
@@ -356,4 +373,162 @@ test('runCli defaults to the console', (t) => {
 
 test('the real catalogs pass', () => {
   assert.deepEqual(checkGlossary().errors, [])
+})
+
+// TEST-SV02 of the section vocabulary spec — the vocabulary rule (REQ-SV12; #1680).
+
+test('the vocabulary rule follows the core catalogue and covers activities and groups in phase 1', () => {
+  assert.deepEqual(VARIANT_VOCABULARIES, [...VARIANT_VOCABULARY_IDS])
+  for (const locale of LOCALES) {
+    const pattern = new RegExp(DEFAULT_WORD_PATTERNS[locale], 'iu')
+    const words = VOCABULARY_WORDS.sport[locale]
+    for (const word of [...words.lead, ...words.member]) assert.match(word, pattern)
+    for (const vocabulary of VARIANT_VOCABULARIES) {
+      const other = VOCABULARY_WORDS[vocabulary][locale]
+      for (const word of [...other.lead, ...other.member]) assert.doesNotMatch(word, pattern)
+    }
+  }
+  assert.deepEqual(VOCABULARY_MODULES, ['activities', 'groups'])
+})
+
+test('variantBase splits a variant key and refuses anything else', () => {
+  assert.equal(variantBase('a.b.few__classes'), 'a.b.few')
+  assert.equal(variantBase('a.b__instruction'), 'a.b')
+  assert.equal(variantBase('a.b'), null)
+  assert.equal(variantBase('a.b__sport'), null)
+  assert.equal(variantBase('__classes'), null)
+})
+
+test('vocabularyInventory takes Polish or English default words as whole words, never placeholders or variants', () => {
+  const pl = {
+    'm.a': 'Trener grupy',
+    'm.b': 'Zawodniczki',
+    'm.c': 'Prowadzący',
+    'm.d': 'Zastąpi: {coach}',
+    'm.e': 'Termin',
+    'm.a__classes': 'Prowadzący grupy',
+    'm.f': 3,
+  }
+  const en = { 'm.c': 'Coach', 'm.d': '{name} for {coach}', 'm.e': 'Coaching and multiplayer', 'm.g': 'Players' }
+  assert.deepEqual(vocabularyInventory(pl, en), ['m.a', 'm.b', 'm.c', 'm.g'])
+})
+
+test('checkVocabularyCatalogs needs every variant in both locales, a base for every variant and no default word in it', () => {
+  const full = (key, plText, enText) => ({
+    pl: { [key]: plText, [`${key}__instruction`]: 'Instruktor', [`${key}__classes`]: 'Prowadzący' },
+    en: { [key]: enText, [`${key}__instruction`]: 'Instructor', [`${key}__classes`]: 'Instructor' },
+  })
+  const ok = full('m.coach', 'Trener', 'Coach')
+  assert.deepEqual(checkVocabularyCatalogs('m', ok), { errors: [], inventory: 1, covered: 1 })
+
+  const missing = { pl: { 'm.coach': 'Trener', 'm.coach__instruction': 'Instruktor' }, en: { 'm.coach': 'Coach' } }
+  const result = checkVocabularyCatalogs('m', missing)
+  assert.equal(result.covered, 0)
+  assert.deepEqual(result.errors, [
+    `m: "m.coach" names the default words for people and lacks the variant(s) pl:m.coach__classes, en:m.coach__instruction, en:m.coach__classes; write whole-sentence variants or list it in ${VOCABULARY_STAYS_FILE}`,
+  ])
+
+  assert.deepEqual(checkVocabularyCatalogs('m', missing, new Set(['m.coach'])), {
+    errors: [],
+    inventory: 0,
+    covered: 0,
+  })
+
+  const orphanAndDefault = {
+    pl: { 'm.gone__classes': 'Prowadzący', ...full('m.coach', 'Trener', 'Coach').pl, 'm.coach__classes': 'Trener' },
+    en: { ...full('m.coach', 'Trener', 'Coach').en, 'm.coach__instruction': 'The coach' },
+  }
+  assert.deepEqual(checkVocabularyCatalogs('m', orphanAndDefault).errors, [
+    'm: the variant "m.gone__classes" (pl) has no base key "m.gone"; remove it',
+    'm: the variant "m.coach__classes" (pl) uses a default word for people ("Trener")',
+    'm: the variant "m.coach__instruction" (en) uses a default word for people ("The coach")',
+  ])
+})
+
+// Writes an app root with module catalogs in both locales and an optional stays file.
+function writeVocabularyApp(name, { modules = {}, stays } = {}) {
+  const appRoot = writeApp(name, {
+    modules: Object.fromEntries(Object.entries(modules).map(([id, catalogs]) => [id, catalogs.pl])),
+    enModules: Object.fromEntries(Object.entries(modules).map(([id, catalogs]) => [id, catalogs.en])),
+  })
+  if (stays !== undefined) {
+    fs.mkdirSync(path.join(appRoot, 'scripts'), { recursive: true })
+    fs.writeFileSync(path.join(appRoot, VOCABULARY_STAYS_FILE), JSON.stringify(stays))
+  }
+  return appRoot
+}
+
+test('readVocabularyStays reads the entries and rejects malformed ones', () => {
+  assert.deepEqual(readVocabularyStays(writeVocabularyApp('stays-none')), { entries: [], errors: [] })
+  assert.deepEqual(readVocabularyStays(writeVocabularyApp('stays-object', { stays: { entries: {} } })), {
+    entries: [],
+    errors: [`${VOCABULARY_STAYS_FILE}: "entries" must be an array`],
+  })
+  const bad = readVocabularyStays(
+    writeVocabularyApp('stays-bad', { stays: { entries: [{ key: 'k' }, { reason: 'r' }] } }),
+  )
+  assert.equal(bad.entries.length, 2)
+  assert.deepEqual(bad.errors, [
+    `${VOCABULARY_STAYS_FILE}: every entry needs "key" and "reason" ({"key":"k"})`,
+    `${VOCABULARY_STAYS_FILE}: every entry needs "key" and "reason" ({"reason":"r"})`,
+  ])
+})
+
+test('checkVocabulary checks the listed modules, prints coverage and fails a stale stays entry', () => {
+  const appRoot = writeVocabularyApp('vocabulary', {
+    modules: {
+      activities: { pl: { 'activities.coach': 'Trener', 'activities.audit.x': 'Trener' }, en: {} },
+      people: { pl: { 'people.coach': 'Trener' }, en: { 'people.coach': 'Coach' } },
+      lonely: { pl: {}, en: { 'lonely.coach': 'Coach' } },
+    },
+    stays: {
+      entries: [
+        { key: 'activities.audit.x', reason: 'audit' },
+        { key: 'people.coach', reason: 'later' },
+        { key: 'activities.gone', reason: 'stale' },
+        { reason: 'no key' },
+      ],
+    },
+  })
+  fs.rmSync(path.join(appRoot, 'src', 'modules', 'lonely', 'i18n', 'pl.json'))
+  const result = checkVocabulary({ appRoot, modules: ['activities', 'lonely', 'absent'] })
+  assert.deepEqual(result.coverage, [
+    { module: 'activities', inventory: 1, covered: 0 },
+    { module: 'lonely', inventory: 1, covered: 0 },
+  ])
+  assert.deepEqual(
+    result.errors.map((problem) => problem.split(' ')[0] + ' ' + problem.split(' ')[1]),
+    [
+      `${VOCABULARY_STAYS_FILE}: every`,
+      'activities: "activities.coach"',
+      'lonely: "lonely.coach"',
+      `${VOCABULARY_STAYS_FILE}: the`,
+    ],
+  )
+  assert.match(result.errors.at(-1), /"activities\.gone" names no inventory key/)
+})
+
+test('runCli prints the variant coverage of every covered module', () => {
+  const lines = []
+  const appRoot = writeVocabularyApp('cli-vocabulary', {
+    modules: {
+      groups: {
+        pl: {
+          'groups.coach': 'Trener',
+          'groups.coach__instruction': 'Instruktor',
+          'groups.coach__classes': 'Prowadzący',
+        },
+        en: {
+          'groups.coach': 'Coach',
+          'groups.coach__instruction': 'Instructor',
+          'groups.coach__classes': 'Instructor',
+        },
+      },
+    },
+  })
+  assert.equal(runCli({ appRoot, log: (line) => lines.push(line), error: () => {} }), 0)
+  assert.deepEqual(lines, [
+    'glossary:check: vocabulary variants of groups: 1/1 key(s)',
+    'glossary:check: 2 Polish and English catalog(s), 0 problem(s)',
+  ])
 })
