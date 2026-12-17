@@ -2,7 +2,7 @@
 
 - **Trigger:** Cezar run `982ff0b3-fa78-41b6-85cc-11856d409273` (workflow `vereino-issue`, `om-auto-fix-issue`), issue labelled `cezar` on 2026-12-17.
 - **Issue:** https://github.com/wladku/Vereino/issues/1697 — epic #1650, decision D-066.
-- **Spec:** `.ai/specs/2026-12-16-vereino-participation-declarations.md` → Phase 1.
+- **Spec:** `.ai/specs/implemented/2026-12-16-vereino-participation-declarations.md` → Phase 1.
 - **Branch:** `feat/issue-1697-publish-confirm-see-missing-print`.
 
 ## Goal
