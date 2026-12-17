@@ -67,6 +67,7 @@ test("TEST-SV09 a guardian reads the child's swimming session in the swimming wo
     page.setDefaultTimeout(30_000)
     await page.setViewportSize({ width: 375, height: 812 })
     await signInBrowser(page, request, club, family.guardian.userId, family.guardian.email)
+    await page.goto('/club')
     const origin = new URL(page.url()).origin
     const switchLocale = async (locale: 'pl' | 'en') => {
       expect((await updateClubSettings(request, club.adminToken, { defaultLocale: locale })).status).toBe(200)

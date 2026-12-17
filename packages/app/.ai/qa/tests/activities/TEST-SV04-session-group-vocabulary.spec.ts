@@ -137,8 +137,22 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
       await groupCase(family.zaki, null)
     }
 
-    // The member context switcher (phase 2): a coach with a ward gets "as member" and the coach context, whose label
-    // follows the person rule — football and swimming differ, so the club's neutral words.
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/club/occurrences/${swim.id}?as=coach`)
+    const violations = await scanInColorSchemes(
+      page,
+      testInfo,
+      '/club/occurrences/[id] (swimming vocabulary)',
+      async () => {
+        await expect(page.getByTestId('club-session-title')).toBeVisible()
+      },
+    )
+    expect(violations).toEqual({})
+    expect(instructorPage.errors).toEqual([])
+
+    // The member context switcher (phase 2), last, because the ward changes the instructor's member pages: a coach
+    // with a ward gets "as member" and the coach context, whose label follows the person rule — football and swimming
+    // differ, so the club's neutral words.
     await createGuardianship(request, club.adminToken, {
       guardianPersonId: family.instructor.personId,
       wardPersonId: family.other.child.personId,
@@ -146,7 +160,6 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
       consents: { regulations: true },
       validFrom: calendarDate(-30),
     })
-    await page.setViewportSize({ width: 375, height: 812 })
     for (const locale of ['pl', 'en'] as const) {
       await switchLocale(locale)
       await page.goto('/club')
@@ -161,18 +174,6 @@ test('TEST-SV04 a swimming session and group speak "instruktor", a football one 
       ).toHaveCount(0)
       await page.keyboard.press('Escape')
     }
-
-    await page.goto(`/club/occurrences/${swim.id}?as=coach`)
-    const violations = await scanInColorSchemes(
-      page,
-      testInfo,
-      '/club/occurrences/[id] (swimming vocabulary)',
-      async () => {
-        await expect(page.getByTestId('club-session-title')).toBeVisible()
-      },
-    )
-    expect(violations).toEqual({})
-    expect(instructorPage.errors).toEqual([])
   } finally {
     await club.cleanup()
   }

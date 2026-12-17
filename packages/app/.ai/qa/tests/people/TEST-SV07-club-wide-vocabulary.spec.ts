@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow } from '../_fixtures/axe'
 import { calendarDate, createClub, createPerson, type Club } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
@@ -11,7 +12,7 @@ import { mixedClub, vocabularyOf } from '../_fixtures/vocabulary'
 // TEST-SV07 (section vocabulary spec REQ-SV03, J-SV04 step 1, phase 2; #1682): club-wide screens speak the club's
 // words. A club whose only section is swimming says "Instruktor" on the people list and "Instruktorzy i płatności" on
 // the payment settings; the mixed club of TEST-SV03 (football, swimming, other) says the neutral "Prowadzący". Both
-// locales, 375 px. The public page part of TEST-SV07 belongs to phase 3.
+// locales, desktop (the roles column is hidden on a phone). The public page part of TEST-SV07 belongs to phase 3.
 test.describe.configure({ timeout: 420_000 })
 
 type Vocabulary = 'instruction' | 'classes'
@@ -28,6 +29,8 @@ async function expectClubWords(
   coachName: string,
   vocabulary: Vocabulary,
 ) {
+  // A page of the app first: the locale cookie needs its origin.
+  await page.goto('/backend/people/persons')
   for (const locale of ['pl', 'en'] as const) {
     await switchLocale(page, request, club, locale)
     // The people list: the coach's role chip.
@@ -75,12 +78,17 @@ test('TEST-SV07 club-wide screens: a swimming-only club says "instruktor", a mix
     expect((await vocabularyOf(request, mixed.adminToken)).club).toBe('classes')
 
     page.setDefaultTimeout(30_000)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await signInBrowser(page, request, swimming, swimming.adminUserId, swimming.tenant.email)
-    await expectClubWords(page, request, swimming, 'Irena Basenowa', 'instruction')
+    // Desktop: the people list hides its roles column (priority 2) on a phone.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // The browser sign-in ends the administrator's API tokens (lesson `sign-in-browser-ends-the-api-token`).
+    const swimmingPassword = await signInBrowser(page, request, swimming, swimming.adminUserId, swimming.tenant.email)
+    swimming.adminToken = await getAuthToken(request, swimming.tenant.email, swimmingPassword)
+    await expectClubWords(page, request, swimming, 'Basenowa Irena', 'instruction')
 
-    await signInBrowser(page, request, mixed, mixed.adminUserId, mixed.tenant.email)
-    await expectClubWords(page, request, mixed, 'Irena Instruktor', 'classes')
+    // The browser sign-in ends the administrator's API tokens (lesson `sign-in-browser-ends-the-api-token`).
+    const mixedPassword = await signInBrowser(page, request, mixed, mixed.adminUserId, mixed.tenant.email)
+    mixed.adminToken = await getAuthToken(request, mixed.tenant.email, mixedPassword)
+    await expectClubWords(page, request, mixed, 'Instruktor Irena', 'classes')
   } finally {
     await mixed.cleanup()
     await swimming.cleanup()
