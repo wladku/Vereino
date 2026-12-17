@@ -9,7 +9,8 @@
 // - `activities.refresh_history` — closes the plan's sessions with attendance marked by the session's coach: a new row
 //   for a participant without one, only `actual` on a declaration row (the declaration stays as declared);
 // - `activities.refresh_upcoming` — the guardians' declared absences on the next sessions, the cancellation, the
-//   matches (a past one closed with its score and attendance) and the one-off training tomorrow.
+//   matches (a past one closed with its score and attendance), the near away matches of the lifts demo at their typed
+//   venue (`is_away`, no club place; #1686) and the one-off training tomorrow.
 // No event, no notification: rows are written through the module's entities, never by a route. Ids of other modules'
 // records come from the facts and the plan only.
 import { randomUUID } from 'node:crypto'
@@ -28,6 +29,7 @@ import {
 } from '@/modules/foundation'
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import { lastSessionDay } from '../lib/activities-rules'
+import { declareYes } from './pilot-declarations'
 import { activityRule } from './series'
 
 const MODULE = 'activities'
@@ -171,7 +173,7 @@ type OccurrenceFields = Pick<
 
 function sessionFact(
   occurrence: OccurrenceFields,
-  activity: Pick<Activity, 'type' | 'recurrenceRule'> | undefined,
+  activity: Pick<Activity, 'type' | 'recurrenceRule' | 'isAway'> | undefined,
   rows: readonly AttendanceRow[],
   seeded: Set<string>,
   timeZone: string,
@@ -193,6 +195,7 @@ function sessionFact(
     attendancePersonIds: rows.map((row) => row.personId),
     declaredNo: rows.filter((row) => row.declared === 'no').length,
     hasOutline: false,
+    away: activity?.isAway ?? false,
   }
 }
 
@@ -232,7 +235,11 @@ export async function activitiesRefreshFacts(
   )
   const activityIds = [...new Set(occurrences.map((row) => row.activityId))]
   const activities = activityIds.length
-    ? await em.find(Activity, { ...ctx.scope, id: { $in: activityIds } }, { fields: ['id', 'type', 'recurrenceRule'] })
+    ? await em.find(
+        Activity,
+        { ...ctx.scope, id: { $in: activityIds } },
+        { fields: ['id', 'type', 'recurrenceRule', 'isAway'] },
+      )
     : []
   const activityById = new Map(activities.map((row) => [row.id, row]))
   const rows: AttendanceRow[] = occurrences.length
@@ -329,6 +336,10 @@ async function writeOneOff(
       name: entry.name,
       type: entry.type,
       defaultPlaceId: entry.placeId,
+      // A near away match of the lifts demo is at a typed venue, never a club place (#1686).
+      venueName: entry.venue?.name ?? null,
+      venueAddress: entry.venue?.address ?? null,
+      isAway: entry.venue !== null,
       defaultCoachPersonId: entry.coachPersonId,
       opponentExternalTeamId: entry.type === 'match' ? opponentId : null,
       recurrenceRule: null,
@@ -352,6 +363,8 @@ async function writeOneOff(
       startAt: zonedInstant(entry.date, normalizeLocalTime(entry.start), timeZone),
       endAt: zonedInstant(entry.date, normalizeLocalTime(entry.end), timeZone),
       placeId: entry.placeId,
+      venueName: entry.venue?.name ?? null,
+      venueAddress: entry.venue?.address ?? null,
       coachPersonId: entry.coachPersonId,
       confirmByMinutesBefore: entry.confirmByMinutesBefore,
       ...(entry.past ? { status: 'done', scoreHome: entry.past.score.home, scoreAway: entry.past.score.away } : {}),
@@ -443,8 +456,17 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
         })
       }
       const opponentId = plan.opponentId ?? ledger.idOf(PILOT_REFRESH_OPPONENT_KEY)
-      for (const entry of [...plan.matches, ...(plan.oneOff ? [plan.oneOff] : [])]) {
+      for (const entry of [...plan.matches, ...plan.liftsMatches, ...(plan.oneOff ? [plan.oneOff] : [])]) {
         await writeOneOff(em, ctx, ledger, entry, opponentId, plan.timeZone)
+      }
+      // The guardians' final "yes" on the new near away matches (#1686).
+      for (const entry of plan.liftsDeclarations) {
+        await declareYes(em, ctx.scope, ledger, {
+          key: entry.key,
+          occurrenceId: ledger.requireId(`${entry.matchKey}:session`),
+          personId: entry.personId,
+          guardianId: entry.guardianId,
+        })
       }
     },
   },

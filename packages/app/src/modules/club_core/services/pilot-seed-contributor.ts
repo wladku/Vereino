@@ -1,6 +1,8 @@
 // `club_core.pilotSeed.club_core` (pilot club seed spec PL-D04, PL-D05; #968): the club's display data, its main place
 // and the section of a pilot club, written through the module's entities without events (the commands need a signed-in
-// club administrator, and the seed notifies nobody). The preflight reports a club that already has a section.
+// club administrator, and the seed notifies nobody). The preflight reports a club that already has a section. With the
+// profile's `lifts` flag (#1686) the club's parent lifts switch is turned on, once (`lifts:switch`): switching on
+// reconciles nothing, only switching off does.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { PilotSeedContributor } from '@/modules/foundation'
 import { ClubSettings, Place, Section } from '../data/entities'
@@ -53,6 +55,16 @@ export const clubCorePilotSeedContributor: PilotSeedContributor = {
           await em.persist(section).flush()
           return section.id
         })
+        const lifts = plan.lifts
+        if (lifts) {
+          await ledger.ensure(em, { key: lifts.switchKey, module: MODULE, entity: 'ClubSettings' }, async () => {
+            const settings = await em.findOneOrFail(ClubSettings, { ...scope, deletedAt: null })
+            settings.liftsEnabled = true
+            settings.updatedAt = new Date()
+            await em.flush()
+            return settings.id
+          })
+        }
       },
     },
   ],

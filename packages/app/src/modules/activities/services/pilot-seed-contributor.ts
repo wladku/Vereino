@@ -9,8 +9,9 @@
 // - `activities.sessions` — the session generator (`activities.occurrences.generate`, the job command, with the anchor
 //   as its day) fills the series from the anchor day, as the daily job would; then the next session of each group gets
 //   two absences its guardians declared by link, group 1's session in the second week is cancelled with a reason, each
-//   group gets a match about 12 days ahead with the deadline two days before, and a one-off training tomorrow when no
-//   group trains on the anchor day or the day after. The generator commits on its own, so the sessions it made are
+//   group gets a match about 12 days ahead with the deadline two days before, each group of the test parent's children
+//   a near away match two to four days ahead at a typed venue (`is_away`, no club place; parent lifts demo, #1686), and
+//   a one-off training tomorrow when no group trains on the anchor day or the day after. The generator commits on its own, so the sessions it made are
 //   adopted by their slot (series and date) when the ledger misses them.
 // Ids of other modules' records (groups, section, place, persons, opponent) come from the ledger only.
 import { randomUUID } from 'node:crypto'
@@ -32,6 +33,7 @@ import {
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import type { ActivityType } from '../lib/activities-rules'
 import { clubClock } from './directory'
+import { declareYes } from './pilot-declarations'
 import { activitiesRefreshFacts, activitiesRefreshSteps } from './pilot-refresh'
 
 const MODULE = 'activities'
@@ -81,6 +83,7 @@ function instants(w: Writer, slot: PilotPlanSlot): { startAt: Date; endAt: Date 
 
 /** A session of `activityId` on the slot's date, written as the generator or the one-off write would. */
 function newOccurrence(w: Writer, activityId: string, slot: PilotPlanSlot, extra: Partial<Occurrence> = {}) {
+  // A typed venue (an away match) replaces the club's place: exactly one of both (`activities_occurrences_place_or_venue`).
   const occurrence = w.em.create(Occurrence, {
     id: randomUUID(),
     ...w.ctx.scope,
@@ -89,7 +92,7 @@ function newOccurrence(w: Writer, activityId: string, slot: PilotPlanSlot, extra
     sectionId: w.sectionId,
     occurrenceDate: slot.date,
     ...instants(w, slot),
-    placeId: w.placeId,
+    placeId: extra.venueName ? null : w.placeId,
     coachPersonId: w.coachId,
     ...extra,
   })
@@ -134,7 +137,10 @@ async function oneOff(
       groupId: ledger.requireId(entry.groupKey),
       name: entry.name,
       type: shape.type,
-      defaultPlaceId: w.placeId,
+      defaultPlaceId: shape.match?.venue ? null : w.placeId,
+      venueName: shape.match?.venue?.name ?? null,
+      venueAddress: shape.match?.venue?.address ?? null,
+      isAway: Boolean(shape.match?.venue),
       defaultCoachPersonId: w.coachId,
       opponentExternalTeamId: shape.match ? ledger.requireId(w.plan.opponent.key) : null,
       recurrenceRule: null,
@@ -151,6 +157,7 @@ async function oneOff(
     const match = shape.match
     const occurrence = newOccurrence(w, activityId, entry, {
       confirmByMinutesBefore: match?.confirmByMinutesBefore ?? null,
+      ...(match?.venue ? { venueName: match.venue.name, venueAddress: match.venue.address } : {}),
       ...(match?.score ? { status: 'done', scoreHome: match.score.home, scoreAway: match.score.away } : {}),
     })
     writeAttendance(w, occurrence, match?.attendance ?? [])
@@ -299,7 +306,18 @@ export const activitiesPilotSeedContributor: PilotSeedContributor = {
             return found?.status === 'cancelled' ? found.id : null
           },
         )
-        for (const match of calendar.upcomingMatches) await oneOff(w, match, { type: 'match', match })
+        for (const match of [...calendar.upcomingMatches, ...calendar.liftsMatches]) {
+          await oneOff(w, match, { type: 'match', match })
+        }
+        // The guardians' final "yes" on the near away matches (#1686): those children come and need a ride.
+        for (const entry of calendar.liftsDeclarations) {
+          await declareYes(em, ctx.scope, ledger, {
+            key: entry.key,
+            occurrenceId: ledger.requireId(entry.sessionKey),
+            personId: ledger.requireId(entry.childKey),
+            guardianId: ledger.requireId(entry.guardianKey),
+          })
+        }
         if (calendar.oneOff) await oneOff(w, calendar.oneOff, { type: 'training', match: null })
       },
     },

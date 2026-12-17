@@ -32,6 +32,7 @@ type Seeded = {
   pastMatch: Session & { score: string }
   unsettledSession: Session
   upcomingMatches: (Session & { confirmByHoursBefore: number })[]
+  liftsMatch: Session | null
   cancelledSession: Session & { reason: string }
   nextSessions: (Session & { absent: string[] })[]
   oneOffSession: Session | null
@@ -206,9 +207,11 @@ test('TEST-PL04 seed-pilot seeds the training calendar the test coach sees', asy
     const copied = new Set(
       rows.filter((row) => row.topic === seeded.outlineTopics.series).map((row) => row.occurrence_id),
     )
-    // The series sessions only: group 1's upcoming match and the one-off are not part of the series.
+    // The series sessions only: group 1's upcoming matches (the near away one too, #1686) and the one-off are not part
+    // of the series.
     const notSeries = new Set([
       ...seeded.upcomingMatches.map((entry) => entry.occurrenceId),
+      seeded.liftsMatch?.occurrenceId,
       seeded.oneOffSession?.occurrenceId,
     ])
     const seriesUpcoming = groupOneUpcoming.filter(

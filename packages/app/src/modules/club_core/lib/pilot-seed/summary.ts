@@ -1,7 +1,8 @@
 // The JSON summary of `club_core seed-pilot` (pilot club seed spec PL-REQ-12; #968): ids from the ledger, names from
 // the plan, for the maintainers' pilot guide. Phase 1 carries the club, its section and groups, the test accounts and
 // the test children; phase 2 the calendar (past match, unsettled session, upcoming matches, cancelled session, next
-// sessions, one-off, outline topics); phase 3 the fees (the two months, the three unpaid children) and the threads.
+// sessions, one-off, outline topics); phase 3 the fees (the two months, the three unpaid children) and the threads;
+// the parent lifts demo (#1686) the near away match of group 1 and the seeded offer and request.
 // Pure.
 import type {
   PilotPlan,
@@ -11,6 +12,7 @@ import type {
   PilotPlanPerson,
   PilotPlanSlot,
   PilotPlanThread,
+  PilotPlanVenue,
   PilotSeedScope,
 } from '@/modules/foundation'
 
@@ -38,6 +40,10 @@ export type PilotSummary = {
   pastMatch: PilotSummarySession & { name: string; score: string }
   unsettledSession: PilotSummarySession
   upcomingMatches: (PilotSummarySession & { name: string; confirmByHoursBefore: number })[]
+  /** The near away match of the test parent's first child's group, for the lifts demo (#1686). */
+  liftsMatch: (PilotSummarySession & { name: string; venue: string }) | null
+  /** Whether lifts were switched on, and the seeded offer and request (null ids when not seeded). */
+  lifts: { enabled: boolean; offerId: string | null; requestId: string | null }
   cancelledSession: PilotSummarySession & { reason: string }
   /** Each group's next session with the children whose guardian declared an absence. */
   nextSessions: (PilotSummarySession & { absent: string[] })[]
@@ -87,6 +93,8 @@ export function pilotSummary(
   const thread = (entry: PilotPlanThread) => ({ subject: entry.subject, threadId: idOf(entry.key) })
   const unsettled = calendar.pastSessions.find((entry) => entry.key === calendar.unsettledKey) as PilotPlanSlot
   const pastScore = calendar.pastMatch.score as { home: number; away: number }
+  const liftsMatch = calendar.liftsMatches.at(0)
+  const venueText = (venue: PilotPlanVenue) => `${venue.name}, ${venue.address}`
   return {
     slug: plan.slug,
     ...scope,
@@ -114,6 +122,12 @@ export function pilotSummary(
       ...match(entry),
       confirmByHoursBefore: Number(entry.confirmByMinutesBefore) / 60,
     })),
+    liftsMatch: liftsMatch ? { ...match(liftsMatch), venue: venueText(liftsMatch.venue as PilotPlanVenue) } : null,
+    lifts: {
+      enabled: plan.lifts !== null,
+      offerId: plan.lifts?.offer ? idOf(plan.lifts.offer.key) : null,
+      requestId: plan.lifts?.request ? idOf(plan.lifts.request.key) : null,
+    },
     cancelledSession: { ...session(calendar.cancelled), reason: calendar.cancelled.reason },
     nextSessions: calendar.nextSessions.map((entry) => ({
       ...session(entry),
