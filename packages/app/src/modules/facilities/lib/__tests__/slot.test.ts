@@ -5,9 +5,50 @@ import {
   overlappingRequests,
   rentalSlotEnd,
   selectedSlotKind,
+  slotEventType,
+  slotEventTypes,
   slotKinds,
   zoneAtMinute,
 } from '../slot'
+
+describe('slotEventTypes (#1710)', () => {
+  it('offers a football group a tournament and other, no competition', () => {
+    expect(slotEventTypes('football')).toEqual(['tournament', 'other'])
+  })
+
+  it('offers a swimming group a competition and other, no tournament', () => {
+    expect(slotEventTypes('swimming')).toEqual(['competition', 'other'])
+  })
+
+  it('offers a group of the "other" discipline every type, in the booking order', () => {
+    expect(slotEventTypes('other')).toEqual(['tournament', 'competition', 'other'])
+  })
+
+  it('reads an unknown or missing discipline as football', () => {
+    expect(slotEventTypes(null)).toEqual(['tournament', 'other'])
+    expect(slotEventTypes(undefined)).toEqual(['tournament', 'other'])
+    expect(slotEventTypes('curling')).toEqual(['tournament', 'other'])
+  })
+})
+
+describe('slotEventType (#1710)', () => {
+  it('keeps the current type while it is offered', () => {
+    expect(slotEventType('other', ['competition', 'other'])).toBe('other')
+    expect(slotEventType('competition', ['tournament', 'competition', 'other'])).toBe('competition')
+  })
+
+  it('falls back to a tournament where offered', () => {
+    expect(slotEventType('competition', ['tournament', 'other'])).toBe('tournament')
+  })
+
+  it('falls back to the first offered type without a tournament', () => {
+    expect(slotEventType('tournament', ['competition', 'other'])).toBe('competition')
+  })
+
+  it('falls back to other when nothing is offered', () => {
+    expect(slotEventType('tournament', [])).toBe('other')
+  })
+})
 
 describe('slotKinds', () => {
   it('offers every kind in the DD-R04 order', () => {
