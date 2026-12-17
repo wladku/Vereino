@@ -5,7 +5,9 @@
 // misses after a crash is adopted by its natural key (the person's `external_id` `pilot:<key>`, the guardian and ward
 // pair, the user with the test e-mail in the club's tenant) instead of created again. The coach role needs a signed-in
 // administrator, so it is written directly, without events; the role sync the events would start runs explicitly
-// once both test accounts exist.
+// once both test accounts exist. The lifts demo (#1686) records the `join_lifts` consent of the fictional families who
+// drive or ask on the demo match (`lifts:consent:<person>`), never the test parent's; the refresh facts list the
+// guardians who joined lifts.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import { emailHashLookupValues } from '@open-mercato/core/modules/auth/lib/emailHash'
@@ -117,6 +119,14 @@ async function refreshFacts(em: EntityManager, scope: PilotSeedScope, facts: Pil
   facts.guardianOf = guardianOf
   facts.guardiansOf = guardiansOf
   const guardianIds = [...new Set(guardianships.map((row) => row.guardianPersonId))]
+  if (guardianIds.length > 0) {
+    const joined = await em.find(
+      Person,
+      { ...scope, id: { $in: guardianIds }, joinLiftsAt: { $ne: null }, deletedAt: null },
+      { fields: ['id'] },
+    )
+    facts.liftsJoinedIds = joined.map((person) => person.id)
+  }
   const withAccount = guardianIds.length
     ? await em.find(
         Person,
@@ -176,6 +186,22 @@ export const peoplePilotSeedContributor: PilotSeedContributor = {
               (await em.findOne(Guardianship, { ...ctx.scope, guardianPersonId, wardPersonId, deletedAt: null }))?.id ??
               null,
           )
+        }
+        // The lifts demo's families join lifts (#1686): a fictional person's consent, as the guardianships' consents.
+        for (const consent of plan.lifts?.consents ?? []) {
+          await ledger.ensure(em, { key: consent.key, module: MODULE, entity: 'Person' }, async () => {
+            const person = await em.findOneOrFail(Person, {
+              ...ctx.scope,
+              id: ledger.requireId(consent.personKey),
+              deletedAt: null,
+            })
+            if (!person.joinLiftsAt) {
+              person.joinLiftsAt = new Date()
+              person.updatedAt = new Date()
+              await em.flush()
+            }
+            return person.id
+          })
         }
         for (const role of plan.coachRoles) {
           await ledger.ensure(em, { key: role.key, module: MODULE, entity: 'RoleAssignment' }, async () => {

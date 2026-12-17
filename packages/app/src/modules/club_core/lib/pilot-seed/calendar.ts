@@ -2,8 +2,9 @@
 // #968): a weekly series per group, the 28 days of history before the anchor day (sessions closed with attendance,
 // part of the absences declared by the guardian before the start, group 1's unsettled session), a past match of
 // group 1 with its score, each group's next session with two declared absences, a cancelled session of group 1 in
-// the second week, an upcoming match per group about 12 days ahead, a one-off training tomorrow when no group trains
-// on the anchor day or the day after, and two training outlines. Dates are club-zone calendar dates with wall times;
+// the second week, an upcoming match per group about 12 days ahead, a near away match two to four days ahead for each
+// group of the test parent's children (parent lifts demo, #1686), a one-off training tomorrow when no group trains on the
+// anchor day or the day after, and two training outlines. Dates are club-zone calendar dates with wall times;
 // the writer turns them into instants. Everything follows from the slug, the profile and the anchor date (Q-PL06), so a
 // re-run on a later day plans the same calendar. Texts are Polish data, not UI. Pure.
 import { addCalendarDays, weekdayOf, type CalendarDate, type Weekday } from '@vereino/core'
@@ -18,6 +19,7 @@ import type {
   PilotPlanPastSession,
   PilotPlanPerson,
   PilotPlanSlot,
+  PilotPlanVenue,
   PilotWeekday,
 } from '@/modules/foundation'
 import { pickIndex, seededRng, type Rng } from './names'
@@ -41,6 +43,21 @@ const MATCH_FIRST_START_MINUTES = 10 * 60
 const MATCH_GROUP_STEP_MINUTES = 120
 const MATCH_MINUTES = 90
 const PAST_MATCH_SCORE = { home: 3, away: 1 } as const
+/** The near away match (#1686) is two to four days after the anchor day: a weekend day of that window when it has one. */
+export const PILOT_LIFTS_MATCH_MIN_DAYS = 2
+export const PILOT_LIFTS_MATCH_MAX_DAYS = 4
+/** Its declaration deadline: a day before the start, so after the anchor day. */
+export const PILOT_LIFTS_MATCH_CONFIRM_BY_MINUTES = 24 * 60
+/** The fictional away venue of the near match (never the club's own place). */
+export const PILOT_AWAY_VENUE: Readonly<PilotPlanVenue> = {
+  name: 'Boisko LKS Testowo',
+  address: 'ul. Sportowa 1, 00-001 Testowo',
+}
+/** Near away matches start at 11:00 on a weekend day, 16:30 on a weekday; each further group 90 minutes later. */
+const LIFTS_WEEKEND_START_MINUTES = 11 * 60
+const LIFTS_WEEKDAY_START_MINUTES = 16 * 60 + 30
+const LIFTS_GROUP_STEP_MINUTES = 90
+const LIFTS_SLOTS = 3
 
 const WEEKDAY_CODES: Record<PilotWeekday, Weekday> = {
   mon: 'MO',
@@ -142,6 +159,31 @@ export function matchDay(groups: readonly PilotPlanGroup[], group: PilotPlanGrou
     week.find((date) => groups.every((entry) => !trainsOn(entry, date))) ??
     (week.find((date) => !trainsOn(group, date)) as CalendarDate)
   )
+}
+
+/**
+ * The day of the near away match (#1686): the first Saturday or Sunday two to four days after `anchor`, else the
+ * fourth day (after a Monday, a Saturday or a Sunday no weekend day falls in the window).
+ */
+export function liftsMatchDay(anchor: CalendarDate): CalendarDate {
+  const window = Array.from({ length: PILOT_LIFTS_MATCH_MAX_DAYS - PILOT_LIFTS_MATCH_MIN_DAYS + 1 }, (_, offset) =>
+    addCalendarDays(anchor, PILOT_LIFTS_MATCH_MIN_DAYS + offset),
+  )
+  return window.find((date) => ['SA', 'SU'].includes(weekdayOf(date))) ?? (window.at(-1) as CalendarDate)
+}
+
+/** The wall times of the near away match of the `order`-th group (from 0) on `date`; 90 minutes long. */
+export function liftsMatchTimes(date: CalendarDate, order: number): { start: string; end: string } {
+  const weekend = ['SA', 'SU'].includes(weekdayOf(date))
+  const start =
+    (weekend ? LIFTS_WEEKEND_START_MINUTES : LIFTS_WEEKDAY_START_MINUTES) +
+    (order % LIFTS_SLOTS) * LIFTS_GROUP_STEP_MINUTES
+  return { start: wallTime(start), end: wallTime(start + MATCH_MINUTES) }
+}
+
+/** The name of a near away match. */
+export function liftsMatchName(groupName: string, opponentName: string): string {
+  return `Mecz wyjazdowy: ${groupName} – ${opponentName}`
 }
 
 function matchTimes(group: PilotPlanGroup): { start: string; end: string } {
@@ -300,6 +342,7 @@ export function buildPilotCalendar(input: {
     date: pastMatchDate,
     ...matchTimes(first),
     name: matchName(first, input.opponentName),
+    venue: null,
     score: { ...PAST_MATCH_SCORE },
     confirmByMinutesBefore: null,
     // One child missed the match, its absence declared by the guardian; everyone else played.
@@ -339,10 +382,33 @@ export function buildPilotCalendar(input: {
     date: matchDay(groups, group, matchFrom),
     ...matchTimes(group),
     name: matchName(group, input.opponentName),
+    venue: null,
     score: null,
     confirmByMinutesBefore: PILOT_MATCH_CONFIRM_BY_MINUTES,
     attendance: [],
   }))
+
+  // The groups of the test parent's children, in group order (groups 1 and 2 of the plan).
+  const testGroupKeys = new Set(
+    input.guardianships
+      .filter((entry) => entry.guardianKey === input.testParentKey)
+      .map((entry) => (input.persons.find((person) => person.key === entry.childKey) as PilotPlanPerson).groupKey),
+  )
+  const liftsDate = liftsMatchDay(anchor)
+  const liftsMatches: PilotPlanMatch[] = groups
+    .filter((group) => testGroupKeys.has(group.key))
+    .map((group, order) => ({
+      key: `match:lifts:${String(group.index)}`,
+      sessionKey: `match:lifts:${String(group.index)}:session`,
+      groupKey: group.key,
+      date: liftsDate,
+      ...liftsMatchTimes(liftsDate, order),
+      name: liftsMatchName(group.name, input.opponentName),
+      venue: { ...PILOT_AWAY_VENUE },
+      score: null,
+      confirmByMinutesBefore: PILOT_LIFTS_MATCH_CONFIRM_BY_MINUTES,
+      attendance: [],
+    }))
 
   const tomorrow = addCalendarDays(anchor, 1)
   const trainsSoon = groups.some((group) => trainsOn(group, anchor) || trainsOn(group, tomorrow))
@@ -370,6 +436,7 @@ export function buildPilotCalendar(input: {
     nextSessions,
     cancelled,
     upcomingMatches,
+    liftsMatches,
     oneOff,
     seriesOutline: seriesOutline(first),
     sessionOutline: groups.length > 1 ? sessionOutline(groups[1]) : null,
@@ -386,6 +453,7 @@ export function pilotCalendarKeys(calendar: PilotPlanCalendar): string[] {
     ...calendar.nextSessions.flatMap((session) => [session.key, ...session.absences.map((absence) => absence.key)]),
     calendar.cancelled.key,
     ...calendar.upcomingMatches.flatMap((match) => [match.key, match.sessionKey]),
+    ...calendar.liftsMatches.flatMap((match) => [match.key, match.sessionKey]),
     ...(calendar.oneOff ? [calendar.oneOff.key, calendar.oneOff.sessionKey] : []),
     calendar.seriesOutline.key,
     'outline:copies:1',
@@ -402,6 +470,7 @@ export function pilotCalendarCounts(calendar: PilotPlanCalendar): Record<string,
     pastAttendances: past.reduce((sum, session) => sum + session.attendance.length, 0),
     unsettledSessions: 1,
     matches: 1 + calendar.upcomingMatches.length,
+    liftsMatches: calendar.liftsMatches.length,
     declaredAbsences: calendar.nextSessions.reduce((sum, session) => sum + session.absences.length, 0),
     cancelledSessions: 1,
     oneOffSessions: calendar.oneOff ? 1 : 0,

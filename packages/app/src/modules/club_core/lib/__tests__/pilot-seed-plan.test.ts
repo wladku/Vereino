@@ -113,6 +113,7 @@ describe('buildPilotPlan (pilot club seed spec PL-REQ-04, PL-REQ-05)', () => {
       pastAttendances: 135,
       unsettledSessions: 1,
       matches: 3,
+      liftsMatches: 2,
       declaredAbsences: 4,
       cancelledSessions: 1,
       oneOffSessions: 0,
@@ -126,6 +127,10 @@ describe('buildPilotPlan (pilot club seed spec PL-REQ-04, PL-REQ-05)', () => {
       threads: 4,
       announcements: 1,
       threadMessages: 11,
+      liftsSwitch: 1,
+      liftsConsents: 2,
+      liftsOffers: 1,
+      liftsRequests: 1,
     })
   })
 

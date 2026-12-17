@@ -16,6 +16,7 @@ describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
       'groups',
       'people',
       'activities',
+      'lifts',
       'training',
       'payments',
       'communication',
@@ -70,6 +71,8 @@ describe('pilot seed contributors (pilot club seed spec PL-D04, #968)', () => {
       generatedPeriods: [],
       previousMonth: null,
       lastThreadDateOf: {},
+      liftsEnabled: false,
+      liftsJoinedIds: [],
     })
   })
 })

@@ -19,6 +19,8 @@ export const PILOT_SEED_STEPS = [
   // what an earlier step committed.
   'activities.calendar',
   'activities.sessions',
+  // The lifts demo (#1686): an offer and a request on the near away match, after the match exists.
+  'lifts.demo',
   'training.outlines',
   'training.outline_copies',
   'payments.fees',
@@ -125,10 +127,18 @@ export type PilotPlanSeries = {
  */
 export type PilotPlanPastSession = PilotPlanSlot & { settled: boolean; attendance: PilotPlanAttendance[] }
 
-/** A one-off match of a group (`match:past:<group>`, `match:next:<group>`) and its one session (`<key>:session`). */
+/** A typed venue outside the club's places (an away match): its name and address. */
+export type PilotPlanVenue = { name: string; address: string }
+
+/**
+ * A one-off match of a group (`match:past:<group>`, `match:next:<group>`, `match:lifts:<group>`) and its one session
+ * (`<key>:session`).
+ */
 export type PilotPlanMatch = PilotPlanSlot & {
   sessionKey: string
   name: string
+  /** The away venue of an away match (at the club's main place when null). */
+  venue: PilotPlanVenue | null
   /** The final score of a past match (the club's team first); null for an upcoming one. */
   score: { home: number; away: number } | null
   /** The declaration deadline in minutes before the start; null for a past match. */
@@ -173,6 +183,11 @@ export type PilotPlanCalendar = {
   /** Group 1's first series session in the second week (`cancellation:1`), cancelled with `reason`. */
   cancelled: PilotPlanSlot & { reason: string }
   upcomingMatches: PilotPlanMatch[]
+  /**
+   * The near away match of each group of the test parent's children (`match:lifts:<group>`, #1686): two to four days
+   * after the anchor day, at a fictional away venue, so a family can be shown parent lifts.
+   */
+  liftsMatches: PilotPlanMatch[]
   /** A one-off training tomorrow (`oneoff:tomorrow`) when no group trains on the anchor day or the day after. */
   oneOff: (PilotPlanSlot & { sessionKey: string; name: string }) | null
   /** The series outline of group 1 (`outline:series:1`), copied into its upcoming sessions (`outline:copies:1`). */
@@ -243,6 +258,48 @@ export type PilotPlanThread = {
 /** The threads of a pilot club (phase 3): two per group with follow-ups and one club-wide announcement. */
 export type PilotPlanMessages = { threads: PilotPlanThread[]; announcement: PilotPlanThread }
 
+/** A person's acknowledgement of the lifts notice or their `join_lifts` consent, keyed per person. */
+export type PilotPlanPersonItem = { key: string; personKey: string }
+
+/** A seeded lift offer of a fictional family (`lifts:offer:<group>`) on a lifts match's session. */
+export type PilotPlanLiftOffer = {
+  key: string
+  /** The session key of the lifts match (`match:lifts:<group>:session`). */
+  sessionKey: string
+  groupKey: string
+  driverKey: string
+  seats: number
+  pickupPlace: string
+  /** `HH:MM` on the match day, before the start (direction `to`). */
+  pickupTime: string
+  note: string | null
+}
+
+/** A seeded open request of a fictional family (`lifts:request:<group>`) for their child, to the whole circle. */
+export type PilotPlanLiftRequest = {
+  key: string
+  sessionKey: string
+  groupKey: string
+  requesterKey: string
+  passengerKeys: string[]
+  pickupPlace: string
+  message: string | null
+}
+
+/**
+ * The lifts demo of a pilot club (profile flag `lifts`, #1686): the club switch on (`lifts:switch`), the `join_lifts`
+ * consent of the fictional families who drive or ask (never the test parent: the consent has no source to mark it as
+ * seeded, so the presenter gives it in the profile), their notice acknowledgements, one open offer and one open
+ * request on group 1's lifts match. `offer` and `request` are null when group 1 has fewer than three children.
+ */
+export type PilotPlanLifts = {
+  switchKey: string
+  consents: PilotPlanPersonItem[]
+  noticeAcks: PilotPlanPersonItem[]
+  offer: PilotPlanLiftOffer | null
+  request: PilotPlanLiftRequest | null
+}
+
 /** The whole fictional club, built from the slug, the profile and the anchor date; it carries no ids. */
 export type PilotPlan = {
   slug: string
@@ -276,6 +333,8 @@ export type PilotPlan = {
   calendar: PilotPlanCalendar
   money: PilotPlanMoney
   messages: PilotPlanMessages
+  /** The lifts demo; null when the profile's `lifts` flag is false. */
+  lifts: PilotPlanLifts | null
 }
 
 /** DI token of a module's pilot seed contributor, e.g. `club_core.pilotSeed.people`. */
@@ -314,6 +373,8 @@ export const PILOT_REFRESH_STEPS = [
   'groups.refresh_structure',
   'activities.refresh_history',
   'activities.refresh_upcoming',
+  // The lifts demo on the new near away match (#1686).
+  'lifts.refresh_demo',
   'training.refresh_outlines',
   'training.refresh_outline_copies',
   'payments.refresh_fees',
@@ -383,6 +444,8 @@ export type PilotRefreshSession = {
   declaredNo: number
   /** Set by `training`: the session has a live outline. */
   hasOutline: boolean
+  /** An away activity (`is_away`): the near lifts matches (#1686), never the regular upcoming match. */
+  away: boolean
 }
 
 /** What the club holds, read by each module from its own tables before the plan is built. */
@@ -421,6 +484,10 @@ export type PilotRefreshFacts = {
   previousMonth: PilotRefreshMonth | null
   /** `communication`: the club-zone date (`YYYY-MM-DD`) of each found group's newest thread. */
   lastThreadDateOf: Record<string, string>
+  /** `club_core`: the club has parent lifts on (#1686). */
+  liftsEnabled: boolean
+  /** `people`: the guardians among `guardiansOf` who joined lifts (`join_lifts_at` set; #1686). */
+  liftsJoinedIds: string[]
 }
 
 /** A month's live charge generation as the refresh reads it: its charges, each with its debtor and whether it carries a payment. */
@@ -451,6 +518,8 @@ export function emptyPilotRefreshFacts(anchorDate: string, now: string, timeZone
     generatedPeriods: [],
     previousMonth: null,
     lastThreadDateOf: {},
+    liftsEnabled: false,
+    liftsJoinedIds: [],
   }
 }
 
@@ -486,6 +555,8 @@ export type PilotRefreshOneOff = {
   end: string
   /** Deadline in minutes before the start (an upcoming match); null otherwise. */
   confirmByMinutesBefore: number | null
+  /** The away venue of a near lifts match (#1686): no club place then (`placeId` null) and `is_away`; null otherwise. */
+  venue: PilotPlanVenue | null
   /** A past match: closed with this score and attendance; null for an upcoming one. */
   past: { score: { home: number; away: number }; attendance: PilotRefreshAttendance[]; markedById: string } | null
 }
@@ -527,6 +598,22 @@ export type PilotRefreshThread = {
   participants: { personId: string; reasons: PilotRefreshThreadReason[] }[]
 }
 
+/**
+ * The lifts demo of a refresh (#1686): an open offer and an open request by two families who joined lifts, on the near
+ * lifts match the same refresh adds (`matchKey`; its session id is the ledger's `<matchKey>:session`).
+ */
+export type PilotRefreshLiftsDemo = {
+  matchKey: string
+  groupId: string
+  sectionId: string
+  /** The match session's end instant (ISO), the rows' purge snapshot. */
+  sessionEndAt: string
+  offer: { key: string; driverId: string; seats: number; pickupPlace: string; pickupTime: string; note: string | null }
+  request: { key: string; requesterId: string; passengerIds: string[]; pickupPlace: string; message: string | null }
+  /** The notice acknowledgements of the driver and the requester (adopted when they exist). */
+  noticeAcks: { key: string; personId: string }[]
+}
+
 /** The refresh plan of one club on one anchor day: every write with its natural key `refresh:<anchor>:…`. */
 export type PilotRefreshPlan = {
   anchorDate: string
@@ -546,6 +633,10 @@ export type PilotRefreshPlan = {
   cancellation: { key: string; occurrenceId: string; reason: string } | null
   /** Upcoming matches and group 1's past match. */
   matches: PilotRefreshOneOff[]
+  /** The near away matches of the test parent's children's groups without one in the next days (#1686). */
+  liftsMatches: PilotRefreshOneOff[]
+  /** The offer and the request on the first new lifts match; null while lifts are off or too few families joined. */
+  liftsDemo: PilotRefreshLiftsDemo | null
   /** A one-off training tomorrow when neither group 1 nor group 2 has a session today or tomorrow. */
   oneOff: PilotRefreshOneOff | null
   /** A session outline on group 2's next session. */

@@ -82,6 +82,7 @@ function session(groupId: string, offset: number, overrides: Partial<PilotRefres
     attendancePersonIds: [],
     declaredNo: 0,
     hasOutline: false,
+    away: false,
     ...overrides,
   }
 }
@@ -106,6 +107,8 @@ function baseFacts(change?: (facts: PilotRefreshFacts) => void): PilotRefreshFac
     generatedPeriods: [],
     previousMonth: null,
     lastThreadDateOf: {},
+    liftsEnabled: false,
+    liftsJoinedIds: [],
   }
   facts.groups = [group('g1'), group('g2', { createdAt: '2026-02-01T00:00:00.000Z' })]
   facts.series = [series('g1', ['MO', 'WE']), series('g2', ['TU', 'TH'])]
@@ -262,6 +265,8 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
   it('skips matches a group already has, class groups and days it cannot place', () => {
     const facts = baseFacts((entry) => {
       entry.groups = [group('g1', { kind: 'class_group' }), group('g2')]
+      // No test parent's ward, so no near away match of the lifts demo either.
+      entry.testParentWardIds = []
       entry.opponentId = null
       entry.opponentName = null
       entry.sessions = [
@@ -367,6 +372,9 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       declaredAbsences: 4,
       cancellations: 1,
       matches: 3,
+      liftsMatches: 2,
+      liftsOffers: 0,
+      liftsRequests: 0,
       oneOffs: 0,
       sessionOutlines: 1,
       outlineCopies: 1,
@@ -383,6 +391,7 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
     expect(refreshPlanKeys(plan(single))).toEqual([
       `refresh:${ANCHOR}:match:next:g1`,
       `refresh:${ANCHOR}:match:past`,
+      `refresh:${ANCHOR}:match:lifts:g1`,
       `refresh:${ANCHOR}:oneoff`,
     ])
     expect(refreshPlanCounts(plan(baseFacts()), 0)).toMatchObject({ cancellations: 0, oneOffs: 1, opponents: 0 })
