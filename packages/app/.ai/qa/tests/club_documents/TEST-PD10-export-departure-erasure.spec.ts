@@ -150,6 +150,13 @@ test('TEST-PD10 confirmations in the export, departure, erasure and club deletio
     // shows the guardian as deleted.
     const g3 = await confirmDocument(request, docs.g3.token, id, versionId, [docs.c1])
     expect(g3.status, JSON.stringify(g3.body)).toBe(201)
+    for (const link of (await guardianships(request, admin, `wardPersonId=${docs.c1}`)).items) {
+      if (link.guardianPersonId !== docs.g3.personId) continue
+      const ended = await endGuardianship(request, admin, link.id, link.updatedAt, calendarDate(-1))
+      expect(ended.status, JSON.stringify(ended.body)).toBe(200)
+    }
+    const closed = await call(request, 'DELETE', `/api/people/persons/${docs.g3.personId}/account`, admin)
+    expect(closed.status, JSON.stringify(closed.body)).toBeLessThan(300)
     await depart(request, admin, docs.g3.personId)
     await anonymize(request, admin, docs.g3.personId, 'Kowalski')
     const kept = (await confirmationRows(id)).filter((row) => row.by_person_id === docs.g3.personId)
