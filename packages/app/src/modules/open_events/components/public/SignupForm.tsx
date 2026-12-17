@@ -19,7 +19,7 @@ import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag, privacyPolicyHref } from '@vereino/ui'
+import { StatusTag, VocabularyScope, privacyPolicyHref, useVocabularyT } from '@vereino/ui'
 import { entrySubmitSchema } from '../../data/validators'
 import { ENTRY_LIMITS } from '../../lib/entries'
 import { feeForTier, tierClaimProblem, type FeeTier } from '../../lib/fees'
@@ -224,7 +224,7 @@ const OPTION_CLASS =
 const errorId = (field: Field) => `open-event-signup-error-${field}`
 
 function FieldError({ field, errors }: { field: Field; errors: Errors }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const message = errors[field]
   if (!message) return null
   return (
@@ -384,7 +384,7 @@ function CategoryOption({
   checked: boolean
   onChoose: (id: string) => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const id = `open-event-signup-category-${category.id}`
   return (
@@ -433,7 +433,7 @@ function CategoryOption({
 const DEFAULT_INFO_PARTS = ['controller', 'purpose', 'basis', 'retention', 'rights', 'contact'] as const
 
 function InformationText({ form, club }: { form: PublicForm; club: PublicOpenEventClub | null }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const privacy = privacyPolicyHref(form.club.slug, club?.links.privacyPolicy ?? null)
   return (
     <details className="text-sm" data-testid="open-event-signup-information">
@@ -480,7 +480,7 @@ function FeeTierField({
   errors: Errors
   onChange: (field: keyof Draft, value: string) => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const tiers: FeeTier[] = ['standard']
   if (category.kind === 'individual') tiers.push('member')
@@ -549,7 +549,7 @@ function FeeTierField({
 }
 
 function SentView({ clubSlug, email }: { clubSlug: string; email: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const [pending, setPending] = React.useState(false)
   const [outcome, setOutcome] = React.useState<UniformOutcome | { status: 'network' } | null>(null)
   const again = async () => {
@@ -605,7 +605,7 @@ function SentView({ clubSlug, email }: { clubSlug: string; email: string }) {
 }
 
 function ClosedNotice({ clubSlug, eventSlug }: { clubSlug: string; eventSlug: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   return (
     <PublicOpenEventNotice
       title={t('open_events.public.signup.closed.title')}
@@ -655,7 +655,7 @@ function Form({
   onClosed: () => void
   onCategoriesChanged: () => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const [draft, setDraft] = React.useState<Draft>(() => ({
     ...EMPTY_DRAFT,
@@ -1167,16 +1167,19 @@ export function SignupForm({ clubSlug, eventSlug }: { clubSlug: string; eventSlu
   }
   return (
     <PublicOpenEventFrame club={frameClub}>
-      <Form
-        clubSlug={clubSlug}
-        eventSlug={eventSlug}
-        form={load.form}
-        club={frameClub}
-        onClosed={() => {
-          setClosed(true)
-        }}
-        onCategoriesChanged={() => void query.refetch()}
-      />
+      {/* The form speaks the words of the event's section, or the club's (REQ-SV08, #1683). */}
+      <VocabularyScope vocabulary={load.form.vocabulary ?? null}>
+        <Form
+          clubSlug={clubSlug}
+          eventSlug={eventSlug}
+          form={load.form}
+          club={frameClub}
+          onClosed={() => {
+            setClosed(true)
+          }}
+          onCategoriesChanged={() => void query.refetch()}
+        />
+      </VocabularyScope>
     </PublicOpenEventFrame>
   )
 }

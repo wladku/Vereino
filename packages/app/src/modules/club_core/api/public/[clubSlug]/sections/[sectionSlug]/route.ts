@@ -4,6 +4,7 @@
 // block the club disabled is absent from the response. An unknown slug, a section that is not public, inactive or of
 // another club all answer the same 404 `public_page_not_found`; rate-limited per client IP.
 import { z } from 'zod'
+import { VOCABULARY_IDS } from '@vereino/core'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import {
   PUBLIC_RATE_LIMIT,
@@ -49,7 +50,13 @@ const sectionPageSchema = z.object({
     accent: publicClubAccentSchema,
     nav: publicClubNavSchema,
   }),
-  section: z.object({ name: z.string(), slug: z.string(), logo: publicLogoSchema }),
+  section: z.object({
+    name: z.string(),
+    slug: z.string(),
+    logo: publicLogoSchema,
+    /** The words for people of the section (section vocabulary spec REQ-SV08, #1683). */
+    vocabulary: z.enum(VOCABULARY_IDS),
+  }),
   blocks: z
     .object({
       description: textBlock.optional().describe('With `description_schedule`'),

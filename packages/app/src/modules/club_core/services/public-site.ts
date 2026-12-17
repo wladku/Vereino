@@ -14,10 +14,11 @@ import type { AwilixContainer } from 'awilix'
 import { Organization } from '@open-mercato/core/modules/directory/data/entities'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { clubAccent, type ClubAccent } from '@vereino/core'
+import { clubAccent, type ClubAccent, type VocabularyId } from '@vereino/core'
 import { ClubSettings, Place, PlaceFile, Section, SectionMaterial } from '../data/entities'
 import { lookupClubByPublicSlug } from '../data/queries'
 import { effectiveLogo, nameInitial, type LogoSource } from '../lib/files'
+import { sectionVocabularyOf } from '../lib/vocabulary'
 import {
   clubContact,
   clubLinks,
@@ -103,7 +104,11 @@ export type PublicSectionPage = {
     accent: ClubAccent | null
     nav: PublicClubNav
   }
-  section: { name: string; slug: string; logo: PublicLogo }
+  /**
+   * `vocabulary`: the words for people of the section (section vocabulary spec REQ-SV08, #1683), so the page speaks
+   * them without a session; absent from older servers.
+   */
+  section: { name: string; slug: string; logo: PublicLogo; vocabulary: VocabularyId }
   blocks: ClubCoreSectionBlocks & Record<string, unknown>
 }
 
@@ -743,7 +748,12 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
             accent: clubAccent(club.settings.accentColor),
             nav: navOf(club),
           },
-          section: { name: section.name, slug: sectionSlug, logo: sectionLogoOf(club, section, clubLogo) },
+          section: {
+            name: section.name,
+            slug: sectionSlug,
+            logo: sectionLogoOf(club, section, clubLogo),
+            vocabulary: sectionVocabularyOf({ id: section.id, discipline: section.discipline, isPublic: true }),
+          },
           blocks: { ...extra, ...own },
         },
       }
