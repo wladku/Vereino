@@ -9,7 +9,9 @@
 // and the line saying what withdrawing changes. Phase L8 (#310): the lines "May have an own account — ask the club" and
 // "Turns 18 on {date}: from then {name} decides alone". #682 (M-O4): the ward's sports medical certificate — the
 // guardian's `medical` consent and the date (`MedicalSection`). The event photos spec (#871, REQ-I06): the image consent
-// is its own row (`ImageConsentSection`), saved at once on the guardian's own guardianship with its history.
+// is its own row (`ImageConsentSection`), saved at once on the guardian's own guardianship with its history. The
+// participation declarations spec (#1697): the spot `vereino:club:ward:sections` (context `{ personId }`) closes the
+// page with other modules' sections of the ward — `club_documents`' "Documents".
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -222,6 +224,8 @@ function Ward({ profile, personId }: { profile: MemberProfile; personId: string 
           texts={profile.consentTexts}
         />
       ) : null}
+      {/* Other modules' sections of the ward (participation declarations spec, `club_documents` "Documents"; #1697). */}
+      <InjectionSpot spotId="vereino:club:ward:sections" context={{ personId: ward.personId }} />
     </>
   )
 }

@@ -8,6 +8,7 @@
 // `club_documents_not_confirmer`). Not undoable: the log is append-only.
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { randomUUID } from 'node:crypto'
 import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { authorizeScoped, scopeContract } from '@/modules/foundation'
@@ -103,7 +104,9 @@ const confirmCommand: CommandHandler<Record<string, unknown>, DocumentsCommandRe
           confirmations.push({ subjectPersonId: personId, confirmationId: existing.id, created: false })
           continue
         }
+        // The id is set here, not by the column default at flush: the answer names it before the flush.
         const row = em.create(ClubDocumentConfirmation, {
+          id: randomUUID(),
           ...scope,
           documentId: document.id,
           versionId: version.id,
