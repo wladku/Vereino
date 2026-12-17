@@ -4,7 +4,7 @@ date: 2026-12-17
 owner: Władek Kuć
 source: the owner's conversation with Claude Code on 2026-12-17, after a club demo (the owner asked for attendance statistics for the coach; Claude proposed the per-child list, the fading flag and settled-only counting, and the owner accepted the recommended answers to Q1–Q5; the same day the owner added a guardian view of their own child, which changes Q4), recorded on epic E51 (#1687)
 status: confirmed (direction, the answers to Q1–Q5, core) / open (screens, thresholds, computation and every Ask First item, settled in the E51 spec)
-supersedes: none
+supersedes: N01 in part (individual statistics: attendance only)
 ---
 # D-068 Attendance statistics for the coach and the guardian
 
@@ -33,6 +33,8 @@ supersedes: none
    - the sessions the child missed this month;
    - never other children, the group's average, a ranking or the fading flag. The numbers describe the child's own attendance only, as the progress card does in D-064.
 7. **The spec comes first.** New tables, migrations, contracts and dependencies are **Ask First**. They wait for the owner's yes on the spec PR.
+
+8. **N01 is narrowed:** attendance statistics come into scope. Performance statistics of players (minutes, goals, ratings) stay out.
 
 ## Not in scope
 
