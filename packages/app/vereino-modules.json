@@ -16,6 +16,7 @@
     "pilot_register",
     "open_events",
     "web_push",
-    "account_links"
+    "account_links",
+    "club_documents"
   ]
 }
