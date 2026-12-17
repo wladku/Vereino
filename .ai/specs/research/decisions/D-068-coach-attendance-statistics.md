@@ -32,9 +32,8 @@ supersedes: N01 in part (individual statistics: attendance only)
    - this month, last month and the season, with the excused share, by the same rules as the coach's numbers (Q1–Q3);
    - the sessions the child missed this month;
    - never other children, the group's average, a ranking or the fading flag. The numbers describe the child's own attendance only, as the progress card does in D-064.
-7. **The spec comes first.** New tables, migrations, contracts and dependencies are **Ask First**. They wait for the owner's yes on the spec PR.
-
-8. **N01 is narrowed:** attendance statistics come into scope. Performance statistics of players (minutes, goals, ratings) stay out.
+7. **N01 is narrowed:** attendance statistics come into scope. Performance statistics of players (minutes, goals, ratings) stay out.
+8. **The spec comes first.** New tables, migrations, contracts and dependencies are **Ask First**. They wait for the owner's yes on the spec PR.
 
 ## Not in scope
 
@@ -63,7 +62,7 @@ supersedes: N01 in part (individual statistics: attendance only)
 
 ## Applied in
 
-- The product brief: row D68, scope.
+- The product brief: row D68, scope, and the N01 status.
 - Epic E51 (#1687) and its spec story (#1688).
 
 **To change:** a superseding record approved by the owner.
