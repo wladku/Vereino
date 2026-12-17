@@ -131,7 +131,8 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
       try {
         const token = await getAuthToken(request, email, password)
         const released = await putSettings(request, token, { publicSlug: null, publication: { enabled: false } })
-        if (released.status !== 200) throw new Error(`status ${released.status}: ${JSON.stringify(released.body)}`)
+        if (released.status !== 200)
+          throw new Error(`status ${String(released.status)}: ${JSON.stringify(released.body)}`)
       } catch (error) {
         console.warn(`ISSUE-485: could not release the home slug: ${String(error)}`)
       }
