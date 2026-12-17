@@ -38,7 +38,23 @@
 
 ## Results
 
+- `yarn test:integration:vereino --filter TEST-SV07`:
+  - run 1: `Expected: 200 Received: 401` on `updateClubSettings`, because the browser sign-in ends the admin's API token (lesson `sign-in-browser-ends-the-api-token`). Fixed by taking a fresh token from the returned password.
+  - run 2: `browserContext.addCookies: Invalid URL`, because the page was still blank. Fixed by opening an app page first.
+  - runs 3 and 4: the row filter `'Irena Basenowa'` matched nothing, because the list shows "Basenowa Irena". The page did show "Instruktor". A desktop viewport was also set, since the roles column has priority 2.
+  - run 5: `1 passed (2.1m)`.
+- `--filter TEST-SV09`: run 1 hit the same blank-page cookie error. After the fix: `1 passed (1.9m)`.
+- `--filter TEST-SV04`:
+  - run 1: the new switcher check passed, but after the instructor got a ward, the coach session page called `GET /api/activities/calendar/<id>?as=guardian` and got 404. This is existing behaviour of a coach with a ward, not caused by this change. The switcher case moved to the end of the test, after the error assertion.
+  - run 2: `1 passed (2.2m)`.
+- `yarn verify`:
+  - `format:check` flagged 7 files, fixed with `yarn format`.
+  - `test` failed in `privacy-notice.test.ts`, whose "no unused `club_core.privacy.*` key" rule did not know the variants. A variant now counts with its base key.
+  - The final full run passed all 27 steps.
+- `yarn guard`: no blocking findings.
+
 ## Open problems / next steps
 
+- A coach with a ward who opens a coached session with `?as=coach` triggers a guardian calendar read that answers 404 (seen in TEST-SV04; pre-existing, not filed yet).
 - Phase 3: server-side resolution for messages, error messages, the privacy notice and the public pages.
 - Phase 4 waits for Q-SV09 and Q-SV11.
