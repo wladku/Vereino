@@ -20,6 +20,7 @@ export async function subjectsInScope(
   document: Pick<ClubDocument, 'scopeKind' | 'sectionId' | 'groupId'>,
   today: CalendarDate,
   em?: EntityManager,
+  onlyGroupIds: ReadonlySet<string> | null = null,
 ): Promise<Map<string, ScopeSubject>> {
   const filter =
     document.scopeKind === 'group'
@@ -27,7 +28,10 @@ export async function subjectsInScope(
       : document.scopeKind === 'section'
         ? { sectionIds: [document.sectionId ?? ''] }
         : null
-  const groups = await listGroups(container, scope, filter, em)
+  // A staff member below the administrator sees only the participants of the groups they reach (phase 2, #1698).
+  const groups = (await listGroups(container, scope, filter, em)).filter(
+    (group) => onlyGroupIds === null || onlyGroupIds.has(group.id),
+  )
   const subjects = new Map<string, ScopeSubject>()
   for (const group of groups) {
     for (const personId of await participantsOf(container, scope, group.id, today, em)) {
@@ -58,7 +62,8 @@ export type StatusRow = {
 
 /**
  * The status of every subject in scope, by display name. A document that does not ask today (a draft, archived, or past
- * `valid_until`) still lists its subjects and who confirmed; nobody reads `no_confirmer` there.
+ * `valid_until`) still lists its subjects and who confirmed; nobody reads `no_confirmer` there. `onlyGroupIds` narrows
+ * the subjects to the participants of those groups (a coordinator's or coach's reach, or one group's page).
  */
 export async function documentStatus(
   container: AwilixContainer,
@@ -66,8 +71,9 @@ export async function documentStatus(
   scope: DocumentsScope,
   document: ClubDocument,
   today: CalendarDate,
+  onlyGroupIds: ReadonlySet<string> | null = null,
 ): Promise<StatusRow[]> {
-  const subjects = await subjectsInScope(container, scope, document, today, em)
+  const subjects = await subjectsInScope(container, scope, document, today, em, onlyGroupIds)
   const personIds = [...subjects.keys()]
   if (personIds.length === 0) return []
   const versions = await versionsOf(em, scope, document.id)

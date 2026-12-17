@@ -1,14 +1,18 @@
-// `GET /api/club_documents/status` (participation declarations spec *API*; REQ-PD06; #1697): who in a document's scope
-// is confirmed, missing or has nobody to confirm, filtered by section, group and state, paged. Phase 1: the club
-// administrator's panel status table (`club_documents.manage`); phase 2 adds the coach and coordinator grants.
+// `GET /api/club_documents/status` (participation declarations spec *API*; REQ-PD06; #1697, #1698): who in a
+// document's scope is confirmed, missing or has nobody to confirm, filtered by section, group and state, paged. Feature
+// `club_documents.status` (the club administrator through `club_documents.*`, the coordinator and the coach); the club
+// administrator reads the whole club, a coordinator the participants of their sections' groups, a coach those of the
+// groups they coach (record grants, never a role name). A staff member without any of these grants lists nobody.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { clubDocumentsErrors } from '../errors'
+import { staffReach } from '../../lib/staff'
+import { reachableGroups } from '../../services/staff'
 import { PAGE_SIZE_MAX, statusTable } from '../../services/views'
 import { COMMON_READ_ERRORS, errorSchema, invalidQuery, isUuid, readRoute } from '../shared'
 
 export const metadata = {
-  GET: { requireAuth: true, requireFeatures: ['club_documents.manage'] },
+  GET: { requireAuth: true, requireFeatures: ['club_documents.status'] },
 }
 
 const STATES = ['confirmed', 'missing', 'no_confirmer'] as const
@@ -31,12 +35,15 @@ export async function GET(request: Request): Promise<Response> {
     if ((sectionId && !isUuid(sectionId)) || (groupId && !isUuid(groupId))) {
       return clubDocumentsErrors.throw('club_documents_scope_not_found')
     }
+    const reach = staffReach(caller.grants)
+    const groups = await reachableGroups(caller.ctx.container, caller.scope, reach, caller.em)
     return statusTable(
       caller.ctx.container,
       caller.em,
       caller.scope,
       { documentId, ...(sectionId ? { sectionId } : {}), ...(groupId ? { groupId } : {}), ...rest },
       new Date(),
+      groups === null ? null : new Set(groups.keys()),
     )
   })
 }
@@ -83,7 +90,8 @@ export const openApi: OpenApiRouteDoc = {
         ...COMMON_READ_ERRORS,
         {
           status: 404,
-          description: '`club_documents_not_found`, `club_documents_scope_not_found`',
+          description:
+            '`club_documents_not_found`, `club_documents_scope_not_found` (also a group outside the caller’s reach)',
           schema: errorSchema,
         },
       ],

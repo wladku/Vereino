@@ -32,3 +32,24 @@ export function recipientsToRemind(
 export function nextAllowedDate(lastDate: CalendarDate): CalendarDate {
   return addDays(lastDate, REMINDER_WINDOW_DAYS)
 }
+
+/**
+ * When "Remind" can send next (phase 2, J-PD04; #1698): null while nobody is to be reminded or at least one recipient
+ * may be reminded today; otherwise the first date one of them may be reminded again (their newest key of the window
+ * plus 3 days).
+ */
+export function nextAllowedOn(
+  documentId: string,
+  recipientIds: readonly string[],
+  today: CalendarDate,
+  existing: ReadonlySet<string>,
+): CalendarDate | null {
+  let earliest: CalendarDate | null = null
+  for (const id of new Set(recipientIds)) {
+    const lastKey = windowKeys(documentId, id, today).find((key) => existing.has(key))
+    if (!lastKey) return null
+    const next = nextAllowedDate(lastKey.slice(lastKey.lastIndexOf(':') + 1))
+    if (earliest === null || next < earliest) earliest = next
+  }
+  return earliest
+}

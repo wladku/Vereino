@@ -1,14 +1,15 @@
 // `GET /api/club_documents/versions/{id}/print` (participation declarations spec *API*; REQ-PD14, the owner's print
 // addition to Q-PD01; #1697): a published document version with its full text for a paper signature — club texts only,
-// no person. Phase 1: the club administrator (`club_documents.manage`); phase 2 adds the treasurer and the section
-// coordinator. A draft, unknown or other-club version answers 404.
+// no person. Feature `club_documents.confirm` (every member role) plus a grant: the club administrator and the
+// treasurer print every version, the section coordinator those of their sections' documents and their sections' groups'
+// documents (phase 2, #1698). A draft, unknown or other-club version, or one outside the caller's grants, answers 404.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { versionPrint } from '../../../../services/views'
 import { COMMON_READ_ERRORS, documentId, errorSchema, readRoute, type RouteContext } from '../../../shared'
 
 export const metadata = {
-  GET: { requireAuth: true, requireFeatures: ['club_documents.manage'] },
+  GET: { requireAuth: true, requireFeatures: ['club_documents.confirm'] },
 }
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
@@ -17,6 +18,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       caller.ctx.container,
       caller.em,
       caller.scope,
+      caller.grants,
       await documentId(context, 'club_documents_version_not_found'),
     ),
   )
@@ -52,7 +54,11 @@ export const openApi: OpenApiRouteDoc = {
       ],
       errors: [
         ...COMMON_READ_ERRORS,
-        { status: 404, description: '`club_documents_version_not_found`', schema: errorSchema },
+        {
+          status: 404,
+          description: '`club_documents_version_not_found` (also a version outside the caller’s grants)',
+          schema: errorSchema,
+        },
       ],
     },
   },
