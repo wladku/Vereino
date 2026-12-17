@@ -43,7 +43,8 @@ test('TEST-EX04 the administrator loads an exercise in the panel and makes an ow
       request,
       'GET',
       `/api/training/outlines/${outline.id}`,
-      club.adminToken,
+      // The browser sign-in ended the administrator's API token (lesson `sign-in-browser-ends-the-api-token`).
+      coach,
     )
     expect(read.body?.parts.main.at(-1)).toMatchObject({
       name: 'Szybkie podania w trójkącie',

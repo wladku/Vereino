@@ -73,8 +73,8 @@ test('TEST-EX02 a coach saves exercises from an outline and loads one into anoth
     await page.getByTestId('training-add-from-library-warm_up').click()
     const sheet = page.getByRole('dialog')
     await expect(sheet.getByTestId('training-library-search')).toBeFocused()
-    // Opened from the warm-up, the sheet filters by it: the club exercise fits the main part only.
-    await expect(sheet.getByTestId('training-library-empty')).toBeVisible()
+    // Opened from the warm-up, the sheet filters by it: only the own warm-up exercise; the club one fits the main part.
+    await expect(sheet.getByTestId('training-library-exercise-name')).toHaveText(['Rondo 4×1'])
     await sheet.getByTestId('training-library-part-filter').uncheck()
     await sheet.getByTestId('training-library-search').fill('bramki')
     await expect(sheet.getByTestId('training-library-exercise')).toHaveCount(1)
@@ -113,9 +113,10 @@ test('TEST-EX02 a coach saves exercises from an outline and loads one into anoth
       await expectNoPageOverflow(page)
       await page.setViewportSize({ width: 375, height: 812 })
       await page.goto(`/club/training/outlines/${target.id}`)
-      await page.getByTestId('training-add-from-library-main').click()
       expect(
+        // The scan reloads the page for each scheme: the sheet is opened again each time.
         await scanInColorSchemes(page, testInfo, `library sheet (${locale})`, async () => {
+          await page.getByTestId('training-add-from-library-main').click()
           await expect(page.getByRole('dialog').getByTestId('training-library-exercise')).toHaveCount(1)
         }),
       ).toEqual({})
