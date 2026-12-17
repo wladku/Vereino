@@ -30,6 +30,10 @@
 - `yarn spec-changelogs:check` → valid.
 - `yarn test:integration:vereino --filter TEST-ST10`, first run → failed on the budget: `45000 marks; p95 overview 2547 ms, group view 224 ms, staff list 2678 ms` (`Expected: < 500, Received: 2547.15…`; same on the retry). Cause: MikroORM entity hydration of 45 000 attendance rows plus a time-zone conversion per mark. Fixed with `settledMarksOf` in `data/queries.ts` (plain rows, chunks of 1000 sessions) and one club-zone day per session in `countedEntries`. Second run → `45000 marks; p95 overview 254 ms, group view 60 ms, staff list 227 ms`, `1 passed (2.3m)` (422 above 200 groups included). Kept counts (Q-ST07) are not needed.
 - `yarn test:integration:vereino --filter TEST-ST06`, first run → failed: `updateClubSettings` as the administrator answered 401 after the administrator's browser sign-in ended their API tokens (lesson `sign-in-browser-ends-the-api-token`); fixed with a fresh token from the returned password. Second run → `1 passed (2.1m)`.
+- Re-run for the touched areas: `--filter TEST-ST02` → 1 passed (2.0m); `--filter ISSUE-493` → 1 passed (2.6m); `--filter ISSUE-483` → 1 passed (2.6m) (its first attempt was stopped by this run's own background time limit, not by the test).
+- `yarn verify`, first run → failed at `format:check` (five of my files unformatted); `yarn format`, then a full run → `all 27 step(s) passed`.
+- `yarn guard` → no blocking findings.
+- Lesson `bulk-reads-skip-entity-hydration` added; `yarn lessons:check` → valid.
 
 ## Open problems / next steps
 
