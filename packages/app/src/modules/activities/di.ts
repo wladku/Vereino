@@ -19,6 +19,7 @@ import {
 } from './emails/templates'
 import { DECLARATION_LINK_TTL_MS } from './lib/declaration-links'
 import notificationTypes from './notifications'
+import { ACTIVITIES_ATTENDANCE_STATS, createAttendanceStats } from './services/attendance-stats'
 import { ACTIVITIES_ATTENDANCE_SUMMARY, createAttendanceSummary } from './services/attendance-summary'
 import { activityAudienceProvider, occurrenceAudienceProvider } from './services/audience'
 import { ACTIVITIES_DECLARATION_LINKS } from './services/declaration-links'
@@ -156,6 +157,9 @@ export function register(container: AppContainer) {
     // club-zone days with length, lead coaches, stored status and present count (and, with `named`, each person's
     // mark), in the caller's club scope. A generic, optional read for any module; read only, no command import.
     [ACTIVITIES_ATTENDANCE_SUMMARY]: asFunction(() => createAttendanceSummary(container)).scoped(),
+    // `activitiesAttendanceStats` (E51, D-068; #1687): attendance statistics of a group (this month, last month, the
+    // season, its children and the fading flag), computed on the fly in the caller's club scope. Read only.
+    [ACTIVITIES_ATTENDANCE_STATS]: asFunction(() => createAttendanceStats(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.

@@ -247,6 +247,12 @@
         "headers": { "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z" }
       }
     },
+    "/api/activities/attendance-stats/groups/[groupId]": {
+      "GET": [
+        { "probe": "read", "params": { "groupId": "$A:group" } },
+        { "probe": "foreign-id", "params": { "groupId": "$B:group" } }
+      ]
+    },
     "/api/activities/attendance/[id]/guardian-decision": {
       "POST": {
         "probe": "foreign-id",

@@ -1,7 +1,7 @@
 # Vereino — attendance statistics for the coach and the guardian (E51, D-068)
 
 **Date**: 2026-12-17
-**Status**: Draft — spec story #1688, epic E51 #1687, decision D-068 (recorded on PR #1689, not yet on `main`). The open questions Q-ST01…Q-ST11 and Q-ST13 and the Ask First item Q-ST12 wait for the owner's answer on the spec PR.
+**Status**: In progress — spec story #1688, epic E51 #1687, decision D-068. Q-ST01…Q-ST11 answered and the Ask First item Q-ST12 approved as specified by the defaults applied on #1687 (2026-12-17); Q-ST13 (lawyer list) is open and blocks production enablement only.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
