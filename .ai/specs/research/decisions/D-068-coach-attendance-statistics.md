@@ -2,7 +2,7 @@
 number: D-068
 date: 2026-12-17
 owner: Władek Kuć
-source: the owner's conversation with Claude Code on 2026-12-17, after a club demo (the owner asked for attendance statistics for the coach; Claude proposed the per-child list, the fading flag and settled-only counting, and the owner accepted the recommended answers to Q1–Q5), recorded on epic E51
+source: the owner's conversation with Claude Code on 2026-12-17, after a club demo (the owner asked for attendance statistics for the coach; Claude proposed the per-child list, the fading flag and settled-only counting, and the owner accepted the recommended answers to Q1–Q5), recorded on epic E51 (#1687)
 status: confirmed (direction, the answers to Q1–Q5, core) / open (screens, thresholds, computation and every Ask First item, settled in the E51 spec)
 supersedes: none
 ---
@@ -57,7 +57,7 @@ supersedes: none
 ## Applied in
 
 - The product brief: row D68, scope.
-- Epic E51 and its spec story.
+- Epic E51 (#1687) and its spec story (#1688).
 
 **To change:** a superseding record approved by the owner.
 
