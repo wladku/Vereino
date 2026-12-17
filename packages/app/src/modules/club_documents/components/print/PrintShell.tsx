@@ -114,7 +114,7 @@ export function PrintBody({ body, testId }: { body: string; testId: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm leading-relaxed" data-testid={testId}>
       {paragraphs.map((paragraph, index) => (
-        <p key={index} className="whitespace-pre-line break-words">
+        <p key={index} className="break-words whitespace-pre-line">
           {paragraph}
         </p>
       ))}

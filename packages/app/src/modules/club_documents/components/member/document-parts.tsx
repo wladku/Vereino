@@ -51,7 +51,7 @@ export function DocumentBody({ body, testId }: { body: string | null; testId?: s
   return (
     <div className="flex max-w-prose flex-col gap-3 text-base leading-relaxed" data-testid={testId}>
       {paragraphs.map((paragraph, index) => (
-        <p key={index} className="whitespace-pre-line break-words">
+        <p key={index} className="break-words whitespace-pre-line">
           {paragraph}
         </p>
       ))}

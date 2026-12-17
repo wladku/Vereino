@@ -42,7 +42,7 @@ function Sheet({ data }: { data: VersionPrint }) {
         </p>
       </div>
       <PrintBody body={data.body} testId="club-version-print-body" />
-      <div className="mt-6 flex flex-col gap-6 break-inside-avoid" data-testid="club-version-print-signature">
+      <div className="mt-6 flex break-inside-avoid flex-col gap-6" data-testid="club-version-print-signature">
         {SIGNATURE_LINES.map((line) => (
           <div key={line} className="flex flex-col gap-1">
             <div className="border-foreground h-8 border-b border-dotted" aria-hidden="true" />
