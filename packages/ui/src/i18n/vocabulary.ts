@@ -4,7 +4,7 @@
 // answers `dict[key] ?? fallback ?? key`, so the variant is asked for WITHOUT the call site's fallback string: with it,
 // a missing variant would answer the fallback instead of the base text. Takes `t` as an argument, so this package
 // imports no platform client source.
-import { isVocabularyId, vocabularyT, type VocabularyId, type VocabularyTranslate } from '@vereino/core'
+import { isVocabularyId, vocabularyT, type VocabularyId } from '@vereino/core'
 
 // `vocabularyT` moved to `@vereino/core` (phase 3, #1683) so the server's e-mails and push messages use the same rule;
 // re-exported here for the pages.
