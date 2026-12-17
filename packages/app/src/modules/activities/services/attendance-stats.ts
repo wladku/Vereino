@@ -16,7 +16,8 @@ import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { addCalendarDays, grantContaining, zonedInstant, type CalendarDate } from '@vereino/core'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { activitiesErrors } from '../api/errors'
-import { Activity, Attendance, Occurrence } from '../data/entities'
+import { Activity, Occurrence } from '../data/entities'
+import { settledMarksOf } from '../data/queries'
 import {
   ATTENDANCE_STATS_MAX_GROUPS,
   UNSETTLED_LIST_LIMIT,
@@ -196,28 +197,10 @@ async function readGroups(
     endAt: session.endAt,
   }))
   const settled = reads.sessions.filter((session) => session.status === 'done').map((session) => session.id)
+  // Plain rows, read in chunks so a long season never builds one huge array literal (TEST-ST10: entity hydration of
+  // 45 000 marks took seconds).
   for (let index = 0; index < settled.length; index += ATTENDANCE_CHUNK) {
-    const rows = await em.find(
-      Attendance,
-      {
-        ...scope,
-        occurrenceId: { $in: settled.slice(index, index + ATTENDANCE_CHUNK) },
-        deletedAt: null,
-        actual: { $ne: null },
-      },
-      { fields: ['occurrenceId', 'personId', 'actual', 'declared', 'declarationStatus', 'declaredAt'] },
-    )
-    for (const row of rows) {
-      if (!row.actual) continue
-      reads.marks.push({
-        occurrenceId: row.occurrenceId,
-        personId: row.personId,
-        actual: row.actual,
-        declared: row.declared,
-        declarationStatus: row.declarationStatus,
-        declaredAt: row.declaredAt ?? null,
-      })
-    }
+    reads.marks.push(...(await settledMarksOf(em, scope, settled.slice(index, index + ATTENDANCE_CHUNK))))
   }
   return reads
 }

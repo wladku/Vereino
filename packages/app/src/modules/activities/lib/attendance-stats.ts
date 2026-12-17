@@ -166,8 +166,11 @@ export function countedEntries(
   periods: readonly StatsParticipantPeriod[],
   timeZone: string,
 ): CountedEntry[] {
+  // The club-zone day of each settled session, computed once per session, not once per mark (TEST-ST10, #1706).
   const settled = new Map(
-    sessions.filter((session) => session.status === 'done').map((session) => [session.id, session]),
+    sessions
+      .filter((session) => session.status === 'done')
+      .map((session) => [session.id, { session, date: calendarDateInZone(session.startAt, timeZone) }]),
   )
   const byMember = new Map<string, StatsParticipantPeriod[]>()
   for (const period of periods) {
@@ -178,9 +181,9 @@ export function countedEntries(
   }
   const entries: CountedEntry[] = []
   for (const mark of marks) {
-    const session = settled.get(mark.occurrenceId)
-    if (!session) continue
-    const date = calendarDateInZone(session.startAt, timeZone)
+    const found = settled.get(mark.occurrenceId)
+    if (!found) continue
+    const { session, date } = found
     if (!heldOn(byMember.get(periodKey(session.groupId, mark.personId)), date)) continue
     entries.push({
       occurrenceId: session.id,

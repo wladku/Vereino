@@ -3,6 +3,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { lockOccupancy } from '@/modules/foundation'
 import { CompetitionResult } from './entities'
+import type { DeclarationStatus, Declared } from '../lib/policy'
 
 /**
  * Serializes every session write of one organization (a new series, a series edit, a moved session, a one-off event,
@@ -85,4 +86,51 @@ export async function liveResults(
     },
     { orderBy: { createdAt: 'asc' } },
   )
+}
+
+/** A coach's mark on a settled session as the attendance statistics read it (#1706). */
+export type SettledMarkRow = {
+  occurrenceId: string
+  personId: string
+  actual: 'present' | 'late' | 'absent'
+  declared: Declared
+  declarationStatus: DeclarationStatus
+  declaredAt: Date | null
+}
+
+/**
+ * The live marks (`actual` set) on the given sessions of one organization, as plain rows (attendance statistics,
+ * TEST-ST10, #1706): a coach with 15 groups reads about 45 000 of them for a season, which entity hydration made take
+ * seconds. One statement per call; the caller passes the settled training sessions it already read in its scope.
+ */
+export async function settledMarksOf(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  occurrenceIds: readonly string[],
+): Promise<SettledMarkRow[]> {
+  if (occurrenceIds.length === 0) return []
+  const rows = await em.execute<
+    {
+      occurrence_id: string
+      person_id: string
+      actual: SettledMarkRow['actual']
+      declared: Declared
+      declaration_status: DeclarationStatus
+      declared_at: Date | string | null
+    }[]
+  >(
+    `select a.occurrence_id, a.person_id, a.actual, a.declared, a.declaration_status, a.declared_at
+       from activities_attendances a
+      where a.tenant_id = ? and a.organization_id = ? and a.occurrence_id = any(?::uuid[])
+        and a.deleted_at is null and a.actual is not null`,
+    [scope.tenantId, scope.organizationId, `{${occurrenceIds.join(',')}}`],
+  )
+  return rows.map((row) => ({
+    occurrenceId: row.occurrence_id,
+    personId: row.person_id,
+    actual: row.actual,
+    declared: row.declared,
+    declarationStatus: row.declaration_status,
+    declaredAt: row.declared_at === null ? null : new Date(row.declared_at),
+  }))
 }
