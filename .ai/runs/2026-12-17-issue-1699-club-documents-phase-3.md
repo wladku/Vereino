@@ -31,7 +31,7 @@ Phase 3: the D-041 sign-up form asks for the club's documents; on acceptance the
 
 - `enrolment`: `lib/questions.ts` (+ test), `services/questions.ts`, `commands/accept.ts`, `api/public/[clubSlug]/sections/[sectionSlug]/form/route.ts`, `components/public/ApplyForm.tsx`, i18n en and pl.
 - `club_documents`: `data/entities.ts`, `migrations/Migration20261217211447_club_documents.ts` and snapshot, `lib/club-tables.ts`, `lib/signup.ts` (+ test), `services/{signup-questions,public-document}.ts`, `services/directory.ts`, `di.ts`, `api/public/[clubSlug]/versions/[versionId]/route.ts`, `components/public/PublicDocumentView.tsx`, `frontend/p/[clubSlug]/documents/[versionId]/page{,.meta}.ts(x)`, i18n en and pl.
-- Tests: `.ai/qa/tests/club_documents/TEST-PD13-sign-up-form.spec.ts`, isolation inventory `club_documents.json`.
+- Tests: `.ai/qa/tests/club_documents/TEST-PD13-sign-up-form.spec.ts`, isolation inventory `club_documents.json`, `club_documents/lib/__tests__/documents.test.ts` (tables list).
 - Docs: `AGENTS.md`, `BACKWARD_COMPATIBILITY.md`, the spec (moved), its changelog file `2026-12-17-issue-1699-phase-3.md`, link fixes in three earlier run logs.
 
 ## Commands and results
@@ -39,11 +39,19 @@ Phase 3: the D-041 sign-up form asks for the club's documents; on acceptance the
 - `npx jest src/modules/enrolment/lib/__tests__/questions.test.ts` and `src/modules/club_documents/lib/__tests__/signup.test.ts` with coverage: 12 and 6 passed, `questions.ts` and `signup.ts` at 100 % lines, branches, functions (first run: one test expected an empty link to be dropped; an empty link is refused by the path rule, test corrected).
 - `yarn generate`: done. `yarn db:generate`: one new migration for `club_documents`, no changes elsewhere (encryption map check skipped: no local database).
 - `yarn typecheck`, `yarn typecheck:qa`, `npx eslint` on both modules and the test: clean. `yarn route-isolation:check`: 439 routes, 896 probes, 0 problems. `yarn spec-changelogs:check`: valid.
-- Integration and gate results: see *Integration and gate* below (filled in after the runs).
 
 ## Integration and gate
 
-(pending)
+- `yarn test:integration:vereino --filter <id>`, one id per run, all green locally:
+  - TEST-PD13: 1 passed (16.6 s; first run);
+  - ISSUE-1471 (contributed questions): 2 passed;
+  - TEST-J07 (accept): 1 passed;
+  - TEST-J11 (retention): 2 passed;
+  - ISSUE-628 (cross-club probes, now with the public route): 1 passed.
+- `yarn test` (first run): 1 failed, `club_documents/lib/__tests__/documents.test.ts` › "lists the three phase 1 tables". The phase 1 test pins `CLUB_DOCUMENTS_CLUB_TABLES`; it now lists the phase 3 table as well. The `club_documents` and `enrolment` lib suites then passed (119 tests, 100 % lines, branches, functions).
+- TEST-PD13's review-answers check was made order-insensitive before its run: both answers share the submit time, so their order follows random ids.
+- `yarn verify`: all 27 steps passed (build included).
+- `yarn guard`: no blocking findings; one warning (`AGENTS.md` changed: the Q-PD15 exception line).
 
 ## Open problems
 
