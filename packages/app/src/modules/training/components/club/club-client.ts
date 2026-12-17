@@ -157,6 +157,21 @@ export function useOutlinePages(filters: OutlineListFilters) {
   })
 }
 
+/**
+ * The labels of the club's age category dictionary (`GET /api/groups/options/age-categories`, `groups.view`): the
+ * editor's suggestions and the age category select of the outline list and the library (#1693). Empty when the club
+ * has no categories or the read is refused (`apiCall` raises no toast), so the callers fall back to free text.
+ */
+export function useAgeCategories() {
+  return useQuery({
+    queryKey: ['training-age-categories'],
+    queryFn: async (): Promise<string[]> => {
+      const call = await apiCall<{ items?: { label: string }[] }>('/api/groups/options/age-categories')
+      return call.ok ? (call.result?.items ?? []).map((item) => item.label) : []
+    },
+  })
+}
+
 export type OutlineSession = {
   id: string
   activityId: string
