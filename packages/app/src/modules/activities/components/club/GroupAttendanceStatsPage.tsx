@@ -18,7 +18,7 @@ import type { ChildAttendance, GroupAttendanceView } from '../../services/attend
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 
-type Translate = (key: string, params?: Record<string, string | number>) => string
+export type Translate = (key: string, params?: Record<string, string | number>) => string
 
 type Block = GroupAttendanceView['thisMonth']
 
@@ -40,7 +40,7 @@ function useGroupAttendanceStats(groupId: string) {
   })
 }
 
-function usePercent(): (value: number) => string {
+export function usePercent(): (value: number) => string {
   const locale = useLocale()
   return React.useMemo(() => {
     const format = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
@@ -48,7 +48,7 @@ function usePercent(): (value: number) => string {
   }, [locale])
 }
 
-function useSessionTime(): (iso: string) => string {
+export function useSessionTime(): (iso: string) => string {
   const locale = useLocale()
   const timeZone = useClubTimeZone() ?? undefined
   return React.useMemo(() => {
@@ -73,7 +73,7 @@ const PERIOD_LABEL: Record<StatsPeriodKey, string> = {
 const PERIODS: readonly StatsPeriodKey[] = ['thisMonth', 'lastMonth', 'season']
 
 /** "82 %" with "10 % excused" (hidden when no excused absence), or "—" without a counted session. */
-function Rate({ block, t, testId }: { block: Block; t: Translate; testId: string }) {
+export function Rate({ block, t, testId }: { block: Block; t: Translate; testId: string }) {
   const percent = usePercent()
   if (block.ratePct === null) {
     return (

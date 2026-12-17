@@ -13,6 +13,8 @@ export const injectionTable: ModuleInjectionTable = {
     // Absence notices spec phase 2 (#1421): the open notices of the member and the wards.
     { widgetId: 'activities.injection.club-today-absences', priority: 98 },
   ],
+  // Attendance statistics phase 2 (#1706): staff's link to `/club/attendance` among Today's shortcuts.
+  'vereino:club:today:more': [{ widgetId: 'activities.injection.club-attendance-link', priority: 75 }],
   'backend:nav:badges': [{ widgetId: 'activities.injection.nav-badge-sessions', priority: 100 }],
   'club_core:settings:after-form': [{ widgetId: 'activities.injection.szsp-dictionary', priority: 110 }],
   // Absence notices spec (#1420): a ward's notices on the ward page, the member's own on the profile page.

@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   ATTENDANCE_STATS_MAX_SEASON_DAYS,
+  entriesByGroup,
+  groupSummaries,
+  overviewOf,
+  pageOf,
+  poolBlocks,
+  sortGroupRows,
+  unsettledCounts,
   calendarPeriods,
   countedEntries,
   defaultSeason,
@@ -362,5 +369,113 @@ describe('groupStats and the children list', () => {
     ]
     expect(sortChildren(children, 'season').map((item) => item.personId)).toEqual(['a', 'b1', 'b2', 'c', 'd', 'e'])
     expect(sortChildren(children, 'thisMonth').map((item) => item.personId)).toEqual(['d', 'b1', 'b2', 'a', 'c', 'e'])
+  })
+})
+
+describe('phase 2: pooling across groups, the Start card and the staff list', () => {
+  const inGroup = (groupId: string, value: CountedEntry): CountedEntry => ({ ...value, groupId })
+  const today = '2026-12-17'
+  const entries = [
+    inGroup(G1, entry('2026-12-02', true, false, 'p1', 'a')),
+    inGroup(G1, entry('2026-12-02', false, true, 'p2', 'b')),
+    inGroup(G1, entry('2026-10-01', true, false, 'p1', 'c')),
+    inGroup(G2, entry('2026-12-03', false, false, 'p3', 'd')),
+    // Before G2's season: never in its numbers.
+    inGroup(G2, entry('2026-08-20', true, false, 'p3', 'e')),
+  ]
+  const seasons = new Map([
+    [G1, { from: '2026-09-01', to: '2027-08-31' }],
+    [G2, { from: '2026-11-01', to: '2027-06-30' }],
+    ['group-empty', { from: '2026-09-01', to: '2027-08-31' }],
+  ])
+
+  it('pools blocks over the widest range and falls back without a block', () => {
+    const one: PeriodBlock = tally([entries[0]], { from: '2026-12-01', to: '2026-12-17' })
+    const two: PeriodBlock = tally([entries[3]], { from: '2026-11-01', to: '2026-12-20' })
+    expect(poolBlocks([one, two], { from: 'x', to: 'y' })).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-20',
+      counted: 2,
+      attended: 1,
+      excused: 0,
+      ratePct: 50,
+      excusedPct: 0,
+    })
+    expect(poolBlocks([two, one], { from: 'x', to: 'y' })).toMatchObject({ from: '2026-11-01', to: '2026-12-20' })
+    expect(poolBlocks([], { from: '2026-12-01', to: '2026-12-17' })).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-17',
+      counted: 0,
+      attended: 0,
+      excused: 0,
+      ratePct: null,
+      excusedPct: null,
+    })
+  })
+
+  it('groups entries by group', () => {
+    const byGroup = entriesByGroup(entries)
+    expect(byGroup.get(G1)?.map((value) => value.occurrenceId)).toEqual(['a', 'b', 'c'])
+    expect(byGroup.get(G2)?.map((value) => value.occurrenceId)).toEqual(['d', 'e'])
+  })
+
+  it('summarises each group in its own season and pools them on the Start card', () => {
+    const summaries = groupSummaries(entries, seasons, today)
+    expect(summaries.get(G1)).toMatchObject({
+      thisMonth: { counted: 2, attended: 1, excused: 1, ratePct: 50, excusedPct: 50 },
+      season: { from: '2026-09-01', to: today, counted: 3, attended: 2, ratePct: 67 },
+    })
+    expect(summaries.get(G2)).toMatchObject({
+      thisMonth: { counted: 1, attended: 0, ratePct: 0 },
+      season: { from: '2026-11-01', to: today, counted: 1, attended: 0 },
+    })
+    expect(summaries.get('group-empty')).toMatchObject({ thisMonth: { counted: 0, ratePct: null } })
+    const overview = overviewOf(summaries, today)
+    expect(overview.thisMonth).toEqual({
+      from: '2026-12-01',
+      to: today,
+      counted: 3,
+      attended: 1,
+      excused: 1,
+      ratePct: 33,
+      excusedPct: 33,
+    })
+    expect(overview.season).toMatchObject({ from: '2026-09-01', to: today, counted: 4, attended: 2, ratePct: 50 })
+  })
+
+  it('gives a coach without groups an empty card over the default season', () => {
+    const overview = overviewOf(new Map(), today)
+    expect(overview.thisMonth).toMatchObject({ from: '2026-12-01', to: today, counted: 0, ratePct: null })
+    expect(overview.season).toMatchObject({ from: '2026-09-01', to: today, counted: 0, ratePct: null })
+  })
+
+  it('counts unsettled sessions per group', () => {
+    const counts = unsettledCounts([
+      { occurrenceId: '1', groupId: G1, startAt: 'a' },
+      { occurrenceId: '2', groupId: G1, startAt: 'b' },
+      { occurrenceId: '3', groupId: G2, startAt: 'c' },
+    ])
+    expect([...counts]).toEqual([
+      [G1, 2],
+      [G2, 1],
+    ])
+  })
+
+  it('sorts the staff list by section, group and id', () => {
+    const rows = [
+      { groupId: '2', groupName: 'U10', sectionName: 'Pool' },
+      { groupId: '3', groupName: 'U12', sectionName: 'Academy' },
+      { groupId: '1', groupName: 'U10', sectionName: 'Pool' },
+      { groupId: '4', groupName: 'U08', sectionName: 'Academy' },
+    ]
+    expect(sortGroupRows(rows).map((row) => row.groupId)).toEqual(['4', '3', '1', '2'])
+  })
+
+  it('pages a list (S6.4)', () => {
+    const items = ['a', 'b', 'c', 'd', 'e']
+    expect(pageOf(items, 1, 2)).toEqual({ items: ['a', 'b'], total: 5, page: 1, pageSize: 2, totalPages: 3 })
+    expect(pageOf(items, 3, 2).items).toEqual(['e'])
+    expect(pageOf(items, 4, 2).items).toEqual([])
+    expect(pageOf([], 1, 50)).toEqual({ items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 })
   })
 })

@@ -4,3 +4,6 @@
 export function groupAttendanceStatsHref(groupId: string): string {
   return `/club/attendance/groups/${encodeURIComponent(groupId)}`
 }
+
+/** The staff list of the caller's groups with their attendance (phase 2, #1706). */
+export const ATTENDANCE_GROUPS_HREF = '/club/attendance'
