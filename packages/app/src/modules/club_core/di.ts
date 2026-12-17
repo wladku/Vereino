@@ -9,6 +9,7 @@ import { createClubCoreDirectory } from './services/directory'
 import { createClubCorePlacesService } from './services/places'
 import { createClubCorePublicSite } from './services/public-site'
 import { createClubCoreSettingsService } from './services/settings'
+import { CLUB_CORE_VOCABULARY, createClubCoreVocabulary } from './services/vocabulary'
 import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { clubCorePilotSeedContributor } from './services/pilot-seed-contributor'
@@ -76,6 +77,14 @@ export { CLUB_CORE_ACCESS_STATE }
  */
 export const CLUB_CORE_CLUB_LIST = 'clubCoreClubList' as const
 
+/**
+ * DI token of the vocabulary (section vocabulary spec REQ-SV02…SV04, #1680): `ofSection(scope, sectionId)`,
+ * `ofClub(scope)`, `ofPerson(scope, personId, role)` and `mapFor(scope, viewer)` — the words for people (`VocabularyId`
+ * of `@vereino/core`) of a section, the club and a person's role, read in the caller's scope only. The sections of a
+ * person's groups come from the optional `groups.personSections` contract.
+ */
+export { CLUB_CORE_VOCABULARY }
+
 export { PUBLIC_BLOCK_PROVIDER_TOKENS } from './services/public-blocks'
 
 export function register(container: AppContainer) {
@@ -120,6 +129,12 @@ export function register(container: AppContainer) {
     // The request container is passed in, so the optional block providers are found with `hasRegistration`.
     [CLUB_CORE_PUBLIC_SITE]: asFunction((cradle: { em: EntityManager }) =>
       createClubCorePublicSite(() => cradle.em, container),
+    )
+      .scoped()
+      .proxy(),
+    // The request container is passed in, so the optional `groups.personSections` is found with `hasRegistration`.
+    [CLUB_CORE_VOCABULARY]: asFunction((cradle: { em: EntityManager }) =>
+      createClubCoreVocabulary(() => cradle.em, container),
     )
       .scoped()
       .proxy(),

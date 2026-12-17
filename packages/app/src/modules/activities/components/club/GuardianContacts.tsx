@@ -8,11 +8,11 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, useVocabularyT } from '@vereino/ui'
 import { fullName, useGuardianContacts, type GuardianContact } from './club-client'
 
 function ContactItem({ contact }: { contact: GuardianContact }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   return (
     <li className="bg-card flex flex-col gap-1 rounded-lg border p-4" data-testid="club-contact">
       <span className="font-semibold">{fullName(contact)}</span>
@@ -47,7 +47,7 @@ function ContactItem({ contact }: { contact: GuardianContact }) {
 }
 
 export function GuardianContacts({ occurrenceId }: { occurrenceId: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const [requested, setRequested] = React.useState(false)
   const query = useGuardianContacts(occurrenceId, requested)
   let body: React.ReactNode = null

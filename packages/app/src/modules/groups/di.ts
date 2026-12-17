@@ -19,6 +19,7 @@ import { createGroupDirectory } from './services/group-directory'
 import { GROUPS_MEMBERSHIP_CONTRIBUTION, membershipContribution } from './services/membership-contribution'
 import { GROUPS_MEMBERSHIP_IMPORTER, membershipImporter } from './services/membership-importer'
 import { GROUPS_PERSON_FILTER, personFilter } from './services/person-filter'
+import { GROUPS_PERSON_SECTIONS, createPersonSections } from './services/person-sections'
 import { GROUPS_PUBLIC_CATALOG, createPublicCatalog } from './services/public-catalog'
 import { GROUPS_SECTION_USAGE, sectionUsage } from './services/section-usage'
 import { registerClubDataContributor } from '@/modules/foundation'
@@ -87,6 +88,10 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * `hasRegistration` (`services/application-targets.ts`). With `lockGroupId` and the caller's `em` it row-locks that
  * group first, inside the caller's transaction (DD-J10a).
  *
+ * `groups.personSections` (section vocabulary spec REQ-SV04, #1680): the sections of the groups in which given persons
+ * coach or take part on the club day, which `club_core.vocabulary` reads with `hasRegistration`
+ * (`club_core/services/vocabulary.ts`). It reads in the trusted scope the caller passes.
+ *
  * `groupsActiveParticipantCount` (pilot register spec DD-PR06, #994): the number of distinct participants of a club in a
  * window of dates, the one integer `pilot_register`'s monthly snapshot reads with `hasRegistration`. Stateless: it reads
  * with the caller's EntityManager in the caller's club scope.
@@ -108,6 +113,11 @@ export function register(container: AppContainer) {
     [GROUPS_PUBLIC_CATALOG]: asFunction(() => createPublicCatalog(container)).scoped(),
     [GROUPS_APPLICATION_TARGETS]: asFunction(() => createApplicationTargets(container)).scoped(),
     [GROUPS_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
+    [GROUPS_PERSON_SECTIONS]: asFunction((cradle: { em: EntityManager }) =>
+      createPersonSections(() => cradle.em, container),
+    )
+      .scoped()
+      .proxy(),
     [audienceProviderToken('section')]: asValue(sectionAudienceProvider),
     [audienceProviderToken('group')]: asValue(groupAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

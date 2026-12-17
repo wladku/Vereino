@@ -21,6 +21,7 @@ import {
   focusFirstProblem,
   problemOf,
   type FieldProblem,
+  useVocabularyT,
 } from '@vereino/ui'
 import {
   RESULT_VALUE_MAX,
@@ -44,7 +45,7 @@ export function CompetitionResultsCard({
   /** Called after a save (with the message the page flashes and reads out) or a conflict (empty), to read the session again. */
   onSaved: (message: string) => Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const base = React.useId().replaceAll(':', '')
   const queryClient = useQueryClient()
   const resultsQuery = useCompetitionResults(occurrenceId)

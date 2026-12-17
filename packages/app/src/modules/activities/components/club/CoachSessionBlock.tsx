@@ -51,12 +51,12 @@ import {
   type CalendarEntry,
   type SubstitutionHistoryEntry,
 } from './club-client'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useVocabularyT } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 
 /** One line of the substitution history: "17.11.2026, 20:14 — Marek N. reported an absence" (M-04). */
 function HistoryLine({ entry, timeZone }: { entry: SubstitutionHistoryEntry; timeZone: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone }).format(
     new Date(entry.createdAt),
@@ -113,7 +113,7 @@ export function CancelSessionDialog({
   onOpenChange: (open: boolean) => void
   onDone: (message: string) => Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const reasonId = React.useId()
   const problemId = React.useId()
   const [reason, setReason] = React.useState('')
@@ -247,7 +247,7 @@ export function CoachSessionBlock({
   /** The club's time zone, for the history's times. */
   timeZone: string
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const [cancelling, setCancelling] = React.useState(false)
   const [takingOver, setTakingOver] = React.useState(false)
   const [assigning, setAssigning] = React.useState(false)

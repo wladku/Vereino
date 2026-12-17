@@ -9,6 +9,12 @@
 // Rules 1 and 2 otherwise depend on meaning and are left to the native-reader review.
 // A value may keep a matched term only through an entry { key, pattern, reason } of check-glossary.allow.json; an entry
 // that no longer matches its value is stale and fails too, so the allow-list never outlives the text it excuses.
+// The vocabulary rule (section vocabulary spec REQ-SV12, D-065; #1680): every key whose Polish value names the
+// `sport` words ("trener", "zawodni…") or whose English value names "coach" or "player" as a whole word is an inventory
+// key; it needs the whole-sentence variants `<key>__instruction` and `<key>__classes` in both catalogs of its module,
+// a variant needs its base key, and a variant must not contain the `sport` words of its locale. Keys that keep the
+// default words in every vocabulary are listed with a reason in check-glossary.vocabulary-stays.json (stale entries
+// fail). The rule covers the modules of VOCABULARY_MODULES, widened per phase of the spec.
 // Usage: node scripts/check-glossary.mjs
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { APP_ROOT } from './vereino-paths.mjs'
 
 export const ALLOW_LIST_FILE = 'scripts/check-glossary.allow.json'
+export const VOCABULARY_STAYS_FILE = 'scripts/check-glossary.vocabulary-stays.json'
 
 export const LOCALES = ['pl', 'en']
 
@@ -127,6 +134,98 @@ export function readAllowList(appRoot = APP_ROOT) {
   return { entries, errors }
 }
 
+// The vocabularies with variant keys and the words of the default one, as `@vereino/core` `vocabulary.ts` defines them
+// (VARIANT_VOCABULARY_IDS, VOCABULARY_WORDS.sport; the unit test keeps both in step).
+export const VARIANT_VOCABULARIES = ['instruction', 'classes']
+export const DEFAULT_WORD_PATTERNS = { pl: 'trener|zawodni', en: '\\b(?:coach|coaches|player|players)\\b' }
+
+// The modules the vocabulary rule covers (phase 1: the session and group pages).
+export const VOCABULARY_MODULES = ['activities', 'groups']
+
+const VARIANT_SUFFIX = new RegExp(`__(?:${VARIANT_VOCABULARIES.join('|')})$`)
+
+// Placeholders such as `{coach}` are parameter names, not words, and never count.
+const namesDefaultWords = (locale, value) =>
+  typeof value === 'string' && new RegExp(DEFAULT_WORD_PATTERNS[locale], 'iu').test(value.replace(/\{[^{}]*\}/g, ''))
+
+// The base key of a variant key, or null for a key without a variant suffix.
+export function variantBase(key) {
+  const match = VARIANT_SUFFIX.exec(key)
+  return match && match.index > 0 ? key.slice(0, match.index) : null
+}
+
+// The inventory of one module: every base key whose Polish or English value names the default words, in key order.
+export function vocabularyInventory(pl, en) {
+  const keys = new Set([...Object.keys(pl), ...Object.keys(en)])
+  return [...keys]
+    .filter((key) => variantBase(key) === null && (namesDefaultWords('pl', pl[key]) || namesDefaultWords('en', en[key])))
+    .sort()
+}
+
+// The problems of one module's two catalogs and its inventory coverage. `stays` holds the keys exempt from variants.
+export function checkVocabularyCatalogs(moduleId, catalogs, stays = new Set()) {
+  const errors = []
+  const inventory = vocabularyInventory(catalogs.pl, catalogs.en).filter((key) => !stays.has(key))
+  let covered = 0
+  for (const key of inventory) {
+    const missing = LOCALES.flatMap((locale) =>
+      VARIANT_VOCABULARIES.filter((vocabulary) => typeof catalogs[locale][`${key}__${vocabulary}`] !== 'string').map(
+        (vocabulary) => `${locale}:${key}__${vocabulary}`,
+      ),
+    )
+    if (missing.length === 0) covered += 1
+    else errors.push(`${moduleId}: "${key}" names the default words for people and lacks the variant(s) ${missing.join(', ')}; write whole-sentence variants or list it in ${VOCABULARY_STAYS_FILE}`)
+  }
+  for (const locale of LOCALES) {
+    for (const [key, value] of Object.entries(catalogs[locale])) {
+      const base = variantBase(key)
+      if (base === null) continue
+      if (!(base in catalogs[locale])) errors.push(`${moduleId}: the variant "${key}" (${locale}) has no base key "${base}"; remove it`)
+      if (namesDefaultWords(locale, value)) errors.push(`${moduleId}: the variant "${key}" (${locale}) uses a default word for people ("${value}")`)
+    }
+  }
+  return { errors, inventory: inventory.length, covered }
+}
+
+// A stays entry needs a key and a reason.
+export function readVocabularyStays(appRoot = APP_ROOT) {
+  const file = path.join(appRoot, VOCABULARY_STAYS_FILE)
+  if (!fs.existsSync(file)) return { entries: [], errors: [] }
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const entries = Array.isArray(parsed.entries) ? parsed.entries : []
+  const errors = Array.isArray(parsed.entries) ? [] : [`${VOCABULARY_STAYS_FILE}: "entries" must be an array`]
+  for (const entry of entries) {
+    if (!entry.key || !entry.reason) errors.push(`${VOCABULARY_STAYS_FILE}: every entry needs "key" and "reason" (${JSON.stringify(entry)})`)
+  }
+  return { entries, errors }
+}
+
+// The vocabulary rule over the covered modules; a stays entry is stale when its key is in no module's inventory.
+export function checkVocabulary({ appRoot = APP_ROOT, modules = VOCABULARY_MODULES } = {}) {
+  const stays = readVocabularyStays(appRoot)
+  const stayKeys = new Set(stays.entries.map((entry) => entry.key))
+  const errors = [...stays.errors]
+  const coverage = []
+  const inventoryKeys = new Set()
+  const modulesDir = path.join(appRoot, 'src', 'modules')
+  for (const id of fs.readdirSync(modulesDir).sort()) {
+    const catalogs = {}
+    for (const locale of LOCALES) {
+      const file = path.join('src', 'modules', id, 'i18n', `${locale}.json`)
+      catalogs[locale] = fs.existsSync(path.join(appRoot, file)) ? readCatalog(appRoot, file) : {}
+    }
+    for (const key of vocabularyInventory(catalogs.pl, catalogs.en)) inventoryKeys.add(key)
+    if (!modules.includes(id)) continue
+    const result = checkVocabularyCatalogs(id, catalogs, stayKeys)
+    errors.push(...result.errors)
+    coverage.push({ module: id, inventory: result.inventory, covered: result.covered })
+  }
+  for (const entry of stays.entries) {
+    if (entry.key && !inventoryKeys.has(entry.key)) errors.push(`${VOCABULARY_STAYS_FILE}: the entry "${entry.key}" names no inventory key; remove it`)
+  }
+  return { errors, coverage }
+}
+
 const readCatalog = (appRoot, file) => JSON.parse(fs.readFileSync(path.join(appRoot, file), 'utf8'))
 
 // The English catalog beside a Polish one (`…/pl.json` → `…/en.json`), or none.
@@ -147,12 +246,20 @@ export function checkGlossary({ appRoot = APP_ROOT } = {}) {
     }
   }
   const allowList = readAllowList(appRoot)
-  return { catalogsChecked, errors: [...allowList.errors, ...applyAllowList(matches, allowList.entries)] }
+  const vocabulary = checkVocabulary({ appRoot })
+  return {
+    catalogsChecked,
+    coverage: vocabulary.coverage,
+    errors: [...allowList.errors, ...applyAllowList(matches, allowList.entries), ...vocabulary.errors],
+  }
 }
 
 export function runCli({ appRoot, log = console.log, error = console.error }) {
   const result = checkGlossary({ appRoot })
   for (const problem of result.errors) error(`glossary:check: ${problem}`)
+  for (const row of result.coverage) {
+    log(`glossary:check: vocabulary variants of ${row.module}: ${String(row.covered)}/${String(row.inventory)} key(s)`)
+  }
   log(`glossary:check: ${String(result.catalogsChecked)} Polish and English catalog(s), ${String(result.errors.length)} problem(s)`)
   return result.errors.length > 0 ? 1 : 0
 }
