@@ -11,7 +11,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -52,6 +52,7 @@ import {
   sessionHref,
   updateOutline,
   uploadImage,
+  useAgeCategories,
   useOutline,
   type Outline,
   type OutlineInput,
@@ -129,16 +130,6 @@ function problemsOf(form: FormState): string[] {
     }
   }
   return problems
-}
-
-function useAgeCategories() {
-  return useQuery({
-    queryKey: ['training-age-categories'],
-    queryFn: async (): Promise<string[]> => {
-      const call = await apiCall<{ items?: { label: string }[] }>('/api/groups/options/age-categories')
-      return call.ok ? (call.result?.items ?? []).map((item) => item.label) : []
-    },
-  })
 }
 
 function TextField({

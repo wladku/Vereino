@@ -285,6 +285,10 @@ images below their exercise. Labels follow the outline's language; a "Print / Sa
 ### M-O8 `/club/training/library` and `/club/training/library/[entryId]`
 
 Search and filters (age category, part, topic text), sort (ranking, most used, newest), cards with rating, uses, credit.
+"My outlines" and "New outline" next to the title and "New outline" in the empty library; opened from a session
+(`?occurrenceId=`), "New outline" writes the outline for that session (#1693). The age category filter of the library
+and of the M-O5 list is a select of the club's age categories (the groups' dictionary) with "Any"; free text only
+when the club has none (#1693).
 Entry page: read view, "Copy to my club", "Report", rating stars (enabled after a use).
 
 ### M-O9 `/club/reports/pzpn` (`activities`)

@@ -2,7 +2,8 @@
 // `/club/training/outlines` — the coach's outlines on the phone (training outlines spec M-O5; REQ-O06; #683): the views
 // "My outlines" (own outlines attached nowhere — the ones to copy into a session), "Sessions" (session outlines) and
 // "All" the caller's grants admit (own, the groups they coach, the sections they coordinate, the club for the
-// administrator); filters by topic text, age category and part (an outline with exercises in it; #847); "New outline". States: loading, error with retry, empty.
+// administrator); filters by topic text, age category (a select of the club's categories, #1693) and part (an outline
+// with exercises in it; #847); "New outline". States: loading, error with retry, empty.
 // "Sessions" and "All" list by session date, the next session first; "Show more" loads the next page (#1270).
 import * as React from 'react'
 import Link from 'next/link'
@@ -13,6 +14,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
+import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { LIBRARY_HREF } from './library-client'
 import {
@@ -193,19 +195,14 @@ function Outlines() {
             data-testid="training-outlines-search"
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-age`}>{t('training.outline.fields.ageCategory')}</Label>
-          <Input
-            id={`${id}-age`}
-            className="min-h-11"
-            value={filters.ageCategory}
-            onChange={(event) => {
-              const ageCategory = event.target.value
-              setFilters((current) => ({ ...current, ageCategory }))
-            }}
-            data-testid="training-outlines-age"
-          />
-        </div>
+        <AgeCategoryFilter
+          id={`${id}-age`}
+          value={filters.ageCategory ?? ''}
+          onChange={(ageCategory) => {
+            setFilters((current) => ({ ...current, ageCategory }))
+          }}
+          testId="training-outlines-age"
+        />
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-part`}>{t('training.library.part')}</Label>
           <select

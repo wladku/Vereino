@@ -2,7 +2,9 @@
 // `/club/training/library` — the shared outline library on the phone (training outlines spec M-O8, J-O03; REQ-O11,
 // REQ-O12; E24-S05, #685): search by topic or goal, filters by age category and part, sort by ranking, most used or
 // newest; cards with the rating, the uses and the credit. Opened from a session's card (`?occurrenceId=`) the entry
-// pages copy the chosen outline into that session. States: loading, error with retry, empty, library off.
+// pages copy the chosen outline into that session. "My outlines" and "New outline" (written for that session when
+// opened from one) sit next to the title and in the empty state (#1693). States: loading, error with retry, empty,
+// library off.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -15,8 +17,9 @@ import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
 import { LIBRARY_SORTS, type LibrarySort } from '../../lib/library'
 import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
 import { CreditLine, RatingLine } from '../LibraryEntryView'
+import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
-import { OUTLINES_HREF, sessionHref } from './club-client'
+import { OUTLINES_HREF, newOutlineHref, sessionHref } from './club-client'
 import { libraryEntryHref, useLibrary, type LibraryCard, type LibraryFilters } from './library-client'
 
 const selectClass =
@@ -55,6 +58,15 @@ function Library() {
   const [filters, setFilters] = React.useState<LibraryFilters>({ q: '', ageCategory: '', part: '', sort: 'ranking' })
   const [q, setQ] = React.useState('')
   const query = useLibrary(filters)
+  // "New outline" (#1693): opened from a session's card, the new outline is written straight for that session.
+  const newHref = newOutlineHref({ occurrenceId })
+  const newOutline = (
+    <Button asChild className="min-h-11">
+      <Link href={newHref} data-testid="training-library-new">
+        {t('training.list.new')}
+      </Link>
+    </Button>
+  )
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setFilters((current) => (current.q === q.trim() ? current : { ...current, q: q.trim() }))
@@ -81,14 +93,20 @@ function Library() {
   } else if (query.data.status === 'off') {
     body = <Notice data-testid="training-library-off">{t('training.library.off')}</Notice>
   } else if (query.data.items.length === 0) {
+    const filtered = Boolean(filters.q || filters.ageCategory || filters.part)
     body = (
-      <p className="text-muted-foreground" data-testid="training-library-empty">
-        {t(
-          filters.q || filters.ageCategory || filters.part
-            ? 'training.library.emptyFiltered'
-            : 'training.library.empty',
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground" data-testid="training-library-empty">
+          {t(filtered ? 'training.library.emptyFiltered' : 'training.library.empty')}
+        </p>
+        {filtered ? null : (
+          <Button asChild className="min-h-11">
+            <Link href={newHref} data-testid="training-library-empty-new">
+              {t('training.list.new')}
+            </Link>
+          </Button>
         )}
-      </p>
+      </div>
     )
   } else {
     body = (
@@ -102,15 +120,27 @@ function Library() {
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="training-library-heading">
-      <Link
-        href={occurrenceId ? sessionHref(occurrenceId) : OUTLINES_HREF}
-        className="text-primary inline-flex min-h-11 items-center text-sm underline"
-      >
-        {t(occurrenceId ? 'training.editor.backToSession' : 'training.library.backToOutlines')}
-      </Link>
-      <h1 id="training-library-heading" className="text-xl font-semibold">
-        {t('training.library.title')}
-      </h1>
+      {occurrenceId ? (
+        <Link
+          href={sessionHref(occurrenceId)}
+          className="text-primary inline-flex min-h-11 items-center text-sm underline"
+        >
+          {t('training.editor.backToSession')}
+        </Link>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 id="training-library-heading" className="text-xl font-semibold">
+          {t('training.library.title')}
+        </h1>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={OUTLINES_HREF} data-testid="training-library-my-outlines">
+              {t('training.library.myOutlines')}
+            </Link>
+          </Button>
+          {newOutline}
+        </div>
+      </div>
       {occurrenceId ? <Notice>{t('training.library.pickForSession')}</Notice> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
@@ -126,19 +156,14 @@ function Library() {
             data-testid="training-library-search"
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-age`}>{t('training.outline.fields.ageCategory')}</Label>
-          <Input
-            id={`${id}-age`}
-            className="min-h-11"
-            value={filters.ageCategory}
-            onChange={(event) => {
-              const ageCategory = event.target.value
-              setFilters((current) => ({ ...current, ageCategory }))
-            }}
-            data-testid="training-library-age"
-          />
-        </div>
+        <AgeCategoryFilter
+          id={`${id}-age`}
+          value={filters.ageCategory}
+          onChange={(ageCategory) => {
+            setFilters((current) => ({ ...current, ageCategory }))
+          }}
+          testId="training-library-age"
+        />
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-part`}>{t('training.library.part')}</Label>
           <select
