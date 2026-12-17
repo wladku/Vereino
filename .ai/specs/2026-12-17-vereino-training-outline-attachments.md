@@ -1,7 +1,7 @@
 # Training outlines: attach a PDF or a photo of an existing outline
 
 **Date**: 2026-12-17
-**Status**: Draft — spec story #1694 (follows E24, #671; kept apart from E52, #1690, by the owner's decision on #1694, 2026-12-17). The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04). The autonomous defaults Q-OA05…Q-OA09 are listed under *Open Questions*; only Q-OA06 is marked ⚠ for the owner's confirmation, and none blocks phase 1.
+**Status**: Ready for implementation — spec story #1694 (follows E24, #671; kept apart from E52, #1690, by the owner's decision on #1694, 2026-12-17). The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04); the owner confirmed Q-OA06 on PR #1712 (2026-12-17). The autonomous defaults Q-OA05 and Q-OA07…Q-OA09 are listed under *Open Questions*; none blocks a phase. Phases 1–2 may be built.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -11,7 +11,7 @@ Sources: issue #1694 and the owner decision comment on it (2026-12-17); the trai
 
 A coach attaches **up to 5 files** to a training outline: a **PDF** (up to 10 MB) or a **photo** of a paper outline (JPEG, PNG or WebP, up to 5 MB). The files open on the phone and show on the outline's print page after the typed parts. An outline may hold **only files**: "New outline → From a file" takes a photo or a PDF and links an existing paper outline to a session in about a minute; topic and age category are optional then, the length is prefilled.
 
-Files stay in the club. A file-only outline cannot be published to the shared library (D-038, owner decision 3); a typed outline is published without its files (Q-OA06 ⚠).
+Files stay in the club. A file-only outline cannot be published to the shared library (D-038, owner decision 3); a typed outline is published without its files (Q-OA06, confirmed by the owner).
 
 Storage: one additive column `files` (jsonb, default `[]`) on `training_outlines`; the bytes live in the platform `attachments` module like today's exercise images. Two phases: (1) files on any outline, (2) the file-only outline.
 
@@ -220,7 +220,7 @@ No new event id, club job key or notification (`SWEEP_SCHEDULES`/`CLUB_JOBS` unc
 - **Data export (#527):** the `training` contributor lists the files of the outlines the person authored (name, kind, size, attachment id; no bytes), as for images.
 - **Departure, club leaving:** files stay with the club's outlines; the club deletion removes them with the club's attachments.
 - **Compliance pack:** `docs/compliance/ropa.md` entry for training outlines gains "attached files"; no new recipient.
-- **Library:** no file ever reaches the library tenant (BR-OA3), so no copyright, licence or lawyer item is added; Q-OA06 records the open product question.
+- **Library:** no file ever reaches the library tenant (BR-OA3), so no copyright, licence or lawyer item is added; Q-OA06 records the owner's decision.
 
 ## Integration Coverage
 
@@ -315,13 +315,13 @@ Stories are filed from this spec after it merges (E24 follow-ups, #1694's childr
 | Platform-native reuse and extension points were chosen before custom code | pass | attachments, `checkFileBytes`, `stripImageMetadata`, image release rule |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
-| Blocking open questions resolved and Ask First items approved | pass | Q-OA01…Q-OA04 answered by the owner on #1694; Q-OA05…Q-OA09 are non-blocking defaults |
+| Blocking open questions resolved and Ask First items approved | pass | Q-OA01…Q-OA04 answered by the owner on #1694; Q-OA06 confirmed by the owner on PR #1712; Q-OA05, Q-OA07…Q-OA09 are non-blocking defaults |
 
-Verdict: `Ready for the owner's review of the defaults; phase 1 has no blocking question.`
+Verdict: `Ready for implementation; no owner question remains open.`
 
 ## Open Questions
 
-Q-OA01…Q-OA04 are the owner's answers on #1694 (2026-12-17). Q-OA05…Q-OA09 are autonomous defaults of this spec run, applied in the design above; the owner may override any of them on the spec PR. ⚠ marks the one that needs the owner's confirmation.
+Q-OA01…Q-OA04 are the owner's answers on #1694 (2026-12-17); the owner confirmed the default of Q-OA06 on PR #1712 (2026-12-17). Q-OA05 and Q-OA07…Q-OA09 are autonomous defaults of this spec run, applied in the design above.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
@@ -330,7 +330,7 @@ Q-OA01…Q-OA04 are the owner's answers on #1694 (2026-12-17). Q-OA05…Q-OA09 a
 | Q-OA03 | May a file-only outline enter the shared library? | Władek Kuć | no | resolved 2026-12-17 (#1694): no; only typed outlines go into the library (D-038) |
 | Q-OA04 | **Ask First:** storage change and migration? | Władek Kuć | no | resolved 2026-12-17 (#1694): approved — an additive table or column with an additive migration and no change to existing data; this spec uses one column (DD-OA01) |
 | Q-OA05 | A file-only outline: make topic, age category and length nullable, or keep the columns and fill defaults? | Władek Kuć | no | default: keep the columns (DD-OA05) — topic from the file name, empty category, length prefilled; stays within the "no change to existing data" approval |
-| Q-OA06 | ⚠ NEEDS HUMAN CONFIRMATION — a **typed** outline published to the library: share its files too (issue proposal), or leave them in the club? | Władek Kuć | no | default: leave them in the club (DD-OA06). Reasons: the copyright concern behind decision 3 applies to scans attached to typed outlines too, PDF metadata cannot be removed without a new dependency, and the typed outline already carries what others can search and copy. Sharing photos only (re-encoded) can be a later phase if the owner wants it |
+| Q-OA06 | A **typed** outline published to the library: share its files too (issue proposal), or leave them in the club? | Władek Kuć | no | resolved 2026-12-17 (PR #1712): the owner confirmed the default — leave them in the club (DD-OA06). Reasons: the copyright concern behind decision 3 applies to scans attached to typed outlines too, PDF metadata cannot be removed without a new dependency, and the typed outline already carries what others can search and copy. Sharing photos only (re-encoded) would need a new owner decision and its own phase |
 | Q-OA07 | Remove metadata from photos at upload? | Władek Kuć | no | default: yes (DD-OA04), with the existing `stripImageMetadata` |
 | Q-OA08 | How does a PDF open on the phone? | Władek Kuć | no | default: inline in the browser's viewer, sandboxed (DD-OA09); no in-app viewer |
 | Q-OA09 | Does the print page embed photos and PDFs? | Władek Kuć | no | default: photos embedded after the parts, one per page; PDFs listed by name (a browser cannot print a PDF inside a page) |
