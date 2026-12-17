@@ -13,6 +13,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { errorCodeOf } from '@vereino/core'
 import { canReportAbsence, SUBSTITUTION_REASON_MAX } from '../../lib/substitutions'
 import { errorText, reportAbsence, type CalendarOccurrence } from './club-client'
@@ -31,7 +32,7 @@ export function ReportAbsence({
   /** Called with the success message (empty after a refusal that only needs a refresh). */
   onDone: (message: string) => Promise<void>
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const reasonId = React.useId()
   const problemId = React.useId()
   const [open, setOpen] = React.useState(false)

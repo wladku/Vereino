@@ -8,7 +8,7 @@
 import * as React from 'react'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MedicalStatusTag, notValidPersonIds } from '@vereino/ui'
+import { MedicalStatusTag, notValidPersonIds, useVocabularyT } from '@vereino/ui'
 import { useAttendanceList, type AttendanceRow } from './club-client'
 import { useMedicalLabels, useMedicalStatuses } from './useMedicalStatuses'
 
@@ -22,7 +22,7 @@ function playerName(row: AttendanceRow, fallback: string): string {
 }
 
 export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const { labels, formatDate } = useMedicalLabels()
   const list = useAttendanceList(occurrenceId)
   const rows = list.data?.status === 'ok' ? list.data.list.rows : NO_ROWS

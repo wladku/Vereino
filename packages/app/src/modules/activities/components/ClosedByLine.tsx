@@ -3,6 +3,7 @@
 // attendance list and when, on the phone's session page and attendance list and on the panel's session record. Nothing
 // for a session that is open or was closed before this was recorded; "Closed {when}" for an account without a person.
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 
 export type ClosedByView = { personId: string | null; name: string | null; at: string }
 
@@ -16,7 +17,7 @@ export function ClosedByLine({
   timeZone?: string
   className?: string
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   if (!closedBy) return null
   const at = new Date(closedBy.at)

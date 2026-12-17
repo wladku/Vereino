@@ -38,6 +38,8 @@ import {
   useClubToday,
   useMemberNavFeatures,
   type MedicalStatusItem,
+  SectionVocabularyScope,
+  useVocabularyT,
 } from '@vereino/ui'
 import {
   ROSTER_VIEWS,
@@ -140,7 +142,7 @@ function MemberCard({
   /** Opens the medical date sheet, for a writer of medical dates (#1548). */
   onMedicalDate: ((personId: string, name: string) => void) | null
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const { labels: medicalLabels, formatDate: medicalDate } = useMedicalLabels()
   const status = rowStatus(row, today)
@@ -220,7 +222,7 @@ function MemberCard({
 }
 
 function Roster({ group }: { group: GroupDetail }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const today = useClubToday()
   const canManage = useCanManageGroups()
@@ -577,7 +579,7 @@ function Roster({ group }: { group: GroupDetail }) {
 }
 
 function Group({ id }: { id: string }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const query = useGroup(id)
   const back = (
     <Link href={CLUB_GROUPS_HREF} className="text-primary inline-flex min-h-11 items-center text-sm underline">
@@ -616,7 +618,10 @@ function Group({ id }: { id: string }) {
   return (
     <>
       {back}
-      <Roster group={query.data.group} />
+      {/* Section vocabulary spec REQ-SV02 (#1680): the roster speaks the group's section's words for people. */}
+      <SectionVocabularyScope call={apiCall} sectionId={query.data.group.sectionId}>
+        <Roster group={query.data.group} />
+      </SectionVocabularyScope>
     </>
   )
 }

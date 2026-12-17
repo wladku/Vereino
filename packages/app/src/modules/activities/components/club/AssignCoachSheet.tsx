@@ -8,6 +8,7 @@
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useVocabularyT } from '@vereino/ui'
 import { CoachPickerFields } from '../CoachPickerFields'
 import { useAssignCoach, type CoachPickerMode, type StaffableOccurrence } from '../useAssignCoach'
 import { SheetContent } from '@/components/ui/dialog'
@@ -28,7 +29,7 @@ export function AssignCoachSheet({
   onDone: () => Promise<void>
   mode?: CoachPickerMode
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const picker = useAssignCoach({ occurrence, open, onOpenChange, onDone, mode })
   const correcting = mode === 'correct'
   return (

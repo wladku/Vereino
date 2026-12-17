@@ -5,6 +5,7 @@
 // is today's PZPN dictionary, unchanged (REQ-AD03). Template labels are Vereino's own Polish wording (REQ-AD12, Q-AD01).
 // A new discipline is one entry here plus its i18n names; no migration.
 import type { AgeCategoryRange } from '#src/age-fit'
+import type { VocabularyId } from '#src/vocabulary'
 
 export const DISCIPLINE_IDS = ['football', 'swimming', 'other'] as const
 export type DisciplineId = (typeof DISCIPLINE_IDS)[number]
@@ -35,6 +36,8 @@ export type DisciplineTemplate = {
   readonly eventTypes: readonly string[]
   /** PZPN reports, the SZSP view and other football-federation features apply (football only). */
   readonly pzpnFeatures: boolean
+  /** The default words for people of a section of this discipline (section vocabulary spec REQ-SV01, D-065). */
+  readonly vocabulary: VocabularyId
 }
 
 /**
@@ -78,6 +81,7 @@ export const DISCIPLINE_TEMPLATES: Readonly<Record<DisciplineId, DisciplineTempl
     levels: [],
     eventTypes: ['training', 'match', 'sparring', 'tournament', 'camp', 'other'],
     pzpnFeatures: true,
+    vocabulary: 'sport',
   },
   swimming: {
     id: 'swimming',
@@ -90,6 +94,7 @@ export const DISCIPLINE_TEMPLATES: Readonly<Record<DisciplineId, DisciplineTempl
     ],
     eventTypes: ['training', 'competition', 'camp', 'other'],
     pzpnFeatures: false,
+    vocabulary: 'instruction',
   },
   other: {
     id: 'other',
@@ -99,6 +104,7 @@ export const DISCIPLINE_TEMPLATES: Readonly<Record<DisciplineId, DisciplineTempl
     levels: BASIC_LEVELS,
     eventTypes: ['training', 'competition', 'match', 'tournament', 'camp', 'other'],
     pzpnFeatures: false,
+    vocabulary: 'classes',
   },
 }
 

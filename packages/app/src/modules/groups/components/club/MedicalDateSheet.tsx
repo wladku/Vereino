@@ -27,6 +27,7 @@ import {
   focusFirstProblem,
   problemOf,
   type FieldProblem,
+  useVocabularyT,
 } from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE, errorMessage } from '../client-helpers'
 import { FormFrame, buttonClass } from '../MembershipDialogs'
@@ -79,7 +80,7 @@ export function MedicalDateSheet({
   onSaved: () => void | Promise<void>
   onRefresh: () => void
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const ids = React.useId()
   const fieldId = `${ids}-valid-until`
   const hintId = `${fieldId}-hint`

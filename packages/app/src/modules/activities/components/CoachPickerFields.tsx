@@ -20,6 +20,7 @@ import {
   RequiredNote,
   fieldProblemProps,
   problemOf,
+  useVocabularyT,
 } from '@vereino/ui'
 import { SUBSTITUTION_REASON_MAX } from '../lib/substitutions'
 import { instantTime } from './client-helpers'
@@ -35,7 +36,7 @@ export function CoachPickerFields({
   searchable?: boolean
   listClassName?: string
 }) {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const searchId = React.useId()
   const problemId = React.useId()
   const { options, items, pending, problem, problems, fieldIds } = picker

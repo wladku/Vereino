@@ -6,7 +6,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { medicalStatusUrls, medicalStatusesById, type MedicalStatusItem, type MedicalStatusLabels } from '@vereino/ui'
+import {
+  medicalStatusUrls,
+  medicalStatusesById,
+  type MedicalStatusItem,
+  type MedicalStatusLabels,
+  useVocabularyT,
+} from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 
 const NONE: ReadonlyMap<string, MedicalStatusItem> = new Map()
@@ -27,7 +33,7 @@ export function useMedicalStatuses(personIds: readonly string[]): ReadonlyMap<st
 
 /** The chip's words and the reader's day format. */
 export function useMedicalLabels(): { labels: MedicalStatusLabels; formatDate: (day: string) => string } {
-  const t = useT()
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   return {
     labels: {
