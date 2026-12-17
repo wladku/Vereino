@@ -107,6 +107,7 @@
   "club_documents.nav.documents": "Deklaracje i regulaminy",
   "club_documents.notifications.confirmation_requested.body": "Otwórz dokument, aby go przeczytać i potwierdzić.",
   "club_documents.notifications.confirmation_requested.title": "Klub prosi o potwierdzenie dokumentu",
+  "club_documents.notifications.confirmation_requested.titleWithClub": "{club}: Klub prosi o potwierdzenie dokumentu",
   "club_documents.panel.actions.archive": "Archiwizuj",
   "club_documents.panel.actions.back": "Wróć do dokumentów",
   "club_documents.panel.actions.cancel": "Anuluj",

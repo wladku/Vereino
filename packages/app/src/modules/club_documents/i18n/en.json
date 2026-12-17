@@ -107,6 +107,7 @@
   "club_documents.nav.documents": "Declarations and rules",
   "club_documents.notifications.confirmation_requested.body": "Open the document to read and confirm it.",
   "club_documents.notifications.confirmation_requested.title": "The club asks you to confirm a document",
+  "club_documents.notifications.confirmation_requested.titleWithClub": "{club}: The club asks you to confirm a document",
   "club_documents.panel.actions.archive": "Archive",
   "club_documents.panel.actions.back": "Back to documents",
   "club_documents.panel.actions.cancel": "Cancel",
