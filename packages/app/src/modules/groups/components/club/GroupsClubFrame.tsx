@@ -24,6 +24,8 @@ import {
   memberSwitchers,
   useMemberContext,
   useMemberNavFeatures,
+  memberModuleItems,
+  useMemberDestinations,
   MemberSkeleton,
   type MemberLinkProps,
   VocabularyScope,
@@ -148,6 +150,8 @@ export function GroupsClubFrame({ children }: { children: (profile: GroupsClubPr
   const [context, setContext] = useMemberContext(profile)
   // The same bar on every member page: one feature check per session, shared by the member frames (#258).
   const features = useMemberNavFeatures(apiCall)
+  // Other modules' `/club` entries in More (#1700, D-067 PC-4).
+  const moduleItems = memberModuleItems(useMemberDestinations(apiCall), t)
   const nav = profile
     ? memberNav({
         pathname,
@@ -156,6 +160,7 @@ export function GroupsClubFrame({ children }: { children: (profile: GroupsClubPr
         paymentsVisible: profile.paymentsVisible,
         dutiesEnabled: profile.dutiesEnabled,
         features,
+        moduleItems,
       })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
