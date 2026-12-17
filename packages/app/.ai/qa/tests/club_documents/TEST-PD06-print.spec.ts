@@ -36,7 +36,7 @@ test('TEST-PD06 the printable confirmation and the printable document version', 
     // API grants.
     const asGuardian = await confirmationPrint(request, docs.g1.token, confirmationId)
     expect(asGuardian.status, JSON.stringify(asGuardian.body)).toBe(200)
-    const birthYear = Number(new Date().getFullYear()) - 10
+    const birthYear = new Date().getFullYear() - 10
     expect(asGuardian.body).toMatchObject({ subject: { name: 'Jan Kowalski' }, byRole: 'guardian', channel: 'app' })
     expect([birthYear, birthYear - 1]).toContain((asGuardian.body?.subject as { birthYear: number }).birthYear)
     expect(JSON.stringify(asGuardian.body)).not.toContain('birthDate')
