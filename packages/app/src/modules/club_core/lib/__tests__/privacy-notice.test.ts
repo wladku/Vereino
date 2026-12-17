@@ -81,7 +81,10 @@ describe('the default privacy notice (E19-S03, #469)', () => {
   it('holds no key in the club_core.privacy namespace that the page does not show', () => {
     const shown = new Set(privacyNoticeKeys())
     for (const catalog of Object.values(catalogs)) {
-      const unused = Object.keys(catalog).filter((key) => key.startsWith('club_core.privacy.') && !shown.has(key))
+      // A vocabulary variant (`<key>__instruction`, section vocabulary spec DD-SV04) is shown in place of its base key.
+      const unused = Object.keys(catalog).filter(
+        (key) => key.startsWith('club_core.privacy.') && !shown.has(key.replace(/__(?:instruction|classes)$/, '')),
+      )
       expect(unused).toEqual([])
     }
   })
