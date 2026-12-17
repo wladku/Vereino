@@ -86,7 +86,7 @@ export function PaperConfirmationSheet({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!target?.document.currentVersion) throw new Error('no version')
+      if (!target?.document.currentVersion) throw new Error('[internal] the paper sheet has no current version')
       return recordPaper(target.document.id, {
         versionId: target.document.currentVersion.id,
         subjectPersonId: target.row.personId,
