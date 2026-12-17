@@ -19,7 +19,11 @@ export const injectionTable: ModuleInjectionTable = {
   'vereino:club:ward:groups': [{ widgetId: 'activities.injection.club-ward-absences', priority: 200 }],
   'vereino:club:profile:sections': [{ widgetId: 'activities.injection.club-own-absences', priority: 150 }],
   // Phase 2 (#1421): the group's open absence notices, linked from `groups`' group page.
-  'vereino:club:group:actions': [{ widgetId: 'activities.injection.club-group-absences', priority: 120 }],
+  // Attendance statistics (E51, #1687): the link to the group's attendance statistics.
+  'vereino:club:group:actions': [
+    { widgetId: 'activities.injection.club-group-absences', priority: 120 },
+    { widgetId: 'activities.injection.club-group-attendance', priority: 110 },
+  ],
 }
 
 export default injectionTable

@@ -355,3 +355,40 @@ test('marks the places as the Facilities tab when it is the fourth tab, otherwis
   assert.deepEqual(currentOf('/club/places', { features: PLANNER }), ['more'])
   assert.deepEqual(currentOf('/club/places', { features: null }), ['more'])
 })
+
+test('lists module destinations in More after the fixed ones, before the admin panel (#1700)', () => {
+  const moduleItems = [{ href: '/club/venue', label: 'Venue' }]
+  const result = nav({ features: ['groups.view'], contexts: ['club_admin'], moduleItems })
+  assert.deepEqual(moreOf(result), [CLUB_PROFILE_HREF, CLUB_GROUPS_HREF, '/club/venue', BACKEND_HREF])
+  assert.equal(result.more.items[2].label, 'Venue')
+  assert.equal(result.more.items[2].current, false)
+  const onModule = nav({ pathname: '/club/venue/rooms', moduleItems })
+  assert.equal(onModule.more.current, true)
+  assert.equal(onModule.more.items.at(-1).current, true)
+  // A module entry under a path a tab claims is not current.
+  const claimed = nav({ pathname: '/club/calendar/x', moduleItems: [{ href: '/club/calendar/x', label: 'X' }] })
+  assert.equal(claimed.more.current, false)
+  assert.equal(claimed.more.items.at(-1).current, false)
+  // Without module items the More list is unchanged.
+  assert.deepEqual(moreOf(nav({ features: ['groups.view'] })), [CLUB_PROFILE_HREF, CLUB_GROUPS_HREF])
+})
+
+test('a user linked to no person gets Today and the module entries only (#1700)', () => {
+  const moduleItems = [
+    { href: '/club/venue', label: 'Venue' },
+    { href: '/club/rooms', label: 'Rooms' },
+  ]
+  const result = nav({ linked: false, moduleItems, features: [...MEMBER_NAV_FEATURES], contexts: ['club_admin'] })
+  assert.deepEqual(tabsOf(result), ['/club'])
+  assert.equal(result.tabs[0].current, true)
+  assert.deepEqual(moreOf(result), ['/club/venue', '/club/rooms'])
+  assert.equal(result.more.current, false)
+  const onRooms = nav({ linked: false, moduleItems, pathname: '/club/rooms' })
+  assert.equal(onRooms.tabs[0].current, false)
+  assert.equal(onRooms.more.current, true)
+  assert.deepEqual(
+    onRooms.more.items.map((item) => item.current),
+    [false, true],
+  )
+  assert.deepEqual(moreOf(nav({ linked: false })), [])
+})
