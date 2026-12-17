@@ -14,6 +14,8 @@ const CLUB_ITEMS = [
   '/backend/club/sections',
   '/backend/club/places',
   '/backend/club/institutions',
+  // Participation declarations (#1697): the administrator's club documents.
+  '/backend/club/documents',
   '/backend/club/settings',
   '/backend/club/publication',
 ]
