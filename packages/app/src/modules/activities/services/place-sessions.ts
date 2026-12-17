@@ -4,18 +4,27 @@
 // authorized its own record; nothing here checks a grant. The rented-hours report (#129) also reads the done sessions
 // with their group's name, which `activities` resolves through `groups.directory` (`facilities` does not require
 // `groups`); the planned sessions carry the group's name and section and the coach for the facility calendar and
-// "Today at the facility" (facilities parity spec REQ-R13, #275).
+// "Today at the facility" (facilities parity spec REQ-R13, #275). A generic read option (#1700, D-067 PC-1) adds the
+// `cancelled` and `done` sessions to `plannedSessions` (`lib/place-sessions.ts`); every entry carries its date and status.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Activity, Occurrence } from '../data/entities'
 import { flagSessionsForReschedule } from '../data/queries'
 import { emitActivitiesEvent } from '../events'
+import type { OccurrenceStatus } from '../lib/activities-rules'
+import { placeSessionStatuses, type PlaceSessionReadOptions } from '../lib/place-sessions'
 import { findGroups, type ActivitiesScope } from './directory'
 
 export const ACTIVITIES_PLACE_SESSIONS = 'activities.placeSessions' as const
 
+export type { PlaceSessionReadOptions }
+
 export type PlaceSessionEntry = {
   id: string
+  /** `YYYY-MM-DD`: the session's club-zone date (#1700). */
+  date: string
+  /** `planned`, or `cancelled`/`done` when the read option asked for them (#1700). */
+  status: OccurrenceStatus
   placeId: string
   startAt: Date
   endAt: Date
@@ -43,12 +52,16 @@ export type DoneSessionReportEntry = {
 }
 
 export type ActivitiesPlaceSessions = {
-  /** The live `planned` sessions on the places that overlap the window, by start (at most 2000). */
+  /**
+   * The live `planned` sessions on the places that overlap the window, by start (at most 2000). With
+   * `options.include` the `cancelled` and/or `done` sessions too (#1700, D-067 PC-1); the default is unchanged.
+   */
   plannedSessions(
     scope: ActivitiesScope,
     placeIds: readonly string[],
     window: { start: Date; end: Date },
     em?: EntityManager,
+    options?: PlaceSessionReadOptions,
   ): Promise<PlaceSessionEntry[]>
   /**
    * The start and end of the live `done` sessions on the places that overlap the window (the hours of use a
@@ -104,6 +117,8 @@ function atPlace<T extends { placeId: string | null }>(rows: readonly T[]): Arra
 
 const SESSION_FIELDS = [
   'id',
+  'occurrenceDate',
+  'status',
   'placeId',
   'startAt',
   'endAt',
@@ -119,14 +134,16 @@ export async function plannedSessions(
   scope: ActivitiesScope,
   placeIds: readonly string[],
   window: { start: Date; end: Date },
+  options?: PlaceSessionReadOptions,
 ): Promise<PlaceSessionEntry[]> {
   if (placeIds.length === 0) return []
+  const statuses = placeSessionStatuses(options)
   const rows = await em.find(
     Occurrence,
     {
       ...scope,
       deletedAt: null,
-      status: 'planned',
+      status: statuses.length === 1 ? statuses[0] : { $in: statuses },
       placeId: { $in: [...new Set(placeIds)] },
       startAt: { $lt: window.end },
       endAt: { $gt: window.start },
@@ -243,6 +260,8 @@ async function withNames(
   const groups = await findGroups(container, scope, [...new Set(rows.map((row) => row.groupId))], em)
   return atPlace(rows).map((row) => ({
     id: row.id,
+    date: row.occurrenceDate,
+    status: row.status,
     placeId: row.placeId,
     startAt: row.startAt,
     endAt: row.endAt,
@@ -271,8 +290,8 @@ export async function flagForReschedule(
 
 export function createPlaceSessions(getEm: () => EntityManager, container: AwilixContainer): ActivitiesPlaceSessions {
   return {
-    plannedSessions: (scope, placeIds, window, em) =>
-      plannedSessions(container, em ?? getEm().fork(), scope, placeIds, window),
+    plannedSessions: (scope, placeIds, window, em, options) =>
+      plannedSessions(container, em ?? getEm().fork(), scope, placeIds, window, options),
     doneSessionTimes: (scope, placeIds, window, em) => doneSessionTimes(em ?? getEm().fork(), scope, placeIds, window),
     clubSessionTimes: (scope, placeIds, window, em) => clubSessionTimes(em ?? getEm().fork(), scope, placeIds, window),
     doneSessionsForReport: (scope, placeIds, window, em) =>

@@ -220,8 +220,21 @@ export type MemberNav = {
   more: { label: string; current: boolean; items: MemberNavItem[] }
 }
 
+/**
+ * A `/club` destination another module declared (#1700, D-067 PC-4), already filtered by the caller's features and
+ * translated: listed in More after the fixed destinations, before the admin panel.
+ */
+export type MemberModuleItem = { href: string; label: string }
+
 export type MemberNavInput = MemberClubSwitches & {
   pathname: string
+  /**
+   * `false` for a signed-in user linked to no person who holds a module's destination (#1700): the bar shows Today and
+   * More with the module entries only — no Calendar, Messages, Profile or fourth tab, whose pages need a person.
+   */
+  linked?: boolean
+  /** The module destinations the user may open (`GET /api/people/member-destinations`); none by default. */
+  moduleItems?: readonly MemberModuleItem[]
   contexts: readonly string[]
   labels: MemberShellLabels
   /** The profile's `paymentsVisible`: the person holds `payments.view_own` and is an adult (payments R10). */
@@ -242,8 +255,19 @@ function fourthTab({ labels, paymentsVisible, features }: MemberNavInput): Omit<
   return null
 }
 
+/** The bar of a user linked to no person (#1700): Today, and More with the module entries. */
+function unlinkedNav(pathname: string, labels: MemberShellLabels, moduleItems: readonly MemberModuleItem[]): MemberNav {
+  const items = moduleItems.map((item) => ({ ...item, current: under(pathname, item.href) }))
+  return {
+    tabs: [{ href: CLUB_HOME_HREF, label: labels.today, icon: 'today', current: pathname === CLUB_HOME_HREF }],
+    more: { label: labels.more, current: items.some((item) => item.current), items },
+  }
+}
+
 export function memberNav(input: MemberNavInput): MemberNav {
   const { pathname, contexts, labels, features } = input
+  const moduleItems = input.moduleItems ?? []
+  if (input.linked === false) return unlinkedNav(pathname, labels, moduleItems)
   const extra = fourthTab(input)
   const tabs: MemberTab[] = [
     { href: CLUB_HOME_HREF, label: labels.today, icon: 'today', current: pathname === CLUB_HOME_HREF },
@@ -268,7 +292,9 @@ export function memberNav(input: MemberNavInput): MemberNav {
   // One current mark per page: a path a tab claims (an order under Payments) marks no More entry, and More is current on
   // its pages, whatever the grants, unless a tab already claims the path.
   const tabCurrent = tabs.some((tab) => tab.current)
-  const moreCurrent = !tabCurrent && MORE_PATHS.some((href) => under(pathname, href))
+  const moreCurrent =
+    !tabCurrent &&
+    (MORE_PATHS.some((href) => under(pathname, href)) || moduleItems.some((item) => under(pathname, item.href)))
   const items: MemberNavItem[] = [
     { href: CLUB_PROFILE_HREF, label: labels.profile, current: PROFILE_PATHS.some((href) => under(pathname, href)) },
   ]
@@ -277,6 +303,9 @@ export function memberNav(input: MemberNavInput): MemberNav {
     if (!entry.features.some((feature) => features.includes(feature))) continue
     if (entry.clubSwitch && input[entry.clubSwitch] !== true) continue
     items.push({ href: entry.href, label: labels[entry.label], current: !tabCurrent && under(pathname, entry.href) })
+  }
+  for (const item of moduleItems) {
+    items.push({ href: item.href, label: item.label, current: !tabCurrent && under(pathname, item.href) })
   }
   if (hasStaffContext(contexts)) items.push({ href: BACKEND_HREF, label: labels.backend, current: false })
   return { tabs, more: { label: labels.more, current: moreCurrent, items } }

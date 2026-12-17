@@ -71,7 +71,10 @@ const ACTIVITIES_IMAGE_USAGE = 'people.imageUsage.activities'
  * page P-06. `club_core` reads both with `hasRegistration`.
  *
  * `activities.placeSessions` (facilities spec DD-20, #121): the planned sessions on places in a window and the
- * reschedule flag a closure sets on them, for `facilities`.
+ * reschedule flag a closure sets on them, for `facilities`. Any module that reads it with `hasRegistration` may pass
+ * the read option `{ include: ['cancelled', 'done'] }` to `plannedSessions` (#1700, D-067 PC-1); every entry carries
+ * the session's id, date, start, end, place, status, activity, group, section and coach. The default reads `planned`
+ * sessions only. No route exposes it.
  *
  * `activities.groupUsage` (groups and activities parity spec REQ-A02, REQ-A03; #266, #267): the number of a group's
  * matches, which `groups` reads with `hasRegistration` before a team becomes a class group, and whether a membership

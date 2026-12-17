@@ -6,7 +6,9 @@
 // a row of the "Shortcuts" list under the tiles: Payments (its body — what is owed and by when — from `payments` on the
 // spot `vereino:club:today:payments`, #111; never for a minor, R10 `paymentsVisible`), the rows `payments` adds on the
 // spot `vereino:club:today:more` (the kit order of a campaign, the coach's group payments) and the profile; then, for a
-// guardian, the wards as rows with their consents.
+// guardian, the wards as rows with their consents. Other modules add their Today content on the spot
+// `vereino:club:today:module` (#1700, D-067 PC-4): with `{ profile }` for a member, and with `{ profile: null }` for a
+// user linked to no person who may open a module's `/club` entry, who sees only the page title and that spot.
 import * as React from 'react'
 import Link from 'next/link'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -93,6 +95,7 @@ function Today({ profile }: { profile: MemberProfile }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="club-today-tiles">
         <InjectionSpot spotId="vereino:club:today:sections" context={{ profile }} />
       </div>
+      <InjectionSpot spotId="vereino:club:today:module" context={{ profile }} />
       <section aria-labelledby="club-today-shortcuts" className="flex flex-col gap-1">
         <h2 id="club-today-shortcuts" className="text-lg font-semibold">
           {t('people.club.today.shortcuts')}
@@ -135,6 +138,23 @@ function Today({ profile }: { profile: MemberProfile }) {
   )
 }
 
+/** Today of a user linked to no person who may open a module's entry (#1700): the title and the modules' spot. */
+function UnlinkedToday() {
+  const t = useT()
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">{t('people.club.today.pageTitle')}</h1>
+      <div className="flex flex-col gap-3" data-testid="club-today-module">
+        <InjectionSpot spotId="vereino:club:today:module" context={{ profile: null }} />
+      </div>
+    </>
+  )
+}
+
 export function ClubTodayPage() {
-  return <ClubFrame skeleton="tiles">{(profile) => <Today profile={profile} />}</ClubFrame>
+  return (
+    <ClubFrame skeleton="tiles" unlinked={() => <UnlinkedToday />}>
+      {(profile) => <Today profile={profile} />}
+    </ClubFrame>
+  )
 }
