@@ -1,8 +1,6 @@
 {
   "name": "public",
-  "namespaces": [
-    "public"
-  ],
+  "namespaces": ["public"],
   "tables": [
     {
       "name": "training_authors",
@@ -173,9 +171,7 @@
           "expression": "create unique index \"training_authors_org_person_terms_unique\" on \"training_authors\" (\"organization_id\", \"person_id\", \"terms_version\") where deleted_at is null"
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_authors_pkey",
@@ -183,10 +179,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "organization_id"
-          ],
+          "columnNames": ["tenant_id", "organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_authors_tenant_org_idx",
@@ -648,10 +641,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "organization_id",
-            "author_person_id"
-          ],
+          "columnNames": ["organization_id", "author_person_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_exercises_org_author_idx",
@@ -659,10 +649,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "organization_id",
-            "discipline"
-          ],
+          "columnNames": ["organization_id", "discipline"],
           "composite": true,
           "constraint": false,
           "keyName": "training_exercises_org_discipline_idx",
@@ -670,10 +657,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "organization_id",
-            "visibility"
-          ],
+          "columnNames": ["organization_id", "visibility"],
           "composite": true,
           "constraint": false,
           "keyName": "training_exercises_org_visibility_idx",
@@ -681,9 +665,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_exercises_pkey",
@@ -691,10 +673,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "organization_id"
-          ],
+          "columnNames": ["tenant_id", "organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_exercises_tenant_org_idx",
@@ -1173,12 +1152,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "tenant_id",
-            "status",
-            "visibility",
-            "age_category"
-          ],
+          "columnNames": ["tenant_id", "status", "visibility", "age_category"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_entries_listing_idx",
@@ -1186,9 +1160,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_library_entries_pkey",
@@ -1196,10 +1168,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "source_organization_id"
-          ],
+          "columnNames": ["tenant_id", "source_organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_entries_source_org_idx",
@@ -1424,9 +1393,7 @@
           "expression": "create unique index \"training_library_ratings_entry_rater_unique\" on \"training_library_ratings\" (\"entry_id\", \"rater_key\")"
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_library_ratings_pkey",
@@ -1434,10 +1401,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_key"
-          ],
+          "columnNames": ["tenant_id", "rater_key"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_ratings_rater_key_idx",
@@ -1445,10 +1409,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_organization_id"
-          ],
+          "columnNames": ["tenant_id", "rater_organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_ratings_rater_org_idx",
@@ -1681,9 +1642,7 @@
           "expression": "create unique index \"training_library_reports_entry_rater_unique\" on \"training_library_reports\" (\"entry_id\", \"rater_key\")"
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_library_reports_pkey",
@@ -1691,10 +1650,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_key"
-          ],
+          "columnNames": ["tenant_id", "rater_key"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_reports_rater_key_idx",
@@ -1702,10 +1658,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_organization_id"
-          ],
+          "columnNames": ["tenant_id", "rater_organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_reports_rater_org_idx",
@@ -1921,9 +1874,7 @@
           "expression": "create unique index \"training_library_uses_entry_rater_unique\" on \"training_library_uses\" (\"entry_id\", \"rater_key\")"
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_library_uses_pkey",
@@ -1931,10 +1882,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_key"
-          ],
+          "columnNames": ["tenant_id", "rater_key"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_uses_rater_key_idx",
@@ -1942,10 +1890,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "rater_organization_id"
-          ],
+          "columnNames": ["tenant_id", "rater_organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_library_uses_rater_org_idx",
@@ -2399,10 +2344,7 @@
           "expression": "create unique index \"training_outlines_org_activity_unique\" on \"training_outlines\" (\"organization_id\", \"activity_id\") where deleted_at is null and activity_id is not null"
         },
         {
-          "columnNames": [
-            "organization_id",
-            "author_person_id"
-          ],
+          "columnNames": ["organization_id", "author_person_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_outlines_org_author_idx",
@@ -2410,10 +2352,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "organization_id",
-            "group_id"
-          ],
+          "columnNames": ["organization_id", "group_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_outlines_org_group_idx",
@@ -2430,10 +2369,7 @@
           "expression": "create unique index \"training_outlines_org_occurrence_unique\" on \"training_outlines\" (\"organization_id\", \"occurrence_id\") where deleted_at is null and occurrence_id is not null"
         },
         {
-          "columnNames": [
-            "organization_id",
-            "source_outline_id"
-          ],
+          "columnNames": ["organization_id", "source_outline_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_outlines_org_source_idx",
@@ -2441,9 +2377,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "training_outlines_pkey",
@@ -2451,10 +2385,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "tenant_id",
-            "organization_id"
-          ],
+          "columnNames": ["tenant_id", "organization_id"],
           "composite": true,
           "constraint": false,
           "keyName": "training_outlines_tenant_org_idx",

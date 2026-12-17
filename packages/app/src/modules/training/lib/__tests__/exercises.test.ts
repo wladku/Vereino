@@ -167,7 +167,10 @@ describe('loading a copy into an outline (BR-EX1)', () => {
     expect(isLoadedCopy(result.parts, 'main', 1, ID)).toBe(true)
     expect(isLoadedCopy(result.parts, 'main', 0, ID)).toBe(false)
     expect(isLoadedCopy(result.parts, 'main', 5, ID)).toBe(false)
-    const full: OutlineParts = { ...emptyParts(), main: Array.from({ length: 12 }, (_, i) => exercise(`E${i}`)) }
+    const full: OutlineParts = {
+      ...emptyParts(),
+      main: Array.from({ length: 12 }, (_, i) => exercise(`E${String(i)}`)),
+    }
     expect(appendExercise(full, 'main', content, origin)).toEqual({ ok: false, reason: 'part_full' })
   })
 })

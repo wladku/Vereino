@@ -114,11 +114,15 @@ export async function listExercises(
     query.sort === 'name'
       ? { name: 'asc' as const, id: 'asc' as const }
       : { createdAt: 'desc' as const, id: 'asc' as const }
-  const [rows, total] = await em.findAndCount(Exercise, { $and: where } as never, {
-    orderBy,
-    limit: query.pageSize,
-    offset: (query.page - 1) * query.pageSize,
-  })
+  const [rows, total] = await em.findAndCount(
+    Exercise,
+    { $and: where },
+    {
+      orderBy,
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+    },
+  )
   const names = await authorNames(container, scope, rows, em)
   return {
     items: rows.map((row) => viewOf(row, grants, names)),

@@ -257,6 +257,6 @@ export function appendExercise(
 
 /** Whether the exercise at `part`/`index` is still the copy a load appended (for setting its image afterwards). */
 export function isLoadedCopy(parts: OutlineParts, part: OutlinePart, index: number, ref: string): boolean {
-  const exercise = parts[part][index]
-  return Boolean(exercise && exercise.image === null && exercise.origin?.ref === ref)
+  const exercise = parts[part].at(index)
+  return exercise !== undefined && exercise.image === null && exercise.origin?.ref === ref
 }

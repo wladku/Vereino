@@ -7,7 +7,8 @@
 // Saving sends `updatedAt`; a 409 shows the shared conflict bar ("changed by someone else — reload"). An image is
 // added to a saved exercise (the form must hold no unsaved change, as the upload changes the outline's version). An
 // outline locked 72 hours after its session's end (BR-O3) shows the read view only. States: loading, error with
-// retry, not found, forbidden, saving.
+// retry, not found, forbidden, saving. Exercise library (#1690): "Add from library" in each part and "Save to my
+// exercises" on each saved exercise; a loaded exercise shows its credit.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -39,6 +40,7 @@ import {
 import { OutlineReadView } from './OutlineReadView'
 import { PublishPanel } from './PublishPanel'
 import { TrainingClubFrame } from './TrainingClubFrame'
+import { useExerciseLibrary } from '../use-exercise-library'
 import {
   OUTLINES_HREF,
   OUTLINES_QUERY_KEY,
@@ -219,6 +221,7 @@ function ExerciseEditor({
   onRemove,
   onUpload,
   onRemoveImage,
+  onSaveToLibrary,
 }: {
   t: Translate
   idBase: string
@@ -232,6 +235,8 @@ function ExerciseEditor({
   onRemove: () => void
   onUpload: (file: File) => void
   onRemoveImage: () => void
+  /** "Save to my exercises" (#1690), for an exercise of the saved outline; null hides it. */
+  onSaveToLibrary: (() => void) | null
 }) {
   const id = `${idBase}-${part}-${String(index)}`
   const label = `${t(`training.outline.parts.${part}`)} ${String(index + 1)}`
@@ -239,11 +244,31 @@ function ExerciseEditor({
     <li className="flex flex-col gap-3 rounded-md border p-3" data-testid="training-exercise-editor">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">{label}</span>
-        <Button type="button" variant="outline" className="min-h-11" onClick={onRemove} disabled={busy}>
-          {t('training.editor.removeExercise')}
-          <span className="sr-only"> — {label}</span>
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {onSaveToLibrary ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={onSaveToLibrary}
+              disabled={busy}
+              data-testid="training-exercise-save-to-library"
+            >
+              {t('training.exercises.saveToLibrary')}
+              <span className="sr-only"> — {label}</span>
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" className="min-h-11" onClick={onRemove} disabled={busy}>
+            {t('training.editor.removeExercise')}
+            <span className="sr-only"> — {label}</span>
+          </Button>
+        </div>
       </div>
+      {exercise.origin ? (
+        <p className="text-muted-foreground text-xs" data-testid="training-exercise-origin">
+          {t('training.exercises.credit', { club: exercise.origin.clubName })}
+        </p>
+      ) : null}
       <TextField
         id={`${id}-name`}
         label={t('training.outline.fields.exerciseName')}
@@ -361,6 +386,23 @@ function Editor({
   const [announcement, setAnnouncement] = React.useState('')
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  const library = useExerciseLibrary({
+    outline: outline
+      ? {
+          id: outline.id,
+          updatedAt: outline.updatedAt,
+          ageCategory: outline.ageCategory,
+          sectionId: outline.sectionId,
+          parts: outline.parts,
+        }
+      : null,
+    dirty,
+    t,
+    onLoaded: async () => {
+      await queryClient.invalidateQueries({ queryKey: [OUTLINE_QUERY_KEY] })
+      await queryClient.invalidateQueries({ queryKey: [OUTLINES_QUERY_KEY] })
+    },
+  })
   const problems = problemsOf(form)
   const minutes = outlineMinutes(form.parts)
   const duration = Number.parseInt(form.durationMinutes, 10) || 0
@@ -626,10 +668,32 @@ function Editor({
                   onRemoveImage={() => {
                     if (exercise.image) dropImage(exercise.image.attachmentId)
                   }}
+                  onSaveToLibrary={
+                    library.canSave(part, index)
+                      ? () => {
+                          library.openSave(part, index, exercise)
+                        }
+                      : null
+                  }
                 />
               ))}
             </ol>
-            <div>
+            <div className="flex flex-wrap gap-2">
+              {library.enabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={busy}
+                  onClick={() => {
+                    library.openSheet(part)
+                  }}
+                  data-testid={`training-add-from-library-${part}`}
+                >
+                  {t('training.exercises.addFromLibrary')}
+                  <span className="sr-only"> — {t(`training.outline.parts.${part}`)}</span>
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -676,6 +740,7 @@ function Editor({
         {announcement}
       </p>
       {ConfirmDialogElement}
+      {library.elements}
     </form>
   )
 }

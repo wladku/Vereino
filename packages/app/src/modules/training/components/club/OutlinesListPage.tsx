@@ -16,6 +16,7 @@ import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
 import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
+import { EXERCISES_HREF } from '../exercise-client'
 import { LIBRARY_HREF } from './library-client'
 import {
   newOutlineHref,
@@ -152,6 +153,11 @@ function Outlines() {
           {t('training.list.title')}
         </h1>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={EXERCISES_HREF} data-testid="training-exercises-link">
+              {t('training.exercises.title')}
+            </Link>
+          </Button>
           <Button asChild variant="outline" className="min-h-11">
             <Link href={LIBRARY_HREF} data-testid="training-library-link">
               {t('training.library.title')}
