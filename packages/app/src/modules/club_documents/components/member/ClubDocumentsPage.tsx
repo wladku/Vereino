@@ -2,7 +2,8 @@
 // `/club/documents` — the documents for me and my wards (participation declarations spec *UI* row `/club/documents`,
 // J-PD02 step 1, REQ-PD03; #1697): awaiting first, then confirmed, then archived. Each row shows the title, the kind,
 // the scope and whom it still awaits, with a `StatusTag` (`warning` awaiting, `success` confirmed; never `brand`).
-// Loading, empty ("The club asks for no documents") and error with retry.
+// Loading, empty ("The club asks for no documents") and error with retry. Phase 2 (#1698, REQ-PD14) adds the staff
+// section "Documents to print" below (`StaffPrintSection`, nothing for a plain member).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton } from '@vereino/ui'
 import { DocumentsClubFrame } from './DocumentsClubFrame'
 import { DocumentStateTag, scopeLabel } from './document-parts'
+import { StaffPrintSection } from './StaffPrintSection'
 import { LIST_QUERY_KEY, documentHref, fetchMyDocuments, kindKey, type MemberDocument } from './documents-client'
 
 type Group = 'awaiting' | 'confirmed' | 'archived'
@@ -113,6 +115,7 @@ export function ClubDocumentsPage() {
         <div className="flex flex-col gap-4">
           <h1 className="text-2xl font-semibold">{t('club_documents.member.list.title')}</h1>
           <DocumentsList />
+          <StaffPrintSection />
         </div>
       )}
     </DocumentsClubFrame>
