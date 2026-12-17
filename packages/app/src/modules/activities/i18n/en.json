@@ -1992,6 +1992,7 @@
   "activities.attendanceStats.excusedShare": "{value} excused",
   "activities.attendanceStats.excused": "excused",
   "activities.attendanceStats.empty": "No settled sessions yet in this season. Close the attendance lists of past sessions to see attendance.",
+  "activities.attendanceStats.person.empty": "No settled sessions yet this season.",
   "activities.attendanceStats.unsettled": "Sessions without a closed attendance list: {count}",
   "activities.attendanceStats.settle": "Close lists",
   "activities.attendanceStats.children.title": "Participants",

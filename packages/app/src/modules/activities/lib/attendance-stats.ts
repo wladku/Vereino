@@ -357,3 +357,48 @@ export function readWindowStart(seasons: readonly StatsRange[], today: CalendarD
     (earliest, day) => (day < earliest ? day : earliest),
   )
 }
+
+/**
+ * Whether the person held a `participant` period of the group overlapping `range` (the groups of the guardian's and
+ * the member's view: open or closed, so a child who changed group mid-season sees both; phase 3, #1707).
+ */
+export function heldDuring(
+  periods: readonly StatsParticipantPeriod[],
+  groupId: string,
+  personId: string,
+  range: StatsRange,
+): boolean {
+  return periods.some(
+    (period) =>
+      period.groupId === groupId &&
+      period.personId === personId &&
+      period.validFrom <= range.to &&
+      (period.validTo === null || period.validTo >= range.from),
+  )
+}
+
+/** One person's numbers in one group (the guardian's and the member's view): never the fading flag or group numbers. */
+export type PersonGroupStats = {
+  thisMonth: PeriodBlock
+  lastMonth: PeriodBlock
+  season: PeriodBlock
+  missedThisMonth: MissedSession[]
+}
+
+/** The person's own numbers in the group, from the counted entries (only that person's and group's are read). */
+export function personGroupStats(
+  groupId: string,
+  personId: string,
+  entries: readonly CountedEntry[],
+  season: StatsRange,
+  today: CalendarDate,
+): PersonGroupStats {
+  const mine = entries.filter((entry) => entry.groupId === groupId && entry.personId === personId)
+  const calendar = calendarPeriods(today)
+  return {
+    thisMonth: tally(mine, calendar.thisMonth),
+    lastMonth: tally(mine, calendar.lastMonth),
+    season: tally(mine, upToToday(season, today)),
+    missedThisMonth: missedSessions(mine, calendar.thisMonth),
+  }
+}
