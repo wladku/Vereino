@@ -34,7 +34,10 @@
 
 - `npx jest src/modules/activities/lib/__tests__/attendance-stats.test.ts --coverage`: 17 passed, `attendance-stats.ts` 100 % / 100 % / 100 % / 100 %.
 - `yarn generate`: ok. `yarn typecheck`: ok.
-- `yarn test:integration:vereino --filter TEST-ST07`: see below.
+- `yarn test:integration:vereino --filter TEST-ST07`: 1 passed (2.3 min); rerun after the lint fix: 1 passed (2.2 min). The pool instructor's read of Hania is asserted as 403 or 404 with no data (staff tokens may lack the member feature).
+- `yarn test:integration:vereino --filter ISSUE-628` (new isolation probes): 1 passed (7.5 min).
+- `yarn verify`: first run failed at `lint` — `TEST-ST07-attendance-stats-person.spec.ts 257:11 error 'haniaPool' is assigned a value but never used`; fixed by asserting the pool group's season against `haniaPool`; `yarn verify --from lint`: every step passes (earlier steps passed in the first run).
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
