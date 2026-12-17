@@ -92,8 +92,10 @@ function DraftBodyField({
   setValue,
   currentVersion,
   error,
+  label,
 }: {
   id: string
+  label: string
   value: unknown
   disabled?: boolean
   setValue: (value: unknown) => void
@@ -122,6 +124,8 @@ function DraftBodyField({
         rows={14}
         maxLength={BODY_MAX}
         disabled={disabled}
+        // CrudForm does not tie a custom field's label to its control.
+        aria-label={label}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-count`}
         data-testid="club-documents-form-draft-body"
@@ -156,6 +160,9 @@ function useDocumentFields(
 ) {
   const { scopeFixed, currentVersion } = options
   const fixedHelp = scopeFixed ? t('club_documents.panel.form.fixedAfterPublish') : undefined
+  const draftBodyLabel = currentVersion
+    ? t('club_documents.panel.form.draftBody.next', { number: currentVersion.number + 1 })
+    : t('club_documents.panel.form.draftBody')
   const fields = React.useMemo<CrudField[]>(
     () => [
       {
@@ -222,14 +229,13 @@ function useDocumentFields(
       },
       {
         id: 'draftBody',
-        label: currentVersion
-          ? t('club_documents.panel.form.draftBody.next', { number: currentVersion.number + 1 })
-          : t('club_documents.panel.form.draftBody'),
+        label: draftBodyLabel,
         type: 'custom',
         description: t('club_documents.panel.form.draftBody.help'),
         component: ({ id, value, disabled, setValue, error }) => (
           <DraftBodyField
             id={id}
+            label={draftBodyLabel}
             value={value}
             disabled={disabled}
             setValue={setValue}
@@ -239,7 +245,7 @@ function useDocumentFields(
         ),
       },
     ],
-    [t, scopeFixed, fixedHelp, currentVersion],
+    [t, scopeFixed, fixedHelp, currentVersion, draftBodyLabel],
   )
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [

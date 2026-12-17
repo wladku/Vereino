@@ -240,7 +240,9 @@ export function DocumentStatusTable({
           })}
         </p>
       ) : null}
-      <div data-testid="club-documents-status-table">
+      {/* `embedded` drops the platform's scroll wrapper: the table scrolls here on a phone instead of the page
+      (`relative` keeps the absolute `sr-only` texts of its links inside the scroll box). */}
+      <div className="relative overflow-x-auto" data-testid="club-documents-status-table">
         <DataTable<StatusRow>
           embedded
           entityId="club_documents:status"

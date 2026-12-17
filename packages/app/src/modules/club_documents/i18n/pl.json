@@ -209,7 +209,7 @@
   "club_documents.panel.paper.note": "Notatka (opcjonalnie)",
   "club_documents.panel.paper.noteHelp": "{count}/{max} znaków. Widzi ją tylko obsługa klubu.",
   "club_documents.panel.paper.open": "Zapisz papierową",
-  "club_documents.panel.paper.openFor": "Zapisz papierowe potwierdzenie: {name}",
+  "club_documents.panel.paper.openFor": "Zapisz papierową: {name}",
   "club_documents.panel.paper.recorded": "Zapisano papierowe potwierdzenie: {name}.",
   "club_documents.panel.paper.saving": "Zapisywanie…",
   "club_documents.panel.paper.title": "Zapisz papierowe potwierdzenie",

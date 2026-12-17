@@ -209,7 +209,7 @@
   "club_documents.panel.paper.note": "Note (optional)",
   "club_documents.panel.paper.noteHelp": "{count}/{max} characters. Seen only by club staff.",
   "club_documents.panel.paper.open": "Record paper",
-  "club_documents.panel.paper.openFor": "Record a paper confirmation for {name}",
+  "club_documents.panel.paper.openFor": "Record paper: {name}",
   "club_documents.panel.paper.recorded": "Paper confirmation recorded for {name}.",
   "club_documents.panel.paper.saving": "Recording…",
   "club_documents.panel.paper.title": "Record a paper confirmation",
