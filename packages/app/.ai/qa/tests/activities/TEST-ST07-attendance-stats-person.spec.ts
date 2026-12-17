@@ -276,6 +276,7 @@ test('TEST-ST07 a person’s own attendance: guardians, own account, adult membe
     )
     expect(zakiGroup.missedThisMonth.every((missed) => missed.excused)).toBe(true)
     expect(pool).toMatchObject({ groupName: 'Basen — początkujący', sectionId: family.pool })
+    expect(pool.season).toMatchObject({ to: T, ...tallyOf(haniaPool, T, { from: day(-30), to: T }) })
     expect(pool.season).toMatchObject({ counted: 1, attended: 0, excused: 0, ratePct: 0 })
     expect(pool.missedThisMonth).toEqual(
       day(-8) >= thisMonth.from ? [expect.objectContaining({ occurrenceId: p1, excused: false })] : [],
