@@ -360,6 +360,8 @@ const publishDocumentCommand: CommandHandler<Record<string, unknown>, DocumentsC
       const grants = await scopeContract.resolve(ctx, { em })
       // The id is set here, not by the column default at flush: `currentVersionId` and the result need it now.
       const version = em.create(ClubDocumentVersion, {
+        // An explicit id: the column default (`gen_random_uuid()`) is set only at the insert, after
+        // `currentVersionId` below has been assigned, which left the document without a current version.
         id: randomUUID(),
         ...scope,
         documentId: row.id,
