@@ -17,7 +17,7 @@ import type { GroupListView } from '../../services/attendance-stats'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { groupAttendanceStatsHref } from './attendance-stats-client'
-import { Rate, type Translate } from './GroupAttendanceStatsPage'
+import { Rate, type Translate } from './AttendanceRate'
 
 type Answer =
   | { status: 'ok'; view: GroupListView }

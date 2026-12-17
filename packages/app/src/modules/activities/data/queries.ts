@@ -101,12 +101,14 @@ export type SettledMarkRow = {
 /**
  * The live marks (`actual` set) on the given sessions of one organization, as plain rows (attendance statistics,
  * TEST-ST10, #1706): a coach with 15 groups reads about 45 000 of them for a season, which entity hydration made take
- * seconds. One statement per call; the caller passes the settled training sessions it already read in its scope.
+ * seconds. One statement per call; the caller passes the settled training sessions it already read in its scope. With
+ * `personId`, only that person's marks (the guardian's and the member's view, #1707).
  */
 export async function settledMarksOf(
   em: EntityManager,
   scope: { tenantId: string; organizationId: string },
   occurrenceIds: readonly string[],
+  personId?: string,
 ): Promise<SettledMarkRow[]> {
   if (occurrenceIds.length === 0) return []
   const rows = await em.execute<
@@ -122,8 +124,8 @@ export async function settledMarksOf(
     `select a.occurrence_id, a.person_id, a.actual, a.declared, a.declaration_status, a.declared_at
        from activities_attendances a
       where a.tenant_id = ? and a.organization_id = ? and a.occurrence_id = any(?::uuid[])
-        and a.deleted_at is null and a.actual is not null`,
-    [scope.tenantId, scope.organizationId, `{${occurrenceIds.join(',')}}`],
+        and a.deleted_at is null and a.actual is not null${personId ? ' and a.person_id = ?' : ''}`,
+    [scope.tenantId, scope.organizationId, `{${occurrenceIds.join(',')}}`, ...(personId ? [personId] : [])],
   )
   return rows.map((row) => ({
     occurrenceId: row.occurrence_id,

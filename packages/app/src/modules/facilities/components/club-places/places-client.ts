@@ -32,9 +32,6 @@ export const PLACES_CALENDAR_KEY = 'facilities-club-calendar'
 /** A coded refusal does not send a staff member to the sign-in page; the page shows it instead. */
 const OWN_FORBIDDEN: Record<string, string> = { 'x-om-forbidden-redirect': '0' }
 
-/** The event types a group's booking offers, as `activities`' `eventCreateSchema` sets them. */
-export const EVENT_TYPES = ['tournament', 'other'] as const
-
 /** The purpose limits of `internalBookingCreateSchema`. */
 export const PURPOSE_MIN = 3
 export const PURPOSE_MAX = 120

@@ -259,6 +259,13 @@
         { "probe": "foreign-id", "params": { "groupId": "$B:group" } }
       ]
     },
+    "/api/activities/attendance-stats/persons/[personId]": {
+      "GET": [
+        { "probe": "read", "params": { "personId": "$A:childPerson" }, "roles": ["guardian"] },
+        { "probe": "read", "params": { "personId": "$A:memberPerson" }, "roles": ["member"] },
+        { "probe": "foreign-id", "params": { "personId": "$B:childPerson" } }
+      ]
+    },
     "/api/activities/attendance/[id]/guardian-decision": {
       "POST": {
         "probe": "foreign-id",

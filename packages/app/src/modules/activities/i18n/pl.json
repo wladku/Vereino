@@ -1992,6 +1992,7 @@
   "activities.attendanceStats.excusedShare": "{value} usprawiedliwionych",
   "activities.attendanceStats.excused": "usprawiedliwiona",
   "activities.attendanceStats.empty": "W tym sezonie nie ma jeszcze rozliczonych terminów. Zamknij listy obecności minionych terminów, aby zobaczyć frekwencję.",
+  "activities.attendanceStats.person.empty": "W tym sezonie nie ma jeszcze rozliczonych terminów.",
   "activities.attendanceStats.unsettled": "Terminy bez zamkniętej listy obecności: {count}",
   "activities.attendanceStats.settle": "Zamknij listy",
   "activities.attendanceStats.children.title": "Uczestnicy",

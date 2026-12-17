@@ -12,10 +12,12 @@ import {
   countedEntries,
   defaultSeason,
   groupStats,
+  heldDuring,
   isFading,
   listedChildren,
   missedSessions,
   percentOf,
+  personGroupStats,
   readWindowStart,
   seasonOf,
   sortChildren,
@@ -477,5 +479,45 @@ describe('phase 2: pooling across groups, the Start card and the staff list', ()
     expect(pageOf(items, 3, 2).items).toEqual(['e'])
     expect(pageOf(items, 4, 2).items).toEqual([])
     expect(pageOf([], 1, 50)).toEqual({ items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 })
+  })
+})
+
+describe('the person view (phase 3, #1707)', () => {
+  const today = '2026-12-17'
+  const season = { from: '2026-09-01', to: '2027-08-31' }
+
+  it('finds the groups whose participant period overlaps the range, open or closed', () => {
+    const periods = [member('p1', '2026-09-01', '2026-10-31'), member('p1', '2026-11-01', null, G2)]
+    expect(heldDuring(periods, G1, 'p1', { from: '2026-09-01', to: today })).toBe(true)
+    expect(heldDuring(periods, G2, 'p1', { from: '2026-09-01', to: today })).toBe(true)
+    expect(heldDuring(periods, G1, 'p1', { from: '2026-11-01', to: today })).toBe(false)
+    expect(heldDuring(periods, G2, 'p1', { from: '2026-09-01', to: '2026-10-31' })).toBe(false)
+    expect(heldDuring(periods, G1, 'p2', { from: '2026-09-01', to: today })).toBe(false)
+  })
+
+  it('counts only the person’s own entries in the group: periods and missed sessions, nothing else', () => {
+    const at = (personId: string, date: string, attended: boolean, excused = false, groupId = G1): CountedEntry => ({
+      ...entry(date, attended, excused, personId, `${date}-${personId}`),
+      groupId,
+    })
+    const entries = [
+      at('p1', '2026-12-01', false, true),
+      at('p1', '2026-12-08', true),
+      at('p1', '2026-12-15', false),
+      at('p1', '2026-11-10', true),
+      at('p1', '2026-10-10', true),
+      at('p2', '2026-12-01', false),
+      at('p1', '2026-12-02', false, false, G2),
+    ]
+    const stats = personGroupStats(G1, 'p1', entries, season, today)
+    expect(Object.keys(stats).sort()).toEqual(['lastMonth', 'missedThisMonth', 'season', 'thisMonth'])
+    expect(stats.thisMonth).toMatchObject({ counted: 3, attended: 1, excused: 1, ratePct: 33, excusedPct: 33 })
+    expect(stats.lastMonth).toMatchObject({ counted: 1, attended: 1, ratePct: 100 })
+    expect(stats.season).toMatchObject({ from: '2026-09-01', to: today, counted: 5, attended: 3, ratePct: 60 })
+    expect(stats.missedThisMonth).toEqual([
+      { occurrenceId: '2026-12-01-p1', startAt: '2026-12-01T16:00:00.000Z', excused: true },
+      { occurrenceId: '2026-12-15-p1', startAt: '2026-12-15T16:00:00.000Z', excused: false },
+    ])
+    expect(personGroupStats(G2, 'p2', entries, season, today).season).toMatchObject({ counted: 0, ratePct: null })
   })
 })

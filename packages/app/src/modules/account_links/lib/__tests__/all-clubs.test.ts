@@ -31,8 +31,10 @@ describe('all clubs — contributors', () => {
       'account_links.allClubs.activities',
       'account_links.allClubs.payments',
       'account_links.allClubs.communication',
+      'account_links.allClubs.club_documents',
     ])
     expect(ACTION_KINDS).toContain('attendance_undeclared')
+    expect(ACTION_KINDS).toContain('documents_unconfirmed')
   })
 })
 

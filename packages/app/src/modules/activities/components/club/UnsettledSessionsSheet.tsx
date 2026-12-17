@@ -9,7 +9,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { SheetContent } from '@/components/ui/dialog'
 import type { UnsettledList } from '../../services/attendance-stats'
 import { attendanceHref } from './club-client'
-import { useSessionTime } from './GroupAttendanceStatsPage'
+import { useSessionTime } from './AttendanceRate'
 
 export function UnsettledSessionsSheet({
   open,

@@ -7,3 +7,7 @@ export function groupAttendanceStatsHref(groupId: string): string {
 
 /** The staff list of the caller's groups with their attendance (phase 2, #1706). */
 export const ATTENDANCE_GROUPS_HREF = '/club/attendance'
+/** The read of one person's own attendance statistics (the guardian's and the member's card; #1707). */
+export function personAttendanceStatsApi(personId: string): string {
+  return `/api/activities/attendance-stats/persons/${encodeURIComponent(personId)}`
+}

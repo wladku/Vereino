@@ -16,7 +16,7 @@ import { grantsFeature } from '@vereino/ui'
 import type { AttendanceOverview } from '../../services/attendance-stats'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 import { ATTENDANCE_GROUPS_HREF } from './attendance-stats-client'
-import { Rate, type Translate } from './GroupAttendanceStatsPage'
+import { Rate, type Translate } from './AttendanceRate'
 import { UnsettledSessionsSheet } from './UnsettledSessionsSheet'
 
 const VIEW_OWN_FEATURE = 'activities.reports.view_own'

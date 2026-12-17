@@ -74,6 +74,8 @@
   "web_push.push.generic.title": "Vereino",
   "web_push.push.lift.body": "There is news about a lift in Vereino",
   "web_push.push.lift.title": "Lifts",
+  "web_push.push.documentReminder.body": "The club asks you to confirm a document — open Vereino",
+  "web_push.push.documentReminder.title": "Document to confirm",
   "web_push.push.medicalReminder.body": "You have a reminder about documents — open Vereino",
   "web_push.push.medicalReminder.title": "Reminder",
   "web_push.push.message.body": "You have a new message in Vereino",

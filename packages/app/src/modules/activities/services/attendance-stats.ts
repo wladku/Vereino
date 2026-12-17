@@ -2,7 +2,7 @@
 // #1687): read-only attendance statistics computed on the fly from the attendance `activities` already keeps (DD-ST01)
 // — a group's numbers for this month, last month and its season, its unsettled trainings, and its children sorted
 // from the lowest with the fading flag. The counting rules are `lib/attendance-stats.ts`; this file keeps the scope,
-// the club's time zone and the reads:
+// the club's time zone and the reads (phase 3, #1707, adds one person's own numbers per group: `personView`):
 // - `groups.directory.participantPeriodsOf`: the groups' participant periods and seasons (no cross-module join);
 // - the group's live training activities, their sessions from the earliest day needed to today, and the coach's marks
 //   on the settled ones (chunked, like `activitiesAttendanceSummary`);
@@ -13,7 +13,15 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
-import { addCalendarDays, grantContaining, zonedInstant, type CalendarDate } from '@vereino/core'
+import { notFound as notFoundError } from '@open-mercato/shared/lib/crud/errors'
+import {
+  addCalendarDays,
+  findActingRole,
+  grantContaining,
+  zonedInstant,
+  type CalendarDate,
+  type ScopeTarget,
+} from '@vereino/core'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { activitiesErrors } from '../api/errors'
 import { Activity, Occurrence } from '../data/entities'
@@ -28,6 +36,8 @@ import {
   pageOf,
   sortGroupRows,
   unsettledCounts,
+  heldDuring,
+  personGroupStats,
   readWindowStart,
   seasonOf,
   sortChildren,
@@ -43,11 +53,13 @@ import {
 } from '../lib/attendance-stats'
 import {
   clubClock,
+  findGroups,
   findPersons,
   findSections,
   listGroupsAmong,
   listGroupsInSections,
   listSectionsAmong,
+  membershipsOf,
   participantPeriodsOf,
   type ActivitiesScope,
 } from './directory'
@@ -113,6 +125,23 @@ export type GroupListView = {
   sections: { id: string; name: string }[]
 }
 
+/** One group of a person's own view: the person's numbers only — no fading flag, no group numbers, no other person. */
+export type PersonGroupAttendance = {
+  groupId: string
+  groupName: string
+  sectionId: string
+  thisMonth: PeriodBlock
+  lastMonth: PeriodBlock
+  season: PeriodBlock
+  missedThisMonth: MissedSession[]
+}
+
+export type PersonAttendanceView = {
+  person: { id: string }
+  /** The active groups where the person was a participant during the group's season, by name. */
+  groups: PersonGroupAttendance[]
+}
+
 export type ActivitiesAttendanceStats = {
   /** The numbers of one group the caller is already allowed to read. */
   groupView(
@@ -132,7 +161,16 @@ export type ActivitiesAttendanceStats = {
     groups: readonly GroupDirectoryEntry[],
     options?: { now?: Date; em?: EntityManager },
   ): Promise<Map<string, Pick<GroupListRow, 'thisMonth' | 'season' | 'unsettledCount'>>>
+  /** One person's own numbers per group (the guardian's and the member's view); the caller checked the grant. */
+  personView(
+    scope: ActivitiesScope,
+    personId: string,
+    options?: { now?: Date; em?: EntityManager },
+  ): Promise<PersonAttendanceView>
 }
+
+/** The start of the person view's membership read: every membership up to today. */
+const PAST: CalendarDate = '1900-01-01'
 
 /** Attendance rows are read for this many sessions at a time, so a long season never builds one huge `IN` list. */
 const ATTENDANCE_CHUNK = 1000
@@ -146,13 +184,17 @@ type GroupReads = {
   marks: StatsMark[]
 }
 
-/** Everything the counting needs for `groupIds`, read in the caller's club only. */
+/**
+ * Everything the counting needs for `groupIds`, read in the caller's club only; with `personId`, only that person's
+ * periods and marks (the person view never reads another child's marks).
+ */
 async function readGroups(
   container: AwilixContainer,
   scope: ActivitiesScope,
   groupIds: readonly string[],
   now: Date,
   em: EntityManager,
+  personId?: string,
 ): Promise<GroupReads> {
   const { timeZone, today } = await clubClock(container, scope, now, em)
   const window = { from: readWindowStart([seasonOf(today, null)], today), to: today }
@@ -164,7 +206,8 @@ async function readGroups(
   const from = readWindowStart([...seasons.values()], today)
   // A season that ended before this one started reaches further back than the default window: read its periods too.
   if (from < window.from) found = await participantPeriodsOf(container, scope, groupIds, { from, to: today }, em)
-  const reads: GroupReads = { timeZone, today, seasons, periods: found.periods, sessions: [], marks: [] }
+  const periods = personId ? found.periods.filter((period) => period.personId === personId) : found.periods
+  const reads: GroupReads = { timeZone, today, seasons, periods, sessions: [], marks: [] }
   const ids = [...seasons.keys()]
   if (ids.length === 0) return reads
   const trainings = await em.find(
@@ -200,7 +243,7 @@ async function readGroups(
   // Plain rows, read in chunks so a long season never builds one huge array literal (TEST-ST10: entity hydration of
   // 45 000 marks took seconds).
   for (let index = 0; index < settled.length; index += ATTENDANCE_CHUNK) {
-    reads.marks.push(...(await settledMarksOf(em, scope, settled.slice(index, index + ATTENDANCE_CHUNK))))
+    reads.marks.push(...(await settledMarksOf(em, scope, settled.slice(index, index + ATTENDANCE_CHUNK), personId)))
   }
   return reads
 }
@@ -311,6 +354,53 @@ export function createAttendanceStats(container: AwilixContainer): ActivitiesAtt
         },
         children,
       }
+    },
+
+    async personView(scope, personId, options = {}) {
+      if (!scope.tenantId || !scope.organizationId) {
+        throw new Error('[internal] activitiesAttendanceStats needs the caller club scope')
+      }
+      const own = { tenantId: scope.tenantId, organizationId: scope.organizationId }
+      const em = options.em ?? container.resolve<EntityManager>('em').fork()
+      const now = options.now ?? new Date()
+      const { today } = await clubClock(container, own, now, em)
+      // Every participant membership the person ever held up to today: a person holds few, and a group's season may
+      // start before the default window.
+      const memberships = await membershipsOf(container, own, [personId], { from: PAST, to: today }, em)
+      const candidateIds = [
+        ...new Set(
+          memberships
+            .filter((membership) => membership.personId === personId && membership.role === 'participant')
+            .map((membership) => membership.groupId),
+        ),
+      ]
+      const groups = [...(await findGroups(container, own, candidateIds, em)).values()].filter(
+        (group) => group.isActive,
+      )
+      if (groups.length === 0) return { person: { id: personId }, groups: [] }
+      const reads = await readGroups(
+        container,
+        own,
+        groups.map((group) => group.id),
+        now,
+        em,
+        personId,
+      )
+      const entries = countedEntries(reads.sessions, reads.marks, reads.periods, reads.timeZone)
+      const items = groups.flatMap((group): PersonGroupAttendance[] => {
+        const season = reads.seasons.get(group.id)
+        if (!season || !heldDuring(reads.periods, group.id, personId, upToToday(season, reads.today))) return []
+        return [
+          {
+            groupId: group.id,
+            groupName: group.name,
+            sectionId: group.sectionId,
+            ...personGroupStats(group.id, personId, entries, season, reads.today),
+          },
+        ]
+      })
+      items.sort((a, b) => a.groupName.localeCompare(b.groupName) || a.groupId.localeCompare(b.groupId))
+      return { person: { id: personId }, groups: items }
     },
   }
 }
@@ -444,4 +534,25 @@ export async function readGroupList(
     }),
     sections: sections.map((section) => ({ id: section.id, name: section.name })),
   }
+}
+
+/**
+ * `GET /api/activities/attendance-stats/persons/{personId}` (phase 3, #1707): the person's own numbers when the caller
+ * is the person (`self` grant) or an active guardian of them (`guardian` grant); anyone else — another child's
+ * guardian, a coach, the administrator without a grant, a person of another club or an unknown id — gets the 404 of an
+ * unknown person (D-034). The feature `activities.attendance.declare` is checked by the route's metadata.
+ */
+export async function readPersonAttendance(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+  personId: string,
+): Promise<PersonAttendanceView> {
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  if (!(await findPersons(ctx.container, scope, [personId], em)).has(personId)) throw notFoundError('Not found')
+  const grants = await scopeContract.resolve(ctx)
+  const target: ScopeTarget = { id: personId, ...scope, personId }
+  if (findActingRole(grants, ['self', 'guardian'], target) === null) throw notFoundError('Not found')
+  return ctx.container
+    .resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS)
+    .personView(scope, personId, { em })
 }

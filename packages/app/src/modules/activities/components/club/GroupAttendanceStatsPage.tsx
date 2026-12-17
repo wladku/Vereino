@@ -11,16 +11,13 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, SectionVocabularyScope, StatusTag, useClubTimeZone, useVocabularyT } from '@vereino/ui'
+import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { MemberSkeleton, SectionVocabularyScope, StatusTag, useVocabularyT } from '@vereino/ui'
 import { sortChildren, type StatsPeriodKey } from '../../lib/attendance-stats'
 import type { ChildAttendance, GroupAttendanceView } from '../../services/attendance-stats'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
-
-export type Translate = (key: string, params?: Record<string, string | number>) => string
-
-type Block = GroupAttendanceView['thisMonth']
+import { PERIODS, PERIOD_LABEL, Rate, useSessionTime, type Translate } from './AttendanceRate'
 
 type Answer = { status: 'ok'; view: GroupAttendanceView } | { status: 'forbidden' } | { status: 'not_found' }
 
@@ -38,60 +35,6 @@ function useGroupAttendanceStats(groupId: string) {
       return { status: 'ok', view: call.result }
     },
   })
-}
-
-export function usePercent(): (value: number) => string {
-  const locale = useLocale()
-  return React.useMemo(() => {
-    const format = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
-    return (value: number) => format.format(value / 100)
-  }, [locale])
-}
-
-export function useSessionTime(): (iso: string) => string {
-  const locale = useLocale()
-  const timeZone = useClubTimeZone() ?? undefined
-  return React.useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone,
-    })
-    return (iso: string) => format.format(new Date(iso))
-  }, [locale, timeZone])
-}
-
-const PERIOD_LABEL: Record<StatsPeriodKey, string> = {
-  thisMonth: 'activities.attendanceStats.periods.thisMonth',
-  lastMonth: 'activities.attendanceStats.periods.lastMonth',
-  season: 'activities.attendanceStats.periods.season',
-}
-
-const PERIODS: readonly StatsPeriodKey[] = ['thisMonth', 'lastMonth', 'season']
-
-/** "82 %" with "10 % excused" (hidden when no excused absence), or "—" without a counted session. */
-export function Rate({ block, t, testId }: { block: Block; t: Translate; testId: string }) {
-  const percent = usePercent()
-  if (block.ratePct === null) {
-    return (
-      <span className="text-muted-foreground" data-testid={testId}>
-        —
-      </span>
-    )
-  }
-  return (
-    <span className="flex flex-wrap items-baseline gap-x-2" data-testid={testId}>
-      <span className="font-semibold tabular-nums">{percent(block.ratePct)}</span>
-      {block.excused > 0 && block.excusedPct !== null ? (
-        <span className="text-muted-foreground text-sm tabular-nums">
-          {t('activities.attendanceStats.excusedShare', { value: percent(block.excusedPct) })}
-        </span>
-      ) : null}
-    </span>
-  )
 }
 
 function Tiles({ view, t }: { view: GroupAttendanceView; t: Translate }) {
