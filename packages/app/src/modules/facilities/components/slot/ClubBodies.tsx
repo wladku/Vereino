@@ -1,7 +1,7 @@
 'use client'
 // The club kinds of the slot dialog (facilities parity spec `SlotDialog`, DD-R04, DD-R05; README M-11; #277), the bodies
-// of the former "Book" dialog (#123). "For a group": one of the user's own groups, the type, the name (at least 3
-// characters) and the invited teams, posted to `POST /api/activities/events` as a home event on the chosen place.
+// of the former "Book" dialog (#123). "For a group": one of the user's own groups, the type (those of the group's
+// discipline, `slotEventTypes`; #1710), the name (at least 3 characters) and the invited teams, posted to `POST /api/activities/events` as a home event on the chosen place.
 // "General purpose": a purpose of 3–120 characters and a section, posted to `POST /api/facilities/internal-bookings`.
 // A 409 lists the colliding entries ("from–to label"); a group event outside the place's opening hours shows the
 // refusal with the day's hours at the start field (409 `event_place_closed`, REQ-R19, #288); the success message adds
@@ -27,8 +27,8 @@ import {
   type FieldProblem,
 } from '@vereino/ui'
 import type { EventGroupOption } from '../../../activities/lib/member-event'
+import { slotEventType, slotEventTypes } from '../../lib/slot'
 import {
-  EVENT_TYPES,
   PURPOSE_MAX,
   PURPOSE_MIN,
   bookingConflicts,
@@ -115,6 +115,15 @@ export function GroupBody({
   const groupId =
     chosenGroupId ||
     (groups.length === 1 ? (groups[0]?.id ?? '') : (groups.find((group) => group.kind === 'team')?.id ?? ''))
+  // The types follow the chosen group's discipline (#1710); a type the group is not offered falls back, and a new
+  // group resets the type when the current one is no longer offered.
+  const typesOf = (id: string) => slotEventTypes(groups.find((group) => group.id === id)?.discipline)
+  const offeredTypes = typesOf(groupId)
+  const eventType = slotEventType(type, offeredTypes)
+  const chooseGroup = (next: string) => {
+    setGroupId(next)
+    setType(slotEventType(eventType, typesOf(next)))
+  }
 
   const fieldIds = { groupId: `${id}-groupId`, name: `${id}-name` }
   /** What is missing or wrong, the dialog's fields first, in the order of the fields. */
@@ -142,7 +151,7 @@ export function GroupBody({
     report.pending(true)
     const result = await createGroupEvent({
       groupId,
-      type,
+      type: eventType,
       name: name.trim(),
       placeId,
       startsAt,
@@ -193,7 +202,7 @@ export function GroupBody({
             {t('facilities.places.book.group')}
             <RequiredMark />
           </Label>
-          <Select value={groupId} onValueChange={setGroupId} disabled={disabled}>
+          <Select value={groupId} onValueChange={chooseGroup} disabled={disabled}>
             <SelectTrigger
               id={fieldIds.groupId}
               className="min-h-11 w-full"
@@ -224,11 +233,12 @@ export function GroupBody({
           <RadioGroup
             aria-labelledby={`${id}-type`}
             className="flex flex-col gap-2 sm:flex-row"
-            value={type}
+            value={eventType}
             onValueChange={setType}
             disabled={disabled}
+            data-testid="facilities-slot-type"
           >
-            {EVENT_TYPES.map((entry) => (
+            {offeredTypes.map((entry) => (
               <label
                 key={entry}
                 htmlFor={`${id}-type-${entry}`}

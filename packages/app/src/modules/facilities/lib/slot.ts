@@ -1,13 +1,42 @@
 // The slot dialog's rules (facilities parity spec DD-R04, the *Slot dialog kinds* row of the glossary, REQ-R02; #277),
 // pure: which kinds a user may save from a free hour, the times prefilled from the tapped hour, the zone of the hour
 // and how many held requests a club booking of the slot supersedes. The routes and commands decide; the dialog only
-// prefills and offers.
+// prefills and offers. The event types a group's booking offers follow the group's discipline (any-discipline spec
+// DD-AD06, REQ-AD07; #1710).
+import { disciplineTemplate } from '@vereino/core'
 import { RENTAL_UNIT_MINUTES } from './rentals'
 import type { Zone } from './zones'
 
 /** The kinds of the slot dialog, in the order DD-R04 preselects them. */
 export const SLOT_KINDS = ['rental', 'group', 'general'] as const
 export type SlotKind = (typeof SLOT_KINDS)[number]
+
+/**
+ * The event types a group's booking may offer, as `activities`' `eventCreateSchema` accepts them: none takes an
+ * opponent, so every group kind takes each of them.
+ */
+export const SLOT_EVENT_TYPES = ['tournament', 'competition', 'other'] as const
+export type SlotEventType = (typeof SLOT_EVENT_TYPES)[number]
+
+/**
+ * The event types offered for a group of a section of `discipline` (any-discipline spec DD-AD06): those of
+ * `SLOT_EVENT_TYPES` the discipline's template lists, in that order (football: tournament and other; swimming:
+ * competition and other). An unknown or missing discipline reads as football. Offered, not enforced.
+ */
+export function slotEventTypes(discipline: string | null | undefined): SlotEventType[] {
+  const listed = disciplineTemplate(discipline).eventTypes
+  return SLOT_EVENT_TYPES.filter((type) => listed.includes(type))
+}
+
+/**
+ * The type the booking keeps when the offered types change (a new group): the current one while it is offered, else a
+ * tournament where offered, else the first offered type, else `other`.
+ */
+export function slotEventType(current: string, offered: readonly SlotEventType[]): SlotEventType {
+  const kept = offered.find((type) => type === current)
+  if (kept) return kept
+  return offered.includes('tournament') ? 'tournament' : (offered[0] ?? 'other')
+}
 
 /** The minutes a club booking lasts by default (the tapped hour plus 90 minutes). */
 export const SLOT_DEFAULT_MINUTES = 90

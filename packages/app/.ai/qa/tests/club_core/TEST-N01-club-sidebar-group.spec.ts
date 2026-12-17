@@ -14,6 +14,8 @@ const CLUB_ITEMS = [
   '/backend/club/sections',
   '/backend/club/places',
   '/backend/club/institutions',
+  // Participation declarations (#1697): the administrator's club documents.
+  '/backend/club/documents',
   '/backend/club/settings',
   '/backend/club/publication',
 ]
@@ -103,6 +105,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/club/sections', 'club_core.sections.title'],
       ['/backend/club/places', 'club_core.places.title'],
       ['/backend/club/institutions', 'club_core.institutions.page.title'],
+      // Club documents (participation declarations spec, #1697), pageOrder 35.
+      ['/backend/club/documents', 'club_documents.nav.documents'],
       ['/backend/club/settings', 'club_core.nav.settings'],
       // Volunteer duties settings (B-D1 of the volunteer duty spec, panel → Club → Dyżury; #1126), pageOrder 55.
       ['/backend/duties/settings', 'duties.nav.settings'],

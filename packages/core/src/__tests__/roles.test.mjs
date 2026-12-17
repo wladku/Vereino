@@ -119,6 +119,7 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
     'web_push.use',
     'account_links.use',
     'notifications.view',
+    'club_documents.confirm',
   ])
   // In-app notifications (#1665): every assignable role implies `member`, so each of them sees its own notices.
   for (const role of ['club_admin', 'coordinator', 'coach', 'facility_operator', 'treasurer']) {
@@ -136,6 +137,10 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
   assert.ok(features.vereino_coordinator.includes('duties.manage'))
   assert.ok(features.vereino_coordinator.includes('duties.coordinate'))
   assert.ok(features.vereino_club_admin.includes('duties.*'))
+  // Club documents (#1697): every member confirms for themself or the wards; only the administrator writes them.
+  assert.ok(features.vereino_club_admin.includes('club_documents.*'))
+  assert.ok(!features.vereino_coordinator.includes('club_documents.manage'))
+  assert.ok(!features.vereino_treasurer.includes('club_documents.manage'))
   // Social sign-in (#566): own identities follow `people.self`; the club administrator manages anyone's.
   assert.ok(features.vereino_coach.includes('foundation.identity.self'))
   assert.ok(features.vereino_club_admin.includes('foundation.identity.manage'))

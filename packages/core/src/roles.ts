@@ -75,6 +75,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'lifts.transport.view',
       // Volunteer duties (volunteer duty spec, #1126): the switch, and everything a coordinator does in every section.
       'duties.*',
+      // Club documents (participation declarations spec, D-066, #1697): write, publish, archive, see who is missing.
+      'club_documents.*',
       'dictionaries.*',
       // Social sign-in (#566): the administrator lists and unlinks any person's sign-in identities.
       'foundation.identity.manage',
@@ -245,6 +247,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The platform routes answer only the caller's own notifications in the request's tenant and organization;
       // every assignable role implies `member`, so the administrator's panel bell appears as well.
       'notifications.view',
+      // Club documents (participation declarations spec REQ-PD03, #1697): read and confirm for oneself (an adult) and
+      // one's wards; the command decides by the guardianship and the age, never the role.
+      'club_documents.confirm',
     ],
     requiresScope: null,
     memberSession: true,

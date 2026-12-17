@@ -130,6 +130,12 @@ enabledModules.push({ id: 'account_links', from: '@app' })
 // on #1076, 2026-12-02).
 enabledModules.push({ id: 'web_push', from: '@app' })
 
+// `club_documents` requires `club_core`, `people` and `groups`: club documents (membership declaration, rules, term
+// participation) with immutable versions, confirmed by a guardian or an adult member in the app (participation
+// declarations spec phase 1, D-066, #1697; the module and its additive migrations approved by the owner on #1650,
+// 2026-12-17, Q-PD15).
+enabledModules.push({ id: 'club_documents', from: '@app' })
+
 // Vereino: the commercially licensed `@open-mercato/enterprise` package is not installed (ADR-023, ENG-Q-10, #466),
 // so its modules (`record_locks`, `system_status_overlays`, `sso`, `security`, `agent_orchestrator`) and the scaffold
 // example `agent_examples` are not registered. `yarn forbidden-packages:check` fails if it comes back.
