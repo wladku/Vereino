@@ -178,7 +178,8 @@ test('TEST-PD10 confirmations in the export, departure, erasure and club deletio
     const tables = JSON.parse(await entry.async('string')) as Record<string, unknown[]>
     expect(tables.club_documents_documents).toHaveLength(1)
     expect(tables.club_documents_versions).toHaveLength(1)
-    expect(tables.club_documents_confirmations).toHaveLength(3)
+    // C1 and C2 by G1, C1 by the erased G3, and the row of the person deleted by mistake (a soft delete keeps it).
+    expect(tables.club_documents_confirmations).toHaveLength(4)
     await withClient((client) =>
       client.query(
         `update club_core_club_settings set offboarding_delete_after = now() - interval '1 minute' where tenant_id = $1`,
