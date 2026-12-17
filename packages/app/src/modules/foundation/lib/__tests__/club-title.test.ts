@@ -19,6 +19,11 @@ describe('clubTitleKey and baseTitleKey', () => {
     expect(baseTitleKey(undefined)).toBeUndefined()
     expect(baseTitleKey('')).toBe('')
   })
+
+  it('strips the words suffix before the club suffix (#1683)', () => {
+    expect(baseTitleKey(`${KEY}WithClub__instruction`)).toBe(KEY)
+    expect(baseTitleKey(`${KEY}__classes`)).toBe(KEY)
+  })
 })
 
 describe('splitByClubTitle', () => {

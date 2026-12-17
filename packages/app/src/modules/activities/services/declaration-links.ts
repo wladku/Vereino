@@ -16,6 +16,7 @@ import { addCalendarDays, calendarDateInZone, type CalendarDate, type Recipient,
 import {
   contactResolver,
   foundationErrors,
+  messageVocabulary,
   resolveScopeForPerson,
   type DispatchService,
   type TokenLinkService,
@@ -112,6 +113,8 @@ async function sendLinkEmail(container: AwilixContainer, mail: LinkEmail): Promi
   const expiresAt = linkExpiry(mail.now, mail.occurrence.endAt)
   if (!expiresAt) return false
   const em = container.resolve<EntityManager>('em').fork()
+  // The e-mail speaks the words of the session's section (section vocabulary spec REQ-SV08, #1683).
+  const vocabulary = await messageVocabulary(container, mail.scope, { sectionId: mail.occurrence.sectionId ?? null })
   let dispatchId: string
   try {
     dispatchId = await em.transactional(async (tx) => {
@@ -156,6 +159,7 @@ async function sendLinkEmail(container: AwilixContainer, mail: LinkEmail): Promi
           idempotencyKey: mail.idempotencyKey,
           secrets: new Map([[mail.owner.personId, { token: rawToken }]]),
           actor: { userId: null, actingRole: 'system' },
+          vocabulary,
         },
         { ...mail.scope, scope: mail.grants, em: tx },
       )

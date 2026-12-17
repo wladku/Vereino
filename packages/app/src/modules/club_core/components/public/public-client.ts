@@ -8,6 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { publicLoadOf, type PublicLoad } from '../../lib/public-load'
+import type { VocabularyId } from '@vereino/core'
 
 export type { PublicLoad }
 
@@ -217,7 +218,8 @@ export type PublicSectionPage = {
     accent: PublicClubAccent
     nav: PublicClubNav
   }
-  section: { name: string; slug: string; logo: PublicLogo }
+  /** `vocabulary`: the section's words for people (#1683); absent from older servers (the base texts). */
+  section: { name: string; slug: string; logo: PublicLogo; vocabulary?: VocabularyId }
   blocks: {
     description?: { text: string }
     conditions?: { text: string }

@@ -5,7 +5,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { buildBatchNotificationFromType } from '@open-mercato/core/modules/notifications/lib/notificationBuilder'
-import { createClubNotificationBatch } from '@/modules/foundation'
+import { createClubNotificationBatch, messageVocabulary } from '@/modules/foundation'
 import { Activity, Occurrence } from '../data/entities'
 import { cancellationCoordinatorIds, cancellingRole, type CancellingRole } from '@vereino/core'
 import {
@@ -127,6 +127,9 @@ export async function notifyOccurrenceCancelled(
     container,
     bodyKey ? { ...notification, bodyKey, body: bodyKey } : notification,
     scope,
+    undefined,
+    // J-SV02: the notice speaks the words of the session's section (REQ-SV08, #1683).
+    await messageVocabulary(container, scope, { sectionId: occurrence.sectionId ?? null }),
   )
   return recipientUserIds
 }

@@ -13,8 +13,14 @@ import type { AwilixContainer } from 'awilix'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
-import { clubOrigin, type CalendarDate } from '@vereino/core'
-import { accountView, endPasswordSetupLinks, passwordSetupLink, type TokenLinkService } from '@/modules/foundation'
+import { clubOrigin, type CalendarDate, type VocabularyId } from '@vereino/core'
+import {
+  accountView,
+  endPasswordSetupLinks,
+  messageVocabulary,
+  passwordSetupLink,
+  type TokenLinkService,
+} from '@/modules/foundation'
 import { Guardianship, InvitationLink, Person, RoleAssignment } from '../data/entities'
 import {
   groupInReach,
@@ -196,8 +202,18 @@ export async function inspectInvitationLink(
   container: AwilixContainer,
   rawToken: string,
   now: Date = new Date(),
-): Promise<InvitationLinkPage> {
-  return (await inspect(container, rawToken, now)).page
+): Promise<InvitationLinkPage & { vocabulary: VocabularyId | null }> {
+  const { page, link } = await inspect(container, rawToken, now)
+  // The page speaks the club's words once the link names its club (section vocabulary spec REQ-SV08, #1683); read in
+  // the link's own scope, after the Q-IL05 lookup narrowed to it.
+  const vocabulary = link
+    ? await messageVocabulary(
+        container,
+        { tenantId: link.tenantId, organizationId: link.organizationId },
+        { club: true },
+      )
+    : null
+  return { ...page, vocabulary }
 }
 
 /**

@@ -5,10 +5,11 @@
 import * as React from 'react'
 import type { Locale } from '@open-mercato/shared/lib/i18n/config'
 import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
-import { clubOrigin, senderWithDisplayName, type AudienceReason } from '@vereino/core'
+import { clubOrigin, senderWithDisplayName, vocabularyFallbackT, type AudienceReason } from '@vereino/core'
 import { EmailLayout, emailLayoutText, expandEmailTree } from '@vereino/ui/emails'
 import { primaryReason } from '../lib/dispatch-rules'
 import { absoluteLink } from '../lib/email-templates'
+import { splitDispatchVocabulary } from '../lib/notification-vocabulary'
 import type { EmailRenderContext, EmailTemplate } from './email-templates'
 import { renderLocalized } from './localized'
 
@@ -40,7 +41,8 @@ export type RenderedEmail = {
 /**
  * Renders a template for one recipient in their language: the subject, the body inside `EmailLayout` (expanded to
  * plain elements) and the plain-text alternative. Params are parsed with the template's schema again; any error is
- * the caller's `render_failed`.
+ * the caller's `render_failed`. A vocabulary stored with the params (#1683) words the whole message, the footer's
+ * reason included, in that vocabulary's variants (section vocabulary spec REQ-SV08).
  */
 export async function renderEmail(
   template: EmailTemplate,
@@ -48,10 +50,12 @@ export async function renderEmail(
   recipient: { locale: string; reasons: readonly AudienceReason[]; secrets: Readonly<Record<string, unknown>> },
   club: { name: string; publicSlug?: string | null },
 ): Promise<RenderedEmail> {
-  const params = template.params.parse(rawParams)
+  const split = splitDispatchVocabulary(rawParams)
+  const params = template.params.parse(split.params)
   // Links point at the recipient's club address (REQ-M03); `ctx.appUrl` carries the same base for templates.
   const appUrl = clubLinkBaseUrl(club.publicSlug)
-  return renderLocalized(recipient.locale, (t, locale) => {
+  return renderLocalized(recipient.locale, (baseT, locale) => {
+    const t = vocabularyFallbackT(baseT, split.vocabulary)
     const ctx: EmailRenderContext = {
       locale,
       clubName: club.name,
