@@ -2,7 +2,7 @@
 number: D-069
 date: 2026-12-17
 owner: Władek Kuć
-source: the owner's conversation with Claude Code on 2026-12-17 (the owner asked for loading an exercise from a list or base into an outline; Claude asked four questions and the owner chose every recommended answer and also the Vereino starter base), recorded on epic E52
+source: the owner's conversation with Claude Code on 2026-12-17 (the owner asked for loading an exercise from a list or base into an outline; Claude asked four questions and the owner chose every recommended answer and also the Vereino starter base), recorded on epic E52 (#1690)
 status: confirmed (direction, sources, copy on insert, fields and tags, core) / open (the starter base's content and licences, search, moderation and every Ask First item, settled in the E52 spec)
 supersedes: N01 in part (the exercise library)
 ---
@@ -62,7 +62,7 @@ supersedes: N01 in part (the exercise library)
 ## Applied in
 
 - The product brief: row D69, scope, and the N01 status.
-- Epic E52 and its spec story.
+- Epic E52 (#1690) and its spec story (#1691).
 
 **To change:** a superseding record approved by the owner.
 
