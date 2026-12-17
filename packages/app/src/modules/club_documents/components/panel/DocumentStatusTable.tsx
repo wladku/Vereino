@@ -69,7 +69,7 @@ function buildColumns(t: Translate, locale: string, timeZone: string): TableColu
             href={confirmationPrintHref(confirmationId)}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary whitespace-nowrap underline-offset-4 hover:underline"
+            className="text-primary underline-offset-4 hover:underline"
             data-testid={`club-documents-status-print-${row.original.personId}`}
             onClick={(event) => {
               event.stopPropagation()

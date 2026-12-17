@@ -359,6 +359,9 @@ const publishDocumentCommand: CommandHandler<Record<string, unknown>, DocumentsC
       const asksAgain = versionAsksAgain(nextNumber, parsed.asksAgain)
       const grants = await scopeContract.resolve(ctx, { em })
       const version = em.create(ClubDocumentVersion, {
+        // An explicit id: the column default (`gen_random_uuid()`) is set only at the insert, after
+        // `currentVersionId` below has been assigned, which left the document without a current version.
+        id: randomUUID(),
         ...scope,
         documentId: row.id,
         number: nextNumber,
