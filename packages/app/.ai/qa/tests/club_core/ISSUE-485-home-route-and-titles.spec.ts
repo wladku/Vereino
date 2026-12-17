@@ -67,10 +67,11 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
   const email = club.tenant.email
   // The administrator's current password, which signing in the browser replaces (ending the earlier API token).
   let password = club.tenant.password
-  let published = false
+  // Set once the club holds the home slug, never cleared: switching the page off keeps the slug on the club's settings.
+  let holdsHomeSlug = false
   try {
     await publish(request, club.adminToken, HOME_SLUG, [])
-    published = true
+    holdsHomeSlug = true
     const clubPage = await publicGet(request, `/api/club_core/public/${HOME_SLUG}`)
     expect(clubPage.status).toBe(200)
     const clubName = (clubPage.body as { club: { name: string } }).club.name
@@ -119,17 +120,21 @@ test('ISSUE-485 "/" leads to the club or the sign-in page, /start is gone and ti
     const adminToken = await getAuthToken(request, email, password)
     const off = await putSettings(request, adminToken, { publication: { enabled: false } })
     expect(off.status, JSON.stringify(off.body)).toBe(200)
-    published = false
     await page.goto('/')
     await expect(page).toHaveURL(/\/login(?:\?|$)/)
   } finally {
-    // Deleting the club leaves its published page under the home slug, so a failed attempt switches it off first:
-    // otherwise the retry starts with `/` on the leftover club page instead of the sign-in page (PR #1562, shard 7).
-    if (published) {
+    // Deleting the club leaves its settings row, page and slug included, so the test switches the page off and releases
+    // the home slug first: a published leftover sends the retry's `/` to the club page instead of the sign-in page
+    // (PR #1562, shard 7), and a slug still held answers the retry's `publish` with 409 `public_slug_taken` (PR #1679,
+    // shard 8).
+    if (holdsHomeSlug) {
       try {
-        await putSettings(request, await getAuthToken(request, email, password), { publication: { enabled: false } })
+        const token = await getAuthToken(request, email, password)
+        const released = await putSettings(request, token, { publicSlug: null, publication: { enabled: false } })
+        if (released.status !== 200)
+          throw new Error(`status ${String(released.status)}: ${JSON.stringify(released.body)}`)
       } catch (error) {
-        console.warn(`ISSUE-485: could not switch the home club page off: ${String(error)}`)
+        console.warn(`ISSUE-485: could not release the home slug: ${String(error)}`)
       }
     }
     await club.cleanup()

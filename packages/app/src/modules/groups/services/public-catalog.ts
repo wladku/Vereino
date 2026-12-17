@@ -6,8 +6,11 @@
 // name that person's `publish_name_consent_at` (read through `people.personDirectory`). No roster, no participant.
 // A team's card names its age category (the `dictionaries` label, #263); every card names its level entry (#1502).
 // On the club page (E06-S07, #89) the same block counts the public groups of each public section for its tile.
+// The cards come youngest first (#1676): by the youngest age the group takes (a team's "U" range, else its ages; the
+// same inputs as the sign-up form's fit rule), groups without an age last, then by name.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { sortYoungestFirst, youngestAge } from '@vereino/core'
 import type {
   PublicBlockProvider,
   PublicClubBlockContext,
@@ -20,7 +23,7 @@ import {
   type PublicCatalogBlock,
   type PublicGroupCountsBlock,
 } from '../lib/public-catalog'
-import { ageCategoryNames } from './age-categories'
+import { ageCategoryNames, categoryRanges } from './age-categories'
 import { levelNames } from './levels'
 import { clubToday } from './club-clock'
 import { publicNames } from './directory'
@@ -38,7 +41,7 @@ export function createPublicCatalog(container: AwilixContainer): PublicBlockProv
     async sectionBlock(ctx: PublicSectionBlockContext): Promise<PublicCatalogBlock | null> {
       const scope = { tenantId: ctx.tenantId, organizationId: ctx.organizationId }
       const em = container.resolve<EntityManager>('em').fork()
-      const rows = await em.find(
+      const found = await em.find(
         Group,
         { ...scope, sectionId: ctx.sectionId, isPublic: true, isActive: true, deletedAt: null },
         {
@@ -57,7 +60,19 @@ export function createPublicCatalog(container: AwilixContainer): PublicBlockProv
           orderBy: { name: 'asc', id: 'asc' },
         },
       )
-      if (rows.length === 0) return null
+      if (found.length === 0) return null
+      const ranges = await categoryRanges(em, scope, found)
+      const rows = sortYoungestFirst(found, (row) => {
+        const range = row.kind === 'team' && row.ageCategoryEntryId ? ranges.get(row.ageCategoryEntryId) : undefined
+        return {
+          youngestAge: youngestAge(range ? { uFrom: range.uFrom, uTo: range.uTo ?? null } : null, {
+            ageFrom: row.ageFrom ?? null,
+            ageTo: row.ageTo ?? null,
+          }),
+          name: row.name,
+          id: row.id,
+        }
+      })
       const [categories, levels] = await Promise.all([
         ageCategoryNames(
           container,

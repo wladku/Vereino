@@ -12,7 +12,7 @@ import type { CalendarDate } from '@vereino/core'
 import { Group, GroupMembership } from '../data/entities'
 import { applicationTarget, type ApplicationTarget } from '../lib/application-targets'
 import { summarizeRosters } from '../lib/group-list'
-import { ageCategoryNames, isAgeCategoryEntry, rangesByEntry, seasonForReference } from './age-categories'
+import { ageCategoryNames, categoryRanges, seasonForReference } from './age-categories'
 import type { GroupsScope } from './directory'
 
 export const GROUPS_APPLICATION_TARGETS = 'groups.applicationTargets' as const
@@ -47,18 +47,6 @@ async function participantMemberships(em: EntityManager, scope: GroupsScope, gro
     },
     { fields: ['groupId', 'personId', 'role'] },
   )
-}
-
-/** The age category entries that are live entries of the club's dictionary and carry a "U" range. */
-async function categoryRanges(em: EntityManager, scope: GroupsScope, groups: readonly Group[]) {
-  const entryIds = [
-    ...new Set(
-      groups.flatMap((group) => (group.kind === 'team' && group.ageCategoryEntryId ? [group.ageCategoryEntryId] : [])),
-    ),
-  ]
-  const live: string[] = []
-  for (const entryId of entryIds) if (await isAgeCategoryEntry(em, scope, entryId)) live.push(entryId)
-  return rangesByEntry(em, scope, live)
 }
 
 export function createApplicationTargets(container: AwilixContainer): ApplicationTargetsService {
