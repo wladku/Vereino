@@ -146,11 +146,14 @@ test('a failed or refused read keeps nothing, so the next load asks again', asyn
 test('the read calls the route and parses only an ok answer', async () => {
   const calls = []
   const ok = vocabularyReadOver(async (url, init) => {
-    calls.push([url, init.method])
+    calls.push([url, init.method, init.headers])
     return { ok: true, result: MAP }
   })
   assert.deepEqual(await ok(), MAP)
-  assert.deepEqual(calls, [[VOCABULARY_ROUTE, 'GET']])
+  // A silent read: a 401 or 403 on a sessionless page never redirects to the sign-in page (#1682).
+  assert.deepEqual(calls, [
+    [VOCABULARY_ROUTE, 'GET', { 'x-om-unauthorized-redirect': '0', 'x-om-forbidden-redirect': '0' }],
+  ])
   assert.equal(await vocabularyReadOver(async () => ({ ok: false, result: MAP }))(), null)
 })
 
@@ -161,6 +164,9 @@ test('the shared store is one per page, the effect loads it and the server snaps
     sharedVocabularyStore(async () => ({ ok: false })),
     store,
   )
+  vocabularyLoadEffect(store, false)()
+  await tick()
+  assert.equal(store.snapshot(), null)
   vocabularyLoadEffect(store)()
   await tick()
   assert.deepEqual(store.snapshot(), MAP)

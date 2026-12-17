@@ -17,9 +17,9 @@ import {
   type VocabularyMap,
 } from '#src/i18n/vocabulary'
 
-export function useVocabulary(call: VocabularyApiCall): VocabularyMap | null {
+export function useVocabulary(call: VocabularyApiCall, enabled = true): VocabularyMap | null {
   const store = sharedVocabularyStore(call)
-  React.useEffect(vocabularyLoadEffect(store), [store])
+  React.useEffect(vocabularyLoadEffect(store, enabled), [store, enabled])
   return React.useSyncExternalStore(store.subscribe, store.snapshot, serverVocabularySnapshot)
 }
 
@@ -81,11 +81,12 @@ export function ClubVocabularyScope({
 /**
  * `t` for a club-wide component (REQ-SV03; #1682) — the people list, payment settings, contracts, a member page: the
  * words of the enclosing `VocabularyScope` (a member frame's club scope, or a section scope it renders in), else the
- * club's words from the map. Base texts until the map answers.
+ * club's words from the map. Base texts until the map answers. Inside a scope it reads no map: a sessionless page
+ * (an order link, a public library outline) sets `<VocabularyScope vocabulary={null}>` so nothing asks the route.
  */
 export function useClubVocabularyT<T extends VocabularyTranslate>(t: T, call: VocabularyApiCall): T {
   const scoped = React.useContext(VocabularyContext)
-  const map = useVocabulary(call)
+  const map = useVocabulary(call, scoped === undefined)
   const vocabulary = scoped === undefined ? clubVocabularyOf(map) : scoped
   return React.useMemo(() => vocabularyT(t, vocabulary) as T, [t, vocabulary])
 }

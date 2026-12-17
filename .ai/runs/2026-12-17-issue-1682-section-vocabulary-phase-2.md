@@ -58,3 +58,26 @@
 - A coach with a ward who opens a coached session with `?as=coach` triggers a guardian calendar read that answers 404 (seen in TEST-SV04; pre-existing, not filed yet).
 - Phase 3: server-side resolution for messages, error messages, the privacy notice and the public pages.
 - Phase 4 waits for Q-SV09 and Q-SV11.
+
+## CI fix run (om-auto-fix-pr, PR #1684)
+
+Trigger: required checks `integration (shard 7/9)` and `integration (shard 9/9)` failed on 9ce178ddf (CI run 49956732829). Worked on a detached HEAD at `origin/feat/issue-1682-every-other-screen-rules` (c6c75b6b4, main already merged in; `origin/main` had not advanced).
+
+Failures, from the job logs:
+
+- `ISSUE-1282` (payments): the order link `/club/o/<token>` went to `/login?redirect=…` instead of `order-form`.
+- `TEST-O11` (training): `/library/o/<id>` went to `/login?redirect=…` instead of `training-public-title`.
+- `TEST-SV07` (people): "page wider than 320 px by 16 px: div[data-slot="pagination-info"] … `Wyświetlanie 1 do 2 z 2 wyników w 216ms`".
+
+Causes and fixes:
+
+- `useClubVocabularyT` (new in this PR) always read `GET /api/club_core/vocabulary` with the platform `apiCall`. On the two sessionless pages (`OrderFormSection`, `LibraryEntryView`) the 401 sent the visitor to the sign-in page. Fixed three ways: (1) the vocabulary read sends `x-om-unauthorized-redirect: 0` and `x-om-forbidden-redirect: 0` (`VOCABULARY_READ_HEADERS`), (2) `useClubVocabularyT` reads no map inside an enclosing `VocabularyScope` (`useVocabulary(call, enabled)`, `vocabularyLoadEffect(store, enabled)`), (3) `OrderLinkPage` and `PublicLibraryEntry` wrap the shared component in `<VocabularyScope vocabulary={null}>` (base texts).
+- The Polish people list at 320 px: the DataTable query time (lesson `datatable-query-time-overflows-320-px`, third occurrence). `PersonsTable` passes `showQueryTime={false}`.
+
+Lessons updated: `optional-session-page-disables-401-redirect`, `datatable-query-time-overflows-320-px`.
+
+Checks after the fix:
+
+- `yarn workspace @vereino/ui test`: 361 pass, 100 % lines/branches/functions.
+- `yarn generate`, `yarn typecheck`: pass. `yarn guard`: no blocking findings. `yarn lessons:check`, `yarn format:check`: pass.
+- `yarn test:integration:vereino --filter TEST-SV07`: `1 passed (2.4m)`; `--filter ISSUE-1282`: `1 passed (2.2m)`; `--filter TEST-O11`: `1 passed (2.1m)`.

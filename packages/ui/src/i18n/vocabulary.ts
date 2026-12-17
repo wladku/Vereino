@@ -120,10 +120,19 @@ export function createVocabularyStore(read: () => Promise<VocabularyMap | null>)
   }
 }
 
-/** The read over the route; a refused or malformed answer is `null`. */
+/**
+ * The read over the route; a refused or malformed answer is `null`. A silent background read, so a 401 or 403 never
+ * sends the visitor anywhere: on a sessionless page (an order link, a public library outline) the platform client would
+ * otherwise redirect to the sign-in page (lesson `optional-session-page-disables-401-redirect`; #1682).
+ */
+export const VOCABULARY_READ_HEADERS: Readonly<Record<string, string>> = {
+  'x-om-unauthorized-redirect': '0',
+  'x-om-forbidden-redirect': '0',
+}
+
 export function vocabularyReadOver(call: VocabularyApiCall): () => Promise<VocabularyMap | null> {
   return async () => {
-    const answer = await call(VOCABULARY_ROUTE, { method: 'GET' })
+    const answer = await call(VOCABULARY_ROUTE, { method: 'GET', headers: { ...VOCABULARY_READ_HEADERS } })
     return answer.ok ? parseVocabularyMap(answer.result) : null
   }
 }
@@ -138,10 +147,14 @@ export function sharedVocabularyStore(call: VocabularyApiCall): VocabularyStore 
   return sharedStore
 }
 
-/** The effect that starts the read once a component mounts. */
-export function vocabularyLoadEffect(store: VocabularyStore): () => void {
+/**
+ * The effect that starts the read once a component mounts; `enabled: false` reads nothing (a component inside a
+ * `VocabularyScope` that already names the words, such as a sessionless page's base-text scope, where the route would
+ * answer 401 and the client would send the visitor to the sign-in page; #1682).
+ */
+export function vocabularyLoadEffect(store: VocabularyStore, enabled = true): () => void {
   return () => {
-    store.load()
+    if (enabled) store.load()
   }
 }
 

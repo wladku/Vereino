@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { LanguageSwitcher } from '@open-mercato/ui/frontend/LanguageSwitcher'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { type MemberLinkProps, Notice, TokenPageShell, type TokenPageState } from '@vereino/ui'
+import { type MemberLinkProps, Notice, TokenPageShell, type TokenPageState, VocabularyScope } from '@vereino/ui'
 import { OrderFormSection } from './OrderFormSection'
 import { CLUB_ORDERS_HREF, linkEndpoints, orderLinkHref, orderLinkQueryKey, type OrderLinkForm } from './order-client'
 
@@ -78,14 +78,17 @@ export function OrderLinkPage({ token }: { token: string }) {
             </p>
             <p>{t('payments.orders.link.personalLinkText')}</p>
           </Notice>
-          <OrderFormSection
-            form={form}
-            mode="link"
-            endpoints={endpoints}
-            queryKey={queryKey}
-            childId={childId}
-            childHref={(personId) => orderLinkHref(token, personId)}
-          />
+          {/* Sessionless: the club's words need a session (the vocabulary route answers 401), so the base texts. */}
+          <VocabularyScope vocabulary={null}>
+            <OrderFormSection
+              form={form}
+              mode="link"
+              endpoints={endpoints}
+              queryKey={queryKey}
+              childId={childId}
+              childHref={(personId) => orderLinkHref(token, personId)}
+            />
+          </VocabularyScope>
         </div>
       ) : null}
     </TokenPageShell>

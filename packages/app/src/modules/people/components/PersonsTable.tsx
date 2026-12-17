@@ -335,6 +335,9 @@ export function PersonsTable() {
             titleHeadingLevel={1}
             entityId="people:person"
             extensionTableId="people.persons"
+            // The Polish page info with the query time does not fit at 320 px on CI fonts (lesson
+            // `datatable-query-time-overflows-320-px`; TEST-SV07, #1682).
+            showQueryTime={false}
             actions={
               canManage ? (
                 <div className="flex flex-wrap gap-2">

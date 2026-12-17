@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { VocabularyScope } from '@vereino/ui'
 import type { LibraryEntry } from './club/library-client'
 import { LibraryEntryView } from './LibraryEntryView'
 import type { PublicEntryLoad } from './public-library-server'
@@ -51,7 +52,10 @@ export function PublicLibraryEntry({ entryId, initial }: { entryId: string; init
         <h1 className="text-2xl font-semibold" data-testid="training-public-title">
           {entry.topic}
         </h1>
-        <LibraryEntryView entry={entry} />
+        {/* Sessionless: the club's words need a session (the vocabulary route answers 401), so the base texts. */}
+        <VocabularyScope vocabulary={null}>
+          <LibraryEntryView entry={entry} />
+        </VocabularyScope>
         <ReportForm entryId={entry.id} isPublic />
       </>
     )
