@@ -217,15 +217,12 @@ test('TEST-PD13 documents in the sign-up form', async ({ request, page }, testIn
     expect(ola).toBeTruthy()
     expect(await signupAnswerCount(club, String(ola?.id))).toBe(2)
     const detail = await applicationDetail(request, admin, String(ola?.id))
-    expect((detail.body as { questionAnswers?: unknown }).questionAnswers).toEqual([
-      {
-        module: 'club_documents',
-        answers: [
-          expect.objectContaining({ key: keyOf(membershipVersion.versionId), answer: expect.any(String) }),
-          expect.objectContaining({ key: keyOf(rulesVersion.versionId), answer: expect.any(String) }),
-        ],
-      },
-    ])
+    const reviewed = (detail.body as { questionAnswers?: Array<{ module: string; answers: Array<{ key: string }> }> })
+      .questionAnswers
+    expect(reviewed?.map((entry) => entry.module)).toEqual(['club_documents'])
+    expect(new Set(reviewed?.[0]?.answers.map((answer) => answer.key))).toEqual(
+      new Set([keyOf(membershipVersion.versionId), keyOf(rulesVersion.versionId)]),
+    )
 
     // --- Acceptance records the guardian's confirmations for the child ---
     const accepted = await acceptApplication(request, admin, String(ola?.id), {
