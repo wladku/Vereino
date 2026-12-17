@@ -336,3 +336,123 @@ export async function confirmationRows(documentId: string) {
     return rows
   })
 }
+
+// Phase 2 (#1698): staff reads and writes.
+
+export type StaffDocument = { id: string; title: string; currentVersion: { id: string; number: number } }
+
+export function staffDocuments(request: APIRequestContext, token: string) {
+  return call<{ items: StaffDocument[] }>(request, 'GET', '/api/club_documents/staff/documents', token)
+}
+
+export type GroupStatusRow = StatusRow & {
+  displayName: string | null
+  confirmers: Array<{ personId: string; displayName: string | null; role: string }> | null
+}
+export type GroupStatusDocument = {
+  id: string
+  title: string
+  asking: boolean
+  currentVersion: { id: string; number: number } | null
+  counts: { inScope: number; confirmed: number; missing: number; no_confirmer: number }
+  reminder: { recipients: number; available: boolean; nextAllowedOn: string | null } | null
+  rows: GroupStatusRow[]
+}
+export type GroupStatusBody = {
+  code?: string
+  canRemind: boolean
+  group: { id: string; name: string }
+  items: GroupStatusDocument[]
+}
+
+export function groupStatus(request: APIRequestContext, token: string, groupId: string) {
+  return call<GroupStatusBody>(request, 'GET', `/api/club_documents/groups/${groupId}/status`, token)
+}
+
+export function remind(
+  request: APIRequestContext,
+  token: string,
+  documentId: string,
+  data: Record<string, unknown> = {},
+) {
+  return call<{ code?: string; recipients?: number; nextAllowedAt?: string | null; nextAllowedOn?: string | null }>(
+    request,
+    'POST',
+    `/api/club_documents/documents/${documentId}/reminders`,
+    token,
+    { data },
+  )
+}
+
+export function recordPaper(
+  request: APIRequestContext,
+  token: string,
+  documentId: string,
+  data: {
+    versionId: string
+    subjectPersonIds: string[]
+    confirmedOn: string
+    byPersonId?: string | null
+    note?: string | null
+  },
+) {
+  return call<ConfirmBody & { field?: string }>(
+    request,
+    'POST',
+    `/api/club_documents/documents/${documentId}/confirmations`,
+    token,
+    { data: { channel: 'paper', ...data } },
+  )
+}
+
+export function copyDocument(
+  request: APIRequestContext,
+  token: string,
+  documentId: string,
+  data: Record<string, unknown> = {},
+) {
+  return call<DocBody>(request, 'POST', `/api/club_documents/documents/${documentId}/copy`, token, { data })
+}
+
+/**
+ * Moves every reminder key of a document `days` back in time, as if the reminders had been sent then (the 3-day window
+ * of "Remind" reads the club date in the key; the test cannot move the server's clock).
+ */
+export async function ageReminders(documentId: string, days: number): Promise<number> {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{ id: string; idempotency_key: string }>(
+      `select id, idempotency_key from foundation_dispatches where idempotency_key like $1`,
+      [`club_documents:remind:${documentId}:%`],
+    )
+    for (const row of rows) {
+      const parts = row.idempotency_key.split(':')
+      const date = new Date(`${parts[parts.length - 1]}T12:00:00Z`)
+      date.setUTCDate(date.getUTCDate() - days)
+      parts[parts.length - 1] = date.toISOString().slice(0, 10)
+      await client.query(`update foundation_dispatches set idempotency_key = $1 where id = $2`, [
+        parts.join(':'),
+        row.id,
+      ])
+    }
+    return rows.length
+  })
+}
+
+/** The paper rows of a document straight from the table, with the stored (encrypted) note. */
+export async function paperRows(documentId: string) {
+  return withClient(async (client) => {
+    const { rows } = await client.query<{
+      subject_person_id: string
+      by_person_id: string | null
+      recorded_by_person_id: string
+      by_role: string | null
+      confirmed_at: Date
+      note: string | null
+    }>(
+      `select subject_person_id, by_person_id, recorded_by_person_id, by_role, confirmed_at, note
+         from club_documents_confirmations where document_id = $1 and channel = 'paper' order by recorded_at, id`,
+      [documentId],
+    )
+    return rows
+  })
+}
