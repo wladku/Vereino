@@ -528,6 +528,7 @@
   "facilities.places.book.chooseGroup": "Choose a group",
   "facilities.places.book.type": "Type",
   "facilities.places.book.type.tournament": "Tournament",
+  "facilities.places.book.type.competition": "Competition",
   "facilities.places.book.type.other": "Other",
   "facilities.places.book.name": "Name",
   "facilities.places.book.teams": "Invited teams",

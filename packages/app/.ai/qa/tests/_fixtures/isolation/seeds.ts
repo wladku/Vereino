@@ -21,6 +21,7 @@ import { seedPeople } from './seed-people'
 import { seedTraining, seedTrainingLibrary } from './seed-training'
 import { checkTranslations, seedTranslations } from './seed-translations'
 import { seedWebPush } from './seed-web_push'
+import { seedClubDocuments } from './seed-club_documents'
 
 export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   foundation: seedFoundation,
@@ -39,6 +40,7 @@ export const MODULE_SEEDS: Record<string, ModuleSeed> = {
   duties: seedDuties,
   open_events: seedOpenEvents,
   web_push: seedWebPush,
+  club_documents: seedClubDocuments,
   translations: seedTranslations,
 }
 
