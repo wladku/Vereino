@@ -1,7 +1,8 @@
 // The `auth` role sync of `people` (foundation spec DD-F05, P-04, P-05; club spec TEST-005): a person's desired role
 // set — the roles outside `vereino_*`, the roles of the active assignments, `vereino_member` for an account and
 // `vereino_payer` for an adult guardian or an adult active participant (the optional `groups` contribution, #30),
-// `vereino_maintenance_planner` while the person maintains a place (the optional `facilities` provider, DD-36, #128) —
+// `vereino_maintenance_planner` while the person maintains a place (the optional `facilities` provider, DD-36, #128),
+// the held roles optional modules declare, and no `vereino_member` for an account a module owns (#1717) —
 // written through the foundation's `syncAuthRoles`. Used by the `people:sync-auth-roles` subscriber, the
 // `people.roleSync` DI service (the `groups` membership subscriber) and the `people.persons.sync_roles` job command;
 // idempotent by set comparison.
@@ -16,6 +17,7 @@ import { isPayerEligible } from '../lib/people-rules'
 import { clubToday, type ClubScope } from './club-clock'
 import { maintainerScopeProvider } from './maintainer-scope'
 import { membershipContribution } from './membership-contribution'
+import { moduleRolesForPerson } from './module-roles'
 
 export type PersonRoleSyncOutcome = RoleSyncResult | 'no_account' | 'person_missing'
 
@@ -59,9 +61,18 @@ export async function desiredRolesForPerson(
   const maintenancePlanner = maintainers
     ? (await maintainers.placeIdsFor(em, { ...scope, personId: person.id })).length > 0
     : false
+  // Module roles (#1717): the roles optional modules declare survive, and an account a module owns gets no member role.
+  const moduleRoles = await moduleRolesForPerson(container, em, {
+    ...scope,
+    personId: person.id,
+    userId: person.userId ?? null,
+  })
   const periods = assignments.map((row) => ({ role: row.role, validFrom: row.validFrom, validTo: row.validTo ?? null }))
   return (currentRoles) =>
-    desiredRoles({ currentRoles, assignments: periods, hasAccount: true, payerEligible, maintenancePlanner }, today)
+    desiredRoles(
+      { currentRoles, assignments: periods, hasAccount: true, payerEligible, maintenancePlanner, ...moduleRoles },
+      today,
+    )
 }
 
 /** Syncs one person's roles inside the caller's transaction (`em`). */
