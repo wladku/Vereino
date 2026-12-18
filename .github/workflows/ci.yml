@@ -141,18 +141,22 @@ jobs:
   # Nine duration-balanced shards since #1009: Playwright's `--shard` cut the sorted files by test count, so the slow
   # `foundation` sweeps shared one shard (35 min of tests in shard 4, 16 in shard 7; it hit the timeout three times on
   # 2026-12-01). `--shard i/n` now runs shard i of a plan balanced on the per-file CI times in
-  # `packages/app/.ai/qa/shard-durations.json` (about 23 min of tests per shard); refresh that file when shards drift
+  # `packages/app/.ai/qa/shard-durations.json` (about 23 min of tests per shard then); refresh that file when shards drift
   # apart (`node packages/app/scripts/vereino-shard-plan.mjs update <every shard's results.json>`), from a full run (a
   # push to `main` or a batch): a scoped PR run reports only its own specs (#1405).
   # Timeout 90 min since 2026-12-04: the plan drifted as features landed, two shards passed 45 min in merge-train
   # batches (runs 47228825249, 47268131627) while every test still passed, and the train bisected for nothing.
+  # Ten shards since #1705 (2026-12-17): the suite held about 310 min of tests, nine shards planned 34 min each, and a
+  # table taken from one run still left shards of 25-46 min in the next one; shard 6 of a train batch hit the 50 min
+  # Playwright cap (run 50030743558). The table now holds each file's mean over several full runs: `update` with the
+  # shard reports of three or more green full runs averages them (about 31 min of tests per shard).
   integration-shard:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/') && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor) && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
-    # The shard numbers come from `changes`: 1-9 for the full suite, fewer for a scoped PR (#1405).
+    # The shard numbers come from `changes`: 1-10 for the full suite, fewer for a scoped PR (#1405).
     strategy:
       fail-fast: false
       matrix:

@@ -5,7 +5,10 @@
 // loaded, the interface locale follows the member's (DD-34: preferred → club default → request → en) through the
 // platform's own locale route. The markup is the shared `MemberShell` of `@vereino/ui` (foundation II P-23) with the
 // shared navigation `memberNav` and the role-context and ward switchers (E06-S19 #101); this file feeds it the router's
-// link, the translated labels and the profile.
+// link, the translated labels and the profile. Other modules' `/club` entries (#1700, D-067 PC-4,
+// `GET /api/people/member-destinations`) are listed in More; a signed-in user linked to no person who may open at least
+// one of them gets the frame with Today and those entries (and the page's `unlinked` content, if it has one) instead of
+// the "not linked" notice.
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -25,6 +28,8 @@ import {
   memberSwitchers,
   useMemberContext,
   useMemberNavFeatures,
+  memberModuleItems,
+  useMemberDestinations,
   type MemberLinkProps,
   type MemberSkeletonShape,
   VocabularyScope,
@@ -65,8 +70,11 @@ function MemberLink({ href, className, children, 'aria-current': ariaCurrent }: 
 export function ClubFrame({
   children,
   skeleton = 'rows',
+  unlinked,
 }: {
   children: (profile: MemberProfile) => React.ReactNode
+  /** The content for a user linked to no person who may open a module's entry (#1700); else the "not linked" notice. */
+  unlinked?: () => React.ReactNode
   /** The shape of the page's content while the profile loads (REQ-N15): `tiles` on Today, `fields` on a form. */
   skeleton?: MemberSkeletonShape
 }) {
@@ -75,9 +83,14 @@ export function ClubFrame({
   const query = useMemberProfile()
   const profile = query.data?.status === 'ok' ? query.data.profile : null
   useMemberLocale(profile)
+  const destinations = useMemberDestinations(apiCall)
+  const moduleItems = memberModuleItems(destinations, t)
+  const notLinked = query.data?.status === 'not_linked'
+  // A user linked to no person with a module's entry gets the frame with it (#1700).
+  const moduleOnly = notLinked && moduleItems.length > 0
 
   let body: React.ReactNode
-  if (!query.data && query.isFetching) {
+  if ((!query.data && query.isFetching) || (notLinked && destinations === null)) {
     // The first load and a retry after an error both show the loading state.
     body = <MemberSkeleton shape={skeleton} label={t('people.club.loading')} data-testid="club-loading" />
   } else if (!query.data) {
@@ -91,6 +104,8 @@ export function ClubFrame({
         }
       />
     )
+  } else if (query.data.status === 'not_linked' && moduleOnly && unlinked) {
+    body = unlinked()
   } else if (query.data.status === 'not_linked') {
     body = (
       <Alert style="light" status="warning" data-testid="club-not-linked">
@@ -123,8 +138,11 @@ export function ClubFrame({
         paymentsVisible: profile.paymentsVisible,
         dutiesEnabled: profile.dutiesEnabled,
         features,
+        moduleItems,
       })
-    : null
+    : moduleOnly
+      ? memberNav({ pathname, contexts: [], labels, features: null, linked: false, moduleItems })
+      : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []
 
   return (

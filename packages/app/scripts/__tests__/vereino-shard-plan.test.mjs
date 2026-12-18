@@ -133,12 +133,23 @@ test('durationsFromReports sums every result of every test per file, retries and
         suites: [{ specs: [{ tests: [{ results: [{ duration: 10 }] }] }] }, {}],
       },
       { file: 'a.spec.ts', suites: [{ specs: [{ tests: [{ results: [] }] }] }] },
+      { file: 'b.spec.ts', specs: [{ tests: [{ results: [{ duration: 1 }] }] }] },
     ],
   }
-  const report2 = { suites: [{ file: 'b.spec.ts', specs: [{ tests: [{ results: [{ duration: 1 }] }] }] }] }
-  const durations = durationsFromReports([report1, report2, {}])
+  const durations = durationsFromReports([report1, {}])
   assert.deepEqual(durations, { 'a.spec.ts': 0, 'b.spec.ts': 161 })
   assert.deepEqual(Object.keys(durations), ['a.spec.ts', 'b.spec.ts'])
+})
+
+test('durationsFromReports averages a file over the reports that hold it, so several runs give its mean (#1705)', () => {
+  const report = (file, duration) => ({ suites: [{ file, specs: [{ tests: [{ results: [{ duration }] }] }] }] })
+  const durations = durationsFromReports([
+    report('a.spec.ts', 100),
+    report('b.spec.ts', 40),
+    report('a.spec.ts', 201),
+    report('a.spec.ts', 300),
+  ])
+  assert.deepEqual(durations, { 'a.spec.ts': 200, 'b.spec.ts': 40 })
 })
 
 test('runCli update rewrites the durations table from the given reports', () => {

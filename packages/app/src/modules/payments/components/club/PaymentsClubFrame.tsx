@@ -31,6 +31,8 @@ import {
   Notice,
   useMemberContext,
   useMemberNavFeatures,
+  memberModuleItems,
+  useMemberDestinations,
   VocabularyScope,
   clubVocabularyOf,
   personVocabularyOf,
@@ -180,6 +182,8 @@ export function PaymentsClubFrame({
   const [context, setContext] = useMemberContext(profile)
   // The same bar on every member page: one feature check per session, shared by the five frames (#258).
   const features = useMemberNavFeatures(apiCall)
+  // Other modules' `/club` entries in More (#1700, D-067 PC-4).
+  const moduleItems = memberModuleItems(useMemberDestinations(apiCall), t)
   const nav = profile
     ? memberNav({
         pathname,
@@ -188,6 +192,7 @@ export function PaymentsClubFrame({
         paymentsVisible: profile.paymentsVisible,
         dutiesEnabled: profile.dutiesEnabled,
         features,
+        moduleItems,
       })
     : null
   const switchers = profile ? memberSwitchers(profile, context, setContext, labels) : []

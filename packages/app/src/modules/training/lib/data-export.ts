@@ -80,3 +80,53 @@ export function outlineExportRow(row: OutlineExportSource) {
 export function authorTermsExportRow(row: { id: string; termsVersion: string; acceptedAt: Date }) {
   return { id: row.id, termsVersion: row.termsVersion, acceptedAt: row.acceptedAt.toISOString() }
 }
+
+export type ExerciseExportSource = {
+  id: string
+  visibility: string
+  sectionId: string | null
+  discipline: string
+  language: string
+  name: string
+  minutes: number
+  organisation: string
+  coachingPoints: string
+  image: { attachmentId: string } | null
+  parts: string[]
+  ageCategories: string[]
+  topics: string[]
+  equipment: string[]
+  playersMin: number | null
+  playersMax: number | null
+  origin: unknown
+  createdAt: Date
+  updatedAt: Date
+}
+
+/**
+ * An exercise the subject saved in the exercise library (exercise library spec *Security* → Data export; #1690): its
+ * fields and tags, the image as its attachment id only, and whether it came from elsewhere (never the credit).
+ */
+export function exerciseExportRow(row: ExerciseExportSource) {
+  return {
+    id: row.id,
+    visibility: row.visibility,
+    sectionId: row.sectionId,
+    discipline: row.discipline,
+    language: row.language,
+    name: row.name,
+    minutes: row.minutes,
+    organisation: row.organisation,
+    coachingPoints: row.coachingPoints,
+    imageAttachmentId: row.image?.attachmentId ?? null,
+    parts: row.parts,
+    ageCategories: row.ageCategories,
+    topics: row.topics,
+    equipment: row.equipment,
+    playersMin: row.playersMin,
+    playersMax: row.playersMax,
+    savedFromElsewhere: row.origin !== null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}

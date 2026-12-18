@@ -19,6 +19,7 @@ import type {
   ExternalTeamDirectoryEntry,
   GroupDirectory,
   GroupDirectoryEntry,
+  GroupParticipantPeriods,
   MembershipPeriod,
   RosterEntry,
 } from '../../groups/services/group-directory'
@@ -236,6 +237,17 @@ export function membershipsOf(
   em?: EntityManager,
 ): Promise<MembershipPeriod[]> {
   return groupDirectory(container).membershipsOf(scope, personIds, window, em)
+}
+
+/** The participant periods of groups overlapping a window, and each group's season (attendance statistics, #1687). */
+export function participantPeriodsOf(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  groupIds: readonly string[],
+  window: { from: CalendarDate; to: CalendarDate },
+  em?: EntityManager,
+): Promise<GroupParticipantPeriods> {
+  return groupDirectory(container).participantPeriodsOf(scope, groupIds, window, em)
 }
 
 /**

@@ -49,6 +49,8 @@ const TEMPLATES: Readonly<Partial<Record<string, { title: string; body: string }
   // minimisation); the SZSP and pilot ones say only that a reminder waits.
   reminder: { title: 'Reminder', body: 'You have a reminder — open Vereino' },
   medicalReminder: { title: 'Reminder', body: 'You have a reminder about documents — open Vereino' },
+  // #1697: a club document waits for a confirmation; names neither the document nor a child.
+  documentReminder: { title: 'Document to confirm', body: 'The club asks you to confirm a document — open Vereino' },
 }
 
 /** A linked person's title: the club's short name in front (D-054 §3). */
@@ -121,14 +123,16 @@ export function renderPushCopy(
   locale: string,
   club: string | null = null,
 ): { title: string; body: string } {
-  const template = TEMPLATES[entry.template]
+  // A registered entry (#1700) brings its own catalogue key and fallbacks; a built-in one reads `web_push.push.*`.
+  const template = entry.copy ?? TEMPLATES[entry.template]
+  const key = entry.copy ? entry.copy.key : `${KEY}.${entry.template}`
   const params = template ? templateParams(entry, variables, locale) : null
   const copy =
     !template || !params
       ? genericCopy(t)
       : {
-          title: cleanText(t(`${KEY}.${entry.template}.title`, template.title, params), TITLE_MAX),
-          body: cleanText(t(`${KEY}.${entry.template}.body`, template.body, params), BODY_MAX),
+          title: cleanText(t(`${key}.title`, template.title, params), TITLE_MAX),
+          body: cleanText(t(`${key}.body`, template.body, params), BODY_MAX),
         }
   if (!club) return copy
   return { ...copy, title: cleanText(t(`${KEY}.clubTitle`, CLUB_TITLE, { club, title: copy.title }), TITLE_MAX) }

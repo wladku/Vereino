@@ -5,6 +5,7 @@ import {
   isOutlineLocked,
   isUneditedCopy,
   keepKnownImages,
+  keepKnownOrigins,
   outlineContent,
   outlineFileName,
   outlineImages,
@@ -108,6 +109,53 @@ describe('outline images in the parts', () => {
     expect(next.warm_up[0].image).toBeNull()
     expect(next.main[1].image).toBeNull()
     expect(next.main[0].image?.attachmentId).toBe(B)
+  })
+})
+
+describe('exercise origins (exercise library DD-EX03, #1690)', () => {
+  const own = { kind: 'own' as const, ref: 'ex-1', clubName: 'Club A' }
+  const shared = { kind: 'shared' as const, ref: 'lib-1', version: 3, clubName: 'Club B' }
+
+  it('keeps the stored origins wherever their exercise moved, and drops forged or extra ones', () => {
+    const stored: OutlineParts = {
+      warm_up: [{ ...exercise('Rondo', 10), origin: own }],
+      main: [{ ...exercise('Gra', 20), origin: shared }, exercise('1v1', 30)],
+      cool_down: [],
+    }
+    const sent: OutlineParts = {
+      warm_up: [{ ...exercise('1v1', 30), origin: { ...shared, version: 4 } }],
+      main: [{ ...exercise('Gra', 20), origin: shared }, exercise('Plain', 5)],
+      cool_down: [
+        { ...exercise('Rondo', 10), origin: own },
+        { ...exercise('Rondo 2', 10), origin: own },
+      ],
+    }
+    const kept = keepKnownOrigins(sent, stored)
+    expect(kept.warm_up[0]).not.toHaveProperty('origin')
+    expect(kept.main[0].origin).toEqual(shared)
+    expect(kept.cool_down[0].origin).toEqual(own)
+    expect(kept.cool_down[1]).not.toHaveProperty('origin')
+    expect(keepKnownOrigins(sent, emptyParts()).main[0]).not.toHaveProperty('origin')
+    const plain = { kind: 'outline' as const, clubName: 'Club C' }
+    const withPlain: OutlineParts = { warm_up: [{ ...exercise('X', 5), origin: plain }], main: [], cool_down: [] }
+    expect(keepKnownOrigins(withPlain, withPlain).warm_up[0].origin).toEqual(plain)
+  })
+
+  it('reads an unknown or malformed origin as none, keeping the parts', () => {
+    const stored = {
+      warm_up: [
+        { name: 'A', minutes: 5, origin: { kind: 'later', clubName: 'X' } },
+        { name: 'B', minutes: 5, origin: 'text' },
+        { name: 'C', minutes: 5, origin: own },
+      ],
+      main: [],
+      cool_down: [],
+    }
+    const parts = readParts(stored)
+    expect(parts.warm_up.map((item) => item.name)).toEqual(['A', 'B', 'C'])
+    expect(parts.warm_up[0].origin).toBeUndefined()
+    expect(parts.warm_up[1].origin).toBeUndefined()
+    expect(parts.warm_up[2].origin).toEqual(own)
   })
 })
 

@@ -12,6 +12,7 @@ import {
   hiddenByReports,
   librarySearchSchema,
   librarySnapshot,
+  publishedOrigin,
   likePattern,
   meanRating,
   originOf,
@@ -256,6 +257,47 @@ describe('snapshot', () => {
     )
     expect(parts.warm_up[0].image).toEqual({ attachmentId: 'copy-1', ownerOutlineId: 'new' })
     expect(parts.main.map((item) => item.image)).toEqual([null, null, null])
+  })
+})
+
+describe('exercise origins in a snapshot (exercise library DD-EX03, #1690)', () => {
+  it('drops a club exercise id at publish, keeps a library ref, and copies the origin back into club parts', () => {
+    const withOrigins: OutlineContent = {
+      ...content,
+      parts: {
+        warm_up: [{ ...exercise('Rondo', null), origin: { kind: 'own', ref: 'club-row', clubName: 'Club A' } }],
+        main: [{ ...exercise('Gra', null), origin: { kind: 'shared', ref: 'lib-1', version: 2, clubName: 'Club B' } }],
+        cool_down: [{ ...exercise('Stretch', null), origin: { kind: 'club', ref: 'club-row-2', clubName: 'Club A' } }],
+      },
+    }
+    const snapshot = librarySnapshot(withOrigins, [])
+    expect(snapshot.parts.warm_up[0].origin).toEqual({ kind: 'own', clubName: 'Club A' })
+    expect(snapshot.parts.cool_down[0].origin).toEqual({ kind: 'club', clubName: 'Club A' })
+    expect(snapshot.parts.main[0].origin).toEqual({ kind: 'shared', ref: 'lib-1', version: 2, clubName: 'Club B' })
+    expect(JSON.stringify(snapshot)).not.toContain('club-row')
+    expect(librarySnapshot(content, []).parts.warm_up[0]).not.toHaveProperty('origin')
+    expect(readLibraryParts(snapshot.parts)).toEqual(snapshot.parts)
+    const club = clubPartsOf(snapshot.parts, () => null)
+    expect(club.main[0].origin).toEqual({ kind: 'shared', ref: 'lib-1', version: 2, clubName: 'Club B' })
+    expect(clubPartsOf(librarySnapshot(content, []).parts, () => null).warm_up[0]).not.toHaveProperty('origin')
+  })
+
+  it('reads an entry with an unknown origin kind without losing its parts', () => {
+    const stored = {
+      warm_up: [
+        { name: 'X', minutes: 5, organisation: '', coachingPoints: '', image: null, origin: { kind: 'later' } },
+      ],
+      main: [],
+      cool_down: [],
+    }
+    expect(readLibraryParts(stored).warm_up).toEqual([
+      { name: 'X', minutes: 5, organisation: '', coachingPoints: '', image: null },
+    ])
+    expect(publishedOrigin({ kind: 'starter', ref: 'k', clubName: 'Vereino' })).toEqual({
+      kind: 'starter',
+      ref: 'k',
+      clubName: 'Vereino',
+    })
   })
 })
 

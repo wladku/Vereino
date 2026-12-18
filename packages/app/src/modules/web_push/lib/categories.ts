@@ -4,7 +4,9 @@
 // (#1124) adds `messages`, `attendance` and `lifts`, phase 3 (#1125) `reminders`; their pushes carry no parameter (the
 // category's generic text; the medical reminder names neither the person nor the exam; the absence notice to a coach
 // names the first name and the session time only, #1421). Every category exists from the
-// first day so a person's preferences are complete (Q-WP07: all on).
+// first day so a person's preferences are complete (Q-WP07: all on). Another module may add a type through the
+// registration seam below (#1700, D-067 PC-3): it chooses one of these closed categories and brings its own template
+// text in its own catalogue; the category list itself stays closed.
 
 export const PUSH_CATEGORIES = ['session_changes', 'messages', 'attendance', 'lifts', 'reminders'] as const
 
@@ -34,9 +36,100 @@ export type AllowListEntry = {
    * re-notifies).
    */
   topic: PushTopicGroup
+  /**
+   * The template of a registered entry (#1700): its catalogue key in the registering module's own catalogue
+   * (`<key>.title`, `<key>.body`) and the English fallbacks. Absent on the built-in entries, whose texts are
+   * `web_push.push.<template>`.
+   */
+  copy?: PushTemplateCopy
 }
 
 export type PushTopicGroup = 'session' | 'source'
+
+export const PUSH_TOPIC_GROUPS: readonly PushTopicGroup[] = ['session', 'source']
+
+export type PushTemplateCopy = { key: string; title: string; body: string }
+
+/**
+ * An allow-list entry a module registers from its `di.ts` (#1700, D-067 PC-3) under `pushAllowListToken(type)`, with
+ * `registerPushAllowListEntry` (`services/allow-list.ts`) or a plain `asValue`. `web_push` checks it with
+ * `registeredEntryProblem` before every use and never pushes a type whose entry has a problem.
+ */
+export type RegisteredAllowListEntry = {
+  /** The notification type, e.g. `<module>.<type>`; never a built-in type. */
+  type: string
+  /** One of the closed `PUSH_CATEGORIES`. */
+  category: PushCategory
+  /** The catalogue key in the registering module's own catalogue (not under `web_push.`) and the English fallbacks. */
+  template: PushTemplateCopy
+  /** The only notification variables the template may read; never a free-text or person variable. */
+  params: readonly string[]
+  sessionChange: boolean
+  topic: PushTopicGroup
+}
+
+/** The DI token of a registered entry. */
+export function pushAllowListToken(type: string): string {
+  return `web_push.allowList.${type}`
+}
+
+/** Variables no push may read (DD-WP04): an actor or ward name, a free-text reason, note or category. */
+export const FORBIDDEN_PUSH_PARAMS: readonly string[] = ['name', 'reason', 'ward', 'lastName', 'category', 'note']
+
+const NOTIFICATION_TYPE = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/
+const CATALOGUE_KEY = /^[a-z][a-z0-9_]*(\.[A-Za-z0-9_]+)+$/
+const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
+const PLACEHOLDER = /\{([^{}]*)\}/g
+const PARAMS_MAX = 5
+const FALLBACK_MAX = 160
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function fallbackProblem(text: unknown, params: readonly string[]): string | null {
+  if (typeof text !== 'string' || text.trim() === '' || text.length > FALLBACK_MAX) return 'template_text'
+  for (const match of text.matchAll(PLACEHOLDER)) {
+    if (!params.includes(match[1])) return 'template_placeholder'
+  }
+  return null
+}
+
+/** Why a registered entry may not be used, or null when it is valid. */
+export function registeredEntryProblem(value: unknown): string | null {
+  if (!isRecord(value)) return 'entry'
+  const { type, category, template, params, sessionChange, topic } = value
+  if (typeof type !== 'string' || !NOTIFICATION_TYPE.test(type)) return 'type'
+  if (Object.prototype.hasOwnProperty.call(PUSH_ALLOW_LIST, type)) return 'type_built_in'
+  if (typeof category !== 'string' || !isCategory(category)) return 'category'
+  if (!Array.isArray(params) || params.length > PARAMS_MAX) return 'params'
+  for (const [index, param] of params.entries()) {
+    if (typeof param !== 'string' || !PARAM_NAME.test(param) || params.indexOf(param) !== index) return 'params'
+    if (FORBIDDEN_PUSH_PARAMS.includes(param)) return 'param_forbidden'
+  }
+  if (!isRecord(template)) return 'template'
+  if (typeof template.key !== 'string' || !CATALOGUE_KEY.test(template.key) || template.key.startsWith('web_push.')) {
+    return 'template_key'
+  }
+  const names = params as string[]
+  const problem = fallbackProblem(template.title, names) ?? fallbackProblem(template.body, names)
+  if (problem) return problem
+  if (typeof sessionChange !== 'boolean') return 'session_change'
+  if (typeof topic !== 'string' || !(PUSH_TOPIC_GROUPS as readonly string[]).includes(topic)) return 'topic'
+  return null
+}
+
+/** A valid registered entry as the outbox uses it: its template is the registering module's own copy. */
+export function registeredAllowListEntry(entry: RegisteredAllowListEntry): AllowListEntry {
+  return {
+    category: entry.category,
+    template: entry.template.key,
+    params: [...entry.params],
+    sessionChange: entry.sessionChange,
+    topic: entry.topic,
+    copy: { key: entry.template.key, title: entry.template.title, body: entry.template.body },
+  }
+}
 
 /**
  * The lift notices pushed (web push spec *Domain Vocabulary* → Allow-list): every kind except `session_cancelled` and
@@ -71,7 +164,7 @@ function liftsEntries(): Record<string, AllowListEntry> {
   return entries
 }
 
-function reminder(template: 'reminder' | 'medicalReminder'): AllowListEntry {
+function reminder(template: 'reminder' | 'medicalReminder' | 'documentReminder'): AllowListEntry {
   return { category: 'reminders', template, params: [], sessionChange: false, topic: 'source' }
 }
 
@@ -161,6 +254,9 @@ export const PUSH_ALLOW_LIST: Readonly<Record<string, AllowListEntry>> = {
   'activities.absence_notice_return_check': reminder('reminder'),
   'pilot_register.pilot_ending': reminder('reminder'),
   'club_core.access_ending': reminder('reminder'),
+  // Participation declarations spec *Notifications* (D-066, #1697): "the club asks you to confirm a document" —
+  // generic, no child's name and no document title (D-053).
+  'club_documents.confirmation_requested': reminder('documentReminder'),
 }
 
 /** The allow-list entry of a notification type, or null: a type not on the list is never pushed. */

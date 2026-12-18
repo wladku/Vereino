@@ -1,0 +1,81 @@
+{
+  "$comment": "Cross-club isolation probes of the club_documents routes (#628, #1697, #1698; participation declarations spec TEST-PD09). A club B id answers like an unknown one (404). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check.",
+  "routes": {
+    "/api/club_documents/documents": {
+      "GET": { "probe": "read" },
+      "POST": {
+        "probe": "foreign-ref",
+        "body": { "kind": "rules", "title": "Probe", "scopeKind": "section", "sectionId": "$B:section" }
+      }
+    },
+    "/api/club_documents/documents/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:clubDocument" } },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:clubDocument" },
+        "body": { "title": "Probe", "updatedAt": "$B:clubDocumentUpdatedAt" }
+      }
+    },
+    "/api/club_documents/documents/[id]/publish": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:clubDocument" },
+        "body": { "asksAgain": true, "updatedAt": "$B:clubDocumentUpdatedAt" }
+      }
+    },
+    "/api/club_documents/documents/[id]/publish-preview": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:clubDocument" } }
+    },
+    "/api/club_documents/documents/[id]/archive": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:clubDocument" },
+        "body": { "updatedAt": "$B:clubDocumentUpdatedAt" }
+      }
+    },
+    "/api/club_documents/documents/[id]/restore": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:clubDocument" },
+        "body": { "updatedAt": "$B:clubDocumentUpdatedAt" }
+      }
+    },
+    "/api/club_documents/documents/[id]/confirmations": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": { "id": "$B:clubDocument" },
+        "body": { "versionId": "$B:clubDocumentVersion", "subjectPersonIds": ["$B:childPerson"] }
+      }
+    },
+    "/api/club_documents/status": {
+      "GET": { "probe": "foreign-ref", "query": { "documentId": "$B:clubDocument" } }
+    },
+    "/api/club_documents/me/pending": {
+      "GET": { "probe": "read" }
+    },
+    "/api/club_documents/me/documents": {
+      "GET": { "probe": "read" }
+    },
+    "/api/club_documents/me/documents/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:clubDocument" } }
+    },
+    "/api/club_documents/documents/[id]/reminders": {
+      "POST": { "probe": "foreign-id", "params": { "id": "$B:clubDocument" }, "body": {} }
+    },
+    "/api/club_documents/documents/[id]/copy": {
+      "POST": { "probe": "foreign-id", "params": { "id": "$B:clubDocument" }, "body": {} }
+    },
+    "/api/club_documents/groups/[id]/status": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:group" } }
+    },
+    "/api/club_documents/staff/documents": {
+      "GET": { "probe": "read" }
+    },
+    "/api/club_documents/confirmations/[id]": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:clubDocumentConfirmation" } }
+    },
+    "/api/club_documents/versions/[id]/print": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:clubDocumentVersion" } }
+    }
+  }
+}

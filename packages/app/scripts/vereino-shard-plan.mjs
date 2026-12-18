@@ -6,7 +6,8 @@
 // to shard i: longest file first, each to the shard with the least time so far, by the per-file CI times in
 // DURATIONS_FILE. A file the table does not know (a new test) counts as the mean of the known files.
 // Usage: node scripts/vereino-shard-plan.mjs update <results.json>...   rewrite DURATIONS_FILE from the JSON reports
-//                                                                       of one CI run (every shard's, or files drop out)
+//                                                                       of full CI runs (every shard's, or files drop
+//                                                                       out); several runs give each file its mean
 //        node scripts/vereino-shard-plan.mjs show <n>                    print the planned minutes of n shards
 import fs from 'node:fs'
 import path from 'node:path'
@@ -90,9 +91,15 @@ export function readDurations(appRoot = APP_ROOT, readFile = fs.readFileSync) {
   return JSON.parse(text)
 }
 
-/** Per-file time of Playwright JSON reports: every result of every test, retries included, in sorted file order. */
+/**
+ * Per-file time of Playwright JSON reports, in sorted file order: every result of every test, retries included, summed
+ * per report and averaged over the reports that hold the file. One CI run's shard reports hold each file once, so they
+ * give its time as measured; the reports of several runs give its mean, which evens out a slow runner or a slow
+ * moment (#1705: one run's times left a planned 31 min shard taking 46 min in the next run).
+ */
 export function durationsFromReports(reports) {
   const totals = new Map()
+  const counts = new Map()
   const sumSuite = (suite) => {
     let ms = 0
     for (const spec of suite.specs ?? [])
@@ -101,10 +108,17 @@ export function durationsFromReports(reports) {
     return ms
   }
   for (const report of reports) {
+    const inReport = new Map()
     for (const fileSuite of report.suites ?? [])
-      totals.set(fileSuite.file, (totals.get(fileSuite.file) ?? 0) + sumSuite(fileSuite))
+      inReport.set(fileSuite.file, (inReport.get(fileSuite.file) ?? 0) + sumSuite(fileSuite))
+    for (const [file, ms] of inReport) {
+      totals.set(file, (totals.get(file) ?? 0) + ms)
+      counts.set(file, (counts.get(file) ?? 0) + 1)
+    }
   }
-  return Object.fromEntries([...totals.keys()].sort().map((file) => [file, Math.round(totals.get(file))]))
+  return Object.fromEntries(
+    [...totals.keys()].sort().map((file) => [file, Math.round(totals.get(file) / counts.get(file))]),
+  )
 }
 
 const USAGE = 'usage: vereino-shard-plan.mjs update <results.json>... | show <shard-count>'

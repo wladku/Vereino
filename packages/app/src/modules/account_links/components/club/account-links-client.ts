@@ -147,7 +147,7 @@ export type AllClubsClub = {
 }
 
 export type AllClubsAction = {
-  kind: 'consents_missing' | 'attendance_undeclared' | 'charges_open' | 'messages_unread'
+  kind: 'consents_missing' | 'attendance_undeclared' | 'charges_open' | 'messages_unread' | 'documents_unconfirmed'
   count: number
   detail: string | null
   dueDate: string | null

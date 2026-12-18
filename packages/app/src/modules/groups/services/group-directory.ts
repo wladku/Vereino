@@ -5,7 +5,7 @@
 // already authorized the records that carry these ids.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CalendarDate } from '@vereino/core'
-import { AgeCategoryRange, ExternalTeam, Group, GroupMembership } from '../data/entities'
+import { AgeCategoryRange, ExternalTeam, Group, GroupMembership, Season } from '../data/entities'
 import {
   GROUP_DIRECTORY_FIELDS,
   ageCategoryFacts,
@@ -35,6 +35,23 @@ export type MembershipPeriod = {
   validTo: CalendarDate | null
 }
 
+/** A `participant` membership period of a group (attendance statistics, E51 #1687): open when `validTo` is null. */
+export type GroupParticipantPeriod = {
+  groupId: string
+  personId: string
+  validFrom: CalendarDate
+  validTo: CalendarDate | null
+}
+
+/** A group's `groups` season range (attendance statistics, E51 #1687). */
+export type GroupSeasonRange = { seasonId: string; startsOn: CalendarDate; endsOn: CalendarDate }
+
+export type GroupParticipantPeriods = {
+  periods: GroupParticipantPeriod[]
+  /** Per group id asked for and found: its live season, or null without one. */
+  seasons: Map<string, GroupSeasonRange | null>
+}
+
 export type GroupDirectory = {
   /** The live groups of the organization among `ids`, by id. */
   findGroups(scope: GroupsScope, ids: readonly string[], em?: EntityManager): Promise<Map<string, GroupDirectoryEntry>>
@@ -50,6 +67,17 @@ export type GroupDirectory = {
     window: { from: CalendarDate; to: CalendarDate },
     em?: EntityManager,
   ): Promise<MembershipPeriod[]>
+  /**
+   * The live `participant` memberships of `groupIds` whose period overlaps the inclusive window of club-zone dates, and
+   * each found group's live season range (attendance statistics, spec Q-ST12, E51 #1687). A group of another club or
+   * a removed one is missing from `seasons` and has no periods.
+   */
+  participantPeriodsOf(
+    scope: GroupsScope,
+    groupIds: readonly string[],
+    window: { from: CalendarDate; to: CalendarDate },
+    em?: EntityManager,
+  ): Promise<GroupParticipantPeriods>
   /**
    * The live active groups of the organization, by name: all of them (`filter` null), or those in `sectionIds` or
    * among `groupIds` — the targets an author may address (foundation III `AudiencePicker`, #35). The caller derives
@@ -166,6 +194,59 @@ export async function membershipsOf(
   }))
 }
 
+export async function participantPeriodsOf(
+  em: EntityManager,
+  scope: GroupsScope,
+  groupIds: readonly string[],
+  window: { from: CalendarDate; to: CalendarDate },
+): Promise<GroupParticipantPeriods> {
+  const unique = [...new Set(groupIds)]
+  if (unique.length === 0) return { periods: [], seasons: new Map() }
+  const groups = await em.find(
+    Group,
+    { ...scope, id: { $in: unique }, deletedAt: null },
+    { fields: ['id', 'seasonId'] },
+  )
+  const seasonIds = [...new Set(groups.flatMap((group) => (group.seasonId ? [group.seasonId] : [])))]
+  const seasonRows =
+    seasonIds.length > 0
+      ? await em.find(
+          Season,
+          { ...scope, id: { $in: seasonIds }, deletedAt: null },
+          { fields: ['id', 'startsOn', 'endsOn'] },
+        )
+      : []
+  const seasonById = new Map(seasonRows.map((row) => [row.id, row]))
+  const seasons = new Map<string, GroupSeasonRange | null>()
+  for (const group of groups) {
+    const season = group.seasonId ? seasonById.get(group.seasonId) : undefined
+    seasons.set(group.id, season ? { seasonId: season.id, startsOn: season.startsOn, endsOn: season.endsOn } : null)
+  }
+  const found = groups.map((group) => group.id)
+  if (found.length === 0) return { periods: [], seasons }
+  const rows = await em.find(
+    GroupMembership,
+    {
+      ...scope,
+      groupId: { $in: found },
+      role: 'participant',
+      deletedAt: null,
+      validFrom: { $lte: window.to },
+      $or: [{ validTo: null }, { validTo: { $gte: window.from } }],
+    },
+    { fields: ['id', 'groupId', 'personId', 'validFrom', 'validTo'] },
+  )
+  return {
+    periods: rows.map((row) => ({
+      groupId: row.groupId,
+      personId: row.personId,
+      validFrom: row.validFrom,
+      validTo: row.validTo ?? null,
+    })),
+    seasons,
+  }
+}
+
 export async function listGroups(
   em: EntityManager,
   scope: GroupsScope,
@@ -262,6 +343,8 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
     findGroups: (scope, ids, em) => findGroups(em ?? getEm().fork(), scope, ids),
     rosterOn: (scope, groupId, date, em) => rosterOn(em ?? getEm().fork(), scope, groupId, date),
     membershipsOf: (scope, personIds, window, em) => membershipsOf(em ?? getEm().fork(), scope, personIds, window),
+    participantPeriodsOf: (scope, groupIds, window, em) =>
+      participantPeriodsOf(em ?? getEm().fork(), scope, groupIds, window),
     listGroups: (scope, filter, em) => listGroups(em ?? getEm().fork(), scope, filter),
     leaderIdsOn: (scope, date, em) => leaderIdsOn(em ?? getEm().fork(), scope, date),
     participantIdsOn: (scope, date, em) => participantIdsOn(em ?? getEm().fork(), scope, date),

@@ -19,6 +19,7 @@ import {
 } from './emails/templates'
 import { DECLARATION_LINK_TTL_MS } from './lib/declaration-links'
 import notificationTypes from './notifications'
+import { ACTIVITIES_ATTENDANCE_STATS, createAttendanceStats } from './services/attendance-stats'
 import { ACTIVITIES_ATTENDANCE_SUMMARY, createAttendanceSummary } from './services/attendance-summary'
 import { activityAudienceProvider, occurrenceAudienceProvider } from './services/audience'
 import { ACTIVITIES_DECLARATION_LINKS } from './services/declaration-links'
@@ -71,7 +72,10 @@ const ACTIVITIES_IMAGE_USAGE = 'people.imageUsage.activities'
  * page P-06. `club_core` reads both with `hasRegistration`.
  *
  * `activities.placeSessions` (facilities spec DD-20, #121): the planned sessions on places in a window and the
- * reschedule flag a closure sets on them, for `facilities`.
+ * reschedule flag a closure sets on them, for `facilities`. Any module that reads it with `hasRegistration` may pass
+ * the read option `{ include: ['cancelled', 'done'] }` to `plannedSessions` (#1700, D-067 PC-1); every entry carries
+ * the session's id, date, start, end, place, status, activity, group, section and coach. The default reads `planned`
+ * sessions only. No route exposes it.
  *
  * `activities.groupUsage` (groups and activities parity spec REQ-A02, REQ-A03; #266, #267): the number of a group's
  * matches, which `groups` reads with `hasRegistration` before a team becomes a class group, and whether a membership
@@ -156,6 +160,9 @@ export function register(container: AppContainer) {
     // club-zone days with length, lead coaches, stored status and present count (and, with `named`, each person's
     // mark), in the caller's club scope. A generic, optional read for any module; read only, no command import.
     [ACTIVITIES_ATTENDANCE_SUMMARY]: asFunction(() => createAttendanceSummary(container)).scoped(),
+    // `activitiesAttendanceStats` (E51, D-068; #1687): attendance statistics of a group (this month, last month, the
+    // season, its children and the fading flag), computed on the fly in the caller's club scope. Read only.
+    [ACTIVITIES_ATTENDANCE_STATS]: asFunction(() => createAttendanceStats(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.

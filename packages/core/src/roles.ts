@@ -75,6 +75,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'lifts.transport.view',
       // Volunteer duties (volunteer duty spec, #1126): the switch, and everything a coordinator does in every section.
       'duties.*',
+      // Club documents (participation declarations spec, D-066, #1697): write, publish, archive, see who is missing.
+      'club_documents.*',
       'dictionaries.*',
       // Social sign-in (#566): the administrator lists and unlinks any person's sign-in identities.
       'foundation.identity.manage',
@@ -136,6 +138,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // spec *Users, Permissions, and Scope*; #1126).
       'duties.manage',
       'duties.coordinate',
+      // Club documents of the own sections' groups: who is missing, "Remind" and paper confirmations (participation
+      // declarations spec phase 2, J-PD04; #1698).
+      'club_documents.status',
+      'club_documents.remind',
       // The panel dashboard with the widgets of the coordinator's other features: "Sessions needing a coach" and
       // "Unsettled sessions" for the own sections (navigation spec REQ-N04, Q-N03 approved 2026-11-15; #260).
       'dashboards.view',
@@ -178,6 +184,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'lifts.transport.view',
       // Duty slots on the coach's sessions (volunteer duty spec REQ-VD02; #1126).
       'duties.manage',
+      // Who has not confirmed the club documents in the coach's groups, read-only (participation declarations spec
+      // phase 2, J-PD04; #1698).
+      'club_documents.status',
     ],
     implies: ['member'],
     requiresScope: null,
@@ -245,6 +254,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The platform routes answer only the caller's own notifications in the request's tenant and organization;
       // every assignable role implies `member`, so the administrator's panel bell appears as well.
       'notifications.view',
+      // Club documents (participation declarations spec REQ-PD03, #1697): read and confirm for oneself (an adult) and
+      // one's wards; the command decides by the guardianship and the age, never the role.
+      'club_documents.confirm',
     ],
     requiresScope: null,
     memberSession: true,

@@ -13,10 +13,22 @@ export const features = [
   { id: 'activities.coach', title: 'Lead and cancel the sessions of own groups', module: 'activities' },
   { id: 'activities.events.create', title: 'Create one-off events for own groups', module: 'activities' },
   // #32: every member holds it (role catalogue `member`); the record scope decides whose declaration it is.
-  { id: 'activities.attendance.declare', title: 'Declare attendance for self and wards', module: 'activities' },
+  {
+    id: 'activities.attendance.declare',
+    title: 'Declare attendance and view attendance statistics for self and wards',
+    module: 'activities',
+  },
   // #96: the coach units report — the rows of the caller's sections, or only the caller's own row.
-  { id: 'activities.reports.view', title: 'View the coach units report of own sections', module: 'activities' },
-  { id: 'activities.reports.view_own', title: 'View own row of the coach units report', module: 'activities' },
+  {
+    id: 'activities.reports.view',
+    title: 'View the coach units report and attendance statistics of own sections',
+    module: 'activities',
+  },
+  {
+    id: 'activities.reports.view_own',
+    title: 'View own row of the coach units report and attendance statistics of coached groups',
+    module: 'activities',
+  },
 ]
 
 export default features

@@ -232,6 +232,11 @@
         }
       ]
     },
+    "/api/people/member-destinations": {
+      "GET": {
+        "probe": "read"
+      }
+    },
     "/api/people/me": {
       "GET": {
         "probe": "read"

@@ -11,6 +11,7 @@
   "account_links.all.kind.attendance_undeclared": "Obecności do zgłoszenia: {count}",
   "account_links.all.kind.charges_open": "Opłaty do zapłaty: {count}",
   "account_links.all.kind.consents_missing": "Dzieci bez zgody na regulamin: {count}",
+  "account_links.all.kind.documents_unconfirmed": "Dokumenty do potwierdzenia: {count}",
   "account_links.all.kind.messages_unread": "Nieprzeczytane wiadomości: {count}",
   "account_links.all.loadError": "Nie udało się wczytać wszystkich klubów.",
   "account_links.all.offline": "Brak połączenia. Strona pokazuje ostatnio wczytane dane.",

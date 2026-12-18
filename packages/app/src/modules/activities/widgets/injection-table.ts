@@ -16,10 +16,21 @@ export const injectionTable: ModuleInjectionTable = {
   'backend:nav:badges': [{ widgetId: 'activities.injection.nav-badge-sessions', priority: 100 }],
   'club_core:settings:after-form': [{ widgetId: 'activities.injection.szsp-dictionary', priority: 110 }],
   // Absence notices spec (#1420): a ward's notices on the ward page, the member's own on the profile page.
-  'vereino:club:ward:groups': [{ widgetId: 'activities.injection.club-ward-absences', priority: 200 }],
-  'vereino:club:profile:sections': [{ widgetId: 'activities.injection.club-own-absences', priority: 150 }],
+  // Attendance statistics phase 3 (#1707): a ward's numbers on the ward page, the member's own on the profile.
+  'vereino:club:ward:groups': [
+    { widgetId: 'activities.injection.club-ward-absences', priority: 200 },
+    { widgetId: 'activities.injection.club-ward-attendance', priority: 190 },
+  ],
+  'vereino:club:profile:sections': [
+    { widgetId: 'activities.injection.club-own-absences', priority: 150 },
+    { widgetId: 'activities.injection.club-own-attendance', priority: 140 },
+  ],
   // Phase 2 (#1421): the group's open absence notices, linked from `groups`' group page.
-  'vereino:club:group:actions': [{ widgetId: 'activities.injection.club-group-absences', priority: 120 }],
+  // Attendance statistics (E51, #1687): the link to the group's attendance statistics.
+  'vereino:club:group:actions': [
+    { widgetId: 'activities.injection.club-group-absences', priority: 120 },
+    { widgetId: 'activities.injection.club-group-attendance', priority: 110 },
+  ],
 }
 
 export default injectionTable

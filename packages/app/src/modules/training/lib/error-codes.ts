@@ -22,6 +22,13 @@ export const errorCodes = [
   { code: 'outline_image_too_large', status: 422, messageKey: 'training.errors.outline_image_too_large' },
   { code: 'outline_images_limit_reached', status: 422, messageKey: 'training.errors.outline_images_limit_reached' },
   { code: 'outline_exercise_not_found', status: 422, messageKey: 'training.errors.outline_exercise_not_found' },
+  // The exercise library (exercise library spec *API, Command, and Error Contracts*; #1690): an exercise the caller
+  // may not read (or of another club) answers 404; one they may read but not change 403; a tag outside the
+  // discipline's lists 422; a load into a part holding 12 exercises 409.
+  { code: 'exercise_not_found', status: 404, messageKey: 'training.errors.exercise_not_found' },
+  { code: 'exercise_not_editable', status: 403, messageKey: 'training.errors.exercise_not_editable' },
+  { code: 'exercise_tag_unknown', status: 422, messageKey: 'training.errors.exercise_tag_unknown' },
+  { code: 'part_full', status: 409, messageKey: 'training.errors.part_full' },
   // The shared library (phase 4, E24-S05, #685). Without its configuration the library is off (DD-O10).
   { code: 'library_not_configured', status: 404, messageKey: 'training.errors.library_not_configured' },
   // BR-O4: a publication above the club's widest level.

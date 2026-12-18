@@ -3,6 +3,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { audienceProviderToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
+import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
 import { groupAudienceProvider, sectionAudienceProvider } from './services/audience'
 import { GROUPS_APPLICATION_TARGETS, createApplicationTargets } from './services/application-targets'
 import { GROUPS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
@@ -95,6 +96,11 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * `groupsActiveParticipantCount` (pilot register spec DD-PR06, #994): the number of distinct participants of a club in a
  * window of dates, the one integer `pilot_register`'s monthly snapshot reads with `hasRegistration`. Stateless: it reads
  * with the caller's EntityManager in the caller's club scope.
+ *
+ * `groups.activeParticipantCounts` (#1700, D-067 PC-2): `activeParticipantCounts(scope, groupIds, onDate)` → per
+ * requested group, the number of distinct people with a `participant` membership active on the date in a live group
+ * (a group of another club or a deleted one counts 0). Counts only, no person id; any module may read it with
+ * `hasRegistration`, in its trusted scope.
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'groups', GROUPS_CLUB_TABLES)
@@ -115,6 +121,11 @@ export function register(container: AppContainer) {
     [GROUPS_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
     [GROUPS_PERSON_SECTIONS]: asFunction((cradle: { em: EntityManager }) =>
       createPersonSections(() => cradle.em, container),
+    )
+      .scoped()
+      .proxy(),
+    [GROUPS_ACTIVE_PARTICIPANT_COUNTS]: asFunction((cradle: { em: EntityManager }) =>
+      createActiveParticipantCounts(() => cradle.em),
     )
       .scoped()
       .proxy(),
