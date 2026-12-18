@@ -133,6 +133,18 @@
         }
       ]
     },
+    "/api/training/outlines/from-file": {
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": { "$multipart": { "file": { "$file": "pdf" }, "occurrenceId": "$B:trainingOccurrence" } }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": { "$multipart": { "file": { "$file": "pdf" }, "activityId": "$B:trainingActivity" } }
+        }
+      ]
+    },
     "/api/training/outlines/ensure-copy": {
       "POST": {
         "probe": "foreign-ref",

@@ -4,7 +4,8 @@
 // every outline, Q-O02) the coach picks "clubs on Vereino" or "public" up to the club's widest level and accepts the
 // library terms (CC BY-SA 4.0) at the first publication; a shared outline shows its level, can be published again
 // after edits (the snapshot is not live, DD-O11) and withdrawn. The author's name shows only with their name consent.
-// An outline's files stay in the club (Q-OA06; #1732): the panel says so when the outline has any.
+// An outline's files stay in the club (Q-OA06; #1732): the panel says so when the outline has any. A file-only outline
+// is never shared (BR-OA3; #1733): the panel says so and offers no level (a published one can still be withdrawn).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -13,6 +14,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { StatusTag } from '@vereino/ui'
+import { isFileOnly } from '../../lib/files'
 import type { PublishVisibility } from '../../lib/library'
 import { OUTLINE_QUERY_KEY, errorText, type Outline } from './club-client'
 import { libraryEntryHref, publishOptions, publishOutline, withdrawOutline } from './library-client'
@@ -44,6 +46,25 @@ export function PublishPanel({ outline }: { outline: Outline }) {
       })
   }
   const published = outline.publication
+  const withdrawButton = () => (
+    <Button
+      type="button"
+      variant="outline"
+      className="min-h-11"
+      disabled={busy}
+      onClick={() => {
+        run(
+          () => withdrawOutline(outline.id, t('training.publish.withdrawError')),
+          t('training.publish.withdrawn'),
+          t('training.publish.withdrawError'),
+        )
+      }}
+      data-testid="training-publish-withdraw"
+    >
+      {t('training.publish.withdraw')}
+    </Button>
+  )
+  const fileOnly = isFileOnly(outline.parts, outline.files)
   return (
     <section
       className="flex flex-col gap-3 rounded-lg border p-4"
@@ -77,7 +98,14 @@ export function PublishPanel({ outline }: { outline: Outline }) {
           {t('training.publish.clubOnly')}
         </p>
       )}
-      {options.length === 0 ? (
+      {fileOnly ? (
+        <>
+          <p className="text-muted-foreground text-sm" data-testid="training-publish-file-only">
+            {t('training.publish.fileOnly')}
+          </p>
+          {published ? <div className="flex flex-wrap gap-2">{withdrawButton()}</div> : null}
+        </>
+      ) : options.length === 0 ? (
         <p className="text-muted-foreground text-sm" data-testid="training-publish-club-level">
           {t('training.publish.clubLevel')}
         </p>
@@ -142,24 +170,7 @@ export function PublishPanel({ outline }: { outline: Outline }) {
             >
               {t(published ? 'training.publish.update' : 'training.publish.submit')}
             </Button>
-            {published ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={busy}
-                onClick={() => {
-                  run(
-                    () => withdrawOutline(outline.id, t('training.publish.withdrawError')),
-                    t('training.publish.withdrawn'),
-                    t('training.publish.withdrawError'),
-                  )
-                }}
-                data-testid="training-publish-withdraw"
-              >
-                {t('training.publish.withdraw')}
-              </Button>
-            ) : null}
+            {published ? withdrawButton() : null}
           </div>
         </>
       )}

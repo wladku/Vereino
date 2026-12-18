@@ -20,6 +20,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useClubVocabularyT } from '@vereino/ui'
 import { useQueryClient } from '@tanstack/react-query'
+import { isFileOnly } from '../../lib/files'
 import { OUTLINE_LANGUAGES, OUTLINE_LIMITS, OUTLINE_PARTS } from '../../lib/outline'
 import { useExerciseLibrary } from '../use-exercise-library'
 import { OutlineFiles } from '../club/OutlineFiles'
@@ -40,6 +41,7 @@ function wholeNumber(value: unknown): number | null {
 }
 
 function useOutlineFields(t: Translate, outline: Outline | null) {
+  const fileOnly = outline ? isFileOnly(outline.parts, outline.files) : false
   const fields = React.useMemo<CrudField[]>(
     () => [
       {
@@ -70,7 +72,8 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
         id: 'ageCategory',
         label: t('training.outline.fields.ageCategory'),
         type: 'text',
-        required: true,
+        // A file-only outline has no category to invent (DD-OA05; #1733).
+        required: !fileOnly,
         layout: 'half',
         maxLength: OUTLINE_LIMITS.ageCategory,
       },
@@ -89,7 +92,7 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
         maxLength: OUTLINE_LIMITS.equipment,
       },
     ],
-    [t],
+    [t, fileOnly],
   )
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [

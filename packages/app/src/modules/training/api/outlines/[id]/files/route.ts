@@ -8,12 +8,11 @@
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
-import { storedFileName, stripImageMetadata } from '@vereino/core'
 import { commandContextForRequest, errorResponse } from '@/modules/foundation'
 import { withOutlineFile, type FileCommandResult } from '../../../../commands/files'
 import { attachmentServiceOf } from '../../../../commands/images'
-import { throwFieldError } from '../../../../commands/shared'
-import { checkOutlineFile, outlineFileViews } from '../../../../lib/files'
+import { outlineFileViews } from '../../../../lib/files'
+import { checkedOutlineFile } from '../../../outline-file-upload'
 import { errorSchema } from '../../../shared'
 
 export const metadata = {
@@ -44,32 +43,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const service = attachmentServiceOf(ctx)
     if (!service.readUploadForm) return Response.json({ error: 'Attachment service is unavailable' }, { status: 503 })
     const form = await service.readUploadForm(request)
-    const file = form.get('file')
-    if (!file || typeof file === 'string') return await throwFieldError('outline_file_missing', 'file')
-    const uploaded = Buffer.from(await file.arrayBuffer())
-    const checked = checkOutlineFile(uploaded)
-    if (!checked.ok) {
-      if (checked.problem === 'too_large') return await throwFieldError('outline_file_too_large', 'file')
-      if (checked.problem === 'empty') return await throwFieldError('outline_file_missing', 'file')
-      return await throwFieldError('outline_file_format_unsupported', 'file')
-    }
-    let buffer = uploaded
-    if (checked.format !== 'pdf') {
-      // DD-OA04: a phone photo carries the place it was taken; the stored file never does.
-      const stripped = stripImageMetadata(uploaded, checked.format)
-      if (!stripped.ok) return await throwFieldError('outline_file_format_unsupported', 'file')
-      buffer = Buffer.from(stripped.bytes)
-    }
+    const upload = await checkedOutlineFile(form.get('file'))
     const { result } = await ctx.container
       .resolve<CommandBus>('commandBus')
       .execute<unknown, FileCommandResult>('training.outlines.files.add', {
         input: { id: params.data.id },
-        ctx: withOutlineFile(ctx, {
-          buffer,
-          fileName: storedFileName(file.name, checked.format, checked.kind === 'pdf' ? 'outline' : 'photo'),
-          mimeType: checked.mimeType,
-          kind: checked.kind,
-        }),
+        ctx: withOutlineFile(ctx, upload),
       })
     const ref = result.file as NonNullable<FileCommandResult['file']>
     const [view] = outlineFileViews(result.entity.id, [ref])
