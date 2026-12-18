@@ -262,6 +262,12 @@ export const errorCodes = [
     status: 400,
     messageKey: 'activities.errors.attendance_summary_query_invalid',
   },
+  // Attendance statistics phase 2 (#1706): more than 200 groups in one answer; the staff list names `sectionId`.
+  {
+    code: 'attendance_stats_too_many_groups',
+    status: 422,
+    messageKey: 'activities.errors.attendance_stats_too_many_groups',
+  },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']

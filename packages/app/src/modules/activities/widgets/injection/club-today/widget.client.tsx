@@ -22,6 +22,8 @@
 // three tiles. Sessions are rows separated by a line, not cards inside the card. #1581 (coach substitutions spec UI row
 // "Today tile"): the Attendance tile lists the cover requests offered to a coach (and their own and accepted ones) and,
 // for a coordinator or an administrator, those waiting for confirmation; the reads run only after a feature check.
+// Attendance statistics phase 2 (#1706, REQ-ST04): for a person who coaches, the Attendance tile also holds the Start
+// card "Attendance in my groups" (`AttendanceStatsTodayPart`), so the card adds no fourth tile.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -33,6 +35,7 @@ import { ButtonGroup } from '@open-mercato/ui/primitives/button-group'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { SessionCardFacts } from '../../../components/club/SessionCardFacts'
+import { AttendanceStatsTodayPart } from '../../../components/club/AttendanceStatsTodayPart'
 import { addCalendarDays, calendarDateInZone } from '@vereino/core'
 import {
   badgeVariant,
@@ -599,6 +602,8 @@ export default function ClubTodayTilesWidget({
           {t('activities.club.today.attendance')}
         </h2>
         {coordinates ? <SectionCounts today={today} /> : null}
+        {/* Attendance statistics phase 2 (#1706): the coach's Start card, inside this tile (R01.5). */}
+        {profile?.contexts.includes('coach') ? <AttendanceStatsTodayPart /> : null}
         <UnsettledAlerts entries={unsettled} timeZone={timeZone} />
         <CoverRequestsToday mine={cover.mine} toConfirm={cover.toConfirm} timeZone={timeZone} />
         {pending.length > 0 ? (

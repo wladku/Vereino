@@ -7,6 +7,7 @@ import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
 import { readGroupAttendance } from '../../../../services/attendance-stats'
 import { errorSchema } from '../../../shared'
+import { periodSchema, unsettledSchema } from '../../schemas'
 
 export const metadata = {
   // `activities.reports.view` or `.view_own` (either one; checked in the service, 403 `scope_denied` without both).
@@ -28,24 +29,6 @@ export async function GET(request: Request, context: { params: Promise<{ groupId
   }
 }
 
-const periodSchema = z.object({
-  from: z.string().describe('First club-zone day, YYYY-MM-DD'),
-  to: z.string().describe('Last club-zone day counted, YYYY-MM-DD (at most today)'),
-  counted: z.number().int().describe('Counted sessions: settled trainings with a coach’s mark inside the membership'),
-  attended: z.number().int().describe('Of them present or late'),
-  excused: z.number().int().describe('Of them excused absences (they lower the rate)'),
-  ratePct: z
-    .number()
-    .int()
-    .nullable()
-    .describe('attended ÷ counted as a whole percent; null without a counted session'),
-  excusedPct: z
-    .number()
-    .int()
-    .nullable()
-    .describe('excused ÷ counted as a whole percent; null without a counted session'),
-})
-
 const missedSchema = z.object({ occurrenceId: z.uuid(), startAt: z.string(), excused: z.boolean() })
 
 const responseSchema = z.object({
@@ -58,10 +41,7 @@ const responseSchema = z.object({
   thisMonth: periodSchema,
   lastMonth: periodSchema,
   season: periodSchema,
-  unsettled: z.object({
-    total: z.number().int(),
-    items: z.array(z.object({ occurrenceId: z.uuid(), groupId: z.uuid(), groupName: z.string(), startAt: z.string() })),
-  }),
+  unsettled: unsettledSchema,
   children: z.array(
     z.object({
       personId: z.uuid(),
