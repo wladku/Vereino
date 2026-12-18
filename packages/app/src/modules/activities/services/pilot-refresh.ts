@@ -29,7 +29,7 @@ import {
 } from '@/modules/foundation'
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import { lastSessionDay } from '../lib/activities-rules'
-import { declareYes } from './pilot-declarations'
+import { declareNo, declareYes } from './pilot-declarations'
 import { activityRule } from './series'
 
 const MODULE = 'activities'
@@ -408,35 +408,11 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
     name: 'activities.refresh_upcoming',
     async apply(em, ctx, plan, ledger) {
       const now = new Date()
+      // Absences on existing sessions first; those on a session this step adds follow its write (#1724).
       for (const absence of plan.absences) {
-        await ledger.ensure(
-          em,
-          { key: absence.key, module: MODULE, entity: 'Attendance' },
-          async () => {
-            const row = em.create(Attendance, {
-              ...ctx.scope,
-              occurrenceId: absence.occurrenceId,
-              personId: absence.personId,
-              declared: 'no',
-              declaredByPersonId: absence.guardianId,
-              declaredAt: now,
-              declarationStatus: 'final',
-              source: 'link',
-            })
-            await em.persist(row).flush()
-            return row.id
-          },
-          // One live row per session and person: a declaration already there is kept as it is.
-          async () =>
-            (
-              await em.findOne(Attendance, {
-                ...ctx.scope,
-                occurrenceId: absence.occurrenceId,
-                personId: absence.personId,
-                deletedAt: null,
-              })
-            )?.id ?? null,
-        )
+        if (absence.occurrenceId) {
+          await declareNo(em, ctx.scope, ledger, { ...absence, occurrenceId: absence.occurrenceId }, now)
+        }
       }
       const cancellation = plan.cancellation
       if (cancellation) {
@@ -458,6 +434,12 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
       const opponentId = plan.opponentId ?? ledger.idOf(PILOT_REFRESH_OPPONENT_KEY)
       for (const entry of [...plan.matches, ...plan.liftsMatches, ...(plan.oneOff ? [plan.oneOff] : [])]) {
         await writeOneOff(em, ctx, ledger, entry, opponentId, plan.timeZone)
+      }
+      for (const absence of plan.absences) {
+        if (absence.sessionKey) {
+          const occurrenceId = ledger.requireId(`${absence.sessionKey}:session`)
+          await declareNo(em, ctx.scope, ledger, { ...absence, occurrenceId }, now)
+        }
       }
       // The guardians' final "yes" on the new near away matches (#1686).
       for (const entry of plan.liftsDeclarations) {

@@ -3,6 +3,7 @@ import { addCalendarDays, type CalendarDate } from '@vereino/core'
 import type {
   PilotRefreshFacts,
   PilotRefreshGroup,
+  PilotRefreshOneOff,
   PilotRefreshPlan,
   PilotRefreshSeries,
   PilotRefreshSession,
@@ -13,6 +14,7 @@ import {
   REFRESH_MAX_SLUGS,
   buildRefreshPlan,
   foundGroups,
+  nextRefreshSession,
   nextSessionOf,
   participantsOn,
   refreshAttendance,
@@ -228,7 +230,74 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
   })
 
   it('warns about a group without a next session', () => {
-    expect(plan(baseFacts()).warnings).toEqual(expect.arrayContaining(['no_next_session:g1', 'no_next_session:g2']))
+    // Class groups get no match and group 2's session today adds no one-off: nothing after the anchor.
+    const facts = baseFacts((entry) => {
+      entry.groups = [group('g1', { kind: 'class_group' }), group('g2', { kind: 'class_group' })]
+      entry.sessions = [session('g2', 0)]
+    })
+    expect(plan(facts).warnings).toEqual(expect.arrayContaining(['no_next_session:g1', 'no_next_session:g2']))
+  })
+
+  it('declares the absences on a session the same plan adds when it is the next one, so a second run adds none (#1724)', () => {
+    const later = session('g1', 2)
+    const g2Next = session('g2', 3, { declaredNo: 2 })
+    const first = plan(baseFacts((entry) => (entry.sessions = [later, g2Next])))
+    // Groups 1 and 2 have no session today or tomorrow: the one-off of tomorrow is group 1's next session.
+    expect(first.oneOff).toMatchObject({ key: `refresh:${ANCHOR}:oneoff`, date: day(1) })
+    expect(first.absences).toHaveLength(2)
+    for (const entry of first.absences) {
+      expect(entry).toMatchObject({ occurrenceId: null, sessionKey: `refresh:${ANCHOR}:oneoff` })
+      expect(entry.key).toBe(`refresh:${ANCHOR}:absence:oneoff:${entry.personId}`)
+    }
+    const firstFacts = baseFacts((entry) => (entry.sessions = [later, g2Next]))
+    const summary = refreshSummary(firstFacts, first, (key) =>
+      key === `refresh:${ANCHOR}:oneoff:session` ? 'oo' : null,
+    )
+    expect(summary.nextSessions.map((entry) => [entry.occurrenceId, entry.date, entry.declaredAbsences])).toEqual([
+      ['oo', day(1), 2],
+      [g2Next.id, day(3), 2],
+    ])
+    // The second refresh of the day finds the one-off with the two "no" it declared, and plans no further absence.
+    const written = session('g1', 1, {
+      id: 'oneoff-written',
+      series: false,
+      declaredNo: 2,
+      attendancePersonIds: first.absences.map((entry) => entry.personId),
+    })
+    const second = plan(baseFacts((entry) => (entry.sessions = [later, written, g2Next])))
+    expect(second.oneOff).toBeNull()
+    expect(second.absences).toEqual([])
+  })
+
+  it('picks the next session among the sessions the plan adds', () => {
+    const existing = session('g1', 5)
+    const oneOffEntry = {
+      ...(plan(baseFacts()).oneOff as PilotRefreshOneOff),
+      groupId: 'g1',
+      date: day(1),
+      start: '17:00',
+    }
+    const tz = 'Europe/Warsaw'
+    expect(nextRefreshSession([existing], [oneOffEntry], 'g1', ANCHOR, tz)).toEqual({
+      kind: 'planned',
+      entry: oneOffEntry,
+    })
+    expect(nextRefreshSession([], [], 'g1', ANCHOR, tz)).toBeNull()
+    // An existing session at the same instant or earlier wins; past, away, other groups' and today's entries never count.
+    const sameStart = session('g1', 1, { startAt: '2026-12-15T16:00:00.000Z' })
+    expect(nextRefreshSession([sameStart], [oneOffEntry], 'g1', ANCHOR, tz)).toEqual({
+      kind: 'existing',
+      session: sameStart,
+    })
+    const skipped = [
+      { ...oneOffEntry, past: { score: { home: 1, away: 0 }, attendance: [], markedById: 'c' } },
+      { ...oneOffEntry, venue: { name: 'Away', address: 'Street 1' } },
+      { ...oneOffEntry, groupId: 'g2' },
+      { ...oneOffEntry, date: ANCHOR },
+    ]
+    expect(nextRefreshSession([existing], skipped, 'g1', ANCHOR, tz)).toEqual({ kind: 'existing', session: existing })
+    const early = { ...oneOffEntry, key: 'early', start: '08:00' }
+    expect(nextRefreshSession([], [oneOffEntry, early], 'g1', ANCHOR, tz)).toEqual({ kind: 'planned', entry: early })
   })
 
   it('cancels group 1 session of the second week unless one of the next 14 days is cancelled', () => {
@@ -390,6 +459,8 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
       entry.lastThreadDateOf = { g1: ANCHOR }
     })
     expect(refreshPlanKeys(plan(single))).toEqual([
+      // Group 1's next session is the one-off training of tomorrow the same plan adds (#1724).
+      ...['g1-b', 'g1-c'].map((id) => `refresh:${ANCHOR}:absence:oneoff:${id}`),
       `refresh:${ANCHOR}:match:next:g1`,
       `refresh:${ANCHOR}:match:past`,
       `refresh:${ANCHOR}:match:lifts:g1`,

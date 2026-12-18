@@ -7,6 +7,7 @@ import {
   catalogueRoleFeatures,
   desiredRoles,
   expandImpliedRoles,
+  isCatalogueAuthRole,
   isVereinoAuthRole,
   roleCatalogue,
   rolesForAssignments,
@@ -240,6 +241,71 @@ test('desiredRoles adds vereino_maintenance_planner only for a place maintainer 
   ])
   assert.deepEqual(desiredRoles({ ...base, maintenancePlanner: false }, TODAY), ['vereino_member'])
   assert.deepEqual(desiredRoles(base, TODAY), ['vereino_member'])
+})
+
+test('isCatalogueAuthRole recognises the catalogue roles only (#1717)', () => {
+  for (const role of VEREINO_ROLES) assert.equal(isCatalogueAuthRole(roleCatalogue[role].authRole), true)
+  assert.equal(isCatalogueAuthRole('vereino_referee'), false)
+  assert.equal(isCatalogueAuthRole('member'), false)
+})
+
+test('desiredRoles keeps a held module-declared role, also with the vereino_ prefix (#1717)', () => {
+  const base = { assignments: [], hasAccount: true, payerEligible: false, declaredRoles: ['vereino_referee'] }
+  assert.deepEqual(desiredRoles({ ...base, currentRoles: ['vereino_referee', 'vereino_other'] }, TODAY), [
+    'vereino_member',
+    'vereino_referee',
+  ])
+  // Declared but not held: the sync grants nothing; the declaring module grants it.
+  assert.deepEqual(desiredRoles({ ...base, currentRoles: [] }, TODAY), ['vereino_member'])
+  // Without the declaration the same role goes, as before.
+  assert.deepEqual(
+    desiredRoles({ currentRoles: ['vereino_referee'], assignments: [], hasAccount: true, payerEligible: false }, TODAY),
+    ['vereino_member'],
+  )
+})
+
+test('desiredRoles never keeps a catalogue role a module declares (#1717)', () => {
+  const roles = desiredRoles(
+    {
+      currentRoles: ['vereino_club_admin', 'vereino_payer', 'vereino_referee'],
+      assignments: [],
+      hasAccount: true,
+      payerEligible: false,
+      declaredRoles: ['vereino_club_admin', 'vereino_payer', 'vereino_referee'],
+    },
+    TODAY,
+  )
+  assert.deepEqual(roles, ['vereino_member', 'vereino_referee'])
+})
+
+test('desiredRoles adds no vereino_member for a module-owned account (#1717)', () => {
+  const base = {
+    currentRoles: ['vereino_member', 'vereino_referee', 'platform-role'],
+    assignments: [],
+    hasAccount: true,
+    payerEligible: false,
+    declaredRoles: ['vereino_referee'],
+  }
+  assert.deepEqual(desiredRoles({ ...base, moduleOwnedAccount: true }, TODAY), ['platform-role', 'vereino_referee'])
+  // Only the hasAccount rule is skipped: an assignment and the payer rule still grant their roles.
+  assert.deepEqual(
+    desiredRoles(
+      {
+        ...base,
+        moduleOwnedAccount: true,
+        payerEligible: true,
+        assignments: [{ role: 'coach', validFrom: '2026-01-01', validTo: null }],
+      },
+      TODAY,
+    ),
+    ['platform-role', 'vereino_coach', 'vereino_member', 'vereino_payer', 'vereino_referee'],
+  )
+  // Unchanged default: an account not marked as module-owned keeps vereino_member.
+  assert.deepEqual(desiredRoles({ ...base, moduleOwnedAccount: false }, TODAY), [
+    'platform-role',
+    'vereino_member',
+    'vereino_referee',
+  ])
 })
 
 test('sameRoleSet compares as sets', () => {
