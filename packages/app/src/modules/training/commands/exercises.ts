@@ -10,7 +10,8 @@
 //   phase 2 an exercise of a listed outline of the library, #1723: 409 `exercise_changed` once that outline was
 //   re-published with the exercise changed) appended to a part of an outline the caller may edit, with its origin
 //   (DD-EX03); 409 `part_full` at 12 exercises, `outline_locked` 72 hours after the session, the platform conflict on
-//   a stale outline version. The image's bytes are copied as a file of the outline after the commit; an outline
+//   a stale outline version; since phase 3 (#1690) also a shared or starter exercise of the library (404
+//   `exercise_not_found` once withdrawn or hidden). The image's bytes are copied as a file of the outline after the commit; an outline
 //   holding 12 images gets the exercise without it (`imageSkipped`). Undo restores the outline as it
 //   was (the copied file is left to the outline's usual clean-up, as an outline edit's undo does).
 // Exercise text is coaching content and the author a scalar id, so the stored input holds no personal data.
@@ -45,7 +46,9 @@ import {
   type ExerciseActor,
 } from '../lib/exercises'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION, imageFits } from '../lib/images'
+import { readCredit } from '../lib/library'
 import { outlineOrigin } from '../lib/library-exercises'
+import { sharedExerciseClub, sharedOrigin } from '../lib/library-shared-exercises'
 import { readParts, type ExerciseOrigin, type OutlineImageRef, type OutlinePart } from '../lib/outline'
 import { clubName, findOccurrence, sectionDiscipline, type TrainingScope } from '../services/directory'
 import { readOutlineImage } from '../services/images'
@@ -183,7 +186,7 @@ function exerciseLoader(ctx: CommandRuntimeContext, includeDeleted = false) {
  * The scope check of a change of an existing exercise. An exercise the caller may not even read answers 404 (an own
  * exercise of another coach is not theirs to know of), one they read but may not change 403 `exercise_not_editable`.
  */
-async function authorizeExercise<TSchema extends z.ZodType>(
+export async function authorizeExercise<TSchema extends z.ZodType>(
   ctx: CommandRuntimeContext,
   em: EntityManager,
   input: TSchema,
@@ -223,7 +226,7 @@ async function authorizeExercise<TSchema extends z.ZodType>(
  * The caller as the library sees them: their person and whether they administer the club. Resolved before the write
  * transaction (#549); no session scope (a replay, a job) reads as nobody.
  */
-async function actorOf(ctx: CommandRuntimeContext): Promise<ExerciseActor> {
+export async function actorOf(ctx: CommandRuntimeContext): Promise<ExerciseActor> {
   const prefetched = await prefetchSessionScope(ctx)
   const scope = prefetched?.scope ?? []
   return { personId: selfPersonId(scope), clubAdmin: hasKind(scope, 'club_admin') }
@@ -609,6 +612,20 @@ async function sourceOfOutline(ctx: CommandRuntimeContext, club: TrainingScope, 
   return found
 }
 
+/**
+ * A listed shared or starter exercise of the library the club may see (exercise library spec phase 3; #1690): 404
+ * `exercise_not_found` once it was withdrawn, hidden or removed.
+ */
+async function sourceOfShared(ctx: CommandRuntimeContext, club: TrainingScope, ref: string, em: EntityManager) {
+  const row = await libraryOf(ctx).sharedExercise(
+    ref,
+    { kind: 'club', organizationId: club.organizationId, personId: null },
+    em,
+  )
+  if (!row) return trainingErrors.throw('exercise_not_found')
+  return row
+}
+
 export type LoadExerciseResult = {
   entity: Outline
   actingRole: ActingRole
@@ -628,6 +645,7 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
       image?:
         | { kind: 'exercise'; exerciseId: string; attachmentId: string; ref: string }
         | { kind: 'outline'; entryId: string; index: number; ref: string }
+        | { kind: 'shared'; ref: string }
     } = {}
     const result = await inWriteTransaction(ctx, 'training.outlines.load_exercise', async (em) => {
       // The source first: another club's exercise, or a library exercise the club may not see (or whose outline was
@@ -638,6 +656,8 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
         const source = probe.data.source
         if (source.kind === 'outline') {
           await sourceOfOutline(ctx, trusted, source.ref, em)
+        } else if (source.kind === 'shared' || source.kind === 'starter') {
+          await sourceOfShared(ctx, trusted, source.ref, em)
         } else {
           const row = await em.findOne(Exercise, { id: source.ref, ...trusted, deletedAt: null })
           if (!row || !canReadExercise(row, actor)) return trainingErrors.throw('exercise_not_found')
@@ -672,6 +692,17 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
         if (found.exercise.image !== null) {
           image = { kind: 'outline', entryId: found.entry.id, index: found.exercise.image, ref: source.ref }
         }
+      } else if (source.kind === 'shared' || source.kind === 'starter') {
+        const shared = await sourceOfShared(ctx, club, source.ref, em)
+        loadable = {
+          content: shared,
+          origin: sharedOrigin(
+            shared,
+            sharedExerciseClub(readCredit(shared.credit) ?? { clubName: '', authorName: null, adaptedFrom: null }),
+          ),
+          hasImage: Boolean(shared.image),
+        }
+        if (shared.image) image = { kind: 'shared', ref: shared.id }
       } else {
         const exercise = await em.findOne(Exercise, { id: source.ref, ...club, deletedAt: null })
         if (!exercise || !canReadExercise(exercise, actor)) return trainingErrors.throw('exercise_not_found')
@@ -703,14 +734,13 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
     if (box.image) {
       const club = scopeOf(result.entity)
       const source = box.image
+      const viewer = { kind: 'club' as const, organizationId: club.organizationId, personId: actor.personId }
       const file =
         source.kind === 'outline'
-          ? await libraryOf(ctx).readImage(source.entryId, source.index, {
-              kind: 'club',
-              organizationId: club.organizationId,
-              personId: actor.personId,
-            })
-          : await readExerciseImage(ctx, club, source.exerciseId, source.attachmentId)
+          ? await libraryOf(ctx).readImage(source.entryId, source.index, viewer)
+          : source.kind === 'shared'
+            ? await libraryOf(ctx).readExerciseImage(source.ref, viewer)
+            : await readExerciseImage(ctx, club, source.exerciseId, source.attachmentId)
       if (file) {
         const outlineId = result.entity.id
         const ref = source.ref

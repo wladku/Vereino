@@ -58,8 +58,12 @@ export type EntryStatus = (typeof ENTRY_STATUSES)[number]
 export const LIBRARY_LICENCE = 'CC-BY-SA-4.0'
 export const LIBRARY_LICENCE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'
 
-/** The version of the terms an author accepts before the first publication (`training_authors`). */
-export const LIBRARY_TERMS_VERSION = '2026-11-25'
+/**
+ * The version of the terms an author accepts before the first publication (`training_authors`). One terms text covers
+ * outlines and exercises (exercise library spec DD-EX11, Q-EX08, owner decision on #1690, 2026-12-17): the version of
+ * 2026-12-18 makes every author, outline authors included, accept again at their next publication.
+ */
+export const LIBRARY_TERMS_VERSION = '2026-12-18'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Configuration (DD-O10, DD-O12)

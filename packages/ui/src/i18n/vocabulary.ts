@@ -73,6 +73,11 @@ export type VocabularyStore = {
   subscribe: (listener: () => void) => () => void
   /** Starts the read unless one is running or the map is cached; a failed read keeps nothing, so the next asks again. */
   load: () => void
+  /**
+   * Reads the map again although it is cached (after the club changed an override, REQ-SV11; #1740); the cached map
+   * stays until the new one arrives, and a failed read keeps it. Nothing starts while a read is running.
+   */
+  reload: () => void
 }
 
 export function createVocabularyStore(read: () => Promise<VocabularyMap | null>): VocabularyStore {
@@ -85,6 +90,15 @@ export function createVocabularyStore(read: () => Promise<VocabularyMap | null>)
     map = value
     for (const listener of listeners) listener()
   }
+  const start = () => {
+    if (running) return
+    running = true
+    void Promise.resolve()
+      .then(read)
+      .then(settle, () => {
+        settle(null)
+      })
+  }
   return {
     snapshot: () => map,
     subscribe: (listener) => {
@@ -94,14 +108,9 @@ export function createVocabularyStore(read: () => Promise<VocabularyMap | null>)
       }
     },
     load: () => {
-      if (running || map) return
-      running = true
-      void Promise.resolve()
-        .then(read)
-        .then(settle, () => {
-          settle(null)
-        })
+      if (!map) start()
     },
+    reload: start,
   }
 }
 
@@ -130,6 +139,14 @@ let sharedStore: VocabularyStore | null = null
 export function sharedVocabularyStore(call: VocabularyApiCall): VocabularyStore {
   sharedStore ??= createVocabularyStore(vocabularyReadOver(call))
   return sharedStore
+}
+
+/**
+ * Reads the page's map again after a save that changes it (the section or club-wide words, REQ-SV11; #1740), so the
+ * page and the next client-side navigation speak the new words; nothing happens before the first read.
+ */
+export function reloadVocabulary(): void {
+  sharedStore?.reload()
 }
 
 /**

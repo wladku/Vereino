@@ -111,7 +111,8 @@ export const exerciseImageSchema = z.object({ id: z.uuid() }).strict()
 /**
  * Loads an exercise into a part of an outline (`training.outlines.load_exercise`): an own or club exercise of the club
  * (`kind: 'exercise'`, phase 1) or an exercise of a listed outline of the library (`kind: 'outline'`, its ref
- * `<entry id>.<part>.<index>.<hash>`, phase 2, #1723); `outlineUpdatedAt` is the outline's lock token.
+ * `<entry id>.<part>.<index>.<hash>`, phase 2, #1723) or a shared or starter exercise of the library (`kind: 'shared'`
+ * or `'starter'`, its id, phase 3, #1690); `outlineUpdatedAt` is the outline's lock token.
  */
 export const loadExerciseSchema = z
   .object({
@@ -120,6 +121,9 @@ export const loadExerciseSchema = z
     source: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('exercise'), ref: z.uuid() }).strict(),
       z.object({ kind: z.literal('outline'), ref: outlineExerciseRefSchema }).strict(),
+      // A shared or starter exercise of the library by its id (phase 3, #1690); the copy's origin takes the row's kind.
+      z.object({ kind: z.literal('shared'), ref: z.uuid() }).strict(),
+      z.object({ kind: z.literal('starter'), ref: z.uuid() }).strict(),
     ]),
     outlineUpdatedAt: z.string().min(1).max(64),
   })

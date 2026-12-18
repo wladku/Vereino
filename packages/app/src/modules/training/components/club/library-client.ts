@@ -164,9 +164,10 @@ export async function reportEntry(
   entryId: string,
   input: { reason: ReportReason; note: string | null },
   errorMessage: string,
-  options: { public?: boolean } = {},
+  options: { public?: boolean; subject?: 'outline' | 'exercise' } = {},
 ): Promise<void> {
-  const base = options.public ? '/api/training/public/library' : '/api/training/library'
+  const root = options.public ? '/api/training/public/library' : '/api/training/library'
+  const base = options.subject === 'exercise' ? `${root}/exercises` : root
   await apiCallOrThrow(
     `${base}/${encodeURIComponent(entryId)}/report`,
     { method: 'POST', ...json(input) },

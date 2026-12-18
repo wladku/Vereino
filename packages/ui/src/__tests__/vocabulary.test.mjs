@@ -59,6 +59,7 @@ import {
   VOCABULARY_ROUTE,
   createVocabularyStore,
   parseVocabularyMap,
+  reloadVocabulary,
   sectionVocabulary,
   serverVocabularySnapshot,
   sharedVocabularyStore,
@@ -143,6 +144,35 @@ test('a failed or refused read keeps nothing, so the next load asks again', asyn
   assert.equal(reads, 3)
 })
 
+test('reload reads a cached map again, keeps it on a failure and starts nothing while a read runs (#1740)', async () => {
+  const club = { ...MAP, club: 'sport' }
+  // Lazy answers: a rejected promise made ahead of its read would be reported as unhandled.
+  const answers = [async () => MAP, async () => Promise.reject(new Error('offline')), async () => club]
+  let reads = 0
+  const store = createVocabularyStore(() => answers[reads++]())
+  const seen = []
+  store.subscribe(() => seen.push(store.snapshot()))
+  store.load()
+  store.reload()
+  await tick()
+  assert.equal(reads, 1)
+  assert.equal(store.snapshot(), MAP)
+  store.reload()
+  await tick()
+  assert.equal(store.snapshot(), MAP)
+  store.reload()
+  await tick()
+  assert.equal(store.snapshot(), club)
+  assert.equal(reads, 3)
+  assert.deepEqual(seen, [MAP, club])
+})
+
+test('reloading before the page has a store does nothing', () => {
+  assert.doesNotThrow(() => {
+    reloadVocabulary()
+  })
+})
+
 test('the read calls the route and parses only an ok answer', async () => {
   const calls = []
   const ok = vocabularyReadOver(async (url, init) => {
@@ -168,6 +198,10 @@ test('the shared store is one per page, the effect loads it and the server snaps
   await tick()
   assert.equal(store.snapshot(), null)
   vocabularyLoadEffect(store)()
+  await tick()
+  assert.deepEqual(store.snapshot(), MAP)
+  // A save that changes the words reads the shared map again (#1740).
+  reloadVocabulary()
   await tick()
   assert.deepEqual(store.snapshot(), MAP)
   assert.equal(serverVocabularySnapshot(), null)

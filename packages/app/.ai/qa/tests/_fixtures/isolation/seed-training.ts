@@ -171,4 +171,11 @@ export const seedTrainingLibrary: ModuleSeed = async ({ seeded, api }) => {
   const found = (exercises.body?.items ?? []).find((item) => item.entryId === refs.libraryPublicEntry)
   if (!found) throw new Error('[seed-training] the shared outline’s exercise is not in the library search')
   refs.libraryExercise = found.ref
+  // The exercise library phase 3 (#1690): the club's exercise (it has an image) shared with the public.
+  const sharedExercise = await api<{ sharedId?: string }>('POST', `/api/training/exercises/${refs.exercise}/publish`, {
+    token: coach,
+    data: { visibility: 'public', confirmImageRights: true },
+    status: 201,
+  })
+  refs.librarySharedExercise = String(sharedExercise.body?.sharedId)
 }
