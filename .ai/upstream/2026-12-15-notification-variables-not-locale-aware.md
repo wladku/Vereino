@@ -1,8 +1,8 @@
 ---
 title: "feat(notifications): let notification variables be formatted in the reader's locale (numbers, dates, plurals)"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/13077"
 found: 2026-12-15
 open_mercato_version: 0.10.1
 ---
