@@ -2,7 +2,7 @@
 // The read view of an outline (training outlines spec M-O6: "read view with parts and exercises"; REQ-O08; #683): the
 // header facts (age category, duration against the planned minutes, players, goal, specific goals, equipment), then
 // the three parts with their exercises — name, minutes, organisation, coaching points and the image. Used on the
-// session page widget and on the outline page.
+// session page widget and on the outline page. The outline's files (#1732) come before the parts, to open only.
 import * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
@@ -10,6 +10,7 @@ import { useClubVocabularyT } from '@vereino/ui'
 import { outlineImageUrl } from '../../lib/images'
 import { OUTLINE_PARTS, type OutlineExercise } from '../../lib/outline'
 import type { Outline } from './club-client'
+import { OutlineFiles } from './OutlineFiles'
 
 function Exercise({ outlineId, exercise, index }: { outlineId: string; exercise: OutlineExercise; index: number }) {
   const t = useClubVocabularyT(useT(), apiCall)
@@ -50,8 +51,19 @@ function Exercise({ outlineId, exercise, index }: { outlineId: string; exercise:
   )
 }
 
-/** `facts={false}` shows the parts only (the back-office form edits the header itself; #847). */
-export function OutlineReadView({ outline, facts: showFacts = true }: { outline: Outline; facts?: boolean }) {
+/**
+ * `facts={false}` shows the parts only (the back-office form edits the header itself; #847); `files={false}` leaves the
+ * files out (the panel shows its own files panel; #1732).
+ */
+export function OutlineReadView({
+  outline,
+  facts: showFacts = true,
+  files: showFiles = true,
+}: {
+  outline: Outline
+  facts?: boolean
+  files?: boolean
+}) {
   const t = useClubVocabularyT(useT(), apiCall)
   const facts: Array<[string, React.ReactNode]> = [
     [t('training.outline.fields.ageCategory'), outline.ageCategory],
@@ -79,6 +91,7 @@ export function OutlineReadView({ outline, facts: showFacts = true }: { outline:
           ))}
         </dl>
       ) : null}
+      {showFiles ? <OutlineFiles outline={outline} /> : null}
       {OUTLINE_PARTS.map((part) => (
         <section key={part} className="flex flex-col gap-2" aria-labelledby={`outline-${outline.id}-${part}`}>
           <h3 id={`outline-${outline.id}-${part}`} className="flex items-baseline justify-between gap-2 font-semibold">

@@ -181,6 +181,15 @@ export default function SessionOutlineWidget({
       <div className="flex flex-col gap-3" data-testid="training-widget-outline">
         <p className="font-semibold" data-testid="training-widget-topic">
           {outline.topic}
+          {outline.files.length > 0 ? (
+            <span
+              className="text-muted-foreground ml-2 text-sm font-normal"
+              aria-label={t('training.files.countLabel', { count: outline.files.length })}
+              data-testid="training-widget-file-count"
+            >
+              <span aria-hidden="true">📎 {outline.files.length}</span>
+            </span>
+          ) : null}
         </p>
         {outline.locked ? <Notice>{t('training.editor.locked')}</Notice> : null}
         <OutlineReadView outline={outline} />
