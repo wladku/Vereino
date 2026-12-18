@@ -99,7 +99,12 @@ function installCatchAllHooks() {
       const parent = context.parentURL?.startsWith('file:') ? fileURLToPath(context.parentURL) : null
       if (parent && isWorkspaceSource(parent) && specifier.startsWith('.') && !path.extname(specifier)) {
         const base = path.resolve(path.dirname(parent), specifier)
-        for (const candidate of [`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]) {
+        for (const candidate of [
+          `${base}.ts`,
+          `${base}.tsx`,
+          path.join(base, 'index.ts'),
+          path.join(base, 'index.tsx'),
+        ]) {
           if (fs.existsSync(candidate)) return { url: pathToFileURL(candidate).href, shortCircuit: true }
         }
       }
@@ -188,7 +193,8 @@ async function runStep(step) {
       deny.registerFeatureDeny({
         id: 'qa_fixture.features',
         features: [step.feature],
-        appliesToTenant: async (tenantId) => (featureExcept ? !featureExcept.has(tenantId) : featureTenants.has(tenantId)),
+        appliesToTenant: async (tenantId) =>
+          featureExcept ? !featureExcept.has(tenantId) : featureTenants.has(tenantId),
       })
       return { registered: deny.featureDenies().map((entry) => entry.id) }
     }
@@ -206,7 +212,12 @@ async function runStep(step) {
     }
     case 'sql': {
       const container = await di.createRequestContainer()
-      return { rows: await container.resolve('em').fork().execute(step.sql, step.params ?? []) }
+      return {
+        rows: await container
+          .resolve('em')
+          .fork()
+          .execute(step.sql, step.params ?? []),
+      }
     }
     default:
       throw new Error(`[probe] unknown step ${step.op}`)

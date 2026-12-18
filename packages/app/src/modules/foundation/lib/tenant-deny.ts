@@ -202,7 +202,8 @@ export function featureDenied(granted: string, denied: string): boolean {
 export function deniedFeaturesIn(granted: readonly unknown[], denied: readonly string[]): string[] {
   if (denied.length === 0) return []
   return granted.filter(
-    (feature): feature is string => typeof feature === 'string' && denied.some((pattern) => featureDenied(feature, pattern)),
+    (feature): feature is string =>
+      typeof feature === 'string' && denied.some((pattern) => featureDenied(feature, pattern)),
   )
 }
 

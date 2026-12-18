@@ -21,7 +21,12 @@ export type DeniedFeatureFinding = {
 
 export type FeatureDenyStripResult = { tenants: number; rolesChanged: number; usersChanged: number }
 
-type AclRow = { id: string; featuresJson?: string[] | null; role?: { id: string } | string; user?: { id: string } | string }
+type AclRow = {
+  id: string
+  featuresJson?: string[] | null
+  role?: { id: string } | string
+  user?: { id: string } | string
+}
 
 function subjectIdOf(row: AclRow, kind: 'role' | 'user'): string {
   const ref = kind === 'role' ? row.role : row.user

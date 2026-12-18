@@ -284,7 +284,9 @@ const aclDeny: ModuleCli = {
   command: 'acl-deny',
   async run(argv) {
     if (argv.length !== 1 || argv[0] !== 'status') {
-      process.stderr.write(`${argv.length === 0 ? 'Missing action' : `Unknown arguments ${argv.join(' ')}`}\n${ACL_DENY_USAGE}`)
+      process.stderr.write(
+        `${argv.length === 0 ? 'Missing action' : `Unknown arguments ${argv.join(' ')}`}\n${ACL_DENY_USAGE}`,
+      )
       throw new Error('[internal] foundation acl-deny: invalid options')
     }
     if (featureDenies().length === 0) return

@@ -144,7 +144,11 @@ describe('tenantPrefixDenied', () => {
   it('composes entries: any refusal wins', async () => {
     registerTenantPrefixDeny(fixturePrefix({ id: 'fixture.a', allows: () => Promise.resolve(true) }))
     registerTenantPrefixDeny(
-      fixturePrefix({ id: 'fixture.b', apiPrefixes: ['/api/fixture_mod/private'], allows: () => Promise.resolve(false) }),
+      fixturePrefix({
+        id: 'fixture.b',
+        apiPrefixes: ['/api/fixture_mod/private'],
+        allows: () => Promise.resolve(false),
+      }),
     )
     expect(await tenantPrefixDenied('api', '/api/fixture_mod/public', auth('t'), container)).toBe(false)
     expect(await tenantPrefixDenied('api', '/api/fixture_mod/private/1', auth('t'), container)).toBe(true)
@@ -164,7 +168,9 @@ describe('tenantPrefixDenied', () => {
 
 describe('registerFeatureDeny', () => {
   it('stores sorted unique features, replaces by id and lists by id', () => {
-    registerFeatureDeny(fixtureFeatures({ id: 'fixture.b', features: ['fixture_mod.view', 'fixture_mod.a', 'fixture_mod.view'] }))
+    registerFeatureDeny(
+      fixtureFeatures({ id: 'fixture.b', features: ['fixture_mod.view', 'fixture_mod.a', 'fixture_mod.view'] }),
+    )
     registerFeatureDeny(fixtureFeatures({ id: 'fixture.a', features: ['other_mod.*'] }))
     expect(featureDenies().map((entry) => [entry.id, entry.features])).toEqual([
       ['fixture.a', ['other_mod.*']],

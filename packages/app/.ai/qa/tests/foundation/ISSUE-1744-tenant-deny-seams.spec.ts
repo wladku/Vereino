@@ -36,7 +36,9 @@ function runProbe(steps: Step[]): Array<Record<string, unknown>> {
     })
     const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
     if (run.status !== 0 || !last.startsWith('{')) {
-      throw new Error(`[internal] the tenant deny probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`)
+      throw new Error(
+        `[internal] the tenant deny probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
     }
     return (JSON.parse(last) as { outputs: Array<Record<string, unknown>> }).outputs
   } finally {
