@@ -13,6 +13,7 @@ import {
   type ExerciseTags,
   type GrantKind,
 } from '@vereino/core'
+import { outlineExerciseRefSchema } from './library-exercises'
 import {
   OUTLINE_LANGUAGES,
   OUTLINE_LIMITS,
@@ -108,14 +109,18 @@ export const exerciseDeleteSchema = z.object({ id: z.uuid() }).strict()
 export const exerciseImageSchema = z.object({ id: z.uuid() }).strict()
 
 /**
- * Loads an exercise into a part of an outline (`training.outlines.load_exercise`): phase 1's source is an own or club
- * exercise (`kind: 'exercise'`); `outlineUpdatedAt` is the outline's lock token.
+ * Loads an exercise into a part of an outline (`training.outlines.load_exercise`): an own or club exercise of the club
+ * (`kind: 'exercise'`, phase 1) or an exercise of a listed outline of the library (`kind: 'outline'`, its ref
+ * `<entry id>.<part>.<index>.<hash>`, phase 2, #1723); `outlineUpdatedAt` is the outline's lock token.
  */
 export const loadExerciseSchema = z
   .object({
     id: z.uuid(),
     part: z.enum(OUTLINE_PARTS),
-    source: z.object({ kind: z.literal('exercise'), ref: z.uuid() }).strict(),
+    source: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('exercise'), ref: z.uuid() }).strict(),
+      z.object({ kind: z.literal('outline'), ref: outlineExerciseRefSchema }).strict(),
+    ]),
     outlineUpdatedAt: z.string().min(1).max(64),
   })
   .strict()

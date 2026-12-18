@@ -4,7 +4,8 @@
 // exercise saved from the own outline's main exercise, with a copy of its image (`exercise`). Phase 4 (#685):
 // the club opens its library level to `public`, shares the own outline (with its image) with the public
 // (`libraryPublicEntry`) and the series outline with clubs on Vereino (`libraryEntry`) — the library tenant is created
-// first (`training library-init`, idempotent; the harness configures it).
+// first (`training library-init`, idempotent; the harness configures it); the ref of the public outline's main
+// exercise is `libraryExercise` (exercise library phase 2, #1723).
 import { expect } from '@playwright/test'
 import { addDays, safeDay, weekdayOf } from '../activities'
 import { OPTIMISTIC_LOCK_HEADER, mercato } from '../club'
@@ -134,4 +135,13 @@ export const seedTrainingLibrary: ModuleSeed = async ({ seeded, api }) => {
     status: 201,
   })
   refs.libraryEntry = String(series.body?.entryId)
+  // The exercise library phase 2 (#1723): the main exercise of the public outline, with its image, by its ref.
+  const exercises = await api<{ items?: { ref: string; entryId: string; part: string }[] }>(
+    'GET',
+    '/api/training/library/exercises?part=main&pageSize=50',
+    { token: coach, status: 200 },
+  )
+  const found = (exercises.body?.items ?? []).find((item) => item.entryId === refs.libraryPublicEntry)
+  if (!found) throw new Error('[seed-training] the shared outline’s exercise is not in the library search')
+  refs.libraryExercise = found.ref
 }

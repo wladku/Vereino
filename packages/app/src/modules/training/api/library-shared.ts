@@ -111,3 +111,38 @@ export const reportBodySchema = z.object({
   reason: z.enum(['copyright', 'wrong_content', 'offensive', 'other']),
   note: z.string().max(500).nullable().optional(),
 })
+
+/** An exercise of a listed outline (exercise library spec phase 2, DD-EX04, DD-EX05; #1723). */
+export const libraryExerciseViewSchema = z.object({
+  ref: z
+    .string()
+    .describe('`<entry id>.<part>.<index>.<hash>`: what a load names; 409 `exercise_changed` once changed'),
+  source: z.literal('outline'),
+  entryId: z.uuid().describe('The listed outline the exercise belongs to'),
+  part: z.enum(OUTLINE_PARTS),
+  index: z.number().int(),
+  name: z.string(),
+  minutes: z.number().int(),
+  organisation: z.string(),
+  coachingPoints: z.string(),
+  imageUrl: z.string().nullable(),
+  topic: z.string().describe('The outline’s topic'),
+  ageCategory: z.string().describe('The outline’s age category label'),
+  discipline: z.string(),
+  language: z.string(),
+  clubName: z.string().describe('The club the exercise credits'),
+  authorName: z.string().nullable().describe('The outline’s author, “First L.” only with their name consent'),
+  averageRating: z.number().nullable().describe('The outline’s rating (DD-EX05)'),
+  ratingCount: z.number().int(),
+  userCount: z.number().int(),
+  publishedAt: z.string(),
+  ownClub: z.boolean(),
+})
+
+export const libraryExerciseListSchema = z.object({
+  items: z.array(libraryExerciseViewSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  totalPages: z.number().int(),
+})

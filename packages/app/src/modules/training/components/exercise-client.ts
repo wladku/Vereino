@@ -186,10 +186,13 @@ export async function removeExerciseImage(id: string, lockToken: string, errorMe
 
 export type LoadedExercise = { id: string; updatedAt: string; part: OutlinePart; index: number; imageSkipped: boolean }
 
+/** What a load names: an own or club exercise, or an exercise of a listed library outline by its ref (#1723). */
+export type ExerciseSource = { kind: 'exercise' | 'outline'; ref: string }
+
 /** Loads a copy of an exercise at the end of `part` of the outline (its lock token in the body). */
 export async function loadExercise(
   outlineId: string,
-  input: { part: OutlinePart; exerciseId: string; outlineUpdatedAt: string },
+  input: { part: OutlinePart; source: ExerciseSource; outlineUpdatedAt: string },
   errorMessage: string,
 ): Promise<LoadedExercise> {
   const call = await apiCallOrThrow<LoadedExercise>(
@@ -199,7 +202,7 @@ export async function loadExercise(
       headers: json,
       body: JSON.stringify({
         part: input.part,
-        source: { kind: 'exercise', ref: input.exerciseId },
+        source: input.source,
         outlineUpdatedAt: input.outlineUpdatedAt,
       }),
     },
@@ -207,4 +210,95 @@ export async function loadExercise(
   )
   if (!call.result) throw new Error(errorMessage)
   return call.result
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The library's exercises of listed outlines (exercise library spec phase 2, DD-EX04, DD-EX12; #1723)
+
+export const LIBRARY_EXERCISES_QUERY_KEY = 'training-library-exercises'
+
+export type LibraryExercise = {
+  ref: string
+  source: 'outline'
+  entryId: string
+  part: OutlinePart
+  index: number
+  name: string
+  minutes: number
+  organisation: string
+  coachingPoints: string
+  imageUrl: string | null
+  topic: string
+  ageCategory: string
+  discipline: string
+  language: string
+  clubName: string
+  authorName: string | null
+  averageRating: number | null
+  ratingCount: number
+  userCount: number
+  publishedAt: string
+  ownClub: boolean
+}
+
+export type LibraryExerciseFilters = {
+  q?: string
+  part?: OutlinePart
+  ageCategory?: string
+  discipline?: string
+  topic?: string
+  equipment?: string
+  players?: string
+  sort?: 'ranking' | 'used' | 'newest'
+  page?: number
+  pageSize?: number
+}
+
+export type LibraryExercisePage = {
+  items: LibraryExercise[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export function libraryExerciseListUrl(filters: LibraryExerciseFilters): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '' && value !== null) params.set(key, String(value))
+  }
+  const query = params.toString()
+  return `/api/training/library/exercises${query ? `?${query}` : ''}`
+}
+
+/**
+ * Whether the library serves this coach: false while it is not configured on the instance (404
+ * `library_not_configured`) or the coach lacks `training.library.use` (403, kept off the platform's toast).
+ */
+export function useLibraryExercisesAvailable(enabled: boolean) {
+  return useQuery({
+    queryKey: [LIBRARY_EXERCISES_QUERY_KEY, 'available'],
+    enabled,
+    queryFn: async (): Promise<boolean> => {
+      const call = await apiCall<LibraryExercisePage>(libraryExerciseListUrl({ pageSize: 1 }), {
+        headers: { ...OWN_FORBIDDEN_HEADERS },
+      })
+      return call.ok
+    },
+  })
+}
+
+/** Reads one page of the library's exercises (403 kept off the platform's toast). */
+export async function fetchLibraryExercises(filters: LibraryExerciseFilters): Promise<LibraryExercisePage> {
+  const call = await apiCall<LibraryExercisePage>(libraryExerciseListUrl(filters), {
+    headers: { ...OWN_FORBIDDEN_HEADERS },
+  })
+  if (!call.ok || !call.result) throw new Error(String(call.status))
+  return call.result
+}
+
+/** The error code of a failed call (`apiCallOrThrow` copies the response body onto the error). */
+export function errorCodeOf(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : null
 }

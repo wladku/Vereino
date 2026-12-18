@@ -6,11 +6,13 @@
 //   by a coordinator of its section. A tag outside the discipline's lists answers 422 `exercise_tag_unknown`.
 // - `training.exercises.images.set|remove` — the exercise's one image (JPEG, PNG or WebP up to 5 MB), a file owned by
 //   the exercise alone, so a replaced or removed one is released after the commit.
-// - `training.outlines.load_exercise` — a copy of an exercise the caller may read appended to a part of an outline the
-//   caller may edit, with its origin (DD-EX03); 409 `part_full` at 12 exercises, `outline_locked` 72 hours after the
-//   session, the platform conflict on a stale outline version. The image's bytes are copied as a file of the outline
-//   after the commit; an outline holding 12 images gets the exercise without it (`imageSkipped`). Undo restores the
-//   outline as it was (the copied file is left to the outline's usual clean-up, as an outline edit's undo does).
+// - `training.outlines.load_exercise` — a copy of an exercise the caller may read (an own or club exercise, or since
+//   phase 2 an exercise of a listed outline of the library, #1723: 409 `exercise_changed` once that outline was
+//   re-published with the exercise changed) appended to a part of an outline the caller may edit, with its origin
+//   (DD-EX03); 409 `part_full` at 12 exercises, `outline_locked` 72 hours after the session, the platform conflict on
+//   a stale outline version. The image's bytes are copied as a file of the outline after the commit; an outline
+//   holding 12 images gets the exercise without it (`imageSkipped`). Undo restores the outline as it
+//   was (the copied file is left to the outline's usual clean-up, as an outline edit's undo does).
 // Exercise text is coaching content and the author a scalar id, so the stored input holds no personal data.
 import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
@@ -37,14 +39,17 @@ import {
   exerciseUpdateSchema,
   isLoadedCopy,
   loadExerciseSchema,
+  type ExerciseContent,
   loadOrigin,
   savedOrigin,
   type ExerciseActor,
 } from '../lib/exercises'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION, imageFits } from '../lib/images'
+import { outlineOrigin } from '../lib/library-exercises'
 import { readParts, type ExerciseOrigin, type OutlineImageRef, type OutlinePart } from '../lib/outline'
 import { clubName, findOccurrence, sectionDiscipline, type TrainingScope } from '../services/directory'
 import { readOutlineImage } from '../services/images'
+import { TRAINING_LIBRARY, type TrainingLibrary } from '../services/library'
 import { readOutline } from '../services/outline-view'
 import { attachmentServiceOf, type CheckedImage } from './images'
 import {
@@ -60,6 +65,9 @@ import {
   throwFieldError,
   type OutlineSnapshot,
 } from './shared'
+
+const libraryOf = (ctx: Pick<CommandRuntimeContext, 'container'>): TrainingLibrary =>
+  ctx.container.resolve<TrainingLibrary>(TRAINING_LIBRARY)
 
 const scopeOf = (row: { tenantId: string; organizationId: string }): TrainingScope => ({
   tenantId: row.tenantId,
@@ -585,6 +593,22 @@ const removeImageCommand: CommandHandler<Record<string, unknown>, ExerciseComman
 // ---------------------------------------------------------------------------------------------------------------------
 // Load into an outline
 
+/**
+ * The exercise of a listed outline a ref names, as the club sees the library (exercise library spec DD-EX04; #1723):
+ * 404 `exercise_not_found` when the outline is not listed at a level the club sees (withdrawn, hidden, removed),
+ * 409 `exercise_changed` when the outline was re-published with that exercise changed or moved.
+ */
+async function sourceOfOutline(ctx: CommandRuntimeContext, club: TrainingScope, ref: string, em: EntityManager) {
+  const found = await libraryOf(ctx).outlineExercise(
+    ref,
+    { kind: 'club', organizationId: club.organizationId, personId: null },
+    em,
+  )
+  if (found.status === 'not_found') return trainingErrors.throw('exercise_not_found')
+  if (found.status === 'changed') return trainingErrors.throw('exercise_changed')
+  return found
+}
+
 export type LoadExerciseResult = {
   entity: Outline
   actingRole: ActingRole
@@ -600,14 +624,24 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
   isUndoable: true,
   async execute(rawInput, ctx) {
     const actor = await actorOf(ctx)
-    const box: { image?: { exerciseId: string; attachmentId: string } } = {}
+    const box: {
+      image?:
+        | { kind: 'exercise'; exerciseId: string; attachmentId: string; ref: string }
+        | { kind: 'outline'; entryId: string; index: number; ref: string }
+    } = {}
     const result = await inWriteTransaction(ctx, 'training.outlines.load_exercise', async (em) => {
-      // The source first, in the trusted club only: another club's exercise answers 404 whatever the outline's state.
+      // The source first: another club's exercise, or a library exercise the club may not see (or whose outline was
+      // withdrawn), answers 404 whatever the outline's state; a changed outline exercise 409 `exercise_changed`.
       const trusted = trustedScopeOf(ctx)
       const probe = loadExerciseSchema.safeParse(rawInput)
       if (trusted && probe.success) {
-        const source = await em.findOne(Exercise, { id: probe.data.source.ref, ...trusted, deletedAt: null })
-        if (!source || !canReadExercise(source, actor)) return trainingErrors.throw('exercise_not_found')
+        const source = probe.data.source
+        if (source.kind === 'outline') {
+          await sourceOfOutline(ctx, trusted, source.ref, em)
+        } else {
+          const row = await em.findOne(Exercise, { id: source.ref, ...trusted, deletedAt: null })
+          if (!row || !canReadExercise(row, actor)) return trainingErrors.throw('exercise_not_found')
+        }
       }
       const authorized = await authorizeScoped(
         {
@@ -626,31 +660,60 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
       const club = scopeOf(row)
       await assertNotLocked(row.occurrenceId ? await findOccurrence(ctx.container, club, row.occurrenceId, em) : null)
       const { part, source } = authorized.parsed
-      const exercise = await em.findOne(Exercise, { id: source.ref, ...club, deletedAt: null })
-      if (!exercise || !canReadExercise(exercise, actor)) return trainingErrors.throw('exercise_not_found')
+      let loadable: { content: ExerciseContent; origin: ExerciseOrigin; hasImage: boolean }
+      let image: NonNullable<typeof box.image> | null = null
+      if (source.kind === 'outline') {
+        const found = await sourceOfOutline(ctx, club, source.ref, em)
+        loadable = {
+          content: found.exercise,
+          origin: outlineOrigin(source.ref, found.clubName),
+          hasImage: found.exercise.image !== null,
+        }
+        if (found.exercise.image !== null) {
+          image = { kind: 'outline', entryId: found.entry.id, index: found.exercise.image, ref: source.ref }
+        }
+      } else {
+        const exercise = await em.findOne(Exercise, { id: source.ref, ...club, deletedAt: null })
+        if (!exercise || !canReadExercise(exercise, actor)) return trainingErrors.throw('exercise_not_found')
+        loadable = {
+          content: exercise,
+          origin: loadOrigin(exercise, (await clubName(ctx.container, club, em)) ?? ''),
+          hasImage: Boolean(exercise.image),
+        }
+        if (exercise.image) {
+          image = {
+            kind: 'exercise',
+            exerciseId: exercise.id,
+            attachmentId: exercise.image.attachmentId,
+            ref: exercise.id,
+          }
+        }
+      }
       const before = outlineSnapshot(row)
       const parts = readParts(row.parts)
-      const loaded = appendExercise(
-        parts,
-        part,
-        exercise,
-        loadOrigin(exercise, (await clubName(ctx.container, club, em)) ?? ''),
-      )
+      const loaded = appendExercise(parts, part, loadable.content, loadable.origin)
       if (!loaded.ok) return throwFieldError('part_full', 'part')
       row.parts = loaded.parts
       row.updatedAt = new Date()
       await em.flush()
-      const imageSkipped = Boolean(exercise.image) && !imageFits(loaded.parts, false)
-      if (exercise.image && !imageSkipped)
-        box.image = { exerciseId: exercise.id, attachmentId: exercise.image.attachmentId }
+      const imageSkipped = loadable.hasImage && !imageFits(loaded.parts, false)
+      if (image && !imageSkipped) box.image = image
       return { entity: row, actingRole: authorized.actingRole, before, part, index: loaded.index, imageSkipped }
     })
     if (box.image) {
       const club = scopeOf(result.entity)
-      const file = await readExerciseImage(ctx, club, box.image.exerciseId, box.image.attachmentId)
+      const source = box.image
+      const file =
+        source.kind === 'outline'
+          ? await libraryOf(ctx).readImage(source.entryId, source.index, {
+              kind: 'club',
+              organizationId: club.organizationId,
+              personId: actor.personId,
+            })
+          : await readExerciseImage(ctx, club, source.exerciseId, source.attachmentId)
       if (file) {
         const outlineId = result.entity.id
-        const ref = box.image.exerciseId
+        const ref = source.ref
         await copyImage(
           ctx,
           club,
