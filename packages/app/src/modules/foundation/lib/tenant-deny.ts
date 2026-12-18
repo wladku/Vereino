@@ -65,7 +65,7 @@ function store(): DenyStore {
 }
 
 function invalid(kind: string, id: string, detail: string): Error {
-  return new Error(`[internal] ${kind} deny ${id}: ${detail}`)
+  return new Error(`[internal] deny registration rejected: ${kind} ${id}: ${detail}`)
 }
 
 /** `/api/pkg/` → `/api/pkg`; throws on a path outside the root, a bare root, `..`, `//`, a query or a wildcard. */
