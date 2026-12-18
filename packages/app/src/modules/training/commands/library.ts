@@ -28,6 +28,7 @@ import {
   stripAuthorSchema,
   withdrawSchema,
 } from '../data/validators'
+import { exerciseDiscipline } from '../lib/exercises'
 import {
   LIBRARY_TERMS_VERSION,
   buildCredit,
@@ -47,6 +48,7 @@ import {
   findOccurrence,
   findPublicNames,
   groupLeadersOn,
+  sectionDiscipline,
   type TrainingScope,
 } from '../services/directory'
 import { readOutlineImage } from '../services/images'
@@ -236,6 +238,10 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
             outlineId: row.id,
             visibility: prepared.visibility,
             snapshot: librarySnapshot(contentOf(row), kept),
+            discipline: exerciseDiscipline(
+              await sectionDiscipline(ctx.container, prepared.club, row.sectionId, em),
+              undefined,
+            ),
             credit,
             images: keptIds,
           },

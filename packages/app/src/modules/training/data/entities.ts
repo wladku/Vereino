@@ -147,9 +147,19 @@ export class OutlineAuthor extends ScopedEntityBase {
   properties: ['tenantId', 'status', 'visibility', 'ageCategory'],
 })
 @Index({ name: 'training_library_entries_source_org_idx', properties: ['tenantId', 'sourceOrganizationId'] })
+@Index({
+  name: 'training_library_entries_discipline_idx',
+  properties: ['tenantId', 'status', 'visibility', 'discipline'],
+})
 export class LibraryEntry extends ScopedEntityBase {
   [OptionalProps]?:
-    ScopedEntityOptionalProps | 'playersCount' | 'ratingSum' | 'ratingCount' | 'userCount' | 'reportCount'
+    | ScopedEntityOptionalProps
+    | 'playersCount'
+    | 'ratingSum'
+    | 'ratingCount'
+    | 'userCount'
+    | 'reportCount'
+    | 'discipline'
 
   @Property({ name: 'source_organization_id', type: 'uuid' })
   sourceOrganizationId!: string
@@ -177,6 +187,14 @@ export class LibraryEntry extends ScopedEntityBase {
 
   @Property({ name: 'age_category', type: 'text' })
   ageCategory!: string
+
+  /**
+   * The discipline of the outline's section at publish time (exercise library spec phase 2, `training_library_entries`,
+   * Q-EX10; #1723): filters the exercises of listed outlines by discipline. Rows published before it are corrected by
+   * the shell-only `training library-disciplines`.
+   */
+  @Property({ name: 'discipline', type: 'text', default: 'football' })
+  discipline: string = 'football'
 
   @Property({ name: 'duration_minutes', type: 'int' })
   durationMinutes!: number

@@ -25,4 +25,6 @@ Rules:
 
 Not in phase 2: the shared library, ratings and reports (phase 4, E24-S05), the back-office outline pages, and the part filter of the list.
 
+Exercise library phase 2 (`.ai/specs/2026-12-17-vereino-exercise-library-for-outlines.md`, E52-S03, #1723): the exercises of listed library outlines are searched on read, never copied — `trainingLibrary.searchExercises` expands the parts of listed entries (`GET /api/training/library/exercises`, `GET …/exercises/{ref}`, `GET …/exercises/{ref}/image`; `training.library.use`), addressed by `<entry id>.<part>.<index>.<content hash>` (`lib/library-exercises.ts`), so a withdrawn, hidden or removed outline's exercises disappear at once and a re-published, changed exercise answers 409 `exercise_changed` on load (`training.outlines.load_exercise`, source `outline`). Entries carry the discipline of the outline's section (`training_library_entries.discipline`); `yarn mercato training library-disciplines [--dry-run]` corrects entries published before. The sheet's "Library" tab hides itself while the library is off.
+
 Tests: `lib/__tests__/*` (100 % coverage); integration TEST-O05 (phone editor, image, session card, 409), TEST-O06 (series copies through moves, cancellations and series edits), TEST-O07 (print page); cross-club probes `.ai/qa/tests/_fixtures/isolation/inventory/training.json`.

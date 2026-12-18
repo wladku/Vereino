@@ -744,6 +744,12 @@ build). The app and the worker run the same image, so they always have the same 
   SHA lookup and `actions/checkout`; the Docker build runs quiet (`BUILDKIT_PROGRESS=quiet`), uploads no build record or
   summary, and has no provenance or SBOM; no Actions cache is written. A failed build therefore shows only the error of
   the failing step: reproduce it with the commands of *Building an Enterprise image*.
+- **A module registered here before vereino-enterprise has it:** `packages/app/src/modules.ts` can register an
+  Enterprise module before vereino-enterprise's `main` has it (the public CI generates against the fixture package).
+  Every overlay build runs `scripts/enterprise-switch.mjs` before `yarn generate`, and it fails naming the missing module.
+  This workflow alone passes the build argument `ENTERPRISE_SKIP_MISSING_MODULES=true`: the staging image is then built
+  without that module, and the step *Enterprise modules this commit lacks* names it in an annotation on the run. The
+  module appears in the next image after its vereino-enterprise PR merges (#1729).
 - **Visibility check:** before the build and after the push the workflow reads the package's visibility through the API
   and fails loudly unless it is `private`; `staging` moves only after that check passes. The first run creates the
   package: the owner checks it at once (*Package settings* → visibility **Private**, *Manage Actions access* →
