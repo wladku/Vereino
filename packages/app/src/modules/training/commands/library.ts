@@ -195,7 +195,7 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
       }
       const publisher = selfPersonId(authorized.scope)
       if (!publisher) return foundationErrors.throw('scope_unlinked')
-      await ensureLibraryTerms(em, club, publisher, acceptTerms)
+      await ensureLibraryTerms(em, club, publisher, acceptTerms, 'outline')
       const existing = await library.publishedEntry(em, club, row.id)
       return {
         club,

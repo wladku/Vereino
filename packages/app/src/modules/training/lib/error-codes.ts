@@ -67,3 +67,14 @@ export const errorCodes = [
 ] as const satisfies ErrorCodeTable
 
 export type TrainingErrorCode = (typeof errorCodes)[number]['code']
+
+/**
+ * The library codes an exercise shares with an outline, with their exercise wording (#1743): the code and status stay
+ * the API contract of `errorCodes`; only the message names the exercise. Thrown through `api/errors.ts` by the
+ * exercise publish, rating and report paths.
+ */
+export const exerciseErrorCodes = [
+  { code: 'library_terms_required', status: 409, messageKey: 'training.errors.exercise_library_terms_required' },
+  { code: 'rating_requires_use', status: 409, messageKey: 'training.errors.exercise_rating_requires_use' },
+  { code: 'library_report_exists', status: 409, messageKey: 'training.errors.exercise_library_report_exists' },
+] as const satisfies ErrorCodeTable

@@ -10,10 +10,13 @@ import { STARS } from '../../lib/library'
 import { errorText } from './club-client'
 
 export function RatingStars({
+  subject = 'outline',
   mine,
   rate,
   onRated,
 }: {
+  /** What is rated: a library outline entry, or a shared exercise (its own wording, #1743). */
+  subject?: 'outline' | 'exercise'
   mine: { used: boolean; stars: number | null }
   rate: (stars: number) => Promise<unknown>
   onRated: () => Promise<unknown>
@@ -61,7 +64,7 @@ export function RatingStars({
       </div>
       {used ? null : (
         <p className="text-muted-foreground text-sm" data-testid="training-library-rate-after-use">
-          {t('training.library.rating.afterUse')}
+          {t(subject === 'exercise' ? 'training.library.rating.exerciseAfterUse' : 'training.library.rating.afterUse')}
         </p>
       )}
     </div>
