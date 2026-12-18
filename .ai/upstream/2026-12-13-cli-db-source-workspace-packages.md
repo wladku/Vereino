@@ -1,6 +1,6 @@
 # Upstream report draft: `mercato db` treats a source workspace package as a compiled one outside the framework monorepo
 
-**Status:** draft for the owner to publish on `open-mercato/open-mercato` (#1568). Nothing was posted upstream.
+**Status:** filed on 2026-12-18 as https://github.com/open-mercato/open-mercato/issues/13076 (the owner approved the filing).
 **Installed version:** `@open-mercato/cli` 0.10.1.
 
 ## Summary
