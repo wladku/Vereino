@@ -6,7 +6,8 @@
 //   days back, which stays open for the Obecność reminder, and group 1's sessions of the day before (not a reminder
 //   for most of the day; the next refresh holds or closes them; Q-PF02). Chosen by date only, so every refresh of the
 //   same day plans the same writes;
-// - two guardian declarations on each found group's next session, a cancellation in group 1's second week, an upcoming
+// - two guardian declarations on each found group's next session (a one-off or match this plan adds counts, so a
+//   second refresh of the day finds them; #1724), a cancellation in group 1's second week, an upcoming
 //   match per team group, a past match of the oldest team group, a one-off training tomorrow when groups 1 and 2 have no session
 //   today or tomorrow, a session outline on group 2's next session and the copy of group 1's series outline;
 // - the parent lifts demo (#1686): a near away match two to four days ahead for each team group of the test parent's
@@ -187,32 +188,85 @@ function nextSession(p: Planner, groupId: string): PilotRefreshSession | null {
   return nextSessionOf(p.sessionsOf(groupId), groupId, p.anchor)
 }
 
-function absences(p: Planner): PilotRefreshPlan['absences'] {
+/** A group's next session after a refresh: one the club has, or a one-off training or match the same refresh adds. */
+export type NextRefreshSession =
+  { kind: 'existing'; session: PilotRefreshSession } | { kind: 'planned'; entry: PilotRefreshOneOff }
+
+/**
+ * The group's next session as the next refresh of the same day will see it (#1724): the first of `nextSessionOf` and
+ * the sessions the plan adds (`planned`: upcoming home matches and the one-off training; never a past or an away one).
+ * An added session wins only when it starts strictly earlier, so a second refresh picks the same session.
+ */
+export function nextRefreshSession(
+  sessions: readonly PilotRefreshSession[],
+  planned: readonly PilotRefreshOneOff[],
+  groupId: string,
+  anchor: CalendarDate,
+  timeZone: string,
+): NextRefreshSession | null {
+  const existing = nextSessionOf(sessions, groupId, anchor)
+  const added = planned
+    .filter((entry) => entry.groupId === groupId && entry.past === null && entry.venue === null && entry.date > anchor)
+    .map((entry) => ({
+      entry,
+      startAt: zonedInstant(entry.date, normalizeLocalTime(entry.start), timeZone).toISOString(),
+    }))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt))[0]
+  if (added && (!existing || added.startAt < existing.startAt)) return { kind: 'planned', entry: added.entry }
+  return existing ? { kind: 'existing', session: existing } : null
+}
+
+/** The natural key of a planned session without the plan's `refresh:<anchor>:` prefix (`oneoff`, `match:next:<group>`). */
+function plannedKeyPart(p: Planner, key: string): string {
+  return key.slice(p.key().length + 1)
+}
+
+function absences(p: Planner, planned: readonly PilotRefreshOneOff[]): PilotRefreshPlan['absences'] {
   const rows: PilotRefreshPlan['absences'] = []
   const testWards = new Set(p.facts.testParentWardIds)
   for (const group of p.found) {
-    const next = nextSession(p, group.id)
+    const next = nextRefreshSession(p.sessionsOf(group.id), planned, group.id, p.anchor, p.facts.timeZone)
     if (!next) {
       p.warnings.push(`no_next_session:${group.id}`)
       continue
     }
-    const need = PILOT_NEXT_ABSENCES - next.declaredNo
+    // A session the same refresh adds has no declarations yet; its id is the ledger's `<key>:session`.
+    const target =
+      next.kind === 'existing'
+        ? {
+            occurrenceId: next.session.id,
+            sessionKey: null,
+            keyPart: next.session.id,
+            date: next.session.date,
+            declaredNo: next.session.declaredNo,
+            marked: next.session.attendancePersonIds,
+          }
+        : {
+            occurrenceId: null,
+            sessionKey: next.entry.key,
+            keyPart: plannedKeyPart(p, next.entry.key),
+            date: next.entry.date,
+            declaredNo: 0,
+            marked: [],
+          }
+    const need = PILOT_NEXT_ABSENCES - target.declaredNo
     if (need <= 0) continue
-    const marked = new Set(next.attendancePersonIds)
-    const free = participantsOn(group, next.date).filter(
+    const marked = new Set(target.marked)
+    const free = participantsOn(group, target.date).filter(
       (personId) => !marked.has(personId) && personId in p.facts.guardianOf,
     )
     // The test parent's own wards are chosen last, so the test parent's view stays plain.
     const others = free.filter((personId) => !testWards.has(personId))
     const pool = others.length >= need ? others : free
-    const rng = seededRng(`${p.anchor}:${next.id}`)
+    const rng = seededRng(`${p.anchor}:${target.keyPart}`)
     const chosen: string[] = []
     while (chosen.length < need && pool.length > 0) chosen.push(...pool.splice(pickIndex(rng, pool.length), 1))
     if (chosen.length < need) p.warnings.push(`too_few_participants:${group.id}`)
     for (const personId of chosen) {
       rows.push({
-        key: p.key('absence', next.id, personId),
-        occurrenceId: next.id,
+        key: p.key('absence', target.keyPart, personId),
+        occurrenceId: target.occurrenceId,
+        sessionKey: target.sessionKey,
         personId,
         guardianId: p.facts.guardianOf[personId],
       })
@@ -542,6 +596,11 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
   }
   const held = heldSession(p)
   if (!held) p.warnings.push('no_session_to_hold')
+  const close = closeSessions(p, held)
+  // The sessions this plan adds come first: a group's next session may be one of them (#1724).
+  const plannedMatches = matches(p)
+  const plannedOneOff = oneOff(p)
+  const plannedAbsences = absences(p, [...plannedMatches, ...(plannedOneOff ? [plannedOneOff] : [])])
   const plan: PilotRefreshPlan = {
     anchorDate: anchor,
     timeZone: facts.timeZone,
@@ -549,15 +608,15 @@ export function buildRefreshPlan(facts: PilotRefreshFacts): RefreshPlanOutcome {
     testCoachId,
     opponentId: facts.opponentId,
     opponentName: facts.opponentName ?? PILOT_REFRESH_OPPONENT_NAME,
-    close: closeSessions(p, held),
+    close,
     heldSessionId: held?.id ?? null,
-    absences: absences(p),
+    absences: plannedAbsences,
     cancellation: cancellation(p),
-    matches: matches(p),
+    matches: plannedMatches,
     liftsMatches: [],
     liftsDeclarations: [],
     liftsDemo: null,
-    oneOff: oneOff(p),
+    oneOff: plannedOneOff,
     sessionOutline: sessionOutlinePlan(p),
     outlineCopies: outlineCopies(p),
     fees: refreshFees(facts, p.key),
@@ -670,11 +729,16 @@ export function refreshSummary(
   })
   const anchor = facts.anchorDate
   const found = facts.sessions.filter((session) => names.has(session.groupId)).sort(byStart)
+  const planned = [...plan.matches, ...(plan.oneOff ? [plan.oneOff] : [])]
   const nextSessions = plan.groups.flatMap((group) => {
-    const next = nextSessionOf(found, group.id, anchor)
+    const next = nextRefreshSession(found, planned, group.id, anchor, plan.timeZone)
     if (!next) return []
-    const added = plan.absences.filter((entry) => entry.occurrenceId === next.id).length
-    return [{ ...fromSession(next), declaredAbsences: next.declaredNo + added }]
+    if (next.kind === 'planned') {
+      const added = plan.absences.filter((entry) => entry.sessionKey === next.entry.key).length
+      return [{ ...fromOneOff(next.entry), declaredAbsences: added }]
+    }
+    const added = plan.absences.filter((entry) => entry.occurrenceId === next.session.id).length
+    return [{ ...fromSession(next.session), declaredAbsences: next.session.declaredNo + added }]
   })
   const windowEnd = addCalendarDays(anchor, REFRESH_CANCELLED_WINDOW_DAYS)
   const cancelledExisting = found.find(
