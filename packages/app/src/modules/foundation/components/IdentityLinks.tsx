@@ -17,7 +17,7 @@ import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimi
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
 import { PROVIDER_NAMES, startUrl, type IdentityLinkRow, type IdentityListResponse } from './identity-client'
 import { ProviderMark } from './ProviderMark'
 
@@ -38,7 +38,9 @@ function useIdentityList(url: string) {
   const query = useQuery({
     queryKey: ['foundation-identity-links', url],
     queryFn: async (): Promise<IdentityListResponse> => {
-      const call = await apiCall<IdentityListResponse>(url)
+      // A refusal (the club access state of a lapsed club, #1727) shows this list's own error state, never the
+      // platform's "Access denied" flash; the thrown error carries no `status` for react-query's handler.
+      const call = await apiCall<IdentityListResponse>(url, { headers: { ...OWN_FORBIDDEN_HEADERS } })
       if (!call.ok || !call.result) throw new Error(String(call.status))
       return call.result
     },

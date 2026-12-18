@@ -4,6 +4,7 @@
 // state from the status.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import type { ClubAccent, VocabularyId } from '@vereino/core'
+import { OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
 
 export const ACCOUNT_LINKS_API = '/api/account_links'
 
@@ -69,9 +70,13 @@ export async function mayUseAccountLinks(): Promise<boolean> {
   return result.ok && Array.isArray(result.value.granted) && result.value.granted.includes('account_links.use')
 }
 
-export const fetchLinkedClubs = () => call<{ clubs: LinkedClub[] }>(`${ACCOUNT_LINKS_API}/me`)
+// The reads of the switcher and the profile answer 403 by design in a lapsed club (#1727): the header keeps the platform
+// `apiFetch` quiet and returns the refusal as a status the caller renders.
+const OWN_REFUSAL = { headers: { ...OWN_FORBIDDEN_HEADERS } }
 
-export const fetchLinkingOffered = () => call<{ enabled: boolean }>(`${ACCOUNT_LINKS_API}/link-requests`)
+export const fetchLinkedClubs = () => call<{ clubs: LinkedClub[] }>(`${ACCOUNT_LINKS_API}/me`, OWN_REFUSAL)
+
+export const fetchLinkingOffered = () => call<{ enabled: boolean }>(`${ACCOUNT_LINKS_API}/link-requests`, OWN_REFUSAL)
 
 export const startSwitch = (targetMembershipId: string, returnPath?: string) =>
   call<{ targetAddress: string }>(`${ACCOUNT_LINKS_API}/handoffs`, {
