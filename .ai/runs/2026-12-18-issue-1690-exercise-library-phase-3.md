@@ -64,6 +64,7 @@
 - `yarn test` — 338 suites, 3930 tests passed; `yarn test:scripts`, `typecheck:packages`, `typecheck:qa`,
   `qa-texts:check`, `glossary:check`, `format:check`, `contracts:check`, `ds:check`, `secrets:check`,
   `spec-changelogs:check`, `lessons:check` — ok.
+- `yarn verify` — all 27 steps passed.
 - `yarn guard` — no blocking findings; one warning (`AGENTS.md` changed: the Q-EX13 exception, approved).
 
 ## Open problems / next steps
