@@ -432,5 +432,11 @@
   "training.exerciseTags.other.equipment.hoops": "Obręcze",
   "training.exerciseTags.other.equipment.mats": "Materace",
   "training.exerciseTags.other.equipment.ropes": "Skakanki",
-  "training.exerciseTags.other.equipment.bibs": "Znaczniki"
+  "training.exerciseTags.other.equipment.bibs": "Znaczniki",
+  "training.audit.outlines.fileAdd": "Dodanie pliku do konspektu",
+  "training.audit.outlines.fileRemove": "Usunięcie pliku z konspektu",
+  "training.errors.outline_file_missing": "Wybierz plik PDF lub zdjęcie.",
+  "training.errors.outline_file_format_unsupported": "Tylko pliki PDF, JPEG, PNG lub WebP.",
+  "training.errors.outline_file_too_large": "PDF do 10 MB, zdjęcia do 5 MB.",
+  "training.errors.outline_files_limit_reached": "Konspekt może mieć najwyżej 5 plików."
 }

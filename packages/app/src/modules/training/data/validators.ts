@@ -92,6 +92,11 @@ export const imageTargetSchema = z
 
 export const imageRemoveSchema = z.object({ id: z.uuid(), attachmentId: z.uuid() }).strict()
 
+/** A file on the whole outline (training outline attachments spec; #1732): the bytes travel beside the input. */
+export const fileAddSchema = z.object({ id: z.uuid() }).strict()
+
+export const fileRemoveSchema = z.object({ id: z.uuid(), attachmentId: z.uuid() }).strict()
+
 /** The copies a session life-cycle change asks for (the `activities.occurrence.generated` subscriber). */
 export const sessionChangesSchema = z
   .object({

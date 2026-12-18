@@ -432,5 +432,11 @@
   "training.exerciseTags.other.equipment.hoops": "Hoops",
   "training.exerciseTags.other.equipment.mats": "Mats",
   "training.exerciseTags.other.equipment.ropes": "Ropes",
-  "training.exerciseTags.other.equipment.bibs": "Bibs"
+  "training.exerciseTags.other.equipment.bibs": "Bibs",
+  "training.audit.outlines.fileAdd": "Add a file to a training outline",
+  "training.audit.outlines.fileRemove": "Remove a file from a training outline",
+  "training.errors.outline_file_missing": "Choose a PDF or a photo.",
+  "training.errors.outline_file_format_unsupported": "Only PDF, JPEG, PNG or WebP files.",
+  "training.errors.outline_file_too_large": "PDF up to 10 MB, photos up to 5 MB.",
+  "training.errors.outline_files_limit_reached": "An outline holds at most 5 files."
 }

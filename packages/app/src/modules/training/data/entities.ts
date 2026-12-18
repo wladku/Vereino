@@ -2,6 +2,7 @@ import { OptionalProps } from '@mikro-orm/core'
 import { Entity, Index, PrimaryKey, Property } from '@mikro-orm/decorators/legacy'
 import { ScopedEntityBase, decorateScopedEntityBase, type ScopedEntityOptionalProps } from '@vereino/db'
 import type { ExerciseOrigin, OutlineLanguage, OutlineParts } from '../lib/outline'
+import type { OutlineFileRef } from '../lib/files'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
 
@@ -43,6 +44,7 @@ export class Outline extends ScopedEntityBase {
     | 'playersCount'
     | 'publishedEntryId'
     | 'publishedVisibility'
+    | 'files'
 
   @Property({ name: 'author_person_id', type: 'uuid' })
   authorPersonId!: string
@@ -94,6 +96,13 @@ export class Outline extends ScopedEntityBase {
 
   @Property({ name: 'parts', type: 'json' })
   parts!: OutlineParts
+
+  /**
+   * The files of the whole outline (training outline attachments spec DD-OA01; #1732): at most 5 PDFs or photos, read
+   * with `readFiles`; written only by `training.outlines.files.add|remove` and the series copy and attach.
+   */
+  @Property({ name: 'files', type: 'json', defaultRaw: `'[]'::jsonb` })
+  files: OutlineFileRef[] = []
 
   @Property({ name: 'published_entry_id', type: 'uuid', nullable: true })
   publishedEntryId?: string | null

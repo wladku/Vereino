@@ -4,6 +4,7 @@ import type { CrudCtx } from '@open-mercato/shared/lib/crud/factory'
 import { isIdsParamProvided, mergeIdFilter, parseIdsParam } from '@open-mercato/shared/lib/crud/ids'
 import { SortDir, type QueryEngine, type Where } from '@open-mercato/shared/lib/query/types'
 import { OUTLINE_LANGUAGES } from '../lib/outline'
+import { fileCountOf } from '../lib/files'
 import { pageOfIds, sessionOrderedIds } from '../lib/outline-order'
 import { clubToday, findGroups, findOccurrences, findPersons, type TrainingScope } from '../services/directory'
 import { outlinesWithPart as clubOutlinesWithPart } from '../services/outline-view'
@@ -54,6 +55,7 @@ export function outlineListItem(row: Row) {
     occurrenceId: text(row.occurrence_id),
     sessionDate: null as string | null,
     sourceOutlineId: text(row.source_outline_id),
+    fileCount: fileCountOf(row.files),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -73,6 +75,7 @@ export const outlineListItemSchema = z.object({
   occurrenceId: z.string().nullable().describe('Set on the outline of one session'),
   sessionDate: z.string().nullable().describe('The session’s day (club calendar) of a session outline'),
   sourceOutlineId: z.string().nullable(),
+  fileCount: z.number().int().describe('How many files the outline carries (#1732)'),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 })

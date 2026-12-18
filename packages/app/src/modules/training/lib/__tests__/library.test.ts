@@ -248,6 +248,16 @@ describe('snapshot', () => {
     expect(partsWithExercises(snapshot.parts)).toEqual(['warm_up', 'main'])
   })
 
+  it('leaves the files of a typed outline in the club (Q-OA06, BR-OA3; #1732)', () => {
+    const withFiles = {
+      ...content,
+      files: [{ attachmentId: 'file-1', ownerOutlineId: 'owner', kind: 'pdf', fileName: 'Plan.pdf', size: 1, addedAt: '' }],
+    }
+    const snapshot = librarySnapshot(withFiles, [])
+    expect(snapshot).not.toHaveProperty('files')
+    expect(JSON.stringify(snapshot)).not.toContain('file-1')
+  })
+
   it('reads stored parts defensively and makes club parts of them', () => {
     const snapshot = librarySnapshot(content, [{ attachmentId: 'img-1', ownerOutlineId: 'owner' }])
     expect(readLibraryParts(snapshot.parts)).toEqual(snapshot.parts)

@@ -189,6 +189,53 @@
         }
       }
     },
+    "/api/training/outlines/[id]/files": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:outline"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        },
+        "body": {
+          "$multipart": {
+            "file": {
+              "$file": "pdf"
+            }
+          }
+        }
+      }
+    },
+    "/api/training/outlines/[id]/files/[attachmentId]": {
+      "GET": [
+        {
+          "probe": "foreign-id",
+          "params": {
+            "id": "$B:outline",
+            "attachmentId": "$B:outlineFile"
+          }
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "id": "$A:outline",
+            "attachmentId": "$B:outlineFile"
+          },
+          "why": "A club B file through a club A outline: the outline does not list it"
+        }
+      ],
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:outline",
+          "attachmentId": "$B:outlineFile"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        }
+      }
+    },
     "/api/training/outlines/[id]/publish": {
       "POST": [
         {
