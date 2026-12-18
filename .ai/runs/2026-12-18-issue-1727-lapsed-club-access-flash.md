@@ -44,6 +44,11 @@ In a lapsed club the guardian's `/club/profile` and `/club/wards/[personId]` pag
   `Error: refused reads on the lapsed profile and ward pages without their own refusal handling` … `+   "GET /api/foundation/identity/me",` (fixed in step 5).
 - `yarn test:integration:vereino --filter TEST-PR09`, after step 5: `1 passed (2.6m)`.
 
+- Related integration tests, one id per run: `ISSUE-483` 1 passed, `TEST-AN01` 1 passed, `ISSUE-1665` 1 passed, `TEST-S04` 1 passed, `TEST-2F04` 1 passed, `E06-S22` 1 passed, `TEST-GA09` 3 passed.
+- `yarn verify`: first run failed at `format:check` (`TEST-PR09-lapse-rule.spec.ts` and `account-links-client.ts` not formatted); `yarn format`, then `yarn verify --from format:check`: all 21 steps passed (the earlier steps had passed on the same code before the format-only change).
+- `yarn guard`: no blocking findings.
+
 ## Open problems / next steps
 
-- None known beyond the results below.
+- The profile's "Sign-in methods" list shows its own load error in a lapsed club (the route is refused there); whether `foundation/identity/me` should stay open in a lapsed club like the profile itself is an owner decision, not part of this fix.
+- PR opened for review; CI and the merge train decide the rest.
