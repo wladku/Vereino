@@ -469,5 +469,7 @@
   "training.files.errors.remove": "Nie udało się usunąć pliku.",
   "training.files.countLabel": "Załączone pliki: {count}",
   "training.publish.filesNotShared": "Pliki nie są udostępniane: zostają w klubie.",
-  "training.backend.columns.files": "Pliki"
+  "training.backend.columns.files": "Pliki",
+  "training.files.hint__instruction": "PDF do 10 MB, zdjęcia do 5 MB. Nie wgrywaj list uczestników.",
+  "training.files.hint__classes": "PDF do 10 MB, zdjęcia do 5 MB. Nie wgrywaj list uczestników."
 }

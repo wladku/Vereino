@@ -469,5 +469,7 @@
   "training.files.errors.remove": "The file could not be removed.",
   "training.files.countLabel": "{count} attached files",
   "training.publish.filesNotShared": "The files are not shared: they stay in your club.",
-  "training.backend.columns.files": "Files"
+  "training.backend.columns.files": "Files",
+  "training.files.hint__instruction": "PDF up to 10 MB, photos up to 5 MB. Do not upload lists of participants.",
+  "training.files.hint__classes": "PDF up to 10 MB, photos up to 5 MB. Do not upload lists of participants."
 }

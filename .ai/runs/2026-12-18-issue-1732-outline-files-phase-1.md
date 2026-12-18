@@ -38,7 +38,9 @@
 - `yarn typecheck`, `yarn typecheck:qa`, `yarn lint` (0 errors), `yarn format:check`, `yarn ds:check`, `yarn i18n:check-hardcoded --strict`, `yarn contracts:check`, `yarn route-isolation:check` (444 routes, 909 probes, 0 problems), `yarn qa-texts:check`, `yarn di-commands:check`, `yarn spec-changelogs:check`, `yarn lessons:check` — green.
 - `yarn test` — 337 suites, 3908 tests passed.
 - First TEST-OA02 runs failed: (1) `content-security-policy` was the app CSP, not `sandbox` → next.config entry; (2) `Received: "ÿØÿá \"Exif  MM *…"` — the stripper keeps orientation EXIF → assertion changed to the GPS marker; one run hit `EADDRINUSE :::5561` (port held by another process on the machine), retried.
-- `yarn test:integration:vereino --filter <id>`: TEST-OA02, TEST-OA03, TEST-OA05, TEST-OA06, TEST-OA07, TEST-OA08, ISSUE-628-cross-club-isolation — passed (results of ISSUE-847, TEST-O05, O06, O07 below).
+- `yarn test:integration:vereino --filter <id>` (each `1 passed`): TEST-OA02, TEST-OA03, TEST-OA05, TEST-OA06, TEST-OA07, TEST-OA08, ISSUE-628-cross-club-isolation (7.1m), and the older tests of the touched surfaces ISSUE-847, TEST-O05, TEST-O06, TEST-O07.
+- `yarn verify` first failed at `glossary:check`: `"training.files.hint" names the default words for people and lacks the variant(s) …__instruction, …__classes` → whole-sentence variants added ("participants"/"uczestników"); `yarn verify --from glossary:check` passed, then one full `yarn verify` run (below).
+- `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
