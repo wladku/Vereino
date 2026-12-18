@@ -202,3 +202,36 @@ export class ClubDocumentConfirmation extends AppendOnlyEntityBase {
   @Property({ name: 'note', type: 'text', nullable: true })
   note?: string | null
 }
+
+/**
+ * A document confirmed in the D-041 sign-up form (`club_documents_signup_answers`, append-only; participation
+ * declarations spec *Data Models*, REQ-PD11, phase 3; #1699): the application (a scalar id of `enrolment`, no
+ * relation), the document and the exact version shown in the form with its hash, and the submit time. Written by the
+ * `enrolment.questions.club_documents` contributor's `store`; read by `accepted`, which records the confirmations with
+ * channel `signup`; deleted by `clear` (the application anonymised or deleted) and by club deletion (`nativeDelete`).
+ */
+@Entity({ tableName: 'club_documents_signup_answers' })
+@Unique({
+  name: 'club_documents_signup_answers_once_unique',
+  properties: ['organizationId', 'applicationId', 'versionId'],
+})
+@Index({ name: 'club_documents_signup_answers_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({ name: 'club_documents_signup_answers_application_idx', properties: ['applicationId'] })
+export class ClubDocumentSignupAnswer extends AppendOnlyEntityBase {
+  [OptionalProps]?: AppendOnlyEntityOptionalProps
+
+  @Property({ name: 'application_id', type: 'uuid' })
+  applicationId!: string
+
+  @Property({ name: 'document_id', type: 'uuid' })
+  documentId!: string
+
+  @Property({ name: 'version_id', type: 'uuid' })
+  versionId!: string
+
+  @Property({ name: 'body_sha256', type: 'string', length: 64, columnType: 'char(64)' })
+  bodySha256!: string
+
+  @Property({ name: 'answered_at', type: Date })
+  answeredAt!: Date
+}

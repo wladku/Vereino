@@ -139,11 +139,12 @@ describe('statusAfter', () => {
 })
 
 describe('module tables and codes', () => {
-  it('lists the three phase 1 tables', () => {
+  it('lists the three phase 1 tables and the phase 3 sign-up answers', () => {
     expect(CLUB_DOCUMENTS_CLUB_TABLES).toEqual([
       'club_documents_documents',
       'club_documents_versions',
       'club_documents_confirmations',
+      'club_documents_signup_answers',
     ])
   })
 

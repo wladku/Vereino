@@ -6,4 +6,5 @@ export const CLUB_DOCUMENTS_CLUB_TABLES: readonly string[] = [
   'club_documents_documents',
   'club_documents_versions',
   'club_documents_confirmations',
+  'club_documents_signup_answers',
 ]

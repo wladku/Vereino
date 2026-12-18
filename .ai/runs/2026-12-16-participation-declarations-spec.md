@@ -6,7 +6,7 @@
 
 ## Goal
 
-One docs-only PR with the Draft spec `.ai/specs/2026-12-16-vereino-participation-declarations.md` and its changelog file. Every open question gets a recommended default, legal items are marked ⚠ for the batched lawyer list, and the Ask First item is listed for the owner's explicit yes. Nothing is built.
+One docs-only PR with the Draft spec `.ai/specs/implemented/2026-12-16-vereino-participation-declarations.md` and its changelog file. Every open question gets a recommended default, legal items are marked ⚠ for the batched lawyer list, and the Ask First item is listed for the owner's explicit yes. Nothing is built.
 
 ## Steps
 
@@ -47,7 +47,7 @@ One docs-only PR with the Draft spec `.ai/specs/2026-12-16-vereino-participation
 
 ## Files changed
 
-- `.ai/specs/2026-12-16-vereino-participation-declarations.md` (new)
+- `.ai/specs/implemented/2026-12-16-vereino-participation-declarations.md` (new)
 - `.ai/specs/changelog/2026-12-16-vereino-participation-declarations/2026-12-16-initial-draft.md` (new)
 - `.ai/runs/2026-12-16-participation-declarations-spec.md` (this log)
 

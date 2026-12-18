@@ -10,7 +10,9 @@
 //    child has none) unless the guardian already guards the child;
 // 4. the participant membership from the start day is created through `groups.membershipImporter` (the nested
 //    `groups.memberships.create`, its overlap rule: 409 `participant_already_in_group`);
-// 5. the application is closed as accepted with the person and membership ids; the note is cleared (*Security* →
+// 5. the optional modules that asked questions in the form take the accepted answers (`accepted` of DD-J17, #1699:
+//    `club_documents` records the documents confirmed in the form for the participant);
+// 6. the application is closed as accepted with the person and membership ids; the note is cleared (*Security* →
 //    Minimisation) and the acceptance e-mail enqueued.
 // The nested commands share the transaction (`transactionalEm`) and defer their events (`bulkImport`, the people
 // import's pattern); after the commit the owners' events are emitted, then the account invitation
@@ -60,6 +62,7 @@ import {
 import { cutStatusLinks } from '../services/links'
 import { applicantLocale, enqueueApplicantMail, publishDispatches } from '../services/mail'
 import { emitGuardianshipCreated, emitPersonCreated } from '../services/owner-events'
+import { acceptQuestionAnswers } from '../services/questions'
 import {
   applicationSnapshot,
   authorizeDecision,
@@ -323,6 +326,19 @@ const acceptCommand: CommandHandler<Record<string, unknown>, AcceptResult> = {
       if (outcome?.status === 'existed') return enrolmentErrors.throw('participant_already_in_group')
       if (outcome?.status !== 'created') return throwFieldError('application_group_invalid', 'groupId')
       written.emitMembership = () => run.emitSideEffects()
+
+      // DD-J17 (#1699): the modules whose questions the form asked take the accepted answers, in this transaction.
+      await acceptQuestionAnswers(
+        ctx.container,
+        em,
+        {
+          scope,
+          sectionId: row.sectionId,
+          locale: applicantLocale(app.locale, settings.locale),
+          applicationId: row.id,
+        },
+        { participantPersonId: participantId, guardianPersonId: guardianId },
+      )
 
       await assertTransition(applicationTransitions, row.state, 'accepted')
       row.state = 'accepted'
