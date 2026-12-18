@@ -61,6 +61,7 @@ export function createDataExportContribution(): PersonDataExportContributor {
                 playersCount: row.playersCount ?? null,
                 equipment: row.equipment,
                 parts: row.parts,
+                files: row.files,
                 sectionId: row.sectionId ?? null,
                 groupId: row.groupId ?? null,
                 activityId: row.activityId ?? null,

@@ -22,6 +22,16 @@ export const errorCodes = [
   { code: 'outline_image_too_large', status: 422, messageKey: 'training.errors.outline_image_too_large' },
   { code: 'outline_images_limit_reached', status: 422, messageKey: 'training.errors.outline_images_limit_reached' },
   { code: 'outline_exercise_not_found', status: 422, messageKey: 'training.errors.outline_exercise_not_found' },
+  // Files of a whole outline (training outline attachments spec BR-OA1, DD-OA03; #1732): a PDF up to 10 MB or a photo
+  // (JPEG, PNG or WebP) up to 5 MB, at most 5 per outline.
+  { code: 'outline_file_missing', status: 422, messageKey: 'training.errors.outline_file_missing' },
+  {
+    code: 'outline_file_format_unsupported',
+    status: 422,
+    messageKey: 'training.errors.outline_file_format_unsupported',
+  },
+  { code: 'outline_file_too_large', status: 422, messageKey: 'training.errors.outline_file_too_large' },
+  { code: 'outline_files_limit_reached', status: 422, messageKey: 'training.errors.outline_files_limit_reached' },
   // The exercise library (exercise library spec *API, Command, and Error Contracts*; #1690): an exercise the caller
   // may not read (or of another club) answers 404; one they may read but not change 403; a tag outside the
   // discipline's lists 422; a load into a part holding 12 exercises 409.

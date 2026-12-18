@@ -16,7 +16,7 @@ import { imageRemoveSchema, imageTargetSchema } from '../data/validators'
 import { imageFits, OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import { readParts, withExerciseImage, withoutImage, type OutlineImageRef, type OutlinePart } from '../lib/outline'
 import { findOccurrence } from '../services/directory'
-import { releaseUnusedImages } from '../services/images'
+import { releaseUnusedFiles } from '../services/images'
 import {
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
@@ -136,7 +136,7 @@ const addImageCommand: CommandHandler<Record<string, unknown>, ImageCommandResul
     })
     const result = box.result
     if (!result) throw new Error('[internal] the outline image upload produced no result')
-    if (box.replaced) await releaseUnusedImages(ctx.container, scope, [box.replaced])
+    if (box.replaced) await releaseUnusedFiles(ctx.container, scope, [box.replaced])
     return result
   },
   buildLog: ({ result }) =>
@@ -171,7 +171,7 @@ const removeImageCommand: CommandHandler<Record<string, unknown>, ImageCommandRe
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before, image: null }
     })
-    if (box.removed) await releaseUnusedImages(ctx.container, scopeOf(result.entity), [box.removed])
+    if (box.removed) await releaseUnusedFiles(ctx.container, scopeOf(result.entity), [box.removed])
     return result
   },
   buildLog: ({ result }) =>
