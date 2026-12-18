@@ -53,7 +53,8 @@ import {
 import { readOutlineImage } from '../services/images'
 import { TRAINING_LIBRARY, type LibraryViewer, type TrainingLibrary } from '../services/library'
 import { ensureLibraryTerms, stripAuthorIn } from '../services/library-club'
-import { rateExerciseSchema, reportExerciseSchema, sharedRefsOf } from '../lib/library-shared-exercises'
+import type { rateExerciseSchema, reportExerciseSchema } from '../lib/library-shared-exercises'
+import { sharedRefsOf } from '../lib/library-shared-exercises'
 import { attachmentServiceOf } from './images'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import {

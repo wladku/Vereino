@@ -152,7 +152,7 @@ function ChipGroup({
       id={id}
       className="flex flex-col gap-2"
       {...{ [FIELD_GROUP_ATTRIBUTE]: '' }}
-      {...(required ? { 'aria-required': true } : {})}
+      // A fieldset takes no `aria-required` (axe `aria-allowed-attr`): the RequiredMark in its legend says it.
       {...(problems ? fieldProblemProps(problems, id) : {})}
       data-testid={testId}
     >

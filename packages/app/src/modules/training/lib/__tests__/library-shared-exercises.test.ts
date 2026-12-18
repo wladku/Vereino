@@ -119,9 +119,11 @@ describe('credit and origin (DD-EX03)', () => {
       authorName: 'J. K.',
       adaptedFrom: null,
     })
-    expect(sharedExerciseCredit({ clubName: 'A', authorName: null, origin: { kind: 'own', clubName: 'A' } })).toEqual(
-      { clubName: 'A', authorName: null, adaptedFrom: null },
-    )
+    expect(sharedExerciseCredit({ clubName: 'A', authorName: null, origin: { kind: 'own', clubName: 'A' } })).toEqual({
+      clubName: 'A',
+      authorName: null,
+      adaptedFrom: null,
+    })
     expect(
       sharedExerciseCredit({ clubName: 'A', authorName: null, origin: { kind: 'shared', clubName: 'B', ref: SHARED } }),
     ).toEqual({ clubName: 'A', authorName: null, adaptedFrom: { entryId: null, clubName: 'B', authorName: null } })
