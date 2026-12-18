@@ -18,6 +18,8 @@ RUN mkdir -p /enterprise
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
 
 ARG ENTERPRISE_REF=
+# `true` only in the Railway staging image (#1729): build without a registered Enterprise module the package lacks.
+ARG ENTERPRISE_SKIP_MISSING_MODULES=
 ENV NEXT_TELEMETRY_DISABLED=1 \
     PATH=/app/packages/app/node_modules/.bin:/app/node_modules/.bin:$PATH \
     NEXT_PUBLIC_VEREINO_ENTERPRISE=${ENTERPRISE_REF:+true}
@@ -80,6 +82,15 @@ COPY . .
 RUN if [ -d /enterprise-overlay ]; then \
       cp /enterprise-overlay/package.json packages/app/package.json \
       && cp /enterprise-overlay/yarn.lock yarn.lock; \
+    fi
+# A module `modules.ts` registers from the package but the package lacks would fail `yarn generate` without a reason:
+# fail here naming it, or (staging image only) build without it (#1729).
+RUN if [ -d /enterprise-overlay ]; then \
+      if [ "$ENTERPRISE_SKIP_MISSING_MODULES" = true ]; then \
+        node scripts/enterprise-switch.mjs --skip-missing; \
+      else \
+        node scripts/enterprise-switch.mjs; \
+      fi; \
     fi
 RUN yarn generate
 RUN NODE_ENV=production yarn build

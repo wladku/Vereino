@@ -149,6 +149,11 @@ jobs:
           rm -rf "$CONTEXT_DIR/enterprise/.git"
           test -f "$CONTEXT_DIR/enterprise/package.json" || { echo "::error::$ENTERPRISE_REPOSITORY at $SHA has no package.json"; exit 1; }
           grep -qx "$CONTEXT_DIR" .dockerignore || { echo "::error::.dockerignore must exclude $CONTEXT_DIR"; exit 1; }
+      # `main` here can register an Enterprise module before vereino-enterprise's `main` has it (#1729): the image is
+      # built without it (ENTERPRISE_SKIP_MISSING_MODULES below), and this step names it in an annotation, since the
+      # quiet build shows no warning. It lists only module ids, which modules.ts already names in public.
+      - name: Enterprise modules this commit lacks
+        run: node scripts/enterprise-switch.mjs --enterprise-dir "$CONTEXT_DIR/enterprise" --warn-only
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -172,7 +177,9 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          build-args: ENTERPRISE_REF=${{ steps.enterprise.outputs.sha }}
+          build-args: |
+            ENTERPRISE_REF=${{ steps.enterprise.outputs.sha }}
+            ENTERPRISE_SKIP_MISSING_MODULES=true
           build-contexts: enterprise-source=${{ env.CONTEXT_DIR }}
           cache-from: type=gha,scope=vereino-app
           tags: ${{ env.IMAGE }}:${{ env.PUBLIC_SHA }}-${{ steps.enterprise.outputs.short }}
