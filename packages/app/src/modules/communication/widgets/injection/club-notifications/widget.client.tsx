@@ -1,7 +1,8 @@
 'use client'
 // The notification bell on the member header (spot `vereino:club:shell:header`; #1665): a link to `/club/notifications`
 // with the number of unread in-app notifications (`GET /api/notifications/unread-count`, the caller's own only). The
-// route admits every signed-in user, so the bell is never refused; a failed read shows the bell without a count.
+// route admits every signed-in user, but the club access state of a lapsed club refuses it (#1727): a refused or failed
+// read shows the bell without a count.
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'

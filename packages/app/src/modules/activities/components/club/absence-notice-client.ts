@@ -80,16 +80,19 @@ export function safeReturnTo(value: string | null | undefined, fallback: string)
   return value && value.startsWith('/club') && !value.startsWith('//') ? value : fallback
 }
 
+/**
+ * A person's notices (`null`: refused, e.g. by the club access state of a lapsed club, #1727); the refusal never reaches
+ * react-query, so no "Access denied" flash replaces a save's flash on the profile or a ward page.
+ */
 export function useAbsenceNotices(personId: string | null, enabled = true) {
   return useQuery({
     queryKey: ['activities-absence-notices', personId ?? 'all'],
     enabled,
-    queryFn: async (): Promise<AbsenceNoticeView[]> => {
-      const params = new URLSearchParams({ pageSize: '50' })
-      if (personId) params.set('personId', personId)
-      const call = await apiCall<{ items?: AbsenceNoticeView[] }>(`${ABSENCE_NOTICES_API}?${params.toString()}`)
-      if (!call.ok || !call.result) throw Object.assign(new Error(String(call.status)), { status: call.status })
-      return call.result.items ?? []
+    queryFn: async (): Promise<AbsenceNoticeView[] | null> => {
+      const params: Record<string, string> = { pageSize: '50' }
+      if (personId) params.personId = personId
+      const page = await readAbsenceNoticeList(params)
+      return page ? page.items : null
     },
   })
 }
