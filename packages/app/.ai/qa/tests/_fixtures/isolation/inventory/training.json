@@ -510,6 +510,67 @@
           }
         }
       ]
+    },
+    "/api/training/library/exercises": {
+      "GET": [
+        {
+          "probe": "library",
+          "why": "Exercises of outlines club B shared at clubs or public level are the library's purpose (DD-EX04): the exercise, its credit and its outline's rating show, never club B's outline, session, persons or rater keys"
+        },
+        {
+          "probe": "library",
+          "query": {
+            "q": "Gra",
+            "part": "main",
+            "ageCategory": "orlik",
+            "discipline": "football",
+            "sort": "newest"
+          },
+          "why": "Exercises of outlines club B shared at clubs or public level are the library's purpose (DD-EX04): the exercise, its credit and its outline's rating show, never club B's outline, session, persons or rater keys"
+        },
+        {
+          "probe": "library",
+          "query": {
+            "topic": "passing",
+            "discipline": "football"
+          },
+          "why": "A topic filter leaves exercises of outlines out (BR-EX2a): an empty page"
+        }
+      ]
+    },
+    "/api/training/library/exercises/[ref]": {
+      "GET": [
+        {
+          "probe": "library",
+          "params": {
+            "ref": "$B:libraryExercise"
+          },
+          "why": "One exercise of an outline club B shared with the public (DD-EX04): its content and credit, nothing else of club B"
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "ref": "$B:outline"
+          }
+        }
+      ]
+    },
+    "/api/training/library/exercises/[ref]/image": {
+      "GET": [
+        {
+          "probe": "library",
+          "params": {
+            "ref": "$B:libraryExercise"
+          },
+          "why": "The image of an exercise of an outline club B shared (metadata stripped at publish)"
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "ref": "$B:outline"
+          }
+        }
+      ]
     }
   }
 }

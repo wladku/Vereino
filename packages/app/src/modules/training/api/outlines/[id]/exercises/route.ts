@@ -1,8 +1,8 @@
 // `POST /api/training/outlines/{id}/exercises` → `training.outlines.load_exercise` (exercise library spec *API*, DD-EX03,
-// DD-EX10, BR-EX1; REQ-EX02; #1690): loads a copy of an exercise the caller may read (`source.kind` `exercise`: an own
-// or club exercise) at the end of `part` of an outline the caller may edit, with its origin and credit; the image is
+// DD-EX10, BR-EX1; REQ-EX02, REQ-EX04; #1690, #1723): loads a copy of an exercise the caller may read (`source.kind`
+// `exercise`: an own or club exercise; `outline`: an exercise of a listed outline of the library, by its ref) at the end of `part` of an outline the caller may edit, with its origin and credit; the image is
 // copied unless the outline already holds 12 (`imageSkipped`). `outlineUpdatedAt` is the outline's lock token. 409
-// `part_full`, `outline_locked`, `optimistic_lock_conflict`; 404 `exercise_not_found`. Undoable.
+// `part_full`, `outline_locked`, `exercise_changed`, `optimistic_lock_conflict`; 404 `exercise_not_found`. Undoable.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -60,15 +60,23 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: 'Load an exercise into a part of an outline',
       description:
-        'Appends a copy of an own or club exercise to `part`, with its source credited; a later change of the exercise never changes the outline. `outlineUpdatedAt` is the outline’s lock token.',
+        'Appends a copy of an own or club exercise (`source.kind` `exercise`) or of an exercise of a listed library outline (`outline`, its ref from the library search) to `part`, with its source credited; a later change of the exercise never changes the outline. `outlineUpdatedAt` is the outline’s lock token.',
       requestBody: { contentType: 'application/json', schema: loadExerciseSchema.omit({ id: true }) },
       responses: [{ status: 201, description: 'Loaded', schema: loadedSchema }],
       errors: [
         { status: 400, description: 'Invalid input, `lock_token_required`', schema: errorSchema },
         { status: 401, description: 'Unauthorized', schema: errorSchema },
         { status: 403, description: '`scope_denied`', schema: errorSchema },
-        { status: 404, description: 'Unknown outline, `exercise_not_found`', schema: errorSchema },
-        { status: 409, description: '`part_full`, `outline_locked`, `optimistic_lock_conflict`', schema: errorSchema },
+        {
+          status: 404,
+          description: 'Unknown outline, `exercise_not_found`, `library_not_configured`',
+          schema: errorSchema,
+        },
+        {
+          status: 409,
+          description: '`part_full`, `outline_locked`, `exercise_changed`, `optimistic_lock_conflict`',
+          schema: errorSchema,
+        },
       ],
     },
   },

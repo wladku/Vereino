@@ -5,7 +5,10 @@
 // snapshot (no session, group or person ids; images with their metadata stripped). Readers see only `listed` entries
 // at the visibilities they may see; the source club and outline of an entry never leave this service, raters are
 // pseudonymous keys (DD-O12). Without the configuration the library is off and every entry point answers 404
-// `library_not_configured`.
+// `library_not_configured`. The exercise library (Q-EX13, #1690; phase 2, #1723) reads the exercises of listed entries
+// here too: `searchExercises` and `outlineExercise` (the load of `training.outlines.load_exercise`, source `outline`)
+// expand the parts of listed entries in the configured scope, and `setDisciplines` serves the shell-only
+// `training library-disciplines`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
@@ -18,6 +21,7 @@ import {
   recomputeLibraryAggregates,
   reportingClubs,
   searchLibraryEntryIds,
+  searchLibraryExercisePositions,
 } from '../data/queries'
 import { stripImageMetadata } from '../lib/image-metadata'
 import {
@@ -39,6 +43,7 @@ import {
   withoutAuthorName,
   type LibraryConfig,
   type LibraryCredit,
+  type LibraryExercise,
   type LibraryLevel,
   type LibraryParts,
   type LibrarySearch,
@@ -47,6 +52,17 @@ import {
   type PublishVisibility,
   type ReportReason,
 } from '../lib/library'
+import {
+  ageCategoryLabels,
+  exerciseContentHash,
+  lookupOutlineExercise,
+  outlineExerciseClub,
+  outlineExerciseRef,
+  parseOutlineExerciseRef,
+  searchesOutlineExercises,
+  type LibraryExerciseSearch,
+  type OutlineExerciseRef,
+} from '../lib/library-exercises'
 import type { OutlinePart } from '../lib/outline'
 
 export const TRAINING_LIBRARY = 'trainingLibrary'
@@ -97,6 +113,89 @@ export type LibraryList = {
   page: number
   pageSize: number
   totalPages: number
+}
+
+/**
+ * An exercise of a listed outline as the library's "Library" tab shows it (exercise library spec DD-EX04, DD-EX05;
+ * #1723): its content, its outline's topic, age category and discipline, and the outline's rating and uses.
+ */
+export type LibraryExerciseView = {
+  /** `<entry id>.<part>.<index>.<hash>`: what a load names (409 `exercise_changed` once the content changed). */
+  ref: string
+  source: 'outline'
+  entryId: string
+  part: OutlinePart
+  index: number
+  name: string
+  minutes: number
+  organisation: string
+  coachingPoints: string
+  imageUrl: string | null
+  topic: string
+  ageCategory: string
+  discipline: string
+  language: string
+  /** The club the exercise credits (DD-EX03: a club name only). */
+  clubName: string
+  /** The outline's author, "First L." only with their name consent at publish time. */
+  authorName: string | null
+  averageRating: number | null
+  ratingCount: number
+  userCount: number
+  publishedAt: string
+  ownClub: boolean
+}
+
+export type LibraryExerciseList = {
+  items: LibraryExerciseView[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/** An exercise of a listed outline a ref names, found for a load (`changed`: 409 `exercise_changed`). */
+export type OutlineExerciseFound =
+  | { status: 'ok'; ref: OutlineExerciseRef; entry: LibraryEntry; exercise: LibraryExercise; clubName: string }
+  | { status: 'not_found' }
+  | { status: 'changed' }
+
+/** The URL of an outline exercise's image for a signed-in reader. */
+export function libraryExerciseImageUrl(ref: string): string {
+  return `/api/training/library/exercises/${encodeURIComponent(ref)}/image`
+}
+
+function exerciseViewOf(
+  row: LibraryEntry,
+  position: { part: OutlinePart; index: number },
+  exercise: LibraryExercise,
+  viewer: LibraryViewer,
+): LibraryExerciseView {
+  const credit = readCredit(row.credit) ?? { clubName: '', authorName: null, adaptedFrom: null }
+  const ref = outlineExerciseRef({ entryId: row.id, ...position, hash: exerciseContentHash(exercise) })
+  return {
+    ref,
+    source: 'outline',
+    entryId: row.id,
+    part: position.part,
+    index: position.index,
+    name: exercise.name,
+    minutes: exercise.minutes,
+    organisation: exercise.organisation,
+    coachingPoints: exercise.coachingPoints,
+    imageUrl: exercise.image === null ? null : libraryExerciseImageUrl(ref),
+    topic: row.topic,
+    ageCategory: row.ageCategory,
+    discipline: row.discipline,
+    language: row.language,
+    clubName: outlineExerciseClub(exercise, credit),
+    authorName: credit.authorName,
+    averageRating: averageRating(row),
+    ratingCount: row.ratingCount,
+    userCount: row.userCount,
+    publishedAt: row.publishedAt.toISOString(),
+    ownClub: viewer.kind === 'club' && viewer.organizationId === row.sourceOrganizationId,
+  }
 }
 
 /** A file a publication or a copy writes: already checked and stripped. */
@@ -153,6 +252,8 @@ export type PublicationInput = {
   outlineId: string
   visibility: PublishVisibility
   snapshot: LibrarySnapshot
+  /** The discipline of the outline's section (exercise library spec phase 2; #1723). */
+  discipline: string
   credit: LibraryCredit
   /** The library attachment ids of the snapshot's images, in index order (uploaded by `uploadImages`). */
   images: string[]
@@ -176,6 +277,20 @@ export type TrainingLibrary = {
   ): Promise<{ entry: LibraryEntry; parts: LibraryParts; credit: LibraryCredit } | null>
   /** The bytes of image `index` of a listed entry the viewer may see, or null. */
   readImage(entryId: string, index: number, viewer: LibraryViewer): Promise<LibraryImageFile | null>
+  /**
+   * The exercises of listed outlines the viewer may see (exercise library spec DD-EX04, BR-EX2, BR-EX2a; #1723): the
+   * parts of listed entries expanded on read, so a withdrawn, hidden or removed outline's exercises are gone at once.
+   */
+  searchExercises(query: LibraryExerciseSearch, viewer: LibraryViewer): Promise<LibraryExerciseList>
+  /** The exercise of a listed outline a ref names, for a load (`em`: the load's transaction). */
+  outlineExercise(ref: string, viewer: LibraryViewer, em?: EntityManager): Promise<OutlineExerciseFound>
+  /** One exercise of a listed outline as the read route shows it. */
+  viewExercise(
+    ref: string,
+    viewer: LibraryViewer,
+  ): Promise<{ status: 'ok'; view: LibraryExerciseView } | { status: 'not_found' } | { status: 'changed' }>
+  /** The bytes of an outline exercise's image, or null. */
+  readExerciseImage(ref: string, viewer: LibraryViewer): Promise<LibraryImageFile | null>
   /** The entry an outline of `club` is published as, or null. */
   publishedEntry(em: EntityManager, club: LibraryScope, outlineId: string): Promise<LibraryEntry | null>
 
@@ -197,6 +312,15 @@ export type TrainingLibrary = {
   ): Promise<{ entry: LibraryEntry; replacedImages: string[] }>
   /** Deletes entries with their ratings, uses and reports; returns the deleted entries' images by entry. */
   deleteEntries(em: EntityManager, entryIds: readonly string[]): Promise<Map<string, string[]>>
+  /**
+   * Sets the discipline of the club's entries by their source outline (`training library-disciplines`, shell only;
+   * #1723): only entries the club published; returns the entries changed.
+   */
+  setDisciplines(
+    em: EntityManager,
+    club: LibraryScope,
+    disciplines: readonly { outlineId: string; discipline: string }[],
+  ): Promise<number>
   /** The club's entries above `level` (BR-O5). */
   entriesAboveLevel(em: EntityManager, club: LibraryScope, level: LibraryLevel): Promise<LibraryEntry[]>
   /** Records a use by each person of the club (one row per rater key; a repeat counts another session). */
@@ -321,6 +445,73 @@ export function createTrainingLibrary(
       }
     },
 
+    async searchExercises(query, viewer) {
+      const scope = await requireScope()
+      const empty = { items: [], total: 0, page: query.page, pageSize: query.pageSize, totalPages: 1 }
+      // Phase 2 serves the exercises of outlines only; a tag filter they cannot match leaves them out (BR-EX2a).
+      if (!searchesOutlineExercises(query)) return empty
+      const em = emOf()
+      const mean = meanRating(await libraryRatingTotals(em, scope))
+      const { items: positions, total } = await searchLibraryExercisePositions(
+        em,
+        scope,
+        {
+          visibilities: visibilitiesFor(viewer),
+          pattern: query.q ? likePattern(query.q) : null,
+          part: query.part ?? null,
+          ageCategoryLabels: query.ageCategory ? ageCategoryLabels(query.ageCategory, query.discipline) : null,
+          discipline: query.discipline ?? null,
+        },
+        { sort: query.sort, mean, weight: RANKING_PRIOR_WEIGHT },
+        { limit: query.pageSize, offset: (query.page - 1) * query.pageSize },
+      )
+      const ids = [...new Set(positions.map((position) => position.entryId))]
+      const rows = ids.length > 0 ? await em.find(LibraryEntry, { id: { $in: ids }, ...scope }) : []
+      const byId = new Map(rows.map((row) => [row.id, { row, parts: readLibraryParts(row.parts) }]))
+      const items = positions.flatMap((position) => {
+        const found = byId.get(position.entryId)
+        const part = position.part as OutlinePart
+        const exercise = found?.parts[part].at(position.index)
+        return found && exercise ? [exerciseViewOf(found.row, { part, index: position.index }, exercise, viewer)] : []
+      })
+      return {
+        items,
+        total,
+        page: query.page,
+        pageSize: query.pageSize,
+        totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
+      }
+    },
+
+    async outlineExercise(ref, viewer, em) {
+      const parsed = parseOutlineExerciseRef(ref)
+      if (!parsed) return { status: 'not_found' }
+      const row = await visibleEntry(emOf(em), parsed.entryId, viewer)
+      if (!row) return { status: 'not_found' }
+      const found = lookupOutlineExercise(readLibraryParts(row.parts), parsed)
+      if (found.status !== 'ok') return found
+      const credit = readCredit(row.credit) ?? { clubName: '', authorName: null, adaptedFrom: null }
+      return {
+        status: 'ok',
+        ref: parsed,
+        entry: row,
+        exercise: found.exercise,
+        clubName: outlineExerciseClub(found.exercise, credit),
+      }
+    },
+
+    async viewExercise(ref, viewer) {
+      const found = await this.outlineExercise(ref, viewer)
+      if (found.status !== 'ok') return found
+      return { status: 'ok', view: exerciseViewOf(found.entry, found.ref, found.exercise, viewer) }
+    },
+
+    async readExerciseImage(ref, viewer) {
+      const found = await this.outlineExercise(ref, viewer)
+      if (found.status !== 'ok' || found.exercise.image === null) return null
+      return this.readImage(found.entry.id, found.exercise.image, viewer)
+    },
+
     async view(entryId, viewer) {
       const scope = await requireScope()
       const em = emOf()
@@ -437,6 +628,7 @@ export function createTrainingLibrary(
         durationMinutes: input.snapshot.durationMinutes,
         playersCount: input.snapshot.playersCount,
         equipment: input.snapshot.equipment,
+        discipline: input.discipline,
         parts: input.snapshot.parts as unknown as Record<string, unknown>,
         images: [...input.images],
         credit: input.credit as unknown as Record<string, unknown>,
@@ -466,6 +658,28 @@ export function createTrainingLibrary(
     },
 
     deleteEntries,
+
+    async setDisciplines(em, club, disciplines) {
+      const scope = await requireScope()
+      if (disciplines.length === 0) return 0
+      const wanted = new Map(disciplines.map((item) => [item.outlineId, item.discipline]))
+      const rows = await em.find(LibraryEntry, {
+        ...scope,
+        sourceOrganizationId: club.organizationId,
+        sourceOutlineId: { $in: [...wanted.keys()] },
+        deletedAt: null,
+      })
+      let changed = 0
+      for (const row of rows) {
+        const discipline = wanted.get(row.sourceOutlineId)
+        if (!discipline || row.discipline === discipline) continue
+        // The discipline is no content of the outline: the entry's `updated_at` stays as it is.
+        row.discipline = discipline
+        changed += 1
+      }
+      await em.flush()
+      return changed
+    },
 
     async entriesAboveLevel(em, club, level) {
       const scope = await requireScope()

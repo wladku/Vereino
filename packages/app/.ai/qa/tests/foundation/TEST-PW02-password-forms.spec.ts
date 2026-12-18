@@ -58,9 +58,17 @@ test('TEST-PW02 the reset and change-password forms use the server password poli
 
     // The change-password page of the signed-in user.
     await signInThroughForm(page, email, resetPassword)
+    // The platform's user update ends every session of the user before the route issues this device's new one (#876),
+    // so a shell read still in flight during the save answers 401 and sends the page to /login (CI run 50217828557:
+    // the organization switcher). Save only after the shell's first reads have answered.
+    const shellSettled = Promise.all([
+      page.waitForResponse((response) => response.url().includes('/api/directory/organization-switcher')),
+      page.waitForResponse((response) => response.url().includes('/api/auth/admin/nav')),
+    ])
     await page.goto('/backend/profile/change-password')
     const passwordInput = page.locator('[data-crud-field-id="password"] input')
     await expect(passwordInput).toBeVisible()
+    await shellSettled
     await expectServerPolicy(page)
 
     const changed = `amber forest trail ${uniqueSuffix()}`

@@ -17,6 +17,7 @@ describe('training error codes', () => {
       'exercise_not_editable',
       'exercise_tag_unknown',
       'part_full',
+      'exercise_changed',
       'library_not_configured',
       'visibility_above_club_level',
       'library_terms_required',

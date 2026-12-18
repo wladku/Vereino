@@ -159,3 +159,83 @@ export async function entriesAdaptedFrom(
   )
   return rows.map((row) => row.id)
 }
+
+export type LibraryExerciseFilter = {
+  /** The visibilities the viewer may see (as for entries). */
+  visibilities: readonly string[]
+  /** `ILIKE` pattern over an exercise's name, organisation and coaching points (already escaped, `likePattern`). */
+  pattern: string | null
+  /** The part the exercise is in (`warm_up`, `main`, `cool_down`; validated by the caller). */
+  part: string | null
+  /** The entry labels an age category value matches (BR-EX2a); null for no filter, empty for "matches nothing". */
+  ageCategoryLabels: readonly string[] | null
+  discipline: string | null
+}
+
+/** One exercise of a listed entry: its entry and position (the caller reads and hashes the content). */
+export type LibraryExercisePosition = { entryId: string; part: string; index: number }
+
+/**
+ * One page of the exercises of listed entries (exercise library spec DD-EX04, BR-EX2, BR-EX2a; #1723): each entry's
+ * parts expanded (`jsonb_array_elements`), only `listed` entries at a visibility the viewer may see, so a withdrawn,
+ * hidden or removed outline's exercises are gone on the next request. Ordered by the entry's ranking (DD-EX05: an
+ * outline's exercises share its rating and uses), most used or newest, then entry, part order and position.
+ */
+export async function searchLibraryExercisePositions(
+  em: EntityManager,
+  scope: LibraryQueryScope,
+  filter: LibraryExerciseFilter,
+  order: { sort: 'ranking' | 'used' | 'newest'; mean: number; weight: number },
+  page: { limit: number; offset: number },
+): Promise<{ items: LibraryExercisePosition[]; total: number }> {
+  if (filter.ageCategoryLabels?.length === 0) return { items: [], total: 0 }
+  const where: string[] = [
+    'e.tenant_id = ?',
+    'e.organization_id = ?',
+    "e.status = 'listed'",
+    'e.deleted_at is null',
+    'e.visibility = any(?::text[])',
+  ]
+  const params: unknown[] = [scope.tenantId, scope.organizationId, `{${filter.visibilities.join(',')}}`]
+  if (filter.discipline) {
+    where.push('e.discipline = ?')
+    params.push(filter.discipline)
+  }
+  if (filter.ageCategoryLabels) {
+    where.push(`e.age_category in (${filter.ageCategoryLabels.map(() => '?').join(', ')})`)
+    params.push(...filter.ageCategoryLabels)
+  }
+  if (filter.part) {
+    where.push('p.part = ?')
+    params.push(filter.part)
+  }
+  if (filter.pattern) {
+    where.push(
+      "((x.exercise ->> 'name') ilike ? escape '\\' or (x.exercise ->> 'organisation') ilike ? escape '\\' or (x.exercise ->> 'coachingPoints') ilike ? escape '\\')",
+    )
+    params.push(filter.pattern, filter.pattern, filter.pattern)
+  }
+  const from = `from training_library_entries e
+    cross join lateral (values ('warm_up', 0), ('main', 1), ('cool_down', 2)) as p(part, part_order)
+    cross join lateral jsonb_array_elements(
+      case when jsonb_typeof(e.parts -> p.part) = 'array' then e.parts -> p.part else '[]'::jsonb end
+    ) with ordinality as x(exercise, position)
+    where ${where.join(' and ')}`
+  const tail = 'e.id asc, p.part_order asc, x.position asc'
+  const orderBy =
+    order.sort === 'ranking'
+      ? `((? * ?) + e.rating_sum)::float8 / (? + e.rating_count) desc, e.user_count desc, e.published_at desc, ${tail}`
+      : order.sort === 'used'
+        ? `e.user_count desc, e.published_at desc, ${tail}`
+        : `e.published_at desc, ${tail}`
+  const orderParams = order.sort === 'ranking' ? [order.weight, order.mean, order.weight] : []
+  const rows = await em.execute<{ entry_id: string; part: string; position: string | number }[]>(
+    `select e.id as entry_id, p.part, x.position ${from} order by ${orderBy} limit ? offset ?`,
+    [...params, ...orderParams, page.limit, page.offset],
+  )
+  const counted = await em.execute<{ count: string }[]>(`select count(*)::text as count ${from}`, params)
+  return {
+    items: rows.map((row) => ({ entryId: row.entry_id, part: row.part, index: Number(row.position) - 1 })),
+    total: Number(counted[0]?.count ?? 0),
+  }
+}
