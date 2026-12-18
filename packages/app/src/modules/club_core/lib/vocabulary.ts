@@ -4,13 +4,7 @@
 // differ, `sport` without a section); a person's words for a role are the vocabulary of the sections where the person
 // holds it, else the club's. The browser map lists only the sections the caller may know of. A stored override that
 // is not a known id counts as no override.
-import {
-  clubVocabulary,
-  disciplineTemplate,
-  isVocabularyId,
-  personVocabulary,
-  type VocabularyId,
-} from '@vereino/core'
+import { clubVocabulary, disciplineTemplate, isVocabularyId, personVocabulary, type VocabularyId } from '@vereino/core'
 
 /** A live section as the vocabulary reads it; `vocabulary` is the section's override (null or absent = none). */
 export type VocabularySection = {

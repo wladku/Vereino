@@ -170,9 +170,7 @@ test('TEST-SV08 the administrator overrides a section’s and the club-wide word
     await expect.poll(async () => (await vocabularyOf(request, club.adminToken)).club).toBe('sport')
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/backend/people/persons')
-    await expect(
-      coachRow().getByText(uiTextIn('pl', 'people.persons.roleBadges.coach'), { exact: true }),
-    ).toBeVisible()
+    await expect(coachRow().getByText(uiTextIn('pl', 'people.persons.roleBadges.coach'), { exact: true })).toBeVisible()
     // The sections keep their own words: the pool section's `classes`, the football section's `sport`.
     const words = await sectionWords()
     expect(words.get(family.pool)).toBe('classes')
@@ -181,9 +179,7 @@ test('TEST-SV08 the administrator overrides a section’s and the club-wide word
     // en: the people list follows the club-wide `sport` too.
     await setLocale(page, 'en')
     await page.goto('/backend/people/persons')
-    await expect(
-      coachRow().getByText(uiTextIn('en', 'people.persons.roleBadges.coach'), { exact: true }),
-    ).toBeVisible()
+    await expect(coachRow().getByText(uiTextIn('en', 'people.persons.roleBadges.coach'), { exact: true })).toBeVisible()
   } finally {
     await club.cleanup()
   }

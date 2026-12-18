@@ -344,7 +344,8 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
               ...patch,
               ...(defaultLocale ? { defaultLocale } : {}),
               pzpnCertificationLevel: level === undefined ? undefined : isPzpnCertificationLevel(level) ? level : null,
-              clubVocabulary: clubVocabulary === undefined ? undefined : isVocabularyId(clubVocabulary) ? clubVocabulary : null,
+              clubVocabulary:
+                clubVocabulary === undefined ? undefined : isVocabularyId(clubVocabulary) ? clubVocabulary : null,
             })
             writeValues(row, values)
             const sections = await liveSections(em, row)

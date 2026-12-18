@@ -417,7 +417,10 @@ export function ClubSettingsForm() {
         description: t('club_core.settings.fields.clubVocabulary.description'),
         options: [
           { value: AUTO_VOCABULARY, label: t('club_core.vocabulary.auto') },
-          ...VOCABULARY_IDS.map((vocabulary) => ({ value: vocabulary, label: t(`club_core.vocabulary.${vocabulary}`) })),
+          ...VOCABULARY_IDS.map((vocabulary) => ({
+            value: vocabulary,
+            label: t(`club_core.vocabulary.${vocabulary}`),
+          })),
         ],
         required: true,
       },
