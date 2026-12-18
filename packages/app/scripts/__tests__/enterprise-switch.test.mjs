@@ -16,15 +16,16 @@ import {
   parseArgs,
   switchEntries,
 } from '../../../../scripts/enterprise-switch.mjs'
+import { ENTERPRISE_PACKAGE } from '../../../../scripts/check-forbidden-packages.mjs'
 
 const MODULES = [
   "enabledModules.push({ id: 'duties', from: '@app' })",
   SWITCH_START,
   'if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) {',
-  "  enabledModules.push({ id: 'skills', from: '@vereino/enterprise' })",
-  "  enabledModules.push({ id: 'host_venue', from: '@vereino/enterprise' })",
+  `  enabledModules.push({ id: 'skills', from: '${ENTERPRISE_PACKAGE}' })`,
+  `  enabledModules.push({ id: 'host_venue', from: '${ENTERPRISE_PACKAGE}' })`,
   '  // Replaces the public `pilot_register`.',
-  "  enabledModules.push({ id: 'pilot_register', from: '@vereino/enterprise' })",
+  `  enabledModules.push({ id: 'pilot_register', from: '${ENTERPRISE_PACKAGE}' })`,
   '}',
   SWITCH_END,
   '',
@@ -37,7 +38,10 @@ function tree({ modules = MODULES, packageModules = ['skills', 'pilot_register']
   const enterpriseDir = path.join(rootDir, ENTERPRISE_DIR)
   if (withPackage) {
     fs.mkdirSync(enterpriseDir, { recursive: true })
-    fs.writeFileSync(path.join(enterpriseDir, 'package.json'), '{"name":"@vereino/enterprise","private":true}\n')
+    fs.writeFileSync(
+      path.join(enterpriseDir, 'package.json'),
+      `${JSON.stringify({ name: ENTERPRISE_PACKAGE, private: true })}\n`,
+    )
     for (const id of packageModules) {
       fs.mkdirSync(path.join(enterpriseDir, 'src', 'modules', id), { recursive: true })
       fs.writeFileSync(path.join(enterpriseDir, 'src', 'modules', id, 'index.ts'), 'export {}\n')

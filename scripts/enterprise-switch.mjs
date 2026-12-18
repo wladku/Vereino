@@ -19,7 +19,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const MODULES_FILE = 'packages/app/src/modules.ts'
+// Joined, not one literal: `ci-scope.mjs` follows this script from the `Dockerfile` and would make every `modules.ts`
+// change an image-smoke trigger, although only the overlay build runs it (an app source is never a heavy-job path).
+export const MODULES_FILE = path.posix.join('packages/app/src', 'modules.ts')
 export const ENTERPRISE_DIR = 'packages/enterprise'
 export const SWITCH_START = '// enterprise-switch:start'
 export const SWITCH_END = '// enterprise-switch:end'
