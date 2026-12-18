@@ -16,6 +16,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import { OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 
 type SecondFactorState = { userId: string | null; required: boolean; canReset: boolean }
@@ -44,7 +45,7 @@ export function SecondFactorReset({ url, open, onOpenChange }: Props) {
   const query = useQuery({
     queryKey: ['foundation-identity-links', url],
     queryFn: async () => {
-      const call = await apiCall<{ secondFactor?: SecondFactorState }>(url)
+      const call = await apiCall<{ secondFactor?: SecondFactorState }>(url, { headers: { ...OWN_FORBIDDEN_HEADERS } })
       if (!call.ok || !call.result) throw new Error(String(call.status))
       return call.result
     },

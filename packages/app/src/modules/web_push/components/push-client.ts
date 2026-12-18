@@ -3,7 +3,7 @@
 // subscription of this device, subscribe after a tap (the permission prompt only then), unsubscribe, and the confirm
 // on app start. The routes are the caller's own; reads that may answer 403 by design never go through react-query.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { grantsFeature } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, grantsFeature } from '@vereino/ui'
 import {
   base64UrlToBytes,
   deviceLocale,
@@ -201,18 +201,22 @@ export async function pushFeatureGranted(): Promise<boolean> {
   )
 }
 
+// The settings reads answer 403 by design in a lapsed club (club access state, #1727): the header keeps the platform
+// `apiFetch` quiet, and the section shows its own error state.
+const OWN_REFUSAL = { headers: { ...OWN_FORBIDDEN_HEADERS } }
+
 export async function fetchConfig(): Promise<PushConfig | null> {
-  const call = await apiCall<PushConfig>('/api/web_push/config')
+  const call = await apiCall<PushConfig>('/api/web_push/config', OWN_REFUSAL)
   return call.ok && call.result ? call.result : null
 }
 
 export async function fetchDevices(): Promise<Device[] | null> {
-  const call = await apiCall<{ items: Device[] }>('/api/web_push/subscriptions')
+  const call = await apiCall<{ items: Device[] }>('/api/web_push/subscriptions', OWN_REFUSAL)
   return call.ok && call.result ? call.result.items : null
 }
 
 export async function fetchPreferences(): Promise<Preferences | null> {
-  const call = await apiCall<Preferences>('/api/web_push/preferences')
+  const call = await apiCall<Preferences>('/api/web_push/preferences', OWN_REFUSAL)
   return call.ok && call.result ? call.result : null
 }
 

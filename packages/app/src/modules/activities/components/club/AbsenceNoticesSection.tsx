@@ -79,7 +79,8 @@ export function AbsenceNoticesSection({ personId, testId }: { personId: string; 
   const pathname = usePathname()
   const mayDeclare = useMayDeclare()
   const query = useAbsenceNotices(personId, mayDeclare === true)
-  if (mayDeclare !== true) return null
+  // `null`: the list was refused (a lapsed club, #1727); the section stays hidden like for a person who may not declare.
+  if (mayDeclare !== true || query.data === null) return null
   const headingId = `${testId}-title`
 
   let body: React.ReactNode
