@@ -48,6 +48,7 @@ const LIST_FIELDS = [
   'activity_id',
   'occurrence_id',
   'source_outline_id',
+  'files',
   'tenant_id',
   'organization_id',
   'created_at',

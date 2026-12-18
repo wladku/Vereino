@@ -6,6 +6,8 @@
 // follow the outline's language (both catalogs' `training.print.*` texts come from the server page), not the reader's;
 // the toolbar ("Print / Save as PDF", back) and everything outside the sheet are hidden in print media. The document
 // title is the PDF's file name, which browsers offer as the name of the saved file. The page renders at 375 px too.
+// The outline's files (training outline attachments spec REQ-OA03, Q-OA09; #1732) follow the parts: each photo on a
+// page of its own, fitted to the sheet, then the attached PDFs by name (a browser cannot print a PDF inside a page).
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -31,6 +33,8 @@ const PRINT_CSS = `
   [data-print-sheet], [data-print-sheet] * { visibility: visible; }
   [data-print-sheet] { position: absolute; inset: 0 auto auto 0; width: 100%; }
   [data-print-sheet] tr, [data-print-sheet] img { break-inside: avoid; }
+  [data-print-photo] { break-before: page; }
+  [data-print-photo] img { max-height: 250mm; }
 }
 `
 
@@ -68,6 +72,8 @@ function Sheet({ outline, clubName, labels }: { outline: Outline; clubName: stri
     [label('equipment'), outline.equipment],
   ]
   const cell = 'border-border border p-2 align-top'
+  const photos = outline.files.filter((file) => file.kind === 'photo')
+  const pdfs = outline.files.filter((file) => file.kind === 'pdf')
   return (
     <article
       data-print-sheet
@@ -140,6 +146,31 @@ function Sheet({ outline, clubName, labels }: { outline: Outline; clubName: stri
           </tbody>
         </table>
       ))}
+      {photos.map((file) => (
+        <figure
+          key={file.attachmentId}
+          data-print-photo
+          className="flex flex-col gap-1"
+          data-testid="training-print-photo"
+        >
+          {/* An authenticated route of this module; the platform image optimizer cannot forward the session. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={file.url} alt={file.fileName} className="max-w-full object-contain" />
+          <figcaption className="text-muted-foreground text-xs">
+            {label('photo')}: {file.fileName}
+          </figcaption>
+        </figure>
+      ))}
+      {pdfs.length > 0 ? (
+        <section data-testid="training-print-pdfs">
+          <h2 className="font-bold">{label('attachedPdfs')}</h2>
+          <ul className="list-disc pl-5">
+            {pdfs.map((file) => (
+              <li key={file.attachmentId}>{file.fileName}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </article>
   )
 }

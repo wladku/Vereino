@@ -2,8 +2,11 @@
 // REQ-O04; person data export spec DD-X01; #1638): the outlines the subject authored in the club (header fields,
 // parts and exercises; an image only as its attachment id, never the bytes) and the library terms they accepted. The
 // library tenant's rows are never read. An outline copied from the library keeps its origin's credit, which may name
-// another club's author: the export leaves that credit out (art. 15(4)) and says only that the outline is a copy.
+// another club's author: the export leaves that credit out (art. 15(4)) and says only that the outline is a copy. The
+// files of an outline (training outline attachments spec *Security* → Data export; #1732) by name, kind, size and
+// attachment id, never the bytes.
 // Pure: the rows are passed in.
+import { readFiles } from './files'
 import { OUTLINE_PARTS, type OutlineParts } from './outline'
 
 /** The module id of the sections (the contributor is outside `DATA_EXPORT_CONTRIBUTOR_MODULES`, #1409). */
@@ -22,6 +25,8 @@ export type OutlineExportSource = {
   playersCount: number | null
   equipment: string
   parts: OutlineParts
+  /** The stored `files` value, read defensively. */
+  files: unknown
   sectionId: string | null
   groupId: string | null
   activityId: string | null
@@ -65,6 +70,13 @@ export function outlineExportRow(row: OutlineExportSource) {
     playersCount: row.playersCount,
     equipment: row.equipment,
     parts: exportParts(row.parts),
+    files: readFiles(row.files).map((file) => ({
+      attachmentId: file.attachmentId,
+      kind: file.kind,
+      fileName: file.fileName,
+      size: file.size,
+      addedAt: file.addedAt,
+    })),
     sectionId: row.sectionId,
     groupId: row.groupId,
     activityId: row.activityId,

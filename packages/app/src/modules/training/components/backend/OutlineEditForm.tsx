@@ -5,7 +5,8 @@
 // images are edited on the member editor, linked from here with the printout. The save and the delete send the
 // version (a 409 shows the platform's conflict); a session outline 72 hours after its end is read-only (409
 // `outline_locked`, shown on the form). States: loading, not found, forbidden, error. The exercise library (#1690)
-// loads exercises into each part and saves an exercise to the library from here too.
+// loads exercises into each part and saves an exercise to the library from here too; the files panel (#1732) attaches
+// and removes the outline's PDFs and photos.
 import * as React from 'react'
 import Link from 'next/link'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -21,6 +22,7 @@ import { useClubVocabularyT } from '@vereino/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { OUTLINE_LANGUAGES, OUTLINE_LIMITS, OUTLINE_PARTS } from '../../lib/outline'
 import { useExerciseLibrary } from '../use-exercise-library'
+import { OutlineFiles } from '../club/OutlineFiles'
 import { OutlineReadView } from '../club/OutlineReadView'
 import { OUTLINE_QUERY_KEY, outlineHref, outlinePrintHref, useOutline, type Outline } from '../club/club-client'
 import { BACKEND_OUTLINES_API, BACKEND_OUTLINES_HREF, outlineCodedMessage, type Translate } from './backend-client'
@@ -107,6 +109,12 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
         ],
       },
       {
+        id: 'files',
+        title: t('training.files.panelTitle'),
+        column: 1,
+        component: () => (outline ? <OutlineFilesPanel outline={outline} /> : null),
+      },
+      {
         id: 'parts',
         title: t('training.backend.groups.parts'),
         column: 1,
@@ -123,7 +131,7 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
                   <Link href={outlinePrintHref(outline.id)}>{t('training.actions.pdf')}</Link>
                 </Button>
               </div>
-              <OutlineReadView outline={outline} facts={false} />
+              <OutlineReadView outline={outline} facts={false} files={false} />
               {outline.locked ? null : <ExerciseLibraryPanel outline={outline} />}
             </div>
           ) : null,
@@ -132,6 +140,25 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
     [t, outline],
   )
   return { fields, groups }
+}
+
+/**
+ * The outline's files in the panel (training outline attachments spec *UI* → `/backend/training/outlines/[id]`,
+ * TEST-OA07; #1732): the same list, upload and removal as the phone; a change reloads the outline (its version moved).
+ */
+function OutlineFilesPanel({ outline }: { outline: Outline }) {
+  const queryClient = useQueryClient()
+  return (
+    <div data-testid="training-backend-outline-files">
+      <OutlineFiles
+        outline={outline}
+        editable={!outline.locked}
+        onChanged={async () => {
+          await queryClient.invalidateQueries({ queryKey: [OUTLINE_QUERY_KEY] })
+        }}
+      />
+    </div>
+  )
 }
 
 /**

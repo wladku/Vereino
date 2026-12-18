@@ -2,7 +2,7 @@
 
 - **Trigger:** Cezar run `eaba6dd9-22c2-473c-a84d-a3101416458e` (workflow `vereino-issue`, `om-auto-fix-issue`), issue labelled `cezar` on 2026-12-17.
 - **Issue:** https://github.com/wladku/Vereino/issues/1698 — epic #1650, decision D-066.
-- **Spec:** `.ai/specs/2026-12-16-vereino-participation-declarations.md` → Phase 2.
+- **Spec:** `.ai/specs/implemented/2026-12-16-vereino-participation-declarations.md` → Phase 2.
 - **Branch:** `feat/issue-1698-staff-phone-reminders-paper`.
 
 ## Goal

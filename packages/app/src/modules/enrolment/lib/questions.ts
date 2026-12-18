@@ -4,7 +4,9 @@
 //   module-id order;
 // - the question schema (`yes_no`, `single_choice`, `short_text`), checked on whatever a contributor returns: a list
 //   that breaks a rule drops that contributor's block (the form falls back to the core fields), and the blocks
-//   together stay within `QUESTIONS_TOTAL_MAX`;
+//   together stay within `QUESTIONS_TOTAL_MAX`; a question may carry a `link` (a path on this site the form opens in a
+//   new tab, such as a document's public text) and a `yes_no` may be `mustAgree` (only "yes" answers it: a document
+//   the applicant confirms, participation declarations spec REQ-PD11; #1699);
 // - the answers of the submit body, checked against the listed questions (type, choice, length, required): every
 //   refused answer names its field `questions.<module>.<key>`;
 // - the read-only answers a contributor returns for the review page.
@@ -32,6 +34,7 @@ export const QUESTION_HINT_MAX = 300
 export const CHOICES_MAX = 12
 export const CHOICE_VALUE_MAX = 64
 export const CHOICE_LABEL_MAX = 120
+export const QUESTION_LINK_MAX = 300
 /** The longest answer text a contributor shows on the review page. */
 export const REVIEW_ANSWER_MAX = 300
 
@@ -40,6 +43,8 @@ export type QuestionKind = (typeof QUESTION_KINDS)[number]
 
 const MODULE_ID = /^[a-z][a-z0-9_]*$/
 const QUESTION_KEY = /^[a-z][a-z0-9_]{0,47}$/
+/** A path on this site (`/…`, never `//host` or a scheme), so a contributed link cannot lead anywhere else. */
+const QUESTION_LINK = /^\/(?![/\\])[A-Za-z0-9\-._~/%]*$/
 
 export function questionsContributorToken(module: string): string {
   return `${QUESTIONS_TOKEN_PREFIX}${module}`
@@ -69,11 +74,16 @@ const questionSchema = z
     kind: z.enum(QUESTION_KINDS),
     label: z.string().trim().min(1).max(QUESTION_LABEL_MAX),
     hint: z.string().trim().max(QUESTION_HINT_MAX).nullable().optional(),
+    link: z.string().max(QUESTION_LINK_MAX).regex(QUESTION_LINK).nullable().optional(),
     required: z.boolean(),
+    mustAgree: z.boolean().optional(),
     choices: z.array(choiceSchema).min(2).max(CHOICES_MAX).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
+    if (value.mustAgree === true && (value.kind !== 'yes_no' || !value.required)) {
+      ctx.addIssue({ code: 'custom', path: ['mustAgree'], message: 'Only a required yes/no must be agreed to' })
+    }
     if (value.kind === 'single_choice') {
       const values = (value.choices ?? []).map((choice) => choice.value)
       if (values.length === 0) ctx.addIssue({ code: 'custom', path: ['choices'], message: 'Required' })
@@ -101,6 +111,10 @@ export type FormQuestion = {
   label: string
   hint: string | null
   required: boolean
+  /** A path on this site the form links to under the question (opened in a new tab); absent without one. */
+  link?: string
+  /** A required `yes_no` only "yes" answers (a "no" is refused as unanswered); absent otherwise. */
+  mustAgree?: true
   /** The fixed choices of a `single_choice`; absent otherwise. */
   choices?: QuestionChoice[]
 }
@@ -118,6 +132,8 @@ export function sanitizeQuestions(raw: unknown): FormQuestion[] | null {
     label: question.label,
     hint: question.hint ? question.hint : null,
     required: question.required,
+    ...(question.link ? { link: question.link } : {}),
+    ...(question.mustAgree === true ? { mustAgree: true as const } : {}),
     ...(question.kind === 'single_choice' ? { choices: question.choices } : {}),
   }))
 }
@@ -173,7 +189,11 @@ const INVALID: Given = { state: 'invalid' }
 /** One raw answer read against its question. */
 function givenAnswer(question: FormQuestion, raw: unknown): Given {
   if (raw === undefined || raw === null) return EMPTY
-  if (question.kind === 'yes_no') return typeof raw === 'boolean' ? { state: 'given', value: raw } : INVALID
+  if (question.kind === 'yes_no') {
+    if (typeof raw !== 'boolean') return INVALID
+    // A "no" to a question that must be agreed to leaves it unanswered (the form shows why at the question).
+    return raw || question.mustAgree !== true ? { state: 'given', value: raw } : EMPTY
+  }
   if (typeof raw !== 'string') return INVALID
   const text = raw.trim()
   if (text.length === 0) return EMPTY
@@ -185,7 +205,7 @@ function givenAnswer(question: FormQuestion, raw: unknown): Given {
 
 /**
  * The answers checked against the listed questions: a required question needs an answer (a `yes_no` is answered by
- * either value), a given answer must fit its kind. Answers to questions that are not listed are ignored. A module
+ * either value, a `mustAgree` one only by "yes"), a given answer must fit its kind. Answers to questions that are not listed are ignored. A module
  * whose questions got no answer has no entry, so its contributor stores nothing.
  */
 export function checkAnswers(blocks: readonly QuestionBlock[], input: QuestionAnswersInput | undefined): AnswerCheck {

@@ -198,6 +198,20 @@ function questionsOf(draft: Draft, blocks: readonly QuestionBlock[]): QuestionAn
 /** The message keys of the fields to fix; each a key under `enrolment.public.errors.field`. */
 type Errors = Partial<Record<Field, string>>
 
+/**
+ * The message key of a refused contributed answer: an unanswered question that must be agreed to (a club document to
+ * confirm, #1699) says so; otherwise "answer" or "check this answer".
+ */
+function questionErrorKey(blocks: readonly QuestionBlock[], field: string, issue: string | undefined): string {
+  if (issue !== 'required') return 'questionInvalid'
+  const agreed = blocks.some((block) =>
+    block.questions.some(
+      (question) => question.mustAgree === true && answerField(block.module, question.key) === field,
+    ),
+  )
+  return agreed ? 'questionMustAgree' : 'questionRequired'
+}
+
 function bodyOf(draft: Draft, locale: string, blocks: readonly QuestionBlock[]): ApplicationBody {
   const child = draft.kind === 'child'
   const chooseForUs = draft.choice === CHOOSE_FOR_US
@@ -243,7 +257,7 @@ function validate(draft: Draft, form: PublicFormView, locale: string): Errors {
   const answers = checkAnswers(blocks, questionsOf(draft, blocks))
   if (!answers.ok) {
     for (const { field, issue } of answers.issues) {
-      errors[field as QuestionField] = issue === 'required' ? 'questionRequired' : 'questionInvalid'
+      errors[field as QuestionField] = questionErrorKey(blocks, field, issue)
     }
   }
   // The schema's cross-field rules run only once every field passes, so the steps check them here as well.
@@ -759,11 +773,30 @@ function QuestionInput({
   const t = useT()
   const id = fieldId(field)
   const hintId = question.hint ? `${id}-hint` : undefined
-  const hint = question.hint ? (
-    <p id={hintId} className="text-muted-foreground text-xs">
-      {question.hint}
-    </p>
-  ) : null
+  const hint =
+    question.hint || question.link ? (
+      <>
+        {question.hint ? (
+          <p id={hintId} className="text-muted-foreground text-xs">
+            {question.hint}
+          </p>
+        ) : null}
+        {question.link ? (
+          <p className="text-sm">
+            <a
+              className={LINK_CLASS}
+              href={question.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid={`enrolment-question-link-${field}`}
+            >
+              {t('enrolment.public.questions.readText')}
+              <span className="sr-only"> {t('enrolment.public.questions.newTab')}</span>
+            </a>
+          </p>
+        ) : null}
+      </>
+    ) : null
   if (question.kind === 'short_text') {
     const text = typeof value === 'string' ? value : ''
     return (
@@ -1075,7 +1108,7 @@ function Form({
           if (!field || refused[field]) continue
           if (!isQuestionField(field)) refused[field] = field
           else if (!shown.has(field)) unseen = true
-          else refused[field] = outcome.issues[name] === 'required' ? 'questionRequired' : 'questionInvalid'
+          else refused[field] = questionErrorKey(form.questions ?? [], field, outcome.issues[name])
         }
         if (unseen) onGroupsChanged()
         if (outcome.code === 'birth_date_future') refused.participantBirthDate = 'birthDateFuture'

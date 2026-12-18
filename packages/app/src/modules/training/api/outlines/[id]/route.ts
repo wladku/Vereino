@@ -56,6 +56,17 @@ const viewSchema = z.object({
   playersCount: z.number().int().nullable(),
   equipment: z.string(),
   parts: outlinePartsSchema,
+  files: z
+    .array(
+      z.object({
+        attachmentId: z.uuid(),
+        kind: z.enum(['pdf', 'photo']),
+        fileName: z.string(),
+        size: z.number().int(),
+        url: z.string().describe('The authenticated file route'),
+      }),
+    )
+    .describe('The PDFs and photos of the whole outline, at most 5 (#1732)'),
   minutes: minutesSchema,
   session: z
     .object({

@@ -3,17 +3,22 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 
 /**
- * How many live outlines of the organization reference the image attachment in their parts (JSON; the id is a UUID,
- * so the pattern holds no wildcard of its own). An image is released only when this is zero.
+ * How many live outlines of the organization reference the attachment, as an exercise image in `parts` or as a file in
+ * `files` (training outline attachments spec DD-OA02, BR-OA4; #1732): a series outline and its session copies share
+ * their files, so a file is released only when this is zero. Matched by JSON path on the stored values (lax mode, so a
+ * malformed row matches nothing instead of failing), never by text: `jsonb::text` writes `"key": "value"` with a space.
  */
-export async function outlineImageReferences(
+export async function outlineFileReferences(
   em: EntityManager,
   scope: { tenantId: string; organizationId: string },
   attachmentId: string,
 ): Promise<number> {
   const rows = await em.execute<{ count: string }[]>(
-    'select count(*)::text as count from training_outlines where tenant_id = ? and organization_id = ? and deleted_at is null and parts::text like ?',
-    [scope.tenantId, scope.organizationId, `%"attachmentId":"${attachmentId}"%`],
+    `select count(*)::text as count from training_outlines o
+      where o.tenant_id = ? and o.organization_id = ? and o.deleted_at is null
+        and (exists (select 1 from jsonb_path_query(o.parts, 'lax $.*[*].image.attachmentId') v where v #>> '{}' = ?)
+          or exists (select 1 from jsonb_path_query(o.files, 'lax $[*].attachmentId') f where f #>> '{}' = ?))`,
+    [scope.tenantId, scope.organizationId, attachmentId, attachmentId],
   )
   return Number(rows[0]?.count ?? 0)
 }

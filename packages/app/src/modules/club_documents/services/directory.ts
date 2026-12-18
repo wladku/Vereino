@@ -65,6 +65,15 @@ export function clubName(container: AwilixContainer, scope: DocumentsScope, em?:
   return settings(container).organizationName(scope, em)
 }
 
+/** The club's public slug (its address), or null while it has none. */
+export async function clubPublicSlug(
+  container: AwilixContainer,
+  scope: DocumentsScope,
+  em?: EntityManager,
+): Promise<string | null> {
+  return (await settings(container).get(scope, em)).publicSettings.publicSlug
+}
+
 export function findSections(
   container: AwilixContainer,
   scope: DocumentsScope,

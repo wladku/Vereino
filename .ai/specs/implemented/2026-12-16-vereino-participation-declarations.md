@@ -1,7 +1,7 @@
 # Vereino — participation declarations confirmed in the app (E49, D-066)
 
 **Date**: 2026-12-16
-**Status**: Ready for implementation — the owner answered every open question and approved the Ask First item Q-PD15 on #1650 (decision sheet of 2026-12-17); spec story #1654, epic E49 #1650, decision D-066.
+**Status**: Implemented — phases 1–3 on `main` (#1704, #1716, #1699), AC-PD01…AC-PD12 met; production enablement waits for the lawyer's answers L1, L3 and L4 (Q-PD01, Q-PD02, Q-PD11); approved by the owner on #1650 (decision sheet of 2026-12-17, Q-PD15); spec story #1654, epic E49 #1650, decision D-066.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -201,7 +201,7 @@ Scope is the session's tenant and organization. Every id in a payload (document,
 | Club export and deletion | extend | `foundation` club data | `club_documents/lib/club-tables.ts` + `registerClubDataContributor` | AGENTS.md rule for new tables |
 | Group page link | extend | `groups` | widget on the existing spot `vereino:club:group:actions` (`groups/components/club/ClubGroupPage.tsx`), linking to `/club/documents/status?groupId=`; the group page has no tab spot, so like D-059's absences link (`activities/widgets/injection/club-group-absences`) | phase 2 |
 | "All clubs" | extend (closed list) | `account_links` | `account_links/lib/all-clubs.ts` fixes `ALL_CLUBS_MODULES` and `ACTION_KINDS`; phase 2 adds `club_documents` to the list and a kind `documents_unconfirmed` (with its pl/en words), then registers `account_links.allClubs.club_documents` | REQ-PD12, phase 2 |
-| Sign-up | extend | `enrolment` | the existing DD-J17 contract `enrolment.questions.club_documents` (`enrolment/services/questions.ts`): `questions` (one required `yes_no` per document, label with the title, hint with the link to its text), `store` (the ticked versions, in `club_documents_signup_answers`), `answers` (the review page), `clear` (anonymisation and deletion of the application); plus **one new optional method** `accepted(em, subject, persons)` that `enrolment.applications.accept` calls inside its transaction with the created or reused subject and guardian person ids | phase 3; the new method is additive (Q-PD15) |
+| Sign-up | extend | `enrolment` | the existing DD-J17 contract `enrolment.questions.club_documents` (`enrolment/services/questions.ts`): `questions` (one required `yes_no` per document, label with the title, the optional question field `link` to its public text and `mustAgree`, so only "yes" answers it — both additive optional fields of the DD-J17 question, #1699), `store` (the ticked versions, in `club_documents_signup_answers`), `answers` (the review page), `clear` (anonymisation and deletion of the application); plus **one new optional method** `accepted(em, subject, persons)` that `enrolment.applications.accept` calls inside its transaction with the created or reused subject and guardian person ids | phase 3; the new method is additive (Q-PD15) |
 
 ## Architecture and Data Flow
 
@@ -461,7 +461,7 @@ All routes are custom guarded command routes in `club_documents/api/`, with per-
 | `GET` | `/api/club_documents/confirmations/{id}` | confirm (own or ward) or status/manage in scope | — | the print payload (club, document, version body, subject name and birth year, confirmer, role, channel, times, hash, reference) | 404 | REQ-PD08 |
 | `GET` | `/api/club_documents/versions/{id}/print` | phase 1: `club_documents.manage`; phase 2 adds `club_documents.confirm` with the `treasurer` grant (club-wide) or the `coordinator` grant of the document's section (a group document: the group's section) | — | `{ clubName, documentTitle, kind, scopeKind, scopeName, number, publishedAt, asksAgain, changeReason, body, bodySha256 }`; names no person | 404 unknown version, a draft or another club; 404 (not 403) outside the caller's grants | REQ-PD14 |
 | `accepted(em, subject, persons)` of `enrolment.questions.club_documents` (no route, no command) | called by `enrolment.applications.accept` inside its transaction | the accepting command's scope | the application id; the created or reused subject and guardian person ids | reads the application's `club_documents_signup_answers` and writes rows with `channel = signup`, `confirmed_at` = `answered_at` | a version superseded since the application is still recorded (the confirmed text is proof). A failure rolls back the acceptance, as `store` does for submit. Acceptance is not undoable (DD-J10), so there is no reverse path | REQ-PD11 |
-| `GET` | `/p/[club]/documents/[versionId]` (public page, phase 3) | none; the club from the request's address through `clubCorePublicSite.clubForHost` (the D-024 slug lookup, as every public club page; a new caller, Q-PD15 and Q-PD17) | — | the title and body of a **published** version of a club- or section-scoped document that is not archived | 404 for anything else | REQ-PD11 |
+| `GET` | `/p/[club]/documents/[versionId]` (public page, phase 3) | none; the club from the page's slug through `clubCorePublicSite.clubFrame` (the D-024 slug lookup, as every public club page, which also gives the page header; a new caller, Q-PD15 and Q-PD17); data route `GET /api/club_documents/public/{clubSlug}/versions/{versionId}` | — | the title and body of a **published** version of a club- or section-scoped document that is not archived | 404 for anything else | REQ-PD11 |
 
 Commands are in the action log, and payloads hold ids only (lesson `action-log-columns-encrypted-at-rest`).
 
@@ -670,20 +670,20 @@ Unit tests (100 % lines, branches, functions) cover:
 
 ## Acceptance Criteria
 
-- [ ] **AC-PD01** — The administrator creates, publishes, archives and copies documents of each kind and scope in the panel. Published versions cannot be changed.
-- [ ] **AC-PD02** — A new version makes everyone in scope missing unless it is a correction with a reason. A confirmation of a superseded version is refused with 409.
-- [ ] **AC-PD03** — A guardian confirms for two wards in one action on a 375 px phone in pl and en. Each confirmation row holds version, hash, subject, confirmer, role, channel and time, and appears in the action log.
-- [ ] **AC-PD04** — Only a guardian (for a minor) or the person (for an adult) confirms in the app. A ward of 16–17 cannot confirm for themself.
-- [ ] **AC-PD05** — The administrator, the coordinator (their sections) and the coach (their groups, read-only) see who is missing per group.
-- [ ] **AC-PD06** — Publishing a version that asks again reminds each confirmer once. "Remind" is limited to once in any 3 days per document and recipient, counting the reminder at publish. The push text names neither a child nor a document.
-- [ ] **AC-PD07** — The print page shows the exact confirmed text, version, confirmer, time, hash and reference, with the birth year only.
-- [ ] **AC-PD08** — Staff record a paper confirmation with the date on the paper. A future date is refused.
-- [ ] **AC-PD09** — Sign-up acceptance, attendance and payment behave exactly as before when confirmations are missing.
-- [ ] **AC-PD10** — Documents confirmed in the sign-up form are recorded at acceptance with channel `signup`.
-- [ ] **AC-PD11** — Club B ids answer 404 on every route. "All clubs" shows only per-club counts. Export, departure and club deletion handle the tables.
-- [ ] **AC-PD12** — The club administrator (panel), the section coordinator (their sections) and the treasurer (phone) print a document version with its full text and blank lines for name, date and signature; no member or guardian can open it.
-- [ ] Every listed surface uses the canonical shells, `@vereino/ui` or platform primitives and semantic tokens, with loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-PD01** — The administrator creates, publishes, archives and copies documents of each kind and scope in the panel. Published versions cannot be changed. (phases 1–2: TEST-PD01, TEST-PD12)
+- [x] **AC-PD02** — A new version makes everyone in scope missing unless it is a correction with a reason. A confirmation of a superseded version is refused with 409. (phase 1: TEST-PD04, TEST-PD15)
+- [x] **AC-PD03** — A guardian confirms for two wards in one action on a 375 px phone in pl and en. Each confirmation row holds version, hash, subject, confirmer, role, channel and time, and appears in the action log. (phase 1: TEST-PD02)
+- [x] **AC-PD04** — Only a guardian (for a minor) or the person (for an adult) confirms in the app. A ward of 16–17 cannot confirm for themself. (phase 1: TEST-PD03)
+- [x] **AC-PD05** — The administrator, the coordinator (their sections) and the coach (their groups, read-only) see who is missing per group. (phases 1–2: TEST-PD01, TEST-PD05)
+- [x] **AC-PD06** — Publishing a version that asks again reminds each confirmer once. "Remind" is limited to once in any 3 days per document and recipient, counting the reminder at publish. The push text names neither a child nor a document. (phases 1–2: TEST-PD14, TEST-PD05)
+- [x] **AC-PD07** — The print page shows the exact confirmed text, version, confirmer, time, hash and reference, with the birth year only. (phase 1: TEST-PD06)
+- [x] **AC-PD08** — Staff record a paper confirmation with the date on the paper. A future date is refused. (phase 2: TEST-PD07)
+- [x] **AC-PD09** — Sign-up acceptance, attendance and payment behave exactly as before when confirmations are missing. (phase 1: TEST-PD08)
+- [x] **AC-PD10** — Documents confirmed in the sign-up form are recorded at acceptance with channel `signup`. (phase 3 (#1699): TEST-PD13)
+- [x] **AC-PD11** — Club B ids answer 404 on every route. "All clubs" shows only per-club counts. Export, departure and club deletion handle the tables. (phases 1–2: TEST-PD09 (`ISSUE-628`), TEST-PD10, TEST-PD11)
+- [x] **AC-PD12** — The club administrator (panel), the section coordinator (their sections) and the treasurer (phone) print a document version with its full text and blank lines for name, date and signature; no member or guardian can open it. (phases 1–2: TEST-PD06)
+- [x] Every listed surface uses the canonical shells, `@vereino/ui` or platform primitives and semantic tokens, with loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
 ## Final Compliance Report
 

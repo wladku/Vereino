@@ -10,6 +10,7 @@ import { OUTLINE_KINDS, outlineTarget, selfPersonId } from '../commands/shared'
 import { Outline, OutlineAuthor } from '../data/entities'
 import { outlineIdsWithPart } from '../data/queries'
 import { LIBRARY_TERMS_VERSION, readLevel, readOrigin, type CreditOrigin, type LibraryLevel } from '../lib/library'
+import { outlineFileViews, readFiles, type OutlineFileView } from '../lib/files'
 import { TRAINING_LIBRARY, type TrainingLibrary } from './library'
 import {
   isOutlineLocked,
@@ -62,6 +63,8 @@ export type OutlineView = {
   playersCount: number | null
   equipment: string
   parts: OutlineParts
+  /** The files of the whole outline (training outline attachments spec; #1732), each with its authenticated route. */
+  files: OutlineFileView[]
   minutes: Record<OutlinePart, number> & { total: number }
   session: OutlineSessionView | null
   locked: boolean
@@ -144,6 +147,7 @@ export async function outlineViews(
       playersCount: row.playersCount ?? null,
       equipment: row.equipment,
       parts,
+      files: outlineFileViews(row.id, readFiles(row.files)),
       minutes: outlineMinutes(parts),
       session: fact ? sessionView(fact, fact.coachPersonId ? fullName(persons.get(fact.coachPersonId)) : null) : null,
       locked: isOutlineLocked(fact?.endAt ?? null, now),

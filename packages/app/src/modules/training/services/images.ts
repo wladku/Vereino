@@ -1,11 +1,12 @@
-// The image files of outlines (training outlines spec `/api/training/outlines/[id]/images`; #683): an image is read
-// only through an outline that references it, with the exact owner (the outline that uploaded it — a session copy
-// shares its series outline's images), owner assignment and private partition, so the route never serves another
-// file; and a file an outline no longer references is released once no live outline of the club references it.
+// The stored files of outlines — exercise images (training outlines spec `/api/training/outlines/[id]/images`; #683)
+// and the files of a whole outline (training outline attachments spec DD-OA02, BR-OA4; #1732): a file is read only
+// through an outline that references it, with the exact owner (the outline that uploaded it — a session copy shares its
+// series outline's files), owner assignment and private partition, so a route never serves another file; and a file an
+// outline no longer references is released once no live outline of the club references it, as an image or a file.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
-import { outlineImageReferences } from '../data/queries'
+import { outlineFileReferences } from '../data/queries'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import type { OutlineImageRef } from '../lib/outline'
 import type { TrainingScope } from './directory'
@@ -26,10 +27,11 @@ export function imageOwner(image: OutlineImageRef) {
 }
 
 /**
- * Releases each image no live outline references any more (after the commit of the edit that dropped it). A file
- * still referenced — by a session copy, say — stays; a failed release keeps the file and is not an error of the edit.
+ * Releases each image or file no live outline references any more (after the commit of the edit that dropped it). A
+ * file still referenced — by a session copy, say — stays; a failed release keeps the file and is not an error of the
+ * edit (the next release of that file retries).
  */
-export async function releaseUnusedImages(
+export async function releaseUnusedFiles(
   container: AwilixContainer,
   scope: TrainingScope,
   images: readonly OutlineImageRef[],
@@ -39,7 +41,7 @@ export async function releaseUnusedImages(
   if (!service?.releaseScoped) return { released: 0, kept: images.length }
   const em = container.resolve<EntityManager>('em').fork()
   for (const image of images) {
-    if ((await outlineImageReferences(em, scope, image.attachmentId)) > 0) {
+    if ((await outlineFileReferences(em, scope, image.attachmentId)) > 0) {
       counts.kept += 1
       continue
     }
@@ -55,7 +57,7 @@ export async function releaseUnusedImages(
 
 export type ImageFile = { buffer: Buffer; mimeType: string; fileName: string }
 
-/** The bytes of an image the outline references, read as its owner's file; null when it is not available. */
+/** The bytes of an image or a file the outline references, read as its owner's file; null when it is not available. */
 export async function readOutlineImage(
   container: AwilixContainer,
   auth: Parameters<AttachmentService['readScoped']>[0]['auth'],

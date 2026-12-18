@@ -89,6 +89,26 @@ export const seedTraining: ModuleSeed = async ({ request, seeded, api }) => {
   seeded.responses.push(imageBody)
   expect(image.status(), JSON.stringify(imageBody)).toBe(201)
   refs.outlineImage = String(imageBody?.attachmentId)
+  // A file of the whole outline (#1732): a PDF on the own outline.
+  const outlineFile = await request.fetch(`/api/training/outlines/${refs.outline}/files`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${coach}`,
+      'x-om-ext-optimistic-lock-expected-updated-at': String((imageBody as { updatedAt?: string } | null)?.updatedAt),
+    },
+    multipart: {
+      file: {
+        name: 'Plan.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n'),
+      },
+    },
+    timeout: 60_000,
+  })
+  const fileBody = (await outlineFile.json().catch(() => null)) as { file?: { attachmentId?: string } } | null
+  seeded.responses.push(fileBody)
+  expect(outlineFile.status(), JSON.stringify(fileBody)).toBe(201)
+  refs.outlineFile = String(fileBody?.file?.attachmentId)
   const listed = await api<{ items?: { id: string }[] }>(
     'GET',
     `/api/training/outlines?occurrenceId=${refs.trainingOccurrence}`,
@@ -108,7 +128,14 @@ export const seedTraining: ModuleSeed = async ({ request, seeded, api }) => {
     status: 201,
   })
   refs.exercise = String(saved.body?.id)
-  seeded.markers.push(refs.outline, refs.seriesOutline, refs.sessionOutline, refs.outlineImage, refs.exercise)
+  seeded.markers.push(
+    refs.outline,
+    refs.seriesOutline,
+    refs.sessionOutline,
+    refs.outlineImage,
+    refs.outlineFile,
+    refs.exercise,
+  )
 }
 
 /** Opens the club's library level to `public` and shares two outlines (#685): `libraryPublicEntry`, `libraryEntry`. */

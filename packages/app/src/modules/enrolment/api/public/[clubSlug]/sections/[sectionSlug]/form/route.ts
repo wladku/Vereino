@@ -105,7 +105,15 @@ const formSchema = z.object({
             kind: z.enum(QUESTION_KINDS),
             label: z.string(),
             hint: z.string().nullable(),
+            link: z
+              .string()
+              .optional()
+              .describe('A path on this site the form links to under the question, opened in a new tab (#1699)'),
             required: z.boolean(),
+            mustAgree: z
+              .literal(true)
+              .optional()
+              .describe('A required yes/no only "yes" answers, such as a club document to confirm (#1699)'),
             choices: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
           }),
         ),

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   APPLICATION_QUESTIONS_SPOT,
   QUESTIONS_PER_MODULE_MAX,
+  QUESTION_LINK_MAX,
   QUESTIONS_TOTAL_MAX,
   SHORT_TEXT_MAX,
   answerField,
@@ -139,6 +140,42 @@ describe('sanitizeQuestions', () => {
   })
 })
 
+describe('sanitizeQuestions: links and questions that must be agreed to (#1699)', () => {
+  const agree = { key: 'v1', kind: 'yes_no', label: 'I have read the rules', required: true }
+
+  it('keeps a path on this site and the agreement flag', () => {
+    expect(
+      sanitizeQuestions([
+        { ...agree, link: '/p/club-a/documents/0b6c-x_~%20', mustAgree: true },
+        { ...agree, key: 'v2', link: null, mustAgree: false },
+        { ...agree, key: 'v3' },
+      ]),
+    ).toEqual([
+      { ...agree, hint: null, link: '/p/club-a/documents/0b6c-x_~%20', mustAgree: true },
+      { ...agree, key: 'v2', hint: null },
+      { ...agree, key: 'v3', hint: null },
+    ])
+    expect(sanitizeQuestions([{ ...agree, link: `/${'a'.repeat(QUESTION_LINK_MAX - 1)}` }])).not.toBeNull()
+  })
+
+  it('refuses a link that leaves the site and an agreement on anything but a required yes/no', () => {
+    for (const link of [
+      'https://evil.example/x',
+      '//evil.example/x',
+      '/\\evil.example',
+      'javascript:alert(1)',
+      'p/relative',
+      '',
+      '/a b',
+      `/${'a'.repeat(QUESTION_LINK_MAX)}`,
+    ]) {
+      expect(sanitizeQuestions([{ ...agree, link }])).toBeNull()
+    }
+    expect(sanitizeQuestions([{ ...agree, required: false, mustAgree: true }])).toBeNull()
+    expect(sanitizeQuestions([{ ...agree, kind: 'short_text', mustAgree: true }])).toBeNull()
+  })
+})
+
 describe('boundedBlocks', () => {
   it('leaves out empty blocks and drops a whole block past the total', () => {
     const many = (module: string, count: number): QuestionBlock => ({
@@ -199,6 +236,26 @@ describe('checkAnswers (BR-J7)', () => {
     expect(checkAnswers(blocks, { skills: { swims: true, level: '   ', notes: '' } })).toEqual({
       ok: false,
       issues: [{ field: 'questions.skills.level', issue: 'required' }],
+    })
+  })
+
+  it('takes only "yes" for a question that must be agreed to', () => {
+    const agreeing: QuestionBlock[] = [
+      {
+        module: 'docs',
+        questions: [
+          { ...yesNo('v1'), mustAgree: true },
+          { ...yesNo('v2'), mustAgree: true },
+        ],
+      },
+    ]
+    expect(checkAnswers(agreeing, { docs: { v1: true, v2: false } })).toEqual({
+      ok: false,
+      issues: [{ field: 'questions.docs.v2', issue: 'required' }],
+    })
+    expect(checkAnswers(agreeing, { docs: { v1: true, v2: true } })).toEqual({
+      ok: true,
+      answers: new Map([['docs', { v1: true, v2: true }]]),
     })
   })
 

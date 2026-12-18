@@ -7,7 +7,10 @@
 //   form falls back to the core fields; a switched-off module returns `[]`;
 // - storing (submit, inside the application's transaction) and clearing (anonymisation and deletion, inside theirs):
 //   a failure rolls the whole transaction back, so answers never outlive or miss their application;
-// - review answers (the application detail): a contributor that throws or breaks the schema is left out.
+// - review answers (the application detail): a contributor that throws or breaks the schema is left out;
+// - acceptance (participation declarations spec REQ-PD11, Q-PD15; #1699): the optional `accepted` runs inside the
+//   acceptance's transaction with the created or reused persons, so a module turns the stored answers into its own
+//   records (club documents confirmed with channel `signup`); a failure rolls the acceptance back.
 // No command file is imported here, so `di.ts` may load it (lesson `di-reaches-no-command-file`).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
@@ -33,6 +36,12 @@ export type QuestionsSubject = { scope: EnrolmentScope; sectionId: string; local
 export type ApplicationQuestionsSubject = QuestionsSubject & { applicationId: string }
 
 /**
+ * The persons an acceptance created or reused: the participant, and the guardian for a child's application (null for
+ * an adult's own application).
+ */
+export type AcceptedPersons = { participantPersonId: string; guardianPersonId: string | null }
+
+/**
  * The contract of `enrolment.questions.<module>` (DD-J17). Every method gets the trusted scope; the `em` is the
  * caller's (inside the application's transaction for `store` and `clear`).
  */
@@ -45,6 +54,11 @@ export type EnrolmentQuestionsContributor = {
   answers?(em: EntityManager, subject: ApplicationQuestionsSubject): Promise<readonly unknown[]>
   /** Clears the answers of these applications (anonymised or deleted); idempotent. */
   clear(em: EntityManager, subject: { scope: EnrolmentScope; applicationIds: readonly string[] }): Promise<void>
+  /**
+   * The application was accepted (inside the acceptance's transaction, before its commit): `persons` are the created
+   * or reused participant and guardian. Optional (#1699); omitted = nothing to do. A throw rolls the acceptance back.
+   */
+  accepted?(em: EntityManager, subject: ApplicationQuestionsSubject, persons: AcceptedPersons): Promise<void>
 }
 
 type Registered = { module: string; contributor: () => EnrolmentQuestionsContributor }
@@ -118,6 +132,25 @@ export async function clearQuestionAnswers(
     } catch (error: unknown) {
       // Fail closed (the deletion or anonymisation rolls back), but name the module so an operator can find it.
       logger.error('A question contributor failed to clear answers', { module, error: errorName(error) })
+      throw error
+    }
+  }
+}
+
+/** Tells every contributor with `accepted` that the application was accepted (inside the acceptance's transaction). */
+export async function acceptQuestionAnswers(
+  container: AwilixContainer,
+  em: EntityManager,
+  subject: ApplicationQuestionsSubject,
+  persons: AcceptedPersons,
+): Promise<void> {
+  for (const { module, contributor } of questionContributors(container)) {
+    try {
+      const resolved = contributor()
+      if (resolved.accepted) await resolved.accepted(em, subject, persons)
+    } catch (error: unknown) {
+      // Fail closed (the acceptance rolls back), but name the module so an operator can find it.
+      logger.error('A question contributor failed to take the accepted answers', { module, error: errorName(error) })
       throw error
     }
   }
