@@ -19,6 +19,7 @@ Phase 3: the D-041 sign-up form asks for the club's documents; on acceptance the
 5. TEST-PD13 (API + browser at 375 px, en and pl).
 6. Docs: `AGENTS.md` exception line (Q-PD15), `BACKWARD_COMPATIBILITY.md` entry, spec changelog file, spec status Implemented with AC-PD01…AC-PD12 ticked, spec moved to `implemented/` and its links fixed in `AGENTS.md` and the earlier run logs.
 7. 2026-12-18 (om-auto-fix-pr, `merge-train-conflict`): merged `main` (at `faf493284`) into the PR branch on a detached head. The only conflict was the system-scope exception line in `AGENTS.md`: `main` added the exercise library sentence (#1723), this PR the participation declarations sentence (Q-PD15); the resolution keeps `main`'s line and appends this PR's sentence unchanged. No other file changed on both sides. `yarn verify`: all 27 steps passed; `yarn guard`: no blocking findings (one warning, `AGENTS.md` changed). Integration tests not rerun: the conflict touched only `AGENTS.md`.
+8. 2026-12-18 (om-auto-fix-pr, second `merge-train-conflict` trigger): the label had been set at 10:28 UTC, before step 7 pushed. `origin/main` (`faf493284`) was already an ancestor of the head (`git merge origin/main`: "Already up to date"), so there was no conflict to resolve. GitHub reported the PR as MERGEABLE. It had no open review threads, and the owner had already signed off QA. No code changes were made; only this line was added.
 
 ## Decisions
 
