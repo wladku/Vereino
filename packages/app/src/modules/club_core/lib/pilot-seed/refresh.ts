@@ -166,10 +166,8 @@ function closeSessions(p: Planner, held: PilotRefreshSession | null): PilotRefre
 }
 
 /**
- * The first planned series session of a group dated after `anchor` (the same all day, at least an hour after any run).
- * Never a one-off: the refresh adds its own one-offs (the training tomorrow, the matches, the near away match of the
- * lifts demo, whose children all declared "yes", #1686) only after it chose the next sessions, so a one-off taken as
- * the next session on the following run would get two more absences and the refresh would never settle (#1722).
+ * The first planned session of a group dated after `anchor` (the same all day, at least an hour after any run); never a
+ * near away match of the lifts demo, whose children all declared "yes" (#1686).
  */
 export function nextSessionOf(
   sessions: readonly PilotRefreshSession[],
@@ -180,11 +178,7 @@ export function nextSessionOf(
     sessions
       .filter(
         (session) =>
-          session.groupId === groupId &&
-          session.status === 'planned' &&
-          session.series &&
-          !session.away &&
-          session.date > anchor,
+          session.groupId === groupId && session.status === 'planned' && !session.away && session.date > anchor,
       )
       .sort(byStart)[0] ?? null
   )

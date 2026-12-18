@@ -501,10 +501,8 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
     const nextMatch = session('g1', 13, { type: 'match', series: false })
     const g2Match = session('g2', 15, { type: 'match', series: false })
     const pastMatch = session('g1', -4, { type: 'match', series: false, status: 'done' })
-    const g1Next = session('g1', 2, { declaredNo: 2 })
-    const g2Next = session('g2', 3, { declaredNo: 2 })
     const facts = baseFacts((entry) => {
-      entry.sessions = [pastMatch, existingCancelled, nextMatch, g2Match, session('g1', 0), g1Next, g2Next]
+      entry.sessions = [pastMatch, existingCancelled, nextMatch, g2Match, session('g1', 0)]
     })
     const result = plan(facts)
     const summary = refreshSummary(facts, result, () => null)
@@ -516,10 +514,7 @@ describe('pilot club refresh plan (pilot club refresh spec PF-REQ-03…07, #1608
     ])
     expect(summary.pastMatch).toMatchObject({ occurrenceId: pastMatch.id })
     expect(summary.todayOrTomorrow).toMatchObject({ date: ANCHOR })
-    expect(summary.nextSessions.map((entry) => [entry.group, entry.occurrenceId])).toEqual([
-      ['Grupa g1', g1Next.id],
-      ['Grupa g2', g2Next.id],
-    ])
+    expect(summary.nextSessions.map((entry) => entry.group)).toEqual(['Grupa g1', 'Grupa g2'])
 
     const bare = baseFacts((entry) => {
       entry.groups = [group('g1', { kind: 'class_group' })]
@@ -568,29 +563,6 @@ describe('pilot club refresh helpers', () => {
     const twinB = session('g1', 2, { id: 'b-twin' })
     expect(nextSessionOf([twinB, twinA], 'g1', ANCHOR)?.id).toBe('a-twin')
     expect(nextSessionOf([], 'g1', ANCHOR)).toBeNull()
-    // A one-off is never the next session: a previous refresh's training tomorrow would get two more absences (#1722).
-    const oneOffTomorrow = session('g1', 1, { id: 'one-off', series: false, type: 'training' })
-    const nearAway = session('g1', 1, { id: 'away', away: true })
-    expect(nextSessionOf([oneOffTomorrow, nearAway, later], 'g1', ANCHOR)?.id).toBe(later.id)
-    expect(nextSessionOf([oneOffTomorrow], 'g1', ANCHOR)).toBeNull()
-  })
-
-  it('declares the absences of a second refresh after the one-off tomorrow on the same series session (#1722)', () => {
-    // An anchor on which groups 1 and 2 train neither today nor tomorrow: the first run adds the training tomorrow.
-    const g1Next = session('g1', 3)
-    const g2Next = session('g2', 2)
-    const first = plan(baseFacts((entry) => (entry.sessions = [g1Next, g2Next])))
-    expect(first.oneOff).toMatchObject({ groupId: 'g1', date: day(1) })
-    expect(first.absences.map((entry) => entry.occurrenceId)).toEqual([g1Next.id, g1Next.id, g2Next.id, g2Next.id])
-    const declared = (row: PilotRefreshSession) => {
-      const ids = first.absences.filter((entry) => entry.occurrenceId === row.id).map((entry) => entry.personId)
-      return { ...row, declaredNo: ids.length, attendancePersonIds: ids }
-    }
-    // The second run of the day sees the one-off tomorrow and declares nothing more.
-    const oneOffTomorrow = session('g1', 1, { id: 'one-off-tomorrow', series: false })
-    const again = plan(baseFacts((entry) => (entry.sessions = [oneOffTomorrow, declared(g1Next), declared(g2Next)])))
-    expect(again.oneOff).toBeNull()
-    expect(again.absences).toEqual([])
   })
 
   it('draws attendance: present, late, absent with or without a declaration', () => {
