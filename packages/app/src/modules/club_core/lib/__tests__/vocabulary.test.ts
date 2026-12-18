@@ -112,3 +112,63 @@ describe('vocabularyMap', () => {
     })
   })
 })
+
+// Phase 4 (REQ-SV11, #1740): the section and club-wide overrides win over the derived words; an unknown stored id
+// counts as no override.
+describe('overrides', () => {
+  const swimmingAsSport: VocabularySection = { ...swimming, vocabulary: 'sport' }
+  const footballAsInstruction: VocabularySection = { ...football, vocabulary: 'instruction' }
+
+  it("a section's own vocabulary wins over its discipline's; null or an unknown id keeps the discipline's", () => {
+    expect(sectionVocabularyOf(swimmingAsSport)).toBe('sport')
+    expect(sectionVocabularyOf(footballAsInstruction)).toBe('instruction')
+    expect(sectionVocabularyOf({ ...swimming, vocabulary: null })).toBe('instruction')
+    expect(sectionVocabularyOf({ ...swimming, vocabulary: 'pirate' })).toBe('instruction')
+  })
+
+  it('the section overrides feed the derived club rule', () => {
+    expect(clubVocabularyOf([football, swimmingAsSport])).toBe('sport')
+    expect(clubVocabularyOf([footballAsInstruction, swimming])).toBe('instruction')
+  })
+
+  it('the club-wide override wins over the derived rule; null or an unknown id keeps the rule', () => {
+    expect(clubVocabularyOf([football, swimming], 'sport')).toBe('sport')
+    expect(clubVocabularyOf([football], 'classes')).toBe('classes')
+    expect(clubVocabularyOf([football, swimming], null)).toBe('classes')
+    expect(clubVocabularyOf([football, swimming], 'pirate')).toBe('classes')
+  })
+
+  it("a section keeps its own words under a club-wide override; a section that is not live takes the club's", () => {
+    const sections = [football, swimming]
+    expect(vocabularyOfSection(sections, 'swimming', 'sport')).toBe('instruction')
+    expect(vocabularyOfSection(sections, 'gone', 'sport')).toBe('sport')
+  })
+
+  it("a person without sections of the role takes the club-wide override; mixed sections still read the club's", () => {
+    const sections = [football, swimming]
+    expect(vocabularyOfPerson(sections, [], 'sport')).toBe('sport')
+    expect(vocabularyOfPerson(sections, ['football', 'swimming'], 'instruction')).toBe('instruction')
+    expect(vocabularyOfPerson(sections, ['swimming'], 'sport')).toBe('instruction')
+  })
+
+  it('the browser map carries both overrides (J-SV04 step 2)', () => {
+    expect(
+      vocabularyMap({
+        sections: [football, swimmingAsSport, robotics],
+        clubVocabulary: 'sport',
+        seesAllSections: true,
+        ownSectionIds: [],
+        coachSectionIds: ['robotics', 'football'],
+        participantSectionIds: [],
+      }),
+    ).toEqual({
+      club: 'sport',
+      sections: [
+        { sectionId: 'football', vocabulary: 'sport' },
+        { sectionId: 'swimming', vocabulary: 'sport' },
+        { sectionId: 'robotics', vocabulary: 'classes' },
+      ],
+      person: { coach: 'sport', participant: 'sport' },
+    })
+  })
+})

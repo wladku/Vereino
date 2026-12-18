@@ -24,10 +24,10 @@ import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall, apiCallOrThrow, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
-import { useClubVocabularyT } from '@vereino/ui'
+import { reloadVocabulary, useClubVocabularyT } from '@vereino/ui'
 import { createCrudFormError, normalizeCrudServerError } from '@open-mercato/ui/backend/utils/serverErrors'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { formatBankAccount } from '@vereino/core'
+import { formatBankAccount, isVocabularyId, VOCABULARY_IDS } from '@vereino/core'
 import {
   ACTIVITY_TYPES,
   APPLICATION_ANSWER_DAYS_RANGE,
@@ -80,6 +80,8 @@ type SectionOption = { id: string; name: string }
 
 /** The "not certified" choice of the level select; the API takes null for it. */
 const NO_PZPN_LEVEL = 'none'
+/** The "automatic" choice of the club-wide words select (#1740); the API takes null for it (the derived rule). */
+const AUTO_VOCABULARY = 'auto'
 const schoolSectionField = (id: string) => `pzpnSchoolSection_${id}`
 
 type SettingsResponse = ClubSettingsValues & {
@@ -146,6 +148,7 @@ function toFormValues(settings: SettingsResponse, sections: readonly SectionOpti
     coverConfirmation: settings.coverConfirmation,
     liftsEnabled: settings.liftsEnabled,
     pzpnCertificationLevel: settings.pzpnCertificationLevel ?? NO_PZPN_LEVEL,
+    clubVocabulary: settings.clubVocabulary ?? AUTO_VOCABULARY,
     orderSalesDocument: settings.orderSalesDocument,
     formerParticipantRetentionMonths: settings.formerParticipantRetentionMonths,
     [REFERENCE_DAY_FIELD]: String(referenceDay.day),
@@ -202,6 +205,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string, 
     outlineLibraryMaxVisibility: values.outlineLibraryMaxVisibility,
     coachMayCancel: values.coachMayCancel === true,
     coverConfirmation: values.coverConfirmation,
+    clubVocabulary: isVocabularyId(values.clubVocabulary) ? values.clubVocabulary : null,
     liftsEnabled: values.liftsEnabled === true,
     orderSalesDocument: values.orderSalesDocument,
     formerParticipantRetentionMonths: numberOrNull(values.formerParticipantRetentionMonths) ?? undefined,
@@ -407,6 +411,17 @@ export function ClubSettingsForm() {
         required: true,
       },
       {
+        id: 'clubVocabulary',
+        label: t('club_core.settings.fields.clubVocabulary'),
+        type: 'select',
+        description: t('club_core.settings.fields.clubVocabulary.description'),
+        options: [
+          { value: AUTO_VOCABULARY, label: t('club_core.vocabulary.auto') },
+          ...VOCABULARY_IDS.map((vocabulary) => ({ value: vocabulary, label: t(`club_core.vocabulary.${vocabulary}`) })),
+        ],
+        required: true,
+      },
+      {
         id: 'liftsEnabled',
         label: t('club_core.settings.fields.liftsEnabled'),
         type: 'checkbox',
@@ -464,7 +479,16 @@ export function ClubSettingsForm() {
         id: 'club',
         title: t('club_core.settings.groups.club'),
         column: 1,
-        fields: ['clubName', 'shortName', 'accentColor', 'defaultLocale', 'timezone', 'currency', 'ownAccountMinAge'],
+        fields: [
+          'clubName',
+          'shortName',
+          'accentColor',
+          'defaultLocale',
+          'clubVocabulary',
+          'timezone',
+          'currency',
+          'ownAccountMinAge',
+        ],
       },
       {
         id: 'declarations',
@@ -577,6 +601,8 @@ export function ClubSettingsForm() {
             throw remapConsentTextErrors(error, t('club_core.settings.errors.save'))
           }
           flash(t('club_core.settings.flash.saved'), 'success')
+          // The club-wide words may have changed (#1740): the page and the next screens read them again.
+          reloadVocabulary()
           await queryClient.invalidateQueries({ queryKey: ['club_core-settings'] })
         }}
       />

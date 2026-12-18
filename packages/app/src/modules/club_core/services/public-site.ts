@@ -752,7 +752,12 @@ export function createClubCorePublicSite(getEm: () => EntityManager, container: 
             name: section.name,
             slug: sectionSlug,
             logo: sectionLogoOf(club, section, clubLogo),
-            vocabulary: sectionVocabularyOf({ id: section.id, discipline: section.discipline, isPublic: true }),
+            vocabulary: sectionVocabularyOf({
+              id: section.id,
+              discipline: section.discipline,
+              isPublic: true,
+              vocabulary: section.vocabulary,
+            }),
           },
           blocks: { ...extra, ...own },
         },

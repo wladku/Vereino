@@ -9,12 +9,14 @@
 // changing its discipline seeds the club's age categories and levels of that discipline once (`groups.disciplineSeeder`,
 // in the same transaction; a save that keeps the discipline re-runs the idempotent seed, so a section created before the
 // levels existed gets them, #1502), and a change is refused with 409 `section_discipline_in_use` while a live group of
-// the section carries an age category or a level (`groups.disciplineUsage`, Q-AD05), on undo too.
+// the section carries an age category or a level (`groups.disciplineUsage`, Q-AD05), on undo too. Section vocabulary
+// spec REQ-SV11 (#1740): a section may override its discipline's words for people with one of `VOCABULARY_IDS`
+// (null = the discipline's default; another id answers 422 `section_vocabulary_unknown` at the field).
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
-import { DEFAULT_DISCIPLINE, isDisciplineId, type DisciplineId } from '@vereino/core'
+import { DEFAULT_DISCIPLINE, isDisciplineId, isVocabularyId, type DisciplineId, type VocabularyId } from '@vereino/core'
 import { authorizeScoped, type TargetLock } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
 import { Section } from '../data/entities'
@@ -68,6 +70,8 @@ export type SectionSnapshot = {
   isActive: boolean
   /** Absent in snapshots written before #1501, so an undo then keeps the stored discipline. */
   discipline?: string
+  /** The words override (#1740); absent in snapshots written before it, so an undo then keeps the stored one. */
+  vocabulary?: string | null
 }
 
 export type SectionCommandResult = StructureCommandResult<Section, SectionSnapshot>
@@ -81,6 +85,7 @@ export function sectionSnapshot(row: Section): SectionSnapshot {
     description: row.description ?? null,
     isActive: row.isActive,
     discipline: row.discipline,
+    vocabulary: row.vocabulary ?? null,
   }
 }
 
@@ -89,6 +94,7 @@ function restoreSection(row: Section, before: SectionSnapshot): void {
   row.description = before.description
   row.isActive = before.isActive
   if (before.discipline !== undefined) row.discipline = before.discipline
+  if (before.vocabulary !== undefined) row.vocabulary = isVocabularyId(before.vocabulary) ? before.vocabulary : null
 }
 
 function loader(ctx: CommandRuntimeContext, includeDeleted = false) {
@@ -149,6 +155,14 @@ async function parseDiscipline(value: string): Promise<DisciplineId> {
   if (isDisciplineId(value)) return value
   const error = await clubCoreErrors.create('section_discipline_unknown', { field: 'discipline' })
   error.body = { ...error.body, fieldErrors: { discipline: String(error.body.error ?? 'section_discipline_unknown') } }
+  throw error
+}
+
+/** The parsed words override (null = none), or 422 `section_vocabulary_unknown` at the field (REQ-SV11). */
+async function parseVocabulary(value: string | null): Promise<VocabularyId | null> {
+  if (value === null || isVocabularyId(value)) return value
+  const error = await clubCoreErrors.create('section_vocabulary_unknown', { field: 'vocabulary' })
+  error.body = { ...error.body, fieldErrors: { vocabulary: String(error.body.error ?? 'section_vocabulary_unknown') } }
   throw error
 }
 
@@ -220,6 +234,7 @@ const createSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
         const nameProblem = sectionNameProblem(parsed.name, null)
         if (nameProblem) await throwNameError(nameProblem)
         const discipline = await parseDiscipline(parsed.discipline ?? DEFAULT_DISCIPLINE)
+        const vocabulary = await parseVocabulary(parsed.vocabulary ?? null)
         await seedDiscipline(ctx, em, { tenantId, organizationId }, discipline)
         const row = em.create(Section, {
           id,
@@ -229,6 +244,7 @@ const createSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
           description: parsed.description ?? null,
           isActive: parsed.isActive ?? true,
           discipline,
+          vocabulary,
         })
         em.persist(row)
         return { entity: row, actingRole: authorized.actingRole, before: null }
@@ -283,6 +299,7 @@ const updateSectionCommand: CommandHandler<Record<string, unknown>, SectionComma
           await changeDiscipline(ctx, em, row, discipline)
           row.discipline = discipline
         }
+        if (patch.vocabulary !== undefined) row.vocabulary = await parseVocabulary(patch.vocabulary)
         if (patch.name !== undefined) row.name = patch.name
         if (patch.description !== undefined) row.description = patch.description
         row.isActive = isActive

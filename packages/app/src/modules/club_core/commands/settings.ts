@@ -12,7 +12,9 @@
 // copy view spec REQ-SZ01, DD-SZ03) it writes the PZPN certification level (400 `pzpn_level_invalid` for an unknown
 // one) and, in the same transaction, the "part of the certified school" flag of every live section of the club from
 // `pzpnSchoolSectionIds` (404 `section_not_found` for an id that is not one of them) — the only write path of that flag.
-// Turning the level on without naming sections in a club with exactly one live section ticks that section.
+// Turning the level on without naming sections in a club with exactly one live section ticks that section. Since #1740
+// (section vocabulary spec REQ-SV11) it writes the club-wide words for people: one of `VOCABULARY_IDS` or null (the
+// derived rule); another id answers 422 `club_vocabulary_unknown` on the field `clubVocabulary`.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -21,7 +23,7 @@ import { emitCrudSideEffects, emitCrudUndoSideEffects } from '@open-mercato/shar
 import type { CrudEventsConfig } from '@open-mercato/shared/lib/crud/types'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
-import { normalizeBankAccount, normalizeHexColor, type ActingRole } from '@vereino/core'
+import { isVocabularyId, normalizeBankAccount, normalizeHexColor, type ActingRole } from '@vereino/core'
 import { assertSupportedLocale, authorizeScoped, trustedScopeOf, type AuthorizeScopedSpec } from '@/modules/foundation'
 import { clubCoreErrors } from '../api/errors'
 import { ClubSettings, Section } from '../data/entities'
@@ -175,6 +177,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.applicationAgeReferenceDay = values.applicationAgeReferenceDay
   row.applicationAnswerDays = values.applicationAnswerDays
   row.applicationInformation = values.applicationInformation
+  row.clubVocabulary = values.clubVocabulary
   row.updatedAt = new Date()
 }
 
@@ -215,6 +218,9 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
   if (before.applicationInformation !== undefined) {
     row.applicationInformation =
       typeof before.applicationInformation === 'string' ? before.applicationInformation : null
+  }
+  if (before.clubVocabulary !== undefined) {
+    row.clubVocabulary = isVocabularyId(before.clubVocabulary) ? before.clubVocabulary : null
   }
   if (before.publicSlug !== undefined) row.publicSlug = before.publicSlug
   if (before.publicDescription !== undefined) row.publicDescription = before.publicDescription
@@ -329,10 +335,16 @@ const updateClubSettingsCommand: CommandHandler<Record<string, unknown>, ClubSet
             if (level !== undefined && level !== null && !isPzpnCertificationLevel(level)) {
               await clubCoreErrors.throw('pzpn_level_invalid')
             }
+            // The club-wide words for people (#1740): a known vocabulary or null (the derived rule).
+            const clubVocabulary = patch.clubVocabulary
+            if (clubVocabulary !== undefined && clubVocabulary !== null && !isVocabularyId(clubVocabulary)) {
+              await throwFieldError('club_vocabulary_unknown', 'clubVocabulary')
+            }
             const values = applyClubSettingsPatch(current, {
               ...patch,
               ...(defaultLocale ? { defaultLocale } : {}),
               pzpnCertificationLevel: level === undefined ? undefined : isPzpnCertificationLevel(level) ? level : null,
+              clubVocabulary: clubVocabulary === undefined ? undefined : isVocabularyId(clubVocabulary) ? clubVocabulary : null,
             })
             writeValues(row, values)
             const sections = await liveSections(em, row)

@@ -4,16 +4,18 @@
 // reads the same rules through `GET /api/club_core/vocabulary`. The sections of a person's groups come from the
 // optional `groups.personSections` contract, which `club_core` declares and reads with `hasRegistration` (`groups`
 // requires `club_core`, never the reverse); without `groups` a person has no group, so the person's words are the
-// club's. Never throws for an unknown section: it answers the club's words.
+// club's. Never throws for an unknown section: it answers the club's words. The overrides of phase 4 (REQ-SV11, #1740):
+// the section's `vocabulary` and the club settings' `club_vocabulary`, read in the same scope.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { VocabularyId } from '@vereino/core'
-import { Section } from '../data/entities'
+import { ClubSettings, Section } from '../data/entities'
 import {
   clubVocabularyOf,
   vocabularyMap,
   vocabularyOfPerson,
   vocabularyOfSection,
+  type ClubVocabularyOverride,
   type VocabularyMap,
   type VocabularySection,
 } from '../lib/vocabulary'
@@ -54,9 +56,24 @@ export function createClubCoreVocabulary(getEm: () => EntityManager, container: 
       .find(
         Section,
         { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null, isActive: true },
-        { fields: ['id', 'discipline', 'isPublic'], orderBy: { name: 'asc' } },
+        { fields: ['id', 'discipline', 'isPublic', 'vocabulary'], orderBy: { name: 'asc' } },
       )
-    return rows.map((row) => ({ id: row.id, discipline: row.discipline, isPublic: row.isPublic }))
+    return rows.map((row) => ({
+      id: row.id,
+      discipline: row.discipline,
+      isPublic: row.isPublic,
+      vocabulary: row.vocabulary ?? null,
+    }))
+  }
+  const clubOverride = async (scope: VocabularyScope): Promise<ClubVocabularyOverride> => {
+    const row = await getEm()
+      .fork()
+      .findOne(
+        ClubSettings,
+        { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
+        { fields: ['id', 'clubVocabulary'] },
+      )
+    return row?.clubVocabulary ?? null
   }
   const personSections = async (
     scope: VocabularyScope,
@@ -68,18 +85,25 @@ export function createClubCoreVocabulary(getEm: () => EntityManager, container: 
   }
   return {
     async ofSection(scope, sectionId) {
-      return vocabularyOfSection(await liveSections(scope), sectionId)
+      const [sections, override] = await Promise.all([liveSections(scope), clubOverride(scope)])
+      return vocabularyOfSection(sections, sectionId, override)
     },
     async ofClub(scope) {
-      return clubVocabularyOf(await liveSections(scope))
+      const [sections, override] = await Promise.all([liveSections(scope), clubOverride(scope)])
+      return clubVocabularyOf(sections, override)
     },
     async ofPerson(scope, personId, role) {
-      const [sections, ids] = await Promise.all([liveSections(scope), personSections(scope, [personId], role)])
-      return vocabularyOfPerson(sections, ids)
+      const [sections, override, ids] = await Promise.all([
+        liveSections(scope),
+        clubOverride(scope),
+        personSections(scope, [personId], role),
+      ])
+      return vocabularyOfPerson(sections, ids, override)
     },
     async mapFor(scope, viewer) {
-      const [sections, ownSectionIds, coachSectionIds, participantSectionIds] = await Promise.all([
+      const [sections, override, ownSectionIds, coachSectionIds, participantSectionIds] = await Promise.all([
         liveSections(scope),
+        clubOverride(scope),
         viewer.seesAllSections
           ? Promise.resolve([])
           : personSections(scope, [...viewer.selfIds, ...viewer.wardIds], 'any'),
@@ -88,6 +112,7 @@ export function createClubCoreVocabulary(getEm: () => EntityManager, container: 
       ])
       return vocabularyMap({
         sections,
+        clubVocabulary: override,
         seesAllSections: viewer.seesAllSections,
         ownSectionIds,
         coachSectionIds,

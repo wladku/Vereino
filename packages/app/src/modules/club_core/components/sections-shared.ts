@@ -29,6 +29,8 @@ export type SectionRow = {
   acceptsApplications?: boolean
   /** The section's discipline (any-discipline spec REQ-AD01, #1501); absent from responses of older servers. */
   discipline?: string
+  /** The section's words override (section vocabulary spec REQ-SV11, #1740); null = the discipline's default. */
+  vocabulary?: string | null
   createdAt: string | null
   updatedAt: string | null
   _people?: { coordinators: SectionCoordinatorView[]; coordinatorMissing: boolean }
