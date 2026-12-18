@@ -36,10 +36,7 @@ function PhotoDialog({ file, onClose }: { file: OutlineFileView; onClose: () => 
         if (!open) onClose()
       }}
     >
-      <DialogContent
-        className="max-h-[100dvh] max-w-[100vw] overflow-auto sm:max-w-3xl"
-        data-testid="training-file-photo"
-      >
+      <DialogContent className="max-h-dvh max-w-screen overflow-auto sm:max-w-3xl" data-testid="training-file-photo">
         <DialogHeader>
           <DialogTitle className="break-all">{file.fileName}</DialogTitle>
           <DialogDescription className="sr-only">{t('training.files.photoDescription')}</DialogDescription>

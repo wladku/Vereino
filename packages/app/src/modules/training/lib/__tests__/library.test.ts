@@ -251,7 +251,9 @@ describe('snapshot', () => {
   it('leaves the files of a typed outline in the club (Q-OA06, BR-OA3; #1732)', () => {
     const withFiles = {
       ...content,
-      files: [{ attachmentId: 'file-1', ownerOutlineId: 'owner', kind: 'pdf', fileName: 'Plan.pdf', size: 1, addedAt: '' }],
+      files: [
+        { attachmentId: 'file-1', ownerOutlineId: 'owner', kind: 'pdf', fileName: 'Plan.pdf', size: 1, addedAt: '' },
+      ],
     }
     const snapshot = librarySnapshot(withFiles, [])
     expect(snapshot).not.toHaveProperty('files')

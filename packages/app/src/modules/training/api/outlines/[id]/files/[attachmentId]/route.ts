@@ -1,7 +1,8 @@
 // `/api/training/outlines/{id}/files/{attachmentId}` (training outline attachments spec *API, Command, and Error
 // Contracts*, DD-OA07, DD-OA09; REQ-OA02, REQ-OA05; #1732): GET serves a file the outline lists, for whoever may read
-// the outline — inline, so the phone opens it in the browser's viewer; a PDF in a sandbox (`Content-Security-Policy:
-// sandbox`) so no script or form inside it runs with the app's origin; never cached by a shared cache. DELETE →
+// the outline — inline, so the phone opens it in the browser's viewer; in a sandbox (`Content-Security-Policy:
+// default-src 'none'; sandbox`) so no script or form inside a PDF runs with the app's origin; never cached by a shared
+// cache. DELETE →
 // `training.outlines.files.remove` takes it off the outline (with the outline's lock token in the platform
 // optimistic-lock header) and deletes the file once no outline of the club references it. 404 for an unknown outline
 // or a file the outline does not list.
@@ -38,14 +39,15 @@ export async function GET(request: Request, context: Params): Promise<Response> 
     if (!ref) return notFound()
     const file = await readOutlineImage(ctx.container, ctx.auth, ref)
     if (!file) return notFound()
+    // The same sandbox is set for this path in `next.config.ts`, which overrides a route's own header (DD-OA09).
     const headers: Record<string, string> = {
       'Content-Type': file.mimeType,
       'Content-Disposition': `inline; filename="${ref.kind === 'pdf' ? 'outline.pdf' : 'photo'}"; filename*=UTF-8''${encodeURIComponent(ref.fileName)}`,
       'Content-Length': String(file.buffer.length),
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
     }
-    if (ref.kind === 'pdf') headers['Content-Security-Policy'] = 'sandbox'
     return new Response(new Uint8Array(file.buffer), { headers })
   } catch (error: unknown) {
     return errorResponse(error, 'training.outlines.files.read')

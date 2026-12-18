@@ -1,7 +1,7 @@
 # Training outlines: attach a PDF or a photo of an existing outline
 
 **Date**: 2026-12-17
-**Status**: Ready for implementation — spec story #1694 (follows E24, #671; kept apart from E52, #1690, by the owner's decision on #1694, 2026-12-17). The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04); the owner confirmed Q-OA06 on PR #1712 (2026-12-17). The autonomous defaults Q-OA05 and Q-OA07…Q-OA09 are listed under *Open Questions*; none blocks a phase. Phases 1–2 may be built.
+**Status**: In progress — spec story #1694 (follows E24, #671; kept apart from E52, #1690, by the owner's decision on #1694, 2026-12-17). The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04); the owner confirmed Q-OA06 on PR #1712 (2026-12-17). The autonomous defaults Q-OA05 and Q-OA07…Q-OA09 are listed under *Open Questions*; none blocks a phase. Phases 1–2 may be built.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
