@@ -39,9 +39,11 @@
 - `yarn test` — 337 suites, 3908 tests passed.
 - First TEST-OA02 runs failed: (1) `content-security-policy` was the app CSP, not `sandbox` → next.config entry; (2) `Received: "ÿØÿá \"Exif  MM *…"` — the stripper keeps orientation EXIF → assertion changed to the GPS marker; one run hit `EADDRINUSE :::5561` (port held by another process on the machine), retried.
 - `yarn test:integration:vereino --filter <id>` (each `1 passed`): TEST-OA02, TEST-OA03, TEST-OA05, TEST-OA06, TEST-OA07, TEST-OA08, ISSUE-628-cross-club-isolation (7.1m), and the older tests of the touched surfaces ISSUE-847, TEST-O05, TEST-O06, TEST-O07.
-- `yarn verify` first failed at `glossary:check`: `"training.files.hint" names the default words for people and lacks the variant(s) …__instruction, …__classes` → whole-sentence variants added ("participants"/"uczestników"); `yarn verify --from glossary:check` passed, then one full `yarn verify` run (below).
+- `yarn verify` first failed at `glossary:check`: `"training.files.hint" names the default words for people and lacks the variant(s) …__instruction, …__classes` → whole-sentence variants added ("participants"/"uczestników"); `yarn verify --from glossary:check` passed, then one full `yarn verify`: all 27 steps passed.
 - `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
+
+- PR opened for review (`review`, `feature`, `needs-qa`, `priority-medium`, `risk-medium`).
 
 - Phase 2 (file-only outline, "From a file", publish refusal `outline_needs_typed_parts`) is a separate issue.
