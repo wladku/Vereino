@@ -21,6 +21,7 @@ import {
   readClubRequestLimit,
   routeLimitKey,
   sessionlessRateLimiter,
+  tenantPrefixDenied,
 } from '@/modules/foundation'
 import { checkRateLimit, getClientIp, RATE_LIMIT_ERROR_KEY, RATE_LIMIT_ERROR_FALLBACK, RATE_LIMIT_FALLBACK_KEY } from '@open-mercato/shared/lib/ratelimit/helpers'
 import { getGlobalEventBus } from '@open-mercato/shared/modules/events'
@@ -529,6 +530,19 @@ async function handleRequest(
     userId: auth?.sub ?? null,
     tenantId: auth?.tenantId ?? null,
   })
+
+  // Vereino local patch (#1744): a registered tenant prefix deny (`registerTenantPrefixDeny` of the foundation) answers
+  // 404 for a caller its `allows` refuses, before the route's own checks, so a refused caller learns nothing of the
+  // route. With no entry registered nothing is read or created; the optional `apiRequestGuard` below still applies.
+  if (await tenantPrefixDenied('api', `/api${pathname}`, () => Promise.resolve(auth), () => createRequestContainer())) {
+    const response = NextResponse.json({ error: t('api.errors.notFound', 'Not Found') }, { status: 404 })
+    await emitLifecycleEvent(applicationLifecycleEvents.requestNotFound, {
+      ...receivedPayload,
+      status: response.status,
+      durationMs: Date.now() - startedAt,
+    })
+    return response
+  }
 
   const methodMetadata = extractMethodMetadata(routeMetadata, method)
   const authError = await checkAuthorization(methodMetadata, auth, req)

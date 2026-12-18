@@ -20,6 +20,9 @@
 // check that every encrypted value opens under its tenant's key, and (#1433, pre-deploy) the sync of the declared
 // encryption maps into every existing tenant. Fingerprints only, never a key (`services/encryption-keys.ts`).
 //
+// `foundation acl-deny status` (#1744): the denied features of the registered feature denies still present in role and
+// user ACLs, one JSON line each; nothing when clean. `sync-role-acls-if-changed` strips them at its end.
+//
 // `foundation licence-status [--now <ISO instant>]` (enterprise package spec DD-E05, *Users, Permissions, and Scope*;
 // #649): read-only; prints one JSON line with this instance's id, per valid licence key its `lid`, tenant, features,
 // their state and the expiry, and the rejected keys by `lid` (or position) and reason — never a key. Without keys it
@@ -39,6 +42,8 @@ import {
   storedRoleAclHash,
 } from './lib/role-acl-defaults'
 import { readInstanceModuleConfigValue } from './data/queries'
+import { featureDenies, featureDenyFingerprint } from './lib/tenant-deny'
+import { deniedFeatureFindings, stripDeniedFeaturesEverywhere } from './services/feature-deny'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { ResetSecondFactorResult } from './commands/second-factor'
 import { endRequiredUsersSessions, findClubUserByEmail } from './services/second-factor/operator'
@@ -233,8 +238,9 @@ const syncRoleAclsIfChanged: ModuleCli = {
       throw new Error('[internal] foundation sync-role-acls-if-changed: auth sync-role-acls is not registered')
 
     const coreVersion = installedCoreVersion()
-    const hash = roleAclDefaultsHash(modules, coreVersion)
     const container = await createRequestContainer()
+    const denies = featureDenyFingerprint(featureDenies())
+    const hash = roleAclDefaultsHash(modules, coreVersion, denies)
     const configs = container.resolve<ModuleConfigService>('moduleConfigService')
     // The row, not `configs.getValue`: the cache may hold a hash the database no longer has and skip a due sync.
     const storedHash = storedRoleAclHash(
@@ -245,18 +251,47 @@ const syncRoleAclsIfChanged: ModuleCli = {
     )
     const decision = decideRoleAclSync({ storedHash, currentHash: hash, force: parsed.force })
     if (!decision.sync) {
-      process.stdout.write(`${JSON.stringify({ status: 'skipped', reason: decision.reason, hash, coreVersion })}\n`)
+      // The feature denies are stripped on every run (an entry's tenants may change between deploys); without an
+      // entry nothing is read and the line stays as it was (#1744).
+      const stripped = denies.length > 0 ? { featureDeny: await stripDeniedFeaturesEverywhere(container) } : {}
+      process.stdout.write(
+        `${JSON.stringify({ status: 'skipped', reason: decision.reason, hash, coreVersion, ...stripped })}\n`,
+      )
       return
     }
     await authSync.run([])
+    // The sync merges the role defaults back in, so the strip runs after it and before the hash is stored (#1744).
+    const stripped = denies.length > 0 ? { featureDeny: await stripDeniedFeaturesEverywhere(container) } : {}
     await configs.setValue(ROLE_ACL_HASH_CONFIG.moduleId, ROLE_ACL_HASH_CONFIG.name, {
       hash,
       coreVersion,
       syncedAt: new Date().toISOString(),
     })
     process.stdout.write(
-      `${JSON.stringify({ status: 'synced', reason: decision.reason, hash, previousHash: storedHash, coreVersion })}\n`,
+      `${JSON.stringify({ status: 'synced', reason: decision.reason, hash, previousHash: storedHash, coreVersion, ...stripped })}\n`,
     )
+  },
+}
+
+const ACL_DENY_USAGE = 'Usage: mercato foundation acl-deny status\n'
+
+/**
+ * `foundation acl-deny status` (#1744): read-only; prints one JSON line per role or user ACL that still holds a feature
+ * a registered feature deny strips in its tenant (`tenantId`, `kind`, `subjectId`, `entry`, `features`), and nothing
+ * when every ACL is clean or no entry is registered. Shell only: it visits every tenant holding an ACL.
+ */
+const aclDeny: ModuleCli = {
+  command: 'acl-deny',
+  async run(argv) {
+    if (argv.length !== 1 || argv[0] !== 'status') {
+      process.stderr.write(`${argv.length === 0 ? 'Missing action' : `Unknown arguments ${argv.join(' ')}`}\n${ACL_DENY_USAGE}`)
+      throw new Error('[internal] foundation acl-deny: invalid options')
+    }
+    if (featureDenies().length === 0) return
+    const container = await createRequestContainer()
+    for (const finding of await deniedFeatureFindings(container)) {
+      process.stdout.write(`${JSON.stringify(finding)}\n`)
+    }
   },
 }
 
@@ -348,6 +383,7 @@ const encryptionKeys: ModuleCli = {
 
 const commands: ModuleCli[] = [
   syncRoleAclsIfChanged,
+  aclDeny,
   clubJobs,
   retire,
   restore,

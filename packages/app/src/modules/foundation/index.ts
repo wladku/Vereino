@@ -55,6 +55,16 @@ export {
   registerClubDeleteBeyondTenant,
   type ClubDeleteBeyondTenant,
 } from './services/club-data'
+// Generic deny seams for optional packages (#1744): tenant prefix deny (API catch-all and panel pages) and feature deny.
+export {
+  registerFeatureDeny,
+  registerTenantPrefixDeny,
+  tenantPrefixDenied,
+  type FeatureDenyEntry,
+  type TenantPrefixDenyCall,
+  type TenantPrefixDenyEntry,
+} from './services/tenant-deny'
+export { stripDeniedFeaturesInTenant } from './services/feature-deny'
 export { mapSyncEnabled, syncTenantEncryptionMaps, type TenantMapSyncResult } from './services/encryption-map-sync'
 export {
   PILOT_REFRESH_FACT_MODULES,
