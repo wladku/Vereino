@@ -8,12 +8,15 @@
 // - `training library-moderate remove --entry <id>` / `--exercise <id>`: removes it from the library for good.
 // - `training library-disciplines [--dry-run]`: sets the discipline of entries published before the column existed
 //   (exercise library spec phase 2, #1723), club by club through the club list service.
+// - `training starter-sync [--discipline <id>] [--file <path>] [--dry-run]`: loads Vereino's starter base
+//   (`data/starter/<discipline>.<lang>.json`) into the library tenant (exercise library spec phase 4, DD-EX13, #1736).
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { TRAINING_LIBRARY, type TrainingLibrary } from './services/library'
 import { syncLibraryDisciplines } from './services/library-disciplines'
 import { initLibraryTenant } from './services/library-init'
+import { syncStarterBase } from './services/starter-sync'
 
 const MODERATE_USAGE =
   'Usage: mercato training library-moderate <list | restore (--entry <id> | --exercise <id>) | remove (--entry <id> | --exercise <id>)>'
@@ -112,6 +115,30 @@ const libraryDisciplines: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [libraryInit, libraryModerate, libraryDisciplines]
+const STARTER_USAGE = 'Usage: mercato training starter-sync [--discipline <id>] [--file <path>] [--dry-run]'
+
+const starterSync: ModuleCli = {
+  command: 'starter-sync',
+  async run(argv) {
+    const { values } = parseArgs({
+      args: argv,
+      options: { discipline: { type: 'string' }, file: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    const container = await createRequestContainer()
+    const library = container.resolve<TrainingLibrary>(TRAINING_LIBRARY)
+    if (!library.config()) {
+      process.stderr.write(`The library is not configured (VEREINO_LIBRARY_*)\n${STARTER_USAGE}\n`)
+      throw new Error('[internal] training starter-sync: the library is not configured')
+    }
+    const discipline = typeof values.discipline === 'string' ? values.discipline : undefined
+    const file = typeof values.file === 'string' ? values.file : undefined
+    const result = await syncStarterBase(container, { dryRun: values['dry-run'] === true, discipline, file })
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+  },
+}
+
+const commands: ModuleCli[] = [libraryInit, libraryModerate, libraryDisciplines, starterSync]
 
 export default commands

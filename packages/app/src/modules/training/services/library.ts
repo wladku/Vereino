@@ -11,7 +11,10 @@
 // `training library-disciplines`. Phase 3 (#1690) adds shared exercises (`training_library_exercises`, DD-EX02): the
 // publication of a club's own or club exercise as an allow-listed snapshot (`publishExercise`), its withdrawal, its
 // uses, ratings and reports (rows of the three library tables with `subject = 'exercise'`, DD-EX06), the club level's
-// withdrawal, the author's name stripped, the club's deletion, the operator's moderation and the public read.
+// withdrawal, the author's name stripped, the club's deletion, the operator's moderation and the public read. Phase 4
+// (#1736) adds the starter base: `syncStarter` upserts Vereino's starter rows (`kind = 'starter'`) from the repository's
+// starter files for the shell-only `training starter-sync` (DD-EX13).
+import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
@@ -76,6 +79,16 @@ import {
   type SharedExerciseKind,
 } from '../lib/library-shared-exercises'
 import type { OutlinePart } from '../lib/outline'
+import {
+  STARTER_LICENCE,
+  STARTER_VISIBILITY,
+  planStarterSync,
+  starterCredit,
+  starterHash,
+  type StarterPlan,
+  type StarterRow,
+  type StarterSet,
+} from '../lib/starter'
 
 export const TRAINING_LIBRARY = 'trainingLibrary'
 
@@ -516,6 +529,12 @@ export type TrainingLibrary = {
   exerciseModeration(em?: EntityManager): Promise<SharedExercise[]>
   /** The operator's decision on a shared exercise, in its own transaction (the CLI). */
   moderateExerciseNow(id: string, action: Exclude<ModerationAction, 'list'>): Promise<SharedExercise | null>
+  /**
+   * Upserts one starter set (`training starter-sync`, shell only; DD-EX13, phase 4, #1736) in its own transaction:
+   * adds new keys, raises the version of changed rows, lists again a removed key that is back, sets the rows whose key
+   * left the file to `removed` (never deleted). `dryRun` plans without writing.
+   */
+  syncStarter(set: StarterSet, options: { dryRun: boolean }): Promise<StarterPlan>
 }
 
 /** The publication of a club's exercise as the command hands it over (an allow-listed snapshot, DD-EX02). */
@@ -1444,5 +1463,116 @@ export function createTrainingLibrary(
         return row
       })
     },
+
+    async syncStarter(set, options) {
+      const scope = await requireScope()
+      return emOf().transactional(async (tx) => {
+        const keys = set.rows.map((row) => row.key)
+        // A key is unique per language across disciplines (`training_library_exercises_starter_unique`).
+        const elsewhere = await tx.find(SharedExercise, {
+          ...scope,
+          kind: 'starter',
+          language: set.language,
+          starterKey: { $in: keys },
+          discipline: { $ne: set.discipline },
+        })
+        if (elsewhere.length > 0) {
+          throw new Error(
+            `[internal] starter keys of another discipline: ${elsewhere.map((row) => String(row.starterKey)).join(', ')}`,
+          )
+        }
+        const stored = await tx.find(SharedExercise, {
+          ...scope,
+          kind: 'starter',
+          discipline: set.discipline,
+          language: set.language,
+          deletedAt: null,
+        })
+        const byKey = new Map(stored.map((row) => [String(row.starterKey), row]))
+        const plan = planStarterSync(
+          set.rows,
+          stored.map((row) => ({
+            key: String(row.starterKey),
+            status: row.status,
+            hash: starterHash(starterRowOf(row)),
+          })),
+        )
+        if (options.dryRun) return plan
+        const now = new Date()
+        const contentOf = (row: StarterRow) => ({
+          name: row.name,
+          minutes: row.minutes,
+          organisation: row.organisation,
+          coachingPoints: row.coachingPoints,
+          parts: [...row.parts],
+          ageCategories: [...row.ageCategories],
+          topics: [...row.topics],
+          equipment: [...row.equipment],
+          playersMin: row.playersMin,
+          playersMax: row.playersMax,
+          credit: starterCredit(row) as unknown as Record<string, unknown>,
+          licence: STARTER_LICENCE,
+        })
+        const added = new Set(plan.add)
+        const changed = new Set(plan.change)
+        const restored = new Set(plan.restore)
+        for (const row of set.rows) {
+          if (added.has(row.key)) {
+            tx.persist(
+              tx.create(SharedExercise, {
+                id: randomUUID(),
+                ...scope,
+                kind: 'starter',
+                sourceOrganizationId: null,
+                sourceExerciseId: null,
+                starterKey: row.key,
+                visibility: STARTER_VISIBILITY,
+                status: 'listed',
+                discipline: set.discipline,
+                language: set.language,
+                image: null,
+                version: 1,
+                ...contentOf(row),
+                publishedAt: now,
+                createdAt: now,
+                updatedAt: now,
+              }),
+            )
+            continue
+          }
+          const current = byKey.get(row.key)
+          if (!current) continue
+          if (changed.has(row.key)) {
+            Object.assign(current, contentOf(row), { version: current.version + 1, updatedAt: now })
+          }
+          if (restored.has(row.key)) Object.assign(current, { status: 'listed', updatedAt: now })
+        }
+        for (const key of plan.remove) {
+          const current = byKey.get(key)
+          if (current) Object.assign(current, { status: 'removed', updatedAt: now })
+        }
+        await tx.flush()
+        return plan
+      })
+    },
+  }
+}
+
+/** A stored starter row read back as the content its file gave (its hash tells a changed text, DD-EX09). */
+function starterRowOf(row: SharedExercise): StarterRow {
+  const note = (row.credit as { sourceNote?: unknown } | null)?.sourceNote
+  return {
+    key: String(row.starterKey),
+    name: row.name,
+    minutes: row.minutes,
+    organisation: row.organisation,
+    coachingPoints: row.coachingPoints,
+    parts: [...row.parts],
+    ageCategories: [...row.ageCategories],
+    topics: [...row.topics],
+    equipment: [...row.equipment],
+    playersMin: row.playersMin ?? 0,
+    playersMax: row.playersMax ?? 0,
+    sourceNote: typeof note === 'string' ? note : '',
   }
 }
