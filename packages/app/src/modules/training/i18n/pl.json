@@ -522,5 +522,22 @@
   "training.exercises.library.pageTitle": "Ćwiczenie z biblioteki",
   "training.public.exercisePageTitle": "Ćwiczenie treningowe",
   "training.public.exerciseKicker": "Ćwiczenie treningowe udostępnione w Vereino",
-  "training.public.exerciseNotFound": "To ćwiczenie jest niedostępne."
+  "training.public.exerciseNotFound": "To ćwiczenie jest niedostępne.",
+  "training.audit.outlines.createFromFile": "Utworzenie konspektu z pliku",
+  "training.errors.outline_needs_typed_parts": "Udostępnić można tylko konspekt wpisany w formularzu. Pliki zostają w klubie.",
+  "training.files.topicFallback": "Konspekt",
+  "training.fromFile.action": "Z pliku",
+  "training.fromFile.title": "Konspekt z pliku",
+  "training.fromFile.how": "Jak dodać konspekt",
+  "training.fromFile.typed": "Wpisz konspekt",
+  "training.fromFile.file": "Zdjęcie lub PDF konspektu",
+  "training.fromFile.topicPlaceholder": "Z nazwy pliku",
+  "training.fromFile.durationPlaceholder": "Czas trwania terminu",
+  "training.fromFile.save": "Zapisz",
+  "training.fromFile.retry": "Spróbuj ponownie",
+  "training.fromFile.saved": "Konspekt zapisano z plikiem.",
+  "training.fromFile.typeOptional": "Wpisz konspekt (opcjonalnie)",
+  "training.fromFile.problems.file": "Zrób zdjęcie lub wybierz plik PDF.",
+  "training.fromFile.errors.save": "Nie udało się zapisać konspektu. Plik jest nadal wybrany — spróbuj ponownie.",
+  "training.publish.fileOnly": "Udostępnić można tylko konspekt wpisany w formularzu. Pliki zostają w klubie."
 }

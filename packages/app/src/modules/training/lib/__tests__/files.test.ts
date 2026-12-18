@@ -7,7 +7,10 @@ import {
   fileKindOf,
   fileSizeParts,
   findFile,
+  FILE_OUTLINE_DEFAULT_MINUTES,
   isFileOnly,
+  sessionLengthMinutes,
+  topicFromFileName,
   OUTLINE_FILE_LIMITS,
   outlineFileUrl,
   outlineFileViews,
@@ -143,5 +146,35 @@ describe('outline files — views', () => {
     expect(fileSizeParts(512)).toEqual({ value: '512', unit: 'B' })
     expect(fileSizeParts(1536)).toEqual({ value: '2', unit: 'KB' })
     expect(fileSizeParts(2.4 * 1024 * 1024)).toEqual({ value: '2.4', unit: 'MB' })
+  })
+})
+
+describe('outline files — the file-only outline (#1733)', () => {
+  it('takes the topic from the file name without its extension', () => {
+    expect(topicFromFileName('Warm-up diagrams.pdf', 'Outline')).toBe('Warm-up diagrams')
+    expect(topicFromFileName('  IMG   0412 .jpg', 'Outline')).toBe('IMG 0412')
+    // No extension, or a leading dot only: the whole name.
+    expect(topicFromFileName('Plan', 'Outline')).toBe('Plan')
+    expect(topicFromFileName('.hidden', 'Outline')).toBe('.hidden')
+  })
+
+  it('cuts a long name to the topic limit', () => {
+    expect(topicFromFileName(`${'a'.repeat(250)}.pdf`, 'Outline')).toBe('a'.repeat(200))
+  })
+
+  it('pads a short or empty name with the word', () => {
+    expect(topicFromFileName('A.jpg', 'Outline')).toBe('A Outline')
+    expect(topicFromFileName('.jpg', 'Konspekt')).toBe('.jpg')
+    expect(topicFromFileName('  .pdf', 'Konspekt')).toBe('Konspekt')
+    expect(topicFromFileName('', 'Outline')).toBe('Outline')
+  })
+
+  it('prefills the length from the session, within the limits', () => {
+    expect(sessionLengthMinutes({ startAt: '2026-12-18T17:00:00Z', endAt: '2026-12-18T18:30:00Z' })).toBe(90)
+    expect(sessionLengthMinutes({ startAt: '2026-12-18T17:00:00Z', endAt: '2026-12-18T17:05:00Z' })).toBe(10)
+    expect(sessionLengthMinutes({ startAt: '2026-12-18T08:00:00Z', endAt: '2026-12-18T20:00:00Z' })).toBe(240)
+    expect(sessionLengthMinutes({ startAt: 'soon', endAt: 'later' })).toBe(FILE_OUTLINE_DEFAULT_MINUTES)
+    expect(sessionLengthMinutes(null)).toBe(60)
+    expect(sessionLengthMinutes(undefined)).toBe(60)
   })
 })

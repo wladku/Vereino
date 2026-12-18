@@ -3,8 +3,10 @@
 // on opening, `POST /api/training/outlines/ensure-copy` answers the session's outline — making the session's own copy
 // of its activity's series outline when it has none yet (an explicit, idempotent write; never a write inside a GET).
 // None → "Add outline": write a new one for the session, copy one of "my outlines" into it, or pick one from the
-// shared library (phase 4, #685). Present → the read view with its parts and exercises, "Edit" (unless locked 72 hours after the
-// session's end, BR-O3) and "PDF". States: loading, error with retry, none, locked, forbidden (renders nothing).
+// shared library (phase 4, #685), or "From a file": a photo or a PDF of a paper outline, saved with the session's
+// length in one step (training outline attachments spec J-OA01; #1733). Present → the read view with its parts and
+// exercises, "Edit" (unless locked 72 hours after the session's end, BR-O3) and "PDF". States: loading, error with
+// retry, none, locked, forbidden (renders nothing).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +16,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { MemberSkeleton, Notice } from '@vereino/ui'
+import { FromFileSheet } from '../../../components/club/FromFileSheet'
 import { OutlineReadView } from '../../../components/club/OutlineReadView'
 import {
   OUTLINES_QUERY_KEY,
@@ -28,9 +31,10 @@ import {
   type OutlineLoad,
 } from '../../../components/club/club-client'
 import { libraryHref } from '../../../components/club/library-client'
+import { sessionLengthMinutes } from '../../../lib/files'
 
 export type SessionOutlineContext = {
-  occurrence?: { id: string; activityId?: string; status?: string }
+  occurrence?: { id: string; activityId?: string; status?: string; startAt?: string; endAt?: string }
   as?: 'coach' | 'coordinator'
 }
 
@@ -120,10 +124,13 @@ export default function SessionOutlineWidget({
   const occurrenceId = context.occurrence?.id ?? ''
   const query = useSessionOutline(occurrenceId)
   const [picking, setPicking] = React.useState(false)
+  const [fromFile, setFromFile] = React.useState(false)
   if (!occurrenceId) return null
+  const { startAt, endAt } = context.occurrence ?? {}
 
   const refresh = async () => {
     setPicking(false)
+    setFromFile(false)
     await queryClient.invalidateQueries({ queryKey: [SESSION_OUTLINE_QUERY_KEY, occurrenceId] })
     await queryClient.invalidateQueries({ queryKey: [OUTLINES_QUERY_KEY] })
   }
@@ -158,9 +165,23 @@ export default function SessionOutlineWidget({
             type="button"
             variant="outline"
             className="min-h-11"
+            aria-expanded={fromFile}
+            onClick={() => {
+              setFromFile((value) => !value)
+              setPicking(false)
+            }}
+            data-testid="training-widget-from-file"
+          >
+            {t('training.fromFile.action')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
             aria-expanded={picking}
             onClick={() => {
               setPicking((value) => !value)
+              setFromFile(false)
             }}
             data-testid="training-widget-from-own"
           >
@@ -173,6 +194,19 @@ export default function SessionOutlineWidget({
           </Button>
         </div>
         {picking ? <FromMyOutlines occurrenceId={occurrenceId} onAttached={refresh} /> : null}
+        {fromFile ? (
+          <FromFileSheet
+            target={{ occurrenceId }}
+            defaultMinutes={startAt && endAt ? sessionLengthMinutes({ startAt, endAt }) : undefined}
+            onCreated={async () => {
+              flash(t('training.fromFile.saved'), 'success')
+              await refresh()
+            }}
+            onCancel={() => {
+              setFromFile(false)
+            }}
+          />
+        ) : null}
       </div>
     )
   } else {

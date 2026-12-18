@@ -9,7 +9,9 @@
 // a file of the whole outline (#1732), in the Files section above the parts. An
 // outline locked 72 hours after its session's end (BR-O3) shows the read view only. States: loading, error with
 // retry, not found, forbidden, saving. Exercise library (#1690): "Add from library" in each part and "Save to my
-// exercises" on each saved exercise; a loaded exercise shows its credit.
+// exercises" on each saved exercise; a loaded exercise shows its credit. The file-only outline (#1733): a new outline
+// may start "From a file" (a photo or a PDF of a paper outline, one step); an outline holding only files shows its
+// Files section first, its parts below as "Type the outline (optional)", and needs no age category.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -26,6 +28,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, Notice, useClubVocabularyT } from '@vereino/ui'
+import { isFileOnly } from '../../lib/files'
 import { outlineImageUrl } from '../../lib/images'
 import {
   OUTLINE_LANGUAGES,
@@ -38,6 +41,7 @@ import {
   type OutlinePart,
   type OutlineParts,
 } from '../../lib/outline'
+import { FromFileSheet } from './FromFileSheet'
 import { OutlineFiles } from './OutlineFiles'
 import { OutlineReadView } from './OutlineReadView'
 import { PublishPanel } from './PublishPanel'
@@ -118,12 +122,15 @@ function inputOf(form: FormState): OutlineInput {
   }
 }
 
-/** The client-side checks the server repeats: what the save button needs before it is worth a request. */
-function problemsOf(form: FormState): string[] {
+/**
+ * The client-side checks the server repeats: what the save button needs before it is worth a request. A file-only
+ * outline needs no age category (DD-OA05); a typed one does.
+ */
+function problemsOf(form: FormState, fileOnly: boolean): string[] {
   const problems: string[] = []
   const topic = form.topic.trim().length
   if (topic < OUTLINE_LIMITS.topic.min || topic > OUTLINE_LIMITS.topic.max) problems.push('topic')
-  if (!form.ageCategory.trim()) problems.push('ageCategory')
+  if (!fileOnly && !form.ageCategory.trim()) problems.push('ageCategory')
   const duration = Number.parseInt(form.durationMinutes, 10)
   if (!(duration >= OUTLINE_LIMITS.duration.min && duration <= OUTLINE_LIMITS.duration.max)) problems.push('duration')
   for (const part of OUTLINE_PARTS) {
@@ -405,7 +412,11 @@ function Editor({
       await queryClient.invalidateQueries({ queryKey: [OUTLINES_QUERY_KEY] })
     },
   })
-  const problems = problemsOf(form)
+  // File-only (DD-OA06): the saved outline holds files and no exercise — the layout follows the saved state, so adding
+  // an exercise does not move the sections; the age category is asked for once the form holds an exercise.
+  const fileOnly = Boolean(outline) && isFileOnly(outline?.parts ?? form.parts, outline?.files ?? [])
+  const ageOptional = Boolean(outline) && isFileOnly(form.parts, outline?.files ?? [])
+  const problems = problemsOf(form, ageOptional)
   const minutes = outlineMinutes(form.parts)
   const duration = Number.parseInt(form.durationMinutes, 10) || 0
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -511,6 +522,7 @@ function Editor({
     >
       {target.occurrenceId ? <Notice>{t('training.editor.forSession')}</Notice> : null}
       {target.activityId ? <Notice>{t('training.editor.forSeries')}</Notice> : null}
+      {outline && fileOnly ? <OutlineFiles outline={outline} editable dirty={dirty} onChanged={refresh} /> : null}
       <TextField
         id={`${idBase}-topic`}
         label={t('training.outline.fields.topic')}
@@ -551,7 +563,7 @@ function Editor({
         label={t('training.outline.fields.ageCategory')}
         value={form.ageCategory}
         max={OUTLINE_LIMITS.ageCategory}
-        required
+        required={!ageOptional}
         list={listId}
         invalid={show('ageCategory')}
         hint={show('ageCategory') ? t('training.editor.problems.ageCategory') : undefined}
@@ -626,7 +638,12 @@ function Editor({
       >
         {t('training.outline.durationPlanned', { duration, planned: minutes.total })}
       </p>
-      {outline ? <OutlineFiles outline={outline} editable dirty={dirty} onChanged={refresh} /> : null}
+      {outline && !fileOnly ? <OutlineFiles outline={outline} editable dirty={dirty} onChanged={refresh} /> : null}
+      {fileOnly ? (
+        <h2 className="font-semibold" data-testid="training-outline-type-optional">
+          {t('training.fromFile.typeOptional')}
+        </h2>
+      ) : null}
       {OUTLINE_PARTS.map((part) => (
         <details key={part} open className="rounded-lg border p-3" data-testid={`training-part-${part}`}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-semibold">
@@ -821,6 +838,61 @@ function ExistingOutline({ id }: { id: string }) {
   )
 }
 
+/** A new outline: typed in the editor, or "From a file" (J-OA01; #1733) — the outline and its file in one step. */
+function NewOutline({ target }: { target: { occurrenceId?: string; activityId?: string } }) {
+  const t = useClubVocabularyT(useT(), apiCall)
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const [fromFile, setFromFile] = React.useState(false)
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{t('training.editor.newTitle')}</h1>
+      <div className="flex flex-col gap-2 sm:flex-row" role="group" aria-label={t('training.fromFile.how')}>
+        <Button
+          type="button"
+          variant={fromFile ? 'outline' : 'default'}
+          className="min-h-11"
+          aria-pressed={!fromFile}
+          onClick={() => {
+            setFromFile(false)
+          }}
+          data-testid="training-new-typed"
+        >
+          {t('training.fromFile.typed')}
+        </Button>
+        <Button
+          type="button"
+          variant={fromFile ? 'default' : 'outline'}
+          className="min-h-11"
+          aria-pressed={fromFile}
+          onClick={() => {
+            setFromFile(true)
+          }}
+          data-testid="training-new-from-file"
+        >
+          {t('training.fromFile.action')}
+        </Button>
+      </div>
+      {fromFile ? (
+        <>
+          {target.occurrenceId ? <Notice>{t('training.editor.forSession')}</Notice> : null}
+          {target.activityId ? <Notice>{t('training.editor.forSeries')}</Notice> : null}
+          <FromFileSheet
+            target={target}
+            onCreated={async (created) => {
+              flash(t('training.fromFile.saved'), 'success')
+              await queryClient.invalidateQueries({ queryKey: [OUTLINES_QUERY_KEY] })
+              router.push(target.occurrenceId ? sessionHref(target.occurrenceId) : outlineHref(created.id))
+            }}
+          />
+        </>
+      ) : (
+        <Editor outline={null} target={target} />
+      )}
+    </>
+  )
+}
+
 export function OutlineEditorPage({ id }: { id: string | null }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const searchParams = useSearchParams()
@@ -838,14 +910,7 @@ export function OutlineEditorPage({ id }: { id: string | null }) {
           >
             {t(target.occurrenceId ? 'training.editor.backToSession' : 'training.editor.back')}
           </Link>
-          {id ? (
-            <ExistingOutline id={id} />
-          ) : (
-            <>
-              <h1 className="text-xl font-semibold">{t('training.editor.newTitle')}</h1>
-              <Editor outline={null} target={target} />
-            </>
-          )}
+          {id ? <ExistingOutline id={id} /> : <NewOutline target={target} />}
         </section>
       )}
     </TrainingClubFrame>

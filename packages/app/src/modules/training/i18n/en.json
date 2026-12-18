@@ -522,5 +522,22 @@
   "training.exercises.library.pageTitle": "Library exercise",
   "training.public.exercisePageTitle": "Training exercise",
   "training.public.exerciseKicker": "Training exercise shared on Vereino",
-  "training.public.exerciseNotFound": "This exercise is not available."
+  "training.public.exerciseNotFound": "This exercise is not available.",
+  "training.audit.outlines.createFromFile": "Create a training outline from a file",
+  "training.errors.outline_needs_typed_parts": "Only typed outlines can be shared. Files stay in your club.",
+  "training.files.topicFallback": "Outline",
+  "training.fromFile.action": "From a file",
+  "training.fromFile.title": "Outline from a file",
+  "training.fromFile.how": "How to add the outline",
+  "training.fromFile.typed": "Type the outline",
+  "training.fromFile.file": "Photo or PDF of the outline",
+  "training.fromFile.topicPlaceholder": "From the file name",
+  "training.fromFile.durationPlaceholder": "The session's length",
+  "training.fromFile.save": "Save",
+  "training.fromFile.retry": "Try again",
+  "training.fromFile.saved": "Outline saved with the file.",
+  "training.fromFile.typeOptional": "Type the outline (optional)",
+  "training.fromFile.problems.file": "Take a photo or pick a PDF.",
+  "training.fromFile.errors.save": "The outline could not be saved. Your file is still picked — try again.",
+  "training.publish.fileOnly": "Only typed outlines can be shared. Files stay in your club."
 }

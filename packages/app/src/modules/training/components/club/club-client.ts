@@ -371,6 +371,39 @@ export async function uploadOutlineFile(
   return call.result
 }
 
+/** What "From a file" sends next to the file (#1733); an empty field takes the server's default. */
+export type FromFileInput = {
+  file: File
+  occurrenceId?: string
+  activityId?: string
+  topic: string
+  ageCategory: string
+  durationMinutes: string
+  language: OutlineLanguage
+}
+
+/** Creates a file-only outline holding `file` (DD-OA08, #1733): one request, the outline and its file together. */
+export async function createOutlineFromFile(
+  input: FromFileInput,
+  errorMessage: string,
+): Promise<{ id: string; updatedAt: string; copyIds: string[]; file: OutlineFileView }> {
+  const form = new FormData()
+  form.set('file', input.file)
+  if (input.occurrenceId) form.set('occurrenceId', input.occurrenceId)
+  if (input.activityId) form.set('activityId', input.activityId)
+  form.set('topic', input.topic.trim())
+  form.set('ageCategory', input.ageCategory.trim())
+  form.set('durationMinutes', input.durationMinutes.trim())
+  form.set('language', input.language)
+  const call = await apiCallOrThrow<{ id: string; updatedAt: string; copyIds: string[]; file: OutlineFileView }>(
+    '/api/training/outlines/from-file',
+    { method: 'POST', body: form },
+    { errorMessage },
+  )
+  if (!call.result) throw new Error(errorMessage)
+  return call.result
+}
+
 export async function removeOutlineFile(
   id: string,
   attachmentId: string,

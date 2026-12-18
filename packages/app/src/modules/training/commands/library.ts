@@ -4,7 +4,8 @@
 // - `training.library.publish` — publishes (or re-publishes) an outline at `clubs` or `public`, up to the club's
 //   widest level (403 `visibility_above_club_level`); the author's name only with their name consent; the publisher
 //   accepts the library terms at the first publication (409 `library_terms_required`). The images are copied into the
-//   library tenant with their metadata stripped.
+//   library tenant with their metadata stripped. A file-only outline is refused (409 `outline_needs_typed_parts`, #1733);
+//   a typed outline's files never enter the snapshot.
 // - `training.library.withdraw` — deletes the entry with its ratings, uses and reports.
 // - `training.library.copy` — a library entry becomes the caller's own outline, keeping the first author's credit.
 // - `training.library.rate` / `training.library.report` — one rating (after a use) and one report per coach.
@@ -29,6 +30,7 @@ import {
   withdrawSchema,
 } from '../data/validators'
 import { exerciseDiscipline } from '../lib/exercises'
+import { isFileOnly, readFiles } from '../lib/files'
 import {
   buildCredit,
   clubPartsOf,
@@ -169,6 +171,11 @@ export type PublishResult = {
   republished: boolean
 }
 
+/** 409 `outline_needs_typed_parts` for a file-only outline (training outline attachments spec BR-OA3, DD-OA06). */
+async function refuseFileOnly(row: Pick<Outline, 'parts' | 'files'>): Promise<void> {
+  if (isFileOnly(readParts(row.parts), readFiles(row.files))) await trainingErrors.throw('outline_needs_typed_parts')
+}
+
 const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
   id: 'training.library.publish',
   isUndoable: false,
@@ -179,6 +186,8 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
     const prepared = await inWriteTransaction(ctx, 'training.library.publish.check', async (em) => {
       const authorized = await authorizeScoped(outlineSpec(ctx, publishSchema), rawInput, ctx, em)
       const row = authorized.entity as Outline
+      // BR-OA3 (#1733): a file-only outline stays in the club; only typed outlines enter the library.
+      await refuseFileOnly(row)
       const club = scopeOf(row)
       const { visibility, acceptTerms } = authorized.parsed
       if (!visibilityAllowed(visibility, readLevel(await clubLibraryLevel(ctx.container, club, em)))) {
@@ -214,6 +223,7 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
       await inWriteTransaction(ctx, 'training.library.publish', async (em) => {
         const row = await em.findOne(Outline, { id: prepared.outlineId, ...prepared.club, deletedAt: null })
         if (!row) return foundationErrors.throw('scope_denied')
+        await refuseFileOnly(row)
         const names = await findPublicNames(ctx.container, prepared.club, [row.authorPersonId], em)
         const credit = buildCredit({
           clubName: (await clubName(ctx.container, prepared.club, em)) ?? '',

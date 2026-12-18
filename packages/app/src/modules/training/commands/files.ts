@@ -53,7 +53,8 @@ export function withOutlineFile(ctx: CommandRuntimeContext, file: CheckedOutline
   return Object.assign(ctx, { [OUTLINE_FILE_UPLOAD]: file })
 }
 
-function uploadOf(ctx: CommandRuntimeContext): CheckedOutlineFile {
+/** The checked upload the route handed over; 400 without one. */
+export function uploadOf(ctx: CommandRuntimeContext): CheckedOutlineFile {
   const file = (ctx as UploadContext)[OUTLINE_FILE_UPLOAD]
   if (!file || !Buffer.isBuffer(file.buffer)) throw new CrudHttpError(400, { error: 'File is required' })
   return file
