@@ -146,9 +146,12 @@ enabledModules.push({ id: 'club_documents', from: '@app' })
 // reads this file statically and evaluates only `process.env` reads and helpers it knows by name, such as
 // `parseBooleanWithDefault` (lesson `modules-ts-is-parsed-statically`); the variable is `NEXT_PUBLIC_` because the
 // browser evaluates this file again. Only the lines between the markers may name the package
-// (`yarn forbidden-packages:check`); Enterprise entries carry no `overrides`.
+// (`yarn forbidden-packages:check`); Enterprise entries carry no `overrides`. The platform modules `customers` and
+// `feature_toggles` (which `customers` requires) are enabled only on an Enterprise instance (owner decision 2026-12-18).
 // enterprise-switch:start
 if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) {
+  enabledModules.push({ id: 'feature_toggles', from: '@open-mercato/core' })
+  enabledModules.push({ id: 'customers', from: '@open-mercato/core' })
   enabledModules.push({ id: 'enterprise_demo', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'equipment', from: '@vereino/enterprise' })
   enabledModules.push({ id: 'grant_settlement', from: '@vereino/enterprise' })
