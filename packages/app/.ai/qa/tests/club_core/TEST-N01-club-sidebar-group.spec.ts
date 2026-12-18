@@ -130,6 +130,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
       ['/backend/open_events/entries', 'open_events.backend.title'],
       ['/backend/activities/occurrences', 'activities.occurrences.title'],
       ['/backend/training/outlines', 'training.list.title'],
+      // The club's exercise library (exercise library spec Q-EX09, #1690), after the training outlines.
+      ['/backend/training/exercises', 'training.exercises.title'],
       ['/backend/activities/reports/coach-units', 'activities.reports.coachUnits.title'],
       ['/backend/activities/reports/declaration-share', 'activities.reports.declarationShare.title'],
       ['/backend/activities/policies', 'activities.policies.title'],

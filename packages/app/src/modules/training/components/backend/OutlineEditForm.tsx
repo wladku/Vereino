@@ -4,7 +4,8 @@
 // duration, players, equipment) and the three parts with their exercises as the member pages show them; exercises and
 // images are edited on the member editor, linked from here with the printout. The save and the delete send the
 // version (a 409 shows the platform's conflict); a session outline 72 hours after its end is read-only (409
-// `outline_locked`, shown on the form). States: loading, not found, forbidden, error.
+// `outline_locked`, shown on the form). States: loading, not found, forbidden, error. The exercise library (#1690)
+// loads exercises into each part and saves an exercise to the library from here too.
 import * as React from 'react'
 import Link from 'next/link'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -17,9 +18,11 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useClubVocabularyT } from '@vereino/ui'
-import { OUTLINE_LANGUAGES, OUTLINE_LIMITS } from '../../lib/outline'
+import { useQueryClient } from '@tanstack/react-query'
+import { OUTLINE_LANGUAGES, OUTLINE_LIMITS, OUTLINE_PARTS } from '../../lib/outline'
+import { useExerciseLibrary } from '../use-exercise-library'
 import { OutlineReadView } from '../club/OutlineReadView'
-import { outlineHref, outlinePrintHref, useOutline, type Outline } from '../club/club-client'
+import { OUTLINE_QUERY_KEY, outlineHref, outlinePrintHref, useOutline, type Outline } from '../club/club-client'
 import { BACKEND_OUTLINES_API, BACKEND_OUTLINES_HREF, outlineCodedMessage, type Translate } from './backend-client'
 
 const ENTITY_ID = 'training:outline'
@@ -121,6 +124,7 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
                 </Button>
               </div>
               <OutlineReadView outline={outline} facts={false} />
+              {outline.locked ? null : <ExerciseLibraryPanel outline={outline} />}
             </div>
           ) : null,
       },
@@ -128,6 +132,80 @@ function useOutlineFields(t: Translate, outline: Outline | null) {
     [t, outline],
   )
   return { fields, groups }
+}
+
+/**
+ * The exercise library in the panel (exercise library spec *UI*, TEST-EX04; #1690): per part "Add from library" and,
+ * per saved exercise, "Save to my exercises" — the same sheet and dialog as the phone editor.
+ */
+function ExerciseLibraryPanel({ outline }: { outline: Outline }) {
+  const t = useClubVocabularyT(useT(), apiCall)
+  const queryClient = useQueryClient()
+  const library = useExerciseLibrary({
+    outline: {
+      id: outline.id,
+      updatedAt: outline.updatedAt,
+      ageCategory: outline.ageCategory,
+      sectionId: outline.sectionId,
+      parts: outline.parts,
+    },
+    dirty: false,
+    t,
+    onLoaded: async () => {
+      await queryClient.invalidateQueries({ queryKey: [OUTLINE_QUERY_KEY] })
+    },
+  })
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-md border p-3"
+      aria-label={t('training.exercises.panel.title')}
+      data-testid="training-backend-exercise-library"
+    >
+      <h3 className="font-semibold">{t('training.exercises.panel.title')}</h3>
+      {OUTLINE_PARTS.map((part) => (
+        <div key={part} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t(`training.outline.parts.${part}`)}</span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                library.openSheet(part)
+              }}
+              data-testid={`training-add-from-library-${part}`}
+            >
+              {t('training.exercises.addFromLibrary')}
+              <span className="sr-only"> — {t(`training.outline.parts.${part}`)}</span>
+            </Button>
+          </div>
+          {outline.parts[part].length > 0 ? (
+            <ul className="flex flex-col gap-1">
+              {outline.parts[part].map((exercise, index) => (
+                <li
+                  key={`${part}-${String(index)}`}
+                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span>{exercise.name}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      library.openSave(part, index, exercise)
+                    }}
+                    data-testid="training-exercise-save-to-library"
+                  >
+                    {t('training.exercises.saveToLibrary')}
+                    <span className="sr-only"> — {exercise.name}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ))}
+      {library.elements}
+    </section>
+  )
 }
 
 function toFormValues(outline: Outline | null, id: string): OutlineFormValues {

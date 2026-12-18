@@ -38,12 +38,29 @@ export type OutlineImageRef = {
   ownerOutlineId: string
 }
 
+/**
+ * Where a loaded exercise came from (exercise library spec DD-EX03; #1690): server-owned — only the load and the
+ * library copy set it, an outline update keeps the stored one (`keepKnownOrigins`). `ref` is the source's id (a club
+ * exercise id never leaves the club: the library snapshot drops it for `own` and `club`), `version` the source's
+ * version when it has one, `clubName` the credit (a club name only, never a person's name).
+ */
+export const EXERCISE_ORIGIN_KINDS = ['own', 'club', 'outline', 'shared', 'starter'] as const
+export type ExerciseOriginKind = (typeof EXERCISE_ORIGIN_KINDS)[number]
+
+export type ExerciseOrigin = {
+  kind: ExerciseOriginKind
+  ref?: string
+  version?: number
+  clubName: string
+}
+
 export type OutlineExercise = {
   name: string
   minutes: number
   organisation: string
   coachingPoints: string
   image: OutlineImageRef | null
+  origin?: ExerciseOrigin
 }
 
 export type OutlineParts = Record<OutlinePart, OutlineExercise[]>
@@ -52,6 +69,20 @@ const trimmed = (max: number) => z.string().trim().max(max)
 
 export const outlineImageRefSchema = z.object({ attachmentId: z.uuid(), ownerOutlineId: z.uuid() }).strict()
 
+/**
+ * The origin of an exercise. Read with a field-level `.catch(undefined)` wherever it appears, so an unknown or malformed
+ * origin (a kind a later build adds) drops only the origin, never the outline's parts (*Rollout*: keep it in both
+ * schemas forever).
+ */
+export const exerciseOriginSchema = z
+  .object({
+    kind: z.enum(EXERCISE_ORIGIN_KINDS),
+    ref: z.string().min(1).max(200).optional(),
+    version: z.number().int().min(1).optional(),
+    clubName: z.string().max(200),
+  })
+  .strict()
+
 export const outlineExerciseSchema = z
   .object({
     name: trimmed(OUTLINE_LIMITS.exerciseName).min(1),
@@ -59,6 +90,7 @@ export const outlineExerciseSchema = z
     organisation: trimmed(OUTLINE_LIMITS.organisation).default(''),
     coachingPoints: trimmed(OUTLINE_LIMITS.coachingPoints).default(''),
     image: outlineImageRefSchema.nullable().default(null),
+    origin: exerciseOriginSchema.optional().catch(undefined),
   })
   .strict()
 
@@ -113,6 +145,37 @@ export function keepKnownImages(parts: OutlineParts, known: readonly OutlineImag
       ...exercise,
       image: exercise.image ? (byId.get(exercise.image.attachmentId) ?? null) : null,
     }))
+  return { warm_up: clean(parts.warm_up), main: clean(parts.main), cool_down: clean(parts.cool_down) }
+}
+
+const originKey = (origin: ExerciseOrigin) =>
+  JSON.stringify([origin.kind, origin.ref ?? null, origin.version ?? null, origin.clubName])
+
+/**
+ * The parts a client sent, with only the origins the stored outline already holds (DD-EX03): an origin is set by the
+ * load and the library copy only, so a client cannot forge one (a forged use would unlock a rating, a forged credit
+ * would name a club). Each stored origin is kept at most as often as it is stored, wherever its exercise moved; an
+ * exercise without a matching stored origin has none.
+ */
+export function keepKnownOrigins(parts: OutlineParts, stored: OutlineParts): OutlineParts {
+  const left = new Map<string, number>()
+  for (const part of OUTLINE_PARTS) {
+    for (const exercise of stored[part]) {
+      if (!exercise.origin) continue
+      const key = originKey(exercise.origin)
+      left.set(key, (left.get(key) ?? 0) + 1)
+    }
+  }
+  const clean = (exercises: OutlineExercise[]) =>
+    exercises.map((exercise) => {
+      const { origin, ...rest } = exercise
+      if (!origin) return rest
+      const key = originKey(origin)
+      const count = left.get(key) ?? 0
+      if (count === 0) return rest
+      left.set(key, count - 1)
+      return { ...rest, origin }
+    })
   return { warm_up: clean(parts.warm_up), main: clean(parts.main), cool_down: clean(parts.cool_down) }
 }
 
