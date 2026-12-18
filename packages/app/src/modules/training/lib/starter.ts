@@ -44,7 +44,7 @@ const starterExerciseSchema = z
     organisation: text(OUTLINE_LIMITS.organisation).min(1),
     coachingPoints: text(OUTLINE_LIMITS.coachingPoints).min(1),
     parts: z.array(z.string()),
-    ageCategories: z.array(z.string()).min(1),
+    ageCategories: z.array(z.string()),
     topics: z.array(z.string()).min(1),
     equipment: z.array(z.string()),
     playersMin: z.number().int(),
@@ -89,7 +89,8 @@ export type StarterCheck = { ok: true; set: StarterSet } | { ok: false; problems
  * A starter file checked (BR-EX5's machine part; the coaching sense and the own-words rule are reviewed in the PR):
  * the schema; the discipline and language its name gives; unique keys; a source programme the file names on every
  * exercise; tags from the discipline's lists, at least one part, age categories of the template only (no club added
- * them) and a number of players. Every problem is listed, each naming the exercise's key.
+ * them) — at least one when the template has any, none for a discipline whose clubs add their own (`other`, Q-AD04;
+ * phase 5, #1738) — and a number of players. Every problem is listed, each naming the exercise's key.
  */
 export function checkStarterFile(raw: unknown, expected: { discipline: DisciplineId; language: string }): StarterCheck {
   const parsed = starterFileSchema.safeParse(raw)
@@ -115,6 +116,7 @@ export function checkStarterFile(raw: unknown, expected: { discipline: Disciplin
     if (!source) problems.push(`${key}: unknown source ${exercise.source}`)
     const unknownAge = exercise.ageCategories.find((value) => !template.has(value))
     if (unknownAge !== undefined) problems.push(`${key}: ageCategories ${unknownAge} is no template value`)
+    if (template.size > 0 && exercise.ageCategories.length === 0) problems.push(`${key}: ageCategories none`)
     const checked = checkExerciseTags(expected.discipline, {
       parts: exercise.parts,
       ageCategories: exercise.ageCategories,

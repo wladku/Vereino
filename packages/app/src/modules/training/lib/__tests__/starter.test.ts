@@ -109,6 +109,7 @@ describe('checkStarterFile', () => {
           exercise('c', { ageCategories: ['Grupa poranna'] }),
           exercise('d', { topics: ['juggling'] }),
           exercise('e', { parts: [] }),
+          exercise('f', { ageCategories: [] }),
         ],
         { discipline: 'swimming', language: 'en' },
       ),
@@ -124,7 +125,22 @@ describe('checkStarterFile', () => {
         'c: ageCategories Grupa poranna is no template value',
         'd: topics juggling',
         'e: parts',
+        'f: ageCategories none',
       ],
+    })
+  })
+
+  it('takes no age category for a discipline whose clubs add their own (other, #1738)', () => {
+    const other = { discipline: 'other' as const, language: 'pl' }
+    const otherFile = (exercises: unknown[]) => file(exercises, other)
+    const checked = checkStarterFile(
+      otherFile([exercise('ot-1', { ageCategories: [], topics: ['team_games'], equipment: ['balls'] })]),
+      other,
+    )
+    expect(checked.ok && checked.set.rows[0].ageCategories).toEqual([])
+    expect(checkStarterFile(otherFile([exercise('ot-2', { topics: ['team_games'], equipment: [] })]), other)).toEqual({
+      ok: false,
+      problems: ['ot-2: ageCategories orlik is no template value'],
     })
   })
 })

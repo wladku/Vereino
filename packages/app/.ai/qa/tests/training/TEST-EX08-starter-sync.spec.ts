@@ -5,9 +5,9 @@ import { familyFor } from '../_fixtures/attendance'
 import { APP_ROOT, call, createClub, mercato, uniqueSuffix } from '../_fixtures/club'
 import { ensureLibrary, ownOutline } from '../_fixtures/library'
 
-// Exercise library spec TEST-EX08 (REQ-EX07, AC-EX07; DD-EX09, DD-EX13, Q-EX07, Q-EX14; E52-S05, #1736): the shell-only
-// `training starter-sync` loads Vereino's football starter base into the library tenant. A second run changes nothing.
-// A file with one extra exercise adds it; the same file with that exercise changed raises its version; the
+// Exercise library spec TEST-EX08 (REQ-EX07, AC-EX07; DD-EX09, DD-EX13, Q-EX07, Q-EX14; E52-S05, #1736; E52-S06,
+// #1738): the shell-only `training starter-sync` loads Vereino's football starter base into the library tenant. A
+// second run changes nothing. A file with one extra exercise adds it; the same file with that exercise changed raises its version; the
 // repository's file without it sets it to `removed` (gone from search and from loading). A new football club sees at
 // least 60 starter exercises, each crediting Vereino with a source note, and loads one into an outline as a copy with
 // the `starter` origin. The test's own exercise sits beside the real set, so the real rows are never removed.
@@ -171,6 +171,47 @@ test('TEST-EX08 starter-sync loads the football starter base idempotently for ev
       expect(item.source).toBe('starter')
       expect(item.clubName).toBe('Vereino')
       expect(String(item.sourceNote).length).toBeGreaterThan(0)
+    }
+  } finally {
+    await club.cleanup()
+  }
+})
+
+// Phase 5 (E52-S06, #1738; REQ-EX07 for every discipline): a sync without `--discipline` loads every starter file —
+// football, swimming and the general set — twice without a change, and a new club finds each discipline's set.
+const STARTER_MINIMUM: Record<string, number> = { football: 60, swimming: 30, other: 20 }
+
+test('TEST-EX08 starter-sync loads the starter set of every discipline', async ({ request }) => {
+  test.setTimeout(600_000)
+  ensureLibrary()
+  const sync = () => mercato(['training', 'starter-sync']) as SyncResult
+  const first = sync()
+  expect(first.files.map((entry) => entry.file)).toEqual(['football.pl.json', 'other.pl.json', 'swimming.pl.json'])
+  for (const file of first.files) {
+    const discipline = file.file.split('.')[0]
+    expect(file.exercises, file.file).toBeGreaterThanOrEqual(STARTER_MINIMUM[discipline])
+    expect(file.added + file.changed + file.restored + file.unchanged, file.file).toBe(file.exercises)
+  }
+  for (const file of sync().files) {
+    expect(file, file.file).toMatchObject({ added: 0, changed: 0, restored: 0, removed: 0, unchanged: file.exercises })
+  }
+
+  const club = await createClub(request, 'test-ex08-all')
+  try {
+    const family = await familyFor(request, club)
+    for (const [discipline, minimum] of Object.entries(STARTER_MINIMUM)) {
+      const listed = await call<{ items: StarterView[]; total: number }>(
+        request,
+        'GET',
+        `/api/training/library/exercises?${new URLSearchParams({ source: 'starter', discipline, pageSize: '50' }).toString()}`,
+        family.coach.token,
+      )
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200)
+      expect(listed.body?.total ?? 0, discipline).toBeGreaterThanOrEqual(minimum)
+      for (const item of listed.body?.items ?? []) {
+        expect(item).toMatchObject({ source: 'starter', discipline, clubName: 'Vereino', visibility: 'clubs' })
+        expect(String(item.sourceNote)).toContain('Na podstawie idei')
+      }
     }
   } finally {
     await club.cleanup()

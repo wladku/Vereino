@@ -1,19 +1,32 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { expect, test } from '@playwright/test'
-import { call, createClub } from '../_fixtures/club'
+import { APP_ROOT, call, createClub, mercato } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { createSection } from '../_fixtures/disciplines'
 import { createGroup } from '../_fixtures/groups'
-import { outlineContent } from '../_fixtures/library'
+import { ensureLibrary, outlineContent } from '../_fixtures/library'
 import { uiText } from '../_fixtures/ui-text'
 
 // Exercise library spec TEST-EX11 (REQ-EX09, DD-EX07; E52-S02, #1690): an exercise saved from an outline of a
 // swimming section takes the swimming discipline and its tag lists — a swimming topic is accepted, a football one is
 // refused 422 `exercise_tag_unknown` on `topics` — and the save dialog of a swimming outline offers the swimming
-// topics and the swimming age categories, not the football ones.
-test.describe.configure({ timeout: 240_000 })
+// topics and the swimming age categories, not the football ones. Phase 5 (E52-S06, #1738): the "Library" tab of the
+// swimming outline's sheet finds the swimming starter set, and its swimming filters offer the swimming lists only.
+test.describe.configure({ timeout: 360_000 })
+
+const SWIMMING_STARTER = path.join(APP_ROOT, 'src', 'modules', 'training', 'data', 'starter', 'swimming.pl.json')
+
+/** The name of one swimming starter exercise, read from the content file (the glide from the wall, a main part). */
+function swimmingStarterName(key: string): string {
+  const file = JSON.parse(readFileSync(SWIMMING_STARTER, 'utf8')) as { exercises: { key: string; name: string }[] }
+  const found = file.exercises.find((entry) => entry.key === key)
+  expect(found, key).toBeDefined()
+  return String(found?.name)
+}
 
 test('TEST-EX11 a swimming outline saves exercises with the swimming tag lists', async ({ page, request }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(360_000)
   const club = await createClub(request, 'test-ex11')
   try {
     const admin = club.adminToken
@@ -74,6 +87,29 @@ test('TEST-EX11 a swimming outline saves exercises with the swimming tag lists',
     const ages = form.getByTestId('training-exercise-form-ages')
     await expect(ages.locator('input[data-value="dzieci_9_10"]')).toHaveCount(1)
     await expect(ages.locator('input[data-value="orlik"]')).toHaveCount(0)
+
+    // The swimming starter set, found in the sheet's "Library" tab with the swimming filters.
+    ensureLibrary()
+    mercato(['training', 'starter-sync', '--discipline', 'swimming'])
+    await page.keyboard.press('Escape')
+    await page.getByTestId('training-add-from-library-main').click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('tab', { name: uiText('training.exercises.sheet.tabLibrary', { exact: true }) }).click()
+    await sheet.getByText(uiText('training.exercises.filters.more', { exact: true })).click()
+    await sheet.getByTestId('training-library-outline-discipline').selectOption('swimming')
+    const topicFilter = sheet.getByTestId('training-library-outline-topic')
+    await expect(topicFilter.locator('option[value="breathing"]')).toHaveCount(1)
+    await expect(topicFilter.locator('option[value="shooting"]')).toHaveCount(0)
+    const ageFilter = sheet.getByTestId('training-library-outline-age')
+    await expect(ageFilter.locator('option[value="dzieci_9_10"]')).toHaveCount(1)
+    await expect(ageFilter.locator('option[value="orlik"]')).toHaveCount(0)
+    await topicFilter.selectOption('starts_turns')
+    const glide = swimmingStarterName('sw-main-04')
+    await sheet.getByTestId('training-library-outline-search').fill(glide)
+    // Shared and starter exercises share one card (`training-library-shared-exercise`).
+    const found = sheet.getByTestId('training-library-shared-exercise')
+    await expect(found).toHaveCount(1)
+    await expect(found.getByTestId('training-library-shared-exercise-name')).toHaveText(glide)
   } finally {
     await club.cleanup()
   }
