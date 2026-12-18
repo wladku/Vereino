@@ -55,6 +55,16 @@
   `"exercise share panel (en) (light)": [{ "id": "aria-allowed-attr", "impact": "critical", "nodes": 1 }]` on
   `<fieldset ... aria-required="true" data-testid="training-exercise-form-parts">`; after the fix: passed.
 - `yarn lint` — one error `consistent-type-imports` in `commands/library.ts`, fixed.
+- `--filter TEST-EX07` — passed. `--filter TEST-EX12` — passed.
+- `--filter TEST-EX10` — failed twice on the test's own erasure setup, fixed in the test: first
+  `{"code":"departure_handover_required"}` (the leaving coach leads Żaki: `handOver: [{ groupId, toPersonId: null }]`),
+  then `{"reasons":[{"code":"account_open"}],"code":"anonymize_blocked"}` (the account is closed first, as TEST-VD08
+  does); third run passed (2.4 m).
+- Older tests touching changed code: `--filter TEST-EX05`, `TEST-O09`, `TEST-O13` — all passed.
+- `yarn test` — 338 suites, 3930 tests passed; `yarn test:scripts`, `typecheck:packages`, `typecheck:qa`,
+  `qa-texts:check`, `glossary:check`, `format:check`, `contracts:check`, `ds:check`, `secrets:check`,
+  `spec-changelogs:check`, `lessons:check` — ok.
+- `yarn guard` — no blocking findings; one warning (`AGENTS.md` changed: the Q-EX13 exception, approved).
 
 ## Open problems / next steps
 

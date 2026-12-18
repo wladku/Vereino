@@ -159,6 +159,18 @@ test('TEST-EX10 a shared exercise follows the name consent, the rater erasure an
       },
     })
     expect(departed.status, JSON.stringify(departed.body)).toBe(200)
+    // The erasure needs the account closed (`account_open`), which needs nothing active today: the ends the departure
+    // wrote (today) move to yesterday, as TEST-VD08 does.
+    await withClient(async (client) => {
+      for (const table of ['groups_memberships', 'people_role_assignments']) {
+        await client.query(
+          `update ${table} set valid_to = current_date - 1 where person_id = $1 and valid_to is not null`,
+          [raterId],
+        )
+      }
+    })
+    const closedAccount = await call(request, 'DELETE', `/api/people/persons/${raterId}/account`, clubB.adminToken)
+    expect(closedAccount.status, JSON.stringify(closedAccount.body)).toBe(204)
     const recorded = await call<{ id?: string }>(request, 'POST', '/api/people/departure-requests', clubB.adminToken, {
       data: { subjectPersonId: raterId, requesterKind: 'self', erasure: true, note: 'Pismo' },
     })
