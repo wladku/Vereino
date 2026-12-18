@@ -6,6 +6,7 @@ describe('TRAINING_CLUB_TABLES', () => {
     expect(TRAINING_CLUB_TABLES).toEqual([
       'training_outlines',
       'training_authors',
+      'training_exercises',
       'training_library_entries',
       'training_library_ratings',
       'training_library_uses',

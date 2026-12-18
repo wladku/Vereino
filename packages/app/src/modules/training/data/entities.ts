@@ -1,7 +1,7 @@
 import { OptionalProps } from '@mikro-orm/core'
 import { Entity, Index, PrimaryKey, Property } from '@mikro-orm/decorators/legacy'
 import { ScopedEntityBase, decorateScopedEntityBase, type ScopedEntityOptionalProps } from '@vereino/db'
-import type { OutlineLanguage, OutlineParts } from '../lib/outline'
+import type { ExerciseOrigin, OutlineLanguage, OutlineParts } from '../lib/outline'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
 
@@ -310,4 +310,92 @@ export class LibraryReport extends ScopedEntityBase {
 
   @Property({ name: 'note', type: 'text', nullable: true })
   note?: string | null
+}
+
+/**
+ * An own or club exercise of the exercise library (exercise library spec *Data Models* → `training_exercises`, DD-EX01,
+ * DD-EX07, DD-EX09; REQ-EX01; D-069; #1690): `visibility` `own` (its author, and the club administrator) or `club`
+ * (every coach of the club reads it; its author, a coordinator of its section and the administrator change it). The
+ * fields are an outline exercise's (`OUTLINE_LIMITS`) plus the tags; `image` is `{ attachmentId }` of a file owned by
+ * this row (`training:exercise`), never shared with an outline (saving and loading copy the bytes, DD-EX10). `origin`
+ * keeps the credit of the exercise it was saved from. Edited in place (`updated_at` is the lock token); soft delete.
+ * `author_person_id` and `section_id` are scalar ids of `people` and `club_core`. Coaching content, not encrypted.
+ * The `published_*` columns are written from phase 3 (sharing).
+ */
+@Entity({ tableName: 'training_exercises' })
+@Index({ name: 'training_exercises_org_author_idx', properties: ['organizationId', 'authorPersonId'] })
+@Index({ name: 'training_exercises_org_visibility_idx', properties: ['organizationId', 'visibility'] })
+@Index({ name: 'training_exercises_org_discipline_idx', properties: ['organizationId', 'discipline'] })
+@Index({ name: 'training_exercises_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class Exercise extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'sectionId'
+    | 'image'
+    | 'playersMin'
+    | 'playersMax'
+    | 'origin'
+    | 'publishedExerciseId'
+    | 'publishedVisibility'
+    | 'publishedVersion'
+
+  @Property({ name: 'author_person_id', type: 'uuid' })
+  authorPersonId!: string
+
+  @Property({ name: 'visibility', type: 'text' })
+  visibility!: string
+
+  @Property({ name: 'section_id', type: 'uuid', nullable: true })
+  sectionId?: string | null
+
+  @Property({ name: 'discipline', type: 'text' })
+  discipline!: string
+
+  @Property({ name: 'language', type: 'text' })
+  language!: OutlineLanguage
+
+  @Property({ name: 'name', type: 'text' })
+  name!: string
+
+  @Property({ name: 'minutes', type: 'int' })
+  minutes!: number
+
+  @Property({ name: 'organisation', type: 'text' })
+  organisation!: string
+
+  @Property({ name: 'coaching_points', type: 'text' })
+  coachingPoints!: string
+
+  @Property({ name: 'image', type: 'json', nullable: true })
+  image?: { attachmentId: string } | null
+
+  @Property({ name: 'parts', type: 'text[]' })
+  parts!: string[]
+
+  @Property({ name: 'age_categories', type: 'text[]' })
+  ageCategories!: string[]
+
+  @Property({ name: 'topics', type: 'text[]' })
+  topics!: string[]
+
+  @Property({ name: 'equipment', type: 'text[]' })
+  equipment!: string[]
+
+  @Property({ name: 'players_min', type: 'int', nullable: true })
+  playersMin?: number | null
+
+  @Property({ name: 'players_max', type: 'int', nullable: true })
+  playersMax?: number | null
+
+  @Property({ name: 'origin', type: 'json', nullable: true })
+  origin?: ExerciseOrigin | null
+
+  @Property({ name: 'published_exercise_id', type: 'uuid', nullable: true })
+  publishedExerciseId?: string | null
+
+  @Property({ name: 'published_visibility', type: 'text', nullable: true })
+  publishedVisibility?: string | null
+
+  @Property({ name: 'published_version', type: 'int', nullable: true })
+  publishedVersion?: number | null
 }

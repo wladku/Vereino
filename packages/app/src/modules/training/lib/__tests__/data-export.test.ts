@@ -3,6 +3,7 @@ import {
   TRAINING_EXPORT_ACTIVITY,
   TRAINING_EXPORT_MODULE,
   authorTermsExportRow,
+  exerciseExportRow,
   exportParts,
   outlineExportRow,
   type OutlineExportSource,
@@ -125,6 +126,46 @@ describe('training data export rows', () => {
       id: ID,
       termsVersion: '2026-11',
       acceptedAt: '2026-12-01T10:00:00.000Z',
+    })
+  })
+})
+
+describe('training data export: exercises (#1690)', () => {
+  const exercise = {
+    id: ID,
+    visibility: 'club',
+    sectionId: null,
+    discipline: 'football',
+    language: 'pl',
+    name: 'Rondo 4×1',
+    minutes: 10,
+    organisation: 'Pole 20×20 m',
+    coachingPoints: 'Tempo',
+    image: { attachmentId: IMAGE },
+    parts: ['warm_up'],
+    ageCategories: ['orlik'],
+    topics: ['passing_receiving'],
+    equipment: ['cones'],
+    playersMin: 5,
+    playersMax: 10,
+    origin: { kind: 'club', clubName: 'Klub B' },
+    createdAt: new Date('2026-12-01T10:00:00.000Z'),
+    updatedAt: new Date('2026-12-02T11:30:00.000Z'),
+  }
+
+  it('exports the fields and tags, the image as its id, and no credit', () => {
+    const row = exerciseExportRow(exercise)
+    expect(row).toMatchObject({
+      name: 'Rondo 4×1',
+      imageAttachmentId: IMAGE,
+      topics: ['passing_receiving'],
+      savedFromElsewhere: true,
+      createdAt: '2026-12-01T10:00:00.000Z',
+    })
+    expect(JSON.stringify(row)).not.toContain('Klub B')
+    expect(exerciseExportRow({ ...exercise, image: null, origin: null })).toMatchObject({
+      imageAttachmentId: null,
+      savedFromElsewhere: false,
     })
   })
 })

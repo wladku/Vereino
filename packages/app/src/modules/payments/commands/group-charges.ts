@@ -10,7 +10,8 @@
 // - `payments.group_charges.remind` ("Send reminder") e-mails each payer of the child's overdue charges their list;
 // - `payments.orders.hand_over` ("Hand over kit") marks a kit handed over after the delivery (409
 //   `order_not_delivered`, `order_already_handed_over`; an unpaid kit only with `confirmUnpaid`, else 409
-//   `order_unpaid_confirm_required`; the charge stays open).
+//   `order_unpaid_confirm_required`; the charge stays open). A server-only job context (`system_job`, #1718) may
+//   call it too, with the same group and participant checks; it records no person as the one who handed it over.
 // A child or charge outside the group answers 403 `charge_out_of_scope`; a group outside the caller's grants 403
 // `scope_denied`. None is undoable: money is corrected with a reversing entry, a reminder is an e-mail already sent and a
 // handover is a real-world event. Each is audited.
@@ -357,6 +358,21 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
 
 type HandOverTarget = { order: Order; campaign: OrderCampaign; updatedAt: Date }
 
+/**
+ * Who may hand a kit over: the session's group grants (`GROUP_CHARGE_KINDS`), or — for a server-only job context
+ * (`jobCommandContext`: no session, the system-actor flag) — the one `system_job` grant of the job's organization, so
+ * a subscriber or job can record a hand-over confirmed elsewhere in the club (#1718). The group and participant
+ * checks below apply to both; a context that carries a session never counts as a job.
+ */
+function handOverAccess(ctx: CommandRuntimeContext): {
+  allowedKinds: readonly GrantKind[]
+  scopeSource?: { job: true }
+} {
+  return !ctx.auth && ctx.systemActor === true
+    ? { allowedKinds: ['system_job'], scopeSource: { job: true } }
+    : { allowedKinds: GROUP_CHARGE_KINDS }
+}
+
 export type OrderHandOverResult = PaymentsCommandResult<Order, { handedOverAt: null }> & {
   campaignId: string
   remaining: number
@@ -367,14 +383,15 @@ const handOverOrderCommand: CommandHandler<Record<string, unknown>, OrderHandOve
   id: 'payments.orders.hand_over',
   isUndoable: false,
   async execute(rawInput, ctx) {
+    const access = handOverAccess(ctx)
     const result = await inWriteTransaction(ctx, 'payments.orders.hand_over', async (em) => {
       const authorized = await authorizeScoped(
         {
           input: orderHandOverSchema,
           resourceKind: ORDER_RESOURCE_KIND,
-          allowedKinds: GROUP_CHARGE_KINDS,
+          ...access,
           loadTarget: async (parsed, lockEm, lock): Promise<HandOverTarget | null> => {
-            const tenantId = trustedTenantId(ctx)
+            const tenantId = trustedScopeOf(ctx, access.scopeSource)?.tenantId ?? null
             if (!tenantId) return null
             const order = await lockEm.findOne(Order, { id: parsed.id, tenantId, deletedAt: null }, lock)
             if (!order || order.status !== 'submitted') return null
@@ -430,6 +447,7 @@ const handOverOrderCommand: CommandHandler<Record<string, unknown>, OrderHandOve
       if (refusal) await paymentsErrors.throw(refusal, refusal === 'order_unpaid_confirm_required' ? { remaining } : {})
       const now = new Date()
       order.handedOverAt = now
+      // A job caller has no `self` grant, so it records no person (#1718).
       order.handedOverByPersonId = selfPersonId(authorized.scope)
       order.updatedAt = now
       await em.flush()

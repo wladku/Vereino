@@ -636,8 +636,18 @@ export type PilotRefreshPlan = {
   close: PilotRefreshClose[]
   /** The one session left open on purpose (group 1's latest two or more days back); null when there is none. */
   heldSessionId: string | null
-  /** Guardian declarations `no` on each group's next session. */
-  absences: { key: string; occurrenceId: string; personId: string; guardianId: string }[]
+  /**
+   * Guardian declarations `no` on each group's next session: an existing one (`occurrenceId`) or a one-off training or
+   * match the same refresh adds (`sessionKey`; its session id is the ledger's `<sessionKey>:session`, #1724). Exactly
+   * one of the two is set.
+   */
+  absences: {
+    key: string
+    occurrenceId: string | null
+    sessionKey: string | null
+    personId: string
+    guardianId: string
+  }[]
   cancellation: { key: string; occurrenceId: string; reason: string } | null
   /** Upcoming matches and group 1's past match. */
   matches: PilotRefreshOneOff[]

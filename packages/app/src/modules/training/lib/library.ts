@@ -8,6 +8,8 @@ import {
   OUTLINE_LANGUAGES,
   OUTLINE_LIMITS,
   OUTLINE_PARTS,
+  exerciseOriginSchema,
+  type ExerciseOrigin,
   type OutlineContent,
   type OutlineImageRef,
   type OutlineLanguage,
@@ -298,6 +300,8 @@ export type LibraryExercise = {
   coachingPoints: string
   /** Index into the entry's `images` (library-tenant attachments), or null. */
   image: number | null
+  /** The credit of a loaded exercise (exercise library spec DD-EX03), without a club row id. */
+  origin?: ExerciseOrigin
 }
 
 export type LibraryParts = Record<OutlinePart, LibraryExercise[]>
@@ -326,6 +330,7 @@ const libraryExerciseSchema = z
       .min(0)
       .max(OUTLINE_LIMITS.images - 1)
       .nullable(),
+    origin: exerciseOriginSchema.optional().catch(undefined),
   })
   .strict()
 
@@ -344,6 +349,15 @@ export function readLibraryParts(value: unknown): LibraryParts {
 }
 
 /**
+ * The origin of an exercise as a publication shows it (DD-EX03): a club exercise's id never leaves the club, so `own`
+ * and `club` keep only their kind and credit; a library source keeps its ref and version.
+ */
+export function publishedOrigin(origin: ExerciseOrigin): ExerciseOrigin {
+  if (origin.kind === 'own' || origin.kind === 'club') return { kind: origin.kind, clubName: origin.clubName }
+  return origin
+}
+
+/**
  * The publication's snapshot of an outline: only the content fields, each exercise's image replaced by its position
  * among `images` (the outline's images in part order, which the publication copies into the library tenant).
  */
@@ -357,6 +371,7 @@ export function librarySnapshot(content: OutlineContent, images: readonly Outlin
       organisation: exercise.organisation,
       coachingPoints: exercise.coachingPoints,
       image: exercise.image ? (index.get(exercise.image.attachmentId) ?? null) : null,
+      ...(exercise.origin ? { origin: publishedOrigin(exercise.origin) } : {}),
     }))
   }
   return {
@@ -385,6 +400,7 @@ export function clubPartsOf(parts: LibraryParts, imageAt: (index: number) => Out
       organisation: exercise.organisation,
       coachingPoints: exercise.coachingPoints,
       image: exercise.image === null ? null : imageAt(exercise.image),
+      ...(exercise.origin ? { origin: exercise.origin } : {}),
     }))
   }
   return result

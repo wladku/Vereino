@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back.",
+  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back. The exercise library routes (#1690) are club-tenant only: a club B exercise id answers 404.",
   "routes": {
     "/api/training/outlines": {
       "GET": [
@@ -381,6 +381,132 @@
           "params": {
             "entryId": "$B:libraryEntry",
             "n": "0"
+          }
+        }
+      ]
+    },
+    "/api/training/exercises": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "scope": "club"
+          }
+        },
+        {
+          "probe": "read",
+          "query": {
+            "scope": "mine"
+          }
+        }
+      ],
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "name": "Probe",
+          "minutes": 10,
+          "parts": ["main"],
+          "fromOutline": {
+            "outlineId": "$B:outline",
+            "part": "main",
+            "index": 0
+          }
+        }
+      }
+    },
+    "/api/training/exercises/[id]": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        }
+      },
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        },
+        "body": {
+          "name": "Probe"
+        }
+      },
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    "/api/training/exercises/[id]/image": {
+      "GET": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        }
+      },
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        },
+        "body": {
+          "$multipart": {
+            "file": {
+              "$file": "png"
+            }
+          }
+        }
+      },
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    "/api/training/outlines/[id]/exercises": {
+      "POST": [
+        {
+          "probe": "foreign-id",
+          "params": {
+            "id": "$B:outline"
+          },
+          "body": {
+            "part": "main",
+            "source": {
+              "kind": "exercise",
+              "ref": "$A:exercise"
+            },
+            "outlineUpdatedAt": "2020-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "params": {
+            "id": "$A:outline"
+          },
+          "body": {
+            "part": "main",
+            "source": {
+              "kind": "exercise",
+              "ref": "$B:exercise"
+            },
+            "outlineUpdatedAt": "2020-01-01T00:00:00.000Z"
           }
         }
       ]
