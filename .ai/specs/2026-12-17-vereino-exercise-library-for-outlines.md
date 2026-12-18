@@ -1,7 +1,7 @@
 # An exercise library for training outlines (D-069)
 
 **Date**: 2026-12-17
-**Status**: In progress — the recommended defaults applied on #1690 (2026-12-17, `## Default applied`): Q-EX01…Q-EX07, Q-EX09, Q-EX14, Q-EX16 as recommended; the Ask First items Q-EX10…Q-EX13 approved as specified. Q-EX08 and Q-EX15 stay open (phases 3–5).
+**Status**: In progress — the recommended defaults applied on #1690 (2026-12-17, `## Default applied`): Q-EX01…Q-EX07, Q-EX09, Q-EX14, Q-EX16 as recommended; the Ask First items Q-EX10…Q-EX13 approved as specified. Q-EX08 and Q-EX15 answered by the owner on #1690 (2026-12-17, `## Owner decision`).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -374,14 +374,14 @@ Stories are proposed as E52-S02…E52-S06 (filed after the spec is accepted).
 
 - **Depends on:** phase 3 (table and search); the licence check of each source programme committed; ⚠ L-EX3 before the production release.
 - **Deliverables:** `starter-sync` command; `data/starter/football.pl.json` (and `.en.json`) with **about 60 exercises** (Q-EX14): warm-up 15, main 35, cool-down 10, for the age categories Skrzat to Młodzik (U6–U13) first, topics ball mastery, dribbling and 1v1, passing and receiving, shooting, small-sided games, coordination and fun games; a licence check record `.ai/specs/research/2026-12-xx-starter-base-sources.md` (programme, publisher, licence, what is used — ideas only — and the verdict); review notes.
-- **Who writes and reviews (Q-EX15):** drafted by the Vereino team (AI-assisted drafting allowed, never pasting source text), reviewed for coaching sense by a licensed coach (UEFA C or higher) of a design-partner club, and checked against BR-EX5 by a second reviewer.
+- **Who writes and reviews (Q-EX15, answered by the owner 2026-12-17 on #1690):** drafted by the Vereino team (AI-assisted drafting allowed, never pasting source text), reviewed for coaching sense by a licensed coach (UEFA C or higher) of a design-partner club, and checked against BR-EX5 by a second reviewer.
 - **Requirements closed:** REQ-EX07 (football). **Tests:** TEST-EX08 plus a unit test of the content file (schema, tags in lists, no duplicate keys, a `sourceNote` on every row).
 - **Exit gate:** a new football club sees ≥ 60 starter exercises on day one.
 
 ### Phase 5 — Starter sets for swimming and other disciplines (E52-S06)
 
 - **Depends on:** phase 4; D-065 phases done for wording.
-- **Deliverables:** `swimming.pl.json` (about 30: water familiarisation, breathing, kicking, strokes by level), `other.pl.json` (about 20 general warm-up, coordination and cool-down games); the same licence check and review.
+- **Deliverables:** `swimming.pl.json` (about 30: water familiarisation, breathing, kicking, strokes by level), `other.pl.json` (about 20 general warm-up, coordination and cool-down games); the same licence check and review (Q-EX15), except that the swimming set is reviewed by the swimming design partner's instructor.
 - **Requirements closed:** REQ-EX07 (all disciplines). **Tests:** TEST-EX08 rerun with the new files; TEST-EX11.
 
 ### Ask First items (need the owner's yes before the phase starts)
@@ -454,9 +454,9 @@ Stories are proposed as E52-S02…E52-S06 (filed after the spec is accepted).
 | Platform-native reuse and extension points were chosen before custom code | pass | `trainingLibrary`, rater keys, existing tables, attachments, discipline templates |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI table |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases |
-| Blocking open questions resolved and Ask First items approved | fail | Q-EX01…Q-EX15 pending; Ask First Q-EX10…Q-EX13 wait for the owner |
+| Blocking open questions resolved and Ask First items approved | pass | Q-EX01…Q-EX07, Q-EX09, Q-EX14, Q-EX16 by the defaults applied on #1690 and Ask First Q-EX10…Q-EX13 approved there (2026-12-17); Q-EX08 and Q-EX15 answered by the owner on #1690 (2026-12-17). The ⚠ legal items L-EX1…L-EX4 block only the production releases named in *Security* |
 
-Verdict: `Blocked — the owner's answers to Q-EX01…Q-EX15 and the yes on the Ask First items Q-EX10…Q-EX13.`
+Verdict: `Ready for implementation — no blocking open question remains; phases follow their order; the ⚠ legal items L-EX1…L-EX4 are still due before the production releases they gate.`
 
 ## Open Questions
 
@@ -471,14 +471,14 @@ Every question has a recommended default that the design above already assumes; 
 | Q-EX05 | Who may save an exercise "for the club": every coach, or only coordinators and the administrator? | Władek Kuć | phase 1 | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: every coach with `training.outlines.write`; editing a club exercise stays with its author, the section's coordinator and the administrator; no new feature |
 | Q-EX06 | Do exercises have their own ratings and reports, or inherit the outline's? | Władek Kuć | phase 3 | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: shared and starter exercises have their own (rated after use, like outlines); exercises of outlines inherit their outline's rating and reports (DD-EX05) |
 | Q-EX07 | At which level is the starter base visible: clubs on Vereino, or also public? | Władek Kuć | phase 4 | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: clubs on Vereino first; public after ⚠ L-EX3 is answered |
-| Q-EX08 | One terms text for outlines and exercises, accepted again at the first exercise publication? | Władek Kuć | phase 3 | pending — recommended: yes, a new terms version (⚠ L-EX2 confirms the text) |
+| Q-EX08 | One terms text for outlines and exercises, accepted again at the first exercise publication? | Władek Kuć | phase 3 | answered 2026-12-17 on #1690 (`## Owner decision`) — as recommended: one terms text covers outlines and exercises; a new `LIBRARY_TERMS_VERSION` is introduced and every author, outline authors included, accepts again at their next publication (first exercise publication included); ⚠ L-EX2 (the lawyer confirms the wording) still blocks the production release |
 | Q-EX09 | When a coach leaves the club, what happens to their own exercises: stay with the club for the administrator to keep or delete, become club exercises automatically, or be deleted? | Władek Kuć | phase 1 | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: stay with the club as own exercises; the administrator decides on `/backend/training/exercises`; shared ones stay with the name stripped on anonymisation |
 | Q-EX10 | **Ask First:** the migrations — `training_exercises` (phase 1), `training_library_entries.discipline` (phase 2), `training_library_exercises` (phase 3)? | Władek Kuć | phases 1, 2, 3 | approved 2026-12-17 on #1690 (`## Default applied`, owner account) — as recommended: yes, as specified in *Data Models* |
 | Q-EX11 | **Ask First:** extend the three rating, use and report tables with `subject` and new unique keys instead of three new tables? | Władek Kuć | phase 3 | approved 2026-12-17 on #1690 (`## Default applied`, owner account) — as recommended: yes (DD-EX06); erasure and moderation then cover exercises with no new code path |
 | Q-EX12 | **Ask First:** the new contracts — routes, commands, events, the `starter-sync` CLI and the optional `origin` field in outline parts and library snapshots? | Władek Kuć | phases 1, 2, 3, 4 | approved 2026-12-17 on #1690 (`## Default applied`, owner account) — as recommended: yes; all additive, no existing contract changes |
 | Q-EX13 | **Ask First:** widen the `training` library exception in `AGENTS.md` to name exercise publish, load and search and the shell `starter-sync`? | Władek Kuć | phase 2 | approved 2026-12-17 on #1690 (`## Default applied`, owner account) — as recommended: yes; the scope rule stays "configured library scope only, never a scope from a request" |
 | Q-EX14 | Starter base size and first topics: about 60 football exercises for U6–U13 (15 warm-up, 35 main, 10 cool-down), then about 30 swimming and 20 other? | Władek Kuć | phases 4, 5 | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: yes; grow after the first month's searches with no load |
-| Q-EX15 | Who writes and reviews the starter base: the Vereino team drafts, a licensed coach (UEFA C or higher) of a design-partner club reviews, a second reviewer checks the own-words rule? | Władek Kuć | phases 4, 5 | pending — recommended: yes; the swimming set is reviewed by the swimming design partner's instructor |
+| Q-EX15 | Who writes and reviews the starter base: the Vereino team drafts, a licensed coach (UEFA C or higher) of a design-partner club reviews, a second reviewer checks the own-words rule? | Władek Kuć | phases 4, 5 | answered 2026-12-17 on #1690 (`## Owner decision`) — as recommended: the Vereino team drafts (AI-assisted drafting allowed, never pasting source text), a licensed coach (UEFA C or higher) of a design-partner club reviews for coaching sense, a second reviewer checks BR-EX5; the swimming set is reviewed by the swimming design partner's instructor |
 | Q-EX16 | One spec with five phases, or split the starter base into its own spec? | Władek Kuć | no | applied 2026-12-17 on #1690 (`## Default applied`) — recommended: one spec, as the issue asks; the starter base is its own phases (4, 5) with their own stories and needs the phase 3 table. Trade-off: the spec moves to `implemented/` only after the starter content and ⚠ L-EX3; if that drags, phases 4–5 move to a content spec by a changelog entry |
 
 ## Changelog

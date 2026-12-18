@@ -1,8 +1,8 @@
 ---
 title: "feat(encryption): versioned tenant DEKs with a key id in the ciphertext envelope, for online DEK rotation"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/13080"
 found: 2026-12-16
 open_mercato_version: 0.10.1
 ---

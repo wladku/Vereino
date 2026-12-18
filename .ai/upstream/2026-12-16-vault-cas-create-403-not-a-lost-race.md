@@ -1,8 +1,8 @@
 ---
 title: "bug(kms-driver-vault): a create-only (cas 0) write answered 403 by a create-only policy is treated as a Vault fault, not a lost race"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/13078"
 found: 2026-12-16
 open_mercato_version: 0.10.1
 ---

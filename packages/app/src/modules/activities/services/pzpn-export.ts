@@ -50,8 +50,10 @@ export type PzpnExportQuery = { groupId: string; from: string; to: string }
 /** The rows of an export, in column order, without the header line. */
 export type PzpnExportRows = { rows: string[][] }
 
-const STAFF_KINDS: readonly GrantKind[] = ['coach', 'coordinator', 'club_admin']
-const OWN_KINDS: readonly GrantKind[] = ['coach']
+/** Who reads a group's reports with `activities.reports.view` (also the attendance statistics, #1706). */
+export const STAFF_REPORT_KINDS: readonly GrantKind[] = ['coach', 'coordinator', 'club_admin']
+/** Who reads them with `activities.reports.view_own` alone: the group's coach. */
+export const OWN_REPORT_KINDS: readonly GrantKind[] = ['coach']
 
 type ExportBase = {
   em: EntityManager
@@ -85,7 +87,7 @@ export async function authorizeReportTeam(
   if (!group) return activitiesErrors.throw('report_group_not_found')
   const grants = await scopeContract.resolve(ctx)
   const target = { id: group.id, ...scope, groupId: group.id, sectionId: group.sectionId }
-  if (!grantContaining(grants, canView ? STAFF_KINDS : OWN_KINDS, target)) {
+  if (!grantContaining(grants, canView ? STAFF_REPORT_KINDS : OWN_REPORT_KINDS, target)) {
     return activitiesErrors.throw('report_group_not_found')
   }
   return { em, group, canView }

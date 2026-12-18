@@ -1,8 +1,8 @@
 ---
 title: "feat(kms-driver-vault): renew the Vault token and support AppRole login"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/13079"
 found: 2026-12-16
 open_mercato_version: 0.10.1
 ---

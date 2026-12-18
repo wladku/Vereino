@@ -4,6 +4,7 @@
 // only, no error) and the next frame that mounts asks again. Authorization stays on the routes: the answer only decides
 // which entries to show.
 import * as React from 'react'
+import { OWN_FORBIDDEN_HEADERS } from '#src/admin/forbidden-read'
 import type { MemberApiCall } from '#src/member/member-nav-features'
 import type { MemberModuleItem } from '#src/member/member-nav'
 
@@ -81,7 +82,8 @@ export function createMemberDestinationsStore(read: () => Promise<MemberDestinat
 /** The read over the `people` route; a refused answer is an empty list. */
 export function memberDestinationsOver(call: MemberApiCall): () => Promise<MemberDestinationEntry[]> {
   return async () => {
-    const answer = await call(MEMBER_DESTINATIONS_API, { method: 'GET' })
+    // A refusal (the club access state of a lapsed club, #1727) is handled here: no platform "Access denied" flash.
+    const answer = await call(MEMBER_DESTINATIONS_API, { method: 'GET', headers: { ...OWN_FORBIDDEN_HEADERS } })
     return answer.ok ? parseMemberDestinations(answer.result) : []
   }
 }

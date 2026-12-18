@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { addDays, nextWeekday, zoneInstant } from '../_fixtures/activities'
@@ -488,6 +488,15 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376)
     await testInfo.attach('pr09-guardian-lapsed-375-pl', { body: await page.screenshot(), contentType: 'image/png' })
     // The profile (consents, own data) and the leave page open from the message page; any other page does not.
+    // Every read those pages send that the club access state refuses (403) handles the refusal itself: without
+    // `x-om-forbidden-redirect: 0` it would raise the platform's "Access denied" flash, which replaces the save's (#1727).
+    const loudRefusals: string[] = []
+    const onRefusal = (response: Response) => {
+      if (response.status() !== 403) return
+      const own = response.request().headers()['x-om-forbidden-redirect'] === '0'
+      if (!own) loudRefusals.push(`${response.request().method()} ${new URL(response.url()).pathname}`)
+    }
+    page.on('response', onRefusal)
     await page.getByTestId('pilot-lapsed-profile').click()
     await expect(page).toHaveURL(/\/club\/profile$/)
     await expect(page.getByText('Bartek').first()).toBeVisible()
@@ -501,6 +510,12 @@ test('TEST-PR09 the lapse rule acts only with the switch on and restores access 
     await expect(tripsSwitch).not.toBeChecked()
     await page.getByRole('button', { name: uiText('people.club.ward.actions.save', { exact: true }) }).click()
     await expect(page.getByText(uiText('people.club.ward.flash.saved')).first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    page.off('response', onRefusal)
+    expect(
+      loudRefusals,
+      'refused reads on the lapsed profile and ward pages without their own refusal handling',
+    ).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376)
     await testInfo.attach('pr09-guardian-ward-375-pl', { body: await page.screenshot(), contentType: 'image/png' })
     const afterClick = await meOf(request, guardian.token)

@@ -14,15 +14,28 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { notFound as notFoundError } from '@open-mercato/shared/lib/crud/errors'
-import { addCalendarDays, findActingRole, zonedInstant, type CalendarDate, type ScopeTarget } from '@vereino/core'
-import { scopeContract } from '@/modules/foundation'
+import {
+  addCalendarDays,
+  findActingRole,
+  grantContaining,
+  zonedInstant,
+  type CalendarDate,
+  type ScopeTarget,
+} from '@vereino/core'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { activitiesErrors } from '../api/errors'
-import { Activity, Attendance, Occurrence } from '../data/entities'
+import { Activity, Occurrence } from '../data/entities'
+import { settledMarksOf } from '../data/queries'
 import {
+  ATTENDANCE_STATS_MAX_GROUPS,
   UNSETTLED_LIST_LIMIT,
   countedEntries,
   groupStats,
+  groupSummaries,
+  overviewOf,
+  pageOf,
+  sortGroupRows,
+  unsettledCounts,
   heldDuring,
   personGroupStats,
   readWindowStart,
@@ -42,11 +55,18 @@ import {
   clubClock,
   findGroups,
   findPersons,
+  findSections,
+  listGroupsAmong,
+  listGroupsInSections,
+  listSectionsAmong,
   membershipsOf,
   participantPeriodsOf,
   type ActivitiesScope,
 } from './directory'
-import { authorizeReportTeam } from './pzpn-export'
+import { OWN_REPORT_KINDS, STAFF_REPORT_KINDS, authorizeReportTeam } from './pzpn-export'
+import { REPORTS_VIEW_FEATURE, REPORTS_VIEW_OWN_FEATURE } from './coach-units'
+import { foundationErrors, scopeContract } from '@/modules/foundation'
+import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 
 /** The DI token of the service. */
 export const ACTIVITIES_ATTENDANCE_STATS = 'activitiesAttendanceStats'
@@ -76,6 +96,35 @@ export type GroupAttendanceView = {
   children: ChildAttendance[]
 }
 
+/** The coach's Start card (phase 2, #1706): this month and the seasons across their groups, and what to settle. */
+export type AttendanceOverview = {
+  groups: number
+  thisMonth: PeriodBlock
+  season: PeriodBlock
+  unsettled: UnsettledList
+}
+
+/** A group's line in the staff list `/club/attendance` (phase 2, #1706). */
+export type GroupListRow = {
+  groupId: string
+  groupName: string
+  sectionId: string
+  sectionName: string
+  thisMonth: PeriodBlock
+  season: PeriodBlock
+  unsettledCount: number
+}
+
+export type GroupListView = {
+  items: GroupListRow[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+  /** The sections of the caller's groups (the section filter's options), by name. */
+  sections: { id: string; name: string }[]
+}
+
 /** One group of a person's own view: the person's numbers only — no fading flag, no group numbers, no other person. */
 export type PersonGroupAttendance = {
   groupId: string
@@ -100,6 +149,18 @@ export type ActivitiesAttendanceStats = {
     group: GroupDirectoryEntry,
     options?: { now?: Date; em?: EntityManager },
   ): Promise<GroupAttendanceView>
+  /** The Start card across `groups` (the caller's coached groups), each counted in its own season. */
+  overview(
+    scope: ActivitiesScope,
+    groups: readonly GroupDirectoryEntry[],
+    options?: { now?: Date; em?: EntityManager },
+  ): Promise<AttendanceOverview>
+  /** This month, the season and the unsettled count of each of `groups` (one read for all of them). */
+  groupSummaries(
+    scope: ActivitiesScope,
+    groups: readonly GroupDirectoryEntry[],
+    options?: { now?: Date; em?: EntityManager },
+  ): Promise<Map<string, Pick<GroupListRow, 'thisMonth' | 'season' | 'unsettledCount'>>>
   /** One person's own numbers per group (the guardian's and the member's view); the caller checked the grant. */
   personView(
     scope: ActivitiesScope,
@@ -179,29 +240,10 @@ async function readGroups(
     endAt: session.endAt,
   }))
   const settled = reads.sessions.filter((session) => session.status === 'done').map((session) => session.id)
+  // Plain rows, read in chunks so a long season never builds one huge array literal (TEST-ST10: entity hydration of
+  // 45 000 marks took seconds).
   for (let index = 0; index < settled.length; index += ATTENDANCE_CHUNK) {
-    const rows = await em.find(
-      Attendance,
-      {
-        ...scope,
-        occurrenceId: { $in: settled.slice(index, index + ATTENDANCE_CHUNK) },
-        ...(personId ? { personId } : {}),
-        deletedAt: null,
-        actual: { $ne: null },
-      },
-      { fields: ['occurrenceId', 'personId', 'actual', 'declared', 'declarationStatus', 'declaredAt'] },
-    )
-    for (const row of rows) {
-      if (!row.actual) continue
-      reads.marks.push({
-        occurrenceId: row.occurrenceId,
-        personId: row.personId,
-        actual: row.actual,
-        declared: row.declared,
-        declarationStatus: row.declarationStatus,
-        declaredAt: row.declaredAt ?? null,
-      })
-    }
+    reads.marks.push(...(await settledMarksOf(em, scope, settled.slice(index, index + ATTENDANCE_CHUNK), personId)))
   }
   return reads
 }
@@ -210,14 +252,76 @@ function displayName(person: { firstName: string; lastName: string } | undefined
   return person ? `${person.firstName} ${person.lastName}`.trim() : ''
 }
 
+/** Fail closed: a missing scope is never "every club". */
+function ownScope(scope: ActivitiesScope): ActivitiesScope {
+  if (!scope.tenantId || !scope.organizationId) {
+    throw new Error('[internal] activitiesAttendanceStats needs the caller club scope')
+  }
+  return { tenantId: scope.tenantId, organizationId: scope.organizationId }
+}
+
+/** The summaries and the unsettled sessions of several groups, from one read of all of them. */
+async function summariesOf(
+  container: AwilixContainer,
+  own: ActivitiesScope,
+  groupIds: readonly string[],
+  now: Date,
+  em: EntityManager,
+) {
+  const reads = await readGroups(container, own, groupIds, now, em)
+  const entries = countedEntries(reads.sessions, reads.marks, reads.periods, reads.timeZone)
+  const summaries = groupSummaries(entries, reads.seasons, reads.today)
+  const ranges = new Map<string, StatsRange>(
+    [...reads.seasons].map(([groupId, season]) => [groupId, upToToday(season, reads.today)]),
+  )
+  const unsettled = unsettledSessions(reads.sessions, ranges, now, reads.timeZone)
+  return { today: reads.today, summaries, unsettled }
+}
+
 export function createAttendanceStats(container: AwilixContainer): ActivitiesAttendanceStats {
   return {
-    async groupView(scope, group, options = {}) {
-      // Fail closed: a missing scope is never "every club".
-      if (!scope.tenantId || !scope.organizationId) {
-        throw new Error('[internal] activitiesAttendanceStats needs the caller club scope')
+    async overview(scope, groups, options = {}) {
+      const own = ownScope(scope)
+      const em = options.em ?? container.resolve<EntityManager>('em').fork()
+      const now = options.now ?? new Date()
+      const ids = groups.map((group) => group.id)
+      const { today, summaries, unsettled } = await summariesOf(container, own, ids, now, em)
+      const names = new Map(groups.map((group) => [group.id, group.name]))
+      const pooled = overviewOf(summaries, today)
+      return {
+        groups: groups.length,
+        thisMonth: pooled.thisMonth,
+        season: pooled.season,
+        unsettled: {
+          total: unsettled.length,
+          items: unsettled
+            .slice(0, UNSETTLED_LIST_LIMIT)
+            .map((item) => ({ ...item, groupName: names.get(item.groupId) ?? '' })),
+        },
       }
-      const own = { tenantId: scope.tenantId, organizationId: scope.organizationId }
+    },
+
+    async groupSummaries(scope, groups, options = {}) {
+      const own = ownScope(scope)
+      const em = options.em ?? container.resolve<EntityManager>('em').fork()
+      const now = options.now ?? new Date()
+      const { summaries, unsettled } = await summariesOf(
+        container,
+        own,
+        groups.map((group) => group.id),
+        now,
+        em,
+      )
+      const counts = unsettledCounts(unsettled)
+      const rows = new Map<string, Pick<GroupListRow, 'thisMonth' | 'season' | 'unsettledCount'>>()
+      for (const [groupId, summary] of summaries) {
+        rows.set(groupId, { ...summary, unsettledCount: counts.get(groupId) ?? 0 })
+      }
+      return rows
+    },
+
+    async groupView(scope, group, options = {}) {
+      const own = ownScope(scope)
       const em = options.em ?? container.resolve<EntityManager>('em').fork()
       const now = options.now ?? new Date()
       const reads = await readGroups(container, own, [group.id], now, em)
@@ -315,6 +419,121 @@ export async function readGroupAttendance(
   const { em, group } = await authorizeReportTeam(ctx, scope, groupId, async () => {})
   if (!group.isActive) return activitiesErrors.throw('report_group_not_found')
   return ctx.container.resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS).groupView(scope, group, { em })
+}
+
+/** The caller's grants and whether they hold `activities.reports.view` (else `.view_own`); 403 without either. */
+async function reportReach(ctx: CommandRuntimeContext, scope: ActivitiesScope) {
+  const userId = ctx.auth?.sub
+  if (!userId) return foundationErrors.throw('scope_denied')
+  const rbac = ctx.container.resolve<RbacService>('rbacService')
+  const canView = await rbac.userHasAllFeatures(userId, [REPORTS_VIEW_FEATURE], scope)
+  if (!canView && !(await rbac.userHasAllFeatures(userId, [REPORTS_VIEW_OWN_FEATURE], scope))) {
+    return foundationErrors.throw('scope_denied')
+  }
+  const grants = await scopeContract.resolve(ctx)
+  return { canView, grants }
+}
+
+/**
+ * `GET /api/activities/attendance-stats/overview` (phase 2, #1706): the Start card of the caller's coached groups (the
+ * `coach` grant: active `coach` or `assistant` memberships of live, active groups). A caller who coaches nothing gets
+ * `groups: 0` and empty numbers, so the card hides; more than 200 coached groups answer 422
+ * `attendance_stats_too_many_groups`. The route requires `activities.reports.view_own`.
+ */
+export async function readAttendanceOverview(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+): Promise<AttendanceOverview> {
+  const grants = await scopeContract.resolve(ctx)
+  const coached = [...new Set(grants.flatMap((grant) => (grant.kind === 'coach' ? [...(grant.ids ?? [])] : [])))]
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const groups = await listGroupsAmong(ctx.container, scope, coached, em)
+  if (groups.length > ATTENDANCE_STATS_MAX_GROUPS) return activitiesErrors.throw('attendance_stats_too_many_groups')
+  return ctx.container.resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS).overview(scope, groups, { em })
+}
+
+export type GroupListQuery = { sectionId?: string; page: number; pageSize: number }
+
+/**
+ * `GET /api/activities/attendance-stats/groups` (phase 2, #1706): the caller's groups with this month, the season and
+ * the unsettled count, by section then name — every live, active group of the club for the administrator, of their
+ * sections for a coordinator (`activities.reports.view`), and the groups a coach coaches (either feature), the same
+ * reach as `GET groups/{groupId}`. `sectionId` narrows to one section; a section unknown, of another club or holding
+ * none of the caller's groups answers the 404 `report_group_not_found` (D-034). More than 200 groups in reach answer
+ * 422 `attendance_stats_too_many_groups` naming `sectionId`, so the administrator of a big club picks a section.
+ */
+export async function readGroupList(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+  query: GroupListQuery,
+): Promise<GroupListView> {
+  const { canView, grants } = await reportReach(ctx, scope)
+  const em = ctx.container.resolve<EntityManager>('em').fork()
+  const wholeClub = canView && grants.some((grant) => grant.kind === 'club_admin')
+  const coordinated = canView
+    ? grants.flatMap((grant) => (grant.kind === 'coordinator' ? [...(grant.ids ?? [])] : []))
+    : []
+  const coached = grants.flatMap((grant) => (grant.kind === 'coach' ? [...(grant.ids ?? [])] : []))
+  const [inSections, ownGroups] = await Promise.all([
+    wholeClub || coordinated.length > 0
+      ? listGroupsInSections(ctx.container, scope, wholeClub ? null : coordinated, em)
+      : Promise.resolve([]),
+    listGroupsAmong(ctx.container, scope, coached, em),
+  ])
+  const kinds = canView ? STAFF_REPORT_KINDS : OWN_REPORT_KINDS
+  const reach = new Map<string, GroupDirectoryEntry>()
+  for (const group of [...inSections, ...ownGroups]) {
+    if (grantContaining(grants, kinds, { id: group.id, ...scope, groupId: group.id, sectionId: group.sectionId })) {
+      reach.set(group.id, group)
+    }
+  }
+  const sections = await listSectionsAmong(
+    ctx.container,
+    scope,
+    [...new Set([...reach.values()].map((group) => group.sectionId))],
+    em,
+  )
+  const sectionNames = new Map(sections.map((section) => [section.id, section.name]))
+  let groups = [...reach.values()].filter((group) => sectionNames.has(group.sectionId))
+  if (query.sectionId) {
+    const sectionId = query.sectionId
+    groups = groups.filter((group) => group.sectionId === sectionId)
+    // A section of the caller's own (the whole club, or one they coordinate) may hold no group yet: an empty list.
+    const ownSection =
+      (wholeClub || coordinated.includes(sectionId)) &&
+      (await findSections(ctx.container, scope, [sectionId], em)).has(sectionId)
+    if (groups.length === 0 && !ownSection) return activitiesErrors.throw('report_group_not_found')
+  }
+  if (groups.length > ATTENDANCE_STATS_MAX_GROUPS) {
+    // The sections come with the 422, so the page can offer the filter it asks for.
+    return activitiesErrors.throw('attendance_stats_too_many_groups', {
+      field: 'sectionId',
+      sections: sections.map((section) => ({ id: section.id, name: section.name })),
+    })
+  }
+  const rows = sortGroupRows(
+    groups.map((group) => ({
+      groupId: group.id,
+      groupName: group.name,
+      sectionId: group.sectionId,
+      sectionName: sectionNames.get(group.sectionId) ?? '',
+      group,
+    })),
+  )
+  const page = pageOf(rows, query.page, query.pageSize)
+  const numbers = await ctx.container.resolve<ActivitiesAttendanceStats>(ACTIVITIES_ATTENDANCE_STATS).groupSummaries(
+    scope,
+    page.items.map((row) => row.group),
+    { em },
+  )
+  return {
+    ...page,
+    items: page.items.flatMap(({ group, ...row }) => {
+      const found = numbers.get(group.id)
+      return found ? [{ ...row, ...found }] : []
+    }),
+    sections: sections.map((section) => ({ id: section.id, name: section.name })),
+  }
 }
 
 /**

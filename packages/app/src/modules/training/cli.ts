@@ -4,10 +4,13 @@
 // - `training library-moderate list`: the entries hidden after reports or reported at all, most reported first.
 // - `training library-moderate restore --entry <id>`: lists a hidden entry again (its reports are settled).
 // - `training library-moderate remove --entry <id>`: removes an entry from the library for good.
+// - `training library-disciplines [--dry-run]`: sets the discipline of entries published before the column existed
+//   (exercise library spec phase 2, #1723), club by club through the club list service.
 import { parseArgs } from 'node:util'
 import type { ModuleCli } from '@open-mercato/shared/modules/registry'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { TRAINING_LIBRARY, type TrainingLibrary } from './services/library'
+import { syncLibraryDisciplines } from './services/library-disciplines'
 import { initLibraryTenant } from './services/library-init'
 
 const MODERATE_USAGE = 'Usage: mercato training library-moderate <list | restore --entry <id> | remove --entry <id>>'
@@ -66,6 +69,28 @@ const libraryModerate: ModuleCli = {
   },
 }
 
-const commands: ModuleCli[] = [libraryInit, libraryModerate]
+const libraryDisciplines: ModuleCli = {
+  command: 'library-disciplines',
+  async run(argv) {
+    const { values } = parseArgs({
+      args: argv,
+      options: { 'dry-run': { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    const container = await createRequestContainer()
+    const library = container.resolve<TrainingLibrary>(TRAINING_LIBRARY)
+    if (!library.config()) {
+      process.stderr.write(
+        'The library is not configured (VEREINO_LIBRARY_*)\nUsage: mercato training library-disciplines [--dry-run]\n',
+      )
+      throw new Error('[internal] training library-disciplines: the library is not configured')
+    }
+    const result = await syncLibraryDisciplines(container, { dryRun: values['dry-run'] === true })
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+  },
+}
+
+const commands: ModuleCli[] = [libraryInit, libraryModerate, libraryDisciplines]
 
 export default commands

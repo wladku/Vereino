@@ -1,6 +1,6 @@
 ---
 title: "A react-query error with a status of 403 raises the platform's English access-denied toast; keep the status off `status` and do not call routes the viewer may not use"
-modules: ["payments", "activities", "platform"]
+modules: ["payments", "activities", "communication", "groups", "account_links", "pilot_register", "platform"]
 areas: ["backend-ui", "debugging"]
 topics: ["api-client", "forbidden", "toast", "react-query", "i18n"]
 ---
@@ -16,3 +16,5 @@ topics: ["api-client", "forbidden", "toast", "react-query", "i18n"]
 **Applies to**: injected widgets and member pages using `useQuery`/`useMutation` under the platform `QueryProvider`; integration tests asserting "no 4xx" with `page.on('response')` (`people/ISSUE-483-…spec.ts`).
 
 **Repeated (#938, 2026-11-29)**: on a fresh install the platform superadmin (every feature, but no person and no `club_admin`/`treasurer` grant) got the toast on `/backend` from the dashboard widgets "Departure requests", the payments widgets and "Requests awaiting approval", and from the Bank statements, Order campaigns and Requests menu counts. Their routes check a club grant after the features, which no feature check shows, so the mount cannot avoid the refusal. "Departure requests" already sent `x-om-forbidden-redirect: 0` and still toasted through `QueryCache.onError`. Such a query now wraps its read in `nullWhenForbidden` (`@vereino/ui`), which resolves a 403 to `null`, and the widget shows its no-access state (`AccessDeniedMessage`) for `null`; a menu count outside react-query only sends `OWN_FORBIDDEN_HEADERS`. Promoted to a rule in `AGENTS.md`. `ISSUE-938` signs the superadmin in and fails on any toast on `/backend`.
+
+**Repeated (#1727, 2026-12-18)**: a refusal can also come from the club access state, not only from features or grants: in a lapsed club the API catch-all answers 403 to every module route except the profile's own, so every read on `/club/profile` and `/club/wards/[personId]` — injected widgets and the member shell (bell, switcher, More menu) included — is "a read that may answer 403 by design". The absence notices list, the notification bell's unread count and the ward groups widget threw a 403 into react-query; the platform shows one flash at a time, so the late "Access denied" flash replaced the ward page's "saved" flash and `TEST-PR09` failed only under CI load (it passed locally, where the 403s landed before the save). Each such read now sends `OWN_FORBIDDEN_HEADERS` inside `nullWhenForbidden` and renders nothing for `null`; `TEST-PR09` fails on any 403 on those pages sent without `x-om-forbidden-redirect: 0`, which catches the next one regardless of timing.

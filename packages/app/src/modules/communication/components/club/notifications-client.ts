@@ -4,6 +4,7 @@
 // notifications in the request's tenant and organization (`recipientUserId` + read scope), so nothing here takes a scope.
 import type { NotificationDto } from '@open-mercato/shared/modules/notifications/types'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { OWN_FORBIDDEN_HEADERS, nullWhenForbidden } from '@vereino/ui'
 
 export const CLUB_NOTIFICATIONS_HREF = '/club/notifications'
 
@@ -28,11 +29,19 @@ class NotificationsCallError extends Error {
   }
 }
 
-export async function fetchUnreadCount(): Promise<number> {
-  const call = await apiCall<{ unreadCount?: unknown }>('/api/notifications/unread-count')
-  const count = call.result?.unreadCount
-  if (!call.ok || typeof count !== 'number') throw new NotificationsCallError(call.status)
-  return count
+/**
+ * The bell's count on every member page; `null` when refused (the club access state of a lapsed club answers 403 to
+ * every module route, #1727), so the refusal never reaches react-query's "Access denied" flash.
+ */
+export function fetchUnreadCount(): Promise<number | null> {
+  return nullWhenForbidden(async () => {
+    const call = await apiCall<{ unreadCount?: unknown }>('/api/notifications/unread-count', {
+      headers: { ...OWN_FORBIDDEN_HEADERS },
+    })
+    const count = call.result?.unreadCount
+    if (!call.ok || typeof count !== 'number') throw new NotificationsCallError(call.status)
+    return count
+  })
 }
 
 export async function fetchNotificationPage(page: number): Promise<ClubNotificationPage> {

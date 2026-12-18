@@ -166,8 +166,11 @@ export function countedEntries(
   periods: readonly StatsParticipantPeriod[],
   timeZone: string,
 ): CountedEntry[] {
+  // The club-zone day of each settled session, computed once per session, not once per mark (TEST-ST10, #1706).
   const settled = new Map(
-    sessions.filter((session) => session.status === 'done').map((session) => [session.id, session]),
+    sessions
+      .filter((session) => session.status === 'done')
+      .map((session) => [session.id, { session, date: calendarDateInZone(session.startAt, timeZone) }]),
   )
   const byMember = new Map<string, StatsParticipantPeriod[]>()
   for (const period of periods) {
@@ -178,9 +181,9 @@ export function countedEntries(
   }
   const entries: CountedEntry[] = []
   for (const mark of marks) {
-    const session = settled.get(mark.occurrenceId)
-    if (!session) continue
-    const date = calendarDateInZone(session.startAt, timeZone)
+    const found = settled.get(mark.occurrenceId)
+    if (!found) continue
+    const { session, date } = found
     if (!heldOn(byMember.get(periodKey(session.groupId, mark.personId)), date)) continue
     entries.push({
       occurrenceId: session.id,
@@ -356,6 +359,123 @@ export function readWindowStart(seasons: readonly StatsRange[], today: CalendarD
   return [calendar.lastMonth.from, calendar.last4Weeks.from, ...seasons.map((season) => season.from)].reduce(
     (earliest, day) => (day < earliest ? day : earliest),
   )
+}
+
+// --- Phase 2 (#1706): the coach's Start card and the staff list of groups ---
+
+/** The most groups one statistics answer counts; a larger reach must pick a section (as `activitiesAttendanceSummary`). */
+export const ATTENDANCE_STATS_MAX_GROUPS = 200
+
+/** The page size of the staff list of groups when the caller names none, and the largest it accepts. */
+export const ATTENDANCE_STATS_PAGE_SIZE = 50
+export const ATTENDANCE_STATS_MAX_PAGE_SIZE = 100
+
+/**
+ * Blocks of several groups pooled into one (Σ attended ÷ Σ counted, DD-ST04): the range spans the earliest `from` and
+ * the latest `to`; without a block it is `fallback` with nothing counted.
+ */
+export function poolBlocks(blocks: readonly PeriodBlock[], fallback: StatsRange): PeriodBlock {
+  let from = blocks.length > 0 ? blocks[0].from : fallback.from
+  let to = blocks.length > 0 ? blocks[0].to : fallback.to
+  let counted = 0
+  let attended = 0
+  let excused = 0
+  for (const block of blocks) {
+    if (block.from < from) from = block.from
+    if (block.to > to) to = block.to
+    counted += block.counted
+    attended += block.attended
+    excused += block.excused
+  }
+  return {
+    from,
+    to,
+    counted,
+    attended,
+    excused,
+    ratePct: percentOf(attended, counted),
+    excusedPct: percentOf(excused, counted),
+  }
+}
+
+/** The counted entries of each group. */
+export function entriesByGroup(entries: readonly CountedEntry[]): Map<string, CountedEntry[]> {
+  const byGroup = new Map<string, CountedEntry[]>()
+  for (const entry of entries) {
+    const list = byGroup.get(entry.groupId)
+    if (list) list.push(entry)
+    else byGroup.set(entry.groupId, [entry])
+  }
+  return byGroup
+}
+
+/** A group's line in the staff list and on the Start card: this month and its own season (up to today). */
+export type GroupSummary = { thisMonth: PeriodBlock; season: PeriodBlock }
+
+/** Each group's summary, from the entries of all of them (one read for every group, never one per group). */
+export function groupSummaries(
+  entries: readonly CountedEntry[],
+  seasons: ReadonlyMap<string, StatsRange>,
+  today: CalendarDate,
+): Map<string, GroupSummary> {
+  const byGroup = entriesByGroup(entries)
+  const thisMonth = calendarPeriods(today).thisMonth
+  const summaries = new Map<string, GroupSummary>()
+  for (const [groupId, season] of seasons) {
+    const own = byGroup.get(groupId) ?? []
+    summaries.set(groupId, { thisMonth: tally(own, thisMonth), season: tally(own, upToToday(season, today)) })
+  }
+  return summaries
+}
+
+/** The Start card's numbers across the coach's groups: this month and the seasons, each group with its own season. */
+export function overviewOf(summaries: ReadonlyMap<string, GroupSummary>, today: CalendarDate): GroupSummary {
+  const all = [...summaries.values()]
+  return {
+    thisMonth: poolBlocks(
+      all.map((summary) => summary.thisMonth),
+      calendarPeriods(today).thisMonth,
+    ),
+    season: poolBlocks(
+      all.map((summary) => summary.season),
+      upToToday(defaultSeason(today), today),
+    ),
+  }
+}
+
+/** How many unsettled sessions each group has. */
+export function unsettledCounts(unsettled: readonly UnsettledSession[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const session of unsettled) counts.set(session.groupId, (counts.get(session.groupId) ?? 0) + 1)
+  return counts
+}
+
+/** The staff list's order: by section name, then group name, then id (stable across pages). */
+export function sortGroupRows<T extends { groupId: string; groupName: string; sectionName: string }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      a.sectionName.localeCompare(b.sectionName) ||
+      a.groupName.localeCompare(b.groupName) ||
+      a.groupId.localeCompare(b.groupId),
+  )
+}
+
+/** One page of `items` (S6.4): `page` from 1; a page past the end is empty. */
+export function pageOf<T>(
+  items: readonly T[],
+  page: number,
+  pageSize: number,
+): { items: T[]; total: number; page: number; pageSize: number; totalPages: number } {
+  const start = (page - 1) * pageSize
+  return {
+    items: items.slice(start, start + pageSize),
+    total: items.length,
+    page,
+    pageSize,
+    totalPages: Math.ceil(items.length / pageSize),
+  }
 }
 
 /**

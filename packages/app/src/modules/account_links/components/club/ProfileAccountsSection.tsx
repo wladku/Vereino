@@ -30,7 +30,8 @@ type Load =
 async function load(): Promise<Load> {
   if (!(await mayUseAccountLinks())) return { status: 'hidden' }
   const offered = await fetchLinkingOffered()
-  if (!offered.ok) return { status: 'error' }
+  // 403: refused by design (the club access state of a lapsed club, #1727): nothing to offer there.
+  if (!offered.ok) return offered.status === 403 ? { status: 'hidden' } : { status: 'error' }
   if (!offered.value.enabled) return { status: 'hidden' }
   const linked = await fetchLinkedClubs()
   return linked.ok ? { status: 'ready', clubs: linked.value.clubs } : { status: 'error' }
