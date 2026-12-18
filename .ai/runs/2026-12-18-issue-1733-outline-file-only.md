@@ -37,3 +37,12 @@
 - `yarn lint` first failed: `FromFileSheet.tsx 68:7 error react-hooks/set-state-in-effect` (the photo preview set in an effect) → the preview is a `useMemo` object URL revoked in the effect's cleanup.
 - `yarn test:integration:vereino --filter TEST-OA04` — 1 passed (2.4m), first run.
 - `yarn test:integration:vereino --filter TEST-OA06` — 2 passed (2.3m).
+- Older tests of the touched surfaces, `yarn test:integration:vereino --filter <id>`, each `1 passed`: TEST-O05 (2.2m; new outline page and session card), TEST-OA07 (2.0m; panel), ISSUE-628-cross-club-isolation (4.6m; the new `from-file` probes). ISSUE-1693 was checked by reading it: it types a new outline after "New outline" (the default "Type the outline" mode, unchanged), so it was not rerun.
+- Light gate steps before the full run (`format:check`, `glossary:check`, `qa-texts:check`, `i18n:check-hardcoded --strict`, `contracts:check`, `route-isolation:check`, `ds:check`, `spec-changelogs:check`, `spec-questions:check`, `di-commands:check`, `lessons:check`, `secrets:check`) — all exit 0.
+- `yarn verify` — all 27 steps passed (`yarn test`: 338 suites, 3931 tests).
+- `yarn guard` — no blocking findings.
+
+## Open problems / next steps
+
+- PR opened for review (`review`, `feature`, `needs-qa`, `priority-medium`, `risk-medium`: the create command's body moved into a shared function).
+- None blocking. Follow-ups worth considering: an undo of a from-file create is not offered (the command is not undoable, like `files.add`); the age category is not prefilled from the group (no client read for it).
