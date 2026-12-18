@@ -261,3 +261,36 @@ export function kitOrdersInProbe(
     fs.rmSync(queueDir, { recursive: true, force: true })
   }
 }
+
+const HAND_OVER_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'payments-hand-over-probe', 'probe.mjs')
+
+export type HandOverProbeResult = { ok: boolean; status: number | null; code: string | null; unpaid: boolean | null }
+
+/**
+ * Runs `payments.orders.hand_over` in a job context of `scope` (no session, the system actor; #1718) in a probe
+ * process, once per call, and returns each outcome. The probe gets its own private queue directory.
+ */
+export function handOverAsJob(
+  scope: { tenantId: string; organizationId: string },
+  calls: { id: string; groupId: string; confirmUnpaid?: boolean }[],
+): HandOverProbeResult[] {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(process.execPath, [HAND_OVER_PROBE, JSON.stringify({ ...scope, calls })], {
+      cwd: APP_ROOT,
+      env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the payments hand-over probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return (JSON.parse(last) as { results: HandOverProbeResult[] }).results
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
+}

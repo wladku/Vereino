@@ -351,7 +351,7 @@ export function rolesForAssignments(
 }
 
 export type DesiredRolesInput = {
-  /** The user's current `auth` role names; every name outside `vereino_*` is kept. */
+  /** The user's current `auth` role names; every name outside `vereino_*` or in `declaredRoles` is kept. */
   readonly currentRoles: readonly string[]
   readonly assignments: readonly RoleAssignmentPeriod[]
   /** The person has an account: adds `vereino_member`. */
@@ -360,19 +360,35 @@ export type DesiredRolesInput = {
   readonly payerEligible: boolean
   /** The person maintains at least one place (`facilities.maintainerScopeProvider`): adds `vereino_maintenance_planner`. */
   readonly maintenancePlanner?: boolean
+  /**
+   * `auth` role names optional modules declare as their own (#1717): a held one is kept, even with the `vereino_`
+   * prefix. A catalogue role is never a declared role: the sync alone decides it (`isCatalogueAuthRole`).
+   */
+  readonly declaredRoles?: readonly string[]
+  /**
+   * A module marked the person's account as its own (#1717): the account exists only for that module's roles, so
+   * `hasAccount` adds no `vereino_member`. Roles the assignments imply are still granted.
+   */
+  readonly moduleOwnedAccount?: boolean
+}
+
+/** True for an `auth` role name of the catalogue (`vereino_member`, `vereino_coach`, …). */
+export function isCatalogueAuthRole(roleName: string): boolean {
+  return VEREINO_ROLES.some((role) => roleCatalogue[role].authRole === roleName)
 }
 
 /**
- * The full `roles` list for `auth.users.update` (DD-F05): the current roles outside `vereino_*`, the roles of
- * the active assignments and the derived roles. The platform replaces the user's roles with this list, so a
- * role Vereino does not own must be in it to survive.
+ * The full `roles` list for `auth.users.update` (DD-F05): the current roles outside `vereino_*` or declared by a
+ * module, the roles of the active assignments and the derived roles. The platform replaces the user's roles with this
+ * list, so a role the catalogue does not own must be in it to survive.
  */
 export function desiredRoles(input: DesiredRolesInput, today: CalendarDate): string[] {
   const derived: VereinoRole[] = []
-  if (input.hasAccount) derived.push('member')
+  if (input.hasAccount && input.moduleOwnedAccount !== true) derived.push('member')
   if (input.payerEligible) derived.push('payer')
   if (input.maintenancePlanner === true) derived.push('maintenance_planner')
-  const roles = new Set<string>(input.currentRoles.filter((role) => !isVereinoAuthRole(role)))
+  const declared = new Set((input.declaredRoles ?? []).filter((role) => !isCatalogueAuthRole(role)))
+  const roles = new Set<string>(input.currentRoles.filter((role) => !isVereinoAuthRole(role) || declared.has(role)))
   for (const role of rolesForAssignments(input.assignments, today)) roles.add(role)
   for (const role of authRolesFor(derived)) roles.add(role)
   return [...roles].sort()
