@@ -84,12 +84,16 @@ test('reads the people route; a refused answer is an empty list', async () => {
   const requests = []
   const over = (answer) =>
     memberDestinationsOver(async (url, init) => {
-      requests.push({ url, method: init.method })
+      requests.push({ url, method: init.method, headers: init.headers })
       return answer
     })
   assert.deepEqual(await over({ ok: true, result: { items: [ENTRY] } })(), [ENTRY])
   assert.deepEqual(await over({ ok: false })(), [])
-  assert.deepEqual(requests[0], { url: MEMBER_DESTINATIONS_API, method: 'GET' })
+  assert.deepEqual(requests[0], {
+    url: MEMBER_DESTINATIONS_API,
+    method: 'GET',
+    headers: { 'x-om-forbidden-redirect': '0' },
+  })
 })
 
 test('the hook renders `null` on the server and reads a given or the one shared store', () => {
