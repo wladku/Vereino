@@ -53,6 +53,7 @@ describe('club settings', () => {
       applicationAgeReferenceDay: '09-01',
       applicationAnswerDays: 7,
       applicationInformation: null,
+      clubVocabulary: null,
     })
     expect(clubSettingsSchema.parse(CLUB_SETTINGS_DEFAULTS)).toEqual(CLUB_SETTINGS_DEFAULTS)
   })

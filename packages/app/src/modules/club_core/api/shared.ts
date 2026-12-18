@@ -61,6 +61,7 @@ export function sectionListItem(row: Row) {
     shortDescription: text(row.short_description),
     acceptsApplications: bool(row.accepts_applications),
     discipline: text(row.discipline) ?? 'football',
+    vocabulary: text(row.vocabulary),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -145,6 +146,9 @@ export const errorSchema = z.object({ error: z.string(), code: z.string().option
 
 export const updateResponseSchema = z.object({ ok: z.literal(true), id: z.uuid(), updatedAt: z.string() })
 
+/** The section update answers its words override too (section vocabulary spec REQ-SV11; #1740). */
+export const sectionUpdateResponseSchema = updateResponseSchema.extend({ vocabulary: z.string().nullable() })
+
 const coordinatorSchema = z.object({
   assignmentId: z.uuid(),
   personId: z.uuid(),
@@ -176,6 +180,12 @@ export const sectionListItemSchema = z.object({
     .string()
     .describe(
       'The section discipline (`football`, `swimming`, `other`; any-discipline spec REQ-AD01). Existing sections are football.',
+    ),
+  vocabulary: z
+    .string()
+    .nullable()
+    .describe(
+      'The section’s words for people (`sport`, `instruction`, `classes`; section vocabulary spec REQ-SV11); null = the discipline default.',
     ),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),

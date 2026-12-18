@@ -58,6 +58,10 @@
       "reason": "PZPN school settings: a football-federation feature (pzpnFeatures, DD-SV07)."
     },
     {
+      "key": "club_core.vocabulary.sport",
+      "reason": "Name of the default vocabulary in the club override select (REQ-SV11): it names the words it picks, so it keeps them in every vocabulary."
+    },
+    {
       "key": "communication.audit.threads.start_direct",
       "reason": "Audit-log label: a technical record read by admins (DD-SV07)."
     },

@@ -70,6 +70,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'applicationAgeReferenceDay'
     | 'applicationAnswerDays'
     | 'applicationInformation'
+    | 'clubVocabulary'
 
   @Property({ name: 'own_account_min_age', type: 'int', default: 16 })
   ownAccountMinAge: number = 16
@@ -167,6 +168,14 @@ export class ClubSettings extends ScopedEntityBase {
   /** The club's "Information for applicants" (≤ 6000; null = the built-in text; not a consent text, B-J2). */
   @Property({ name: 'application_information', type: 'text', nullable: true })
   applicationInformation?: string | null
+
+  /**
+   * The club-wide words for people (section vocabulary spec REQ-SV11, DD-SV09; #1740): one of `VOCABULARY_IDS` of
+   * `@vereino/core`, checked by the settings command; null = the derived rule of REQ-SV03 (the vocabulary all live
+   * sections share, else `classes`).
+   */
+  @Property({ name: 'club_vocabulary', type: 'text', nullable: true })
+  clubVocabulary?: string | null
 
   /** Globally unique slug of the public pages `/p/{publicSlug}` (DD-23); null until the club chooses one. */
   @Property({ name: 'public_slug', type: 'text', nullable: true })
@@ -286,6 +295,7 @@ export class Section extends ScopedEntityBase {
     | 'acceptsApplications'
     | 'pzpnSchool'
     | 'discipline'
+    | 'vocabulary'
 
   @Property({ name: 'name', type: 'text' })
   name!: string
@@ -351,6 +361,13 @@ export class Section extends ScopedEntityBase {
    */
   @Property({ name: 'discipline', type: 'text', default: 'football' })
   discipline: string = 'football'
+
+  /**
+   * The section's words for people (section vocabulary spec REQ-SV11, DD-SV09; #1740): one of `VOCABULARY_IDS` of
+   * `@vereino/core`, checked by the section commands; null = the default of the section's discipline.
+   */
+  @Property({ name: 'vocabulary', type: 'text', nullable: true })
+  vocabulary?: string | null
 }
 
 /**

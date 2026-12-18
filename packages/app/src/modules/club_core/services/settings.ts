@@ -107,6 +107,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     applicationAgeReferenceDay: row.applicationAgeReferenceDay,
     applicationAnswerDays: row.applicationAnswerDays,
     applicationInformation: row.applicationInformation ?? null,
+    clubVocabulary: row.clubVocabulary ?? null,
   }
 }
 

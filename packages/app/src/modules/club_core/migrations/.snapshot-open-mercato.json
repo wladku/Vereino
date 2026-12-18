@@ -509,6 +509,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "club_vocabulary": {
+          "name": "club_vocabulary",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "coach_may_cancel": {
           "name": "coach_may_cancel",
           "type": "boolean",
@@ -3341,6 +3358,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "vocabulary": {
+          "name": "vocabulary",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         }
       },
       "indexes": [

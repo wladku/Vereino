@@ -88,6 +88,9 @@ export const clubSettingsUpdateSchema = clubSettingsPatchSchema
     // `pzpn_level_invalid`, a section of another club its 404 `section_not_found`.
     pzpnCertificationLevel: z.string().max(20).nullable().optional(),
     pzpnSchoolSectionIds: z.array(z.uuid()).max(200).optional(),
+    // The club-wide words for people (section vocabulary spec REQ-SV11; #1740): null = the derived rule; an id
+    // outside `VOCABULARY_IDS` is the command's 422 `club_vocabulary_unknown` at the field.
+    clubVocabulary: z.string().trim().min(1).max(40).nullable().optional(),
   })
   .strict()
 
@@ -107,11 +110,18 @@ const listQueryBase = {
  */
 const disciplineSchema = z.string().trim().min(1).max(40)
 
+/**
+ * A section's words for people (section vocabulary spec REQ-SV11; #1740): null = the discipline's default; any short
+ * text here, so the commands answer an id outside `VOCABULARY_IDS` with 422 `section_vocabulary_unknown` at the field.
+ */
+const sectionVocabularySchema = z.string().trim().min(1).max(40).nullable()
+
 const sectionFields = {
   name: sectionNameSchema,
   description: nullableText(4000).optional(),
   isActive: z.boolean().optional(),
   discipline: disciplineSchema.optional(),
+  vocabulary: sectionVocabularySchema.optional(),
 }
 
 export const sectionCreateSchema = z.object(sectionFields).strict()
@@ -123,6 +133,7 @@ export const sectionUpdateSchema = z
     description: sectionFields.description,
     isActive: z.boolean().optional(),
     discipline: disciplineSchema.optional(),
+    vocabulary: sectionVocabularySchema.optional(),
   })
   .strict()
 

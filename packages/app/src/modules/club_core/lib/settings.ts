@@ -2,6 +2,7 @@
 // passed in, and an invalid stored value falls back to its default and is named in `invalidKeys`, so the service
 // can report it (`club_core.settings.invalid`) without failing the read.
 import { z } from 'zod'
+import { VOCABULARY_IDS } from '@vereino/core'
 
 /** True when `value` is an IANA time zone this runtime knows (e.g. `Europe/Warsaw`). */
 export function isTimeZone(value: string): boolean {
@@ -245,6 +246,11 @@ export const clubSettingFieldSchemas = {
     .max(APPLICATION_INFORMATION_MAX_LENGTH)
     .transform((value) => (value === '' ? null : value))
     .nullable(),
+  /**
+   * The club-wide words for people (section vocabulary spec REQ-SV11; #1740); null = the derived rule of REQ-SV03 (the
+   * vocabulary all live sections share, else `classes`).
+   */
+  clubVocabulary: z.enum(VOCABULARY_IDS).nullable(),
 } as const
 
 export const clubSettingsSchema = z.object(clubSettingFieldSchemas)
@@ -285,6 +291,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   applicationAgeReferenceDay: '09-01',
   applicationAnswerDays: 7,
   applicationInformation: null,
+  clubVocabulary: null,
 }
 
 export const CLUB_SETTING_KEYS = Object.keys(clubSettingFieldSchemas) as ClubSettingKey[]

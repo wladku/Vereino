@@ -3,7 +3,14 @@
 import { expect, type APIRequestContext } from '@playwright/test'
 import { OPTIMISTIC_LOCK_HEADER, call } from './club'
 
-export type SectionWithDiscipline = { id: string; name: string | null; discipline?: string; updatedAt: string | null }
+export type SectionWithDiscipline = {
+  id: string
+  name: string | null
+  discipline?: string
+  /** The section's words override (section vocabulary spec REQ-SV11, #1740); null = the discipline default. */
+  vocabulary?: string | null
+  updatedAt: string | null
+}
 
 export type AgeCategoryRow = {
   entryId: string
