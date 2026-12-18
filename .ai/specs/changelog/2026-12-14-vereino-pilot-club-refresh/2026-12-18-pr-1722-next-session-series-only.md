@@ -1,0 +1,1 @@
+| 2026-12-18 | PR #1722 (CI fix): PF-REQ-06's next session is the group's first planned **series** session after the anchor, never a one-off; on an anchor without a session of groups 1 and 2 today or tomorrow the second run of the day took the first run's training tomorrow as group 1's next session and declared two more absences (TEST-PL08 failed on a Friday) |
