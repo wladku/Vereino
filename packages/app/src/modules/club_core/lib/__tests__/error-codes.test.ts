@@ -40,6 +40,12 @@ describe('club_core error codes', () => {
         status: 422,
         messageKey: 'club_core.errors.section_discipline_unknown',
       },
+      {
+        code: 'section_vocabulary_unknown',
+        status: 422,
+        messageKey: 'club_core.errors.section_vocabulary_unknown',
+      },
+      { code: 'club_vocabulary_unknown', status: 422, messageKey: 'club_core.errors.club_vocabulary_unknown' },
       { code: 'section_discipline_in_use', status: 409, messageKey: 'club_core.errors.section_discipline_in_use' },
       { code: 'section_name_taken', status: 409, messageKey: 'club_core.errors.section_name_taken' },
       { code: 'public_slug_taken', status: 409, messageKey: 'club_core.errors.public_slug_taken' },

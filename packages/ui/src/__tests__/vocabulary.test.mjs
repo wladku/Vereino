@@ -146,9 +146,10 @@ test('a failed or refused read keeps nothing, so the next load asks again', asyn
 
 test('reload reads a cached map again, keeps it on a failure and starts nothing while a read runs (#1740)', async () => {
   const club = { ...MAP, club: 'sport' }
-  const answers = [Promise.resolve(MAP), Promise.reject(new Error('offline')), Promise.resolve(club)]
+  // Lazy answers: a rejected promise made ahead of its read would be reported as unhandled.
+  const answers = [async () => MAP, async () => Promise.reject(new Error('offline')), async () => club]
   let reads = 0
-  const store = createVocabularyStore(() => answers[reads++])
+  const store = createVocabularyStore(() => answers[reads++]())
   const seen = []
   store.subscribe(() => seen.push(store.snapshot()))
   store.load()

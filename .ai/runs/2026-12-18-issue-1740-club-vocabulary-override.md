@@ -28,6 +28,7 @@
 - `packages/ui/src/i18n/vocabulary.ts`, `packages/ui/src/__tests__/vocabulary.test.mjs`
 - `packages/app/scripts/check-glossary.vocabulary-stays.json`
 - `packages/app/.ai/qa/tests/club_core/TEST-SV08-vocabulary-override.spec.ts`, `packages/app/.ai/qa/tests/_fixtures/disciplines.ts`
+- `BACKWARD_COMPATIBILITY.md` §2 (additive entry for the new fields, codes and the `@vereino/ui` export)
 - `.ai/specs/changelog/2026-12-16-vereino-section-vocabulary-for-roles/2026-12-18-issue-1740-phase-4.md`, this run log
 
 ## Commands and results
@@ -36,6 +37,14 @@
 - `npx jest club_core/lib/__tests__/{vocabulary,settings}.test.ts` → 33 passed.
 - `yarn generate`, `yarn typecheck` → clean.
 - `yarn format:check` (after `yarn format`), `glossary:check`, `contracts:check`, `qa-texts:check`, `typecheck:qa`, `i18n:check-hardcoded --strict`, `ds:check`, `settings-prefixes:check` → pass.
+
+- `yarn test:integration:vereino --filter TEST-SV08` → 1 passed (2.8m). Regressions: `--filter TEST-AD04` (section form) → 1 passed (2.4m); `--filter TEST-SV03` (vocabulary map) → 1 passed (2.7m).
+- `yarn verify` run 1: every step up to `test` passed; `test` failed in `@vereino/ui`:
+  `✖ reload reads a cached map again, keeps it on a failure and starts nothing while a read runs (#1740)` — `Error: offline`. The test built its rejected answer eagerly (`Promise.reject` in an array read later), which node reports as an unhandled rejection; the answers are lazy functions now (370 pass, 100 %). Resumed with `yarn verify --from test`.
+- `yarn verify --from test` run 2: `FAIL src/modules/club_core/lib/__tests__/error-codes.test.ts` — the declared code list gained `section_vocabulary_unknown` and `club_vocabulary_unknown`; the expected list is updated. Resumed with `yarn verify --from test`.
+- `yarn verify --from test` run 3 → `test`, `test:scripts`, `build` pass; final full `yarn verify` → `all 27 step(s) passed`.
+- `yarn guard` → `No blocking findings.`
+- No new lesson (both gate failures were ordinary test updates); no Open Mercato finding.
 
 ## Open problems / next steps
 
