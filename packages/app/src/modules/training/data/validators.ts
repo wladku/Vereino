@@ -24,22 +24,54 @@ const contentShape = {
   parts: outlinePartsSchema,
 }
 
+const createShape = {
+  ...contentShape,
+  occurrenceId: z.uuid().optional(),
+  activityId: z.uuid().optional(),
+  groupId: z.uuid().optional(),
+}
+
+const oneTarget = {
+  check: (value: { occurrenceId?: string; activityId?: string }) =>
+    [value.occurrenceId, value.activityId].filter(Boolean).length <= 1,
+  error: { message: 'Give a session or an activity, not both', path: ['activityId'] },
+}
+
 /**
  * A new outline: an own outline, or written straight for one session (`occurrenceId`) or as the series outline of a
  * recurring activity (`activityId`); `groupId` files an own outline under a group the caller coaches.
  */
-export const outlineCreateSchema = z
+export const outlineCreateSchema = z.object(createShape).strict().refine(oneTarget.check, oneTarget.error)
+
+/**
+ * The outline `training.outlines.create_from_file` writes (training outline attachments spec DD-OA05; #1733): today's
+ * create input with the defaults the `from-file` route filled in, where the age category may be empty.
+ */
+export const fileOutlineCreateSchema = z
+  .object({ ...createShape, ageCategory: text(OUTLINE_LIMITS.ageCategory) })
+  .strict()
+  .refine(oneTarget.check, oneTarget.error)
+
+/**
+ * The fields of `POST /api/training/outlines/from-file` next to `file` (DD-OA08): the target (a session, a recurring
+ * activity or none), and an optional topic, age category, length and language; the route fills the defaults.
+ */
+export const outlineFromFileSchema = z
   .object({
-    ...contentShape,
     occurrenceId: z.uuid().optional(),
     activityId: z.uuid().optional(),
-    groupId: z.uuid().optional(),
+    topic: text(OUTLINE_LIMITS.topic.max).optional(),
+    ageCategory: text(OUTLINE_LIMITS.ageCategory).optional(),
+    durationMinutes: z.coerce
+      .number()
+      .int()
+      .min(OUTLINE_LIMITS.duration.min)
+      .max(OUTLINE_LIMITS.duration.max)
+      .optional(),
+    language: z.enum(OUTLINE_LANGUAGES).optional(),
   })
   .strict()
-  .refine((value) => [value.occurrenceId, value.activityId].filter(Boolean).length <= 1, {
-    message: 'Give a session or an activity, not both',
-    path: ['activityId'],
-  })
+  .refine(oneTarget.check, oneTarget.error)
 
 /** A change of the content; the lock token travels in the platform header. */
 export const outlineUpdateSchema = z
@@ -49,7 +81,8 @@ export const outlineUpdateSchema = z
     topic: contentShape.topic.optional(),
     goal: text(OUTLINE_LIMITS.goal).optional(),
     specificGoals: text(OUTLINE_LIMITS.specificGoals).optional(),
-    ageCategory: contentShape.ageCategory.optional(),
+    // May be empty: a file-only outline has no category to invent (DD-OA05; #1733); the typed editor still asks.
+    ageCategory: text(OUTLINE_LIMITS.ageCategory).optional(),
     durationMinutes: contentShape.durationMinutes.optional(),
     playersCount: z
       .number()

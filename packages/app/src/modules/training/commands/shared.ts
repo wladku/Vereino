@@ -133,7 +133,8 @@ export function originFields(row: Pick<Outline, 'originEntryId' | 'originCredit'
 
 /**
  * A new session outline holding `content`, copied from `source` when given (DD-O07), keeping its library origin and
- * sharing its files by reference (training outline attachments spec REQ-OA05; #1732).
+ * sharing its files by reference (training outline attachments spec REQ-OA05; #1732); `id` is given when an upload
+ * already names the new outline as its owner (`create_from_file`, #1733).
  */
 export function sessionOutline(
   em: EntityManager,
@@ -144,11 +145,12 @@ export function sessionOutline(
   sourceOutlineId: string | null,
   origin: OutlineOrigin = { originEntryId: null, originCredit: null },
   files: readonly OutlineFileRef[] = [],
+  id: string = randomUUID(),
 ): Outline {
   // Both stamps of one insert: a copy untouched since is recognisable (`isUneditedCopy`).
   const now = new Date()
   const row = em.create(Outline, {
-    id: randomUUID(),
+    id,
     ...scope,
     createdAt: now,
     updatedAt: now,

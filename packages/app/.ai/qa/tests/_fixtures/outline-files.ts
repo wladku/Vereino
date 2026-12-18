@@ -46,3 +46,26 @@ export async function readOutlineFiles(
   expect(read.status, JSON.stringify(read.body)).toBe(200)
   return read.body as OutlineWithFiles
 }
+
+/** `POST /api/training/outlines/from-file` (#1733): a file-only outline holding `file`, with the optional fields. */
+export async function createOutlineFromFile(
+  request: APIRequestContext,
+  token: string,
+  file: UploadFile,
+  fields: Record<string, string> = {},
+) {
+  const response = await request.fetch('/api/training/outlines/from-file', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    multipart: { file, ...fields },
+    timeout: 60_000,
+  })
+  const body = (await response.json().catch(() => null)) as {
+    id?: string
+    updatedAt?: string
+    copyIds?: string[]
+    file?: OutlineFileView
+    code?: string
+  } | null
+  return { status: response.status(), body }
+}

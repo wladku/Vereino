@@ -6,7 +6,7 @@
 import { checkFileBytes, type FileFormat, type FileProblem } from '@vereino/core'
 import { z } from 'zod'
 import { OUTLINE_IMAGE_MAX_BYTES } from './images'
-import { OUTLINE_PARTS, type OutlineImageRef, type OutlineParts } from './outline'
+import { OUTLINE_LIMITS, OUTLINE_PARTS, type OutlineImageRef, type OutlineParts } from './outline'
 
 export const OUTLINE_FILE_KINDS = ['pdf', 'photo'] as const
 export type OutlineFileKind = (typeof OUTLINE_FILE_KINDS)[number]
@@ -110,7 +110,7 @@ export function findFile(files: readonly OutlineFileRef[], attachmentId: string)
 }
 
 /** A file-only outline (derived, DD-OA06): no exercise in any part and at least one file. */
-export function isFileOnly(parts: OutlineParts, files: readonly OutlineFileRef[]): boolean {
+export function isFileOnly(parts: OutlineParts, files: readonly unknown[]): boolean {
   return files.length > 0 && OUTLINE_PARTS.every((part) => parts[part].length === 0)
 }
 
@@ -143,4 +143,30 @@ export function fileSizeParts(size: number): { value: string; unit: 'B' | 'KB' |
   if (size < 1024) return { value: String(size), unit: 'B' }
   if (size < 1024 * 1024) return { value: String(Math.round(size / 1024)), unit: 'KB' }
   return { value: (size / (1024 * 1024)).toFixed(1), unit: 'MB' }
+}
+
+/** The length of a file-only outline when the coach gives none and its session's length is unknown (DD-OA05). */
+export const FILE_OUTLINE_DEFAULT_MINUTES = 60
+
+/**
+ * The topic of a file-only outline whose coach left it empty (DD-OA05; #1733): the file's name without its extension,
+ * cut to the topic's limit, padded to the topic's minimum with `word` (the translated "Outline").
+ */
+export function topicFromFileName(fileName: string, word: string): string {
+  const dot = fileName.lastIndexOf('.')
+  const base = (dot > 0 ? fileName.slice(0, dot) : fileName).replace(/\s+/g, ' ').trim()
+  const cut = base.slice(0, OUTLINE_LIMITS.topic.max).trim()
+  if (cut.length >= OUTLINE_LIMITS.topic.min) return cut
+  return (cut ? `${cut} ${word}` : word).slice(0, OUTLINE_LIMITS.topic.max)
+}
+
+/**
+ * The prefilled length of a file-only outline (DD-OA05): the session's length in minutes, held within the outline's
+ * duration limits, else {@link FILE_OUTLINE_DEFAULT_MINUTES}.
+ */
+export function sessionLengthMinutes(session: { startAt: string; endAt: string } | null | undefined): number {
+  if (!session) return FILE_OUTLINE_DEFAULT_MINUTES
+  const minutes = Math.round((Date.parse(session.endAt) - Date.parse(session.startAt)) / 60_000)
+  if (!Number.isFinite(minutes)) return FILE_OUTLINE_DEFAULT_MINUTES
+  return Math.min(OUTLINE_LIMITS.duration.max, Math.max(OUTLINE_LIMITS.duration.min, minutes))
 }

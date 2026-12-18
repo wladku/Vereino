@@ -17,6 +17,7 @@ describe('training error codes', () => {
       'outline_file_format_unsupported',
       'outline_file_too_large',
       'outline_files_limit_reached',
+      'outline_needs_typed_parts',
       'exercise_not_found',
       'exercise_not_editable',
       'exercise_tag_unknown',

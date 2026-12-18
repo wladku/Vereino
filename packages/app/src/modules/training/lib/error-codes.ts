@@ -32,6 +32,8 @@ export const errorCodes = [
   },
   { code: 'outline_file_too_large', status: 422, messageKey: 'training.errors.outline_file_too_large' },
   { code: 'outline_files_limit_reached', status: 422, messageKey: 'training.errors.outline_files_limit_reached' },
+  // BR-OA3 (#1733): a file-only outline (no exercise, at least one file) never enters the shared library.
+  { code: 'outline_needs_typed_parts', status: 409, messageKey: 'training.errors.outline_needs_typed_parts' },
   // The exercise library (exercise library spec *API, Command, and Error Contracts*; #1690): an exercise the caller
   // may not read (or of another club) answers 404; one they may read but not change 403; a tag outside the
   // discipline's lists 422; a load into a part holding 12 exercises 409.

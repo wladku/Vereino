@@ -1,11 +1,11 @@
 # Training outlines: attach a PDF or a photo of an existing outline
 
 **Date**: 2026-12-17
-**Status**: In progress — spec story #1694 (follows E24, #671; kept apart from E52, #1690, by the owner's decision on #1694, 2026-12-17). The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04); the owner confirmed Q-OA06 on PR #1712 (2026-12-17). The autonomous defaults Q-OA05 and Q-OA07…Q-OA09 are listed under *Open Questions*; none blocks a phase. Phases 1–2 may be built.
+**Status**: Implemented — spec story #1694; phase 1 in #1732 (PR #1734), phase 2 in #1733. The owner's answers on #1694 settle placement, file types and limits, the shared library rule and the storage Ask First item (Q-OA01…Q-OA04); the owner confirmed Q-OA06 on PR #1712 (2026-12-17); Q-OA05 and Q-OA07…Q-OA09 are the applied defaults.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
-Sources: issue #1694 and the owner decision comment on it (2026-12-17); the training outlines spec [`2026-11-23-vereino-training-outlines-and-medical-expiry.md`](2026-11-23-vereino-training-outlines-and-medical-expiry.md) (E24; outlines, images REQ-O06, print REQ-O09, series copies, the D-038 library DD-O07…DD-O15); the exercise library spec [`2026-12-17-vereino-exercise-library-for-outlines.md`](2026-12-17-vereino-exercise-library-for-outlines.md) (E52, D-069; touches the same `parts` json, not the files). Code facts checked at `b6b3dd2dc` (`main`, 2026-12-17): `training/lib/images.ts`, `lib/outline.ts`, `lib/data-export.ts`, `data/entities.ts` (`training_outlines`), `data/validators.ts`, `commands/images.ts`, `commands/outlines.ts`, `services/images.ts`, `services/library.ts`, `api/outlines/[id]/images/**`, `components/club/OutlineEditorPage.tsx`, `OutlinePrintPage.tsx`, `components/backend/OutlineEditForm.tsx`, `@vereino/core` `file-format.ts` (PDF already detected from its bytes), `image-metadata.ts`, and the section materials of `club_core/lib/files.ts` (PDF up to 10 MB, the reference for an uploaded PDF).
+Sources: issue #1694 and the owner decision comment on it (2026-12-17); the training outlines spec [`2026-11-23-vereino-training-outlines-and-medical-expiry.md`](../2026-11-23-vereino-training-outlines-and-medical-expiry.md) (E24; outlines, images REQ-O06, print REQ-O09, series copies, the D-038 library DD-O07…DD-O15); the exercise library spec [`2026-12-17-vereino-exercise-library-for-outlines.md`](../2026-12-17-vereino-exercise-library-for-outlines.md) (E52, D-069; touches the same `parts` json, not the files). Code facts checked at `b6b3dd2dc` (`main`, 2026-12-17): `training/lib/images.ts`, `lib/outline.ts`, `lib/data-export.ts`, `data/entities.ts` (`training_outlines`), `data/validators.ts`, `commands/images.ts`, `commands/outlines.ts`, `services/images.ts`, `services/library.ts`, `api/outlines/[id]/images/**`, `components/club/OutlineEditorPage.tsx`, `OutlinePrintPage.tsx`, `components/backend/OutlineEditForm.tsx`, `@vereino/core` `file-format.ts` (PDF already detected from its bytes), `image-metadata.ts`, and the section materials of `club_core/lib/files.ts` (PDF up to 10 MB, the reference for an uploaded PDF).
 
 ## TLDR
 
@@ -295,15 +295,15 @@ Stories are filed from this spec after it merges (E24 follow-ups, #1694's childr
 
 ## Acceptance Criteria
 
-- [ ] **AC-OA01** — A coach attaches up to 5 files (PDF ≤ 10 MB, photo ≤ 5 MB, by bytes) and removes them on the phone and in the panel; wrong formats and sizes refuse with their codes.
-- [ ] **AC-OA02** — Every file opens on a 375 px phone (PDF inline and sandboxed, photo full screen); the session card shows the file count.
-- [ ] **AC-OA03** — The print page shows photos after the typed parts and lists PDFs by name, also for a file-only outline.
-- [ ] **AC-OA04** — "From a file" creates a session's outline with one photo or PDF, topic optional, length prefilled.
-- [ ] **AC-OA05** — Session copies of a series outline show its files; the 72-hour lock refuses changes; a file is released only when no outline references it.
-- [ ] **AC-OA06** — A file-only outline is refused by publish with `outline_needs_typed_parts`; no library entry or library copy carries files.
-- [ ] **AC-OA07** — Every new route passes the cross-club isolation test; stored photos have no EXIF; the data export lists files without bytes.
-- [ ] Every listed surface matches its recorded reference, with complete loading, empty, error, conflict, keyboard, a11y, responsive, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-OA01** — A coach attaches up to 5 files (PDF ≤ 10 MB, photo ≤ 5 MB, by bytes) and removes them on the phone and in the panel; wrong formats and sizes refuse with their codes.
+- [x] **AC-OA02** — Every file opens on a 375 px phone (PDF inline and sandboxed, photo full screen); the session card shows the file count.
+- [x] **AC-OA03** — The print page shows photos after the typed parts and lists PDFs by name, also for a file-only outline.
+- [x] **AC-OA04** — "From a file" creates a session's outline with one photo or PDF, topic optional, length prefilled.
+- [x] **AC-OA05** — Session copies of a series outline show its files; the 72-hour lock refuses changes; a file is released only when no outline references it.
+- [x] **AC-OA06** — A file-only outline is refused by publish with `outline_needs_typed_parts`; no library entry or library copy carries files.
+- [x] **AC-OA07** — Every new route passes the cross-club isolation test; stored photos have no EXIF; the data export lists files without bytes.
+- [x] Every listed surface matches its recorded reference, with complete loading, empty, error, conflict, keyboard, a11y, responsive, light and dark states.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
 ## Final Compliance Report
 

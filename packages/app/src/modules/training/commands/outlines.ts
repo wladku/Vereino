@@ -13,6 +13,7 @@
 //   session of an activity with a series outline gets its copy; a removed session's unedited copy is deleted and an
 //   edited one is kept, detached from the session (it becomes its author's own outline). A moved session keeps its
 //   copy and a cancelled one keeps it too, so neither needs a rule here.
+import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { ActingRole } from '@vereino/core'
@@ -26,6 +27,7 @@ import {
 import { Outline } from '../data/entities'
 import {
   ensureCopySchema,
+  fileOutlineCreateSchema,
   outlineAttachSchema,
   outlineCreateSchema,
   outlineDeleteSchema,
@@ -52,8 +54,11 @@ import {
   upcomingSessions,
   type TrainingScope,
 } from '../services/directory'
-import { readFiles } from '../lib/files'
+import { clampFileName, readFiles, type OutlineFileRef } from '../lib/files'
+import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import { releaseUnusedFiles } from '../services/images'
+import { uploadOf } from './files'
+import { attachmentServiceOf } from './images'
 import {
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
@@ -117,105 +122,145 @@ async function createReference(
   return null
 }
 
+type SessionScope = Awaited<ReturnType<typeof prefetchSessionScope>>
+
+/**
+ * How `createOutlineIn` writes: the input schema (today's create, or the file-only outline's, DD-OA05), the new row's
+ * id and its files (`create_from_file`, #1733), or the checks only, before an upload stores any bytes.
+ */
+type CreateOptions = {
+  schema: typeof outlineCreateSchema | typeof fileOutlineCreateSchema
+  id?: string
+  files?: OutlineFileRef[]
+  checkOnly?: boolean
+}
+
+/**
+ * The create in `em` (training outlines spec DD-O07): the scope check on the session, activity or group named (or the
+ * caller for an own outline), the lock and the one-outline rule, then the row and, for a series outline, its sessions'
+ * copies, which share the files. `checkOnly` returns null after the checks.
+ */
+async function createOutlineIn(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  rawInput: unknown,
+  sessionScope: SessionScope,
+  options: CreateOptions,
+): Promise<OutlineCommandResult | null> {
+  // An own outline's target is the caller.
+  const self = sessionScope ? selfPersonId(sessionScope.scope) : null
+  // The session, activity or group is read before the scope check: its group and section are the target.
+  const trusted = trustedScopeOf(ctx)
+  const probe = options.schema.safeParse(rawInput)
+  const reference = trusted && probe.success ? await createReference(ctx, em, trusted, probe.data) : null
+  const authorized = await authorizeScoped(
+    {
+      input: options.schema,
+      resourceKind: OUTLINE_RESOURCE_KIND,
+      allowedKinds: OUTLINE_KINDS,
+      resolveTarget: (parsed, _entity, scope) => {
+        const named = parsed.occurrenceId ?? parsed.activityId ?? parsed.groupId
+        // An unknown session, activity or group matches only a club-wide grant; the reference check answers 422.
+        if (named) {
+          return {
+            id: named,
+            ...scope,
+            groupId: reference?.groupId ?? null,
+            sectionId: reference?.sectionId ?? null,
+            occurrenceId: parsed.occurrenceId ?? null,
+          }
+        }
+        return { id: scope.organizationId, ...scope, personId: self }
+      },
+      lock: 'none',
+    },
+    rawInput,
+    ctx,
+    em,
+    { sessionScope },
+  )
+  const { parsed, tenantId, organizationId } = authorized
+  const scope = { tenantId, organizationId }
+  const author = selfPersonId(authorized.scope)
+  if (!author) return foundationErrors.throw('scope_unlinked')
+  const content: OutlineContent = {
+    ...parsed,
+    parts: keepKnownOrigins(keepKnownImages(parsed.parts, []), emptyParts()),
+  }
+  const files = options.files ?? []
+  const id = options.id ?? randomUUID()
+  let row: Outline
+  let copies: Outline[] = []
+  if (parsed.occurrenceId) {
+    const session = await findOccurrence(ctx.container, scope, parsed.occurrenceId, em)
+    if (!session) return throwFieldError('outline_reference_invalid', 'occurrenceId')
+    await assertNotLocked(session)
+    await assertFree(em, scope, { occurrenceId: session.id })
+    if (options.checkOnly) return null
+    row = sessionOutline(em, scope, session, content, author, null, undefined, files, id)
+  } else if (parsed.activityId) {
+    const activity = await findActivity(ctx.container, scope, parsed.activityId, em)
+    if (!activity) return throwFieldError('outline_reference_invalid', 'activityId')
+    if (!activity.recurring) return throwFieldError('outline_activity_not_recurring', 'activityId')
+    await assertFree(em, scope, { activityId: activity.id })
+    if (options.checkOnly) return null
+    row = em.create(Outline, {
+      id,
+      ...scope,
+      authorPersonId: author,
+      sectionId: activity.sectionId,
+      groupId: activity.groupId,
+      activityId: activity.id,
+      occurrenceId: null,
+      sourceOutlineId: null,
+      ...outlineContent(content),
+      files: [...files],
+    })
+    em.persist(row)
+    await em.flush()
+    copies = await copyIntoSessions(
+      em,
+      scope,
+      row,
+      await upcomingSessions(ctx.container, scope, activity.id, new Date(), em),
+    )
+  } else {
+    if (parsed.groupId && !reference) return throwFieldError('outline_reference_invalid', 'groupId')
+    if (options.checkOnly) return null
+    row = em.create(Outline, {
+      id,
+      ...scope,
+      authorPersonId: author,
+      sectionId: reference?.sectionId ?? null,
+      groupId: reference?.groupId ?? null,
+      activityId: null,
+      occurrenceId: null,
+      sourceOutlineId: null,
+      ...outlineContent(content),
+      files: [...files],
+    })
+    em.persist(row)
+  }
+  await em.flush()
+  return {
+    entity: row,
+    actingRole: authorized.actingRole,
+    before: null,
+    copyIds: copies.map((copy) => copy.id),
+  }
+}
+
 const createOutlineCommand: CommandHandler<Record<string, unknown>, OutlineCommandResult> = {
   id: 'training.outlines.create',
   isUndoable: true,
   atomicReplay: true,
   async execute(rawInput, ctx) {
-    // The caller's grants are read before the write transaction (#549); an own outline's target is the caller.
+    // The caller's grants are read before the write transaction (#549).
     const sessionScope = await prefetchSessionScope(ctx)
-    const self = sessionScope ? selfPersonId(sessionScope.scope) : null
     return inWriteTransaction(ctx, 'training.outlines.create', async (em) => {
-      // The session, activity or group is read before the scope check: its group and section are the target.
-      const trusted = trustedScopeOf(ctx)
-      const probe = outlineCreateSchema.safeParse(rawInput)
-      const reference = trusted && probe.success ? await createReference(ctx, em, trusted, probe.data) : null
-      const authorized = await authorizeScoped(
-        {
-          input: outlineCreateSchema,
-          resourceKind: OUTLINE_RESOURCE_KIND,
-          allowedKinds: OUTLINE_KINDS,
-          resolveTarget: (parsed, _entity, scope) => {
-            const named = parsed.occurrenceId ?? parsed.activityId ?? parsed.groupId
-            // An unknown session, activity or group matches only a club-wide grant; the reference check answers 422.
-            if (named) {
-              return {
-                id: named,
-                ...scope,
-                groupId: reference?.groupId ?? null,
-                sectionId: reference?.sectionId ?? null,
-                occurrenceId: parsed.occurrenceId ?? null,
-              }
-            }
-            return { id: scope.organizationId, ...scope, personId: self }
-          },
-          lock: 'none',
-        },
-        rawInput,
-        ctx,
-        em,
-        { sessionScope },
-      )
-      const { parsed, tenantId, organizationId } = authorized
-      const scope = { tenantId, organizationId }
-      const author = selfPersonId(authorized.scope)
-      if (!author) return foundationErrors.throw('scope_unlinked')
-      const content: OutlineContent = {
-        ...parsed,
-        parts: keepKnownOrigins(keepKnownImages(parsed.parts, []), emptyParts()),
-      }
-      let row: Outline
-      let copies: Outline[] = []
-      if (parsed.occurrenceId) {
-        const session = await findOccurrence(ctx.container, scope, parsed.occurrenceId, em)
-        if (!session) return throwFieldError('outline_reference_invalid', 'occurrenceId')
-        await assertNotLocked(session)
-        await assertFree(em, scope, { occurrenceId: session.id })
-        row = sessionOutline(em, scope, session, content, author, null)
-      } else if (parsed.activityId) {
-        const activity = await findActivity(ctx.container, scope, parsed.activityId, em)
-        if (!activity) return throwFieldError('outline_reference_invalid', 'activityId')
-        if (!activity.recurring) return throwFieldError('outline_activity_not_recurring', 'activityId')
-        await assertFree(em, scope, { activityId: activity.id })
-        row = em.create(Outline, {
-          ...scope,
-          authorPersonId: author,
-          sectionId: activity.sectionId,
-          groupId: activity.groupId,
-          activityId: activity.id,
-          occurrenceId: null,
-          sourceOutlineId: null,
-          ...outlineContent(content),
-        })
-        em.persist(row)
-        await em.flush()
-        copies = await copyIntoSessions(
-          em,
-          scope,
-          row,
-          await upcomingSessions(ctx.container, scope, activity.id, new Date(), em),
-        )
-      } else {
-        if (parsed.groupId && !reference) return throwFieldError('outline_reference_invalid', 'groupId')
-        row = em.create(Outline, {
-          ...scope,
-          authorPersonId: author,
-          sectionId: reference?.sectionId ?? null,
-          groupId: reference?.groupId ?? null,
-          activityId: null,
-          occurrenceId: null,
-          sourceOutlineId: null,
-          ...outlineContent(content),
-        })
-        em.persist(row)
-      }
-      await em.flush()
-      return {
-        entity: row,
-        actingRole: authorized.actingRole,
-        before: null,
-        copyIds: copies.map((copy) => copy.id),
-      }
+      const result = await createOutlineIn(ctx, em, rawInput, sessionScope, { schema: outlineCreateSchema })
+      if (!result) throw new Error('[internal] the outline create produced no row')
+      return result
     })
   },
   buildLog: ({ result }) =>
@@ -239,6 +284,69 @@ const createOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
     }
     await em.flush()
   },
+}
+
+/** `create_from_file`: the new outline and its file. */
+export type FileOutlineCommandResult = OutlineCommandResult & { file: OutlineFileRef }
+
+/**
+ * `training.outlines.create_from_file` (training outline attachments spec DD-OA05, DD-OA08; REQ-OA04; #1733): a
+ * file-only outline for a session, a recurring activity or the caller, holding one checked PDF or photo (the route
+ * fills the defaults and hands the bytes over). The checks run first, so a refused create stores no bytes; the
+ * outline, its sessions' copies and the file are then written in the upload's one transaction, which releases the
+ * stored bytes when it fails. Not undoable (the bytes are not in the stored input); the log holds ids only.
+ */
+const createFromFileCommand: CommandHandler<Record<string, unknown>, FileOutlineCommandResult> = {
+  id: 'training.outlines.create_from_file',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const upload = uploadOf(ctx)
+    const sessionScope = await prefetchSessionScope(ctx)
+    const options = { schema: fileOutlineCreateSchema }
+    await inWriteTransaction(ctx, 'training.outlines.create_from_file.check', async (em) => {
+      await createOutlineIn(ctx, em, rawInput, sessionScope, { ...options, checkOnly: true })
+      return true
+    })
+    const scope = trustedScopeOf(ctx)
+    if (!scope) throw new Error('[internal] outline file upload without a trusted scope')
+    const id = randomUUID()
+    const box: { result?: FileOutlineCommandResult } = {}
+    await attachmentServiceOf(ctx).createScoped({
+      tenantId: scope.tenantId,
+      organizationId: scope.organizationId,
+      entityId: OUTLINE_IMAGE_OWNER_ENTITY,
+      recordId: id,
+      partitionCode: OUTLINE_IMAGE_PARTITION,
+      fileName: upload.fileName,
+      declaredMimeType: upload.mimeType,
+      buffer: upload.buffer,
+      persistLink: async (tx, attachmentId) => {
+        const file: OutlineFileRef = {
+          attachmentId,
+          ownerOutlineId: id,
+          kind: upload.kind,
+          fileName: clampFileName(upload.fileName),
+          size: upload.buffer.length,
+          addedAt: new Date().toISOString(),
+        }
+        const result = await createOutlineIn(ctx, tx, rawInput, sessionScope, { ...options, id, files: [file] })
+        if (!result) throw new Error('[internal] the outline create produced no row')
+        box.result = { ...result, file }
+      },
+    })
+    if (!box.result) throw new Error('[internal] the outline file upload produced no result')
+    return box.result
+  },
+  buildLog: async ({ result }) => ({
+    ...(await trainingLog({
+      result,
+      labelKey: 'training.audit.outlines.createFromFile',
+      fallback: 'Create a training outline from a file',
+      after: outlineSnapshot(result.entity),
+      context: { copyIds: result.copyIds, attachmentId: result.file.attachmentId },
+    })),
+    replayable: false,
+  }),
 }
 
 /** The live (or, for an undo, deleted) outlines among `ids` in the replay's trusted tenant, after a scope check. */
@@ -572,6 +680,7 @@ const syncSessionsCommand: CommandHandler<Record<string, unknown>, SessionSyncRe
 }
 
 registerCommand(createOutlineCommand)
+registerCommand(createFromFileCommand)
 registerCommand(updateOutlineCommand)
 registerCommand(deleteOutlineCommand)
 registerCommand(attachOutlineCommand)
