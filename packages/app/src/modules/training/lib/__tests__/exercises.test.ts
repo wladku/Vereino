@@ -94,7 +94,7 @@ describe('input of a save, an edit, a load and the list', () => {
       loadExerciseSchema.safeParse({
         id: ID,
         part: 'main',
-        source: { kind: 'shared', ref: ID },
+        source: { kind: 'library', ref: ID },
         outlineUpdatedAt: 'x',
       }).success,
     ).toBe(false)

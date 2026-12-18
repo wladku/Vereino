@@ -18,6 +18,8 @@ describe('training error codes', () => {
       'exercise_tag_unknown',
       'part_full',
       'exercise_changed',
+      'exercise_image_rights_required',
+      'exercise_not_published',
       'library_not_configured',
       'visibility_above_club_level',
       'library_terms_required',

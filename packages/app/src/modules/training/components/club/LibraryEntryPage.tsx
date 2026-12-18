@@ -12,9 +12,9 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, Notice, ShareableAddress, shareableAddressLabels } from '@vereino/ui'
-import { STARS } from '../../lib/library'
 import { LibraryEntryView } from '../LibraryEntryView'
 import { ReportForm } from '../ReportForm'
+import { RatingStars } from './RatingStars'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { attachOutline, errorText, outlineHref, sessionHref } from './club-client'
 import {
@@ -30,51 +30,12 @@ import {
 function Stars({ entry }: { entry: LibraryEntry }) {
   const t = useT()
   const client = useQueryClient()
-  const [busy, setBusy] = React.useState(false)
-  const used = entry.mine?.used === true
-  const current = entry.mine?.stars ?? null
-  const values = Array.from({ length: STARS.max - STARS.min + 1 }, (_, index) => STARS.min + index)
   return (
-    <div className="flex flex-col gap-2" data-testid="training-library-stars">
-      <span className="text-sm font-semibold" id="training-library-stars-label">
-        {t('training.library.rating.yours')}
-      </span>
-      <div role="group" aria-labelledby="training-library-stars-label" className="flex flex-wrap gap-2">
-        {values.map((stars) => (
-          <Button
-            key={stars}
-            type="button"
-            className="min-h-11 min-w-11"
-            variant={current !== null && stars <= current ? 'default' : 'outline'}
-            aria-pressed={current === stars}
-            aria-label={t('training.library.rating.give', { stars })}
-            disabled={!used || busy}
-            onClick={() => {
-              setBusy(true)
-              void rateEntry(entry.id, stars, t('training.library.rating.error'))
-                .then(() => {
-                  flash(t('training.library.rating.saved'), 'success')
-                  return client.invalidateQueries({ queryKey: [LIBRARY_ENTRY_QUERY_KEY, entry.id] })
-                })
-                .catch((error: unknown) => {
-                  flash(errorText(error, t('training.library.rating.error')), 'error')
-                })
-                .finally(() => {
-                  setBusy(false)
-                })
-            }}
-            data-testid={`training-library-star-${String(stars)}`}
-          >
-            {'★'.repeat(stars)}
-          </Button>
-        ))}
-      </div>
-      {used ? null : (
-        <p className="text-muted-foreground text-sm" data-testid="training-library-rate-after-use">
-          {t('training.library.rating.afterUse')}
-        </p>
-      )}
-    </div>
+    <RatingStars
+      mine={{ used: entry.mine?.used === true, stars: entry.mine?.stars ?? null }}
+      rate={(stars) => rateEntry(entry.id, stars, t('training.library.rating.error'))}
+      onRated={() => client.invalidateQueries({ queryKey: [LIBRARY_ENTRY_QUERY_KEY, entry.id] })}
+    />
   )
 }
 

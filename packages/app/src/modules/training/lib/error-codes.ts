@@ -31,6 +31,14 @@ export const errorCodes = [
   { code: 'part_full', status: 409, messageKey: 'training.errors.part_full' },
   // An exercise of a listed outline (phase 2, #1723) whose outline was re-published with that exercise changed or moved.
   { code: 'exercise_changed', status: 409, messageKey: 'training.errors.exercise_changed' },
+  // Sharing an exercise (phase 3, #1690): an exercise with an image needs the author's confirmation of the rights to it
+  // (⚠ L-EX4); a withdrawal of an exercise that is not shared.
+  {
+    code: 'exercise_image_rights_required',
+    status: 422,
+    messageKey: 'training.errors.exercise_image_rights_required',
+  },
+  { code: 'exercise_not_published', status: 404, messageKey: 'training.errors.exercise_not_published' },
   // The shared library (phase 4, E24-S05, #685). Without its configuration the library is off (DD-O10).
   { code: 'library_not_configured', status: 404, messageKey: 'training.errors.library_not_configured' },
   // BR-O4: a publication above the club's widest level.

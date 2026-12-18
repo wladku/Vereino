@@ -240,14 +240,18 @@ export class LibraryEntry extends ScopedEntityBase {
  */
 @Entity({ tableName: 'training_library_ratings' })
 @Index({
-  name: 'training_library_ratings_entry_rater_unique',
+  name: 'training_library_ratings_subject_entry_rater_unique',
   expression:
-    'create unique index "training_library_ratings_entry_rater_unique" on "training_library_ratings" ("entry_id", "rater_key")',
+    'create unique index "training_library_ratings_subject_entry_rater_unique" on "training_library_ratings" ("subject", "entry_id", "rater_key")',
 })
 @Index({ name: 'training_library_ratings_rater_org_idx', properties: ['tenantId', 'raterOrganizationId'] })
 @Index({ name: 'training_library_ratings_rater_key_idx', properties: ['tenantId', 'raterKey'] })
 export class LibraryRating extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps
+  [OptionalProps]?: ScopedEntityOptionalProps | 'subject'
+
+  /** What `entry_id` names (exercise library spec DD-EX06, Q-EX11; #1690): an `outline` entry or a shared `exercise`. */
+  @Property({ name: 'subject', type: 'text', default: 'outline' })
+  subject: string = 'outline'
 
   @Property({ name: 'entry_id', type: 'uuid' })
   entryId!: string
@@ -271,14 +275,18 @@ export class LibraryRating extends ScopedEntityBase {
  */
 @Entity({ tableName: 'training_library_uses' })
 @Index({
-  name: 'training_library_uses_entry_rater_unique',
+  name: 'training_library_uses_subject_entry_rater_unique',
   expression:
-    'create unique index "training_library_uses_entry_rater_unique" on "training_library_uses" ("entry_id", "rater_key")',
+    'create unique index "training_library_uses_subject_entry_rater_unique" on "training_library_uses" ("subject", "entry_id", "rater_key")',
 })
 @Index({ name: 'training_library_uses_rater_org_idx', properties: ['tenantId', 'raterOrganizationId'] })
 @Index({ name: 'training_library_uses_rater_key_idx', properties: ['tenantId', 'raterKey'] })
 export class LibraryUse extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps
+  [OptionalProps]?: ScopedEntityOptionalProps | 'subject'
+
+  /** What `entry_id` names (DD-EX06): an `outline` entry or a shared `exercise`. */
+  @Property({ name: 'subject', type: 'text', default: 'outline' })
+  subject: string = 'outline'
 
   @Property({ name: 'entry_id', type: 'uuid' })
   entryId!: string
@@ -302,14 +310,18 @@ export class LibraryUse extends ScopedEntityBase {
  */
 @Entity({ tableName: 'training_library_reports' })
 @Index({
-  name: 'training_library_reports_entry_rater_unique',
+  name: 'training_library_reports_subject_entry_rater_unique',
   expression:
-    'create unique index "training_library_reports_entry_rater_unique" on "training_library_reports" ("entry_id", "rater_key")',
+    'create unique index "training_library_reports_subject_entry_rater_unique" on "training_library_reports" ("subject", "entry_id", "rater_key")',
 })
 @Index({ name: 'training_library_reports_rater_org_idx', properties: ['tenantId', 'raterOrganizationId'] })
 @Index({ name: 'training_library_reports_rater_key_idx', properties: ['tenantId', 'raterKey'] })
 export class LibraryReport extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps | 'raterOrganizationId' | 'note'
+  [OptionalProps]?: ScopedEntityOptionalProps | 'raterOrganizationId' | 'note' | 'subject'
+
+  /** What `entry_id` names (DD-EX06): an `outline` entry or a shared `exercise`. */
+  @Property({ name: 'subject', type: 'text', default: 'outline' })
+  subject: string = 'outline'
 
   @Property({ name: 'entry_id', type: 'uuid' })
   entryId!: string
@@ -338,7 +350,7 @@ export class LibraryReport extends ScopedEntityBase {
  * this row (`training:exercise`), never shared with an outline (saving and loading copy the bytes, DD-EX10). `origin`
  * keeps the credit of the exercise it was saved from. Edited in place (`updated_at` is the lock token); soft delete.
  * `author_person_id` and `section_id` are scalar ids of `people` and `club_core`. Coaching content, not encrypted.
- * The `published_*` columns are written from phase 3 (sharing).
+ * The `published_*` columns name the shared copy in the library tenant (phase 3, sharing; `training_library_exercises`).
  */
 @Entity({ tableName: 'training_exercises' })
 @Index({ name: 'training_exercises_org_author_idx', properties: ['organizationId', 'authorPersonId'] })
@@ -416,4 +428,137 @@ export class Exercise extends ScopedEntityBase {
 
   @Property({ name: 'published_version', type: 'int', nullable: true })
   publishedVersion?: number | null
+}
+
+/**
+ * A shared or starter exercise in the library tenant (exercise library spec *Data Models* → `training_library_exercises`,
+ * DD-EX02, DD-EX06, DD-EX09, DD-EX11; REQ-EX05, REQ-EX06; phase 3, #1690). `tenant_id` and `organization_id` are always
+ * the configured library tenant's; `kind` is `shared` (published from a club's own or club exercise: `source_*` name
+ * that club and row, which never leave `trainingLibrary`) or `starter` (Vereino's starter base, phase 4: no source club,
+ * keyed by `starter_key` and `language`). The content is an allow-list copy: the exercise's fields, the tags with the
+ * club's own age categories dropped (DD-EX08), and `image` (`{ attachmentId }` of a library-tenant file owned by this
+ * row, metadata stripped; null for starter rows). `version` rises with each re-publication; ratings, uses and reports
+ * are rows of the three library tables with `subject = 'exercise'`, and the four counters their aggregates.
+ */
+@Entity({ tableName: 'training_library_exercises' })
+@Index({
+  name: 'training_library_exercises_source_unique',
+  expression:
+    'create unique index "training_library_exercises_source_unique" on "training_library_exercises" ("tenant_id", "source_organization_id", "source_exercise_id") where deleted_at is null and source_exercise_id is not null',
+})
+@Index({
+  name: 'training_library_exercises_starter_unique',
+  expression:
+    'create unique index "training_library_exercises_starter_unique" on "training_library_exercises" ("tenant_id", "starter_key", "language") where starter_key is not null',
+})
+@Index({
+  name: 'training_library_exercises_listing_idx',
+  properties: ['tenantId', 'status', 'visibility', 'discipline'],
+})
+@Index({ name: 'training_library_exercises_source_org_idx', properties: ['tenantId', 'sourceOrganizationId'] })
+@Index({
+  name: 'training_library_exercises_topics_gin',
+  expression:
+    'create index "training_library_exercises_topics_gin" on "training_library_exercises" using gin ("topics")',
+})
+@Index({
+  name: 'training_library_exercises_age_categories_gin',
+  expression:
+    'create index "training_library_exercises_age_categories_gin" on "training_library_exercises" using gin ("age_categories")',
+})
+export class SharedExercise extends ScopedEntityBase {
+  [OptionalProps]?:
+    | ScopedEntityOptionalProps
+    | 'sourceOrganizationId'
+    | 'sourceExerciseId'
+    | 'starterKey'
+    | 'image'
+    | 'playersMin'
+    | 'playersMax'
+    | 'version'
+    | 'ratingSum'
+    | 'ratingCount'
+    | 'userCount'
+    | 'reportCount'
+
+  @Property({ name: 'kind', type: 'text' })
+  kind!: string
+
+  @Property({ name: 'source_organization_id', type: 'uuid', nullable: true })
+  sourceOrganizationId?: string | null
+
+  @Property({ name: 'source_exercise_id', type: 'uuid', nullable: true })
+  sourceExerciseId?: string | null
+
+  @Property({ name: 'starter_key', type: 'text', nullable: true })
+  starterKey?: string | null
+
+  @Property({ name: 'visibility', type: 'text' })
+  visibility!: string
+
+  @Property({ name: 'status', type: 'text', default: 'listed' })
+  status!: string
+
+  @Property({ name: 'discipline', type: 'text' })
+  discipline!: string
+
+  @Property({ name: 'language', type: 'text' })
+  language!: string
+
+  @Property({ name: 'name', type: 'text' })
+  name!: string
+
+  @Property({ name: 'minutes', type: 'int' })
+  minutes!: number
+
+  @Property({ name: 'organisation', type: 'text' })
+  organisation!: string
+
+  @Property({ name: 'coaching_points', type: 'text' })
+  coachingPoints!: string
+
+  @Property({ name: 'image', type: 'json', nullable: true })
+  image?: { attachmentId: string } | null
+
+  @Property({ name: 'parts', type: 'text[]' })
+  parts!: string[]
+
+  @Property({ name: 'age_categories', type: 'text[]' })
+  ageCategories!: string[]
+
+  @Property({ name: 'topics', type: 'text[]' })
+  topics!: string[]
+
+  @Property({ name: 'equipment', type: 'text[]' })
+  equipment!: string[]
+
+  @Property({ name: 'players_min', type: 'int', nullable: true })
+  playersMin?: number | null
+
+  @Property({ name: 'players_max', type: 'int', nullable: true })
+  playersMax?: number | null
+
+  @Property({ name: 'credit', type: 'json' })
+  credit!: Record<string, unknown>
+
+  @Property({ name: 'licence', type: 'text' })
+  licence!: string
+
+  @Property({ name: 'version', type: 'int', default: 1 })
+  version: number = 1
+
+  @Property({ name: 'rating_sum', type: 'int', default: 0 })
+  ratingSum: number = 0
+
+  @Property({ name: 'rating_count', type: 'int', default: 0 })
+  ratingCount: number = 0
+
+  @Property({ name: 'user_count', type: 'int', default: 0 })
+  userCount: number = 0
+
+  @Property({ name: 'report_count', type: 'int', default: 0 })
+  reportCount: number = 0
+
+  @Property({ name: 'published_at', type: Date })
+  publishedAt!: Date
 }

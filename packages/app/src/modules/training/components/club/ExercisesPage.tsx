@@ -3,7 +3,7 @@
 // spec *UI*, J-EX01; REQ-EX01; #1690). The list shows the caller's own and the club's exercises, searched by name and
 // filtered by scope and part; an exercise opens its page, where whoever may change it edits the fields and tags,
 // makes it a club exercise, sets or removes its image or deletes it (each write sends the version; a 409 shows the
-// shared conflict bar), and anyone else reads it. States: loading, empty with guidance, error with retry, not found.
+// shared conflict bar) and shares it in the library (phase 3, #1690), and anyone else reads it. States: loading, empty with guidance, error with retry, not found.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -45,6 +45,7 @@ import {
   type Exercise,
 } from '../exercise-client'
 import { OUTLINES_HREF } from './club-client'
+import { ExerciseSharePanel } from './ExerciseSharePanel'
 import { TrainingClubFrame } from './TrainingClubFrame'
 
 type Translate = ReturnType<typeof useT>
@@ -398,6 +399,7 @@ function ExistingExercise({ id }: { id: string }) {
       ) : (
         <ReadOnlyExercise exercise={exercise} t={t} />
       )}
+      <ExerciseSharePanel exercise={exercise} t={t} />
     </>
   )
 }

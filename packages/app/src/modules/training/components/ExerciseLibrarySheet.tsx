@@ -2,9 +2,10 @@
 // "Add from library" (exercise library spec *UI* → `ExerciseLibrarySheet`, J-EX02, J-EX03, DD-EX12; REQ-EX02…REQ-EX04;
 // #1690, #1723): a full-height sheet on the phone and a dialog in the panel, opened from one part of an outline, with two
 // tabs that page on their own. The tab "Library" (phase 2) holds the exercises of listed outlines of the shared library
-// (hidden while the library is off or the coach may not use it): searched by text, filtered by part, discipline and
-// age category, sorted by the outline's rating, uses or newest; a topic, equipment or players filter leaves them out
-// and the tab says so. The tab "Mine and club" holds the caller's own and the club's exercises, searched by name (after
+// and (phase 3) the exercises clubs shared, with their tags, rating and uses (hidden while the library is off or the
+// coach may not use it): searched by text, filtered by part, discipline, age category, topic, equipment and number of
+// players, sorted by rating, uses or newest; a topic, equipment or players filter leaves outline exercises out (they
+// carry no tags) and the tab says so. A shared exercise's card links to its page (rating and report). The tab "Mine and club" holds the caller's own and the club's exercises, searched by name (after
 // 300 ms or Enter) and filtered by part (the part the sheet was opened from, which can be cleared), scope, discipline,
 // topic, equipment and number of players, newest first or by name. Each tab pages 20 at a time with "Load more". A card opens its preview; "Add to <part>" loads a
 // copy into the outline (disabled with its reason on a full part or an outline with unsaved changes). States: loading,
@@ -21,11 +22,13 @@ import type { useT } from '@open-mercato/shared/lib/i18n/context'
 import { DEFAULT_DISCIPLINE, DISCIPLINE_IDS, disciplineTemplate, exerciseTagCatalogue } from '@vereino/core'
 import { DialogContent } from '@/components/ui/dialog'
 import type { OutlinePart } from '../lib/outline'
+import Link from 'next/link'
 import {
   EXERCISES_QUERY_KEY,
   LIBRARY_EXERCISES_QUERY_KEY,
   exerciseListUrl,
   fetchLibraryExercises,
+  libraryExerciseHref,
   useLibraryExercisesAvailable,
   type Exercise,
   type ExerciseFilters,
@@ -415,16 +418,32 @@ function LibraryExerciseCard({
   t: Translate
 }) {
   const reasonId = `library-exercise-${exercise.ref.replace(/[^a-z0-9-]/gi, '-')}-reason`
+  // An outline's exercise keeps the phase 2 test ids; a shared or starter one has its own (#1690).
+  const testId =
+    exercise.source === 'outline' ? 'training-library-outline-exercise' : 'training-library-shared-exercise'
+  const tags = exercise.tags
+  const tagLine = tags
+    ? [
+        ...tags.equipment
+          .slice(0, 3)
+          .map((value) => t(`training.exerciseTags.${exercise.discipline}.equipment.${value}`, value)),
+        tags.playersMin !== null && tags.playersMax !== null
+          ? t('training.exercises.playersRange', { from: tags.playersMin, to: tags.playersMax })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
   const rating =
     exercise.averageRating === null
       ? t('training.library.rating.none')
       : t('training.library.rating.average', { average: exercise.averageRating, count: exercise.ratingCount })
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3" data-testid="training-library-outline-exercise">
+    <li className="flex flex-col gap-2 rounded-md border p-3" data-testid={testId}>
       <details>
         <summary className="flex min-h-11 cursor-pointer flex-col justify-center">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="font-semibold" data-testid="training-library-outline-exercise-name">
+            <span className="font-semibold" data-testid={`${testId}-name`}>
               {exercise.name}
             </span>
             <span className="text-muted-foreground shrink-0 text-sm">
@@ -433,8 +452,11 @@ function LibraryExerciseCard({
           </span>
           <span className="text-muted-foreground text-xs">
             {[
-              t('training.exercises.library.fromOutline', { topic: exercise.topic }),
+              exercise.source === 'outline'
+                ? t('training.exercises.library.fromOutline', { topic: exercise.topic ?? '' })
+                : t(`training.exercises.library.source.${exercise.source}`),
               exercise.ageCategory,
+              tagLine,
               t('training.exercises.credit', { club: exercise.clubName }),
               exercise.authorName,
             ]
@@ -445,7 +467,7 @@ function LibraryExerciseCard({
             {rating} · {t('training.library.uses', { count: exercise.userCount })}
           </span>
         </summary>
-        <div className="mt-2 flex flex-col gap-2 text-sm" data-testid="training-library-outline-exercise-preview">
+        <div className="mt-2 flex flex-col gap-2 text-sm" data-testid={`${testId}-preview`}>
           {exercise.organisation ? (
             <p className="whitespace-pre-line">
               <span className="font-medium">{t('training.outline.fields.organisation')}: </span>
@@ -466,6 +488,15 @@ function LibraryExerciseCard({
               className="max-h-48 w-full rounded-md border object-contain"
             />
           ) : null}
+          {exercise.source !== 'outline' ? (
+            <Link
+              href={libraryExerciseHref(exercise.ref)}
+              className="text-primary inline-flex min-h-11 items-center underline"
+              data-testid={`${testId}-open`}
+            >
+              {t('training.exercises.library.openExercise')}
+            </Link>
+          ) : null}
         </div>
       </details>
       <div className="flex flex-col items-end gap-1">
@@ -475,7 +506,7 @@ function LibraryExerciseCard({
           disabled={busy || disabledReason !== null}
           aria-describedby={disabledReason ? reasonId : undefined}
           onClick={onAdd}
-          data-testid="training-library-outline-exercise-add"
+          data-testid={`${testId}-add`}
         >
           {t('training.exercises.sheet.add', { part: t(`training.outline.parts.${part}`) })}
           <span className="sr-only"> — {exercise.name}</span>
@@ -721,7 +752,7 @@ function LibraryTab({ part, disabledReason, busy, onAdd, searchRef, t }: TabProp
             disabledReason={disabledReason}
             busy={busy}
             onAdd={() => {
-              onAdd({ kind: 'outline', ref: exercise.ref }, exercise.name)
+              onAdd({ kind: exercise.source, ref: exercise.ref }, exercise.name)
             }}
             t={t}
           />

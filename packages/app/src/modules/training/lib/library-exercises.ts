@@ -10,7 +10,7 @@ import { DISCIPLINE_IDS, EXERCISE_PLAYERS, disciplineTemplate, type DisciplineId
 import { LIBRARY_SORTS, type LibraryCredit, type LibraryExercise } from './library'
 import { OUTLINE_LIMITS, OUTLINE_PARTS, type ExerciseOrigin, type OutlinePart } from './outline'
 
-/** The sources of the "Library" tab (DD-EX12); phase 2 serves `outline` only, `shared` and `starter` come in 3 and 4. */
+/** The sources of the "Library" tab (DD-EX12): outline exercises (phase 2), shared (phase 3) and starter rows (phase 4). */
 export const LIBRARY_EXERCISE_SOURCES = ['all', 'outline', 'shared', 'starter'] as const
 export type LibraryExerciseSource = (typeof LIBRARY_EXERCISE_SOURCES)[number]
 

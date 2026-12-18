@@ -17,7 +17,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
 import { authorizeScoped, foundationErrors, prefetchSessionScope, trustedScopeOf } from '@/modules/foundation'
 import { trainingErrors } from '../api/errors'
-import { Outline, OutlineAuthor } from '../data/entities'
+import { Exercise, Outline } from '../data/entities'
 import {
   applyLevelSchema,
   copySchema,
@@ -30,7 +30,6 @@ import {
 } from '../data/validators'
 import { exerciseDiscipline } from '../lib/exercises'
 import {
-  LIBRARY_TERMS_VERSION,
   buildCredit,
   clubPartsOf,
   librarySnapshot,
@@ -53,7 +52,8 @@ import {
 } from '../services/directory'
 import { readOutlineImage } from '../services/images'
 import { TRAINING_LIBRARY, type LibraryViewer, type TrainingLibrary } from '../services/library'
-import { stripAuthorIn } from '../services/library-club'
+import { ensureLibraryTerms, stripAuthorIn } from '../services/library-club'
+import { rateExerciseSchema, reportExerciseSchema, sharedRefsOf } from '../lib/library-shared-exercises'
 import { attachmentServiceOf } from './images'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import {
@@ -121,10 +121,15 @@ function outlineSpec<TSchema extends typeof publishSchema | typeof withdrawSchem
  * A command whose target is the caller (copy, rate, report): any grant matches its own person, so the scope check
  * needs a linked person — the rater key and an outline's author are that person.
  */
-async function authorizeSelf(
+export async function authorizeSelf(
   ctx: CommandRuntimeContext,
   em: EntityManager,
-  input: typeof copySchema | typeof rateSchema | typeof reportSchema,
+  input:
+    | typeof copySchema
+    | typeof rateSchema
+    | typeof reportSchema
+    | typeof rateExerciseSchema
+    | typeof reportExerciseSchema,
   rawInput: unknown,
   sessionScope: Awaited<ReturnType<typeof prefetchSessionScope>>,
 ) {
@@ -180,24 +185,7 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
       }
       const publisher = selfPersonId(authorized.scope)
       if (!publisher) return foundationErrors.throw('scope_unlinked')
-      const accepted = await em.count(OutlineAuthor, {
-        ...club,
-        personId: publisher,
-        termsVersion: LIBRARY_TERMS_VERSION,
-        deletedAt: null,
-      })
-      if (accepted === 0) {
-        if (acceptTerms !== true) return trainingErrors.throw('library_terms_required')
-        em.persist(
-          em.create(OutlineAuthor, {
-            ...club,
-            personId: publisher,
-            termsVersion: LIBRARY_TERMS_VERSION,
-            acceptedAt: new Date(),
-          }),
-        )
-        await em.flush()
-      }
+      await ensureLibraryTerms(em, club, publisher, acceptTerms)
       const existing = await library.publishedEntry(em, club, row.id)
       return {
         club,
@@ -281,7 +269,7 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
 export type WithdrawResult = { entryId: string; club: TrainingScope; outlineId: string; actingRole: ActingRole }
 
 /** Withdraws entries in `em`: deletes them and clears the club outlines that point at them; returns the images. */
-async function withdrawEntries(
+export async function withdrawEntries(
   library: TrainingLibrary,
   em: EntityManager,
   club: TrainingScope,
@@ -298,7 +286,7 @@ async function withdrawEntries(
   return images
 }
 
-async function releaseAll(library: TrainingLibrary, images: Map<string, string[]>): Promise<void> {
+export async function releaseAll(library: TrainingLibrary, images: Map<string, string[]>): Promise<void> {
   for (const [entryId, ids] of images) await library.releaseImages(entryId, ids)
 }
 
@@ -550,7 +538,10 @@ function jobSpec<TSchema extends typeof recordUsesSchema | typeof stripAuthorSch
   }
 }
 
-/** Glossary *Use*: a closed session whose outline came from a library entry — its coach and the group's leaders. */
+/**
+ * Glossary *Use*: a closed session whose outline came from a library entry — its coach and the group's leaders; and,
+ * since the exercise library's phase 3 (#1690, BR-EX4), every shared or starter exercise loaded into that outline.
+ */
 const recordUsesCommand: CommandHandler<Record<string, unknown>, { recorded: number }> = {
   id: 'training.library.record_uses',
   isUndoable: false,
@@ -562,24 +553,52 @@ const recordUsesCommand: CommandHandler<Record<string, unknown>, { recorded: num
       const club = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
       const occurrenceId = authorized.parsed.occurrenceId
       const outline = await em.findOne(Outline, { ...club, occurrenceId, deletedAt: null })
-      if (!outline?.originEntryId) return { recorded: 0 }
+      if (!outline) return { recorded: 0 }
+      const shared = sharedRefsOf(readParts(outline.parts))
+      if (!outline.originEntryId && shared.length === 0) return { recorded: 0 }
       const session = await findOccurrence(ctx.container, club, occurrenceId, em)
       if (!session || session.status === 'cancelled') return { recorded: 0 }
       const leaders = await groupLeadersOn(ctx.container, club, session.groupId, session.occurrenceDate, em)
       const persons = [...(session.coachPersonId ? [session.coachPersonId] : []), ...leaders]
-      return { recorded: await library.recordUses(em, outline.originEntryId, club, persons) }
+      let recorded = outline.originEntryId ? await library.recordUses(em, outline.originEntryId, club, persons) : 0
+      for (const exerciseId of shared) recorded += await library.recordExerciseUses(em, exerciseId, club, persons)
+      return { recorded }
     })
   },
 }
 
-/** BR-O5: the club lowered its widest level; the entries above it are withdrawn. */
+/**
+ * Withdraws shared exercises in `em` (exercise library REQ-EX05): deletes them and clears the club exercises that
+ * point at them; returns their images.
+ */
+export async function withdrawSharedExercises(
+  library: TrainingLibrary,
+  em: EntityManager,
+  club: TrainingScope,
+  ids: readonly string[],
+): Promise<Map<string, string[]>> {
+  const images = await library.deleteSharedExercises(em, ids)
+  if (ids.length > 0) {
+    await em.nativeUpdate(
+      Exercise,
+      { ...club, publishedExerciseId: { $in: [...ids] } },
+      { publishedExerciseId: null, publishedVisibility: null, publishedVersion: null },
+    )
+  }
+  return images
+}
+
+/** BR-O5, REQ-EX05: the club lowered its widest level; the entries and shared exercises above it are withdrawn. */
 const applyLevelCommand: CommandHandler<Record<string, unknown>, { withdrawn: number }> = {
   id: 'training.library.apply_level',
   isUndoable: false,
   async execute(rawInput, ctx) {
     const library = libraryOf(ctx)
     if (!library.config()) return { withdrawn: 0 }
-    const box: { images: Map<string, string[]> } = { images: new Map() }
+    const box: { images: Map<string, string[]>; exerciseImages: Map<string, string[]> } = {
+      images: new Map(),
+      exerciseImages: new Map(),
+    }
     const result = await inWriteTransaction(ctx, 'training.library.apply_level', async (em) => {
       const authorized = await authorizeScoped(jobSpec(applyLevelSchema), rawInput, ctx, em)
       const club = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
@@ -591,9 +610,17 @@ const applyLevelCommand: CommandHandler<Record<string, unknown>, { withdrawn: nu
         club,
         above.map((entry) => entry.id),
       )
-      return { withdrawn: above.length }
+      const exercises = await library.sharedExercisesAboveLevel(em, club, level)
+      box.exerciseImages = await withdrawSharedExercises(
+        library,
+        em,
+        club,
+        exercises.map((row) => row.id),
+      )
+      return { withdrawn: above.length + exercises.length }
     })
     await releaseAll(library, box.images)
+    await library.releaseExerciseImages(box.exerciseImages)
     return result
   },
 }

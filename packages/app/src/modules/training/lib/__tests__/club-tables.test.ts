@@ -11,6 +11,7 @@ describe('TRAINING_CLUB_TABLES', () => {
       'training_library_ratings',
       'training_library_uses',
       'training_library_reports',
+      'training_library_exercises',
     ])
     expect(new Set(TRAINING_CLUB_TABLES).size).toBe(TRAINING_CLUB_TABLES.length)
   })
