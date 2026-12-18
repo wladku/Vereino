@@ -1,5 +1,6 @@
 'use client'
-// The report of a library entry (training outlines spec M-O8, P-O1; REQ-O15; E24-S05, #685): a reason and an optional
+// The report of a library entry or shared exercise (training outlines spec M-O8, P-O1; REQ-O15; E24-S05, #685;
+// exercise library REQ-EX06, #1690): a reason and an optional
 // note (≤ 500), sent once; used by the member entry page and the public page. States: idle, sending, sent, error.
 import * as React from 'react'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -15,11 +16,14 @@ const errorText = (error: unknown, fallback: string) =>
 
 export function ReportForm({
   entryId,
+  subject = 'outline',
   isPublic = false,
   alreadyReported = false,
   onReported,
 }: {
   entryId: string
+  /** What is reported: a library outline entry, or a shared exercise (its id; exercise library phase 3, #1690). */
+  subject?: 'outline' | 'exercise'
   isPublic?: boolean
   alreadyReported?: boolean
   onReported?: () => void
@@ -65,6 +69,7 @@ export function ReportForm({
         setBusy(true)
         void reportEntry(entryId, { reason, note: note.trim() || null }, t('training.library.report.error'), {
           public: isPublic,
+          subject,
         })
           .then(() => {
             setSent(true)

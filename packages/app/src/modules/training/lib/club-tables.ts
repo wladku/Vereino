@@ -11,4 +11,5 @@ export const TRAINING_CLUB_TABLES: readonly string[] = [
   'training_library_ratings',
   'training_library_uses',
   'training_library_reports',
+  'training_library_exercises',
 ]

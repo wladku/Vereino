@@ -112,31 +112,55 @@ export const reportBodySchema = z.object({
   note: z.string().max(500).nullable().optional(),
 })
 
-/** An exercise of a listed outline (exercise library spec phase 2, DD-EX04, DD-EX05; #1723). */
+/**
+ * A library exercise (exercise library spec DD-EX04, DD-EX05, DD-EX12; #1723, #1690): an exercise of a listed outline
+ * (`source: 'outline'`) or a shared or starter exercise (`source: 'shared' | 'starter'`).
+ */
 export const libraryExerciseViewSchema = z.object({
   ref: z
     .string()
-    .describe('`<entry id>.<part>.<index>.<hash>`: what a load names; 409 `exercise_changed` once changed'),
-  source: z.literal('outline'),
-  entryId: z.uuid().describe('The listed outline the exercise belongs to'),
-  part: z.enum(OUTLINE_PARTS),
-  index: z.number().int(),
+    .describe(
+      'An outline exercise: `<entry id>.<part>.<index>.<hash>` (409 `exercise_changed` once changed); a shared or starter exercise: its id',
+    ),
+  source: z.enum(['outline', 'shared', 'starter']),
+  entryId: z.uuid().nullable().describe('The listed outline the exercise belongs to (outline exercises)'),
+  part: z.enum(OUTLINE_PARTS).nullable(),
+  index: z.number().int().nullable(),
   name: z.string(),
   minutes: z.number().int(),
   organisation: z.string(),
   coachingPoints: z.string(),
   imageUrl: z.string().nullable(),
-  topic: z.string().describe('The outline’s topic'),
-  ageCategory: z.string().describe('The outline’s age category label'),
+  topic: z.string().nullable().describe('The outline’s topic (outline exercises)'),
+  ageCategory: z.string().nullable().describe('The outline’s age category label (outline exercises)'),
+  tags: z
+    .object({
+      parts: z.array(z.string()),
+      ageCategories: z.array(z.string()),
+      topics: z.array(z.string()),
+      equipment: z.array(z.string()),
+      playersMin: z.number().int().nullable(),
+      playersMax: z.number().int().nullable(),
+    })
+    .nullable()
+    .describe('The tags of a shared or starter exercise'),
   discipline: z.string(),
   language: z.string(),
+  visibility: z.enum(PUBLISH_VISIBILITIES),
   clubName: z.string().describe('The club the exercise credits'),
-  authorName: z.string().nullable().describe('The outline’s author, “First L.” only with their name consent'),
-  averageRating: z.number().nullable().describe('The outline’s rating (DD-EX05)'),
+  authorName: z.string().nullable().describe('The author, “First L.” only with their name consent'),
+  sourceNote: z.string().nullable().describe('The programme a starter exercise is based on'),
+  version: z.number().int().nullable().describe('A shared exercise’s version'),
+  licence: z.string(),
+  averageRating: z.number().nullable().describe('An outline exercise shows its outline’s rating (DD-EX05)'),
   ratingCount: z.number().int(),
   userCount: z.number().int(),
   publishedAt: z.string(),
   ownClub: z.boolean(),
+  mine: z
+    .object({ used: z.boolean(), stars: z.number().int().nullable(), reported: z.boolean() })
+    .nullable()
+    .describe('What the caller did with a shared exercise (one exercise’s read only)'),
 })
 
 export const libraryExerciseListSchema = z.object({

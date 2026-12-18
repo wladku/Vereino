@@ -7,7 +7,9 @@ import type { AwilixContainer } from 'awilix'
 import { escapeLikePattern } from '@open-mercato/shared/lib/db/escapeLikePattern'
 import { findActingRole, hasKind, type Scope } from '@vereino/core'
 import { selfPersonId } from '../commands/shared'
-import { Exercise } from '../data/entities'
+import { Exercise, OutlineAuthor } from '../data/entities'
+import { LIBRARY_TERMS_VERSION, readLevel, type LibraryLevel, type PublishVisibility } from '../lib/library'
+import { shareHash } from '../lib/library-shared-exercises'
 import {
   EXERCISE_KINDS,
   canReadExercise,
@@ -16,7 +18,26 @@ import {
   type ExerciseActor,
   type ExerciseListQuery,
 } from '../lib/exercises'
-import { findPersons, type TrainingScope } from './directory'
+import { clubLibraryLevel, findPersons, type TrainingScope } from './directory'
+import { TRAINING_LIBRARY, type TrainingLibrary } from './library'
+
+/**
+ * The sharing state of one exercise (exercise library spec J-EX04, BR-EX3, DD-EX09; phase 3, #1690): whether the library
+ * is on, the club's widest level, whether the caller accepted the terms of the current version, and the shared row —
+ * its level, version, moderation state and whether the exercise changed after it was published (`stale`).
+ */
+export type ExerciseSharing = {
+  enabled: boolean
+  maxVisibility: LibraryLevel
+  termsAccepted: boolean
+  publication: {
+    sharedId: string
+    visibility: PublishVisibility
+    version: number
+    status: string
+    stale: boolean
+  } | null
+}
 
 export type ExerciseView = {
   id: string
@@ -40,6 +61,8 @@ export type ExerciseView = {
   playersMin: number | null
   playersMax: number | null
   credit: string | null
+  /** One exercise's read only (null in lists). */
+  sharing: ExerciseSharing | null
   createdAt: string
   updatedAt: string
 }
@@ -77,6 +100,7 @@ function viewOf(row: Exercise, grants: Scope, names: Map<string, string>): Exerc
     playersMin: row.playersMin ?? null,
     playersMax: row.playersMax ?? null,
     credit: row.origin?.clubName ?? null,
+    sharing: null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -143,5 +167,63 @@ export async function readExercise(
   const em = container.resolve<EntityManager>('em').fork()
   const row = await em.findOne(Exercise, { ...scope, id, deletedAt: null })
   if (!row || !canReadExercise(row, actorOfScope(grants))) return null
-  return { row, view: viewOf(row, grants, await authorNames(container, scope, [row], em)) }
+  const view = viewOf(row, grants, await authorNames(container, scope, [row], em))
+  return { row, view: { ...view, sharing: await sharingOf(container, scope, grants, row, em) } }
+}
+
+/** The tags and content a publication compares (`shareHash`). */
+function hashOf(row: {
+  discipline: string
+  name: string
+  minutes: number
+  organisation: string
+  coachingPoints: string
+  parts: string[]
+  ageCategories: string[]
+  topics: string[]
+  equipment: string[]
+  playersMin?: number | null
+  playersMax?: number | null
+}): string {
+  return shareHash(row.discipline, row, {
+    parts: row.parts,
+    ageCategories: row.ageCategories,
+    topics: row.topics,
+    equipment: row.equipment,
+    playersMin: row.playersMin ?? null,
+    playersMax: row.playersMax ?? null,
+  })
+}
+
+async function sharingOf(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  grants: Scope,
+  row: Exercise,
+  em: EntityManager,
+): Promise<ExerciseSharing> {
+  const library = container.resolve<TrainingLibrary>(TRAINING_LIBRARY)
+  const self = selfPersonId(grants)
+  const [level, accepted] = await Promise.all([
+    clubLibraryLevel(container, scope),
+    self
+      ? em.count(OutlineAuthor, { ...scope, personId: self, termsVersion: LIBRARY_TERMS_VERSION, deletedAt: null })
+      : Promise.resolve(0),
+  ])
+  const enabled = library.config() !== null
+  const shared = enabled ? await library.publishedSharedExercise(em, scope, row.id) : null
+  return {
+    enabled,
+    maxVisibility: readLevel(level),
+    termsAccepted: accepted > 0,
+    publication: shared
+      ? {
+          sharedId: shared.id,
+          visibility: shared.visibility as PublishVisibility,
+          version: shared.version,
+          status: shared.status,
+          stale: hashOf(shared) !== hashOf(row),
+        }
+      : null,
+  }
 }

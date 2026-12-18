@@ -607,6 +607,13 @@
           "why": "One exercise of an outline club B shared with the public (DD-EX04): its content and credit, nothing else of club B"
         },
         {
+          "probe": "library",
+          "params": {
+            "ref": "$B:librarySharedExercise"
+          },
+          "why": "An exercise club B shared with the public (DD-EX02): its allow-listed snapshot and credit, nothing else of club B"
+        },
+        {
           "probe": "foreign-id",
           "params": {
             "ref": "$B:outline"
@@ -624,9 +631,131 @@
           "why": "The image of an exercise of an outline club B shared (metadata stripped at publish)"
         },
         {
+          "probe": "library",
+          "params": {
+            "ref": "$B:librarySharedExercise"
+          },
+          "why": "The image of an exercise club B shared (re-encoded without metadata at publish)"
+        },
+        {
           "probe": "foreign-id",
           "params": {
             "ref": "$B:outline"
+          }
+        }
+      ]
+    },
+    "/api/training/exercises/[id]/publish": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        },
+        "body": {
+          "visibility": "clubs",
+          "confirmImageRights": true
+        }
+      },
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:exercise"
+        }
+      }
+    },
+    "/api/training/library/exercises/[ref]/rating": {
+      "PUT": [
+        {
+          "probe": "library",
+          "params": {
+            "ref": "$B:librarySharedExercise"
+          },
+          "body": {
+            "stars": 5
+          },
+          "expect": [409],
+          "why": "A rating of a shared exercise needs a use by the same coach first (BR-EX4): rating_requires_use"
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "ref": "$B:outline"
+          },
+          "body": {
+            "stars": 5
+          }
+        }
+      ]
+    },
+    "/api/training/library/exercises/[ref]/report": {
+      "POST": [
+        {
+          "probe": "library",
+          "params": {
+            "ref": "$B:librarySharedExercise"
+          },
+          "body": {
+            "reason": "other"
+          },
+          "expect": [201],
+          "why": "Anyone who sees a shared exercise may report it (REQ-EX06); one club's reports never hide it"
+        },
+        {
+          "probe": "foreign-id",
+          "params": {
+            "ref": "$B:outline"
+          },
+          "body": {
+            "reason": "other"
+          }
+        }
+      ]
+    },
+    "/api/training/public/library/exercises/[id]": {
+      "GET": [
+        {
+          "probe": "library",
+          "roles": ["anonymous"],
+          "params": {
+            "id": "$B:librarySharedExercise"
+          },
+          "why": "Club B shared this exercise with the public (DD-EX02): it opens without a session"
+        },
+        {
+          "probe": "public",
+          "params": {
+            "id": "$B:libraryEntry"
+          }
+        }
+      ]
+    },
+    "/api/training/public/library/exercises/[id]/image": {
+      "GET": [
+        {
+          "probe": "library",
+          "roles": ["anonymous"],
+          "params": {
+            "id": "$B:librarySharedExercise"
+          },
+          "why": "The image of an exercise club B shared with the public"
+        },
+        {
+          "probe": "public",
+          "params": {
+            "id": "$B:libraryEntry"
+          }
+        }
+      ]
+    },
+    "/api/training/public/library/exercises/[id]/report": {
+      "POST": [
+        {
+          "probe": "public",
+          "params": {
+            "id": "$B:libraryEntry"
+          },
+          "body": {
+            "reason": "other"
           }
         }
       ]

@@ -19,7 +19,8 @@ import { TRAINING_OUTLINE_TOPICS, createOutlineTopics } from './services/outline
  * `club_core export-club` and `delete-club` (many clubs spec DD-M09). Phase 4 (#685): `trainingLibrary`, the only code
  * that reads or writes the library tenant (DD-O10); the departure contributor `people.departure.training` (erasure of
  * the person's name and rater rows in the library); and the club deletion's part outside the club's tenant (the club's
- * library entries and its coaches' ratings, uses and reports; many-clubs BR-M4, Q-O08). `trainingOutlinePresence`
+ * library entries and shared exercises (exercise library phase 3, #1690) and its coaches' ratings, uses and reports;
+ * many-clubs BR-M4, Q-O08). `trainingOutlinePresence`
  * (SZSP copy view spec DD-SZ13, #1023): which sessions have an outline, for the SZSP outline reminder of `activities`.
  * `people.dataExport.training` (REQ-O04, #1638): the outlines a person authored and their library terms, for the
  * art. 15/20 file (an optional contributor outside `people`'s list, #1409).
@@ -42,11 +43,12 @@ export function register(container: AppContainer) {
     async delete(em, scope) {
       const service = library()
       if (!service.config()) return { tables: [] }
-      const { tables, images } = await service.eraseClub(em, scope)
+      const { tables, images, exerciseImages } = await service.eraseClub(em, scope)
       return {
         tables,
         afterCommit: async () => {
           for (const [entryId, ids] of images) await service.releaseImages(entryId, ids)
+          await service.releaseExerciseImages(exerciseImages)
         },
       }
     },
