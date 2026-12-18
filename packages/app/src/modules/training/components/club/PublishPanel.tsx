@@ -4,6 +4,7 @@
 // every outline, Q-O02) the coach picks "clubs on Vereino" or "public" up to the club's widest level and accepts the
 // library terms (CC BY-SA 4.0) at the first publication; a shared outline shows its level, can be published again
 // after edits (the snapshot is not live, DD-O11) and withdrawn. The author's name shows only with their name consent.
+// An outline's files stay in the club (Q-OA06; #1732): the panel says so when the outline has any.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -114,6 +115,11 @@ export function PublishPanel({ outline }: { outline: Outline }) {
               <span>{t('training.publish.terms')}</span>
             </label>
           )}
+          {outline.files.length > 0 ? (
+            <p className="text-muted-foreground text-sm" data-testid="training-publish-files-note">
+              {t('training.publish.filesNotShared')}
+            </p>
+          ) : null}
           <p className="text-muted-foreground text-xs">{t('training.publish.nameNote')}</p>
           <div className="flex flex-wrap gap-2">
             <Button

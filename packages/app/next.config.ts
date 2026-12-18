@@ -200,6 +200,16 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         ],
       },
       {
+        // The files of a training outline (training outline attachments spec DD-OA09, #1732): a PDF opens inline in the
+        // browser's viewer, so no script or form inside it may run with the app's origin. Set here, because these
+        // config headers override a header the route handler sets.
+        source: '/api/training/outlines/:id/files/:attachmentId',
+        headers: [
+          { key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
         // The personal declaration link page (`activities`, REQ-017, #192): the raw token is in the address, so no
         // request from the page (a link, an image, a script) may carry it on as a referrer.
         source: '/club/d/:token*',

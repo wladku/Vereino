@@ -5,6 +5,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
+import type { OutlineFileView } from '../../lib/files'
 import type { OutlineLanguage, OutlinePart, OutlineParts } from '../../lib/outline'
 
 export const OUTLINES_HREF = '/club/training/outlines'
@@ -83,6 +84,8 @@ export type OutlineListItem = {
   occurrenceId: string | null
   sessionDate: string | null
   sourceOutlineId: string | null
+  /** How many files the outline carries (#1732). */
+  fileCount?: number
   createdAt: string | null
   updatedAt: string | null
 }
@@ -204,6 +207,8 @@ export type Outline = {
   playersCount: number | null
   equipment: string
   parts: OutlineParts
+  /** The PDFs and photos of the whole outline (#1732). */
+  files: OutlineFileView[]
   minutes: Record<OutlinePart, number> & { total: number }
   session: OutlineSession | null
   locked: boolean
@@ -338,6 +343,43 @@ export async function removeImage(
   const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(lockToken), () =>
     apiCallOrThrow<{ updatedAt: string }>(
       `/api/training/outlines/${encodeURIComponent(id)}/images/${encodeURIComponent(attachmentId)}`,
+      { method: 'DELETE' },
+      { errorMessage },
+    ),
+  )
+  if (!call.result) throw new Error(errorMessage)
+  return call.result
+}
+
+/** Attaches a PDF or a photo to the outline (#1732); the upload changes the outline's version. */
+export async function uploadOutlineFile(
+  id: string,
+  file: File,
+  lockToken: string,
+  errorMessage: string,
+): Promise<{ file: OutlineFileView; updatedAt: string }> {
+  const form = new FormData()
+  form.set('file', file)
+  const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(lockToken), () =>
+    apiCallOrThrow<{ file: OutlineFileView; updatedAt: string }>(
+      `/api/training/outlines/${encodeURIComponent(id)}/files`,
+      { method: 'POST', body: form },
+      { errorMessage },
+    ),
+  )
+  if (!call.result) throw new Error(errorMessage)
+  return call.result
+}
+
+export async function removeOutlineFile(
+  id: string,
+  attachmentId: string,
+  lockToken: string,
+  errorMessage: string,
+): Promise<{ updatedAt: string }> {
+  const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(lockToken), () =>
+    apiCallOrThrow<{ updatedAt: string }>(
+      `/api/training/outlines/${encodeURIComponent(id)}/files/${encodeURIComponent(attachmentId)}`,
       { method: 'DELETE' },
       { errorMessage },
     ),

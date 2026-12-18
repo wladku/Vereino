@@ -42,6 +42,7 @@ const source = (overrides: Partial<OutlineExportSource> = {}): OutlineExportSour
   playersCount: 12,
   equipment: 'Pachołki',
   parts,
+  files: [],
   sectionId: null,
   groupId: null,
   activityId: null,
@@ -96,6 +97,7 @@ describe('training data export rows', () => {
       playersCount: 12,
       equipment: 'Pachołki',
       parts: exportParts(parts),
+      files: [],
       sectionId: null,
       groupId: null,
       activityId: null,
@@ -106,6 +108,21 @@ describe('training data export rows', () => {
       createdAt: '2026-12-01T10:00:00.000Z',
       updatedAt: '2026-12-02T11:30:00.000Z',
     })
+  })
+
+  it('lists the files by name, kind and size, never the owner, and reads a malformed list as none', () => {
+    const file = {
+      attachmentId: IMAGE,
+      ownerOutlineId: OWNER,
+      kind: 'pdf' as const,
+      fileName: 'Plan.pdf',
+      size: 2048,
+      addedAt: '2026-12-18T08:00:00.000Z',
+    }
+    expect(outlineExportRow(source({ files: [file] })).files).toEqual([
+      { attachmentId: IMAGE, kind: 'pdf', fileName: 'Plan.pdf', size: 2048, addedAt: '2026-12-18T08:00:00.000Z' },
+    ])
+    expect(outlineExportRow(source({ files: 'broken' })).files).toEqual([])
   })
 
   it('says a library copy is one without its origin credit, and shows a live publication', () => {

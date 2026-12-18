@@ -52,7 +52,8 @@ import {
   upcomingSessions,
   type TrainingScope,
 } from '../services/directory'
-import { releaseUnusedImages } from '../services/images'
+import { readFiles } from '../lib/files'
+import { releaseUnusedFiles } from '../services/images'
 import {
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
@@ -88,9 +89,9 @@ const scopeOf = (row: { tenantId: string; organizationId: string }): TrainingSco
   organizationId: row.organizationId,
 })
 
-/** Releases the images an edit dropped, after the commit (their files are deleted only when nothing references them). */
+/** Releases the images or files an edit dropped, after the commit (deleted only when nothing references them). */
 async function releaseDropped(ctx: CommandRuntimeContext, scope: TrainingScope, images: OutlineImageRef[]) {
-  if (images.length > 0) await releaseUnusedImages(ctx.container, scope, images)
+  if (images.length > 0) await releaseUnusedFiles(ctx.container, scope, images)
 }
 
 /** The session of an outline being changed, for the lock (BR-O3); null for an outline of no session. */
@@ -332,7 +333,7 @@ const deleteOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
   isUndoable: true,
   atomicReplay: true,
   async execute(rawInput, ctx) {
-    return inWriteTransaction(ctx, 'training.outlines.delete', async (em) => {
+    const result = await inWriteTransaction(ctx, 'training.outlines.delete', async (em) => {
       const authorized = await authorizeScoped(existingSpec(ctx, outlineDeleteSchema), rawInput, ctx, em)
       const row = authorized.entity as Outline
       await assertNotLocked(await sessionOf(ctx, row, em))
@@ -342,6 +343,9 @@ const deleteOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
       row.updatedAt = now
       return { entity: row, actingRole: authorized.actingRole, before, copyIds: [] }
     })
+    // The outline's files go once no other live outline (a series copy, say) references them (REQ-OA05, BR-OA4).
+    await releaseDropped(ctx, scopeOf(result.entity), readFiles(result.entity.files))
+    return result
   },
   buildLog: ({ result }) =>
     trainingLog({
@@ -403,7 +407,16 @@ const attachOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
         )
         await assertNotLocked(session)
         await assertFree(em, scope, { occurrenceId: session.id })
-        row = sessionOutline(em, scope, session, content, author, source.id, originFields(source))
+        row = sessionOutline(
+          em,
+          scope,
+          session,
+          content,
+          author,
+          source.id,
+          originFields(source),
+          readFiles(source.files),
+        )
       } else {
         const activityId = parsed.activityId as string
         const activity = await findActivity(ctx.container, scope, activityId, em)
@@ -421,6 +434,7 @@ const attachOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
           sourceOutlineId: source.id,
           ...originFields(source),
           ...outlineContent(content),
+          files: readFiles(source.files),
         })
         em.persist(row)
         await em.flush()

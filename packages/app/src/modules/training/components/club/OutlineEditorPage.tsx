@@ -5,7 +5,8 @@
 // organisation, coaching points, image). The planned minutes are shown against the duration. A new outline may be
 // written straight for a session (`?occurrenceId=`) or as a recurring activity's series outline (`?activityId=`).
 // Saving sends `updatedAt`; a 409 shows the shared conflict bar ("changed by someone else — reload"). An image is
-// added to a saved exercise (the form must hold no unsaved change, as the upload changes the outline's version). An
+// added to a saved exercise (the form must hold no unsaved change, as the upload changes the outline's version); so is
+// a file of the whole outline (#1732), in the Files section above the parts. An
 // outline locked 72 hours after its session's end (BR-O3) shows the read view only. States: loading, error with
 // retry, not found, forbidden, saving. Exercise library (#1690): "Add from library" in each part and "Save to my
 // exercises" on each saved exercise; a loaded exercise shows its credit.
@@ -37,6 +38,7 @@ import {
   type OutlinePart,
   type OutlineParts,
 } from '../../lib/outline'
+import { OutlineFiles } from './OutlineFiles'
 import { OutlineReadView } from './OutlineReadView'
 import { PublishPanel } from './PublishPanel'
 import { TrainingClubFrame } from './TrainingClubFrame'
@@ -624,6 +626,7 @@ function Editor({
       >
         {t('training.outline.durationPlanned', { duration, planned: minutes.total })}
       </p>
+      {outline ? <OutlineFiles outline={outline} editable dirty={dirty} onChanged={refresh} /> : null}
       {OUTLINE_PARTS.map((part) => (
         <details key={part} open className="rounded-lg border p-3" data-testid={`training-part-${part}`}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-semibold">

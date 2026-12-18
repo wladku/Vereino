@@ -11,6 +11,7 @@ import { trustedScopeOf, type TargetLock } from '@/modules/foundation'
 import { trainingErrors } from '../api/errors'
 import { Outline } from '../data/entities'
 import type { TrainingErrorCode } from '../lib/error-codes'
+import { readFiles, type OutlineFileRef } from '../lib/files'
 import { isOutlineLocked, outlineContent, readParts, type OutlineContent } from '../lib/outline'
 import type { OccurrenceFact, TrainingScope } from '../services/directory'
 
@@ -130,7 +131,10 @@ export function originFields(row: Pick<Outline, 'originEntryId' | 'originCredit'
   return { originEntryId: row.originEntryId ?? null, originCredit: row.originCredit ?? null }
 }
 
-/** A new session outline holding `content`, copied from `source` when given (DD-O07), keeping its library origin. */
+/**
+ * A new session outline holding `content`, copied from `source` when given (DD-O07), keeping its library origin and
+ * sharing its files by reference (training outline attachments spec REQ-OA05; #1732).
+ */
 export function sessionOutline(
   em: EntityManager,
   scope: TrainingScope,
@@ -139,6 +143,7 @@ export function sessionOutline(
   authorPersonId: string,
   sourceOutlineId: string | null,
   origin: OutlineOrigin = { originEntryId: null, originCredit: null },
+  files: readonly OutlineFileRef[] = [],
 ): Outline {
   // Both stamps of one insert: a copy untouched since is recognisable (`isUneditedCopy`).
   const now = new Date()
@@ -155,6 +160,7 @@ export function sessionOutline(
     sourceOutlineId,
     ...origin,
     ...outlineContent(content),
+    files: [...files],
   })
   em.persist(row)
   return row
@@ -180,7 +186,16 @@ export async function copyIntoSessions(
   return sessions
     .filter((session) => !has.has(session.id))
     .map((session) =>
-      sessionOutline(em, scope, session, contentOf(series), series.authorPersonId, series.id, originFields(series)),
+      sessionOutline(
+        em,
+        scope,
+        session,
+        contentOf(series),
+        series.authorPersonId,
+        series.id,
+        originFields(series),
+        readFiles(series.files),
+      ),
     )
 }
 

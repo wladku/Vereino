@@ -83,6 +83,17 @@ function buildColumns(t: Translate, locale: string): OutlineTableColumns {
       ),
     },
     {
+      accessorKey: 'fileCount',
+      header: t('training.backend.columns.files'),
+      enableSorting: false,
+      meta: { priority: 4 },
+      cell: ({ row }) => (
+        <span className="tabular-nums" data-testid="training-backend-file-count">
+          {row.original.fileCount ?? 0}
+        </span>
+      ),
+    },
+    {
       accessorKey: 'groupName',
       header: t('training.backend.columns.group'),
       enableSorting: false,
