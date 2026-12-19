@@ -14,6 +14,12 @@
 //   4. compares `yarn.lock` before and after: the only changes allowed are a new `@vereino/enterprise@workspace:` entry
 //      and the one dependency line in the `@vereino/app` entry. An added or changed third-party resolution fails: the
 //      overlay build must resolve nothing the public CI has not tested;
+//   4a. removes every public app module folder that the package ships under the same id
+//      (`packages/app/src/modules/<id>` when `packages/enterprise/src/modules/<id>` exists, today `pilot_register`).
+//      The generator merges an app folder in as app overrides of a package module with the same id, and an app file
+//      wins over the package file with the same path, so the package's versions would never run (the operator guard,
+//      the licence gate and the usage step of `pilot_register`; #1750). The overlay runs on a throwaway checkout
+//      (CI, the image build, a preview); a build without Enterprise keeps the public module;
 //   5. with `--ci` only, writes `packages/app/.mercato/enterprise-ci-trust.json`, which adds the committed TEST licence
 //      key pair's public key to the trusted list. The gate trusts it only with `VEREINO_CI=true` and warns at every
 //      boot (DD-E11); the Dockerfile never passes `--ci`.
@@ -35,6 +41,8 @@ export const TEST_KEY_PAIR = 'packages/app/.ai/qa/fixtures/licence-test-key-pair
 export const CI_TRUST_FILE = 'packages/app/.mercato/enterprise-ci-trust.json'
 export const PACKAGES_NODE_MODULES = 'packages/node_modules'
 export const APP_NODE_MODULES_LINK = 'app/node_modules'
+export const APP_MODULES_DIR = 'packages/app/src/modules'
+export const ENTERPRISE_MODULES_DIR = `${ENTERPRISE_DIR}/src/modules`
 
 const USAGE = 'Usage: enterprise-overlay.mjs [--root <repo-root>] [--ci] [--no-install]'
 
@@ -143,6 +151,25 @@ export function runYarnInstall({ rootDir, spawnSyncImpl = spawnSync, platform = 
   return result.status ?? 1
 }
 
+/**
+ * Removes the public app module folders the Enterprise package replaces (step 4a) and returns their ids, sorted.
+ * A package module without a public folder of the same id, and every other public module, are left alone.
+ */
+export function dropShadowedAppModules(rootDir) {
+  const packageModules = path.join(rootDir, ENTERPRISE_MODULES_DIR)
+  const appModules = path.join(rootDir, APP_MODULES_DIR)
+  if (!fs.existsSync(packageModules) || !fs.existsSync(appModules)) return []
+  const dropped = []
+  for (const entry of fs.readdirSync(packageModules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const appFolder = path.join(appModules, entry.name)
+    if (!fs.existsSync(appFolder) || !fs.statSync(appFolder).isDirectory()) continue
+    fs.rmSync(appFolder, { recursive: true, force: true })
+    dropped.push(entry.name)
+  }
+  return dropped.sort()
+}
+
 export function overlay({ rootDir, ci, install }, { log, logError, runInstall = runYarnInstall }) {
   const file = (relativePath) => path.join(rootDir, relativePath)
   const readJson = (relativePath) => JSON.parse(fs.readFileSync(file(relativePath), 'utf8'))
@@ -170,6 +197,12 @@ export function overlay({ rootDir, ci, install }, { log, logError, runInstall = 
     }
     log('yarn.lock: only the Enterprise workspace entry and its app dependency line were added')
   }
+  const dropped = dropShadowedAppModules(rootDir)
+  log(
+    dropped.length > 0
+      ? `removed the public ${APP_MODULES_DIR}/{${dropped.join(',')}}: the Enterprise package ships these modules`
+      : 'no public app module shadows an Enterprise module',
+  )
   const linkProblem = linkPackagesNodeModules(rootDir)
   if (linkProblem) return fail([linkProblem])
   log(`${PACKAGES_NODE_MODULES} -> packages/${APP_NODE_MODULES_LINK}`)
