@@ -1,0 +1,1 @@
+| 2026-12-19 | S14.1 and the flow table: `release.yml` runs release-please nightly (02:17 UTC) and on manual dispatch instead of on every push to `main`, and writes the release pull request with `MERGE_TRAIN_TOKEN` so CI runs on it and the merge train merges it like any other pull request (owner decision of 2026-12-19 on PR #732) |
