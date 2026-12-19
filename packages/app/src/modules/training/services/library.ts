@@ -19,7 +19,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
 import { detectFileFormat, FORMAT_MIME_TYPES } from '@vereino/core'
-import { trainingErrors } from '../api/errors'
+import { libraryErrorsFor, trainingErrors } from '../api/errors'
 import { LibraryEntry, LibraryRating, LibraryReport, LibraryUse, SharedExercise } from '../data/entities'
 import {
   entriesAdaptedFrom,
@@ -702,7 +702,7 @@ export function createTrainingLibrary(
     if (!config) return trainingErrors.throw('library_not_configured')
     const keys = allRaterKeys(config, club.organizationId, personId)
     const used = await em.count(LibraryUse, { ...scope, subject, entryId, raterKey: { $in: keys } })
-    if (used === 0) return trainingErrors.throw('rating_requires_use')
+    if (used === 0) return libraryErrorsFor(subject).throw('rating_requires_use')
     const existing = await em.findOne(LibraryRating, { ...scope, subject, entryId, raterKey: { $in: keys } })
     if (existing) {
       existing.stars = stars
@@ -739,7 +739,7 @@ export function createTrainingLibrary(
         ? [publicReporterKey(config, reporter.address).key]
         : allRaterKeys(config, reporter.club.organizationId, reporter.personId)
     if ((await em.count(LibraryReport, { ...scope, subject, entryId, raterKey: { $in: keys } })) > 0) {
-      return trainingErrors.throw('library_report_exists')
+      return libraryErrorsFor(subject).throw('library_report_exists')
     }
     const key =
       'address' in reporter

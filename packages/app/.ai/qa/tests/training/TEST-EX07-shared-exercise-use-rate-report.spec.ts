@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { familyFor, type Family } from '../_fixtures/attendance'
 import { call, createClub, mercato, uniqueSuffix, type Club } from '../_fixtures/club'
 import { closeSessionWith, ensureLibrary, ownOutline } from '../_fixtures/library'
+import { uiText } from '../_fixtures/ui-text'
 
 // Exercise library spec TEST-EX07 (REQ-EX06, AC-EX06; BR-EX4, DD-EX06, DD-EX07; E52-S04, #1690): club A shares two
 // exercises with clubs on Vereino. Club B rates one before using it (409 `rating_requires_use`), loads it into an
@@ -13,7 +14,7 @@ import { closeSessionWith, ensureLibrary, ownOutline } from '../_fixtures/librar
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
-type Coded = { code?: string }
+type Coded = { code?: string; error?: string }
 type SharedView = Coded & {
   ref: string
   source: string
@@ -78,6 +79,8 @@ test('TEST-EX07 a shared exercise is rated after a use, hidden by three clubs an
     const early = await rate(user.coach.token)
     expect(early.status, JSON.stringify(early.body)).toBe(409)
     expect(early.body?.code).toBe('rating_requires_use')
+    // The messages name the exercise, not an outline (#1743).
+    expect(early.body?.error).toMatch(uiText('training.errors.exercise_rating_requires_use', { exact: true }))
     expect((await read(user.coach.token)).body?.mine).toEqual({ used: false, stars: null, reported: false })
 
     // --- Club B loads it into an outline: a copy with the `shared` origin ---
@@ -126,6 +129,7 @@ test('TEST-EX07 a shared exercise is rated after a use, hidden by three clubs an
     const twice = await report(user.coach.token)
     expect(twice.status, JSON.stringify(twice.body)).toBe(409)
     expect(twice.body?.code).toBe('library_report_exists')
+    expect(twice.body?.error).toMatch(uiText('training.errors.exercise_library_report_exists', { exact: true }))
     expect((await report(second.coach.token)).status).toBe(201)
     expect((await read(third.coach.token)).status).toBe(200)
     expect((await read(second.coach.token)).body?.mine?.reported).toBe(true)

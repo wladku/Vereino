@@ -100,7 +100,7 @@ const publishExerciseCommand: CommandHandler<Record<string, unknown>, PublishExe
       }
       const publisher = selfPersonId(authorized.scope)
       if (!publisher) return foundationErrors.throw('scope_unlinked')
-      await ensureLibraryTerms(em, club, publisher, acceptTerms)
+      await ensureLibraryTerms(em, club, publisher, acceptTerms, 'exercise')
       const existing = await library.publishedSharedExercise(em, club, row.id)
       return {
         club,

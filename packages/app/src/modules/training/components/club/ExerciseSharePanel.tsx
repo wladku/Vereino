@@ -95,7 +95,7 @@ export function ExerciseSharePanel({ exercise, t }: { exercise: Exercise; t: Tra
       )}
       {options.length === 0 ? (
         <p className="text-muted-foreground text-sm" data-testid="training-exercise-share-club-level">
-          {t('training.publish.clubLevel')}
+          {t('training.exercises.share.clubLevel')}
         </p>
       ) : (
         <>
@@ -128,7 +128,7 @@ export function ExerciseSharePanel({ exercise, t }: { exercise: Exercise; t: Tra
                 }}
                 data-testid="training-exercise-share-terms"
               />
-              <span>{t('training.publish.terms')}</span>
+              <span>{t('training.exercises.share.terms')}</span>
             </label>
           )}
           {needsRights ? (

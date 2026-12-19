@@ -44,7 +44,7 @@ function ExerciseBody({ exerciseRef }: { exerciseRef: string }) {
     )
   }
   if (query.data.status === 'off')
-    return <Notice data-testid="training-library-off">{t('training.library.off')}</Notice>
+    return <Notice data-testid="training-library-off">{t('training.exercises.library.off')}</Notice>
   if (query.data.status === 'not_found') {
     return <Notice data-testid="training-library-exercise-missing">{t('training.errors.exercise_not_found')}</Notice>
   }
@@ -68,6 +68,7 @@ function ExerciseBody({ exerciseRef }: { exerciseRef: string }) {
       <LibraryExerciseView exercise={exercise} />
       {shared && exercise.mine ? (
         <RatingStars
+          subject="exercise"
           mine={{ used: exercise.mine.used, stars: exercise.mine.stars }}
           rate={(stars) => rateLibraryExercise(exercise.ref, stars, t('training.library.rating.error'))}
           onRated={() => client.invalidateQueries({ queryKey: [LIBRARY_EXERCISE_QUERY_KEY, exercise.ref] })}

@@ -29,11 +29,11 @@ export function PublicLibraryExercise({ exerciseId, initial }: { exerciseId: str
   })
   let body: React.ReactNode
   if (!query.data && query.isFetching) {
-    body = <p className="text-muted-foreground">{t('training.public.loading')}</p>
+    body = <p className="text-muted-foreground">{t('training.public.exerciseLoading')}</p>
   } else if (!query.data) {
     body = (
       <div className="flex flex-col gap-3">
-        <p>{t('training.public.error')}</p>
+        <p>{t('training.public.exerciseError')}</p>
         <div>
           <Button type="button" variant="outline" className="min-h-11" onClick={() => void query.refetch()}>
             {t('training.club.actions.retry')}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
-import { errorCodes } from '../error-codes'
+import en from '../../i18n/en.json'
+import pl from '../../i18n/pl.json'
+import { errorCodes, exerciseErrorCodes } from '../error-codes'
 
 describe('training error codes', () => {
   it('declares every code with a training message key and an S6.7 status', () => {
@@ -36,6 +38,25 @@ describe('training error codes', () => {
     for (const entry of errorCodes) {
       expect(entry.messageKey).toBe(`training.errors.${entry.code}`)
       expect([403, 404, 409, 422]).toContain(entry.status)
+    }
+  })
+
+  it('words the library codes an exercise shares with an outline for the exercise (#1743)', () => {
+    expect(exerciseErrorCodes.map((entry) => entry.code)).toEqual([
+      'library_terms_required',
+      'rating_requires_use',
+      'library_report_exists',
+    ])
+    for (const entry of exerciseErrorCodes) {
+      // Same code and status as the module table (the API contract); only the message differs.
+      const outline = errorCodes.find((candidate) => candidate.code === entry.code)
+      expect(outline?.status).toBe(entry.status)
+      expect(entry.messageKey).toBe(`training.errors.exercise_${entry.code}`)
+      for (const catalog of [en, pl] as Record<string, string>[]) {
+        expect(catalog[entry.messageKey]).toEqual(expect.any(String))
+        expect(catalog[entry.messageKey]).not.toBe(catalog[outline?.messageKey ?? ''])
+        expect(catalog[entry.messageKey]).not.toMatch(/konspekt|outline/i)
+      }
     }
   })
 })

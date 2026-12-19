@@ -63,7 +63,7 @@ export function ReportForm({
   return (
     <form
       className="flex flex-col gap-3 rounded-md border p-3"
-      aria-label={t('training.library.report.title')}
+      aria-label={t(subject === 'exercise' ? 'training.library.report.exerciseTitle' : 'training.library.report.title')}
       onSubmit={(event) => {
         event.preventDefault()
         setBusy(true)

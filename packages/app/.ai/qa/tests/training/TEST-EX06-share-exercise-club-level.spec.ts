@@ -6,6 +6,7 @@ import { OPTIMISTIC_LOCK_HEADER, call, createClub, uniqueSuffix } from '../_fixt
 import { signInBrowser } from '../_fixtures/club-structure'
 import { ensureLibrary, setLibraryLevel } from '../_fixtures/library'
 import { png } from '../_fixtures/publication'
+import { uiText } from '../_fixtures/ui-text'
 
 // Exercise library spec TEST-EX06 (REQ-EX05, AC-EX05; BR-EX3, DD-EX02, DD-EX08, DD-EX09, DD-EX11, ⚠ L-EX4; E52-S04,
 // #1690): a coach shares a club exercise with clubs on Vereino. A level above the club's widest one answers 403
@@ -18,7 +19,7 @@ import { png } from '../_fixtures/publication'
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
-type Coded = { code?: string }
+type Coded = { code?: string; error?: string }
 type Published = Coded & {
   sharedId?: string
   visibility?: string
@@ -109,6 +110,8 @@ test('TEST-EX06 sharing an exercise follows the club level, the terms and the im
     const noTerms = await publish(request, coach, exerciseId, { visibility: 'clubs', confirmImageRights: true })
     expect(noTerms.status, JSON.stringify(noTerms.body)).toBe(409)
     expect(noTerms.body?.code).toBe('library_terms_required')
+    // The message names the exercise, not an outline (#1743).
+    expect(noTerms.body?.error).toMatch(uiText('training.errors.exercise_library_terms_required', { exact: true }))
     const noRights = await publish(request, coach, exerciseId, { visibility: 'clubs', acceptTerms: true })
     expect(noRights.status, JSON.stringify(noRights.body)).toBe(422)
     expect(noRights.body?.code).toBe('exercise_image_rights_required')
