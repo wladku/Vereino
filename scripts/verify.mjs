@@ -4,7 +4,8 @@
 //
 // `--overlay` (enterprise package spec DD-E10, phase 2; #853): the tree is the Enterprise overlay build
 // (`scripts/enterprise-overlay.mjs` ran), so `forbidden-packages:check` gets `--overlay` and accepts the overlay's app
-// manifest and lockfile lines. Only the private Enterprise CI passes it; every other step runs unchanged.
+// manifest and lockfile lines, and `entity-tables:check` gets `--overlay` and requires the overlaid package's entity
+// files in the generated registry (#1754). Only the private Enterprise CI passes it; every other step runs unchanged.
 //
 // Limits (#970): a step that runs longer than VERIFY_STEP_TIMEOUT_MINUTES (default 10 min, about 3.5x the longest
 // step on CI: lint 173 s, build 128 s, test 37 s on 2026-11-30) is stopped with its whole process tree and the gate
@@ -22,6 +23,7 @@ export const TIMED_OUT_STATUS = 124
 export const STEPS = [
   { name: 'generate', args: ['generate'] },
   { name: 'typecheck', args: ['typecheck'] },
+  { name: 'entity-tables:check', args: ['entity-tables:check'], overlayArgs: ['--overlay'] },
   { name: 'typecheck:packages', args: ['typecheck:packages'] },
   { name: 'typecheck:qa', args: ['typecheck:qa'] },
   { name: 'lint', args: ['lint'] },

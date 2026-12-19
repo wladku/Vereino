@@ -32,6 +32,7 @@
     "glossary:check": "node scripts/check-glossary.mjs",
     "qa-texts:check": "node scripts/vereino-ui-texts.mjs",
     "di-commands:check": "node scripts/vereino-di-commands.mjs",
+    "entity-tables:check": "node scripts/check-entity-tables.mjs",
     "typecheck": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc --noEmit -p tsconfig.typecheck.json",
     "typecheck:qa": "tsc --noEmit -p .ai/qa/tests/tsconfig.json",
     "test": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" jest --config jest.config.cjs",
