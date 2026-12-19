@@ -404,6 +404,7 @@ jobs:
       - run: yarn typecheck
       - run: yarn licenses:check
       - run: yarn forbidden-packages:check --overlay
+      - run: yarn entity-tables:check --overlay
       - name: Module checks on the Enterprise package (as the private CI runs them)
         run: |
           yarn contracts:check --modules-root ../enterprise/src/modules

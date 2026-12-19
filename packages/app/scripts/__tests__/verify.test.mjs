@@ -41,7 +41,7 @@ test('parseArgs reads --from and --list and rejects unknown steps', () => {
   assert.throws(() => parseArgs(['--from']), /unknown step for --from: undefined/)
 })
 
-test('stepArgs adds --overlay to forbidden-packages:check in the overlay shape only', () => {
+test('stepArgs adds --overlay to forbidden-packages:check and entity-tables:check in the overlay shape only', () => {
   const forbidden = STEPS.find((step) => step.name === 'forbidden-packages:check')
   assert.deepEqual(stepArgs(forbidden), ['forbidden-packages:check'])
   assert.deepEqual(stepArgs(forbidden, { overlay: true }), ['forbidden-packages:check', '--overlay'])
@@ -49,8 +49,15 @@ test('stepArgs adds --overlay to forbidden-packages:check in the overlay shape o
   assert.equal(stepArgs(lint, { overlay: true }), lint.args)
   assert.deepEqual(
     STEPS.filter((step) => step.overlayArgs).map((step) => step.name),
-    ['forbidden-packages:check'],
+    ['entity-tables:check', 'forbidden-packages:check'],
   )
+})
+
+test('entity-tables:check runs right after typecheck, with --overlay in the overlay shape (#1754)', () => {
+  const index = STEPS.findIndex((step) => step.name === 'entity-tables:check')
+  assert.equal(STEPS[index - 1].name, 'typecheck')
+  assert.deepEqual(stepArgs(STEPS[index]), ['entity-tables:check'])
+  assert.deepEqual(stepArgs(STEPS[index], { overlay: true }), ['entity-tables:check', '--overlay'])
 })
 
 test('--overlay lists and runs forbidden-packages:check with --overlay', async () => {
