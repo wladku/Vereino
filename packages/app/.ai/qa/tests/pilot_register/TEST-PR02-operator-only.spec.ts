@@ -32,6 +32,12 @@ function operatorRoutes(id: string): Probe[] {
       data: { ...version, months: 1, reason: 'probe' },
     },
     { method: 'POST', url: `/api/pilot_register/pilots/${id}/end`, data: { ...version, reason: 'probe' } },
+    // The staging pilot mark stays public when the usage statistics move to the Enterprise package (#1750).
+    {
+      method: 'POST',
+      url: `/api/pilot_register/pilots/${id}/staging-pilot`,
+      data: { ...version, stagingPilot: true, reason: 'probe' },
+    },
   ]
 }
 

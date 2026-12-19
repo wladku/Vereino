@@ -6,16 +6,13 @@
 // operator scope and touch only that club's row). Used by the club job worker and by the shell command
 // `pilot_register daily`. Without the operator scope it logs `configuration_missing` and does nothing. A failure of the
 // snapshot (`groups` missing) throws before the status move, so the job records the problem and retries the whole day:
-// every step is idempotent. The usage step (operator usage statistics, #1396, DD-US04) runs last and isolated: it
-// never reads the staging pilot mark's effects into the earlier steps, and its failure (a contributor that threw, or
-// the step itself) is returned as `usage.problem`, which the worker raises as the job's problem after every earlier
-// step has done its work.
+// every step is idempotent. The usage counts are not a step here: they belong to the Enterprise module
+// `usage_statistics` since #1750 (D-063 point 4).
 import type { AwilixContainer } from 'awilix'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { jobCommandContext } from '@/modules/foundation'
 import type { PilotCommandResult } from '../commands/pilots'
-import type { RecordUsageResult } from '../commands/usage'
 import { syncAccessState } from './access-state-sync'
 import { operatorScopeOf, type ClubScope } from './register'
 
@@ -36,7 +33,6 @@ export type DailyResult =
       reminder: DailyStep & { days: number | null; operator: string | null }
       /** The operator's copy of the lapse notice (the club's is in `sync.notices`). */
       lapseNotice: DailyStep & { notice: string | null; operator: string | null }
-      usage: DailyStep & { days: string[]; written: number; failed: string[]; problem: string | null }
     }
 
 async function step(container: AwilixContainer, club: ClubScope, command: string): Promise<PilotCommandResult> {
@@ -47,35 +43,6 @@ async function step(container: AwilixContainer, club: ClubScope, command: string
       ctx: jobCommandContext(container, club),
     })
   return result
-}
-
-async function usageStep(container: AwilixContainer, club: ClubScope): Promise<RecordUsageResult | Error> {
-  try {
-    const { result } = await container
-      .resolve<CommandBus>('commandBus')
-      .execute<Record<string, unknown>, RecordUsageResult>('pilot_register.usage.record_day', {
-        input: {},
-        ctx: jobCommandContext(container, club),
-      })
-    return result
-  } catch (error: unknown) {
-    logger.error('Pilot register usage step failed', { error: String(error) })
-    return error instanceof Error ? error : new Error(String(error))
-  }
-}
-
-function usageOf(result: RecordUsageResult | Error) {
-  if (result instanceof Error) {
-    return { done: false, skipped: null, days: [], written: 0, failed: [], problem: result.message }
-  }
-  return {
-    done: result.skipped === null,
-    skipped: result.skipped,
-    days: result.days,
-    written: result.written,
-    failed: result.failed,
-    problem: result.failed.length > 0 ? `usage contributors failed: ${result.failed.join(', ')}` : null,
-  }
 }
 
 export async function runDaily(container: AwilixContainer, club: ClubScope): Promise<DailyResult> {
@@ -89,7 +56,6 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
   const sync = await syncAccessState(container, club)
   const reminder = await step(container, club, 'pilot_register.pilots.mark_reminder_sent')
   const lapseNotice = await step(container, club, 'pilot_register.pilots.mark_lapse_notice_sent')
-  const usage = await usageStep(container, club)
   return {
     status: 'ok',
     snapshot: {
@@ -126,6 +92,5 @@ export async function runDaily(container: AwilixContainer, club: ClubScope): Pro
       notice: lapseNotice.notice?.notice ?? null,
       operator: lapseNotice.notice?.operator ?? null,
     },
-    usage: usageOf(usage),
   }
 }
