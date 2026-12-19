@@ -45,7 +45,10 @@ function entity(className, options = `{ tableName: '${defaultTableName(className
 function entitiesOf(source, extraFiles = {}) {
   const root = makeApp({ 'src/e.ts': source, ...extraFiles })
   const { entities, errors } = exportedEntities(path.join(root, 'src/e.ts'), { appRoot: root })
-  return { tables: entities.map((e) => `${e.className}:${e.table}`), errors: errors.map((e) => e.replace(`${root}/`, '')) }
+  return {
+    tables: entities.map((e) => `${e.className}:${e.table}`),
+    errors: errors.map((e) => e.replace(`${root}/`, '')),
+  }
 }
 
 function capture() {
@@ -59,10 +62,18 @@ test('defaultTableName follows MikroORM UnderscoreNamingStrategy', () => {
 })
 
 test('parseRegistry pairs every module with its import specifier and refuses an unknown import', () => {
-  assert.deepEqual(parseRegistry(registry([['auth', '@open-mercato/core/modules/auth/data/entities'], ['people', '../../src/modules/people/data/entities']])), [
-    { moduleId: 'auth', specifier: '@open-mercato/core/modules/auth/data/entities' },
-    { moduleId: 'people', specifier: '../../src/modules/people/data/entities' },
-  ])
+  assert.deepEqual(
+    parseRegistry(
+      registry([
+        ['auth', '@open-mercato/core/modules/auth/data/entities'],
+        ['people', '../../src/modules/people/data/entities'],
+      ]),
+    ),
+    [
+      { moduleId: 'auth', specifier: '@open-mercato/core/modules/auth/data/entities' },
+      { moduleId: 'people', specifier: '../../src/modules/people/data/entities' },
+    ],
+  )
   assert.throws(() => parseRegistry('...enhanceEntities(E_x_0, "x")'), /E_x_0 is used but never imported/)
 })
 
@@ -83,7 +94,10 @@ test('resolveSource finds relative, @/ and package sources and returns null for 
   assert.equal(resolveSource('./b', options), path.join(root, 'src/b.tsx'))
   assert.equal(resolveSource('@/c', options), path.join(root, 'src/c/index.ts'))
   assert.equal(resolveSource('./d', options), path.join(root, 'src/d/index.ts'))
-  assert.equal(resolveSource('@scope/pkg/modules/m/data/entities', options), path.join(root, 'node_modules/@scope/pkg/src/modules/m/data/entities.ts'))
+  assert.equal(
+    resolveSource('@scope/pkg/modules/m/data/entities', options),
+    path.join(root, 'node_modules/@scope/pkg/src/modules/m/data/entities.ts'),
+  )
   assert.equal(resolveSource('plain/lib/entities', options), path.join(root, 'node_modules/plain/lib/entities.ts'))
   assert.equal(resolveSource('./missing', options), null)
   assert.equal(resolveSource('@scope/pkg/modules/missing', options), null)
@@ -91,15 +105,16 @@ test('resolveSource finds relative, @/ and package sources and returns null for 
 })
 
 test('exportedEntities reads tableName, collection, schema and the default name', () => {
-  const source = IMPORT
-    + entity('Plain')
-    + entity('Templated', '{ tableName: `templated_rows` }')
-    + entity('Quoted', "{ 'tableName': 'quoted_rows' }")
-    + entity('Collected', "{ collection: 'collected_rows' }")
-    + entity('Schemed', "{ tableName: 'rows', schema: 'audit' }")
-    + entity('DefaultNamed', "{ schema: 'audit' }")
-    + entity('NoOptions', '')
-    + entity('Ignored', "{ ['tableName']: 'computed', ...rest, tableName, abstract: false }")
+  const source =
+    IMPORT +
+    entity('Plain') +
+    entity('Templated', '{ tableName: `templated_rows` }') +
+    entity('Quoted', "{ 'tableName': 'quoted_rows' }") +
+    entity('Collected', "{ collection: 'collected_rows' }") +
+    entity('Schemed', "{ tableName: 'rows', schema: 'audit' }") +
+    entity('DefaultNamed', "{ schema: 'audit' }") +
+    entity('NoOptions', '') +
+    entity('Ignored', "{ ['tableName']: 'computed', ...rest, tableName, abstract: false }")
   assert.deepEqual(entitiesOf(source), {
     tables: [
       'Plain:plain',
@@ -116,18 +131,20 @@ test('exportedEntities reads tableName, collection, schema and the default name'
 })
 
 test('exportedEntities skips entities MikroORM gives no table of their own', () => {
-  const source = IMPORT
-    + entity('Base', "{ tableName: 'base', abstract: true }")
-    + entity('Child', "{ tableName: 'base', discriminatorValue: 'child' }")
-    + entity('Everywhere', "{ tableName: 'x', schema: '*' }")
+  const source =
+    IMPORT +
+    entity('Base', "{ tableName: 'base', abstract: true }") +
+    entity('Child', "{ tableName: 'base', discriminatorValue: 'child' }") +
+    entity('Everywhere', "{ tableName: 'x', schema: '*' }")
   assert.deepEqual(entitiesOf(source), { tables: [], errors: [] })
 })
 
 test('exportedEntities reports options it cannot read', () => {
-  const source = IMPORT
-    + entity('NotObject', 'OPTIONS')
-    + entity('ConstTable', '{ tableName: TABLE }')
-    + entity('ConstSchema', "{ tableName: 't', schema: SCHEMA }")
+  const source =
+    IMPORT +
+    entity('NotObject', 'OPTIONS') +
+    entity('ConstTable', '{ tableName: TABLE }') +
+    entity('ConstSchema', "{ tableName: 't', schema: SCHEMA }")
   assert.deepEqual(entitiesOf(source).errors, [
     'src/e.ts: entity NotObject: its @Entity options are not an object literal',
     'src/e.ts: entity ConstTable: its tableName is not a string literal',
@@ -146,7 +163,7 @@ test('exportedEntities counts only exported classes decorated with MikroORM Enti
     "@OrmEntity({ tableName: 'aliased' })\nexport class Aliased {}",
     "@mo.Entity({ tableName: 'namespaced' })\nexport class Namespaced {}",
     "@Entity({ tableName: 'foreign' })\nexport class Foreign {}",
-    "@mo.Property()\n@x.mo.Entity()\n@other.Entity()\n@Sealed\nexport class Undecorated {}",
+    '@mo.Property()\n@x.mo.Entity()\n@other.Entity()\n@Sealed\nexport class Undecorated {}',
     "@OrmEntity({ tableName: 'hidden' })\nclass Hidden {}",
     "@OrmEntity({ tableName: 'listed' })\nclass Listed {}",
     "@OrmEntity({ tableName: 'renamed' })\nclass Renamed {}",
@@ -155,7 +172,10 @@ test('exportedEntities counts only exported classes decorated with MikroORM Enti
     'export class Helper {}',
     'export default class {}',
   ].join('\n')
-  assert.deepEqual(entitiesOf(source), { tables: ['Aliased:aliased', 'Namespaced:namespaced', 'Listed:listed', 'Renamed:renamed'], errors: [] })
+  assert.deepEqual(entitiesOf(source), {
+    tables: ['Aliased:aliased', 'Namespaced:namespaced', 'Listed:listed', 'Renamed:renamed'],
+    errors: [],
+  })
 })
 
 test('exportedEntities follows re-exports, filters named ones and stops on a cycle', () => {
@@ -191,7 +211,9 @@ test('checkEntityTables needs the generated registry and the source of every reg
     overlayFiles: 0,
   })
   const root = makeApp({ [REGISTRY_FILE]: registry([['gone', '../../src/modules/gone/data/entities']]) })
-  assert.deepEqual(checkEntityTables(root).errors, ["module gone: cannot find the TypeScript source of '../../src/modules/gone/data/entities'"])
+  assert.deepEqual(checkEntityTables(root).errors, [
+    "module gone: cannot find the TypeScript source of '../../src/modules/gone/data/entities'",
+  ])
 })
 
 // Two modules of the app and one of an installed package, as `yarn generate` registers them.
@@ -205,11 +227,13 @@ function fixtureApp({ peopleSource, overlay = false, override = false }) {
   return makeApp({
     [REGISTRY_FILE]: registry(entries),
     'node_modules/@open-mercato/core/package.json': '{}',
-    'node_modules/@open-mercato/core/src/modules/auth/data/entities.ts': IMPORT + entity('User', "{ tableName: 'users' }"),
+    'node_modules/@open-mercato/core/src/modules/auth/data/entities.ts':
+      IMPORT + entity('User', "{ tableName: 'users' }"),
     'src/modules/auth/data/entities.ts': IMPORT + entity('AppUser', "{ tableName: 'users' }"),
     'src/modules/people/data/entities.ts': peopleSource,
     [`node_modules/${OVERLAY_PACKAGE}/package.json`]: '{}',
-    [`node_modules/${OVERLAY_PACKAGE}/src/modules/usage/data/entities.ts`]: IMPORT + entity('UsageDay', "{ tableName: 'usage_days' }"),
+    [`node_modules/${OVERLAY_PACKAGE}/src/modules/usage/data/entities.ts`]:
+      IMPORT + entity('UsageDay', "{ tableName: 'usage_days' }"),
   })
 }
 
@@ -227,13 +251,14 @@ test('main passes when every table is unique, an app override replacing the pack
 
 test('main fails naming every module, file and class of a shared table (#1750)', () => {
   const { out, err, io } = capture()
-  const people = IMPORT + entity('Person', "{ tableName: 'people' }") + entity('StaleUsageDay', "{ tableName: 'usage_days' }")
+  const people =
+    IMPORT + entity('Person', "{ tableName: 'people' }") + entity('StaleUsageDay', "{ tableName: 'usage_days' }")
   assert.equal(main({ args: ['--app', fixtureApp({ peopleSource: people, overlay: true })], ...io }), 1)
   assert.deepEqual(out, [])
   assert.deepEqual(err, [
-    '- table usage_days is defined 2 times (MikroORM refuses to start):\n'
-      + '    people → src/modules/people/data/entities.ts → StaleUsageDay\n'
-      + `    usage → node_modules/${OVERLAY_PACKAGE}/src/modules/usage/data/entities.ts → UsageDay`,
+    '- table usage_days is defined 2 times (MikroORM refuses to start):\n' +
+      '    people → src/modules/people/data/entities.ts → StaleUsageDay\n' +
+      `    usage → node_modules/${OVERLAY_PACKAGE}/src/modules/usage/data/entities.ts → UsageDay`,
   ])
 })
 
@@ -246,9 +271,15 @@ test('main fails when two default table names collide', () => {
 
 test('main reports an entity whose table it cannot read with its module', () => {
   const { err, io } = capture()
-  assert.equal(main({ args: ['--app', fixtureApp({ peopleSource: IMPORT + entity('Person', '{ tableName: TABLE }') })], ...io }), 1)
+  assert.equal(
+    main({ args: ['--app', fixtureApp({ peopleSource: IMPORT + entity('Person', '{ tableName: TABLE }') })], ...io }),
+    1,
+  )
   assert.equal(err.length, 1)
-  assert.match(err[0], /^- module people: .*src\/modules\/people\/data\/entities\.ts: entity Person: its tableName is not a string literal$/)
+  assert.match(
+    err[0],
+    /^- module people: .*src\/modules\/people\/data\/entities\.ts: entity Person: its tableName is not a string literal$/,
+  )
 })
 
 test('main with --overlay fails when the overlaid package has no entity file in the registry', () => {
