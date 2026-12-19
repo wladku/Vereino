@@ -49,7 +49,21 @@ without usage statistics.
 
 ## Commands and results
 
-Recorded in the PR body (gate, integration tests, overlay shape).
+- `yarn verify`: first run failed at `format:check` ("2 unformatted": `data/entities.ts` import list,
+  `staging-pilot.test.ts`); after `yarn format`, `yarn verify --from format:check`: "all 21 step(s) passed" (the
+  first 6 steps passed in the first run).
+- `yarn test:integration:vereino --filter TEST-PR02`: 1 passed (2.3m); `--filter TEST-PR05 --no-build`: 1 passed
+  (2.1m); `--filter ISSUE-628 --no-build`: 1 passed (6.6m).
+- Overlay shape (CI fixture copied to `packages/enterprise`, `node scripts/enterprise-overlay.mjs --ci`):
+  `NEXT_PUBLIC_VEREINO_ENTERPRISE=true yarn generate` 0 (`usage_statistics` in `enabled-module-ids.generated.ts`);
+  `node scripts/enterprise-switch.mjs` "Every Enterprise module packages/app/src/modules.ts registers is in the
+  package."; `yarn typecheck` 0; `yarn forbidden-packages:check --overlay` 0;
+  `yarn test:integration:vereino --filter ENT-TEST-03` (overlay build, second server start, sign-in): 1 passed (2.4m).
+  Public shape restored afterwards (`package.json`, `yarn.lock`, `packages/enterprise`, `packages/node_modules`, trust
+  file; `yarn install --immutable`, `yarn generate`).
+- `yarn guard`: 10 blocking `test-deleted` findings, all the test files the issue tells the run to remove (TEST-US01…US04,
+  TEST-US08, `_fixtures/usage.ts`, the four `usage-*` unit tests of deleted lib files). Explained in the PR; only the
+  owner adds `guard-approved`.
 
 ## Files changed
 
