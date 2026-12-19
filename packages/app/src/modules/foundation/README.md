@@ -85,3 +85,20 @@ Error codes (`lib/error-codes.ts`, thrown by `api/errors.ts`): foundation III �
 - **Keys.** `vereino-lic.v1.<payload>.<signature>`, Ed25519, bound to `VEREINO_INSTANCE_ID` and one tenant; read once per process from `VEREINO_LICENCE_KEYS` / `VEREINO_LICENCE_KEYS_FILE` and logged by `lid` only. Parsing and the state rule are pure in `@vereino/core` (`parseLicenceKey`, `featureStatus`); `lib/licence-verify.ts` holds the `node:crypto` check, the test-kid rule (a `test-` kid only with `VEREINO_CI=true`, always with a warning) and the status report; `lib/licence-public-keys.ts` the trusted production keys (kid `2026-1`, the owner's first signing pair of 2026-12-12, spec phase 2; #853).
 - **CLI.** `yarn mercato foundation licence-status [--now <ISO instant>]` (read-only, one JSON line, never a key); operator steps in `docs/ops/deploy.md` *Enterprise licence keys*.
 - **Tests.** ENT-TEST-01 (`packages/core/src/__tests__/licence.test.mjs`, `lib/__tests__/licence-verify.test.ts`, with the committed test key pair `packages/app/.ai/qa/fixtures/licence-test-key-pair.json`) and ENT-TEST-02 (`.ai/qa/tests/foundation/ENT-TEST-02-licence-status.spec.ts`).
+
+## Tenant prefix deny and feature deny (#1744)
+
+Two generic seams for optional packages, exported from `@/modules/foundation` (`services/tenant-deny.ts`; rules and
+registry in `lib/tenant-deny.ts`). Call them at the top level of the optional module's `di.ts`, so the entry exists
+before the first request; registering the same `id` again replaces the entry. With no entry registered nothing changes.
+
+- `registerTenantPrefixDeny({ id, apiPrefixes, pagePrefixes, allows })`: when a path under one of the prefixes
+  (`/api/<…>`, `/backend/<…>`, at a segment boundary) is requested and `allows({ auth, container })` answers anything but
+  `true` (or throws), the API catch-all answers 404 before the route's own checks and the panel page catch-all shows the
+  not-found page. Several entries compose (any refusal wins); the optional DI `apiRequestGuard` still runs after them.
+- `registerFeatureDeny({ id, features, appliesToTenant })`: the features (`pkg.view`, or `pkg.*`) are stripped from the
+  role and user ACLs of every tenant `appliesToTenant(tenantId, container)` does not answer `false` for — at the end of
+  `foundation sync-role-acls-if-changed` (every tenant, on every run) and in `club_core create-club` (the new club). A
+  granted wildcard that covers a denied feature (`pkg.*` for `pkg.view`, or `*`) is stripped too. The entries' ids and
+  features are part of the role-ACL hash, so a changed entry re-runs the sync. `yarn mercato foundation acl-deny status`
+  prints one JSON line per ACL still holding a denied feature, and nothing when clean.

@@ -15,9 +15,11 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import { ComponentReplacementHandles, resolveRegisteredComponent } from '@open-mercato/shared/modules/widgets/component-registry'
 import type { Metadata } from 'next'
+import type { AwilixContainer } from 'awilix'
 import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
+import { tenantPrefixDenied } from '@/modules/foundation'
 
 bootstrap()
 applyBackendPageOverrides()
@@ -102,6 +104,18 @@ export default async function BackendCatchAll(props: BackendParams) {
       const ok = await rbac.userHasAllFeatures(auth.sub, features, { tenantId: tenantIdForCheck, organizationId: organizationIdForCheck })
       if (!ok) return renderAccessDenied()
     }
+  }
+  // Vereino local patch (#1744): a registered tenant prefix deny (`registerTenantPrefixDeny` of the foundation) shows
+  // the not-found page to a caller its `allows` refuses. With no entry registered nothing is read or created.
+  if (
+    await tenantPrefixDenied(
+      'page',
+      pathname,
+      async () => auth ?? (await getAuthFromCookies()),
+      async () => (await ensureContainer()) as unknown as AwilixContainer,
+    )
+  ) {
+    return notFound()
   }
   const middlewareRedirect = await resolvePageMiddlewareRedirect({
     entries: backendMiddlewareEntries,

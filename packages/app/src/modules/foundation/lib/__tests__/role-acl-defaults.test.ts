@@ -61,6 +61,14 @@ describe('roleAclDefaultsHash', () => {
     ]
     expect(roleAclDefaultsHash(portal, '0.9.0')).not.toBe(base)
   })
+
+  it('stays the same without a feature deny and changes when a feature deny changes (#1744)', () => {
+    expect(roleAclDefaultsHash(MODULES, '0.9.0', [])).toBe(base)
+    const one = roleAclDefaultsHash(MODULES, '0.9.0', [{ id: 'fixture.features', features: ['fixture_mod.view'] }])
+    expect(one).not.toBe(base)
+    const other = roleAclDefaultsHash(MODULES, '0.9.0', [{ id: 'fixture.features', features: ['fixture_mod.*'] }])
+    expect(other).not.toBe(one)
+  })
 })
 
 describe('decideRoleAclSync', () => {

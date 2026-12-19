@@ -781,3 +781,18 @@ export async function updateRowColumnsIfUnchanged(
   )
   return rows.length === 1
 }
+
+/**
+ * Every tenant id holding a live role or user ACL (#1744): the tenants the feature denies of `services/feature-deny.ts`
+ * visit. Shell only (`foundation sync-role-acls-if-changed`, `foundation acl-deny status`), never from a request; ids
+ * only, and every further read and write of the strip is narrowed to one listed tenant.
+ */
+export async function listTenantsWithAcls(em: EntityManager): Promise<string[]> {
+  const rows = await em.execute<Array<{ tenant_id: string }>>(
+    `select tenant_id from role_acls where deleted_at is null
+      union
+     select tenant_id from user_acls where deleted_at is null
+      order by tenant_id`,
+  )
+  return rows.map((row) => row.tenant_id.toLowerCase())
+}

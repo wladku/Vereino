@@ -24,7 +24,12 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { getCliModules } from '@open-mercato/shared/modules/registry'
 import { clubOrigin, roleCatalogue } from '@vereino/core'
-import { jobCommandContext, sendAccountInvitation, type AccountInvitationResult } from '@/modules/foundation'
+import {
+  jobCommandContext,
+  sendAccountInvitation,
+  stripDeniedFeaturesInTenant,
+  type AccountInvitationResult,
+} from '@/modules/foundation'
 import { lookupClubByPublicSlug } from '../data/queries'
 import { eventsConfig } from '../events'
 import { clubAddress, type CreateClubOptions } from '../lib/club-onboarding'
@@ -194,6 +199,9 @@ async function finishClub(
     )
     return result
   })
+  // The registered feature denies (#1744) strip their features from the new club's role and user ACLs once every ACL
+  // exists; nothing happens without an entry.
+  await step(scope, 'feature deny', () => stripDeniedFeaturesInTenant(container, scope.tenantId))
   const invitation = admin.hasPassword
     ? null
     : await step(scope, 'invitation', () =>
