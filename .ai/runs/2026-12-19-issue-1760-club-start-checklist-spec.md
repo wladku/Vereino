@@ -34,7 +34,9 @@
 
 ## Results
 
-See the PR for the `yarn verify` result.
+- `yarn verify`: all 28 steps passed (exit 0) on the spec commit.
+- `yarn spec-questions:check` and `yarn spec-changelogs:check` passed after the review fixes.
+- No integration test ran: the change is docs only and adds or edits no test.
 
 ## Open problems / next steps
 
