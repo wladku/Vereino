@@ -1,26 +1,34 @@
-# Release pull request (engineering standards ADR-021, S14.1; ENG-12; issues #447, #1057). On every push to main,
-# release-please reads the Conventional Commit titles merged since the last tag and opens or updates one release pull
-# request (`release-please-config.json`, `.release-please-manifest.json`) that bumps the version and writes
-# `CHANGELOG.md`. Idempotent: every run recomputes the pull request from the commit history.
+# Release pull request (engineering standards ADR-021, S14.1; ENG-12; issues #447, #1057; PR #732). Once a day at night
+# (schedule) and on a manual dispatch, release-please reads the Conventional Commit titles merged since the last tag and
+# opens or updates one release pull request (`release-please-config.json`, `.release-please-manifest.json`) that bumps
+# the version and writes `CHANGELOG.md`. Idempotent: every run recomputes the pull request from the commit history.
+#
+# Nightly, not on every push to `main` (owner decision of 2026-12-19 on PR #732): with the batch train merging into
+# `main` every ~1.5 h, a run per push rewrote the release pull request faster than one CI run could finish, so it never
+# had a green head. Now its head moves at most once a day, and a full CI run fits between two rewrites.
+#
+# release-please writes with `MERGE_TRAIN_TOKEN` (the owner's fine-grained token of section 6, docs/ops/github-settings.md):
+# a push made with the workflow's own GITHUB_TOKEN starts no workflow, a push made with that token starts CI
+# (`pull_request: synchronize`) on every rewritten head, so the release pull request carries `gate`, `integration` and
+# `browser-smoke` like any other pull request and the merge train judges and merges it like any other (section 7).
+# Without the secret the workflow falls back to GITHUB_TOKEN and, as before, turns an updated release pull request back
+# into a draft, so the train never waits on a head that has no checks.
 #
 # release-please creates no tag and no GitHub release (input `skip-github-release`, #1057): the tag ruleset `v* tags:
-# owner only` lets only the owner create a `v*` tag, so the workflow token could not, and a `v*` tag is what deploys
-# staging's recovery job and production (`deploy.yml`). After the release pull request merges, the owner creates the release
-# `vX.Y.Z` on its merge commit and relabels the pull request `autorelease: tagged` (docs/ops/github-settings.md,
-# section 7). The owner's tag push starts `deploy.yml` (`push: tags`), which still waits for the owner's approval of the
-# environment `production`.
+# owner only` lets only the owner create a `v*` tag, and a `v*` tag is what deploys staging's recovery job and
+# production (`deploy.yml`). After the release pull request merges, the owner creates the release `vX.Y.Z` on its merge
+# commit and relabels the pull request `autorelease: tagged` (docs/ops/github-settings.md, section 7). The owner's tag
+# push starts `deploy.yml` (`push: tags`), which still waits for the owner's approval of the environment `production`.
 #
-# The release pull request is opened as a draft and carries `documentation`, `priority-low` and `risk-low`, so the merge
-# train leaves it alone until the owner wants a version (docs/ops/github-settings.md, section 7). It is written with the
-# workflow's own GITHUB_TOKEN, and GitHub starts no workflow for a push made with that token: the release pull request
-# has no CI run until the owner closes and reopens it. The step after release-please therefore turns an updated release
-# pull request back into a draft, so the train never waits on a head that has no checks.
+# The release pull request is opened as a draft (`draft-pull-request`) and carries `documentation`, `priority-low` and
+# `risk-low`: the merge train skips drafts, so a version is cut only when the owner marks it ready for review.
 # Third-party actions pinned by commit SHA with the release tag in a comment (S14.2), updated by Renovate.
 name: Release
 
 on:
-  push:
-    branches: [main]
+  # 02:17 UTC (03:17 in Warsaw in winter): once a day, off the full hour that GitHub's scheduler crowds.
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -40,16 +48,22 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+    env:
+      # `true` when the token that starts CI is configured; read by the draft step below.
+      HAS_CI_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN != '' }}
     steps:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # A push with this token starts CI on the rewritten release pull request; GITHUB_TOKEN only as the fallback.
+          token: ${{ secrets.MERGE_TRAIN_TOKEN || github.token }}
           # Only the release pull request: the owner creates the tag and the GitHub release (#1057).
           skip-github-release: true
+      # Fallback only: without MERGE_TRAIN_TOKEN the rewrite has no CI run, so the train must not take it.
       - name: Keep the release pull request a draft
-        if: steps.release.outputs.pr != ''
+        if: steps.release.outputs.pr != '' && env.HAS_CI_TOKEN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -65,6 +79,9 @@ jobs:
         run: |
           if [ -n "$PR_JSON" ]; then
             echo "Release pull request #$(echo "$PR_JSON" | jq -r .number) opened or updated." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$HAS_CI_TOKEN" != "true" ]; then
+              echo "MERGE_TRAIN_TOKEN is not set: the update has no CI run and the pull request is a draft again." >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "No release-worthy change since the last run." >> "$GITHUB_STEP_SUMMARY"
           fi
