@@ -1,0 +1,1 @@
+| 2026-12-19 | #1750 (D-063 point 4, owner decision 2026-12-18 on the operator module ids): an overlay build registers `usage_statistics` from `@vereino/enterprise` inside the `enterprise-switch` block of `src/modules.ts`, right after `pilot_register`; the public overlay fixture gains a `usage_statistics` stub module (metadata and empty catalogs). |
