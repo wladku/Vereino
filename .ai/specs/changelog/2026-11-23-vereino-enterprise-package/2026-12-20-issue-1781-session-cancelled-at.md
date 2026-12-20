@@ -1,0 +1,1 @@
+| 2026-12-20 | #1781 (migration approved by the owner on #1781, 2026-12-19): a session records `cancelled_at` (set by every cancel, cleared by the restore and the undo of a cancel; null for cancellations made before), and every `activities.placeSessions` entry carries `cancelledAt` (null for `planned` and `done`); additive, the default read still returns `planned` sessions only |

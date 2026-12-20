@@ -493,3 +493,53 @@ export function runOccupancyProviderProbe(token: string, steps: OccupancyProbeSt
     fs.rmSync(queueDir, { recursive: true, force: true })
   }
 }
+
+const PLACE_SESSIONS_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'place-sessions-probe', 'probe.mjs')
+
+/** One session as `activities.placeSessions.plannedSessions` returns it, with its dates as ISO strings (#1700, #1781). */
+export type PlaceSessionProbeItem = {
+  id: string
+  date: string
+  status: 'planned' | 'cancelled' | 'done'
+  cancelledAt: string | null
+  placeId: string
+  startAt: string
+  endAt: string
+  needsReschedule: boolean
+  activityId: string
+  groupId: string
+  activityName: string | null
+  groupName: string | null
+  sectionId: string | null
+  coachPersonId: string | null
+}
+
+/**
+ * The sessions on `placeIds` that overlap the window, read through the DI service `activities.placeSessions` in `scope`
+ * (#1781), in a probe process with its own private queue directory. Without `include` the probe calls the default read
+ * (no options argument).
+ */
+export function placeSessionsThroughService(
+  scope: { tenantId: string; organizationId: string },
+  input: { placeIds: string[]; start: string; end: string; include?: Array<'cancelled' | 'done'> },
+): PlaceSessionProbeItem[] {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const run = spawnSync(process.execPath, [PLACE_SESSIONS_PROBE, JSON.stringify({ ...scope, ...input })], {
+      cwd: APP_ROOT,
+      env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the place sessions probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return (JSON.parse(last) as { items: PlaceSessionProbeItem[] }).items
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
+}

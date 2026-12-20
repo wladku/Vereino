@@ -426,6 +426,7 @@ export const activitiesRefreshSteps: readonly PilotRefreshStep[] = [
             occurrence.status = 'cancelled'
             occurrence.cancelReason = cancellation.reason
             occurrence.updatedAt = now
+            occurrence.cancelledAt = now
             await em.flush()
           }
           return occurrence.id
