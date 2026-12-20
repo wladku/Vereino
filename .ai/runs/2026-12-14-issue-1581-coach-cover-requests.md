@@ -1,7 +1,7 @@
 # Run — issue #1581: coach-to-coach cover requests (coach substitutions spec, phase 1)
 
 - **Goal and trigger:** cezar run `759a27a6-83c4-4d5b-98a0-99f84a407537` (label `cezar` on #1581, 2026-12-13), skill `om-auto-fix-issue`, feature route.
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md`, *Implementation Phases → Phase 1*. Ask First Q-CS09 (migrations, routes, events, notification types, push entries, club job key) approved by the owner on #1542 (2026-12-13).
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`, *Implementation Phases → Phase 1*. Ask First Q-CS09 (migrations, routes, events, notification types, push entries, club job key) approved by the owner on #1542 (2026-12-13).
 - **Branch:** `feat/issue-1581-coach-asks-for-cover`.
 
 ## Steps

@@ -4,7 +4,7 @@
   `om-auto-fix-issue`.
 - **Issue:** #1605 (owner-authored QA follow-up of PR #1591, #1581).
 - **Branch:** `fix/issue-1605-activities-request-notices`.
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (changelog file
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` (changelog file
   `2026-12-15-issue-1605-ended-reasons-and-withdrawn-notice.md`).
 
 ## Goal

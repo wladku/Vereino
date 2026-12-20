@@ -1,7 +1,7 @@
 # Run: file the phase stories of the coach substitutions spec (#1542)
 
 - **Trigger:** cezar run `8e4933fb-47da-451f-930d-842a419a6de9` (workflow `vereino-issue`, `om-auto-fix-issue 1542`), 2026-12-14.
-- **Issue:** #1542 (spec story, E05 #24, A05). **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (landed in PR #1555, already `Ready for implementation`).
+- **Issue:** #1542 (spec story, E05 #24, A05). **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` (landed in PR #1555, already `Ready for implementation`).
 - **Branch:** `docs/issue-1542-coach-substitutions-phase-stories`.
 
 ## Goal

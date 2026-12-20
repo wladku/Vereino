@@ -1,7 +1,7 @@
 # Run: E05-CS2 — who closed the session and late coach corrections (#1582)
 
 - **Trigger:** cezar run `5565df86-1add-464e-8651-36c265f5fffd` (`om-auto-fix-issue`, issue labelled `cezar`).
-- **Issue / spec:** #1582; `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md`, phase 2 (REQ-CS05, REQ-CS06, phase 2 part of REQ-CS10; AC-CS04, AC-CS07). Ask First Q-CS09 (additive migration, `coach_corrected`, route) approved by the owner on #1542 (2026-12-13).
+- **Issue / spec:** #1582; `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`, phase 2 (REQ-CS05, REQ-CS06, phase 2 part of REQ-CS10; AC-CS04, AC-CS07). Ask First Q-CS09 (additive migration, `coach_corrected`, route) approved by the owner on #1542 (2026-12-13).
 - **Branch:** `feat/issue-1582-session-close-coach-corrections` from `origin/main` (`aea3bf4ec`).
 
 ## Steps
