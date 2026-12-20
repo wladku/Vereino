@@ -1,8 +1,9 @@
 // The body of `people.persons.create_account` (foundation spec P-07, J-F01 step 2), shared by the command and the pilot
 // club seed (pilot club seed spec Q-PL05, #968): the age policy with the club's `own_account_min_age`, then the platform
 // account through the foundation's `createAccount` with the person's desired roles, then `people_persons.user_id`, then
-// `people.person.account_created`. `sendInviteEmail: false` (the seed only; no route or command input exposes it)
-// creates the account in the invited state without the invitation e-mail.
+// `people.person.account_created`. The invitation is the club's own e-mail (#1798): the club's name, sent as "<club> via
+// Vereino" in the person's locale (`localeForPerson`), linking to the club's address. `sendInviteEmail: false` (the seed
+// only; no route or command input exposes it) creates the account in the invited state without the invitation e-mail.
 import { LockMode } from '@mikro-orm/core'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
@@ -11,7 +12,7 @@ import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
 import { accountAgePolicy, type ActingRole } from '@vereino/core'
-import { authorizeScoped, createAccount } from '@/modules/foundation'
+import { authorizeScoped, createAccount, localeForPerson } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
 import {
   inWriteTransaction,
@@ -27,6 +28,7 @@ import { createAccountSchema } from '../data/validators'
 import { emitPeopleEvent } from '../events'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings } from './club-clock'
+import { clubOfScope } from './invitation-links'
 import { desiredRolesForPerson } from './role-sync'
 
 const logger = createLogger('people').child({ component: 'create-account' })
@@ -50,6 +52,7 @@ type PreparedAccount = {
   name: string
   roles: string[]
   actingRole: ActingRole
+  invitation: { clubName: string; locale: string; linkBase: string }
 }
 
 /** Creates the account of a person (`{ id, email }`) as the command `people.persons.create_account` does. */
@@ -85,6 +88,7 @@ export async function createPersonAccount(
       await peopleErrors.throw('account_age_below_threshold', { threshold })
     }
     const desired = await desiredRolesForPerson(em, person, scope, today, ctx.container)
+    const club = await clubOfScope(ctx.container, scope, em)
     return {
       personId: person.id,
       ...scope,
@@ -92,12 +96,23 @@ export async function createPersonAccount(
       name: `${person.firstName} ${person.lastName}`,
       roles: desired([]),
       actingRole: authorized.actingRole,
+      invitation: {
+        clubName: club.name,
+        locale: localeForPerson(person, settings.defaultLocale),
+        linkBase: club.baseUrl,
+      },
     }
   })
 
   // 2. The platform account and invitation (its own transaction; the e-mail is sent after the user exists).
   const account = await createAccount(
-    { email: prepared.email, roles: prepared.roles, name: prepared.name, sendInviteEmail: options.sendInviteEmail },
+    {
+      email: prepared.email,
+      roles: prepared.roles,
+      name: prepared.name,
+      sendInviteEmail: options.sendInviteEmail,
+      invitation: prepared.invitation,
+    },
     ctx,
   )
 

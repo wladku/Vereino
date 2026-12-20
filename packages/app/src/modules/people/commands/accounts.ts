@@ -52,7 +52,7 @@ import { createPersonAccount, type CreateAccountCommandResult } from '../service
 export type { CreateAccountCommandResult }
 
 /**
- * Not undoable: the platform created the user and sent the invitation e-mail; withdrawing access is the platform's
+ * Not undoable: the platform user exists and the club's invitation e-mail was sent; withdrawing access is the platform's
  * own, separately audited user deactivation, not a reversal of this command.
  */
 const createAccountCommand: CommandHandler<Record<string, unknown>, CreateAccountCommandResult> = {
