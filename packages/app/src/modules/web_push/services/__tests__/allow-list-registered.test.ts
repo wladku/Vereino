@@ -61,9 +61,10 @@ describe('push allow-list ids', () => {
   it('recognise only a registration of that exact type', () => {
     expect(registered('club_core', 'pilot_register.pilot_ending')).toBe(true)
     expect(registered('club_core', 'club_core.access_ending')).toBe(true)
-    expect(registered('pilot_register', 'pilot_register.pilot_ending')).toBe(false)
+    // A module that always exists here: an Enterprise build drops the public `pilot_register` folder (#1750).
+    expect(registered('people', 'pilot_register.pilot_ending')).toBe(false)
     expect(registered('people', 'people.medical_expiring')).toBe(true)
-    expect(registered('pilot_register', 'pilot_register.pilot_ended')).toBe(false)
+    expect(registered('club_core', 'pilot_register.pilot_ended')).toBe(false)
     expect(registered('activities', 'activities.unknown_type')).toBe(false)
   })
 
