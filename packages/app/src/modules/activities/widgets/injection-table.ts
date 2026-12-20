@@ -32,6 +32,8 @@ export const injectionTable: ModuleInjectionTable = {
   'vereino:club:group:actions': [
     { widgetId: 'activities.injection.club-group-absences', priority: 120 },
     { widgetId: 'activities.injection.club-group-attendance', priority: 110 },
+    // #1801: the consenting guardians' contacts, for a coach of the group.
+    { widgetId: 'activities.injection.club-group-contacts', priority: 100 },
   ],
 }
 
