@@ -29,3 +29,9 @@
 ## Open problems / next steps
 
 - Q-ST13 waits for the lawyer (batched list).
+
+## Follow-up run: merge of main (PR #1805, cezar task 8e0caa13)
+
+- Trigger: the PR conflicted with `main` (DIRTY). Merged `origin/main` into the branch (no rebase, no force-push).
+- Conflict: `docs/compliance/legal-verification.md`, where `main` had moved the coach substitutions spec link to `implemented/` (#1764) and this PR had moved the Q-ST13 link. Resolution: kept `main`'s L-CS row and this PR's `implemented/` path for Q-ST13. No other link to the old spec path remains outside run logs and changelog files.
+- Checks: `yarn spec-changelogs:check`, `yarn spec-questions:check`, `yarn lessons:check` valid; `yarn format:check` 0 unformatted; `yarn guard` no blocking findings; TEST-ST02 1 passed (2.1m), TEST-ST06 1 passed (2.4m), TEST-ST07 1 passed (2.3m), TEST-ST10 1 passed (2.1m).
