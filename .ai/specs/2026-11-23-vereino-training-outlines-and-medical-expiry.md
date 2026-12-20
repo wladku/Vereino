@@ -1,7 +1,7 @@
 # Training outlines, a shared outline library and the medical certificate expiry date
 
 **Date**: 2026-11-23
-**Status**: In progress — approved by the product owner on 2026-11-24 ([owner decision on #671](https://github.com/wladku/Vereino/issues/671#issuecomment-7123134361); issue #672, epic E24 #671, decision D-038 in PR #670)
+**Status**: In progress — approved by the product owner on 2026-11-24 ([owner decision on #671](https://github.com/wladku/Vereino/issues/671#issuecomment-7123134361); issue #672, epic E24 #671, decision D-038 in PR #670); open only for the exit-gate checks V-O1 and V-O2, which wait for a certified club (#671; close-out #1769)
 
 > Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
 
@@ -501,20 +501,20 @@ Polish always (they are PZPN's values). The exact column order is checked agains
 ### Ask First items (need the owner's approval before the phase starts)
 
 The owner approved on 2026-11-24 ([decision on #671](https://github.com/wladku/Vereino/issues/671#issuecomment-7123134361)) the new module `training` and every migration this spec
-defines for phases 1–4, as specified. Anything beyond the spec still needs a separate approval; the items below marked
-*open* are asked before their phase starts.
+defines for phases 1–4, as specified. Anything beyond the spec still needs a separate approval. The four items that were
+*open* on 2026-11-24 were approved before their phase started (#683 and #685, 2026-11-25) and are built.
 
 | Item | Phase | Kind | Approval |
 |---|---|---|---|
 | `people_persons.medical_valid_until` and the `medical` consent kind | 1 | migration; Art. 9 data | approved 2026-11-24 (migration as specified) |
-| `activities.occurrenceFacts` DI contract and the `vereino:club:occurrence:sections` spot | 2 | new contract surfaces (additive) | open — ask before phase 2 |
-| `VEREINO_LIBRARY_TENANT_ID`, `VEREINO_LIBRARY_ORGANIZATION_ID`, `VEREINO_LIBRARY_RATER_SECRET` | 4 | configuration; secret | open — ask before phase 4 |
+| `activities.occurrenceFacts` DI contract and the `vereino:club:occurrence:sections` spot | 2 | new contract surfaces (additive) | approved 2026-11-25 ([owner decision on #683, 2026-11-25](https://github.com/wladku/Vereino/issues/683#issuecomment-7153988630)); built in PR #706 |
+| `VEREINO_LIBRARY_TENANT_ID`, `VEREINO_LIBRARY_ORGANIZATION_ID`, `VEREINO_LIBRARY_RATER_SECRET` | 4 | configuration; secret | approved 2026-11-25 ([owner decision on #685, 2026-11-25](https://github.com/wladku/Vereino/issues/685#issuecomment-7154123767)); built in PR #729 (`training/services/library.ts`, `training library-init`) |
 | New module `training` (registration, ACL, roles) | 2 | new module | approved 2026-11-24 (Q-O09) |
 | `training_outlines`, `training_authors` | 2 | migration | approved 2026-11-24 |
 | `club_core_club_settings.outline_library_max_visibility` | 4 | migration; contract (settings schema) | approved 2026-11-24 (migration as specified) |
-| Library tenant, its configuration and the `trainingLibrary` scope rule in AGENTS.md | 4 | architecture; scope | open — ask before phase 4 |
+| Library tenant, its configuration and the `trainingLibrary` scope rule in AGENTS.md | 4 | architecture; scope | approved 2026-11-25 ([owner decision on #685, 2026-11-25](https://github.com/wladku/Vereino/issues/685#issuecomment-7154123767)); built in PR #729, rule in `AGENTS.md` *Always* |
 | `training_library_entries`, `_ratings`, `_uses`, `_reports` | 4 | migration | approved 2026-11-24 |
-| New probe kind in `check-route-isolation.mjs` | 4 | change to a gate script | open — ask before phase 4 |
+| New probe kind in `check-route-isolation.mjs` | 4 | change to a gate script | approved 2026-11-25 ([owner decision on #685, 2026-11-25](https://github.com/wladku/Vereino/issues/685#issuecomment-7154123767)); built in PR #729 (probe kind `library`) |
 | A server-side PDF library, only if Q-O07 chooses it | 2 | dependency | not needed — Q-O07 chose the print page |
 
 ## Requirement Traceability
@@ -592,15 +592,21 @@ Every criterion that names a phone page is checked at 375 px, in English and Pol
 | Check | Status | Evidence / resolution |
 |---|---|---|
 | Tenant and organization scope derived on the server | pass | club data via `personScope`/`authorizeScoped`; library via fixed configured scope (DD-O10) |
-| No system-scope query added | pass with open item | the library tenant is a real tenant, no `organizationId: null`; the cross-tenant write still needs the AGENTS.md exception of DD-O10a (Ask First) |
+| No system-scope query added | pass | the library tenant is a real tenant, no `organizationId: null`; the cross-tenant write is the AGENTS.md exception of DD-O10a, approved on #685 (2026-11-25) |
 | No cross-module ORM relation | pass | scalar ids, optional DI (`people.medicalStatus`, `training.outlineTopics`), events |
 | Sensitive data | pass with open item | encrypted date, consent, compliance pack; legal basis Q-O06 decided (explicit consent), the lawyer confirms it before the production release of phase 1 |
 | Canonical UI primitives | pass | `CrudForm`/`DataTable` back office, Tailwind member pages, status variants |
 | Every requirement has a phase, test and AC | pass | *Requirement Traceability* |
-| Migrations and new module listed as Ask First | pass | *Ask First items*; module and migrations approved 2026-11-24 |
+| Migrations and new module listed as Ask First | pass | *Ask First items*; module and migrations approved 2026-11-24, the other four items on #683 and #685 (2026-11-25) |
 | Backward compatibility | pass | additive columns, routes and settings; settings schema gains one optional key |
 
-Verdict: `Ready for implementation — the owner answered Q-O01…Q-O10 and approved the module and the migrations on 2026-11-24; the lawyer items of Q-O03 and Q-O06 block the production release of phases 4 and 1 (not building); V-O1 and V-O2 stay open as exit-gate checks of phases 3 and 2; the remaining Ask First items are asked before their phase.`
+Verdict: `Ready for implementation — the owner answered Q-O01…Q-O10 and approved the module and the migrations on 2026-11-24; the lawyer items of Q-O03 and Q-O06 block the production release of phases 4 and 1 (not building); V-O1 and V-O2 stay open as exit-gate checks of phases 3 and 2; the remaining Ask First items were approved on #683 and #685 (2026-11-25).`
+
+Close-out (#1769, 2026-12-20): phases 1–4 are built (PRs #705, #706, #696, #729, with #860 and #883) and every
+acceptance criterion is ticked with its evidence. The spec stays `In progress` only for V-O1 and V-O2, the exit-gate
+checks of phases 3 and 2 that need a certified club (an outside item on #671; `.ai/analysis/2026-12-19-gap-analysis.md`
+*Outside reviewers*). When the owner records both on #671, set `Implemented` and move the spec to `implemented/`. The
+lawyer items Q-O03 and Q-O06 gate the production release, not the spec (`docs/compliance/legal-verification.md`).
 
 ## Open Questions
 
@@ -622,8 +628,8 @@ The lawyer items (Q-O03, Q-O06) are batched into the owner's single lawyer consu
 | Q-O08 | When a club leaves Vereino, do its shared outlines stay in the library under the licence (credit "former club") or are they withdrawn (recommended)? | Władek Kuć | phase 4 | decided 2026-11-24 — withdrawn |
 | Q-O09 | Do outlines, the PDF and the library go into a new module `training` (recommended, DD-O05) or into `activities`? | Władek Kuć | phase 2 | decided 2026-11-24 — new module `training` (DD-O05) |
 | Q-O10 | Keep one spec with four independent phases (recommended; the issue asks for one spec and each phase is its own story with its own Ask First), or split into three specs: medical expiry, outlines with PDF and exports, and the shared library (the new cross-tenant architecture)? | Władek Kuć | no | decided 2026-11-24 — one spec with four independent phases |
-| V-O1 | Check the export columns against PZPN's system with a certified club's administrator (the system has no import; the order of fields in its forms decides copying). | Władek Kuć | phase 3 | open — exit-gate check of phase 3 |
-| V-O2 | Get a filled outline from a certified club and compare it with the print layout (the sample outlines in the PZPN programme are images; their field labels could not be read as text). | Władek Kuć | phase 2 | open — exit-gate check of phase 2 |
+| V-O1 | Check the export columns against PZPN's system with a certified club's administrator (the system has no import; the order of fields in its forms decides copying). | Władek Kuć | phase 3 | open — exit-gate check of phase 3; waits for a certified club (outside item, #671); the only item besides V-O2 that keeps the spec `In progress` |
+| V-O2 | Get a filled outline from a certified club and compare it with the print layout (the sample outlines in the PZPN programme are images; their field labels could not be read as text). | Władek Kuć | phase 2 | open — exit-gate check of phase 2; waits for a certified club (outside item, #671); the only item besides V-O1 that keeps the spec `In progress` |
 
 ## Changelog
 
