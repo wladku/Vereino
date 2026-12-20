@@ -9,8 +9,8 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 // - Sign-in: the 11th attempt for one account in 15 minutes (any client) is refused; the platform still answers the
 //   first ten (wrong password: 401).
 // - Password reset: the 4th request for one address in an hour is refused.
-// - Public club pages (`club_core`), public places (`facilities`), personal-link pages (`activities` declaration links,
-//   `payments` order links) and the sign-in providers (`foundation`): over the per-client or per-token limit, 429.
+// - Public club pages (`club_core`), public places (`facilities`), personal-link pages (`activities` declaration links
+//   and calendar feeds, `payments` order links) and the sign-in providers (`foundation`): over the per-client or per-token limit, 429.
 // - A personal-link request keeps its uniform 202 over its per-address limit: nothing tells a caller whether the
 //   address is known or limited.
 // - A request without the header is not counted by the test limiter.
@@ -88,6 +88,11 @@ test.describe('ISSUE-738 sessionless rate limits', () => {
         name: 'activities declaration link page',
         limit: 60,
         path: `/api/activities/declaration-links/${randomBytes(32).toString('base64url')}`,
+      },
+      {
+        name: 'activities calendar feed (calendar subscription feed spec TEST-CF07, #1827)',
+        limit: 60,
+        path: `/api/activities/calendar-feeds/${randomBytes(32).toString('base64url')}`,
       },
       {
         name: 'payments order link page',
