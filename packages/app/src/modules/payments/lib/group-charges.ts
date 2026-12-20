@@ -161,6 +161,49 @@ export function overdueByPayer<T extends { overdue: boolean; remaining: number; 
   return byPayer
 }
 
+export type ReminderChannel = 'email' | 'in_app'
+
+/**
+ * The channels an overdue reminder reaches a payer on (#301, #1799): e-mail when they have an address, in the app when
+ * they have an account. None: the payer is unreachable and only a call or a word in person reaches them.
+ */
+export function reminderChannels(
+  contact: { email?: string | null; userId?: string | null } | null | undefined,
+): ReminderChannel[] {
+  return [...(contact?.email ? (['email'] as const) : []), ...(contact?.userId ? (['in_app'] as const) : [])]
+}
+
+/**
+ * What "Send reminder" did (#1799): `sent` payers got it, `withoutEmail` of them only in the app (no e-mail address),
+ * `unreachable` payers have neither an address nor an account and got nothing.
+ */
+export type ReminderReach = { sent: number; withoutEmail: number; unreachable: number }
+
+/** Counts one payer's channels into the reach of a "Send reminder". */
+export function addReach(reach: ReminderReach, channels: readonly ReminderChannel[]): ReminderReach {
+  if (channels.length === 0) return { ...reach, unreachable: reach.unreachable + 1 }
+  return {
+    ...reach,
+    sent: reach.sent + 1,
+    withoutEmail: reach.withoutEmail + (channels.includes('email') ? 0 : 1),
+  }
+}
+
+/**
+ * Whether "Send reminder" reaches anyone, before it is sent (#1799): `none` when the child has no payer to remind,
+ * `nobody` when every payer of the overdue charges is unreachable, `some` when only part of them is, `all` otherwise.
+ */
+export function reminderReachability(
+  charges: readonly { overdue: boolean; remaining: number; payerPersonId: string | null }[],
+  unreachablePayerIds: readonly string[],
+): 'none' | 'nobody' | 'some' | 'all' {
+  const payers = [...overdueByPayer(charges).keys()]
+  if (payers.length === 0) return 'none'
+  const unreachable = payers.filter((id) => unreachablePayerIds.includes(id)).length
+  if (unreachable === 0) return 'all'
+  return unreachable === payers.length ? 'nobody' : 'some'
+}
+
 /** The campaign stages after the delivery, when kits are at the club and may be handed over. */
 export const HAND_OVER_STATUSES: readonly CampaignStatus[] = ['delivered', 'completed']
 

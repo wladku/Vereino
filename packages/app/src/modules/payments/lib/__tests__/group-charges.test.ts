@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   COACH_PAYMENTS_HREF,
   HAND_OVER_STATUSES,
+  addReach,
   canHandOver,
   chargeBadgeShown,
   coachChargeBadge,
@@ -21,6 +22,8 @@ import {
   ownFirst,
   ownGroupIds,
   readCoachPaymentsUrl,
+  reminderChannels,
+  reminderReachability,
   tileGroupOf,
 } from '../group-charges'
 
@@ -202,6 +205,53 @@ describe('overdueByPayer', () => {
       ['p1', [a, c]],
       ['p2', [b]],
     ])
+  })
+})
+
+describe('reminderChannels', () => {
+  it('reaches a payer by e-mail with an address and in the app with an account', () => {
+    expect(reminderChannels({ email: 'payer@example.com', userId: 'u1' })).toEqual(['email', 'in_app'])
+    expect(reminderChannels({ email: 'payer@example.com', userId: null })).toEqual(['email'])
+    expect(reminderChannels({ email: null, userId: 'u1' })).toEqual(['in_app'])
+  })
+
+  it('reaches nobody without an address and an account, or without a contact', () => {
+    expect(reminderChannels({ email: null, userId: null })).toEqual([])
+    expect(reminderChannels({})).toEqual([])
+    expect(reminderChannels(undefined)).toEqual([])
+    expect(reminderChannels(null)).toEqual([])
+  })
+})
+
+describe('addReach', () => {
+  it('counts sent payers, those reached only in the app, and the unreachable', () => {
+    const empty = { sent: 0, withoutEmail: 0, unreachable: 0 }
+    const reach = [['email', 'in_app'], ['email'], ['in_app'], []].reduce(
+      (acc, channels) => addReach(acc, channels as ('email' | 'in_app')[]),
+      empty,
+    )
+    expect(reach).toEqual({ sent: 3, withoutEmail: 1, unreachable: 1 })
+    expect(empty).toEqual({ sent: 0, withoutEmail: 0, unreachable: 0 })
+  })
+})
+
+describe('reminderReachability', () => {
+  const charge = (payerPersonId: string | null, overdue = true, remaining = 100) => ({
+    overdue,
+    remaining,
+    payerPersonId,
+  })
+
+  it('is none without a payer of an overdue charge', () => {
+    expect(reminderReachability([charge(null), charge('p1', false), charge('p2', true, 0)], ['p1'])).toBe('none')
+  })
+
+  it('tells whether all, some or none of the payers are reachable', () => {
+    const charges = [charge('p1'), charge('p2'), charge('p1')]
+    expect(reminderReachability(charges, [])).toBe('all')
+    expect(reminderReachability(charges, ['p3'])).toBe('all')
+    expect(reminderReachability(charges, ['p2'])).toBe('some')
+    expect(reminderReachability(charges, ['p1', 'p2'])).toBe('nobody')
   })
 })
 

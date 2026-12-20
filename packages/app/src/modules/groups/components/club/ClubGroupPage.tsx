@@ -418,8 +418,12 @@ function Roster({ group }: { group: GroupDetail }) {
             {t('groups.club.inviteFamilies')}
           </Link>
         ) : null}
-        {/* Actions other modules add to the group, e.g. the sign-up QR code of `enrolment` (#869). */}
-        <InjectionSpot spotId="vereino:club:group:actions" context={{ groupId: group.id }} />
+        {/* Actions other modules add to the group, e.g. the sign-up QR code of `enrolment` (#869); `actingRole` is the
+            group read's (`coach` first), so the coach's guardian contacts of `activities` show to a coach only (#1801). */}
+        <InjectionSpot
+          spotId="vereino:club:group:actions"
+          context={{ groupId: group.id, actingRole: group.actingRole }}
+        />
         {canManage ? null : (
           <p className="text-muted-foreground text-sm" data-testid="club-roster-read-only">
             {t('groups.club.roster.readOnly')}

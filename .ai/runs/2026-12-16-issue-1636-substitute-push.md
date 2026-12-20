@@ -4,7 +4,7 @@
   skill `om-auto-fix-issue`.
 - **Issue:** #1636 (owner-authored, E05-CS4, spec story #1542).
 - **Branch:** `feat/issue-1636-substitute-gets-web-push`.
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (changelog file
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` (changelog file
   `2026-12-16-issue-1636-substitute-push.md`).
 
 ## Goal
@@ -47,7 +47,7 @@ gets `activities.substitution_assigned` as a web push too, as the owner decided 
 - `packages/app/src/modules/web_push/lib/__tests__/categories.test.ts`
 - `packages/app/src/modules/web_push/i18n/en.json`, `pl.json`
 - `packages/app/.ai/qa/tests/web_push/ISSUE-1636-substitute-push.spec.ts`
-- `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` and its changelog file
+- `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` and its changelog file
 
 ## Commands and results
 

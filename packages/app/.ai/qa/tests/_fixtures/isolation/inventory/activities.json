@@ -789,6 +789,9 @@
         }
       ]
     },
+    "/api/activities/groups/[id]/guardian-contacts": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:group" } }
+    },
     "/api/activities/occurrences/[id]/guardian-contacts": {
       "GET": { "probe": "foreign-id", "params": { "id": "$B:occurrence" } }
     },

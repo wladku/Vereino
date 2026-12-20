@@ -447,7 +447,7 @@ export async function saveAttendance(
   return call.result ?? null
 }
 
-// --- The consenting guardians' contacts (`GET /api/activities/occurrences/{id}/guardian-contacts`, #34) ---
+// --- The consenting guardians' contacts (`GET /api/activities/{occurrences|groups}/{id}/guardian-contacts`, #34, #1801) ---
 
 export type GuardianContactPerson = { personId: string; firstName: string; lastName: string }
 
@@ -459,18 +459,27 @@ export type GuardianContact = GuardianContactPerson & {
 
 export type GuardianContactsLoad = { status: 'ok'; items: GuardianContact[] } | { status: 'forbidden' }
 
+/** Whose contacts: a session's (the coach's attendance list) or a group's (the coach's group page, #1801). */
+export type GuardianContactsSource = { kind: 'occurrence' | 'group'; id: string }
+
 export const GUARDIAN_CONTACTS_QUERY_KEY = 'activities-guardian-contacts'
 
 class GuardianContactsLoadError extends Error {}
 
+/** The route that reads the contacts of `source`. */
+export function guardianContactsPath(source: GuardianContactsSource): string {
+  const collection = source.kind === 'group' ? 'groups' : 'occurrences'
+  return `/api/activities/${collection}/${encodeURIComponent(source.id)}/guardian-contacts`
+}
+
 /**
- * The contacts of one session, fetched only once the coach asks for them (`enabled`): every read is recorded, so the
- * page never reads them in the background or retries on its own, and nothing is cached — opening them again is a new,
- * logged read that reflects a withdrawn consent.
+ * The contacts of one session or group, fetched only once the coach asks for them (`enabled`): every read is
+ * recorded, so the page never reads them in the background or retries on its own, and nothing is cached — opening
+ * them again is a new, logged read that reflects a withdrawn consent.
  */
-export function useGuardianContacts(id: string, enabled: boolean) {
+export function useGuardianContacts(source: GuardianContactsSource, enabled: boolean) {
   return useQuery({
-    queryKey: [GUARDIAN_CONTACTS_QUERY_KEY, id],
+    queryKey: [GUARDIAN_CONTACTS_QUERY_KEY, source.kind, source.id],
     enabled,
     staleTime: Infinity,
     gcTime: 0,
@@ -478,10 +487,7 @@ export function useGuardianContacts(id: string, enabled: boolean) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async (): Promise<GuardianContactsLoad> => {
-      const call = await apiCall<{ items: GuardianContact[] }>(
-        `/api/activities/occurrences/${encodeURIComponent(id)}/guardian-contacts`,
-        OWN_FORBIDDEN_STATE,
-      )
+      const call = await apiCall<{ items: GuardianContact[] }>(guardianContactsPath(source), OWN_FORBIDDEN_STATE)
       if (call.status === 403) return { status: 'forbidden' }
       if (!call.ok || !call.result) throw new GuardianContactsLoadError(String(call.status))
       return { status: 'ok', items: call.result.items }

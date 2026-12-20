@@ -200,22 +200,27 @@ const setUpClub: ModuleCli = {
 }
 
 /**
- * `activities contact-access-log --tenant <id> --org <id> [--occurrence <id>]`: prints the newest 100 reads of guardian
- * contacts (REQ-037, DD-39; #34) as one JSON document `{ rows }`, newest first — who, in which role, which session,
- * which person ids, why — for a club's data-protection request. The rows hold ids only; the contacts are never logged.
+ * `activities contact-access-log --tenant <id> --org <id> [--occurrence <id> | --group <id>]`: prints the newest 100
+ * reads of guardian contacts (REQ-037, DD-39; #34, #1801) as one JSON document `{ rows }`, newest first — who, in which
+ * role, which session or which group page, which person ids, why — for a club's data-protection request. The rows hold
+ * ids only; the contacts are never logged.
  */
 const contactAccessLogCli: ModuleCli = {
   command: 'contact-access-log',
   async run(argv) {
-    const { tenant, org, occurrence } = readOptions(argv, ['tenant', 'org', 'occurrence'])
-    if (!tenant || !org) {
+    const { tenant, org, occurrence, group } = readOptions(argv, ['tenant', 'org', 'occurrence', 'group'])
+    if (!tenant || !org || (occurrence && group)) {
       process.stderr.write(
-        'Usage: mercato activities contact-access-log --tenant <tenantId> --org <organizationId> [--occurrence <id>]\n',
+        'Usage: mercato activities contact-access-log --tenant <tenantId> --org <organizationId> [--occurrence <id> | --group <id>]\n',
       )
       throw new Error('[internal] activities contact-access-log: invalid options')
     }
     const container = await createRequestContainer()
-    const rows = await listContactAccessLog(container, { tenantId: tenant, organizationId: org }, occurrence)
+    const rows = await listContactAccessLog(
+      container,
+      { tenantId: tenant, organizationId: org },
+      { occurrenceId: occurrence, groupId: group },
+    )
     process.stdout.write(`${JSON.stringify({ rows })}\n`)
   },
 }
