@@ -322,12 +322,15 @@ export function RosterPanel({
       {t('groups.memberships.actions.add')}
     </Button>
   ) : null
+  // One "Add to roster" (#1802): the empty active view offers it in its empty state, every other state in the header.
+  const rosterEmpty = !listQuery.isLoading && !listQuery.error && (listQuery.data?.items.length ?? 0) === 0
+  const emptyStateOffersAdd = view === 'active' && rosterEmpty
   const emptyState = (
     <div data-testid={`roster-empty-${view}`}>
       <EmptyState
         title={t(`groups.memberships.empty.${view}.title`)}
         description={t(`groups.memberships.empty.${view}.text`)}
-        actions={view === 'active' ? addButton : undefined}
+        actions={emptyStateOffersAdd ? addButton : undefined}
       />
     </div>
   )
@@ -374,8 +377,8 @@ export function RosterPanel({
             </p>
           ) : null}
           <DataTable<MembershipRow>
-            title={t('groups.memberships.title')}
-            actions={addButton}
+            // No "Roster" title (#1802): the group's tab already says it, and the views above carry the counts.
+            actions={emptyStateOffersAdd ? undefined : addButton}
             columns={columns}
             data={listQuery.data?.items ?? []}
             isLoading={listQuery.isLoading}

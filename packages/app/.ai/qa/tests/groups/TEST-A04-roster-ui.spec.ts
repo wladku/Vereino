@@ -13,7 +13,7 @@ import { uiText } from '../_fixtures/ui-text'
 // member; a wrongly added, never used membership is removed after a confirmation that says issued charges stay; an
 // upcoming row offers Edit and Remove but not End; Edit and End save their dates; `?personId=…&role=coach` opens the
 // dialog with the person and role chosen; the person search is a labelled group and a dialog error is tied to its
-// fields (#359) — at 375 px and on desktop, in both locales, light and dark, axe clean.
+// fields (#359); an empty roster shows one "Add to roster" and no repeated "Roster" heading (#1802) — at 375 px and on desktop, in both locales, light and dark, axe clean.
 test.describe.configure({ timeout: 300_000 })
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000'
@@ -44,6 +44,7 @@ test('TEST-A04 roster tab: views with totals in the URL, add by first name witho
     const today = calendarDate()
     const academy = await createStructure(request, token, 'sections', { name: 'Akademia piłkarska' })
     const team = await createGroup(request, token, { sectionId: academy, name: 'Orliki', kind: 'team' })
+    const emptyTeam = await createGroup(request, token, { sectionId: academy, name: 'Żaki', kind: 'team' })
     const person = (firstName: string, lastName: string, age: number) =>
       createPerson(request, token, { firstName, lastName, birthDate: birthDateTurning(age) })
     const coach = await person('Rafał', 'Trener', 40)
@@ -174,6 +175,19 @@ test('TEST-A04 roster tab: views with totals in the URL, add by first name witho
           (await roster(request, club.adminToken, team)).items.find((item) => item.personId === nowak)?.validTo,
       )
       .toBe(addDays(today, 13))
+
+    // An empty roster offers "Add to roster" once, in its empty state, and repeats no "Roster" heading under the
+    // record's "Roster" tab (#1802); a filled roster keeps the one button in the table header.
+    await page.goto(`/backend/groups/groups/${emptyTeam}?tab=roster&status=active`)
+    await expect(page.getByTestId('roster-empty-active')).toBeVisible()
+    await expect(page.getByTestId('roster-add')).toHaveCount(1)
+    await expect(page.getByTestId('roster-empty-active').getByTestId('roster-add')).toBeVisible()
+    await expect(page.getByRole('heading', { name: uiText('groups.memberships.title', { exact: true }) })).toHaveCount(
+      0,
+    )
+    await page.goto(href)
+    await expect(page.getByText('Rafał Trener')).toBeVisible()
+    await expect(page.getByTestId('roster-add')).toHaveCount(1)
 
     // The deep link of spec L J-L07 opens the dialog with the person and the role chosen.
     await page.goto(`/backend/groups/groups/${team}?tab=roster&personId=${kowalski}&role=coach`)
