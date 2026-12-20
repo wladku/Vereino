@@ -141,6 +141,31 @@ export function facilityAgreementOf(terms: FacilityTerms): FacilityAgreement {
   return { paymentDeadlineDays: terms.paymentDeadlineDays ?? null, autoExpireUnpaid: terms.autoExpireUnpaid ?? false }
 }
 
+/**
+ * The Terms cell of a management agreement in the contracts table (mockup B-07, `app.ts:1490`; #1777): the payment
+ * deadline and the expiry rule as one line ("Pay 5 days before the start; unpaid rentals cancelled automatically"),
+ * or null for any other kind. Unset days read as the facilities default ("3 days, default"). `t` is the translate
+ * function of the page, `dayForm` the catalog plural form of the day count (`pluralForm` of `lib/public-page.ts`).
+ */
+export function facilityTermsNote(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  dayForm: (count: number) => string,
+  kind: string | null,
+  terms: FacilityTerms | null | undefined,
+): string | null {
+  if (kind !== 'facility_management') return null
+  const agreement = facilityAgreementOf(terms ?? {})
+  const days = agreement.paymentDeadlineDays
+  const payment =
+    days === null
+      ? t('club_core.contracts.terms.paymentDefault')
+      : t(`club_core.contracts.terms.payment.${dayForm(days)}`, { days })
+  const expiry = t(
+    agreement.autoExpireUnpaid ? 'club_core.contracts.terms.autoExpire' : 'club_core.contracts.terms.noAutoExpire',
+  )
+  return t('club_core.contracts.terms.note', { payment, expiry })
+}
+
 /** The model's rates a contract lacks; empty when it can price a month in that model. */
 export function missingCoachTerms(terms: CoachTerms, model: CoachSettlementModel): CoachTermField[] {
   return COACH_TERMS_BY_MODEL[model].filter((field) => terms[field] === undefined)

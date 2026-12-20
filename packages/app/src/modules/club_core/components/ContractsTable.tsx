@@ -1,7 +1,8 @@
 'use client'
 // `/backend/club/contracts` (club spec UI table; README B-07; #96): the club's contracts with persons and institutions,
 // their period and — for a coach — the rates in złoty; filtered by kind. Navigation spec REQ-N12 (B-07; #262): the
-// mockup's columns From, Base, Per unit and Match; `?institutionId=` (the link of an institution row) lists that
+// mockup's columns From, Base, Per unit and Match (and since #1777 Terms: a management agreement's rental terms, the
+// mockup's notes of `app.ts:1490`); `?institutionId=` (the link of an institution row) lists that
 // institution's contracts, with a way back to the institutions and to all contracts.
 import * as React from 'react'
 import Link from 'next/link'
@@ -20,7 +21,8 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError, useClubVocabularyT } from '@vereino/ui'
-import { CONTRACT_KINDS, contractRateColumns } from '../lib/contracts'
+import { CONTRACT_KINDS, contractRateColumns, facilityTermsNote } from '../lib/contracts'
+import { pluralForm } from '../lib/public-page'
 import { formatOptionalCalendarDate } from '../lib/display-format'
 import { errorMessage, type TableColumns, type Translate } from './client-helpers'
 import { formatRate, type ContractRow } from './contracts-shared'
@@ -78,6 +80,23 @@ function buildColumns(t: Translate, locale: string): TableColumns<ContractRow> {
         return rate === null ? dash : <span className="whitespace-nowrap tabular-nums">{formatRate(rate, locale)}</span>
       },
     })),
+    {
+      id: 'terms',
+      header: t('club_core.contracts.columns.terms'),
+      enableSorting: false,
+      // The whole terms line wraps instead of being cut at the platform's default width.
+      meta: { priority: 5, truncate: false },
+      cell: ({ row }) => {
+        const note = facilityTermsNote(t, (count) => pluralForm(locale, count), row.original.kind, row.original.terms)
+        return note === null ? (
+          dash
+        ) : (
+          <span className="block min-w-48 whitespace-normal" data-testid={`contract-terms-${row.original.id}`}>
+            {note}
+          </span>
+        )
+      },
+    },
     {
       accessorKey: 'updatedAt',
       header: t('club_core.contracts.columns.updated'),

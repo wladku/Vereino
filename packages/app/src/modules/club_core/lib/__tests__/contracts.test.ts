@@ -8,6 +8,7 @@ import {
   contractRateColumns,
   contractOn,
   facilityAgreementOf,
+  facilityTermsNote,
   invalidFacilityTerm,
   missingCoachTerms,
   overlappingContract,
@@ -55,6 +56,29 @@ describe('management agreement terms (facilities parity DD-R10; #284)', () => {
     expect(parseContractTerms('coach', stored)).toEqual({ baseMonthly: 100 })
     expect(parseContractTerms('coach', null)).toBeNull()
     expect(parseContractTerms(null, undefined)).toBeNull()
+  })
+
+  it('writes the Terms cell of a management agreement, and none for another kind (B-07; #1777)', () => {
+    const t = (key: string, params?: Record<string, string | number>) =>
+      params
+        ? `${key}(${Object.entries(params)
+            .map(([k, v]) => `${k}=${String(v)}`)
+            .join(',')})`
+        : key
+    const dayForm = (count: number) => (count === 1 ? 'one' : 'other')
+    expect(facilityTermsNote(t, dayForm, 'coach', { paymentDeadlineDays: 5 })).toBeNull()
+    expect(facilityTermsNote(t, dayForm, null, null)).toBeNull()
+    expect(facilityTermsNote(t, dayForm, 'facility_management', null)).toBe(
+      'club_core.contracts.terms.note(payment=club_core.contracts.terms.paymentDefault,expiry=club_core.contracts.terms.noAutoExpire)',
+    )
+    expect(
+      facilityTermsNote(t, dayForm, 'facility_management', { paymentDeadlineDays: 1, autoExpireUnpaid: true }),
+    ).toBe(
+      'club_core.contracts.terms.note(payment=club_core.contracts.terms.payment.one(days=1),expiry=club_core.contracts.terms.autoExpire)',
+    )
+    expect(facilityTermsNote(t, dayForm, 'facility_management', { paymentDeadlineDays: 0 })).toBe(
+      'club_core.contracts.terms.note(payment=club_core.contracts.terms.payment.other(days=0),expiry=club_core.contracts.terms.noAutoExpire)',
+    )
   })
 
   it('makes the unset agreement terms explicit', () => {

@@ -2,8 +2,8 @@
 // `/backend/club/sections` (club spec UI table): sections in the caller's scope with their coordinators (added by
 // the `people` response enricher) and a "no coordinator" warning on an active section without one — a warning, the
 // section still works. Since #29 each row shows the section's effective logo (its own, else the club's, else the
-// initial of the club name), and a coordinator opens their section's edit page for its public content. UX parity spec
-// REQ-U02 (B-04): the columns Groups (the `groups` enrichment's active group count) and Public, the row actions
+// initial of the club name; the club's one captioned "club", mockup B-04, #1777), and a coordinator opens their
+// section's edit page for its public content. UX parity spec REQ-U02 (B-04): the columns Groups (the `groups` enrichment's active group count) and Public, the row actions
 // Deactivate (confirmed; a 409 `section_has_active_groups` turns into the list of the groups) and Activate, and an
 // empty state with "Add section".
 import * as React from 'react'
@@ -34,11 +34,11 @@ import { StatusTag } from '@vereino/ui'
 
 type ClubBranding = { shortName: string | null; logoAttachmentId: string | null }
 
-function SectionLogo({ row, club }: { row: SectionRow; club: ClubBranding | null }) {
+function SectionLogo({ row, club, t }: { row: SectionRow; club: ClubBranding | null; t: Translate }) {
   const logo = effectiveLogo({ sectionLogoId: row.logoAttachmentId, clubLogoId: club?.logoAttachmentId ?? null })
   const url = staffLogoUrl(logo.attachmentId, 64)
   if (url) {
-    return (
+    const image = (
       <Image
         src={url}
         alt=""
@@ -48,6 +48,16 @@ function SectionLogo({ row, club }: { row: SectionRow; club: ClubBranding | null
         className="bg-muted size-8 rounded object-contain"
         data-logo-source={logo.source}
       />
+    )
+    if (logo.source !== 'club') return image
+    // Mockup B-04 (`app.ts:1439`; #1777): a section without its own logo shows the club's, captioned "club".
+    return (
+      <span className="flex items-center gap-1.5">
+        {image}
+        <span className="text-muted-foreground text-xs" data-testid={`section-club-logo-${row.id}`}>
+          {t('club_core.sections.clubLogo')}
+        </span>
+      </span>
     )
   }
   return (
@@ -72,7 +82,7 @@ function buildColumns(t: Translate, club: ClubBranding | null): TableColumns<Sec
       meta: { priority: 1 },
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
-          <SectionLogo row={row.original} club={club} />
+          <SectionLogo row={row.original} club={club} t={t} />
           <span>{row.original.name}</span>
         </span>
       ),
