@@ -2,10 +2,9 @@
 // "Account deletion"; #1827): a person's login was deleted (`people.persons.close_account` or the member's own
 // "Delete account") — that user's calendar feeds in the club are deleted. Until this runs the feed already answers
 // 404 (the active-holder check finds no user). Persistent; idempotent (a second run deletes nothing).
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { z } from 'zod'
-import { deleteCalendarFeedsOfUser } from '../data/queries'
+import { deleteCalendarFeedsOfUserIn } from '../data/queries'
 
 export const metadata = {
   event: 'people.person.account_closed',
@@ -20,6 +19,5 @@ export default async function handle(payload: unknown): Promise<void> {
   if (!parsed.success) return
   const { tenantId, organizationId, userId } = parsed.data
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em').fork()
-  await deleteCalendarFeedsOfUser(em, { tenantId, organizationId }, userId)
+  await deleteCalendarFeedsOfUserIn(container, { tenantId, organizationId }, userId)
 }

@@ -1177,7 +1177,8 @@ const calendarFeedColumns = tokenLinkColumns({ use: 'until_expiry' })
 })
 @Index({ name: 'activities_calendar_feeds_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class CalendarFeed extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps | 'usedCount' | 'lastUsedAt' | 'showPlace' | 'showFirstNames' | 'lastReadOn'
+  [OptionalProps]?:
+    ScopedEntityOptionalProps | 'usedCount' | 'lastUsedAt' | 'showPlace' | 'showFirstNames' | 'lastReadOn'
 
   @Property(calendarFeedColumns.tokenHash)
   tokenHash!: string

@@ -40,7 +40,7 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; dat
 
 const PERSPECTIVES_FIELD = 'club-profile-calendar-feed-perspectives'
 const HEADING_ID = 'club-profile-calendar-feed'
-const ADDRESS_HEADING_ID = 'club-profile-calendar-feed-address'
+const ADDRESS_HEADING_ID = 'club-profile-calendar-feed-address-title'
 
 function optionsOf(state: CalendarFeedState): FeedOptions {
   if (state.feed) {
@@ -67,8 +67,7 @@ export function ProfileCalendarFeedSection() {
   const sectionRef = React.useRef<HTMLElement | null>(null)
   const addressHeadingRef = React.useRef<HTMLHeadingElement | null>(null)
 
-  const reload = React.useCallback(async () => {
-    const data = await fetchCalendarFeed()
+  const apply = React.useCallback((data: CalendarFeedState | null) => {
     if (!data) {
       setLoad({ status: 'error' })
       return
@@ -77,9 +76,19 @@ export function ProfileCalendarFeedSection() {
     setOptions(optionsOf(data))
   }, [])
 
+  const reload = React.useCallback(async () => {
+    apply(await fetchCalendarFeed())
+  }, [apply])
+
   React.useEffect(() => {
-    void reload()
-  }, [reload])
+    let alive = true
+    void fetchCalendarFeed().then((data) => {
+      if (alive) apply(data)
+    })
+    return () => {
+      alive = false
+    }
+  }, [apply])
 
   React.useEffect(() => {
     if (issued) addressHeadingRef.current?.focus()

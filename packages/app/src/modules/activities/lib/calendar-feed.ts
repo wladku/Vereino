@@ -34,7 +34,10 @@ export const CALENDAR_FEED_PHASE_PERSPECTIVES: readonly CalendarFeedPerspective[
 
 /** The club-zone dates the feed covers around `today` (Q-CF05): 77 days, today included. */
 export function calendarFeedWindow(today: CalendarDate): { from: CalendarDate; to: CalendarDate } {
-  return { from: addCalendarDays(today, -CALENDAR_FEED_DAYS_BACK), to: addCalendarDays(today, CALENDAR_FEED_DAYS_AHEAD) }
+  return {
+    from: addCalendarDays(today, -CALENDAR_FEED_DAYS_BACK),
+    to: addCalendarDays(today, CALENDAR_FEED_DAYS_AHEAD),
+  }
 }
 
 /**
@@ -107,13 +110,16 @@ export type FeedTitleInput = {
 
 /**
  * *Domain Vocabulary* → Event title: `{group} · {activity name or type}`, the club event's name for a part session,
- * the wards' first names in brackets when chosen, and the localized "Cancelled: " prefix of a cancelled session
- * (DD-CF06). Never another person's name.
+ * the wards' first names in brackets (in alphabetical order) when chosen, and the localized "Cancelled: " prefix of a
+ * cancelled session (DD-CF06). Never another person's name.
  */
 export function feedEventTitle(input: FeedTitleInput, cancelledPrefix: string): string {
   const what = input.activityName?.trim() || input.typeLabel
   const base = input.clubEventName?.trim() || (input.groupName?.trim() ? `${input.groupName.trim()} · ${what}` : what)
-  const names = input.firstNames.map((name) => name.trim()).filter((name) => name.length > 0)
+  const names = input.firstNames
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+    .sort((a, b) => a.localeCompare(b))
   const titled = names.length > 0 ? `${base} (${names.join(', ')})` : base
   return input.cancelled ? `${cancelledPrefix}${titled}` : titled
 }

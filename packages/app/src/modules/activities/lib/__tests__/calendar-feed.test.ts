@@ -101,7 +101,9 @@ describe('event rules (DD-CF06, *Domain Vocabulary*)', () => {
     expect(feedEventTitle(base, 'Cancelled: ')).toBe('U10 · Training')
     expect(feedEventTitle({ ...base, activityName: ' Morning run ' }, 'Cancelled: ')).toBe('U10 · Morning run')
     expect(feedEventTitle({ ...base, activityName: '  ' }, 'Cancelled: ')).toBe('U10 · Training')
-    expect(feedEventTitle({ ...base, firstNames: ['Ola', ' ', 'Kuba'] }, 'Cancelled: ')).toBe('U10 · Training (Ola, Kuba)')
+    expect(feedEventTitle({ ...base, firstNames: ['Ola', ' ', 'Kuba'] }, 'Cancelled: ')).toBe(
+      'U10 · Training (Kuba, Ola)',
+    )
     expect(feedEventTitle({ ...base, cancelled: true }, 'Odwołane: ')).toBe('Odwołane: U10 · Training')
     expect(feedEventTitle({ ...base, groupName: null }, 'x')).toBe('Training')
     expect(feedEventTitle({ ...base, groupName: '  ' }, 'x')).toBe('Training')

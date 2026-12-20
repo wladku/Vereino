@@ -20,10 +20,15 @@ import { User } from '@open-mercato/core/modules/auth/data/entities'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getSecurityEmailBaseUrl } from '@open-mercato/shared/lib/url'
 import { calendarDateInZone, clubOrigin, type CalendarDate, type Scope } from '@vereino/core'
-import { contactResolver, renderLocalized, scopeContract, type TokenLinkService } from '@/modules/foundation'
+import {
+  clubLabelOfHost,
+  contactResolver,
+  renderLocalized,
+  scopeContract,
+  type TokenLinkService,
+} from '@/modules/foundation'
 import type { ClubCoreAccessState } from '../../club_core/services/access-state'
 import type { ClubCorePublicSite } from '../../club_core/services/public-site'
-import { requestHost } from '../../club_core/lib/club-host'
 import { CalendarFeed } from '../data/entities'
 import {
   ACTIVITIES_CALENDAR_FEEDS,
@@ -207,9 +212,9 @@ export async function readCalendarFeed(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string | null> {
   if (!calendarFeedsEnabled(env)) return null
-  const host = requestHost(hostHeader, env)
-  if (host.kind !== 'club' || !container.hasRegistration(PUBLIC_SITE)) return null
-  const club = await container.resolve<ClubCorePublicSite>(PUBLIC_SITE).clubForHost(host.slug)
+  const label = clubLabelOfHost(hostHeader, env)
+  if (!label || !container.hasRegistration(PUBLIC_SITE)) return null
+  const club = await container.resolve<ClubCorePublicSite>(PUBLIC_SITE).clubForHost(label)
   if (!club) return null
   const scope = { tenantId: club.tenantId, organizationId: club.organizationId }
   const em = container.resolve<EntityManager>('em').fork()

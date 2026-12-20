@@ -67,7 +67,11 @@ const stateSchema = z.object({
 
 const writeErrors = [
   { status: 400, description: 'Validation failed, lock_token_required', schema: errorSchema },
-  { status: 404, description: 'calendar_feeds_disabled (the switch is off), calendar_feed_not_found', schema: errorSchema },
+  {
+    status: 404,
+    description: 'calendar_feeds_disabled (the switch is off), calendar_feed_not_found',
+    schema: errorSchema,
+  },
   { status: 409, description: 'optimistic_lock_conflict (a stale `updatedAt`)', schema: errorSchema },
 ]
 

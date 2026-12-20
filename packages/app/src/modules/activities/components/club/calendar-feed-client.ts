@@ -49,23 +49,28 @@ function failure(status: number, body: unknown): FeedWriteFailure {
   return { ok: false, reason: 'error' }
 }
 
-async function send<T>(
+async function send(
   path: string,
   method: 'POST' | 'PUT' | 'DELETE',
   body: Record<string, unknown>,
-): Promise<{ ok: true; result: T | null } | FeedWriteFailure> {
-  const call = await apiCall<T>(path, { method, headers: JSON_HEADERS, body: JSON.stringify(body) })
+): Promise<{ ok: true; result: unknown } | FeedWriteFailure> {
+  const call = await apiCall<unknown>(path, { method, headers: JSON_HEADERS, body: JSON.stringify(body) })
   if (call.ok) return { ok: true, result: call.result ?? null }
   return failure(call.status, call.result)
+}
+
+/** An issued feed (create, reissue): the answer must carry the feed and its address. */
+function issuedOf(result: unknown): { ok: true; issued: IssuedFeed } | FeedWriteFailure {
+  const issued = result as IssuedFeed | null
+  return issued?.feed && issued.address ? { ok: true, issued } : { ok: false, reason: 'error' }
 }
 
 export async function createCalendarFeed(
   options: FeedOptions,
   locale: string,
 ): Promise<{ ok: true; issued: IssuedFeed } | FeedWriteFailure> {
-  const sent = await send<IssuedFeed>(CALENDAR_FEED_PATH, 'POST', { ...options, locale })
-  if (!sent.ok) return sent
-  return sent.result ? { ok: true, issued: sent.result } : { ok: false, reason: 'error' }
+  const sent = await send(CALENDAR_FEED_PATH, 'POST', { ...options, locale })
+  return sent.ok ? issuedOf(sent.result) : sent
 }
 
 export async function updateCalendarFeed(
@@ -73,19 +78,21 @@ export async function updateCalendarFeed(
   locale: string,
   updatedAt: string,
 ): Promise<{ ok: true; feed: CalendarFeed } | FeedWriteFailure> {
-  const sent = await send<{ feed: CalendarFeed }>(CALENDAR_FEED_PATH, 'PUT', { ...options, locale, updatedAt })
+  const sent = await send(CALENDAR_FEED_PATH, 'PUT', { ...options, locale, updatedAt })
   if (!sent.ok) return sent
-  return sent.result ? { ok: true, feed: sent.result.feed } : { ok: false, reason: 'error' }
+  const feed = (sent.result as { feed?: CalendarFeed } | null)?.feed
+  return feed ? { ok: true, feed } : { ok: false, reason: 'error' }
 }
 
-export async function reissueCalendarFeed(updatedAt: string): Promise<{ ok: true; issued: IssuedFeed } | FeedWriteFailure> {
-  const sent = await send<IssuedFeed>(`${CALENDAR_FEED_PATH}/reissue`, 'POST', { updatedAt })
-  if (!sent.ok) return sent
-  return sent.result ? { ok: true, issued: sent.result } : { ok: false, reason: 'error' }
+export async function reissueCalendarFeed(
+  updatedAt: string,
+): Promise<{ ok: true; issued: IssuedFeed } | FeedWriteFailure> {
+  const sent = await send(`${CALENDAR_FEED_PATH}/reissue`, 'POST', { updatedAt })
+  return sent.ok ? issuedOf(sent.result) : sent
 }
 
 export async function revokeCalendarFeed(updatedAt: string): Promise<{ ok: true } | FeedWriteFailure> {
-  const sent = await send<null>(CALENDAR_FEED_PATH, 'DELETE', { updatedAt })
+  const sent = await send(CALENDAR_FEED_PATH, 'DELETE', { updatedAt })
   return sent.ok ? { ok: true } : sent
 }
 
