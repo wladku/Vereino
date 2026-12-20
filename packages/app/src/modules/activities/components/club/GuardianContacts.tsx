@@ -1,15 +1,16 @@
 'use client'
 // The "Contacts" section of the coach's attendance list (club spec REQ-037, DD-39, UI row
-// `/club/occurrences/[id]/attendance`; #34): the phone and e-mail of the guardians who consented, read only when the
-// coach asks — each read is recorded — with the children each guardian is responsible for. A guardian who withdrew the
-// consent is gone from the next read.
+// `/club/occurrences/[id]/attendance`; #34) and of the coach's group page (`/club/groups/[id]`, #1801): the phone and
+// e-mail of the guardians who consented, read only when the coach asks — each read is recorded — with the children each
+// guardian is responsible for. A guardian who withdrew the consent is gone from the next read. An empty list says how a
+// guardian switches the sharing on.
 import * as React from 'react'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, useVocabularyT } from '@vereino/ui'
-import { fullName, useGuardianContacts, type GuardianContact } from './club-client'
+import { fullName, useGuardianContacts, type GuardianContact, type GuardianContactsSource } from './club-client'
 
 function ContactItem({ contact }: { contact: GuardianContact }) {
   const t = useVocabularyT(useT())
@@ -46,10 +47,11 @@ function ContactItem({ contact }: { contact: GuardianContact }) {
   )
 }
 
-export function GuardianContacts({ occurrenceId }: { occurrenceId: string }) {
+export function GuardianContacts({ source }: { source: GuardianContactsSource }) {
   const t = useVocabularyT(useT())
   const [requested, setRequested] = React.useState(false)
-  const query = useGuardianContacts(occurrenceId, requested)
+  const query = useGuardianContacts(source, requested)
+  const ofGroup = source.kind === 'group'
   let body: React.ReactNode = null
   if (!requested) {
     body = (
@@ -84,14 +86,21 @@ export function GuardianContacts({ occurrenceId }: { occurrenceId: string }) {
   } else if (query.data.status === 'forbidden') {
     body = (
       <Alert style="light" status="warning" data-testid="club-contacts-forbidden">
-        <p className="max-w-prose">{t('activities.club.contacts.forbidden')}</p>
+        <p className="max-w-prose">
+          {t(ofGroup ? 'activities.club.contacts.forbiddenGroup' : 'activities.club.contacts.forbidden')}
+        </p>
       </Alert>
     )
   } else if (query.data.items.length === 0) {
     body = (
-      <p className="text-muted-foreground text-sm" data-testid="club-contacts-empty">
-        {t('activities.club.contacts.empty')}
-      </p>
+      <div className="flex flex-col gap-1" data-testid="club-contacts-empty">
+        <p className="text-muted-foreground text-sm">
+          {t(ofGroup ? 'activities.club.contacts.emptyGroup' : 'activities.club.contacts.empty')}
+        </p>
+        <p className="text-muted-foreground max-w-prose text-sm" data-testid="club-contacts-how-to-share">
+          {t('activities.club.contacts.howToShare')}
+        </p>
+      </div>
     )
   } else {
     body = (

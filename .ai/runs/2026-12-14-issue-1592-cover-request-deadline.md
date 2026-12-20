@@ -1,7 +1,7 @@
 # Run: issue #1592 — a cover request opens only until the 2-hour deadline
 
 - **Goal and trigger:** cezar run `0dd83d3e` (`vereino-issue`, label `cezar` on #1592), `om-auto-fix-issue`. Implement the owner decision recorded on #1592 (2026-12-14): option (a) and the "still open" nit.
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (BR-CS1, BR-CS5, TEST-CS09).
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` (BR-CS1, BR-CS5, TEST-CS09).
 - **Branch:** `feat/issue-1592-cover-request-deadline-absence` (run `0dd83d3e`, on top of #1591), then `feat/issue-1592-cover-request-deadline-absence-v2` (run `bed3ab5e`, on `main`).
 
 ## Steps

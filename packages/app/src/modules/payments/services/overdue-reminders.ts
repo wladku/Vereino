@@ -17,6 +17,7 @@ import { chargeIdsOfConfirmedLeaves } from '../data/queries'
 import type { ChargeReminderParams } from '../emails/templates'
 import { OPEN_CHARGE_STATUSES, amountDueOf, remainingOf } from '../lib/charge-ledger'
 import { COURSE_SETTLEMENT_LABEL } from '../lib/course-leave'
+import { reminderChannels } from '../lib/group-charges'
 import { MAX_REMINDERS, reminderBatches, type ReminderCandidate } from '../lib/payments-rules'
 import { clubClock, findPersons, type PaymentsScope } from './directory'
 import { paidTotals } from './ledger'
@@ -137,10 +138,7 @@ export async function sendOverdueReminders(
   for (const [payerPersonId, { listed, reminded }] of batches) {
     try {
       const contact = contacts.get(payerPersonId)
-      const channels: Recipient['channels'][number][] = [
-        ...(contact?.email ? (['email'] as const) : []),
-        ...(contact?.userId ? (['in_app'] as const) : []),
-      ]
+      const channels = reminderChannels(contact)
       if (!contact || channels.length === 0) {
         counts.unreachable += 1
         continue

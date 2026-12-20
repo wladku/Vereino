@@ -9,7 +9,7 @@
 // conflict is surfaced with the shared banner. While the commit runs, its progress job shows under the actions (#585).
 import * as React from 'react'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { AccessDeniedMessage, ErrorMessage, LoadingMessage, RecordNotFoundState } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -88,6 +88,25 @@ function SummaryTiles({ record, t }: { record: ImportRow; t: Translate }) {
   )
 }
 
+/** The answer of `PUT /api/people/imports/{id}/rows/{rowId}`. */
+type DecideRowResult = {
+  id: string
+  decision: ImportDecisionAction | null
+  decisionPersonId: string | null
+  updatedAt: string
+}
+
+/** The decided row as the server now holds it, until the rows are read again (#1795). */
+function applyDecision(item: ImportRowRow, decided: DecideRowResult): ImportRowRow {
+  if (item.id !== decided.id) return item
+  const decisionPerson = decided.decisionPersonId
+    ? item.decisionPerson?.personId === decided.decisionPersonId
+      ? item.decisionPerson
+      : { personId: decided.decisionPersonId, name: null }
+    : null
+  return { ...item, decision: decided.decision, decisionPerson, updatedAt: decided.updatedAt }
+}
+
 function decisionLabel(t: Translate, row: ImportRowRow): string {
   if (!row.decision) return row.needsDecision ? t('people.imports.rows.decisionNeeded') : t('people.common.empty')
   if (row.decision === 'match') {
@@ -114,6 +133,7 @@ function CommitProgress({ t, progress }: { t: Translate; progress: ImportRow['co
 
 export function ImportRecord({ id }: { id: string }) {
   const t = useT()
+  const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [filter, setFilter] = React.useState<Filter>('all')
   const [page, setPage] = React.useState(1)
@@ -163,12 +183,19 @@ export function ImportRecord({ id }: { id: string }) {
   const record = recordQuery.data?.status === 'ok' ? recordQuery.data.record : null
   const open = record?.status === 'previewed'
 
+  // A decision keeps every row action disabled until the rows are read again (#1795): the buttons used to come back
+  // while the table still held the decided row with its old lock token, so a quick second click sent a stale token
+  // and the server answered 409. The ref also refuses a second click that lands before React re-renders `busy`, and
+  // the answer's new `updatedAt` goes into the cached row at once, so the row never holds a spent token.
+  const deciding = React.useRef(false)
   const decide = React.useCallback(
     async (row: ImportRowRow, action: ImportDecisionAction, personId?: string) => {
+      if (deciding.current) return
+      deciding.current = true
       setBusy(true)
       try {
-        await withScopedApiRequestHeaders(buildOptimisticLockHeader(row.updatedAt), () =>
-          apiCallOrThrow(
+        const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(row.updatedAt), () =>
+          apiCallOrThrow<DecideRowResult>(
             `/api/people/imports/${encodeURIComponent(id)}/rows/${encodeURIComponent(row.id)}`,
             {
               method: 'PUT',
@@ -178,17 +205,27 @@ export function ImportRecord({ id }: { id: string }) {
             { errorMessage: t('people.imports.errors.decide') },
           ),
         )
+        const decided = call.result
+        if (decided?.updatedAt) {
+          queryClient.setQueriesData<Paged<ImportRowRow>>({ queryKey: ['people-import-rows', id] }, (current) =>
+            current ? { ...current, items: current.items.map((item) => applyDecision(item, decided)) } : current,
+          )
+        }
         flash(t('people.imports.flash.decided', { row: row.rowNo }), 'success')
       } catch (error: unknown) {
         if (!surfaceRecordConflict(error, t, { onRefresh: () => void refresh() })) {
           flash(errorMessage(error, t('people.imports.errors.decide')), 'error')
         }
       } finally {
-        setBusy(false)
-        await refresh()
+        try {
+          await refresh()
+        } finally {
+          deciding.current = false
+          setBusy(false)
+        }
       }
     },
-    [id, refresh, t],
+    [id, queryClient, refresh, t],
   )
 
   const columns = React.useMemo<TableColumns<ImportRowRow>>(
@@ -383,9 +420,12 @@ export function ImportRecord({ id }: { id: string }) {
         flash(code ? t(`people.errors.${code}`) : errorMessage(error, t(`people.imports.errors.${action}`)), 'error')
       }
     } finally {
-      setBusy(false)
       setCommitting(false)
-      await refresh()
+      try {
+        await refresh()
+      } finally {
+        setBusy(false)
+      }
     }
   }
 

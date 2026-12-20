@@ -521,6 +521,7 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspOutlineRemindedAt'
     | 'completedByPersonId'
     | 'completedAt'
+    | 'cancelledAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -656,6 +657,14 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'completed_at', type: Date, nullable: true })
   completedAt?: Date | null
+
+  /**
+   * When the session was cancelled (#1781): set to the command time by every command that moves it to `cancelled`,
+   * cleared by every command that brings it back to `planned`. Null on a session that is not cancelled, and on one
+   * cancelled before it was recorded (unknown; no backfill).
+   */
+  @Property({ name: 'cancelled_at', type: Date, nullable: true })
+  cancelledAt?: Date | null
 }
 
 /**
@@ -949,18 +958,28 @@ export class AttendancePolicy extends ScopedEntityBase {
 
 /**
  * One read of guardian contacts by a coach (club spec *Data Models* → `activities_contact_access_log`, REQ-037, DD-39;
- * foundation II P-27, P-28; #34): who read, in which role, for which session and which guardians, and why — ids only,
- * never the phone or e-mail read. Append-only: written by `auditedRead` and committed before the contacts are returned;
- * the `foundation` guard refuses an update or a delete (409 `append_only`).
+ * foundation II P-27, P-28; #34): who read, in which role, for which session or which group and which guardians, and
+ * why — ids only, never the phone or e-mail read. A read from a session's attendance list names the session
+ * (`occurrence_id`), a read from the coach's group page names the group (`group_id`, #1801); exactly one of them is set.
+ * Append-only: written by `auditedRead` and committed before the contacts are returned; the `foundation` guard refuses
+ * an update or a delete (409 `append_only`).
  */
 @Entity({ tableName: 'activities_contact_access_log' })
+@Check({
+  name: 'activities_contact_access_log_session_or_group',
+  expression: '(occurrence_id IS NOT NULL) <> (group_id IS NOT NULL)',
+})
 @Index({
   name: 'activities_contact_access_log_org_occurrence_created_idx',
   properties: ['organizationId', 'occurrenceId', 'createdAt'],
 })
+@Index({
+  name: 'activities_contact_access_log_org_group_created_idx',
+  properties: ['organizationId', 'groupId', 'createdAt'],
+})
 @Index({ name: 'activities_contact_access_log_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class ContactAccessLog extends AppendOnlyEntityBase {
-  [OptionalProps]?: AppendOnlyEntityOptionalProps
+  [OptionalProps]?: AppendOnlyEntityOptionalProps | 'occurrenceId' | 'groupId'
 
   @Property({ name: 'actor_user_id', type: 'uuid' })
   actorUserId!: string
@@ -969,8 +988,13 @@ export class ContactAccessLog extends AppendOnlyEntityBase {
   @Property({ name: 'acting_role', type: 'text' })
   actingRole!: string
 
-  @Property({ name: 'occurrence_id', type: 'uuid' })
-  occurrenceId!: string
+  /** The session whose attendance list the read came from; null for a read from the group page. */
+  @Property({ name: 'occurrence_id', type: 'uuid', nullable: true })
+  occurrenceId?: string | null
+
+  /** The group whose page the read came from (#1801); null for a read from a session. */
+  @Property({ name: 'group_id', type: 'uuid', nullable: true })
+  groupId?: string | null
 
   /** `people:person`. */
   @Property({ name: 'resource_kind', type: 'text' })

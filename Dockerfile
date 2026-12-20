@@ -79,9 +79,12 @@ RUN mkdir -p /enterprise-image \
  && if [ -d packages/enterprise ]; then cp -R packages/enterprise/package.json packages/enterprise/src /enterprise-image/; fi
 
 COPY . .
+# `COPY . .` brings back the public app module folders the overlay removed before (it ran when only the manifests were
+# here); drop again every public module the package ships, so the package's own files win (#1750).
 RUN if [ -d /enterprise-overlay ]; then \
       cp /enterprise-overlay/package.json packages/app/package.json \
-      && cp /enterprise-overlay/yarn.lock yarn.lock; \
+      && cp /enterprise-overlay/yarn.lock yarn.lock \
+      && node --input-type=module -e "import { dropShadowedAppModules } from './scripts/enterprise-overlay.mjs'; console.log('removed shadowed public modules: ' + (dropShadowedAppModules('.').join(', ') || 'none'))"; \
     fi
 # A module `modules.ts` registers from the package but the package lacks would fail `yarn generate` without a reason:
 # fail here naming it, or (staging image only) build without it (#1729).

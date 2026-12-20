@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-13
 - **Trigger:** cezar task (`vereino-pr` workflow, `om-auto-fix-pr` on PR #1555): record the owner decision of 2026-12-13 on #1542.
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md`
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`
 - **Issue / PR / branch:** #1542 / #1555 / `docs/issue-1542-coach-substitutions-settlement` (worked on a detached HEAD, pushed with `git push origin HEAD:docs/issue-1542-coach-substitutions-settlement`)
 
 ## Steps
@@ -20,7 +20,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md`
+- `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`
 - `.ai/specs/changelog/2026-12-13-vereino-coach-substitutions-and-settlement/2026-12-13-owner-decision.md`
 - `.ai/runs/2026-12-13-issue-1542-coach-substitutions-owner-decision.md`
 

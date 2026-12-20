@@ -1,0 +1,1 @@
+| 2026-12-20 | Close-out (#1763): every acceptance criterion ticked with its evidence (PRs #1505, #1518, #1521, #1672, #1711; TEST-AD01…AD13, ISSUE-1710); status `Implemented`, Final Compliance Report verdict updated; spec moved to `.ai/specs/implemented/` and the path in `activities/README.md` fixed |

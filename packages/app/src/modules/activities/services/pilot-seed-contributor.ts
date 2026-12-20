@@ -297,6 +297,7 @@ export const activitiesPilotSeedContributor: PilotSeedContributor = {
             occurrence.status = 'cancelled'
             occurrence.cancelReason = cancelled.reason
             occurrence.updatedAt = now
+            occurrence.cancelledAt = now
             await em.flush()
             return occurrence.id
           },

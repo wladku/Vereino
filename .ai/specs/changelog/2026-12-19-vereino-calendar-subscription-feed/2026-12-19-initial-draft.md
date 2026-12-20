@@ -1,0 +1,1 @@
+| 2026-12-19 | Initial draft (#1772, E56-S01; gap analysis P6): personal calendar subscription feed with minimum content, P-10 token, sessionless read, revoke and reissue in the profile; Open Questions Q-CF01…Q-CF13 with recommended defaults, Ask First Q-CF10…Q-CF12, lawyer items L-CF1…L-CF3 |

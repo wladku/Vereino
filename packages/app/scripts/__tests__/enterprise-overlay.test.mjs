@@ -14,7 +14,12 @@ import {
   TEST_KEY_PAIR,
   checkEnterpriseManifest,
   ciTrustFile,
+  dropModuleCompanions,
   dropShadowedAppModules,
+  GLOSSARY_STAYS_FILE,
+  ISOLATION_DIR,
+  QA_TESTS_DIR,
+  VEREINO_MODULES_FILE,
   linkPackagesNodeModules,
   lockfileProblems,
   main,
@@ -263,4 +268,57 @@ test('main removes the shadowed public module and says so', () => {
   assert.equal(main({ args: ['--root', root, '--no-install'], ...io }), 0)
   assert.equal(fs.existsSync(path.join(root, 'packages/app/src/modules/pilot_register')), false)
   assert.ok(io.out.some((line) => line.includes('{pilot_register}')))
+})
+
+test('dropModuleCompanions removes the public files that only describe the module (#1750)', () => {
+  const root = tree()
+  const write = (relativePath, content = '// x\n') => {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true })
+    fs.writeFileSync(path.join(root, relativePath), content)
+  }
+  const json = (relativePath) => JSON.parse(fs.readFileSync(path.join(root, relativePath), 'utf8'))
+  write(VEREINO_MODULES_FILE, JSON.stringify({ $comment: 'c', modules: ['people', 'pilot_register', 'web_push'] }))
+  write(`${QA_TESTS_DIR}/pilot_register/TEST-PR01.spec.ts`)
+  write(`${QA_TESTS_DIR}/people/TEST-P01.spec.ts`)
+  write(`${ISOLATION_DIR}/inventory/pilot_register.json`, '{}')
+  write(`${ISOLATION_DIR}/inventory/people.json`, '{}')
+  write(`${ISOLATION_DIR}/seed-pilot_register.ts`)
+  write(
+    GLOSSARY_STAYS_FILE,
+    JSON.stringify({
+      entries: [{ key: 'pilot_register.tiers.empty' }, { key: 'people.coach' }, { key: 'pilot_registerX.y' }, null],
+    }),
+  )
+  dropModuleCompanions(root, 'pilot_register')
+  assert.deepEqual(json(VEREINO_MODULES_FILE), { $comment: 'c', modules: ['people', 'web_push'] })
+  assert.ok(fs.readFileSync(path.join(root, VEREINO_MODULES_FILE), 'utf8').endsWith('}\n'))
+  assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/pilot_register`)), false)
+  assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/people/TEST-P01.spec.ts`)), true)
+  assert.equal(fs.existsSync(path.join(root, `${ISOLATION_DIR}/inventory/pilot_register.json`)), false)
+  assert.equal(fs.existsSync(path.join(root, `${ISOLATION_DIR}/inventory/people.json`)), true)
+  assert.equal(fs.existsSync(path.join(root, `${ISOLATION_DIR}/seed-pilot_register.ts`)), false)
+  assert.deepEqual(json(GLOSSARY_STAYS_FILE).entries, [{ key: 'people.coach' }, { key: 'pilot_registerX.y' }, null])
+})
+
+test('dropModuleCompanions tolerates missing files and unexpected shapes', () => {
+  const root = tree()
+  assert.doesNotThrow(() => dropModuleCompanions(root, 'pilot_register'))
+  const write = (relativePath, value) => {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true })
+    fs.writeFileSync(path.join(root, relativePath), JSON.stringify(value))
+  }
+  write(VEREINO_MODULES_FILE, { other: 1 })
+  write(GLOSSARY_STAYS_FILE, { other: 2 })
+  dropModuleCompanions(root, 'pilot_register')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, VEREINO_MODULES_FILE), 'utf8')), { other: 1 })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, GLOSSARY_STAYS_FILE), 'utf8')), { other: 2 })
+})
+
+test('dropShadowedAppModules also removes the companions of a dropped module', () => {
+  const root = tree()
+  fs.mkdirSync(path.join(root, 'packages/app/src/modules/pilot_register'), { recursive: true })
+  fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/pilot_register`), { recursive: true })
+  fs.mkdirSync(path.join(root, `${QA_TESTS_DIR}/pilot_register`), { recursive: true })
+  assert.deepEqual(dropShadowedAppModules(root), ['pilot_register'])
+  assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/pilot_register`)), false)
 })

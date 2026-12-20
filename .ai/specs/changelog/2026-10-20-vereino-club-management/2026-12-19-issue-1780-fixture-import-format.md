@@ -1,0 +1,1 @@
+| 2026-12-19 | REQ-039, the fixtures page and API rows, the `external_fixture_id` index, TEST-054 and AC-039 made consistent with the V-14 format (CSV/XLSX template or paste, no ICS) and pointed to `.ai/specs/2026-12-19-vereino-fixture-import.md` (#1780, E58 #1779) |

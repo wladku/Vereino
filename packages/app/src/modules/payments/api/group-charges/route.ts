@@ -74,6 +74,11 @@ const responseSchema = z.object({
       due: z.number().int(),
       overdue: z.boolean(),
       payerMissing: z.boolean().describe('A charge with something due has no payer: a matter for the treasurer'),
+      unreachablePayerIds: z
+        .array(z.uuid())
+        .describe(
+          'Payers of overdue charges with neither an e-mail address nor an account: "Send reminder" misses them',
+        ),
       charges: z.array(chargeSchema),
     }),
   ),

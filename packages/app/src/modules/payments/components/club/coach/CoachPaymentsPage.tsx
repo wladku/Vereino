@@ -30,6 +30,7 @@ import {
   coachChildBadge,
   coachPaymentsHref,
   readCoachPaymentsUrl,
+  reminderReachability,
   type CoachBadge,
   type CoachPaymentsUrlState,
 } from '../../../lib/group-charges'
@@ -417,7 +418,14 @@ function ChildCard({
   const [accepting, setAccepting] = React.useState(false)
   const [reminding, setReminding] = React.useState(false)
   const canCollect = child.charges.some((charge) => charge.collectible)
-  const canRemind = child.charges.some((charge) => charge.overdue && charge.payerPersonId && charge.remaining > 0)
+  // "Send reminder" goes by e-mail and in the app; payers with neither are named before it is sent (#1799).
+  const reachability = reminderReachability(child.charges, child.unreachablePayerIds)
+  const canRemind = reachability !== 'none'
+  const unreachableNames = child.unreachablePayerIds.flatMap((id) => {
+    const payer = child.charges.find((charge) => charge.payerPersonId === id)?.payer
+    return payer ? [personName(payer)] : []
+  })
+  const reachHintId = `coach-remind-hint-${child.personId}`
   const remind = async () => {
     setReminding(true)
     try {
@@ -425,9 +433,14 @@ function ChildCard({
         { groupId, participantPersonId: child.personId },
         t('payments.coach.remind.error'),
       )
+      const parts = [
+        result.sent > 0 ? t('payments.coach.remind.sent', { count: result.sent }) : t('payments.coach.remind.nobody'),
+        result.withoutEmail > 0 ? t('payments.coach.remind.inAppOnly', { count: result.withoutEmail }) : null,
+        result.unreachable > 0 ? t('payments.coach.remind.unreachable', { count: result.unreachable }) : null,
+      ]
       flash(
-        t('payments.coach.remind.done', { count: result.recipients }),
-        result.recipients > 0 ? 'success' : 'warning',
+        parts.filter((part): part is string => part !== null).join(' '),
+        result.sent > 0 && result.unreachable === 0 ? 'success' : 'warning',
       )
     } catch (error: unknown) {
       flash(errorMessage(error, t('payments.coach.remind.error')), 'error')
@@ -478,31 +491,41 @@ function ChildCard({
           }}
         />
       ) : canCollect || canRemind ? (
-        <div className="flex flex-wrap gap-2">
-          {canCollect ? (
-            <Button
-              type="button"
-              className="min-h-11"
-              data-testid="coach-accept-cash"
-              onClick={() => {
-                setAccepting(true)
-              }}
-            >
-              {t('payments.coach.acceptCash')}
-            </Button>
+        <div className="flex flex-col gap-2">
+          {reachability === 'some' || reachability === 'nobody' ? (
+            <p className="text-muted-foreground text-sm" id={reachHintId} data-testid="coach-remind-unreachable">
+              {reachability === 'nobody'
+                ? t('payments.coach.remind.hintNobody', { names: unreachableNames.join(', ') })
+                : t('payments.coach.remind.hintSome', { names: unreachableNames.join(', ') })}
+            </p>
           ) : null}
-          {canRemind ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={reminding}
-              data-testid="coach-remind"
-              onClick={() => void remind()}
-            >
-              {t('payments.coach.remind.action')}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {canCollect ? (
+              <Button
+                type="button"
+                className="min-h-11"
+                data-testid="coach-accept-cash"
+                onClick={() => {
+                  setAccepting(true)
+                }}
+              >
+                {t('payments.coach.acceptCash')}
+              </Button>
+            ) : null}
+            {canRemind ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={reminding || reachability === 'nobody'}
+                aria-describedby={reachability === 'some' || reachability === 'nobody' ? reachHintId : undefined}
+                data-testid="coach-remind"
+                onClick={() => void remind()}
+              >
+                {t('payments.coach.remind.action')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </li>
