@@ -2,6 +2,7 @@
 // organization ids (`.strict()` rejects them).
 import { z } from 'zod'
 import { calendarDateSchema, refineValidity, validityShape } from '@/modules/foundation'
+import { IMPORT_BULK_ACTIONS } from '../lib/import-bulk-decisions'
 import { IMPORT_FIELDS, type ImportField } from '../lib/import-mapping'
 import { IMPORT_CLASSIFICATIONS, IMPORT_DECISIONS } from '../lib/import-rules'
 import { CONSENT_NOTE_MAX, CONSENT_NOTE_MIN } from '../lib/image-consent'
@@ -310,6 +311,12 @@ export const importDecisionSchema = importRowRefSchema
 
 /** `people.imports.commit` and `people.imports.cancel`: the import (its lock token in the platform header). */
 export const importActionSchema = z.object({ id: z.uuid() }).strict()
+
+/**
+ * `people.imports.decide_all` (#1796): one decision for every `review` row still waiting for one (the import's lock
+ * token in the platform header); `create` leaves the rows with a possible match for a manual decision.
+ */
+export const importBulkDecisionSchema = z.object({ id: z.uuid(), action: z.enum(IMPORT_BULK_ACTIONS) }).strict()
 
 /** `people.imports.purge` (the `people:purge-import-rows` job); `now` only from the CLI and the worker. */
 export const importPurgeJobSchema = z.object({ now: z.iso.datetime().optional() }).strict()

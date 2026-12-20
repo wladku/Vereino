@@ -80,6 +80,12 @@ export const importViewSchema = z.object({
   purgedAt: z.string().nullable(),
   fileAvailable: z.boolean(),
   pendingDecisions: z.number(),
+  pendingPossibleMatches: z
+    .number()
+    .nullable()
+    .describe(
+      'Of `pendingDecisions`, the rows with a possible match in the club, which a bulk `create` leaves waiting (#1796); null in the list',
+    ),
   canCreateMemberships: z
     .boolean()
     .describe('Committed, with rows waiting for a membership, and `groups` registers its hook: a commit re-run helps'),
@@ -109,6 +115,9 @@ export const importRowViewSchema = z.object({
   errorColumn: z.string().nullable().describe('The header of the column with the problem, never the cell value'),
   reviewReason: z.string().nullable(),
   needsDecision: z.boolean(),
+  possibleMatch: z
+    .boolean()
+    .describe('A waiting row whose person has the same names and birth date as a club member (#1796)'),
   groupName: z.string().nullable(),
   membershipStatus: z
     .string()

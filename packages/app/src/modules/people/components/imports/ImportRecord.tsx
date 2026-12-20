@@ -7,6 +7,9 @@
 // membership created, already existing or waiting with its reason; a committed import with waiting rows offers
 // "Create memberships", which re-runs the commit for those rows only. Every write sends the record's lock token; a
 // conflict is surfaced with the shared banner. While the commit runs, its progress job shows under the actions (#585).
+// "Create all" and "Skip all" (#1796) decide every row still waiting for a decision at once, after a confirmation with
+// the count; "Create all" leaves the rows marked "Possible match" for a manual decision, and the outcome lists them and
+// the error rows the commit skips.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -35,6 +38,7 @@ import {
   membershipState,
   rowProblem,
   valuesName,
+  type ImportBulkOutcome,
   type ImportDecisionAction,
   type ImportRow,
   type ImportRowRow,
@@ -44,6 +48,9 @@ import { StatusTag } from '@vereino/ui'
 
 const PAGE_SIZE = 50
 type Filter = 'all' | 'pending' | ImportRowRow['classification']
+/** The filters whose rows include the ones waiting for a decision: the bulk actions show there (#1796). */
+const BULK_FILTERS: readonly Filter[] = ['all', 'pending', 'review']
+type BulkAction = ImportBulkOutcome['action']
 type ImportLoad =
   { status: 'ok'; record: ImportRow } | { status: 'not_found' } | { status: 'denied' } | { status: 'unlinked' }
 /** The record actions; "create memberships" re-runs the commit of a committed import (#65). */
@@ -88,6 +95,38 @@ function SummaryTiles({ record, t }: { record: ImportRow; t: Translate }) {
   )
 }
 
+/** What the last bulk decision did (#1796): the rows decided, the ones left with a possible match, the error rows. */
+function BulkOutcomeNotice({
+  t,
+  outcome,
+  onShowErrors,
+}: {
+  t: Translate
+  outcome: ImportBulkOutcome
+  onShowErrors: () => void
+}) {
+  return (
+    <Alert style="light" status="success" data-testid="people-import-bulk-outcome">
+      <AlertDescription className="flex flex-col items-start gap-2">
+        <span>{t(`people.imports.bulk.outcome.${outcome.action}`, { count: outcome.decided })}</span>
+        {outcome.possibleMatchRowNos.length > 0 ? (
+          <span data-testid="people-import-bulk-left">
+            {t('people.imports.bulk.outcome.left', { rows: outcome.possibleMatchRowNos.join(', ') })}
+          </span>
+        ) : null}
+        {outcome.errorRowCount > 0 ? (
+          <span className="flex flex-wrap items-center gap-2" data-testid="people-import-bulk-errors">
+            {t('people.imports.bulk.outcome.errors', { count: outcome.errorRowCount })}
+            <Button type="button" size="sm" variant="outline" onClick={onShowErrors}>
+              {t('people.imports.bulk.showErrors')}
+            </Button>
+          </span>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function decisionLabel(t: Translate, row: ImportRowRow): string {
   if (!row.decision) return row.needsDecision ? t('people.imports.rows.decisionNeeded') : t('people.common.empty')
   if (row.decision === 'match') {
@@ -120,6 +159,7 @@ export function ImportRecord({ id }: { id: string }) {
   const [busy, setBusy] = React.useState(false)
   const [committing, setCommitting] = React.useState(false)
   const [matching, setMatching] = React.useState<ImportRowRow | null>(null)
+  const [bulkOutcome, setBulkOutcome] = React.useState<ImportBulkOutcome | null>(null)
 
   const recordQuery = useQuery({
     queryKey: ['people-import', id],
@@ -293,6 +333,11 @@ export function ImportRecord({ id }: { id: string }) {
           return (
             <div className="flex flex-col gap-2" data-testid={`people-import-row-${String(item.rowNo)}-decision`}>
               <span className="text-sm">{decisionLabel(t, item)}</span>
+              {item.possibleMatch ? (
+                <span data-testid={`people-import-row-${String(item.rowNo)}-possible-match`}>
+                  <StatusTag status="warning">{t('people.imports.rows.possibleMatch')}</StatusTag>
+                </span>
+              ) : null}
               {canDecide ? (
                 <div className="flex flex-wrap gap-2">
                   {item.classification === 'review' ? (
@@ -385,6 +430,62 @@ export function ImportRecord({ id }: { id: string }) {
     } finally {
       setBusy(false)
       setCommitting(false)
+      await refresh()
+    }
+  }
+
+  const pendingCount = open ? current.pendingDecisions : 0
+  const possibleCount = Math.min(current.pendingPossibleMatches ?? 0, pendingCount)
+  const creatable = pendingCount - possibleCount
+  const errorCount = current.summary.error ?? 0
+
+  const runBulk = async (action: BulkAction) => {
+    const count = action === 'create' ? creatable : pendingCount
+    const confirmed = await confirm({
+      title: t(`people.imports.bulk.confirm.${action}.title`, { count }),
+      text: [
+        t(`people.imports.bulk.confirm.${action}.text`, { count }),
+        action === 'create' && possibleCount > 0
+          ? t('people.imports.bulk.confirm.create.left', { count: possibleCount })
+          : null,
+        errorCount > 0 ? t('people.imports.bulk.confirm.errors', { count: errorCount }) : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      confirmText: t(`people.imports.bulk.${action}`, { count }),
+      cancelText: t('people.imports.confirm.back'),
+    })
+    if (!confirmed) return
+    setBusy(true)
+    try {
+      const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(current.updatedAt), () =>
+        apiCallOrThrow<ImportBulkOutcome>(
+          `/api/people/imports/${encodeURIComponent(current.id)}/decisions`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action }),
+          },
+          { errorMessage: t('people.imports.errors.decide') },
+        ),
+      )
+      const outcome = call.result
+      if (outcome) {
+        setBulkOutcome(outcome)
+        // The rows left for a manual decision are the ones still listed under "Needs decision".
+        if (outcome.possibleMatchRowNos.length > 0) {
+          setFilter('pending')
+          setPage(1)
+        }
+      }
+      flash(t(`people.imports.bulk.outcome.${action}`, { count: outcome?.decided ?? 0 }), 'success')
+    } catch (error: unknown) {
+      if (!surfaceRecordConflict(error, t, { onRefresh: () => void refresh() })) {
+        const code = errorCodeOf(error)
+        flash(code ? t(`people.errors.${code}`) : errorMessage(error, t('people.imports.errors.decide')), 'error')
+      }
+    } finally {
+      setBusy(false)
       await refresh()
     }
   }
@@ -497,6 +598,48 @@ export function ImportRecord({ id }: { id: string }) {
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
+      {open && pendingCount > 0 && BULK_FILTERS.includes(filter) ? (
+        <div
+          className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="people-import-bulk"
+        >
+          <p className="text-sm">
+            {t('people.imports.bulk.summary', { count: pendingCount })}
+            {possibleCount > 0 ? ` ${t('people.imports.bulk.possibleSummary', { count: possibleCount })}` : ''}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy || creatable === 0}
+              data-testid="people-import-bulk-create"
+              onClick={() => void runBulk('create')}
+            >
+              {t('people.imports.bulk.create', { count: creatable })}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              data-testid="people-import-bulk-skip"
+              onClick={() => void runBulk('skip')}
+            >
+              {t('people.imports.bulk.skip', { count: pendingCount })}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {bulkOutcome && open ? (
+        <BulkOutcomeNotice
+          t={t}
+          outcome={bulkOutcome}
+          onShowErrors={() => {
+            setFilter('error')
+            setPage(1)
+          }}
+        />
+      ) : null}
       <DataTable<ImportRowRow>
         title={t('people.imports.rows.title')}
         titleHeadingLevel={2}
