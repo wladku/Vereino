@@ -5,6 +5,7 @@
   "license": "AGPL-3.0-only",
   "description": "Reusable Vereino domain logic: pure TypeScript, no React, Next.js or database access.",
   "type": "module",
+  "sideEffects": false,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,7 +21,9 @@
   },
   "dependencies": {
     "date-fns": "4.4.0",
-    "date-fns-tz": "^3.2.0"
+    "date-fns-tz": "^3.2.0",
+    "fast-xml-parser": "^5.3.4",
+    "jszip": "^3.10.1"
   },
   "devDependencies": {
     "eslint": "^9.39.4",

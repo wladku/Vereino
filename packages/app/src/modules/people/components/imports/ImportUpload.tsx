@@ -16,8 +16,7 @@ import { FileUploadArea } from '@open-mercato/ui/primitives/file-upload'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { errorCodeOf } from '@vereino/core'
-import { IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, readImportFile } from '../../lib/import-file'
+import { IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, errorCodeOf, readImportFile } from '@vereino/core'
 import {
   IMPORT_PERSON_FIELDS,
   IMPORT_SLOTS,

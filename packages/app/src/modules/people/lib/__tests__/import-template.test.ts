@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import en from '../../i18n/en.json'
 import pl from '../../i18n/pl.json'
-import { readCsv } from '../import-csv'
+import { readCsv } from '@vereino/core'
 import { checkMapping, suggestMapping } from '../import-mapping'
 import { normalizeImportRow, planImport } from '../import-rules'
 import {

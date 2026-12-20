@@ -10062,7 +10062,6 @@ __metadata:
     eslint-config-next: "npm:16.4.6"
     eslint-plugin-boundaries: "npm:^7.2.0"
     eslint-plugin-jsx-a11y: "npm:^6.10.2"
-    fast-xml-parser: "npm:^5.3.4"
     ioredis: "npm:^6.0.0"
     jest: "npm:^30.4.2"
     jest-environment-jsdom: "npm:^30.4.1"
@@ -10116,6 +10115,8 @@ __metadata:
     date-fns: "npm:4.4.0"
     date-fns-tz: "npm:^3.2.0"
     eslint: "npm:^9.39.4"
+    fast-xml-parser: "npm:^5.3.4"
+    jszip: "npm:^3.10.1"
     typescript: "npm:^6.0.3"
     typescript-eslint: "npm:^8.71.2"
   languageName: unknown

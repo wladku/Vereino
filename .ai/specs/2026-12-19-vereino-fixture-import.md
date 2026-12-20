@@ -1,7 +1,7 @@
 # Vereino — Fixture import from a file or a paste (REQ-039, E58)
 
 **Date**: 2026-12-19
-**Status**: Draft — spec story #1780, epic E58 #1779
+**Status**: In progress — spec story #1780, epic E58 #1779; Q-FI01 and the defaults approved by the owner on #1779 (2026-12-20)
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
