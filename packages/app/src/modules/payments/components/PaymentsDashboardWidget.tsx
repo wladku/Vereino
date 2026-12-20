@@ -7,7 +7,10 @@
 // - "Bank statements and cash": the transfers waiting for a decision or "All imported transfers are settled",
 //   "{n} to refund" when any, "Import statement" and "Accept cash" (the shared dialog, `origin = dashboard`);
 // - "Order campaigns": each running campaign with its stage and "{orders} of {children} children · paid {paid} of
-//   {value}", linking to its B-32.
+//   {value}", linking to its B-32, and (#1774, mockup `kitDashboardWidget`) "Cash with coaches: {total} — settle" while
+//   collectors hold cash, linking to B-33 (the D-042 handover flow). That line has its own read of
+//   `GET /api/payments/cash-custody`, made only after the feature check grants `payments.cash.settle`; a refused or
+//   failed read hides the line and never the campaigns.
 // Each has "Open list" to the matching page or perspective and its own loading, empty and error ("Try again") states,
 // so a failure never takes other widgets down.
 import * as React from 'react'
@@ -16,14 +19,15 @@ import { useQuery } from '@tanstack/react-query'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { AccessDeniedMessage, ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
-import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { chargesPerspectiveHref, formatZloty } from '../lib/charge-ledger'
 import type { CampaignStatus } from '../lib/order-campaigns'
 import { AcceptCashButton } from './AcceptCashButton'
 import { BANK_HREF, CHARGES_HREF, chargeHref, type Translate } from './client-helpers'
 import { ORDERS_HREF, STAGE_VARIANTS, campaignHref, pluralKey } from './orders/orders-client'
-import { OWN_FORBIDDEN_HEADERS, StatusTag, nullWhenForbidden } from '@vereino/ui'
+import { CASH_CUSTODY_QUERY_KEY, type CashCustody } from './cash-custody/cash-custody-client'
+import { OWN_FORBIDDEN_HEADERS, StatusTag, grantsFeature, nullWhenForbidden } from '@vereino/ui'
 
 /**
  * The dashboard read opts out of the platform's "Access denied" toast: the route also needs the `club_admin` or
@@ -66,6 +70,10 @@ const OPEN_HREF: Record<PaymentsWidgetKind, string> = {
   bank: BANK_HREF,
   orderCampaigns: ORDERS_HREF,
 }
+
+/** B-33 "Cash to settle": the page that accepts a collector's handover (D-042). */
+const CASH_CUSTODY_HREF = '/backend/payments/cash-custody'
+const SETTLE_FEATURE = 'payments.cash.settle'
 
 const linkClass = 'text-primary text-sm font-medium underline-offset-4 hover:underline'
 
@@ -202,8 +210,68 @@ function BankBody({
   )
 }
 
-function OrderCampaignsBody({ data, t }: { data: PaymentsDashboardResponse; t: Translate }) {
+/**
+ * "Cash with coaches: {total} — settle" (#1774): the cash collectors hold and no handover settled yet. Shown only to a
+ * caller holding `payments.cash.settle` (checked first, so nobody else makes the read) and only while the total is
+ * above zero. The read opts out of the platform's "Access denied" toast like the dashboard read: the route also needs
+ * the club grant. Any refusal or failure hides the line.
+ */
+function CashWithCoachesLine({ t, refreshToken }: { t: Translate; refreshToken: unknown }) {
+  const query = useQuery({
+    queryKey: [CASH_CUSTODY_QUERY_KEY, 'dashboard', refreshToken],
+    retry: false,
+    queryFn: async (): Promise<CashCustody | null> => {
+      const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ features: [SETTLE_FEATURE] }),
+      })
+      const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
+      if (!grantsFeature(granted, SETTLE_FEATURE)) return null
+      return nullWhenForbidden(() =>
+        readApiResultOrThrow<CashCustody>('/api/payments/cash-custody', OWN_FORBIDDEN_STATE),
+      )
+    },
+  })
+  const total = query.data?.total ?? 0
+  if (total <= 0) return null
+  return (
+    <p className="text-sm" data-testid="payments-widget-orderCampaigns-cash">
+      {t('payments.dashboard.widgets.orderCampaigns.cashHeld')}{' '}
+      <strong data-testid="payments-widget-orderCampaigns-cash-total">{formatZloty(total)}</strong>
+      {' — '}
+      <Link href={CASH_CUSTODY_HREF} className={linkClass} data-testid="payments-widget-orderCampaigns-cash-settle">
+        {t('payments.dashboard.widgets.orderCampaigns.settle')}
+      </Link>
+    </p>
+  )
+}
+
+function OrderCampaignsBody({
+  data,
+  t,
+  refreshToken,
+}: {
+  data: PaymentsDashboardResponse
+  t: Translate
+  refreshToken: unknown
+}) {
   const campaigns = data.campaigns ?? []
+  return (
+    <>
+      <OrderCampaignsList campaigns={campaigns} t={t} />
+      <CashWithCoachesLine t={t} refreshToken={refreshToken} />
+    </>
+  )
+}
+
+function OrderCampaignsList({
+  campaigns,
+  t,
+}: {
+  campaigns: NonNullable<PaymentsDashboardResponse['campaigns']>
+  t: Translate
+}) {
   if (campaigns.length === 0) return <EmptyLine>{t('payments.dashboard.widgets.orderCampaigns.empty')}</EmptyLine>
   return (
     <ul className="space-y-2 text-sm">
@@ -295,7 +363,7 @@ export function PaymentsDashboardWidget({
       {kind === 'overdue' ? <OverdueBody data={data} t={t} locale={locale} /> : null}
       {kind === 'withoutPayer' ? <WithoutPayerBody data={data} t={t} /> : null}
       {kind === 'bank' ? <BankBody data={data} t={t} locale={locale} onCash={() => void query.refetch()} /> : null}
-      {kind === 'orderCampaigns' ? <OrderCampaignsBody data={data} t={t} /> : null}
+      {kind === 'orderCampaigns' ? <OrderCampaignsBody data={data} t={t} refreshToken={refreshToken} /> : null}
     </div>
   )
 }
