@@ -8,33 +8,44 @@ import type { ActivitiesScope } from './directory'
 
 export type ContactAccessLogEntry = Pick<
   ContactAccessLog,
-  'id' | 'createdAt' | 'actorUserId' | 'actingRole' | 'occurrenceId' | 'resourceKind' | 'resourceIds' | 'purpose'
->
+  'id' | 'createdAt' | 'actorUserId' | 'actingRole' | 'resourceKind' | 'resourceIds' | 'purpose'
+> & {
+  /** The session of a read from its attendance list; null for a read from the group page. */
+  occurrenceId: string | null
+  /** The group of a read from the coach's group page (#1801); null for a read from a session. */
+  groupId: string | null
+}
 
-/** The newest 100 rows of the organization (of one session when `occurrenceId` is given), newest first. */
+/** Which reads to list: of one session, of one group's page, or (neither) every read of the organization. */
+export type ContactAccessLogFilter = { occurrenceId?: string; groupId?: string }
+
+/** The newest 100 rows of the organization (narrowed by `filter`), newest first. */
 export async function listContactAccessLog(
   container: AwilixContainer,
   scope: ActivitiesScope,
-  occurrenceId?: string,
+  filter: ContactAccessLogFilter = {},
 ): Promise<ContactAccessLogEntry[]> {
   const em = container.resolve<EntityManager>('em').fork()
   const rows = await em.find(
     ContactAccessLog,
-    { ...scope, ...(occurrenceId ? { occurrenceId } : {}) },
+    {
+      ...scope,
+      ...(filter.occurrenceId ? { occurrenceId: filter.occurrenceId } : {}),
+      ...(filter.groupId ? { groupId: filter.groupId } : {}),
+    },
     { orderBy: { createdAt: 'desc', id: 'desc' }, limit: 100 },
   )
-  return rows.map(
-    ({ id, createdAt, actorUserId, actingRole, occurrenceId: occurrence, resourceKind, resourceIds, purpose }) => ({
-      id,
-      createdAt,
-      actorUserId,
-      actingRole,
-      occurrenceId: occurrence,
-      resourceKind,
-      resourceIds,
-      purpose,
-    }),
-  )
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    actorUserId: row.actorUserId,
+    actingRole: row.actingRole,
+    occurrenceId: row.occurrenceId ?? null,
+    groupId: row.groupId ?? null,
+    resourceKind: row.resourceKind,
+    resourceIds: row.resourceIds,
+    purpose: row.purpose,
+  }))
 }
 
 export type AppendOnlyCheck = { rowId: string | null; update: string | null; delete: string | null }

@@ -696,7 +696,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
         </div>
       ) : null}
       {list.actingRole === 'coach' && occurrence.status !== 'cancelled' ? (
-        <GuardianContacts occurrenceId={occurrence.id} />
+        <GuardianContacts source={{ kind: 'occurrence', id: occurrence.id }} />
       ) : null}
       {ConfirmDialogElement}
     </>

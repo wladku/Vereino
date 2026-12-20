@@ -3456,6 +3456,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -3479,7 +3496,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -3580,6 +3597,18 @@
         {
           "columnNames": [
             "organization_id",
+            "group_id",
+            "created_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "activities_contact_access_log_org_group_created_idx",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "organization_id",
             "occurrence_id",
             "created_at"
           ],
@@ -3611,7 +3640,13 @@
           "unique": false
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "activities_contact_access_log_session_or_group",
+          "expression": "(occurrence_id IS NOT NULL) <> (group_id IS NOT NULL)",
+          "definition": "check ((occurrence_id IS NOT NULL) <> (group_id IS NOT NULL))"
+        }
+      ],
       "triggers": [],
       "foreignKeys": {},
       "comment": null

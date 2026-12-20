@@ -321,6 +321,55 @@ describe('activitiesExportPart', () => {
     ])
   })
 
+  it('shows a contact read from the group page with its group and no session (#1801)', () => {
+    const part = activitiesExportPart(
+      input({
+        contactReads: [
+          {
+            id: 'read-2',
+            occurrenceId: null,
+            groupId: 'grp-9',
+            actingRole: 'coach',
+            resourceKind: 'people:person',
+            purpose: 'coach_contacts',
+            createdAt: T0,
+          },
+          {
+            id: 'read-3',
+            occurrenceId: null,
+            actingRole: 'coach',
+            resourceKind: 'people:person',
+            purpose: 'coach_contacts',
+            createdAt: T0,
+          },
+        ],
+      }),
+    )
+    const empty = { activityId: null, occurrenceDate: null, startAt: null }
+    expect(section(part, 'activities_contact_access_log').rows).toEqual([
+      {
+        id: 'read-2',
+        readAt: T0.toISOString(),
+        purpose: 'coach_contacts',
+        resourceKind: 'people:person',
+        occurrenceId: null,
+        ...empty,
+        groupId: 'grp-9',
+        reader: { relation: 'staff', actingRole: 'coach' },
+      },
+      {
+        id: 'read-3',
+        readAt: T0.toISOString(),
+        purpose: 'coach_contacts',
+        resourceKind: 'people:person',
+        occurrenceId: null,
+        ...empty,
+        groupId: null,
+        reader: { relation: 'staff', actingRole: 'coach' },
+      },
+    ])
+  })
+
   it('shows a substitution of the subject with the other coach and the decider by relation only', () => {
     const part = activitiesExportPart(
       input({
@@ -447,5 +496,9 @@ describe('activitiesExportPart — pictures (event photos spec REQ-I11)', () => 
 describe('exportSessionIds', () => {
   it('returns the distinct session ids', () => {
     expect(exportSessionIds([{ occurrenceId: 'a' }, { occurrenceId: 'b' }, { occurrenceId: 'a' }])).toEqual(['a', 'b'])
+  })
+
+  it('skips a row without a session (a contact read from the group page, #1801)', () => {
+    expect(exportSessionIds([{ occurrenceId: null }, { occurrenceId: 'a' }])).toEqual(['a'])
   })
 })

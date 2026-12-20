@@ -73,7 +73,10 @@ export type ExportDeclarationToken = {
 
 export type ExportContactRead = {
   id: string
-  occurrenceId: string
+  /** The session of a read from its attendance list; null for a read from the coach's group page (#1801). */
+  occurrenceId?: string | null
+  /** The group of a read from the coach's group page (#1801); null or absent for a read from a session. */
+  groupId?: string | null
   actingRole: string
   resourceKind: string
   purpose: string
@@ -177,9 +180,15 @@ export function attendedCoachIds(
   return [...new Set(ids)]
 }
 
-/** The ids of every session the rows point at. */
-export function exportSessionIds(rows: readonly { occurrenceId: string }[]): string[] {
-  return [...new Set(rows.map((row) => row.occurrenceId))]
+/** The ids of every session the rows point at (a group-page contact read points at none). */
+export function exportSessionIds(rows: readonly { occurrenceId?: string | null }[]): string[] {
+  return [...new Set(rows.flatMap((row) => (row.occurrenceId ? [row.occurrenceId] : [])))]
+}
+
+/** A contact read's session columns, or for a read from the group page (#1801) the group alone. */
+function contactReadColumns(row: ExportContactRead, input: ActivitiesExportInput): DataExportRow {
+  if (row.occurrenceId) return sessionColumns(input.sessions.get(row.occurrenceId))
+  return { ...sessionColumns(undefined), groupId: row.groupId ?? null }
 }
 
 function attendanceRow(row: ExportAttendance, input: ActivitiesExportInput): DataExportRow {
@@ -274,8 +283,8 @@ export function activitiesExportPart(input: ActivitiesExportInput): DataExportPa
           readAt: iso(row.createdAt),
           purpose: row.purpose,
           resourceKind: row.resourceKind,
-          occurrenceId: row.occurrenceId,
-          ...sessionColumns(input.sessions.get(row.occurrenceId)),
+          occurrenceId: row.occurrenceId ?? null,
+          ...contactReadColumns(row, input),
           // The reader as a role label only: no user id, no name (art. 15(1)(c) recipients).
           reader: { relation: 'staff', actingRole: row.actingRole },
         })),
