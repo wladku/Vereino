@@ -10,7 +10,8 @@ import {
   registerClubDataContributor,
   registerPilotSeedContributor,
 } from '@/modules/foundation'
-import { DeclarationToken } from './data/entities'
+import { CalendarFeed, DeclarationToken } from './data/entities'
+import { ACTIVITIES_CALENDAR_FEEDS, CALENDAR_FEED_TTL_MS } from './lib/calendar-feed'
 import {
   declarationLinkTemplate,
   szspLockDueTemplate,
@@ -98,6 +99,17 @@ const declarationLinks = createTokenLinkService(DeclarationToken, {
   dedicatedTable: true,
 })
 
+/**
+ * `activities.calendarFeeds` (calendar subscription feed spec DD-CF03; #1827): the token-link service of
+ * `activities_calendar_feeds` (`until_expiry`, 365 days, Q-CF07). The feed route reads it with `inspect` only — the one
+ * DD-35 lookup of that table, run from `services/calendar-feeds.ts` — and the purge job deletes dead feeds.
+ */
+const calendarFeeds = createTokenLinkService(CalendarFeed, {
+  use: 'until_expiry',
+  ttlMs: CALENDAR_FEED_TTL_MS,
+  dedicatedTable: true,
+})
+
 export function register(container: AppContainer) {
   // The module's per-club jobs, run by the foundation's club job sweep (many-clubs spec DD-M04, #629).
   declareClubJobs(ACTIVITIES_CLUB_JOBS)
@@ -111,6 +123,7 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, szspOutlineDueTemplate)
   container.register({
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
+    [ACTIVITIES_CALENDAR_FEEDS]: asValue(calendarFeeds),
     [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),
     [ACTIVITIES_GROUP_USAGE]: asValue(groupUsage),
     // `activities.disciplineSeeder` (any-discipline spec DD-AD11, #1503): the competition policy row, seeded by the

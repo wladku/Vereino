@@ -2,7 +2,7 @@
 // organization explicitly).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { lockOccupancy } from '@/modules/foundation'
-import { CompetitionResult } from './entities'
+import { CalendarFeed, CompetitionResult } from './entities'
 import type { DeclarationStatus, Declared } from '../lib/policy'
 
 /**
@@ -135,4 +135,16 @@ export async function settledMarksOf(
     declarationStatus: row.declaration_status,
     declaredAt: row.declared_at === null ? null : new Date(row.declared_at),
   }))
+}
+
+/**
+ * Deletes a user's calendar feeds in one club, live or dead (calendar subscription feed spec REQ-CF08, #1827): the
+ * anonymisation's erase step and the closed account's subscriber. Returns the rows deleted.
+ */
+export function deleteCalendarFeedsOfUser(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  userId: string,
+): Promise<number> {
+  return em.nativeDelete(CalendarFeed, { tenantId: scope.tenantId, organizationId: scope.organizationId, userId })
 }

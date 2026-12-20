@@ -194,6 +194,16 @@ export type CalendarResult = {
   to: CalendarDate
 }
 
+/** What the calendar reads need of a command context: only the request container (#1827, the sessionless feed). */
+export type CalendarReadContext = Pick<CommandRuntimeContext, 'container'>
+
+/**
+ * The member calendar's options. `feed` (calendar subscription feed spec *Refactor*, #1827): the personal calendar
+ * feed's read, which never shows declarations, policies or other children's names — they are not read at all, and
+ * each person carries only their first name.
+ */
+export type MemberCalendarOptions = { onlyOccurrenceId?: string; feed?: boolean }
+
 type CalendarQuery = {
   from: CalendarDate
   to: CalendarDate
@@ -227,8 +237,13 @@ async function memberPersons(scope: Scope, as: 'self' | 'guardian', personId?: s
   return wards
 }
 
-async function assertStaffFeature(ctx: CommandRuntimeContext, scope: ActivitiesScope, feature: string): Promise<void> {
-  const userId = ctx.auth?.sub
+/** The user's feature check for a staff perspective; `userId` is the session's user, or a feed's holder (#1827). */
+export async function assertStaffFeature(
+  ctx: CalendarReadContext,
+  userId: string | undefined,
+  scope: ActivitiesScope,
+  feature: string,
+): Promise<void> {
   if (!userId) return foundationErrors.throw('scope_denied')
   const rbac = ctx.container.resolve<RbacService>('rbacService')
   if (!(await rbac.userHasAllFeatures(userId, [feature], scope))) return foundationErrors.throw('scope_denied')
@@ -241,7 +256,7 @@ type Names = Awaited<ReturnType<typeof nameMaps>> & {
   clubEvents: Map<string, ClubEventRef>
 }
 
-async function loadNames(ctx: CommandRuntimeContext, scope: ActivitiesScope, rows: Occurrence[]): Promise<Names> {
+async function loadNames(ctx: CalendarReadContext, scope: ActivitiesScope, rows: Occurrence[]): Promise<Names> {
   const activityIds = rows.map((row) => row.activityId)
   const [names, activities, teams, substitutions, clubEvents] = await Promise.all([
     nameMaps(ctx.container, scope, {
@@ -263,7 +278,7 @@ async function loadNames(ctx: CommandRuntimeContext, scope: ActivitiesScope, row
 }
 
 /** The club places of the sessions; a session at a typed venue (REQ-A08) has none. */
-function placeDetails(ctx: CommandRuntimeContext, scope: ActivitiesScope, placeIds: readonly (string | null)[]) {
+function placeDetails(ctx: CalendarReadContext, scope: ActivitiesScope, placeIds: readonly (string | null)[]) {
   return findPlaces(
     ctx.container,
     scope,
@@ -365,16 +380,17 @@ function inWindow(window: DateWindow, timeZone: string) {
  * The member calendar: the sessions of the groups the persons are participants of on each session date, in the window,
  * with each concerned person's declaration and options.
  */
-async function memberCalendar(
-  ctx: CommandRuntimeContext,
+export async function memberCalendar(
+  ctx: CalendarReadContext,
   scope: ActivitiesScope,
   as: 'self' | 'guardian',
   personIds: string[],
   window: DateWindow,
   timeZone: string,
   now: Date,
-  onlyOccurrenceId?: string,
+  options: MemberCalendarOptions = {},
 ): Promise<CalendarEntry[]> {
+  const { onlyOccurrenceId, feed = false } = options
   if (personIds.length === 0) return []
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const memberships = (await membershipsOf(ctx.container, scope, personIds, window)).filter(
@@ -405,6 +421,7 @@ async function memberCalendar(
   }
   const visible = rows.filter((row) => concerned.has(row.id))
   if (visible.length === 0) return []
+  const occurrenceIds = visible.map((row) => row.id)
   const [names, places, persons, settings, policies, declarations] = await Promise.all([
     loadNames(ctx, scope, visible),
     placeDetails(
@@ -414,17 +431,20 @@ async function memberCalendar(
     ),
     findPersons(ctx.container, scope, personIds),
     attendanceSettings(ctx.container, scope),
-    em.find(AttendancePolicy, { ...scope, deletedAt: null }).then(policyRows),
-    em.find(Attendance, {
-      ...scope,
-      deletedAt: null,
-      occurrenceId: { $in: visible.map((row) => row.id) },
-      personId: { $in: personIds },
-    }),
+    // The feed shows no declaration and no policy (DD-CF05): neither is read.
+    feed ? Promise.resolve([]) : em.find(AttendancePolicy, { ...scope, deletedAt: null }).then(policyRows),
+    feed
+      ? Promise.resolve([] as Attendance[])
+      : em.find(Attendance, {
+          ...scope,
+          deletedAt: null,
+          occurrenceId: { $in: occurrenceIds },
+          personId: { $in: personIds },
+        }),
   ])
   const declarationByKey = new Map(declarations.map((row) => [`${row.occurrenceId}:${row.personId}`, row]))
   const calledUp =
-    as === 'guardian' && settings.showCalledUpChildren === 'consented'
+    !feed && as === 'guardian' && settings.showCalledUpChildren === 'consented'
       ? await calledUpChildren(ctx, scope, visible, personIds)
       : null
   return visible.map((row) => {
@@ -441,6 +461,17 @@ async function memberCalendar(
       const minor = isMinorOn(person?.birthDate ?? null, row.occurrenceDate)
       const selfOutcome = declarationOutcome({ actingRole: 'self', isMinor: minor, policy, now })
       const guardianOnly = as === 'self' && selfOutcome.kind === 'guardian_only'
+      if (feed) {
+        return {
+          personId,
+          firstName: person?.firstName ?? '',
+          lastName: '',
+          declaration: null,
+          canDeclare: false,
+          needsGuardianConfirmation: false,
+          guardianOnly: false,
+        }
+      }
       return {
         personId,
         firstName: person?.firstName ?? '',
@@ -466,7 +497,7 @@ async function memberCalendar(
  * caller's own wards whose active guardian gave `share_presence_with_guardians_at` — first and last names only.
  */
 async function calledUpChildren(
-  ctx: CommandRuntimeContext,
+  ctx: CalendarReadContext,
   scope: ActivitiesScope,
   rows: Occurrence[],
   ownWardIds: readonly string[],
@@ -514,8 +545,8 @@ function isNoGrant(where: Record<string, unknown>): boolean {
 }
 
 /** The staff calendars: a coach's groups and own sessions, a coordinator's sections — through the record scope. */
-async function staffCalendar(
-  ctx: CommandRuntimeContext,
+export async function staffCalendar(
+  ctx: CalendarReadContext,
   scope: ActivitiesScope,
   grants: Scope,
   as: 'coach' | 'coordinator',
@@ -649,7 +680,7 @@ export async function readCalendar(
     const personIds = await memberPersons(grants, query.as, query.personId)
     items = await memberCalendar(ctx, scope, query.as, personIds, window, timeZone, now)
   } else {
-    await assertStaffFeature(ctx, scope, query.as === 'coach' ? 'activities.coach' : 'activities.view')
+    await assertStaffFeature(ctx, ctx.auth?.sub, scope, query.as === 'coach' ? 'activities.coach' : 'activities.view')
     items = await staffCalendar(ctx, scope, grants, query.as, window, timeZone, now, query.sectionId)
   }
   return { items, timeZone, from: query.from, to: query.to }
@@ -698,7 +729,7 @@ export async function readCalendarItem(
   if (as === 'coach' || as === 'coordinator') {
     // E10-S08 (#273): the coordinator reads the session of a section they coordinate (`as=coordinator` of the
     // calendar); any other session of the club answers 403 like the coach's.
-    await assertStaffFeature(ctx, scope, as === 'coach' ? 'activities.coach' : 'activities.view')
+    await assertStaffFeature(ctx, ctx.auth?.sub, scope, as === 'coach' ? 'activities.coach' : 'activities.view')
     item = (await staffCalendar(ctx, scope, grants, as, window, timeZone, now, undefined, row.id)).at(0)
     if (!item) return foundationErrors.throw('scope_denied')
     const { occurrence } = item
@@ -725,7 +756,7 @@ export async function readCalendarItem(
     }
   } else {
     const personIds = await memberPersons(grants, as, personId)
-    item = (await memberCalendar(ctx, scope, as, personIds, window, timeZone, now, row.id)).at(0)
+    item = (await memberCalendar(ctx, scope, as, personIds, window, timeZone, now, { onlyOccurrenceId: row.id })).at(0)
   }
   if (!item) return null
   return { ...item, timeZone }

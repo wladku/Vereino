@@ -869,3 +869,29 @@ export const coverRequestListQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
   })
   .strict()
+
+/**
+ * The personal calendar feed (calendar subscription feed spec *API*, #1827). Perspectives are strings here: an empty,
+ * unknown or (in phase 1) `coach` list answers 422 `calendar_feed_perspectives_invalid` from the command, not a 400.
+ * `locale` is optional on create (the request's language otherwise); `updatedAt` is the feed's version.
+ */
+export const calendarFeedCreateSchema = z
+  .object({
+    perspectives: z.array(z.string().max(20)).max(10),
+    showPlace: z.boolean().optional(),
+    showFirstNames: z.boolean().optional(),
+    locale: z.string().min(2).max(10).optional(),
+  })
+  .strict()
+
+export const calendarFeedUpdateSchema = z
+  .object({
+    perspectives: z.array(z.string().max(20)).max(10),
+    showPlace: z.boolean(),
+    showFirstNames: z.boolean(),
+    locale: z.string().min(2).max(10),
+    updatedAt: z.string().min(1),
+  })
+  .strict()
+
+export const calendarFeedVersionSchema = z.object({ updatedAt: z.string().min(1) }).strict()
