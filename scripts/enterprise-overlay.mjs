@@ -19,7 +19,10 @@
 //      The generator merges an app folder in as app overrides of a package module with the same id, and an app file
 //      wins over the package file with the same path, so the package's versions would never run (the operator guard,
 //      the licence gate and the usage step of `pilot_register`; #1750). The overlay runs on a throwaway checkout
-//      (CI, the image build, a preview); a build without Enterprise keeps the public module;
+//      (CI, the image build, a preview); a build without Enterprise keeps the public module. The public files that
+//      only describe that module go with it, or the public checks would still expect it: its id in
+//      `packages/app/vereino-modules.json`, its QA tests `packages/app/.ai/qa/tests/<id>/`, its isolation inventory and
+//      seed, and its keys in the glossary stays-list (#1750);
 //   5. with `--ci` only, writes `packages/app/.mercato/enterprise-ci-trust.json`, which adds the committed TEST licence
 //      key pair's public key to the trusted list. The gate trusts it only with `VEREINO_CI=true` and warns at every
 //      boot (DD-E11); the Dockerfile never passes `--ci`.
@@ -43,6 +46,10 @@ export const PACKAGES_NODE_MODULES = 'packages/node_modules'
 export const APP_NODE_MODULES_LINK = 'app/node_modules'
 export const APP_MODULES_DIR = 'packages/app/src/modules'
 export const ENTERPRISE_MODULES_DIR = `${ENTERPRISE_DIR}/src/modules`
+export const VEREINO_MODULES_FILE = 'packages/app/vereino-modules.json'
+export const QA_TESTS_DIR = 'packages/app/.ai/qa/tests'
+export const ISOLATION_DIR = `${QA_TESTS_DIR}/_fixtures/isolation`
+export const GLOSSARY_STAYS_FILE = 'packages/app/scripts/check-glossary.vocabulary-stays.json'
 
 const USAGE = 'Usage: enterprise-overlay.mjs [--root <repo-root>] [--ci] [--no-install]'
 
@@ -165,9 +172,35 @@ export function dropShadowedAppModules(rootDir) {
     const appFolder = path.join(appModules, entry.name)
     if (!fs.existsSync(appFolder) || !fs.statSync(appFolder).isDirectory()) continue
     fs.rmSync(appFolder, { recursive: true, force: true })
+    dropModuleCompanions(rootDir, entry.name)
     dropped.push(entry.name)
   }
   return dropped.sort()
+}
+
+/** Rewrites a JSON file with `change` applied to its parsed value, when the file exists (2-space indent, final newline). */
+function editJson(file, change) {
+  if (!fs.existsSync(file)) return
+  const value = JSON.parse(fs.readFileSync(file, 'utf8'))
+  change(value)
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+/**
+ * Removes the public files that only describe the public module `id` (step 4a): its entry in the Vereino module list,
+ * its QA test folder, its isolation inventory and seed, and its glossary stays-list entries. Missing files are fine.
+ */
+export function dropModuleCompanions(rootDir, id) {
+  const file = (relativePath) => path.join(rootDir, relativePath)
+  editJson(file(VEREINO_MODULES_FILE), (list) => {
+    if (Array.isArray(list.modules)) list.modules = list.modules.filter((moduleId) => moduleId !== id)
+  })
+  fs.rmSync(file(`${QA_TESTS_DIR}/${id}`), { recursive: true, force: true })
+  fs.rmSync(file(`${ISOLATION_DIR}/inventory/${id}.json`), { force: true })
+  fs.rmSync(file(`${ISOLATION_DIR}/seed-${id}.ts`), { force: true })
+  editJson(file(GLOSSARY_STAYS_FILE), (stays) => {
+    if (Array.isArray(stays.entries)) stays.entries = stays.entries.filter((entry) => !String(entry?.key).startsWith(`${id}.`))
+  })
 }
 
 export function overlay({ rootDir, ci, install }, { log, logError, runInstall = runYarnInstall }) {
