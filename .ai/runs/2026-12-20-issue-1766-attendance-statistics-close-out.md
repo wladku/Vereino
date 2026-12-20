@@ -22,7 +22,9 @@
 
 - `yarn spec-changelogs:check` — valid.
 - `yarn spec-questions:check` — valid.
-- `yarn verify` — see the PR body for the result.
+- `yarn verify` — all 28 steps passed.
+- `yarn guard` — no blocking findings.
+- `yarn test:integration:vereino --filter <ID>` for the four spec files whose header comment changed: TEST-ST02 1 passed (2.6m), TEST-ST06 1 passed (2.9m), TEST-ST07 1 passed (2.8m), TEST-ST10 1 passed (3.1m).
 
 ## Open problems / next steps
 
