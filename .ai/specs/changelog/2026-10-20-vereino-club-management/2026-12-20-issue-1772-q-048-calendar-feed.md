@@ -1,0 +1,1 @@
+| 2026-12-20 | #1772: Q-048 answered by pointing to the calendar subscription feed spec (`.ai/specs/2026-12-19-vereino-calendar-subscription-feed.md`), separate from the member agent channel (DD-40); TEST-C18 points to it |
