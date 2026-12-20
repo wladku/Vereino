@@ -1,12 +1,12 @@
 # Personal calendar subscription feed: the club's sessions in the phone's own calendar
 
 **Date**: 2026-12-19
-**Status**: Draft
+**Status**: Ready for implementation — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Phase 1 may be built now; phase 2 follows phase 1.
 
 > Epic E56 (#1771), story E56-S01 (#1772); gap analysis `.ai/analysis/2026-12-19-gap-analysis.md` section P6. Answers
 > Q-048 of the club spec (`.ai/specs/2026-10-20-vereino-club-management.md`): the feed is its own specification, separate
-> from the member agent channel (DD-40), and whether it ships for the first club is Q-CF01 below. Design only; nothing
-> here is approved until the owner answers the Open Questions and the Ask First items (Q-CF10…Q-CF12). The example club
+> from the member agent channel (DD-40), and whether it ships for the first club is Q-CF01 below. The owner answered the
+> Open Questions and approved the Ask First items (Q-CF10…Q-CF12) on PR #1804 on 2026-12-20. The example club
 > is the fictional KS Victoria.
 
 ## TLDR
@@ -203,7 +203,7 @@ and one profile widget. It needs no new module, queue, notification or club job;
 
 - Trusted scope for the member routes comes from `commandContextForRequest` + `trustedScopeOf`, as in
   `GET /api/activities/calendar`.
-- **System scope (⚠ Ask First, Q-CF10):** the feed read runs one read-only, index-backed system-scope lookup of
+- **System scope (Ask First Q-CF10, approved 2026-12-20 on PR #1804):** the feed read runs one read-only, index-backed system-scope lookup of
   `activities_calendar_feeds.token_hash`.
   - It runs in one DI service (`activities/services/calendar-feeds.ts`), after the D-024 host lookup
     (`clubCorePublicSite.clubForHost`).
@@ -218,7 +218,7 @@ and one profile widget. It needs no new module, queue, notification or club job;
   - A club administrator who needs a feed stopped (for example in a guardianship dispute) ends the grant (the
     guardianship), which empties the ward's part of the feed on the next read, or blocks the account, which ends the
     feed.
-  - Q-CF13 asks whether staff also need a "stop this person's feed" action.
+  - No staff "stop this person's feed" action (Q-CF13, resolved 2026-12-20).
 - The member routes are not added to `apiPathAllowedWhileRestricted`. A member of a restricted club therefore cannot
   change or revoke their feed, but the feed itself already answers 404 there.
 
@@ -398,7 +398,7 @@ Calendar app (no session) -> GET {club base URL}/api/activities/calendar-feeds/{
 
 ## Data Models
 
-### `activities_calendar_feeds` (new; ⚠ Ask First migration, Q-CF11)
+### `activities_calendar_feeds` (new; Ask First migration Q-CF11, approved 2026-12-20)
 
 | Field | Type / nullability | Scope / index | Sensitive / encrypted | Lifecycle and validation |
 |---|---|---|---|---|
@@ -427,8 +427,8 @@ Calendar app (no session) -> GET {club base URL}/api/activities/calendar-feeds/{
 
 ## API, Command, and Error Contracts
 
-All routes are custom guarded routes (not `makeCrudRoute`), with per-method `metadata` and `openApi`. New route
-contracts are ⚠ Ask First (Q-CF10).
+All routes are custom guarded routes (not `makeCrudRoute`), with per-method `metadata` and `openApi`. The new route
+contracts were Ask First (Q-CF10) and were approved by the owner on PR #1804 on 2026-12-20.
 
 | Method / command | Path / ID | Auth and feature gate | Input | Success response / event | Errors and concurrency | Requirement IDs |
 |---|---|---|---|---|---|---|
@@ -478,7 +478,7 @@ alert.
   holder's current account, grants and features on every read. Never a role name.
 - **Tenant isolation:** host club → the token's club must match → every query is narrowed to that tenant and
   organization. TEST-CF06 proves that a foreign token and a foreign host answer 404.
-- **S8.6 deviations (part of Q-CF10):** the feed `GET` writes `last_read_on`, at most once a day. Every other S8.6 rule
+- **S8.6 deviations (part of Q-CF10, approved 2026-12-20):** the feed `GET` writes `last_read_on`, at most once a day. Every other S8.6 rule
   for token pages holds. The alternative is to drop "last checked" from the profile.
 - **Threat model:**
 
@@ -499,7 +499,8 @@ alert.
   [`asvs-checklist.md`](../../docs/compliance/asvs-checklist.md). Production use waits for L-CF1.
 - **Minors:** a minor without an own account has no feed. A participant 16+ with an own account (S9.3) may turn one on
   for their own sessions. R10 (no payments for minors) is untouched: the feed holds no payment data.
-- **⚠ Lawyer items (for the batched list in `docs/compliance/legal-verification.md`; not decided here):**
+- **⚠ Lawyer items (for the batched list in `docs/compliance/legal-verification.md`; not decided here; the owner left
+  them with the lawyer on 2026-12-20, and they gate only the production switch):**
   - **L-CF1** — A link that anyone holding it can read exposes a child's training times (and, if the guardian chooses,
     the place and the child's first name; the calendar's name shows the club).
     - Is the minimum content (group, kind, times, status) acceptable on the guardian's own opt-in, with the place and
@@ -537,7 +538,8 @@ route always answers 404.
 
 ### Phase 1 — A guardian's and a member's own feed
 
-- **Depends on:** answers to Q-CF01…Q-CF07 and Q-CF10…Q-CF12 (the Ask First items).
+- **Depends on:** answers to Q-CF01…Q-CF07 and Q-CF10…Q-CF12 (the Ask First items), all given by the owner on PR
+  #1804 on 2026-12-20.
 - **Outcome:** a guardian or an adult member subscribes their phone's calendar to their own and their wards' sessions,
   and can revoke and reissue the link.
 - **Why this order / value delivered:** guardians are the riskiest assumption (A07) and the largest group. The coach
@@ -605,9 +607,10 @@ route always answers 404.
 
 ## Rollout, Migration, and Rollback
 
-- **Migration:** one additive table (⚠ Ask First, Q-CF11). Generated with `yarn db:generate`, reviewed, and applied only
-  after the owner's approval. It is never run against a dev or real database to validate it.
-- **`AGENTS.md` exception (⚠ Ask First, Q-CF10), proposed wording:** "The calendar subscription feed spec
+- **Migration:** one additive table (Ask First Q-CF11, approved 2026-12-20 on PR #1804). Generated with `yarn db:generate`, reviewed, and applied only
+  after the owner's approval (given 2026-12-20 on PR #1804). It is never run against a dev or real database to validate it.
+- **`AGENTS.md` exception (Ask First Q-CF10, approved 2026-12-20 on PR #1804 in this wording; added to `AGENTS.md` by
+  the phase 1 PR):** "The calendar subscription feed spec
   (`.ai/specs/2026-12-19-vereino-calendar-subscription-feed.md`) adds the lookup of
   `activities_calendar_feeds.token_hash` in `activities/services/calendar-feeds.ts`
   (`GET /api/activities/calendar-feeds/{token}`, only on a club's own address, after the D-024 host lookup). It returns
@@ -665,30 +668,31 @@ route always answers 404.
 | Platform-native reuse and extension points were chosen before custom code | pass | *Reuse and Ownership Map*; the only app-owned code is the ICS writer and the feed table |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | *UI and Interaction Contracts* |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | *Implementation Phases* |
-| Ask First items and lawyer items answered | fail | Q-CF10…Q-CF12 (Ask First) wait for the owner; L-CF1…L-CF3 wait for the lawyer (production only) |
+| Open Questions answered and Ask First items approved | pass | owner decision 2026-12-20 on PR #1804: Q-CF01…Q-CF13 resolved; Ask First Q-CF10, Q-CF11, Q-CF12 approved; L-CF1…L-CF3 stay with the lawyer and gate only the production switch |
 
-Verdict: `Blocked — the Open Questions Q-CF01…Q-CF13, including the Ask First items Q-CF10…Q-CF12, wait for the owner's
-decision session; L-CF1…L-CF3 wait for the lawyer (production only).`
+Verdict: `Ready for implementation` — `VEREINO_CALENDAR_FEEDS` on production waits for the lawyer's answers to L-CF1 and
+L-CF2 (and L-CF3 for retention); staging and building are not blocked.
 
 ## Open Questions
 
-Each question carries a recommended default. Ask First items are marked ⚠ and are not decided here.
+Each question carries a recommended default. Ask First items are marked ⚠. All questions were resolved by the owner on
+PR #1804 on 2026-12-20: the Ask First items Q-CF10…Q-CF12 approved, every other question with its recommended default.
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-CF01 | Does the feed ship for the first club (replacing Q-048's "after 1.0, inside the agent channel"), or wait until the first club has run for a month? | Władek Kuć | phases 1, 2 | pending — recommended: build phase 1 now and run it on staging behind `VEREINO_CALENDAR_FEEDS`; turn it on in production once L-CF1 and L-CF2 are answered |
-| Q-CF02 | Which calendars must work before release? | Władek Kuć | phase 1 | pending — recommended: Google Calendar on Android (through calendar.google.com), Apple Calendar on iOS, and Outlook on iOS and Android (TEST-CF08); desktop clients as they come |
-| Q-CF03 | Is the place shown, and if so, by default? | Władek Kuć (lawyer L-CF1) | phase 1 | pending — recommended: off by default, and the member may turn it on (name and address, never coordinates) |
-| Q-CF04 | Are the wards' first names shown, so a parent of two sees whose session it is? | Władek Kuć (lawyer L-CF1) | phase 1 | pending — recommended: off by default, and the guardian may turn it on; never another child's name |
-| Q-CF05 | The window and the limits: which days does the feed cover, and how many reads does it allow? | Władek Kuć | phase 1 | pending — recommended: from 14 days back to 62 days ahead. Per token, 60 reads a minute (`TOKEN_READ_LIMIT`). Per client address, 600 a minute for this route across the instance (shared calendar fetchers), re-measured on staging |
-| Q-CF06 | One feed per member, or one per ward (a colour per child)? | Władek Kuć | phase 1 | pending — recommended: one per member per club; per-ward feeds later, if guardians ask |
-| Q-CF07 | How long does an address live? | Władek Kuć | phase 1 | pending — recommended: 365 days, with a reminder event in the feed during the last 14 days; renewing means reissuing |
-| Q-CF08 | An instance switch only, or also a club setting so that a club can keep the feed off? | Władek Kuć | no | pending — recommended: the instance switch only (no migration); a club setting when a club asks |
-| Q-CF09 | One combined feed across a guardian's clubs (`account_links`)? | Władek Kuć | no | pending — recommended: not in this spec; one feed per club |
-| Q-CF10 | ⚠ Ask First: the sessionless token lookup and the new reader of the club access state (a new `AGENTS.md` exception; wording in *Rollout*); the new route contracts (`/api/activities/calendar-feed`, `/reissue`, `/api/activities/calendar-feeds/{token}`) with their isolation inventory, the feed route `exempt` and proven by TEST-CF06; and the S8.6 deviation (`last_read_on` written by the feed `GET`) | Władek Kuć | phases 1, 2 | pending — not decided here |
-| Q-CF11 | ⚠ Ask First: the migration that adds `activities_calendar_feeds` (columns in *Data Models*) | Władek Kuć | phases 1, 2 | pending — not decided here |
-| Q-CF12 | ⚠ Ask First: write the ICS text in Vereino (about 150 lines, fully unit-tested) instead of adding a dependency such as `ical-generator` | Władek Kuć | phase 1 | pending — recommended: no new dependency |
-| Q-CF13 | Do staff need an action to stop a person's feed (for example in a custody dispute), beyond ending the guardianship or blocking the account? | Władek Kuć | no | pending — recommended: no; ending the grant empties the ward's part of the feed at once |
+| Q-CF01 | Does the feed ship for the first club (replacing Q-048's "after 1.0, inside the agent channel"), or wait until the first club has run for a month? | Władek Kuć | phases 1, 2 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): build phase 1 now and run it on staging behind `VEREINO_CALENDAR_FEEDS`; turn it on in production once L-CF1 and L-CF2 are answered |
+| Q-CF02 | Which calendars must work before release? | Władek Kuć | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): Google Calendar on Android (through calendar.google.com), Apple Calendar on iOS, and Outlook on iOS and Android (TEST-CF08); desktop clients as they come |
+| Q-CF03 | Is the place shown, and if so, by default? | Władek Kuć (lawyer L-CF1) | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): off by default, and the member may turn it on (name and address, never coordinates) |
+| Q-CF04 | Are the wards' first names shown, so a parent of two sees whose session it is? | Władek Kuć (lawyer L-CF1) | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): off by default, and the guardian may turn it on; never another child's name |
+| Q-CF05 | The window and the limits: which days does the feed cover, and how many reads does it allow? | Władek Kuć | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): from 14 days back to 62 days ahead. Per token, 60 reads a minute (`TOKEN_READ_LIMIT`). Per client address, 600 a minute for this route across the instance (shared calendar fetchers), re-measured on staging |
+| Q-CF06 | One feed per member, or one per ward (a colour per child)? | Władek Kuć | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): one per member per club; per-ward feeds later, if guardians ask |
+| Q-CF07 | How long does an address live? | Władek Kuć | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): 365 days, with a reminder event in the feed during the last 14 days; renewing means reissuing |
+| Q-CF08 | An instance switch only, or also a club setting so that a club can keep the feed off? | Władek Kuć | no | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): the instance switch only (no migration); a club setting when a club asks |
+| Q-CF09 | One combined feed across a guardian's clubs (`account_links`)? | Władek Kuć | no | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): not in this spec; one feed per club |
+| Q-CF10 | ⚠ Ask First: the sessionless token lookup and the new reader of the club access state (a new `AGENTS.md` exception; wording in *Rollout*); the new route contracts (`/api/activities/calendar-feed`, `/reissue`, `/api/activities/calendar-feeds/{token}`) with their isolation inventory, the feed route `exempt` and proven by TEST-CF06; and the S8.6 deviation (`last_read_on` written by the feed `GET`) | Władek Kuć | phases 1, 2 | **Resolved 2026-12-20** (owner, PR #1804): **Ask First approved** — the sessionless token lookup and the new reader of the club access state, with the new `AGENTS.md` exception in the wording under *Rollout*; the routes `/api/activities/calendar-feed` (`GET`, `POST`, `PUT`, `DELETE`), `/reissue` and `/api/activities/calendar-feeds/{token}` with their isolation inventory; the feed route `exempt` and proven by TEST-CF06; the S8.6 deviation (`last_read_on` written by the feed `GET`) |
+| Q-CF11 | ⚠ Ask First: the migration that adds `activities_calendar_feeds` (columns in *Data Models*) | Władek Kuć | phases 1, 2 | **Resolved 2026-12-20** (owner, PR #1804): **Ask First approved** — the migration that adds `activities_calendar_feeds` |
+| Q-CF12 | ⚠ Ask First: write the ICS text in Vereino (about 150 lines, fully unit-tested) instead of adding a dependency such as `ical-generator` | Władek Kuć | phase 1 | **Resolved 2026-12-20** (owner, PR #1804, Ask First approved): no new dependency |
+| Q-CF13 | Do staff need an action to stop a person's feed (for example in a custody dispute), beyond ending the guardianship or blocking the account? | Władek Kuć | no | **Resolved 2026-12-20** (owner, PR #1804, recommended default accepted): no; ending the grant empties the ward's part of the feed at once |
 
 ## Changelog
 
