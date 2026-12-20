@@ -37,7 +37,8 @@ import {
 // Adam's father; "Remind guardians" works for the coach's group. Kit before the delivery → 409; after it a paid kit is
 // handed over, an unpaid one only after the warning. With `view` the fees have no "Accept cash" (403 on attempt), with
 // `none` only orders show. A coordinator sees the section's groups, another section's coach does not see Żaki, a
-// member without the feature → 403. M-18 fits 375 px.
+// member without the feature → 403. M-18 fits 375 px. #1800: Adam's partly paid fee reads "paid 100 of 150 · 50 left";
+// after "Accept cash" in the browser his card is highlighted, focused and announced in the live region.
 test.describe.configure({ timeout: 360_000 })
 
 type GroupCharge = {
@@ -96,7 +97,7 @@ function childOf(body: GroupView | null, personId: string) {
 test('TEST-045 coach group payments: fees and kit of my group, cash with one receipt, reminders and kit', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const club = await createClub(request, 'test-045')
   try {
     const admin = club.adminToken
@@ -517,6 +518,43 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
       uiText('payments.coach.campaigns.progress.few', { exact: true, params: { ordered: '3', total: '3' } }),
     )
     await expect(tracksuitCard.getByTestId('coach-campaign-remind')).toBeDisabled()
+
+    // #1800: Adam's overdue fee partly paid (PLN 100 of 150) says so on his card, not only the 50 left.
+    const partial = await collect(request, coach.token, {
+      groupId: zaki,
+      participantPersonId: adam,
+      chargeIds: [adamOlder.id],
+      amount: 10000,
+      paidOn: today,
+    })
+    expect(partial.status, JSON.stringify(partial.body)).toBe(201)
+    await page.goto(`/club/coach/payments?group=${zaki}`)
+    const adamCard = page.locator(`[data-testid="coach-child"][data-person-id="${adam}"]`)
+    await expect(adamCard.getByTestId('coach-charge-partly-paid')).toHaveText(
+      uiText('payments.coach.chargePartlyPaid', {
+        exact: true,
+        params: { paid: '100 zł', total: '150 zł', remaining: '50 zł' },
+      }),
+    )
+    await page.screenshot({ path: testInfo.outputPath('m18-partly-paid.png'), fullPage: true })
+    // "Accept cash" for all of Adam's charges: his card is highlighted, keeps the focus and the live region says
+    // everything is paid; the other cards are not highlighted.
+    // Reduced motion scrolls at once, so the screenshot below never catches a smooth scroll halfway.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await adamCard.getByTestId('coach-accept-cash').click()
+    await adamCard.getByTestId('coach-cash-confirm').click()
+    await expect(adamCard).toHaveAttribute('data-highlighted', 'true')
+    await expect(adamCard.getByRole('heading', { name: 'Adam Kowal' })).toBeFocused()
+    await expect(page.locator('[data-testid="coach-child"][data-highlighted="true"]')).toHaveCount(1)
+    await expect(page.getByTestId('coach-cash-recorded')).toHaveText(
+      uiText('payments.coach.cash.recordedPaid', { exact: true, params: { child: 'Adam Kowal' } }),
+    )
+    // What the phone shows: the card scrolled into view under the toast, above the bottom bar.
+    await page.screenshot({ path: testInfo.outputPath('m18-card-highlighted.png') })
+    await expectNoPageOverflow(page)
+    // The highlight fades; the announcement stays.
+    await expect(adamCard).not.toHaveAttribute('data-highlighted', 'true', { timeout: 15_000 })
+    await expect(page.getByTestId('coach-cash-recorded')).not.toHaveText('')
   } finally {
     await club.cleanup()
   }
