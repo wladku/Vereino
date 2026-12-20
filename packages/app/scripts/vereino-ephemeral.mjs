@@ -246,6 +246,9 @@ export function buildAppEnv({
     // Volunteer duties (#1263, Q-VD04): on, so the duties tests can switch a club on; ISSUE-1263 checks the off state
     // on a second app process started without it.
     VEREINO_DUTIES: 'on',
+    // Calendar subscription feed (#1827, DD-CF08): on, so the feed tests and the profile section run; the off state is
+    // checked on a second app process started without it.
+    VEREINO_CALENDAR_FEEDS: 'on',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

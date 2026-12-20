@@ -36,6 +36,7 @@ import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primiti
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { CalendarFeedLink } from './CalendarFeedLink'
 import {
   CALENDAR_RANGE_MAX_DAYS,
   calendarDateInZone,
@@ -517,6 +518,7 @@ function Calendar({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('activities.club.calendar.title')}</h1>
+        <CalendarFeedLink />
         {/* E20-S10 (#489): the coach's form creates an event for an own group only, so only a coach is offered it. */}
         {selection.role === 'staff' && coachesAGroup(profile.contexts) ? (
           <Button asChild className="min-h-11">
