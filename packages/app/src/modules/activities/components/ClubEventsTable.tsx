@@ -3,7 +3,8 @@
 // Name, Dates, Place (with the external mark), Section or "Whole club", Parts, Public, Status — in the views Upcoming,
 // Past and Cancelled (a tablist under `?view=`, switched without a reload), with search and a section filter. The
 // administrator and the coordinators read every club event of the club (Q-T18); "New club event" for
-// `activities.manage`. An empty list explains what a club event is and offers to create one.
+// `activities.manage`; "Open on the phone" (mockup B-34, #1775) for a user who also holds `people.self`, the other
+// feature of `/club/club-events`. An empty list explains what a club event is and offers to create one.
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -21,6 +22,7 @@ import { TableLoadError } from '@vereino/ui'
 import { sectionOptions, tolerant, type TableColumns, type Translate } from './client-helpers'
 import {
   CLUB_EVENT_CREATE_HREF,
+  MEMBER_CLUB_EVENTS_HREF,
   clubEventDatesLabel,
   clubEventHref,
   clubEventStatusVariant,
@@ -172,6 +174,21 @@ export function ClubEventsTable() {
       </Link>
     </Button>
   ) : null
+  const phoneLink =
+    features.manage && features.self ? (
+      <Button asChild variant="outline">
+        <Link href={MEMBER_CLUB_EVENTS_HREF} data-testid="club-events-open-on-phone">
+          {t('activities.clubEvents.actions.openOnPhone')}
+        </Link>
+      </Button>
+    ) : null
+  const headerActions =
+    phoneLink || createButton ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {phoneLink}
+        {createButton}
+      </div>
+    ) : null
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -194,7 +211,7 @@ export function ClubEventsTable() {
                 titleHeadingLevel={1}
                 entityId="activities:club_event"
                 extensionTableId="activities.club-events"
-                actions={createButton}
+                actions={headerActions}
                 columns={columns}
                 data={data?.items ?? []}
                 isLoading={isLoading}

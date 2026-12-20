@@ -1263,6 +1263,7 @@
   "activities.clubEvents.actions.back": "Back to club events",
   "activities.clubEvents.actions.addPlace": "Add place",
   "activities.clubEvents.actions.publicPage": "Public page",
+  "activities.clubEvents.actions.openOnPhone": "Open on the phone",
   "activities.clubEvents.actions.cancel": "Cancel club event",
   "activities.clubEvents.create.title": "New club event",
   "activities.clubEvents.groups.event": "Club event",
