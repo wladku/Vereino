@@ -46,3 +46,9 @@ A sheet without a PESEL or identifier column puts every row in the review queue;
 - Merged `origin/main` on a detached HEAD (no rewrite). One conflict in `ImportRecord.tsx`: both sides added a helper after `SummaryTiles` (`BulkOutcomeNotice` here, `applyDecision` from #1795); kept both.
 - Decision: "Create all" / "Skip all" now keep `busy` until `refresh()` finishes, the order #1795 set for the single-row decision and the commit — the bulk step moves the version of the import and of every decided row, so releasing the buttons before the re-read would let a click send a spent lock token.
 - `yarn typecheck` — ok. `yarn test:integration:vereino --filter ISSUE-1796` — 2 passed; `--filter ISSUE-1795` — 1 passed; `--filter E02-S04` — 2 passed.
+
+## Follow-up run 2 — merge main again (PR #1820, DIRTY)
+
+- Trigger: PR #1820 was DIRTY against `main` again after later merges (#1801 PR #1821 among them).
+- Merged `origin/main` on a detached HEAD at `origin/feat/issue-1796-import-bulk-decisions` (no rewrite, no force-push). One conflict, docs only: `.ai/specs/2026-10-20-vereino-club-management.md` REQ-036/REQ-037 — kept this PR's #1796 sentence on REQ-036 and `main`'s #1801 wording (the group page) on REQ-037. The people i18n catalogs (new import template keys from `main`) merged cleanly and parse.
+- `yarn generate` — ok; `yarn typecheck` — ok; `yarn test:integration:vereino --filter ISSUE-1796` — 2 passed.
