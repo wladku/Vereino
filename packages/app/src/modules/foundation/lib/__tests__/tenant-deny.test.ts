@@ -2,6 +2,7 @@
 // entries only (no optional package is named here).
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
 import {
+  backendPageGate,
   clearTenantDenies,
   deniedFeaturesIn,
   featureDenied,
@@ -259,5 +260,50 @@ describe('the shared store', () => {
       const copy = await import('../tenant-deny')
       expect(copy.tenantPrefixDenies().map((entry) => entry.id)).toEqual(['fixture.routes'])
     })
+  })
+})
+
+describe('backendPageGate (#1822)', () => {
+  const calls: string[] = []
+  const gate = (options: { requireAuth: boolean; caller?: Caller; denied?: boolean; allowed?: boolean }) =>
+    backendPageGate<NonNullable<Caller>>({
+      requireAuth: options.requireAuth,
+      signIn: () => {
+        calls.push('signIn')
+        return Promise.resolve(options.caller === undefined ? { sub: 'user-1', tenantId: 't' } : options.caller)
+      },
+      prefixDenied: () => {
+        calls.push('prefixDenied')
+        return Promise.resolve(options.denied ?? false)
+      },
+      accessAllowed: () => {
+        calls.push('accessAllowed')
+        return Promise.resolve(options.allowed ?? true)
+      },
+    })
+  afterEach(() => {
+    calls.length = 0
+  })
+
+  it('answers not found to a refused caller before the role and feature checks, which would deny access', async () => {
+    await expect(gate({ requireAuth: true, denied: true, allowed: false })).resolves.toBe('not_found')
+    expect(calls).toEqual(['signIn', 'prefixDenied'])
+  })
+
+  it('sends a caller without a session to sign in before any deny is read', async () => {
+    await expect(gate({ requireAuth: true, caller: null, denied: true })).resolves.toBe('sign_in')
+    expect(calls).toEqual(['signIn'])
+  })
+
+  it('runs the role and feature checks for an allowed caller', async () => {
+    await expect(gate({ requireAuth: true, allowed: false })).resolves.toBe('access_denied')
+    await expect(gate({ requireAuth: true })).resolves.toBe('allowed')
+    expect(calls).toEqual(['signIn', 'prefixDenied', 'accessAllowed', 'signIn', 'prefixDenied', 'accessAllowed'])
+  })
+
+  it('runs only the prefix deny on a page without a session requirement', async () => {
+    await expect(gate({ requireAuth: false, denied: true })).resolves.toBe('not_found')
+    await expect(gate({ requireAuth: false })).resolves.toBe('allowed')
+    expect(calls).toEqual(['prefixDenied', 'prefixDenied'])
   })
 })

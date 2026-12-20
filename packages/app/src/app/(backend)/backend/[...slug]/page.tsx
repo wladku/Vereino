@@ -19,7 +19,7 @@ import type { AwilixContainer } from 'awilix'
 import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
-import { tenantPrefixDenied } from '@/modules/foundation'
+import { backendPageGate, tenantPrefixDenied } from '@/modules/foundation'
 
 bootstrap()
 applyBackendPageOverrides()
@@ -73,50 +73,55 @@ export default async function BackendCatchAll(props: BackendParams) {
     }
     return container
   }
-  if (match.route.requireAuth) {
-    auth = await getAuthFromCookies()
-    if (!auth) redirect('/api/auth/session/refresh?redirect=' + encodeURIComponent(pathname))
+  // Vereino local patch (#1744, #1822): a registered tenant prefix deny (`registerTenantPrefixDeny` of the foundation)
+  // shows the not-found page to a caller its `allows` refuses; with no entry registered nothing is read or created. It
+  // runs after sign-in and before the page's role and feature checks (`backendPageGate`), so a club role without a
+  // module's features gets "not found" on an operator-only page (such as `/backend/customers`), not "Access denied".
+  const accessAllowed = async (signedIn: NonNullable<AuthContext>): Promise<boolean> => {
     const required = match.route.requireRoles || []
     if (required.length) {
-      const roles = auth.roles || []
+      const roles = signedIn.roles || []
       const ok = required.some(r => roles.includes(r))
-      if (!ok) return renderAccessDenied()
+      if (!ok) return false
     }
     const features = match.route.requireFeatures
     if (features && features.length) {
       const scopeContainer = await ensureContainer()
       const rbac = scopeContainer.resolve('rbacService') as RbacService
-      let organizationIdForCheck: string | null = auth.orgId ?? null
+      let organizationIdForCheck: string | null = signedIn.orgId ?? null
       const cookieStore = await cookies()
       const cookieSelected = cookieStore.get('om_selected_org')?.value ?? null
-      let tenantIdForCheck: string | null = auth.tenantId ?? null
+      let tenantIdForCheck: string | null = signedIn.tenantId ?? null
       try {
-        const { organizationId, allowedOrganizationIds, scope } = await resolveFeatureCheckContext({ container: scopeContainer, auth, selectedId: cookieSelected })
+        const { organizationId, allowedOrganizationIds, scope } = await resolveFeatureCheckContext({ container: scopeContainer, auth: signedIn, selectedId: cookieSelected })
         organizationIdForCheck = organizationId
-        tenantIdForCheck = scope.tenantId ?? auth.tenantId ?? null
+        tenantIdForCheck = scope.tenantId ?? signedIn.tenantId ?? null
         if (Array.isArray(allowedOrganizationIds) && allowedOrganizationIds.length === 0) {
-          return renderAccessDenied()
+          return false
         }
       } catch {
-        organizationIdForCheck = auth.orgId ?? null
-        tenantIdForCheck = auth.tenantId ?? null
+        organizationIdForCheck = signedIn.orgId ?? null
+        tenantIdForCheck = signedIn.tenantId ?? null
       }
-      const ok = await rbac.userHasAllFeatures(auth.sub, features, { tenantId: tenantIdForCheck, organizationId: organizationIdForCheck })
-      if (!ok) return renderAccessDenied()
+      return rbac.userHasAllFeatures(signedIn.sub, features, { tenantId: tenantIdForCheck, organizationId: organizationIdForCheck })
     }
+    return true
   }
-  // Vereino local patch (#1744): a registered tenant prefix deny (`registerTenantPrefixDeny` of the foundation) shows
-  // the not-found page to a caller its `allows` refuses. With no entry registered nothing is read or created.
-  if (
-    await tenantPrefixDenied(
-      'page',
-      pathname,
-      async () => auth ?? (await getAuthFromCookies()),
-      async () => (await ensureContainer()) as unknown as AwilixContainer,
-    )
-  ) {
-    return notFound()
-  }
+  const outcome = await backendPageGate({
+    requireAuth: Boolean(match.route.requireAuth),
+    signIn: async () => (auth = await getAuthFromCookies()),
+    prefixDenied: () =>
+      tenantPrefixDenied(
+        'page',
+        pathname,
+        async () => auth ?? (await getAuthFromCookies()),
+        async () => (await ensureContainer()) as unknown as AwilixContainer,
+      ),
+    accessAllowed,
+  })
+  if (outcome === 'sign_in') redirect('/api/auth/session/refresh?redirect=' + encodeURIComponent(pathname))
+  if (outcome === 'not_found') return notFound()
+  if (outcome === 'access_denied') return renderAccessDenied()
   const middlewareRedirect = await resolvePageMiddlewareRedirect({
     entries: backendMiddlewareEntries,
     context: {

@@ -306,6 +306,25 @@ test('runCli with --modules-root checks that package against its own inventory',
   assert.deepEqual(JSON.parse(lines[0]), { routesChecked: 1, probes: 1, errors: [] })
 })
 
+test("runCli with --modules-root reads a platform inventory of that package from the app's installed packages (#1822)", () => {
+  writeFile('node_modules/@acme/core/src/modules/tiny/api/route.ts', 'export async function GET() {}\n')
+  const packageRoot = fs.mkdtempSync(path.join(fixtureRoot, 'enterprise-platform-'))
+  fs.mkdirSync(path.join(packageRoot, 'src', 'modules'), { recursive: true })
+  fs.mkdirSync(path.join(packageRoot, INVENTORY_DIR), { recursive: true })
+  fs.writeFileSync(
+    path.join(packageRoot, INVENTORY_DIR, 'tiny.json'),
+    JSON.stringify({ platform: '@acme/core', routes: { '/api/tiny': { GET: { probe: 'read' } } } }),
+  )
+  const lines = []
+  const code = runCli({
+    argv: ['--json', '--modules-root', path.join(packageRoot, 'src', 'modules')],
+    appRoot: fixtureRoot,
+    log: (line) => lines.push(line),
+  })
+  assert.deepEqual(JSON.parse(lines[0]), { routesChecked: 1, probes: 1, errors: [] })
+  assert.equal(code, 0)
+})
+
 test('runCli reports a bad --modules-root and returns 1', () => {
   const lines = []
   const problems = []

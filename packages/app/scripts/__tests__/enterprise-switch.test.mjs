@@ -142,3 +142,18 @@ test('main: no switch block or no package fails with the reason', () => {
   assert.equal(packageResult.code, 1)
   assert.match(packageResult.err, /no Enterprise package/)
 })
+
+test('the real modules.ts registers operator_crm in its switch block, and the CI fixture ships every registered id (#1822)', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '../../../..')
+  const fixture = path.join(repoRoot, 'packages/app/.ai/qa/fixtures/enterprise-overlay')
+  const source = fs.readFileSync(path.join(repoRoot, MODULES_FILE), 'utf8')
+  const ids = switchEntries(source)
+    .map((entry) => entry.id)
+    .filter(Boolean)
+  assert.ok(ids.includes('operator_crm'))
+  assert.equal(source.match(/id: 'operator_crm'/g)?.length, 1)
+  assert.deepEqual(
+    ids.filter((id) => !hasModule(fixture, id)),
+    [],
+  )
+})
