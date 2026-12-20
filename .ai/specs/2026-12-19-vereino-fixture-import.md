@@ -1,7 +1,7 @@
 # Vereino — Fixture import from a file or a paste (REQ-039, E58)
 
 **Date**: 2026-12-19
-**Status**: In progress — spec story #1780, epic E58 #1779; Q-FI01 and the defaults approved by the owner on #1779 (2026-12-20)
+**Status**: In progress (phases 0–2) — [owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871) of 2026-12-20: the Ask First item Q-FI01 approved as specified; Q-FI02, Q-FI03, Q-FI05, Q-FI06 and Q-FI08 decided with the recommended defaults. Phase 3 (paste) waits for Q-FI04 (the owner's anonymised paste sample); L-FI01 (Q-FI07, lawyer) gates only the production release of the paste. Spec story #1780, epic E58 #1779.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -25,7 +25,7 @@ A section coordinator of KS Victoria types the spring round of every football te
   - `writeOneOffEvent` and `findConflicts`/`occupancyProvider` of `activities`;
   - `activities.occurrences.update`, including its "match moved" notification;
   - the external teams of `groups`.
-- **Ask First (Q-FI01):**
+- **Ask First (Q-FI01, approved by the owner on 2026-12-20):**
   - one migration: one nullable column and one partial unique index on `activities_activities`;
   - two new routes;
   - one new command;
@@ -416,7 +416,7 @@ Unit tests (100 % of `activities/lib/fixture-import.ts`, `fixture-paste.ts` and 
 
 ### Phase 0 — Reader moved to `@vereino/core` (refactor PR)
 
-- **Depends on:** Q-FI01 approved (the dependency move).
+- **Depends on:** Q-FI01 (the dependency move; approved 2026-12-20).
 - **Outcome:** the family import reads CSV/XLSX through `@vereino/core`; nothing visible changes.
 - **Why this order / value delivered:** isolates the only change that touches another feature; the fixture phases build on it.
 - **Deliverables:** `people/lib/import-{sheet,csv,xlsx,file}.ts` and their tests moved to `packages/core/src/import-sheet/`, exported from `packages/core/src/index.ts`; `jszip` and `fast-xml-parser` moved to `@vereino/core`; `people` (server and `ImportUpload.tsx`) switched to the import.
@@ -460,7 +460,7 @@ Unit tests (100 % of `activities/lib/fixture-import.ts`, `fixture-paste.ts` and 
 
 ### Phase 3 — Paste of the portal's "Mecze" rows
 
-- **Depends on:** phase 1 exit gate (independent of phase 2); Q-FI04 (the owner's paste sample).
+- **Depends on:** phase 1 exit gate (independent of phase 2); Q-FI04 (the owner's paste sample, still open on 2026-12-20: phase 3 does not start until it arrives).
 - **Outcome:** the coordinator pastes the portal's list instead of filling in the template.
 - **Why this order / value delivered:** saves the typing of the template; needs a real sample to be reliable, and its production release waits for L-FI01.
 - **Deliverables:**
@@ -533,20 +533,20 @@ Unit tests (100 % of `activities/lib/fixture-import.ts`, `fixture-paste.ts` and 
 | UI contracts identify references, canonical components, and theme/state coverage | pass | `/club/fixtures` contract and references |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 0–3 |
 
-Verdict: `Blocked — Q-FI01 (Ask First: migration, two routes, one command, one page, the reader and its two dependencies moved to @vereino/core, one env switch) awaits the owner; Q-FI04 (paste sample) gates phase 3; the other questions have defaults.`
+Verdict: `Ready for phases 0–2 — Q-FI01 approved and Q-FI02, Q-FI03, Q-FI05, Q-FI06, Q-FI08 decided by the owner on 2026-12-20 (PR #1808); Q-FI04 (paste sample) gates phase 3; L-FI01 gates only the production release of the paste.`
 
 ## Open Questions
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-FI01 | **Ask First:** please approve the following.<br>• **Migration:** a nullable column `activities_activities.external_fixture_id` and the partial unique index `(organization_id, group_id, external_fixture_id)`.<br>• **New routes:** `POST /api/activities/fixtures/preview` and `POST /api/activities/fixtures/commit`. They replace the club spec's planned `POST /api/activities/fixtures/import`, which was never built.<br>• **New command:** `activities.fixtures.import`.<br>• **New page:** `/club/fixtures`, with its menu item and the group record action.<br>• **Moved reader and dependencies:** the CSV/XLSX reader moves from `people` to `@vereino/core`, and its dependencies `jszip` and `fast-xml-parser` move from `@vereino/app` to `@vereino/core`. No new package enters the repository.<br>• **New read method:** `groupDirectory.findExternalTeamsByNames`.<br>• **New env switch:** `VEREINO_FIXTURE_PASTE` (phase 3), which keeps the paste hidden on production until L-FI01 is answered.<br>No new module, new package, job, event or feature id. | Władek Kuć | phases 0, 1, 2, 3 | pending — waits for the owner's explicit yes |
-| Q-FI02 | Who may import: only the section coordinator (their teams) and the club administrator, or also a team's coach? | Władek Kuć | no | pending — **recommended default:** coordinator and administrator only (DD-FI10); a coach still adds single matches with "New event" |
-| Q-FI03 | A fixture without a time yet (the portal publishes times late): skip it with "import again later", or import it with a placeholder time? | Władek Kuć | no | pending — **recommended default:** skip it as `time_missing`; a placeholder time would send families a wrong time and a "moved" notice later |
-| Q-FI04 | Can the owner paste one real "Mecze" list of any team into a text file (team names replaced by fictional ones) for the parser's test fixture? | Władek Kuć | phase 3 | pending — **recommended default:** yes; until it arrives phase 3 does not start |
-| Q-FI05 | A match postponed by the portal: move the existing match automatically when the exact pattern of DD-FI12 holds, or always ask the coordinator? | Władek Kuć | no | pending — **recommended default:** move automatically and show the row as "moved" in the preview (the coordinator can still uncheck it), also when the original date has passed, as long as the match is still planned with no attendance or score |
-| Q-FI06 | A planned match that a later file no longer contains: leave it, or cancel it? | Władek Kuć | no | pending — **recommended default:** leave it and list it as "not in the file"; the coordinator cancels by hand (a paste of part of the list must not cancel matches) |
-| Q-FI07 | ⚠ Lawyer item L-FI01: may a coordinator copy their own team's fixtures from the portal (template typed from it, or a paste) into the club's calendar and public page, given regulamin §VII.3? | lawyer, via the owner | no | pending — listed in `docs/compliance/legal-verification.md`; gates the production release of the paste (phase 3), not the build; **working default:** allowed as the club's own scheduling |
-| Q-FI08 | Should families get a notification when matches are imported (new matches), or only see them in the calendar? | Władek Kuć | no | pending — **recommended default:** no notification for new matches (13 at once would be noise); moved matches notify as today |
+| Q-FI01 | **Ask First:** please approve the following.<br>• **Migration:** a nullable column `activities_activities.external_fixture_id` and the partial unique index `(organization_id, group_id, external_fixture_id)`.<br>• **New routes:** `POST /api/activities/fixtures/preview` and `POST /api/activities/fixtures/commit`. They replace the club spec's planned `POST /api/activities/fixtures/import`, which was never built.<br>• **New command:** `activities.fixtures.import`.<br>• **New page:** `/club/fixtures`, with its menu item and the group record action.<br>• **Moved reader and dependencies:** the CSV/XLSX reader moves from `people` to `@vereino/core`, and its dependencies `jszip` and `fast-xml-parser` move from `@vereino/app` to `@vereino/core`. No new package enters the repository.<br>• **New read method:** `groupDirectory.findExternalTeamsByNames`.<br>• **New env switch:** `VEREINO_FIXTURE_PASTE` (phase 3), which keeps the paste hidden on production until L-FI01 is answered.<br>No new module, new package, job, event or feature id. | Władek Kuć | phases 0, 1, 2, 3 | **approved** as specified — 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)) |
+| Q-FI02 | Who may import: only the section coordinator (their teams) and the club administrator, or also a team's coach? | Władek Kuć | no | **decided** 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)): coordinator and administrator only (DD-FI10); a coach still adds single matches with "New event" |
+| Q-FI03 | A fixture without a time yet (the portal publishes times late): skip it with "import again later", or import it with a placeholder time? | Władek Kuć | no | **decided** 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)): skip it as `time_missing`; a placeholder time would send families a wrong time and a "moved" notice later |
+| Q-FI04 | Can the owner paste one real "Mecze" list of any team into a text file (team names replaced by fictional ones) for the parser's test fixture? | Władek Kuć | phase 3 | pending — the owner will provide the anonymised sample (2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871))); until it arrives phase 3 does not start |
+| Q-FI05 | A match postponed by the portal: move the existing match automatically when the exact pattern of DD-FI12 holds, or always ask the coordinator? | Władek Kuć | no | **decided** 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)): move automatically and show the row as "moved" in the preview (the coordinator can still uncheck it), also when the original date has passed, as long as the match is still planned with no attendance or score |
+| Q-FI06 | A planned match that a later file no longer contains: leave it, or cancel it? | Władek Kuć | no | **decided** 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)): leave it and list it as "not in the file"; the coordinator cancels by hand (a paste of part of the list must not cancel matches) |
+| Q-FI07 | ⚠ Lawyer item L-FI01: may a coordinator copy their own team's fixtures from the portal (template typed from it, or a paste) into the club's calendar and public page, given regulamin §VII.3? | lawyer, via the owner | no | pending — stays with the lawyer (2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871))); listed in `docs/compliance/legal-verification.md`; gates the production release of the paste (phase 3), not the build; **working default:** allowed as the club's own scheduling |
+| Q-FI08 | Should families get a notification when matches are imported (new matches), or only see them in the calendar? | Władek Kuć | no | **decided** 2026-12-20 ([owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871)): no notification for new matches (13 at once would be noise); moved matches notify as today |
 
 ## Changelog
 

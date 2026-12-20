@@ -1,0 +1,1 @@
+| 2026-12-20 | Owner decision on PR #1808: Q-FI01 (Ask First) approved; Q-FI02, Q-FI03, Q-FI05, Q-FI06 and Q-FI08 decided with the recommended defaults; Q-FI04 (paste sample) and L-FI01 (Q-FI07, lawyer) stay open and gate phase 3 only (L-FI01 its production release); status Ready for implementation (phases 0–2) |
