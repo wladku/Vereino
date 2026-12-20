@@ -9,7 +9,7 @@ import { addMembership, createGroup, createSeason } from '../_fixtures/groups'
 import { updateClubSettings } from '../_fixtures/members'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
-// Attendance statistics spec (E51, D-068; `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md` phase 1,
+// Attendance statistics spec (E51, D-068; `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md` phase 1,
 // #1687): TEST-ST02, TEST-ST03, TEST-ST04 and TEST-ST09 through `GET /api/activities/attendance-stats/groups/{id}`, and
 // the group-view part of TEST-ST05 on the phone, in one club (the TEST-008 family).
 //

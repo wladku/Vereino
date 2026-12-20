@@ -11,7 +11,7 @@ import { addMembership, createSeason } from '../_fixtures/groups'
 import { updateClubSettings } from '../_fixtures/members'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
-// Attendance statistics spec (E51, D-068; `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md` phase 2,
+// Attendance statistics spec (E51, D-068; `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md` phase 2,
 // #1706): TEST-ST06 (the coordinator's and the administrator's list of groups), TEST-ST09 for the new routes
 // (`GET overview`, `GET groups`: 403 without a report feature, 404 outside the reach) and the Start card part of
 // TEST-ST05, in one club (the TEST-008 family).

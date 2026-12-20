@@ -10,7 +10,7 @@ import { updateClubSettings } from '../_fixtures/members'
 import { createGuardianship } from '../_fixtures/people'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
-// Attendance statistics spec (E51, D-068; `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md` phase 3,
+// Attendance statistics spec (E51, D-068; `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md` phase 3,
 // #1707): TEST-ST07 and the person route's part of TEST-ST09 through `GET /api/activities/attendance-stats/persons/{id}`,
 // and the guardian's ward card and the member's own card on the phone, in one club (the TEST-008 family).
 //
