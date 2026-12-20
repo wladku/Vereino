@@ -25,7 +25,9 @@
 - `yarn typecheck` — clean.
 - `npx jest src/modules/activities/lib/__tests__/data-export.test.ts` — 14 passed.
 - `yarn test:integration:vereino --filter ISSUE-1801` — 2 passed (2.3 min).
-- Regression runs (TEST-052, TEST-X01, ISSUE-628) and `yarn verify`: see the PR.
+- `yarn test:integration:vereino --filter TEST-052` — 2 passed (the refactored session read); `--filter TEST-X01` — 1 passed (person data export); `--filter ISSUE-628` — 1 passed (cross-club isolation, with the new probe).
+- `yarn verify` — first run failed at `format:check` (`ISSUE-1801-group-guardian-contacts.spec.ts is not formatted`); formatted with Prettier, `yarn verify --from format:check` passed every remaining step through `build`.
+- `yarn guard` — no blocking findings.
 
 ## Next steps
 
