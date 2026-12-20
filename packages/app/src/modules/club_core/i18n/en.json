@@ -785,6 +785,8 @@
   "club_core.public.clubEvent.organisedBy": "Organised by {club}",
   "club_core.public.clubEvent.fundedBy": "Funded by",
   "club_core.public.clubEvent.allEvents": "All events of the club",
+  "club_core.public.clubEvent.kicker": "Tournament · {club}",
+  "club_core.public.clubEvent.questions": "Questions: call the club, {phone}.",
   "club_core.public.event.gallery.heading": "Photos and graphics",
   "club_core.public.event.gallery.open": "Open picture: {description}",
   "club_core.public.event.gallery.previous": "Previous",

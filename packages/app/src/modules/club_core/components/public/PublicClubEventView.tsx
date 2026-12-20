@@ -4,9 +4,11 @@
 // address and a map link, the description, the days with their parts (time, title, category, type, our team with its
 // section or the club's name, the visiting teams, a cancelled part struck through), "Organised by {club}" and the
 // funders' logos with their names as alternative text; the gallery of public pictures below the description (event
-// photos spec REQ-I05, DD-I09; #872). A cancelled event shows a banner without the reason. States:
-// loading, error with retry, the club without published events, and "This event is not published" with the club page
-// link (an unknown, unpublished or empty event). Dates are club-zone dates, formatted in the reader's locale.
+// photos spec REQ-I05, DD-I09; #872). Above the name the line "Tournament · {club}", after the schedule "Questions:
+// call the club, {phone}." as a phone link, only while the club publishes its contact block (mockup P-07, #1776).
+// A cancelled event shows a banner without the reason. States: loading, error with retry, the club without published
+// events, and "This event is not published" with the club page link (an unknown, unpublished or empty event).
+// Dates are club-zone dates, formatted in the reader's locale.
 // The spot `vereino:public:event:actions` (context `{ clubSlug, eventSlug, placement: 'body' }`) renders once after the
 // description: `open_events` puts its sign-up block there (open tournaments spec DD-OE04, P-OE1; #1111).
 import * as React from 'react'
@@ -17,6 +19,7 @@ import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
+import { phoneHref } from '../../lib/public-page'
 import { PublicClubEventGallery } from './PublicClubEventGallery'
 import { PublicFrame, PublicNotice } from './PublicFrame'
 import {
@@ -126,6 +129,9 @@ function ClubEventBody({ page, eventSlug }: { page: PublicClubEventPage; eventSl
         />
       ) : null}
       <section className="flex flex-col gap-2" aria-labelledby="public-club-event-title">
+        <p className="text-muted-foreground text-sm" data-testid="public-club-event-kicker">
+          {t('club_core.public.clubEvent.kicker', { club: page.club.name })}
+        </p>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 id="public-club-event-title" className="text-2xl font-semibold" data-testid="public-club-event-name">
             {cancelled ? <s>{event.name}</s> : event.name}
@@ -180,6 +186,13 @@ function ClubEventBody({ page, eventSlug }: { page: PublicClubEventPage; eventSl
           </section>
         ))}
       </section>
+      {page.club.contact ? (
+        <p className="text-muted-foreground text-sm" data-testid="public-club-event-questions">
+          <a className={LINK_CLASS} href={phoneHref(page.club.contact.phone)}>
+            {t('club_core.public.clubEvent.questions', { phone: page.club.contact.phone })}
+          </a>
+        </p>
+      ) : null}
       <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby="public-club-event-organiser">
         <h2 id="public-club-event-organiser" className="font-medium" data-testid="public-club-event-organiser">
           {t('club_core.public.clubEvent.organisedBy', { club: page.club.name })}
