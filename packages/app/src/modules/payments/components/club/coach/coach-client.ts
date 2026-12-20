@@ -41,6 +41,8 @@ export type CoachChild = PersonName & {
   due: number
   overdue: boolean
   payerMissing: boolean
+  /** Payers of overdue charges "Send reminder" cannot reach: no e-mail address and no account (#1799). */
+  unreachablePayerIds: string[]
   charges: CoachCharge[]
 }
 
@@ -128,7 +130,11 @@ export function collectCash(input: GroupCashInput, errorMessage: string) {
 }
 
 export function remindPayers(input: { groupId: string; participantPersonId: string }, errorMessage: string) {
-  return post<{ charges: number; recipients: number }>('/api/payments/group-charges/remind', input, errorMessage)
+  return post<{ charges: number; recipients: number; sent: number; withoutEmail: number; unreachable: number }>(
+    '/api/payments/group-charges/remind',
+    input,
+    errorMessage,
+  )
 }
 
 export function remindCampaign(campaignId: string, groupId: string, errorMessage: string) {

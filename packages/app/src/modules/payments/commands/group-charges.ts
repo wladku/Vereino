@@ -36,7 +36,14 @@ import { Charge, Order, OrderCampaign, Payment } from '../data/entities'
 import { groupCashSchema, groupRemindSchema, orderHandOverSchema } from '../data/validators'
 import type { ChargeReminderParams } from '../emails/templates'
 import { amountDueOf, paidTotal, remainingOf } from '../lib/charge-ledger'
-import { coachCashRefusal, handOverRefusal, overdueByPayer } from '../lib/group-charges'
+import {
+  addReach,
+  coachCashRefusal,
+  handOverRefusal,
+  overdueByPayer,
+  reminderChannels,
+  type ReminderReach,
+} from '../lib/group-charges'
 import type { CoachFeeAccess } from '../lib/payments-rules'
 import { clubClock, findGroups, findPersons, type PaymentsScope } from '../services/directory'
 import { childGroupCharges, feeAccessFor, groupParticipants } from '../services/group-charges'
@@ -264,7 +271,10 @@ const collectCashCommand: CommandHandler<Record<string, unknown>, GroupCashResul
 export type GroupRemindResult = PaymentsCommandResult<ScopedRef, null> & {
   groupId: string
   charges: number
+  /** Payers reminded, the same as `reach.sent` (kept for the route's `recipients`). */
   recipients: number
+  /** Payers reminded, those of them reached only in the app, and those reached on no channel (#1799). */
+  reach: ReminderReach
   dispatchIds: string[]
   scope: PaymentsScope
 }
@@ -284,6 +294,7 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
       const contacts =
         byPayer.size > 0 ? await contactResolver(ctx.container).contacts([...byPayer.keys()], resolverCtx) : []
       const dispatchIds: string[] = []
+      let reach: ReminderReach = { sent: 0, withoutEmail: 0, unreachable: 0 }
       let overdue = 0
       // The reminder speaks the words of the child's groups' sections (section vocabulary spec REQ-SV08, #1683).
       const vocabulary =
@@ -293,14 +304,17 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
       for (const [payerPersonId, payerCharges] of byPayer) {
         overdue += payerCharges.length
         const contact = contacts.find((row) => row.personId === payerPersonId)
-        if (!contact?.email) continue
+        // By e-mail and in the app, as the daily overdue reminder (#1799); a payer with neither is counted, not skipped.
+        const channels = reminderChannels(contact)
+        reach = addReach(reach, channels)
+        if (!contact || channels.length === 0) continue
         const recipient: Recipient = {
           personId: contact.personId,
           userId: contact.userId,
           email: contact.email,
           locale: contact.locale,
           reasons: ['direct'],
-          channels: ['email'],
+          channels,
         }
         const params: ChargeReminderParams = {
           childName,
@@ -334,6 +348,7 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
         groupId: parsed.groupId,
         charges: overdue,
         recipients: dispatchIds.length,
+        reach,
         dispatchIds,
         scope,
       }
@@ -350,7 +365,13 @@ const remindGroupChargesCommand: CommandHandler<Record<string, unknown>, GroupRe
       labelKey: 'payments.audit.groupCharges.remind',
       fallback: 'Remind payers of overdue charges',
       after: null,
-      context: { groupId: result.groupId, charges: result.charges, recipients: result.recipients },
+      context: {
+        groupId: result.groupId,
+        charges: result.charges,
+        recipients: result.recipients,
+        withoutEmail: result.reach.withoutEmail,
+        unreachable: result.reach.unreachable,
+      },
     }),
 }
 

@@ -339,8 +339,8 @@ function chargeReminderCopy(t: TranslateWithFallbackFn, params: ChargeReminderPa
  * `payments.charge_reminder` ("Send reminder" of M-18; REQ-033, #117): the payer of a child's overdue charges of the
  * coach's group gets their list and total. Since #301 (payments parity spec DD-C09) the daily overdue reminder sends
  * it too, for all the payer's overdue charges with the payer code, by e-mail and as the in-app notice
- * `payments.charge_overdue` (the coach's reminder stays e-mail only). `optOut: 'never'`: a club's own service message
- * about the payer's money. The descriptions travel in the encrypted params.
+ * `payments.charge_overdue`; since #1799 the coach's reminder goes on the same two channels. `optOut: 'never'`: a
+ * club's own service message about the payer's money. The descriptions travel in the encrypted params.
  */
 export const chargeReminderTemplate = defineEmailTemplate<ChargeReminderParams>({
   id: 'payments.charge_reminder',

@@ -8,7 +8,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CalendarDate, Scope } from '@vereino/core'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
-import { foundationErrors } from '@/modules/foundation'
+import { contactResolver, foundationErrors } from '@/modules/foundation'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { Charge, Fee, Order, OrderCampaign, OrderLine, Payment } from '../data/entities'
 import { amountDueOf, remainingOf } from '../lib/charge-ledger'
@@ -25,6 +25,8 @@ import {
   orderChargeVisible,
   ownFirst,
   ownGroupIds,
+  overdueByPayer,
+  reminderChannels,
   type GroupChargeKind,
   type GroupTotals,
 } from '../lib/group-charges'
@@ -80,6 +82,11 @@ export type GroupChild = PersonName & {
   due: number
   overdue: boolean
   payerMissing: boolean
+  /**
+   * Payers of the child's overdue charges with neither an e-mail address nor an account: "Send reminder" cannot reach
+   * them (#1799). Filled for the selected group's children; empty in the group totals.
+   */
+  unreachablePayerIds: string[]
   charges: GroupCharge[]
 }
 
@@ -345,6 +352,27 @@ export type GroupChargesView = {
 }
 
 /**
+ * Marks on each child the payers of its overdue charges that "Send reminder" cannot reach: no e-mail address and no
+ * account (#1799), by the channels the reminder itself uses (`reminderChannels`). One contact read for the group.
+ */
+async function withUnreachablePayers(
+  container: AwilixContainer,
+  ctx: PaymentsScope & { scope: Scope; em: EntityManager },
+  children: GroupChild[],
+): Promise<GroupChild[]> {
+  const payerIds = [...new Set(children.flatMap((child) => [...overdueByPayer(child.charges).keys()]))]
+  if (payerIds.length === 0) return children
+  const contacts = new Map(
+    (await contactResolver(container).contacts(payerIds, { container, ...ctx })).map((row) => [row.personId, row]),
+  )
+  const unreachable = new Set(payerIds.filter((id) => reminderChannels(contacts.get(id)).length === 0))
+  return children.map((child) => ({
+    ...child,
+    unreachablePayerIds: [...overdueByPayer(child.charges).keys()].filter((id) => unreachable.has(id)),
+  }))
+}
+
+/**
  * M-18 for the caller: their groups, their own first (each with its totals, for the chips), the selected group
  * (default the first) with its children (only those with a shown charge; "To pay" keeps those with something due) and
  * its campaigns. A `groupId` outside the caller's groups answers 403 `scope_denied` (REQ-C12, #300).
@@ -393,7 +421,7 @@ export async function groupChargesView(
           .sort(byDueDate)
         const person = name(personId)
         if (charges.length === 0 || !person) return []
-        return [{ personId, ...person, ...childTotals(charges), charges }]
+        return [{ personId, ...person, ...childTotals(charges), unreachablePayerIds: [], charges }]
       })
       .sort(
         (a, b) =>
@@ -403,7 +431,11 @@ export async function groupChargesView(
       )
 
   const selected = groups.find((group) => group.id === (query.groupId ?? groups[0]?.id)) ?? null
-  const children = selected ? childrenOf(selected.id) : []
+  const children = await withUnreachablePayers(
+    container,
+    { ...scope, scope: grants, em },
+    selected ? childrenOf(selected.id) : [],
+  )
   return {
     today,
     coachFeeAccess: setting,
