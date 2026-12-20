@@ -1,0 +1,1 @@
+| 2026-12-20 | E55-S10 (#1770): note at the top that the operator CRM is the Enterprise module `operator_crm`, built in the private repository (D-063, owner decision 2026-12-18 on #1739); the public side is limited to #1750. No decision changed. |
