@@ -4,6 +4,8 @@
 // server uses and suggests a mapping from the column names (English or Polish); the administrator corrects it once
 // and asks for the preview, which uploads the file with the mapping and opens the import with every row classified.
 // The server reads the file again from its bytes and refuses what it cannot use (422 `import_mapping_invalid`).
+// The page names the useful columns and offers a template whose headers the suggestion maps in full, the group
+// included; a mapping without a group column shows a hint that children can go straight into groups (#1797).
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -25,6 +27,12 @@ import {
   type ImportField,
   type ImportMapping,
 } from '../../lib/import-mapping'
+import {
+  IMPORT_TEMPLATE_FILE_NAME,
+  importTemplateCsv,
+  importTemplateRows,
+  mappingLacksGroup,
+} from '../../lib/import-template'
 import { errorMessage } from '../client-helpers'
 import { IMPORTS_HREF, type ImportRow } from './import-client'
 
@@ -43,6 +51,19 @@ function columnLabel(header: readonly string[], index: number, t: ReturnType<typ
   return name
     ? t('people.imports.upload.column', { number: index + 1, name })
     : t('people.imports.upload.columnUnnamed', { number: index + 1 })
+}
+
+/** Saves the template CSV, its texts in the reader's language. */
+function downloadTemplate(t: ReturnType<typeof useT>): void {
+  const blob = new Blob([importTemplateCsv(importTemplateRows((key) => t(key)))], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = window.document.createElement('a')
+  link.href = url
+  link.download = IMPORT_TEMPLATE_FILE_NAME
+  window.document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 export function ImportUpload() {
@@ -109,6 +130,22 @@ export function ImportUpload() {
       <p className="text-muted-foreground max-w-prose text-sm">
         {t('people.imports.upload.description', { rows: IMPORT_MAX_ROWS })}
       </p>
+      <p className="text-muted-foreground max-w-prose text-sm" data-testid="people-import-columns">
+        {t('people.imports.upload.columns')}
+      </p>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            downloadTemplate(t)
+          }}
+          data-testid="people-import-template"
+        >
+          {t('people.imports.template.download')}
+        </Button>
+      </div>
       <FileUploadArea
         accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         multiple={false}
@@ -141,6 +178,11 @@ export function ImportUpload() {
             })}
           </p>
           <p className="text-muted-foreground max-w-prose text-sm">{t('people.imports.upload.mappingHelp')}</p>
+          {mappingLacksGroup(read.mapping) ? (
+            <Alert style="light" status="information" data-testid="people-import-group-hint">
+              <AlertDescription>{t('people.imports.upload.groupHint')}</AlertDescription>
+            </Alert>
+          ) : null}
           {FIELD_GROUPS.map((group) => (
             <fieldset key={group.id} className="flex min-w-0 flex-col gap-3">
               <legend className="mb-2 text-sm font-semibold">{t(`people.imports.slots.${group.id}`)}</legend>
