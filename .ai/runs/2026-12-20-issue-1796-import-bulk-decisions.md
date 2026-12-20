@@ -39,3 +39,10 @@ A sheet without a PESEL or identifier column puts every row in the review queue;
 ## Open problems / next steps
 
 - None known. A later improvement could list the possible-match rows first in the queue; today they are marked with a "Possible match" tag and the bulk outcome names their row numbers.
+
+## Follow-up run — merge main (PR #1820, merge-train-conflict)
+
+- Trigger: PR #1820 was DIRTY against `main` after #1795 (PR #1814) changed `ImportRecord.tsx`.
+- Merged `origin/main` on a detached HEAD (no rewrite). One conflict in `ImportRecord.tsx`: both sides added a helper after `SummaryTiles` (`BulkOutcomeNotice` here, `applyDecision` from #1795); kept both.
+- Decision: "Create all" / "Skip all" now keep `busy` until `refresh()` finishes, the order #1795 set for the single-row decision and the commit — the bulk step moves the version of the import and of every decided row, so releasing the buttons before the re-read would let a click send a spent lock token.
+- `yarn typecheck` — ok. `yarn test:integration:vereino --filter ISSUE-1796` — 2 passed; `--filter ISSUE-1795` — 1 passed; `--filter E02-S04` — 2 passed.
