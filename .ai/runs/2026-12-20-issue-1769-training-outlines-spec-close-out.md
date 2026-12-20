@@ -27,7 +27,10 @@
 ## Commands and results
 
 - `yarn spec-changelogs:check` — valid.
-- `yarn verify` — see the PR body for the result.
+- `yarn guard` — "No blocking findings" (compared with `7bf8f5308`).
+- `yarn verify` — `[verify] all 28 step(s) passed`, exit 0 (build 119 s).
+- Process note: the first gate was started with a shell `&` and looked dead from a second shell, so a second `yarn verify --from build` was started in the same worktree and failed with "Another next build process is already running". The first run was alive and finished green. Start long gates with the tool's background mode, not `&` (lesson `parallel-integration-runs-need-own-worktree` already covers one gate per worktree).
+- No integration test: docs only, no test id added or changed.
 
 ## Open problems / next steps
 
