@@ -22,6 +22,7 @@ import {
   importAction,
   importRows,
   previewImport,
+  rawImportRows,
   type ImportRowView,
   type ImportView,
   type SheetCell,
@@ -166,6 +167,10 @@ test('ISSUE-1796 bulk decisions: create all leaves the possible match, error row
       possibleMatchRowNos: [POSSIBLE_MATCH_ROW],
       errorRowCount: 1,
     })
+    // The bulk write read the rows decrypted: they are still ciphertext in the table.
+    const stored = await rawImportRows(preview.id)
+    expect(stored).toHaveLength(NEW_ROWS + 4)
+    for (const raw of stored) expect(raw.raw ?? '').not.toContain('Hurtowa')
     rows = await importRows(request, token, preview.id, '&pending=true')
     expect(rows.map((row) => row.rowNo)).toEqual([POSSIBLE_MATCH_ROW])
     view = await currentImport(request, token, preview.id)
