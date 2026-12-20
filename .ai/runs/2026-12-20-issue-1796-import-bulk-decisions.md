@@ -31,8 +31,10 @@ A sheet without a PESEL or identifier column puts every row in the review queue;
 
 - `yarn generate` — ok; `yarn typecheck` — ok after one fix (`summary.error` possibly undefined).
 - `yarn jest …/import-bulk-decisions.test.ts --coverage` — 6 passed, 100 % lines/branches/functions.
-- `yarn test:integration:vereino --filter ISSUE-1796` — see the PR body.
-- `yarn verify` — see the PR body.
+- `yarn test:integration:vereino --filter ISSUE-1796` — 2 passed (first run). A later edit added a ciphertext check with a wrong row count (`Expected length: 16, Received length: 15`; the sheet has 15 data rows); fixed, then 2 passed.
+- `yarn test:integration:vereino --filter E02-S04` — 2 passed (same record page, axe light/dark, 375 px); `--filter ISSUE-628` — 1 passed (new isolation probe); `--filter TEST-051` — 2 passed.
+- `yarn verify` — the first run failed at `lint` with 162 errors, all in `packages/app/.ai/qa/test-results/html/trace/*.js` (the Playwright HTML report a failed local integration run leaves; gitignored but linted). After deleting that report: `yarn verify --from lint` passed, then one full `yarn verify` passed (28 steps).
+- `yarn guard` — no blocking finding.
 
 ## Open problems / next steps
 

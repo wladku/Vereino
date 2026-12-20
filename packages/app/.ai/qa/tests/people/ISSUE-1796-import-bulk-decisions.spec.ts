@@ -169,7 +169,7 @@ test('ISSUE-1796 bulk decisions: create all leaves the possible match, error row
     })
     // The bulk write read the rows decrypted: they are still ciphertext in the table.
     const stored = await rawImportRows(preview.id)
-    expect(stored).toHaveLength(NEW_ROWS + 4)
+    expect(stored).toHaveLength(NEW_ROWS + 3)
     for (const raw of stored) expect(raw.raw ?? '').not.toContain('Hurtowa')
     rows = await importRows(request, token, preview.id, '&pending=true')
     expect(rows.map((row) => row.rowNo)).toEqual([POSSIBLE_MATCH_ROW])
