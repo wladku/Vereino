@@ -287,7 +287,7 @@ Club events spec phase 5 (REQ-T12, J-T01 and the phone half of J-T05), over the 
 
 ## Competitions and participant results (#1503)
 
-Any-discipline spec phase 3 (`.ai/specs/2026-12-11-vereino-any-discipline.md`, REQ-AD07…AD09, AD13):
+Any-discipline spec phase 3 (`.ai/specs/implemented/2026-12-11-vereino-any-discipline.md`, REQ-AD07…AD09, AD13):
 
 - **Type.** `competition` ("Zawody") is in `ACTIVITY_TYPES`, `EVENT_TYPES` and `PART_TYPES`; any group kind takes it; it has no opponent (422 `opponent_not_applicable` from `assertReferences`) and no team score. The forms offer `offeredTypes(…)` — the types the template of the group's section's discipline lists (`@vereino/core` `disciplines.ts`); football lists today's six. The server keeps accepting every type (DD-AD06). The PZPN export maps it to "Inne"; SZSP proposes nothing for it.
 - **Policy row.** `activities.disciplineSeeder` (`services/discipline-seeder.ts`), called by the `club_core` section commands in their transaction, adds the `competition` attendance policy (`guardian_confirm`) when a section first gets a discipline whose template offers the type (DD-AD11). A football-only club has no such row.
