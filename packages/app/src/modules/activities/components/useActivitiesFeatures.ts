@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 
-const FEATURES = ['activities.manage', 'activities.coach', 'activities.events.create'] as const
+const FEATURES = ['activities.manage', 'activities.coach', 'activities.events.create', 'people.self'] as const
 
 export type ActivitiesFeatures = {
   /** Plan activities and move sessions (`activities.manage`). */
@@ -14,6 +14,8 @@ export type ActivitiesFeatures = {
   coach: boolean
   /** Create one-off events (`activities.events.create`). */
   createEvents: boolean
+  /** Use the member interface on the phone (`people.self`; with `manage` it opens `/club/club-events`). */
+  self: boolean
 }
 
 function grants(granted: readonly string[], feature: string): boolean {
@@ -40,5 +42,6 @@ export function useActivitiesFeatures(): ActivitiesFeatures {
     manage: grants(granted, 'activities.manage'),
     coach: grants(granted, 'activities.coach'),
     createEvents: grants(granted, 'activities.events.create'),
+    self: grants(granted, 'people.self'),
   }
 }
