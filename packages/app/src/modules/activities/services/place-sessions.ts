@@ -5,7 +5,8 @@
 // with their group's name, which `activities` resolves through `groups.directory` (`facilities` does not require
 // `groups`); the planned sessions carry the group's name and section and the coach for the facility calendar and
 // "Today at the facility" (facilities parity spec REQ-R13, #275). A generic read option (#1700, D-067 PC-1) adds the
-// `cancelled` and `done` sessions to `plannedSessions` (`lib/place-sessions.ts`); every entry carries its date and status.
+// `cancelled` and `done` sessions to `plannedSessions` (`lib/place-sessions.ts`); every entry carries its date and status,
+// and when a cancelled session was cancelled (`cancelledAt`, #1781; null otherwise).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Activity, Occurrence } from '../data/entities'
@@ -25,6 +26,11 @@ export type PlaceSessionEntry = {
   date: string
   /** `planned`, or `cancelled`/`done` when the read option asked for them (#1700). */
   status: OccurrenceStatus
+  /**
+   * When a `cancelled` session was cancelled (#1781); null for `planned` and `done`, and for a session cancelled before
+   * the time was recorded (unknown).
+   */
+  cancelledAt: Date | null
   placeId: string
   startAt: Date
   endAt: Date
@@ -126,6 +132,7 @@ const SESSION_FIELDS = [
   'activityId',
   'groupId',
   'coachPersonId',
+  'cancelledAt',
 ] as const
 
 export async function plannedSessions(
@@ -262,6 +269,7 @@ async function withNames(
     id: row.id,
     date: row.occurrenceDate,
     status: row.status,
+    cancelledAt: row.status === 'cancelled' ? (row.cancelledAt ?? null) : null,
     placeId: row.placeId,
     startAt: row.startAt,
     endAt: row.endAt,

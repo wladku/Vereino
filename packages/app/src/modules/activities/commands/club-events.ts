@@ -543,6 +543,7 @@ const cancelClubEventCommand: CommandHandler<Record<string, unknown>, ClubEventC
       for (const session of cancelled) {
         session.status = 'cancelled'
         session.cancelReason = reason
+        session.cancelledAt = now
         session.updatedAt = now
       }
       const openParts = parts.filter((part) => !part.activityId && part.status === 'planned')
@@ -615,6 +616,7 @@ const cancelClubEventCommand: CommandHandler<Record<string, unknown>, ClubEventC
     for (const session of restored) {
       session.status = 'planned'
       session.cancelReason = null
+      session.cancelledAt = null
       session.updatedAt = now
     }
     for (const part of parts) {
