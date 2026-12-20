@@ -167,7 +167,9 @@ test('ISSUE-1801 the coach opens the guardians’ contacts on the group page on 
     const before = mercato(['activities', 'contact-access-log', ...scope]) as { rows?: unknown[] }
     expect(before.rows).toEqual([])
     await section.getByRole('button', { name: uiText('activities.club.contacts.show') }).click()
-    await expect(section.getByTestId('club-contacts-empty')).toContainText(uiText('activities.club.contacts.emptyGroup'))
+    await expect(section.getByTestId('club-contacts-empty')).toContainText(
+      uiText('activities.club.contacts.emptyGroup'),
+    )
     await expect(section.getByTestId('club-contacts-how-to-share')).toBeVisible()
 
     // Guardian A consents; the next read shows A with tap-to-call.
@@ -204,9 +206,7 @@ test('ISSUE-1801 the coach opens the guardians’ contacts on the group page on 
       rows?: LogRow[]
     }
     expect(logged.rows).toHaveLength(3)
-    expect(logged.rows?.every((row) => row.actorUserId === family.coach.userId && row.occurrenceId === null)).toBe(
-      true,
-    )
+    expect(logged.rows?.every((row) => row.actorUserId === family.coach.userId && row.occurrenceId === null)).toBe(true)
   } finally {
     await club.cleanup()
   }
