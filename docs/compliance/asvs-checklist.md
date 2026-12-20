@@ -111,6 +111,7 @@ the price of stopping guesses spread across many clients; a successful sign-in c
 | Booking and rental links (`facilities`) | `POST /api/facilities/public/requests/verify`, `rentals/cancel/preview`, `rentals/cancel` | 30 / 10 min each | 30 / min per token (verify, cancel); 60 / min per token (preview) |
 | Public sessions (`activities`) | `GET /api/activities/public/{clubSlug}/sessions/{occurrenceId}` | 120 / min | — |
 | Declaration links (`activities`) | `POST /api/activities/declaration-links` (uniform 202); `GET`, `POST /api/activities/declaration-links/{token}` | 10 / 15 min; 60 / min; 30 / min | 3 / hour per address within a club (silent); 60 / min read, 30 / min write per token |
+| Calendar feeds (`activities`; #1827, off until `VEREINO_CALENDAR_FEEDS=on`) | `GET /api/activities/calendar-feeds/{token}` (only on the token's own club address; every refusal the same 404) | 600 / min (sized for shared calendar fetchers) | 60 / min read per token |
 | Order campaigns (`payments`) | `GET /api/payments/public/order-campaigns/{id}`; `POST …/{id}/link-request` (uniform 202) | 60 / min; 10 / 15 min | — ; 3 / hour per address within a club (silent) |
 | Order links (`payments`) | `GET /api/payments/order-links/{token}`; `POST …/{token}/orders`, `…/orders/{id}/cancel` | 60 / min; 30 / min | 60 / min read, 30 / min write per token |
 | Test only (`ratelimit_probe`, not a Vereino module) | `POST /api/ratelimit_probe/ping` | 3 / min | — |
