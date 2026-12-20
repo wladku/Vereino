@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-14
 - **Trigger:** cezar `vereino-issue` run 20ebc662 (label `cezar` on #1583)
-- **Spec:** `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md`, phase 3 (REQ-CS07, REQ-CS08, REQ-CS10 part; AC-CS05, AC-CS06, AC-CS07)
+- **Spec:** `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`, phase 3 (REQ-CS07, REQ-CS08, REQ-CS10 part; AC-CS05, AC-CS06, AC-CS07)
 - **Branch:** `feat/issue-1583-coach-hours-report-summary`
 - **Approval:** Ask First Q-CS09 (additive migration `activities_coach_summary_runs`, club job key, notification types, additive report fields and CSV columns) approved by the owner on 2026-12-13 (#1542, PR #1555)
 

@@ -6,7 +6,7 @@
 
 ## Goal
 
-One docs-only PR with the Draft spec `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` and its changelog file. Every open question gets a recommended default, and the Ask First item is listed for the owner's explicit yes. Nothing is built.
+One docs-only PR with the Draft spec `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` and its changelog file. Every open question gets a recommended default, and the Ask First item is listed for the owner's explicit yes. Nothing is built.
 
 ## Steps
 
@@ -38,7 +38,7 @@ One docs-only PR with the Draft spec `.ai/specs/2026-12-13-vereino-coach-substit
 
 ## Files changed
 
-- `.ai/specs/2026-12-13-vereino-coach-substitutions-and-settlement.md` (new)
+- `.ai/specs/implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md` (new)
 - `.ai/specs/changelog/2026-12-13-vereino-coach-substitutions-and-settlement/2026-12-13-initial-draft.md` (new)
 - `.ai/runs/2026-12-13-issue-1542-coach-substitutions-spec.md` (this log)
 

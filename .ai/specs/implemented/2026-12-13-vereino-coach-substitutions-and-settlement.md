@@ -1,7 +1,7 @@
 # Vereino — coach substitutions between coaches and the monthly coach-hours summary
 
 **Date**: 2026-12-13
-**Status**: In progress — spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). The owner accepted the defaults of Q-CS01…Q-CS08, approved the Ask First item Q-CS09 and kept one spec (Q-CS10) on #1542 and PR #1555 (2026-12-13); L-CS01…L-CS03 go to the batched lawyer list and block only the production release of the affected texts and data.
+**Status**: Implemented — phases 1–3 on `main` (PRs #1591, #1587, #1588; follow-ups #1619, #1622, #1624, #1660), close-out #1764 (2026-12-20); production gate: the lawyer items L-CS01…L-CS03 (batched lawyer list, `docs/compliance/legal-verification.md`) must be confirmed before the production release of the affected texts and data. Spec story #1542 (owner's decision session of 2026-12-13, E05 #24, A05). The owner accepted the defaults of Q-CS01…Q-CS08, approved the Ask First item Q-CS09 and kept one spec (Q-CS10) on #1542 and PR #1555 (2026-12-13); L-CS01…L-CS03 go to the batched lawyer list and block only the production release of the affected texts and data.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -356,15 +356,15 @@ Phases 2 and 3 do not depend on phase 1 and may be built in any order after the 
 
 ## Acceptance Criteria
 
-- [ ] **AC-CS01** — A coach asks for cover on a future session; only free candidates are notified (with push); the first acceptance wins and later ones see "already taken".
-- [ ] **AC-CS02** — Under `coordinator` the substitution takes effect only after a confirmer confirms; under `automatic` it takes effect on acceptance; both write one `substitute_assigned` entry and the report credits the substitute once the session is done.
-- [ ] **AC-CS03** — An open request is withdrawn, superseded or expired as BR-CS4 says, never leaves the session without a coach, and the coordinators get one notice 24 hours before.
-- [ ] **AC-CS04** — Closing a session names who closed it; a coordinator corrects a closed session's coach in the current or previous month with a reason, and not later.
-- [ ] **AC-CS05** — The report, CSV and own page show hours led and hours as substitute; units, amounts and existing CSV columns are unchanged.
-- [ ] **AC-CS06** — On the club's day the administrator, coordinators and coaches get one summary each for the previous month, naming unsettled sessions; a second run sends nothing.
-- [ ] **AC-CS07** — Club B never reads or changes club A's cover requests or corrections (404); club export and deletion include the new table.
-- [ ] Every listed surface uses the canonical components and covers loading, empty, error, conflict, keyboard, a11y, 375 px, light and dark, en and pl.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-CS01** — A coach asks for cover on a future session; only free candidates are notified (with push); the first acceptance wins and later ones see "already taken". *Evidence:* PR #1591 (#1581), PR #1622 (#1605), PR #1624 (#1592); TEST-CS01 (busy coach and requester excluded, second acceptance 409 `cover_request_taken`), TEST-CS09, `ISSUE-1605`; push entries in `PUSH_ALLOW_LIST` with templates in `push-copy.ts` (PR #1660, `ISSUE-1636`).
+- [x] **AC-CS02** — Under `coordinator` the substitution takes effect only after a confirmer confirms; under `automatic` it takes effect on acceptance; both write one `substitute_assigned` entry and the report credits the substitute once the session is done. *Evidence:* PR #1591, PR #1588; TEST-CS01 (coordinator rule), TEST-CS02 (automatic rule, `acting_role` `coach`), TEST-CS06 (the substitute is credited with the minutes taken over).
+- [x] **AC-CS03** — An open request is withdrawn, superseded or expired as BR-CS4 says, never leaves the session without a coach, and the coordinators get one notice 24 hours before. *Evidence:* PR #1591, PR #1624; TEST-CS03 (withdrawn, superseded ×3, expired with `absence_reported` and "needs a coach", accepted request confirmed at the deadline); the 24-hour notice `activities.cover_still_open` is sent by the job `activities:cover-requests` (`services/cover-notice.ts`) and its once-only rule `coverStillOpenDue` is proven by `lib/__tests__/cover-requests.test.ts` (no integration test reads that notice).
+- [x] **AC-CS04** — Closing a session names who closed it; a coordinator corrects a closed session's coach in the current or previous month with a reason, and not later. *Evidence:* PR #1587 (#1582), PR #1619 (#1607); TEST-CS05 (`completed_by_person_id` = substitute, encrypted reason, 422 `correction_window_closed` outside the window).
+- [x] **AC-CS05** — The report, CSV and own page show hours led and hours as substitute; units, amounts and existing CSV columns are unchanged. *Evidence:* PR #1588 (#1583); TEST-CS06 (report, CSV with the hours columns appended last, My units), TEST-A08 and E06-S14 (existing columns and units).
+- [x] **AC-CS06** — On the club's day the administrator, coordinators and coaches get one summary each for the previous month, naming unsettled sessions; a second run sends nothing. *Evidence:* PR #1588; TEST-CS07 (one notice per recipient, unsettled count, a second run and the next day's run send nothing, catch-up after a missed day), `ISSUE-629` schedules raised.
+- [x] **AC-CS07** — Club B never reads or changes club A's cover requests or corrections (404); club export and deletion include the new table. *Evidence:* TEST-CS08, the `activities` isolation inventory (cover request and coach correction routes, run by `ISSUE-628`); `activities_cover_requests` and `activities_coach_summary_runs` in `activities/lib/club-tables.ts`, exercised by TEST-M07 (club export, deletion and restore).
+- [x] Every listed surface uses the canonical components and covers loading, empty, error, conflict, keyboard, a11y, 375 px, light and dark, en and pl. *Evidence:* TEST-CS04 (the J-CS01 flow at 375 px in en and pl, axe in light and dark, no page overflow), TEST-CS05 and TEST-CS06 (correction sheet and report pages).
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. *Evidence:* TEST-CS01…TEST-CS09, `ISSUE-1605`, `ISSUE-1636`; `yarn verify` green on the merged phase PRs #1591, #1587, #1588 and follow-ups #1619, #1622, #1624, #1660.
 
 ## Final Compliance Report
 
@@ -378,7 +378,7 @@ Phases 2 and 3 do not depend on phase 1 and may be built in any order after the 
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 1–3 |
 | Blocking open questions resolved and Ask First items approved | pass | owner decision 2026-12-13 on #1542 and PR #1555: Q-CS01…Q-CS08 defaults, Q-CS09 approved, Q-CS10 one spec |
 
-Verdict: `Ready for implementation` — owner decision 2026-12-13 (#1542, PR #1555); L-CS01…L-CS03 block only the production release.
+Verdict: `Ready for implementation` — owner decision 2026-12-13 (#1542, PR #1555); L-CS01…L-CS03 block only the production release. Close-out 2026-12-20 (#1764): `Implemented`, every acceptance criterion ticked with its evidence; the lawyer items L-CS01…L-CS03 remain the one external item, gating only the production release.
 
 ## Open Questions
 
