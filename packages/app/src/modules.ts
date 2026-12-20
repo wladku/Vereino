@@ -160,5 +160,7 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   enabledModules.push({ id: 'host_venue', from: '@vereino/enterprise' })
   // Replaces the public `pilot_register`, which is registered above only while this switch is off (D-063 point 4, #1601).
   enabledModules.push({ id: 'pilot_register', from: '@vereino/enterprise' })
+  // The operator usage statistics, moved out of the public `pilot_register` (D-063 point 4, #1750).
+  enabledModules.push({ id: 'usage_statistics', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end

@@ -14,6 +14,7 @@ import {
   TEST_KEY_PAIR,
   checkEnterpriseManifest,
   ciTrustFile,
+  dropShadowedAppModules,
   linkPackagesNodeModules,
   lockfileProblems,
   main,
@@ -224,4 +225,42 @@ test('main fails when packages/node_modules is something else', () => {
   const io = capture()
   assert.equal(main({ args: ['--root', root, '--no-install'], ...io }), 1)
   assert.match(io.err[0], /is not a link/)
+})
+
+test('dropShadowedAppModules removes only the public module folders the package ships (#1750)', () => {
+  const root = tree()
+  const write = (relativePath) => {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true })
+    fs.writeFileSync(path.join(root, relativePath), '// x\n')
+  }
+  write('packages/app/src/modules/pilot_register/services/daily.ts')
+  write('packages/app/src/modules/groups/index.ts')
+  write('packages/app/src/modules/zz_file_not_folder')
+  write(`${ENTERPRISE_DIR}/src/modules/pilot_register/services/daily.ts`)
+  write(`${ENTERPRISE_DIR}/src/modules/usage_statistics/index.ts`)
+  write(`${ENTERPRISE_DIR}/src/modules/zz_file_not_folder/index.ts`)
+  write(`${ENTERPRISE_DIR}/src/modules/README.md`)
+  assert.deepEqual(dropShadowedAppModules(root), ['pilot_register'])
+  assert.equal(fs.existsSync(path.join(root, 'packages/app/src/modules/pilot_register')), false)
+  assert.equal(fs.existsSync(path.join(root, 'packages/app/src/modules/groups/index.ts')), true)
+  assert.equal(fs.existsSync(path.join(root, 'packages/app/src/modules/zz_file_not_folder')), true)
+  assert.equal(fs.existsSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/pilot_register/services/daily.ts`)), true)
+  assert.deepEqual(dropShadowedAppModules(root), [])
+})
+
+test('dropShadowedAppModules does nothing without a package or app modules folder', () => {
+  assert.deepEqual(dropShadowedAppModules(tree()), [])
+  const onlyPackage = tree()
+  fs.mkdirSync(path.join(onlyPackage, `${ENTERPRISE_DIR}/src/modules/pilot_register`), { recursive: true })
+  assert.deepEqual(dropShadowedAppModules(onlyPackage), [])
+})
+
+test('main removes the shadowed public module and says so', () => {
+  const root = tree()
+  fs.mkdirSync(path.join(root, 'packages/app/src/modules/pilot_register'), { recursive: true })
+  fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/pilot_register`), { recursive: true })
+  const io = capture()
+  assert.equal(main({ args: ['--root', root, '--no-install'], ...io }), 0)
+  assert.equal(fs.existsSync(path.join(root, 'packages/app/src/modules/pilot_register')), false)
+  assert.ok(io.out.some((line) => line.includes('{pilot_register}')))
 })
