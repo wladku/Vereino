@@ -6,7 +6,7 @@ import { setSeason } from '../_fixtures/attendance-stats'
 import { birthDateTurning, calendarDate, call, createClub, createPerson } from '../_fixtures/club'
 import { addMembership, createGroup, createSeason } from '../_fixtures/groups'
 
-// Attendance statistics spec (E51, D-068; `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md` phase 2,
+// Attendance statistics spec (E51, D-068; `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md` phase 2,
 // #1706): TEST-ST10 — the on-the-fly reads stay within budget for a big coach (DD-ST01, Q-ST07). The TEST-008 family's
 // coach of Żaki coaches 15 groups of 25 children with 3 trainings a week for a full season (40 weeks): 1 800 settled
 // trainings and 45 000 attendance marks. `GET overview` and `GET groups/{id}` each answer within 500 ms (p95 over 5

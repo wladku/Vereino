@@ -1,4 +1,4 @@
-// Attendance statistics for the coach (E51, D-068; spec `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md`,
+// Attendance statistics for the coach (E51, D-068; spec `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md`,
 // phase 1, #1687): the pure counting rules behind `activitiesAttendanceStats` (`services/attendance-stats.ts`).
 // Framework-free; the service keeps the scope, the club's time zone and the reads.
 //

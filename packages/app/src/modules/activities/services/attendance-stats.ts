@@ -1,4 +1,4 @@
-// `activitiesAttendanceStats` (E51, D-068; spec `.ai/specs/2026-12-17-vereino-coach-attendance-statistics.md` phase 1,
+// `activitiesAttendanceStats` (E51, D-068; spec `.ai/specs/implemented/2026-12-17-vereino-coach-attendance-statistics.md` phase 1,
 // #1687): read-only attendance statistics computed on the fly from the attendance `activities` already keeps (DD-ST01)
 // — a group's numbers for this month, last month and its season, its unsettled trainings, and its children sorted
 // from the lowest with the fading flag. The counting rules are `lib/attendance-stats.ts`; this file keeps the scope,
