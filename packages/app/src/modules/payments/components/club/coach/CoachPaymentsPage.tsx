@@ -9,6 +9,8 @@
 // mark a group that is not the caller's own with "(section)", the group card states the club's coach mode, a handed
 // over kit shows when, and a group outside the caller's groups shows the 403 state without charges.
 // D-042 (#791): "Hand over cash" under "Cash with you" sends a pending handover the treasurer confirms.
+// #1800: after "Accept cash" the child's card is highlighted, kept in view and announced in a live region; a partly
+// paid charge says "paid X of Y · Z left".
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -336,6 +338,16 @@ function ChargeRow({
           <span data-testid="coach-charge-view-only">{t('payments.coach.viewOnly')}</span>
         ) : null}
       </span>
+      {charge.paid > 0 && charge.remaining > 0 ? (
+        // A partly paid charge says what was paid, not only the remainder (#1800).
+        <span className="text-muted-foreground text-sm" data-testid="coach-charge-partly-paid">
+          {t('payments.coach.chargePartlyPaid', {
+            paid: formatZloty(charge.paid),
+            total: formatZloty(charge.amountDue),
+            remaining: formatZloty(charge.remaining),
+          })}
+        </span>
+      ) : null}
       {order && order.lines.length > 0 ? (
         <span className="text-muted-foreground text-sm">{order.lines.join(', ')}</span>
       ) : null}
@@ -402,20 +414,36 @@ function ChargeRow({
   )
 }
 
+/** How long the child's card stays highlighted after the coach accepted cash (#1800). */
+const CASH_HIGHLIGHT_MS = 6000
+
 function ChildCard({
   child,
   groupId,
+  highlighted,
+  onCashRecorded,
   t,
   locale,
 }: {
   child: CoachChild
   groupId: string
+  highlighted: boolean
+  onCashRecorded: (child: CoachChild, groupId: string) => void
   t: Translate
   locale: string
 }) {
   const refresh = useRefresh()
   const [accepting, setAccepting] = React.useState(false)
   const [reminding, setReminding] = React.useState(false)
+  const cardRef = React.useRef<HTMLLIElement>(null)
+  const headingRef = React.useRef<HTMLHeadingElement>(null)
+  // After cash the form closes, so its button loses the focus: the card keeps it and stays in view (#1800).
+  React.useEffect(() => {
+    if (!highlighted) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    headingRef.current?.focus({ preventScroll: true })
+    cardRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [highlighted])
   const canCollect = child.charges.some((charge) => charge.collectible)
   const canRemind = child.charges.some((charge) => charge.overdue && charge.payerPersonId && charge.remaining > 0)
   const remind = async () => {
@@ -436,9 +464,19 @@ function ChildCard({
     }
   }
   return (
-    <li className="flex flex-col gap-3 rounded-md border p-4" data-testid="coach-child" data-person-id={child.personId}>
+    <li
+      ref={cardRef}
+      className={`flex scroll-mt-28 scroll-mb-24 flex-col gap-3 rounded-md border p-4 motion-safe:transition-colors ${
+        highlighted ? 'border-primary bg-primary/5 ring-primary ring-2' : ''
+      }`}
+      data-testid="coach-child"
+      data-person-id={child.personId}
+      data-highlighted={highlighted ? 'true' : undefined}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{personName(child)}</h3>
+        <h3 ref={headingRef} tabIndex={-1} className="font-semibold focus:outline-none">
+          {personName(child)}
+        </h3>
         <span className="flex items-center gap-2">
           {child.due > 0 ? (
             <span className="font-semibold">{formatZloty(child.due)}</span>
@@ -475,6 +513,7 @@ function ChildCard({
           onDone={async () => {
             setAccepting(false)
             await refresh()
+            onCashRecorded(child, groupId)
           }}
         />
       ) : canCollect || canRemind ? (
@@ -622,6 +661,26 @@ function CoachPayments() {
     [router, state],
   )
   const query = useGroupCharges(groupId, due)
+  // The child the coach just accepted cash for: the card is highlighted for a while and the live region says what
+  // is left; the text stays after the highlight, so a screen reader that comes late still reads it (#1800).
+  const [recent, setRecent] = React.useState<{
+    groupId: string
+    personId: string
+    name: string
+    highlighted: boolean
+  } | null>(null)
+  React.useEffect(() => {
+    if (!recent?.highlighted) return
+    const timer = window.setTimeout(() => {
+      setRecent((current) => (current ? { ...current, highlighted: false } : current))
+    }, CASH_HIGHLIGHT_MS)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [recent])
+  const onCashRecorded = React.useCallback((child: CoachChild, cashGroupId: string) => {
+    setRecent({ groupId: cashGroupId, personId: child.personId, name: personName(child), highlighted: true })
+  }, [])
 
   if (!query.data && query.isFetching) return <MemberSkeleton shape="rows" label={t('payments.coach.loading')} />
   if (query.error instanceof GroupChargesLoadError && query.error.status === 403) {
@@ -659,8 +718,21 @@ function CoachPayments() {
   }
   const view = query.data
   const selected = view.groupId
+  // Only the shown group's cash is announced; a child the "To pay" filter no longer lists has paid everything.
+  const shownRecent = recent && recent.groupId === selected ? recent : null
+  const recentDue = shownRecent ? (view.children.find((child) => child.personId === shownRecent.personId)?.due ?? 0) : 0
+  let recorded = ''
+  if (shownRecent) {
+    recorded =
+      recentDue > 0
+        ? t('payments.coach.cash.recordedDue', { child: shownRecent.name, amount: formatZloty(recentDue) })
+        : t('payments.coach.cash.recordedPaid', { child: shownRecent.name })
+  }
   return (
     <div className="flex flex-col gap-4">
+      <p className="sr-only" role="status" aria-live="polite" data-testid="coach-cash-recorded">
+        {recorded}
+      </p>
       <CashWithYou cash={view.cash} t={t} />
       <CashHandoverSection />
       {view.groups.length === 0 || !selected ? (
@@ -734,7 +806,15 @@ function CoachPayments() {
           ) : (
             <ul className="flex flex-col gap-3" aria-label={t('payments.coach.children')}>
               {view.children.map((child) => (
-                <ChildCard key={child.personId} child={child} groupId={selected} t={t} locale={locale} />
+                <ChildCard
+                  key={child.personId}
+                  child={child}
+                  groupId={selected}
+                  highlighted={shownRecent?.highlighted === true && shownRecent.personId === child.personId}
+                  onCashRecorded={onCashRecorded}
+                  t={t}
+                  locale={locale}
+                />
               ))}
             </ul>
           )}
