@@ -521,6 +521,7 @@ export class Occurrence extends ScopedEntityBase {
     | 'szspOutlineRemindedAt'
     | 'completedByPersonId'
     | 'completedAt'
+    | 'cancelledAt'
 
   @Property({ name: 'activity_id', type: 'uuid' })
   activityId!: string
@@ -656,6 +657,14 @@ export class Occurrence extends ScopedEntityBase {
 
   @Property({ name: 'completed_at', type: Date, nullable: true })
   completedAt?: Date | null
+
+  /**
+   * When the session was cancelled (#1781): set to the command time by every command that moves it to `cancelled`,
+   * cleared by every command that brings it back to `planned`. Null on a session that is not cancelled, and on one
+   * cancelled before it was recorded (unknown; no backfill).
+   */
+  @Property({ name: 'cancelled_at', type: Date, nullable: true })
+  cancelledAt?: Date | null
 }
 
 /**

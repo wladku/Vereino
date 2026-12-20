@@ -1,7 +1,7 @@
 # Section vocabulary for roles: a section speaks its own language for people (D-065)
 
 **Date**: 2026-12-16
-**Status**: In progress — spec story #1653 (epic E48, #1649; decision D-065). Q-SV01…Q-SV08, Q-SV10 and Q-SV12 answered by the defaults applied on #1649 (2026-12-16, `## Default applied`); the Ask First items Q-SV09 and Q-SV11 approved by the owner on #1649 (2026-12-18, `## Owner decision`); phase 4 is story #1740.
+**Status**: Implemented — every phase merged (#1681, #1684, #1685, #1742) and every acceptance criterion met; closed out on #1765 (epic E55, #1758), 2026-12-20. Spec story #1653 (epic E48, #1649; decision D-065); defaults and owner decisions recorded on #1649 (2026-12-16 and 2026-12-18).
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -347,15 +347,17 @@ The existing `ISSUE-628-cross-club-isolation` runs the new route's probe; every 
 
 ## Acceptance Criteria
 
-- [ ] **AC-SV01** — `@vereino/core` exports the vocabulary catalogue and the resolution functions with 100 % coverage; every discipline template names a vocabulary.
-- [ ] **AC-SV02** — On a swimming section's session and group pages, no text says "trener" or "zawodnik" in Polish, or "coach" or "player" in English (except stays-list keys).
-- [ ] **AC-SV03** — Club-wide pages and the member context follow REQ-SV03 and REQ-SV04 in a mixed club and in a swimming-only club.
-- [ ] **AC-SV04** — `yarn verify` fails on a missing or orphan variant and on a default word inside a variant; it passes with 100 % variant coverage after phase 2.
-- [ ] **AC-SV05** — A football-only club sees every asserted text, response and stored notification key exactly as before; no role code, feature, column, response shape or error code changed.
-- [ ] **AC-SV06** — A cancellation of a swimming session reaches the guardian (in-app, push, e-mail) in the `instruction` wording, in the guardian's language.
-- [ ] **AC-SV07** — The vocabulary read of club B never contains club A's section ids; "All clubs" shows each club's words.
-- [ ] **AC-SV08** — (phase 4) An administrator overrides a section's and the club-wide wording; unknown values are refused with 422.
-- [ ] Every changed surface keeps its loading, empty, error, keyboard, accessibility, responsive, light and dark states; every affected path has self-contained integration coverage and `yarn verify` passes.
+Evidence checked on #1765 (2026-12-20). Test files are under `packages/app/.ai/qa/tests/`.
+
+- [x] **AC-SV01** — `@vereino/core` exports the vocabulary catalogue and the resolution functions with 100 % coverage; every discipline template names a vocabulary. *Evidence:* PR #1681; `packages/core/src/vocabulary.ts` with `packages/core/src/__tests__/vocabulary.test.mjs` (TEST-SV01, under the 100 % threshold of `yarn test:scripts`); `vocabulary` on every template in `packages/core/src/disciplines.ts` (football `sport`, swimming `instruction`, other `classes`); `vocabularyT` in `packages/ui/src/i18n/vocabulary.ts` with `packages/ui/src/__tests__/vocabulary.test.mjs`.
+- [x] **AC-SV02** — On a swimming section's session and group pages, no text says "trener" or "zawodnik" in Polish, or "coach" or "player" in English (except stays-list keys). *Evidence:* PR #1681; `activities/TEST-SV04-session-group-vocabulary.spec.ts` (swimming and football session and group pages, both locales); `club_core/TEST-SV03-vocabulary-map.spec.ts`.
+- [x] **AC-SV03** — Club-wide pages and the member context follow REQ-SV03 and REQ-SV04 in a mixed club and in a swimming-only club. *Evidence:* PR #1684; `people/TEST-SV07-club-wide-vocabulary.spec.ts` (people list and payment settings in a swimming-only and a mixed club); TEST-SV04 (context switcher "jako prowadzący"); `clubVocabulary` and `personVocabulary` unit tests (TEST-SV01).
+- [x] **AC-SV04** — `yarn verify` fails on a missing or orphan variant and on a default word inside a variant; it passes with 100 % variant coverage after phase 2. *Evidence:* PRs #1681 and #1684; `checkVocabulary` in `packages/app/scripts/check-glossary.mjs` with `VOCABULARY_MODULES = null` (every module) and `packages/app/scripts/__tests__/check-glossary.test.mjs` (TEST-SV02); `node packages/app/scripts/check-glossary.mjs` on 2026-12-20 printed every module at full coverage (for example `people: 28/28`, `training: 18/18`) and `40 Polish and English catalog(s), 0 problem(s)`.
+- [x] **AC-SV05** — A football-only club sees every asserted text, response and stored notification key exactly as before; no role code, feature, column, response shape or error code changed. *Evidence:* PR #1681; `activities/TEST-SV05-football-club-unchanged.spec.ts` (texts and the stored notice key without a suffix). The additive `vocabulary` fields of phase 3 (public and "All clubs" answers, deviation from DD-SV05) and the phase 4 fields and error codes were approved under Q-SV10 and Q-SV11; no existing field or code changed.
+- [x] **AC-SV06** — A cancellation of a swimming session reaches the guardian (in-app, push, e-mail) in the `instruction` wording, in the guardian's language. *Evidence:* PR #1685; `activities/TEST-SV06-cancellation-vocabulary.spec.ts` (stored notification key ends with `__instruction`, e-mail from the test mailbox in the variant); web push renders from the same stored notification keys (phase 3 changelog); guardian views in `people/TEST-SV09-guardian-vocabulary.spec.ts`.
+- [x] **AC-SV07** — The vocabulary read of club B never contains club A's section ids; "All clubs" shows each club's words. *Evidence:* PRs #1681 and #1685; TEST-SV03 (a second club's user); the `/api/club_core/vocabulary` probe in `_fixtures/isolation/inventory/club_core.json`, run by `ISSUE-628-cross-club-isolation`; `account_links/TEST-SV10-all-clubs-vocabulary.spec.ts`.
+- [x] **AC-SV08** — (phase 4) An administrator overrides a section's and the club-wide wording; unknown values are refused with 422. *Evidence:* PR #1742; `club_core/TEST-SV08-vocabulary-override.spec.ts`; `section_vocabulary_unknown` and `club_vocabulary_unknown` in `club_core/lib/error-codes.ts`; migration `Migration20261218161051_club_core`.
+- [x] Every changed surface keeps its loading, empty, error, keyboard, accessibility, responsive, light and dark states; every affected path has self-contained integration coverage and `yarn verify` passes. *Evidence:* phases 1–3 change texts only and phase 4 adds one `CrudForm` select to two existing forms; each phase PR (#1681, #1684, #1685, #1742) merged after the required checks passed (`yarn verify`, integration tests, `browser-smoke`), with TEST-SV03…SV10 as their integration coverage.
 
 ## Final Compliance Report
 
@@ -368,7 +370,7 @@ The existing `ISSUE-628-cross-club-isolation` runs the new route's probe; every 
 | UI contracts identify references, canonical components, and theme/state coverage | pass | *UI and Interaction Contracts*; phase 4 reuses the section form's discipline select |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | *Implementation Phases* |
 
-Verdict: `Ready for implementation — no open question remains (defaults applied on #1649 2026-12-16; Q-SV09 and Q-SV11 approved by the owner on #1649 2026-12-18); phase 4 is story #1740.`
+Verdict: `Implemented — phases 1–4 merged (#1681, #1684, #1685, #1742); every acceptance criterion met with evidence (close-out #1765, 2026-12-20); no open question remains (defaults applied on #1649 2026-12-16; Q-SV09 and Q-SV11 approved by the owner on #1649 2026-12-18).`
 
 ## Inventory
 

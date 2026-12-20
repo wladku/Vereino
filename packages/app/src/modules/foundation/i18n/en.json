@@ -155,5 +155,11 @@
   "foundation.address.share": "Share",
   "foundation.address.newTab": "(opens in a new tab)",
   "foundation.address.copied": "Address copied",
-  "foundation.address.copyFailed": "The address could not be copied. Select it and copy it by hand."
+  "foundation.address.copyFailed": "The address could not be copied. Select it and copy it by hand.",
+  "foundation.account.memberInvitation.subject": "{club} invites you to Vereino",
+  "foundation.account.memberInvitation.preview": "Set your password to join {club}",
+  "foundation.account.memberInvitation.title": "Invitation from {club}",
+  "foundation.account.memberInvitation.body": "{club} created an account for you in Vereino, the app in which the club shares training sessions, attendance and news with its members and their families. Set your password to sign in. The link is valid for 48 hours.",
+  "foundation.account.memberInvitation.cta": "Set your password",
+  "foundation.account.memberInvitation.hint": "If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive."
 }

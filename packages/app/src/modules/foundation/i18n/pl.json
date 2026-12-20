@@ -155,5 +155,11 @@
   "foundation.address.share": "Udostępnij",
   "foundation.address.newTab": "(otwiera się w nowej karcie)",
   "foundation.address.copied": "Adres skopiowany",
-  "foundation.address.copyFailed": "Nie udało się skopiować adresu. Zaznacz go i skopiuj ręcznie."
+  "foundation.address.copyFailed": "Nie udało się skopiować adresu. Zaznacz go i skopiuj ręcznie.",
+  "foundation.account.memberInvitation.subject": "{club} zaprasza Cię do Vereino",
+  "foundation.account.memberInvitation.preview": "Ustaw hasło, aby dołączyć do klubu {club}",
+  "foundation.account.memberInvitation.title": "Zaproszenie od klubu {club}",
+  "foundation.account.memberInvitation.body": "Klub {club} założył dla Ciebie konto w Vereino — aplikacji, w której klub udostępnia członkom i ich rodzinom treningi, obecności i aktualności. Ustaw hasło, aby się zalogować. Link jest ważny 48 godzin.",
+  "foundation.account.memberInvitation.cta": "Ustaw hasło",
+  "foundation.account.memberInvitation.hint": "Jeśli nie spodziewasz się tego zaproszenia albo trafiło do Ciebie przez pomyłkę, zignoruj tę wiadomość — bez ustawienia hasła konto pozostaje nieaktywne."
 }

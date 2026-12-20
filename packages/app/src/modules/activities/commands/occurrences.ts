@@ -91,6 +91,8 @@ export type OccurrenceSnapshot = {
   /** Who closed the session and when (#1582); absent in a snapshot written before it: not recorded. */
   completedByPersonId?: string | null
   completedAt?: string | null
+  /** When the session was cancelled (#1781); absent in a snapshot written before it: not recorded. */
+  cancelledAt?: string | null
 }
 
 export type OccurrenceCommandResult = ActivitiesCommandResult<Occurrence, OccurrenceSnapshot> & {
@@ -124,6 +126,7 @@ export function occurrenceSnapshot(row: Occurrence): OccurrenceSnapshot {
     szspEventSubtype: row.szspEventSubtype ?? null,
     completedByPersonId: row.completedByPersonId ?? null,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,
   }
 }
 
@@ -136,6 +139,7 @@ function restoreOccurrence(row: Occurrence, before: OccurrenceSnapshot): void {
   row.coachPersonId = before.coachPersonId
   row.status = before.status
   row.cancelReason = before.cancelReason
+  row.cancelledAt = before.cancelledAt ? new Date(before.cancelledAt) : null
   row.isDetached = before.isDetached
   row.needsReschedule = before.needsReschedule
   // A snapshot written before DD-43 has no gathering field: no gathering time.
@@ -575,6 +579,7 @@ const cancelOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       row.status = 'cancelled'
       row.cancelReason = authorized.parsed.reason
       row.updatedAt = new Date()
+      row.cancelledAt = row.updatedAt
       // #1581 (BR-CS4): a cancelled session needs no cover; a restore does not revive the request.
       await supersedeCoverRequests(em, { tenantId: row.tenantId, organizationId: row.organizationId }, [row.id])
       return {
@@ -667,6 +672,7 @@ const restoreOccurrenceCommand: CommandHandler<
       const beforeFacts = sessionFacts(row)
       row.status = 'planned'
       row.cancelReason = null
+      row.cancelledAt = null
       row.updatedAt = new Date()
       await assertSessionFits(ctx, em, row)
       return {
