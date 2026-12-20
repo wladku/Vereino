@@ -3,13 +3,16 @@
 // and organization; the routes check the caller's `club_admin` grant with `assertInScope` first. With the optional
 // `groups.membershipImporter` hook (#65), a preview row shows whether its group name resolves, and a committed import
 // with waiting rows says that a re-run can create their memberships. One import also shows its commit's progress job
-// (#585), which the record page polls while the commit runs.
+// (#585), which the record page polls while the commit runs. A row still waiting for a decision says whether it has a
+// possible match in the club, and one open import counts those rows, which "Create all" leaves for a manual decision
+// (#1796).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findAndCountWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { Person, PersonImport, PersonImportRow } from '../data/entities'
 import { GROUPS_NOT_ENABLED, type NormalizedImportRow } from '../lib/import-rules'
 import type { ClubScope } from './club-clock'
+import { importPossibleMatches } from './import-possible-matches'
 import { findImportCommitProgress, type ImportCommitProgressView } from './import-progress'
 import { membershipImporter, type MembershipImporter } from './membership-importer'
 
@@ -31,6 +34,11 @@ export type ImportView = {
   purgedAt: string | null
   fileAvailable: boolean
   pendingDecisions: number
+  /**
+   * Of `pendingDecisions`, the rows with a possible match in the club, which "Create all" leaves for a manual decision
+   * (#1796); null in the import list.
+   */
+  pendingPossibleMatches: number | null
   /** A committed import with rows waiting for a membership, and the `groups` hook registered: a re-run can help. */
   canCreateMemberships: boolean
   /**
@@ -58,6 +66,8 @@ export type ImportRowView = {
   errorColumn: string | null
   reviewReason: string | null
   needsDecision: boolean
+  /** A row waiting for a decision whose person has the same names and birth date as a club member (#1796). */
+  possibleMatch: boolean
   groupName: string | null
   membershipStatus: string | null
   /** Before the commit only: what the commit would do with the row's group; null without a group. */
@@ -100,6 +110,7 @@ function importView(
   pending: Map<string, number>,
   hook: boolean,
   commitProgress: ImportCommitProgressView | null = null,
+  pendingPossibleMatches: number | null = null,
 ): ImportView {
   return {
     id: record.id,
@@ -117,6 +128,7 @@ function importView(
     purgedAt: iso(record.purgedAt),
     fileAvailable: Boolean(record.fileAttachmentId),
     pendingDecisions: record.status === 'previewed' ? (pending.get(record.id) ?? 0) : 0,
+    pendingPossibleMatches,
     canCreateMemberships: hook && record.status === 'committed' && (record.summary.membershipsPending ?? 0) > 0,
     commitProgress,
     updatedAt: record.updatedAt.toISOString(),
@@ -163,7 +175,21 @@ export async function findImport(container: AwilixContainer, scope: ClubScope, i
   const names = await personNames(em, scope, [record.createdByPersonId, record.committedByPersonId])
   const hook = membershipImporter(container) !== null
   const progress = record.status === 'cancelled' ? null : await findImportCommitProgress(container, scope, record.id)
-  return importView(record, names, await pendingCounts(em, scope, [record.id]), hook, progress)
+  const possible = record.status === 'previewed' ? await pendingPossibleMatchCount(em, scope, record.id) : 0
+  return importView(record, names, await pendingCounts(em, scope, [record.id]), hook, progress, possible)
+}
+
+/** How many rows of an open import wait for a decision and have a possible match in the club (#1796). */
+async function pendingPossibleMatchCount(em: EntityManager, scope: ClubScope, importId: string): Promise<number> {
+  const waiting = await findWithDecryption(
+    em,
+    PersonImportRow,
+    { ...scope, importId, classification: 'review', decision: null },
+    { fields: ['id', 'rowNo', 'raw'] },
+    scope,
+  )
+  const rows = waiting.flatMap((row) => (row.raw ? [JSON.parse(row.raw) as NormalizedImportRow] : []))
+  return (await importPossibleMatches(em, scope, rows)).size
 }
 
 /** What the commit would do with each preview row's group, by group name (#65). */
@@ -223,6 +249,16 @@ export async function listImportRows(
   // Before the commit, a row that will be written shows what its group would become.
   const previewGroup = (row: PersonImportRow): string | null =>
     record.status === 'previewed' && row.classification !== 'error' ? (stored.get(row.id)?.group ?? null) : null
+  const waiting = (row: PersonImportRow): boolean =>
+    record.status === 'previewed' && row.classification === 'review' && !row.decision
+  const possible = await importPossibleMatches(
+    em,
+    scope,
+    rows.flatMap((row) => {
+      const values = stored.get(row.id)
+      return waiting(row) && values ? [values] : []
+    }),
+  )
   const previews = await previewMemberships(
     em,
     scope,
@@ -243,6 +279,7 @@ export async function listImportRows(
       errorColumn: row.errorColumn ?? null,
       reviewReason: row.reviewReason ?? null,
       needsDecision: row.classification === 'review' && !row.decision && !row.committedAt,
+      possibleMatch: waiting(row) && possible.has(row.rowNo),
       groupName: row.groupName ?? null,
       membershipStatus: row.membershipStatus ?? null,
       membershipPreview: group ? (previews.get(group) ?? null) : null,

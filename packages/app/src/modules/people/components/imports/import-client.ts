@@ -43,6 +43,8 @@ export type ImportRow = {
   purgedAt: string | null
   fileAvailable: boolean
   pendingDecisions: number
+  /** Of `pendingDecisions`, the rows with a possible match, which "Create all" leaves waiting (#1796). */
+  pendingPossibleMatches: number | null
   canCreateMemberships: boolean
   /** The commit's progress job while it runs and shortly after (#585). */
   commitProgress: {
@@ -68,6 +70,8 @@ export type ImportRowRow = {
   errorColumn: string | null
   reviewReason: string | null
   needsDecision: boolean
+  /** Waiting for a decision, with a possible match in the club (#1796). */
+  possibleMatch: boolean
   groupName: string | null
   membershipStatus: string | null
   membershipPreview: 'group_found' | 'group_not_found' | 'group_ambiguous' | 'groups_not_enabled' | null
@@ -128,4 +132,12 @@ export function rowProblem(t: Translate, row: ImportRowRow): string | null {
   }
   if (row.reviewReason) return t(`people.imports.reviewReasons.${row.reviewReason}`)
   return null
+}
+
+/** The answer of `POST /api/people/imports/{id}/decisions` (#1796). */
+export type ImportBulkOutcome = {
+  action: 'create' | 'skip'
+  decided: number
+  possibleMatchRowNos: number[]
+  errorRowCount: number
 }

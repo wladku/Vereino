@@ -1,4 +1,4 @@
-// `people.imports.create|decide_row|commit|cancel` (club spec REQ-036, DD-38, API table; #28): the club administrator
+// `people.imports.create|decide_row|decide_all|commit|cancel` (club spec REQ-036, DD-38, API table; #28): the club administrator
 // uploads a CSV or XLSX of families with a column mapping, sees every row classified, decides the doubtful rows and
 // commits. The file goes to the private `attachments` partition (owner `people:person_import`, its own assignment);
 // the rows are staged in `people_import_rows` with their values as encrypted JSON. The commit re-plans the rows
@@ -21,8 +21,8 @@
 // import `previewed`, and a rolled-back commit fails its job. The membership re-run writes no rows and has no job.
 //
 // `create` is not undoable (the bytes are not in the stored input; `cancel` is the compensating action), `commit`
-// is not undoable as a whole (each person and guardianship it wrote has its own undoable entry); `decide_row` and
-// `cancel` are undoable while the import is still open.
+// is not undoable as a whole (each person and guardianship it wrote has its own undoable entry); `decide_row`,
+// `decide_all` (#1796: one decision for every waiting row) and `cancel` are undoable while the import is still open.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -49,8 +49,15 @@ import {
 } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
 import { Person, PersonImport, PersonImportRow, type ImportRowResult, type ImportSummary } from '../data/entities'
-import { importActionSchema, importCreateSchema, importDecisionSchema, importRowRefSchema } from '../data/validators'
+import {
+  importActionSchema,
+  importBulkDecisionSchema,
+  importCreateSchema,
+  importDecisionSchema,
+  importRowRefSchema,
+} from '../data/validators'
 import { emitPeopleEvent } from '../events'
+import { planBulkDecision, type ImportBulkAction } from '../lib/import-bulk-decisions'
 import type { ImportFormat, ImportSheet } from '../lib/import-file'
 import { checkMapping, type ImportMapping } from '../lib/import-mapping'
 import {
@@ -69,6 +76,7 @@ import {
 } from '../lib/import-rules'
 import { clubToday } from '../services/club-clock'
 import { loadImportDirectory } from '../services/import-directory'
+import { importPossibleMatches } from '../services/import-possible-matches'
 import { startImportCommitJob, type ImportCommitJob } from '../services/import-progress'
 import { membershipImporter, type ImportMembershipItem, type MembershipImporter } from '../services/membership-importer'
 import type { GuardianshipCommandResult } from './guardianships'
@@ -399,6 +407,136 @@ async function replayRow(
     { mode: 'replay' },
   )
   return entity as PersonImportRow
+}
+
+// --- decide_all --------------------------------------------------------------------------------------------------
+
+/** What a bulk decision changed (the undo resets exactly these rows; every one waited for a decision before). */
+export type ImportBulkDecisionSnapshot = { importId: string; action: ImportBulkAction; rowIds: string[] }
+
+export type ImportBulkDecisionResult = ImportCommandResult & {
+  action: ImportBulkAction
+  decidedRowIds: string[]
+  /** The waiting rows `create` left for a manual decision (a possible match), by row number. */
+  possibleMatchRowNos: number[]
+  /** The import's `error` rows: they take no decision and the commit skips them. */
+  errorRowCount: number
+}
+
+/**
+ * `people.imports.decide_all` (#1796): decides every `review` row of an open import that still waits for a decision,
+ * with the same decision, in one transaction. It locks the import (its lock token in the header, as the commit does)
+ * and then the waiting rows, sets their decision and version as `decide_row` does, and moves the import's version on,
+ * so a second bulk call from a stale page answers 409. `create` leaves a row with a possible match (same names and
+ * birth date as a live person of the club) waiting. Undoable while the import is open: the undo clears the decisions
+ * it set.
+ */
+const decideAllRowsCommand: CommandHandler<Record<string, unknown>, ImportBulkDecisionResult> = {
+  id: 'people.imports.decide_all',
+  isUndoable: true,
+  atomicReplay: true,
+  async execute(rawInput, ctx) {
+    return inWriteTransaction(ctx, 'people.imports.decide_all', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: importBulkDecisionSchema,
+          resourceKind: IMPORT_RESOURCE_KIND,
+          allowedKinds: MANAGE_KINDS,
+          loadTarget: (parsed, txEm, lock) => loadImportLocked(txEm, ctx, parsed.id, lock),
+          resolveTarget: (_parsed, record) => importTarget(record as PersonImport),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const record = authorized.entity as PersonImport
+      const { action } = authorized.parsed
+      await assertOpen(record)
+      const scope = { tenantId: record.tenantId, organizationId: record.organizationId }
+      const waiting = await findWithDecryption(
+        em,
+        PersonImportRow,
+        { importId: record.id, ...scope, classification: 'review', decision: null },
+        { orderBy: { rowNo: 'asc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+        scope,
+      )
+      const possible =
+        action === 'create' ? await importPossibleMatches(em, scope, waiting.map(storedRow)) : new Set<number>()
+      const plan = planBulkDecision(
+        waiting.map((row) => ({ id: row.id, rowNo: row.rowNo, possibleMatch: possible.has(row.rowNo) })),
+        action,
+      )
+      const decide = new Set(plan.decide)
+      const now = new Date()
+      for (const row of waiting) {
+        if (!decide.has(row.id)) continue
+        row.decision = action
+        row.decisionPersonId = null
+        row.updatedAt = now
+      }
+      record.updatedAt = now
+      const errorRowCount = await em.count(PersonImportRow, { importId: record.id, ...scope, classification: 'error' })
+      return {
+        record,
+        actingRole: authorized.actingRole,
+        action,
+        decidedRowIds: plan.decide,
+        possibleMatchRowNos: plan.left,
+        errorRowCount,
+      }
+    })
+  },
+  async buildLog({ result }) {
+    const base = await importLog(result, 'people.audit.imports.decide_all', 'Decide all waiting import rows', {
+      action: result.action,
+      decided: result.decidedRowIds.length,
+      possibleMatchRowNos: result.possibleMatchRowNos,
+    })
+    const snapshot: ImportBulkDecisionSnapshot = {
+      importId: result.record.id,
+      action: result.action,
+      rowIds: result.decidedRowIds,
+    }
+    return { ...base, snapshotBefore: snapshot }
+  },
+  async authorizeReplay({ ctx, logEntry }) {
+    await replayOpenImport(ctx, logEntry.resourceId)
+  },
+  async undo({ ctx, logEntry }) {
+    const record = await replayOpenImport(ctx, logEntry.resourceId)
+    const before = logEntry.snapshotBefore as ImportBulkDecisionSnapshot | null | undefined
+    const em = ctx.transactionalEm as EntityManager
+    const rowIds = before?.rowIds ?? []
+    if (rowIds.length > 0) {
+      // Only the rows still holding the bulk decision: a row decided again by hand since keeps that decision.
+      const rows = await em.find(
+        PersonImportRow,
+        {
+          id: { $in: rowIds },
+          importId: record.id,
+          tenantId: record.tenantId,
+          organizationId: record.organizationId,
+          decision: before?.action,
+        },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      )
+      const now = new Date()
+      for (const row of rows) {
+        row.decision = null
+        row.decisionPersonId = null
+        row.updatedAt = now
+      }
+      record.updatedAt = now
+    }
+    await em.flush()
+  },
+}
+
+/** Undo of a bulk decision: the import must still be open (409 otherwise) and the caller still its administrator. */
+async function replayOpenImport(ctx: CommandRuntimeContext, id: string | null | undefined): Promise<PersonImport> {
+  const record = await replayImport(ctx, id)
+  await assertOpen(record)
+  return record
 }
 
 // --- commit ------------------------------------------------------------------------------------------------------
@@ -880,5 +1018,6 @@ async function replayImport(ctx: CommandRuntimeContext, id: string | null | unde
 
 registerCommand(createImportCommand)
 registerCommand(decideRowCommand)
+registerCommand(decideAllRowsCommand)
 registerCommand(commitImportCommand)
 registerCommand(cancelImportCommand)

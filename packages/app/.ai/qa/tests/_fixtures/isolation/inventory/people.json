@@ -162,6 +162,17 @@
         }
       }
     },
+    "/api/people/imports/[id]/decisions": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:import"
+        },
+        "body": {
+          "action": "skip"
+        }
+      }
+    },
     "/api/people/imports/[id]/commit": {
       "POST": {
         "probe": "foreign-id",
