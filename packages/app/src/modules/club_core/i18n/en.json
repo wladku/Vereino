@@ -275,6 +275,8 @@
   "club_core.places.fields.address": "Address",
   "club_core.places.fields.geoLat": "Latitude",
   "club_core.places.fields.geoLng": "Longitude",
+  "club_core.places.mapPin.title": "Pin on the map (optional)",
+  "club_core.places.mapPin.help": "The address is enough; coordinates make the pin more precise.",
   "club_core.places.fields.description": "Description",
   "club_core.places.fields.owner": "Owner",
   "club_core.places.fields.managedByClub": "Managed by the club",

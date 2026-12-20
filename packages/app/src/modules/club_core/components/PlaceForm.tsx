@@ -109,6 +109,66 @@ function ContactsEditor({ value, setValue, disabled }: CrudCustomFieldRenderProp
   )
 }
 
+/** Text of a coordinate input: a stored number, or the draft the user is typing. */
+function coordinateText(value: unknown): string {
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : ''
+  return typeof value === 'string' ? value : ''
+}
+
+/**
+ * The optional map pin (#1803): the address alone is enough, since the map falls back to a search by address
+ * (`activities/lib/venue.ts`), so the latitude and longitude sit in a section that starts collapsed; a place that
+ * already has coordinates opens it so they stay in sight.
+ */
+function MapPinField({ values, setFormValue, disabled }: CrudCustomFieldRenderProps) {
+  const t = useT()
+  const lat = coordinateText(values?.geoLat)
+  const lng = coordinateText(values?.geoLng)
+  const [open, setOpen] = React.useState(() => lat !== '' || lng !== '')
+  const coordinate = (id: 'geoLat' | 'geoLng', label: string, value: string) => (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`place-${id}`} className="text-sm font-medium">
+        {label}
+      </label>
+      <Input
+        id={`place-${id}`}
+        type="text"
+        inputMode="decimal"
+        value={value}
+        disabled={disabled}
+        aria-describedby="place-map-pin-help"
+        data-testid={`place-${id}`}
+        onChange={(event) => {
+          setFormValue?.(id, event.target.value)
+        }}
+      />
+    </div>
+  )
+  return (
+    <details
+      className="rounded-md border px-3"
+      open={open}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open)
+      }}
+      data-testid="place-map-pin"
+    >
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+        {t('club_core.places.mapPin.title')}
+      </summary>
+      <div className="flex flex-col gap-3 pb-3">
+        <p id="place-map-pin-help" className="text-muted-foreground text-xs">
+          {t('club_core.places.mapPin.help')}
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {coordinate('geoLat', t('club_core.places.fields.geoLat'), lat)}
+          {coordinate('geoLng', t('club_core.places.fields.geoLng'), lng)}
+        </div>
+      </div>
+    </details>
+  )
+}
+
 /** Files are uploaded at once, so they need a saved place; a new place shows a hint instead. */
 function PlaceFilesField({ recordId }: CrudCustomFieldRenderProps) {
   const t = useT()
@@ -213,8 +273,7 @@ function usePlaceFields(t: Translate, placeId?: string, saved: SavedPublicPlace 
       },
       { id: 'surface', label: t('club_core.places.fields.surface'), type: 'text', maxLength: 200 },
       { id: 'address', label: t('club_core.places.fields.address'), type: 'text', maxLength: 500 },
-      { id: 'geoLat', label: t('club_core.places.fields.geoLat'), type: 'number', layout: 'half' },
-      { id: 'geoLng', label: t('club_core.places.fields.geoLng'), type: 'number', layout: 'half' },
+      { id: 'mapPin', label: '', type: 'custom', component: MapPinField },
       { id: 'description', label: t('club_core.places.fields.description'), type: 'textarea' },
       // People life-cycle spec REQ-L14, picker row 1: an empty owner select offers "Add an institution" in place.
       pickerSelectField(
@@ -304,7 +363,7 @@ function usePlaceFields(t: Translate, placeId?: string, saved: SavedPublicPlace 
         id: 'location',
         title: t('club_core.places.groups.location'),
         column: 2,
-        fields: ['address', 'geoLat', 'geoLng'],
+        fields: ['address', 'mapPin'],
       },
       {
         id: 'ownership',

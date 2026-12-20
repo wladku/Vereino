@@ -575,13 +575,14 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
               </div>
             ) : null}
             {medicalFilterShown ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
                   variant={notValidOnly ? 'default' : 'outline'}
                   className="min-h-11 rounded-full"
                   aria-pressed={notValidOnly}
+                  aria-describedby="club-attendance-medical-filter-hint"
                   data-testid="club-attendance-medical-filter"
                   onClick={() => {
                     setNotValidOnly(!notValidOnly)
@@ -589,6 +590,14 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
                 >
                   {t('activities.club.medical.filter')}
                 </Button>
+                {/* #1803: the toggle is a filter, not a status that needs action; say what it shows. */}
+                <p
+                  id="club-attendance-medical-filter-hint"
+                  className="text-muted-foreground text-xs"
+                  data-testid="club-attendance-medical-filter-hint"
+                >
+                  {t('activities.club.medical.filterHint')}
+                </p>
               </div>
             ) : null}
             {shownRows.length === 0 ? (

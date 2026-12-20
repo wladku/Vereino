@@ -275,6 +275,8 @@
   "club_core.places.fields.address": "Adres",
   "club_core.places.fields.geoLat": "Szerokość geograficzna",
   "club_core.places.fields.geoLng": "Długość geograficzna",
+  "club_core.places.mapPin.title": "Pin na mapie (opcjonalnie)",
+  "club_core.places.mapPin.help": "Wystarczy adres; współrzędne poprawiają pinezkę.",
   "club_core.places.fields.description": "Opis",
   "club_core.places.fields.owner": "Właściciel",
   "club_core.places.fields.managedByClub": "Zarządzane przez klub",

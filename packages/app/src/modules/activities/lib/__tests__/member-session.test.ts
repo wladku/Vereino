@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
-import { coachesAGroup, organizesClubEvents, sessionPageView, sessionPerspectives } from '../member-session'
+import {
+  coachesAGroup,
+  organizesClubEvents,
+  sessionPageView,
+  sessionPerspectives,
+  staffWithoutGroup,
+} from '../member-session'
 
 describe('sessionPerspectives', () => {
   it('reads a guardian as guardian unless they ask for their own view', () => {
@@ -102,5 +108,20 @@ describe('the staff actions a person is offered (E20-S10, #489)', () => {
     expect(organizesClubEvents(['self', 'coordinator'])).toBe(true)
     expect(organizesClubEvents(['club_admin'])).toBe(true)
     expect(organizesClubEvents(['self', 'coach'])).toBe(false)
+  })
+})
+
+describe('a staff user who leads no group (#1803)', () => {
+  it('names the administrator, the treasurer and the attendant without a coach or coordinator grant', () => {
+    expect(staffWithoutGroup(['self', 'club_admin'])).toBe(true)
+    expect(staffWithoutGroup(['treasurer'])).toBe(true)
+    expect(staffWithoutGroup(['self', 'guardian', 'facility_operator'])).toBe(true)
+  })
+
+  it('leaves out a coach, a coordinator and a member without a staff grant', () => {
+    expect(staffWithoutGroup(['self', 'coach', 'club_admin'])).toBe(false)
+    expect(staffWithoutGroup(['club_admin', 'coordinator'])).toBe(false)
+    expect(staffWithoutGroup(['self', 'guardian'])).toBe(false)
+    expect(staffWithoutGroup([])).toBe(false)
   })
 })
