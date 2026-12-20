@@ -3,13 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { birthDateTurning, call, createAccount, createClub, createPerson, uniqueSuffix } from '../_fixtures/club'
+import { updateClubSettings } from '../_fixtures/members'
 import { uiTextIn } from '../_fixtures/ui-text'
 
-// TEST-F10 (foundation spec): the account invitation renders with the dictionaries in pl and en. The first
-// invitation follows the request locale (cookie `locale`, then `Accept-Language`): `auth.users.create` takes no
-// locale, an accepted deviation from AC-F11 (owner decision on #584, 2026-11-24). The invitation sent again
-// (`people.persons.resend_invitation`) follows the person — `localeForPerson`: preferred locale, club default, `en` —
-// so each person is resent with a request in the other language and still gets their own.
+// TEST-F10 (foundation spec): the account invitation renders with the dictionaries in pl and en. Both the first
+// invitation (the club's own e-mail since #1798; before it, the platform's, which followed the request) and the one
+// sent again (`people.persons.resend_invitation`) follow the person — `localeForPerson`: preferred locale, club
+// default, `en` (AC-F11) — so each person is invited and resent with a request in the other language and still gets
+// their own.
 test.describe.configure({ timeout: 300_000 })
 
 const capturePath =
@@ -36,9 +37,12 @@ function resend(request: APIRequestContext, token: string, personId: string, hea
   )
 }
 
-test('TEST-F10 the invitation renders in the request locale, the resend in the person locale', async ({ request }) => {
+test('TEST-F10 the invitation and its resend render in the person locale', async ({ request }) => {
   const club = await createClub(request, 'test-f10')
   try {
+    const clubName = `KS F10 ${uniqueSuffix()}`
+    const settings = await updateClubSettings(request, club.adminToken, { shortName: clubName })
+    expect(settings.status, JSON.stringify(settings.body)).toBe(200)
     const polishId = await createPerson(request, club.adminToken, {
       firstName: 'Zofia',
       lastName: 'Polska',
@@ -46,7 +50,10 @@ test('TEST-F10 the invitation renders in the request locale, the resend in the p
       preferredLocale: 'pl',
     })
     const polishEmail = `zofia-${uniqueSuffix()}@example.org`
-    const polish = await createAccount(request, club.adminToken, polishId, polishEmail, { Cookie: 'locale=pl' })
+    const polish = await createAccount(request, club.adminToken, polishId, polishEmail, {
+      Cookie: 'locale=en',
+      'Accept-Language': 'en-US',
+    })
     expect(polish.status, JSON.stringify(polish.body)).toBe(201)
     club.extraUserIds.push(String(polish.body?.userId))
 
@@ -58,14 +65,16 @@ test('TEST-F10 the invitation renders in the request locale, the resend in the p
     })
     const englishEmail = `john-${uniqueSuffix()}@example.org`
     const english = await createAccount(request, club.adminToken, englishId, englishEmail, {
-      Cookie: 'locale=en',
-      'Accept-Language': 'en-US',
+      Cookie: 'locale=pl',
+      'Accept-Language': 'pl-PL',
     })
     expect(english.status, JSON.stringify(english.body)).toBe(201)
     club.extraUserIds.push(String(english.body?.userId))
 
-    await expect.poll(() => subjectFor(polishEmail)).toBe('Zaproszenie do systemu')
-    await expect.poll(() => subjectFor(englishEmail)).toBe('You have been invited')
+    const invitation = (locale: 'en' | 'pl') =>
+      uiTextIn(locale, 'foundation.account.memberInvitation.subject').replace('{club}', clubName)
+    await expect.poll(() => subjectFor(polishEmail)).toBe(invitation('pl'))
+    await expect.poll(() => subjectFor(englishEmail)).toBe(invitation('en'))
 
     // The resend follows the person, not the administrator's request in the other language.
     const polishResent = await resend(request, club.adminToken, polishId, {

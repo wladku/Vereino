@@ -1,6 +1,8 @@
-// P-07 createAccount (V-2): the platform owns users and invitations, so an account is created through the
-// command `auth.users.create` with `sendInviteEmail: true` (the pilot club seed's invited user without the e-mail is the
-// one exception, `createInvitedUser`). The calling `people` command applies
+// P-07 createAccount (V-2): the platform owns users and invitations. An account is written in the platform's invited
+// state (confirmed, no password; the same row, role links and CRUD side effects as `auth.users.create`) and the club's
+// own invitation is sent by `sendAccountInvitation` (#1798): the platform command's `sendInviteEmail` sends a bare
+// "You have been invited" with no club name, sender or locale of the person, and offers no seam to replace it. The pilot
+// club seed's invited user without any e-mail is `sendInviteEmail: false`. The calling `people` command applies
 // `accountAgePolicy` first, throws its own codes and stores the returned `userId` on the person. `accountEmail` reads
 // the login e-mail of such an account for the person record's "Account" tab (#84).
 // People life-cycle spec phase L1 (REQ-L01, REQ-L02, DD-L02; #303): `accountView` reads the account state from the
@@ -8,6 +10,7 @@
 // `authService.requestPasswordReset` and its reset e-mail, a 60-minute link, rendered in the person's locale (AC-F11,
 // #584); `updateAccount` and `closeAccount` run the platform commands `auth.users.update` (`email`, `isConfirmed`)
 // and `auth.users.delete`.
+import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { PasswordReset, Role, User, UserRole } from '@open-mercato/core/modules/auth/data/entities'
@@ -19,6 +22,9 @@ import { withTenantHintUrl } from '@open-mercato/core/modules/auth/lib/tenantHin
 import { generateAuthToken, hashAuthToken } from '@open-mercato/core/modules/auth/lib/tokenHash'
 import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
+import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
+import type { CrudEventsConfig, CrudIndexerConfig } from '@open-mercato/shared/lib/crud/types'
+import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -47,8 +53,14 @@ export type CreateAccountInput = {
    */
   sendInviteEmail?: boolean
   /**
-   * With `sendInviteEmail: false` only: the actor of the audit entry the direct write leaves (#1051), a platform system
-   * actor reference `system:<who>` such as the shell command that creates the account. Default
+   * The club whose invitation is sent (#1798); required unless `sendInviteEmail` is `false`. The e-mail names the club,
+   * comes from "<club> via Vereino", is rendered in `locale` (the person's, `localeForPerson`) and links to `linkBase`,
+   * the club's own address (`APP_URL` when null).
+   */
+  invitation?: { clubName: string; locale: string | null; linkBase?: string | null }
+  /**
+   * The actor of the audit entry the write leaves (#1051), a platform system actor reference `system:<who>` such as the
+   * shell command that creates the account. Default: the session user of `ctx`, else
    * `system:foundation.accounts.create_invited`.
    */
   auditActor?: `system:${string}`
@@ -69,8 +81,6 @@ export type CreateAccountResult = {
   warning?: 'invite_email_failed'
 }
 
-type CreateUserCommandResult = { user: { id: string }; warning?: 'invite_email_failed' }
-
 /** The platform rejects an e-mail already used in the tenant with a 400 whose detail is `email` / `duplicate`. */
 function isDuplicateEmailError(error: unknown): boolean {
   if (!isCrudHttpError(error) || error.status !== 400) return false
@@ -83,11 +93,11 @@ function isDuplicateEmailError(error: unknown): boolean {
 }
 
 /**
- * Creates the user in the organization of `ctx` (the session's selected organization) and sends the
- * invitation. The platform renders the invitation in the locale of the current request (`resolveTranslations`);
- * the command has no locale input, an accepted deviation from AC-F11 (owner decision on #584, 2026-11-24): the first
- * invitation follows the sender's locale, the resend (`resendInvitation`) the person's. A duplicate e-mail becomes 409
- * `email_taken`.
+ * Creates the user in the organization of `ctx` (the session's selected organization) in the invited state and sends
+ * the club's invitation (#1798): `sendAccountInvitation` with the `member` copy — the club's name in the subject, who
+ * invites and why, the 48-hour link to set the password, sent as "<club> via Vereino" in `input.invitation.locale`.
+ * The platform's own invitation e-mail is never sent. A duplicate e-mail becomes 409 `email_taken`; a failed e-mail
+ * leaves the account and returns `invite_email_failed`.
  */
 export async function createAccount(
   input: CreateAccountInput,
@@ -95,83 +105,120 @@ export async function createAccount(
 ): Promise<CreateAccountResult> {
   const organizationId = ctx.selectedOrganizationId ?? ctx.auth?.orgId
   if (!organizationId || ctx.organizationScope?.selectionRejected) return foundationErrors.throw('scope_denied')
-  if (input.sendInviteEmail === false) return createInvitedUser(input, organizationId, ctx)
-  const commandBus = ctx.container.resolve<CommandBus>('commandBus')
-  try {
-    const { result } = await commandBus.execute<Record<string, unknown>, CreateUserCommandResult>('auth.users.create', {
-      input: {
-        email: input.email,
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        organizationId,
-        roles: [...input.roles],
-        sendInviteEmail: true,
-      },
-      ctx,
-    })
-    return { userId: result.user.id, ...(result.warning ? { warning: result.warning } : {}) }
-  } catch (error: unknown) {
-    if (isDuplicateEmailError(error)) return foundationErrors.throw('email_taken')
-    throw error
+  if (input.sendInviteEmail !== false && !input.invitation) {
+    throw new Error('[internal] createAccount: the club invitation is required to send the invitation e-mail')
   }
+  const created = await createInvitedUser(input, organizationId, ctx)
+  const scope = { tenantId: created.tenantId, organizationId }
+  // The side effects `auth.users.create` emits after its write: the persistent `auth.user.created` and the index.
+  await emitCrudSideEffects({
+    dataEngine: ctx.container.resolve<DataEngine>('dataEngine'),
+    action: 'created',
+    entity: created.user,
+    identifiers: { id: created.user.id, ...scope },
+    events: AUTH_USER_EVENTS,
+    indexer: AUTH_USER_INDEXER,
+  })
+  if (!input.invitation || input.sendInviteEmail === false) return { userId: created.user.id }
+  const { clubName, locale, linkBase } = input.invitation
+  const sent = await sendAccountInvitation(ctx.container, scope, created.user.id, clubName, locale, 'member', linkBase)
+  return { userId: created.user.id, ...(sent.warning ? { warning: sent.warning } : {}) }
+}
+
+/** The CRUD events of `auth.users.create` (the platform's `userCrudEvents`, whose command file is not imported). */
+const AUTH_USER_EVENTS: CrudEventsConfig = {
+  module: 'auth',
+  entity: 'user',
+  persistent: true,
+  buildPayload: (event) => ({
+    id: event.identifiers.id,
+    organizationId: event.identifiers.organizationId,
+    tenantId: event.identifiers.tenantId,
+  }),
+}
+
+/** The query index entry of `auth.users.create` (the platform's `userCrudIndexer`). */
+const AUTH_USER_INDEXER: CrudIndexerConfig = {
+  entityType: 'auth:user',
+  buildUpsertPayload: (event) => ({
+    entityType: 'auth:user',
+    recordId: event.identifiers.id,
+    organizationId: event.identifiers.organizationId,
+    tenantId: event.identifiers.tenantId,
+  }),
+  buildDeletePayload: (event) => ({
+    entityType: 'auth:user',
+    recordId: event.identifiers.id,
+    organizationId: event.identifiers.organizationId,
+    tenantId: event.identifiers.tenantId,
+  }),
 }
 
 /**
- * The user of `createAccount` with `sendInviteEmail: false`. The platform command `auth.users.create` needs a password
- * or the invitation e-mail, so this writes the user the way the platform's own tenant setup (`setupInitialTenant`)
- * writes a first administrator: confirmed, no password (the invited state of `accountState`), the roles linked, no
- * reset token and no e-mail. The duplicate check is the command's: the e-mail anywhere in the tenant is `email_taken`.
- * It writes the audit entry the command would have written (`INVITED_ACCOUNT_AUDIT`, actor `input.auditActor`; #1051).
+ * The user of `createAccount`. The platform command `auth.users.create` needs a password or its own invitation e-mail,
+ * so this writes the user the way the platform's own tenant setup (`setupInitialTenant`) writes a first administrator:
+ * confirmed, no password (the invited state of `accountState`), the roles linked, no reset token and no e-mail. The
+ * roles come from the caller (the person's desired roles), never from a request. The duplicate check is the command's:
+ * the e-mail anywhere in the tenant is `email_taken`. It writes the audit entry the command would have written
+ * (`INVITED_ACCOUNT_AUDIT`, actor `input.auditActor`, else the session user; #1051).
  */
 async function createInvitedUser(
   input: CreateAccountInput,
   organizationId: string,
   ctx: CommandRuntimeContext,
-): Promise<CreateAccountResult> {
+): Promise<{ user: User; tenantId: string }> {
   const tenantId = ctx.organizationScope?.tenantId ?? ctx.auth?.tenantId
   if (!tenantId) return foundationErrors.throw('scope_denied')
+  const actor = input.auditActor ?? ctx.auth?.sub ?? INVITED_ACCOUNT_AUDIT.defaultActor
   const em = ctx.container.resolve<EntityManager>('em').fork()
-  return em.transactional(async (tem) => {
-    const duplicate = await findOneWithDecryption(
-      tem,
-      User,
-      { emailHash: { $in: emailHashLookupValues(input.email) }, tenantId, deletedAt: null },
-      {},
-      { tenantId: null, organizationId: null },
-    )
-    if (duplicate) return foundationErrors.throw('email_taken')
-    const roles = await tem.find(Role, { tenantId, name: { $in: [...input.roles] }, deletedAt: null })
-    if (roles.length !== new Set(input.roles).size) throw new Error('[internal] createAccount: unknown role')
-    const user = tem.create(User, {
-      email: input.email,
-      emailHash: computeEmailHash(input.email),
-      passwordHash: null,
-      organizationId,
-      tenantId,
-      ...(input.name ? { name: input.name } : {}),
-      isConfirmed: true,
-      createdAt: new Date(),
-    })
-    tem.persist(user)
-    for (const role of roles) tem.persist(tem.create(UserRole, { user, role, createdAt: new Date() }))
-    await tem.flush()
-    // The platform audit entry `auth.users.create` would have written (#1051), in the same transaction: no account
-    // without its trace. Ids and role names only; no e-mail, password or token.
-    await ctx.container.resolve<ActionLogWriter>('actionLogService').log(
-      {
-        tenantId,
+  try {
+    return await em.transactional(async (tem) => {
+      const duplicate = await findOneWithDecryption(
+        tem,
+        User,
+        { emailHash: { $in: emailHashLookupValues(input.email) }, tenantId, deletedAt: null },
+        {},
+        { tenantId: null, organizationId: null },
+      )
+      if (duplicate) return foundationErrors.throw('email_taken')
+      const roles = await tem.find(Role, { tenantId, name: { $in: [...input.roles] }, deletedAt: null })
+      if (roles.length !== new Set(input.roles).size) throw new Error('[internal] createAccount: unknown role')
+      const user = tem.create(User, {
+        email: input.email,
+        emailHash: computeEmailHash(input.email),
+        passwordHash: null,
         organizationId,
-        actorUserId: input.auditActor ?? INVITED_ACCOUNT_AUDIT.defaultActor,
-        commandId: INVITED_ACCOUNT_AUDIT.commandId,
-        actionLabel: 'Create invited user',
-        resourceKind: INVITED_ACCOUNT_AUDIT.resourceKind,
-        resourceId: user.id,
-        executionState: 'done',
-        snapshotAfter: { id: user.id, organizationId, tenantId, roles: roles.map((role) => role.name) },
-      },
-      tem,
-    )
-    return { userId: user.id }
-  })
+        tenantId,
+        ...(input.name ? { name: input.name } : {}),
+        isConfirmed: true,
+        createdAt: new Date(),
+      })
+      tem.persist(user)
+      for (const role of roles) tem.persist(tem.create(UserRole, { user, role, createdAt: new Date() }))
+      await tem.flush()
+      // The platform audit entry `auth.users.create` would have written (#1051), in the same transaction: no account
+      // without its trace. Ids and role names only; no e-mail, password or token.
+      await ctx.container.resolve<ActionLogWriter>('actionLogService').log(
+        {
+          tenantId,
+          organizationId,
+          actorUserId: actor,
+          commandId: INVITED_ACCOUNT_AUDIT.commandId,
+          actionLabel: 'Create invited user',
+          resourceKind: INVITED_ACCOUNT_AUDIT.resourceKind,
+          resourceId: user.id,
+          executionState: 'done',
+          snapshotAfter: { id: user.id, organizationId, tenantId, roles: roles.map((role) => role.name) },
+        },
+        tem,
+      )
+      return { user, tenantId }
+    })
+  } catch (error: unknown) {
+    // A concurrent create of the same e-mail in the tenant hits the platform's unique index, as in the command.
+    if (error instanceof UniqueConstraintViolationException) return foundationErrors.throw('email_taken')
+    throw error
+  }
 }
 
 /**
@@ -399,7 +446,7 @@ export type AccountInvitationResult = {
   warning?: 'invite_email_failed'
 }
 
-export type AccountInvitationVariant = 'club' | 'operator'
+export type AccountInvitationVariant = 'club' | 'member' | 'operator'
 
 type InvitationCopy = {
   subject: string
@@ -423,6 +470,28 @@ function clubInvitationCopy(translate: TranslateWithFallbackFn, params: Invitati
       hint: translate(
         'foundation.account.clubInvitation.hint',
         'If you did not expect this invitation, you can safely ignore this e-mail.',
+        params,
+      ),
+    },
+  }
+}
+
+/** The invitation of a club's member, guardian or staff (#1798): "Create account" on a person, or an accepted application. */
+function memberInvitationCopy(translate: TranslateWithFallbackFn, params: InvitationParams): InvitationCopy {
+  return {
+    subject: translate('foundation.account.memberInvitation.subject', '{club} invites you to Vereino', params),
+    copy: {
+      preview: translate('foundation.account.memberInvitation.preview', 'Set your password to join {club}', params),
+      title: translate('foundation.account.memberInvitation.title', 'Invitation from {club}', params),
+      body: translate(
+        'foundation.account.memberInvitation.body',
+        '{club} created an account for you in Vereino, the app in which the club shares training sessions, attendance and news with its members and their families. Set your password to sign in. The link is valid for 48 hours.',
+        params,
+      ),
+      cta: translate('foundation.account.memberInvitation.cta', 'Set your password', params),
+      hint: translate(
+        'foundation.account.memberInvitation.hint',
+        'If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive.',
         params,
       ),
     },
@@ -458,7 +527,8 @@ function operatorInvitationCopy(translate: TranslateWithFallbackFn, params: Invi
  * row, not looked up by e-mail, so it reaches this user even when the address has an account in another club; earlier
  * unused links of the user stop working. Rendered in `locale` (the club's language). No password is ever set or shown
  * by the operator. A user outside `scope` answers `scope_denied`. `variant` picks the copy: `club` (default) for a
- * club's administrator, `operator` for the operator's own account of the pilot register (`pilot_register
+ * club's administrator, `member` for every other account a club creates (`createAccount`, #1798), `operator` for the
+ * operator's own account of the pilot register (`pilot_register
  * init-operator-scope`, #999), which administers no club and whose copy names no club.
  * `linkBase` is the club's own address (many clubs spec REQ-M03; #1376): the CLI has no request, so without it the
  * link falls back to `APP_URL`. A club invitation is sent as "<club> via Vereino" (Q-M03); the operator's keeps the
@@ -497,7 +567,7 @@ export async function sendAccountInvitation(
     variant === 'operator'
       ? { ...operatorInvitationCopy(translate, params), from: null }
       : {
-          ...clubInvitationCopy(translate, params),
+          ...(variant === 'member' ? memberInvitationCopy : clubInvitationCopy)(translate, params),
           from: senderWithDisplayName(
             translate('foundation.email.senderName', '{club} via Vereino', params),
             resolveDefaultEmailFromAddress(),
