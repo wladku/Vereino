@@ -367,6 +367,8 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     )
     expect(reminded.status, JSON.stringify(reminded.body)).toBe(200)
     expect(reminded.body?.recipients).toBe(1)
+    // Piotr has an address and no account: e-mail only, nobody missed (#1799).
+    expect(reminded.body).toMatchObject({ sent: 1, withoutEmail: 0, unreachable: 0 })
     expect(reminded.body?.charges).toBeGreaterThanOrEqual(1)
     const [reminder] = await awaitEmails(piotrEmail, 'Adam')
     expect(reminder?.text).toContain(adamOlder.description ?? 'Żaki')
