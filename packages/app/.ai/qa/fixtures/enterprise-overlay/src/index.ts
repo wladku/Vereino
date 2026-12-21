@@ -11,4 +11,5 @@ export const ENTERPRISE_MODULE_IDS = [
   'staff_checks',
   'host_venue',
   'usage_statistics',
+  'operator_crm',
 ] as const

@@ -162,5 +162,7 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   enabledModules.push({ id: 'pilot_register', from: '@vereino/enterprise' })
   // The operator usage statistics, moved out of the public `pilot_register` (D-063 point 4, #1750).
   enabledModules.push({ id: 'usage_statistics', from: '@vereino/enterprise' })
+  // The operator CRM, an Enterprise module (D-063, owner decision of 2026-12-18 on #1739; #1822).
+  enabledModules.push({ id: 'operator_crm', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end

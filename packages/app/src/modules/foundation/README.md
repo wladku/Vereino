@@ -95,7 +95,8 @@ before the first request; registering the same `id` again replaces the entry. Wi
 - `registerTenantPrefixDeny({ id, apiPrefixes, pagePrefixes, allows })`: when a path under one of the prefixes
   (`/api/<…>`, `/backend/<…>`, at a segment boundary) is requested and `allows({ auth, container })` answers anything but
   `true` (or throws), the API catch-all answers 404 before the route's own checks and the panel page catch-all shows the
-  not-found page. Several entries compose (any refusal wins); the optional DI `apiRequestGuard` still runs after them.
+  not-found page after sign-in and before the page's role and feature checks (`backendPageGate`, #1822), so a refused
+  caller never sees "Access denied" on a page it may not know of. Several entries compose (any refusal wins); the optional DI `apiRequestGuard` still runs after them.
 - `registerFeatureDeny({ id, features, appliesToTenant })`: the features (`pkg.view`, or `pkg.*`) are stripped from the
   role and user ACLs of every tenant `appliesToTenant(tenantId, container)` does not answer `false` for — at the end of
   `foundation sync-role-acls-if-changed` (every tenant, on every run) and in `club_core create-club` (the new club). A

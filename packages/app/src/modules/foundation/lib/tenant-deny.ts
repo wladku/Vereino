@@ -187,6 +187,34 @@ export async function tenantPrefixDenied<Auth, Container>(
   return false
 }
 
+/** What the backend page catch-all does with a matched page: sign in first, not found, access denied, or render it. */
+export type BackendPageGateOutcome = 'sign_in' | 'not_found' | 'access_denied' | 'allowed'
+
+/**
+ * The order of the backend page catch-all's checks (#1744, #1822). A page that needs a session first sends a caller
+ * without one to sign in; then the tenant prefix deny runs, before the page's own role and feature checks, so a caller
+ * an entry refuses sees "not found" on a page it may not know of (an operator-only page such as `/backend/customers`)
+ * rather than "Access denied"; only then do the role and feature checks run. A page without a session requirement
+ * runs only the prefix deny. `prefixDenied` is `tenantPrefixDenied('page', …)`, `accessAllowed` the platform's checks.
+ */
+export async function backendPageGate<Auth>({
+  requireAuth,
+  signIn,
+  prefixDenied,
+  accessAllowed,
+}: {
+  requireAuth: boolean
+  signIn: () => Promise<Auth | null>
+  prefixDenied: () => Promise<boolean>
+  accessAllowed: (auth: Auth) => Promise<boolean>
+}): Promise<BackendPageGateOutcome> {
+  if (!requireAuth) return (await prefixDenied()) ? 'not_found' : 'allowed'
+  const auth = await signIn()
+  if (auth === null) return 'sign_in'
+  if (await prefixDenied()) return 'not_found'
+  return (await accessAllowed(auth)) ? 'allowed' : 'access_denied'
+}
+
 /** True when the granted feature `granted` is, or would grant, a feature matched by the denied pattern `denied`. */
 export function featureDenied(granted: string, denied: string): boolean {
   if (granted === denied || granted === '*') return true

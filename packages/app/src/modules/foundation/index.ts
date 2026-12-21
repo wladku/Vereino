@@ -57,6 +57,7 @@ export {
 } from './services/club-data'
 // Generic deny seams for optional packages (#1744): tenant prefix deny (API catch-all and panel pages) and feature deny.
 export {
+  backendPageGate,
   registerFeatureDeny,
   registerTenantPrefixDeny,
   tenantPrefixDenied,
