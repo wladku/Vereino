@@ -38,6 +38,15 @@ up to 47.2 min on its worst shard in another run; a plan from the mean of the ot
 with nine shards and 34.7 with ten. So the table now averages several runs, and the suite runs on ten shards (31 min
 planned each), leaving room for a slower runner (the issue saw up to 341 min for the same 744 tests).
 
+**Recurrence (PR #1856, 2026-12-21)**: four days after #1705, shard 7/10 of run 50851544581 hit the cap
+(`90 passed (50.0m)`, `2 did not run`): its files took 48.2 min against 30.3 planned. Seven of them were missing from
+the table, and they took 22-81 s each. Refreshed from the 60 shard reports of six green full runs of 2026-12-21: 678
+files, 358.8 min, 35.9 min planned per shard on ten. Leave-one-out over those six runs put at most 39.3 min on the
+worst of ten shards (36.1 on eleven), so ten stayed. The suite grows about 12 min of tests a day. Expect the table to
+need a refresh about weekly, and the shard count to need raising once the planned load passes about 40 min.
+Raising `MAX_SHARDS` renames the required checks `integration (shard i/n)`, so the owner must change the branch
+protection settings in the same change.
+
 **Applies to**: `packages/app/.ai/qa/shard-durations.json`, `packages/app/scripts/vereino-shard-plan.mjs`,
 `.github/workflows/ci.yml` (`integration-shard`), the CI stabilization step of `om-auto-fix-pr`, every agent clearing
 a `merge-train-failed` label. Related: lesson `shard-timeout-on-a-slow-runner-marks-a-batch-of-one-culprit`.
