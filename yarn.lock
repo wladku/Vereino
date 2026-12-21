@@ -68,14 +68,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.95
-  resolution: "@ai-sdk/cohere@npm:4.0.95"
+  version: 4.0.98
+  resolution: "@ai-sdk/cohere@npm:4.0.98"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.91"
+    "@ai-sdk/provider": "npm:4.0.41"
+    "@ai-sdk/provider-utils": "npm:5.0.93"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/be2814bd035c5ad5efa027604bdd2be2289b0e7fc5517b07eeeb426516b82c410a72cbfb92ca39c8de4f2b234bb020e6950057577342bba38905739a6d7f40ed
+  checksum: 10c0/9f750ba3a442dd3aea7a65fb3935782410c1f2066dd5d3264fe05221c367791003604a3d2c29933c2ee975f07bf865765c5e5f6fb7d26ba2a7b8c69805eae312
   languageName: node
   linkType: hard
 
