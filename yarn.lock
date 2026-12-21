@@ -221,20 +221,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/provider-utils@npm:5.0.91":
-  version: 5.0.91
-  resolution: "@ai-sdk/provider-utils@npm:5.0.91"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@standard-schema/spec": "npm:^1.1.0"
-    "@workflow/serde": "npm:4.1.0"
-    eventsource-parser: "npm:^3.1.1"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/b6e6274d8cde1e070aa6678bf966fd0e7e6e22cf9201d221efe5cdc25d4efb875ac9ad4c4a9f37da5b449e760d8f893ce4b119d82a86fe262cd601e508b60cd9
-  languageName: node
-  linkType: hard
-
 "@ai-sdk/provider-utils@npm:5.0.93":
   version: 5.0.93
   resolution: "@ai-sdk/provider-utils@npm:5.0.93"
