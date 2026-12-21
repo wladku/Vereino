@@ -102,6 +102,13 @@ test('TEST-M05 composer and delivery status: kinds and targets by grant, live co
     await page.goto('/backend/communication/threads/create')
     await page.waitForLoadState('networkidle')
     const kind = page.getByTestId('audience-picker-kind')
+    // One visible "Who receives it" label (the form's, with the required mark); the select keeps it as its name (#1802).
+    const visibleLabels = page.locator('label:not(.sr-only)').filter({ hasText: uiText('communication.audience.kind') })
+    await expect(visibleLabels).toHaveCount(1)
+    await expect(visibleLabels).toContainText('*')
+    await expect(
+      page.getByRole('combobox', { name: uiText('communication.audience.kind', { exact: true }) }),
+    ).toHaveAttribute('data-testid', 'audience-picker-kind')
     await expect(kind.locator('option[value="group"]')).toHaveCount(1)
     await expect(kind.locator('option[value="section"]')).toHaveCount(0)
     await expect(kind.locator('option[value="club"]')).toHaveCount(0)
