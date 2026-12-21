@@ -7,19 +7,24 @@ import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { deliveriesQuerySchema } from '../../../../data/validators'
 import { threadDeliveries } from '../../../../services/threads'
-import { errorSchema, notFoundResponse, queryOf, requestReader } from '../../../shared'
+import { errorSchema, notFoundResponse, queryOf, requestReader, threadFeatureRefusal } from '../../../shared'
 
+// `communication.post` is checked in the handler (`threadFeatureRefusal`) for every thread but a module scope's (#1860),
+// whose provider decides; same 403 as the platform guard.
 export const metadata = {
-  GET: { requireAuth: true, requireFeatures: ['communication.post'] },
+  GET: { requireAuth: true },
 }
 
 const paramsSchema = z.object({ id: z.uuid() })
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   try {
-    const { id } = paramsSchema.parse(await context.params)
     const reader = await requestReader(request)
     if (reader instanceof Response) return reader
+    const params = await context.params
+    const refusal = await threadFeatureRefusal(reader.viewer, params.id, 'communication.post')
+    if (refusal) return refusal
+    const { id } = paramsSchema.parse(params)
     const query = deliveriesQuerySchema.parse(queryOf(request))
     const page = await threadDeliveries(reader.viewer, id, {
       messageId: query.messageId,
