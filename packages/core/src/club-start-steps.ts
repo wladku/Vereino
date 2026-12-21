@@ -59,7 +59,7 @@ function step(
 
 /** The ten start steps of `docs/ops/clubs.md` §5, in the runbook's order. Fees and online payment are optional. */
 export const CLUB_START_STEPS: readonly ClubStartStep[] = [
-  step('settings', 'club_core', 1, true, '/backend/club/settings'),
+  step('settings', 'club_core', 1, true, '/backend/club/settings', ['/backend/club/publication']),
   step('structure', 'club_core', 2, true, '/backend/club/sections', ['/backend/club/places']),
   step('season', 'groups', 3, true, '/backend/groups/seasons', ['/backend/groups/age-categories']),
   step('groups', 'groups', 4, true, '/backend/groups/groups'),

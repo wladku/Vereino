@@ -34,7 +34,7 @@ export const startChecklistLineSchema = z.object({
   required: z.boolean().describe('Whether the step counts towards completion; optional steps never block it'),
   state: z.enum(CLUB_START_STATES).describe('`unknown` when the owning module failed or timed out'),
   href: z.string().describe('The panel page of the step'),
-  extraHrefs: z.array(z.string()).describe('Further pages of the step (places, age categories)'),
+  extraHrefs: z.array(z.string()).describe('Further pages of the step (publication, places, age categories)'),
   labelKey: z.string().describe("The owning module's i18n key of the line's title"),
   hintKey: z.string().describe("The owning module's i18n key of the line's hint"),
 })

@@ -69,6 +69,8 @@ test('TEST-CS02 the phase 1 steps turn done one by one after the actions on thei
       '/backend/groups/groups',
       '/backend/club/publication',
     ])
+    // The club phone is edited under Publication, not in the settings form (QA of PR #1854).
+    expect(first.items[0].extraHrefs).toEqual(['/backend/club/publication'])
     expect(first.items[1].extraHrefs).toEqual(['/backend/club/places'])
     expect(first.items[2].extraHrefs).toEqual(['/backend/groups/age-categories'])
     expect(first.items.every((line) => line.required)).toBe(true)

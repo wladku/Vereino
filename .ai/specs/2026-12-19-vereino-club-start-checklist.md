@@ -85,7 +85,7 @@ Every rule reads only rows in the club's own tenant and organization, and only r
 
 | # | Key | Owner (contributor) | Required | Rule for `done` (source of truth) | Page (`href`) |
 |---|---|---|---|---|---|
-| 1 | `settings` | `club_core` | yes | Club settings have a short name, a bank account and a contact phone (`club_core_club_settings.short_name`, `bank_account`, `contact_phone` not empty). Consent texts, rules and privacy links are optional | `/backend/club/settings` |
+| 1 | `settings` | `club_core` | yes | Club settings have a short name, a bank account and a contact phone (`club_core_club_settings.short_name`, `bank_account`, `contact_phone` not empty). Consent texts, rules and privacy links are optional | `/backend/club/settings`; extra link `/backend/club/publication`, where the club phone is edited |
 | 2 | `structure` | `club_core` | yes | At least one active section (`club_core_sections.is_active`) **and** at least one place (`club_core_places`). Institutions are optional | `/backend/club/sections` (the line also links places: `/backend/club/places`) |
 | 3 | `season` | `groups` | yes | A season covers today or starts later (`groups_seasons.ends_on >= today`) | `/backend/groups/seasons` (the line also links age categories: `/backend/groups/age-categories`) |
 | 4 | `groups` | `groups` | yes | At least one active group (`groups_groups.is_active`) | `/backend/groups/groups` |

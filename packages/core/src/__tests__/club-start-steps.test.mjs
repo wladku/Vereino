@@ -46,7 +46,7 @@ test('the catalogue holds the ten runbook steps in order, each owned by a known 
     ['fees', 'online_payment'],
   )
   assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'structure').extraHrefs, ['/backend/club/places'])
-  assert.equal(CLUB_START_STEPS.find((entry) => entry.key === 'settings').extraHrefs, undefined)
+  assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'settings').extraHrefs, ['/backend/club/publication'])
   assert.deepEqual(CLUB_START_STATES, ['done', 'open', 'unknown'])
 })
 

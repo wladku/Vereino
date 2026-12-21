@@ -66,6 +66,11 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
       uiText('club_core.startChecklist.state.open'),
     )
 
+    // The settings line also links Publication, where the club phone is edited (QA of PR #1854).
+    await expect(
+      stepLine(page, 'settings').getByRole('link', { name: uiText('club_core.startChecklist.steps.settings.extra.0') }),
+    ).toHaveAttribute('href', '/backend/club/publication')
+
     // The first line opens its page; back on the dashboard, the saved settings read done after a refresh.
     await stepLine(page, 'settings').getByRole('link').first().click()
     await expect(page).toHaveURL(/\/backend\/club\/settings/)
