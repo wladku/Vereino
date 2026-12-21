@@ -14,7 +14,8 @@
 // listed, so a platform upgrade that adds a route or a method fails until it is probed.
 // `--modules-root <dir>` checks another package's modules instead (the private Enterprise CI:
 // `--modules-root ../enterprise/src/modules`; rule in `modulesRootOption` of check-vereino-contracts.mjs): its routes
-// against the inventory of that package, `<package>/.ai/qa/tests/_fixtures/isolation/inventory/`, never this app's.
+// against the inventory of that package, `<package>/.ai/qa/tests/_fixtures/isolation/inventory/`, never this app's; a
+// platform inventory file there is checked against the app's installed platform package (#1822).
 // Usage: node scripts/check-route-isolation.mjs [--json] [--modules-root <dir>]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -260,7 +261,9 @@ export function runCli({ argv, appRoot, moduleIds, log = console.log, error = co
   }
   const root = option ?? { appRoot, moduleIds }
   const inventory = readInventory(root.appRoot)
-  const platformRoutes = listPlatformRoutes({ appRoot: root.appRoot, platform: inventory.platform })
+  // A platform module is read from the app's installed packages, also with `--modules-root` (#1822): a package such as
+  // the Enterprise one keeps a platform inventory (`customers.json`) next to its modules but installs no platform copy.
+  const platformRoutes = listPlatformRoutes({ appRoot, platform: inventory.platform })
   const result = checkInventory({
     routes: [...listRoutes(root), ...platformRoutes.routes],
     inventory: { ...inventory, errors: [...inventory.errors, ...platformRoutes.errors] },

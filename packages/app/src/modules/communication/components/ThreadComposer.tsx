@@ -123,6 +123,7 @@ export function ThreadComposer({ embedded = false, selectKinds, onPosted, initia
             preview={previewAudience}
             formatCounts={formatCounts}
             labels={labels}
+            kindLabelHidden
             disabled={disabled}
             error={error ?? null}
           />

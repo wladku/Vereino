@@ -290,6 +290,11 @@ test('TEST-O01 phone pages: the ward page date, the roster and the attendance ch
     await page.goto(`/club/occurrences/${session.id}/attendance`)
     await expect(chip('club-attendance-medical', otherChild)).toHaveAttribute('data-medical-status', 'red')
     await expect(chip('club-attendance-medical', elder)).toHaveAttribute('data-medical-status', 'orange')
+    // #1803: the filter says what it shows, so it does not read as a status that needs action.
+    await expect(page.getByTestId('club-attendance-medical-filter-hint')).toContainText(
+      uiText('activities.club.medical.filterHint'),
+    )
+    await page.screenshot({ path: testInfo.outputPath('1803-attendance-filter-hint.png'), fullPage: true })
     await page.getByTestId('club-attendance-medical-filter').click()
     await expect(page.getByTestId('club-attendance-medical')).toHaveCount(1)
     expect(violations).toEqual({})

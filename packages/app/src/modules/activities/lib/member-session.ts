@@ -60,6 +60,19 @@ export function coachesAGroup(contexts: readonly string[]): boolean {
   return contexts.includes('coach')
 }
 
+/** The staff grants that lead no group by themselves: the club administrator, the treasurer, the facility attendant. */
+const STAFF_WITHOUT_GROUP_CONTEXTS: readonly string[] = ['club_admin', 'treasurer', 'facility_operator']
+
+/**
+ * Whether a staff user leads no group (#1803): without a `coach` or `coordinator` grant they act in the member
+ * context, so Today and the calendar read only their own (and their wards') sessions, never the club's; an empty view
+ * then says so instead of reading as "the club has no sessions".
+ */
+export function staffWithoutGroup(contexts: readonly string[]): boolean {
+  if (contexts.includes('coach') || contexts.includes('coordinator')) return false
+  return contexts.some((context) => STAFF_WITHOUT_GROUP_CONTEXTS.includes(context))
+}
+
 /** Whether the person organises club events (a section coordinator or the club administrator; club events spec). */
 export function organizesClubEvents(contexts: readonly string[]): boolean {
   return contexts.includes('coordinator') || contexts.includes('club_admin')

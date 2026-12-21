@@ -23,7 +23,9 @@
 // "Today tile"): the Attendance tile lists the cover requests offered to a coach (and their own and accepted ones) and,
 // for a coordinator or an administrator, those waiting for confirmation; the reads run only after a feature check.
 // Attendance statistics phase 2 (#1706, REQ-ST04): for a person who coaches, the Attendance tile also holds the Start
-// card "Attendance in my groups" (`AttendanceStatsTodayPart`), so the card adds no fourth tile.
+// card "Attendance in my groups" (`AttendanceStatsTodayPart`), so the card adds no fourth tile. #1803: a staff user who
+// leads no group (a club administrator without a coach or coordinator grant) reads, under the empty calendar part, that
+// it shows only their own sessions, with a link to the club's sessions in the panel.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -75,10 +77,11 @@ import {
   type MemberPerspective,
 } from '../../../components/club/club-client'
 import { CoverRequestsToday } from '../../../components/club/CoverRequestsToday'
+import { NoGroupNotice } from '../../../components/club/NoGroupNotice'
 import { useTodayCoverRequests } from '../../../components/club/cover-client'
 import { needsCoach } from '../../../lib/activities-rules'
 import { formatDeadline } from '../../../lib/confirm-by'
-import { coachesAGroup } from '../../../lib/member-session'
+import { coachesAGroup, staffWithoutGroup } from '../../../lib/member-session'
 import { unsettledEntries } from '../../../lib/substitutions'
 import { SECTION_COUNT_VIEWS, sectionCalendarHref, type SectionListView } from '../../../lib/coordinator-sessions'
 
@@ -473,15 +476,19 @@ export default function ClubTodayTilesWidget({
         )
       : null
     calendarBody = (
-      <p className="text-muted-foreground text-sm" data-testid="club-today-empty">
-        {next && nextAt
-          ? t('activities.club.today.emptyNext', {
-              day: nextAt.day,
-              time: nextAt.time,
-              section: next.occurrence.sectionName ?? next.occurrence.activityName ?? next.occurrence.groupName ?? '',
-            })
-          : t('activities.club.today.empty')}
-      </p>
+      <>
+        <p className="text-muted-foreground text-sm" data-testid="club-today-empty">
+          {next && nextAt
+            ? t('activities.club.today.emptyNext', {
+                day: nextAt.day,
+                time: nextAt.time,
+                section: next.occurrence.sectionName ?? next.occurrence.activityName ?? next.occurrence.groupName ?? '',
+              })
+            : t('activities.club.today.empty')}
+        </p>
+        {/* #1803: a staff user who leads no group reads only their own sessions here, not the club's. */}
+        {staffWithoutGroup(profile?.contexts ?? []) ? <NoGroupNotice testId="club-today-no-group" muted /> : null}
+      </>
     )
   } else {
     calendarBody = (

@@ -43,6 +43,12 @@ export type AudiencePickerProps = {
   /** The count line, e.g. "38 recipients · 2 without an e-mail address · 0 unreachable". */
   formatCounts: (counts: AudienceCounts) => string
   labels: AudiencePickerLabels
+  /**
+   * The host already shows `labels.kind` above the field (a `CrudForm` custom field renders its own label with the
+   * required mark): the kind label stays for assistive technology only, so the select keeps its accessible name and
+   * sighted users do not read the same label twice (#1802).
+   */
+  kindLabelHidden?: boolean
   disabled?: boolean
   /** The form's validation message, shown under the field and referenced by its controls. */
   error?: string | null
@@ -52,7 +58,7 @@ export type AudiencePickerProps = {
 
 export type AudiencePickerViewProps = Pick<
   AudiencePickerProps,
-  'id' | 'value' | 'kinds' | 'formatCounts' | 'labels' | 'disabled' | 'error'
+  'id' | 'value' | 'kinds' | 'formatCounts' | 'labels' | 'kindLabelHidden' | 'disabled' | 'error'
 > & {
   state: AudiencePickerState
   handlers: AudiencePickerHandlers
@@ -68,6 +74,7 @@ export function AudiencePickerView({
   kinds,
   formatCounts,
   labels,
+  kindLabelHidden = false,
   disabled = false,
   error = null,
   state,
@@ -80,7 +87,7 @@ export function AudiencePickerView({
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="audience-picker">
       <div className="flex flex-col gap-2">
-        <label htmlFor={ids.kind} className="text-sm font-medium">
+        <label htmlFor={ids.kind} className={kindLabelHidden ? 'sr-only' : 'text-sm font-medium'}>
           {labels.kind}
         </label>
         <select

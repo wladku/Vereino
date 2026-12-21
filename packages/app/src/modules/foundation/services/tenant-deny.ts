@@ -35,6 +35,16 @@ export function tenantPrefixDenied(
   return deny.tenantPrefixDenied(kind, path, auth, container)
 }
 
+/** The order of the backend page catch-all's checks with the platform's caller bound (#1822). */
+export function backendPageGate(options: {
+  requireAuth: boolean
+  signIn: () => Promise<AuthContext>
+  prefixDenied: () => Promise<boolean>
+  accessAllowed: (auth: NonNullable<AuthContext>) => Promise<boolean>
+}): Promise<deny.BackendPageGateOutcome> {
+  return deny.backendPageGate<NonNullable<AuthContext>>(options)
+}
+
 /** The registered feature denies with the container type bound. */
 export function registeredFeatureDenies(): FeatureDenyEntry[] {
   return deny.featureDenies()

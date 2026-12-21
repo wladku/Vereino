@@ -76,6 +76,12 @@ test('the field starts with the labelled kind select, the placeholder and the em
   assert.doesNotMatch(html, /fieldset|Try again|audience-error|aria-invalid|disabled=""[^>]*>Audience/)
 })
 
+test('a host that shows the label itself keeps the kind label for screen readers only (#1802)', () => {
+  const html = renderView({ kindLabelHidden: true })
+  assert.match(html, /<label for="audience-kind" class="sr-only">Audience<\/label><select id="audience-kind"/)
+  assert.doesNotMatch(html, /class="text-sm font-medium">Audience/)
+})
+
 test('club needs no target: no second step, the count line shows loading, then the counts', () => {
   const value = { kind: 'club', ids: [] }
   const loading = renderView({ value })
