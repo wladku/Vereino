@@ -14,12 +14,14 @@
 7. Lesson `typescript-eslint-bump-tightens-react-and-zod-rules`.
 8. `yarn guard` blocks 3 `new-lock-package` findings that the Renovate lock brings in. `@isaacs/nonrecursive-glob-match` comes through `minimatch@^11.0.1`, which `@typescript-eslint/typescript-estree` 8.76.0 needs. `@boundaries/config` and `@boundaries/policies` come from `eslint-plugin-boundaries` 7.2.0 → 7.4.5 (an in-range lock refresh). New dependencies are Ask First, and the PR has no owner approval, so the run asked the owner on the PR instead of working around it.
 
+9. The first fix was pushed as f4eb41686, and the owner was asked on the PR (comment 7899707928). The user then told the run to go on without asking. Adding `guard-approved` is the owner's alone, so the run took the other option: it kept the two linters at main's locked versions (lesson `dependency-bump-reuses-locked-typescript-eslint`). It ran `yarn set resolution` for `typescript-eslint@npm:^8.71.2`, `typescript-eslint@npm:^8.56.0` (→ 8.71.2) and `eslint-plugin-boundaries@npm:^7.2.0` (→ 7.2.0). It folded the split `@typescript-eslint/{types,tsconfig-utils}@npm:^8.71.2` entries back into their 8.71.2 entries, then ran `yarn install`. `package.json` is unchanged. Renovate's other updates stay (storybook 10.6.10, tailwind 4.3.5, vite 8.4.4, react-is 19.3.1, lucide-react 1.92.0, playwright 1.66.0 …). The code fixes stay too, because they are valid under 8.71.2 as well. The `typescript-eslint` 8.76 and `eslint-plugin-boundaries` 7.4 bumps wait for an owner-approved PR.
+
 ## Results
 
-- `yarn verify` (generate, typecheck ×3, lint, secrets, format, tests …): see the PR comment for the final result.
-- `yarn lessons:check`: valid. `yarn why typescript-eslint`: one version (8.76.0).
-- `yarn guard`: blocked, 3 × `new-lock-package` (above).
+- First pass (8.76.0): `yarn verify` passed from `generate` to `build`. `yarn test:integration:vereino --filter TEST-OE02`: 1 passed.
+- After the pin: `yarn guard`: "No blocking findings". `yarn why typescript-eslint` and `@typescript-eslint/types`: one version each (8.71.2). `yarn verify`: passed (rerun after the pin).
+- `yarn lessons:check`: valid.
 
 ## Open / next
 
-- Owner: approve the three new transitive packages (`guard-approved`), or tell the agent to keep `typescript-eslint` and `eslint-plugin-boundaries` at the locked versions. Until then the `gate` stays red at the guard step.
+- CI reruns on the push, and the merge train takes the PR from there. Raising `typescript-eslint` to 8.76 or later and `eslint-plugin-boundaries` to 7.4 or later needs the owner to approve the new packages `@isaacs/nonrecursive-glob-match`, `@boundaries/config` and `@boundaries/policies`.
