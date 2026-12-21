@@ -550,6 +550,7 @@
   "groups.ageCategories.proposal": "Ages {from}–{to} are proposed from the category {category}; change them if needed and save.",
   "groups.ageCategories.proposalOpen": "Ages from {from} are proposed from the category {category}; change them if needed and save.",
   "groups.club.nav.clubEvents": "Club events",
+  "groups.club.nav.fixtures": "Fixture import",
   "groups.club.nav.outlines": "Training outlines",
   "groups.club.nav.invitations": "Invitations",
   "groups.club.nav.declarationShare": "Declarations in Vereino",

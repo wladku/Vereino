@@ -958,6 +958,7 @@
   "people.notifications.accountAgeReachedAdmin.titleWithClub": "{club}: A child may get an account",
   "people.notifications.accountAgeReachedAdmin.body": "A child reached the club account age and has no account. Open the list.",
   "people.club.nav.clubEvents": "Club events",
+  "people.club.nav.fixtures": "Fixture import",
   "people.club.nav.outlines": "Training outlines",
   "people.club.nav.invitations": "Invitations",
   "people.club.nav.declarationShare": "Declarations in Vereino",

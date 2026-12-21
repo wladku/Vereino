@@ -122,15 +122,6 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, szspLockDueTemplate)
   registerEmailTemplate(container, szspOutlineDueTemplate)
   container.register({
-    // The "Import fixtures" entry of the `/club` More menu (fixture import spec phase 1, #1853), declared for `people`'s
-    // member destinations (#1700) as a plain value, so `activities` imports nothing of `people`.
-    'people.memberDestination.activities.fixtures': asValue({
-      id: 'activities.fixtures',
-      href: '/club/fixtures',
-      labelKey: 'activities.fixtures.nav',
-      features: ['activities.manage'],
-      order: 20,
-    }),
     [ACTIVITIES_DECLARATION_LINKS]: asValue(declarationLinks),
     [ACTIVITIES_CALENDAR_FEEDS]: asValue(calendarFeeds),
     [ACTIVITIES_ALL_CLUBS_CONTRIBUTOR]: asValue(createActivitiesAllClubsContributor()),

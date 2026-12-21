@@ -550,6 +550,7 @@
   "groups.ageCategories.proposal": "Wiek {from}–{to} lat zaproponowano z kategorii {category}; w razie potrzeby zmień go i zapisz.",
   "groups.ageCategories.proposalOpen": "Wiek od {from} lat zaproponowano z kategorii {category}; w razie potrzeby zmień go i zapisz.",
   "groups.club.nav.clubEvents": "Imprezy klubowe",
+  "groups.club.nav.fixtures": "Import terminarza",
   "groups.club.nav.outlines": "Konspekty treningów",
   "groups.club.nav.invitations": "Zaproszenia",
   "groups.club.nav.declarationShare": "Deklaracje obecności w aplikacji",

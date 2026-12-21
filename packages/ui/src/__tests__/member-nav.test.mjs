@@ -7,6 +7,7 @@ import {
   BACKEND_HREF,
   CLUB_CASH_HREF,
   CLUB_CLUB_EVENTS_HREF,
+  CLUB_FIXTURES_HREF,
   CLUB_OUTLINES_HREF,
   CLUB_DECLARATION_SHARE_HREF,
   CLUB_INVITATIONS_HREF,
@@ -45,7 +46,7 @@ const currentOf = (pathname, overrides = {}) => {
 }
 
 test('reads every label from the module prefix, `label` for the navigation name', () => {
-  assert.equal(MEMBER_SHELL_LABEL_KEYS.length, 29)
+  assert.equal(MEMBER_SHELL_LABEL_KEYS.length, 30)
   assert.equal(labels.nav, 't:people.club.nav.label')
   assert.equal(labels.signOut, 't:people.club.nav.signOut')
   assert.equal(labels.acceptCash, 't:people.club.nav.acceptCash')
@@ -98,6 +99,7 @@ test('checks one fixed feature list: the Facilities tab and every built More ent
       CLUB_GROUP_PAYMENTS_HREF,
       CLUB_CASH_HREF,
       CLUB_CLUB_EVENTS_HREF,
+      CLUB_FIXTURES_HREF,
       CLUB_OUTLINES_HREF,
       CLUB_DECLARATION_SHARE_HREF,
       CLUB_INVITATIONS_HREF,
@@ -209,6 +211,7 @@ test('the administrator gets every built entry in the table order, Declarations 
     CLUB_GROUP_PAYMENTS_HREF,
     CLUB_CASH_HREF,
     CLUB_CLUB_EVENTS_HREF,
+    CLUB_FIXTURES_HREF,
     CLUB_OUTLINES_HREF,
     CLUB_DECLARATION_SHARE_HREF,
     CLUB_INVITATIONS_HREF,
@@ -217,8 +220,9 @@ test('the administrator gets every built entry in the table order, Declarations 
   assert.equal(result.more.items.at(-2).label, 't:people.club.nav.invitations')
   assert.equal(result.more.items.at(-3).label, 't:people.club.nav.declarationShare')
   assert.equal(result.more.items.at(-4).label, 't:people.club.nav.outlines')
-  assert.equal(result.more.items.at(-5).label, 't:people.club.nav.clubEvents')
-  assert.equal(result.more.items.at(-6).label, 't:people.club.nav.acceptCash')
+  assert.equal(result.more.items.at(-5).label, 't:people.club.nav.fixtures')
+  assert.equal(result.more.items.at(-6).label, 't:people.club.nav.clubEvents')
+  assert.equal(result.more.items.at(-7).label, 't:people.club.nav.acceptCash')
 })
 
 test('Training outlines is behind More for `training.outlines.write` (a coach) and current on its pages (M-O5, #683)', () => {
@@ -268,8 +272,16 @@ test('Duties is behind More for `duties.use` only while the club has duties on, 
 
 test('Club events is behind More for `activities.manage` (a coordinator) and current on its pages (REQ-T12, #380)', () => {
   const result = nav({ contexts: ['self', 'coordinator'], features: ['activities.manage'] })
-  assert.deepEqual(moreOf(result), [CLUB_PROFILE_HREF, CLUB_CLUB_EVENTS_HREF, BACKEND_HREF])
+  assert.deepEqual(moreOf(result), [CLUB_PROFILE_HREF, CLUB_CLUB_EVENTS_HREF, CLUB_FIXTURES_HREF, BACKEND_HREF])
   assert.equal(result.more.items[1].label, 't:people.club.nav.clubEvents')
+  assert.equal(result.more.items[2].label, 't:people.club.nav.fixtures')
+  assert.deepEqual(currentOf('/club/fixtures', { features: ['activities.manage'] }), ['more'])
+  assert.equal(
+    nav({ pathname: '/club/fixtures', features: ['activities.manage'] }).more.items.find(
+      (item) => item.href === CLUB_FIXTURES_HREF,
+    ).current,
+    true,
+  )
   assert.deepEqual(currentOf('/club/club-events/e-1/parts/new', { features: ['activities.manage'] }), ['more'])
   const page = nav({ pathname: '/club/club-events', features: ['activities.manage'] })
   assert.equal(page.more.items.find((item) => item.href === CLUB_CLUB_EVENTS_HREF).current, true)

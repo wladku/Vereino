@@ -294,6 +294,7 @@
   "communication.tile.title": "Wiadomości",
   "communication.tile.unread": "Nieprzeczytane: {count}",
   "communication.club.nav.clubEvents": "Imprezy klubowe",
+  "communication.club.nav.fixtures": "Import terminarza",
   "communication.club.nav.outlines": "Konspekty treningów",
   "communication.club.nav.invitations": "Zaproszenia",
   "communication.club.nav.declarationShare": "Deklaracje obecności w aplikacji",
