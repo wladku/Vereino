@@ -13,4 +13,4 @@ topics: ["data-table", "axe", "empty-state", "mobile"]
 
 **Rule**: Render an empty list as a heading and a sentence instead of an empty `DataTable`; add no axe baseline entry for it. Decode numeric character references yourself and validate the structure you read from fast-xml-parser.
 
-**Applies to**: Vereino list pages and `people/lib/import-xlsx.ts`.
+**Applies to**: Vereino list pages and `packages/core/src/import-sheet/xlsx.ts`.

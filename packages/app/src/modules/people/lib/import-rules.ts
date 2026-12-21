@@ -5,8 +5,7 @@
 // a person without an identifier is matched only through a matched relative of the same row (a guardian of the
 // matched participant with the same name, or the other way round) — never by name alone. A row without any
 // identifier waits for the administrator's decision. Pure.
-import { isCalendarDate, type CalendarDate } from '@vereino/core'
-import type { ImportCell, ImportRow } from './import-file'
+import { isCalendarDate, type CalendarDate, type ImportCell, type ImportRow } from '@vereino/core'
 import {
   GUARDIAN_SLOTS,
   IMPORT_PERSON_FIELDS,

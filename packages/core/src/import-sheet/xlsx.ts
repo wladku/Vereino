@@ -1,4 +1,4 @@
-// Minimal XLSX reader for the family import: the first sheet's cell values only (no styles, no formulas evaluated).
+// Minimal XLSX reader for spreadsheet imports: the first sheet's cell values only (no styles, no formulas evaluated).
 // An uploaded workbook is untrusted, so every part is inflated through a byte-counting stream (a zip bomb stops at
 // the budget instead of filling memory) and any part with a DOCTYPE is refused before parsing (no entity tricks).
 import JSZip from 'jszip'
@@ -13,7 +13,7 @@ import {
   type ImportReadProblem,
   type ImportReadResult,
   type RawRow,
-} from './import-sheet'
+} from '#src/import-sheet/sheet'
 
 // `internalStream` exists at runtime (JSZip 3.x) but is missing from the bundled typings.
 type ZipStream = {
@@ -27,8 +27,10 @@ type StreamableEntry = { internalStream(type: 'uint8array'): ZipStream }
 type Budget = { left: number }
 
 class ImportFailure extends Error {
-  constructor(readonly problem: ImportReadProblem) {
+  readonly problem: ImportReadProblem
+  constructor(problem: ImportReadProblem) {
     super(problem)
+    this.problem = problem
   }
 }
 

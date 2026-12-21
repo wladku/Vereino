@@ -11,7 +11,7 @@ import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import { withImportUpload, type ImportCommandResult } from '../../commands/imports'
 import { importListQuerySchema, importMappingSchema } from '../../data/validators'
-import { IMPORT_MAX_FILE_BYTES, readImportFile } from '../../lib/import-file'
+import { IMPORT_MAX_FILE_BYTES, readImportFile } from '@vereino/core'
 import { findImport, listImports } from '../../services/import-read'
 import { peopleErrors } from '../errors'
 import {

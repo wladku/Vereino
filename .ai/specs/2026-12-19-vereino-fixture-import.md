@@ -1,7 +1,7 @@
 # Vereino — Fixture import from a file or a paste (REQ-039, E58)
 
 **Date**: 2026-12-19
-**Status**: Ready for implementation (phases 0–2) — [owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871) of 2026-12-20: the Ask First item Q-FI01 approved as specified; Q-FI02, Q-FI03, Q-FI05, Q-FI06 and Q-FI08 decided with the recommended defaults. Phase 3 (paste) waits for Q-FI04 (the owner's anonymised paste sample); L-FI01 (Q-FI07, lawyer) gates only the production release of the paste. Spec story #1780, epic E58 #1779.
+**Status**: In progress (phases 0–2) — [owner decision on PR #1808](https://github.com/wladku/Vereino/pull/1808#issuecomment-7892903871) of 2026-12-20: the Ask First item Q-FI01 approved as specified; Q-FI02, Q-FI03, Q-FI05, Q-FI06 and Q-FI08 decided with the recommended defaults. Phase 3 (paste) waits for Q-FI04 (the owner's anonymised paste sample); L-FI01 (Q-FI07, lawyer) gates only the production release of the paste. Spec story #1780, epic E58 #1779.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
