@@ -1,0 +1,122 @@
+// Pure rules of the thread scope seam (#1860, D-067 PC-8): a module registers a thread scope type of its own from its
+// `di.ts` with a provider that answers who takes part in a thread of that scope, whether a caller may read or post in
+// it, and the section the thread belongs to. `communication` keeps the storage, the history, the cases, the unread
+// state, the e-mail and the routes. Nothing here touches the database or the container; the registration and the
+// resolver live in `services/thread-scopes.ts`.
+import { THREAD_SCOPE_TYPES, type ThreadScopeType } from './thread-rules'
+
+/** A module scope type: lower snake case, 3 to 40 characters, starting with a letter. */
+export const THREAD_SCOPE_TYPE_PATTERN = /^[a-z][a-z0-9_]{2,39}$/
+
+/** The DI token prefix of a registered thread scope (`communication.threadScope.<type>`). */
+export const THREAD_SCOPE_TOKEN_PREFIX = 'communication.threadScope.'
+
+/**
+ * The reasons a provider may give for a participant. `coach` and `staff` make the person the thread's staff (they see
+ * every reply and a reply of theirs reaches everyone); `participant`, `guardian` and `direct` make them a member, whose
+ * reply reaches the staff only. `author` is the core's own reason and is never taken from a provider.
+ */
+export const THREAD_SCOPE_PARTICIPANT_REASONS = ['participant', 'coach', 'guardian', 'direct', 'staff'] as const
+export type ThreadScopeParticipantReason = (typeof THREAD_SCOPE_PARTICIPANT_REASONS)[number]
+
+/** The caller a provider decides about: the signed-in user and the person they are in this club (null when none). */
+export type ThreadScopeCaller = { scopeId: string; userId: string | null; personId: string | null }
+
+export type ThreadScopeAccess = { read: boolean; post: boolean }
+
+export type ThreadScopeParticipant = { personId: string; reasons: ThreadScopeParticipantReason[] }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** True for a built-in scope type (`club`, `section`, `group`, `activity`, `occurrence`, `direct`). */
+export function isBuiltInThreadScope(type: string): type is ThreadScopeType {
+  return (THREAD_SCOPE_TYPES as readonly string[]).includes(type)
+}
+
+/** True for a value a module may register as its scope type: the pattern, never a built-in type. */
+export function isModuleThreadScopeType(value: unknown): value is string {
+  return typeof value === 'string' && THREAD_SCOPE_TYPE_PATTERN.test(value) && !isBuiltInThreadScope(value)
+}
+
+/** The DI token of a module scope type. */
+export function threadScopeToken(type: string): string {
+  return `${THREAD_SCOPE_TOKEN_PREFIX}${type}`
+}
+
+/** Why a registration is invalid (`ThreadScopeProvider` of `services/thread-scopes.ts`), or null for a valid one. */
+export function threadScopeProviderProblem(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return 'not an object'
+  const provider = value as Record<string, unknown>
+  if (!isModuleThreadScopeType(provider.type)) {
+    return `type must match ${THREAD_SCOPE_TYPE_PATTERN.source} and must not be a built-in scope type`
+  }
+  for (const key of ['participants', 'access', 'sectionSnapshot'] as const) {
+    if (typeof provider[key] !== 'function') return `${key} must be a function`
+  }
+  return null
+}
+
+/**
+ * The caller's access as the core applies it (fail closed): only a literal `true` grants, and posting needs reading.
+ */
+export function normalizeThreadScopeAccess(value: unknown): ThreadScopeAccess {
+  if (typeof value !== 'object' || value === null) return { read: false, post: false }
+  const access = value as Record<string, unknown>
+  const read = access.read === true
+  return { read, post: read && access.post === true }
+}
+
+function isReason(value: unknown): value is ThreadScopeParticipantReason {
+  return (THREAD_SCOPE_PARTICIPANT_REASONS as readonly unknown[]).includes(value)
+}
+
+/**
+ * The provider's participants as the core stores them: entries without a valid person id are dropped, reasons are kept
+ * from the closed list only (`participant` when none is left), a person named twice is merged; sorted by person id.
+ */
+export function normalizeThreadScopeParticipants(value: unknown): ThreadScopeParticipant[] {
+  if (!Array.isArray(value)) return []
+  const rows = new Map<string, Set<ThreadScopeParticipantReason>>()
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const { personId, reasons } = entry as { personId?: unknown; reasons?: unknown }
+    if (typeof personId !== 'string' || !UUID.test(personId)) continue
+    const id = personId.toLowerCase()
+    const set = rows.get(id) ?? new Set<ThreadScopeParticipantReason>()
+    for (const reason of Array.isArray(reasons) ? reasons : []) if (isReason(reason)) set.add(reason)
+    rows.set(id, set)
+  }
+  return [...rows]
+    .map(([personId, set]) => ({ personId, reasons: set.size > 0 ? [...set].sort() : ['participant' as const] }))
+    .sort((a, b) => a.personId.localeCompare(b.personId))
+}
+
+/** The provider's section snapshot: a section id, or null for anything else. */
+export function normalizeSectionSnapshot(value: unknown): string | null {
+  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null
+}
+
+/**
+ * The participant rows of a new thread of a module scope: the author (`author`, plus the provider's reasons when the
+ * provider names them too) and the provider's participants.
+ */
+export function scopeParticipantRows(
+  participants: readonly ThreadScopeParticipant[],
+  authorPersonId: string,
+): Array<{ personId: string; reasons: string[] }> {
+  const rows = participants.map((participant) => ({
+    personId: participant.personId,
+    reasons:
+      participant.personId === authorPersonId ? ['author', ...participant.reasons].sort() : [...participant.reasons],
+  }))
+  if (!rows.some((row) => row.personId === authorPersonId)) rows.push({ personId: authorPersonId, reasons: ['author'] })
+  return rows.sort((a, b) => a.personId.localeCompare(b.personId))
+}
+
+/**
+ * The participant row of a caller who may post in a module scope but whom the provider does not name: a member
+ * (`direct`), so their reply reaches the thread's staff only.
+ */
+export function joiningParticipantRow(personId: string): { personId: string; reasons: string[] } {
+  return { personId, reasons: ['direct'] }
+}

@@ -2,7 +2,8 @@
 import { z } from 'zod'
 import { AUDIENCE_KINDS } from '@vereino/core'
 import { DIRECT_TARGETS } from '../lib/direct-rules'
-import { BODY_MAX, SUBJECT_MAX } from '../lib/thread-rules'
+import { BODY_MAX, SUBJECT_MAX, THREAD_SCOPE_TYPES } from '../lib/thread-rules'
+import { THREAD_SCOPE_TYPE_PATTERN, isModuleThreadScopeType } from '../lib/thread-scopes'
 
 export { BODY_MAX, SUBJECT_MAX }
 
@@ -27,6 +28,20 @@ export const audienceSchema = z
 export type AudienceInput = z.output<typeof audienceSchema>
 
 export const threadCreateSchema = z.object({ audience: audienceSchema, subject, body }).strict()
+
+/** A module scope type (#1860, D-067 PC-8): the pattern, never a built-in type. */
+const moduleScopeType = z
+  .string()
+  .regex(THREAD_SCOPE_TYPE_PATTERN)
+  .refine(isModuleThreadScopeType, { error: 'A built-in scope type is addressed through `audience`' })
+
+/**
+ * `communication.threads.create_in_scope` (#1860, D-067 PC-8): a thread in a scope a module registered; the scope's
+ * provider decides who may post and whom it reaches.
+ */
+export const scopedThreadCreateSchema = z
+  .object({ scope: z.object({ type: moduleScopeType, id: z.uuid() }).strict(), subject, body })
+  .strict()
 
 /**
  * `communication.threads.start_direct` (DD-M18): a member writes about a household member (`personId`: themself or a
@@ -119,27 +134,37 @@ export const rescheduleSchema = z
     { error: 'a session with its change, or an activity with its schedule change' },
   )
 
-export const threadListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).optional(),
-  pageSize: z.coerce.number().int().min(1).max(100).optional(),
-  scopeType: z.enum(['club', 'section', 'group', 'activity', 'occurrence', 'direct']).optional(),
-  scopeId: z.uuid().optional(),
-  sectionId: z
-    .uuid()
-    .optional()
-    .describe(
-      'The threads of a section, its groups, activities and sessions; a section outside the caller’s grants lists nothing',
-    ),
-  wardId: z
-    .uuid()
-    .optional()
-    .describe(
-      'The threads about one of the caller’s wards (E06-S20): its groups’ and their sections’ threads and the direct threads it takes part in; another person lists nothing',
-    ),
-  unread: z.enum(['0', '1']).optional(),
-  isCase: z.enum(['0', '1']).optional(),
-  as: z.enum(['member', 'staff']).optional(),
-})
+export const threadListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).optional(),
+    pageSize: z.coerce.number().int().min(1).max(100).optional(),
+    scopeType: z
+      .union([z.enum(THREAD_SCOPE_TYPES), moduleScopeType])
+      .optional()
+      .describe(
+        'A built-in scope type, or the type of a scope a module registered (#1860): then `scopeId` is required and the scope’s provider decides who reads it',
+      ),
+    scopeId: z.uuid().optional(),
+    sectionId: z
+      .uuid()
+      .optional()
+      .describe(
+        'The threads of a section, its groups, activities and sessions; a section outside the caller’s grants lists nothing',
+      ),
+    wardId: z
+      .uuid()
+      .optional()
+      .describe(
+        'The threads about one of the caller’s wards (E06-S20): its groups’ and their sections’ threads and the direct threads it takes part in; another person lists nothing',
+      ),
+    unread: z.enum(['0', '1']).optional(),
+    isCase: z.enum(['0', '1']).optional(),
+    as: z.enum(['member', 'staff']).optional(),
+  })
+  .refine((value) => !isModuleThreadScopeType(value.scopeType) || value.scopeId !== undefined, {
+    error: 'A module scope lists the threads of one scope: name it',
+    path: ['scopeId'],
+  })
 
 export const deliveriesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
