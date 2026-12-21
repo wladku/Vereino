@@ -61,7 +61,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 | V1.2.4 | 1 | Parameterised database queries | MikroORM; raw SQL with `?` parameters, interpolation only of code constants (S5.8; e.g. `foundation/data/queries.ts`). Gap: no gate enforces S5.8; raw SQL also in `club_core/services/club-offboarding.ts` | partial | #743 |
 | V1.2.5 | 1 | OS command injection | No runtime OS command calls in Vereino modules or `packages/*` (no `child_process`; lint bans it in `lib/`, `eslint.vereino.mjs`) | n/a | — |
 | V1.2.6 | 2 | LDAP injection | No LDAP in Vereino | n/a | — |
-| V1.2.7 | 2 | XPath injection | No XPath queries; the XLSX reader walks a parsed tree (`people/lib/import-xlsx.ts`) | n/a | — |
+| V1.2.7 | 2 | XPath injection | No XPath queries; the XLSX reader walks a parsed tree (`packages/core/src/import-sheet/xlsx.ts`) | n/a | — |
 | V1.2.8 | 2 | LaTeX injection | No LaTeX processor used | n/a | — |
 | V1.2.9 | 2 | Regex metacharacter escaping | `new RegExp` only from code constants (`payments/lib/bank-matching.ts`, `payments/lib/payer-summary.ts`); user input never becomes a pattern | met | — |
 | V1.3.1 | 1 | Sanitise WYSIWYG HTML input | No rich-text/HTML input in Vereino; club text is stored and rendered as plain text (R09, `foundation/services/email-templates.ts`) | n/a | — |
@@ -78,7 +78,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 | V1.4.1 | 2 | Memory-safe buffer handling | Managed runtime (TypeScript on Node.js), no unmanaged code | n/a | — |
 | V1.4.2 | 2 | Integer range/overflow checks | Money in grosz as bounded integers (`payments/data/validators.ts` `amountSchema` `.int().min(1).max(MAX_AMOUNT)`); paging `max(100)` | met | — |
 | V1.4.3 | 2 | Release memory, no dangling pointers | Garbage-collected runtime, no manual memory | n/a | — |
-| V1.5.1 | 1 | XML parser hardening (XXE) | XLSX parts with a DOCTYPE refused, entity processing off (`people/lib/import-xlsx.ts`); test "refuses any part with a DOCTYPE" in `people/lib/__tests__/import-file.test.ts` | met | — |
+| V1.5.1 | 1 | XML parser hardening (XXE) | XLSX parts with a DOCTYPE refused, entity processing off (`packages/core/src/import-sheet/xlsx.ts`); test "refuses any part with a DOCTYPE" in `packages/core/src/import-sheet/__tests__/import-sheet.test.mjs` | met | — |
 | V1.5.2 | 2 | Safe deserialization | Only `JSON.parse` into plain data, then Zod (`data/validators.ts`; e.g. `payments/api/bank-imports/route.ts`); no typed object deserializers | met | — |
 
 ### V2 Validation and Business Logic
@@ -92,7 +92,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 | V2.2.2 | 1 | Validation at trusted server layer | Routes parse bodies on the server (Zod via `makeCrudRoute` or shared route helpers); client checks are UX only; `TEST-036-request-security` sends invalid bodies directly | met | — |
 | V2.2.3 | 2 | Related items checked together | Pure rules with 100 % coverage, e.g. `club_core/lib/places.ts` `wouldCreateCycle`, `packages/core/src/interval.ts`; enforced in commands | met | — |
 | V2.3.1 | 1 | Steps in expected order | Status machines declared once (`packages/core/src/transitions.ts`, `transitions.test.mjs`); refused moves → 409; OAuth state marker single-use (`foundation/services/identity.ts`) | met | — |
-| V2.3.2 | 2 | Business limits enforced as documented | Limits enforced in `lib/` (e.g. `facilities/lib/incidents.ts` photo cap, `people/lib/import-sheet.ts`). Gap: depends on V2.1.3 inventory | partial | #743 |
+| V2.3.2 | 2 | Business limits enforced as documented | Limits enforced in `lib/` (e.g. `facilities/lib/incidents.ts` photo cap, `packages/core/src/import-sheet/sheet.ts`). Gap: depends on V2.1.3 inventory | partial | #743 |
 | V2.3.3 | 2 | All-or-nothing transactions | Commands write in `em.transactional`; effects post-commit (S5.7). No rollback test collected | to verify | #743 |
 | V2.3.4 | 2 | Locking against double-booking | Row/advisory locks (`FOR UPDATE`, `pg_advisory_xact_lock`); `TEST-085-concurrent-internal-bookings`, `ISSUE-549-concurrent-cash-acceptances` | met | — |
 | V2.4.1 | 2 | Anti-automation on functions | Honeypot (`facilities/commands/requests.ts`, `TEST-036-request-security`); platform `lib/ratelimit` on every sessionless and sign-in route, per client, per token, per address and per account, counters in Redis (#738, `ISSUE-738-sessionless-rate-limits`, *Sessionless route inventory* in `asvs-checklist.md`). Gap: per-client counters share one key until the proxy depth is set (A-8); no edge limiting | partial | #739 |
@@ -143,7 +143,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 | V5.1.1 | 2 | Documented types and sizes per upload | Per-upload formats and sizes in `club_core/README.md`, `activities/README.md`, S8.11. Gap: no single inventory (bank statements, import file, incident photos scattered) | partial | #743 |
 | V5.2.1 | 1 | Size limits on accepted files | `checkFileBytes` max bytes per kind (`packages/core/src/file-format.ts`, `file-format.test.mjs`); import 5 MB, statements 2 MB (`payments/lib/bank-statement.ts`); bounded `readUploadForm` | met | — |
 | V5.2.2 | 1 | Extension and content type match | Format read from magic bytes, stored extension set from the format (`file-format.ts` `storedFileName`; `file-format.test.mjs`); used by `club_core/api/uploads.ts` and others | met | — |
-| V5.2.3 | 2 | Archive size and entry-count limits | XLSX import: 500 entries, 30 MB inflated budget, streamed (`people/lib/import-xlsx.ts`); tests in `people/lib/__tests__/import-file.test.ts` | met | — |
+| V5.2.3 | 2 | Archive size and entry-count limits | XLSX import: 500 entries, 30 MB inflated budget, streamed (`packages/core/src/import-sheet/xlsx.ts`); tests in `packages/core/src/import-sheet/__tests__/import-sheet.test.mjs` | met | — |
 | V5.3.1 | 1 | Uploads never executed server-side | All Vereino uploads in the `privateAttachments` partition (`*_PARTITION` constants), served only through route handlers with `nosniff` (`club_core/api/public-shared.ts`) | met | — |
 | V5.3.2 | 1 | File paths from trusted data | Vereino passes `storedFileName` names; platform builds paths as timestamp + random + sanitised name (`@open-mercato/core` `attachments/lib/storage.ts`). Platform part not tested | to verify | #743 |
 | V5.4.1 | 2 | Ignore user filenames, set Content-Disposition | Vereino routes send fixed or generated names (`people/api/persons/[id]/photo/route.ts`, CSV exports); uploaded names cleaned by `storedFileName` | met | — |

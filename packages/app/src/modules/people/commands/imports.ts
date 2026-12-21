@@ -38,7 +38,7 @@ import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
-import type { ActingRole, ScopeTarget } from '@vereino/core'
+import type { ActingRole, ImportFormat, ImportSheet, ScopeTarget } from '@vereino/core'
 import {
   authorizeScoped,
   foundationErrors,
@@ -58,7 +58,6 @@ import {
 } from '../data/validators'
 import { emitPeopleEvent } from '../events'
 import { planBulkDecision, type ImportBulkAction } from '../lib/import-bulk-decisions'
-import type { ImportFormat, ImportSheet } from '../lib/import-file'
 import { checkMapping, type ImportMapping } from '../lib/import-mapping'
 import {
   GROUPS_NOT_ENABLED,

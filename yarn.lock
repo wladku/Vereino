@@ -29,7 +29,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/anthropic@npm:4.0.121":
+"@ai-sdk/anthropic@npm:4.0.121, @ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
   version: 4.0.121
   resolution: "@ai-sdk/anthropic@npm:4.0.121"
   dependencies:
@@ -38,18 +38,6 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/996c41f4fddcf2fdd08b04679d4770544e752461d6f1b5fa42c65102f2b8b60e217b81b152e3cc58ff432358c10b8372b3556fdb2b2cddd8af7e6ad006fc05b8
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
-  version: 4.0.116
-  resolution: "@ai-sdk/anthropic@npm:4.0.116"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.89"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/5c2ee2a84024da8984690aad6b71bc9611acda9650c3abc5c3a8885986051f2f9117debc485db6e962eb127df769e4102530c03921ebb2e71155135b775c34de
   languageName: node
   linkType: hard
 
@@ -178,20 +166,6 @@ __metadata:
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
   checksum: 10c0/e3f3a8d2c71e0aa21156523bd79ef8ae98e2ea11a72c98bc9a69d58499de991575f2baee5e25edf935ac613460bbd540c804439d71822ea2e69c03078219a7f2
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/provider-utils@npm:5.0.89":
-  version: 5.0.89
-  resolution: "@ai-sdk/provider-utils@npm:5.0.89"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@standard-schema/spec": "npm:^1.1.0"
-    "@workflow/serde": "npm:4.1.0"
-    eventsource-parser: "npm:^3.1.1"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/5d628e4e841774d9c110517ec7fa463d15a8804afe58c635b6a11323b32fe312a7a50a67a3b929a43722519c38d2871455b519b1483af4005b1b5367d1abaaf1
   languageName: node
   linkType: hard
 
@@ -10064,7 +10038,6 @@ __metadata:
     eslint-config-next: "npm:16.4.6"
     eslint-plugin-boundaries: "npm:^7.2.0"
     eslint-plugin-jsx-a11y: "npm:^6.10.2"
-    fast-xml-parser: "npm:^5.3.4"
     ioredis: "npm:^6.0.0"
     jest: "npm:^30.4.2"
     jest-environment-jsdom: "npm:^30.4.1"
@@ -10118,6 +10091,8 @@ __metadata:
     date-fns: "npm:4.4.0"
     date-fns-tz: "npm:^3.2.0"
     eslint: "npm:^9.39.4"
+    fast-xml-parser: "npm:^5.3.4"
+    jszip: "npm:^3.10.1"
     typescript: "npm:^6.0.3"
     typescript-eslint: "npm:^8.71.2"
   languageName: unknown

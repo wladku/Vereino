@@ -1,5 +1,6 @@
-// Shared shape and limits of a spreadsheet read for the family import, and the step that turns raw records
-// (from the CSV or the XLSX reader) into a header plus data rows. Pure: no I/O, runs on the server and in the browser.
+// Shared shape and limits of an uploaded spreadsheet read (the family import of `people`, the fixture import of
+// `activities`), and the step that turns raw records (from the CSV or the XLSX reader) into a header plus data rows.
+// Pure: no I/O, runs on the server and in the browser.
 
 /** A cell value as read: text, a number (XLSX numeric cell), a boolean, or null when empty. */
 export type ImportCell = string | number | boolean | null

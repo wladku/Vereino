@@ -1,7 +1,7 @@
 # Vereino — "Start of the club" checklist in the administrator's panel (E54)
 
 **Date**: 2026-12-19
-**Status**: Draft — spec story #1760, epic E54 #1757
+**Status**: Ready for implementation — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -14,7 +14,7 @@ The ten first steps of a new club exist today only in the operator runbook (`doc
 - **Who computes each line:** the module that owns the data. Each module registers an optional DI contributor `clubStartSteps.<module>`. The widget's route asks the contributors and reads no other module's tables, the same pattern as `clubUsageCounts.<module>` of the usage statistics (#1396). E53 (#1756) later adds its own line, "families invited", through the `people` contributor.
 - **When the club is set up:** once every required step is done, the widget folds to one line, "KS Victoria is set up". A platform dashboard card cannot remove itself (see DD-CS05). A real dismiss would use the platform dashboard layout (Q-CS06), never a new table.
 - **What is reused:** the dashboard widget host of the `dashboards` module; the optional contributor pattern of `@vereino/core` (`usage-metrics.ts`); the services that already answer each step, such as `readStripeKeys` and `activeAccountSignIns`; the club vocabulary (`club_core/lib/vocabulary.ts`); and the existing pages of every step.
-- **No new table, no migration, no new module, no new dependency, no new job.** There is one new read route, which is an Ask First item (Q-CS10).
+- **No new table, no migration, no new module, no new dependency, no new job.** There is one new read route, an Ask First item (Q-CS10) the owner approved on 2026-12-21.
 - **Smallest coherent outcome (phase 1):** the KS Victoria administrator opens `/backend` and sees the five `club_core` and `groups` steps (settings, structure, season, groups, club page), each with its state and link.
 
 ## Problem Statement
@@ -315,7 +315,7 @@ Test files: `packages/app/.ai/qa/tests/club_core/ISSUE-<story>-start-checklist*.
 
 ### Phase 1 — Catalogue, route, widget with the `club_core` and `groups` steps
 
-- **Depends on:** Q-CS10 approved (route); Q-CS01, Q-CS04, Q-CS05 answered or defaults accepted.
+- **Depends on:** Q-CS10 approved (route; approved 2026-12-21); Q-CS01, Q-CS03, Q-CS05 resolved with the recommended defaults (2026-12-21).
 - **Outcome:** the KS Victoria administrator sees the widget with settings, structure, season, groups and club page, each with its state and link.
 - **Why this order / value delivered:** these steps must come first (groups before the import). The phase proves the contract end to end with two modules.
 - **Deliverables:**
@@ -336,7 +336,7 @@ Test files: `packages/app/.ai/qa/tests/club_core/ISSUE-<story>-start-checklist*.
 
 ### Phase 2 — The `people` steps: families, coaches, first coach signing in
 
-- **Depends on:** Phase 1 exit gate; Q-CS02 answered or default accepted.
+- **Depends on:** Phase 1 exit gate; Q-CS02 and Q-CS11 resolved with the recommended defaults (2026-12-21).
 - **Outcome:** the import, the coaches and the first sign-in show on the widget. The club's "onboarding complete" moment (§5 step 10) is visible.
 - **Why this order / value delivered:** this is the core of the runbook. It also places the hook E53 uses.
 - **Deliverables:** the `clubStartSteps.people` contributor in `people/services/start-steps-contributor.ts` (reusing `activeAccountUserIds` and `activeAccountSignIns`); `people` i18n; the hint text on `families`.
@@ -347,7 +347,7 @@ Test files: `packages/app/.ai/qa/tests/club_core/ISSUE-<story>-start-checklist*.
 
 ### Phase 3 — The `payments` steps: fees and online payment (optional)
 
-- **Depends on:** Phase 2 exit gate; Q-CS04 answered or default accepted.
+- **Depends on:** Phase 2 exit gate; Q-CS04 resolved with the recommended default (2026-12-21).
 - **Outcome:** all ten steps. The optional lines are marked and do not block completion.
 - **Deliverables:** `clubStartSteps.payments` in `payments/services/start-steps-contributor.ts` (fees count; `readStripeKeys(...).configured`); `payments` i18n; the runbook `docs/ops/clubs.md` §4–5 points the administrator to the widget, and the steps keep their text as the operator's reference. If E53 has merged, also add `families_invited` per *Architecture*.
 - **Requirements closed:** REQ-CS01 (all), REQ-CS04.
@@ -409,23 +409,23 @@ Test files: `packages/app/.ai/qa/tests/club_core/ISSUE-<story>-start-checklist*.
 | UI contracts identify references, canonical components, and theme/state coverage | pass | *UI and Interaction Contracts* |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | *Implementation Phases* |
 
-Verdict: `Blocked — Q-CS10 (Ask First: the new read route) awaits the owner; the other questions have defaults.`
+Verdict: `Ready for implementation` — Q-CS10 (Ask First) approved and every other question resolved with its recommended default on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (2026-12-21).
 
 ## Open Questions
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-CS01 | Is "settings done" right as short name + bank account + contact phone, or must the consent texts and the rules and privacy links also be filled? | Władek Kuć | phase 1 | pending — **recommended default:** the three fields only. Consent texts have Vereino defaults, and the links are optional per club |
-| Q-CS02 | When are the "families" done: after a committed import, after at least one child is in a group, or either? | Władek Kuć | phase 2 | pending — **recommended default:** either. A small club may type the children in by hand instead of importing |
-| Q-CS03 | Is publishing the club page required for a club to count as set up? Some clubs may not want a public page at first | Władek Kuć | phase 1 | pending — **recommended default:** required, as in the runbook. If a club refuses, the operator can tell them to ignore the line; revisit with the first such club |
-| Q-CS04 | Are fees and online payment optional (they never block the "set up" state)? | Władek Kuć | phase 3 | pending — **recommended default:** yes, both optional and marked so |
-| Q-CS05 | When the club is set up, does the widget fold to one line ("KS Victoria is set up") or stay as the full list? | Władek Kuć | phase 1 | pending — **recommended default:** fold to one line with "Show steps". The platform card itself cannot disappear (DD-CS05) |
-| Q-CS06 | Should the administrator be able to remove the widget from their dashboard for good? This needs the platform's dashboard layout editing (`dashboards.configure`), which the club administrator does not have today; giving it lets them rearrange their whole dashboard | Władek Kuć | no | pending — **recommended default:** no in v1. The folded line is small. If wanted later, grant `dashboards.configure` to `club_admin` as its own small change (a role-feature change, Ask First) |
-| Q-CS07 | Should coordinators also see a checklist (for example their section's groups and coaches)? | Władek Kuć | no | pending — **recommended default:** no. The setup is the administrator's task, and coordinators already have the "sections without a coordinator" and "sessions needing a coach" widgets |
-| Q-CS08 | Should the operator see each club's checklist progress in the pilot register? | Władek Kuć | no | pending — **recommended default:** no in this spec. The register's dates are enough for January; a separate request if needed |
-| Q-CS09 | Where does "families invited" (E53) go, and is it required? | Władek Kuć | no | pending — **recommended default:** right after "families". Whether it is required is decided in the E53 spec (#1759); this spec only fixes the way it is added |
-| Q-CS11 | Who counts as a coach for the "coaches" and "first coach signed in" steps: a person with a `coach` or `assistant` group membership (the definition of the usage statistics), or anyone holding a `coach` role assignment? | Władek Kuć | phase 2 | pending — **recommended default:** the group membership, as the usage statistics count it. A coach with no group cannot take attendance yet, so the step would not really be done |
-| Q-CS10 | **Ask First:** approve the following. No new module, table, migration, job key, event or dependency; nothing existing breaks.<br>• One new read route `GET /api/club_core/start-checklist` and its response shape (a new Vereino contract), gated by `club_core.manage`.<br>• One new dashboard widget id `club_core.dashboard.startChecklist`, on by default for roles that hold `club_core.manage`.<br>• A new `@vereino/core` export (`club-start-steps.ts`: catalogue, token helper, contributor type) and the optional DI tokens `clubStartSteps.club_core`, `.groups`, `.people`, `.payments`. | Władek Kuć | phases 1, 2, 3 | pending — waits for the owner's explicit yes. The epic expected "no route contract", but the widget needs one server read to call the contributors (DD-CS02) |
+| Q-CS01 | Is "settings done" right as short name + bank account + contact phone, or must the consent texts and the rules and privacy links also be filled? | Władek Kuć | phase 1 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): The three fields only. Consent texts have Vereino defaults, and the links are optional per club |
+| Q-CS02 | When are the "families" done: after a committed import, after at least one child is in a group, or either? | Władek Kuć | phase 2 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): Either. A small club may type the children in by hand instead of importing |
+| Q-CS03 | Is publishing the club page required for a club to count as set up? Some clubs may not want a public page at first | Władek Kuć | phase 1 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): Required, as in the runbook. If a club refuses, the operator can tell them to ignore the line; revisit with the first such club |
+| Q-CS04 | Are fees and online payment optional (they never block the "set up" state)? | Władek Kuć | phase 3 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): Yes, both optional and marked so |
+| Q-CS05 | When the club is set up, does the widget fold to one line ("KS Victoria is set up") or stay as the full list? | Władek Kuć | phase 1 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): Fold to one line with "Show steps". The platform card itself cannot disappear (DD-CS05) |
+| Q-CS06 | Should the administrator be able to remove the widget from their dashboard for good? This needs the platform's dashboard layout editing (`dashboards.configure`), which the club administrator does not have today; giving it lets them rearrange their whole dashboard | Władek Kuć | no | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): No in v1. The folded line is small. If wanted later, grant `dashboards.configure` to `club_admin` as its own small change (a role-feature change, Ask First) |
+| Q-CS07 | Should coordinators also see a checklist (for example their section's groups and coaches)? | Władek Kuć | no | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): No. The setup is the administrator's task, and coordinators already have the "sections without a coordinator" and "sessions needing a coach" widgets |
+| Q-CS08 | Should the operator see each club's checklist progress in the pilot register? | Władek Kuć | no | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): No in this spec. The register's dates are enough for January; a separate request if needed |
+| Q-CS09 | Where does "families invited" (E53) go, and is it required? | Władek Kuć | no | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): Right after "families". Whether it is required is decided in the E53 spec (#1759); this spec only fixes the way it is added |
+| Q-CS11 | Who counts as a coach for the "coaches" and "first coach signed in" steps: a person with a `coach` or `assistant` group membership (the definition of the usage statistics), or anyone holding a `coach` role assignment? | Władek Kuć | phase 2 | **Resolved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), recommended default accepted): The group membership, as the usage statistics count it. A coach with no group cannot take attendance yet, so the step would not really be done |
+| Q-CS10 | **Ask First:** approve the following. No new module, table, migration, job key, event or dependency; nothing existing breaks.<br>• One new read route `GET /api/club_core/start-checklist` and its response shape (a new Vereino contract), gated by `club_core.manage`.<br>• One new dashboard widget id `club_core.dashboard.startChecklist`, on by default for roles that hold `club_core.manage`.<br>• A new `@vereino/core` export (`club-start-steps.ts`: catalogue, token helper, contributor type) and the optional DI tokens `clubStartSteps.club_core`, `.groups`, `.people`, `.payments`. | Władek Kuć | phases 1, 2, 3 | **Approved 2026-12-21** (owner, [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519), Ask First): the route `GET /api/club_core/start-checklist` gated by `club_core.manage`, the widget `club_core.dashboard.startChecklist` on by default for roles with `club_core.manage`, the `@vereino/core` export `club-start-steps.ts` and the optional DI tokens `clubStartSteps.club_core`, `.groups`, `.people`, `.payments`, as specified. No module, table, migration, job, event or dependency |
 
 ## Changelog
 

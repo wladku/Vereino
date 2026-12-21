@@ -1,7 +1,7 @@
 # Family invitations after the import: invite every family at once, count who joined, remind once
 
 **Date**: 2026-12-19
-**Status**: Draft
+**Status**: Ready for implementation — owner decision of 2026-12-21 on [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084) (spec story #1759, epic E53 #1756), in addition to the reminder decision of 2026-12-19: Ask First items 1–4 approved as specified (Q-FI01, Q-FI04, Q-FI05 included); Q-FI02 and Q-FI03 resolved with the recommended defaults. Q-FI06 stays with the lawyer (E55) and gates only the production enablement of the reminder. Phases 1–3 are built in order.
 
 > Related: #1759 (this story, E53-S01), epic #1756 (E53), gap analysis `.ai/analysis/2026-12-19-gap-analysis.md` section P1 (PR #1752), the consolidated lawyer brief E55 (gap analysis P2). Reused: the personal invitation link spec (`implemented/2026-11-26-vereino-invitation-link-and-qr.md`, REQ-IL02, IL-D02, IL-D03, IL-D04), the people life-cycle spec (`implemented/2026-11-14-vereino-people-life-cycle-and-data-entry.md`, DD-L02, DD-L09), the many-clubs spec (`2026-11-22-vereino-many-clubs-one-instance.md`, DD-M04, DD-M07), the training outlines and medical expiry spec (`2026-11-23-vereino-training-outlines-and-medical-expiry.md`, DD-O04: a reminder sent once through a dispatch key). Code read on `main` at `738761cc3` (the gap analysis references, checked on `db9c98ca8`, still hold): `people/commands/accounts.ts`, `people/services/person-accounts.ts`, `people/services/invitation-links.ts` (`pendingFamilies`, `listPendingFamilies`, `issueInvitationLink`), `people/api/invitations/pending/route.ts`, `people/components/club/ClubInvitationsPage.tsx`, `people/commands/imports.ts`, `people/lib/import-mapping.ts`, `people/lib/club-jobs.ts`, `people/services/medical-reminders.ts`, `people/services/account-limits.ts`, `people/widgets/dashboard/people-needing-attention`, `foundation/services/accounts.ts` (`accountView`, `createAccount`, `resendInvitation`), `foundation/services/dispatch.ts` (`existingKeys`, per-recipient `secrets`), `payments/services/order-links.ts` (a token link mailed by a dispatch), `enrolment/commands/accept.ts`, `club_core/data/entities.ts`, `groups/components/club/ClubGroupPage.tsx`, `packages/core/src/account-policy.ts`. Identifiers: decisions `DD-FI01…`, requirements `REQ-FI01…`, tests `TEST-FI01…`, acceptance `AC-FI01…`, questions `Q-FI01…`. Examples use only the fictional club **KS Victoria**.
 
@@ -9,9 +9,9 @@
 
 After the import, KS Victoria has about 120 families and no guardian accounts. This spec adds three things:
 
-1. **Bulk invitation.** The club administrator in the panel (and, if Q-FI01 approves it, a coordinator on the phone for the own sections) picks a group, a section or the whole club. A preview shows who will be invited, who cannot be (no e-mail, no birth date, an e-mail shared with another guardian) and who is already invited or joined. **Send** creates each account through the existing `people.persons.create_account` body, so each guardian gets the existing invitation e-mail. Sending twice invites nobody twice.
+1. **Bulk invitation.** The club administrator in the panel (and, as Q-FI01 approved on 2026-12-21, a coordinator on the phone for the own sections) picks a group, a section or the whole club. A preview shows who will be invited, who cannot be (no e-mail, no birth date, an e-mail shared with another guardian) and who is already invited or joined. **Send** creates each account through the existing `people.persons.create_account` body, so each guardian gets the existing invitation e-mail. Sending twice invites nobody twice.
 2. **Joined counter.** For each group it shows joined / invited / not invited yet / no e-mail: on a panel dashboard widget, and on the coach's phone above the pending list (`/club/invitations`) and on the group page.
-3. **One reminder.** A daily club job e-mails each guardian once, if their account is still invited 5 days after the invitation (club setting, default 5; owner decision 2026-12-19 on #1759). The e-mail carries a fresh 7-day personal invitation link. "Sent once" is the dispatch idempotency key (the precedent is the medical reminders), and "invited at" is the platform user's `created_at`. Neither needs a migration. The **club setting** is one new `club_core` column, an **Ask First migration** (Q-FI04); the same migration may make the reminder link's author column nullable (Q-FI05).
+3. **One reminder.** A daily club job e-mails each guardian once, if their account is still invited 5 days after the invitation (club setting, default 5; owner decision 2026-12-19 on #1759). The e-mail carries a fresh 7-day personal invitation link. "Sent once" is the dispatch idempotency key (the precedent is the medical reminders), and "invited at" is the platform user's `created_at`. Neither needs a migration. The **club setting** is one new `club_core` column, an **Ask First migration** (Q-FI04, approved 2026-12-21); the same migration makes the reminder link's author column nullable (Q-FI05, approved 2026-12-21).
 
 The smallest coherent outcome is phase 1: the administrator invites a whole group or the club from the panel in one action.
 
@@ -53,7 +53,7 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
   - already invited;
   - already joined.
 - **REQ-FI02**: **Send** creates the account of every guardian in "will be invited", with the existing invitation e-mail, and reports how many were invited and how many failed. A second send of the same selection invites nobody again, and nobody outside the preview is ever invited.
-- **REQ-FI03**: A coordinator does the same on the phone for the families of the sections they coordinate, under the reach rule IL-D03. This holds only when Q-FI01 approves it.
+- **REQ-FI03**: A coordinator does the same on the phone for the families of the sections they coordinate, under the reach rule IL-D03. Q-FI01 approved this on 2026-12-21.
 - **REQ-FI04**: For each group in the caller's reach, a counter shows the families who have joined, who are invited, who were not invited yet and who have no e-mail. The administrator sees it on a panel dashboard widget. A coach or coordinator sees it on the phone above the pending list and on the group page.
 - **REQ-FI05**: A guardian whose account is still invited N days after the invitation gets **one** reminder e-mail with a fresh personal invitation link. N is a club setting, default 5. The reminder is never sent a second time for the same account, whatever happens later.
 - **REQ-FI06**: Every bulk run and every reminder is audited without contact data. Everything stays inside one club: a club B id answers like an unknown id (D-034).
@@ -102,7 +102,7 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
    - it enqueues one e-mail dispatch, template `people.invitation_reminder`, to that guardian, with the raw token as a per-recipient secret (the `payments.order_link` pattern) and actor `system`.
 
    The unique `(organization_id, idempotency_key)` index of `foundation_dispatches` makes the second attempt a no-op even under a race (DD-FI05).
-6. **Setting**: `club_core_club_settings.invitation_reminder_days` (`smallint not null default 5`, 0–30, 0 = no reminder). It is edited on `/backend/club/settings` next to `own_account_min_age`. This is an Ask First migration (Q-FI04). Until it is approved, phase 3 ships with a constant of 5 days and no switch.
+6. **Setting**: `club_core_club_settings.invitation_reminder_days` (`smallint not null default 5`, 0–30, 0 = no reminder). It is edited on `/backend/club/settings` next to `own_account_min_age`. This is an Ask First migration (Q-FI04), approved by the owner on 2026-12-21.
 
 ### Design Decisions and Alternatives
 
@@ -256,7 +256,7 @@ No new table. Two facts are read from rows that already exist:
 - **Invited at:** `auth_users.created_at` (DD-FI07).
 - **Reminded:** `foundation_dispatches` row with `idempotency_key = 'people:invitation-reminder:{personId}'` (DD-FI05). Its `source_module` = `people`, `source_type` = `people:invitation_reminder` and `source_id` = the guardian's person id. The deliveries carry the raw token in `secret_params`, which is wiped at the final state (foundation dispatch DD-M04).
 
-One column, phase 3, **Ask First migration (Q-FI04)**:
+One column, phase 3, **Ask First migration (Q-FI04, approved 2026-12-21)**:
 
 ### `club_core_club_settings`
 
@@ -336,7 +336,7 @@ Pure logic (`bulkInvitationPlan`, the family counter, the reminder due rule, the
 
 ### Phase 1: Administrator invites every family from the panel
 
-- **Depends on:** Q-FI02, Q-FI03 answered (defaults apply if the decision session accepts them); the Ask First approval of the two bulk routes and the command.
+- **Depends on:** Q-FI02 and Q-FI03 resolved with the recommended defaults and the Ask First approval of the two bulk routes and the command (all 2026-12-21).
 - **Outcome:** after an import, the administrator invites a whole club, section or group in one action with a preview.
 - **Why this order / value delivered:** this removes the 120-click launch week, which is the core of the gap. The counter and the reminder are only useful once many invitations exist.
 - **Deliverables:**
@@ -357,7 +357,7 @@ Pure logic (`bulkInvitationPlan`, the family counter, the reminder due rule, the
 
 ### Phase 2: Joined counter (and the coordinator on the phone)
 
-- **Depends on:** Phase 1 exit gate; Q-FI01 for the coordinator slice only.
+- **Depends on:** Phase 1 exit gate; Q-FI01 (approved 2026-12-21) for the coordinator slice.
 - **Outcome:** staff see per group how many families have joined, and a coordinator can invite the own sections from the phone.
 - **Why this order / value delivered:** the coach chases the rest at training, and the club sees adoption before and after the reminder.
 - **Deliverables:**
@@ -376,7 +376,7 @@ Pure logic (`bulkInvitationPlan`, the family counter, the reminder due rule, the
 ### Phase 3: One reminder after N days
 
 - **Separately approvable:** phase 3 needs nothing from phase 2 and has its own Ask First items and lawyer gate; the decision session may approve or defer it on its own.
-- **Depends on:** Phase 1 exit gate; the Ask First approval of the job key; Q-FI04 for the setting (otherwise the constant 5); the E55 lawyer line before production enablement only.
+- **Depends on:** Phase 1 exit gate; the Ask First approval of the job key and of the migration (Q-FI04, Q-FI05; all approved 2026-12-21); the E55 lawyer line (Q-FI06) before production enablement only.
 - **Outcome:** guardians who have not joined after 5 days get one reminder with a working 7-day link, and never a second one.
 - **Why this order / value delivered:** the owner-confirmed reminder (2026-12-19) lifts activation without staff effort, and it needs the bulk invitation to have a population.
 - **Deliverables:**
@@ -446,13 +446,13 @@ Pure logic (`bulkInvitationPlan`, the family counter, the reminder due rule, the
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI and Interaction Contracts |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | Implementation Phases |
 
-Verdict: `Blocked — Q-FI01…Q-FI06 and the Ask First items (two routes, one command, one club job key, the phase 3 migration) await the owner's decision session`.
+Verdict: `Ready for implementation` — Ask First items 1–4 approved and Q-FI01…Q-FI05 resolved on [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084) (2026-12-21); Q-FI06 (lawyer, E55) gates only the production enablement of the reminder.
 
 ## Open Questions
 
 The owner decision of 2026-12-19 on #1759 is **settled and not a question**: one reminder after 5 days (club setting, default 5), sent once and never repeated.
 
-**Ask First items, to be approved, not decided here:**
+**Ask First items: all four approved by the owner on 2026-12-21 ([#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084)), as specified:**
 
 1. The new routes `GET`/`POST /api/people/invitations/bulk` and `GET /api/people/invitations/summary`, and the command `people.invitations.bulk_invite` (additive contracts).
 2. The new club job key `people:invitation-reminders` (raises `SWEEP_SCHEDULES` 38 → 39).
@@ -461,12 +461,12 @@ The owner decision of 2026-12-19 on #1759 is **settled and not a question**: one
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-FI01 | May a **coordinator** send the bulk invitation for the families of the own sections on the phone? Today only the administrator creates accounts. This would let coordinators create guardian accounts, limited to guardians whose every child is in their sections and who hold no staff role (IL-D03). **Recommended: yes, with that limit** (the epic names the coordinator; the IL-D03 limit already protects the link) | owner | phase 2 | pending |
-| Q-FI02 | An account needs a **birth date** (age policy), and import sheets rarely hold parents' birth dates. Should a guardian with an active guardianship of a child and no birth date count as an adult for the invitation? **Recommended: no change for now.** The preview lists them as "no birth date" and links to the person page. Revisit after the first pilot import shows the number. Relaxing it changes a safety rule and is Ask First | owner | phase 1 | pending |
-| Q-FI03 | Should the bulk invitation reach **only guardians** of children in groups, or also **adult participants** without a guardian? **Recommended: guardians only** (the issue's scope; adults keep the per-person action) | owner | phase 1 | pending |
-| Q-FI04 | ⚠ Ask First migration: add the club setting column `invitation_reminder_days` (default 5, 0 = off)? **Recommended: yes** (the owner asked for a club setting). If not approved, phase 3 ships the fixed 5 days with no switch, and the setting follows in its own PR | owner | phase 3 | pending |
-| Q-FI05 | The reminder issues a personal invitation link, whose row requires `created_by_user_id` (the staff member who took it). The job has no user. **Recommended: make the column nullable (null = issued by the reminder job) in the same phase 3 migration as Q-FI04**, so the link's author is never misattributed. If no migration is approved, the fallback is the guardian's own user id, with the audit entry marking it as a reminder. Either way this is part of the Ask First migration | owner | phase 3 | pending |
-| Q-FI06 | ⚠ Lawyer (E55 batched list): is art. 6(1)(b) the basis for inviting every imported guardian, and does the single reminder need an opt-out? **Working default: art. 6(1)(b), no opt-out**; the club can switch reminders off (N = 0); production enablement of the reminder waits for the answer | lawyer via owner | no | pending (E55) |
+| Q-FI01 | May a **coordinator** send the bulk invitation for the families of the own sections on the phone? Today only the administrator creates accounts. This would let coordinators create guardian accounts, limited to guardians whose every child is in their sections and who hold no staff role (IL-D03). **Recommended: yes, with that limit** (the epic names the coordinator; the IL-D03 limit already protects the link) | owner | phase 2 | **Approved 2026-12-21** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), recommended default accepted): yes, with the IL-D03 limit: a coordinator sends for guardians whose every child is in the own sections and who hold no staff role; the new feature `people.invitations.bulk` is granted to `coordinator` |
+| Q-FI02 | An account needs a **birth date** (age policy), and import sheets rarely hold parents' birth dates. Should a guardian with an active guardianship of a child and no birth date count as an adult for the invitation? **Recommended: no change for now.** The preview lists them as "no birth date" and links to the person page. Revisit after the first pilot import shows the number. Relaxing it changes a safety rule and is Ask First | owner | phase 1 | **Resolved 2026-12-21** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), recommended default accepted): no change for now; guardians without a birth date are listed as "no birth date" with a link to the person page; revisit after the first pilot import |
+| Q-FI03 | Should the bulk invitation reach **only guardians** of children in groups, or also **adult participants** without a guardian? **Recommended: guardians only** (the issue's scope; adults keep the per-person action) | owner | phase 1 | **Resolved 2026-12-21** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), recommended default accepted): guardians of children in groups only; adult participants keep the per-person action |
+| Q-FI04 | ⚠ Ask First migration: add the club setting column `invitation_reminder_days` (default 5, 0 = off)? **Recommended: yes** (the owner asked for a club setting). If not approved, phase 3 ships the fixed 5 days with no switch, and the setting follows in its own PR | owner | phase 3 | **Approved 2026-12-21** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), Ask First migration): add `club_core_club_settings.invitation_reminder_days` (`smallint not null default 5`, 0–30, 0 = off) in phase 3; the agent generates and reviews the migration, the owner applies it |
+| Q-FI05 | The reminder issues a personal invitation link, whose row requires `created_by_user_id` (the staff member who took it). The job has no user. **Recommended: make the column nullable (null = issued by the reminder job) in the same phase 3 migration as Q-FI04**, so the link's author is never misattributed. If no migration is approved, the fallback is the guardian's own user id, with the audit entry marking it as a reminder. Either way this is part of the Ask First migration | owner | phase 3 | **Approved 2026-12-21** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), same Ask First migration): `people_invitation_links.created_by_user_id` becomes nullable (null = issued by the reminder job) |
+| Q-FI06 | ⚠ Lawyer (E55 batched list): is art. 6(1)(b) the basis for inviting every imported guardian, and does the single reminder need an opt-out? **Working default: art. 6(1)(b), no opt-out**; the club can switch reminders off (N = 0); production enablement of the reminder waits for the answer | lawyer via owner | no | **Stays with the lawyer** (owner, [#1756](https://github.com/wladku/Vereino/issues/1756#issuecomment-7908068084), 2026-12-21): on the E55 batched list; working default art. 6(1)(b), no opt-out, the club can set N = 0. It gates only the production enablement of the reminder (`VEREINO_INVITATION_REMINDERS`), not the build or staging |
 
 ## Changelog
 

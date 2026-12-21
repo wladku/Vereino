@@ -1,8 +1,8 @@
-// Entry point of the family import's file reading: picks CSV or XLSX from the bytes themselves (a file name or MIME
+// Entry point of a spreadsheet import's file reading: picks CSV or XLSX from the bytes themselves (a file name or MIME
 // type from the browser cannot be trusted) and returns the first sheet as a header plus data rows.
-import { readCsv } from './import-csv'
-import { IMPORT_MAX_FILE_BYTES, type ImportFormat, type ImportReadResult } from './import-sheet'
-import { readXlsx } from './import-xlsx'
+import { readCsv } from '#src/import-sheet/csv'
+import { IMPORT_MAX_FILE_BYTES, type ImportFormat, type ImportReadResult } from '#src/import-sheet/sheet'
+import { readXlsx } from '#src/import-sheet/xlsx'
 
 export {
   IMPORT_MAX_CELL_LENGTH,
@@ -17,9 +17,9 @@ export {
   type ImportReadResult,
   type ImportRow,
   type ImportSheet,
-} from './import-sheet'
-export { readCsv } from './import-csv'
-export { readXlsx } from './import-xlsx'
+} from '#src/import-sheet/sheet'
+export { readCsv } from '#src/import-sheet/csv'
+export { readXlsx } from '#src/import-sheet/xlsx'
 
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]
 

@@ -1,6 +1,6 @@
-// Lenient RFC 4180 reader for the family import. Polish spreadsheet programs save CSV with `;` because `,` is the
+// Lenient RFC 4180 reader for spreadsheet imports. Polish spreadsheet programs save CSV with `;` because `,` is the
 // decimal separator, so the delimiter is detected from the header line instead of being assumed.
-import { buildSheet, type ImportCell, type ImportReadResult, type RawRow } from './import-sheet'
+import { buildSheet, type ImportCell, type ImportReadResult, type RawRow } from '#src/import-sheet/sheet'
 
 type Delimiter = ',' | ';'
 
@@ -37,7 +37,7 @@ export function readCsv(text: string): ImportReadResult {
   let inQuotes = false
   let recordNo = 1
   for (let i = 0; i < source.length; i++) {
-    const ch = source[i]
+    const ch = source.charAt(i)
     if (inQuotes) {
       if (ch !== '"') field += ch
       else if (source[i + 1] === '"') {
