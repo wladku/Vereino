@@ -571,12 +571,12 @@ function FixtureImport({ t }: { t: Translate }) {
                 return (
                   <li
                     key={row.rowNo}
-                    className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 p-3 md:grid-cols-[2.5rem_9rem_1fr_9rem_1.5fr] md:items-center"
+                    className="flex items-start gap-3 p-3 md:items-center"
                     data-testid="fixtures-row"
                     data-classification={row.classification}
                     data-row={row.rowNo}
                   >
-                    <div className="row-span-3 flex min-h-11 items-center md:row-span-1">
+                    <div className="flex min-h-11 w-6 shrink-0 items-center">
                       {row.stamp ? (
                         <input
                           id={keepId}
@@ -594,16 +594,18 @@ function FixtureImport({ t }: { t: Translate }) {
                         />
                       ) : null}
                     </div>
-                    <span className="text-sm font-medium">
-                      {t('activities.fixtures.row', { row: row.rowNo })} · {when}
-                    </span>
-                    <span className="break-words">{teamsLine}</span>
-                    <span>
-                      <StatusTag status={BADGE[row.classification] ?? 'neutral'}>
-                        {t(`activities.fixtures.classification.${row.classification}`)}
-                      </StatusTag>
-                    </span>
-                    <span className="text-muted-foreground text-sm break-words">{note}</span>
+                    <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-12 md:items-center md:gap-3">
+                      <span className="text-sm font-medium md:col-span-3">
+                        {t('activities.fixtures.row', { row: row.rowNo })} · {when}
+                      </span>
+                      <span className="break-words md:col-span-3">{teamsLine}</span>
+                      <span className="md:col-span-2">
+                        <StatusTag status={BADGE[row.classification] ?? 'neutral'}>
+                          {t(`activities.fixtures.classification.${row.classification}`)}
+                        </StatusTag>
+                      </span>
+                      <span className="text-muted-foreground text-sm break-words md:col-span-4">{note}</span>
+                    </div>
                   </li>
                 )
               })}
