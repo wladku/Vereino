@@ -174,8 +174,12 @@ The proxy adds a hop, so the app must read the client's address one entry deeper
   the cache. Authenticated responses already send `no-store` (ENG-TEST-11).
 - **Do not let the proxy change pages.** Turn off script injection, e-mail obfuscation, automatic minification, its
   analytics and any "speed" rewriting. They break the Content Security Policy and change what members see.
-- **Logs:** the URLs of declaration, order, request and rental links carry tokens in the path. Keep the vendor's log
-  retention as short as it allows. Never export those logs into the repository or an issue.
+- **Calendar feeds** (`/api/activities/calendar-feeds/*`, #1827): calendar apps fetch them on their own schedule,
+  and Google fetches for many people from a few shared addresses. Never challenge them (no browser can answer), and
+  either exempt the path from the per-address edge limit or size that limit well above the app's 600 a minute per
+  client; the app's per-token limit (60 a minute) stays the real cap. Never cache them.
+- **Logs:** the URLs of declaration, order, request and rental links and of calendar feeds carry tokens in the path.
+  Keep the vendor's log retention as short as it allows. Never export those logs into the repository or an issue.
 
 ### 8. Verify, then record
 

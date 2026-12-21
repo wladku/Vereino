@@ -5,7 +5,7 @@
 // with `facilities.rentals.manage` on the place (DD-R18) — the contact with a `tel:` link, and "Open the rental" in
 // the caller's rental scope. An own or cancellable booking offers "Cancel" (the page asks for a confirmation). Under
 // 640 px the dialog is a full-height sheet, so the member bottom bar never covers its buttons.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'

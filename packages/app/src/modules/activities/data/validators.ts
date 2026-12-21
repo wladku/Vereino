@@ -42,7 +42,7 @@ import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional()
-const localTimeSchema = z.string().refine(isLocalTime, { message: 'Expected a HH:mm wall time' })
+const localTimeSchema = z.string().refine(isLocalTime, { error: 'Expected a HH:mm wall time' })
 const instantSchema = z.iso.datetime({ offset: true })
 const externalTeamIds = z.array(z.uuid()).max(50)
 const booleanQuery = z.enum(['true', 'false']).optional()
@@ -545,7 +545,7 @@ export const occurrenceScoreSchema = occurrenceScoreBodySchema
   .extend({ id: z.uuid() })
   .strict()
   .refine((value) => (value.scoreHome === null) === (value.scoreAway === null), {
-    message: 'Send both scores, or neither to clear the score',
+    error: 'Send both scores, or neither to clear the score',
     path: ['scoreAway'],
   })
 
@@ -572,7 +572,7 @@ export const competitionResultsSchema = competitionResultsBodySchema
   .extend({ id: z.uuid() })
   .strict()
   .refine((value) => duplicatePersonIds(value.items).length === 0, {
-    message: 'One row per person',
+    error: 'One row per person',
     path: ['items'],
   })
 
@@ -583,7 +583,7 @@ const clubEventSlugSchema = z
   .trim()
   .min(CLUB_EVENT_SLUG_MIN)
   .max(CLUB_EVENT_SLUG_MAX)
-  .regex(CLUB_EVENT_SLUG_PATTERN, { message: 'Expected lower-case letters, digits and single hyphens' })
+  .regex(CLUB_EVENT_SLUG_PATTERN, { error: 'Expected lower-case letters, digits and single hyphens' })
 const clubEventReasonSchema = z.string().trim().min(CLUB_EVENT_REASON_MIN).max(CLUB_EVENT_REASON_MAX)
 const visitingTeamIdsSchema = z.array(z.uuid()).max(MAX_VISITING_TEAMS)
 const partTitleSchema = z.string().trim().min(PART_TITLE_MIN).max(PART_TITLE_MAX)
@@ -869,3 +869,29 @@ export const coverRequestListQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
   })
   .strict()
+
+/**
+ * The personal calendar feed (calendar subscription feed spec *API*, #1827). Perspectives are strings here: an empty,
+ * unknown or (in phase 1) `coach` list answers 422 `calendar_feed_perspectives_invalid` from the command, not a 400.
+ * `locale` is optional on create (the request's language otherwise); `updatedAt` is the feed's version.
+ */
+export const calendarFeedCreateSchema = z
+  .object({
+    perspectives: z.array(z.string().max(20)).max(10),
+    showPlace: z.boolean().optional(),
+    showFirstNames: z.boolean().optional(),
+    locale: z.string().min(2).max(10).optional(),
+  })
+  .strict()
+
+export const calendarFeedUpdateSchema = z
+  .object({
+    perspectives: z.array(z.string().max(20)).max(10),
+    showPlace: z.boolean(),
+    showFirstNames: z.boolean(),
+    locale: z.string().min(2).max(10),
+    updatedAt: z.string().min(1),
+  })
+  .strict()
+
+export const calendarFeedVersionSchema = z.object({ updatedAt: z.string().min(1) }).strict()

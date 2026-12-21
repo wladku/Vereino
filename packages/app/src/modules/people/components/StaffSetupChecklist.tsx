@@ -6,7 +6,7 @@
 // `people` imports neither. The Account action needs `people.accounts.manage` and the Role action
 // `people.roles.manage`: a coordinator sees the states without them (the Contract row needs
 // `club_core.contracts.manage`, so a coordinator does not see it at all).
-import * as React from 'react'
+import type * as React from 'react'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'

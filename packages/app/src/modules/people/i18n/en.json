@@ -1195,5 +1195,6 @@
   "people.imports.template.example.group": "Under-10s",
   "people.imports.template.download": "Download the template (CSV)",
   "people.imports.upload.columns": "Useful columns: the child's first and last name (required), date of birth, PESEL (a row with it does not wait in the review queue), the parent's name, e-mail and phone, and \"Group\" with the exact name of an active group, which puts the child straight into it. The template has these columns and one example row to replace.",
-  "people.imports.upload.groupHint": "No column is mapped to \"Group\". Children can go straight into their groups: add a \"Group\" column with the exact name of an active group, or map the column that holds it."
+  "people.imports.upload.groupHint": "No column is mapped to \"Group\". Children can go straight into their groups: add a \"Group\" column with the exact name of an active group, or map the column that holds it.",
+  "people.club.profile.jump.calendar": "Calendar"
 }

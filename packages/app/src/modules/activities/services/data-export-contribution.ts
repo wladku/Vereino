@@ -18,12 +18,13 @@ import {
   ClubEventFile,
   ClubEventFilePerson,
   ContactAccessLog,
+  CalendarFeed,
   DeclarationToken,
   Occurrence,
   SubstitutionEntry,
 } from '../data/entities'
 import { activitiesExportPart, attendedCoachIds, exportSessionIds, type ExportSession } from '../lib/data-export'
-import { findPersons } from './directory'
+import { findPersons, findUserIds } from './directory'
 
 /** The token `people` reads (`dataExportContributorToken('activities')` in `people/services/data-export.ts`). */
 export const ACTIVITIES_DATA_EXPORT_CONTRIBUTOR = 'people.dataExport.activities'
@@ -54,6 +55,9 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
   const attendances = await em.find(Attendance, { ...live, personId }, byCreation)
   const results = await em.find(CompetitionResult, { ...live, personId }, byCreation)
   const tokens = await em.find(DeclarationToken, { ...live, guardianPersonId: personId }, byCreation)
+  // Calendar subscription feed (#1827): the feeds of the subject's account, revoked ones included until purged.
+  const userId = (await findUserIds(container, scope, [personId], em)).get(personId)
+  const calendarFeeds = userId ? await em.find(CalendarFeed, { ...scope, userId }, byCreation) : []
   const readIds = await contactReadIds(em, scope, personId)
   const contactReads =
     readIds.length > 0 ? await em.find(ContactAccessLog, { ...scope, id: { $in: readIds } }, byCreation) : []
@@ -125,6 +129,7 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
     attendances,
     results,
     tokens,
+    calendarFeeds,
     contactReads,
     substitutions,
     sessions,

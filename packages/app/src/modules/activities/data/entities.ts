@@ -1157,6 +1157,63 @@ export class DeclarationToken extends ScopedEntityBase {
   occurrenceId!: string
 }
 
+const calendarFeedColumns = tokenLinkColumns({ use: 'until_expiry' })
+
+/**
+ * A member's personal calendar subscription feed (calendar subscription feed spec *Data Models* →
+ * `activities_calendar_feeds`, DD-CF01…DD-CF04; foundation P-10; #1827): the hash of the raw token in the feed's
+ * address (the raw token exists only in the create or reissue response and the member's calendar app), the platform
+ * user it reads for (a scalar id), the perspectives and the two content options. At most one live feed per user and
+ * club (partial unique index); a revoked feed is soft-deleted (`deleted_at`), and dead feeds are purged 30 days later
+ * (S9.5). Nothing about a session is ever stored here: every read is computed from the live records. `used_count` and
+ * `last_used_at` stay unused (a feed never redeems); `last_read_on` is the club-zone date of the latest read, written
+ * at most once a day without touching `updated_at`.
+ */
+@Entity({ tableName: 'activities_calendar_feeds' })
+@Index({
+  name: 'activities_calendar_feeds_user_unique',
+  expression:
+    'create unique index "activities_calendar_feeds_user_unique" on "activities_calendar_feeds" ("tenant_id", "organization_id", "user_id") where deleted_at is null',
+})
+@Index({ name: 'activities_calendar_feeds_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class CalendarFeed extends ScopedEntityBase {
+  [OptionalProps]?:
+    ScopedEntityOptionalProps | 'usedCount' | 'lastUsedAt' | 'showPlace' | 'showFirstNames' | 'lastReadOn'
+
+  @Property(calendarFeedColumns.tokenHash)
+  tokenHash!: string
+
+  @Property(calendarFeedColumns.expiresAt)
+  expiresAt!: Date
+
+  @Property(calendarFeedColumns.usedCount)
+  usedCount: number = 0
+
+  @Property(calendarFeedColumns.lastUsedAt)
+  lastUsedAt?: Date | null
+
+  /** The platform user the feed reads for (`auth` users; a scalar id). */
+  @Property({ name: 'user_id', type: 'uuid' })
+  userId!: string
+
+  /** A non-empty subset of `self`, `wards` and (phase 2) `coach`. */
+  @Property({ name: 'perspectives', type: 'text[]' })
+  perspectives!: string[]
+
+  @Property({ name: 'show_place', type: 'boolean', default: false })
+  showPlace: boolean = false
+
+  @Property({ name: 'show_first_names', type: 'boolean', default: false })
+  showFirstNames: boolean = false
+
+  /** The locale of the feed's own texts. */
+  @Property({ name: 'locale', type: 'text' })
+  locale!: string
+
+  @Property({ name: 'last_read_on', type: 'date', nullable: true })
+  lastReadOn?: string | null
+}
+
 /**
  * A participant's result at a competition session (any-discipline spec *Data Models* → `activities_competition_results`,
  * REQ-AD08, DD-AD08; #1503): an optional place (1–999) and/or an optional short value such as a time ("0:41,27", 1–40

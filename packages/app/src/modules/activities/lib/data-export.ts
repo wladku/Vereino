@@ -11,6 +11,8 @@
 //   coach and the decider by relation only, the decrypted `reason` named in `reviewFields` (it may hold health data).
 // - `activities_competition_results` (A3; any-discipline spec REQ-AD13, #1503): the subject's own results at
 //   competitions — place and value with the session; never another participant's.
+// - `activities_calendar_feeds` (A24; calendar subscription feed spec, #1827): the subject's own calendar feeds —
+//   created, options, expiry and last read; never the address or its hash.
 // Rows where the subject only acted as staff are counted (DD-X06). None of the sections is portable: J-X02 lists no
 // attendance or session data.
 import type { DataExportPart, DataExportRow } from '../../people/services/data-export'
@@ -22,6 +24,8 @@ export const ACTIVITIES_EXPORT_ACTIVITY = 'A3' as const
 export const CONTACT_ACCESS_EXPORT_ACTIVITY = 'A10' as const
 /** RoPA activity *Event photos* (`docs/compliance/ropa.md`; event photos spec, #872). */
 export const EVENT_PHOTOS_EXPORT_ACTIVITY = 'A18' as const
+/** RoPA activity *Calendar subscription feed* (`docs/compliance/ropa.md`; #1827). */
+export const CALENDAR_FEED_EXPORT_ACTIVITY = 'A24' as const
 /** What a declaration link is for: the table stores no purpose, every link declares attendance (REQ-017). */
 export const DECLARATION_LINK_PURPOSE = 'attendance_declaration' as const
 
@@ -121,6 +125,19 @@ export type ExportPictureMark = {
   publishedAt: Date | null
 }
 
+/** A calendar feed of the subject's account (#1827): options and dates, never the token hash. */
+export type ExportCalendarFeed = {
+  id: string
+  perspectives: readonly string[]
+  showPlace: boolean
+  showFirstNames: boolean
+  locale: string
+  createdAt: Date
+  expiresAt: Date
+  lastReadOn?: string | null
+  deletedAt?: Date | null
+}
+
 export type ActivitiesExportInput = {
   personId: string
   /** The pictures the subject is marked on (event photos spec REQ-I11); none when absent. */
@@ -129,6 +146,8 @@ export type ActivitiesExportInput = {
   /** The subject's live competition results (any-discipline spec REQ-AD13); none when absent. */
   results?: readonly ExportCompetitionResult[]
   tokens: readonly ExportDeclarationToken[]
+  /** The calendar feeds of the subject's account (#1827); none when absent. */
+  calendarFeeds?: readonly ExportCalendarFeed[]
   contactReads: readonly ExportContactRead[]
   substitutions: readonly ExportSubstitution[]
   /** The live sessions the rows above point at, by id (a deleted session is absent). */
@@ -272,6 +291,22 @@ export function activitiesExportPart(input: ActivitiesExportInput): DataExportPa
           expiresAt: iso(row.expiresAt),
           usedCount: row.usedCount,
           lastUsedAt: iso(row.lastUsedAt),
+        })),
+      },
+      {
+        ...section,
+        table: 'activities_calendar_feeds',
+        activity: CALENDAR_FEED_EXPORT_ACTIVITY,
+        rows: (input.calendarFeeds ?? []).map((row) => ({
+          id: row.id,
+          perspectives: [...row.perspectives],
+          showPlace: row.showPlace,
+          showFirstNames: row.showFirstNames,
+          locale: row.locale,
+          createdAt: iso(row.createdAt),
+          expiresAt: iso(row.expiresAt),
+          lastReadOn: row.lastReadOn ?? null,
+          revokedAt: iso(row.deletedAt),
         })),
       },
       {

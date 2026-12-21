@@ -4,7 +4,7 @@
 // a test push, the categories, quiet hours and the person's devices — on the same routes and the same state
 // (`usePushSettings`), drawn with the panel primitives (`Notice` of `@vereino/ui` for the explanations). Each device state has its own explanation; a stale save (409)
 // is reported and the current values are shown.
-import * as React from 'react'
+import type * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { SwitchField } from '@open-mercato/ui/primitives/switch-field'

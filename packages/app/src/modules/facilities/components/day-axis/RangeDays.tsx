@@ -5,7 +5,7 @@
 // `lg` a week, and a month at every width, is a list of the days that have entries — each day's heading links to the
 // day, and its entries are the "Wpisy dnia" rows with their actions. The axes scroll sideways inside their own
 // focusable region, never the page.
-import * as React from 'react'
+import type * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatDayHeading } from '@vereino/ui'
 import { unionBounds } from '../../lib/day-axis'

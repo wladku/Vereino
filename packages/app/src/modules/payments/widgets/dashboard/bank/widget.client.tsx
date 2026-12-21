@@ -1,6 +1,6 @@
 'use client'
 // The view of "Bank statements and cash" (README B-01; #297): the shared `PaymentsDashboardWidget`.
-import * as React from 'react'
+import type * as React from 'react'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { PaymentsDashboardWidget } from '../../../components/PaymentsDashboardWidget'
 

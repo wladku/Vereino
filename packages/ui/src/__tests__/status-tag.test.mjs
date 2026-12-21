@@ -33,9 +33,12 @@ for (const [status, [tone, icon]] of Object.entries(EXPECTED)) {
     assert.match(
       html,
       new RegExp(
-        `<span data-slot="badge-leading-icon" aria-hidden="true" [^>]*><svg [^>]*class="lucide lucide-${icon}(?: lucide-[a-z0-9-]+)* text-status-${tone}-icon"[^>]*aria-hidden="true"[^>]*>.*</svg></span>Word</div>$`,
+        `<span data-slot="badge-leading-icon" aria-hidden="true" [^>]*><svg [^>]*class="lucide(?: lucide-[a-z0-9-]+)+ text-status-${tone}-icon"[^>]*aria-hidden="true"[^>]*>.*</svg></span>Word</div>$`,
       ),
     )
+    // Lucide lists the icon's alias names beside its own (1.92 puts the aliases first), so match the own name as a token.
+    const iconClasses = html.match(/<svg [^>]*class="([^"]*)"/)?.[1].split(' ') ?? []
+    assert.ok(iconClasses.includes(`lucide-${icon}`), `expected lucide-${icon} in "${iconClasses.join(' ')}"`)
     assert.equal((html.match(/<svg/g) ?? []).length, 1)
   })
 }

@@ -4,8 +4,8 @@
 // (404, an unknown or malformed link), both with the way to request a new link; `error` with a retry; `ok` renders the
 // children. Framework-free and without state: the router's link component, the header's end (a language switcher) and
 // every string come in through props.
-import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
+import type * as React from 'react'
 import type { MemberLinkProps } from '#tsx/member/member-shell'
 import { MemberSkeleton } from '#tsx/member/member-skeleton'
 

@@ -201,7 +201,7 @@ export const updateAccountSchema = z
   })
   .strict()
   .refine((value) => value.email !== undefined || value.blocked !== undefined, {
-    message: 'email or blocked is required',
+    error: 'email or blocked is required',
     path: ['email'],
   })
 
@@ -305,7 +305,7 @@ export const importDecisionSchema = importRowRefSchema
   .extend({ action: z.enum(IMPORT_DECISIONS), personId: z.uuid().optional() })
   .strict()
   .refine((value) => (value.action === 'match') === (value.personId !== undefined), {
-    message: 'personId is required for match and only for match',
+    error: 'personId is required for match and only for match',
     path: ['personId'],
   })
 
@@ -391,7 +391,7 @@ export const retentionSweepJobSchema = z
   .object({ today: calendarDateSchema.optional(), dryRun: z.boolean().optional() })
   .strict()
   .refine((value) => value.today === undefined || value.dryRun === true, {
-    message: 'today is accepted only with dryRun',
+    error: 'today is accepted only with dryRun',
     path: ['today'],
   })
 

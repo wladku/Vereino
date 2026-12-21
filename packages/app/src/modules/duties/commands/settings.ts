@@ -86,12 +86,7 @@ const updateSettingsCommand: CommandHandler<Record<string, unknown>, DutiesSetti
         async () => {
           const trusted = trustedScopeOf(ctx)
           if (trusted) await ensureSettingsRow(em, trusted)
-          const authorized = await authorizeScoped(
-            settingsSpec(settingsUpdateSchema as z.ZodType<Record<string, unknown>>, ctx),
-            rawInput,
-            ctx,
-            em,
-          )
+          const authorized = await authorizeScoped(settingsSpec(settingsUpdateSchema, ctx), rawInput, ctx, em)
           const row = authorized.entity
           if (!row) throw new Error('[internal] duties settings row missing after ensure')
           const parsed = authorized.parsed as z.output<typeof settingsUpdateSchema>

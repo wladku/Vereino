@@ -6,7 +6,7 @@
 // every public club page it has the public header of `@vereino/ui` and a footer with the club name and its rules and
 // privacy-policy links (the frame of `club_core` may not be imported at runtime, S4.3). States: loading, error with
 // retry, 404 without detail. Phone first: one column, the text wraps, no sideways scroll.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'

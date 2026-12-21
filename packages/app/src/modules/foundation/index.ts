@@ -43,6 +43,7 @@ export {
   type UpdateAccountInput,
 } from './services/accounts'
 export { isUnlinkedScope, scopeDenialCode, type ScopeDenialCode } from './lib/scope-denial'
+export { clubLabelOfHost } from './lib/identity'
 export {
   clubDataContributor,
   clubDeleteBeyondTenantToken,

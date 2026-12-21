@@ -4,8 +4,8 @@
 // locked, and the save state: `saving` disables it and is announced, `error` shows as an alert while the switch keeps the
 // stored value. The page owns the state and runs each change through `changeConsent` (confirmation before a
 // withdrawal); a 409 is the page's to surface with the platform conflict bar.
-import * as React from 'react'
 import { MemberSwitchField } from '#tsx/member/member-switch-field'
+import type * as React from 'react'
 
 export type ConsentToggleProps = {
   /** The switch's id; the error and reason ids derive from it. */

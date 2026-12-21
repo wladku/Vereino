@@ -21,4 +21,6 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_competition_results',
   // Coach substitutions spec phase 3 (#1583): the monthly coach summary's marker.
   'activities_coach_summary_runs',
+  // Calendar subscription feed spec phase 1 (#1827).
+  'activities_calendar_feeds',
 ]

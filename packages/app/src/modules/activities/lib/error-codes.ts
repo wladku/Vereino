@@ -124,6 +124,17 @@ export const errorCodes = [
   // Personal declaration links (REQ-017): an unknown, malformed or foreign token answers 404 without detail; an expired
   // one the foundation's 410 `token_link_expired`.
   { code: 'declaration_link_not_found', status: 404, messageKey: 'activities.errors.declaration_link_not_found' },
+  // The personal calendar feed (calendar subscription feed spec *API*, #1827): the instance switch is off, a member
+  // already has a live feed (the UI offers reissue), no live feed to change, or the perspectives are empty or unknown.
+  // The feed address itself answers a bare 404 for every refusal.
+  { code: 'calendar_feeds_disabled', status: 404, messageKey: 'activities.errors.calendar_feeds_disabled' },
+  { code: 'calendar_feed_exists', status: 409, messageKey: 'activities.errors.calendar_feed_exists' },
+  { code: 'calendar_feed_not_found', status: 404, messageKey: 'activities.errors.calendar_feed_not_found' },
+  {
+    code: 'calendar_feed_perspectives_invalid',
+    status: 422,
+    messageKey: 'activities.errors.calendar_feed_perspectives_invalid',
+  },
   // Substitutions (E06-S13 #95; club spec glossary *Substitution*): an absence is reported before the session starts;
   // an assignment names a coach of the club other than the session's current one.
   { code: 'absence_after_start', status: 409, messageKey: 'activities.errors.absence_after_start' },

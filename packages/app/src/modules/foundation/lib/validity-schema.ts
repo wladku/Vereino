@@ -5,7 +5,7 @@ import { isCalendarDate, isInvertedPeriod } from '@vereino/core'
 import type { FoundationErrorCode } from './error-codes'
 
 /** A `YYYY-MM-DD` calendar date. */
-export const calendarDateSchema = z.string().refine(isCalendarDate, { message: 'Expected a YYYY-MM-DD date' })
+export const calendarDateSchema = z.string().refine(isCalendarDate, { error: 'Expected a YYYY-MM-DD date' })
 
 /** `validFrom` (required) and `validTo` (optional, null = open-ended), to spread into a module's object schema. */
 export const validityShape = {
