@@ -30,6 +30,12 @@ import {
 } from '../lib/charge-ledger'
 import { COURSE_LEAVE_RULES, MAX_COURSE_LEAVE_REASON } from '../lib/course-leave'
 import { CASH_ORIGINS, MAX_CASH_CHARGES } from '../lib/cash'
+import {
+  COLLECTOR_KEY_MAX,
+  COLLECTOR_KEY_PATTERN,
+  COLLECTOR_LABEL_MAX,
+  EXTERNAL_COLLECTION_METHODS,
+} from '../lib/external-collections'
 import { CASH_HANDOVER_STATUSES, MAX_HANDOVER_PAYMENTS, MAX_REJECTION_REASON } from '../lib/cash-handovers'
 import { BANK_FORMATS } from '../lib/bank-statement'
 import { BANK_SKIP_REASONS, BANK_TRANSACTION_STATUSES, MAX_SKIP_NOTE_LENGTH } from '../lib/bank-matching'
@@ -257,6 +263,40 @@ export const cashRecordSchema = z
       .enum(CASH_ORIGINS)
       .optional()
       .describe('The screen the dialog was opened from (DD-C03); kept in the audit context, changes nothing else'),
+  })
+  .strict()
+
+// --- External collections and group charges (#1860, D-067 PC-5, PC-6): DI seams, no route ---
+
+const collectorKeySchema = z.string().max(COLLECTOR_KEY_MAX).regex(COLLECTOR_KEY_PATTERN)
+
+/** `payments.externalCollections.record`: a payment on one charge for an external collector a module names. */
+export const externalCollectionSchema = z
+  .object({
+    chargeId: z.uuid(),
+    method: z.enum(EXTERNAL_COLLECTION_METHODS),
+    amount: z.number().int().min(1).max(MAX_AMOUNT).describe('Grosz (minor units of PLN)'),
+    paidOn: calendarDateSchema.describe('The day the money was received; not in the future'),
+    collector: z
+      .object({
+        type: collectorKeySchema.describe("The calling module's collector type"),
+        id: z.uuid().describe("The collector's id in the calling module"),
+        label: z.string().trim().min(1).max(COLLECTOR_LABEL_MAX).describe('The name the receipt prints'),
+      })
+      .strict(),
+    origin: collectorKeySchema.describe('Where the calling module recorded it'),
+    recordedByUserId: z.uuid().nullable().optional().describe('The signed-in user who recorded it, if any'),
+  })
+  .strict()
+
+/** `payments.chargesOfGroups.chargesOfGroups`: the groups and the period of due dates (both days included). */
+export const chargesOfGroupsSchema = z
+  .object({
+    groupIds: z.array(z.uuid()).max(500),
+    period: z
+      .object({ from: calendarDateSchema, to: calendarDateSchema })
+      .strict()
+      .refine((period) => period.from <= period.to, { error: 'The period ends before it starts' }),
   })
   .strict()
 
