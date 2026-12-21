@@ -4,6 +4,7 @@ import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { audienceProviderToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
+import { GROUPS_ACTIVE_PARTICIPANT_NAMES, createActiveParticipantNames } from './services/active-participant-names'
 import { groupAudienceProvider, sectionAudienceProvider } from './services/audience'
 import { GROUPS_APPLICATION_TARGETS, createApplicationTargets } from './services/application-targets'
 import { GROUPS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
@@ -101,6 +102,11 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * requested group, the number of distinct people with a `participant` membership active on the date in a live group
  * (a group of another club or a deleted one counts 0). Counts only, no person id; any module may read it with
  * `hasRegistration`, in its trusted scope.
+ *
+ * `groups.activeParticipantNames` (#1860, D-067 PC-7): `activeParticipantNames(scope, groupIds, onDate)` → per
+ * requested group, `{ firstName, lastName }[]` of the same participants, sorted by surname (empty for a group of
+ * another club or a deleted one). Names only: no person id, no contact, no birth date; read in the caller's trusted
+ * scope with `hasRegistration`.
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'groups', GROUPS_CLUB_TABLES)
@@ -126,6 +132,11 @@ export function register(container: AppContainer) {
       .proxy(),
     [GROUPS_ACTIVE_PARTICIPANT_COUNTS]: asFunction((cradle: { em: EntityManager }) =>
       createActiveParticipantCounts(() => cradle.em),
+    )
+      .scoped()
+      .proxy(),
+    [GROUPS_ACTIVE_PARTICIPANT_NAMES]: asFunction((cradle: { em: EntityManager }) =>
+      createActiveParticipantNames(() => cradle.em, container),
     )
       .scoped()
       .proxy(),
