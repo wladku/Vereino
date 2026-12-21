@@ -229,6 +229,22 @@ Vereino misuse of the platform is not a finding.
    - Set the record's status (`filed`, `fixed-upstream`, `declined`) and link.
    - Every platform upgrade run reads `.ai/upstream/` and removes the workaround of each `fixed-upstream` record that the new version includes.
 
+**Rules for an upstream pull request.** Upstream QA tests each pull request against the result of merging it with the current upstream `main`, not against the branch alone. Upstream `main` moves by hundreds of commits a week. Lesson of open-mercato#11531 (QA failed on 2026-12-21, upstream bug #13517): the fix itself passed QA, but its new test hard-coded the loader cache format 5. By then `main` had moved to format 6, so the test went red once merged and blocked the pull request.
+- **Tests survive a moving `main`.**
+  - A test never hard-codes an internal format, version number or generated shape of the platform.
+  - It imports the constant from the source (for example `DYNAMIC_LOADER_CACHE_VERSION`), or it builds its fixture with the module's own writer.
+  - Every new regression test is shown to fail without the fix: revert the fix, see the test fail, restore it. Say so in the description.
+- **Prove it on the merge result.** Before opening the pull request, and again before every QA round, merge the current upstream `main` into the branch. Then run the changed tests and their neighbouring suites on that merge.
+- **Keep open pull requests current.**
+  - Each Vereino decision session lists the owner's open upstream pull requests.
+  - It flags each one whose branch is more than 7 days behind upstream `main`, or that carries `needs-qa`, `qa-failed` or a new review comment.
+  - The refresh (merge `main`, re-run the tests, push to the fork) waits for the owner's approval, like every upstream action (step 3).
+- **Make QA possible.** The description carries a test plan with one row per path the change touches, and says how to drive each path. Upstream QA could not reach three paths of #11531 and skipped them: a worker-only queue path, the push channel and a second tenant. For such paths, name the exact command, probe or fixture (a push device, a second tenant, the event payload to enqueue).
+- **Answer a failed QA fast.**
+  - Fix the defect on the same branch, and reference the upstream bug in the commit (`Fixes #<n>`).
+  - Answer in one comment: what changed, and the test run on the merge with `main`.
+  - Prepare the fix and the comment the same day, then file both after the owner approves.
+
 **Security findings** never go into this repository, an upstream issue or a pull request description. The agent stops, tells the owner (Ask First) and writes nothing public. The owner reports them privately to the Open Mercato security address in their SECURITY.md.
 
 ## Amending this process
