@@ -57,7 +57,8 @@ test('TEST-LF12 a teenager sees their own lift and writes nothing', async ({ req
     expect(view.status, JSON.stringify(view.body)).toBe(200)
     expect(view.body?.role.minor).toBe(true)
     expect(view.body?.offers).toEqual([])
-    expect(JSON.stringify(view.body)).not.toContain('600')
+    // A bare '600' also matches random UUID hex (CI run 50765997224, PR #1833); match the phone's own shape.
+    expect(JSON.stringify(view.body)).not.toMatch(/\+48|600 /)
 
     const write = await askForSeat(request, lifts.teen.token, {
       occurrenceId: occurrence,
