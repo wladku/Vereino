@@ -4,7 +4,7 @@
 // until or the expected return) and the sessions it covers in the next 14 days; a row opens the notice, where staff
 // end or withdraw it. The group's coach, the section's coordinator and the administrator may read it; anyone else gets
 // the no-access state (the list's 403 never reaches react-query). The group page links here (`club-group-absences`).
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'

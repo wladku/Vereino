@@ -153,7 +153,7 @@ export const membershipMoveManySchema = z
       .array(z.uuid())
       .min(1)
       .max(1000)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'membershipIds must be unique' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'membershipIds must be unique' }),
     dryRun: z.boolean().optional(),
     previewToken: z.string().max(200).optional(),
   })

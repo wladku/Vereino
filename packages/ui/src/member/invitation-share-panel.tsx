@@ -3,7 +3,6 @@
 // where the phone offers it, **Share** — and the states before and instead of it: issuing, rate-limited, no longer
 // pending, error with a retry. Stateless: the caller (the panel's account tab, the coach's `/club/invitations`) issues
 // the link, copies, shares and puts it in its own dialog; every string comes in translated through `labels`.
-import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { QrCode } from '#tsx/member/qr-code'
 

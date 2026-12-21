@@ -6,7 +6,7 @@
 // and the number of active participants, a team's "{n} medicals to renew" when any (M-23, #1575; the list asks for it
 // with `includeMedicals=true`, the server counts through `people.medicalStatus`), and opens the roster. States:
 // loading, error with retry, empty. Phone-first.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

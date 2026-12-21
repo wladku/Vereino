@@ -197,7 +197,7 @@ export const clubSettingFieldSchemas = {
   /** BCP 47 language tag of the club's default locale. */
   defaultLocale: z.string().regex(BCP47_LANGUAGE_PATTERN),
   /** IANA time zone the club's calendar dates are computed in. */
-  timezone: z.string().refine(isTimeZone, { message: 'Expected an IANA time zone' }),
+  timezone: z.string().refine(isTimeZone, { error: 'Expected an IANA time zone' }),
   /** The club's short name; null clears it. */
   shortName: z.string().trim().min(1).max(100).nullable(),
   /** ISO 4217 code of the club currency. */
@@ -208,7 +208,7 @@ export const clubSettingFieldSchemas = {
   ),
   onlineFeeMode: z.enum(ONLINE_FEE_MODES),
   /** Percentage of the paid amount (0–100, two decimals). */
-  onlineFeePercent: z.number().min(0).max(100).refine(hasAtMostTwoDecimals, { message: 'At most two decimals' }),
+  onlineFeePercent: z.number().min(0).max(100).refine(hasAtMostTwoDecimals, { error: 'At most two decimals' }),
   /** Fixed part of the commission in minor units (grosz). */
   onlineFeeFixed: z.number().int().min(0).max(1_000_000),
   coachSettlementModel: z.enum(COACH_SETTLEMENT_MODELS),
@@ -221,7 +221,7 @@ export const clubSettingFieldSchemas = {
   liftsEnabled: z.boolean(),
   orderSalesDocument: z
     .enum(ORDER_SALES_DOCUMENTS)
-    .refine(isAvailableSalesDocument, { message: 'This sales document is not available in this version' }),
+    .refine(isAvailableSalesDocument, { error: 'This sales document is not available in this version' }),
   /** Months without membership after which a former participant is anonymised (REQ-041; 1–120, #471). */
   formerParticipantRetentionMonths: z
     .number()
@@ -233,7 +233,7 @@ export const clubSettingFieldSchemas = {
   /** The PZPN certification level (REQ-SZ01, #1020); null = not a certified school. */
   pzpnCertificationLevel: z.enum(PZPN_CERTIFICATION_LEVELS).nullable(),
   /** The day (`MM-DD`) whose latest occurrence fixes an applicant's age (sign-up form spec DD-J03, REQ-J02). */
-  applicationAgeReferenceDay: z.string().refine(isMonthDay, { message: 'Expected a day of the year as MM-DD' }),
+  applicationAgeReferenceDay: z.string().refine(isMonthDay, { error: 'Expected a day of the year as MM-DD' }),
   /** Days after confirmation before an application counts as overdue (REQ-J02; 1–60). */
   applicationAnswerDays: z.number().int().min(APPLICATION_ANSWER_DAYS_RANGE.min).max(APPLICATION_ANSWER_DAYS_RANGE.max),
   /**

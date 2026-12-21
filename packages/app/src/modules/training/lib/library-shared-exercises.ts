@@ -31,7 +31,7 @@ export const libraryExerciseRefSchema = z
   .string()
   .max(120)
   .refine((value) => isSharedExerciseRef(value) || parseOutlineExerciseRef(value) !== null, {
-    message: 'Invalid exercise ref',
+    error: 'Invalid exercise ref',
   })
 
 /** The row kinds a search of `source` reads: both for `all`, one for `shared` or `starter`, none for `outline`. */

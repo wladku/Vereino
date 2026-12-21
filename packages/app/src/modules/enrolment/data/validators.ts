@@ -8,7 +8,7 @@ import { APPLICATION_KINDS, EXPERIENCE_LEVELS } from '../lib/states'
 import { TRIAL_OUTCOMES } from '../lib/trials'
 
 const name = z.string().trim().min(1).max(NAME_MAX)
-const calendarDate = z.string().refine(isCalendarDate, { message: 'Expected a date as YYYY-MM-DD' })
+const calendarDate = z.string().refine(isCalendarDate, { error: 'Expected a date as YYYY-MM-DD' })
 const phone = z
   .string()
   .max(40)

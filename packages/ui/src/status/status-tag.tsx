@@ -2,7 +2,6 @@
 // the word, as `docs/ux-concept/tokens.md` (R01.2, R01.8) requires. Colour alone never carries the meaning, so a status
 // pill without its icon is rejected by lint (`STATUS_PILL_RESTRICTIONS` in `eslint.vereino.mjs`). The icon is
 // decorative (`aria-hidden`); the word stays the accessible name.
-import * as React from 'react'
 import {
   CalendarX,
   CircleAlert,
@@ -15,6 +14,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import type * as React from 'react'
 import { Badge } from '@open-mercato/ui/primitives/badge'
 import type { StatusBadgeVariant } from '@open-mercato/ui/primitives/status-badge'
 

@@ -41,7 +41,7 @@ export const pilotUpdateSchema = z
     note: z.string().trim().max(2000).nullable().optional(),
   })
   .refine((input) => !isEmptyPatch(patchOf(input)), {
-    message: 'Nothing to change',
+    error: 'Nothing to change',
   })
 
 export const pilotMarkPaidSchema = z.object({
@@ -102,7 +102,7 @@ export const tierUpdateSchema = z
     minActivePlayers: tierFieldsSchema.minActivePlayers.optional(),
   })
   .refine((input) => input.label !== undefined || input.minActivePlayers !== undefined, {
-    message: 'Nothing to change',
+    error: 'Nothing to change',
   })
 
 export const tierDeleteSchema = z.object({ id: z.uuid(), updatedAt: versionSchema })

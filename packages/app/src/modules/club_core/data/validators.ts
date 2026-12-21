@@ -318,7 +318,7 @@ export const institutionListQuerySchema = z.object({
 
 // The client forms import this file, so it cannot import `@/modules/foundation` (server code). These mirror the
 // foundation's `validityShape` / `refineValidity`: the coded issue still answers 422 `validity_inverted`.
-const calendarDate = z.string().refine(isCalendarDate, { message: 'Expected a YYYY-MM-DD date' })
+const calendarDate = z.string().refine(isCalendarDate, { error: 'Expected a YYYY-MM-DD date' })
 const validityShape = { validFrom: calendarDate, validTo: calendarDate.nullable().optional() }
 
 function refineValidity(value: { validFrom: string; validTo?: string | null }, ctx: z.RefinementCtx): void {
@@ -397,7 +397,7 @@ export type InstitutionUpdateInput = z.output<typeof institutionUpdateSchema>
 // ---------------------------------------------------------------------------------------------------------------------
 // The club access state (club access state spec *API, Command, and Error Contracts*, REQ-AS01; #1529)
 
-const accessDate = z.string().refine(isCalendarDate, { message: 'Expected a calendar date (YYYY-MM-DD)' })
+const accessDate = z.string().refine(isCalendarDate, { error: 'Expected a calendar date (YYYY-MM-DD)' })
 
 /** A restriction: the stage with its three dates, all set together (a partial set fails the parse, 422). */
 export const accessRestrictionSchema = z

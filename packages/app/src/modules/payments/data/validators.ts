@@ -92,7 +92,7 @@ const listQueryBase = {
   search: z.string().trim().min(1).max(200).optional(),
 }
 
-export const billingPeriodSchema = z.string().refine(isBillingPeriod, { message: 'Expected a YYYY-MM period' })
+export const billingPeriodSchema = z.string().refine(isBillingPeriod, { error: 'Expected a YYYY-MM period' })
 
 // --- Fees ---
 
@@ -249,7 +249,7 @@ export const cashRecordSchema = z
       .array(z.uuid())
       .min(1)
       .max(MAX_CASH_CHARGES)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each charge may be selected once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Each charge may be selected once' }),
     amount: z.number().int().min(1).max(MAX_AMOUNT).describe('Grosz (minor units of PLN)'),
     paidOn: calendarDateSchema.describe('The day the cash was received; not in the future'),
     notify: z.boolean().default(true).describe('E-mail the payer a confirmation with the receipt number'),
@@ -270,7 +270,7 @@ export const cashHandoverAcceptSchema = z
       .array(z.uuid())
       .min(1)
       .max(MAX_HANDOVER_PAYMENTS)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each payment may be selected once' })
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Each payment may be selected once' })
       .describe("The collector's cash payments received in this handover"),
   })
   .strict()
@@ -289,7 +289,7 @@ export const cashHandoverSendSchema = z
       .array(z.uuid())
       .min(1)
       .max(MAX_HANDOVER_PAYMENTS)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each payment may be selected once' })
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Each payment may be selected once' })
       .describe('The cash payments with a KP receipt handed over'),
   })
   .strict()
@@ -332,7 +332,7 @@ export const groupCashSchema = z
       .array(z.uuid())
       .min(1)
       .max(MAX_CASH_CHARGES)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each charge may be selected once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Each charge may be selected once' }),
     amount: z.number().int().min(1).max(MAX_AMOUNT).describe('Grosz (minor units of PLN)'),
     paidOn: calendarDateSchema.describe('The day the cash was received; not in the future'),
     notify: z.boolean().default(true).describe('E-mail each payer a confirmation with the receipt number'),
@@ -424,7 +424,7 @@ export const checkoutSchema = z
       .array(z.uuid())
       .min(1)
       .max(MAX_CHECKOUT_CHARGES)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each charge once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Each charge once' }),
   })
   .strict()
 
@@ -463,9 +463,9 @@ export const paymentsSettingsUpdateSchema = z
     autoGenerateCharges: z.boolean().optional(),
     generationDay: z
       .number()
-      .int({ message: 'payments.settings.validation.generationDay' })
-      .min(MIN_GENERATION_DAY, { message: 'payments.settings.validation.generationDay' })
-      .max(MAX_GENERATION_DAY, { message: 'payments.settings.validation.generationDay' })
+      .int({ error: 'payments.settings.validation.generationDay' })
+      .min(MIN_GENERATION_DAY, { error: 'payments.settings.validation.generationDay' })
+      .max(MAX_GENERATION_DAY, { error: 'payments.settings.validation.generationDay' })
       .optional(),
     overdueReminders: z.boolean().optional(),
     // "Leaving mid-course" (course fees spec DD-CF06, Q-CF07; #1492).
@@ -509,7 +509,7 @@ export const courseLeaveWaiveSchema = z
 const sizesSchema = z
   .array(z.string().trim().min(1).max(SIZE_MAX))
   .max(MAX_PRODUCT_SIZES)
-  .refine((sizes) => new Set(sizes).size === sizes.length, { message: 'payments.orders.validation.sizesUnique' })
+  .refine((sizes) => new Set(sizes).size === sizes.length, { error: 'payments.orders.validation.sizesUnique' })
   .default([])
 
 /**
@@ -537,9 +537,9 @@ const campaignFields = {
   sectionId: z.uuid(),
   groupIds: z
     .array(z.uuid())
-    .min(1, { message: 'payments.orders.validation.groupsRequired' })
+    .min(1, { error: 'payments.orders.validation.groupsRequired' })
     .max(MAX_CAMPAIGN_GROUPS)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'payments.orders.validation.groupsRequired' }),
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'payments.orders.validation.groupsRequired' }),
   closesOn: calendarDateSchema.describe('The orders deadline; not before today'),
   paymentDueOn: calendarDateSchema.describe('The payment deadline; not before the orders deadline'),
   askPrintName: z.boolean().default(false),

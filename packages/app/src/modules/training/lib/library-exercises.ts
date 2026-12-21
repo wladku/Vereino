@@ -56,7 +56,7 @@ export function parseOutlineExerciseRef(value: string): OutlineExerciseRef | nul
 export const outlineExerciseRefSchema = z
   .string()
   .max(120)
-  .refine((value) => parseOutlineExerciseRef(value) !== null, { message: 'Invalid exercise ref' })
+  .refine((value) => parseOutlineExerciseRef(value) !== null, { error: 'Invalid exercise ref' })
 
 export type OutlineExerciseLookup =
   { status: 'ok'; exercise: LibraryExercise } | { status: 'not_found' } | { status: 'changed' }

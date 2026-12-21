@@ -42,7 +42,7 @@ import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional()
-const localTimeSchema = z.string().refine(isLocalTime, { message: 'Expected a HH:mm wall time' })
+const localTimeSchema = z.string().refine(isLocalTime, { error: 'Expected a HH:mm wall time' })
 const instantSchema = z.iso.datetime({ offset: true })
 const externalTeamIds = z.array(z.uuid()).max(50)
 const booleanQuery = z.enum(['true', 'false']).optional()
@@ -545,7 +545,7 @@ export const occurrenceScoreSchema = occurrenceScoreBodySchema
   .extend({ id: z.uuid() })
   .strict()
   .refine((value) => (value.scoreHome === null) === (value.scoreAway === null), {
-    message: 'Send both scores, or neither to clear the score',
+    error: 'Send both scores, or neither to clear the score',
     path: ['scoreAway'],
   })
 
@@ -572,7 +572,7 @@ export const competitionResultsSchema = competitionResultsBodySchema
   .extend({ id: z.uuid() })
   .strict()
   .refine((value) => duplicatePersonIds(value.items).length === 0, {
-    message: 'One row per person',
+    error: 'One row per person',
     path: ['items'],
   })
 
@@ -583,7 +583,7 @@ const clubEventSlugSchema = z
   .trim()
   .min(CLUB_EVENT_SLUG_MIN)
   .max(CLUB_EVENT_SLUG_MAX)
-  .regex(CLUB_EVENT_SLUG_PATTERN, { message: 'Expected lower-case letters, digits and single hyphens' })
+  .regex(CLUB_EVENT_SLUG_PATTERN, { error: 'Expected lower-case letters, digits and single hyphens' })
 const clubEventReasonSchema = z.string().trim().min(CLUB_EVENT_REASON_MIN).max(CLUB_EVENT_REASON_MAX)
 const visitingTeamIdsSchema = z.array(z.uuid()).max(MAX_VISITING_TEAMS)
 const partTitleSchema = z.string().trim().min(PART_TITLE_MIN).max(PART_TITLE_MAX)

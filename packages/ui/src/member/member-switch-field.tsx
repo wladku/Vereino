@@ -3,8 +3,8 @@
 // `<label>` at least 44 px high, so a tap anywhere on it (label, description, beside the switch) toggles the switch, and
 // the switch button itself is 44 × 44 px around the platform's unchanged track. The accessible name is the label text
 // alone (`aria-labelledby`), the description is announced as the description (`aria-describedby`).
-import * as React from 'react'
 import { Switch } from '@open-mercato/ui/primitives/switch'
+import type * as React from 'react'
 
 export type MemberSwitchFieldProps = {
   /** The switch's id; the label and description ids derive from it. */

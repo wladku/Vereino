@@ -4,7 +4,7 @@
 // the public header of `@vereino/ui` with the language switcher, the page body and a footer with the club name, its
 // rules link and its privacy-policy link (the club's own address, else the default notice). Also a notice for a page
 // with nothing to show, and the loading and error states with retry.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

@@ -2,7 +2,7 @@
 // `/library/o/[entryId]` — a training outline shared with the public (training outlines spec P-O1, REQ-O13, REQ-O15;
 // #685): the read view with the credit and the licence notice, and "Report" (rate-limited); no rating. Without a
 // session. States: loading (when the server could not read it), not found, error with retry.
-import * as React from 'react'
+import type * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'

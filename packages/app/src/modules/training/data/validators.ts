@@ -103,7 +103,7 @@ export const outlineAttachSchema = z
   .object({ id: z.uuid(), occurrenceId: z.uuid().optional(), activityId: z.uuid().optional() })
   .strict()
   .refine((value) => [value.occurrenceId, value.activityId].filter(Boolean).length === 1, {
-    message: 'Give exactly one of occurrenceId and activityId',
+    error: 'Give exactly one of occurrenceId and activityId',
     path: ['occurrenceId'],
   })
 
