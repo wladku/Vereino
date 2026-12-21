@@ -17,6 +17,7 @@ import type { ClubCorePlacesService } from '../../club_core/services/places'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import type {
   ExternalTeamDirectoryEntry,
+  ExternalTeamNameMatch,
   GroupDirectory,
   GroupDirectoryEntry,
   GroupParticipantPeriods,
@@ -94,6 +95,16 @@ export function findExternalTeams(
   em?: EntityManager,
 ): Promise<Map<string, ExternalTeamDirectoryEntry>> {
   return groupDirectory(container).findExternalTeams(scope, ids, em)
+}
+
+/** The club's live external teams by normalized name, the oldest per name (fixture import REQ-FI04, #1853). */
+export function findExternalTeamsByNames(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  names: readonly string[],
+  em?: EntityManager,
+): Promise<Map<string, ExternalTeamNameMatch>> {
+  return groupDirectory(container).findExternalTeamsByNames(scope, names, em)
 }
 
 export function findPlaces(
