@@ -67,7 +67,8 @@ import {
   type CalendarView,
 } from '../../lib/member-calendar'
 import { formatDeadline } from '../../lib/confirm-by'
-import { coachesAGroup } from '../../lib/member-session'
+import { coachesAGroup, staffWithoutGroup } from '../../lib/member-session'
+import { NoGroupNotice } from './NoGroupNotice'
 import {
   CLUB_CALENDAR_PATH,
   SECTION_VIEWS,
@@ -564,6 +565,12 @@ function Calendar({
         <p className="sr-only" aria-live="polite">
           {announcement}
         </p>
+        {/* #1803: a staff user who leads no group reads only their own sessions here, not the club's. */}
+        {!inSection && !loading && items.length === 0 && staffWithoutGroup(profile.contexts) ? (
+          <Notice data-testid="club-calendar-no-group">
+            <NoGroupNotice testId="club-calendar-no-group-text" />
+          </Notice>
+        ) : null}
         {content}
       </ViewPanel>
     </>
