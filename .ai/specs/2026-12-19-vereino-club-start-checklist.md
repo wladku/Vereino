@@ -1,7 +1,7 @@
 # Vereino — "Start of the club" checklist in the administrator's panel (E54)
 
 **Date**: 2026-12-19
-**Status**: Ready for implementation — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
+**Status**: In progress — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 

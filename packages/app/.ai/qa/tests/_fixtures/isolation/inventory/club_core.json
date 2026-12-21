@@ -145,6 +145,9 @@
     "/api/club_core/vocabulary": {
       "GET": { "probe": "read" }
     },
+    "/api/club_core/start-checklist": {
+      "GET": { "probe": "read" }
+    },
     "/api/club_core/club-finder": {
       "GET": {
         "probe": "exempt",
