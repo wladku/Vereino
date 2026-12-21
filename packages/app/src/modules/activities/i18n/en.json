@@ -2086,7 +2086,7 @@
   "activities.audit.calendarFeed.update": "Change the calendar feed",
   "activities.audit.calendarFeed.reissue": "Reissue the calendar feed link",
   "activities.audit.calendarFeed.revoke": "Turn off the calendar feed",
-  "activities.errors.group_not_found": "Team not found.",
+  "activities.errors.fixture_group_not_found": "Team not found.",
   "activities.errors.fixture_format_invalid": "The file cannot be read as a fixture template.",
   "activities.errors.fixture_too_large": "The file is too large: at most 5 MB and 200 fixtures.",
   "activities.errors.fixture_team_unknown": "Pick your team from the names in the file.",

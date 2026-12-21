@@ -2086,7 +2086,7 @@
   "activities.audit.calendarFeed.update": "Zmiana kalendarza w telefonie",
   "activities.audit.calendarFeed.reissue": "Nowy link do kalendarza w telefonie",
   "activities.audit.calendarFeed.revoke": "Wyłączenie kalendarza w telefonie",
-  "activities.errors.group_not_found": "Nie znaleziono drużyny.",
+  "activities.errors.fixture_group_not_found": "Nie znaleziono drużyny.",
   "activities.errors.fixture_format_invalid": "Nie można odczytać pliku jako szablonu terminarza.",
   "activities.errors.fixture_too_large": "Plik jest za duży: najwyżej 5 MB i 200 meczów.",
   "activities.errors.fixture_team_unknown": "Wybierz swoją drużynę spośród nazw z pliku.",

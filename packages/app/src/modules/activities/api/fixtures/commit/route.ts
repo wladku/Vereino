@@ -80,7 +80,7 @@ export const openApi: OpenApiRouteDoc = {
           description: 'Missing feature, or `scope_denied` (a team of another section)',
           schema: errorSchema,
         },
-        { status: 404, description: '`group_not_found`, or an unknown home place', schema: errorSchema },
+        { status: 404, description: '`fixture_group_not_found`, or an unknown home place', schema: errorSchema },
         {
           status: 409,
           description:

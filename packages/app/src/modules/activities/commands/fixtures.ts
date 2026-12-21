@@ -136,7 +136,7 @@ const importFixturesCommand: CommandHandler<Record<string, unknown>, FixtureImpo
         const { parsed, tenantId, organizationId } = authorized
         const scope = { tenantId, organizationId }
         const group = authorized.entity?.group
-        if (!group) return activitiesErrors.throw('group_not_found', { field: 'groupId' })
+        if (!group) return activitiesErrors.throw('fixture_group_not_found', { field: 'groupId' })
         await assertImportableTeam(group)
         await lockSchedule(em, organizationId)
         const { context, rows, kept, fresh } = await classifyCommit(ctx, em, scope, parsed, now)

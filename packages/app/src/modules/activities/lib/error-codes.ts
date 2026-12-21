@@ -284,7 +284,7 @@ export const errorCodes = [
   // the reader's limits; `ourTeam` missing or named by no row; the classification changed since the preview (or a
   // concurrent import stamped the same key); a kept row collides with a booking, a session or the place's opening hours
   // (with `conflicts`, every kept row at once).
-  { code: 'group_not_found', status: 404, messageKey: 'activities.errors.group_not_found' },
+  { code: 'fixture_group_not_found', status: 404, messageKey: 'activities.errors.fixture_group_not_found' },
   { code: 'fixture_format_invalid', status: 422, messageKey: 'activities.errors.fixture_format_invalid' },
   { code: 'fixture_too_large', status: 422, messageKey: 'activities.errors.fixture_too_large' },
   { code: 'fixture_team_unknown', status: 422, messageKey: 'activities.errors.fixture_team_unknown' },

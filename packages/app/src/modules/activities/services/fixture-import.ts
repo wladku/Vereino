@@ -1,7 +1,7 @@
 // The fixture import's reads (fixture import spec `.ai/specs/2026-12-19-vereino-fixture-import.md`, phase 1, #1853;
 // REQ-FI01…FI04, REQ-FI06; DD-FI04…DD-FI10, DD-FI12): the team (a live `team` group in the caller's coordinator or
-// club administrator scope; another club's id answers 404 `group_not_found` like an unknown one, D-034), the home place,
-// the snapshot of the team's matches, the classification of the rows with their opening-hours and `findConflicts`
+// club administrator scope; another club's id answers 404 `fixture_group_not_found` like an unknown one, D-034), the
+// home place, the snapshot of the team's matches, the classification of the rows with their opening-hours and `findConflicts`
 // checks, and the stamps behind the preview hash (DD-FI07). Shared by `POST /api/activities/fixtures/preview` (mode
 // `preview`: a failing occupancy provider only warns) and the command `activities.fixtures.import` (mode `save`, under
 // the schedule lock: it fails closed). No writes here.
@@ -76,8 +76,9 @@ export function fixtureEm(ctx: CommandRuntimeContext): EntityManager {
 }
 
 /**
- * The team of the request, in the caller's coordinator or club administrator scope (DD-FI10): 404 `group_not_found`
- * for another club's or an unknown group, 403 `scope_denied` for a team of another section, 422 for a class group.
+ * The team of the request, in the caller's coordinator or club administrator scope (DD-FI10): 404
+ * `fixture_group_not_found` for another club's or an unknown group, 403 `scope_denied` for a team of another section,
+ * 422 for a class group.
  */
 export async function authorizedTeam(
   ctx: CommandRuntimeContext,
@@ -99,7 +100,7 @@ export async function fixtureTeam(
   groupId: string,
 ): Promise<GroupDirectoryEntry> {
   const group = (await findGroups(ctx.container, scope, [groupId], em)).get(groupId) ?? null
-  if (!group) return activitiesErrors.throw('group_not_found', { field: 'groupId' })
+  if (!group) return activitiesErrors.throw('fixture_group_not_found', { field: 'groupId' })
   return group
 }
 
