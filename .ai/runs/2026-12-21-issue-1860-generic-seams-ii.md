@@ -77,6 +77,14 @@ See the PR diff; summary: `groups/{di.ts,README.md,lib/participant-counts.ts,lib
 - `yarn db:generate` (offline): only `payments` changed (the migration above).
 - `npx jest …external-collections… …participant-counts… --coverage`: 18 passed, 100 % for both files.
 - `yarn generate` ok; `yarn typecheck` exit 0.
+- `yarn test:integration:vereino --filter ISSUE-1860` (payments spec only, before the PC-8 merge): 1 passed (2.1m).
+- `yarn verify` before the merge: the first run failed at `lint` with 2 errors in the new test files:
+  `no-confusing-void-expression` in the probe runner of `_fixtures/payments.ts`, and
+  `no-unnecessary-type-assertion` in the spec. After the fix, `yarn verify --from typecheck:qa` passed every step.
+- After merging PC-8:
+  - `yarn verify`: all 28 steps passed.
+  - `yarn test:integration:vereino --filter ISSUE-1860` (both specs, payments and communication): 2 passed (1.9m).
+  - `yarn guard`: no blocking findings.
 
 ## PC-8
 
@@ -105,4 +113,6 @@ See the PR diff; summary: `groups/{di.ts,README.md,lib/participant-counts.ts,lib
 
 ## Open problems / next steps
 
-- None yet.
+- PC-8 has no UI for module scopes in the core pages (see PC-8 above). A consumer brings its own.
+- The private package's own tests will exercise the real consumers.
+- An empty commit `ddf9aeba9` slipped into the branch history. It is harmless, because the PR is squash-merged.
