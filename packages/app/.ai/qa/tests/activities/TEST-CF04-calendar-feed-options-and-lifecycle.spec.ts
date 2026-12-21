@@ -24,14 +24,16 @@ import { publish } from '../_fixtures/publication'
 // the feed's version — the place (`LOCATION`, name and address, no coordinates) and the wards' first names appear —
 // and a stale version answers 409. A feed read writes `last_read_on` without changing the version, so a `PUT` with the
 // version read before the read succeeds. Reissue gives a new address and ends the old one (404); revoke ends the feed
-// (404) and the profile shows none. `coach` is refused in phase 1 (422), and so is an empty list. The audit entries of every change hold neither an address nor its hash.
+// (404) and the profile shows none. An empty or unknown list is refused (422); `coach` for a guardian without
+// `activities.coach` is refused with 403 `scope_denied` (phase 2, #1852; the coach's own feed is TEST-CF10). The audit
+// entries of every change hold neither an address nor its hash.
 test.describe.configure({ timeout: 600_000 })
 
 function escaped(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
 }
 
-test('TEST-CF04 options, version conflicts, reissue and revoke of a calendar feed; coach refused in phase 1; no address in the audit', async ({
+test('TEST-CF04 options, version conflicts, reissue and revoke of a calendar feed; coach refused without the feature; no address in the audit', async ({
   request,
 }) => {
   const club = await createClub(request, 'test-cf04')
@@ -44,10 +46,13 @@ test('TEST-CF04 options, version conflicts, reissue and revoke of a calendar fee
     app = await startClubDomainApp({ VEREINO_CALENDAR_FEEDS: 'on' })
     const guardian = family.guardian.token
 
-    // Phase 1 refuses `coach`, and an empty list.
+    // `coach` needs `activities.coach` (403); an empty or unknown list is refused (422).
     const coach = await createFeed(request, guardian, { perspectives: ['coach'] })
-    expect(coach.status, JSON.stringify(coach.body)).toBe(422)
-    expect(coach.body?.code).toBe('calendar_feed_perspectives_invalid')
+    expect(coach.status, JSON.stringify(coach.body)).toBe(403)
+    expect(coach.body?.code).toBe('scope_denied')
+    const unknown = await createFeed(request, guardian, { perspectives: ['wards', 'club'] })
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(422)
+    expect(unknown.body?.code).toBe('calendar_feed_perspectives_invalid')
     const none = await createFeed(request, guardian, { perspectives: [] })
     expect(none.status, JSON.stringify(none.body)).toBe(422)
     expect(none.body?.code).toBe('calendar_feed_perspectives_invalid')

@@ -872,7 +872,8 @@ export const coverRequestListQuerySchema = z
 
 /**
  * The personal calendar feed (calendar subscription feed spec *API*, #1827). Perspectives are strings here: an empty,
- * unknown or (in phase 1) `coach` list answers 422 `calendar_feed_perspectives_invalid` from the command, not a 400.
+ * unknown list answers 422 `calendar_feed_perspectives_invalid` from the command, not a 400; `coach` without
+ * `activities.coach` answers 403 `scope_denied` (phase 2, #1852).
  * `locale` is optional on create (the request's language otherwise); `updatedAt` is the feed's version.
  */
 export const calendarFeedCreateSchema = z
