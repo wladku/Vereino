@@ -2,7 +2,7 @@
 // The groups and sections of one ward on `/club/profile` and `/club/wards/[personId]` (E06-S22 #104; README M-10):
 // one read of `GET /api/groups/member-groups` per page (a shared query), filtered to the ward the spot names. `compact`
 // is the line inside a ward card; `section` is the ward page's own section with a heading.
-import * as React from 'react'
+import type * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'

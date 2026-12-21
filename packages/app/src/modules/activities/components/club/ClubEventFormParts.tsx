@@ -6,7 +6,7 @@
 // of `RequiredMark` and its control carries `aria-required`; a failed save lists the problems at the top
 // (`ErrorSummary`), marks each field (`fieldProblemProps`, the message under it from `FieldErrorMessage`) and moves the
 // focus to the first one (`focusFirstProblem` of `@vereino/ui`). A missing value says which field it is.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'

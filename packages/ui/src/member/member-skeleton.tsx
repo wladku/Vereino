@@ -3,7 +3,6 @@
 // does not jump when the content arrives. The grey pieces are the platform's `Skeleton` primitive inside an
 // `aria-hidden` box; the region carries `aria-busy` and a visually hidden status line names what is loading (the text
 // comes in through `label`, from the module's catalog).
-import * as React from 'react'
 import { Skeleton } from '@open-mercato/ui/primitives/skeleton'
 
 export type MemberSkeletonShape = 'tiles' | 'rows' | 'fields'

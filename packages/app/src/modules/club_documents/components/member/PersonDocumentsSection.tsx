@@ -5,7 +5,7 @@
 // **Download confirmation**, or awaiting with a link to read and confirm. The section checks `club_documents.confirm`
 // before its first read and hides when refused or when the person is not the caller's (404). Loading, empty and error
 // with retry; `hideWhenEmpty` (the profile) renders nothing for a member nothing applies to.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

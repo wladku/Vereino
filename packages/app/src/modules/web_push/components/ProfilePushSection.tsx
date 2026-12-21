@@ -5,7 +5,7 @@
 // permission only after a tap; the categories and quiet hours save on change with `updatedAt` (409 → reload); the
 // person's devices with Remove; a test push to this device. The section renders nothing for an account without
 // `web_push.use` (checked before any other read, so a refusal never reaches the page).
-import * as React from 'react'
+import type * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'

@@ -6,7 +6,7 @@
 // `activities`. Before its first read it checks `activities.attendance.declare` (the route's feature), so a caller
 // without it sees nothing and no refused call; the route's 404 (not the caller nor their ward) hides the card
 // (lesson `club-spot-widgets-hide-themselves-when-refused`).
-import * as React from 'react'
+import type * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'

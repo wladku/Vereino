@@ -5,7 +5,7 @@
 // month; "No closed sessions this month" when the coach closed none; a warning counts the month's sessions still
 // waiting for their attendance list. Reached from More → My units. Hours led and hours as substitute follow the counts
 // (coach substitutions spec REQ-CS07; #1583); `?month=YYYY-MM` (the monthly summary's link) opens that month.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

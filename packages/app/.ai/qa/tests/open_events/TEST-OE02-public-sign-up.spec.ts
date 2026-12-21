@@ -113,7 +113,7 @@ test('TEST-OE02 a team and a guardian sign up with the fields of BR-OE1/BR-OE2; 
     }
     const missing = await submitEntry(event.clubSlug, event.eventSlug, { ...team, playersCount: 61 })
     expect(missing.status, missing.text).toBe(422)
-    expect(Object.keys((missing.body?.fieldErrors ?? {}) as Record<string, string>)).toContain('playersCount')
+    expect(Object.keys(missing.body?.fieldErrors ?? {})).toContain('playersCount')
 
     // The honeypot.
     const bot = await submitEntry(

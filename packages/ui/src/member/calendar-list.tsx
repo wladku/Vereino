@@ -3,8 +3,8 @@
 // the section's name — never colour alone), title, place, group, coach, badges and actions. Tailwind on the platform's
 // tokens, a single column at 375 px; the module decides what an action id means and passes the labels, the link
 // component and the empty state's action.
-import * as React from 'react'
 import { calendarSections, type CalendarDay, type CalendarItem } from '@vereino/core'
+import type * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { ChartLegend, ChartLegendDot, type ChartLegendColor } from '@open-mercato/ui/primitives/chart-legend'
 import { StatusTag } from '#tsx/status/status-tag'

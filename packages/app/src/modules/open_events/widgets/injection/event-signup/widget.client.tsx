@@ -7,7 +7,7 @@
 // sign-up form (P-OE2, #1112); there is no disabled button otherwise. Phase 4 (#1114, REQ-OE14, REQ-OE15, BR-OE9,
 // BR-OE10): a team category lists its accepted teams by team and club name, an individual category says how many
 // signed up, and published final standings follow — never a person's or a child's name.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
