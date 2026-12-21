@@ -56,7 +56,11 @@ describe('externalCollectionRefusal (PC-5)', () => {
   it('lets one of two collections of the same charge win; the other answers charge_already_paid', () => {
     const first = externalCollectionRefusal({ charge: open, amount: 10000, paidOn: TODAY, today: TODAY })
     expect(first).toBeNull()
-    const afterFirst: CollectibleCharge = { status: settledStatus('open', 10000, 10000), sourceType: 'fee', remaining: 0 }
+    const afterFirst: CollectibleCharge = {
+      status: settledStatus('open', 10000, 10000),
+      sourceType: 'fee',
+      remaining: 0,
+    }
     expect(afterFirst.status).toBe('paid')
     expect(externalCollectionRefusal({ charge: afterFirst, amount: 10000, paidOn: TODAY, today: TODAY })).toBe(
       'charge_already_paid',
@@ -66,9 +70,9 @@ describe('externalCollectionRefusal (PC-5)', () => {
   it('races the online checkout on the charge lock: whichever pays it first wins, the other answers 409', () => {
     // Collection first: the checkout of the now paid charge answers 409 charge_not_open.
     expect(externalCollectionRefusal({ charge: open, amount: 10000, paidOn: TODAY, today: TODAY })).toBeNull()
-    expect(
-      checkoutRefusal([{ visible: true, payerMissing: false, status: settledStatus('open', 10000, 10000) }]),
-    ).toBe('charge_not_open')
+    expect(checkoutRefusal([{ visible: true, payerMissing: false, status: settledStatus('open', 10000, 10000) }])).toBe(
+      'charge_not_open',
+    )
     // Online payment first: the collection of the now paid charge answers 409 charge_already_paid.
     expect(checkoutRefusal([{ visible: true, payerMissing: false, status: 'open' }])).toBeNull()
     expect(
@@ -89,7 +93,8 @@ describe('externalCollectionRefusal (PC-5)', () => {
 
   it('takes a module key as collector type and origin', () => {
     for (const key of ['venue', 'my_module.collector', 'a.b_c.d1']) expect(COLLECTOR_KEY_PATTERN.test(key)).toBe(true)
-    for (const key of ['', 'Upper', '1abc', 'a..b', 'a.', 'a-b', 'a b']) expect(COLLECTOR_KEY_PATTERN.test(key)).toBe(false)
+    for (const key of ['', 'Upper', '1abc', 'a..b', 'a.', 'a-b', 'a b'])
+      expect(COLLECTOR_KEY_PATTERN.test(key)).toBe(false)
   })
 })
 
