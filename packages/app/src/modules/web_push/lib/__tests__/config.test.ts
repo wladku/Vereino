@@ -11,8 +11,10 @@ import {
   vapidSubject,
 } from '../config'
 
+// A fixed private key: `getPrivateKey()` drops leading zero bytes, so a random key is 31 bytes about once in 256
+// runs and the valid-pair assertions fail (lesson `random-test-keys-drop-leading-zero-bytes`).
 const ecdh = createECDH('prime256v1')
-ecdh.generateKeys()
+ecdh.setPrivateKey(Buffer.alloc(32, 0x5a))
 const keys = {
   publicKey: ecdh.getPublicKey().toString('base64url'),
   privateKey: ecdh.getPrivateKey().toString('base64url'),
