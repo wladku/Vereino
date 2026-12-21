@@ -122,7 +122,9 @@ const purgeDeclarationLinks: ModuleCli = {
       'activities.declaration_links.purge_dead',
       { input: now ? { now } : {}, ctx: jobCommandContext(container, { tenantId: tenant, organizationId: org }) },
     )
-    process.stdout.write(`${JSON.stringify({ now: result.now, deleted: result.deleted })}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ now: result.now, deleted: result.deleted, deletedCalendarFeeds: result.deletedCalendarFeeds })}\n`,
+    )
   },
 }
 

@@ -91,6 +91,8 @@ test('ISSUE-1468 profile on a phone: jump list, and a neutral medical status for
         uiTextIn(locale, 'people.club.profile.jump.consents'),
         uiTextIn(locale, 'people.club.profile.jump.wards'),
         uiTextIn(locale, 'people.club.profile.jump.notifications'),
+        // The calendar feed section (#1827), on while `VEREINO_CALENDAR_FEEDS` is on in the test app.
+        uiTextIn(locale, 'people.club.profile.jump.calendar'),
         uiTextIn(locale, 'people.club.profile.jump.account'),
       ])
       // The own consents and the own medical block stay open; the missing certificate is neutral, not red.
@@ -117,6 +119,7 @@ test('ISSUE-1468 profile on a phone: jump list, and a neutral medical status for
     await expectJumpLands(page, 'consents', 'club-profile-consents')
     await expectJumpLands(page, 'wards', 'club-profile-wards')
     await expectJumpLands(page, 'notifications', 'club-profile-push')
+    await expectJumpLands(page, 'calendar', 'club-profile-calendar-feed')
     await expectJumpLands(page, 'account', 'club-profile-password')
     expect(violations).toEqual({})
 

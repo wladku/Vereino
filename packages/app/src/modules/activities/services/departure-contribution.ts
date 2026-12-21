@@ -37,7 +37,8 @@ import {
 import { handOverEntryKind, handOverNeeds, handOverTarget, restorable } from '../lib/departure-handover'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 import { deletePictureRows, picturesMarking, releasePictureFiles } from './club-event-pictures'
-import { clubClock, coachCandidateIds, findGroups } from './directory'
+import { deleteCalendarFeedsOfUser } from '../data/queries'
+import { clubClock, coachCandidateIds, findGroups, findUserIds } from './directory'
 import { supersedeCoverRequests } from './substitution-writes'
 import { substitutionStepsOf } from './substitutions'
 
@@ -325,6 +326,9 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         noticeIds.length > 0 ? await em.nativeDelete(AbsenceNotice, { ...scope, id: { $in: noticeIds } }) : 0
       const resultsDeleted = await em.nativeDelete(CompetitionResult, { ...scope, personId: subject.personId })
       // Coach substitutions spec *Data Models* (#1581): the person's notes on their cover requests are cleared.
+      // Calendar subscription feed spec REQ-CF08 (#1827): the feeds of the person's account are deleted at once.
+      const userId = (await findUserIds(container, scope, [subject.personId], em)).get(subject.personId)
+      const feedsDeleted = userId ? await deleteCalendarFeedsOfUser(em, scope, userId) : 0
       const coverNotesCleared = await em.nativeUpdate(
         CoverRequest,
         { ...scope, requestedByPersonId: subject.personId, note: { $ne: null } },
@@ -338,6 +342,7 @@ export function createDepartureContribution(container: AwilixContainer): Departu
           { table: 'activities_attendances', rows: unlinked },
           { table: 'activities_competition_results', rows: resultsDeleted },
           { table: 'activities_cover_requests', rows: coverNotesCleared },
+          { table: 'activities_calendar_feeds', rows: feedsDeleted },
         ],
         kept: [],
         erased: [

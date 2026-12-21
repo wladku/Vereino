@@ -20,6 +20,7 @@ import {
   purgeDeclarationLinksSchema,
   sendRemindersSchema,
 } from '../data/validators'
+import { calendarFeedService } from '../services/calendar-feeds'
 import { declarationLinkService, sendDeclarationReminders, type ReminderCounts } from '../services/declaration-links'
 import {
   ATTENDANCE_RESOURCE_KIND,
@@ -163,6 +164,8 @@ export type PurgeDeclarationLinksResult = {
   actingRole: ActingRole
   now: string
   deleted: number
+  /** Calendar subscription feed spec *Retention* (#1827): the dead calendar feeds deleted in the same run. */
+  deletedCalendarFeeds: number
 }
 
 /**
@@ -192,12 +195,14 @@ const purgeDeclarationLinksCommand: CommandHandler<Record<string, unknown>, Purg
       const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
       const now = authorized.parsed.now ? new Date(authorized.parsed.now) : new Date()
       const deleted = await declarationLinkService(ctx.container).purgeDead(em, scope, now)
-      logger.info('Dead declaration links purged', { ...scope, now: now.toISOString(), deleted })
-      return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), deleted }
+      // The calendar feeds' dead addresses go in the same daily job (no new job key; spec *Retention*).
+      const deletedCalendarFeeds = await calendarFeedService(ctx.container).purgeDead(em, scope, now)
+      logger.info('Dead declaration links purged', { ...scope, now: now.toISOString(), deleted, deletedCalendarFeeds })
+      return { ...scope, actingRole: authorized.actingRole, now: now.toISOString(), deleted, deletedCalendarFeeds }
     })
   },
   async buildLog({ result }) {
-    if (result.deleted === 0) return null
+    if (result.deleted === 0 && result.deletedCalendarFeeds === 0) return null
     const { translate } = await resolveTranslations()
     return {
       actionLabel: translate(
@@ -208,7 +213,12 @@ const purgeDeclarationLinksCommand: CommandHandler<Record<string, unknown>, Purg
       resourceId: result.organizationId,
       tenantId: result.tenantId,
       organizationId: result.organizationId,
-      context: { actingRole: result.actingRole, now: result.now, deleted: result.deleted },
+      context: {
+        actingRole: result.actingRole,
+        now: result.now,
+        deleted: result.deleted,
+        deletedCalendarFeeds: result.deletedCalendarFeeds,
+      },
     }
   },
 }

@@ -315,6 +315,33 @@
         }
       ]
     },
+    "/api/activities/calendar-feed": {
+      "GET": { "probe": "read" },
+      "POST": {
+        "probe": "exempt",
+        "why": "Turns on the session user's own calendar feed in the caller's own club; the body holds only options (perspectives, place, first names, language) and names no record, so it cannot address club B. The feed is read back by the GET probe (TEST-CF01, TEST-CF06)."
+      },
+      "PUT": {
+        "probe": "exempt",
+        "why": "Changes the options of the session user's own feed only; the body names no record but the caller's own lock token (TEST-CF02, TEST-CF06)."
+      },
+      "DELETE": {
+        "probe": "exempt",
+        "why": "Turns off the session user's own feed only; the body names no record but the caller's own lock token (TEST-CF05, TEST-CF06)."
+      }
+    },
+    "/api/activities/calendar-feed/reissue": {
+      "POST": {
+        "probe": "exempt",
+        "why": "Issues a new address for the session user's own feed only; the body names no record but the caller's own lock token (TEST-CF05, TEST-CF06)."
+      }
+    },
+    "/api/activities/calendar-feeds/[token]": {
+      "GET": {
+        "probe": "exempt",
+        "why": "Sessionless and host-bound: a feed address answers only on its own club's address, which the shared test app does not have; another club's address, an unknown, expired or revoked address all answer the same 404 (TEST-CF05, TEST-CF06)."
+      }
+    },
     "/api/activities/club-events": {
       "GET": [
         { "probe": "read" },

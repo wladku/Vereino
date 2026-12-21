@@ -26,6 +26,8 @@ export const injectionTable: ModuleInjectionTable = {
   'vereino:club:profile:sections': [
     { widgetId: 'activities.injection.club-own-absences', priority: 150 },
     { widgetId: 'activities.injection.club-own-attendance', priority: 140 },
+    // Calendar subscription feed spec phase 1 (#1827): "Calendar on your phone", after the notifications section.
+    { widgetId: 'activities.injection.profile-calendar-feed', priority: 95 },
   ],
   // Phase 2 (#1421): the group's open absence notices, linked from `groups`' group page.
   // Attendance statistics (E51, #1687): the link to the group's attendance statistics.

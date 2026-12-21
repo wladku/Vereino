@@ -104,6 +104,7 @@ describe('activitiesExportPart', () => {
       { table: 'activities_attendances', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_competition_results', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_declaration_tokens', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
+      { table: 'activities_calendar_feeds', activity: 'A24', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_contact_access_log', activity: 'A10', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_substitution_entries', activity: 'A3', portable: false, rows: [], reviewFields: ['reason'] },
       {
@@ -288,6 +289,50 @@ describe('activitiesExportPart', () => {
       expect.objectContaining({ id: 'tok-2', lastUsedAt: null }),
     ])
     expect(Object.keys(section(part, 'activities_declaration_tokens').rows[0])).not.toContain('tokenHash')
+  })
+
+  it('shows a calendar feed with its options and dates, never the address or the hash (#1827)', () => {
+    const part = activitiesExportPart(
+      input({
+        calendarFeeds: [
+          {
+            id: 'feed-1',
+            perspectives: ['wards'],
+            showPlace: true,
+            showFirstNames: false,
+            locale: 'pl',
+            createdAt: T0,
+            expiresAt: T1,
+            lastReadOn: '2026-11-03',
+            deletedAt: T1,
+          },
+          {
+            id: 'feed-2',
+            perspectives: ['self', 'wards'],
+            showPlace: false,
+            showFirstNames: true,
+            locale: 'en',
+            createdAt: T0,
+            expiresAt: T1,
+          },
+        ],
+      }),
+    )
+    expect(section(part, 'activities_calendar_feeds').rows).toEqual([
+      {
+        id: 'feed-1',
+        perspectives: ['wards'],
+        showPlace: true,
+        showFirstNames: false,
+        locale: 'pl',
+        createdAt: T0.toISOString(),
+        expiresAt: T1.toISOString(),
+        lastReadOn: '2026-11-03',
+        revokedAt: T1.toISOString(),
+      },
+      expect.objectContaining({ id: 'feed-2', lastReadOn: null, revokedAt: null }),
+    ])
+    expect(Object.keys(section(part, 'activities_calendar_feeds').rows[0])).not.toContain('tokenHash')
   })
 
   it('shows a contact read with its date, purpose and session, and the reader as a role label only', () => {

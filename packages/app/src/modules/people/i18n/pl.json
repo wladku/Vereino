@@ -1195,5 +1195,6 @@
   "people.imports.template.example.group": "Żaki",
   "people.imports.template.download": "Pobierz szablon (CSV)",
   "people.imports.upload.columns": "Przydatne kolumny: imię i nazwisko dziecka (wymagane), data urodzenia, PESEL (wiersz z nim nie czeka w kolejce do przejrzenia), imię, nazwisko, e-mail i telefon rodzica oraz „Grupa” z dokładną nazwą aktywnej grupy, dzięki której dziecko od razu do niej trafia. Szablon ma te kolumny i jeden przykładowy wiersz do zastąpienia.",
-  "people.imports.upload.groupHint": "Żadna kolumna nie jest przypisana do pola „Grupa”. Dzieci mogą od razu trafić do swoich grup: dodaj kolumnę „Grupa” z dokładną nazwą aktywnej grupy albo wskaż kolumnę, która ją zawiera."
+  "people.imports.upload.groupHint": "Żadna kolumna nie jest przypisana do pola „Grupa”. Dzieci mogą od razu trafić do swoich grup: dodaj kolumnę „Grupa” z dokładną nazwą aktywnej grupy albo wskaż kolumnę, która ją zawiera.",
+  "people.club.profile.jump.calendar": "Kalendarz"
 }

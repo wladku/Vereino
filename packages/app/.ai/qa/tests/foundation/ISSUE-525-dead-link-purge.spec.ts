@@ -8,12 +8,14 @@ import { createClub, mercato, type Club } from '../_fixtures/club'
 // link tokens that expired, were used (single-use rental links) or were deleted at least 30 days ago, and keep a valid
 // link and one dead for less (the negative case). Each run touches only its own club, a second run deletes nothing,
 // and `set-up-club` registers each job once a day. The rows are seeded directly: the job reads only the scope and the
-// time columns, and the tables hold scalar ids without foreign keys.
+// time columns, and the tables hold scalar ids without foreign keys. The declaration link job also purges the dead
+// calendar feeds (`activities_calendar_feeds`, retention R32; calendar subscription feed spec, #1827), counted apart.
 test.describe.configure({ timeout: 300_000 })
 
 const DAY = 24 * 60 * 60 * 1000
 
-type Table = 'activities_declaration_tokens' | 'payments_order_links' | 'facilities_rental_links'
+type Table =
+  'activities_declaration_tokens' | 'activities_calendar_feeds' | 'payments_order_links' | 'facilities_rental_links'
 
 type Seed = { label: string; expiresAt: Date; usedAt?: Date | null; deletedAt?: Date | null }
 
@@ -41,6 +43,14 @@ async function seedLink(club: Club, table: Table, seed: Seed): Promise<string> {
             created_at, updated_at)
          values ($1, $2, $3, $4, $5, $6, $7, $8, now(), now())`,
         [...scope, ...times, randomUUID(), randomUUID()],
+      )
+    } else if (table === 'activities_calendar_feeds') {
+      await client.query(
+        `insert into activities_calendar_feeds
+           (id, organization_id, tenant_id, token_hash, expires_at, deleted_at, user_id, perspectives, locale,
+            created_at, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, '{self}', 'en', now(), now())`,
+        [...scope, ...times, randomUUID()],
       )
     } else {
       await client.query(
@@ -79,8 +89,13 @@ async function purgeSchedules(organizationId: string) {
   })
 }
 
-const JOBS: Array<{ table: Table; cli: string[] }> = [
+const JOBS: Array<{ table: Table; cli: string[]; count?: 'deletedCalendarFeeds' }> = [
   { table: 'activities_declaration_tokens', cli: ['activities', 'purge-declaration-links'] },
+  {
+    table: 'activities_calendar_feeds',
+    cli: ['activities', 'purge-declaration-links'],
+    count: 'deletedCalendarFeeds',
+  },
   { table: 'payments_order_links', cli: ['payments', 'run-job', '--job', 'purge-order-links'] },
   { table: 'facilities_rental_links', cli: ['facilities', 'purge-rental-links'] },
 ]
@@ -94,7 +109,9 @@ test('ISSUE-525 the daily jobs delete link tokens dead for 30 days and keep the 
     const ago = (days: number) => new Date(now.getTime() - days * DAY)
     const ahead = (days: number) => new Date(now.getTime() + days * DAY)
 
-    for (const { table, cli } of JOBS) {
+    for (const { table, cli, count = 'deleted' } of JOBS) {
+      const run = (target: Club) =>
+        (mercato([...cli, ...scopeArgs(target), '--now', now.toISOString()]) as Record<string, number>)[count]
       const singleUse = table === 'facilities_rental_links'
       const dead = [
         await seedLink(club, table, { label: 'expired 31 days ago', expiresAt: ago(31) }),
@@ -112,17 +129,13 @@ test('ISSUE-525 the daily jobs delete link tokens dead for 30 days and keep the 
       ]
       const otherClub = await seedLink(other, table, { label: 'other club, expired 31 days ago', expiresAt: ago(31) })
 
-      const first = mercato([...cli, ...scopeArgs(club), '--now', now.toISOString()]) as { deleted: number }
-      expect(first.deleted, table).toBe(dead.length)
+      expect(run(club), table).toBe(dead.length)
       expect(await remainingIds(table, [...dead, ...kept, otherClub]), table).toEqual([...kept, otherClub].sort())
 
-      const second = mercato([...cli, ...scopeArgs(club), '--now', now.toISOString()]) as { deleted: number }
-      expect(second.deleted, table).toBe(0)
+      expect(run(club), table).toBe(0)
 
       // The other club's own run deletes its dead link.
-      expect((mercato([...cli, ...scopeArgs(other), '--now', now.toISOString()]) as { deleted: number }).deleted).toBe(
-        1,
-      )
+      expect(run(other), table).toBe(1)
       expect(await remainingIds(table, [otherClub]), table).toEqual([])
     }
 
