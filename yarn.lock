@@ -56,14 +56,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.95
-  resolution: "@ai-sdk/cohere@npm:4.0.95"
+  version: 4.0.98
+  resolution: "@ai-sdk/cohere@npm:4.0.98"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.40"
-    "@ai-sdk/provider-utils": "npm:5.0.91"
+    "@ai-sdk/provider": "npm:4.0.41"
+    "@ai-sdk/provider-utils": "npm:5.0.93"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/be2814bd035c5ad5efa027604bdd2be2289b0e7fc5517b07eeeb426516b82c410a72cbfb92ca39c8de4f2b234bb020e6950057577342bba38905739a6d7f40ed
+  checksum: 10c0/9f750ba3a442dd3aea7a65fb3935782410c1f2066dd5d3264fe05221c367791003604a3d2c29933c2ee975f07bf865765c5e5f6fb7d26ba2a7b8c69805eae312
   languageName: node
   linkType: hard
 
@@ -223,6 +223,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ai-sdk/provider-utils@npm:5.0.93":
+  version: 5.0.93
+  resolution: "@ai-sdk/provider-utils@npm:5.0.93"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.41"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/5a06186cd50805113334737fd616d23843e2906ab59a5042b0163c56333a4dc6e327db8db85150049feb858c7b91b8b3929e9c21435c8865527ebc4800d9cc8a
+  languageName: node
+  linkType: hard
+
 "@ai-sdk/provider@npm:4.0.28, @ai-sdk/provider@npm:^4.0.3":
   version: 4.0.28
   resolution: "@ai-sdk/provider@npm:4.0.28"
@@ -247,6 +261,15 @@ __metadata:
   dependencies:
     json-schema: "npm:^0.4.0"
   checksum: 10c0/53aabead73f6eb03752550c46084d8097cdc1a43022bb3d6836713a01d3afaadcab80287e236ea31ae208c2b6c7b1e2212784a5f112faf1d9f6d1cb493c6d9c5
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider@npm:4.0.41":
+  version: 4.0.41
+  resolution: "@ai-sdk/provider@npm:4.0.41"
+  dependencies:
+    json-schema: "npm:^0.4.0"
+  checksum: 10c0/88b983339cb6dce555a9d62f8599bd60d932e964fbadbcf2c8172d7cc5382b75e8522d5ad137bfc7ce686149e1992ee1111f3c9e1acdc1dd122c307a07a3579f
   languageName: node
   linkType: hard
 
