@@ -1,7 +1,8 @@
 'use client'
 // "Calendar on your phone" on `/club/profile` (calendar subscription feed spec *UI* → `/club/profile` section, J-CF01,
-// J-CF04; REQ-CF01, REQ-CF05, REQ-CF06; phase 1 #1827), on `people`'s spot `vereino:club:profile:sections`. Off: what
-// the calendar will show, the perspectives the member holds and the two content options, and "Turn on". On: the
+// J-CF03, J-CF04; REQ-CF01, REQ-CF03, REQ-CF05, REQ-CF06; phase 1 #1827, phase 2 #1852), on `people`'s spot `vereino:club:profile:sections`. Off: what
+// the calendar will show, the perspectives the member holds (the coached groups only with `activities.coach`, never
+// ticked by default) and the two content options, and "Turn on". On: the
 // address once after turning on or reissuing ("Add to iPhone or Outlook", "Add to Google Calendar", "Copy link"), when
 // the link was made and when the calendar last fetched it, the options with Save (409 → reload and say so), Reissue and
 // Turn off (both confirmed first). The section renders nothing while the instance switch is off, and nothing for a
@@ -19,9 +20,10 @@ import {
   Notice,
   fieldProblemProps,
   focusFirstProblem,
+  useVocabularyT,
   type FieldProblem,
 } from '@vereino/ui'
-import { defaultPerspectives } from '../../lib/calendar-feed'
+import { defaultPerspectives, usablePerspectives } from '../../lib/calendar-feed'
 import {
   CALENDAR_FEED_SECTION_ID,
   createCalendarFeed,
@@ -45,7 +47,8 @@ const ADDRESS_HEADING_ID = 'club-profile-calendar-feed-address-title'
 function optionsOf(state: CalendarFeedState): FeedOptions {
   if (state.feed) {
     return {
-      perspectives: state.feed.perspectives,
+      // A feed kept `coach` after the member lost `activities.coach`: the option is hidden and a save drops it.
+      perspectives: usablePerspectives(state.feed.perspectives, state.available),
       showPlace: state.feed.showPlace,
       showFirstNames: state.feed.showFirstNames,
     }
@@ -54,7 +57,8 @@ function optionsOf(state: CalendarFeedState): FeedOptions {
 }
 
 export function ProfileCalendarFeedSection() {
-  const t = useT()
+  // The coach option names the club's own word for a coach (section vocabulary, `__instruction`, `__classes`).
+  const t = useVocabularyT(useT())
   const locale = useLocale()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [load, setLoad] = React.useState<Load>({ status: 'loading' })
@@ -97,7 +101,7 @@ export function ProfileCalendarFeedSection() {
   if (load.status === 'ready') {
     const { available, feed } = load.data
     if (!available.enabled) return null
-    if (!feed && !available.self && !available.wards) return null
+    if (!feed && !available.self && !available.wards && !available.coach) return null
   }
 
   const frame = (body: React.ReactNode) => (
@@ -289,6 +293,18 @@ export function ProfileCalendarFeedSection() {
             disabled={busy}
             onCheckedChange={(checked) => {
               togglePerspective('self', checked)
+            }}
+          />
+        ) : null}
+        {available.coach ? (
+          <MemberSwitchField
+            id="club-profile-calendar-feed-coach"
+            label={t('activities.calendarFeed.perspectives.coach')}
+            description={t('activities.calendarFeed.perspectives.coachHint')}
+            checked={options.perspectives.includes('coach')}
+            disabled={busy}
+            onCheckedChange={(checked) => {
+              togglePerspective('coach', checked)
             }}
           />
         ) : null}

@@ -6,7 +6,7 @@ import { feedTokenOf } from '../_fixtures/calendar-feeds'
 import { birthDateTurning, calendarDate, createClub, createPerson, uniqueSuffix } from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
-import { addMembership, createGroup } from '../_fixtures/groups'
+import { addMembership, createGroup, signedInStaff } from '../_fixtures/groups'
 import { getMe, putMe } from '../_fixtures/members'
 import { createGuardianship } from '../_fixtures/people'
 import { publish } from '../_fixtures/publication'
@@ -19,6 +19,9 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // live region says so), reissues it (a new address after a confirmation) and turns it off (after a confirmation).
 // `/club/calendar` links to the section. No member read of the page answers 403 or 404. With the switch off (a club
 // address of an app started with `VEREINO_CALENDAR_FEEDS=off`) neither the section nor the calendar link shows.
+// The coach part (REQ-CF03, J-CF03; phase 2, #1852): the guardian, who does not coach, is not offered "Sessions of the
+// groups I coach"; a coach is, unticked by default, in both languages; with the keyboard the coach ticks it and turns
+// the feed on, and after a reload the option stays ticked — at 375 px, light and dark, axe clean, no 403 or 404.
 test.describe.configure({ timeout: 600_000 })
 
 async function setProfileLocale(request: Parameters<typeof getMe>[0], token: string, locale: 'pl' | 'en') {
@@ -104,6 +107,8 @@ test('TEST-CF09 a guardian turns the calendar feed on, copies, reissues and turn
         uiTextIn(locale, 'activities.calendarFeed.title'),
       )
       await expect(page.locator('#club-profile-calendar-feed-wards')).toBeChecked()
+      // Not a coach: the coach option is not offered (phase 2, #1852).
+      await expect(page.locator('#club-profile-calendar-feed-coach')).toHaveCount(0)
       await expectNoPageOverflow(page, 375)
       Object.assign(
         violations,
@@ -207,6 +212,80 @@ test('TEST-CF09 a guardian turns the calendar feed on, copies, reissues and turn
     expect(violations).toEqual({})
   } finally {
     await app?.stop()
+    await club.cleanup()
+  }
+})
+
+test('TEST-CF09 a coach is offered the groups they coach, unticked, and turns the feed on with them', async ({
+  page,
+  request,
+}, testInfo) => {
+  const club = await createClub(request, 'test-cf09-coach')
+  try {
+    const admin = club.adminToken
+    const today = calendarDate()
+    const section = await createStructure(request, admin, 'sections', { name: 'Akademia' })
+    const group = await createGroup(request, admin, { sectionId: section, name: 'Orliki CF09 trener', kind: 'team' })
+    const coach = await signedInStaff(request, club, { firstName: 'Tomasz', lastName: 'Prowadzący', role: 'coach' })
+    await addMembership(request, admin, { groupId: group, personId: coach.personId, role: 'coach', validFrom: today })
+
+    const refused: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && [403, 404].includes(response.status())) {
+        refused.push(`${String(response.status())} ${response.url()}`)
+      }
+    })
+    const password = await signInBrowser(page, request, club, coach.userId, coach.email)
+    const token = await getAuthToken(request, coach.email, password)
+    await prepareForAccessibilityScan(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+
+    const sectionBox = page.getByTestId('club-profile-calendar-feed')
+    const coachSwitch = page.locator('#club-profile-calendar-feed-coach')
+    const violations: Record<string, unknown> = {}
+    for (const locale of ['pl', 'en'] as const) {
+      await setProfileLocale(request, token, locale)
+      await page.goto('/club/profile')
+      await expect(sectionBox.getByTestId('club-profile-calendar-feed-off')).toBeVisible()
+      await expect(sectionBox.getByTestId('club-profile-calendar-feed-perspectives')).toContainText(
+        uiTextIn(locale, 'activities.calendarFeed.perspectives.coach'),
+      )
+      // Never ticked by default, even for a coach.
+      await expect(coachSwitch).not.toBeChecked()
+      await expectNoPageOverflow(page, 375)
+      Object.assign(
+        violations,
+        await scanInColorSchemes(
+          page,
+          testInfo,
+          `/club/profile calendar feed coach option (${locale})`,
+          async () => {
+            await expect(coachSwitch).toBeVisible()
+          },
+          { platformBaseline: true },
+        ),
+      )
+    }
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+
+    // With the keyboard: tick the coached groups and turn the feed on.
+    await coachSwitch.focus()
+    await page.keyboard.press('Space')
+    await expect(coachSwitch).toBeChecked()
+    const turnOn = sectionBox.getByTestId('club-profile-calendar-feed-turn-on')
+    await turnOn.focus()
+    await page.keyboard.press('Enter')
+    await expect(sectionBox.getByTestId('club-profile-calendar-feed-issued')).toBeVisible()
+    await expect(page.locator('#club-profile-calendar-feed-address-title')).toBeFocused()
+
+    // After a reload the feed keeps the option.
+    await page.reload()
+    await expect(sectionBox.getByTestId('club-profile-calendar-feed-on')).toBeVisible()
+    await expect(coachSwitch).toBeChecked()
+    await expectNoPageOverflow(page, 375)
+    expect(refused, 'no member read answers 403 or 404').toEqual([])
+    expect(violations).toEqual({})
+  } finally {
     await club.cleanup()
   }
 })

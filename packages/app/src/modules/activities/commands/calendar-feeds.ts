@@ -1,20 +1,33 @@
 // The member's own calendar feed (calendar subscription feed spec *API, Command, and Error Contracts*, DD-CF01…DD-CF04;
-// phase 1 #1827): create, change, reissue and revoke — each on the caller's own row only (`self_user` of the session,
-// in the session's tenant and organization), behind the instance switch `VEREINO_CALENDAR_FEEDS`. Not undoable. The raw
+// phase 1 #1827, phase 2 #1852): create, change, reissue and revoke — each on the caller's own row only (`self_user`
+// of the session, in the session's tenant and organization), behind the instance switch `VEREINO_CALENDAR_FEEDS`. Not undoable. The raw
 // token exists only in the result the route turns into the address; the action log holds the feed id, perspectives
 // and options, never the address or the hash, and keeps no redo input (`replayable: false`; lesson
-// `command-input-with-secrets-is-not-replayable`).
+// `command-input-with-secrets-is-not-replayable`). Since phase 2 the `coach` perspective is accepted for a caller who
+// holds `activities.coach` (else 403 `scope_denied`, REQ-CF03); the feed read checks the feature again on every read.
 import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole } from '@vereino/core'
-import { assertSupportedLocale, authorizeScoped, trustedScopeOf, type TargetLock } from '@/modules/foundation'
+import {
+  assertSupportedLocale,
+  authorizeScoped,
+  foundationErrors,
+  trustedScopeOf,
+  type TargetLock,
+} from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
 import { CalendarFeed } from '../data/entities'
 import { calendarFeedCreateSchema, calendarFeedUpdateSchema, calendarFeedVersionSchema } from '../data/validators'
 import { calendarFeedsEnabled, normalizedPerspectives, type CalendarFeedPerspective } from '../lib/calendar-feed'
-import { calendarFeedService, calendarFeedView, ownLiveFeed, type CalendarFeedView } from '../services/calendar-feeds'
+import {
+  calendarFeedService,
+  calendarFeedView,
+  holdsCoachFeature,
+  ownLiveFeed,
+  type CalendarFeedView,
+} from '../services/calendar-feeds'
 import { inWriteTransaction } from './shared'
 
 const RESOURCE_KIND = 'activities.calendar_feed'
@@ -43,9 +56,18 @@ function sessionUser(ctx: CommandRuntimeContext): string {
   return userId
 }
 
-async function perspectivesOf(values: readonly string[]): Promise<CalendarFeedPerspective[]> {
+/** The stored perspectives: 422 for an empty or unknown list; 403 `scope_denied` for `coach` without the feature. */
+async function perspectivesOf(
+  ctx: CommandRuntimeContext,
+  scope: Scope,
+  userId: string,
+  values: readonly string[],
+): Promise<CalendarFeedPerspective[]> {
   const perspectives = normalizedPerspectives(values)
   if (!perspectives) return activitiesErrors.throw('calendar_feed_perspectives_invalid', { field: 'perspectives' })
+  if (perspectives.includes('coach') && !(await holdsCoachFeature(ctx.container, userId, scope))) {
+    return foundationErrors.throw('scope_denied')
+  }
   return perspectives
 }
 
@@ -163,7 +185,7 @@ const createCommand: CommandHandler<Record<string, unknown>, CalendarFeedCommand
         em,
       )
       const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
-      const perspectives = await perspectivesOf(authorized.parsed.perspectives)
+      const perspectives = await perspectivesOf(ctx, scope, userId, authorized.parsed.perspectives)
       await clearBlockingFeed(em, scope, userId, now)
       const { feed, rawToken } = await issueFeed(ctx, em, scope, userId, {
         perspectives,
@@ -206,7 +228,12 @@ const updateCommand: CommandHandler<Record<string, unknown>, CalendarFeedCommand
         em,
       )
       const feed = authorized.entity as CalendarFeed
-      feed.perspectives = await perspectivesOf(authorized.parsed.perspectives)
+      feed.perspectives = await perspectivesOf(
+        ctx,
+        { tenantId: authorized.tenantId, organizationId: authorized.organizationId },
+        userId,
+        authorized.parsed.perspectives,
+      )
       feed.showPlace = authorized.parsed.showPlace
       feed.showFirstNames = authorized.parsed.showFirstNames
       feed.locale = locale

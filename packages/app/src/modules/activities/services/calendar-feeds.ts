@@ -1,5 +1,7 @@
-// The personal calendar subscription feed (calendar subscription feed spec, E56; phase 1 #1827): what the member's
-// profile section reads about their own feed, and the sessionless read behind `GET /api/activities/calendar-feeds/{token}`.
+// The personal calendar subscription feed (calendar subscription feed spec, E56; phase 1 #1827, phase 2 #1852): what
+// the member's profile section reads about their own feed, and the sessionless read behind
+// `GET /api/activities/calendar-feeds/{token}`. Phase 2 adds the coach's groups and substituted sessions (`as=coach`,
+// through `staffCalendar` in feed mode) while the holder still has `activities.coach`, checked on every read.
 //
 // System scope (Q-CF10, approved by the owner on #1771, 2026-12-20; recorded in `AGENTS.md`): `readCalendarFeed` runs,
 // only on a club's own address and after the D-024 host lookup (`clubCorePublicSite.clubForHost`), the one read-only,
@@ -32,6 +34,7 @@ import type { ClubCorePublicSite } from '../../club_core/services/public-site'
 import { CalendarFeed } from '../data/entities'
 import {
   ACTIVITIES_CALENDAR_FEEDS,
+  CALENDAR_FEED_COACH_FEATURE,
   calendarFeedWindow,
   calendarFeedsEnabled,
   expiryReminderDue,
@@ -42,7 +45,7 @@ import {
   type CalendarFeedPerspective,
   type FeedEvent,
 } from '../lib/calendar-feed'
-import { memberCalendar, type CalendarEntry } from './calendar'
+import { memberCalendar, staffCalendar, type CalendarEntry } from './calendar'
 import { attendanceSettings, type ActivitiesScope } from './directory'
 
 const logger = createLogger('activities').child({ component: 'calendar-feeds' })
@@ -105,6 +108,15 @@ export type CalendarFeedState = {
   feed: CalendarFeedView | null
 }
 
+/** Whether the user holds `activities.coach` in the club: the `coach` perspective's gate (REQ-CF03). */
+export function holdsCoachFeature(
+  container: AwilixContainer,
+  userId: string,
+  scope: ActivitiesScope,
+): Promise<boolean> {
+  return container.resolve<RbacService>('rbacService').userHasAllFeatures(userId, [CALENDAR_FEED_COACH_FEATURE], scope)
+}
+
 /** `GET /api/activities/calendar-feed`: the switch, the perspectives the caller may tick, and their own feed. */
 export async function calendarFeedState(
   container: AwilixContainer,
@@ -117,10 +129,9 @@ export async function calendarFeedState(
     return { available: { enabled: false, self: false, wards: false, coach: false }, feed: null }
   }
   const em = container.resolve<EntityManager>('em').fork()
-  const feed = await ownLiveFeed(em, scope, userId)
-  // Phase 1 (#1827): the coach perspective is not offered yet.
+  const [feed, coach] = await Promise.all([ownLiveFeed(em, scope, userId), holdsCoachFeature(container, userId, scope)])
   return {
-    available: { enabled: true, ...grantedPerspectives(grants), coach: false },
+    available: { enabled: true, ...grantedPerspectives(grants), coach },
     feed: feed ? calendarFeedView(feed) : null,
   }
 }
@@ -156,10 +167,19 @@ async function activeHolder(
 
 type MergedEntry = { entry: CalendarEntry; firstNames: string[] }
 
-/** One event per session: the member's own and the wards' entries merged, with the wards' first names. */
-function mergeEntries(own: readonly CalendarEntry[], wards: readonly CalendarEntry[]): MergedEntry[] {
+/**
+ * One event per session: the member's own, the wards' and the coached entries merged, with the wards' first names. A
+ * session the member both coaches and takes part in (or a ward does) appears once.
+ */
+function mergeEntries(
+  own: readonly CalendarEntry[],
+  wards: readonly CalendarEntry[],
+  coached: readonly CalendarEntry[] = [],
+): MergedEntry[] {
   const merged = new Map<string, MergedEntry>()
-  for (const entry of own) merged.set(entry.occurrence.id, { entry, firstNames: [] })
+  for (const entry of [...own, ...coached]) {
+    if (!merged.has(entry.occurrence.id)) merged.set(entry.occurrence.id, { entry, firstNames: [] })
+  }
   for (const entry of wards) {
     const names = entry.persons.map((person) => person.firstName)
     const existing = merged.get(entry.occurrence.id)
@@ -193,11 +213,16 @@ async function feedEntries(
   const wardIds = feed.perspectives.includes('wards') ? ids('guardian') : []
   const window = calendarFeedWindow(today)
   const ctx = { container }
-  const [own, wards] = await Promise.all([
+  // REQ-CF03: the coached groups and substituted sessions only while the holder still has `activities.coach`.
+  const coaches = feed.perspectives.includes('coach') && (await holdsCoachFeature(container, feed.userId, scope))
+  const [own, wards, coached] = await Promise.all([
     memberCalendar(ctx, scope, 'self', selfIds, window, timeZone, now, { feed: true }),
     memberCalendar(ctx, scope, 'guardian', wardIds, window, timeZone, now, { feed: true }),
+    coaches
+      ? staffCalendar(ctx, scope, grants, 'coach', window, timeZone, now, undefined, undefined, { feed: true })
+      : Promise.resolve([]),
   ])
-  return mergeEntries(own, wards)
+  return mergeEntries(own, wards, coached)
 }
 
 /**
