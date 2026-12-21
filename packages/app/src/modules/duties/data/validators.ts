@@ -51,7 +51,7 @@ export const createSlotSchema = z
   })
   .strict()
   .refine((input) => (input.occurrenceId === undefined) !== (input.clubEventId === undefined), {
-    message: 'Name exactly one of occurrenceId and clubEventId',
+    error: 'Name exactly one of occurrenceId and clubEventId',
     path: ['occurrenceId'],
   })
 

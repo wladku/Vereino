@@ -3,7 +3,7 @@
 // header facts (age category, duration against the planned minutes, players, goal, specific goals, equipment), then
 // the three parts with their exercises — name, minutes, organisation, coaching points and the image. Used on the
 // session page widget and on the outline page. The outline's files (#1732) come before the parts, to open only.
-import * as React from 'react'
+import type * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useClubVocabularyT } from '@vereino/ui'

@@ -5,7 +5,7 @@
 // switcher; navigation spec REQ-N09, #261), the page body and a footer with the club name, its published phone and the
 // club's rules link (#195) and privacy-policy link: the club's own address, else the default notice (E19-S03, #469).
 // Also the notices of a page with nothing to show and the loading and error states with retry.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

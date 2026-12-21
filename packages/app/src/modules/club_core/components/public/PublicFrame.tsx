@@ -4,7 +4,7 @@
 // language switcher; navigation spec REQ-N09, #261), the page body and the footer with the club name, its published
 // phone (E06-S07, #89) and the club's rules and privacy-policy links (#195). Personal data never appears here; the club
 // and section names are the club's own content and stay in its language.
-import * as React from 'react'
+import type * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'

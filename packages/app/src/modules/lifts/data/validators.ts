@@ -4,7 +4,7 @@ import { DIRECTIONS, NOTE_MAX, OFFER_DIRECTIONS, PICKUP_PLACE_MAX, SEATS_MAX, SE
 
 const pickupPlace = z.string().trim().min(1).max(PICKUP_PLACE_MAX)
 const note = z.string().trim().max(NOTE_MAX).nullable().optional()
-const pickupTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Expected HH:MM' })
+const pickupTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: 'Expected HH:MM' })
 const seats = z.number().int().min(SEATS_MIN).max(SEATS_MAX)
 const updatedAt = z.string().min(1)
 

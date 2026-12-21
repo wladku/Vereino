@@ -3,7 +3,7 @@
 // event, upcoming first, with its dates in the club's zone, the sign-up status ("Sign-up on", "Sign-up off", "Not set
 // up", "Cancelled"), the deadline and the number of categories, and a link to the set-up form ("Set up sign-up" before
 // the first save, "Edit sign-up" after). States: loading skeleton, error with retry, empty.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'

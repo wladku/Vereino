@@ -3,7 +3,7 @@
 // status, term end, first paid month, price guarantee and the contact; with the restriction switch on also the stage,
 // the read-only start and the deletion date. Loading shows a skeleton; no state, a refusal or a failed read render
 // nothing. The `pilot-register-*` test ids stay (DD-AS09).
-import * as React from 'react'
+import type * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatAccessDate, formatAccessMonth, useClubAccessState } from '../../../components/access-state-client'
 

@@ -10,7 +10,7 @@
 // The conditions show as an information notice "Participation requirements" above the classes (mock-up P-02, #1553).
 // Headings: h1 section, h2 blocks. States: loading, error with retry, 404 with a link back to the club page (#263) and
 // "the club does not publish a page".
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'

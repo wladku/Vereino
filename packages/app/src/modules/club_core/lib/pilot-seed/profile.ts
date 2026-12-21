@@ -27,7 +27,7 @@ const groupSchema = z
       .number()
       .min(0)
       .max(2000)
-      .refine((fee) => Math.round(fee * 100) === fee * 100, { message: 'at most two decimals' }),
+      .refine((fee) => Math.round(fee * 100) === fee * 100, { error: 'at most two decimals' }),
   })
   .superRefine((group, ctx) => {
     if (group.start >= group.end) ctx.addIssue({ code: 'custom', path: ['end'], message: 'end must follow start' })
