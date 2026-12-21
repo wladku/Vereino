@@ -91,6 +91,14 @@ export function normalizeThreadScopeParticipants(value: unknown): ThreadScopePar
     .sort((a, b) => a.personId.localeCompare(b.personId))
 }
 
+/** The participants who are persons of this club (`knownIds`: the ids the club's contact lookup found); others dropped. */
+export function participantsAmong(
+  participants: readonly ThreadScopeParticipant[],
+  knownIds: ReadonlySet<string>,
+): ThreadScopeParticipant[] {
+  return participants.filter((participant) => knownIds.has(participant.personId))
+}
+
 /** The provider's section snapshot: a section id, or null for anything else. */
 export function normalizeSectionSnapshot(value: unknown): string | null {
   return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null

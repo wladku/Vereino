@@ -24,7 +24,14 @@ import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { z } from 'zod'
-import { cancellationCoordinatorIds, findActingRole, type AudienceSpec, type GrantKind } from '@vereino/core'
+import {
+  cancellationCoordinatorIds,
+  findActingRole,
+  type AudienceContact,
+  type AudienceSpec,
+  type GrantKind,
+  type Scope,
+} from '@vereino/core'
 import {
   authorizeScoped,
   contactResolver,
@@ -88,7 +95,13 @@ import {
   directWindowStart,
 } from '../lib/direct-rules'
 import { rescheduleLines, type ReschedulePoint, type RescheduleNotice } from '../lib/reschedule'
-import { isBuiltInThreadScope, joiningParticipantRow, scopeParticipantRows } from '../lib/thread-scopes'
+import {
+  isBuiltInThreadScope,
+  joiningParticipantRow,
+  participantsAmong,
+  scopeParticipantRows,
+  type ThreadScopeParticipant,
+} from '../lib/thread-scopes'
 import {
   resolveThreadScope,
   threadScopeAccess,
@@ -186,6 +199,32 @@ async function requireScopeAccess(
   const access = await threadScopeAccess(provider, scopeCtx, { scopeId, userId: ctx.auth?.sub ?? null, personId })
   if (!access[need]) return foundationErrors.throw('scope_denied')
   return { ...scopeCtx, scopeId }
+}
+
+/**
+ * The provider's participants of a scope who are persons of this club, with their contacts: an id the club's contact
+ * lookup does not find (another club's, an unknown one) is neither stored nor reached.
+ */
+async function scopeParticipantsOf(
+  provider: ThreadScopeProvider,
+  ctx: CommandRuntimeContext,
+  scopeCtx: ThreadScopeContext,
+  scopeId: string,
+  grants: Scope,
+): Promise<{ participants: ThreadScopeParticipant[]; contacts: Map<string, AudienceContact> }> {
+  const listed = await threadScopeParticipants(provider, scopeCtx, scopeId)
+  const found = await contactResolver(ctx.container).contacts(
+    listed.map((participant) => participant.personId),
+    {
+      container: ctx.container,
+      tenantId: scopeCtx.tenantId,
+      organizationId: scopeCtx.organizationId,
+      scope: grants,
+      em: scopeCtx.em,
+    },
+  )
+  const contacts = new Map(found.map((contact) => [contact.personId, contact]))
+  return { participants: participantsAmong(listed, new Set(contacts.keys())), contacts }
 }
 
 async function participantsOf(
@@ -363,19 +402,15 @@ const createInScopeCommand: CommandHandler<Record<string, unknown>, ThreadComman
       const scopeCtx = { ...scope, em }
       const caller = { scopeId: parsed.scope.id, userId: ctx.auth?.sub ?? null, personId: authorPersonId }
       if (!(await threadScopeAccess(provider, scopeCtx, caller)).post) return foundationErrors.throw('scope_denied')
-      const [participants, sectionId] = await Promise.all([
-        threadScopeParticipants(provider, scopeCtx, parsed.scope.id),
-        threadScopeSection(provider, scopeCtx, parsed.scope.id),
-      ])
-      const contacts = await contactResolver(ctx.container).contacts(
-        participants.map((participant) => participant.personId),
-        { container: ctx.container, ...scope, scope: authorized.scope, em },
+      const { participants, contacts } = await scopeParticipantsOf(
+        provider,
+        ctx,
+        scopeCtx,
+        parsed.scope.id,
+        authorized.scope,
       )
-      const recipients = replyRecipients(
-        participants,
-        new Map(contacts.map((contact) => [contact.personId, contact])),
-        authorPersonId,
-      )
+      const sectionId = await threadScopeSection(provider, scopeCtx, parsed.scope.id)
+      const recipients = replyRecipients(participants, contacts, authorPersonId)
       const now = new Date()
       const thread = em.create(Thread, {
         id: threadId,
@@ -663,7 +698,13 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
         // The provider's participants of today join the thread (a newcomer is reached), and so does a caller the
         // provider lets post without naming them, as a member.
         const scopeCtx = await requireScopeAccess(provider, ctx, em, thread, authorPersonId, 'post')
-        const rows = await threadScopeParticipants(provider, scopeCtx, scopeCtx.scopeId)
+        const { participants: rows } = await scopeParticipantsOf(
+          provider,
+          ctx,
+          scopeCtx,
+          scopeCtx.scopeId,
+          authorized.scope,
+        )
         const named = rows.find((row) => row.personId === authorPersonId)
         await insertParticipants(
           em,

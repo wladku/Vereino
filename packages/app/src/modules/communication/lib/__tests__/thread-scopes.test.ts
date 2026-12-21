@@ -10,6 +10,7 @@ import {
   normalizeSectionSnapshot,
   normalizeThreadScopeAccess,
   normalizeThreadScopeParticipants,
+  participantsAmong,
   scopeParticipantRows,
   threadScopeProviderProblem,
   threadScopeToken,
@@ -125,6 +126,16 @@ describe('normalizeThreadScopeParticipants', () => {
   it('answers no one for anything but an array', () => {
     expect(normalizeThreadScopeParticipants(undefined)).toEqual([])
     expect(normalizeThreadScopeParticipants({ personId: A })).toEqual([])
+  })
+})
+
+describe('participantsAmong', () => {
+  it('keeps the persons the club knows only', () => {
+    const rows = [
+      { personId: A, reasons: ['participant' as const] },
+      { personId: B, reasons: ['coach' as const] },
+    ]
+    expect(participantsAmong(rows, new Set([B, C]))).toEqual([{ personId: B, reasons: ['coach'] }])
   })
 })
 
