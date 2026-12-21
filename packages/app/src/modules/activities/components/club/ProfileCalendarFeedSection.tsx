@@ -171,6 +171,12 @@ export function ProfileCalendarFeedSection() {
       setMessage({ kind: 'error', text: t('activities.calendarFeed.errors.conflict') })
       return
     }
+    if (result.reason === 'forbidden') {
+      // The member lost a perspective's feature (`coach`) while the page was open: reload, which drops the option.
+      await reload()
+      setMessage({ kind: 'error', text: t('activities.calendarFeed.errors.accessChanged') })
+      return
+    }
     if (result.reason === 'perspectives') {
       setProblems([{ fieldId: PERSPECTIVES_FIELD, message: t('activities.calendarFeed.errors.perspectives') }])
       return

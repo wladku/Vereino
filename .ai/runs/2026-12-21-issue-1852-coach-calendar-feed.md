@@ -37,6 +37,15 @@ texts; tests TEST-CF10, the coach part of TEST-CF09 and the unit additions.
 9. Docs: ropa A24 (coaches as holders, the coached and substituted sessions), `docs/ops/calendar-feeds.md` (grants rule
    and the phase 2 staging check), `legal-verification.md` L-CF row; spec changelog entry.
 
+10. PR #1855 opened (labels `feature`, `review`, `needs-qa`, `priority-medium`, `risk-medium`); UI screenshots posted
+    as a PR comment from the `qa-evidence-pr-1855` branch.
+11. Fresh-context review (a subagent given only the diff and the spec): one finding — a write refused by design (403
+    `scope_denied`, a coach whose role ended while the page was open) threw the platform's `ForbiddenError` from the
+    client, so the section failed silently. Fixed: the writes send `OWN_FORBIDDEN_HEADERS`, a 403 maps to `forbidden`,
+    the section reloads (the coach option disappears) and shows `activities.calendarFeed.errors.accessChanged`; the
+    coach part of TEST-CF09 now ends the role with the page open and checks this. No other finding (no scope leak beyond
+    the coach grants, page calendar unchanged, 422/403 order, i18n parity).
+
 ## Decisions
 
 - **Feature withdrawn in TEST-CF10 through the app, not the CLI.** The first run ended Marek's coach role today and ran
@@ -62,6 +71,7 @@ texts; tests TEST-CF10, the coach part of TEST-CF09 and the unit additions.
   (`TEST-CF10…spec.ts(48,61): error TS2418: Type of computed property's value is 'string | null'`); fixed with
   `String(pool.updatedAt)`; `yarn verify --from typecheck:qa` — all 24 steps passed.
 - `yarn guard` — no blocking findings.
+- After the review fix: `--filter TEST-CF09` — 3 passed (2.7m); full `yarn verify` — all 28 steps passed; `yarn guard` rerun before the push.
 
 ## Open problems / next steps
 

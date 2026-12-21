@@ -2,7 +2,9 @@
 // The member's own calendar feed, as the profile section and the calendar page read and change it (calendar
 // subscription feed spec *UI*; #1827): `GET /api/activities/calendar-feed` (answered for every member; `enabled: false`
 // while the switch is off, so the section hides) and the four writes. The address appears only in the answer of a
-// create or a reissue, and lives only in the section's state until the page is left.
+// create or a reissue, and lives only in the section's state until the page is left. A write may answer 403 by design
+// (`coach` after the member lost `activities.coach`, phase 2 #1852): the writes send `OWN_FORBIDDEN_HEADERS`, so the
+// refusal comes back as `forbidden` instead of the platform's thrown error and toast.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { errorCodeOf } from '@vereino/core'
 import { OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
@@ -30,11 +32,17 @@ export type IssuedFeed = { feed: CalendarFeed; address: string; webcalAddress: s
 
 export type FeedOptions = { perspectives: FeedPerspective[]; showPlace: boolean; showFirstNames: boolean }
 
-/** A failed write: a stale version (`conflict`), a perspective problem (`perspectives`), or anything else. */
-export type FeedWriteFailure = { ok: false; reason: 'conflict' | 'perspectives' | 'exists' | 'error' }
+/**
+ * A failed write: a stale version (`conflict`), a live feed already there (`exists`), a perspective problem
+ * (`perspectives`), a perspective the member may no longer use (`forbidden`, 403), or anything else.
+ */
+export type FeedWriteFailure = {
+  ok: false
+  reason: 'conflict' | 'perspectives' | 'exists' | 'forbidden' | 'error'
+}
 
 const CALENDAR_FEED_PATH = '/api/activities/calendar-feed'
-const JSON_HEADERS = { 'content-type': 'application/json' }
+const JSON_HEADERS = { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS }
 
 export async function fetchCalendarFeed(): Promise<CalendarFeedState | null> {
   const call = await apiCall<CalendarFeedState>(CALENDAR_FEED_PATH, { headers: { ...OWN_FORBIDDEN_HEADERS } })
@@ -45,6 +53,7 @@ function failure(status: number, body: unknown): FeedWriteFailure {
   const code = errorCodeOf(body)
   if (status === 409 && code === 'calendar_feed_exists') return { ok: false, reason: 'exists' }
   if (status === 409) return { ok: false, reason: 'conflict' }
+  if (status === 403) return { ok: false, reason: 'forbidden' }
   if (code === 'calendar_feed_perspectives_invalid') return { ok: false, reason: 'perspectives' }
   return { ok: false, reason: 'error' }
 }

@@ -3,7 +3,15 @@ import { getAuthToken } from '../_fixtures/auth'
 import { memberAccount } from '../_fixtures/attendance'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { feedTokenOf } from '../_fixtures/calendar-feeds'
-import { birthDateTurning, calendarDate, createClub, createPerson, uniqueSuffix } from '../_fixtures/club'
+import {
+  OPTIMISTIC_LOCK_HEADER,
+  birthDateTurning,
+  calendarDate,
+  call,
+  createClub,
+  createPerson,
+  uniqueSuffix,
+} from '../_fixtures/club'
 import { startClubDomainApp, type ClubDomainApp } from '../_fixtures/club-domain'
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
 import { addMembership, createGroup, signedInStaff } from '../_fixtures/groups'
@@ -21,7 +29,9 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // address of an app started with `VEREINO_CALENDAR_FEEDS=off`) neither the section nor the calendar link shows.
 // The coach part (REQ-CF03, J-CF03; phase 2, #1852): the guardian, who does not coach, is not offered "Sessions of the
 // groups I coach"; a coach is, unticked by default, in both languages; with the keyboard the coach ticks it and turns
-// the feed on, and after a reload the option stays ticked — at 375 px, light and dark, axe clean, no 403 or 404.
+// the feed on, and after a reload the option stays ticked — at 375 px, light and dark, axe clean, no 403 or 404. When
+// the coach role ends while the page is open, a save is refused by design (403); the section reloads without the
+// option and says so, instead of failing silently.
 test.describe.configure({ timeout: 600_000 })
 
 async function setProfileLocale(request: Parameters<typeof getMe>[0], token: string, locale: 'pl' | 'en') {
@@ -285,6 +295,40 @@ test('TEST-CF09 a coach is offered the groups they coach, unticked, and turns th
     await expectNoPageOverflow(page, 375)
     expect(refused, 'no member read answers 403 or 404').toEqual([])
     expect(violations).toEqual({})
+
+    // The coach role ends (as of yesterday) while the page is open: Save is refused (403 by design), the section
+    // reloads without the coach option and says that the access changed.
+    const assignments = await call<{
+      items?: { id: string; role: string; updatedAt: string; validTo: string | null }[]
+    }>(request, 'GET', `/api/people/role-assignments?personId=${coach.personId}&pageSize=100`, admin)
+    const coachRole = assignments.body?.items?.find((item) => item.role === 'coach' && item.validTo === null)
+    if (!coachRole) throw new Error(`[test] the coach role: ${JSON.stringify(assignments.body)}`)
+    const ended = await call(request, 'POST', `/api/people/role-assignments/${coachRole.id}/end`, admin, {
+      data: { validTo: calendarDate(-1) },
+      headers: { [OPTIMISTIC_LOCK_HEADER]: coachRole.updatedAt },
+    })
+    expect(ended.status, JSON.stringify(ended.body)).toBe(200)
+    const save = sectionBox.getByTestId('club-profile-calendar-feed-save')
+    // Each attempt waits for its own `PUT`; the post-commit role sync usually lands before the first one.
+    await expect
+      .poll(
+        async () => {
+          await expect(save).toBeEnabled()
+          const answer = page.waitForResponse(
+            (response) =>
+              response.url().endsWith('/api/activities/calendar-feed') && response.request().method() === 'PUT',
+          )
+          await save.click()
+          return (await answer).status()
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(403)
+    await expect(sectionBox.getByTestId('club-profile-calendar-feed-message')).toHaveText(
+      uiTextIn('en', 'activities.calendarFeed.errors.accessChanged'),
+    )
+    await expect(coachSwitch).toHaveCount(0)
+    await expect(sectionBox.getByTestId('club-profile-calendar-feed-on')).toBeVisible()
   } finally {
     await club.cleanup()
   }
