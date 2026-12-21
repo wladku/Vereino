@@ -474,7 +474,9 @@ export async function collectorSeamsInProbe<T = Record<string, unknown>>(
             maxBuffer: 64 * 1024 * 1024,
             timeout: 300_000,
           },
-          (error, out, err) => resolve({ stdout: out, stderr: err, code: error ? (error.code as number) : 0 }),
+          (error, out, err) => {
+            resolve({ stdout: out, stderr: err, code: error ? (error.code as number) : 0 })
+          },
         )
       },
     )

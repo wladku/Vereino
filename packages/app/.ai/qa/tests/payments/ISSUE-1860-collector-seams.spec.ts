@@ -183,11 +183,11 @@ test('ISSUE-1860 external collections, group charges read and participant names'
       origin: 'probe.fees',
     }
     const raced = await collectorSeamsInProbe<Collect>(scope, { op: 'collect', calls: [call, call] })
-    const won = raced.outcomes.filter((outcome) => outcome.ok)
+    const won = raced.outcomes.filter((outcome): outcome is Extract<CollectorOutcome, { ok: true }> => outcome.ok)
     const lost = raced.outcomes.filter((outcome) => !outcome.ok)
     expect(won, JSON.stringify(raced.outcomes)).toHaveLength(1)
     expect(lost[0]).toMatchObject({ ok: false, status: 409, code: 'charge_already_paid' })
-    const collected = won[0] as Extract<CollectorOutcome, { ok: true }>
+    const collected = won[0]
     expect(collected.result).toMatchObject({
       chargeId: olaCharge,
       amount: 15000,
