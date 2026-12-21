@@ -80,7 +80,28 @@ See the PR diff; summary: `groups/{di.ts,README.md,lib/participant-counts.ts,lib
 
 ## PC-8
 
-(filled in after the child's report)
+- Built by the child task `9037926e` on `feat/issue-1860-thread-scope-seam` (commits `9b1b68c76`, `fd0e38b6f`, about
+  $70.73) and merged with `--no-ff` after review.
+- Provider: `ThreadScopeProvider { type, participants, access, sectionSnapshot }`, registered with
+  `registerThreadScope` or under `communication.threadScope.<type>`; rules in `lib/thread-scopes.ts`. It fails closed:
+  only a literal `true` grants, posting needs reading, invalid participant ids are dropped, unknown reasons are
+  ignored, persons the club's contact lookup does not find are neither stored nor reached, and an unregistered scope
+  answers 403 `scope_denied`.
+- New command `communication.threads.create_in_scope` (`replayable: false`). Reply, revise, delete and mark-read on a
+  module scope's thread take the caller's own person plus the provider's access. Mark-case keeps the built-in rule plus
+  provider read.
+- Built-in lists, the unread count and All clubs list only built-in scope types.
+- Route metadata: `GET`/`POST /threads`, `GET /threads/{id}`, `POST …/replies`, `POST …/read`,
+  `PATCH`/`DELETE …/messages/{messageId}` and `GET …/deliveries` now declare `requireAuth` only. The feature check moved
+  into the handler (`api/shared.ts`: `builtInFeatureRefusal`, `threadFeatureRefusal`) with the platform guard's 403
+  body, before any 400, for every thread but a module scope's. Reviewed by the coordinator: the scope-type lookup is
+  narrowed to the viewer's trusted scope, and an unknown, malformed or foreign id gets the built-in check.
+- Child evidence: jest `communication` 114 passed, lib 100 %. Integration (one id per run): `ISSUE-1860` (its
+  in-process probe `communication/thread-scope-probe`), TEST-M05…M10, M12, M13, E06-S20, E06-S21, TEST-A18, ISSUE-1665,
+  TEST-N15 and ISSUE-628 passed. `yarn verify` passed 28 steps.
+- Open, from the child: the `/club` and backend thread pages are not adapted to module scopes (no scope label;
+  `useCanPost` reads the features), so a consumer needs its own UI. A provider must leave out former persons itself.
+  Module scope threads are not counted in the unread tile, by design.
 
 ## Open problems / next steps
 
