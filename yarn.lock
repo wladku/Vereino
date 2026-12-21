@@ -79,16 +79,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/gateway@npm:4.0.154":
-  version: 4.0.154
-  resolution: "@ai-sdk/gateway@npm:4.0.154"
+"@ai-sdk/gateway@npm:4.0.171":
+  version: 4.0.171
+  resolution: "@ai-sdk/gateway@npm:4.0.171"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
+    "@ai-sdk/provider": "npm:4.0.42"
+    "@ai-sdk/provider-utils": "npm:5.0.94"
     "@vercel/oidc": "npm:3.2.0"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/94bcb199ec18ba8b3dbe7aef99435c4212d1e9030780d11c4c7364bd66e66fd4f1d702f996ab94ac6aa4e7de2084d979e0ba111c7e46b5f512538eefaa6c08fb
+  checksum: 10c0/4512eb4c6733bfba2fbe2c0f026656e2a4877aa54d3f64bf5933a730090296f441e40cbe83c312057dd1ccac98c3933b39cd525202425fabe7ac8446823017aa
   languageName: node
   linkType: hard
 
@@ -167,20 +167,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/provider-utils@npm:5.0.83":
-  version: 5.0.83
-  resolution: "@ai-sdk/provider-utils@npm:5.0.83"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@standard-schema/spec": "npm:^1.1.0"
-    "@workflow/serde": "npm:4.1.0"
-    eventsource-parser: "npm:^3.0.8"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/e3f3a8d2c71e0aa21156523bd79ef8ae98e2ea11a72c98bc9a69d58499de991575f2baee5e25edf935ac613460bbd540c804439d71822ea2e69c03078219a7f2
-  languageName: node
-  linkType: hard
-
 "@ai-sdk/provider-utils@npm:5.0.90":
   version: 5.0.90
   resolution: "@ai-sdk/provider-utils@npm:5.0.90"
@@ -209,21 +195,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ai-sdk/provider-utils@npm:5.0.94":
+  version: 5.0.94
+  resolution: "@ai-sdk/provider-utils@npm:5.0.94"
+  dependencies:
+    "@ai-sdk/provider": "npm:4.0.42"
+    "@standard-schema/spec": "npm:^1.1.0"
+    "@workflow/serde": "npm:4.1.0"
+    eventsource-parser: "npm:^3.1.1"
+  peerDependencies:
+    zod: ^3.25.76 || ^4.1.8
+  checksum: 10c0/13f7d7a93481207fc9fe6a5946ec30575fb2808bd1dbec5666c158c09eed6f34a82a538de8137d09c020adcee0ae59df8a66ede98e579e7bfbb68f99015522de
+  languageName: node
+  linkType: hard
+
 "@ai-sdk/provider@npm:4.0.28, @ai-sdk/provider@npm:^4.0.3":
   version: 4.0.28
   resolution: "@ai-sdk/provider@npm:4.0.28"
   dependencies:
     json-schema: "npm:^0.4.0"
   checksum: 10c0/00375df617caa30e58b9639acb7705cad21de7d8220470f64515de1323f2d1914e7d74e03bb372254b8e216d59866b93d901ba766fb852405afe93f8c8409e14
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/provider@npm:4.0.39":
-  version: 4.0.39
-  resolution: "@ai-sdk/provider@npm:4.0.39"
-  dependencies:
-    json-schema: "npm:^0.4.0"
-  checksum: 10c0/295f1c7de00ed5308dc1729253fb20deef40659f3c2b2391d5cab43109352af5752b09ed5a52bea9de3cd96dce29c1af0b86189ccaa93edb103380ab0afb37e3
   languageName: node
   linkType: hard
 
@@ -242,6 +233,15 @@ __metadata:
   dependencies:
     json-schema: "npm:^0.4.0"
   checksum: 10c0/88b983339cb6dce555a9d62f8599bd60d932e964fbadbcf2c8172d7cc5382b75e8522d5ad137bfc7ce686149e1992ee1111f3c9e1acdc1dd122c307a07a3579f
+  languageName: node
+  linkType: hard
+
+"@ai-sdk/provider@npm:4.0.42":
+  version: 4.0.42
+  resolution: "@ai-sdk/provider@npm:4.0.42"
+  dependencies:
+    json-schema: "npm:^0.4.0"
+  checksum: 10c0/4bb211504d29cfdbbe63bd4e59b2044c05d54d50fe5722f86ffbcc88121945f6b874ddc24985c7a6ce8cc1f263f9ae6527182a3c702737ef608ba59d9a8a6162
   languageName: node
   linkType: hard
 
@@ -10381,15 +10381,15 @@ __metadata:
   linkType: hard
 
 "ai@npm:^7.0.83":
-  version: 7.0.181
-  resolution: "ai@npm:7.0.181"
+  version: 7.1.9
+  resolution: "ai@npm:7.1.9"
   dependencies:
-    "@ai-sdk/gateway": "npm:4.0.154"
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
+    "@ai-sdk/gateway": "npm:4.0.171"
+    "@ai-sdk/provider": "npm:4.0.42"
+    "@ai-sdk/provider-utils": "npm:5.0.94"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/47edff94f1387e491d1112d73db5a496db5c2058cb308b8531c2c7373c1672cd35f007124a98a40d23f15baabf435ad9372a9788682697e72a4b25c5a81396da
+  checksum: 10c0/9bdf7a9af5b69637fe9e7c7212ccc42c17b12b1abd3343954e4f8c985f284ec0155931d7ea50698758fd0db06c62cd220424095752b9c421b11acac556140216
   languageName: node
   linkType: hard
 
