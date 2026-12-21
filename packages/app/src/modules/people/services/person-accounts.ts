@@ -55,12 +55,22 @@ type PreparedAccount = {
   invitation: { clubName: string; locale: string; linkBase: string }
 }
 
-/** Creates the account of a person (`{ id, email }`) as the command `people.persons.create_account` does. */
+/**
+ * The session grants that may create an account. Only the club administrator so far; the bulk invitation of a
+ * coordinator's own sections (family invitations spec Q-FI01, phase 2) adds `coordinator` with the IL-D03 re-check.
+ */
+export type AccountCreatorGrant = 'club_admin'
+
+/**
+ * Creates the account of a person (`{ id, email }`) as the command `people.persons.create_account` does. `allowedKinds`
+ * names the session grants that may (default the club administrator; a job context always runs as `system_job`).
+ */
 export async function createPersonAccount(
   rawInput: Record<string, unknown>,
   ctx: CommandRuntimeContext,
-  options: { sendInviteEmail: boolean },
+  options: { sendInviteEmail: boolean; allowedKinds?: readonly AccountCreatorGrant[] },
 ): Promise<CreateAccountCommandResult> {
+  const allowedKinds = options.allowedKinds ?? (['club_admin'] as const)
   // 1. Scope, the existing-account check and the age policy, under the person's row lock; nothing is written.
   const prepared = await inWriteTransaction<PreparedAccount>(ctx, 'people.persons.create_account.check', async (em) => {
     const authorized = await authorizeScoped(
@@ -68,7 +78,7 @@ export async function createPersonAccount(
         input: createAccountSchema,
         resourceKind: RESOURCE_KIND,
         // A job context: the invitation after the accept of an application (#800).
-        ...sessionOrJob(ctx, ['club_admin'] as const),
+        ...sessionOrJob(ctx, allowedKinds),
         loadTarget: (parsed, txEm, lock) => loadPersonLocked(txEm, ctx, parsed.id, lock, isJobContext(ctx)),
         resolveTarget: (_parsed, entity) => personTarget(entity as Person),
         lock: 'none',

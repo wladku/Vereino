@@ -9,6 +9,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { RateLimiterService } from '@open-mercato/shared/lib/ratelimit/service'
 import {
   accountDeletionLimits,
+  bulkInvitationLimits,
   departureRequestLimits,
   resendLimits,
   testLimiterRequested,
@@ -87,5 +88,20 @@ export function limitAccountDeletion(
   return consumeLimits(container, request, accountDeletionLimits(input), {
     key: 'people.errors.account_delete_rate_limited',
     fallback: 'Too many attempts to delete the account. Try again later.',
+  })
+}
+
+/**
+ * Null when the club may send `count` more bulk invitations this hour (600, family invitations spec DD-FI04; #1846);
+ * otherwise the 429 response.
+ */
+export function limitBulkInvitations(
+  container: AwilixContainer,
+  request: Request,
+  input: { tenantId: string; organizationId: string; count: number },
+): Promise<Response | null> {
+  return consumeLimits(container, request, bulkInvitationLimits(input), {
+    key: 'people.errors.bulk_invitation_rate_limited',
+    fallback: 'Too many invitations this hour. Try again later.',
   })
 }

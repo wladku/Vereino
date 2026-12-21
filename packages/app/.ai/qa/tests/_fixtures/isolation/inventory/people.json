@@ -566,6 +566,42 @@
         }
       ]
     },
+    "/api/people/invitations/bulk": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "groupId": "$B:group"
+          }
+        },
+        {
+          "probe": "read",
+          "query": {
+            "sectionId": "$B:section"
+          }
+        }
+      ],
+      "POST": [
+        {
+          "probe": "read",
+          "body": {
+            "personIds": ["$B:guardianPerson"]
+          },
+          "why": "By design (family invitations spec DD-FI02, #1846) the send answers 200 for any well-formed list and reports every id its fresh plan does not hold as skipped `not_in_plan`, an unknown id and a club B id alike, so a foreign probe cannot tell; the read proves the answer holds nothing of club B but the sent id and that nobody is invited."
+        },
+        {
+          "probe": "read",
+          "body": {
+            "groupId": "$B:group",
+            "personIds": ["$B:guardianPerson"]
+          },
+          "why": "A club B group reads an empty plan in club A (as the pending list), so the club B guardian is skipped `not_in_plan`, as an id that exists nowhere."
+        }
+      ]
+    },
     "/api/people/invitations/[token]/start": {
       "POST": {
         "probe": "exempt",

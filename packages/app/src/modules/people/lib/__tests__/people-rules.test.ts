@@ -395,6 +395,8 @@ describe('people error codes', () => {
       ['medical_status_too_many', 400],
       ['image_consent_subject_only', 422],
       ['consent_note_required', 422],
+      ['bulk_invitation_running', 423],
+      ['bulk_invitation_too_many_ids', 400],
     ])
     expect(errorCodes.every((entry) => entry.messageKey === `people.errors.${entry.code}`)).toBe(true)
   })
