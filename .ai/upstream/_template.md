@@ -22,4 +22,4 @@ open_mercato_version: 0.10.x
 
 ## Text to file
 
-<!-- The ready-to-paste issue body or pull request description, following the upstream template. For a pull request: the branch on the owner's fork and the tests it adds. -->
+<!-- The ready-to-paste issue body or pull request description, following the upstream template. For a pull request: the branch on the owner's fork, the tests it adds (no hard-coded platform format or version, each shown red without the fix), the test run on the merge with current upstream main, and a test plan that says how to drive every path (SDLC.md "Rules for an upstream pull request"). -->
