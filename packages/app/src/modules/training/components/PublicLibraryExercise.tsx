@@ -2,7 +2,7 @@
 // `/library/e/[exerciseId]` — an exercise shared with the public (exercise library spec phase 3, REQ-EX05, REQ-EX06;
 // #1690): the read view with the credit and the licence notice, and "Report" (rate-limited); no rating. Without a
 // session. States: loading (when the server could not read it), not found, error with retry.
-import * as React from 'react'
+import type * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'

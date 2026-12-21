@@ -1,7 +1,7 @@
 // The layout of Vereino's own public documents on the instance's address (Google Play spec REQ-GP05, REQ-GP07; #1191):
 // the privacy policy and the account deletion page. Static and sessionless, phone first, semantic tokens only; it names
 // no club. The Vereino mark leads back to the club finder.
-import * as React from 'react'
+import type * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { CLUB_FINDER_PATH } from '../lib/store-app'

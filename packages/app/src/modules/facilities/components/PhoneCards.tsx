@@ -4,7 +4,7 @@
 // same column definitions the `DataTable` uses from `md`, so a column added to the table also shows on the card and
 // nothing scrolls sideways. The first column is the card's heading (a link when `href` is given); every further column
 // is a label (its header) and its cell. Cells read only `row.original`, which is all a card hands them.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import type { TableColumns } from './facilities-client'
 

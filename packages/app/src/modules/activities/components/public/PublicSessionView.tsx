@@ -8,7 +8,7 @@
 // club's rules and privacy-policy links (#195), and starts with the public header of `@vereino/ui` (Club · Sections ·
 // Facilities · Events · Sign in; navigation spec REQ-N09, #261). States: loading, error with retry, 404 without any
 // detail.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'

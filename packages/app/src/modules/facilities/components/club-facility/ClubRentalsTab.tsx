@@ -5,7 +5,7 @@
 // slot, the renter and the place, the status and the amount, the contact — each a link to the rental's page. The list
 // route answers within the caller's rental scope, so a place outside the grant never appears. States: loading, empty
 // ("No rentals"), error with retry.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'

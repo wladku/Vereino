@@ -16,11 +16,11 @@ export const audienceSchema = z
   })
   .strict()
   .refine((value) => value.kind === 'club' || (value.ids?.length ?? 0) > 0, {
-    message: 'Choose who receives the message',
+    error: 'Choose who receives the message',
     path: ['ids'],
   })
   .refine((value) => value.kind === 'persons' || (value.ids?.length ?? 0) <= 1, {
-    message: 'An announcement addresses one target',
+    error: 'An announcement addresses one target',
     path: ['ids'],
   })
 
@@ -116,7 +116,7 @@ export const rescheduleSchema = z
     (input) =>
       (input.occurrenceId !== undefined && input.change !== undefined && input.activityId === undefined) ||
       (input.activityId !== undefined && input.scheduleChange !== undefined && input.occurrenceId === undefined),
-    { message: 'a session with its change, or an activity with its schedule change' },
+    { error: 'a session with its change, or an activity with its schedule change' },
   )
 
 export const threadListQuerySchema = z.object({
@@ -156,5 +156,5 @@ export const targetsQuerySchema = z.object({
 export const shareTextQuerySchema = z
   .object({ occurrenceId: z.uuid().optional(), threadId: z.uuid().optional() })
   .refine((value) => Boolean(value.occurrenceId) !== Boolean(value.threadId), {
-    message: 'Name either a session or a thread',
+    error: 'Name either a session or a thread',
   })

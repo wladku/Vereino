@@ -4,7 +4,7 @@
 // and "Report an absence". Mounted by the `activities` widgets on `people`'s spots, so `people` never imports
 // `activities`. Before its first read it checks `activities.attendance.declare` (the list's feature), so a caller
 // without it sees nothing and no refused call (lesson `club-spot-widgets-hide-themselves-when-refused`).
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'

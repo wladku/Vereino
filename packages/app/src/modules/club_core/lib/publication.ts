@@ -99,7 +99,7 @@ export const publicSlugSchema = z
   .toLowerCase()
   .min(PUBLIC_SLUG_MIN_LENGTH)
   .max(PUBLIC_SLUG_MAX_LENGTH)
-  .regex(PUBLIC_SLUG_PATTERN, { message: 'Use lower-case letters, digits and single hyphens' })
+  .regex(PUBLIC_SLUG_PATTERN, { error: 'Use lower-case letters, digits and single hyphens' })
 
 /** True when `value` is a well-formed public slug as stored (no normalization). */
 export function isPublicSlug(value: string): boolean {
@@ -130,7 +130,7 @@ export function isPublicLinkUrl(value: string): boolean {
 export const publicLinkUrlSchema = z
   .string()
   .trim()
-  .refine(isPublicLinkUrl, { message: 'Enter a full address starting with https://' })
+  .refine(isPublicLinkUrl, { error: 'Enter a full address starting with https://' })
 
 /** Why a club's publication cannot be saved: an enabled page needs the club's public slug. */
 export function clubPublicationProblem(input: {

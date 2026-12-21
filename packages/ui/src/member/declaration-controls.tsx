@@ -2,7 +2,6 @@
 // declaration for one session — the name, the status line announced through `aria-live`, and the buttons of the
 // session's kind (`declarationActions`). Framework-free and without state: the page owns the request, passes `busy`
 // while it saves and the error text when it failed (e.g. 409, the deadline passed). Every target is at least 44 px high.
-import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import {
   declarationActions,

@@ -2,7 +2,6 @@
 // status as a `StatusTag` — red an error, orange a warning, green a success — with the word and the date, so colour
 // never carries the meaning alone; the word is the accessible name. The wrapper carries the caller's `data-testid` and
 // `data-medical-status` (red / orange / green) for tests and styling hooks. All logic lives in `medical-status-model.ts`.
-import * as React from 'react'
 import { StatusTag } from '#tsx/status/status-tag'
 import { MEDICAL_STATUS_TONE, medicalStatusText } from '#src/member/medical-status-model'
 import type { MedicalStatusItem, MedicalStatusLabels } from '#src/member/medical-status-model'

@@ -99,7 +99,7 @@ const questionListSchema = z
   .array(questionSchema)
   .max(QUESTIONS_PER_MODULE_MAX)
   .refine((list) => new Set(list.map((question) => question.key)).size === list.length, {
-    message: 'Duplicate question key',
+    error: 'Duplicate question key',
   })
 
 export type QuestionChoice = z.output<typeof choiceSchema>
@@ -168,9 +168,9 @@ export const questionAnswersSchema = z
     z.string().max(64),
     z
       .record(z.string().max(64), z.union([z.boolean(), z.string().max(SHORT_TEXT_MAX * 4)]))
-      .refine((answers) => Object.keys(answers).length <= QUESTIONS_PER_MODULE_MAX, { message: 'Too many answers' }),
+      .refine((answers) => Object.keys(answers).length <= QUESTIONS_PER_MODULE_MAX, { error: 'Too many answers' }),
   )
-  .refine((modules) => Object.keys(modules).length <= QUESTIONS_TOTAL_MAX, { message: 'Too many modules' })
+  .refine((modules) => Object.keys(modules).length <= QUESTIONS_TOTAL_MAX, { error: 'Too many modules' })
 
 export type QuestionAnswersInput = z.output<typeof questionAnswersSchema>
 

@@ -8,8 +8,6 @@
 // shows only its title. Without state: the router's link component, the current path, the links' flags and every string
 // come in through props. The club's colour (#486) draws a strip along the top of the header and the fallback logo's box;
 // the frame sets the colour (`clubAccentStyle`) on its root element.
-import * as React from 'react'
-import type { MemberLinkProps } from '#tsx/member/member-shell'
 import {
   publicClubHref,
   publicNavLinks,
@@ -17,6 +15,8 @@ import {
   type PublicHeaderLabels,
   type PublicNavFlags,
 } from '#src/public/public-nav'
+import type * as React from 'react'
+import type { MemberLinkProps } from '#tsx/member/member-shell'
 
 /** A club logo, or the initial of its name in its place (glossary *Logo*: never an empty image). */
 export type PublicHeaderLogo = { url: string | null; source: string; initial: string }

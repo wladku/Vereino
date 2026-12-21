@@ -3,7 +3,7 @@
 // the author's "First L." only with consent, "adapted from" the first author), the licence, the rating and uses, the
 // header facts, then the three parts with their exercises and images. Used on the member entry page and the public
 // page; text is rendered as text (React escapes it).
-import * as React from 'react'
+import type * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useClubVocabularyT } from '@vereino/ui'
