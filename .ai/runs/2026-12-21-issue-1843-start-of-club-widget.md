@@ -32,6 +32,9 @@
 - `yarn typecheck`, `yarn typecheck:qa`, `yarn lint` (on the changed files), `format:check`, `route-isolation:check`, `qa-texts:check`, `contracts:check`, `i18n:check-hardcoded --strict`, `ds:check`, `spec-changelogs:check`: pass.
 - First integration run (`yarn test:integration:vereino --filter ISSUE-1843-start-checklist`): TEST-CS02 passed; TEST-CS03 failed (`Expected: 401 Received: 403` — the shared `request` context kept the sign-in cookies; now a fresh context, as TEST-SV03 does); TEST-CS05 failed (`club-start-checklist-progress` held only the bar, not the label; the testid moved to a wrapper).
 - Second integration run, same filter: `3 passed (2.8m)` (TEST-CS05 38.0s, TEST-CS02 8.4s, TEST-CS03 17.2s).
+- `yarn verify` (full gate, after the commit): `[verify] all 28 step(s) passed`.
+- `yarn guard`: no blocking findings.
+- `yarn test:integration:vereino --filter ISSUE-628-cross-club-isolation` (the new inventory probe): `1 passed (4.5m)`.
 
 ## Open problems / next steps
 
