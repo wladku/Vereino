@@ -1,26 +1,6 @@
-// Shared pieces of `POST /api/activities/fixtures/preview` and `commit` (fixture import spec phase 1, #1853): the team
-// check both routes run before anything else (404 `group_not_found` for another club's or an unknown group, 403
-// `scope_denied` for a team of another section, 422 for a class group), and the response schemas.
-import type { EntityManager } from '@mikro-orm/postgresql'
-import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
+// Shared pieces of `POST /api/activities/fixtures/preview` and `commit` (fixture import spec phase 1, #1853): the
+// response schemas. The team check both routes run first is `authorizedTeam` in `services/fixture-import.ts`.
 import { z } from 'zod'
-import { assertInScope, scopeContract, type TrustedScope } from '@/modules/foundation'
-import { PLAN_KINDS, groupTarget } from '../../commands/shared'
-import { assertImportableTeam, fixtureTeam } from '../../services/fixture-import'
-import type { GroupDirectoryEntry } from '../../../groups/services/group-directory'
-
-/** The team of the request, in the caller's coordinator or club administrator scope (DD-FI10). */
-export async function authorizedTeam(
-  ctx: CommandRuntimeContext,
-  em: EntityManager,
-  scope: TrustedScope,
-  groupId: string,
-): Promise<GroupDirectoryEntry> {
-  const group = await fixtureTeam(ctx, em, scope, groupId)
-  await assertInScope(await scopeContract.resolve(ctx), PLAN_KINDS, groupTarget(groupId, scope, group))
-  await assertImportableTeam(group)
-  return group
-}
 
 const existingRefSchema = z.object({
   activityId: z.uuid(),
@@ -62,7 +42,9 @@ export const fixturePreviewRowSchema = z.object({
     .object({ kind: z.string() })
     .loose()
     .optional()
-    .describe('`place` / `coach` with `sessions` and `blocks` (bookings), or `closed` with the day\'s `opening` windows.'),
+    .describe(
+      "`place` / `coach` with `sessions` and `blocks` (bookings), or `closed` with the day's `opening` windows.",
+    ),
   error: z.object({ code: z.string(), column: z.string().nullable() }).optional(),
   raw: z.object({}).loose().optional(),
   existing: existingRefSchema.optional().describe('The stored match the row updates, adopts or moves.'),
@@ -80,7 +62,7 @@ export const fixturePreviewRowSchema = z.object({
     })
     .optional()
     .describe('What a commit writes for the row.'),
-  stamp: z.string().optional().describe('SHA-256 of the row\'s canonical text; only on a writable row (DD-FI07).'),
+  stamp: z.string().optional().describe("SHA-256 of the row's canonical text; only on a writable row (DD-FI07)."),
 })
 
 export const fixturePreviewResponseSchema = z.object({

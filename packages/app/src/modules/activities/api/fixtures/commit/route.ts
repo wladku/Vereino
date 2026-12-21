@@ -4,7 +4,6 @@
 // creates the missing opponents of the new rows through `groups.external_teams.create` (each with its own audit entry
 // and transaction; they stay if the import then fails, and the next import reuses them by name). The command then
 // classifies again under the lock and answers 409 `fixture_preview_stale` or `fixture_conflict` with nothing written.
-import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -12,9 +11,8 @@ import { z } from 'zod'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
 import type { FixtureImportResult } from '../../../commands/fixtures'
 import { fixtureCommitSchema } from '../../../data/validators'
-import { classifyCommit, missingOpponents } from '../../../services/fixture-import'
+import { authorizedTeam, classifyCommit, fixtureEm, missingOpponents } from '../../../services/fixture-import'
 import { errorSchema } from '../../shared'
-import { authorizedTeam } from '../shared'
 
 const logger = createLogger('activities').child({ component: 'fixture-commit' })
 
@@ -44,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
     // An invalid body goes straight to the command, which answers 400 with the problems.
     const parsed = fixtureCommitSchema.safeParse(input)
     if (parsed.success && parsed.data.ourTeam) {
-      const em = ctx.container.resolve<EntityManager>('em').fork()
+      const em = fixtureEm(ctx)
       await authorizedTeam(ctx, em, scope, parsed.data.groupId)
       const { kept, fresh } = await classifyCommit(ctx, em, scope, parsed.data, new Date())
       for (const name of fresh ? await missingOpponents(ctx, em, scope, kept) : []) {
@@ -77,7 +75,11 @@ export const openApi: OpenApiRouteDoc = {
       responses: [{ status: 200, description: 'What was written', schema: responseSchema }],
       errors: [
         { status: 400, description: 'Invalid input', schema: errorSchema },
-        { status: 403, description: 'Missing feature, or `scope_denied` (a team of another section)', schema: errorSchema },
+        {
+          status: 403,
+          description: 'Missing feature, or `scope_denied` (a team of another section)',
+          schema: errorSchema,
+        },
         { status: 404, description: '`group_not_found`, or an unknown home place', schema: errorSchema },
         {
           status: 409,
@@ -91,7 +93,11 @@ export const openApi: OpenApiRouteDoc = {
             '`fixture_team_unknown` (`ourTeam` missing or named by no row), `activity_type_requires_team`, `activity_group_inactive`, `place_not_bookable`',
           schema: errorSchema,
         },
-        { status: 500, description: 'The occupancy provider failed: the import is refused (fails closed)', schema: errorSchema },
+        {
+          status: 500,
+          description: 'The occupancy provider failed: the import is refused (fails closed)',
+          schema: errorSchema,
+        },
       ],
     },
   },

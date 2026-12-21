@@ -227,7 +227,12 @@ describe('classifyFixtures', () => {
         description: null,
       },
     })
-    expect(rows[1].target).toMatchObject({ placeId: null, venueName: 'Stadion Polonii', isAway: true, description: '6' })
+    expect(rows[1].target).toMatchObject({
+      placeId: null,
+      venueName: 'Stadion Polonii',
+      isAway: true,
+      description: '6',
+    })
     expect(rows[2].target).toMatchObject({ venueName: 'Sparta', isAway: true })
     expect(rows[3].target).toMatchObject({ placeId: 'hall' })
   })
@@ -257,8 +262,20 @@ describe('classifyFixtures', () => {
   it('leaves an unchanged keyed match alone and updates a changed one with its changes', () => {
     const existing = [
       match({ occurrenceId: 'o1', key: 'v1|2027-03-13|H|orzel wolka', startAt: at('2027-03-13', '15:00') }),
-      match({ occurrenceId: 'o2', key: 'v1|2027-03-20|A|polonia', startAt: at('2027-03-20', '17:00'), placeId: null, venueName: 'Polonia', isAway: true }),
-      match({ occurrenceId: 'o3', key: 'v1|2027-03-27|H|sparta', startAt: at('2027-03-27', '17:00'), status: 'cancelled' }),
+      match({
+        occurrenceId: 'o2',
+        key: 'v1|2027-03-20|A|polonia',
+        startAt: at('2027-03-20', '17:00'),
+        placeId: null,
+        venueName: 'Polonia',
+        isAway: true,
+      }),
+      match({
+        occurrenceId: 'o3',
+        key: 'v1|2027-03-27|H|sparta',
+        startAt: at('2027-03-27', '17:00'),
+        status: 'cancelled',
+      }),
     ]
     const rows = classifyFixtures(
       [
@@ -286,7 +303,14 @@ describe('classifyFixtures', () => {
 
   it('keeps a hand-typed away venue when the file names none', () => {
     const existing = [
-      match({ occurrenceId: 'o1', key: 'v1|2027-03-20|A|polonia', startAt: at('2027-03-20', '15:00'), placeId: null, venueName: 'Stadion Polonii', isAway: true }),
+      match({
+        occurrenceId: 'o1',
+        key: 'v1|2027-03-20|A|polonia',
+        startAt: at('2027-03-20', '15:00'),
+        placeId: null,
+        venueName: 'Stadion Polonii',
+        isAway: true,
+      }),
     ]
     const rows = classifyFixtures([fixture(2, '2027-03-20', '15:00', 'Polonia', OUR)], context({ existing }))
     expect(rows[0].classification).toBe('unchanged')
@@ -295,13 +319,24 @@ describe('classifyFixtures', () => {
   it('adopts exactly one hand-typed match of the same day, opponent and side (DD-FI04)', () => {
     const existing = [
       match({ occurrenceId: 'o1', startAt: at('2027-03-13', '14:00'), opponentName: 'ORZEŁ wólka' }),
-      match({ occurrenceId: 'o2', startAt: at('2027-03-20', '15:00'), opponentName: 'Polonia', isAway: true, placeId: null, venueName: 'Polonia' }),
+      match({
+        occurrenceId: 'o2',
+        startAt: at('2027-03-20', '15:00'),
+        opponentName: 'Polonia',
+        isAway: true,
+        placeId: null,
+        venueName: 'Polonia',
+      }),
     ]
     const rows = classifyFixtures(
       [fixture(2, '2027-03-13', '15:00', OUR, 'Orzeł Wólka'), fixture(3, '2027-03-20', '15:00', 'Polonia', OUR)],
       context({ existing }),
     )
-    expect(rows[0]).toMatchObject({ classification: 'adopted', changes: ['start', 'end'], existing: { occurrenceId: 'o1' } })
+    expect(rows[0]).toMatchObject({
+      classification: 'adopted',
+      changes: ['start', 'end'],
+      existing: { occurrenceId: 'o1' },
+    })
     expect(rows[1]).toMatchObject({ classification: 'adopted', changes: [] })
   })
 
@@ -311,8 +346,12 @@ describe('classifyFixtures', () => {
       match({ occurrenceId: 'o1', startAt: at('2027-03-13', '12:00'), opponentName: 'Orzeł' }),
       match({ occurrenceId: 'o2', startAt: at('2027-03-13', '18:00'), opponentName: 'orzel' }),
     ]
-    const otherSide = [match({ occurrenceId: 'o1', startAt: at('2027-03-13', '15:00'), opponentName: 'Orzeł', isAway: true })]
-    const done = [match({ occurrenceId: 'o1', startAt: at('2027-03-13', '15:00'), opponentName: 'Orzeł', status: 'done' })]
+    const otherSide = [
+      match({ occurrenceId: 'o1', startAt: at('2027-03-13', '15:00'), opponentName: 'Orzeł', isAway: true }),
+    ]
+    const done = [
+      match({ occurrenceId: 'o1', startAt: at('2027-03-13', '15:00'), opponentName: 'Orzeł', status: 'done' }),
+    ]
     for (const existing of [noOpponent, two, otherSide]) {
       const [row] = classifyFixtures([fixture(2, '2027-03-13', '15:00', OUR, 'Orzeł')], context({ existing }))
       expect(row).toMatchObject({ classification: 'new', possibleMatch: { occurrenceId: 'o1' } })
@@ -325,14 +364,24 @@ describe('classifyFixtures', () => {
   it('adopts a hand-typed match for one row only', () => {
     const existing = [match({ occurrenceId: 'o1', startAt: at('2027-03-13', '15:00'), opponentName: 'Orzeł' })]
     const rows = classifyFixtures(
-      [fixture(2, '2027-03-13', '15:00', OUR, 'Orzeł'), fixture(3, '2027-03-13', '18:00', 'Orzeł', OUR, { venue: 'X' })],
-      context({ existing: [...existing, match({ occurrenceId: 'o2', startAt: at('2027-03-13', '18:00'), opponentName: 'Orzeł', isAway: true })] }),
+      [
+        fixture(2, '2027-03-13', '15:00', OUR, 'Orzeł'),
+        fixture(3, '2027-03-13', '18:00', 'Orzeł', OUR, { venue: 'X' }),
+      ],
+      context({
+        existing: [
+          ...existing,
+          match({ occurrenceId: 'o2', startAt: at('2027-03-13', '18:00'), opponentName: 'Orzeł', isAway: true }),
+        ],
+      }),
     )
     expect(rows.map((row) => row.classification)).toEqual(['adopted', 'adopted'])
   })
 
   it('moves a postponed match on its exact pattern, also from a past date (DD-FI12)', () => {
-    const existing = [match({ occurrenceId: 'o1', key: 'v1|2027-02-20|H|orzel wolka', startAt: at('2027-02-20', '15:00') })]
+    const existing = [
+      match({ occurrenceId: 'o1', key: 'v1|2027-02-20|H|orzel wolka', startAt: at('2027-02-20', '15:00') }),
+    ]
     const [row] = classifyFixtures([fixture(2, '2027-04-02', '17:00', OUR, 'Orzeł Wólka')], context({ existing }))
     expect(row).toMatchObject({
       classification: 'moved',
@@ -344,7 +393,12 @@ describe('classifyFixtures', () => {
 
   it('does not move outside the pattern: attendance, not planned, two candidates, the old key in the file, two claimants', () => {
     const old = (overrides: Partial<ExistingMatch> = {}) =>
-      match({ occurrenceId: 'o1', key: 'v1|2027-02-20|H|orzel wolka', startAt: at('2027-02-20', '15:00'), ...overrides })
+      match({
+        occurrenceId: 'o1',
+        key: 'v1|2027-02-20|H|orzel wolka',
+        startAt: at('2027-02-20', '15:00'),
+        ...overrides,
+      })
     const row = fixture(2, '2027-04-02', '17:00', OUR, 'Orzeł Wólka')
     const cases: ExistingMatch[][] = [
       [old({ blocked: true })],
@@ -354,7 +408,10 @@ describe('classifyFixtures', () => {
     for (const existing of cases) {
       expect(classifyFixtures([row], context({ existing }))[0].classification).toBe('new')
     }
-    const withOld = classifyFixtures([row, fixture(3, '2027-02-20', '15:00', OUR, 'Orzeł Wólka')], context({ existing: [old()] }))
+    const withOld = classifyFixtures(
+      [row, fixture(3, '2027-02-20', '15:00', OUR, 'Orzeł Wólka')],
+      context({ existing: [old()] }),
+    )
     expect(withOld.map((entry) => entry.classification)).toEqual(['new', 'past'])
     const claimants = classifyFixtures(
       [row, fixture(3, '2027-04-09', '17:00', OUR, 'Orzeł Wólka')],
@@ -409,11 +466,17 @@ describe('stamps and the preview digest', () => {
       `${OUR} – A`,
       '5',
     ])
-    const existing = [match({ occurrenceId: 'o1', key: 'v1|2027-03-13|H|a', startAt: new Date('2027-03-13T15:00:00Z') })]
+    const existing = [
+      match({ occurrenceId: 'o1', key: 'v1|2027-03-13|H|a', startAt: new Date('2027-03-13T15:00:00Z') }),
+    ]
     const [updated] = classifyFixtures([fixture(2, '2027-03-13', '15:00', OUR, 'A')], context({ existing }))
-    expect(JSON.parse(fixtureStampText(updated)).slice(2, 5)).toEqual(['updated', 'o1', '2027-02-01T00:00:00.000Z'])
+    expect((JSON.parse(fixtureStampText(updated)) as unknown[]).slice(2, 5)).toEqual([
+      'updated',
+      'o1',
+      '2027-02-01T00:00:00.000Z',
+    ])
     const noKey = { ...row, key: undefined }
-    expect(JSON.parse(fixtureStampText(noKey))[1]).toBeNull()
+    expect((JSON.parse(fixtureStampText(noKey)) as unknown[])[1]).toBeNull()
     expect(
       previewDigestText(
         [

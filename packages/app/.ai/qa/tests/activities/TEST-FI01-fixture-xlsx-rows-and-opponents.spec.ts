@@ -61,7 +61,10 @@ test('TEST-FI01 XLSX fixtures: away venue, row refusals with columns, closed hou
       target: { isAway: true, placeId: null, venueName: 'Stadion Wólka', opponent: 'orzel wolka' },
     })
     expect(rowOf(preview, 3)).toMatchObject({ classification: 'past' })
-    expect(rowOf(preview, 4)).toMatchObject({ classification: 'error', error: { code: 'time_missing', column: 'time' } })
+    expect(rowOf(preview, 4)).toMatchObject({
+      classification: 'error',
+      error: { code: 'time_missing', column: 'time' },
+    })
     expect(rowOf(preview, 5)).toMatchObject({ classification: 'new', target: { placeId: pitch } })
     expect(rowOf(preview, 6)).toMatchObject({
       classification: 'error',
@@ -71,7 +74,11 @@ test('TEST-FI01 XLSX fixtures: away venue, row refusals with columns, closed hou
       classification: 'error',
       error: { code: 'place_unknown', column: 'venue' },
     })
-    expect(rowOf(preview, 8)).toMatchObject({ classification: 'conflict', wouldBe: 'new', conflict: { kind: 'closed' } })
+    expect(rowOf(preview, 8)).toMatchObject({
+      classification: 'conflict',
+      wouldBe: 'new',
+      conflict: { kind: 'closed' },
+    })
     expect(rowOf(preview, 9)).toMatchObject({ classification: 'new', target: { placeId: pitch } })
     expect(preview.counts).toMatchObject({ new: 3, past: 1, error: 3, conflict: 1 })
 
@@ -80,7 +87,12 @@ test('TEST-FI01 XLSX fixtures: away venue, row refusals with columns, closed hou
     expect(committed.body).toMatchObject({ created: 3, adopted: 0, updated: 0, moved: 0, opponentsCreated: 1 })
     expect(await matchesOf(request, admin, seniors)).toHaveLength(3)
 
-    const teams = await call<{ items: ExternalTeam[] }>(request, 'GET', '/api/groups/external-teams?pageSize=100', admin)
+    const teams = await call<{ items: ExternalTeam[] }>(
+      request,
+      'GET',
+      '/api/groups/external-teams?pageSize=100',
+      admin,
+    )
     expect(teams.status).toBe(200)
     const names = (teams.body?.items ?? []).map((team) => team.name)
     expect(names.filter((name) => name === 'Orzeł Wólka')).toHaveLength(1)
@@ -94,13 +106,13 @@ test('TEST-FI01 XLSX fixtures: away venue, row refusals with columns, closed hou
       (committed.body?.activityIds ?? []).map(async (id) => (await getActivity(request, admin, id)).body),
     )
     const away = activities.find((item) => item?.name === 'orzel wolka – KS Victoria') as
-      | (Record<string, unknown> & { venue?: { name?: string } | null })
-      | undefined
+      (Record<string, unknown> & { venue?: { name?: string } | null }) | undefined
     expect(away).toMatchObject({ isAway: true, placeId: null, opponentExternalTeamId: orzelId, startsOn: first })
     expect(away?.venue?.name).toBe('Stadion Wólka')
     const home = activities.filter((item) => item?.name === 'KS Victoria – Wisła Nowa') as Record<string, unknown>[]
     expect(home).toHaveLength(2)
-    for (const match of home) expect(match).toMatchObject({ isAway: false, placeId: pitch, opponentExternalTeamId: wislaId })
+    for (const match of home)
+      expect(match).toMatchObject({ isAway: false, placeId: pitch, opponentExternalTeamId: wislaId })
     expect(home.map((match) => match.startsOn).sort()).toEqual([second, fourth])
   } finally {
     await club.cleanup()

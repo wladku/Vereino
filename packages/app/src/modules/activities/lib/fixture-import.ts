@@ -118,7 +118,7 @@ export function parseFixtureDate(cell: ImportCell | undefined, date1904: boolean
  * A time cell: an XLSX time (the fraction of a day; a date-and-time serial keeps its fraction) or `H:MM`, `HH:MM`,
  * `HH.MM` (optional seconds). `missing` for an empty cell, `invalid` for anything else unreadable.
  */
-export function parseFixtureTime(cell: ImportCell | undefined): string | 'missing' | 'invalid' {
+export function parseFixtureTime(cell: ImportCell | undefined): string {
   if (typeof cell === 'number') {
     const minutes = Math.round((cell - Math.floor(cell)) * 1440)
     if (minutes >= 1440) return 'invalid'
@@ -217,15 +217,7 @@ function pairingOf(key: string): string {
 }
 
 export type FixtureClassification =
-  | 'new'
-  | 'adopted'
-  | 'updated'
-  | 'unchanged'
-  | 'moved'
-  | 'conflict'
-  | 'past'
-  | 'not_our_team'
-  | 'error'
+  'new' | 'adopted' | 'updated' | 'unchanged' | 'moved' | 'conflict' | 'past' | 'not_our_team' | 'error'
 
 /** The classifications a commit writes when the coordinator keeps the row. */
 export const WRITABLE_CLASSIFICATIONS: readonly FixtureClassification[] = ['new', 'adopted', 'updated', 'moved']
@@ -255,7 +247,13 @@ export type ExistingMatch = {
   updatedAt: string
 }
 
-export type ExistingRef = { activityId: string; occurrenceId: string; startAt: string; endAt: string; updatedAt: string }
+export type ExistingRef = {
+  activityId: string
+  occurrenceId: string
+  startAt: string
+  endAt: string
+  updatedAt: string
+}
 
 /** What a writable row writes. */
 export type FixtureTarget = {
@@ -505,6 +503,6 @@ export function previewDigestText(
   return rows
     .filter((row) => kept.has(row.rowNo) && row.stamp)
     .sort((a, b) => a.rowNo - b.rowNo)
-    .map((row) => `${row.rowNo}:${row.stamp}`)
+    .map((row) => `${String(row.rowNo)}:${String(row.stamp)}`)
     .join('\n')
 }

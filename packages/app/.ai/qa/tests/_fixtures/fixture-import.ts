@@ -31,7 +31,9 @@ function csvCell(cell: string | number | null): string {
 }
 
 export function fixtureCsv(rows: FixtureSheetRow[]): UploadFile {
-  const lines = [FIXTURE_HEADER as readonly (string | number | null)[], ...rows].map((row) => row.map(csvCell).join(','))
+  const lines = [FIXTURE_HEADER as readonly (string | number | null)[], ...rows].map((row) =>
+    row.map(csvCell).join(','),
+  )
   return { name: 'terminarz.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${lines.join('\r\n')}\r\n`, 'utf8') }
 }
 

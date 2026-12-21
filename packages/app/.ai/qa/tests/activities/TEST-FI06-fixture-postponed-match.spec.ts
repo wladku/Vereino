@@ -74,7 +74,10 @@ test('TEST-FI06 a postponed match moves its planned session and is re-keyed; a m
       request,
       admin,
       sparta.id,
-      { startAt: new Date(Date.now() - 50 * hour).toISOString(), endAt: new Date(Date.now() - 48 * hour).toISOString() },
+      {
+        startAt: new Date(Date.now() - 50 * hour).toISOString(),
+        endAt: new Date(Date.now() - 48 * hour).toISOString(),
+      },
       sparta.updatedAt,
     )
     expect(intoPast.status, JSON.stringify(intoPast.body)).toBe(200)

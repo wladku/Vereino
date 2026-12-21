@@ -36,7 +36,13 @@ import {
 
 export const FIXTURE_IMPORT_RESOURCE_KIND = 'activities.fixture_import'
 
-type SessionFields = { startAt: string; endAt: string; placeId: string | null; venueName: string | null; key: string | null }
+type SessionFields = {
+  startAt: string
+  endAt: string
+  placeId: string | null
+  venueName: string | null
+  key: string | null
+}
 
 /** The audit snapshot: the created activities and, per touched session, its fields before and after. */
 export type FixtureImportSnapshot = {
@@ -185,8 +191,9 @@ const importFixturesCommand: CommandHandler<Record<string, unknown>, FixtureImpo
               })
             } catch (error: unknown) {
               if (isCrudHttpError(error) && ROW_REFUSALS.has(String(error.body?.code))) {
-                return activitiesErrors.throw('fixture_conflict', {
-                  conflicts: [{ rowNo: row.rowNo, kind: error.body?.code, ...(error.body ?? {}) }],
+                const body: Record<string, unknown> = { ...(error.body ?? {}) }
+                return await activitiesErrors.throw('fixture_conflict', {
+                  conflicts: [{ rowNo: row.rowNo, kind: String(body.code), ...body }],
                 })
               }
               throw error

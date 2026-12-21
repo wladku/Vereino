@@ -9,7 +9,9 @@ import { createHash } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { normalizeTeamName, type ImportSheet } from '@vereino/core'
+import { assertInScope, scopeContract, type TrustedScope } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
+import { PLAN_KINDS, groupTarget } from '../commands/shared'
 import { Activity, Attendance, Occurrence } from '../data/entities'
 import {
   FIXTURE_MAX_ROWS,
@@ -68,6 +70,27 @@ export type FixturePreviewRow = Omit<ClassifiedFixture, 'classification' | 'fixt
   stamp?: string
 }
 
+/** A forked entity manager for one fixture request (the routes hold no ORM import, foundation spec REQ-F16). */
+export function fixtureEm(ctx: CommandRuntimeContext): EntityManager {
+  return ctx.container.resolve<EntityManager>('em').fork()
+}
+
+/**
+ * The team of the request, in the caller's coordinator or club administrator scope (DD-FI10): 404 `group_not_found`
+ * for another club's or an unknown group, 403 `scope_denied` for a team of another section, 422 for a class group.
+ */
+export async function authorizedTeam(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  scope: TrustedScope,
+  groupId: string,
+): Promise<GroupDirectoryEntry> {
+  const group = await fixtureTeam(ctx, em, scope, groupId)
+  await assertInScope(await scopeContract.resolve(ctx), PLAN_KINDS, groupTarget(groupId, scope, group))
+  await assertImportableTeam(group)
+  return group
+}
+
 /** The team of an import: a live, active `team` group of the club in the caller's planning scope. */
 export async function fixtureTeam(
   ctx: CommandRuntimeContext,
@@ -117,7 +140,8 @@ export async function loadFixtureContext(
       ? await em.find(Occurrence, { ...scope, activityId: { $in: activities.map((row) => row.id) }, deletedAt: null })
       : []
   const byActivity = new Map<string, Occurrence[]>()
-  for (const session of sessions) byActivity.set(session.activityId, [...(byActivity.get(session.activityId) ?? []), session])
+  for (const session of sessions)
+    byActivity.set(session.activityId, [...(byActivity.get(session.activityId) ?? []), session])
   const opponents = await findExternalTeams(
     ctx.container,
     scope,
@@ -161,8 +185,7 @@ export async function loadFixtureContext(
           ? (opponents.get(activity.opponentExternalTeamId)?.name ?? null)
           : null,
         status: occurrence.status,
-        blocked:
-          attended.has(occurrence.id) || occurrence.scoreHome != null || occurrence.scoreAway != null,
+        blocked: attended.has(occurrence.id) || occurrence.scoreHome != null || occurrence.scoreAway != null,
         updatedAt: occurrence.updatedAt.toISOString(),
       },
     })
@@ -330,7 +353,9 @@ export async function previewFixtures(
   const homePlaceId = await resolveHomePlace(ctx, em, scope, form.homePlaceId, context.existing)
   const { teamNames, ourTeam } = await ourTeamOf(fixtures, form.ourTeam)
   const unreadable: FixturePreviewRow[] = read.flatMap((row) =>
-    row.fixture ? [] : [{ rowNo: row.rowNo, fixture: null, classification: 'error' as const, error: row.error, raw: row.raw }],
+    row.fixture
+      ? []
+      : [{ rowNo: row.rowNo, fixture: null, classification: 'error' as const, error: row.error, raw: row.raw }],
   )
   let classified: FixturePreviewRow[] = []
   let providerFailed = false
@@ -406,7 +431,11 @@ export async function classifyCommit(
   if (!input.ourTeam) await activitiesErrors.throw('fixture_team_unknown', { field: 'ourTeam' })
   const context = await loadFixtureContext(ctx, em, scope, input.groupId, now)
   const homePlaceId = await resolveHomePlace(ctx, em, scope, input.homePlaceId, context.existing)
-  const fixtures: Fixture[] = input.fixtures.map((row) => ({ ...row, venue: row.venue ?? null, round: row.round ?? null }))
+  const fixtures: Fixture[] = input.fixtures.map((row) => ({
+    ...row,
+    venue: row.venue ?? null,
+    round: row.round ?? null,
+  }))
   const { ourTeam } = await ourTeamOf(fixtures, input.ourTeam)
   const rows = classifyFixtures(fixtures, {
     ourTeam: ourTeam as string,

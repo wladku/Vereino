@@ -190,7 +190,11 @@ function rowNote(t: Translate, row: PreviewRow, locale: string, timeZone: string
       return t('activities.fixtures.conflict.closed', { hours: hours || '—' })
     }
     const items = [
-      ...(row.conflict.blocks ?? []).map((block) => ({ name: block.reason, startAt: block.startAt, endAt: block.endAt })),
+      ...(row.conflict.blocks ?? []).map((block) => ({
+        name: block.reason,
+        startAt: block.startAt,
+        endAt: block.endAt,
+      })),
       ...(row.conflict.sessions ?? []).map((session) => ({
         name: session.activityName ?? t('activities.fixtures.conflict.session'),
         startAt: session.startAt,
@@ -208,7 +212,10 @@ function rowNote(t: Translate, row: PreviewRow, locale: string, timeZone: string
       )
       .join('; ')
   }
-  if ((row.classification === 'updated' || row.classification === 'adopted' || row.classification === 'moved') && row.existing) {
+  if (
+    (row.classification === 'updated' || row.classification === 'adopted' || row.classification === 'moved') &&
+    row.existing
+  ) {
     const was = formatWhen(row.existing.startAt, locale, timeZone)
     const changes = (row.changes ?? []).map((change) => t(`activities.fixtures.changes.${change}`)).join(', ')
     return changes
@@ -216,7 +223,9 @@ function rowNote(t: Translate, row: PreviewRow, locale: string, timeZone: string
       : t('activities.fixtures.note.adoptedAsIs', { was })
   }
   if (row.possibleMatch) {
-    return t('activities.fixtures.note.possibleMatch', { when: formatWhen(row.possibleMatch.startAt, locale, timeZone) })
+    return t('activities.fixtures.note.possibleMatch', {
+      when: formatWhen(row.possibleMatch.startAt, locale, timeZone),
+    })
   }
   return null
 }
@@ -248,7 +257,9 @@ function FixtureImport({ t }: { t: Translate }) {
   // A `?groupId=` outside the list (another section's team, another club's id) selects nothing, never another team.
   const selected = groupId ? items?.find((team) => team.id === groupId) : items?.[0]
 
-  const runPreview = async (choices: { ourTeam?: string | null; homePlaceId?: string | null; minutes?: string } = {}) => {
+  const runPreview = async (
+    choices: { ourTeam?: string | null; homePlaceId?: string | null; minutes?: string } = {},
+  ) => {
     const missing: FieldProblem[] = []
     if (!selected) missing.push({ fieldId: teamId, message: t('activities.fixtures.problems.team') })
     if (!file) missing.push({ fieldId: fileId, message: t('activities.fixtures.problems.file') })
@@ -323,7 +334,8 @@ function FixtureImport({ t }: { t: Translate }) {
         return
       }
       const answer = (call.result ?? {}) as ApiError
-      if (call.status === 409) setStale(t(`activities.fixtures.stale.${answer.code === 'fixture_conflict' ? 'conflict' : 'changed'}`))
+      if (call.status === 409)
+        setStale(t(`activities.fixtures.stale.${answer.code === 'fixture_conflict' ? 'conflict' : 'changed'}`))
       else setFailure(answer.error ?? t('activities.fixtures.errors.commit'))
     } finally {
       setBusy(false)
@@ -370,7 +382,11 @@ function FixtureImport({ t }: { t: Translate }) {
           void runPreview({ ourTeam: null, homePlaceId: null })
         }}
       >
-        <ErrorSummary title={t('activities.fixtures.problems.title')} problems={problems} data-testid="fixtures-problems" />
+        <ErrorSummary
+          title={t('activities.fixtures.problems.title')}
+          problems={problems}
+          data-testid="fixtures-problems"
+        />
         <RequiredNote text={t('foundation.forms.requiredNote')} />
         <div className="flex flex-col gap-1">
           <Label htmlFor={teamId}>
@@ -428,7 +444,9 @@ function FixtureImport({ t }: { t: Translate }) {
             type="button"
             variant="link"
             className="min-h-11 self-start px-0"
-            onClick={() => downloadTemplate(t)}
+            onClick={() => {
+              downloadTemplate(t)
+            }}
             data-testid="fixtures-template"
           >
             {t('activities.fixtures.template.download')}
@@ -460,7 +478,12 @@ function FixtureImport({ t }: { t: Translate }) {
         ) : null}
         {preview ? (
           <section className="flex flex-col gap-4" aria-labelledby={`${id}-summary`} data-testid="fixtures-result">
-            <h2 id={`${id}-summary`} ref={summaryRef} tabIndex={-1} className="text-lg font-semibold focus:outline-none">
+            <h2
+              id={`${id}-summary`}
+              ref={summaryRef}
+              tabIndex={-1}
+              className="text-lg font-semibold focus:outline-none"
+            >
               {t('activities.fixtures.summary')}
             </h2>
             <p data-testid="fixtures-counts">{summaryParts.join(' · ')}</p>
@@ -517,7 +540,9 @@ function FixtureImport({ t }: { t: Translate }) {
                   max={MATCH_MINUTES_MAX}
                   className="min-h-11"
                   value={matchMinutes}
-                  onChange={(event) => setMatchMinutes(event.target.value)}
+                  onChange={(event) => {
+                    setMatchMinutes(event.target.value)
+                  }}
                   onBlur={() => {
                     if (matchMinutes !== String(preview.matchMinutes)) void runPreview({ minutes: matchMinutes })
                   }}
@@ -526,7 +551,7 @@ function FixtureImport({ t }: { t: Translate }) {
               </div>
             </div>
             {preview.providerFailed ? (
-              <Alert variant="warning" data-testid="fixtures-provider-failed">
+              <Alert style="light" status="warning" data-testid="fixtures-provider-failed">
                 {t('activities.fixtures.providerFailed')}
               </Alert>
             ) : null}
@@ -542,7 +567,7 @@ function FixtureImport({ t }: { t: Translate }) {
                   ? `${fixture.home} – ${fixture.away}`
                   : [row.raw?.home, row.raw?.away].filter(Boolean).join(' – ')
                 const note = rowNote(t, row, locale, timeZone)
-                const keepId = `${id}-keep-${row.rowNo}`
+                const keepId = `${id}-keep-${String(row.rowNo)}`
                 return (
                   <li
                     key={row.rowNo}
@@ -585,7 +610,9 @@ function FixtureImport({ t }: { t: Translate }) {
             </ul>
             {preview.notInFile.length > 0 ? (
               <section className="flex flex-col gap-1" data-testid="fixtures-not-in-file">
-                <h3 className="font-medium">{t('activities.fixtures.notInFile', { count: preview.notInFile.length })}</h3>
+                <h3 className="font-medium">
+                  {t('activities.fixtures.notInFile', { count: preview.notInFile.length })}
+                </h3>
                 <ul className="text-muted-foreground text-sm">
                   {preview.notInFile.map((match) => (
                     <li key={match.occurrenceId}>
@@ -600,7 +627,7 @@ function FixtureImport({ t }: { t: Translate }) {
       </div>
 
       {stale ? (
-        <Alert variant="destructive" data-testid="fixtures-stale">
+        <Alert style="light" status="error" data-testid="fixtures-stale">
           <div className="flex flex-col gap-2">
             <span>{stale}</span>
             <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => void runPreview()}>
@@ -610,7 +637,7 @@ function FixtureImport({ t }: { t: Translate }) {
         </Alert>
       ) : null}
       {failure ? (
-        <Alert variant="destructive" data-testid="fixtures-failure">
+        <Alert style="light" status="error" data-testid="fixtures-failure">
           {failure}
         </Alert>
       ) : null}
