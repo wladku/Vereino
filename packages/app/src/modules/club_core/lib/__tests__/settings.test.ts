@@ -11,7 +11,9 @@ import {
   APPLICATION_INFORMATION_MAX_LENGTH,
   INVITATION_REMINDER_DAYS_RANGE,
   isAvailableSalesDocument,
+  isOrganiserLegalForm,
   isPzpnCertificationLevel,
+  ORGANISER_LEGAL_FORMS,
   isMonthDay,
   isTimeZone,
   monthDayOf,
@@ -56,6 +58,7 @@ describe('club settings', () => {
       applicationAnswerDays: 7,
       applicationInformation: null,
       clubVocabulary: null,
+      organiserLegalForm: null,
     })
     expect(clubSettingsSchema.parse(CLUB_SETTINGS_DEFAULTS)).toEqual(CLUB_SETTINGS_DEFAULTS)
   })
@@ -307,6 +310,24 @@ describe('application settings (sign-up form spec REQ-J02)', () => {
     expect(resolveClubSettings({ invitationReminderDays: 99 })).toMatchObject({
       values: { invitationReminderDays: 5 },
       invalidKeys: ['invitationReminderDays'],
+    })
+  })
+
+  it('takes an optional legal form of the organiser, null = not given (#1896)', () => {
+    expect(ORGANISER_LEGAL_FORMS).toEqual(['association', 'foundation', 'company', 'sole_trader', 'public_body', 'other'])
+    expect(ORGANISER_LEGAL_FORMS.every(isOrganiserLegalForm)).toBe(true)
+    expect(isOrganiserLegalForm('partnership')).toBe(false)
+    expect(isOrganiserLegalForm(null)).toBe(false)
+    for (const form of [...ORGANISER_LEGAL_FORMS, null]) {
+      expect(clubSettingsPatchSchema.safeParse({ organiserLegalForm: form }).success).toBe(true)
+    }
+    for (const form of ['partnership', '', 1]) {
+      expect(clubSettingsPatchSchema.safeParse({ organiserLegalForm: form }).success).toBe(false)
+    }
+    expect(resolveClubSettings({ organiserLegalForm: 'foundation' }).values.organiserLegalForm).toBe('foundation')
+    expect(resolveClubSettings({ organiserLegalForm: 'partnership' })).toMatchObject({
+      values: { organiserLegalForm: null },
+      invalidKeys: ['organiserLegalForm'],
     })
   })
 

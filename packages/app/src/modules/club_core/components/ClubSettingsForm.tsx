@@ -18,6 +18,8 @@
 // view spec REQ-SZ01, J-SZ01) the group "PZPN certification" holds the level (not certified, green, bronze, silver,
 // gold) and one tick per section of the club, "part of the certified school". Since #1848 (family invitations spec
 // REQ-FI05) the group "Club" holds the days after which a family that has not joined gets its one reminder (0 = none).
+// Since #1896 the group "Club" holds the organiser's legal form (not given, association, foundation, company, sole
+// trader, public body, other).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -43,7 +45,9 @@ import {
   FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE,
   INVITATION_REMINDER_DAYS_RANGE,
   ONLINE_FEE_MODES,
+  ORGANISER_LEGAL_FORMS,
   OWN_ACCOUNT_MIN_AGE_RANGE,
+  isOrganiserLegalForm,
   monthDayOf,
   parseMonthDay,
   timeZoneOptions,
@@ -84,6 +88,8 @@ type SectionOption = { id: string; name: string }
 const NO_PZPN_LEVEL = 'none'
 /** The "automatic" choice of the club-wide words select (#1740); the API takes null for it (the derived rule). */
 const AUTO_VOCABULARY = 'auto'
+/** The "not given" choice of the organiser's legal form (#1896); the API takes null for it. */
+const NO_LEGAL_FORM = 'none'
 const schoolSectionField = (id: string) => `pzpnSchoolSection_${id}`
 
 type SettingsResponse = ClubSettingsValues & {
@@ -151,6 +157,7 @@ function toFormValues(settings: SettingsResponse, sections: readonly SectionOpti
     liftsEnabled: settings.liftsEnabled,
     pzpnCertificationLevel: settings.pzpnCertificationLevel ?? NO_PZPN_LEVEL,
     clubVocabulary: settings.clubVocabulary ?? AUTO_VOCABULARY,
+    organiserLegalForm: settings.organiserLegalForm ?? NO_LEGAL_FORM,
     orderSalesDocument: settings.orderSalesDocument,
     formerParticipantRetentionMonths: settings.formerParticipantRetentionMonths,
     invitationReminderDays: settings.invitationReminderDays,
@@ -209,6 +216,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string, 
     coachMayCancel: values.coachMayCancel === true,
     coverConfirmation: values.coverConfirmation,
     clubVocabulary: isVocabularyId(values.clubVocabulary) ? values.clubVocabulary : null,
+    organiserLegalForm: isOrganiserLegalForm(values.organiserLegalForm) ? values.organiserLegalForm : null,
     liftsEnabled: values.liftsEnabled === true,
     orderSalesDocument: values.orderSalesDocument,
     formerParticipantRetentionMonths: numberOrNull(values.formerParticipantRetentionMonths) ?? undefined,
@@ -260,6 +268,16 @@ export function ClubSettingsForm() {
         required: true,
       },
       { id: 'shortName', label: t('club_core.settings.fields.shortName'), type: 'text', maxLength: 100 },
+      {
+        id: 'organiserLegalForm',
+        label: t('club_core.settings.fields.organiserLegalForm'),
+        type: 'select',
+        description: t('club_core.settings.fields.organiserLegalForm.description'),
+        options: [NO_LEGAL_FORM, ...ORGANISER_LEGAL_FORMS].map((form) => ({
+          value: form,
+          label: t(`club_core.settings.organiserLegalForm.${form}`),
+        })),
+      },
       {
         id: 'accentColor',
         label: t('club_core.settings.fields.accentColor'),
@@ -496,6 +514,7 @@ export function ClubSettingsForm() {
         fields: [
           'clubName',
           'shortName',
+          'organiserLegalForm',
           'accentColor',
           'defaultLocale',
           'clubVocabulary',

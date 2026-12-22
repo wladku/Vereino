@@ -136,6 +136,18 @@ export function isPzpnCertificationLevel(value: unknown): value is PzpnCertifica
   return (PZPN_CERTIFICATION_LEVELS as readonly unknown[]).includes(value)
 }
 
+/**
+ * The legal form of the club's organiser (#1896, epic #1840): an association, a foundation, a company, a sole trader, a
+ * public body or another form; null = not given (the default). Stored and shown only: nothing in the core depends on it.
+ */
+export const ORGANISER_LEGAL_FORMS = ['association', 'foundation', 'company', 'sole_trader', 'public_body', 'other'] as const
+export type OrganiserLegalForm = (typeof ORGANISER_LEGAL_FORMS)[number]
+
+/** True for a known legal form of the organiser. */
+export function isOrganiserLegalForm(value: unknown): value is OrganiserLegalForm {
+  return (ORGANISER_LEGAL_FORMS as readonly unknown[]).includes(value)
+}
+
 /** Who pays the online payment commission (R13). */
 export const ONLINE_FEE_MODES = ['club_pays', 'payer_pays'] as const
 /** How coaches are settled (R14); a stored setting only until the settlement work (A05). */
@@ -263,6 +275,8 @@ export const clubSettingFieldSchemas = {
    * vocabulary all live sections share, else `classes`).
    */
   clubVocabulary: z.enum(VOCABULARY_IDS).nullable(),
+  /** The legal form of the club's organiser (#1896); null = not given. */
+  organiserLegalForm: z.enum(ORGANISER_LEGAL_FORMS).nullable(),
 } as const
 
 export const clubSettingsSchema = z.object(clubSettingFieldSchemas)
@@ -305,6 +319,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   applicationAnswerDays: 7,
   applicationInformation: null,
   clubVocabulary: null,
+  organiserLegalForm: null,
 }
 
 export const CLUB_SETTING_KEYS = Object.keys(clubSettingFieldSchemas) as ClubSettingKey[]
