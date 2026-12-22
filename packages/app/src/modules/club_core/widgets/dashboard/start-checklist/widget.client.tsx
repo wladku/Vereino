@@ -161,11 +161,12 @@ function StartLine({ line, t }: { line: ChecklistLine; t: ReturnType<typeof useT
         href={line.href}
         className="hover:bg-muted focus-visible:ring-ring flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 focus-visible:ring-2 focus-visible:outline-none"
       >
-        <span className="min-w-0 flex-1">
+        {/* The minimum width sends the tags below the text when both do not fit (two tags on a phone). */}
+        <span className="min-w-28 flex-1" data-testid="club-start-step-text">
           <span className="text-sm font-medium">{t(line.labelKey)}</span>
           {hint ? <span className="text-muted-foreground block text-xs">{hint}</span> : null}
         </span>
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2" data-testid="club-start-step-tags">
           {line.required ? null : <Tag>{t('club_core.startChecklist.optional')}</Tag>}
           <StatusTag status={START_STATE_BADGE[line.state]}>{stateText}</StatusTag>
         </span>

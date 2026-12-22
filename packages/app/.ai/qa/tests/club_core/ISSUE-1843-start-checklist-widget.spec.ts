@@ -56,6 +56,25 @@ function stepLine(page: Page, key: string) {
   return page.getByTestId(`club-start-step-${key}`)
 }
 
+/** The steps whose words run under their tags: a squeezed column does not widen the page, so measure the words. */
+async function stepsUnderTheirTags(page: Page): Promise<(string | null)[]> {
+  return page.locator('li[data-testid^="club-start-step-"]').evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const text = item.querySelector('[data-testid="club-start-step-text"]')
+        const tags = item.querySelector('[data-testid="club-start-step-tags"]')?.getBoundingClientRect()
+        if (!text || !tags) return true
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        return [...range.getClientRects()].some(
+          (word) =>
+            word.right > tags.left && word.left < tags.right && word.bottom > tags.top && word.top < tags.bottom,
+        )
+      })
+      .map((item) => item.getAttribute('data-testid')),
+  )
+}
+
 async function finishSetUp(request: APIRequestContext, club: Club, token: string, slug: string): Promise<void> {
   const section = await createStructure(request, token, 'sections', { name: 'Akademia' })
   await createStructure(request, token, 'places', { name: 'Orlik', kind: 'pitch' })
@@ -174,6 +193,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
           uiTextIn(locale, 'payments.startChecklist.steps.online_payment.title'),
         )
         if (width === 375) await expectNoPageOverflow(page, 375)
+        expect(await stepsUnderTheirTags(page), `${locale} ${String(width)}`).toEqual([])
         Object.assign(
           violations,
           await scanInColorSchemes(
