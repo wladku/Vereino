@@ -33,7 +33,9 @@
 
 - Quality scan of the transcripts: no stated-preference question and no persona mentioning research or "people like me" (grep, 0 hits in all 10 files).
 - Privacy scan: no e-mail address, phone number or real name in the session files.
-- `yarn verify`: see the PR body for the result.
+- `yarn guard`: "No blocking findings".
+- `yarn verify`: all 28 steps passed (lint shows one existing warning in `packages/ui/src/member/error-summary-model.ts`, not from this change).
+- `yarn lessons:check`, `yarn secrets:check`, `yarn glossary:check`, `yarn format:check`: passed.
 
 ## Open
 
