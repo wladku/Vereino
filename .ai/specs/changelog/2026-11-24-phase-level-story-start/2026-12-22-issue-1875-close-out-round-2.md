@@ -1,0 +1,1 @@
+| 2026-12-22 | Close-out round 2 (#1875, [owner decision on #1859](https://github.com/wladku/Vereino/issues/1859#issuecomment-7946317639)): PS-AC-01 met (PR #792), PS-AC-02 is observation only with the picker rule in both picker prompts (#859); the stale "needs its own review" status replaced, `Status: Implemented`, moved to `implemented/`. |

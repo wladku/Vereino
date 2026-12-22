@@ -1,6 +1,7 @@
 // `people.invitations.bulk_invite` (family invitations after the import spec phase 1: REQ-FI02, REQ-FI06, DD-FI01,
-// DD-FI02, DD-FI04; Ask First approved by the owner on #1756, 2026-12-21; #1846). The club administrator invites the
-// guardians of a selection: the command recomputes the plan under the club's bulk lock and invites only the ids of the
+// DD-FI02, DD-FI04; Ask First approved by the owner on #1756, 2026-12-21; #1846). The club administrator — and, with
+// Q-FI01 (phase 2, #1847), a coordinator for the families of the own sections under IL-D03 — invites the guardians of a
+// selection: the command recomputes the plan under the club's bulk lock and invites only the ids of the
 // send that the fresh plan holds as `to_invite`, each through the existing `people.persons.create_account` (its age
 // policy, roles, invitation e-mail, link and event, and its own audit entry marked `bulk`). A per-person failure is
 // reported, never the call's status.
@@ -12,8 +13,13 @@ import { foundationErrors, scopeContract, trustedScopeOf } from '@/modules/found
 import { peopleErrors } from '../api/errors'
 import { withBulkInvitationLock } from '../data/queries'
 import { bulkInvitationSendSchema } from '../data/validators'
-import { BULK_INVITATION_CHUNK, bulkSendSplit, selectionKind, type BulkSkipReason } from '../lib/bulk-invitations'
-import { shareReach } from '../lib/invitation-links'
+import {
+  BULK_INVITATION_CHUNK,
+  bulkReach,
+  bulkSendSplit,
+  selectionKind,
+  type BulkSkipReason,
+} from '../lib/bulk-invitations'
 import { bulkInvitationPlanFor } from '../services/bulk-invitations'
 import type { CreateAccountCommandResult } from '../services/person-accounts'
 
@@ -48,9 +54,9 @@ const bulkInviteCommand: CommandHandler<Record<string, unknown>, BulkInviteComma
     }
     const scope = trustedScopeOf(ctx)
     if (!scope || !ctx.auth?.sub) return foundationErrors.throw('scope_denied')
-    // Only the club administrator sends in phase 1; a coach or coordinator grant is refused (spec *Security*).
-    const reach = shareReach(await scopeContract.resolve(ctx))
-    if (reach.kind !== 'club') return foundationErrors.throw('scope_denied')
+    // The club administrator, or a coordinator for the own sections (Q-FI01); a coach never sends (spec *Security*).
+    const reach = bulkReach(await scopeContract.resolve(ctx))
+    if (reach.kind === 'none') return foundationErrors.throw('scope_denied')
     const selection = { groupId: input.groupId ?? null, sectionId: input.sectionId ?? null }
     const em = ctx.container.resolve<EntityManager>('em').fork()
 

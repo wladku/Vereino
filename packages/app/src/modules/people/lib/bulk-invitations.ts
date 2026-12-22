@@ -3,7 +3,8 @@
 // already taken, and decides here which category each guardian falls into, what the preview shows and which of the
 // ids a send names are invited.
 import { z } from 'zod'
-import { accountAgePolicy, type AccountState, type CalendarDate } from '@vereino/core'
+import { accountAgePolicy, type AccountState, type CalendarDate, type Scope } from '@vereino/core'
+import type { ShareReach } from './invitation-links'
 
 /** At most this many person ids per send (DD-FI03): each one sends an e-mail synchronously. */
 export const BULK_INVITATION_CHUNK = 50
@@ -214,4 +215,18 @@ export function selectionKind(selection: BulkSelection): 'club' | 'section' | 'g
   if (selection.groupId) return 'group'
   if (selection.sectionId) return 'section'
   return 'club'
+}
+
+/**
+ * Who a caller may invite in bulk (Q-FI01, approved by the owner on #1756, 2026-12-21; #1847): the club administrator
+ * the whole club; a coordinator the families of the coordinated sections only (never through a coach grant: a coach
+ * does not send, even when the same person also coordinates); anyone else nobody. Each guardian is then checked
+ * against IL-D03 (`shareActingRole`) by the service and again by `createPersonAccount`.
+ */
+export function bulkReach(scope: Scope): ShareReach {
+  if (scope.some((grant) => grant.kind === 'club_admin')) return { kind: 'club' }
+  const sectionIds = [
+    ...new Set(scope.filter((grant) => grant.kind === 'coordinator').flatMap((grant) => grant.ids ?? [])),
+  ].sort()
+  return sectionIds.length === 0 ? { kind: 'none' } : { kind: 'families', groupIds: [], sectionIds }
 }

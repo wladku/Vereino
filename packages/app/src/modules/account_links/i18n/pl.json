@@ -35,6 +35,7 @@
   "account_links.club.nav.backend": "Panel administracyjny",
   "account_links.club.nav.calendar": "Kalendarz",
   "account_links.club.nav.clubEvents": "Imprezy klubowe",
+  "account_links.club.nav.fixtures": "Import terminarza",
   "account_links.club.nav.context": "Działam jako",
   "account_links.club.nav.contextCoach": "jako trener",
   "account_links.club.nav.contextCoach__instruction": "jako instruktor",

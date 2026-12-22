@@ -43,7 +43,7 @@ Every agent session here — the coordinator, its subagents, a fork of a session
 
 ## 6. A story of a Draft spec needs `phase-ready`
 
-A story issue that builds one phase of a spec (its body names the spec and the phase) is ready when the spec is `Ready for implementation`, **or** when the issue carries `phase-ready` (`SDLC.md` → Definition of Ready; `.ai/specs/2026-11-24-phase-level-story-start.md`).
+A story issue that builds one phase of a spec (its body names the spec and the phase) is ready when the spec is `Ready for implementation`, **or** when the issue carries `phase-ready` (`SDLC.md` → Definition of Ready; `.ai/specs/implemented/2026-11-24-phase-level-story-start.md`).
 
 - **Spec Draft, `phase-ready` present:** build only that phase, against the spec commit named in the story's `## Owner decision` comment; when the spec changed that phase since, stop and comment instead of building. Ask First items count as approved only as that comment lists them. Do not write or revise the spec to fill a gap: a gap in the decided phase is a stop with a comment.
 - **Spec Draft, no `phase-ready`:** stop before any change, release the claim and comment which questions (the spec's *Blocking?* column naming that phase) or Ask First approvals are still open. Do not answer them with defaults.

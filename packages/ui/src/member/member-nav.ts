@@ -25,6 +25,7 @@ export const CLUB_GROUP_PAYMENTS_HREF = '/club/coach/payments'
 export const CLUB_CASH_HREF = '/club/cash'
 /** The club events a section coordinator or the administrator organises from the phone (club events spec REQ-T12). */
 export const CLUB_CLUB_EVENTS_HREF = '/club/club-events'
+export const CLUB_FIXTURES_HREF = '/club/fixtures'
 /** A coach's training outlines in the PZPN template (training outlines spec M-O5, #683). */
 export const CLUB_OUTLINES_HREF = '/club/training/outlines'
 /** A coordinator's "Declarations in Vereino" for their own sections (product brief Goals, D21, D29; E27-S02, #819). */
@@ -59,6 +60,7 @@ export type MemberShellLabels = {
   acceptCash: string
   groups: string
   clubEvents: string
+  fixtures: string
   outlines: string
   declarationShare: string
   invitations: string
@@ -91,6 +93,7 @@ export const MEMBER_SHELL_LABEL_KEYS: readonly (keyof MemberShellLabels)[] = [
   'acceptCash',
   'groups',
   'clubEvents',
+  'fixtures',
   'outlines',
   'declarationShare',
   'invitations',
@@ -181,6 +184,8 @@ export const MEMBER_MORE_DESTINATIONS: readonly MemberDestination[] = [
   { href: CLUB_CASH_HREF, label: 'acceptCash', features: ['payments.cash.record'], available: true },
   // Tournaments and other club events with their parts (club events spec REQ-T12, E14-S05 #380).
   { href: CLUB_CLUB_EVENTS_HREF, label: 'clubEvents', features: ['activities.manage'], available: true },
+  // The league fixture import of a team for its coordinator or the administrator (fixture import spec J-FI01, #1853).
+  { href: CLUB_FIXTURES_HREF, label: 'fixtures', features: ['activities.manage'], available: true },
   // Training outlines of a coach, a coordinator or the administrator (training outlines spec M-O5, #683).
   { href: CLUB_OUTLINES_HREF, label: 'outlines', features: ['training.outlines.write'], available: true },
   // The share of declarations made in Vereino for a coordinator's sections, every section for the administrator

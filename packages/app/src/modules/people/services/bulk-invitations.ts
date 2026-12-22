@@ -1,8 +1,10 @@
 // Bulk family invitation (family invitations after the import spec phase 1: REQ-FI01, REQ-FI02, Q-FI02, Q-FI03;
 // #1846): the plan of a selection — every active guardian, holding an active guardianship today, of an active child who
 // is a participant of a selected group — read in a few queries (participant groups, guardianships, persons, users,
-// taken logins) and decided by the pure `bulkInvitationPlan`. Phase 1 is the club administrator's: any other reach reads
-// an empty plan (the coordinator's own sections follow with Q-FI01 in phase 2).
+// taken logins) and decided by the pure `bulkInvitationPlan`. The club administrator's reach is the whole club; a
+// coordinator's (`bulkReach`, Q-FI01, phase 2, #1847) the coordinated sections, keeping only the guardians IL-D03 lets
+// the coordinator invite (`shareActingRole`: every active ward in the own sections, no staff role, no own membership).
+// No reach reads an empty plan.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -16,14 +18,14 @@ import {
   type BulkSelection,
   type PlannedGuardian,
 } from '../lib/bulk-invitations'
-import { groupInReach, pendingListReads, type ShareReach } from '../lib/invitation-links'
+import { groupInReach, pendingListReads, shareActingRole, type ShareReach } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings, type ClubScope } from './club-clock'
-import { personActive } from './invitation-links'
+import { personActive, shareSubjectOf } from './invitation-links'
 import { membershipContribution, type ParticipantGroup } from './membership-contribution'
 
-/** The live participant groups of the selection in the reach, each (person, group) once. */
-async function selectedRows(
+/** The live participant groups of the selection in the reach, each (person, group) once (also the joined counter). */
+export async function selectedRows(
   container: AwilixContainer,
   em: EntityManager,
   scope: ClubScope,
@@ -58,7 +60,7 @@ export async function bulkInvitationPlanFor(
   selection: BulkSelection,
   now: Date = new Date(),
 ): Promise<PlannedGuardian[]> {
-  if (reach.kind !== 'club') return []
+  if (reach.kind === 'none') return []
   const settings = await clubSettings(container, scope, em)
   const today = calendarDateInZone(now, settings.timezone)
   const rows = await selectedRows(container, em, scope, reach, selection, today)
@@ -97,7 +99,12 @@ export async function bulkInvitationPlanFor(
     if (!guardian || !personActive(guardian, today)) continue
     const wards = new Set(guardianships.filter((row) => row.guardianPersonId === guardianId).map((r) => r.wardPersonId))
     const children = childrenOf(wards, rows, activeFirstName)
-    if (children.length > 0) candidates.push({ guardian, children })
+    if (children.length === 0) continue
+    // A coordinator's plan holds only the guardians the coordinator may invite (IL-D03, AC-FI04).
+    if (reach.kind !== 'club') {
+      if (!shareActingRole(reach, await shareSubjectOf(container, em, scope, guardian.id, today))) continue
+    }
+    candidates.push({ guardian, children })
   }
   const userIds = candidates.flatMap(({ guardian }) => (guardian.userId ? [guardian.userId] : []))
   const states = await accountStates(container, scope, userIds, em)

@@ -17,4 +17,4 @@ topics: ["ci-runners", "merge-throughput", "measurement"]
 - Compute run wall time as the last job's `completed_at` minus the run's `created_at`. `updated_at` moves after the run ends.
 - When the waits outweigh the run times, the lever is runner capacity, not test speed.
 
-**Applies to**: MT-AC-01 of `.ai/specs/2026-11-18-merge-throughput.md`, `docs/ops/ci-runners.md`, `.github/workflows/ci.yml`, and any CI-time measurement or close-out.
+**Applies to**: MT-AC-01 of `.ai/specs/implemented/2026-11-18-merge-throughput.md`, `docs/ops/ci-runners.md`, `.github/workflows/ci.yml`, and any CI-time measurement or close-out.

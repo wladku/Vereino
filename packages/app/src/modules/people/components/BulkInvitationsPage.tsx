@@ -28,7 +28,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
-import { chunkIds } from '../lib/bulk-invitations'
+import { sendBulkInvitations, type BulkSendFailure } from './bulk-invitation-send'
 import type { TableColumns, Translate } from './client-helpers'
 
 type Child = { firstName: string; groupName: string }
@@ -47,11 +47,6 @@ type Preview = {
   selection: 'club' | 'section' | 'group'
   counts: Counts
   items: Record<Exclude<keyof Counts, 'blocked'>, Item[]>
-}
-type SendAnswer = {
-  invited: number
-  failed: { personId: string; code: string }[]
-  skipped: { personId: string; category: string }[]
 }
 type GroupOption = { id: string; name: string; sectionId: string | null; sectionName: string | null }
 
@@ -146,8 +141,8 @@ function columnsFor(t: Translate, tab: Tab): TableColumns<Row> {
 type SendState =
   | { phase: 'idle' }
   | { phase: 'sending'; done: number; total: number }
-  | { phase: 'done'; invited: number; failed: SendAnswer['failed']; skipped: number }
-  | { phase: 'stopped'; invited: number; failed: SendAnswer['failed']; message: string }
+  | { phase: 'done'; invited: number; failed: BulkSendFailure[]; skipped: number }
+  | { phase: 'stopped'; invited: number; failed: BulkSendFailure[]; message: string }
 
 export function BulkInvitationsPage() {
   const t = useClubVocabularyT(useT(), apiCall)
@@ -207,46 +202,19 @@ export function BulkInvitationsPage() {
     })
     if (!confirmed) return
     setSentNames(new Map(toInvite.map((item) => [item.personId, item.displayName])))
-    const chunks = chunkIds(toInvite.map((item) => item.personId))
-    let invited = 0
-    let skipped = 0
-    const failed: SendAnswer['failed'] = []
-    setSend({ phase: 'sending', done: 0, total: toInvite.length })
-    let done = 0
-    for (const chunk of chunks) {
-      let message: string | null = null
-      try {
-        const call = await apiCall<SendAnswer & { code?: string; retryAfterSeconds?: number }>(
-          '/api/people/invitations/bulk',
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...query, personIds: chunk }),
-          },
-        )
-        if (call.ok && call.result) {
-          invited += call.result.invited
-          failed.push(...call.result.failed)
-          skipped += call.result.skipped.length
-        } else if (call.status === 429) {
-          const minutes = Math.max(1, Math.ceil((call.result?.retryAfterSeconds ?? 60) / 60))
-          message = t('people.invitations.bulk.errors.rateLimited', { minutes })
-        } else if (call.status === 423) {
-          message = t('people.invitations.bulk.errors.running')
-        } else {
-          message = t('people.invitations.bulk.errors.send')
-        }
-      } catch {
-        message = t('people.invitations.bulk.errors.send')
-      }
-      if (message) {
-        setSend({ phase: 'stopped', invited, failed, message })
-        return
-      }
-      done += chunk.length
-      setSend({ phase: 'sending', done, total: toInvite.length })
+    const outcome = await sendBulkInvitations({
+      selection: query,
+      personIds: toInvite.map((item) => item.personId),
+      t,
+      onProgress: (done, total) => {
+        setSend({ phase: 'sending', done, total })
+      },
+    })
+    if (outcome.kind === 'stopped') {
+      setSend({ phase: 'stopped', invited: outcome.invited, failed: outcome.failed, message: outcome.message })
+      return
     }
-    setSend({ phase: 'done', invited, failed, skipped })
+    setSend({ phase: 'done', invited: outcome.invited, failed: outcome.failed, skipped: outcome.skipped })
     void preview.refetch()
   }
 

@@ -4,7 +4,8 @@
 office, classes 9 and 42). Until the registration is granted, these guidelines describe how Vereino will license the
 name, and the partner agreement applies them by contract. The lawyer confirms the wording before they are published.
 
-The code is free under AGPL-3.0-only; the **name is not**. Anyone may use, change and run the code under the licence;
+The code is source-available under FSL-1.1-ALv2 (D-063); the **name is not licensed with it**. Anyone may use, change
+and run the code for any purpose the licence permits, which excludes a competing product or service;
 only Vereino and the partners it licenses may use the name for a product or a service.
 
 ## The marks
@@ -41,7 +42,8 @@ only Vereino and the partners it licenses may use the name for a product or a se
 
 - refer to Vereino by name to say what something is or works with: "compatible with Vereino", "we migrate clubs from
   spreadsheets to Vereino", "a review of Vereino";
-- run, change and publish the code under AGPL-3.0-only, including forks;
+- run, change and publish the code, including forks, for any purpose FSL-1.1-ALv2 permits (not a competing product or
+  service);
 - write about Vereino in articles, talks, courses and comparisons.
 
 ## Forks

@@ -9,5 +9,5 @@ export const metadata: ModuleInfo = {
   version: '0.1.0',
   description: 'Stub of the Enterprise usage_statistics module. Test fixture only.',
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
 }

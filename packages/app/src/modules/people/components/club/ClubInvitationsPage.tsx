@@ -4,7 +4,8 @@
 // with their children's first names and groups (`GET /api/people/invitations/pending`; `?groupId=` from the group
 // page narrows it). Each row is a button that opens the share sheet (`InvitationShareDialog`): a new personal link as
 // a QR code, to copy or share. A family whose account became active meanwhile leaves the list. Names only, no contact
-// data. Loading, empty, error with a retry; single column at 375 px.
+// data. Loading, empty, error with a retry; single column at 375 px. Above the list (family invitations after the import
+// spec phase 2, REQ-FI03, REQ-FI04; #1847): the joined counter, and for a coordinator **Invite families (n)**.
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -15,6 +16,8 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
 import { InvitationShareDialog } from '../InvitationShareDialog'
 import { ClubFrame } from './ClubFrame'
+import { CoordinatorBulkInvite } from './CoordinatorBulkInvite'
+import { FamiliesJoinedCard, useFamiliesSummary } from './FamiliesJoinedCard'
 
 type PendingFamily = {
   personId: string
@@ -107,6 +110,17 @@ function Families() {
   )
 }
 
+function Counter() {
+  const groupId = useSearchParams().get('groupId')
+  const summary = useFamiliesSummary(groupId)
+  return (
+    <>
+      <FamiliesJoinedCard groupId={groupId} />
+      <CoordinatorBulkInvite groupId={groupId} rows={summary.data ?? []} />
+    </>
+  )
+}
+
 export function ClubInvitationsPage() {
   const t = useClubVocabularyT(useT(), apiCall)
   return (
@@ -117,6 +131,7 @@ export function ClubInvitationsPage() {
             <h1 className="text-2xl font-semibold">{t('people.invitationLink.list.title')}</h1>
             <p className="text-muted-foreground max-w-prose text-sm">{t('people.invitationLink.list.intro')}</p>
           </header>
+          <Counter />
           <Families />
         </div>
       )}

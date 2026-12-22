@@ -1,4 +1,4 @@
-// ST-TEST-02 of `.ai/specs/2026-11-24-cezar-stall-prevention.md` (REQ-ST01, ST-AC-04): the train's stacked-PR step
+// ST-TEST-02 of `.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md` (REQ-ST01, ST-AC-04): the train's stacked-PR step
 // driven with GitHub API fixtures — merged base → PATCH and one comment; closed base → `blocked` and one comment; open
 // base or none → nothing; dry run → no write.
 import assert from 'node:assert/strict'

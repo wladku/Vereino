@@ -1,4 +1,4 @@
-// Stacked PRs for the merge train (`.ai/specs/2026-11-24-cezar-stall-prevention.md`, ST-D04, REQ-ST01): reads the
+// Stacked PRs for the merge train (`.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md`, ST-D04, REQ-ST01): reads the
 // open PRs whose base is not `main`, asks `planRetargets` what to do and carries it out before the queue step. A base PR
 // that merged → the stacked PR's base becomes `main` and it joins the queue; one closed without merging → `blocked` and
 // one comment; one still open, or none at all → nothing. Every stacked PR gets one line in the train log.

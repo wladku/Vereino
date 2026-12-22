@@ -3,7 +3,7 @@
 - **Goal and trigger:** cezar run `a04386d2` (workflow `vereino-issue`), started by the `cezar` label on issue #1877
   (gap analysis round 2, P17). Owner decision on #1859: Markdown in `docs/` first, linked from the E54 "Start of the
   club" checklist, no new route.
-- **Spec / issue / branch:** issue #1877; spec `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (E54, the widget
+- **Spec / issue / branch:** issue #1877; spec `.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md` (E54, the widget
   that links the pages); branch `docs/issue-1877-help-pages-markdown`.
 
 ## Steps
@@ -43,7 +43,7 @@
 - `packages/app/src/modules/club_core/widgets/dashboard/start-checklist/widget.client.tsx`
 - `packages/app/src/modules/club_core/i18n/{en,pl}.json`
 - `packages/app/.ai/qa/tests/club_core/ISSUE-1843-start-checklist-widget.spec.ts`
-- `.ai/specs/2026-12-19-vereino-club-start-checklist.md`,
+- `.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`,
   `.ai/specs/changelog/2026-12-19-vereino-club-start-checklist/2026-12-22-issue-1877-help-link.md`
 
 ## Commands and results
@@ -56,3 +56,11 @@
 ## Open problems / next steps
 
 - Screenshots of KS Victoria could be added to the guides later (optional in #1877).
+
+## Second merge of `main` (cezar run `1d722c3b`, 2026-12-23)
+
+- PR #1890 had `merge-train-conflict` after #1898 (payments steps, phase 3 of the start checklist) moved the spec to
+  `implemented/`. Merged `origin/main` on a detached HEAD at the PR head, no history rewrite.
+- Conflicts: `docs/ops/clubs.md` §4 (kept main's "Start of the club" widget bullet and the guides bullet after it) and
+  `ISSUE-1843-start-checklist-widget.spec.ts` (kept main's ten-step list with optional payment lines and the help-link
+  assertions; header comment names both). Spec path references in this log now point to `implemented/`.

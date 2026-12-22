@@ -4,7 +4,7 @@ import { create as createStructure } from '../_fixtures/club-structure'
 import { addMembership, createGroup, createSeason, signedInStaff } from '../_fixtures/groups'
 import { publish, putSettings } from '../_fixtures/publication'
 
-// TEST-CS02 and TEST-CS03 of the club start checklist spec phase 1 (`.ai/specs/2026-12-19-vereino-club-start-checklist.md`,
+// TEST-CS02 and TEST-CS03 of the club start checklist spec phase 1 (`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`,
 // REQ-CS01, REQ-CS02, REQ-CS05, REQ-CS06; #1843). `GET /api/club_core/start-checklist` on a fresh club answers the five
 // `club_core` and `groups` steps open; each turns done after the action on its own page's API, with no tick, and the
 // answer folds to `complete` once all five are done (no other contributor is registered in phase 1). Club A's answer
@@ -12,6 +12,8 @@ import { publish, putSettings } from '../_fixtures/publication'
 // Since phase 2 (#1844) the `people` contributor is registered too: its three lines read open here, the list counts 8
 // required steps and stays incomplete; a child put in a group turns `families` done (Q-CS02, the membership half; the
 // import half and the coach lines are TEST-CS04, `ISSUE-1844-start-checklist-people.spec.ts`).
+// Since phase 3 (#1845) the optional `payments` lines (fees, online payment) read open here too; they never count in
+// the 8 required steps (TEST-CS04 payments part, `ISSUE-1845-start-checklist-payments.spec.ts`).
 // TEST-CS06 (a throwing contributor) is a unit test of the service (`club_core/services/__tests__/start-checklist.test.ts`):
 // the harness has no hook that overrides a DI token in the running app.
 test.describe.configure({ timeout: 360_000 })
@@ -24,6 +26,8 @@ const ALL_STEPS = [
   'season',
   'groups',
   'families',
+  'fees',
+  'online_payment',
   'coaches',
   'club_page',
   'first_coach_sign_in',

@@ -105,6 +105,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // Personal invitation links of the families of the own sections (personal invitation link spec REQ-IL02, Q-IL05
       // approved 2026-11-26; #868).
       'people.invitations.share',
+      // The bulk invitation of the own sections' families on the phone (family invitations spec REQ-FI03, Q-FI01
+      // approved by the owner on #1756, 2026-12-21; #1847): only guardians whose every ward is there, no staff role.
+      'people.invitations.bulk',
       // The platform does not expand `dependsOn` at check time (`aclDependencies.ts` only reports missing
       // dependencies), so `groups.manage` does not imply `groups.view`: the coordinator gets both (#30).
       'groups.view',

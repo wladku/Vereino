@@ -221,6 +221,32 @@ function MemberCard({
   )
 }
 
+/**
+ * "n of m joined" next to **Invite families** (family invitations after the import spec phase 2, REQ-FI04, J-FI02;
+ * #1847): `GET /api/people/invitations/summary?groupId=`, read only when the link shows (`people.invitations.share`),
+ * through the non-throwing client so no refusal reaches react-query; hidden while loading and on any error.
+ */
+function FamiliesJoinedSubtitle({ groupId }: { groupId: string }) {
+  const t = useVocabularyT(useT())
+  const summary = useQuery({
+    queryKey: ['groups-club-families-joined', groupId],
+    queryFn: async () => {
+      const call = await apiCall<{ items?: { groupId: string; families: number; joined: number }[] }>(
+        `/api/people/invitations/summary?groupId=${encodeURIComponent(groupId)}&pageSize=100`,
+      )
+      return call.ok ? (call.result?.items ?? []) : null
+    },
+    retry: false,
+  })
+  const row = summary.data?.find((item) => item.groupId === groupId)
+  if (!row) return null
+  return (
+    <span className="text-muted-foreground" data-testid="club-group-families-joined">
+      {t('groups.club.familiesJoined', { joined: row.joined, families: row.families })}
+    </span>
+  )
+}
+
 function Roster({ group }: { group: GroupDetail }) {
   const t = useVocabularyT(useT())
   const locale = useLocale()
@@ -410,13 +436,16 @@ function Roster({ group }: { group: GroupDetail }) {
           {t('groups.club.pzpnExport')}
         </Link>
         {canInvite ? (
-          <Link
-            href={`${CLUB_INVITATIONS_HREF}?groupId=${encodeURIComponent(group.id)}`}
-            className="text-primary inline-flex min-h-11 items-center self-start text-sm underline"
-            data-testid="club-group-invite-families"
-          >
-            {t('groups.club.inviteFamilies')}
-          </Link>
+          <span className="inline-flex flex-wrap items-center gap-x-1 self-start text-sm">
+            <Link
+              href={`${CLUB_INVITATIONS_HREF}?groupId=${encodeURIComponent(group.id)}`}
+              className="text-primary inline-flex min-h-11 items-center underline"
+              data-testid="club-group-invite-families"
+            >
+              {t('groups.club.inviteFamilies')}
+            </Link>
+            <FamiliesJoinedSubtitle groupId={group.id} />
+          </span>
         ) : null}
         {/* Actions other modules add to the group, e.g. the sign-up QR code of `enrolment` (#869); `actingRole` is the
             group read's (`coach` first), so the coach's guardian contacts of `activities` show to a coach only (#1801). */}

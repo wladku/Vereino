@@ -1,0 +1,1 @@
+| 2026-12-22 | Close-out round 2 (#1875): gap notes on the two generic criteria (UI states, integration coverage): the web surfaces and API paths are covered by TEST-GP01 … GP07, GP09, GP10; the device, production and Play Console paths stay with the owner (#1118). |

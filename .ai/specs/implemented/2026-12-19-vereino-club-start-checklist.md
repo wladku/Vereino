@@ -1,7 +1,7 @@
 # Vereino — "Start of the club" checklist in the administrator's panel (E54)
 
 **Date**: 2026-12-19
-**Status**: In progress — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
+**Status**: Implemented — phases 1–3 landed (#1843, #1844, #1845); built on the owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): Q-CS10 (Ask First) approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -390,15 +390,15 @@ Test files: `packages/app/.ai/qa/tests/club_core/ISSUE-<story>-start-checklist*.
 
 ## Acceptance Criteria
 
-- [ ] **AC-CS01** — On a fresh KS Victoria club, the administrator's `/backend` shows "Start of the club", with one line per step in runbook order, each linking to its page.
-- [ ] **AC-CS02** — Each line turns done after the action on its page, with no manual tick, and the route's code imports no other module's entity.
-- [ ] **AC-CS03** — Adding a step means one catalogue entry plus the owning module's contributor and i18n; the widget and route are unchanged (shown by a unit test with a test-only catalogue entry).
-- [ ] **AC-CS04** — Fees and online payment are labelled optional and the widget folds while they are open.
-- [ ] **AC-CS05** — When all required steps are done, the widget shows one line naming the club, with "Show steps"; nothing is stored.
-- [ ] **AC-CS06** — The treasurer, coordinator and coach never see the widget and get 403 from the route; club A's answer never depends on club B's data.
-- [ ] **AC-CS07** — A failing contributor shows "Could not check" on its lines only; the route answers 200.
-- [ ] The widget uses the dashboard card, `Progress`, `StatusBadge`/`Tag` variants and the shared API helpers, with loading, error, partial, complete, keyboard, a11y, 375 px, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-CS01** — On a fresh KS Victoria club, the administrator's `/backend` shows "Start of the club", with one line per step in runbook order, each linking to its page.
+- [x] **AC-CS02** — Each line turns done after the action on its page, with no manual tick, and the route's code imports no other module's entity.
+- [x] **AC-CS03** — Adding a step means one catalogue entry plus the owning module's contributor and i18n; the widget and route are unchanged (shown by a unit test with a test-only catalogue entry).
+- [x] **AC-CS04** — Fees and online payment are labelled optional and the widget folds while they are open.
+- [x] **AC-CS05** — When all required steps are done, the widget shows one line naming the club, with "Show steps"; nothing is stored.
+- [x] **AC-CS06** — The treasurer, coordinator and coach never see the widget and get 403 from the route; club A's answer never depends on club B's data.
+- [x] **AC-CS07** — A failing contributor shows "Could not check" on its lines only; the route answers 200.
+- [x] The widget uses the dashboard card, `Progress`, `StatusBadge`/`Tag` variants and the shared API helpers, with loading, error, partial, complete, keyboard, a11y, 375 px, light and dark states.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
 ## Final Compliance Report
 
