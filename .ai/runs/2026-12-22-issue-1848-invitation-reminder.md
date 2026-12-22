@@ -51,6 +51,13 @@ never a second one; every run audited with counts only; off in production behind
 - `yarn generate` — ok. `yarn typecheck` — exit 0.
 - `npx jest` club_core settings, people invitation-reminders, club-jobs — 28 passed; invitation-reminders.ts 100 %.
 - `yarn db:generate` — `club_core` and `people` migrations generated; every other module "no changes".
+- `yarn test:integration:vereino --filter TEST-FI07` — first run failed at the audit step, verbatim:
+  `Expected: 6 Received: 0 … Timeout 20000ms exceeded while waiting on the predicate` (job entries are the system
+  actor's; the administrator lists them only with `audit_logs.view_tenant`, lesson
+  `audit-actions-list-needs-view-tenant`, recurrence recorded). After the grant: `1 passed`; again `1 passed` after
+  adding the settings-page step (the field shows 5, saving 7 stores 7).
+- `yarn test:integration:vereino --filter ISSUE-629` — `2 passed` (TEST-M05, TEST-M06 with `SWEEP_SCHEDULES` 39).
+- `yarn verify` — `all 28 step(s) passed`. `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
