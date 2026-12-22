@@ -9,6 +9,7 @@ import {
   hasAtMostTwoDecimals,
   APPLICATION_ANSWER_DAYS_RANGE,
   APPLICATION_INFORMATION_MAX_LENGTH,
+  INVITATION_REMINDER_DAYS_RANGE,
   isAvailableSalesDocument,
   isPzpnCertificationLevel,
   isMonthDay,
@@ -48,6 +49,7 @@ describe('club settings', () => {
       liftsEnabled: false,
       orderSalesDocument: 'none',
       formerParticipantRetentionMonths: 12,
+      invitationReminderDays: 5,
       outlineLibraryMaxVisibility: 'clubs',
       pzpnCertificationLevel: null,
       applicationAgeReferenceDay: '09-01',
@@ -292,6 +294,20 @@ describe('application settings (sign-up form spec REQ-J02)', () => {
     expect(clubSettingsPatchSchema.parse({ applicationInformation: null })).toEqual({ applicationInformation: null })
     const tooLong = 'x'.repeat(APPLICATION_INFORMATION_MAX_LENGTH + 1)
     expect(clubSettingsPatchSchema.safeParse({ applicationInformation: tooLong }).success).toBe(false)
+  })
+
+  it('keeps the reminder to families who have not joined within 0–30 days, 0 = none (REQ-FI05, #1848)', () => {
+    expect(INVITATION_REMINDER_DAYS_RANGE).toEqual({ min: 0, max: 30 })
+    for (const days of [0, 5, 30]) {
+      expect(clubSettingsPatchSchema.safeParse({ invitationReminderDays: days }).success).toBe(true)
+    }
+    for (const days of [-1, 31, 2.5]) {
+      expect(clubSettingsPatchSchema.safeParse({ invitationReminderDays: days }).success).toBe(false)
+    }
+    expect(resolveClubSettings({ invitationReminderDays: 99 })).toMatchObject({
+      values: { invitationReminderDays: 5 },
+      invalidKeys: ['invitationReminderDays'],
+    })
   })
 
   it('falls back to the defaults for invalid stored values', () => {

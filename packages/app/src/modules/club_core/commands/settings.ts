@@ -176,6 +176,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.pzpnCertificationLevel = values.pzpnCertificationLevel
   row.applicationAgeReferenceDay = values.applicationAgeReferenceDay
   row.applicationAnswerDays = values.applicationAnswerDays
+  row.invitationReminderDays = values.invitationReminderDays
   row.applicationInformation = values.applicationInformation
   row.clubVocabulary = values.clubVocabulary
   row.updatedAt = new Date()
@@ -215,6 +216,7 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
   }
   row.applicationAgeReferenceDay = text(before.applicationAgeReferenceDay, row.applicationAgeReferenceDay)
   row.applicationAnswerDays = integer(before.applicationAnswerDays, row.applicationAnswerDays)
+  row.invitationReminderDays = integer(before.invitationReminderDays, row.invitationReminderDays)
   if (before.applicationInformation !== undefined) {
     row.applicationInformation =
       typeof before.applicationInformation === 'string' ? before.applicationInformation : null

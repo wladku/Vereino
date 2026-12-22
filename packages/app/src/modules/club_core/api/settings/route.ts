@@ -192,6 +192,10 @@ const settingsResponseSchema = z.object({
     .number()
     .int()
     .describe('Days after confirmation before a section application counts as overdue (1–60)'),
+  invitationReminderDays: z
+    .number()
+    .int()
+    .describe('Days after the invitation before the one reminder to a family that has not joined (0–30, 0 = none)'),
   applicationInformation: z
     .string()
     .nullable()

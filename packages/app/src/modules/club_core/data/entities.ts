@@ -27,6 +27,10 @@ decorateScopedEntityBase({ PrimaryKey, Property })
   name: 'club_core_club_settings_answer_days_check',
   expression: 'application_answer_days between 1 and 60',
 })
+@Check({
+  name: 'club_core_club_settings_invitation_reminder_days_check',
+  expression: 'invitation_reminder_days between 0 and 30',
+})
 @Unique({ name: 'club_core_club_settings_organization_unique', properties: ['organizationId'] })
 @Index({ name: 'club_core_club_settings_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 @Index({
@@ -69,6 +73,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'outlineLibraryMaxVisibility'
     | 'applicationAgeReferenceDay'
     | 'applicationAnswerDays'
+    | 'invitationReminderDays'
     | 'applicationInformation'
     | 'clubVocabulary'
 
@@ -164,6 +169,13 @@ export class ClubSettings extends ScopedEntityBase {
   /** Days a coordinator has to answer an application before it counts as overdue (REQ-J02; 1–60). */
   @Property({ name: 'application_answer_days', type: 'smallint', default: 7 })
   applicationAnswerDays: number = 7
+
+  /**
+   * Days after the invitation before the one reminder to a family that has not joined (family invitations spec
+   * REQ-FI05, Q-FI04; #1848): 0–30, default 5, 0 = no reminder.
+   */
+  @Property({ name: 'invitation_reminder_days', type: 'smallint', default: 5 })
+  invitationReminderDays: number = 5
 
   /** The club's "Information for applicants" (≤ 6000; null = the built-in text; not a consent text, B-J2). */
   @Property({ name: 'application_information', type: 'text', nullable: true })
