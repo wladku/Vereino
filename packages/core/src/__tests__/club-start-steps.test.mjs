@@ -1,0 +1,199 @@
+// TEST-CS01 of the club start checklist spec (#1843): the catalogue and the fold of the contributors' answers.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  CLUB_START_MODULES,
+  CLUB_START_STATES,
+  CLUB_START_STEPS,
+  clubStartStepsToken,
+  foldClubStartAnswers,
+  stepsOfModule,
+} from '../club-start-steps.ts'
+
+const done = { done: true }
+const open = { done: false }
+
+test('the catalogue holds the ten runbook steps in order, each owned by a known module', () => {
+  assert.deepEqual(
+    CLUB_START_STEPS.map((entry) => entry.key),
+    [
+      'settings',
+      'structure',
+      'season',
+      'groups',
+      'families',
+      'fees',
+      'online_payment',
+      'coaches',
+      'club_page',
+      'first_coach_sign_in',
+    ],
+  )
+  const positions = CLUB_START_STEPS.map((entry) => entry.position)
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+  )
+  assert.equal(new Set(CLUB_START_STEPS.map((entry) => entry.key)).size, 10)
+  for (const entry of CLUB_START_STEPS) {
+    assert.ok(CLUB_START_MODULES.includes(entry.module), entry.key)
+    assert.ok(entry.href.startsWith('/backend/'), entry.key)
+    assert.equal(entry.labelKey, `${entry.module}.startChecklist.steps.${entry.key}.title`)
+    assert.equal(entry.hintKey, `${entry.module}.startChecklist.steps.${entry.key}.hint`)
+  }
+  assert.deepEqual(
+    CLUB_START_STEPS.filter((entry) => !entry.required).map((entry) => entry.key),
+    ['fees', 'online_payment'],
+  )
+  assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'structure').extraHrefs, ['/backend/club/places'])
+  assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'settings').extraHrefs, ['/backend/club/publication'])
+  assert.deepEqual(CLUB_START_STATES, ['done', 'open', 'unknown'])
+})
+
+test('every module has its token and its own steps', () => {
+  assert.deepEqual(CLUB_START_MODULES.map(clubStartStepsToken), [
+    'clubStartSteps.club_core',
+    'clubStartSteps.groups',
+    'clubStartSteps.people',
+    'clubStartSteps.payments',
+  ])
+  assert.deepEqual(
+    stepsOfModule(CLUB_START_STEPS, 'club_core').map((entry) => entry.key),
+    ['settings', 'structure', 'club_page'],
+  )
+  assert.deepEqual(
+    stepsOfModule(CLUB_START_STEPS, 'groups').map((entry) => entry.key),
+    ['season', 'groups'],
+  )
+})
+
+test('all required steps done: complete; modules without a contributor are left out', () => {
+  const result = foldClubStartAnswers(CLUB_START_STEPS, {
+    groups: { status: 'answered', steps: { season: done, groups: done } },
+    club_core: { status: 'answered', steps: { settings: done, structure: done, club_page: done } },
+  })
+  assert.deepEqual(
+    result.items.map((item) => [item.key, item.state]),
+    [
+      ['settings', 'done'],
+      ['structure', 'done'],
+      ['season', 'done'],
+      ['groups', 'done'],
+      ['club_page', 'done'],
+    ],
+  )
+  assert.equal(result.requiredDone, 5)
+  assert.equal(result.requiredTotal, 5)
+  assert.equal(result.complete, true)
+  assert.deepEqual(result.dropped, [])
+  assert.equal(result.items[0].href, '/backend/club/settings')
+})
+
+test('a failed module gives unknown lines only for its steps and blocks completion', () => {
+  const result = foldClubStartAnswers(CLUB_START_STEPS, {
+    club_core: { status: 'answered', steps: { settings: done, structure: done, club_page: done } },
+    groups: { status: 'failed' },
+  })
+  assert.deepEqual(
+    result.items.map((item) => [item.key, item.state]),
+    [
+      ['settings', 'done'],
+      ['structure', 'done'],
+      ['season', 'unknown'],
+      ['groups', 'unknown'],
+      ['club_page', 'done'],
+    ],
+  )
+  assert.equal(result.requiredDone, 3)
+  assert.equal(result.complete, false)
+})
+
+test('foreign keys are dropped and reported; malformed and missing answers are unknown', () => {
+  const result = foldClubStartAnswers(CLUB_START_STEPS, {
+    club_core: {
+      status: 'answered',
+      steps: { settings: { done: 'yes' }, structure: null, season: done, invented: done },
+    },
+    groups: { status: 'answered', steps: [done] },
+    people: undefined,
+  })
+  assert.deepEqual(
+    result.items.map((item) => [item.key, item.state]),
+    [
+      ['settings', 'unknown'],
+      ['structure', 'unknown'],
+      ['season', 'unknown'],
+      ['groups', 'unknown'],
+      ['club_page', 'unknown'],
+    ],
+  )
+  assert.deepEqual(result.dropped, [
+    { module: 'club_core', key: 'season' },
+    { module: 'club_core', key: 'invented' },
+  ])
+  assert.equal(result.complete, false)
+})
+
+test('optional open steps never block completion; open required steps do', () => {
+  const all = {
+    club_core: { status: 'answered', steps: { settings: done, structure: done, club_page: done } },
+    groups: { status: 'answered', steps: { season: done, groups: done } },
+    people: { status: 'answered', steps: { families: done, coaches: done, first_coach_sign_in: done } },
+    payments: { status: 'answered', steps: { fees: open, online_payment: open } },
+  }
+  const folded = foldClubStartAnswers(CLUB_START_STEPS, all)
+  assert.equal(folded.items.length, 10)
+  assert.equal(folded.requiredTotal, 8)
+  assert.equal(folded.requiredDone, 8)
+  assert.equal(folded.complete, true)
+  const withOpen = foldClubStartAnswers(CLUB_START_STEPS, {
+    ...all,
+    people: { status: 'answered', steps: { families: done, coaches: open, first_coach_sign_in: done } },
+  })
+  assert.equal(withOpen.items.find((item) => item.key === 'coaches').state, 'open')
+  assert.equal(withOpen.requiredDone, 7)
+  assert.equal(withOpen.complete, false)
+})
+
+test('a test-only catalogue entry at position 5.5 is ordered in without changing the fold (AC-CS03)', () => {
+  const catalogue = [
+    ...CLUB_START_STEPS,
+    {
+      key: 'families_invited',
+      module: 'people',
+      position: 5.5,
+      required: true,
+      href: '/backend/people/invitations',
+      labelKey: 'people.startChecklist.steps.families_invited.title',
+      hintKey: 'people.startChecklist.steps.families_invited.hint',
+    },
+  ]
+  const result = foldClubStartAnswers(catalogue, {
+    people: { status: 'answered', steps: { families: done, families_invited: open, coaches: done } },
+    club_core: { status: 'answered', steps: { settings: done } },
+  })
+  assert.deepEqual(
+    result.items.map((item) => [item.key, item.state]),
+    [
+      ['settings', 'done'],
+      ['structure', 'unknown'],
+      ['families', 'done'],
+      ['families_invited', 'open'],
+      ['coaches', 'done'],
+      ['club_page', 'unknown'],
+      ['first_coach_sign_in', 'unknown'],
+    ],
+  )
+  assert.deepEqual(result.dropped, [])
+})
+
+test('no outcome at all, or only optional steps: never complete', () => {
+  const none = foldClubStartAnswers(CLUB_START_STEPS, {})
+  assert.deepEqual(none.items, [])
+  assert.equal(none.complete, false)
+  const optionalOnly = foldClubStartAnswers(CLUB_START_STEPS, {
+    payments: { status: 'answered', steps: { fees: done, online_payment: done } },
+  })
+  assert.equal(optionalOnly.requiredTotal, 0)
+  assert.equal(optionalOnly.complete, false)
+})

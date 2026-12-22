@@ -1,7 +1,7 @@
 # Vereino — "Start of the club" checklist in the administrator's panel (E54)
 
 **Date**: 2026-12-19
-**Status**: Ready for implementation — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
+**Status**: In progress — owner decision of 2026-12-21 on [#1757](https://github.com/wladku/Vereino/issues/1757#issuecomment-7908067519) (spec story #1760, epic E54 #1757): the Ask First item Q-CS10 approved as specified; Q-CS01…Q-CS09 and Q-CS11 resolved with the recommended defaults. Phases 1–3 are built in order.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -85,7 +85,7 @@ Every rule reads only rows in the club's own tenant and organization, and only r
 
 | # | Key | Owner (contributor) | Required | Rule for `done` (source of truth) | Page (`href`) |
 |---|---|---|---|---|---|
-| 1 | `settings` | `club_core` | yes | Club settings have a short name, a bank account and a contact phone (`club_core_club_settings.short_name`, `bank_account`, `contact_phone` not empty). Consent texts, rules and privacy links are optional | `/backend/club/settings` |
+| 1 | `settings` | `club_core` | yes | Club settings have a short name, a bank account and a contact phone (`club_core_club_settings.short_name`, `bank_account`, `contact_phone` not empty). Consent texts, rules and privacy links are optional | `/backend/club/settings`; extra link `/backend/club/publication`, where the club phone is edited |
 | 2 | `structure` | `club_core` | yes | At least one active section (`club_core_sections.is_active`) **and** at least one place (`club_core_places`). Institutions are optional | `/backend/club/sections` (the line also links places: `/backend/club/places`) |
 | 3 | `season` | `groups` | yes | A season covers today or starts later (`groups_seasons.ends_on >= today`) | `/backend/groups/seasons` (the line also links age categories: `/backend/groups/age-categories`) |
 | 4 | `groups` | `groups` | yes | At least one active group (`groups_groups.is_active`) | `/backend/groups/groups` |
