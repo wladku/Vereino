@@ -118,6 +118,8 @@ const GROUPS: { key: string; items: [string, string][] }[] = [
     items: [
       ['/backend/people/persons', 'people.persons.title'],
       ['/backend/enrolment/applications', 'enrolment.backend.title'],
+      // The bulk family invitation (family invitations spec DD-FI09, #1846), pageOrder 25.
+      ['/backend/people/invitations', 'people.invitations.bulk.nav'],
     ],
   },
   {

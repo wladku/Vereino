@@ -16,6 +16,7 @@ import {
   icsDateTime,
   normalizedPerspectives,
   renderCalendarFeed,
+  usablePerspectives,
   type FeedEvent,
 } from '../calendar-feed'
 
@@ -27,12 +28,23 @@ describe('calendar feed window and perspectives (Q-CF05, *Domain Vocabulary*)', 
     expect(calendarFeedWindow('2026-12-20')).toEqual({ from: '2026-12-06', to: '2027-02-20' })
   })
 
-  it('stores unique perspectives in a fixed order and refuses empty, unknown or later-phase ones', () => {
+  it('stores unique perspectives in a fixed order and refuses empty or unknown ones', () => {
     expect(normalizedPerspectives(['wards', 'self', 'wards'])).toEqual(['self', 'wards'])
     expect(normalizedPerspectives([])).toBeNull()
-    expect(normalizedPerspectives(['coach'])).toBeNull()
     expect(normalizedPerspectives(['nobody'])).toBeNull()
-    expect(normalizedPerspectives(['coach', 'self'], ['self', 'wards', 'coach'])).toEqual(['self', 'coach'])
+    expect(normalizedPerspectives(['coach', 'nobody'])).toBeNull()
+  })
+
+  it('accepts the coach perspective since phase 2 (#1852), unless a narrower list is given', () => {
+    expect(normalizedPerspectives(['coach'])).toEqual(['coach'])
+    expect(normalizedPerspectives(['coach', 'wards', 'self'])).toEqual(['self', 'wards', 'coach'])
+    expect(normalizedPerspectives(['coach', 'self'], ['self', 'wards'])).toBeNull()
+  })
+
+  it('keeps the coach perspective in the form only while the member may use it', () => {
+    expect(usablePerspectives(['self', 'coach'], { coach: true })).toEqual(['self', 'coach'])
+    expect(usablePerspectives(['self', 'coach'], { coach: false })).toEqual(['self'])
+    expect(usablePerspectives(['coach'], { coach: false })).toEqual([])
   })
 
   it('defaults to the perspectives the user holds, else to their own sessions', () => {
@@ -40,6 +52,12 @@ describe('calendar feed window and perspectives (Q-CF05, *Domain Vocabulary*)', 
     expect(defaultPerspectives({ self: true, wards: true })).toEqual(['self', 'wards'])
     expect(defaultPerspectives({ self: true, wards: false })).toEqual(['self'])
     expect(defaultPerspectives({ self: false, wards: false })).toEqual(['self'])
+  })
+
+  it('never ticks the coach perspective by default, even for a coach', () => {
+    expect(defaultPerspectives({ self: true, wards: false, coach: true } as { self: boolean; wards: boolean })).toEqual(
+      ['self'],
+    )
   })
 
   it('lives 365 days', () => {

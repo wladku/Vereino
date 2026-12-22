@@ -42,6 +42,22 @@ export function accountDeletionLimits(input: { tenantId: string; callerPersonId:
   return [{ config: { ...ACCOUNT_DELETIONS_PER_MEMBER }, key: `${input.tenantId}:${input.callerPersonId}` }]
 }
 
+/** Bulk family invitations per club: 600 in an hour (family invitations spec DD-FI04; #1846), one point per id sent. */
+export const BULK_INVITATIONS_PER_CLUB = { points: 600, duration: 3600, keyPrefix: 'people_bulk_invitation' } as const
+
+/** The club limit of a bulk send of `count` ids: one point per id, all on the club's key. */
+export function bulkInvitationLimits(input: {
+  tenantId: string
+  organizationId: string
+  count: number
+}): AccountLimit[] {
+  const limit: AccountLimit = {
+    config: { ...BULK_INVITATIONS_PER_CLUB },
+    key: `${input.tenantId}:${input.organizationId}`,
+  }
+  return Array.from({ length: Math.max(0, input.count) }, () => limit)
+}
+
 /**
  * True when an integration run asks for real limits on this request: the platform's opt-in for auth limits
  * (`OM_TEST_MODE=1`, `OM_TEST_AUTH_RATE_LIMIT_MODE=opt-in`, header `x-om-test-rate-limit: on`). Integration runs

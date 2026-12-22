@@ -1,0 +1,1 @@
+| 2026-12-21 | #1857: S16.2 adds a fourth Renovate group, production dependencies (non-major): `renovate.json` groups `dependencies` minor and patch updates into one weekly PR with `prPriority: 5`, because single-package PRs all touch `yarn.lock` and put each other into conflict with `main`. Majors, P1/P2, release age, schedule and no automerge are unchanged. |

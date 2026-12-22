@@ -51,7 +51,8 @@ test('TEST-LF06 the circle sees short names; phones only between the two sides',
     expect(coachView.body?.role.staff).toBe(true)
     expect(coachView.body?.openRequests.find((row) => row.id === ask.body?.id)?.passengers).toEqual(['Ola K.'])
     expect(JSON.stringify(coachView.body)).not.toContain('Ola Kowalska')
-    expect(JSON.stringify(coachView.body)).not.toContain('600')
+    // A bare '600' also matches random UUID hex (#1833); match the phone's own shape.
+    expect(JSON.stringify(coachView.body)).not.toMatch(/\+48|600 /)
 
     // G2 joins: still no phones in the circle view before agreement; G2's family is not seen until it joins.
     await joinLifts(request, lifts.g2.token)
@@ -80,7 +81,7 @@ test('TEST-LF06 the circle sees short names; phones only between the two sides',
     expect(driverSide.body?.myLifts[0]).toMatchObject({ role: 'driver', counterpartPhone: '+48 600 100 200' })
     const bystander = await sessionLifts(request, lifts.g2.token, occurrence)
     expect(bystander.body?.myLifts).toHaveLength(0)
-    expect(JSON.stringify(bystander.body)).not.toContain('600')
+    expect(JSON.stringify(bystander.body)).not.toMatch(/\+48|600 /)
     // Read again: still one entry per viewer and lift.
     await sessionLifts(request, lifts.g1.token, occurrence)
 

@@ -1,7 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { audienceProviderToken } from '@vereino/core'
+import { audienceProviderToken, clubStartStepsToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
 import { GROUPS_ACTIVE_PARTICIPANT_NAMES, createActiveParticipantNames } from './services/active-participant-names'
@@ -27,6 +27,7 @@ import { GROUPS_SECTION_USAGE, sectionUsage } from './services/section-usage'
 import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { groupsPilotSeedContributor } from './services/pilot-seed-contributor'
+import { createGroupsStartStepsContributor } from './services/start-steps-contributor'
 import { GROUPS_CLUB_TABLES } from './lib/club-tables'
 
 /**
@@ -140,6 +141,9 @@ export function register(container: AppContainer) {
     )
       .scoped()
       .proxy(),
+    // `clubStartSteps.groups` (club start checklist spec DD-CS02; #1843): the season and groups steps of the "Start of
+    // the club" widget, which `club_core`'s route reads with `hasRegistration`. Booleans only, in the caller's `em`.
+    [clubStartStepsToken('groups')]: asFunction(() => createGroupsStartStepsContributor(container)).scoped(),
     [audienceProviderToken('section')]: asValue(sectionAudienceProvider),
     [audienceProviderToken('group')]: asValue(groupAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

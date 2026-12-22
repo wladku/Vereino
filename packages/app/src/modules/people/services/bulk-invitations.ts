@@ -1,0 +1,130 @@
+// Bulk family invitation (family invitations after the import spec phase 1: REQ-FI01, REQ-FI02, Q-FI02, Q-FI03;
+// #1846): the plan of a selection — every active guardian, holding an active guardianship today, of an active child who
+// is a participant of a selected group — read in a few queries (participant groups, guardianships, persons, users,
+// taken logins) and decided by the pure `bulkInvitationPlan`. Phase 1 is the club administrator's: any other reach reads
+// an empty plan (the coordinator's own sections follow with Q-FI01 in phase 2).
+import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { accountStates, takenLogins } from '@/modules/foundation'
+import { Guardianship, Person } from '../data/entities'
+import {
+  bulkInvitationPlan,
+  childrenOf,
+  normalizedLogin,
+  type BulkGuardian,
+  type BulkSelection,
+  type PlannedGuardian,
+} from '../lib/bulk-invitations'
+import { groupInReach, pendingListReads, type ShareReach } from '../lib/invitation-links'
+import { calendarDateInZone } from '../lib/people-rules'
+import { clubSettings, type ClubScope } from './club-clock'
+import { personActive } from './invitation-links'
+import { membershipContribution, type ParticipantGroup } from './membership-contribution'
+
+/** The live participant groups of the selection in the reach, each (person, group) once. */
+async function selectedRows(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: ClubScope,
+  reach: ShareReach,
+  selection: BulkSelection,
+  today: string,
+): Promise<ParticipantGroup[]> {
+  const contribution = membershipContribution(container)
+  if (!contribution) return []
+  const seen = new Set<string>()
+  const rows: ParticipantGroup[] = []
+  for (const filter of pendingListReads(reach, selection)) {
+    for (const row of await contribution.participantGroups(em, scope, filter, today)) {
+      const key = `${row.personId}:${row.groupId}`
+      if (seen.has(key) || !groupInReach(reach, row)) continue
+      seen.add(key)
+      rows.push(row)
+    }
+  }
+  return rows
+}
+
+/**
+ * The plan of a selection for the caller's reach, read in `em` (the club's scope only). A section or group of another
+ * club, or outside the reach, reads no rows and so an empty plan, as the pending list does.
+ */
+export async function bulkInvitationPlanFor(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: ClubScope,
+  reach: ShareReach,
+  selection: BulkSelection,
+  now: Date = new Date(),
+): Promise<PlannedGuardian[]> {
+  if (reach.kind !== 'club') return []
+  const settings = await clubSettings(container, scope, em)
+  const today = calendarDateInZone(now, settings.timezone)
+  const rows = await selectedRows(container, em, scope, reach, selection, today)
+  const wardIds = [...new Set(rows.map((row) => row.personId))]
+  if (wardIds.length === 0) return []
+  const guardianships = await em.find(
+    Guardianship,
+    {
+      ...scope,
+      wardPersonId: { $in: wardIds },
+      deletedAt: null,
+      validFrom: { $lte: today },
+      $or: [{ validTo: null }, { validTo: { $gte: today } }],
+    },
+    { fields: ['id', 'guardianPersonId', 'wardPersonId'] },
+  )
+  const guardianIds = [...new Set(guardianships.map((row) => row.guardianPersonId))]
+  if (guardianIds.length === 0) return []
+  // Names and e-mails are encrypted at rest (`encryption.ts`): read them decrypted, in memory only.
+  const persons = await findWithDecryption(
+    em,
+    Person,
+    { ...scope, id: { $in: [...new Set([...guardianIds, ...wardIds])] }, deletedAt: null },
+    {},
+    scope,
+  )
+  const byId = new Map(persons.map((person) => [person.id, person]))
+  const activeFirstName = (personId: string): string | null => {
+    const person = byId.get(personId) ?? null
+    return personActive(person, today) ? (person?.firstName ?? '') : null
+  }
+
+  const candidates: { guardian: Person; children: BulkGuardian['children'] }[] = []
+  for (const guardianId of guardianIds) {
+    const guardian = byId.get(guardianId) ?? null
+    if (!guardian || !personActive(guardian, today)) continue
+    const wards = new Set(guardianships.filter((row) => row.guardianPersonId === guardianId).map((r) => r.wardPersonId))
+    const children = childrenOf(wards, rows, activeFirstName)
+    if (children.length > 0) candidates.push({ guardian, children })
+  }
+  const userIds = candidates.flatMap(({ guardian }) => (guardian.userId ? [guardian.userId] : []))
+  const states = await accountStates(container, scope, userIds, em)
+  const unlinkedLogins = candidates.flatMap(({ guardian }) => {
+    const login = guardian.userId ? null : normalizedLogin(guardian.email)
+    return login ? [login] : []
+  })
+  const taken = await takenLogins(container, scope, unlinkedLogins, em)
+
+  const guardians: BulkGuardian[] = candidates.map(({ guardian, children }) => ({
+    personId: guardian.id,
+    displayName: `${guardian.firstName} ${guardian.lastName}`.trim(),
+    email: guardian.email ?? null,
+    birthDate: guardian.birthDate ?? null,
+    accountState: guardian.userId ? (states.get(guardian.userId)?.state ?? 'none') : 'none',
+    linked: Boolean(guardian.userId),
+    children,
+  }))
+  return bulkInvitationPlan({ guardians, takenLogins: taken, threshold: settings.ownAccountMinAge, today })
+}
+
+/** The plan of a selection read on a fresh EntityManager (the preview route). */
+export function previewBulkInvitationPlan(
+  container: AwilixContainer,
+  scope: ClubScope,
+  reach: ShareReach,
+  selection: BulkSelection,
+): Promise<PlannedGuardian[]> {
+  return bulkInvitationPlanFor(container, container.resolve<EntityManager>('em').fork(), scope, reach, selection)
+}

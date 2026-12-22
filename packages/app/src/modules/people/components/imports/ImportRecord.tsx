@@ -28,6 +28,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { Notice, TableLoadError } from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE, errorMessage, type TableColumns, type Translate } from '../client-helpers'
+import { useGrantedFeatures } from '../useGrantedFeatures'
 import { MatchPersonDialog } from './MatchPersonDialog'
 import {
   CLASSIFICATIONS,
@@ -172,6 +173,7 @@ function CommitProgress({ t, progress }: { t: Translate; progress: ImportRow['co
 
 export function ImportRecord({ id }: { id: string }) {
   const t = useT()
+  const features = useGrantedFeatures()
   const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [filter, setFilter] = React.useState<Filter>('all')
@@ -610,6 +612,19 @@ export function ImportRecord({ id }: { id: string }) {
               name: current.committedBy?.name ?? t('people.common.empty'),
               at: instantLabel(current.committedAt),
             })}
+            {/* The next step after the import (family invitations spec DD-FI09; #1846). */}
+            {features['people.accounts.manage'] ? (
+              <>
+                {' '}
+                <Link
+                  className="font-medium underline underline-offset-4"
+                  href="/backend/people/invitations"
+                  data-testid="people-import-invite-families"
+                >
+                  {t('people.invitations.bulk.fromImport')}
+                </Link>
+              </>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -1,0 +1,1 @@
+| 2026-12-21 | QA of PR #1854: the contact phone is edited only on `/backend/club/publication` ("Club phone"), not in the settings form, so the `settings` step gains the extra link `/backend/club/publication` and its hint names where each field is filled (en/pl). TEST-CS01, TEST-CS02 and TEST-CS05 assert the link |

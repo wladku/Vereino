@@ -54,6 +54,8 @@ function sessionsQuery(): string {
 const ADMIN_WIDGETS = [
   'activities.dashboard.sessionsNeedingCoach',
   'activities.dashboard.unsettledSessions',
+  // "Start of the club" (club start checklist spec, #1843): offered with `club_core.manage`, so to the administrator only.
+  'club_core.dashboard.startChecklist',
   'enrolment.dashboard.overdueApplications',
   'facilities.dashboard.requestsAwaitingApproval',
   'facilities.dashboard.todayAtFacility',
@@ -234,7 +236,7 @@ test('TEST-N04 API: the count reads of the four menu items and the dashboard lay
     const adminWidgets = await layoutWidgets(request, admin)
     // The administrator: widgets 1, 2, 4, 5, 7, 8 and 9 of the role table built so far, bank and campaigns (3, 6), and
     // the departure requests of `people` (#121) and its "People needing attention" (row 11, #310), the applications past
-    // the answer time of `enrolment` (#799); no platform widget.
+    // the answer time of `enrolment` (#799), the club's start steps of `club_core` (#1843); no platform widget.
     expect(adminWidgets).toEqual(ADMIN_WIDGETS)
     for (const coordinator of [krystyna, marek]) {
       expect(await layoutWidgets(request, coordinator.token)).toEqual([

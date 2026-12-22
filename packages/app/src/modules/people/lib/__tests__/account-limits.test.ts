@@ -5,6 +5,7 @@ import {
   RESEND_PER_ACCOUNT,
   RESEND_PER_ACTOR,
   accountDeletionLimits,
+  bulkInvitationLimits,
   departureRequestLimits,
   resendLimits,
   retryAfterMinutes,
@@ -36,6 +37,17 @@ describe('accountDeletionLimits (#1192)', () => {
     expect(accountDeletionLimits({ tenantId: 't', callerPersonId: 'p' })).toEqual([
       { config: { points: 3, duration: 3600, keyPrefix: 'people_account_self_delete' }, key: 't:p' },
     ])
+  })
+})
+
+describe('bulkInvitationLimits (#1846)', () => {
+  it('takes one point per id of a send on the club key, 600 in an hour', () => {
+    const limits = bulkInvitationLimits({ tenantId: 't', organizationId: 'o', count: 2 })
+    expect(limits).toEqual([
+      { config: { points: 600, duration: 3600, keyPrefix: 'people_bulk_invitation' }, key: 't:o' },
+      { config: { points: 600, duration: 3600, keyPrefix: 'people_bulk_invitation' }, key: 't:o' },
+    ])
+    expect(bulkInvitationLimits({ tenantId: 't', organizationId: 'o', count: -1 })).toEqual([])
   })
 })
 
