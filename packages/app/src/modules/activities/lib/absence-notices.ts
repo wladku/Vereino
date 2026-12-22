@@ -319,3 +319,24 @@ export function awaitsDeclaration(person: {
   const declaration = person.declaration
   return declaration === null || (declaration.declared === 'unknown' && declaration.absenceNoticeId === null)
 }
+
+/** What a staff read of a note is logged against in `activities_contact_access_log`: one session or one group. */
+export type NoteReadReference = { occurrenceId: string; groupId: null } | { occurrenceId: null; groupId: string }
+
+/**
+ * The session or group a staff read of a notice's note is logged against (DD-AN06; #1873): the session the read came
+ * from, else the notice's own session, else the group whose grant let the reader in, else the first of the person's
+ * groups (in the notice's range, then of any time). Never the notice's own id, which names no session; null when the
+ * person was never a participant of any group, so no reference exists and the note is not read.
+ */
+export function noteReadReference(input: {
+  readOccurrenceId: string | null
+  noticeOccurrenceId: string | null
+  grantGroupId: string | null
+  groupIds: readonly string[]
+}): NoteReadReference | null {
+  const occurrenceId = input.readOccurrenceId ?? input.noticeOccurrenceId
+  if (occurrenceId) return { occurrenceId, groupId: null }
+  const groupId = input.grantGroupId ?? input.groupIds[0] ?? null
+  return groupId ? { occurrenceId: null, groupId } : null
+}

@@ -18,14 +18,18 @@ import { signedInStaff } from '../_fixtures/groups'
 // Kuba (Żaki) with a note. The other family's guardian, the treasurer and the instructor of the pool group (another
 // group) neither read nor change it, nor report for Kuba, nor preview — 403, and no refusal carries the category or the
 // note. Kuba, the guardian and the coach of Żaki read it with the note; the coach's read is logged
-// (`activities_contact_access_log`, purpose `absence_note`), the guardian's is not. The note is encrypted at rest.
+// (`activities_contact_access_log`, purpose `absence_note`), the guardian's is not. The note is encrypted at rest. A
+// coach's read names the session it came from, else the group, never the notice id (#1873).
 test.describe.configure({ timeout: 300_000 })
 
-async function noteReads(tenantId: string, noticeId: string): Promise<{ acting_role: string; purpose: string }[]> {
+type NoteRead = { acting_role: string; purpose: string; occurrence_id: string | null; group_id: string | null }
+
+async function noteReads(tenantId: string, noticeId: string): Promise<NoteRead[]> {
   return withClient(async (client) => {
-    const result = await client.query<{ acting_role: string; purpose: string }>(
-      `select acting_role, purpose from activities_contact_access_log
-        where tenant_id = $1 and resource_kind = 'activities.absence_notice' and $2 = any(resource_ids)`,
+    const result = await client.query<NoteRead>(
+      `select acting_role, purpose, occurrence_id, group_id from activities_contact_access_log
+        where tenant_id = $1 and resource_kind = 'activities.absence_notice' and $2 = any(resource_ids)
+        order by created_at, id`,
       [tenantId, noticeId],
     )
     return result.rows
@@ -124,7 +128,16 @@ test('TEST-AN11 only the person, the guardians and the staff of the person’s g
     const coachRead = await readNotice(request, family.coach.token, id, session.id)
     expect(coachRead.status, JSON.stringify(coachRead.body)).toBe(200)
     expect(coachRead.body?.note).toBe(note)
-    expect(await noteReads(club.tenant.tenantId, id)).toEqual([{ acting_role: 'coach', purpose: 'absence_note' }])
+    const fromSession = { acting_role: 'coach', purpose: 'absence_note', occurrence_id: session.id, group_id: null }
+    expect(await noteReads(club.tenant.tenantId, id)).toEqual([fromSession])
+    // A read from outside a session (the notice has none) is logged against Żaki, never against the notice id.
+    const groupRead = await readNotice(request, family.coach.token, id)
+    expect(groupRead.status, JSON.stringify(groupRead.body)).toBe(200)
+    expect(groupRead.body?.note).toBe(note)
+    expect(await noteReads(club.tenant.tenantId, id)).toEqual([
+      fromSession,
+      { acting_role: 'coach', purpose: 'absence_note', occurrence_id: null, group_id: family.zaki },
+    ])
 
     // The coach's list names the notice on Kuba's row, never the note; the other group's coach gets no list.
     const list = await readAttendanceList(request, family.coach.token, session.id)
