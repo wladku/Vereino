@@ -1,7 +1,7 @@
 # Reference Module Activation
 
 **Date**: 2026-08-06
-**Status**: Draft
+**Status**: Archived — no product need: neither `example` nor `design_system` is registered in `src/modules.ts`, and the example agents are refused by `yarn forbidden-packages:check`; no successor ([owner decision on #1859](https://github.com/wladku/Vereino/issues/1859#issuecomment-7946317639), 2026-12-22, point 5; #1875)
 
 > Shipped with the scaffold. This is the covering specification for turning on the two reference modules this app already contains in source: the canonical `example` module and the installed `design_system` gallery. Requests to enable the Todo demo, expose the design-system gallery, or build the first app capability on top of either one are covered here — amend this file instead of writing a second specification.
 

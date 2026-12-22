@@ -1,0 +1,1 @@
+| 2026-12-22 | Close-out round 2 (#1875): the status line no longer names the closed #581; ENG-AC-12 note updated: the first grouped Renovate PRs #1830 and #1831 merged on 2026-12-21, the release-tag half waits for the owner's release PR #732. ENG-AC-12 stays open. |

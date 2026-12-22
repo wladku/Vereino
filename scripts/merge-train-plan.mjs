@@ -46,7 +46,7 @@ export function checksState(runs, required) {
 }
 
 /**
- * MT-D02 (`.ai/specs/2026-11-18-merge-throughput.md`): a `risk-high` PR that asks for manual QA (`needs-qa`) stays out
+ * MT-D02 (`.ai/specs/implemented/2026-11-18-merge-throughput.md`): a `risk-high` PR that asks for manual QA (`needs-qa`) stays out
  * of the train until the owner sets `qa`. Any other risk merges on green; `needs-qa` alone stays advisory.
  */
 export function qaHold(labels) {
@@ -373,7 +373,7 @@ export function judgeBatch(batch, { headSha, runs, required, ageMinutes, maxAgeM
   return { type: 'bisect', suspects: numbers }
 }
 
-// Stacked PRs (`.ai/specs/2026-11-24-cezar-stall-prevention.md`, ST-D04, REQ-ST01): a PR built on another PR's branch
+// Stacked PRs (`.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md`, ST-D04, REQ-ST01): a PR built on another PR's branch
 // targets that branch, and the train reads only PRs on `main`. Once the base PR merged, the train retargets the stacked
 // PR to `main`; a base PR closed without merging holds it. `scripts/merge-train-stacked.mjs` reads and applies the plan.
 
