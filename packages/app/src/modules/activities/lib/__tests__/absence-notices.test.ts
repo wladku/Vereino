@@ -9,6 +9,7 @@ import {
   endedOn,
   isOpenNotice,
   noticeDatesProblem,
+  noteReadReference,
   noticeSource,
   rangeCovers,
   reportedAsFor,
@@ -223,5 +224,32 @@ describe('status, reporter and openness', () => {
     expect(isOpenNotice({ status: 'active', endsOn: today }, today)).toBe(true)
     expect(isOpenNotice({ status: 'active', endsOn: '2026-12-09' }, today)).toBe(false)
     expect(isOpenNotice({ status: 'ended', endsOn: null }, today)).toBe(false)
+  })
+})
+
+describe('noteReadReference (#1873)', () => {
+  const none = { readOccurrenceId: null, noticeOccurrenceId: null, grantGroupId: null, groupIds: [] }
+
+  it('logs the session the read came from, then the notice session', () => {
+    expect(noteReadReference({ ...none, readOccurrenceId: 'o-read', noticeOccurrenceId: 'o-notice' })).toEqual({
+      occurrenceId: 'o-read',
+      groupId: null,
+    })
+    expect(noteReadReference({ ...none, noticeOccurrenceId: 'o-notice', grantGroupId: 'g-1' })).toEqual({
+      occurrenceId: 'o-notice',
+      groupId: null,
+    })
+  })
+
+  it('logs the granting group, then the first group, for a notice without a session', () => {
+    expect(noteReadReference({ ...none, grantGroupId: 'g-2', groupIds: ['g-1', 'g-2'] })).toEqual({
+      occurrenceId: null,
+      groupId: 'g-2',
+    })
+    expect(noteReadReference({ ...none, groupIds: ['g-1', 'g-2'] })).toEqual({ occurrenceId: null, groupId: 'g-1' })
+  })
+
+  it('has no reference without a session or a group, and never names the notice', () => {
+    expect(noteReadReference(none)).toBeNull()
   })
 })

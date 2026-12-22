@@ -26,6 +26,7 @@ import {
   compareForCoordinator,
   coveredSessions,
   isOpenNotice,
+  noteReadReference,
   type AbsenceCategory,
   type AbsenceNoticeKind,
   type AbsenceNoticeStatus,
@@ -49,6 +50,9 @@ export const ABSENCE_NOTE_PURPOSE = 'absence_note'
 export const FAR_FUTURE: CalendarDate = '9999-12-31'
 
 export type NoticeWindow = { from: CalendarDate; to: CalendarDate }
+
+/** Every membership of a person, whenever it was. */
+const ALL_TIME: NoticeWindow = { from: '0001-01-01', to: FAR_FUTURE }
 
 export function noticeWindow(notice: { startsOn: CalendarDate; endsOn?: CalendarDate | null }): NoticeWindow {
   return { from: notice.startsOn, to: notice.endsOn ?? FAR_FUTURE }
@@ -118,8 +122,22 @@ export async function noticeActingRole(
   window: NoticeWindow,
   em: EntityManager,
 ): Promise<ActingRole> {
+  return (await noticeAccess(ctx, scope, grants, personId, window, em)).actingRole
+}
+
+/** The acting role with the target that granted it and the person's groups in the window (403 `scope_denied`). */
+async function noticeAccess(
+  ctx: CommandRuntimeContext,
+  scope: ActivitiesScope,
+  grants: Scope,
+  personId: string,
+  window: NoticeWindow,
+  em: EntityManager,
+): Promise<{ actingRole: ActingRole; target: ScopeTarget; groupIds: string[] }> {
   const targets = await noticeTargets(ctx, scope, personId, window, em)
-  return assertInScope(grants, NOTICE_KINDS, pickNoticeTarget(grants, targets))
+  const target = pickNoticeTarget(grants, targets)
+  const groupIds = targets.flatMap((candidate) => (candidate.groupId ? [candidate.groupId] : []))
+  return { actingRole: await assertInScope(grants, NOTICE_KINDS, target), target, groupIds }
 }
 
 export function isStaffRole(actingRole: ActingRole): boolean {
@@ -152,7 +170,7 @@ export async function noticeSessions(
   now: Date,
 ): Promise<{ covered: Occurrence[]; skippedStarted: Occurrence[] }> {
   const { timeZone } = await clubClock(ctx.container, scope, now, em)
-  const periods = await participantPeriods(ctx, scope, notice.personId, { from: '0001-01-01', to: FAR_FUTURE }, em)
+  const periods = await participantPeriods(ctx, scope, notice.personId, ALL_TIME, em)
   let sessions: Occurrence[] = []
   let range: { startsOn: CalendarDate; endsOn: CalendarDate | null } = notice
   if (notice.kind === 'session') {
@@ -409,8 +427,8 @@ export async function listAbsenceNotices(
 
 /**
  * One notice with its note, for the person, a guardian or staff of one of the person's groups in the notice's range.
- * A staff read of a note is logged first (`activities_contact_access_log`, purpose `absence_note`, the session the
- * read came from, else the notice's session, else the notice id), and the read never runs without its log row.
+ * A staff read of a note is logged first (`activities_contact_access_log`, purpose `absence_note`, against the session
+ * or group `noteReadReference` picks, never the notice id; #1873), and the read never runs without its log row.
  */
 export async function readAbsenceNotice(
   ctx: CommandRuntimeContext,
@@ -423,30 +441,40 @@ export async function readAbsenceNotice(
   const row = await em.findOne(AbsenceNotice, { id, ...scope, deletedAt: null })
   if (!row) notFound()
   const grants = await scopeContract.resolve(ctx)
-  const actingRole = await noticeActingRole(ctx, scope, grants, row.personId, noticeWindow(row), em)
+  const access = await noticeAccess(ctx, scope, grants, row.personId, noticeWindow(row), em)
+  const { actingRole } = access
   const { today } = await clubClock(ctx.container, scope, now, em)
   const names = await namesOf(ctx, scope, [row], em)
   const upcoming =
     row.status === 'active' ? await upcomingSessionCounts(em, scope, [row.id], now) : new Map<string, number>()
   const view = absenceNoticeView(row, names, today, upcoming.get(row.id) ?? 0)
   const read = () => Promise.resolve({ note: row.note ?? null, closeReason: row.closeReason ?? null })
-  const texts =
-    isStaffRole(actingRole) && view.hasNote
-      ? await auditedRead(
-          ctx,
-          {
-            log: ContactAccessLog,
-            scope,
-            actingRole,
-            resourceKind: ABSENCE_NOTICE_RESOURCE_KIND,
-            resourceIds: [row.id],
-            purpose: ABSENCE_NOTE_PURPOSE,
-            fields: ['note'],
-            extra: { occurrenceId: occurrenceId ?? row.occurrenceId ?? row.id },
-          },
-          read,
-        )
-      : await read()
+  if (!(isStaffRole(actingRole) && view.hasNote)) return { ...view, ...(await read()) }
+  const reference = noteReadReference({
+    readOccurrenceId: occurrenceId,
+    noticeOccurrenceId: row.occurrenceId ?? null,
+    grantGroupId: access.target.groupId ?? null,
+    groupIds:
+      access.groupIds.length > 0
+        ? [...access.groupIds].sort()
+        : [...new Set((await participantPeriods(ctx, scope, row.personId, ALL_TIME, em)).map((p) => p.groupId))].sort(),
+  })
+  // No session and no group of the person ever: the read has nothing to be logged against, so the note stays unread.
+  if (!reference) return { ...view, note: null, closeReason: row.closeReason ?? null }
+  const texts = await auditedRead(
+    ctx,
+    {
+      log: ContactAccessLog,
+      scope,
+      actingRole,
+      resourceKind: ABSENCE_NOTICE_RESOURCE_KIND,
+      resourceIds: [row.id],
+      purpose: ABSENCE_NOTE_PURPOSE,
+      fields: ['note'],
+      extra: reference,
+    },
+    read,
+  )
   return { ...view, ...texts }
 }
 
