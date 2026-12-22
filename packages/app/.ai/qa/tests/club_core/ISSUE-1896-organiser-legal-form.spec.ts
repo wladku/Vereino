@@ -20,7 +20,7 @@ async function shot(page: Page, testInfo: TestInfo, locale: 'en' | 'pl', width: 
   const field = page.locator('[data-crud-field-id="organiserLegalForm"]')
   await expect(field).toContainText(uiText('club_core.settings.fields.organiserLegalForm'))
   await field.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: testInfo.outputPath(`legal-form-${locale}-${width}.png`) })
+  await page.screenshot({ path: testInfo.outputPath(`legal-form-${locale}-${String(width)}.png`) })
 }
 
 async function legalFormOf(request: Parameters<typeof call>[0], token: string): Promise<string | null | undefined> {
