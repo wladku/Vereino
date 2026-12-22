@@ -1,6 +1,6 @@
 # `@vereino/enterprise` — public CI fixture
 
-A minimal, AGPL-licensed stand-in for the private Vereino Enterprise package (enterprise package spec
+A minimal stand-in, licensed like the core (FSL-1.1-ALv2), for the private Vereino Enterprise package (enterprise package spec
 `.ai/specs/2026-11-23-vereino-enterprise-package.md`, DD-E11). The CI job `enterprise-overlay` copies this folder to
 `packages/enterprise` and runs `node scripts/enterprise-overlay.mjs --ci`, so public CI proves the overlay build without
 access to the private repository. The private repository starts as a copy of this folder (phase 2).

@@ -1,12 +1,18 @@
 Vereino
 Copyright (c) 2026 wladku (Władysław Kuć)
 
-Vereino is licensed under the GNU Affero General Public License, version 3 only
-(AGPL-3.0-only); the full text is in LICENSE. The owner's decision is D-035
-(.ai/specs/research/decisions/D-035-agpl-core-enterprise-and-partners.md).
+Vereino is source-available under the Functional Source License, Version 1.1,
+ALv2 Future License (FSL-1.1-ALv2); the full text is in LICENSE. Each version
+also becomes available under the Apache License, Version 2.0 two years after it
+is made available. The owner's decision is D-063
+(.ai/specs/research/decisions/D-063-source-available-core-and-private-operator-tools.md).
 
-Commits and releases made before this change were published under the MIT
-License below and remain available under it.
+Earlier versions keep the licence they were published under:
+- versions published under the GNU Affero General Public License, version 3 only
+  (AGPL-3.0-only, decision D-035) remain available under it; its text is in the
+  LICENSE file of those versions and at https://www.gnu.org/licenses/agpl-3.0.txt;
+- versions published before that under the MIT License below remain available
+  under it.
 
 Vereino Enterprise (@vereino/enterprise) is a separate commercial product and is
 not part of this repository or of this licence.

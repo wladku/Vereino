@@ -7,7 +7,7 @@ export const metadata: ModuleInfo = {
   description:
     'One guardian account across several clubs (guardian account spec, D-054; phase 1, #1139): a second club linked through its personal invitation, the club switcher and the strictest-role session rule. Each club keeps its own user; the membership rows tie them together with an opaque account id.',
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
   // Guardian account spec *Reuse and Ownership Map*: invitations and the member's first name from `people`, each
   // club's address, name and colour from `club_core`, both through DI (`hasRegistration`), never imported.
   requires: ['club_core', 'people'],
